@@ -1,0 +1,82 @@
+/**
+ * Log redaction boundary layer (extracted from logger.ts to keep it under the
+ * 400-line source cap; no behavior change).
+ *
+ * Two-layer redaction (ADR-0012): pino's native `redact` handles well-known
+ * exact key paths at the serialization layer; `redactDeep` here is the second
+ * pass, using substring matching on compound key names (playerSignature,
+ * outerMessageSignature, …) that pino's path-based redaction cannot express.
+ * Both layers use the same `[REDACTED]` censor, so overlap is idempotent.
+ */
+
+// ── Sensitive-key suffix patterns (compound key matching) ──
+// OWASP WebSocket Security Cheat Sheet: tokens / signatures / private keys
+// MUST be redacted from all logs.
+// Reference: https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html
+const SUFFIX_PATTERNS = [
+  'signature',
+  'signatures',
+  'sig',
+  'authorization',
+  'privatekey',
+  'private_key',
+  'token',
+  'secret',
+  'apikey',
+  'api_key',
+  'password',
+  'proof',
+] as const;
+
+const EXACT_KEYS = new Set(['siweNonce', 'message', 'rawMessage']);
+
+/** Returns true when `key` is considered sensitive. */
+export function isSensitiveKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  if (EXACT_KEYS.has(key)) return true;
+  for (const pat of SUFFIX_PATTERNS) {
+    if (lower.includes(pat)) return true;
+  }
+  return false;
+}
+
+const _seenCycleGuard = new WeakSet<object>();
+
+/**
+ * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
+ * BigInt values are stringified with an `n` suffix ("123n") so JSON
+ * serialization never throws at the call site — review finding R4-001 caught
+ * the pino migration dropping the old bigIntReplacer and turning bigint log
+ * details (startedAtNs, numeric ids) into process-crashing throws.
+ * Functions and symbols are kept as-is.
+ * Depth cap: 8 (inclusive of the root call).
+ * Cycle guard: module-level WeakSet shared across calls.
+ */
+export function redactDeep(value: unknown, _depth: number = 0): unknown {
+  const MAX_DEPTH = 8;
+  if (_depth >= MAX_DEPTH) return value;
+
+  if (value === null || value === undefined) return value;
+  if (typeof value === 'bigint') return `${value}n`;
+  if (typeof value !== 'object') return value;
+
+  const ref = value as object;
+  if (_seenCycleGuard.has(ref)) return '[Circular]';
+  _seenCycleGuard.add(ref);
+
+  if (value instanceof Date) return new Date(value.getTime());
+
+  if (Array.isArray(value)) {
+    return value.map((item) => redactDeep(item, _depth + 1));
+  }
+
+  const clone: Record<string, unknown> = {};
+  for (const key of Object.keys(value as Record<string, unknown>)) {
+    if (isSensitiveKey(key)) {
+      clone[key] = '[REDACTED]';
+    } else {
+      clone[key] = redactDeep((value as Record<string, unknown>)[key], _depth + 1);
+    }
+  }
+  return clone;
+}

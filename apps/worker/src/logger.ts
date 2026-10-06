@@ -35,6 +35,10 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { getEnvContext } from '@cryptoduels/shared/lib/env-context';
 import pino from 'pino';
+import { currentContextFields } from './infra/async-context.js';
+import { redactDeep } from './infra/logger-redaction.js';
+
+export { redactDeep } from './infra/logger-redaction.js';
 
 // ── Redaction config (pino's slow-redact, v10) ─────────────────────
 //
@@ -63,81 +67,6 @@ const REDACT_PATHS = [
   'message',
   'rawMessage',
 ];
-
-// ── Sensitive-key suffix patterns (for redactDeep boundary layer) ──
-// OWASP WebSocket Security Cheat Sheet: tokens / signatures / private
-// keys MUST be redacted from all logs.
-// Reference: https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html
-
-const SUFFIX_PATTERNS = [
-  'signature',
-  'signatures',
-  'sig',
-  'authorization',
-  'privatekey',
-  'private_key',
-  'token',
-  'secret',
-  'apikey',
-  'api_key',
-  'password',
-  'proof',
-] as const;
-
-const EXACT_KEYS = new Set(['siweNonce', 'message', 'rawMessage']);
-
-/**
- * Returns true when `key` is considered sensitive.
- */
-function isSensitiveKey(key: string): boolean {
-  const lower = key.toLowerCase();
-  if (EXACT_KEYS.has(key)) return true;
-  for (const pat of SUFFIX_PATTERNS) {
-    if (lower.includes(pat)) return true;
-  }
-  return false;
-}
-
-const _seenCycleGuard = new WeakSet<object>();
-
-/**
- * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
- * BigInt values are stringified with an `n` suffix ("123n") so JSON
- * serialization never throws at the call site — review finding R4-001 caught
- * the pino migration dropping the old bigIntReplacer and turning bigint log
- * details (startedAtNs, numeric ids) into process-crashing throws.
- * Functions and symbols are kept as-is.
- * Depth cap: 8 (inclusive of the root call).
- * Cycle guard: module-level WeakSet shared across calls.
- */
-export function redactDeep(value: unknown, _depth: number = 0): unknown {
-  const MAX_DEPTH = 8;
-  if (_depth >= MAX_DEPTH) return value;
-
-  if (value === null || value === undefined) return value;
-  if (typeof value === 'bigint') return `${value}n`;
-  if (typeof value !== 'object') return value;
-
-  const ref = value as object;
-  if (_seenCycleGuard.has(ref)) return '[Circular]';
-  _seenCycleGuard.add(ref);
-
-  if (value instanceof Date) return new Date(value.getTime());
-
-  if (Array.isArray(value)) {
-    return value.map((item) => redactDeep(item, _depth + 1));
-  }
-
-  const clone: Record<string, unknown> = {};
-  for (const key of Object.keys(value as Record<string, unknown>)) {
-    if (isSensitiveKey(key)) {
-      clone[key] = '[REDACTED]';
-    } else {
-      clone[key] = redactDeep((value as Record<string, unknown>)[key], _depth + 1);
-    }
-  }
-  return clone;
-}
 
 // ── Log level ──────────────────────────────────────────────────────
 
@@ -367,23 +296,34 @@ export const logger: {
   debug: (action: string, details?: Record<string, unknown>) => void;
 } = {
   info: (action: string, details?: Record<string, unknown>) => {
-    if (LOG_LEVEL === 'off') return;
-    const safe = details ? redactDeep(details) : undefined;
-    baseLogger.child({ ...envCtx, action }).info(safe);
+    logAt('info', action, details);
   },
   warn: (action: string, details?: Record<string, unknown>) => {
-    if (LOG_LEVEL === 'off') return;
-    const safe = details ? redactDeep(details) : undefined;
-    baseLogger.child({ ...envCtx, action }).warn(safe);
+    logAt('warn', action, details);
   },
   error: (action: string, details?: Record<string, unknown>) => {
-    if (LOG_LEVEL === 'off') return;
-    const safe = details ? redactDeep(details) : undefined;
-    baseLogger.child({ ...envCtx, action }).error(safe);
+    logAt('error', action, details);
   },
   debug: (action: string, details?: Record<string, unknown>) => {
-    if (LOG_LEVEL === 'off') return;
-    const safe = details ? redactDeep(details) : undefined;
-    baseLogger.child({ ...envCtx, action }).debug(safe);
+    logAt('debug', action, details);
   },
 };
+
+/**
+ * Shared emit path: redacts, then binds env + request-scoped context.
+ *
+ * Request-scoped fields (playerId/correlationId/duelId/command) come from the
+ * AsyncLocalStorage scope established by the WS handler, so every line emitted
+ * while handling a message carries its origin without threading a context
+ * object through call signatures. Explicit `details` keys win: pino merges the
+ * bound child fields first and the log object last.
+ */
+function logAt(
+  level: 'info' | 'warn' | 'error' | 'debug',
+  action: string,
+  details?: Record<string, unknown>,
+): void {
+  if (LOG_LEVEL === 'off') return;
+  const safe = details ? redactDeep(details) : undefined;
+  baseLogger.child({ ...envCtx, ...currentContextFields(), action })[level](safe);
+}
