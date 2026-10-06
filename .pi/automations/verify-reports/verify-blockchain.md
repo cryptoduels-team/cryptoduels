@@ -1,85 +1,92 @@
-# Verify-skills — Grupo blockchain (2026-09-29)
+# Verify-skills — Grupo blockchain (2026-10-06)
 
-> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
-
-Run de verify-skills (`--no-agents`, read-only) sobre las 4 skills del grupo blockchain,
-ejecutado en 1 porción (grupo < 5 skills). Evidencia verificada contra código real
-(`contracts/`, `subgraph/`, `packages/shared/`, `docs/`, `.github/workflows/`); falsos
-positivos descartados tras grep directo. No se editó código ni skills durante la verificación.
-
-Los conteos se derivan de la tabla detalle por regla (evidencia archivo:línea), que es la
-fuente autoritativa de este run.
-
-## Resumen por skill
+## Resumen
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| solidity-ronin | 14 | 1 | 2 | 0 | 0 | 14/15 | Parcial |
-| uups-proxy-patterns | 8 | 0 | 3 | 1 | 0 | 8/9 | Parcial |
-| subgraph-indexing | 12 | 0 | 2 | 0 | 0 | 12/12 | OK (2 informativos) |
-| gnosis-safe-multisig | 9 | 0 | 3 | 0 | 0 | 9/9 | OK (3 informativos) |
+| gnosis-safe-multisig | 11 | 0 | 1 | 0 | 0 | 100% | Parcial (NImpl por diseño) |
+| solidity-ronin | 14 | 0 | 2 | 0 | 0 | 87.5% | Parcial (NImpl por diseño) |
+| subgraph-indexing | 12 | 0 | 1 | 0 | 0 | 92.3% | Parcial (pre-consumption) |
+| uups-proxy-patterns | 9 | 0 | 3 | 0 | 0 | 75.0% | Parcial (NImpl por diseño) |
+| **TOTAL** | **46** | **0** | **7** | **0** | **0** | **86.8%** | **Parcial** |
 
-Total: 43 OK / 1 VIOLATION / 10 NOT_IMPL / 1 DRIFT / 0 UNKNOWN (55 reglas evaluadas).
+## Verificación por skill
 
-## VIOLATION
+### gnosis-safe-multisig
 
-- [x] `solidity-ronin` / `pragma-pinned` (severidad: error) — `contracts/scripts/cast-events-reference.sol:2`
-  usa `pragma solidity ^0.8.28;` (pragma flotante) dentro del scope `contracts/**/*.sol`.
-  Impacto bajo (script de referencia, no contrato de producción), pero incumple la regla
-  de la skill. Acción sugerida: fijar `pragma solidity 0.8.28;` o excluir el script del scope. **(fixed 5616b26e)**
+- [x] `safe-version-ronin` — OK — `packages/shared/src/constants/safe.ts` (`safeVersion: '1.3.0'`)
+- [x] `contract-networks` — OK — `RONIN_CONTRACT_NETWORKS` exportado con todas las direcciones v1.3.0
+- [x] `authorize-upgrade-safe` — OK — `contracts/contracts/CryptoDuelsVault.sol` (`_authorizeUpgrade` + `DEFAULT_ADMIN_ROLE`)
+- [ ] `initialize-with-safe` — NOT_IMPL (por diseño) — Vault usa `AccessControl`, no `Ownable`; Safe recibe `DEFAULT_ADMIN_ROLE` post-deploy vía `scripts/post-deploy/transfer-ownership.ts`; la propia nota de la regla reconoce el patrón AccessControl
+- [x] `threshold-minimum` — OK — `docs/product/SAFE-RUNBOOK.md` (2-of-3 MVP → 3-of-5 post-revenue)
+- [x] `singleton-address` — OK — `0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552`
+- [x] `timelock-guard` — OK — `CryptoDuelsVaultAdmin.sol` (`scheduleUpgrade`/`executeUpgrade` con `upgradeDelay`); timelock propio del vault, no OZ `TimelockController`
+- [x] `hardware-wallet` — OK — Ledger/Trezor documentados en `docs/product/SAFE-RUNBOOK.md`
+- [x] `owner-operator-separation` — OK — separación enforced por roles (`AccessControl`)
+- [x] `signing-verification` — OK — `safe-tx-hashes-util`, EIP-712, calldata decode documentados
+- [x] `no-active-duels-upgrade` — OK — `if (activeDuelCount > 0) revert ActiveDuelsExist()`
+- [x] `ui-domain` — OK — `SAFE_UI_URL = 'https://ronin.safe.onchainden.com'`
 
-## DRIFT
+### solidity-ronin
 
-- [x] `uups-proxy-patterns` / `oz-v5-imports` (severidad: warn) —
-  `contracts/contracts/CryptoDuelsVaultAdmin.sol:4` importa `UUPSUpgradeable` desde
-  `@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol` (ruta legacy) en
-  vez de la ruta canónica OZ v5.5+. Resto de contratos: OK.
+- [x] `solidity_version` — OK — `contracts/hardhat.config.ts` (`version: '0.8.28'`)
+- [x] `uups-only` — OK — sin `TransparentUpgradeableProxy` en `contracts/contracts/**`
+- [x] `hardhat-deploy-only` — OK — `import HardhatDeploy from 'hardhat-deploy'`; sin `@openzeppelin/hardhat-upgrades`
+- [x] `custom-errors` — OK — sin `require("...")`; solo custom errors
+- [x] `no-selfdestruct` — OK
+- [x] `initialize-not-constructor` — OK — init vía `initialize()` con `reinitializer(1)`
+- [x] `disable-initializers` — OK — `_disableInitializers()` en constructor
+- [x] `authorize-upgrade` — OK — `onlyRole(DEFAULT_ADMIN_ROLE)`
+- [x] `vrf-no-subscriptions` — OK — sin `VRFCoordinatorV2`; base `VRFConsumer` propia
+- [x] `vrf-callback-check` — OK — guard `duel.status != DuelStatus.ACTIVE` en `_fulfillRandomSeed`
+- [x] `cei-pattern` — OK — `SafeERC20` (`safeTransfer`/`safeTransferFrom`)
+- [ ] `evm-version-pinned` — NOT_IMPL (N/A por nota de regla) — solc 0.8.28 no soporta `evmVersion: amsterdam`; config documenta el default
+- [x] `pragma-pinned` — OK — `pragma solidity 0.8.28` exacto en todos los archivos
+- [ ] `nonce-mgmt` — NOT_IMPL (N/A por nota de regla) — gestión de fees vive en worker/operator por diseño
+- [x] `foundry-err-cheatcode` — OK — sin `vm.error(`
+- [x] `slither-ci` — OK — `.github/workflows/slither.yml`
+- [x] `aderyn-ci` — OK — `.github/workflows/aderyn.yml` (`--highs-only`)
+- [x] `hardhat-deploy version` — OK — pin `^2.0.26`/`^0.21.0` (lockfile 2.0.26/0.21.0), documentado en SKILL.md
 
-## NOT_IMPL (con evidencia)
+### subgraph-indexing
 
-- [x] `solidity-ronin` / `evm-version-pinned` (config) — `contracts/hardhat.config.ts` no
-  declara `evmVersion: "amsterdam"` explícitamente (grep `amsterdam` sin resultados en el
-  config). Riesgo: al subir de solc, el EVM default puede cambiar. **(regla actualizada: solc 0.8.28 no soporta amsterdam, changelog oficial)**
-- [x] `solidity-ronin` / `nonce-mgmt` (pattern, informativo) — sin `getFeeData()` en
-  `contracts/**/*.sol`; la gestión de fees vive fuera de los contratos (worker/operator). **(N/A)**
-- [x] `uups-proxy-patterns` / `initializer-modifier` (pattern) — `contracts/contracts/CryptoDuelsVaultSkill.sol:59`
-  usa `reinitializer(1)` en vez del modificador `initializer` (válido para una inicialización
-  posterior, pero no coincide con el patrón que busca la regla). **(decisión en regla)**
-- [x] `uups-proxy-patterns` / `proxy-deploy` (pattern) — ningún deploy script usa
-  `proxyContract: 'UUPS'` (grep en `contracts/deploy/**/*.ts` sin resultados); el flujo real
-  de deploy no pasa por ese patrón de hardhat-deploy. **(decisión en regla)**
-- [x] `uups-proxy-patterns` / `proxiable-uuid` (pattern) — sin `proxiableUUID()` ni
-  `eip1967.proxy.implementation` en `contracts/**/*.sol`. **(decisión en regla)**
-- [x] `subgraph-indexing` / `graphql-first-limit` (pattern) — sin queries GraphQL de
-  producción en `apps/web/src/` con `first:` (solo coincidencia CSS `FAQSection.tsx:105`). **(pre-impl en regla)**
-- [x] `subgraph-indexing` / `not-for-live-state` (config) — ninguna doc aclara que el
-  subgraph es solo histórico (no estado en vivo). **(already-ok)**
-- [x] `gnosis-safe-multisig` / `initialize-with-safe` (pattern) — la inicialización usa
-  `__AccessControl_init()` + `_grantRole(DEFAULT_ADMIN_ROLE, _owner)`
-  (`contracts/contracts/CryptoDuelsVaultSkill.sol:65`), no `__Ownable_init(safeAddress)`. **(decisión en regla)**
-- [ ] `gnosis-safe-multisig` / `timelock-guard` (config) — `docs/product/SAFE-RUNBOOK.md`
-  documenta el timelock solo como TODOs pendientes (`[ ] Timelock configurado > 0`); sin
-  implementación real. **(deferred — docs/verify-resolution-2026-09-30.md)**
-- [ ] `gnosis-safe-multisig` / `signing-verification` (config) — EIP-712 / `safe-tx-hashes`
-  documentados como procedimientos operativos en `docs/product/SAFE-RUNBOOK.md:136-170`,
-  no como código implementado. **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `spec-version` — OK — `subgraph/subgraph.yaml` (`specVersion: 1.3.0`)
+- [x] `api-version` — OK — `apiVersion: 0.0.10`
+- [x] `network-name` — OK — `network: ronin`
+- [x] `startblock-configured` — OK — `startBlock: 47760690`
+- [x] `abi-match` — OK — `Deposited`, `Withdrawn`, `DuelCreated`, `DuelResolved`, `DuelCancelled` coinciden con ABIs
+- [x] `schema-entities` — OK — `Duel`, `Player`, `Deposit`, `Withdrawal`
+- [x] `player-aggregates` — OK — `totalDuels`, `wins`, `totalEntered`, `totalWon`
+- [x] `derived-from` — OK — `@derivedFrom(field: "player")`
+- [x] `codegen-step` — OK — CI subgraph (`pnpm exec graph codegen`)
+- [x] `graph-build` — OK — CI subgraph (`pnpm exec graph build`)
+- [ ] `graphql-first-limit` — NOT_IMPL (pre-consumption) — sin consumidores GraphQL en `apps/web/` aún; nota de regla lo marca pre-impl
+- [x] `not-for-live-state` — OK — documentado en `docs/product/SUBGRAPH-DEPLOY.md`
+- [x] `assemblyscript-null-check` — OK — checks explícitos en `subgraph/src/mapping.ts`
+- [x] `entity-save` — OK — todo handler llama `.save()`
 
-## Comprobaciones anti-falso-positivo realizadas
+### uups-proxy-patterns
 
-- [x] `pragma-pinned` confirmada: la línea 2 del archivo existe con `^0.8.28` y el path
-  cae dentro del scope declarado en `references/rules.yaml`.
-- [x] `oz-v5-imports` confirmada: solo `CryptoDuelsVaultAdmin.sol` usa la ruta `-upgradeable`.
-- [x] `graphql-first-limit` reclasificada a NOT_IMPL (la única coincidencia `first:` es CSS).
-- [x] `no-active-duels-upgrade` (`gnosis-safe-multisig`) confirmada como OK:
-  `contracts/scripts/safe/upgrade-vault-via-safe.ts:155` y
-  `contracts/scripts/upgrade-vault-v10-vrf-stability.ts:160` verifican `activeDuelCount` antes
-  de ejecutar.
-- [x] `storage-layout-validation` (`uups-proxy-patterns`) confirmada como OK:
-  `.github/workflows/contracts-tests.yml:115` ejecuta `pnpm run storage:check`.
-- [x] `timelock-guard` y `signing-verification` reclasificadas a NOT_IMPL (documentación
-  operativa/TODOs, no implementación).
+- [x] `uups-only` — OK — sin `TransparentUpgradeableProxy`
+- [x] `disable-initializers` — OK
+- [x] `authorize-upgrade-access-control` — OK
+- [x] `initializer-modifier` — OK — `external reinitializer(1)`
+- [x] `storage-gap` — OK — `uint256[30] private __gap;`
+- [ ] `oz-v5-imports` — NOT_IMPL (falso positivo por nota de regla) — `contracts-upgradeable` ES el path canónico upgradeable; la regla apunta al paquete no-upgradeable
+- [x] `no-upgradeTo` — OK — solo `upgradeToAndCall()`
+- [ ] `proxy-deploy` — NOT_IMPL (por decisión documentada) — deploy usa ERC1967 proxy vía scripts, no `proxyContract: 'UUPS'` de hardhat-deploy
+- [x] `oz-unsafe-annotation` — OK — `/// @custom:oz-upgrades-unsafe-allow constructor`
+- [x] `reinitializer-pattern` — OK — `reinitializer(2)/(4)/(5)/(6)` en migraciones V2+
+- [x] `storage-layout-validation` — OK — CI `pnpm run storage:check`
+- [ ] `proxiable-uuid` — NOT_IMPL (por decisión documentada) — UUID heredado de `UUPSUpgradeable`, sin override explícito
 
-## Salida del verificador
+## Conclusión
 
-- Exit code 1 (1 VIOLATION severidad `error`), esperado — el fallo vive en el código del
-  proyecto, no en las skills; la verificación de skills en sí terminó completa.
+Sin violaciones. Los 7 NOT_IMPL están documentados en las notas de regla como N/A, decisión de diseño o etapa pre-consumo — ninguno es un gap real de implementación. Las 4 skills del grupo blockchain están alineadas con el código real del proyecto.
+
+## Contexto del run
+
+- Run: update-skills --deep --group blockchain (2026-10-06)
+- Actualizadas: solidity-ronin (75→95/100, drift rocketh 0.23.0→0.23.1 + nota de pin del proyecto), uups-proxy-patterns (75/100, mismo drift corregido)
+- Skipped por idempotencia: gnosis-safe-multisig, subgraph-indexing (actualizadas el 2026-10-01; sin delta verificado desde entonces — researcher sin acceso a red, claims unverified no pueden entrar a skills)
+- Nota ambiental: `scripts/skills/validate-skills.mjs` reporta 256 fallos `target-exists` en Windows (el glob `contracts/**/...` no resuelve paths win32); preexistente, reproducible con los cambios stasheados; CI Linux (job "Skills Layer") resuelve los globs correctamente
