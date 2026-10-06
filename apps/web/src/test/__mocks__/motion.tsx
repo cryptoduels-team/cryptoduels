@@ -162,3 +162,10 @@ export const useScroll = () => ({
 });
 
 export const useInView = () => true;
+
+/**
+ * Reduced motion stub — returns false in tests so animations run.
+ * Real code gates motion on this hook; in jsdom tests we assume
+ * the user wants motion unless explicitly configured otherwise.
+ */
+export const useReducedMotion = () => false;

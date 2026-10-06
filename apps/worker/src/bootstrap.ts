@@ -202,7 +202,7 @@ export async function main(): Promise<void> {
     sessions,
     matchmaking,
     duelState,
-    redisEnabled,
+    redis,
   });
   await healthServer.listen(config.port);
 
@@ -219,6 +219,7 @@ export async function main(): Promise<void> {
     chessManager,
     pong.manager,
     pong.endedGames,
+    redis ?? undefined,
   );
   const eventListener = new EventListener(
     clients.publicClient,

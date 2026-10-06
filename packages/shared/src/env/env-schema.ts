@@ -151,6 +151,12 @@ const webEnvSchema = z.object({
   // API
   NEXT_PUBLIC_API_URL: z.string().default(''),
 
+  // Landing activity feed — server-only proxy target for /api/activity.
+  // NOT NEXT_PUBLIC: never bundled to the browser; loadWebEnv()'s process.exit
+  // guard keeps server env out of client components. Absent = feed disabled
+  // (route fails closed with 503).
+  WORKER_HTTP_URL: z.url().optional(),
+
   // Integration
   NEXT_PUBLIC_INTEGRATION_MODE: z.stringbool().default(false),
   NEXT_PUBLIC_E2E: z.stringbool().default(false),
