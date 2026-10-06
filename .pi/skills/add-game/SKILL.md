@@ -42,8 +42,8 @@ metadata:
 >
 > VRF-instant games (CoinFlip, Dice, HigherLower): the VRF seed assigns both player values and determines the winner — the player never chooses. The `interpretResult` function takes `(seed, players)` only.
 
-> Verificado: 2026-09-29 (updates: Next.js 16.3.6, Hardhat 3.18, Solidity 0.8.37, OZ v5.7.0). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
-> **Q3 2026 stack**: Next.js 16.3.7 + React 19.3.0 + Wagmi v2 + viem 2.56.7 + Tailwind 4.2.4 (pinned) + `motion` (Framer Motion rebrand, imports from `motion/react` in React code) + ws 8.21.3 + jose 6 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.28 (all contracts; hardhat.config.ts pins single compiler) + Hardhat 3.18 (latest) + OpenZeppelin v5.7.0 + rocketh 0.19 + xstate 5.33 + ioredis 6. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
+> Verificado: 2026-10-06 (updates: Next.js 16.3.8; viem latest 2.57.x con breaking en §9E — repo aun en 2.56.7; motion latest 14.0.0 en npm — repo aun en 13.4.x). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> **Q3 2026 stack**: Next.js 16.3.8 + React 19.3.0 + Wagmi v2 + viem 2.56.7 (repo; latest 2.57.x, ver §9E) + Tailwind 4.2.4 (pinned) + `motion` (Framer Motion rebrand, imports from `motion/react` in React code) + ws 8.21.3 + jose 6 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.28 (all contracts; hardhat.config.ts pins single compiler) + Hardhat 3.18 (latest) + OpenZeppelin v5.7.0 + rocketh 0.19 + xstate 5.33 + ioredis 6. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
 
 # Add Game — End-to-End Guide
 
@@ -156,6 +156,8 @@ Source: [Motion changelog](https://github.com/motiondivision/motion/blob/main/CH
 | AnimatePresence `propagate` safe remove | Limpieza de nodes en VRF suspense transitions sin motion children | [13.0.0](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1300) |
 
 Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `delayChildren: stagger()`. [Fuente](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12220).
+
+> **Latest (npm 14.0.0)**: The latest version on npm is 14.0.0 (verified on registry, 2026-10-06). Major version bump from 13.x — review the [Motion changelog](https://motion.dev/changelog) and its migration guide with primary sources before upgrading; no v14 change details are documented here. The repo lockfile stays on `motion@^13.4.0` until that review happens.
 
 ---
 
@@ -308,6 +310,32 @@ Source: [Solidity 0.8.37 release](https://github.com/ethereum/solidity/releases/
 | 0.8.36: EOF backend eliminado | Sin impacto — CryptoDuels no usa EOF | Sin acción |
 
 **OZ v5.7.x (stable):** Breaking: `ERC1967Proxy` mandate initialization during construction — verificar deploy scripts de CryptoDuels. No breaking changes para UUPS — `ERC1967Proxy` mandate init NO afecta a CryptoDuels (usamos hardhat-deploy que maneja init). CryptoDuels puede usar v5.7.x sin problemas tras verificar deploy scripts. Nuevas utilidades: `Create3` (deterministic deploys), `RateLimiter` (token bucket). Deprecation: `at()` → `pos()` en Checkpoints/EnumerableSet (no afecta CryptoDuels actualmente). Minimum pragma 0.8.24 ya cumple CryptoDuels (0.8.28/0.8.37+).
+
+## 9E. viem 2.57.x — Breaking Changes (latest 2.57.3)
+
+Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402.57.0), [migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx).
+
+### Breaking: modular entrypoints removed
+
+Sub-path imports `viem/abi`, `viem/contract`, `viem/public`, `viem/wallet` REMOVED. Import from `viem` directly.
+
+**CryptoDuels impact**: Any game plugin (`config.ts`, `resolver.ts`) importing from viem sub-paths will break. Use `import { ... } from 'viem'` instead. Cross-ref: `frontend-web3` skill.
+
+### Type change: `logIndex`/`transactionIndex` bigint → number
+
+In `Log` and `TransactionReceipt` types, `logIndex` and `transactionIndex` changed from `bigint` to `number`.
+
+**CryptoDuels impact**: Parity tests and result verification hooks that read these from events/transactions must handle `number` instead of `bigint`.
+
+### New: `createClientResolver` (#5138)
+
+Lazy cache of typed clients for RPC resolution. Low impact for game-adding.
+
+### Fix: `waitForTransactionReceipt` concurrent timeouts (#5142)
+
+Fixed race condition with concurrent timeout calls. Relevant if parity tests or result verification use concurrent `waitForTransactionReceipt` calls.
+
+**CryptoDuels action**: Update any viem sub-path imports in game code. Fix `logIndex`/`transactionIndex` references in parity tests and result verification.
 
 ---
 
