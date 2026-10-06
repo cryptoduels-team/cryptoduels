@@ -224,6 +224,12 @@ function buildConfig() {
      * fulfillPending(); they resolve duels through on-chain async VRF.
      */
     vrfAutoFulfillQa: raw.VRF_AUTO_FULFILL_QA === 'true',
+    /**
+     * Feature flag: use XState v5 machine for VRF request lifecycle.
+     * Increment 1 -- machine is standalone; production flows (creator,
+     * reaper, pendingVrf) are NOT wired yet (default false).
+     */
+    vrfUseXstate: raw.VRF_USE_XSTATE === 'true',
 
     // --- VRF timeout monitor ---
     /**

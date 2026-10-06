@@ -43,7 +43,10 @@ overrides:
   # patched release. Transitive via contracts > hardhat > adm-zip, and the previous
   # pin (>=0.6.0) resolved to the vulnerable 0.6.0.
   "adm-zip": ">=0.6.1"
-  "sharp": "0.35.4"
+  # CVE-2026-96889 (HIGH): librsvg DoS via malicious SVG inside sharp < 0.35.5
+  # (GHSA-wq5f-xc86-pv6w). Exact pin kept (sharp is a native binary; an exact
+  # pin is the lockable, reproducible choice); bumped 0.35.4 -> 0.35.5.
+  "sharp": "0.35.5"
   "elliptic": ">=6.6.1"
   # Floor must not sit below a manifest range: an override replaces the declared
   # specifier, so a lower floor makes an apps/web `undici@^7.29.1` bump silently inert.
@@ -94,6 +97,17 @@ overrides:
   # write via untrusted browserslist-stats.json. Patched in 4.28.8 (2026-08-08);
   # transitive via @serwist/* in apps/web. Build-time surface only.
   "browserslist@<4.28.8": ">=4.28.8"
+  # GHSA-p6vx-979v-rg4c (CRITICAL): seroval fromJSON() Promise thenable
+  # assimilation invokes plugin-produced callables (bypass of GHSA-mv8w-475r-vwqw),
+  # affected >=0.12.0 <=1.6.0; GHSA-jp82-f5mq-hwhp (HIGH): memory exhaustion via
+  # unchecked TypedArray length, affected <=1.6.2. Patched union floor: 1.6.3.
+  # Dev-only surface today (solid-js chain under @tanstack/query-devtools).
+  # Range-scoped so unaffected consumers keep their own resolution.
+  "seroval@<1.6.3": ">=1.6.3"
+  # GHSA-68fv-2mgg-jv7q (HIGH): source-map-js event-loop DoS via indexed
+  # source-map section offsets, affected >=1.0.0 <1.2.2. Transitive via
+  # postcss under next (build tooling). Same-major patch.
+  "source-map-js@<1.2.2": ">=1.2.2"
   # Dev-only audit overrides (2026-09-30, added by `pnpm audit --fix=override`).
   # Every entry lives under devDependencies > @graphprotocol/graph-cli (subgraph
   # tooling) and every selector is range-scoped to the vulnerable versions, so
@@ -139,6 +153,13 @@ audit:
     - GHSA-hrh2-vp3x-79xf # decompress (critical): symlink-chain path traversal — review 2026-09-30, by 2026-12-29
     - GHSA-h39j-r5qq-r9mm # decompress (moderate): zip-slip arbitrary file write — review 2026-09-30, by 2026-12-29
     - GHSA-jwp9-9v96-94mx # decompress (moderate): arbitrary hardlink creation — review 2026-09-30, by 2026-12-29
+    # GHSA-vfj7-8cjw-p6xm (high): braces stack-exhaustion DoS via deeply nested
+    # glob patterns. Affected <=3.0.3 and 3.0.3 IS the latest release —
+    # patched_versions = none upstream, nothing to override into existence.
+    # Dev-only chains today: eslint-config-next>fast-glob>micromatch>braces and
+    # graph-cli>it-glob>fast-glob>micromatch>braces (build/lint tooling, never a
+    # prod code path). ignorePrune drops this automatically once a fix ships.
+    - GHSA-vfj7-8cjw-p6xm # braces (high): stack-exhaustion DoS — review 2026-10-06, by 2027-01-04
 
 # pnpm 11 default: reject package versions published within 24h (supply chain
 # cooldown against compromised packages). Made explicit so the policy is
