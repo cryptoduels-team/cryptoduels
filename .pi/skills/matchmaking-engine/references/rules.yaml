@@ -41,8 +41,8 @@ rules:
   - id: matchmaking-engine/max-queue-size
     type: pattern
     target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "ZCARD"
-    description: Queue join MUST check ZCARD before ZADD to enforce max queue size and prevent runaway growth
+    expect: "zcard|ZCARD"
+    description: Queue join MUST check zcard before ZADD to enforce max queue size and prevent runaway growth (redis-queue.ts addPlayer)
     severity: warn
 
   - id: matchmaking-engine/queue-timeout
@@ -54,9 +54,9 @@ rules:
 
   - id: matchmaking-engine/on-chain-induel-check
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "inDuel"
-    description: Before createDuel, MUST re-verify inDuel on-chain for BOTH players as defense-in-depth
+    description: Before createDuel, MUST re-verify inDuel on-chain for BOTH players as defense-in-depth — implemented in build-saga-deps.ts (vault.inDuel via readContract with 3s abort timeout) and consumed by create-duel-saga.ts
     severity: error
 
   - id: matchmaking-engine/tick-interval
