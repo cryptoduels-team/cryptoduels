@@ -1,13 +1,13 @@
-# Vitest V5 Config Reference (pin: `vitest@^5.0.1`)
+# Vitest V5 Config Reference (pin: `vitest@^5.0.1` → resuelto 5.0.1 en lockfile)
 
 > Detalle completo: skill `vitest`. Aqui solo lo que afecta a la configuracion del runner para los patrones descritos en `SKILL.md`.
-> Versión estable actual: **5.0.3** (2026-09-30). CryptoDuels instala **5.0.1** (`^5.0.1` en package.json, resuelto en pnpm-lock.yaml).
+> Versión instalada: **5.0.1** (`^5.0.1` en package.json, resuelto a 5.0.1 en pnpm-lock.yaml). Última estable upstream: **5.0.3** (2026-09-30, [releases](https://github.com/vitest-dev/vitest/releases)) — los patches 5.0.2/5.0.3 NO están activos en este repo hasta bump del pin.
 
 ## V5 Breaking Changes (stable)
 
 | Removed / Changed | Replacement |
 |--------------------|-------------|
-| `vitest@^4.x` | `vitest@^5.x` — migration guide below (CryptoDuels pin `^5.0.1`) |
+| `vitest@^4.x` | `vitest@^5.x` — migration guide below |
 | `vi.restoreAllMocks()` no restaura `vi.fn()` | Solo restaura `vi.spyOn()` — usar `clearMocks: true` (default v5) |
 | `vi.fn().mock.invocationCallOrder` starts at 0 | Starts at **1** (aligned with Jest) — breaking fix from v4 |
 | `clearMocks: false` (default) | `clearMocks: true` (default v5) — reduce boilerplate |
@@ -80,18 +80,21 @@ export default defineWorkspace([
 | `@vitest/runner` inlined | Runner integrado — menos deps, mejor performance |
 | Benchmark rewrite | `bench()` API completamente reescrita — compatible con v5, no v4 |
 
-### Patch 5.0.2 (2026-09-25)
+### Patches upstream 5.0.2 (2026-09-25) y 5.0.3 (2026-09-30) — NO activos en este repo
 
-Cambios menores sin impacto en CryptoDuels:
+> El lockfile resuelve `vitest@5.0.1`: estos fixes NO están activos en CryptoDuels hoy.
+> Se listan porque aplican en cuanto se haga bump del pin a `^5.0.2`/`^5.0.3`.
+> Fuentes: [v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2) · [v5.0.3](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3)
+> Los fixes y sus issues están verificados en los enlaces de cada fila; la columna de relevancia para CryptoDuels es análisis propio de esta skill (inferencia del contexto del repo), no una afirmación de las fuentes.
 
-| Fix | Issue | Impacto |
-|-----|-------|--------|
-| `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Falsos positivos en leaks detection que involucran stdio |
-| `expect.toMatchObject` con asymmetric matchers | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | Matchers como `expect.any()` no funcionaban en nested objects |
-| Spy stack overflow con `Set.prototype.add` | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | Stack overflow al spyear metodos de Set que invocan el spy recursivamente |
-| Reporter `hanging-process` en ESM | [#11316](https://github.com/vitest-dev/vitest/issues/11316) | El reporter se colgaba al finalizar tests ESM |
-| Reporter `concurrent` createReport race | [#11278](https://github.com/vitest-dev/vitest/issues/11278) | Race condition al crear reportes concurrentes |
-| jsdom `Request` con Blob body (jsdom 28+) | [#11295](https://github.com/vitest-dev/vitest/issues/11295) | Peticiones con Blob body fallaban en jsdom 28+ |
+| Patch | Fix (upstream) | Issue | Relevancia para CryptoDuels al hacer bump |
+|-------|----------------|-------|--------------------------------------------|
+| 5.0.2 | `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Worker tests con pool:forks usan stdio — elimina falsos positivos de async leaks |
+| 5.0.2 | `expect.toMatchObject` con asymmetric matchers | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | `expect.any()` / `expect.objectContaining()` anidados dejan de romperse |
+| 5.0.2 | Spy stack overflow con `Set.prototype.add` | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | `vi.spyOn` sobre métodos de Set deja de crashear |
+| 5.0.2 | jsdom `Request` con Blob body (fix válido con jsdom 28–29) | [#11295](https://github.com/vitest-dev/vitest/issues/11295) | Con el jsdom 30.1.0 que resuelve este repo, la cobertura completa del fix llega en 5.0.3, no en 5.0.2 |
+| 5.0.3 | jsdom: soporte Blob body para jsdom 30.x | [#11379](https://github.com/vitest-dev/vitest/issues/11379) | Es la combinación vitest 5.0.3 + jsdom 30.1.0 que tendría este repo tras el bump de vitest |
+| 5.0.3 | Isolate `result.status` entre runs de `--repeats` | [#11218](https://github.com/vitest-dev/vitest/issues/11218) | Debug de tests flaky con `--repeats` sin contaminación de estado |
 
 ## Multi-Project Setup
 
