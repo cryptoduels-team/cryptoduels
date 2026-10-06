@@ -25,6 +25,12 @@ Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en có
 
 Totales: 129 reglas evaluadas — 0 violaciones bloqueantes nuevas introducidas por este PR; las violaciones listadas son pre-existentes en el código (no en skills) y se documentan como deuda de verificación.
 
+### Metodología y reproducibilidad
+
+- Este resumen NO es salida directa de una sola ejecución del verificador: los conteos provienen de la verificación manual regla-a-regla realizada por 3 sub-agentes read-only (uno por porción de skills), que verificaron cada regla contra el código real con grep/lectura y descartaron falsos positivos (ver "Falsos positivos descartados").
+- Para reproducir: ejecutar `verify-skills --no-agents --group testing` (skill: `.pi/skills/verify-skills/SKILL.md`) y comparar por skill.
+- Las filas de Coverage son aritmética por skill (OK / (OK+Viol+NImpl+Drift)); la fila de totales es la suma de las filas por skill.
+
 ## VIOLATION (evidencia exacta)
 
 > Nota de alcance: todos los items de esta sección son deuda de CÓDIGO de producción/tests, fuera del alcance skills-layer. No son defectos del contenido de las skills ni de este PR: se documentan aquí como seguimiento verificado (con evidencia archivo:línea) y su remediación pertenece a issues de código, no a este PR.
