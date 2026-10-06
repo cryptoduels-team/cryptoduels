@@ -25,6 +25,8 @@ Totales: 129 reglas evaluadas — 0 violaciones bloqueantes nuevas introducidas 
 
 ## VIOLATION (evidencia exacta)
 
+> Nota de alcance (R3-002 del native review de este PR): todos los items de esta sección son deuda de CÓDIGO de producción/tests, fuera del alcance skills-layer. No son defectos del contenido de las skills ni de este PR: se documentan aquí como seguimiento verificado (con evidencia archivo:línea) y su remediación pertenece a issues de código, no a este PR.
+
 ### react-component-testing
 
 - [ ] `anti-pattern-single-queryclient` (severity: error) — `apps/web/src/ws/WebSocketProvider.test.tsx:62` y `apps/web/src/ws/WebSocketProvider.handle-message.test.tsx:72` crean `new QueryClient` a nivel de módulo compartido entre tests en lugar de por-test. Deuda de tests, no relacionada con este PR de skills.
