@@ -1,6 +1,6 @@
 # Verify-skills — Grupo blockchain (2026-10-06)
 
-Run: update-skills --deep --group blockchain · PR #1392 · base 57fbbb5e · commits b5e806d8, 68a83c58.
+Run: update-skills --deep --group blockchain · PR #1392 · detalle de commits en «Contexto del run».
 
 ## Resumen
 
@@ -8,13 +8,13 @@ Run: update-skills --deep --group blockchain · PR #1392 · base 57fbbb5e · com
 |-------|----|------|-------|-------|-----|----------|--------|
 | gnosis-safe-multisig | 11 | 0 | 1 | 0 | 0 | 91.7% (11/12) | Parcial (NImpl por diseño) |
 | solidity-ronin | 14 | 0 | 2 | 0 | 0 | 77.8% (14/18) | Parcial (NImpl por diseño) |
-| subgraph-indexing | 12 | 0 | 1 | 0 | 0 | 85.7% (12/14) | Parcial (pre-consumption) |
+| subgraph-indexing | 12 | 0 | 1 | 0 | 0 | 85.7% (12/14) | Parcial (NImpl pre-consumption) |
 | uups-proxy-patterns | 9 | 0 | 3 | 0 | 0 | 75.0% (9/12) | Parcial (NImpl por diseño) |
 | **TOTAL** | **46** | **0** | **7** | **0** | **0** | **82.1% (46/56)** | **Parcial** |
 
-Coverage = reglas OK / total de reglas de la skill (denominador uniforme: los NOT_IMPL cuentan en el denominador porque también fueron verificados, con disposición documentada).
+Coverage = reglas OK / total de reglas de la skill (denominador uniforme: los NOT_IMPL cuentan en el denominador porque también fueron verificados, con disposición documentada). Porcentajes redondeados a 1 decimal.
 
-Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con disposición documentada (N/A, decisión de diseño o etapa pre-consumo); `- [ ]` queda reservado para pendientes reales de implementación.
+Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con disposición documentada (N/A, decisión de diseño o etapa pre-consumo); `- [ ]` queda reservado para pendientes reales de implementación. Estado `Parcial` = la skill tiene NOT_IMPL, todos con disposición documentada; no implica gap de implementación.
 
 ## Verificación por skill
 
@@ -92,7 +92,7 @@ Sin violaciones. Los 7 NOT_IMPL están documentados en las notas de regla como N
 
 ## Contexto del run
 
-- Run: update-skills --deep --group blockchain (2026-10-06)
-- Actualizadas: solidity-ronin (75→95/100, drift rocketh 0.23.0→0.23.1 + nota de pin del proyecto), uups-proxy-patterns (75/100, mismo drift corregido)
+- Run: update-skills --deep --group blockchain (2026-10-06) · PR #1392 · base 57fbbb5e · commits b5e806d8 (refresh), 68a83c58 (hallazgos ronda 1), 78af96db (hallazgos ronda 2)
+- Actualizadas: solidity-ronin (75→95/100: único FAIL era version match rocketh 0.23.0→0.23.1, corregido + nota de pin del proyecto), uups-proxy-patterns (75→95/100: mismo único FAIL, misma corrección)
 - Skipped por idempotencia: gnosis-safe-multisig, subgraph-indexing (actualizadas el 2026-10-01; sin delta verificado desde entonces — researcher sin acceso a red, claims unverified no pueden entrar a skills)
 - Nota ambiental: `scripts/skills/validate-skills.mjs` reporta 256 fallos `target-exists` en Windows (el glob `contracts/**/...` no resuelve paths win32); preexistente, reproducible con los cambios stasheados; CI Linux (job "Skills Layer") resuelve los globs correctamente
