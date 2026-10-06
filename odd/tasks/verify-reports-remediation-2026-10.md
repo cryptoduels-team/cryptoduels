@@ -144,6 +144,16 @@ maintainer decision and stays at `glm5.3-flash`/`low` as chosen.)
       post-game only, persistent child_process + bounded queue; coverage = L1 statistical triage
       flags + rival reports + high-tier + ~2% random sample (never per-duel, never live).
       Rationale and numbers: Engram `chess-anti-cheat-l2-policy`.
+  - [x] **Wave6d inc.1 DONE** (commit 4eee1a51): `apps/worker/src/chess/engine-metrics.ts` — pure
+        `computeMoveMetrics` (acpl, population stdCpl, cv = stdCpl/acpl with `null` when acpl is 0)
+        and `evaluateEngineDetection` returning `engineSuspected`; `EngineDetectionConfig` carries
+        `stdCplThreshold`, `cvThreshold`, `minMovesForAnalysis`. Additive only (no binary, no queue,
+        no wiring). 12 tests incl. exact population-vs-sample deviation, strict `<` boundary and a
+        fast-check property run. Review `review-25538ac2186b627d` (medium, 1 lens) APPROVED, burned.
+        Residual SUGGESTION: `R3-cv-boundary` (engine-metrics.ts:175-183).
+  - [ ] Wave6d inc.2 pending: Stockfish UCI analyzer producing the per-move `lossesCp` series,
+        bounded post-game queue, threshold config/env and wiring `engineSuspected` into
+        `anti-cheat-multigame.ts` (still NEVER auto-ban).
 
 (Note: `tests/load/` k6 scripts and `shared/lib/analytics.ts` already existed from
 prior work; the 2026-10-06 report rows for those were stale.)
@@ -218,3 +228,37 @@ Residual advisory from that review (new; separate later work, never a reason to 
 - SUGGESTIONs: `R1-unvalidated-game-type-in-feed-entry`, `R3-gametype-cast`, `R2-002`, `R2-003`,
   `R2-004`, `R3-ff-lost-entry`, `R3-malformed-empty-200`, `R4-activityz-positive-path`,
   `R4-dispatch-no-retry`, `R4-vrf-timeout-nan`.
+
+## Pre-push verification and its blocking finding (2026-10-06)
+
+Ran the FULL suites before pushing instead of the focused subsets used during development:
+web 249 files / 2104 tests green; both `tsc --noEmit` green; biome 0 errors — but the worker suite
+was **19 files / 129 tests failing**.
+
+Root cause (a real branch regression): `packages/shared/src/validation/normalize-address.ts` was
+tightened in this branch (exactly 40 hex nibbles + EIP-55 checksum, throwing otherwise) while its
+matchmaking call sites in `queue.ts` were untouched, so fixtures using short placeholders
+(`0xaaa` ×111, `0xbbb` ×53, …) started throwing.
+
+Fix — commit `229eb26f` (TEST-ONLY, no production file touched; review `review-efa9bf65a7d6cae6`,
+medium, 1 lens, APPROVED, burned):
+
+- new `apps/worker/src/matchmaking/test-addresses.ts` pads each placeholder tag to a valid 40-nibble
+  address, preserving per-tag identity and distinctness;
+- 19 test files use valid addresses (no assertion was changed);
+- the **test factory** `BOT` was 42 nibbles → fixed to 40, and the first pass's 17 per-file
+  `vi.mock` overrides of that factory were removed, restoring a single source of truth. Writing test
+  mocks to hide an invalid fixture is the failure mode this repo's "no silent failures" stance exists
+  to prevent, and the correct fix was one line in the factory.
+- evidence: full worker suite is now green — **267 files / 2634 tests pass, 4 skipped, 0 failures**
+  (was 19 files / 129 failing).
+
+Correction to a long-held assumption: `ws/server-disconnect.test.ts` case D.11 was documented as a
+Windows-only artifact. It was NOT — it shared this exact root cause and now passes. The "run focused
+subsets only" habit hid 129 broken tests for the whole wave; from now on the full worker suite is the
+pre-push gate.
+
+Residual advisory from the fixture review: `R3-address-checksum-assumption`
+(`redis-queue.test.ts:458`) and `R3-pad40-guard-order` (`test-addresses.ts:19-23`).
+
+Branch state at this checkpoint: 29 commits over the PR base, ~120 files, nothing pushed.
