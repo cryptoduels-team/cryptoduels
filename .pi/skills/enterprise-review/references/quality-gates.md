@@ -91,6 +91,22 @@ Mutation score 0% indica tests que sólo verifican happy path — invariantes fo
 npx type-coverage --strict --at-least 99 --detail
 ```
 
+### Code Duplication (DRY — jscpd, candidate-caused)
+
+Gate mecánico en R1 (Paso 1.1d): `pnpm test:dry:gate` — sólo señala clonación
+**nueva del PR** (`--baseline-from-ref origin/main --fail-on-new-clones`); la
+deuda pre-existente no bloquea. Thresholds e ignores: `.jscpd.json`.
+
+| Condición | Acción |
+|-----------|--------|
+| 0 clones nuevos | OK |
+| Clon nuevo (default) | MEDIUM finding — extraer módulo compartido |
+| Clon nuevo en paths críticos o >50 líneas | HIGH finding — fix obligatorio |
+| jscpd ausente / sin `origin/main` | SKIP registrado en dashboard (nunca silencioso) |
+
+Escaneo semántico (`pnpm check:semantic`, worker + shared) es advisory en R2
+(Paso 2.1c) — nunca bloquea.
+
 ### Bundle Size (sólo `apps/web/`)
 
 | Métrica | Threshold | Acción |
