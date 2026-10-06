@@ -26,7 +26,7 @@
 | 20 | Vercel preview WS allow-list scoped to staging worker only | Worker |
 | 21 | `next-resume` header blocked at reverse proxy/WAF (CVE-2026-27979) | Edge |
 | 22 | `ws` dependency pinned to `>=8.21.3` (memory exhaustion DoS fix + permessage-deflate) | Worker |
-| 23 | Next.js pinned to `>=16.3.8` (2 RCEs patched from earlier releases + AVIF re-enabled + 6 GHSAs from 16.3.8) | Frontend |
+| 23 | Next.js pinned to `>=16.3.8` (GHSA-vcvr-r3jv-pc5j RCE in `next/og` + AVIF re-enabled after 16.3.3 disable + 6 GHSAs from 16.3.8) | Frontend |
 | 24 | `i18n.locales` multi-value if single locale → proxy bypass risk (CVE-2026-64642) | Frontend |
 | 25 | Next.js `>=16.3.0` for CVE-2025-13465 + `validateRSCRequestHeaders` default on | Frontend |
 
@@ -37,7 +37,7 @@ See `references/security-examples.md` → `anti-patterns.md` for the full table
 
 - `origin: '*'` — allows any domain; WS hijacking
 - **Using ws < 8.21.3** — memory exhaustion DoS via tiny fragments + permessage-deflate attack
-- **Using next.js < 16.3.8** — missing RCEs patched from earlier releases + AVIF disabled in 16.3.3. Also missing 4 advisories from 16.2.11 (Server Actions DoS, proxy bypass, SSRF, SSRF on custom servers) + 6 GHSAs from 16.3.8 security release (SSRF Image Optimization HIGH)
+- **Using next.js < 16.3.8** — missing GHSA-vcvr-r3jv-pc5j RCE in `next/og` ImageResponse + 4 HIGH from 16.2.11 (Server Actions DoS, proxy bypass, SSRF rewrites, SSRF custom server) + 6 GHSAs from 16.3.8 (SSRF Image Optimization HIGH). Also missing AVIF fix (16.3.3 disabled AVIF due to sharp/libvips RCE; 16.3.4 re-enabled).
 - **Using next.js < 16.3.0** — missing CVE-2025-13465 (lodash), `validateRSCRequestHeaders` not enabled by default
 - `unsafe-inline` in CSP `script-src` — nullifies XSS protection
 - `middleware.ts` in Next.js 16 — deprecated, use `proxy.ts`
@@ -76,12 +76,12 @@ The following topics live in `references/operational-defense.md` — load it
 | `chess-anti-cheat` | Why `/chess/*` MUST stay non-cross-origin-isolated (no COEP) |
 | `data-validation-patterns` | Full Zod patterns, transform chains, error formatting |
 | `defi-security` | Smart contract security, reentrancy, VRF edge cases |
-| `# error-tracking-ttp-policy` | Trusted Types policy para replay de error tracking (solo si se adopta) |
+| `error-tracking-ttp-policy` | Trusted Types policy para replay de error tracking (solo si se adopta) |
 | `nextjs-rate-limiting-protection` | Next.js-specific rate limiting at the edge/proxy layer |
 | `siwe-authentication` | SIWE nonce lifecycle, replay prevention |
 | `vulnerability-scanner` | Automated scanning, OWASP checklist |
 | `ws-protocol` | Full WS server setup, heartbeat, SIWE flow |
-| `zod-4` | Zod 4 breaking changes, new validation patterns |
+| `zod-4` | Zod 4 breaking changes (>=4.6.5), new validation patterns |
 
 Full code examples: `references/security-examples.md`
 

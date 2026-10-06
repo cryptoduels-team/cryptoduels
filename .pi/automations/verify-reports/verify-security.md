@@ -1,6 +1,6 @@
 # Verify-skills — Grupo security (2026-10-06)
 
-Ejecución: verify-skills --no-agents --group security, dividido en 3 sub-agentes read-only (gentle-ai-verify). Fecha del run: 2026-10-06. Este reporte sobrescribe el anterior (sobrescritura completa, no acumulativa). Los sub-agentes son read-only; la generación de este reporte escrito es la única operación de escritura.
+Ejecución: verify-skills --no-agents --group security, dividido en 3 sub-agentes read-only (gentle-ai-verify). Fecha del run: 2026-10-06. Este reporte se sobrescribe completamente en cada run (no hay retención histórica — cada ejecución produce un reporte nuevo que reemplaza al anterior). Los sub-agentes son read-only; la generación de este reporte escrito es la única operación de escritura.
 
 ## Resumen por skill
 
