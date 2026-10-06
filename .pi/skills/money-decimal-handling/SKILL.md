@@ -19,7 +19,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-29 (viem 2.57.0 — formatUnits/parseUnits/BaseError.walk intactas; minor sin breaking changes relevantes; `createClientResolver` nuevo helper para client caching cross-chain, `viem/tempo` Relay plugins fuera de scope CryptoDuels; fix `waitForTransactionReceipt` concurrencia [#5142](https://github.com/wevm/viem/pull/5142), `getStorageValues` batch storage read [#5124](https://github.com/wevm/viem/pull/5124) — no aplica a money-decimal; QuickNode `-32007` retry [#5083](https://github.com/wevm/viem/pull/5083); Isthmus operator fee [#4290](https://github.com/wevm/viem/pull/4290); Wagmi v2 pin `^2` (repo — tanto-widget requiere v2; v3 3.7.7 existe pero NO migrar); ECMAScript Decimal Stage 1 sin cambios; JSON.rawJSON() Stage 4 — Chrome/Firefox OK, Safari pending)
+> Verificado: 2026-10-06 (viem 2.57.3 — formatUnits/parseUnits/BaseError.walk intactas; minor sin breaking changes relevantes entre 2.56.7→2.57.3; `createClientResolver` nuevo helper para client caching cross-chain, `viem/tempo` Relay plugins fuera de scope CryptoDuels; fix `waitForTransactionReceipt` concurrencia [#5142](https://github.com/wevm/viem/pull/5142), `getStorageValues` batch storage read [#5124](https://github.com/wevm/viem/pull/5124) — no aplica a money-decimal; QuickNode `-32007` retry [#5083](https://github.com/wevm/viem/pull/5083); Isthmus operator fee [#4290](https://github.com/wevm/viem/pull/4290); Wagmi v2 pin `^2` (repo — tanto-widget requiere v2; v3 3.7.7 existe pero NO migrar); ECMAScript Decimal Stage 1 sin cambios; JSON.rawJSON() Stage 4 — Chrome/Firefox OK, Safari pending)
 
 # Money & Decimal Handling
 
@@ -411,12 +411,12 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 
 ## Future Watch
 
-| Tema | Estado 2026-09 | Accion |
+| Tema | Estado 2026-10 | Accion |
 |------|----------------|--------|
 | ECMAScript Decimal proposal (TC39) | **Stage 1** — base IEEE 754 Decimal128. NO esta en ES2026 | Vigilar pero NO migrar — BigInt sigue siendo la opcion correcta para CryptoDuels (representamos enteros, no decimales arbitrarios) |
 | `JSON.rawJSON()` (TC39) | **Stage 4** — parte de ES2026. Chrome/Firefox OK. Safari pendiente (2026-05) | NO usar aun en prod — Safari blocker. Revisar Q4 2026. Patron `.toString()` sigue siendo el correcto |
-| viem 3.0 | No anunciado a 2026-09. v2.57.0 estable | Sin accion |
-| Wagmi v3 | **v3.7.7 (2026-08) pero NO usar** — tanto-widget requiere v2. Pin `wagmi: ^2` (`apps/web/package.json`). Hooks Tempo (`useDepositStatus`, `useWaitForTempoBlock`) irrelevantes para CryptoDuels | No migrar — esperar tanto-widget compat con v3. Money patterns en viem, no afectados |
+| viem 3.0 | No anunciado a 2026-10. v2.57.3 estable | Sin accion |
+| Wagmi v3 | **v3.7.7 release (2026-08) pero NO usar** — tanto-widget requiere v2. Pin `wagmi: ^2` (`apps/web/package.json`). Hooks Tempo (`useDepositStatus`, `useWaitForTempoBlock`) irrelevantes para CryptoDuels | No migrar — esperar tanto-widget compat con v3. Money patterns en viem, no afectados |
 | USDC nativo en Ronin (no CCIP) | No anunciado | Si llega, reemplazar address — el patron BigInt/6-dec no cambia |
 
 **Nota**: Aunque Decimal128 llegue eventualmente a JS, **CryptoDuels seguira usando BigInt** porque las cantidades on-chain son enteros (uint256), no decimales arbitrarios. La conversion a Decimal128 solo tendria sentido para display avanzado (porcentajes con muchos decimales, scoring), no para fee/balance arithmetic.

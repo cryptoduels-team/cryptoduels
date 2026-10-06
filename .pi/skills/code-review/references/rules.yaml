@@ -110,3 +110,83 @@ rules:
     expect: "Extract.*Method|guard.*clause|early.*return|dead.*code|DRY|duplicate"
     description: "D2 simplification should use specific refactoring techniques from mapping — not generic 'clean up'"
     severity: info
+
+  # --- Biome 2.5.x linting (repo pin 2.5.14) ---
+
+  - id: code-review/d1-biome-unused-imports
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "import.*from.*\\{[^}]+\\}.*from"
+    description: "Biome 2.5.x noUnusedImports active — unused named imports are flagged at warn level"
+    severity: warn
+
+  - id: code-review/d1-biome-unused-vars
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "const\\s+\\w+\\s*=.*;\\n(?:(?!\\1)\\n)*\\n.*console\\.|return"
+    description: "Biome 2.5.x noUnusedVariables active — declared-but-unused local variables"
+    severity: warn
+
+  - id: code-review/d1-biome-any-type
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: ": any[^a-z]"
+    description: "Biome 2.5.x noExplicitAny active in business logic — prefer unknown + type guard"
+    severity: warn
+
+  # --- Pino / WideEvent (worker fund-moving ops) ---
+
+  - id: code-review/d1-wide-event-missing
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "console\\.(log|info|warn|error)\\("
+    description: "NEVER use console.log/info in worker — use Pino logger (WideEvent pattern) per logging-best-practices skill"
+    severity: error
+
+  - id: code-review/d1-fund-missing-wide-event
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "deposit|withdraw|fee|transfer.*USDC|fund"
+    description: "Fund-moving operations MUST emit a WideEvent builder — check for new WideEvent('fund:...') call nearby"
+    severity: warn
+
+  # --- jscpd 5.4 DRY + dead-code ---
+
+  - id: code-review/d2-jscpd-dead-code
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "if.*false|if.*\\(false\\)|if.*0|const.*unused|// dead"
+    description: "jscpd 5.4 dead-code scan (confidence≥75) — dead code paths should be removed, not commented out"
+    severity: warn
+
+  - id: code-review/d2-jscpd-semantic-clone
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "function.*create.{20,}|function.*validate.{20,}|function.*parse.{20,}"
+    description: "jscpd semantic clone detection — same logic with different names/signatures is a D2 violation"
+    severity: warn
+
+  # --- Zod 4.6 (strict format + compile) ---
+
+  - id: code-review/d1-zod-any-type
+    type: anti-pattern
+    target: "**/*.ts"
+    expect: "z\\.any\\(\\)"
+    description: "Zod 4.6: z.any() discouraged — use z.unknown() + explicit type guard for strict validation"
+    severity: warn
+
+  - id: code-review/d1-zod-ws-compile
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "ws.*message|websocket.*handler|handle.*message|parseMessage"
+    description: "Zod 4.6: WebSocket hot paths should use z.compile() / z.validate() for performance over z.parse()"
+    severity: warn
+
+  # --- 400-line source cap (clean-code convention) ---
+
+  - id: code-review/d2-file-line-cap
+    type: pattern
+    target: "apps/*/src/**/*.ts"
+    expect: "file.*400|line.*cap|400.line"
+    description: "400-line source cap per clean-code convention: production source files capped at 400 LoC (tests/scripts 800)"
+    severity: warn

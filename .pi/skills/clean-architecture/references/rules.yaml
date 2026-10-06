@@ -33,17 +33,18 @@ rules:
 
   - id: clean-architecture/domain-no-framework
     type: anti-pattern
-    target: "packages/shared/src/**/*.ts|apps/worker/src/duels/**/*.ts|apps/worker/src/events/**/*.ts|apps/worker/src/matchmaking/**/*.ts"
+    target: "packages/shared/src/**/*.ts|apps/worker/src/duels/**/*.ts|apps/worker/src/events/**/*.ts|apps/worker/src/matchmaking/**/*.ts|apps/worker/src/operator/**/*.ts|apps/worker/src/auth/**/*.ts|apps/worker/src/ws/**/*.ts|apps/worker/src/games/**/*.ts"
     expect: "import.*from 'next/server'"
     description: "Domain layer must never import framework (NextResponse, etc.)"
-    note: "Narrowed from **/*.ts — domain layer lives in packages/shared/src/** and worker domain modules (duels/, events/, matchmaking/). Route handlers/middleware are not domain."
+    note: "Worker domain modules: duels/, events/, matchmaking/, operator/, auth/, ws/, games/. Route handlers/middleware are not domain."
     severity: error
 
   - id: clean-architecture/domain-no-infra
     type: anti-pattern
-    target: "**/*.ts"
+    target: "packages/shared/src/**/*.ts|apps/worker/src/duels/**/*.ts|apps/worker/src/events/**/*.ts|apps/worker/src/matchmaking/**/*.ts|apps/worker/src/operator/**/*.ts|apps/worker/src/auth/**/*.ts|apps/worker/src/games/**/*.ts"
     expect: "import.*publicClient.*from.*adapters"
     description: "Domain layer must never import infrastructure (viem publicClient, Redis, etc.)"
+    note: "excludes ws/ (WebSocket server.ts legitimately uses ws library; logger.ts uses pino)"
     severity: error
 
   - id: clean-architecture/project-references
@@ -72,4 +73,12 @@ rules:
     target: "apps/worker/tsconfig.json"
     expect: '"references"'
     description: "Worker tsconfig must declare references to packages/shared for boundary enforcement"
+    severity: warn
+
+  - id: clean-architecture/worker-uses-pino
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: 'import.*pino|createLogger|pino\.(\w+)'
+    description: "Worker must use pino for structured JSON logging (see logger.ts)"
+    note: "Logging in worker domain layers — anti-pattern is using console.log or unstructured strings"
     severity: warn
