@@ -106,7 +106,16 @@ del orquestador produce drift — hay que consumirlo, no copiarlo.
   (intro reconoce las guardas de rama como decisión del director, no pipeline),
   R3-clean-code-failforward-1 (única excepción de clean-code = ausencia física),
   R3-pr-skill-mismatch-1 (prompt menciona el fallback gh pr create). CIERRE DEL LOOP:
-  esta es la última ronda de fixes; hallazgos futuros = follow-up post-merge.
+  esta fue la última ronda de fixes del ciclo de review; hallazgos futuros =
+  follow-up post-merge.
+- T12 (post-merge, autorizado por el director): 1) AGENTS.md — filas estáticas que
+  citaban §Paso 6.5 y §anti-aplazamiento (secciones inexistentes en v5) reescritas
+  hacia el harness ODD; 2) SKILL.md — nueva sección permanente "Contexto del
+  director" (calidad producción, escala miles/decenas de miles DAU y miles
+  concurrentes, estándares 2026 sin deprecados, gaming clásico + web3, docs oficiales
+  primero, autocrítica, tests con instrucciones, cobertura por riesgo, cierre con
+  trade-offs/seguridad/gaps, preguntar ante info crítica, comparar alternativas), y
+  el manifiesto la entrega a cada subagente.
 
 ## Evidencia de verificación
 
