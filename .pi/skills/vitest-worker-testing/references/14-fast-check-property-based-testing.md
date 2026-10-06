@@ -2,7 +2,7 @@
 
 ## 14. fast-check Property-Based Testing
 
-fast-check (^4.9.0) para property-based testing en el worker. **No requiere adapter package** — usa `assertProperty` de `fast-check` directamente con Vitest.
+fast-check (^4.10.1) para property-based testing en el worker. **No requiere adapter package** — usa `assertProperty` de `fast-check` directamente con Vitest.
 
 ### Setup
 
@@ -33,13 +33,13 @@ assertProperty(
 
 ### `test.each` support
 
-fast-check v4.9+ soporta `test.each` via `assertProperty`, facilitando parametrizacion de tests.
+fast-check v4.10+ soporta `test.each` via `assertProperty`, facilitando parametrizacion de tests.
 
-### Performance improvements (4.9.0)
+### Performance improvements (4.10.x)
 
-fast-check 4.9.0 incluye mejoras masivas de performance en `fc.integer`, `fc.record`, y generadores. Tests property-based corran ~2-3x mas rapido con los mismos numero de runs.
+fast-check 4.10.x incluye mejoras de performance en `fc.integer`, `fc.record`, y generadores sobre 4.9.x. Tests property-based corran ~2-3x mas rapido con los mismos numero de runs.
 
-### `entityGraph` shrinkable (4.9.0)
+### `entityGraph` shrinkable (4.9.0+)
 
 Los objetos grafos generados por `entityGraph` ahora son shrinkable via `chainUntil`, lo que significa que fast-check produce contraejemplos minimos cuando falla.
 

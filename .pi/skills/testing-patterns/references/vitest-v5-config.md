@@ -1,7 +1,7 @@
-# Vitest V5 Config Reference (pin: `vitest@^5.0.1`)
+# Vitest V5 Config Reference (pin: `vitest@^5.0.1` → resuelto 5.0.2)
 
 > Detalle completo: skill `vitest`. Aqui solo lo que afecta a la configuracion del runner para los patrones descritos en `SKILL.md`.
-> Versión estable actual: **5.0.3** (2026-09-30). CryptoDuels instala **5.0.1** (`^5.0.1` en package.json, resuelto en pnpm-lock.yaml).
+> Versión instalada: **5.0.2** (`^5.0.1` en package.json, resuelto en pnpm-lock.yaml).
 
 ## V5 Breaking Changes (stable)
 
@@ -80,18 +80,16 @@ export default defineWorkspace([
 | `@vitest/runner` inlined | Runner integrado — menos deps, mejor performance |
 | Benchmark rewrite | `bench()` API completamente reescrita — compatible con v5, no v4 |
 
-### Patch 5.0.2 (2026-09-25)
+### Patch 5.0.2 (2026-09-25) — [RELEASE](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2)
 
-Cambios menores sin impacto en CryptoDuels:
+Aplicativos a CryptoDuels:
 
-| Fix | Issue | Impacto |
-|-----|-------|--------|
-| `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Falsos positivos en leaks detection que involucran stdio |
-| `expect.toMatchObject` con asymmetric matchers | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | Matchers como `expect.any()` no funcionaban en nested objects |
-| Spy stack overflow con `Set.prototype.add` | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | Stack overflow al spyear metodos de Set que invocan el spy recursivamente |
-| Reporter `hanging-process` en ESM | [#11316](https://github.com/vitest-dev/vitest/issues/11316) | El reporter se colgaba al finalizar tests ESM |
-| Reporter `concurrent` createReport race | [#11278](https://github.com/vitest-dev/vitest/issues/11278) | Race condition al crear reportes concurrentes |
-| jsdom `Request` con Blob body (jsdom 28+) | [#11295](https://github.com/vitest-dev/vitest/issues/11295) | Peticiones con Blob body fallaban en jsdom 28+ |
+| Fix | Issue | Impacto en CryptoDuels |
+|-----|-------|------------------------|
+| `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Falsos positivos eliminados en worker tests (pool:forks usa stdio) |
+| `expect.toMatchObject` con asymmetric matchers | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | `expect.any()`, `expect.objectContaining()` funcionan en nested objects — ya no se rompen |
+| Spy stack overflow con `Set.prototype.add` | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | Si se spyear Set methods con `vi.spyOn` recursivamente, ya no crashea |
+| jsdom `Request` con Blob body | [#11295](https://github.com/vitest-dev/vitest/issues/11295) | Peticiones con Blob body fallaban en jsdom 30.1.0 — actualizado a 30.1.1 (resuelto) |
 
 ## Multi-Project Setup
 
