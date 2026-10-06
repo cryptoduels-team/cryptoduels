@@ -41,6 +41,6 @@ rules:
   - id: incident-response/emergency-pause-runbook
     type: config
     target: "docs/runbooks/emergency-pause.md"
-    expect: "unpause|DEFAULT_ADMIN_ROLE"
-    description: "Runbook for emergency vault pause must exist and document the unpause procedure and DEFAULT_ADMIN_ROLE usage (multisig admin)"
+    expect: "unpause"
+    description: "Runbook for emergency vault pause must document the unpause procedure (executed with DEFAULT_ADMIN_ROLE via multisig admin)"
     severity: error

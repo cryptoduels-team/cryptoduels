@@ -32,8 +32,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: pnpm/setup@v3
-        with: { version: 12.5.1 }  # match packageManager (pnpm/setup@v3 auto-detecta si se omite)
+      - uses: pnpm/setup@v3  # v3 auto-detects pnpm 12.5.1 from packageManager
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile
@@ -150,8 +149,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: pnpm/setup@v3
-        with: { version: 12.5.1 }  # match packageManager (pnpm/setup@v3 auto-detecta si se omite)
+      - uses: pnpm/setup@v3  # v3 auto-detects pnpm 12.5.1 from packageManager
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile
@@ -339,11 +337,10 @@ Cambios recientes relevantes:
 ```yaml
 # ANTES (legacy — DEPRECATED desde Aug 2026):
 - uses: pnpm/action-setup@v6.0.10
-  with: { version: 12.5.1 }  # match packageManager (pnpm/setup@v3 auto-detecta si se omite)
+  with: { version: 12.5.1 }  # legacy action requiere version explícita
 
 # AHORA (v3 — latest):
-- uses: pnpm/setup@v3
-  with: { version: 12.5.1 }  # match packageManager (pnpm/setup@v3 auto-detecta si se omite)
+- uses: pnpm/setup@v3  # v3 auto-detects pnpm 12.5.1 from packageManager
 ```
 
 - `pnpm/action-setup@v6.0.10` es el último release del path legacy — no habrá v7.

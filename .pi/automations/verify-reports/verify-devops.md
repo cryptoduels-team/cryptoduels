@@ -46,7 +46,7 @@ por política de seguridad del verificador; el archivo existe).
 - [ ] `config-next-image-qualities` — `apps/web/next.config.mjs` sin sección `qualities` (nota de la propia regla: "pending decision").
 
 ### deployment-strategies
-- [ ] `config-drain-seconds` — `.railway/railway.ts:37` tiene `drainingSeconds: 30` pero como TS object literal sin comillas; la regex de la regla espera `"drainingSeconds"`. Concepto presente, formato de la regla desfasado del IaC (railway.ts sustituye railway.json).
+- [x] `config-drain-seconds` — RESUELTO en este PR: la regla esperaba `"drainingSeconds"` con comillas (formato JSON) pero el IaC real es `.railway/railway.ts` (TS, sin comillas). Regla actualizada a `drainingSeconds` sin comillas.
 - [ ] `config-feature-flags` — `@vercel/flags` ausente de todos los package.json.
 
 ### monitoring-observability

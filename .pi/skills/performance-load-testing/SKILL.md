@@ -225,17 +225,14 @@ No breaking changes. **Directamente aplicable a CryptoDuels** — los escenarios
 **`--scenario` flag** — ejecutar solo las partes seleccionadas del test sin editar el script. [PR #6360](https://github.com/grafana/k6/pull/6360)
 
 ```bash
-# Ejecutar SOLO el escenario matchmaking sin editar el script
-k6 run --scenario matchmaking tests/load/all-scenarios.ts
+# Ejecutar SOLO el escenario matchmaking sin editar el script (script real del repo)
+k6 run --scenario matchmaking tests/load/ws-matchmaking.ts
 
-# Múltiples escenarios (WS + reconnect)
-k6 run --scenario matchmaking,ws-reconnect tests/load/all-scenarios.ts
-
-# En CI — smoke test solo del escenario que cambió
-k6 run --scenario $CHANGED_SCENARIO tests/load/all-scenarios.ts
+# Smoke del healthcheck (segundo script versionado)
+k6 run --scenario healthcheck tests/load/api-healthcheck.ts
 ```
 
-> CryptoDuels: los scripts existentes (`api-healthcheck.ts`, `ws-matchmaking.ts`) definen sus propios bloques `scenarios` nombrados. `--scenario` permite correr solo ese escenario desde CI sin split de scripts ni env var hacks. Los nombres `ws-concurrent`, `ws-message-flood` y `ws-reconnect-storm` son el set objetivo aún NO versionado (ver reporte verify-skills). Los ejemplos usan `tests/load/all-scenarios.ts` como patrón ilustrativo — ese archivo NO existe en el repo hoy. `--scenario` funciona con `k6 cloud run` y `k6 archive` (archivos retienen configuración seleccionada).
+> CryptoDuels: los scripts existentes (`api-healthcheck.ts`, `ws-matchmaking.ts`) definen sus propios bloques `scenarios` nombrados (`healthcheck`, `matchmaking`). `--scenario` permite correr solo ese escenario desde CI sin split de scripts ni env var hacks. Los nombres `ws-concurrent`, `ws-message-flood` y `ws-reconnect-storm` son el set objetivo aún NO versionado (ver reporte verify-skills). `--scenario` funciona con `k6 cloud run` y `k6 archive` (archivos retienen configuración seleccionada).
 
 **`--once` flag** — reutilizar scripts de load testing para smoke/functional testing. [PR #6338](https://github.com/grafana/k6/pull/6338)
 
@@ -244,7 +241,7 @@ k6 run --scenario $CHANGED_SCENARIO tests/load/all-scenarios.ts
 k6 run --once tests/load/ws-matchmaking.ts
 
 # Combinado con --scenario
-k6 run --scenario matchmaking --once tests/load/all-scenarios.ts
+k6 run --scenario matchmaking --once tests/load/ws-matchmaking.ts
 ```
 
 > CryptoDuels: `--once` transforma el escenario en `shared-iterations` con 1 VU y 1 iteración, **preservando toda la config del escenario** (función, opciones de browser, tags). El patrón antiguo `--vus 1 --iterations 1` reemplazaba el escenario con default, rompiendo browser tests. `--once` es el recommended way para smoke tests.

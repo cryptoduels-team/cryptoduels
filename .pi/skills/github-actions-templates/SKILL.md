@@ -355,8 +355,7 @@ v3 ahora detecta automáticamente la versión de Node.js desde `.nvmrc`, `.node-
   with: { version: '12.5.1' }
 
 # AHORA (v3) — mismo formato, pero considerar auto-detect:
-- uses: pnpm/setup@v3
-  with: { version: '12.5.1' }  # o omitir para auto-detect desde packageManager
+- uses: pnpm/setup@v3  # v3 auto-detects pnpm 12.5.1 from packageManager (omitir version)
 ```
 
 ## CRITICAL: release-please-action@v5.0.0 — BREAKING (Node 24)

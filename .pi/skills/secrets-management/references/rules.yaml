@@ -90,6 +90,6 @@ rules:
   - id: secrets-management/pin-to-digests
     type: pattern
     target: "pnpm-lock.yaml"
-    expect: "integrity"
+    expect: "integrity: sha512"
     description: "pnpm lockfile must have sha512 integrity hashes for all dependencies (prevents tag tampering)"
     severity: warn
