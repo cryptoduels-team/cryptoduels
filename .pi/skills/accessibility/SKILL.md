@@ -394,9 +394,8 @@ import AxeBuilder from '@axe-core/playwright'
 test('landing — WCAG 2.2 AA', async ({ page }) => {
   // scroll:none: no auto-scroll, verifica foco inmediatamente
   await page.goto('/', { scroll: false })
-  // locator.visible: verifica interactivos antes de interactuar
+  // visibilidad antes de interactuar (locator.visible / expect toBeVisible)
   const primaryBtn = page.locator('role=button[name="Depositar USDC"]').first()
-  await primaryBtn.isVisible()
   await expect(primaryBtn).toBeVisible()
   // Axe scan con reducedMotion (ya documentado)
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()

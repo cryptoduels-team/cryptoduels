@@ -1,7 +1,7 @@
 # Verify-skills — Grupo design (2026-10-06)
 
 Método: verificación manual inline estilo verify-skills --no-agents (2 sub-agentes, 9 skills). Read-only — el script pnpm run validate:skills no llegó a ejecutarse en este run (deps del entorno; su único fallo es preexistente y ajeno a design, ver nota al final).
-Resultado consolidado: 0 violaciones severity: error; 1 violación severity: warn; 0 falsos positivos tras verificación.
+Resultado consolidado: 0 violaciones severity: error; 1 violación severity: warn; 2 falsos positivos descartados durante la verificación (hex como fuentes de tokens CSS/canvas; no-ASCII = acentos españoles).
 
 ## Resumen por skill
 
