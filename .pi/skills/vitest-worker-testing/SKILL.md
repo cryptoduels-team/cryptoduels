@@ -412,7 +412,7 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `vi.advanceTimersByTime` | Promise-based timer callbacks not resolved | Use `vi.advanceTimersByTimeAsync` (Vitest 4+) |
 | Shared Redis client across `forks` | Race conditions, stale data | Create fresh client per test file; quit in `afterAll` |
 | `describe.concurrent` with shared WS | Parallel tests write to same server state | Only use `describe.concurrent` for stateless units |
-| `@fast-check/vitest-v4` package | 404 — package no longer exists as separate npm package | Import `assertProperty` from `fast-check` directly |
+| `@fast-check/vitest-v4` package | 404 — package no longer exists as separate npm package | Use `fc.assert` + `fc.property`/`fc.asyncProperty` from `fast-check` directly (`fc.assertProperty` does not exist in fast-check 4.10.x) |
 | Missing `afterAll(engine.stop)` | Interval keeps firing after test ends, logs noise | Always stop engines/intervals in `afterAll` |
 | `globals: true` in config | Implicit globals hide import errors | Use `globals: false`, import explicitly |
 | `vi.mock('viem', () => ({ ... }))` sin spread | Vitest 4 LANZA al importar export no listado | Spread `...await importOriginal()` siempre |

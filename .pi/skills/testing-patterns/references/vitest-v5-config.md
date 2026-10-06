@@ -85,6 +85,7 @@ export default defineWorkspace([
 > El lockfile resuelve `vitest@5.0.1`: estos fixes NO están activos en CryptoDuels hoy.
 > Se listan porque aplican en cuanto se haga bump del pin a `^5.0.2`/`^5.0.3`.
 > Fuentes: [v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2) · [v5.0.3](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3)
+> Los fixes y sus issues están verificados en los enlaces de cada fila; la columna de relevancia para CryptoDuels es análisis propio de esta skill (inferencia del contexto del repo), no una afirmación de las fuentes.
 
 | Patch | Fix (upstream) | Issue | Relevancia para CryptoDuels al hacer bump |
 |-------|----------------|-------|--------------------------------------------|

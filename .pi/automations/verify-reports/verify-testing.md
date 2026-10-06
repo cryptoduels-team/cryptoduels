@@ -15,11 +15,11 @@ Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en có
 | e2e-testing-patterns | 11 | 0 | 0 | 1 | 0 | 92% | Completo |
 | expect-cli | 2 | 0 | 6 | 0 | 1 | 25% | Pre-impl |
 | foundry-fuzz-testing | 18 | 0 | 8 | 0 | 0 | 69% | Parcial |
-| playwright-best-practices | 9 | 0 | 0 | 1 | 0 | 90% | Parcial |
-| qa-visual | 8 | 0 | 2 | 0 | 0 | 80% | Parcial |
+| playwright-best-practices | 9 | 0 | 0 | 1 | 0 | 90% | Completo |
+| qa-visual | 8 | 0 | 2 | 0 | 0 | 80% | Completo |
 | react-component-testing | 19 | 2 | 1 | 0 | 0 | 86% | Violation! |
 | solidity-testing | 13 | 0 | 4 | 0 | 0 | 76% | Completo |
-| test-driven-development | 8 | 0 | 1 | 0 | 0 | 89% | Parcial |
+| test-driven-development | 8 | 0 | 1 | 0 | 0 | 89% | Completo |
 | testing-patterns | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
 | vitest-worker-testing | 14 | 2 | 2 | 1 | 0 | 74% | Violation! |
 | **Totales** | **140** | **4** | **33** | **3** | **2** | — | **182 reglas** |
@@ -31,7 +31,7 @@ Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en có
 - Este resumen NO es salida directa de una sola ejecución del verificador: los conteos provienen de la verificación manual regla-a-regla realizada por 3 sub-agentes read-only (uno por porción de skills), que verificaron cada regla contra el código real con grep/lectura y descartaron falsos positivos (ver "Falsos positivos descartados").
 - Para reproducir: ejecutar `verify-skills --no-agents --group testing` (skill: `.pi/skills/verify-skills/SKILL.md`) y comparar por skill.
 - Las filas de Coverage usan UNICAMENTE la fórmula de la leyenda: `round(100 × OK / (OK + Viol + NImpl + Drift))` (redondeo al entero más cercano, Unk excluido); la fila **Totales** es la suma columna a columna de las filas por skill (182 = 140+4+33+3+2, incluidas las 2 Unk) y por eso su celda de Coverage va vacía (la fórmula no se agrega entre skills).
-- La columna **Estado** (Completo / Parcial / Violation! / Pre-impl) no se calcula en este reporte: es la clasificación propia de verify-skills por skill (ver `.pi/skills/verify-skills/SKILL.md`); este reporte solo la transcribe junto a los conteos.
+- La columna **Estado** sigue los umbrales de verify-skills (0-25% `Pre-impl`, 26-75% `Parcial`, 76-100% `Completo`; ≥1 Violation fuerza `Violation!` — ver `.pi/skills/verify-skills/SKILL.md`, sección "Coverage y Estado"); este reporte la calcula a partir de coverage/Viol por skill, no la inventa.
 
 ## VIOLATION (evidencia exacta)
 

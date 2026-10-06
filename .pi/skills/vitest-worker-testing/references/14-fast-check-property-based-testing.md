@@ -2,7 +2,7 @@
 
 ## 14. fast-check Property-Based Testing
 
-fast-check (^4.10.1) para property-based testing en el worker. **No requiere adapter package** — usa `assertProperty` de `fast-check` directamente con Vitest.
+fast-check (^4.10.1) para property-based testing en el worker. **No requiere adapter package** — usa `fc.assert` + `fc.property`/`fc.asyncProperty` de `fast-check` directamente con Vitest.
 
 ### Setup
 
@@ -11,31 +11,32 @@ fast-check (^4.10.1) para property-based testing en el worker. **No requiere ada
 pnpm add -D fast-check
 ```
 
-### `assertProperty` — Integration with Vitest
+### `fc.assert` + `fc.property` — Integration with Vitest
 
-fast-check exporta `assertProperty` que integra directamente con Vitest's `it()` — no necesita paquete adapter.
+fast-check se integra con Vitest usando `fc.assert` + `fc.property` / `fc.asyncProperty` — no necesita paquete adapter. Este es el patrón que usa el propio worker (ver `apps/worker/src/auth/nonce.property.test.ts`).
 
 ```typescript
-import { fc } from 'fast-check';
-import { assertProperty } from 'fast-check';
+import fc from 'fast-check';
 
 // Property: duel entry fee is always preserved across resolution
-assertProperty(
-  (playerBalance: bigint, entryFee: bigint) => {
-    fc.pre(playerBalance > 0n && entryFee > 0n && entryFee <= playerBalance);
-    const expected = playerBalance - entryFee;
-    // ... ejecutar y verificar
-    expect(actual).toBe(expected);
-  },
-  { numRuns: 200, verbose: true }
-);
+it('preserves entry fee across resolution', async () => {
+  await fc.assert(
+    fc.asyncProperty(fc.bigInt({ min: 1n, max: 1000000n }), async (entryFee) => {
+      // ... ejecutar y verificar
+      expect(actual).toBe(expected);
+    }),
+    { numRuns: 200, verbose: true }
+  );
+});
 ```
 
-### `test.each` support
+> Nota: `fc.assertProperty` NO existe en fast-check 4.10.x (verificado contra `node_modules/fast-check`); versiones anteriores de esta referencia lo documentaban por error. Usar siempre `fc.assert` + `fc.property`/`fc.asyncProperty`.
 
-fast-check v4.10+ soporta `test.each` via `assertProperty`, facilitando parametrizacion de tests.
+### Parametrizacion (`test.each`)
 
-### Performance improvements (4.10.x)
+Para casos parametrizados combinados con propiedades, usar `test.each` de Vitest para fijar escenarios y `fc.assert` dentro de cada caso para las partes generativas.
+
+### Performance (4.10.x)
 
 fast-check 4.10.x incluye mejoras de performance en `fc.integer`, `fc.record`, y generadores sobre 4.9.x (claim cualitativa sin benchmark propio del repo; para numeros concretos medir contra `apps/worker` antes de asumir ganancias).
 
@@ -51,14 +52,20 @@ const graph = entityGraph({
   edges: { from: fc.integer(), to: fc.integer() },
 });
 
-assertProperty((g) => {
-  // Propiedad: todo edge from/to refiere a un nodo existente
-  const nodeIds = new Set(g.nodes?.map(n => n.id) ?? []);
-  g.edges?.forEach(e => {
-    expect(nodeIds.has(e.from)).toBe(true);
-    expect(nodeIds.has(e.to)).toBe(true);
-  });
-}, { numRuns: 100 });
+await fc.assert(
+  fc.property(entityGraph({
+    nodes: { id: fc.integer(), name: fc.string() },
+    edges: { from: fc.integer(), to: fc.integer() },
+  }), (g) => {
+    // Propiedad: todo edge from/to refiere a un nodo existente
+    const nodeIds = new Set(g.nodes?.map(n => n.id) ?? []);
+    g.edges?.forEach(e => {
+      expect(nodeIds.has(e.from)).toBe(true);
+      expect(nodeIds.has(e.to)).toBe(true);
+    });
+  }),
+  { numRuns: 100 }
+);
 ```
 
 ## 15. Biome — Lint & Rule Enforcement en Tests
@@ -229,7 +236,7 @@ Sin impacto — el worker no usa browser testing.
 | testcontainers | https://node.testcontainers.org/ |
 | Stryker docs | https://stryker-mutator.io/docs/stryker-js/vitest-runner/ |
 | fast-check docs | https://fast-check.dev/ |
-| fast-check assertProperty | https://fast-check.dev/latest/api/classes/fast_check.AssertProperty.html |
+| fast-check `fc.assert` / `fc.property` | https://fast-check.dev/latest/api/classes/fast_check.Assert.html |
 | Biome docs | https://biomejs.dev/ |
 | noTailwindArbitraryValue | https://github.com/biomejs/biome/pull/10094 |
 
