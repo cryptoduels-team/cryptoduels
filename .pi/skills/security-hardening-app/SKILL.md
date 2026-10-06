@@ -10,8 +10,9 @@ description: >-
   Unicode code point counting, stricter string formats, z.compile()/z.validate()
   for WS hot paths, .exactPartial(), JSON Schema __proto__ hardening),
   env var validation at startup, XSS/CSRF prevention, supply chain defense,
-  OWASP Top 10:2025 alignment, Next.js 16.3.8 SSRF Image Optimization + 6 security advisories,
-  GHSA-vcvr-r3jv-pc5j RCE in next/og, and security checklist.
+  OWASP Top 10:2025 alignment, Next.js 16.3.8 (SSRF in Image Optimization — LOW impact for
+  CryptoDuels: static branding templates only, no user-controlled URLs), GHSA-vcvr-r3jv-pc5j RCE
+  in next/og, and security checklist.
   Triggers on CSP, CORS, security headers, rate limit, origin,
   sanitize, XSS, CSRF, Helmet, input validation, env validation.
 trigger: "cuando se endurecen la seguridad de la aplicación web y el worker"
