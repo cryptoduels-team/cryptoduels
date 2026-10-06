@@ -101,6 +101,12 @@ del orquestador produce drift — hay que consumirlo, no copiarlo.
   registro del deep-read en el manifiesto), R3-002 (referencia stale a línea 48
   eliminada de esta evidencia), R3-003 (formato skill:// anotado como
   provider-dependiente).
+- T11 (follow-up 7, FIX FINAL — director eligió "fix final y cierre"): alineación de
+  las contradicciones auto-generadas de la novena ronda — R3-branch-gate-divergence-1
+  (intro reconoce las guardas de rama como decisión del director, no pipeline),
+  R3-clean-code-failforward-1 (única excepción de clean-code = ausencia física),
+  R3-pr-skill-mismatch-1 (prompt menciona el fallback gh pr create). CIERRE DEL LOOP:
+  esta es la última ronda de fixes; hallazgos futuros = follow-up post-merge.
 
 ## Evidencia de verificación
 

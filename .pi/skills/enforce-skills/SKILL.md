@@ -21,9 +21,12 @@ arnés ODD de Gentle-Shell, que es always-on.
 
 **Relación con el arnés: consume, no reimplementes.** Este comando NO clasifica la
 tarea, NO crea `odd/tasks/<feature>.md` (el arnés lo hace al autorizar trabajo
-sustancial), NO ejecuta pasos TDD ni gates propios. Su único aporte es el que ODD no
+sustancial), NO ejecuta pasos TDD ni gates propios. Su aporte es el que ODD no
 cubre: selección y deep-read de skills, descubrimiento externo, memoria relacionada,
-y el PR de cierre. Duplicar aquí cualquier paso del arnés es un defecto, no rigor.
+y el PR de cierre. Las únicas guardas de flujo propias (advertencia temprana de
+rama al parsear y precondición de rama en la cola de PR) existen por decisión
+explícita del director; no constituyen un pipeline. Duplicar cualquier otro paso
+del arnés es un defecto, no rigor.
 
 ## Flujo
 
@@ -50,8 +53,8 @@ Leer `AGENTS.md` (índice skill-sync, fuente única). Para cada skill:
 - **Prioridad**: skills con librería version-pinned en `package.json` primero.
 - **UI**: si la tarea toca `.tsx` con UI visible → `design-taste-frontend`,
   `apple-experience` entran al set.
-- **Core obligatorio**: `clean-code` se lee completa SIEMPRE, en toda tarea, sin
-  excepción.
+- **Core obligatorio**: `clean-code` se lee completa SIEMPRE, en toda tarea. La
+  única excepción es su ausencia física del índice (ver fail-forward abajo).
 
 Las skills nombradas arriba se resuelven contra el índice de `AGENTS.md`; si una no
 existe (renombrada o eliminada) → WARN en el manifiesto y continuar sin ella
