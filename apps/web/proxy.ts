@@ -20,7 +20,7 @@
  */
 import { type NextRequest, NextResponse } from 'next/server';
 import { webEnv } from '@/config/env.server';
-import { buildCsp } from '@/security/csp/csp-config';
+import { buildCsp, sanitizeNonce } from '@/security/csp/csp-config';
 import { STATIC_HEADERS } from '@/shared/lib/security-headers';
 
 function applyStaticHeaders(res: Response, headers: Record<string, string>): void {
@@ -70,7 +70,17 @@ export default async function proxy(request: NextRequest) {
   const wsUrl = webEnv.NEXT_PUBLIC_WS_URL.trim();
 
   // HDR-1: Build CSP with per-request nonce.
-  const { nonce, cspHeader, trustedTypesReportOnly } = await buildCsp(isProd, isIntegration, wsUrl);
+  const {
+    nonce: generatedNonce,
+    cspHeader,
+    trustedTypesReportOnly,
+  } = await buildCsp(isProd, isIntegration, wsUrl);
+
+  // @security Defense-in-depth: the nonce is generated locally (128-bit CSPRNG),
+  // never taken from request headers, but validate its charset before it is
+  // embedded in headers. This blocks header injection / CSP nonce cache
+  // poisoning (CVE-2026-44581 class) if the generator ever changes.
+  const nonce = sanitizeNonce(generatedNonce);
 
   // Pass nonce to Server Components via request header.
   // layout.tsx reads x-nonce via `headers()` to stamp <script> tags.

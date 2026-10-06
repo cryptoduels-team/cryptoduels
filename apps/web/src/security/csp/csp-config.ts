@@ -18,6 +18,28 @@ export interface CspConfig {
 }
 
 /**
+ * CSP nonce-source grammar admits base64-value characters
+ * (ALPHA / DIGIT / "+" / "/" / "-" / "_" and at most two "=").
+ */
+const NONCE_PATTERN = /^[A-Za-z0-9+/=_-]{16,}$/;
+
+/**
+ * Validates that a CSP nonce is header- and grammar-safe before it is
+ * embedded into request/response headers and `<script nonce>` attributes.
+ *
+ * The nonce is generated locally from a 128-bit CSPRNG and is never derived
+ * from request input; this guard is defense-in-depth against a future
+ * refactor that starts trusting an inbound value (header injection / CSP
+ * nonce cache poisoning, CVE-2026-44581 class).
+ */
+export function sanitizeNonce(nonce: string): string {
+  if (!NONCE_PATTERN.test(nonce)) {
+    throw new Error('[csp] SECURITY: refusing to emit a non-CSP-safe nonce');
+  }
+  return nonce;
+}
+
+/**
  * Build Content-Security-Policy header with per-request nonce.
  * 16 bytes = 128 bits CSPRNG via Web Crypto API (OWASP minimum).
  * Async because crypto.subtle is promise-based — works on Edge + Node.js.
@@ -29,7 +51,7 @@ export async function buildCsp(
 ): Promise<CspConfig> {
   const nonceBytes = new Uint8Array(16);
   crypto.getRandomValues(nonceBytes);
-  const nonce = btoa(String.fromCharCode(...nonceBytes));
+  const nonce = sanitizeNonce(btoa(String.fromCharCode(...nonceBytes)));
 
   const connectSrcExtra = buildConnectSrcExtra(isProd, isIntegration, wsUrl);
 
