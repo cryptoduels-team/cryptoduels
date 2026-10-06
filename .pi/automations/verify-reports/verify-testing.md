@@ -1,5 +1,7 @@
 # Verify-skills — Grupo testing (2026-10-06)
 
+> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+> **Nota 2026-10-06:** la skill `expect-cli` fue desinstalada del proyecto (enterprise-review v3.2.0); su fila en este reporte corresponde a esta corrida, previa al merge de la desinstalación, y queda como registro histórico.
 - [x] Run completado: 13 skills del grupo `testing` verificadas con verify-skills inline (--no-agents), 3 sub-agentes read-only.
 - [x] La fecha de este run es la declarada en el H1. Este reporte SOBRESCRIBE el anterior en cada run.
 

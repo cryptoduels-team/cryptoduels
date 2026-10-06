@@ -1,7 +1,7 @@
 ---
 name: enterprise-review
-version: "3.1.0"
-verified: 2026-09-20
+version: "3.2.0"
+verified: 2026-10-06
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
   Discovery, Hardening, Polish. R1-R3 despachan el toolkit de 6 subagentes personales
@@ -300,6 +300,26 @@ Type-check sobre archivos `.ts`/`.tsx`/`.sol` del diff. Errores de tipo son find
 
 Ver sección original de v2.6.0 (Paso 1.1c) — no ha cambiado.
 
+### Paso 1.1d: DRY gate (jscpd)
+
+Gate mecánico de duplicación **candidate-caused**: `pnpm test:dry:gate` corre jscpd
+con `--baseline-from-ref origin/main --fail-on-new-clones` — sólo señala clonación
+**nueva introducida por este PR**; la deuda pre-existente no bloquea (ver
+`.jscpd.json` para thresholds e ignores).
+
+```bash
+pnpm test:dry:gate
+```
+
+- **Clones nuevos detectados** → findings en el dashboard con severidad:
+  - **MEDIUM** por defecto (clone detectado por encima del threshold de `.jscpd.json`).
+  - **HIGH** si el clon cruza paths críticos (`contracts/`, `apps/worker/`,
+    `**/auth/**`, `**/wallet/**`, `**/operator**`) o supera ~50 líneas clonadas.
+- **Indisponible** (jscpd ausente o sin `origin/main`) → skip registrado en el
+dashboard, nunca silencioso (mismo patrón que Semgrep en R0).
+- La resolución correcta de un clon nuevo es extraer el módulo compartido (root
+cause), no ajustar el threshold ni añadir ignores.
+
 ### Paso 1.2: Domain model check
 
 Cargar skill transversal `clean-code` y domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no han cambiado.
@@ -353,6 +373,13 @@ Lanzar los 4 agentes del STANDARD team en paralelo sobre el diff incremental `gi
 ### Paso 2.1b: Graph coupling check
 
 Detectar acoplamientos inesperados y hubs en código tocado con `codegraph callers <symbol>` para verificar que ningun simbolo del dominio recibe callers desde capas externas.
+
+### Paso 2.1c: Clones semánticos (advisory, opcional)
+
+Escaneo asesor sobre worker y shared — **no es gate**: `pnpm check:semantic`
+(jscpd semántico sobre `apps/worker` + `packages/shared`). El modo semántico
+produce falsos positivos; sus resultados entran como findings LOW/MEDIUM
+informativos y nunca bloquean la ronda.
 
 ### Paso 2.2: Verificar root-cause de fixes R1
 
@@ -457,7 +484,6 @@ Estructura fija de 5 secciones antes de Fase Final (ver `references/narrative-ex
 3. **Qué se arregló**: ejemplos concretos — antes vs ahora, qué findings se encontraron, qué impacto tenía.
 4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, judgment-day APPROVED si aplica.
 5. **Fuentes consultadas**: Context7, web (URL concreto), skills cargadas.
-6. **expect-cli (browser adversarial, opcional)**: si el PR toca `apps/web/**` y hay dev server o preview URL disponible, un actor fresh ejecutó `expect-cli tui -m "<instrucción desde el diff>" -a <runtime-agent> -y -u <url> --browser-mode headless --timeout 600000`. Sus hallazgos entran como evidencia aquí: expect-cli NUNCA autoriza PASS ni sustituye a las lentes del toolkit.
 
 La narrativa es un relato, no un listado técnico. Si el director puede leerla y explicársela a otro humano, cumple su propósito. Ver tabla diferenciación con dashboard en `references/narrative-example.md`.
 

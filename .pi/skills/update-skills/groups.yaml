@@ -90,7 +90,6 @@ groups:
       - bdd-gherkin
       - contract-invariant-testing
       - e2e-testing-patterns
-      - expect-cli
       - foundry-fuzz-testing
       - playwright-best-practices
       - qa-visual
