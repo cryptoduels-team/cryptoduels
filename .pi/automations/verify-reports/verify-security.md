@@ -1,6 +1,6 @@
 # Verify-skills — Grupo security (2026-10-06)
 
-Ejecución: verify-skills --no-agents --group security, dividido en 3 sub-agentes read-only (gentle-ai-verify). Fecha del run: 2026-10-06. Este reporte sobrescribe el anterior (sobrescritura completa, no acumulativa).
+Ejecución: verify-skills --no-agents --group security, dividido en 3 sub-agentes read-only (gentle-ai-verify). Fecha del run: 2026-10-06. Este reporte sobrescribe el anterior (sobrescritura completa, no acumulativa). Los sub-agentes son read-only; la generación de este reporte escrito es la única operación de escritura.
 
 ## Resumen por skill
 
@@ -76,4 +76,4 @@ Ejecución: verify-skills --no-agents --group security, dividido en 3 sub-agente
 
 - `node .pi/skills/skill-sync/assets/sync.mjs --check`: AGENTS.md in sync (126/127 skills procesadas, 1 auto_invoke=false).
 - `pnpm run validate:skills`: 1 fallo PREEXISTENTE fuera del grupo security — `next-upgrade/config-typegen` targetea `apps/web/next-env.d.ts` (archivo gitignored, generado). Falla igual en HEAD antes de este run.
-- Verify-skills es read-only: no se modificó código ni skills durante esta fase.
+- Verify-skills es read-only: los sub-agentes no modificaron código ni skills durante esta fase.

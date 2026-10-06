@@ -10,7 +10,7 @@ description: >-
   Unicode code point counting, stricter string formats, z.compile()/z.validate()
   for WS hot paths, .exactPartial(), JSON Schema __proto__ hardening),
   env var validation at startup, XSS/CSRF prevention, supply chain defense,
-  OWASP Top 10:2025 alignment, Next.js 16.3.8 SSRF Image Optimization + 5 CVEs,
+  OWASP Top 10:2025 alignment, Next.js 16.3.8 SSRF Image Optimization + 6 security advisories,
   GHSA-vcvr-r3jv-pc5j RCE in next/og, and security checklist.
   Triggers on CSP, CORS, security headers, rate limit, origin,
   sanitize, XSS, CSRF, Helmet, input validation, env validation.
@@ -181,7 +181,7 @@ Security and stability patch.
 - **GHSA-vcvr-r3jv-pc5j** — Remote Code Execution in `next/og` `ImageResponse`. An attacker who controls the image content or the props passed to `ImageResponse` can execute arbitrary code on the server. **CryptoDuels impact: CRITICAL** — the project uses `next/og`'s `ImageResponse` in three files: `app/icon.tsx`, `app/apple-icon.tsx`, and `app/opengraph-image.tsx` (all generate static branding images with trusted content, but the vulnerability is on the server side and must be patched). **Upgrade to `>=16.3.6` mandatory.**
 
 **Next.js 16.3.8 (Sep 30, 2026) — SECURITY RELEASE** ([source](https://github.com/vercel/next.js/releases/tag/v16.3.8), [security advisory index](https://github.com/vercel/next.js/security/advisories)):
-- **GHSA-cjq9-62q9-8jv4** (HIGH) — SSRF via Image Optimization. An attacker can craft a request to the Image Optimization API that triggers an SSRF to internal network resources. **CryptoDuels impact: CRITICAL** — the project uses `next/og`'s `ImageResponse` in three files: `app/icon.tsx`, `app/apple-icon.tsx`, and `app/opengraph-image.tsx` (all generate static branding images with trusted content, but the SSRF vector applies to the optimization pipeline). Upgrade to `>=16.3.8` mandatory.
+- **GHSA-cjq9-62q9-8jv4** (HIGH) — SSRF via Image Optimization. An attacker can craft a request to the Image Optimization API that triggers an SSRF to internal network resources. [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-cjq9-62q9-8jv4) **CryptoDuels impact: LOW** — the project uses `next/og`'s `ImageResponse` in three files: `app/icon.tsx`, `app/apple-icon.tsx`, and `app/opengraph-image.tsx` (all generate static branding images with no user-controlled URLs; SSRF vector does not apply to the static optimization pipeline). Upgrade to `>=16.3.8` mandatory.
 - **GHSA-f87g-xv8r-7p7x** (MEDIUM) — Information disclosure via Image Optimization metadata routes through `dynamicParams: 'auto'` / `'error'` bypass. **CryptoDuels impact: LOW** — all image routes are static (`dynamic: 'force-static'`), no `dynamicParams` usage.
 - **GHSA-4jqv-mc3x-m676** (MEDIUM) — Cache poisoning of SSG/ISR pages. An attacker can craft requests that poison the cache for static/internally-rendered pages. **CryptoDuels impact: LOW** — PPR mode, limited ISR usage.
 - **GHSA-mcj8-r9mp-w47p** (MEDIUM) — Draft Mode cache leak via pending `use cache` fill. **CryptoDuels impact: NOT APPLICABLE** — CryptoDuels does not use Next.js Draft Mode.

@@ -325,7 +325,7 @@ re-enabled AVIF with the fix. CryptoDuels: on ^16.3.8 ✅. Verify lockfile resol
 Sep 22, 2026: 16.3.6 patches GHSA-vcvr-r3jv-pc5j — Remote Code Execution in `next/og` ImageResponse.
 CryptoDuels IS affected: `apps/web/app/opengraph-image.tsx`, `app/apple-icon.tsx`, `app/icon.tsx` (3 files that import `ImageResponse` from `next/og`; `app/_constants/branding.ts` references it only in a comment). UPGRADE to >= 16.3.6 immediately.
 Sep 29, 2026: 16.3.7 backport of bug fixes only, no security changes.
-Oct 6, 2026: 16.3.8 patches 6 GHSAs (1 HIGH, 4 MEDIUM, 1 LOW). GHSA-cjq9-62q9-8jv4 HIGH SSRF in Image Optimization is relevant — CryptoDuels uses `ImageResponse` in 3 files with fixed branding templates (no user-controlled URLs). Remaining 5 advisories: low impact (no dynamicParams, no Draft Mode, no nested `use cache`, dev-only MCP). CryptoDuels target: >= 16.3.8. Verify lockfile on each monthly release date.
+Sep 30, 2026: 16.3.8 patches 6 GHSAs (1 HIGH, 4 MEDIUM, 1 LOW). GHSA-cjq9-62q9-8jv4 SSRF in Image Optimization is LOW impact for CryptoDuels — `ImageResponse` in 3 files with fixed branding templates (no user-controlled URLs). Remaining 5 advisories: low impact (no dynamicParams, no Draft Mode, no nested `use cache`, dev-only MCP). CryptoDuels target: >= 16.3.8. Verify lockfile on each monthly release date.
 Source: https://nextjs.org/blog/next-security-release-program,
 https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j,
 https://github.com/vercel/next.js/releases/tag/v16.3.6,
