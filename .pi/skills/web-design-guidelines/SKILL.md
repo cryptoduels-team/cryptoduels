@@ -43,9 +43,9 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
 | **Tailwind CSS** | 4.3.3 (migration planning) | Stable | CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Deprecated: start-/end- → `inset-s-*` / `inset-e-*`. Utilities 4.3+ documentadas para migration planning. (fuente: https://github.com/tailwindlabs/tailwindcss) |
-| **Next.js** | 16.x (App Router, PPR) — proyecto resuelve 16.3.8 (lockfile, spec `^16.3.8`); ultimo stable 16.3.7 (29 Sep 2026) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. 16.3.6 (22 Sep): RCE critico en next/og (GHSA-vcvr-r3jv-pc5j) — bump obligatorio. 16.3.7: bugfix turbo-tasks-backend. 16.3.4 re-habilita AVIF. (fuente: https://github.com/vercel/next.js/releases) |
+| **Next.js** | 16.x (App Router, PPR) — proyecto resuelve 16.3.8 (lockfile, spec `^16.3.8`); ultimo estable 16.3.8 (30 Sep 2026; parchea 7 advisories incl. GHSA-cjq9-62q9-8jv4 SSRF image optimizer) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. 16.3.6 (22 Sep): RCE critico en next/og (GHSA-vcvr-r3jv-pc5j) — bump obligatorio. 16.3.7: bugfix turbo-tasks-backend (superseded by 16.3.8). 16.3.4 re-habilita AVIF. (fuente: https://github.com/vercel/next.js/releases) |
 | **shadcn/ui** | v4 — upstream default Base UI; CryptoDuels permanece en Radix (`radix-ui ^1.6.7`) | Stable | Ver seccion "shadcn v4 — upstream default Base UI (CryptoDuels: Radix)" abajo. |
-| **motion (framer-motion)** | 13.4.x — latest 13.4.6 (npm) | Stable | Ver seccion "framer-motion 13.4.x — delta" arriba. AnimateView (View Transitions), Suspense replay, scroll perf. (fuente: https://motion.dev/changelog) |
+| **motion (framer-motion)** | proyecto 13.4.x (lockfile 13.4.0) — npm latest 14.0.0 (2026-10-02) | Stable | Ver seccion "framer-motion 13.4.x — delta" arriba. AnimateView (View Transitions), Suspense replay, scroll perf. (fuente: https://motion.dev/changelog) |
 | **GSAP** | 3.15.0 (latest) | Stable | `easeReverse` reemplaza `yoyoEase` (deprecated 3.0, eliminado 3.15). Ver seccion "GSAP 3.15.0" abajo. (fuente: https://registry.npmjs.org/gsap/latest) |
 | **@phosphor-icons/react** | 2.1.10 (latest) | Stable | Suffix `Icon` obligatorio desde v2.1.8+. Ver seccion "Phosphor Icons v2.1.8+" abajo. (fuente: https://registry.npmjs.org/@phosphor-icons/react/latest) |
 | **React** | 19.3.0 (latest) | Stable | React 19.3 con Compiler activo. `form` deprecation, RSC perf improvements. (fuente: https://registry.npmjs.org/react/latest) |
@@ -118,7 +118,7 @@ v16.3.7 es un backport de bugfix para turbo-tasks-backend. No tiene impacto en U
 
 ### framer-motion 13.4.x — delta (2026-09)
 
-`motion` es el rebrand de `framer-motion` (v13.x+). El proyecto usa `motion/react` via `framer-motion` en dev. Latest npm: **13.4.6**. Delta relevante:
+`motion` es el rebrand de `framer-motion` (v13.x+). El proyecto usa `motion/react` via `framer-motion` en dev. Latest npm: **14.0.0** (2026-10-02; el proyecto permanece en la línea 13.4.x). (fuente: https://registry.npmjs.org/motion/latest) Delta relevante:
 
 | Version | Fecha | Cambio | Impacto CryptoDuels |
 |---------|-------|--------|---------------------|

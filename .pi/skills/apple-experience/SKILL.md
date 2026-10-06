@@ -19,7 +19,7 @@ metadata:
     - WWDC26 session 102 "Platforms State of the Union" — Liquid Glass refinements, iOS 27
     - Apple Human Interface Guidelines — Design Principles page (added WWDC26)
     - Apple Developer — Liquid Glass Technology Overview (WWDC26 refinements)
-    - Motion v13.4.6 docs — AnimateView (React 19.3 + ViewTransition), isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat, scroll performance, CSS variable SVG writes
+    - Motion 13.4.x docs (npm latest 14.0.0; proyecto en 13.4.x) — AnimateView (React 19.3 + ViewTransition), isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat, scroll performance, CSS variable SVG writes
     - Motion v12.43.0 — hardware-accelerated backgroundColor + SVG
     - Tailwind CSS v4.2.4 — achromatic oklch color model, @theme inline, CSS-first config
     - Tailwind CSS v4.3.3 — CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* utilities, oklch achromatic hue-preserving fixes

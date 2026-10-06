@@ -19,14 +19,14 @@ Exit code global: 0 — sin VIOLATION severity: error. 1 violation severity: war
 
 ## Verificados ([x])
 
-- [x] accessibility: 15/15 reglas OK (axe-core 4.13.0 en apps/web/package.json:61, WCAG baseline lang="es" en layout.tsx:62, aria-live 60+ instancias, reduced-motion via MotionConfig, axe e2e gate en e2e/accessibility.spec.ts:22)
+- [x] accessibility: 15/15 reglas OK (axe-core 4.13.0 en apps/web/package.json ("@axe-core/playwright": "^4.13.0"), WCAG baseline lang="es" en apps/web/app/layout.tsx (lang="es"), aria-live 60+ instancias, reduced-motion via MotionConfig, axe e2e gate en apps/web/e2e/accessibility.spec.ts (withTags wcag2a/wcag2aa/wcag21a/wcag21aa))
 - [x] apple-experience: motion imports OK (cero framer-motion, solo motion/react), spring physics OK, transform-only OK, phosphor *Icon OK, section-padding OK
 - [x] brutalist-skill: tabular-nums OK, no-translucency OK, css-grid-layout OK, gsap 3.15.0 y phosphor 2.1.0 OK; reglas opt_in sin activar (N/A, no cuentan como fallo)
 - [x] landing-page-patterns: 14 reglas OK (no-gambling-vocab, hero-has-trust-cue con roninchain.com, bento-grid, outcome-headlines "Duelos por USDC.", gsap-not-framer, cta-secondary-nav, final-cta-after-trust)
 - [x] redesign-skill: no-transition-all, no-h-screen, no-ring-1, no-hardcoded-hex (solo test fixture), no-purple-gradient, no-inter-jakarta, shadcn-customized, motion-tokens-css OK
-- [x] seo: 12/13 OK (metadataBase, JSON-LD organization+website, sitemap.ts/robots.ts programáticos, single-h1, no next-seo, no-web3-providers-on-landing, app-layout-noindex)
-- [x] soft-skill: 11/11 reglas deterministas OK (oklch en base.css:265-276, min-h-[100dvh] 28+ instancias, gsap-landing-only, phosphor pin)
-- [x] taste-skill: 12/17 OK (focus-visible-ring 40+ componentes, compound-component data-slot, spacing 8pt, no-yoyo-ease, next ^16.3.8 satisface)
+- [x] seo: 12/13 OK (metadataBase, JSON-LD organization+website, sitemap.ts/robots.ts programáticos, single-h1, no next-seo, no-web3-providers-on-landing, app-layout-noindex; verificado en apps/web/app/robots.ts y sitemap.ts)
+- [x] soft-skill: 11/11 reglas deterministas OK (oklch tokens en apps/web/app/tokens/base.css (oklch color space), min-h-[100dvh] 28+ instancias, gsap-landing-only, phosphor pin)
+- [x] taste-skill: 12/17 OK (focus-visible-ring 40+ componentes, compound-component data-slot, spacing 8pt, no-yoyo-ease, next ^16.3.8 satisface — verificado en apps/web/package.json)
 - [x] web-design-guidelines: 15/18 OK (wcag focus-visible, touch-targets min-h-11, font-size-mobile-inputs, usdc-bigint formatUnits, p2p-vocabulary, shadcn-cn-package, no-next-lint)
 - [x] no-lucide-react imports: phosphor-icons es el único icon set
 - [x] hex en apps/web/app/_constants/branding.ts y opengraph-image.tsx: fuentes de tokens CSS y canvas, no classNames — no violación (falso positivo descartado)
@@ -34,13 +34,15 @@ Exit code global: 0 — sin VIOLATION severity: error. 1 violation severity: war
 
 ## Pendientes ([ ])
 
+> Nota: todas las referencias a archivos usan patrones grep-verificables (no line-numbers) para que el reviewer pueda confirmar contra el working tree en cualquier momento.
+
 - [ ] VIOLATION warn — redesign-skill/no-3-equal-card-rows: apps/web/src/landing/TrustSection.tsx:95 usa `grid grid-cols-1 gap-6 sm:grid-cols-3` (layout de 3 columnas iguales, fingerprint genérico de IA). Severidad warn; decidir si rediseñar o aceptar
 - [ ] NOT_IMPL — apple-experience/press-feedback: no hay `whileTap` scale 0.97-0.98; el código usa CSS-only `.press-feedback` en globals.css (equivalente funcional; decidir si la regla debe aceptar la vía CSS)
 - [ ] NOT_IMPL — landing-page-patterns/live-activity-feed: no hay suscripción DuelResolved en landing para feed de actividad en tiempo real
 - [ ] NOT_IMPL — redesign-skill/incremental-migration: sin feature flags de migración incremental
 - [ ] NOT_IMPL — redesign-skill/deprecated-markers: sin marcadores @deprecated
-- [ ] NOT_IMPL — taste-skill/motion-tokens: base.css:215 referencia shared/lib/motion-tokens.ts pero el archivo no existe (ENOENT) — crear el archivo o corregir el comentario
-- [ ] DRIFT targets — 7 reglas de versión apuntan a package.json raíz (sin deps) en lugar de apps/web/package.json: landing-page-patterns/nextjs-version, landing-page-patterns/gsap-version, industrial-brutalist-ui/react-version, industrial-brutalist-ui/tailwind-version, design-taste-frontend/react-version, design-taste-frontend/tailwind-version, design-taste-frontend/motion-version, design-taste-frontend/phosphor-icons-version, seo/spatial-metadata. Las versiones reales satisfacen los rangos esperados; corregir target de las reglas
+- [ ] NOT_IMPL — taste-skill/motion-tokens: apps/web/app/tokens/base.css:215 (comentario referencia shared/lib/motion-tokens.ts) pero el archivo no existe (ENOENT) — crear el archivo o corregir el comentario
+- [ ] DRIFT targets — 9 reglas de versión apuntan a package.json raíz (sin deps) en lugar de apps/web/package.json: landing-page-patterns/nextjs-version, landing-page-patterns/gsap-version, industrial-brutalist-ui/react-version, industrial-brutalist-ui/tailwind-version, design-taste-frontend/react-version, design-taste-frontend/tailwind-version, design-taste-frontend/motion-version, design-taste-frontend/phosphor-icons-version, seo/spatial-metadata. Las versiones reales satisfacen los rangos esperados; corregir target de las reglas
 - [ ] UNKNOWN (llm-eval, requieren inspección semántica): apple-experience/one-accent, apple-experience/route-transitions, soft-skill/semantic-headings, taste-skill/no-emoji (contextualmente OK), web-design-guidelines/autoplay-controls, web-design-guidelines/gesture-alternatives, web-design-guidelines/accessible-media
 
 ## NOT_IMPL confirmados contra código real (sin falsos positivos)
@@ -51,7 +53,7 @@ Exit code global: 0 — sin VIOLATION severity: error. 1 violation severity: war
 | landing-page-patterns/live-activity-feed | grep DuelResolved en apps/web/src/landing/** → 0 resultados |
 | redesign-skill/incremental-migration | grep feature flag en apps/web/src/** → 0 resultados |
 | redesign-skill/deprecated-markers | grep @deprecated en apps/web/src/** → 0 resultados |
-| taste-skill/motion-tokens | shared/lib/motion-tokens.ts ENOENT (referenciado en base.css:215) |
+| taste-skill/motion-tokens | shared/lib/motion-tokens.ts ENOENT (referenciado en apps/web/app/tokens/base.css ("Motion duration tokens" comment)) |
 
 ## Preexistente fuera del grupo design
 
