@@ -61,14 +61,14 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commits b5e806
 - [x] `api-version` — OK — `apiVersion: 0.0.10`
 - [x] `network-name` — OK — `network: ronin`
 - [x] `startblock-configured` — OK — `startBlock: 47760690`
-- [x] `abi-match` — OK — `Deposited`, `Withdrawn`, `DuelCreated`, `DuelResolved`, `DuelCancelled` coinciden con ABIs
-- [x] `schema-entities` — OK — `Duel`, `Player`, `Deposit`, `Withdrawal`
-- [x] `player-aggregates` — OK — `totalDuels`, `wins`, `totalEntered`, `totalWon`
-- [x] `derived-from` — OK — `@derivedFrom(field: "player")`
-- [x] `codegen-step` — OK — CI subgraph (`pnpm exec graph codegen`)
-- [x] `graph-build` — OK — CI subgraph (`pnpm exec graph build`)
+- [x] `abi-match` — OK — `subgraph/subgraph.yaml` (eventHandlers, líneas 16-21) vs ABIs de `contracts/artifacts/` (Deposited, Withdrawn, DuelCreated, DuelResolved, DuelCancelled)
+- [x] `schema-entities` — OK — `subgraph/schema.graphql:4` (`Duel`), `:22` (`Player`), tipos `Deposit`/`Withdrawal` presentes
+- [x] `player-aggregates` — OK — `subgraph/schema.graphql` (Player: `totalDuels`, `wins`, `totalEntered`, `totalWon`)
+- [x] `derived-from` — OK — `subgraph/schema.graphql:32-35` (`@derivedFrom(field: "player")` etc.)
+- [x] `codegen-step` — OK — `.github/workflows/subgraph.yml:75-76` (`pnpm exec graph codegen`)
+- [x] `graph-build` — OK — `.github/workflows/subgraph.yml:79` (`pnpm exec graph build`)
 - [x] `graphql-first-limit` — NOT_IMPL (pre-consumption) — sin consumidores GraphQL en `apps/web/` aún; nota de regla lo marca pre-impl
-- [x] `not-for-live-state` — OK — documentado en `docs/product/SUBGRAPH-DEPLOY.md`
+- [x] `not-for-live-state` — OK — `docs/product/SUBGRAPH-DEPLOY.md` (sección de limitaciones del subgraph como fuente de estado en vivo)
 - [x] `assemblyscript-null-check` — OK — checks explícitos en `subgraph/src/mapping.ts`
 - [x] `entity-save` — OK — todo handler llama `.save()`
 
@@ -93,7 +93,7 @@ Sin violaciones. Los 7 NOT_IMPL están documentados en las notas de regla como N
 
 ## Contexto del run
 
-- Run: update-skills --deep --group blockchain (2026-10-06) · PR #1392 · base 57fbbb5e · commits b5e806d8 (refresh), 68a83c58 (hallazgos ronda 1), 78af96db (hallazgos ronda 2)
+- Run: update-skills --deep --group blockchain (2026-10-06) · PR #1392 · base 57fbbb5e · commit inicial b5e806d8 (refresh) seguido de commits de corrección de hallazgos de review (68a83c58 en adelante; ver `git log` del PR para el historial completo)
 - Actualizadas: solidity-ronin (75→95/100: único FAIL era version match rocketh 0.23.0→0.23.1, corregido + nota de pin del proyecto), uups-proxy-patterns (75→95/100: mismo único FAIL, misma corrección)
 - Skipped por idempotencia: gnosis-safe-multisig, subgraph-indexing (actualizadas el 2026-10-01; sin delta verificado desde entonces — researcher sin acceso a red, claims unverified no pueden entrar a skills)
 - Nota ambiental: `scripts/skills/validate-skills.mjs` reporta 256 fallos `target-exists` en Windows (el glob `contracts/**/...` no resuelve paths win32); preexistente, reproducible con los cambios stasheados; CI Linux (job "Skills Layer") resuelve los globs correctamente
