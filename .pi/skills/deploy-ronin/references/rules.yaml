@@ -132,5 +132,5 @@ rules:
     type: anti-pattern
     target: "contracts/deploy/**/*.ts"
     expect: "--is-fork|--reset.*REJECTED"
-    description: "rocketh 0.21.0 rejects --reset in fork runs (ADR 014). Use --is-fork instead of HARDHAT_FORK. Prevents accidental deployment record deletion."
+    description: "rocketh 0.23.x rejects --reset in fork runs (ADR 014). Use --is-fork instead of HARDHAT_FORK. Prevents accidental deployment record deletion. 0.23.0 also rejects non-fork chain ID mismatches (security). 0.23.1 restored anvil --fork-url workflow."
     severity: error

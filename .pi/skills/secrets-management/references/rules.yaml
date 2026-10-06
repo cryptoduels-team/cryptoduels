@@ -94,9 +94,9 @@ rules:
     description: "pnpm lockfile must have sha512 integrity hashes for all dependencies (prevents tag tampering)"
     severity: warn
 
-  - id: secrets-management/verified-2026-08-25
+  - id: secrets-management/verified-2026-10-06
     type: config
     target: ".pi/skills/secrets-management/SKILL.md"
-    expect: "2026-08-25"
-    description: "secrets-management skill must be verified as of 2026-08-25 (credential revocation by token type, Aug 18)"
+    expect: "2026-10-06"
+    description: "secrets-management skill must be verified as of 2026-10-06 (stateless App tokens, npm trusted publishing expiry, secret scanning new detectors)"
     severity: info

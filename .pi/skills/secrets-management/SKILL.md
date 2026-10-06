@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
-> Verificado: 2026-09-22. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-10-06. **Oct 2026 additions**: stateless GitHub App installation tokens (Oct 2), unvalidated npm trusted publishing expiring (Oct 2), secret scanning new detectors: Lovable/Supabase/Pydantic (Oct 5). **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-09-22 (TruffleHog v3.97.4 bump, vulnerability-alerts:read). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -295,6 +295,19 @@ permissions:
 
 > Fuente: [GitHub Actions early September 2026 updates](https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/) — Sep 3, 2026.
 
+### Stateless GitHub App installation tokens (Oct 2, 2026 — ROLLOUT COMPLETE)
+
+The staged rollout of stateless GitHub App installation tokens is complete. All newly minted GitHub App installation tokens are now stateless by default:
+
+- **No server-side storage required** — tokens are generated on-demand via JWT signing with the App's private key
+- **Reduced secret surface** — no need to store installation access tokens in GitHub Secrets or any vault
+- **Automatic rotation** — tokens expire naturally without revocation infrastructure
+- **Backward compatible** — existing installation tokens still work during the transition
+
+**CryptoDuels impact**: If the org uses GitHub Apps (Dependabot, Copilot, custom automation), migrate from storing installation access tokens in GitHub Secrets to the native stateless format. This eliminates a whole class of secrets that can leak or rotate improperly.
+
+> Fuente: [Stateless GitHub App installation tokens rolled out](https://github.blog/changelog/2026-10-02-stateless-github-app-installation-tokens-rolled-out/) — Oct 2, 2026.
+
 ### Revocacion selectiva por tipo de token (Aug 18, 2026 — NUEVO)
 
 GitHub ahora permite revocar credenciales **por tipo de token** en lugar de todas a la vez:
@@ -324,6 +337,35 @@ Si se detecta compromiso de un PAT de un usuario (o de una cuenta con acceso al 
 | Cuenta comprometida (full) | Todo (kill switch) | — |
 
 > Fuente: [Credential revocation and deauthorization by token type](https://github.blog/changelog/2026-08-18-credential-revocation-and-deauthorization-by-token-type/) — Aug 18, 2026.
+
+### npm trusted publishing config expiry (Oct 2, 2026 — BREAKING)
+
+Unvalidated npm trusted publishing configurations now **expire 48 hours after creation**. This limits the risk of trusting a repository or project name that changes. Validated configs (via GitHub Actions OIDC with explicit validation) are exempt.
+
+**CryptoDuels impact**: If any CI workflow uses npm trusted publishing without proper OIDC validation of the `repository` and `package_name`, publishing will fail after 48h. Fix: ensure the workflow's OIDC job request includes the correct `audience`, `repository`, and `package_name` claims so the config validates and persists.
+
+> Fuente: [Unvalidated npm trusted publishing configurations now expire](https://github.blog/changelog/2026-10-02-unvalidated-npm-trusted-publishing-configurations-now-expire/) — Oct 2, 2026.
+
+### npm staged publishing — creating new packages (Oct 2, 2026)
+
+npm staged publishing now supports creating new packages (previously it could only publish to pre-existing ones). Use with a local session or granular access token, including stage-only tokens.
+
+**CryptoDuels impact**: If the monorepo ever publishes npm packages via staged publishing, this now enables creating packages as part of the staging flow. Ensure `contentPolicy` and `DISCLOSURE` are set for dual-use content (see `references/secret-scanning.md`).
+
+> Fuente: [npm staged publishing now supports creating new packages](https://github.blog/changelog/2026-10-02-npm-staged-publishing-now-supports-creating-new-packages/) — Oct 2, 2026.
+
+## Secret Scanning — Oct 2026 Update
+
+### Nuevos detectores automaticos (Oct 5, 2026)
+
+GitHub expanded secret scanning coverage to detect new secret types:
+- **Lovable Labs** partner tokens
+- **Pydantic Services Inc.** API keys
+- **Supabase** service role keys and anon keys
+
+These are now part of GitHub's default secret scanning coverage and are automatically applied as push protection — no config needed. If a push is blocked by one of these detectors, review the alert and rotate the exposed secret.
+
+> Fuente: [Secret scanning adds detectors for Lovable, Supabase, and more](https://github.blog/changelog/2026-10-05-secret-scanning-adds-detectors-for-lovable-supabase-and-more/) — Oct 5, 2026.
 
 ## Best Practices
 
@@ -367,4 +409,4 @@ Si se detecta compromiso de un PAT de un usuario (o de una cuenta con acceso al 
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/secret-scanning.md`](references/secret-scanning.md): Secret Scanning, npm v12 — install-time security defaults (Jul 8, 2026, GA), Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11), CI Artifacts — Nunca confes en ellos (CRITICO), Supply Chain Security — August 2026 Updates, Pin to Digests — Prevenir Supply Chain Poisoning (2026), Related Skills.
+El contenido de profundidad de este documento vive en [`references/secret-scanning.md`](references/secret-scanning.md): Secret Scanning, npm v12 — install-time security defaults (Jul 8, 2026, GA), Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11), CI Artifacts — Nunca confes en ellos (CRITICO), Supply Chain Security — August 2026 Updates, Pin to Digests — Prevenir Supply Chain Poisoning (2026), npm trusted publishing expiry (Oct 2, 2026), Stateless App tokens (Oct 2, 2026), Related Skills.

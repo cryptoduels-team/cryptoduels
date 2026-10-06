@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 12.5.1 + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-09-08. Latest: checkout@v7.0.1, setup-node@v7.0.0, upload-artifact@v7, download-artifact@v8.0.1, cache@v6.1.0, codeql-action@v4.37.9, pnpm/setup (successor of legacy pnpm/action-setup). Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Sep 2026**: `vulnerability-alerts: read` permission para GITHUB_TOKEN (Sep 3) — read-only Dependabot alerts sin scopes amplios, `job.workflow_ref`/`job.workflow_sha`/`job.workflow_repository`/`job.workflow_file_path` context properties para reusable workflows (Sep 3), REST API runner version deprecations `GET /actions/runners/deprecations/{version}` (Sep 3), download-artifact@v8.0.1 CJK artifact names support (Sep 5), codeql-action@v4.37.9 CodeQL Bundle 2.26.4 patches acumulados desde Aug 3 (Sep 5), `cache-private: true` para caches read-only en triggers no confiables como forks (Sep 3). [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]. **CRITICAL DEADLINE: Oct 1, 2026** — Actions retention expansion: checks, workflow runs y statuses pasan a seguir retention de artifacts/logs (default 90 días; antes 400+). Public repos capped a 90 días. Revisar retention setting del repo ANTES de Oct 1 si se necesita historial > 90 días. [fuente: https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/]. **Aug 2026**: pnpm/setup GA, CodeQL 2.26.3 SelfHostedQuery BREAKING, Code Quality billing path separation, Copilot Code Review effort levels GA, Dependabot branch name customization, CodeQL Action v4.37.5. **Jul 2026**: self-repository syntax `$/`, npm publish-time malware scanning, GH Actions holds malicious workflows, Dependabot alerts across ecosystems, npm bypass-2FA restrictions, Actions steps parallel execution, Dependabot package cooldown, Agentic autofix, Code scanning AI detections, GitHub Code Quality GA, npm install-time security. **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
+> Verificado: 2026-10-06. Latest: checkout@v7.0.1, setup-node@v7.0.0, upload-artifact@v7, download-artifact@v8.0.1, cache@v6.1.0, codeql-action@v4.38.x (bundle v2.27.1), pnpm/setup@v3.0.0, release-please-action@v5.0.0. Runner: ubuntu-latest → Ubuntu 26.04 rollout Oct 19 – Nov 19, 2026. **Oct 2026**: Stateless GitHub App tokens rolled out (Oct 2) — `ghs_APPID_JWT` format. npm trusted publishing configs sin validar ahora expiran (Oct 2). npm staged publishing soporta crear paquetes nuevos (Oct 2). Secret scanning añade Lovable, Supabase (Oct 5). Copilot code review: API support + new default effort level. Ubuntu 26.04 rollout Oct 19 – Nov 19. pnpm/setup@v3 BREAKING: runid in cache key, auto-detect Node version files. **Sep 2026**: `vulnerability-alerts: read` permission para GITHUB_TOKEN (Sep 3), `job.workflow_ref`/`workflow_sha`/`workflow_repository`/`workflow_file_path` context properties (Sep 3), REST API runner version deprecations (Sep 3), download-artifact@v8.0.1 CJK support (Sep 5), codeql-action@v4.37.x bundle v2.26.4+ (Sep 5), `cache-private: true` para caches read-only en triggers no confiables (Sep 3). [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]. **CRITICAL DEADLINE: Oct 1, 2026** — Actions retention expansion: checks, workflow runs y statuses pasan a seguir retention de artifacts/logs (default 90 días; antes 400+). Public repos capped a 90 días. Revisar retention setting del repo ANTES de Oct 1 si se necesita historial > 90 días. [fuente: https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/]. **Aug 2026**: pnpm/setup GA, CodeQL 2.26.3 SelfHostedQuery BREAKING, Code Quality billing path separation, Copilot Code Review effort levels GA, Dependabot branch name customization, CodeQL Action v4.37.5. **Jul 2026**: self-repository syntax `$/`, npm publish-time malware scanning, GH Actions holds malicious workflows, Dependabot alerts across ecosystems, npm bypass-2FA restrictions, Actions steps parallel execution, Dependabot package cooldown, Agentic autofix, Code scanning AI detections, GitHub Code Quality GA, npm install-time security. **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
 ## Estado actual del proyecto: CI parcialmente activo
 
@@ -291,6 +291,101 @@ GitHub Actions permite steps en paralelo dentro de un job. [fuente: https://gith
 
 - **Impacto futuro**: Podría acelerar CI de CryptoDuels — pasos de setup (pnpm + node) en paralelo.
 
+## CRITICAL: Ubuntu 26.04 rollout (Oct 19 – Nov 19, 2026)
+
+El `ubuntu-latest` label migrará de Ubuntu 24.04 a Ubuntu 26.04 durante un rollout de varias semanas comenzando el 19 de octubre de 2026, completándose el 19 de noviembre de 2026. [fuente: https://github.com/actions/runner-images/issues/14748]
+
+**Cambios de toolchain en Ubuntu 26.04**:
+- GCC 13.3 → GCC 14.x
+- Python 3.12 → Python 3.12 (actualizada)
+- OpenSSL 3.0 → OpenSSL 3.3
+- Node.js 22/24 siguen soportados
+- glibc 2.35 → glibc 2.39
+
+**Impacto en CryptoDuels**:
+1. Hardhat ^3.17.0 — probar que compila en Ubuntu 26.04 (el rollout es gradual, se puede verificar en el mismo job si se necesita)
+2. pnpm 12.5.1 — no debería afectar (JavaScript puro, no nativo)
+3. Node 22 — soportado en Ubuntu 26.04 (Node.js LTS soporta 3 releases de Ubuntu)
+4. Si algún paso tiene dependencias nativas (ej. esbuild, sharp, node-gyp), verificar compatibilidad
+
+**Recomendación de pinning**:
+- Para workflows que sean **críticos y no tolerantes a cambios** en toolchain, fijar `runs-on: ubuntu-24.04` explícito hasta confirmar compatibilidad post-rollout
+- Para workflows nuevos, usar `ubuntu-24.04` hasta que Hardhat 3 y las dependencias nativas se verifiquen en Ubuntu 26.04
+- `ubuntu-slim` — verificar que también migra a Ubuntu 26.04 base (probablemente sí, por consistencia)
+
+**Ejemplo de pinning explícito**:
+```yaml
+# Fijar a ubuntu-24.04 hasta confirmar compatibilidad con Ubuntu 26.04
+jobs:
+  compile-contracts:
+    runs-on: ubuntu-24.04  # Pin explícito, no usa ubuntu-latest
+    timeout-minutes: 15
+```
+
+**Verificación post-rollout** (luego de Nov 19):
+- Cambiar `runs-on: ubuntu-24.04` → `runs-on: ubuntu-latest` (ahora = 26.04)
+- Verificar que `pnpm install --frozen-lockfile` y `hardhat compile` pasan
+- Si algo falla, pin temporal a `ubuntu-24.04` mientras se hace el fix
+
+## pnpm/setup@v3.0.0 — BREAKING CHANGES (Sep 20, 2026)
+
+`pnpm/setup`@v3.0.0 introduce dos breaking changes. [v3.0.0](https://github.com/pnpm/setup/releases/tag/v3.0.0)
+
+### BREAKING 1: runid incluido en cache key
+La key de cache ahora incluye el workflow run ID. Esto invalida la compatibilidad de cache entre runs del mismo commit.
+
+**Impacto en CryptoDuels**: 
+- Después de migrar a v3, la primera ejecución de cada workflow perderá la cache de pnpm (se regenera en el primer run)
+- A partir del segundo run, la cache se conserva correctamente
+- No es un problema de funcionalidad, solo un hit de rendimiento en el primer run post-migración
+
+### BREAKING 2: Auto-detección de Node.js version files
+v3 ahora detecta automáticamente la versión de Node.js desde `.nvmrc`, `.node-version`, `engines.node`, o el `packageManager` field. [PR #49](https://github.com/pnpm/setup/pull/49)
+
+**Impacto en CryptoDuels**:
+- El workflow de tipo-check.yml.disabled explicita `node-version: '22'` — esto sigue funcionando (explicit preference wins)
+- Sin embargo, si se añade un `.nvmrc` o `.node-version` con otro valor, la detección automática puede sobrescribir el explicito en casos edge
+- **Recomendación**: Mantener `node-version` explícito en setup-node como fuente de verdad, usar `.nvmrc` solo para dev local
+
+### Migración
+
+```yaml
+# ANTES (v2):
+- uses: pnpm/setup@v2
+  with: { version: '11.5.0' }
+
+# AHORA (v3) — mismo formato, pero considerar auto-detect:
+- uses: pnpm/setup@v3
+  with: { version: '11.5.0' }  # o omitir para auto-detect desde packageManager
+```
+
+## CRITICAL: release-please-action@v5.0.0 — BREAKING (Node 24)
+
+`release-please-action`@v5.0.0 es un salto mayor desde v3, con BREAKING CHANGE: upgrade a Node 24. [v5.0.0](https://github.com/googleapis/release-please-action/releases/tag/v5.0.0)
+
+**Impacto en CryptoDuels**:
+- Si se usa en el workflow de `release.yml`, asegurar que el runner soporta Node 24 (github-hosted sí, desde Jun 2026)
+- El action itself corre en el runner — no tiene dependencias de Node versión específica del repositorio
+- `release-please-action`@v3 → v5 requiere actualización de pin, no hay cambios en inputs
+
+## Oct 2026 — Secret scanning updates (Oct 5)
+
+Secret scanning añade nuevos detectores: Lovable Labs (`lovable_api_key`), Pydantic (`logfire_token`, `pydantic_ai_gateway_api_key`), Supabase (`supabase_oauth_access_token`, `supabase_scoped_personal_access_token`). [fuente: https://github.blog/changelog/2026-10-05-secret-scanning-adds-detectors-for-lovable-supabase-and-more]
+
+**Impacto en CryptoDuels**: Si se reactiva CI con workflows que usan secrets, secret scanning escaneará los repos automáticamente. No afecta workflows existentes, pero es buena práctica revisar que no hay secrets leakados en logs o artifacts.
+
+## Oct 2026 — Stateless GitHub App tokens (Oct 2)
+
+Stateless GitHub App installation tokens rolled out — formato `ghs_APPID_JWT` para tokens de apps. [fuente: https://github.blog/changelog/2026-10-02-stateless-github-app-installation-tokens-rolled-out]
+
+**Impacto en CryptoDuels**: No aplica directamente (CryptoDuels no usa GitHub Apps con installation tokens). Solo relevante si se integra con un GitHub App en el futuro.
+
+## Oct 2026 — Copilot code review: API + default effort level
+
+Copilot code review ahora soporta API y tiene un nuevo effort level por default. [fuente: https://github.blog/changelog/2026-10-copilot-code-review-api/]
+
+**Impacto en CryptoDuels**: Cuando se reactive CI, se puede configurar Copilot Code Review como gate de PR con effort level adecuado (Balanced para logic changes, Lite for docs/typo).
+
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/templates-por-tipo-de-workflow.md`](references/templates-por-tipo-de-workflow.md): Templates por tipo de workflow, Action versions reference (Aug 2026), Aug 2026 changelog highlights, pnpm/setup — Successor de pnpm/action-setup (Aug 2026), CodeQL 2.26.3 — BREAKING: SelfHostedQuery eliminado (Aug 19), Code Quality billing path separation (Aug 20), Code scanning — Mitigated alert dismissal (Aug 20), Copilot Code Review — Effort levels GA (Aug 7), Jul 2026 changelog highlights, CRITICAL: Actions retention expansion (Oct 1, 2026), `vulnerability-alerts: read` — nuevo permiso (Sep 3, 2026), Nuevos context properties para reusable workflows (Sep 3, 2026), Runner version deprecations API (Sep 3, 2026), Best practices (resumen), Anti-patterns, References, Related skills.
+El contenido de profundidad de este documento vive en [`references/templates-por-tipo-de-workflow.md`](references/templates-por-tipo-de-workflow.md): Templates por tipo de workflow, Action versions reference (Oct 2026), Oct 2026 changelog highlights, CRITICAL: Ubuntu 26.04 rollout, pnpm/setup@v3 BREAKING, release-please-action@v5 BREAKING, Aug 2026 changelog highlights, pnpm/setup — Successor de pnpm/action-setup (Aug 2026), CodeQL 2.26.3 — BREAKING: SelfHostedQuery eliminado (Aug 19), Code Quality billing path separation (Aug 20), Code scanning — Mitigated alert dismissal (Aug 20), Copilot Code Review — Effort levels GA (Aug 7), Jul 2026 changelog highlights, CRITICAL: Actions retention expansion (Oct 1, 2026), `vulnerability-alerts: read` — nuevo permiso (Sep 3, 2026), Nuevos context properties para reusable workflows (Sep 3, 2026), Runner version deprecations API (Sep 3, 2026), Best practices (resumen), Anti-patterns, References, Related skills.

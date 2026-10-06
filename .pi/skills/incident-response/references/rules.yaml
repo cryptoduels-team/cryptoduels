@@ -37,3 +37,10 @@ rules:
     expect: 'SEV[123].*\|.*\|.*\|'
     description: "Skill must document the 3-level severity classification (SEV1 funds at risk, SEV2 core flow degraded, SEV3 cosmetic)"
     severity: error
+
+  - id: incident-response/emergency-pause-runbook
+    type: config
+    target: "docs/runbooks/emergency-pause.md"
+    expect: "pause|unpause|DEFAULT_ADMIN_ROLE|emergency"
+    description: "Runbook for emergency vault pause must exist and cover multisig pause/unpause, CEI safe-path preservation, and post-incident steps"
+    severity: error

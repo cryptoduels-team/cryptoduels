@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: pnpm/setup@v2
+      - uses: pnpm/setup@v3
         with: { version: 11.5.0 }
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
@@ -150,7 +150,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: pnpm/setup@v2
+      - uses: pnpm/setup@v3
         with: { version: 11.5.0 }
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
@@ -245,29 +245,32 @@ Railway no soporta OIDC nativo todavía (May 2026). Para deploy desde CI:
 
 **Recomendado**: usar deploy automático de Railway via branch tracking (push a `main` → auto deploy del worker). Cero tokens en GH Actions.
 
-## Action versions reference (Aug 2026)
+## Action versions reference (Oct 2026)
 
 | Action | Latest | Runtime | Notas |
 |--------|--------|---------|-------|
 | `actions/checkout` | **@v7.0.1** | Node 24 | **BREAKING**: `pull_request_target` from forks BLOCKED BY DEFAULT. v7.0.1 bugfixes: unsafe PR check skip, ASCII whitespace trim, `--unset` escaping. [v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) |
 | `actions/setup-node` | **@v7.0.0** | Node 24 (ESM) | ESM migration, `cache-primary-key`/`cache-matched-key` outputs, `NODE_AUTH_TOKEN` dummy removed. [v7.0.0](https://github.com/actions/setup-node/releases/tag/v7.0.0) |
 | `pnpm/action-setup` | **DEPRECATED** | — | Successor: `pnpm/setup` (GA). `pnpm/action-setup@v6.0.10` es el último release del path legacy. [PR #282](https://github.com/pnpm/action-setup/pull/282). pnpm 11.19.0. Cache restore keys support. [v6.0.10](https://github.com/pnpm/action-setup/releases/tag/v6.0.10) |
+| `pnpm/setup` | **@v3.0.0** | Node 24 | **BREAKING**: runid in cache key, auto-detect Node version files from `.nvmrc`/`.node-version`/`engines.node`/`packageManager`. [v3.0.0](https://github.com/pnpm/setup/releases/tag/v3.0.0) |
 | `actions/upload-artifact` | **@v7.0.1** | Node 24 | Documentation updates (archive format consistency). [v7.0.1](https://github.com/actions/upload-artifact/releases/tag/v7.0.1) |
 | `actions/download-artifact` | **@v8.0.1** | Node 24 | Companion de upload-artifact@v7, soporta `archive: false`. v8.0.1: CJK artifact names support. [v8.0.1](https://github.com/actions/download-artifact/releases/tag/v8.0.1) |
 | `actions/cache` | **@v6.1.0** | Node 24 (ESM) | **NEW**: Read-only cache for untrusted triggers (`cache-private: true`). ESM migration en v6.0.0. [v6.1.0](https://github.com/actions/cache/releases/tag/v6.1.0) |
-| `github/codeql-action` | **@v4.37.9** | Node 24 | CodeQL Bundle 2.26.4, parches acumulados desde Aug 3. `tools` input via repo property `github-codeql-tools`. **BREAKING (2.26.3)**: `codeql.actions.security.SelfHostedQuery` module eliminado. [v4.37.9](https://github.com/github/codeql-action/releases/tag/v4.37.9) |
+| `github/codeql-action` | **@v4.38.x** | Node 24 | CodeQL Bundle v2.27.1 (Sep 22). `tools` input via repo property `github-codeql-tools`. **BREAKING (2.26.3)**: `codeql.actions.security.SelfHostedQuery` module eliminado. [v4.37.9](https://github.com/github/codeql-action/releases/tag/v4.37.9) |
+| `googleapis/release-please-action` | **@v5.0.0** | Node 24 | **BREAKING**: upgrade to Node 24. Migrar desde v3 → v5 actualizando pin. [v5.0.0](https://github.com/googleapis/release-please-action/releases/tag/v5.0.0) |
 
 v7+ requiere Actions Runner 2.336.0+. GitHub-hosted runners ya lo tienen. Self-hosted requiere v2.336.0+.
 
 **ESM migration**: setup-node@v7 y cache@v6 migran a ES modules internos — breaking para composite actions con `node` inline. Ver migration guides en cada release.
 
-### Runner images (Jul 2026)
+### Runner images (Oct 2026)
 
 | Label | OS | Cuándo usar |
 |-------|-----|------|
-| `ubuntu-latest` | Ubuntu 24.04 (runner >v2.335.0) | Default — tests, builds, compile |
+| `ubuntu-latest` | Ubuntu 26.04 (desde Nov 19) / 24.04 (pre-rollout) | Default — tests, builds, compile. **Rollout Oct 19 – Nov 19** |
+| `ubuntu-24.04` | Ubuntu 24.04 | **Recomendado**: pin explícito para workflows que no toleren cambios toolchain. Ver sección CRITICAL SKILL.md. |
 | `ubuntu-22.04` | Ubuntu 22.04 | Solo si necesitas reproducir bug viejo |
-| `ubuntu-slim` | Container 1 vCPU, 15min max | **Lint, typecheck, validación YAML** (Q1 2026 GA) |
+| `ubuntu-slim` | Container 1 vCPU, 15min max | **Lint, typecheck, validación YAML** (Q1 2026 GA). También migrará a Ubuntu 26.04 base. |
 | `macos-26` | Apple Silicon arm64 | NO usar (10x precio Linux) |
 
 ### Node.js timeline crítico
@@ -282,13 +285,30 @@ Para CryptoDuels: usar Node 22 LTS hasta que Node 24 madure en producción local
 
 > Nota: Node 24 no soporta macOS 13.4- ni ARM32 self-hosted runners.
 
+## Oct 2026 changelog highlights
+
+Cambios recientes relevantes:
+
+| Cambio | Fecha | Impacto CryptoDuels |
+|---|---|---|
+| **Ubuntu 26.04 rollout** | Oct 19 – Nov 19 | `ubuntu-latest` migrará a Ubuntu 26.04 — ver sección CRITICAL en SKILL.md. Recomendar `ubuntu-24.04` pin hasta confirmar compatibilidad. [fuente](https://github.com/actions/runner-images/issues/14748) |
+| **pnpm/setup@v3 BREAKING** | Sep 20 | runid en cache key, auto-detect Node version files — ver sección CRITICAL en SKILL.md. Migrar CI de v2 → v3 cuando se reactive. [v3.0.0](https://github.com/pnpm/setup/releases/tag/v3.0.0) |
+| **release-please-action@v5 BREAKING** | Apr 22 | Node 24 upgrade — break de v3 a v5. Actualizar pin en release.yml cuando se use. [v5.0.0](https://github.com/googleapis/release-please-action/releases/tag/v5.0.0) |
+| **codeql-action bundle v2.27.1** | Sep 22 | Latest bundle version — actualizar templates si se usa CodeQL. [fuente](https://github.com/github/codeql-action/releases/tag/codeql-bundle-v2.27.1) |
+| **Secret scanning Lovable/Supabase** | Oct 5 | Nuevos detectores de secrets — no afecta CI directamente, pero good practice. [fuente](https://github.blog/changelog/2026-10-05-secret-scanning-adds-detectors-for-lovable-supabase-and-more) |
+| **Stateless GitHub App tokens** | Oct 2 | `ghs_APPID_JWT` format — no aplica a CryptoDuels directamente. [fuente](https://github.blog/changelog/2026-10-02-stateless-github-app-installation-tokens-rolled-out) |
+| **npm trusted publishing expire** | Oct 2 | Configs sin validar expiran — no aplica (pnpm). [fuente](https://github.blog/changelog/2026-10-02/) |
+| **Copilot code review API** | Oct 2 | API support + default effort level — relevante para CI gate. [fuente](https://github.blog/changelog/2026-10-copilot-code-review-api/) |
+
+---
+
 ## Aug 2026 changelog highlights
 
 Cambios recientes relevantes:
 
 | Cambio | Fecha | Impacto CryptoDuels |
 |---|---|---|
-| **codeql-action@v4.37.9 / CodeQL 2.26.4** | 2026-09-05 | Parches acumulados desde Aug 3. Actualizar en templates Slither/CodeQL. [v4.37.9](https://github.com/github/codeql-action/releases/tag/v4.37.9) |
+| **codeql-action@v4.37.x / CodeQL 2.27.x** | 2026-09-22 | Bundle v2.27.1 (latest). Antes estaba en v2.26.4 (Sep 5). [v4.37.9](https://github.com/github/codeql-action/releases/tag/v4.37.9) |
 | **download-artifact@v8.0.1** | 2026-09-05 | CJK artifact names support. Actualizar en tabla de versiones. [v8.0.1](https://github.com/actions/download-artifact/releases/tag/v8.0.1) |
 | **`vulnerability-alerts: read` permission** | 2026-09-03 | Read-only Dependabot alerts. Nuevo patrón de permissions para workflows de seguridad. [fuente](https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/) |
 | **New context properties** | 2026-09-03 | `job.workflow_ref`/`workflow_sha`/`workflow_repository`/`workflow_file_path` para reusable workflows. [fuente](https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/) |
@@ -321,15 +341,17 @@ Cambios recientes relevantes:
 - uses: pnpm/action-setup@v6.0.10
   with: { version: 11.5.0 }
 
-# AHORA (successor GA):
-- uses: pnpm/setup@v2
+# AHORA (v3 — latest):
+- uses: pnpm/setup@v3
   with: { version: 11.5.0 }
 ```
 
 - `pnpm/action-setup@v6.0.10` es el último release del path legacy — no habrá v7.
-- `pnpm/setup@v2` usa el mismo formato de inputs (`version`), migration es directa.
-- **Impacto en CryptoDuels**: Cuando se reactive CI (type-check.yml), usar `pnpm/setup@v2` en lugar de `pnpm/action-setup@v6.0.10`. Los templates existentes en esta skill también deben migrar cuando se reactive.
-- El workflow desactivado (type-check.yml.disabled) y los templates de CI usan `pnpm/action-setup@v6.0.10` — actualizarlos en la reactivación.
+- `pnpm/setup@v3.0.0` (Sep 20) introduces BREAKING CHANGES:
+  1. **runid en cache key**: invalida compatibilidad de cache entre runs del mismo commit (primer run post-migración pierde cache)
+  2. **Auto-detect Node version**: detecta automáticamente desde `.nvmrc`/`.node-version`/`engines.node`/`packageManager` [PR #49](https://github.com/pnpm/setup/pull/49)
+- El workflow desactivado (type-check.yml.disabled) y los templates de CI usan `pnpm/action-setup@v6.0.10` — migrar a `pnpm/setup@v3` cuando se reactive.
+- **Recomendación**: Mantener `node-version` explícito en setup-node como fuente de verdad; usar `.nvmrc` solo para dev local.
 
 ## CodeQL 2.26.3 — BREAKING: SelfHostedQuery eliminado (Aug 19)
 
@@ -471,7 +493,7 @@ REST API `GET /actions/runners/deprecations/{version}` permite consultar depreca
 | `timeout-minutes` en cada job | Evita jobs zombies que consumen minutes |
 | `paths:` filter en triggers | Cambios en docs no consumen minutes |
 | `pnpm install --frozen-lockfile` | Determinismo (default en CI pero explícito) |
-| `pnpm/setup@v2` | Successor de `pnpm/action-setup` (DEPRECATED Aug 2026) |
+| `pnpm/setup@v3` | Successor de `pnpm/action-setup` (DEPRECATED Aug 2026). BREAKING: runid in cache key, auto-detect Node version files. [v3.0.0](https://github.com/pnpm/setup/releases/tag/v3.0.0) |
 | `cache: 'pnpm'` en setup-node v7+ | Cache automático de `~/.pnpm-store`. `cache-primary-key`/`cache-matched-key` outputs (preferido sobre `cache-key` legacy, v7+) |
 | `cache-private: true` en actions/cache@v6+ | Read-only cache para triggers no confiables (forks, scheduled from forks). Previene cache poisoning. [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/] |
 | `turbo run --filter=...[origin/main]` | Solo paquetes afectados — builds incrementales |
@@ -488,7 +510,7 @@ REST API `GET /actions/runners/deprecations/{version}` permite consultar depreca
 |-------|-----|
 | `@latest` o `@master` en actions | SHA pin con comentario `# v7.0.1` |
 | `npm ci` o `npm install` en CI | `pnpm install --frozen-lockfile` (CryptoDuels usa pnpm 9.15+/11.5.0+) |
-| `pnpm/action-setup@v6.0.10` | `pnpm/setup@v2` — `pnpm/action-setup` DEPRECATED (Aug 2026) |
+| `pnpm/action-setup@v6.0.10` | `pnpm/setup@v3` — `pnpm/action-setup` DEPRECATED (Aug 2026). BREAKING in v3: runid in cache key, auto-detect Node version files. |
 | npm global install (ej: Railway CLI) | `npm i -g @railway/cli` con `NODE_OPTIONS='--no-warnings'`; npm v12 `allowScripts` off by default — global installs pueden fallar postinstall, verificar flags |
 | Tests sin local chain | Hardhat in-memory network (no fork mainnet en CI por costo RPC) |
 | Workflow monolítico | Jobs separados con `needs:` para paralelización |

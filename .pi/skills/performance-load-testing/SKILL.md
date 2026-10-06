@@ -4,11 +4,11 @@ name: performance-load-testing
 description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels — WS concurrent, matchmaking queue, message flood, reconnect storm, Chromium CDP bridge con Playwright. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load, shared-array-memory, chromium-cdp.
 verified: 2026-09-29
 versions:
-  k6: "2.2.0"
+  k6: "2.3.0"
   k6-patch: "1.8.1"
   lhci-cli: "0.15.1"
   lighthouse: "12.6.1"
-  web-vitals: "6.2.2"
+  web-vitals: "6.2.3"
   k6-operator: "1.0.0"
 trigger: "cuando hagas load testing, performance budgets, bundle analysis, stress tests, o WS load testing del worker"
 scope: shared
@@ -32,7 +32,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-09-29. **web-vitals 6.2.2** (2026-09-14, latest stable v6): Soft Nav metrics support, CrUX integration, `scheduler.yield()` support. No breaking changes from 6.0.0 — thresholds and API shapes preserved. [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md).
+> Verificado: 2026-10-06. **web-vitals 6.2.3** (2026-09-28, latest stable v6, +1 patch from 6.2.2): Soft Nav metrics support, CrUX integration, `scheduler.yield()` support. No breaking changes from 6.0.0 — thresholds and API shapes preserved. [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md).
 
 **k6 2.2.0** (2026-08-10): chromium.connectOverCDP(), log streaming cloud runs, SharedArray no longer deep-freezes JS primitives (~1GB→~100MB memory), frozen __ENV, merge-run-tags, handleSummaryTimeout configurable, WebSocket bufferedAmount/Deadlock fixes. No breaking changes. **k6 1.8.1** (2026-08-12, patch v1.x): **cloud secret source revert** (#6274) — crítica para scripts con secret-source config; **HTTP/2 negotiation fix** (#6275) under Go 1.27; security updates (grpc, x/net, x/text, crypto, otel, klauspost/compress). **k6 2.1.0** (2026-07, estable): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 2.0.0 breaking**: planned changes tracked at github.com/grafana/k6/issues/5062 — wait before migrating. **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
 
@@ -163,7 +163,7 @@ Cache-Control: public, s-maxage=60, stale-while-revalidate=300
 # Windows: winget install k6 | choco install k6
 # Mac: brew install k6
 # Linux: sudo apt install k6 (o snap)
-k6 version  # verificar >= 2.2.0
+k6 version  # verificar >= 2.3.0
 ```
 
 **Notas migración k6 v2.0 (scripts de usuario sin cambios, solo afecta extensiones):**
@@ -217,6 +217,77 @@ k6 cloud test list  # listar tests cloud del account
 ```bash
 k6 x  # lista agent, docs, explore, mcp, etc.
 ```
+
+### k6 v2.3.0 — Nuevas features (2026-09-21)
+
+No breaking changes. **Directamente aplicable a CryptoDuels** — los escenarios del repo (matchmaking, message flood, reconnect) usan `scenarios` nombrados y WebSocket.
+
+**`--scenario` flag** — ejecutar solo las partes seleccionadas del test sin editar el script. [PR #6360](https://github.com/grafana/k6/pull/6360)
+
+```bash
+# Ejecutar SOLO el escenario matchmaking sin editar el script
+k6 run --scenario matchmaking tests/load/all-scenarios.ts
+
+# Múltiples escenarios (WS + reconnect)
+k6 run --scenario matchmaking,ws-reconnect tests/load/all-scenarios.ts
+
+# En CI — smoke test solo del escenario que cambió
+k6 run --scenario $CHANGED_SCENARIO tests/load/all-scenarios.ts
+```
+
+> CryptoDuels: cada archivo de test tiene un escenario nombrado (`ws-concurrent`, `ws-matchmaking`, `ws-message-flood`, `ws-reconnect-storm`). `--scenario` permite correr solo ese escenario desde CI sin split de scripts ni env var hacks. `--scenario` funciona con `k6 cloud run` y `k6 archive` (archivos retienen configuración seleccionada).
+
+**`--once` flag** — reutilizar scripts de load testing para smoke/functional testing. [PR #6338](https://github.com/grafana/k6/pull/6338)
+
+```bash
+# Ejecutar el escenario ws-concurrent exactamente UNA vez (CI smoke test)
+k6 run --once tests/load/ws-concurrent.ts
+
+# Combinado con --scenario
+k6 run --scenario matchmaking --once tests/load/all-scenarios.ts
+```
+
+> CryptoDuels: `--once` transforma el escenario en `shared-iterations` con 1 VU y 1 iteración, **preservando toda la config del escenario** (función, opciones de browser, tags). El patrón antiguo `--vus 1 --iterations 1` reemplazaba el escenario con default, rompiendo browser tests. `--once` es el recommended way para smoke tests.
+
+**Async `group()` experimental** — mantiene métricas en el grupo correcto a través de `await`. [PR #6340](https://github.com/grafana/k6/pull/6340)
+
+```javascript
+import { check, group } from 'k6'
+import ws from 'k6/websockets'
+
+export default async function () {
+  await group('ws flow', async () => {
+    const socket = new ws.WebSocket('wss://worker/ws')
+    await socket.on('open', () => socket.send(JSON.stringify({ type: 'auth', payload: { signature, nonce } })))
+    // Los checks después del await pertenecen a 'ws flow'
+    check(socket, { 'connected': (s) => s.readyState === WebSocket.OPEN })
+  })
+}
+```
+
+> CryptoDuels: HABILITAR con `--features async-metric-context`. Los tests WS actuales (matchmaking, message flood) hacen secuencias async: connect → auth → join queue → wait match. Con async group(), `group_duration` mide todo el flujo incluyendo `await` del resultado VRF, sin perder métricas en el handshake.
+
+**WebSocket ready-state constants** — `WebSocket.CONNECTING`, `OPEN`, `CLOSING`, `CLOSED` como globals. [PR #6306](https://github.com/grafana/k6/pull/6306)
+
+```javascript
+// Antes: verificar por número mágico
+socket.readyState === 1  // 1 = OPEN (no documentado)
+
+// Ahora: constantes nativas como en browsers
+if (socket.readyState === WebSocket.OPEN) {
+  socket.send(data)
+}
+```
+
+> CryptoDuels: Mejora legibilidad en todos los scripts WS existentes. Ningún cambio funcional — las constantes coinciden con valores anteriores.
+
+**TLS AIA fetch opt-in** — `tlsAIAFetch: true` para fetch de certificados intermedios. [PR #6137](https://github.com/grafana/k6/pull/6137)
+
+**Static labels for Prometheus remote write** — `K6_PROMETHEUS_RW_LABELS` para etiquetar métricas. [PR #6071](https://github.com/grafana/k6/pull/6071)
+
+**Nanosecond log timestamps** — `--log-ns-timestamps` para orden correcto. [PR #6310](https://github.com/grafana/k6/pull/6310)
+
+**Built-in byte encoding / Set ops / JSON.rawJSON()** — `Uint8Array.fromHex()`, `Set.difference()`, `JSON.rawJSON()`. [PR #6382](https://github.com/grafana/k6/pull/6382)
 
 ### k6 v2.2.0 — Nuevas features (2026-08-10)
 
@@ -375,6 +446,20 @@ Los 4 escenarios críticos contra staging Railway. Scripts completos en `referen
 
 **Deposit / Withdraw on-chain**: el bottleneck es externo (RPC Alchemy/Chainstack, gas limit de Ronin). La app solo encola la operación en el worker. Testear el encolado sí (POST /api/withdraw latencia), pero NO simular el flujo on-chain completo bajo carga — gastaría gas real y no mide nada de la app.
 
+### CI smoke test con `--once` (nuevo k6 2.3.0)
+
+> **Patrón recomendado para CI pre-merge**: ejecutar cada escenario WS una vez para detectar breaks funcionales sin gastar tiempo. Scripts con `--once` se usan en `pull_request` workflows, no en merge.
+
+```yaml
+# Ejemplo GitHub Actions (pseudo)
+k6 run --once --scenario ws-concurrent tests/load/ws-concurrent.ts
+k6 run --once --scenario ws-matchmaking tests/load/ws-matchmaking.ts
+k6 run --once --scenario ws-message-flood tests/load/ws-message-flood.ts
+k6 run --once --scenario ws-reconnect-storm tests/load/ws-reconnect-storm.ts
+# Si todos pasan → smoke test verde → merge
+# Sin --once: cada test tarda 2-5 min. Con --once: ~3s cada uno.
+```
+
 ### k6 Cloud free tier (500 VUh)
 
 Grafana Cloud k6 ofrece 500 Virtual User Hours gratuitos — suficiente para smoke tests desde CI sin infraestructura propia. Para tests completos (1000 VUs × 30 min = 500 VUh), usar k6 OSS local o k6 Operator en Kubernetes.
@@ -385,7 +470,7 @@ Si tu pipeline CI usa `k6 cloud run --local-execution` con secret-source persona
 
 ## Capa 2: Lighthouse CI (lhci 0.15.1, Lighthouse 12.6.1) — Core Web Vitals
 
-> **Nota web-vitals v6**: La librería `web-vitals` (para instrumentación en runtime) está en 6.2.2 con soporte para Soft Navigation metrics (CrUX v2). Lighthouse CLI (herramienta separada, `lighthouse` 13.5.0) usa sus propias mediciones LCP/INP/CLS. No confundir: `web-vitals` 6.x → instrumentación frontend; `lighthouse` → CLI de auditoría. LHCI 0.15.x usa Lighthouse 12.x (compatible con Node 22+), no 13.x (requiere Node 22.19+).
+> **Nota web-vitals v6**: La librería `web-vitals` (para instrumentación en runtime) está en 6.2.3 (+1 patch from 6.2.2) con soporte para Soft Navigation metrics (CrUX v2). Lighthouse CLI (herramienta separada, `lighthouse` 13.5.0) usa sus propias mediciones LCP/INP/CLS. No confundir: `web-vitals` 6.x → instrumentación frontend; `lighthouse` → CLI de auditoría. LHCI 0.15.x usa Lighthouse 12.x (compatible con Node 22+), no 13.x (requiere Node 22.19+).
 
 ### Setup
 
@@ -393,7 +478,7 @@ Si tu pipeline CI usa `k6 cloud run --local-execution` con secret-source persona
 pnpm add -D -w @lhci/cli@0.15.1
 ```
 
-> **Nota web-vitals v6 → Lighthouse**: `web-vitals` 6.2.2 es la librería de instrumentación frontend (Soft Nav, CrUX). `lighthouse` 13.5.0 es el CLI de auditoría (separado, `@lhci/cli` usa su propia versión). LHCI 0.15.x empaqueta Lighthouse 12.x, compatible con Node 22+. Lighthouse 13+ requiere Node 22.19+ y aún no tiene LHCI peer-compatible — mantener `0.15.1` hasta nueva versión de LHCI. PWA category removida en Lighthouse 12 (mayo 2024) — no añadirla a asserts. LHCI v0.15.0: wizard default branch cambió a `main`, viewer origin configurable con `--viewerOrigin`.
+> **Nota web-vitals v6 → Lighthouse**: `web-vitals` 6.2.3 es la librería de instrumentación frontend (Soft Nav, CrUX). `lighthouse` 13.5.0 es el CLI de auditoría (separado, `@lhci/cli` usa su propia versión). LHCI 0.15.x empaqueta Lighthouse 12.x, compatible con Node 22+. Lighthouse 13+ requiere Node 22.19+ y aún no tiene LHCI peer-compatible — mantener `0.15.1` hasta nueva versión de LHCI. PWA category removida en Lighthouse 12 (mayo 2024) — no añadirla a asserts. LHCI v0.15.0: wizard default branch cambió a `main`, viewer origin configurable con `--viewerOrigin`.
 
 ### Configuracion
 
