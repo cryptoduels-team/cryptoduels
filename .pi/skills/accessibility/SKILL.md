@@ -381,10 +381,10 @@ Playwright 1.63 (package.json: `^1.63.0`) introduce cambios relevantes para a11y
 | **`locator.visible()`** | Verifica que el elemento sea visible y accesible al AT/usuario antes de interactuar | Pre-condición antes de `click()` en elementos focusable — `await loc.visible()` |
 | **`waitForFunction`** | Evalua funciones arbitrarias en el navegador — útil para verificar AT state | `page.waitForFunction(() => document.activeElement?.getAttribute('aria-expanded') === 'true')` |
 | **aria traces** | Captura el accessibility tree en screenshots/traces para debugging | `trace: 'on-first-failure'` en config — debugging de `role="status"` announcements |
-| **`scroll:none`** | Deshabilita scroll programático en navigation — útil para tests de focus | `page.goto(url, { scroll: false })` al entrar en game flows para verificar focus immediately |
+| **`scroll: none`** | Deshabilita scroll programático en navigation — útil para tests de focus | `page.goto(url, { scroll: false })` al entrar en game flows para verificar focus immediately |
 | **WebP screenshots** | Capturas optimizadas — menos overhead en CI | Aceptado en CI report de e2e a11y (diferencia visual conservada) |
 
-**Patrón recomendado para a11e e2e con Playwright 1.63**:
+**Patrón recomendado para a11y e2e con Playwright 1.63**:
 
 ```ts
 // accessibility.spec.ts — patrón Playwright 1.63
@@ -394,16 +394,10 @@ import AxeBuilder from '@axe-core/playwright'
 test('landing — WCAG 2.2 AA', async ({ page }) => {
   // scroll:none: no auto-scroll, verifica foco inmediatamente
   await page.goto('/', { scroll: false })
-  // waitForFunction: esperar que el AT-ready content esté estable
-  await page.waitForFunction(
-    () => !document.querySelector('[data-loading="true"]'),
-    { timeout: 5000 }
-  )
-  // AbortSignal: timeout-safe
-  const signal = AbortSignal.timeout(10_000)
   // locator.visible: verifica interactivos antes de interactuar
   const primaryBtn = page.locator('role=button[name="Depositar USDC"]').first()
-  await expect(primaryBtn).toBeVisible({ signal })
+  await primaryBtn.isVisible()
+  await expect(primaryBtn).toBeVisible()
   // Axe scan con reducedMotion (ya documentado)
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
   expect(results.violations).toEqual([])

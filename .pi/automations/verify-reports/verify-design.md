@@ -1,7 +1,7 @@
 # Verify-skills — Grupo design (2026-10-06)
 
-Método: verify-skills --no-agents (inline, 2 porciones sobre 9 skills). Read-only.
-Exit code global: 0 — sin VIOLATION severity: error. 1 violation severity: warn.
+Método: verificación manual inline estilo verify-skills --no-agents (2 sub-agentes, 9 skills). Read-only — el script pnpm run validate:skills no llegó a ejecutarse en este run (deps del entorno; su único fallo es preexistente y ajeno a design, ver nota al final).
+Resultado consolidado: 0 violaciones severity: error; 1 violación severity: warn; 0 falsos positivos tras verificación.
 
 ## Resumen por skill
 

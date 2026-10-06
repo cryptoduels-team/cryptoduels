@@ -445,8 +445,7 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 | `web-design-guidelines` | Layout grid, spacing scale, responsive breakpoints |
 | `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
 | `shadcn-ui` | shadcn/ui v4+ (base-ui default), registry config, icon migration |
-| `web-vitals` | Core Web Vitals monitoring, INP optimization, web.dev metrics |
-| `core-web-vitals` | LCP/INP/CLS diagnostic y optimizacion, Web Vitals 6.2 Soft Nav support, thresholdes Google, web.dev latest |
+| `core-web-vitals` | LCP/INP/CLS diagnóstico y optimización, paquete web-vitals (Soft Nav support), thresholds Google, web.dev latest |
 | `tanstack-query` | TanStack Query ^5.103.1 (latest 5.104.0) — `queryClient.query()` for prefetching, cache invalidation patterns |
 | `gsap-scrolltrigger` / `gsap-plugins` | Landing scrolltelling only; GSAP 3.15 `easeReverse` (`yoyoEase` deprecado) |
 
