@@ -44,6 +44,7 @@ const mockConfig: Config = {
   botMatchDelayMs: 5_000,
   testnetVrfAddress: '' as const,
   vrfAutoFulfillQa: false,
+  vrfUseXstate: false,
   vaultDeployBlock: 0,
   vrfTimeoutMs: 300_000,
   vrfCheckIntervalMs: 60_000,
