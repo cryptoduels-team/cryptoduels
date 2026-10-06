@@ -86,13 +86,13 @@ export default defineWorkspace([
 > Se listan porque aplican en cuanto se haga bump del pin a `^5.0.2`/`^5.0.3`.
 > Fuentes: [v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2) · [v5.0.3](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3)
 
-| Fix (upstream) | Issue | Relevancia para CryptoDuels al hacer bump |
-|-----|-------|----------------------------------------|
-| `detect-async-leaks` ignora handles de `process.stdio` (5.0.2) | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Worker tests con pool:forks usan stdio — elimina falsos positivos de async leaks |
-| `expect.toMatchObject` con asymmetric matchers (5.0.2) | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | `expect.any()` / `expect.objectContaining()` anidados dejan de romperse |
-| Spy stack overflow con `Set.prototype.add` (5.0.2) | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | `vi.spyOn` sobre métodos de Set deja de crashear |
-| jsdom `Request` con Blob body (5.0.2, jsdom 28+) (5.0.3: soporte jsdom 30.1) | [#11295](https://github.com/vitest-dev/vitest/issues/11295) · [#11379](https://github.com/vitest-dev/vitest/issues/11379) | El repo usa jsdom 30.1.0 resuelto; el fix de Blob body llega con el bump de vitest, no de jsdom |
-| Isolate `result.status` entre runs de `--repeats` (5.0.3) | [#11218](https://github.com/vitest-dev/vitest/issues/11218) | Debug de tests flaky con `--repeats` sin contaminación de estado |
+| Patch | Fix (upstream) | Issue | Relevancia para CryptoDuels al hacer bump |
+|-------|----------------|-------|--------------------------------------------|
+| 5.0.2 | `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Worker tests con pool:forks usan stdio — elimina falsos positivos de async leaks |
+| 5.0.2 | `expect.toMatchObject` con asymmetric matchers | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | `expect.any()` / `expect.objectContaining()` anidados dejan de romperse |
+| 5.0.2 | Spy stack overflow con `Set.prototype.add` | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | `vi.spyOn` sobre métodos de Set deja de crashear |
+| 5.0.2 → 5.0.3 | jsdom `Request` con Blob body (5.0.2: jsdom 28+; 5.0.3: soporte jsdom 30.1) | [#11295](https://github.com/vitest-dev/vitest/issues/11295) · [#11379](https://github.com/vitest-dev/vitest/issues/11379) | El repo usa jsdom 30.1.0 resuelto; el fix de Blob body llega con el bump de vitest, no de jsdom |
+| 5.0.3 | Isolate `result.status` entre runs de `--repeats` | [#11218](https://github.com/vitest-dev/vitest/issues/11218) | Debug de tests flaky con `--repeats` sin contaminación de estado |
 
 ## Multi-Project Setup
 

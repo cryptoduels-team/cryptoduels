@@ -5,6 +5,8 @@
 
 ## Resumen consolidado
 
+Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en código · **NImpl** = patrones/config documentados no implementados aún · **Drift** = config que difiere de la regla · **Unk** = no verificable · **Coverage** = OK / (OK + Viol + NImpl + Drift) · **Estado** = veredicto por skill.
+
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
 | agent-browser | 2 | 0 | 2 | 0 | 1 | 50% | Parcial |
@@ -25,7 +27,7 @@ Totales: 129 reglas evaluadas — 0 violaciones bloqueantes nuevas introducidas 
 
 ## VIOLATION (evidencia exacta)
 
-> Nota de alcance (R3-002 del native review de este PR): todos los items de esta sección son deuda de CÓDIGO de producción/tests, fuera del alcance skills-layer. No son defectos del contenido de las skills ni de este PR: se documentan aquí como seguimiento verificado (con evidencia archivo:línea) y su remediación pertenece a issues de código, no a este PR.
+> Nota de alcance: todos los items de esta sección son deuda de CÓDIGO de producción/tests, fuera del alcance skills-layer. No son defectos del contenido de las skills ni de este PR: se documentan aquí como seguimiento verificado (con evidencia archivo:línea) y su remediación pertenece a issues de código, no a este PR.
 
 ### react-component-testing
 
