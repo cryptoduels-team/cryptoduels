@@ -18,7 +18,9 @@ Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con di
 
 ## Verificación por skill
 
-### gnosis-safe-multisig
+Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commits b5e806d8 → 6f840224). Cada ítem lista: ID de regla (definida en `references/rules.yaml` de la skill), resultado, y evidencia reproducible — comando con alcance y fecha de ejecución para claims de ausencia, o referencia `archivo:línea` para claims de presencia.
+
+### gnosis-safe-multisig — 12 reglas (references/rules.yaml)
 
 - [x] `safe-version-ronin` — OK — `packages/shared/src/constants/safe.ts` (`safeVersion: '1.3.0'`)
 - [x] `contract-networks` — OK — `RONIN_CONTRACT_NETWORKS` exportado con todas las direcciones v1.3.0
@@ -33,7 +35,7 @@ Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con di
 - [x] `no-active-duels-upgrade` — OK — `if (activeDuelCount > 0) revert ActiveDuelsExist()`
 - [x] `ui-domain` — OK — `SAFE_UI_URL = 'https://ronin.safe.onchainden.com'`
 
-### solidity-ronin
+### solidity-ronin — 18 reglas (references/rules.yaml)
 
 - [x] `solidity_version` — OK — `contracts/hardhat.config.ts` (`version: '0.8.28'`)
 - [x] `uups-only` — OK — `grep -rn 'TransparentUpgradeableProxy' contracts/contracts/ --include='*.sol'` → 0 matches (2026-10-06); imports solo de `@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol`
@@ -54,7 +56,7 @@ Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con di
 - [x] `aderyn-ci` — OK — `.github/workflows/aderyn.yml` (`--highs-only`)
 - [x] `hardhat-deploy version` — OK — pin `^2.0.26`/`^0.21.0` (lockfile 2.0.26/0.21.0), documentado en SKILL.md
 
-### subgraph-indexing
+### subgraph-indexing — 14 reglas (references/rules.yaml)
 
 - [x] `spec-version` — OK — `subgraph/subgraph.yaml` (`specVersion: 1.3.0`)
 - [x] `api-version` — OK — `apiVersion: 0.0.10`
@@ -71,7 +73,7 @@ Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con di
 - [x] `assemblyscript-null-check` — OK — checks explícitos en `subgraph/src/mapping.ts`
 - [x] `entity-save` — OK — todo handler llama `.save()`
 
-### uups-proxy-patterns
+### uups-proxy-patterns — 12 reglas (references/rules.yaml)
 
 - [x] `uups-only` — OK — sin `TransparentUpgradeableProxy`
 - [x] `disable-initializers` — OK
