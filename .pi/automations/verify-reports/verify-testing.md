@@ -22,14 +22,15 @@ Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en có
 | test-driven-development | 8 | 0 | 1 | 0 | 0 | 89% | Parcial |
 | testing-patterns | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
 | vitest-worker-testing | 14 | 2 | 2 | 1 | 0 | 74% | Violation! |
+| **Totales** | **140** | **4** | **33** | **3** | **2** | — | **182 reglas** |
 
-Totales: **182 reglas evaluadas** (suma de las filas por skill: OK 140 · Viol 4 · NImpl 33 · Drift 3 · Unk 2) — 0 violaciones bloqueantes nuevas introducidas por este PR; las violaciones listadas son pre-existentes en el código (no en skills) y se documentan como deuda de verificación.
+**182 reglas evaluadas** (incluye las 2 Unk; suma de las filas por skill) — 0 violaciones bloqueantes nuevas introducidas por este PR; las violaciones listadas son pre-existentes en el código (no en skills) y se documentan como deuda de verificación.
 
 ### Metodología y reproducibilidad
 
 - Este resumen NO es salida directa de una sola ejecución del verificador: los conteos provienen de la verificación manual regla-a-regla realizada por 3 sub-agentes read-only (uno por porción de skills), que verificaron cada regla contra el código real con grep/lectura y descartaron falsos positivos (ver "Falsos positivos descartados").
 - Para reproducir: ejecutar `verify-skills --no-agents --group testing` (skill: `.pi/skills/verify-skills/SKILL.md`) y comparar por skill.
-- Las filas de Coverage son aritmética por skill (OK / (OK+Viol+NImpl+Drift)); la fila de totales es la suma de las filas por skill.
+- Las filas de Coverage son aritmética por skill (OK / (OK+Viol+NImpl+Drift)); la fila **Totales** es la suma columna a columna de las filas por skill (182 = 140+4+33+3+2, incluidas las 2 Unk).
 
 ## VIOLATION (evidencia exacta)
 
