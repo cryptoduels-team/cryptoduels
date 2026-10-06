@@ -23,12 +23,12 @@ Método: 3 subagentes verify-skills inline (`--no-agents`), porciones 6/6/5 skil
 - [x] verification-before-completion — 8 OK / 0 Viol / 2 NImpl — Coverage 80% — Completo
 - [x] zod-4 — 11 OK / 0 Viol / 3 NImpl — Coverage 79% — Parcial (features Zod 4.6 aún no usadas en código: loose-record, overwrite, z.interface)
 
-## VIOLATIONS (1 válida)
+## VIOLATIONS (1 válida — resuelta en este PR)
 
-- [ ] `code-review/d1-wide-event-missing` (severity: error) — llamadas `console.*` en código de producción:
-  - `apps/worker/src/infra/pubsub.ts:98` (`console.error("pubsub:publish_error")`), `:149` (`console.warn("pubsub:invalid_json")`), `:167` (`console.error("pubsub:handler_error")`)
+- [x] `code-review/d1-wide-event-missing` (severity: error) — llamadas `console.*` en código de producción:
+  - `apps/worker/src/infra/pubsub.ts:98` → migrado a `logger.error`, `:149` → `logger.warn`, `:167` → `logger.error` (round-2 advisories, este PR)
   - `apps/worker/src/logger.ts:173,187,199` (`console.warn` en fallos de `WORKER_LOG_FILE`)
-  - Nota: las de `logger.ts` son fallback intencional cuando el logger no puede loguear (fail-safe de logging); las de `pubsub.ts` sí merecen revisión manual para migrar a pino/WideEvent. NO se auto-fixea (fuera del scope de skills).
+  - Nota: las de `logger.ts` son fallback intencional cuando el logger no puede loguear (fail-safe de logging); las de `pubsub.ts` resuelto en este PR (round-2 advisories): pubsub.ts migrado a logger pino; los console.warn de logger.ts son fallback fail-safe intencional y quedan documentados.
 
 ## Falsos positivos descartados (verificados contra código)
 

@@ -130,7 +130,7 @@ rules:
   - id: code-review/d1-biome-any-type
     type: anti-pattern
     target: "apps/*/src/**/*.ts|packages/shared/src/**/*.ts"
-    expect: ": any[^a-z]"
+    expect: ": any($|[^a-z])"
     description: "Biome 2.5.x noExplicitAny active in business logic — prefer unknown + type guard"
     severity: warn
 
@@ -146,7 +146,7 @@ rules:
   - id: code-review/d1-fund-missing-wide-event
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "deposit|withdraw|fee|transfer.*USDC|fund"
+    expect: "\\b(deposit|withdraw|fee|fund)\\b|transfer.*USDC"
     description: "Fund-moving operations MUST emit a WideEvent builder — check for new WideEvent('fund:...') call nearby"
     severity: warn
 
@@ -155,7 +155,7 @@ rules:
   - id: code-review/d2-jscpd-dead-code
     type: anti-pattern
     target: "**/*.ts"
-    expect: "if.*false|if.*\\(false\\)|if.*0|const.*unused|// dead"
+    expect: "if\\s*\\(\\s*(false|0)\\s*\\)|//\\s*dead\\b"
     description: "jscpd 5.4 dead-code scan (confidence≥75) — dead code paths should be removed, not commented out"
     severity: warn
 
@@ -182,11 +182,4 @@ rules:
     description: "Zod 4.6: WebSocket hot paths should use z.compile() / z.validate() for performance over z.parse()"
     severity: warn
 
-  # --- 400-line source cap (clean-code convention) ---
-
-  - id: code-review/d2-file-line-cap
-    type: pattern
-    target: "docs/verify-resolution-2026-09-30.md"
-    expect: "400"
-    description: "400-line source cap per clean-code convention: production source files capped at 400 LoC (tests/scripts 800)"
-    severity: warn
+  # 400-line cap convention: enforced by verification-before-completion/max-file-lines (dedupe).
