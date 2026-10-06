@@ -20,8 +20,8 @@ rules:
   - id: matchmaking-engine/queue-key-format
     type: pattern
     target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "matchmaking:"
-    description: Queue keys MUST follow pattern matchmaking:{gameType}:{tierUsdc} with sorted set score = Date.now() for FIFO
+    expect: "cryptoduels:mm:"
+    description: Queue keys MUST follow pattern cryptoduels:mm:queue:{tierId}:{tierUsdc} with sorted set score = Date.now() for FIFO
     severity: warn
 
   - id: matchmaking-engine/lock-release-lua

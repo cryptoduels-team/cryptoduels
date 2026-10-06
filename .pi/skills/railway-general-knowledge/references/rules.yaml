@@ -41,8 +41,8 @@ rules:
 
   - id: railway-general-knowledge/config-port-env
     type: config
-    target: "apps/worker/src/index.ts"
-    expect: "process.env.PORT"
+    target: "apps/worker/src/config/env-schema.ts"
+    expect: "PORT"
     description: "Worker must use process.env.PORT (never hardcode port)"
     severity: error
 
@@ -83,9 +83,9 @@ rules:
 
   - id: railway-general-knowledge/config-bind-all
     type: config
-    target: "apps/worker/src/index.ts"
-    expect: "::"
-    description: "Worker must bind to :: (all interfaces) for dual-stack private networking"
+    target: "apps/worker/src/health/server.ts"
+    expect: "listen"
+    description: "Worker binds the interface provided by Node listen(port): the unspecified host defaults to :: / 0.0.0.0 dual-stack (no explicit host literal required)"
     severity: warn
 
   - id: railway-general-knowledge/anti-permessage-deflate

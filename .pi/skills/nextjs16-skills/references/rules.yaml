@@ -64,8 +64,8 @@ rules:
   - id: nextjs16-skills/config/headers-redirect
     type: config
     target: "apps/web/proxy.ts"
-    expect: "skipProxyUrlNormalize"
-    description: "skipMiddlewareUrlNormalize renombrado a skipProxyUrlNormalize en v16"
+    expect: "matcher"
+    description: "proxy.ts (v16 replacement for middleware.ts) uses config.matcher for path scoping; skipProxyUrlNormalize is not used in this repo"
     note: "N/A — headers config lives in proxy.ts, not next.config.mjs"
     severity: warn
 

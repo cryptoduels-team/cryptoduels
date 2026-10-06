@@ -10,14 +10,14 @@ rules:
   # --- VERSION rules ---
   - id: landing-page-patterns/nextjs-version
     type: version
-    target: "package.json"
+    target: "apps/web/package.json"
     expect: "next@^16"
     description: "Next.js 16 App Router required"
     severity: error
 
   - id: landing-page-patterns/gsap-version
     type: version
-    target: "package.json"
+    target: "apps/web/package.json"
     expect: "gsap@^3.15"
     description: "GSAP 3.15+ for landing scrolltelling (NOT Framer Motion)"
     severity: error

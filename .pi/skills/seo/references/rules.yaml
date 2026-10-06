@@ -13,7 +13,7 @@ rules:
 
   - id: seo/spatial-metadata
     type: version
-    target: "package.json"
+    target: "apps/web/package.json"
     expect: "next@^16"
     description: Next.js 16 streaming metadata — generateMetadata no longer blocks UI. Also checks for 16.3+ features (prefetchInlining default, robots.ts "other" field)
     severity: info

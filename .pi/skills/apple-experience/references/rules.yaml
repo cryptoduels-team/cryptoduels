@@ -21,8 +21,8 @@ rules:
   - id: apple-experience-design/press-feedback
     type: pattern
     target: "**/*.tsx"
-    expect: "whileTap.*scale.*0\\.97|whileTap.*scale.*0\\.98"
-    description: "Elementos interactivos deben tener whileTap con scale 0.97-0.98"
+    expect: "whileTap.*scale.*0\\.9[78]|press-feedback"
+    description: "Interactive elements MUST have press feedback: whileTap scale 0.97-0.98 OR the CSS .press-feedback utility (equivalent mechanism)"
     severity: warn
 
   - id: apple-experience-design/backdrop-filter-fixed
