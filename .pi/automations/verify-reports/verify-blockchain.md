@@ -7,10 +7,10 @@ Run: update-skills --deep --group blockchain · PR #1392 · detalle de commits e
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
 | gnosis-safe-multisig | 11 | 0 | 1 | 0 | 0 | 91.7% (11/12) | Parcial (NImpl por diseño) |
-| solidity-ronin | 14 | 0 | 2 | 0 | 0 | 77.8% (14/18) | Parcial (NImpl por diseño) |
+| solidity-ronin | 15 | 0 | 2 | 0 | 0 | 88.2% (15/17) | Parcial (NImpl por diseño) |
 | subgraph-indexing | 12 | 0 | 1 | 0 | 0 | 85.7% (12/14) | Parcial (NImpl pre-consumption) |
 | uups-proxy-patterns | 9 | 0 | 3 | 0 | 0 | 75.0% (9/12) | Parcial (NImpl por diseño) |
-| **TOTAL** | **46** | **0** | **7** | **0** | **0** | **82.1% (46/56)** | **Parcial** |
+| **TOTAL** | **47** | **0** | **7** | **0** | **0** | **85.5% (47/55)** | **Parcial** |
 
 Coverage = reglas OK / total de reglas de la skill (denominador uniforme: los NOT_IMPL cuentan en el denominador porque también fueron verificados, con disposición documentada). Porcentajes redondeados a 1 decimal.
 
@@ -35,7 +35,7 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commits b5e806
 - [x] `no-active-duels-upgrade` — OK — `if (activeDuelCount > 0) revert ActiveDuelsExist()`
 - [x] `ui-domain` — OK — `SAFE_UI_URL = 'https://ronin.safe.onchainden.com'`
 
-### solidity-ronin — 18 reglas (references/rules.yaml)
+### solidity-ronin — 17 reglas (references/rules.yaml)
 
 - [x] `solidity_version` — OK — `contracts/hardhat.config.ts` (`version: '0.8.28'`)
 - [x] `uups-only` — OK — `grep -rn 'TransparentUpgradeableProxy' contracts/contracts/ --include='*.sol'` → 0 matches (2026-10-06); imports solo de `@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol`
@@ -54,7 +54,6 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commits b5e806
 - [x] `foundry-err-cheatcode` — OK — sin `vm.error(`
 - [x] `slither-ci` — OK — `.github/workflows/slither.yml`
 - [x] `aderyn-ci` — OK — `.github/workflows/aderyn.yml` (`--highs-only`)
-- [x] `hardhat-deploy version` — OK — pin `^2.0.26`/`^0.21.0` (lockfile 2.0.26/0.21.0), documentado en SKILL.md
 
 ### subgraph-indexing — 14 reglas (references/rules.yaml)
 
