@@ -35,7 +35,7 @@ auto_invoke:
 
 > Verificado: 2026-10-06. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15.
 >
-> **Versiones (repo):** Vitest **5.0.1** resuelto en pnpm-lock.yaml (`^5.0.1` en package.json); upstream latest **5.0.3** (2026-09-30, [releases](https://github.com/vitest-dev/vitest/releases)). fast-check **^4.10.1** (lockfile 4.10.1) — 4.10.x performance improvements over 4.9. Migración 4→5 completada en pnpm-lock.yaml y package.json. V8 coverage AST-based. Requiere Vite >= 6.0.
+> **Versiones (repo):** Vitest **5.0.1** resuelto en pnpm-lock.yaml (`^5.0.1` en package.json); upstream latest **5.0.3** a fecha de verificación 2026-10-06 (2026-09-30, [releases](https://github.com/vitest-dev/vitest/releases) — re-verificar en cada refresh). fast-check **^4.10.1** (lockfile 4.10.1). Migración 4→5 completada en pnpm-lock.yaml y package.json. V8 coverage AST-based. Requiere Vite >= 6.0.
 >
 > **Fixes notables por release upstream** (5.0.1 ya está incluido en la versión resuelta del repo; 5.0.2/5.0.3 NO activos hasta bump):
 > - **5.0.1 — ACTIVO en el repo** ([v5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)): UI trace improvements, fakeTimers `queueMicrotask`/`nextTick` fix, trace UI layout (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype fix (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value fix (#11208), deepMerge prototype handling (#11215), deprecated `deps.optimizer.web` warning (#11214), `--allow-threads` CLI flag.

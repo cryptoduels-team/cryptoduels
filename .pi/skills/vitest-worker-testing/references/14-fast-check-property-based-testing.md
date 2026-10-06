@@ -37,7 +37,7 @@ fast-check v4.10+ soporta `test.each` via `assertProperty`, facilitando parametr
 
 ### Performance improvements (4.10.x)
 
-fast-check 4.10.x incluye mejoras de performance en `fc.integer`, `fc.record`, y generadores sobre 4.9.x. Tests property-based corran ~2-3x mas rapido con los mismos numero de runs.
+fast-check 4.10.x incluye mejoras de performance en `fc.integer`, `fc.record`, y generadores sobre 4.9.x (claim cualitativa sin benchmark propio del repo; para numeros concretos medir contra `apps/worker` antes de asumir ganancias).
 
 ### `entityGraph` shrinkable (4.9.0+)
 

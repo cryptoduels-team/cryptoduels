@@ -23,7 +23,7 @@ Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en có
 | testing-patterns | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
 | vitest-worker-testing | 14 | 2 | 2 | 1 | 0 | 77% | Violation! |
 
-Totales: 129 reglas evaluadas — 0 violaciones bloqueantes nuevas introducidas por este PR; las violaciones listadas son pre-existentes en el código (no en skills) y se documentan como deuda de verificación.
+Totales: **182 reglas evaluadas** (suma de las filas por skill: OK 140 · Viol 4 · NImpl 33 · Drift 3 · Unk 2) — 0 violaciones bloqueantes nuevas introducidas por este PR; las violaciones listadas son pre-existentes en el código (no en skills) y se documentan como deuda de verificación.
 
 ### Metodología y reproducibilidad
 

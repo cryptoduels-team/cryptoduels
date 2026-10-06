@@ -91,8 +91,8 @@ export default defineWorkspace([
 | 5.0.2 | `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Worker tests con pool:forks usan stdio — elimina falsos positivos de async leaks |
 | 5.0.2 | `expect.toMatchObject` con asymmetric matchers | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | `expect.any()` / `expect.objectContaining()` anidados dejan de romperse |
 | 5.0.2 | Spy stack overflow con `Set.prototype.add` | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | `vi.spyOn` sobre métodos de Set deja de crashear |
-| 5.0.2 | jsdom `Request` con Blob body (jsdom 28+) | [#11295](https://github.com/vitest-dev/vitest/issues/11295) | El repo usa jsdom 30.1.0 resuelto; el fix de Blob body llega con el bump de vitest, no de jsdom |
-| 5.0.3 | jsdom: soporte Blob body en jsdom 30.1 | [#11379](https://github.com/vitest-dev/vitest/issues/11379) | Extiende el fix anterior a la versión de jsdom que usa este repo |
+| 5.0.2 | jsdom `Request` con Blob body (fix válido con jsdom 28–29) | [#11295](https://github.com/vitest-dev/vitest/issues/11295) | Con el jsdom 30.1.0 que resuelve este repo, la cobertura completa del fix llega en 5.0.3, no en 5.0.2 |
+| 5.0.3 | jsdom: soporte Blob body para jsdom 30.x | [#11379](https://github.com/vitest-dev/vitest/issues/11379) | Es la combinación vitest 5.0.3 + jsdom 30.1.0 que tendría este repo tras el bump de vitest |
 | 5.0.3 | Isolate `result.status` entre runs de `--repeats` | [#11218](https://github.com/vitest-dev/vitest/issues/11218) | Debug de tests flaky con `--repeats` sin contaminación de estado |
 
 ## Multi-Project Setup
