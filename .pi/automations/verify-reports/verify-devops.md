@@ -26,6 +26,12 @@ NOT_IMPL (documentado pero aún no implementado), esperadas en desarrollo
 activo. Correcciones de falsos positivos aplicadas por los verificadores:
 `anti-console-log` (monitoring) y `health-endpoint` (railway) son OK.
 
+Nota sobre la columna `Unk`: cuenta reglas que los verificadores dejaron
+sin clasificar por falta de evidencia evaluable (target ausente, patrón
+no aplicable o acceso bloqueado). El único UNKNOWN con causa explícita es
+`secrets-management/config-example-env` (acceso a `.env.example` bloqueado
+por política de seguridad del verificador; el archivo existe).
+
 ## NOT_IMPL con evidencia (verificados contra código real, sin falsos positivos)
 
 ### deploy-ronin

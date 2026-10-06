@@ -42,5 +42,5 @@ rules:
     type: config
     target: "docs/runbooks/emergency-pause.md"
     expect: "pause|unpause|DEFAULT_ADMIN_ROLE|emergency"
-    description: "Runbook for emergency vault pause must exist and cover multisig pause/unpause, CEI safe-path preservation, and post-incident steps"
+    description: "Runbook for emergency vault pause must exist and reference pause/unpause actions, DEFAULT_ADMIN_ROLE usage, and the emergency procedure"
     severity: error

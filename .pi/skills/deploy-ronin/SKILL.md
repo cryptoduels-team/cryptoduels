@@ -367,7 +367,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
 | VRF address post-L2 hardfork | Verificar en docs.roninchain.com/developers/tools/vrf — confirmar addresses post-hardfork |
-| hardhat-deploy v2 / rocketh (current) | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts`. rocketh 0.23.1 / hardhat-deploy 2.0.30 / @rocketh/verifier 0.19.28. `--reset` RECHAZADO en fork runs (ADR 014) — usar `--is-fork`. 0.23.0: non-fork runs rechazan mismatch de chain ID (seguridad). 0.23.1: fix regresivo anvil `--fork-url` (restaurado). |
+| hardhat-deploy v2 / rocketh | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts`. Pin del proyecto: hardhat-deploy 2.0.26 / rocketh 0.21.0 (upstream disponible: 2.0.30 / 0.23.1 — ver [Version deltas](#version-deltas--upstream-vs-project-pin)). `--reset` RECHAZADO en fork runs (ADR 014) — usar `--is-fork`. Upstream 0.23.0: non-fork runs rechazan mismatch de chain ID (seguridad); 0.23.1: fix regresivo anvil `--fork-url` (restaurado). |
 | Block time post-L2 | **100-200ms** (15× más rápido). Re-medir polling intervals en worker/frontend |
 
 ## L2 Migration — Estado Post-Hardfork
