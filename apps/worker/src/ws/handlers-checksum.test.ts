@@ -107,8 +107,13 @@ describe('getAddress for checksum addresses', () => {
     // getAddress() (EIP-55 checksum) would break session lookups because
     // Map.get('0xde0B...') !== Map.get('0xde0b...'). The system must use
     // toLowerCase consistently until ALL layers migrate together.
-    const mixedCaseAddress = '0xAAAaAaa1111BBBBbbb2222CCCCccc3333DDDDddd' as `0x${string}`;
-    const lowercaseAddress = mixedCaseAddress.toLowerCase() as `0x${string}`;
+    // A VALID EIP-55 checksummed address — the form viem recovery returns for
+    // a signed SIWE message. An invalid mixed-case checksum is rejected
+    // upstream (see packages/shared/src/validation/normalize-address.test.ts),
+    // so the auth path only ever sees a valid checksummed or uniform-cased
+    // address and stores it lowercased.
+    const lowercaseAddress = '0xaaaaaaa1111bbbbbbb2222ccccccc3333ddddddd' as `0x${string}`;
+    const mixedCaseAddress = getAddress(lowercaseAddress);
 
     const siweVerifier = {
       verify: vi.fn().mockResolvedValue({

@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeBotDeps } from '../__tests__/factories/bot-deps.js';
 import { BOT, BOT_DELAY, COIN_FLIP, PLAYER_1, TIER_1 } from '../__tests__/factories/constants.js';
+
 import { resetDuelCircuitBreaker } from '../ws/saga/create-duel-saga.js';
 import {
   cancelAllBotTimers,

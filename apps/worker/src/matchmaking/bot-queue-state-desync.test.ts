@@ -34,6 +34,7 @@ import {
   PLAYER_1,
   TIER_1,
 } from '../__tests__/factories/constants.js';
+
 import { logger } from '../logger.js';
 import type { BotDeps } from './bot.js';
 import {

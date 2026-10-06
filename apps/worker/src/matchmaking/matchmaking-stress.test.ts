@@ -14,6 +14,7 @@ import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
 import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOT, CHESS, PLAYER_A, PLAYER_B, PONG, TIER_1 } from '../__tests__/factories/constants.js';
+
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../__tests__/factories/mock-ws.js';
 import { handleJoinQueue } from '../ws/commands/join-queue.js';

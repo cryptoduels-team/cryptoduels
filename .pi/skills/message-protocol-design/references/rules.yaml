@@ -60,11 +60,10 @@ rules:
     severity: warn
 
   - id: message-protocol-design/checksum-addresses
-    type: note
+    type: pattern
     target: "packages/shared/src/validation/normalize-address.ts"
     expect: "getAddress"
-    description: "Ethereum addresses in messages use lowercased format via normalize-address"
-    note: "GAP — getAddress from viem not used. Code lowercases addresses (EIP-55 casings treated as same player). Update if checksummed addresses are needed."
+    description: "Addresses are canonicalized to lowercase for identity, but mixed-case inputs are validated against their EIP-55 checksum via viem getAddress — a bad checksum is rejected (typo / address-poisoning protection)"
     severity: error
 
   - id: message-protocol-design/error-code-format

@@ -19,6 +19,7 @@ import {
   PLAYER_B,
   TIER_1,
 } from '../__tests__/factories/constants.js';
+
 import type { BotDeps } from './bot.js';
 import {
   cancelAllBotTimers,

@@ -21,6 +21,7 @@ import {
   TIER_1,
   TIER_2,
 } from '../__tests__/factories/constants.js';
+
 import type { BotDeps } from './bot.js';
 import {
   cancelAllBotTimers,
