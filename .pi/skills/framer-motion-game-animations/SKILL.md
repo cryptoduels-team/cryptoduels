@@ -26,7 +26,9 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-09-29 — Motion 13.4.6, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-10-06 — Motion 13.4.6, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
+>
+> **⚠️ VIGILANCE**: `motion@14.0.0` publicado en npm (dist-tag `latest` al 2026-10-06). CryptoDuels lockfile: `motion@^13.4.0`. Migracion de v13 → v14: EVALUAR cuando exista migration guide con fuente primaria verificada. NO aplicar cambios de v14 sin documentacion oficial — no hay breaking changes ni features confirmadas en este entorno. Fuente: [npm registry `motion` dist-tag](https://registry.npmjs.org/motion), verified `pnpm view motion version` = 14.0.0 (2026-10-06).
 
 ## Context Economy
 
