@@ -163,7 +163,7 @@ Cache-Control: public, s-maxage=60, stale-while-revalidate=300
 # Windows: winget install k6 | choco install k6
 # Mac: brew install k6
 # Linux: sudo apt install k6 (o snap)
-k6 version  # verificar >= 2.3.0
+k6 version  # verificar >= 2.3.0 — mínimo para --scenario y --once (secciones siguientes)
 ```
 
 **Notas migración k6 v2.0 (scripts de usuario sin cambios, solo afecta extensiones):**
@@ -235,13 +235,13 @@ k6 run --scenario matchmaking,ws-reconnect tests/load/all-scenarios.ts
 k6 run --scenario $CHANGED_SCENARIO tests/load/all-scenarios.ts
 ```
 
-> CryptoDuels: cada archivo de test tiene un escenario nombrado (`ws-concurrent`, `ws-matchmaking`, `ws-message-flood`, `ws-reconnect-storm`). `--scenario` permite correr solo ese escenario desde CI sin split de scripts ni env var hacks. `--scenario` funciona con `k6 cloud run` y `k6 archive` (archivos retienen configuración seleccionada).
+> CryptoDuels: los scripts existentes (`api-healthcheck.ts`, `ws-matchmaking.ts`) definen sus propios bloques `scenarios` nombrados. `--scenario` permite correr solo ese escenario desde CI sin split de scripts ni env var hacks. Los nombres `ws-concurrent`, `ws-message-flood` y `ws-reconnect-storm` son el set objetivo aún NO versionado (ver reporte verify-skills). Los ejemplos usan `tests/load/all-scenarios.ts` como patrón ilustrativo — ese archivo NO existe en el repo hoy. `--scenario` funciona con `k6 cloud run` y `k6 archive` (archivos retienen configuración seleccionada).
 
 **`--once` flag** — reutilizar scripts de load testing para smoke/functional testing. [PR #6338](https://github.com/grafana/k6/pull/6338)
 
 ```bash
-# Ejecutar el escenario ws-concurrent exactamente UNA vez (CI smoke test)
-k6 run --once tests/load/ws-concurrent.ts
+# Ejecutar el escenario matchmaking exactamente UNA vez (CI smoke test)
+k6 run --once tests/load/ws-matchmaking.ts
 
 # Combinado con --scenario
 k6 run --scenario matchmaking --once tests/load/all-scenarios.ts

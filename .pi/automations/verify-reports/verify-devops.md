@@ -21,6 +21,9 @@ Verificación read-only inline (`--no-agents`) en 2 porciones de 6 skills.
 | secrets-management | 6 | 0 | 1 | 0 | 1 | 67% | Parcial |
 | turborepo-monorepo | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
 
+**Unk** = reglas sin clasificar por falta de evidencia evaluable (detalle
+al final de este reporte).
+
 Totales: 55+ reglas evaluadas — 0 VIOLATION, 0 Drift. Las brechas son
 NOT_IMPL (documentado pero aún no implementado), esperadas en desarrollo
 activo. Correcciones de falsos positivos aplicadas por los verificadores:

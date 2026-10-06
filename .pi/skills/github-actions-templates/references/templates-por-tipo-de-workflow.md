@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/setup@v3
-        with: { version: 11.5.0 }
+        with: { version: 12.5.1 }  # match packageManager (pnpm/setup@v3 auto-detecta si se omite)
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile
@@ -151,7 +151,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: pnpm/setup@v3
-        with: { version: 11.5.0 }
+        with: { version: 12.5.1 }  # match packageManager (pnpm/setup@v3 auto-detecta si se omite)
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
       - run: pnpm install --frozen-lockfile
@@ -339,11 +339,11 @@ Cambios recientes relevantes:
 ```yaml
 # ANTES (legacy — DEPRECATED desde Aug 2026):
 - uses: pnpm/action-setup@v6.0.10
-  with: { version: 11.5.0 }
+  with: { version: 12.5.1 }  # match packageManager (pnpm/setup@v3 auto-detecta si se omite)
 
 # AHORA (v3 — latest):
 - uses: pnpm/setup@v3
-  with: { version: 11.5.0 }
+  with: { version: 12.5.1 }  # match packageManager (pnpm/setup@v3 auto-detecta si se omite)
 ```
 
 - `pnpm/action-setup@v6.0.10` es el último release del path legacy — no habrá v7.
@@ -509,7 +509,7 @@ REST API `GET /actions/runners/deprecations/{version}` permite consultar depreca
 | DON'T | DO |
 |-------|-----|
 | `@latest` o `@master` en actions | SHA pin con comentario `# v7.0.1` |
-| `npm ci` o `npm install` en CI | `pnpm install --frozen-lockfile` (CryptoDuels usa pnpm 9.15+/11.5.0+) |
+| `npm ci` o `npm install` en CI | `pnpm install --frozen-lockfile` (CryptoDuels usa pnpm 9.15+/12.5.1+) |
 | `pnpm/action-setup@v6.0.10` | `pnpm/setup@v3` — `pnpm/action-setup` DEPRECATED (Aug 2026). BREAKING in v3: runid in cache key, auto-detect Node version files. |
 | npm global install (ej: Railway CLI) | `npm i -g @railway/cli` con `NODE_OPTIONS='--no-warnings'`; npm v12 `allowScripts` off by default — global installs pueden fallar postinstall, verificar flags |
 | Tests sin local chain | Hardhat in-memory network (no fork mainnet en CI por costo RPC) |
