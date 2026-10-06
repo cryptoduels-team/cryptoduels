@@ -30,8 +30,8 @@ un pipeline. Duplicar cualquier otro paso del arnés es un defecto, no rigor.
 
 ## Contexto del director (siempre aplicable, toda tarea)
 
-Este contexto gobierna TODO lo que produce este comando y fluye con el manifiesto a
-cada subagente. Estas obligaciones se satisfacen **a través del flujo ODD** —
+Este contexto aplica a TODO lo que produce este comando y fluye con el manifiesto a
+cada subagente. Las obligaciones de calidad se satisfacen **a través del flujo ODD** —
 test-first, verificación con evidencia y cierre — y se documentan en el artefacto
 `odd/tasks/<feature>.md` y el body del PR; no crean gates ni pasos propios:
 
