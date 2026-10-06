@@ -30,7 +30,8 @@ Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en có
 
 - Este resumen NO es salida directa de una sola ejecución del verificador: los conteos provienen de la verificación manual regla-a-regla realizada por 3 sub-agentes read-only (uno por porción de skills), que verificaron cada regla contra el código real con grep/lectura y descartaron falsos positivos (ver "Falsos positivos descartados").
 - Para reproducir: ejecutar `verify-skills --no-agents --group testing` (skill: `.pi/skills/verify-skills/SKILL.md`) y comparar por skill.
-- Las filas de Coverage son aritmética por skill (OK / (OK+Viol+NImpl+Drift)); la fila **Totales** es la suma columna a columna de las filas por skill (182 = 140+4+33+3+2, incluidas las 2 Unk).
+- Las filas de Coverage usan UNICAMENTE la fórmula de la leyenda: `round(100 × OK / (OK + Viol + NImpl + Drift))` (redondeo al entero más cercano, Unk excluido); la fila **Totales** es la suma columna a columna de las filas por skill (182 = 140+4+33+3+2, incluidas las 2 Unk) y por eso su celda de Coverage va vacía (la fórmula no se agrega entre skills).
+- La columna **Estado** (Completo / Parcial / Violation! / Pre-impl) no se calcula en este reporte: es la clasificación propia de verify-skills por skill (ver `.pi/skills/verify-skills/SKILL.md`); este reporte solo la transcribe junto a los conteos.
 
 ## VIOLATION (evidencia exacta)
 
