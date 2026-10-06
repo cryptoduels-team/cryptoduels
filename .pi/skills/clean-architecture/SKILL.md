@@ -22,7 +22,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-08. TypeScript 6, Node.js 22+, Next.js 16. Patterns evergreen — SOLID, Screaming Architecture, hexagonal ports, DDD tactical, no-barrel-imports, domain events, TypeScript Project References, ESLint boundaries, codegraph for architecture drift detection. Verificado contra codebase: `packages/shared/` types only (no runtime), domain folders `matchmaking/`, `duels/`, `operator/`, `events/`, `auth/`, `ws/` en worker.
+> Verificado: 2026-10-06. TypeScript 6, Node.js 22+, Next.js 16. Patterns evergreen — SOLID, Screaming Architecture, hexagonal ports, DDD tactical, no-barrel-imports, domain events, TypeScript Project References, ESLint boundaries, codegraph for architecture drift detection. Verificado contra codebase: `packages/shared/` types only (no runtime), domain folders `matchmaking/`, `duels/`, `operator/`, `events/`, `auth/`, `ws/`, `games/` en worker; worker usa pino para logging estructurado.
 
 # Clean Architecture Patterns
 
@@ -467,6 +467,12 @@ class DuelService {
         if (!duel) return NextResponse.json({ error: 'Not found' }) // Framework in domain!
     }
 }
+
+// NEVER use console.log in worker — use pino structured logger
+console.log('matched player')  // Anti-pattern!
+// GOOD:
+import { logger } from '../logger'
+logger.info({ gameId: 42 }, 'matched player')
 
 // NEVER let worker resolve duels without on-chain confirmation
 // The contract is the source of truth, not the worker

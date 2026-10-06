@@ -63,7 +63,7 @@ rules:
     type: config
     target: ".github/workflows/*.yml"
     expect: "corepack enable"
-    description: "CI standard is corepack enable + packageManager: pnpm@12.5.1 field in package.json. Actions: setup-node@v7 with cache: 'pnpm'. No workflow uses pnpm/action-setup."
+    description: "CI standard is corepack enable + packageManager: pnpm@12.5.1 field in package.json. Actions: setup-node@v7 with cache: 'pnpm'. pnpm/setup@v3. No workflow uses pnpm/action-setup."
     severity: warn
 
   - id: github-actions-templates/config-node-version

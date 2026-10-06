@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-29. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.104.0 — Vite 8 build infra, sin cambios funcionales para CryptoDuels; métodos imperativos `queryClient.query()`/`infiniteQuery()`, queryOptions return types mejorados, structural sharing fix para plain objects con `constructor`). viem 2.56.7 (repo pin) → latest 2.57.0 — `createClientResolver` (lazy cache typed clients across chains), `waitForTransactionReceipt` concurrent timeout fix, viem/tempo Relay handler, add Kortana chain; core APIs intact, no breaking. Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps.
+> Verificado: 2026-10-06. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.104.1 — 5.104.0→5.104.1 patch release; Vite 8 build infra, sin cambios funcionales para CryptoDuels; métodos imperativos `queryClient.query()`/`infiniteQuery()`, queryOptions return types mejorados, structural sharing fix para plain objects con `constructor`). viem 2.56.7 (repo pin) → latest 2.57.0 — `createClientResolver` (lazy cache typed clients across chains), `waitForTransactionReceipt` concurrent timeout fix, viem/tempo Relay handler, add Kortana chain; core APIs intact, no breaking. Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps. Fuente latest: [npm dist-tags](https://registry.npmjs.org/-/package/@tanstack/react-query/dist-tags).
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -139,7 +139,7 @@ export function usePlayerBalance(address: `0x${string}`) {
 }
 ```
 
-> TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.104.0).
+> TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.104.1).
 
 ### 2b.5. TQ 5.103.0 — Métodos imperativos
 

@@ -12,8 +12,8 @@ rules:
   - id: vercel-react-best-practices/version-nextjs
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.3.0"
-    description: "CryptoDuels usa Next.js 16.3.0 con cacheComponents: true"
+    expect: "next@^16.3.8"
+    description: "CryptoDuels usa Next.js 16.3.8 con cacheComponents: true"
     severity: error
   - id: vercel-react-best-practices/version-compiler
     type: version
@@ -55,7 +55,7 @@ rules:
     type: config
     target: "apps/web/package.json"
     expect: "turbopack"
-    description: "Turbopack como bundler por defecto en dev y prod"
+    description: "Turbopack como bundler por defecto en dev y prod (Next.js 16.3.8)"
     severity: info
   - id: vercel-react-best-practices/pattern-server-components
     type: pattern

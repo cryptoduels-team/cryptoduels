@@ -80,3 +80,25 @@ rules:
     expect: "Test titles (it/describe) should be descriptive, not 'should work' or 'test something'"
     description: "Test titles must be meaningful and describe expected behavior (Biome useValidTestTitle)"
     severity: warn
+
+  - id: clean-code/dry-check
+    type: config
+    target: "**/*.ts"
+    expect: "100"
+    description: "jscpd 5.4 DRY gate — min 100 tokens / 10 lines to flag clones. Config: .jscpd.json. Scripts: package.json test:dry, test:dry:gate"
+    note: "Pre-push hook + scheduled CI workflow (.github/workflows/dry-gate.yml)"
+    severity: error
+
+  - id: clean-code/dead-code
+    type: config
+    target: "**/*.ts"
+    expect: "100"
+    description: "Dead-code scan via jscpd: package.json check:dead-code — `jscpd . --dead-code --min-confidence 75 --threshold 100`"
+    severity: warn
+
+  - id: clean-code/semantic-duplication
+    type: config
+    target: "apps/worker/**|packages/shared/**"
+    expect: "100"
+    description: "Semantic duplication scan via jscpd: package.json check:semantic — `jscpd apps/worker packages/shared --semantic --kind semantic --threshold 100`"
+    severity: warn

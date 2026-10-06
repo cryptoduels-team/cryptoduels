@@ -1,12 +1,12 @@
 ---
 name: seo
-description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, ARIA 1.3 impact on Core Vitals, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability, Google AI Optimization Guide (llms.txt de-emphasized), Preferred sources/image"
+description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, PWA/Serwist crawlability, ARIA 1.3 impact on Core Vitals, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability, Google AI Optimization Guide (llms.txt de-emphasized), Preferred sources/image"
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.9"
-  updated: "2026-09-29"
-  stack: "Next.js 16.3.5+ (security-hardened), React 19.3.0 (reactCompiler stable), App Router, TanStack Query 5.104.x, web-vitals 6.2.x, Tailwind CSS 4, GSAP 3.15, ARIA 1.3"
+  version: "2.10"
+  updated: "2026-10-06"
+  stack: "Next.js 16.3.8 (security-hardened), React 19.3.0 (reactCompiler stable), App Router, TanStack Query 5.103.1 (project pin) / 5.104.x (latest), web-vitals 6.2.x, Tailwind CSS 4, GSAP 3.15, PWA (Serwist 9.5+), ARIA 1.3"
 scope: design
 auto_invoke:
   - "improve SEO"
@@ -482,7 +482,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 > **Next.js 16.3.5+ `prefetchInlining`**: Prefetching is enabled by default for `next/image` and `next/link`. The inlining strategy injects critical resource hints directly into the rendered HTML (no separate prefetch request). **SEO impact**: Can improve LCP by preloading images and fonts above the fold without manual `<link rel="preload">`. Verify LCP with PageSpeed Insights after enabling. Not a replacement for proper image sizing and font display strategies.
 >
-> **TanStack Query 5.104.x** (latest stable): The recommended pattern for server-side prefetching shifted from `queryClient.prefetchQuery()` to `queryClient.query()` — the latter is now the single source of truth for fetching data in Server Components, with automatic dedupe across parallel components. For SEO metadata that depends on async data, prefer `queryClient.query()` to avoid double-fetching. Note: 5.104.0 moved the build to Vite 8 (build-time only, no runtime API change).
+> **TanStack Query**: Project pin is **5.103.1** (lockfile, `pnpm-lock.yaml`); latest is **5.104.1** (2026-10-02). The recommended pattern for server-side prefetching shifted from `queryClient.prefetchQuery()` to `queryClient.query()` — the latter is now the single source of truth for fetching data in Server Components, with automatic dedupe across parallel components. For SEO metadata that depends on async data, prefer `queryClient.query()` to avoid double-fetching. Note: 5.104.x moved the build to Vite 8 (build-time only, no runtime API change).
+>
+> **PWA + SEO (Serwist 9.5+)**: The PWA service worker can affect crawlability if misconfigured. Key SEO considerations:
+> - **Cache API**: Ensure Googlebot (`Googlebot` UA) is not blocked from fetching critical content by the service worker cache. Use the `navigateFallback` / `navigationPreload` patterns judiciously.
+> - **Stale-while-revalidate**: For content-heavy pages (landing, game info), serve cached HTML and revalidate in background — Googlebot gets instant content.
+> - **`scope`**: The service worker scope should not restrict Googlebot's ability to crawl subpaths.
+> - See `pwa-mobile-optimization` skill for full Serwist setup.
 
 ---
 

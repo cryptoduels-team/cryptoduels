@@ -1,8 +1,7 @@
 # Reglas verificables — Skill: apple-experience-design
 # Formato: v1
 # Mantenido por update-skills. Consumido por verify-skills.
-# Sincronizado con SKILL.md v2.4.0 (2026-09-29): GSAP 3.15.0, Motion 13.4.6,
-# motion-plus 2.12.0 (opcional), Motion UI 0.0.2, Next 16.3.8, Phosphor 2.1.10,
+# Sincronizado con SKILL.md v2.5.0 (2026-10-07): Next 16.3.8, GSAP 3.15.0, Motion 13.4.x (npm latest 14.0.0), motion-plus 2.12.0 (opcional), Motion UI 0.0.2, shadcn 4.21.0 `cn` migration, Phosphor 2.1.10.
 
 rules:
   - id: apple-experience-design/motion-imports

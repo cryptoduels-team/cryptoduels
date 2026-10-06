@@ -48,10 +48,10 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-09-29** — refresh ante cambios API tanto-widget y Privy on-ramp.
+> **Verificado: 2026-10-06** — version claims refresh (viem 2.57.3, TanStack Query 5.104.1, Privy JWT spec).
 > **Wagmi v3 (latest 3.7.7, 2026-08-27)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ^2` in `package.json` (latest v2 is still 2.19.5, peer `viem: 2.x` — pin decision unchanged). 3.7.7 = patch only: fixes Tempo Zone action compatibility with viem 2.56.0 + Metro connector crash; bumps @wagmi/core 3.6.5, @wagmi/connectors 8.2.0 (min `accounts` peer 0.18). [fuente: wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7), [fuente: wagmi 2.19.5 on npm](https://registry.npmjs.org/wagmi/2.19.5). See §14 and §17 for full migration map.
 > **Viem ^2.56.7 (apps/web, 2026-09)**: apps/web pinned `^2.56.7`. 2.56.0 breaking changes scoped entirely to `viem/tempo` — no impact on CryptoDuels. **2.57.x breaking changes:** (1) modular entrypoints REMOVED — import from `viem` directly; (2) `logIndex`/`transactionIndex` on `Log` changed from `bigint` to `number`; (3) `prepareRequest` → `prepareTransactionRequest` moved to `viem/actions`. See §14 for full migration details. [fuente: package.json], [fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
-> **TanStack Query 5.103.1 (apps/web):** `queryClient.fetchQuery`, `prefetchQuery`, `ensureQueryData` DEPRECATED → use `queryClient.query()` / `queryClient.infiniteQuery()`. New exports: `FocusManager`, `OnlineManager`, `TimeoutManager` types. [fuente: TanStack Query CHANGELOG](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
+> **TanStack Query 5.104.1 (npm latest)**: `queryClient.fetchQuery`, `prefetchQuery`, `ensureQueryData` DEPRECATED → use `queryClient.query()` / `queryClient.infiniteQuery()`. New exports: `FocusManager`, `OnlineManager`, `TimeoutManager` types. apps/web pin: `^5.103.1`. [fuente: TanStack Query CHANGELOG](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
 > **Viem v3 en el horizonte**: dist-tag `next` de npm apunta a `3.0.0-next.10` — major v3 aún no estable. [fuente: viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags). Cuando v3 se estabilice, re-evaluar el peer `viem: 2.x` de wagmi v2 y la compatibilidad de tanto-widget. Ver §14.
 > **TanStack Query deprecations**: Si se usa `queryClient.fetchQuery`/`prefetchQuery`/`ensureQueryData` directamente (no por Wagmi), migrar a `queryClient.query()` / `queryClient.infiniteQuery()`. Ver §14.
 > **Tempo Amount objects (wagmi core #5188)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
@@ -59,6 +59,7 @@ Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and tran
 > **tanto-widget 0.0.6** (GitHub releases, not on NPM yet — npm `latest` sigue 0.0.5, re-verificado 2026-09-01): `waypoint` config opcional, Saigon chainId `202601` corregido. Project tracks `^0.0.5`. [fuente: tanto-widget dist-tags en npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags), [fuente: tanto-kit releases en GitHub](https://github.com/skymavis/tanto-kit/releases).
 > **Ronin L2 completado**: Mainnet hardfork **completado 12-may-2026 (block 55,577,490)**. Skynet RPC **SUNSET** — migrar a Alchemy/Chainstack/dRPC. See §11 gotcha #13, §18.
 > **Smart wallet onboarding (DappRadar Q1 2026)**: smart wallets +28% MAU vs +4% wallets tradicionales. Justifica priorizar Waypoint (keyless) sobre extensiones para nuevos usuarios.
+> **Privy JWT spec**: Global Wallets usan ES256 + SPKI para validación de tokens JWT. [fuente: Privy docs](https://docs.privy.io/wallets/global-wallets/overview)
 
 **Complementary skills (do NOT duplicate):**
 - `shadcn-ui` → UI components, theming
@@ -338,6 +339,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 11. **EIP-6963:** tanto widget activa `multiInjectedProviderDiscovery` por defecto en `getDefaultConfig()` (pasa `{ multiInjectedProviderDiscovery: false }` para desactivar).
 12. **createAccountOnConnect:** Nuevo flag TantoProvider — auto-crea Ronin Account (Referral Program).
 13. **Skynet RPC SUNSET:** Migrar a Alchemy/Chainstack/dRPC. Alchemy (300M CU free), Chainstack (3M req free), dRPC ($49+/mo).
+14. **Privy JWT spec:** Global Wallets JWT = ES256 + SPKI. [fuente: Privy docs](https://docs.privy.io/wallets/global-wallets/overview)
 
 ## 12. Anti-Patterns
 
@@ -365,7 +367,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem Updates (2026)
 
-> **Verificado 2026-09-22:** wagmi: ^2 (v3 bloqueado), viem: ^2.56.7 (breaking 2.57.x — ver abajo), tanto-widget ^0.0.5, TanStack Query ^5.103.1.
+> **Verificado 2026-10-06:** wagmi: ^2 (v3 bloqueado), viem: ^2.56.7 (breaking 2.57.x — ver abajo), tanto-widget ^0.0.5, TanStack Query ^5.103.1 (npm latest 5.104.1).
 
 Habilitar multicall:
 ```typescript
@@ -378,10 +380,11 @@ const client = createPublicClient({ chain: ronin, transport: http(), batch: { mu
 2. **logIndex/transactionIndex bigint → number:** revisar parseEventLogs outputs. [fuente](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
 3. **prepareRequest → prepareTransactionRequest** (moved to viem/actions). [fuente](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
 
-### TanStack Query 5.102/5.103 — deprecaciones
+### TanStack Query 5.102/5.103/5.104 — deprecaciones
 
 - **v5.102:** queryClient.query()/infiniteQuery() reemplazan fetchQuery/prefetchQuery/ensureQueryData (DEPRECATED). [fuente](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
 - **v5.103:** nuevos exports FocusManager, OnlineManager, TimeoutManager types. [fuente](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
+- **v5.104.x:** mismos deprecations que 5.102/5.103 — `fetchQuery`/`prefetchQuery`/`ensureQueryData` DEPRECATED. npm latest = 5.104.1 (2026-10-06). [fuente: TanStack Query CHANGELOG](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
 
 ### Viem 2.56.x — seguro para CryptoDuels
 

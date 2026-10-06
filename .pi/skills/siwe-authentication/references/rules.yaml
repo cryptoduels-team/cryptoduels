@@ -8,7 +8,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "viem@^2.56.7"
-    description: "viem debe ser ^2.56.7 — viem/siwe integrado (2.57.1 dist-tag `latest`; ^2.56.7 SÍ incluye 2.57.x por caret; el proyecto resuelve 2.56.7 por lockfile; see SKILL.md for breaking changes and migration plan)"
+    description: "viem debe ser ^2.56.7 — viem/siwe integrado (2.57.3 dist-tag `latest`; ^2.56.7 SÍ incluye 2.57.x por caret; el proyecto resuelve 2.56.7 por lockfile; see SKILL.md for breaking changes and migration plan)"
     severity: error
 
   - id: siwe-authentication/jose-version

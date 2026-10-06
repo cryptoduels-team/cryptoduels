@@ -5,7 +5,7 @@ description: >-
   risks, and structural weight. Use when cloning a new repo, onboarding, or evaluating
   third-party libraries.
 trigger: "analyze repo, new repo, repo walkthrough, onboard, what does this repo do, architecture analysis, evaluate library"
-verified: 2026-09-22
+verified: 2026-10-06
 scope: root
 auto_invoke:
   - "Use when cloning a new repo, onboarding, or evaluating third-party libraries"
@@ -167,7 +167,6 @@ Adjust depth to repository size instead of pretending every repo deserves the sa
 - **Small repos:** read the main files directly and go deeper on the true control path.
 - **Medium repos:** inspect the full surface, then choose the 3-5 modules that define execution and architecture.
 - **Large repos or monorepos:** explicitly say you are sampling. Start from manifests, workspace config, root docs, CI, and top-level app/package directories before diving into internals. If a code knowledge graph or semantic search index exists, query it for community structure, bridge nodes, and hub nodes before doing file-by-file reading — this compresses hours of manual exploration into seconds.
-- **TypeScript 7.0 build speedup** (latest, documented but NOT adopted): TypeScript 7.0 native Go port gives 8-12x build speedup. Note: `--checkers`/`--builders` flags allow parallelization tuning; `--singleThreaded` for resource-limited CI. [Source: TS 7.0 release notes](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) — NOT adopted in CryptoDuels (repo on TS ~6.0.3; `@wagmi/cli` blocks migration).
 - If the repo is too large for full coverage, prefer breadth-first orientation plus one or two representative deep reads.
 
 ## Monorepo Strategy
@@ -210,6 +209,7 @@ Let dependency manifests influence where you look first.
 - `Cargo.toml`: identify binaries vs libraries, workspace members, and feature flags.
 - `go.mod`: check module boundaries, `cmd/` directories, and internal package layout.
 - `docker-compose*`, `Dockerfile*`, Terraform, Helm, or deployment config: use these as evidence for operational shape, not just packaging.
+  - **TypeScript 7.x**: The native Go compiler port (~10x faster than 6.x, 7.0.2 stable 2026-07-08) is the current upstream stable ([announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/), [releases](https://github.com/microsoft/TypeScript/releases/tag/v7.0.2)). When analyzing a new repo, treat 7.x as the modern baseline but verify tooling-ecosystem compatibility before recommending migration — this repo remains pinned at ~6.0.3.
 
 If the stack is not covered above, use manifest filenames, workspace config, source layout, and CI workflows to infer the same things: entrypoints, package boundaries, build paths, and deployment shape.
 
@@ -259,13 +259,6 @@ Use this skill when:
 - Onboarding to unfamiliar codebases during research
 
 Output language: Spanish (matching project convention). Code identifiers in English.
-
-## AI Agent Plugin Awareness (2026-08)
-
-When analyzing repos that use AI agent tooling:
-
-- [verified] **GitHub Copilot Agent Plugins 1.0 GA** (2026-08-12) — agent plugins now GA in VS Code, Copilot CLI, and Copilot app. When analyzing repos with agent integrations, check for cross-agent context sharing configurations. [Source: GitHub changelog](https://github.blog/changelog/2026-08-12-agent-plugins-1-0-in-vs-code-copilot-cli-and-the-copilot-app)
-- [verified] **MCP allowlists** (2026-08-06) — enterprise-managed MCP allowlists now GA. When analyzing enterprise repos, MCP tool availability may be constrained by allowlist policy. [Source: GitHub changelog](https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings)
 
 ## Writing Quality Bar
 

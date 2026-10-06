@@ -37,7 +37,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-22. Proyecto en **Turborepo `^2.10.13`** (root `package.json`). Latest stable: **2.11.2** (Sep 2026, via 2.10.13 patch series). Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — ya protegido en `^2.10.6`.
+> Verificado: 2026-10-06. Proyecto en **Turborepo `^2.10.13`** (root `package.json`). Latest stable: **2.11.7** (Oct 2026, via 2.11.x patch series). Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — ya protegido en `^2.10.6`.
 >
 > **Microsyntax** ya disponible (estables): `$TURBO_ROOT$` en `inputs` (rutas relativas al repo root, ideal para `tsconfig.json` compartido) y `$TURBO_EXTENDS$` en package configs para heredar+append en lugar de reemplazar arrays. **`description` field** en tasks: util para onboarding y AI agents (relevante en proyecto vibe-coded). **`turbo prune` deprecó `--scope`** → usar argumento posicional. **Command Overrides** (2.10.x): nuevo campo `command` en tasks permite override por workspace sin duplicar `dependsOn`. Nueva `pruneIncludesGlobalFiles` future flag copia `globalDependencies` al output pruned.
 >
@@ -478,7 +478,39 @@ jobs:
 
 ## 14. Novedades 2.10.x aplicables a CryptoDuels
 
-> Actualizado: 2026-09-22. Turborepo `^2.10.13` recomendado. Latest stable: **2.11.2** (Sep 2026, via 2.10.13 patch series).
+> Actualizado: 2026-10-06. Turborepo `^2.10.13` recomendado. Latest stable: **2.11.7** (Oct 2026, via 2.11.x patch series).
+
+## 14.7 v2.11.3 — Sep 22, 2026
+
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.7.1 | **`fix(affected): Treat root internal dependency changes as global`** | [PR #14156](https://github.com/vercel/turborepo/pull/14156) | **CRITICO** — Cambios en archivos del root (ej. `turbo.json`, `pnpm-workspace.yaml`) ya se tratan correctamente como cambios globales en `--affected`. Antes podian pasar desapercibidos en PRs que solo modifican configuracion del monorepo. CI incremental de CryptoDuels ahora detecta correctamente cuando `turbo.json` o `pnpm-workspace.yaml` cambiaron. |
+
+## 14.8 v2.11.4 — Sep 24, 2026
+
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.8.1 | **`fix: Respect negated global dependencies in affected detection`** | [PR #14164](https://github.com/vercel/turborepo/pull/14164) | **CRITICO** — Fix que asegura que `--affected` respeta correctamente las negaciones en `globalDependencies`/`inputs`. Combinado con §14.7.1, la deteccion de paquetes afectados en CI de CryptoDuels es ahora robusta para todos los escenarios de inputs globales. |
+
+## 14.9 v2.11.5 — Sep 28, 2026
+
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.9.1 | **`fix: Stabilize pnpm per-workspace lockfile hashes`** | [PR #14253](https://github.com/vercel/turborepo/pull/14253) | **CRITICO** — Estabilizacion de hashes por workspace en lockfiles pnpm. CryptoDuels con `pnpm@12.5.1` se beneficia — hashes de cache mas estables, menos rebuilds innecesarios. |
+
+## 14.10 v2.11.6 — Oct 1, 2026
+
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.10.1 | **`fix: Normalize task inputs consistently for affected detection and hashing`** | [PR #14341](https://github.com/vercel/turborepo/pull/14341) | **CRITICO** — Normalizacion consistente de inputs para `--affected` y hashing. Complementa los fixes de 2.11.3-2.11.4. CryptoDuels con worktrees via Orca CLI — consistente en todos los contextos de repo. |
+
+## 14.11 v2.11.7 — Oct 2, 2026
+
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.11.1 | **`fix: Ignore Vercel OIDC token rotation in .env.local cache inputs`** | [PR #14356](https://github.com/vercel/turborepo/pull/14356) | **Aplicable SI** — Vercel OIDC tokens cambian frecuentemente, causando cache misses innecesarios. Si CryptoDuels usa OIDC en Vercel, este fix previene cache invalidation por tokens rotativos. |
+
+> **Highlight 2.11.x**: Los fixes de **2.11.3–2.11.6** son colectivamente el upgrade mas relevante — mejoran la deteccion de `--affected` desde multiples angulos (root deps, negated deps, hash stabilization, input normalization). CryptoDuels se beneficia automaticamente. `^2.10.13` ya incluye todos estos fixes por semver. `2.11.7` es un fix menor de OIDC que aplica si se usa Vercel OIDC.
 
 ### 14.0 Deprecations y Breaking (preparar 3.0)
 

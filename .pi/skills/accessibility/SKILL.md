@@ -5,8 +5,8 @@ license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
   version: "2.6"
-  stack: Next.js 16.3, React 19.3.0, Tailwind v4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13
-  updated: "2026-09-29"
+  stack: Next.js 16.3, React 19.3.0, Tailwind v4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13, Playwright 1.63
+  updated: "2026-10-06"
   wcag_baseline: "WCAG 2.2 — REC 12 Dec 2024; ISO/IEC 40500:2025; ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft + Explainer March 2026 (no adoptable yet — final ~2028-2030; WCAG 2 no se deprecara hasta anos despues de WCAG 3)"
   aria_watch: "WAI-ARIA 1.3 Working Draft (4 Jun 2026)"
@@ -20,7 +20,7 @@ auto_invoke:
 
 Comprehensive accessibility guidelines based on WCAG 2.2, adapted for CryptoDuels: a real-time P2P
 gaming platform built with Next.js 16.3, React 19, Tailwind CSS v4, shadcn/ui (Base UI default from
-v4, Radix primitives for complex widgets), motion 13 (formerly Framer Motion), and Playwright 1.62.
+v4, Radix primitives for complex widgets), motion 13 (formerly Framer Motion), and Playwright 1.63.
 Target: WCAG 2.2 AA compliance.
 
 **Standards baseline (2026)**:
@@ -367,6 +367,48 @@ Reglas:
 - `aria-errormessage` puede listar multiples IDs separados por espacio (IDREF list).
 - Declarar `aria-atomic` explícito en live regions: buena práctica, no requisito de ARIA 1.3.
 - No hay atributo `nameFrom` que adoptar — es una característica del role model, no del markup.
+
+---
+
+### Playwright 1.63 — features a11y-testing
+
+Playwright 1.63 (package.json: `^1.63.0`) introduce cambios relevantes para a11y e2e:
+
+| Feature | Utilidad a11y | Uso en CryptoDuels |
+|---------|--------------|--------------------|
+| **AbortSignal** | Timeout-safe para `page.waitFor*` — previene hangs infinitos si el AT no responde | `page.waitForSelector(..., { signal: AbortSignal.timeout(5000) })` en e2e de WCAG |
+| **isolated retries** | Cada assertion retry en su propio contexto — previene cascada de fallos | Estabiliza `accessibility.spec.ts` al reintentar solo assertions a11y específicas |
+| **`locator.isVisible()` / `toBeVisible()`** | Verifica que el elemento sea visible y accesible al AT/usuario antes de interactuar | Pre-condición antes de `click()` en elementos focusable — `await expect(loc).toBeVisible()` |
+| **`waitForFunction`** | Evalua funciones arbitrarias en el navegador — útil para verificar AT state | `page.waitForFunction(() => document.activeElement?.getAttribute('aria-expanded') === 'true')` |
+| **aria traces** | Captura el accessibility tree en screenshots/traces para debugging | `trace: 'on-first-failure'` en config — debugging de `role="status"` announcements |
+| **`scroll: 'none'` (opción de `page.goto`)** | Deshabilita scroll programático en navigation — útil para tests de focus | `page.goto(url, { scroll: false })` al entrar en game flows para verificar focus immediately |
+| **WebP screenshots** | Capturas optimizadas — menos overhead en CI | Aceptado en CI report de e2e a11y (diferencia visual conservada) |
+
+**Patrón recomendado para a11y e2e con Playwright 1.63**:
+
+```ts
+// accessibility.spec.ts — patrón Playwright 1.63
+import { test, expect } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
+
+test('landing — WCAG 2.2 AA', async ({ page }) => {
+  // scroll:none: no auto-scroll, verifica foco inmediatamente
+  await page.goto('/', { scroll: false })
+  // visibilidad antes de interactuar (locator.visible / expect toBeVisible)
+  const primaryBtn = page.locator('role=button[name="Depositar USDC"]').first()
+  await expect(primaryBtn).toBeVisible()
+  // Axe scan con reducedMotion (ya documentado)
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(results.violations).toEqual([])
+})
+```
+
+Source: [Playwright 1.63.0 release](https://github.com/microsoft/playwright/releases/tag/v1.63.0) + repo patterns en `.pi/skills/playwright-best-practices/references/`.
+
+> **Nota**: Las features `AbortSignal`, `isolated retries`, `waitForFunction`, `aria traces`, y
+> `scroll:none` están documentadas en detalle en la skill `playwright-best-practices`
+> (`.pi/skills/playwright-best-practices/references/`). Esta sección las resume solo para las
+> que tienen impacto directo en a11y testing.
 
 ---
 

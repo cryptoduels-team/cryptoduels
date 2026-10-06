@@ -3,10 +3,12 @@
  *
  * Uses ioredis pub/sub for typed message passing between worker instances.
  *
- * This module logs degraded/handler/parse errors for observability.
+ * This module logs degraded/handler/parse errors via the structured pino
+ * logger (src/logger.ts) for observability.
  */
 
 import type { Redis } from 'ioredis';
+import { logger } from '../logger.js';
 
 export interface PubSubMessage {
   readonly [key: string]: unknown;
@@ -95,7 +97,7 @@ export class RedisPubSub {
     try {
       await this.pubClient.publish(channel, JSON.stringify(message));
     } catch (err) {
-      console.error(JSON.stringify({ event: 'pubsub:publish_error', channel, error: String(err) }));
+      logger.error('pubsub:publish_error', { channel, error: String(err) });
       this.degraded = true;
     }
   }
@@ -146,9 +148,7 @@ export class RedisPubSub {
     try {
       message = JSON.parse(raw);
     } catch {
-      console.warn(
-        JSON.stringify({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, MAX_RAW_LOG) }),
-      );
+      logger.warn('pubsub:invalid_json', { channel, raw: raw.slice(0, MAX_RAW_LOG) });
       return;
     }
 
@@ -164,9 +164,7 @@ export class RedisPubSub {
       try {
         handler(message);
       } catch (err) {
-        console.error(
-          JSON.stringify({ event: 'pubsub:handler_error', channel, error: String(err) }),
-        );
+        logger.error('pubsub:handler_error', { channel, error: String(err) });
       }
     }
   }

@@ -28,11 +28,12 @@ metadata:
   bashPattern:
     - "ws|websocket|security.*test"
   priority: 85
+  updated: 2026-10-06
 ---
 
 # WebSocket Security Testing — CryptoDuels
 
-> Verificado: 2026-09-22. `ws` latest: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.6.5** (`^4.6` — all 4.5.x security features + JSON Schema `__proto__` hardening, stricter string format validation, `z.compile()`/`z.validate()`). `ioredis` **6.0.0** (RESP3 protocol, `ioredis-mock` deprecated). OWASP GenAI LLM Top 10:2026, MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
+> Verificado: 2026-10-06. `ws` latest: **8.22.0** (2026-09-26; `protocols` option, bugfix — **sin cambios de seguridad**). Mínimo seguro del proyecto: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.6.5** (`^4.6` — all 4.5.x security features + JSON Schema `__proto__` hardening, stricter string format validation, `z.compile()`/`z.validate()`). `ioredis` **6.0.0** (RESP3 protocol, `ioredis-mock` deprecated). OWASP GenAI LLM Top 10:2026, MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
 
 ## Test Frameworks
 

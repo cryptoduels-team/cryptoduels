@@ -29,7 +29,7 @@ rules:
     type: version
     target: "package.json"
     expect: "motion"
-    description: Framer Motion rebranded to `motion` (v13.x) — React imports must use `motion/react` (not `framer-motion`)
+    description: Framer Motion rebranded to `motion` (v14.x latest, v13.x verified in production) — React imports must use `motion/react` (not `framer-motion`)
     severity: error
 
   # --- PATTERN rules ---

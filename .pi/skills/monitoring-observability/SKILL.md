@@ -3,7 +3,7 @@ name: monitoring-observability
 description: Monitoring y observabilidad para Next.js en produccion con Vercel Analytics, Speed Insights, logs estructurados, alertas, accounting invariant monitoring, y game analytics. Use when setting up performance monitoring, Core Web Vitals, alerting, production dashboards, log aggregation, fund safety checks, or game event analytics. Triggers on error-tracking, monitoring, observability, Core-Web-Vitals, alerting, performance-dashboard, tracing, Speed-Insights, production-health, invariant, accounting, game-analytics, win-rate, sybil, anomaly-detection.
 trigger: "cuando configures monitoring, observabilidad, alertas, o dashboards de produccion"
 scope: shared
-verified: 2026-09-29
+verified: 2026-10-06
 auto_invoke:
   - "implementar monitoring produccion"
   - "crear alertas/dashboards"
@@ -106,6 +106,8 @@ Patrones que aplican a CryptoDuels (complementan el patron wide events):
 ## Vercel Speed Insights — Core Web Vitals
 
 > **v2.0.0** (2026-03): Resilient intake — endpoints dinamicos en vez de path predecible. Mejor cobertura de datos. Solo actualizar paquete y deploy, sin cambios de config. Licencia: MIT.
+>
+> > ⚠️ **FID deprecation (2026-11-01)**: Vercel Speed Insights deprecates First Input Delay on November 1st, 2026. ([Vercel Changelog](https://vercel.com/changelog)). CryptoDuels ya usa **INP** como metrica interactiva — no requiere cambios en el setup. Solo asegurarse de que dashboards internos (si los hay) migren cualquier referencia a FID a INP antes del 2026-11-01.
 
 ### Setup
 
@@ -144,6 +146,8 @@ Dashboard: Vercel → proyecto → Speed Insights tab.
 ## Vercel Analytics — Trafico
 
 > **v2.0.1** (latest stable, 2026-09-29): parche sobre v2.0.0 (resilient intake, sin cookies, datos anonimizados, licencia MIT). Fuente: https://registry.npmjs.org/@vercel/analytics/latest. `apps/web` fija `^2.0.1`. Las 2.1.x/2.3.x publicadas en npm son SOLO canary — no usarlas en producción. La mayoria de releases v2.x posteriores son canary: no prometer features 2.1+ en esta skill.
+>
+> > ⚠️ **Edge Requests → CDN Requests rename**: Vercel renombra "Edge Requests" a "CDN Requests" en el dashboard y APIs. ([Vercel Changelog 2026-09-30](https://vercel.com/changelog)). Cualquier dashboard o script que referencia "Edge Requests" debe actualizarse al nuevo nombre. Si hay graficos/alertas custom en Vercel dashboards, verificar y renombrar.
 
 ```bash
 pnpm --filter web add @vercel/analytics@latest

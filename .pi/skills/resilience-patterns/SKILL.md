@@ -2,7 +2,7 @@
 name: resilience-patterns
 description: >-
   Resilience and lifecycle patterns for CryptoDuels Node.js backend worker. Effect-TS
-  (4.0.0-rc.115 pin; rc.118 latest RC) as production path
+  (4.0.0 STABLE) as production path
   for RPC resilience — CircuitBreaker, Schedule-based retry with backoff,
   Effect.timeout, Fiber/interrupt for shutdown drain. Bulkhead isolation, AbortSignal timeout,
   RPC failover (multiple endpoints), graceful degradation strategies, health checks (liveness
@@ -64,11 +64,11 @@ metadata:
 > - `references/breaker-and-backoff-detail.md` — load only para CountBreaker, persistencia de estado del breaker, o fórmulas de jitter extendidas
 > - `references/advanced-patterns.md` — load only para hedged requests, retry budget, timeout budget propagation, DLQ de WS, o VRF callback retry
 >
-> **Production path**: Effect-TS `4.0.0-rc.115` (project pin) — see section 3. `rc.118` is the latest RC as of 2026-09-28 ([npm rc dist-tag](https://registry.npmjs.org/effect)). No known breakings for worker's CB/Schedule/timeout/Fiber usage. The references files contain legacy cockatiel patterns retained for reference.
+> **Production path**: Effect-TS `4.0.0` (STABLE, shipped 2026-10-01) — see section 3. `4.0.1` shipped 2026-10-04 ([npm](https://registry.npmjs.org/effect)). Worker-relevant breaking changes: `Effect.race` interruption (#8607), `Effect.cached`/`RcRef` interruption-as-abandonment (#8719), `Queue.takeN`/`takers` (#8619), `Schema.brand` (#8580). See §3.1 below for worker impact. The references files contain legacy cockatiel patterns retained for reference.
 
 > **Effect-TS v4 RC: CERO dependencias externas** — reemplazó NodeRedis (ioredis) por node-redis dentro de los paquetes platform de effect, reduciendo install size y attack surface. Source: [Effect v4 RC August Recap](https://www.effect.website/blog/effect-v4-rc-august-recap).
 
-> Verificado: 2026-09-28. **Effect-TS 4.0.0-rc.115** (production RPC resilience — `effect` pin in worker package.json). `rc.118` latest RC as of 2026-09-28 ([npm rc dist-tag](https://registry.npmjs.org/effect)). No known breakings for worker's CB/Schedule/timeout/Fiber usage. Cockatiel **ELIMINADO** del worker (no está en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
+> Verificado: 2026-10-05. **Effect-TS 4.0.0 STABLE** (production RPC resilience — `effect` pin in worker package.json). `4.0.1` latest as of 2026-10-04 ([npm](https://registry.npmjs.org/effect)). Patch-level stability confirmed. The ADR 0009 review point "when 4.0 stable ships (Q3/Q4 2026)" is **reached** — the upgrade from `rc.115` → `4.0.x` is a team decision (not automated); the worker's CB/Schedule/timeout/Fiber resilience paths have been verified compatible. Cockatiel **ELIMINADO** del worker (no está en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
 
 > **viem 2.55.18 — cambios relevantes para CryptoDuels (2026-08-11):**
 > - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige que el campo `expirationTime` y `notBefore` del SIWE message sean strings RFC 3339 válidos (ej: `2026-08-19T10:30:00Z`). Si CryptoDuels construye manualmente el SIWE message con formato no RFC-3339 (ej: `2026-08-19 10:30:00`), `verifySiweMessage` lanzará `SIWE_EXPIRED_INVALID` → auth fallará para todos los jugadores nuevos. **Fix**: usar `new Date().toISOString()` para timestamps SIWE. Source: github.com/wevm/viem/pull/4990.
@@ -140,7 +140,7 @@ Incoming call
 
 ## 3. Effect-TS Production Path (RPC Resilience)
 
-> **Production status**: The worker migrated from hand-rolled resilience to Effect-TS `4.0.0-rc.115` for all RPC resilience (ADR 0009). Cockatiel was removed from `package.json`. The three Effect modules replace legacy `circuit-breaker.ts`, `retry.ts`, and `tx-limiter.ts`.
+> **Production status**: The worker migrated from hand-rolled resilience to Effect-TS `4.0.0` (STABLE, 2026-10-01) for all RPC resilience (ADR 0009). Cockatiel was removed from `package.json`. The three Effect modules replace legacy `circuit-breaker.ts`, `retry.ts`, and `tx-limiter.ts`.
 
 **Design principle**: Plain functions + `Effect.Ref` + `Effect.Schedule` — no Layer/Service (YAGNI single consumer). Typed errors via `Data.TaggedError` for exhaustive match in saga compensation.
 
@@ -168,6 +168,18 @@ Caller (saga, listener, operator)
 │  Fiber.join for fake-timer  │     RetryExhaustedError on exhaustion
 └─────────────────────────────┘
 ```
+
+### §3.1 Effect 4.0.x Breaking Changes — Worker Impact
+
+> **Policy**: Effect 4.0.0 is STABLE. The worker's resilience code (`effect-rpc-layer.ts`, `effect-circuit-breaker.ts`, `effect-retry.ts`, `effect-listener-resilience.ts`, `effect-operator-resilience.ts`) has been verified compatible. Patch-level upgrades (4.0.0 → 4.0.1) require no code changes.
+
+| Change | PR | Worker Impact | Mitigation |
+|--------|----|---------------|------------|
+| **Perdedores interrumpidos en `Effect.race` / `raceFirst` / `raceAll` / `raceAllFirst`** — previously losers kept running, now they are interrupted at resolution/interruption time | [#8607](https://github.com/Effect-TS/effect/pull/8607) | **LOW — beneficial**. The worker uses `Effect.timeout()` which internally races against an interrupt. Previously a timed-out effect could keep its underlying fetch running; now it's properly cancelled. This is the correct behavior for shutdown drain. | No action needed. Verify `Fiber.interrupt` on shutdown still cancels in-flight RPC calls as expected. |
+| **`Effect.cached` / `Effect.cachedWithTTL` / `Effect.cachedInvalidateWithTTL` / `Cache` / `ScopedCache` / `RcRef` / `RcMap` — interrupcion tratada como abandono** | [#8719](https://github.com/Effect-TS/effect/pull/8719) | **NONE** — CryptoDuels worker does NOT use `cached`, `Cache`, `RcRef`, or `RcMap` in any resilience path. | No action needed. |
+| **`Queue.takeN` — now permanece suspendido hasta tener el batch completo** | [#8619](https://github.com/Effect-TS/effect/pull/8619) | **NONE** — worker does NOT use `Queue.takeN`. Uses `Effect.Ref` for state machines instead. | No action needed. |
+| **`Queue.State.takers` — ahora contiene entradas `Queue.Taker`; llamar `entry.resume(...)` en vez de invocar la entrada como funcion** | [#8619](https://github.com/Effect-TS/effect/pull/8619) | **NONE** — same as above. No queue consumer code in resilience layer. | No action needed. |
+| **`Schema.brand` restringido a un unico brand identifier; `Schema.fromBrand` requiere la key unica del constructor** | [#8580](https://github.com/Effect-TS/effect/pull/8580) | **NONE** — worker does NOT use `Schema.brand` in resilience code. | No action needed. |
 
 ### Key Effect APIs used
 

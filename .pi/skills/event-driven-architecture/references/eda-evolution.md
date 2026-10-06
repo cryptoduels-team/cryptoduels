@@ -112,7 +112,7 @@ SKILL section 7 introduces CQRS lite (handler-level command/query separation). T
 | Event sourcing         | Lite — replay on-chain at startup            | Full — every state change persisted as event    |
 | Projections            | One: in-memory `activeDuels` + balance cache | Multiple denormalized read models               |
 | Worker threads         | Not needed                                   | For heavy projections                            |
-| Message broker         | Internal `eventemitter3`                     | Redis Streams / Kafka / RabbitMQ                 |
+| Message broker         | Internal `node:events` + TypedEventBus         | Redis Streams / Kafka / RabbitMQ                 |
 | Operational complexity | Low                                          | High (schema evolution, projection rebuilds)     |
 | When to use            | Single-instance worker, low write rate       | Multi-instance, > 1k writes/s, complex queries   |
 
@@ -143,7 +143,7 @@ The team will hit a recurring temptation: "should we move to Redis Streams / Rab
 
 ```
 Is the worker single-instance?
-  └── YES → Internal eventemitter3 bus.        ← CryptoDuels today
+  └── YES → Internal `node:events` bus.          ← CryptoDuels today
   └── NO  → Multi-instance? Continue ↓
 
 Do events need to survive a worker crash?
@@ -162,7 +162,7 @@ The pragmatic evolution is hybrid, not replacement:
 
 | Layer                 | Tech                       | Purpose                                    |
 |-----------------------|----------------------------|--------------------------------------------|
-| In-process events     | `eventemitter3` (current)  | Decouple handlers within one worker        |
+| In-process events     | `node:events` + TypedEventBus (current) | Decouple handlers within one worker       |
 | Cross-instance fanout | Redis Pub/Sub              | Notify other workers (lossy OK)            |
 | Durable outbox        | Redis Streams              | Subgraph indexing, analytics, audit replay |
 | External brokers      | None planned               | Kafka/RabbitMQ overkill for our scale      |
@@ -182,15 +182,15 @@ async function onDuelResolvedDurable(e: DuelResolvedEvent) {
 }
 ```
 
-**Anti-pattern**: replacing `eventemitter3` with Redis Streams as the primary internal bus. You add network hops, serialization, and infra complexity to in-process flows that need none of it. Use the broker for what brokers do well: durability, fanout across processes, replay.
+**Anti-pattern**: replacing `node:events` (TypedEventBus) with Redis Streams as the primary internal bus. You add network hops, serialization, and infra complexity to in-process flows that need none of it. Use the broker for what brokers do well: durability, fanout across processes, replay.
 
 ---
 
-## 16. AsyncIterator Pull Pattern — `events.on()` (Node.js 22+)
+## 16. AsyncIterator Pull Pattern — `events.on()` (Node.js 15.28+/16.17+)
 
 > Load this section when: writing test helpers that wait for a specific event, implementing VRF timeout monitors, or building "await next event for this duelId" logic.
 
-The callback style (`bus.on('duel:resolved', handler)`) is push-based — the bus delivers events as they arrive. Node.js 22+ adds a built-in pull-based alternative: `events.on(emitter, eventName)` returns an `AsyncIterator` that lets consumers control when they pull the next event.
+The callback style (`bus.on('duel:resolved', handler)`) is push-based — the bus delivers events as they arrive. Node.js 15.28+/16.17+ added a built-in pull-based alternative: `events.on(emitter, eventName)` returns an `AsyncIterator` that lets consumers control when they pull the next event.
 
 ```typescript
 import { on } from 'node:events';
@@ -214,7 +214,7 @@ async function awaitDuelResolved(duelId: string, timeoutMs = 30_000): Promise<Du
 
 ### Backpressure Options
 
-`events.on()` accepts `highWaterMark` (default: `Number.MAX_SAFE_INTEGER`) and `lowWaterMark` (default: `1`). If the consumer is slow and the buffer exceeds `highWaterMark`, the emitter is paused (requires `pause()`/`resume()` on the emitter). For `eventemitter3`, which does not implement these methods, leave defaults — the buffer is effectively unbounded for in-process use at CryptoDuels scale.
+`events.on()` accepts `highWaterMark` (default: `Number.MAX_SAFE_INTEGER`) and `lowWaterMark` (default: `1`). If the consumer is slow and the buffer exceeds `highWaterMark`, the emitter is paused (requires `pause()`/`resume()` on the emitter). For the internal `TypedEventBus` wrapping `node:events` EventEmitter, leave defaults — the buffer is effectively unbounded for in-process use at CryptoDuels scale.
 
 ### When to Use Pull vs Push
 

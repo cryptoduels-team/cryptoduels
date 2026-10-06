@@ -1,79 +1,60 @@
-# Verify-skills — Grupo design (2026-09-29)
+# Verify-skills — Grupo design (2026-10-06)
 
-> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+Método: verificación manual inline estilo verify-skills --no-agents (2 sub-agentes, 9 skills). Read-only. `pnpm run validate:skills` se ejecutó aparte tras instalar deps: su único fallo es preexistente y ajeno a design (ver nota al final).
+Resultado consolidado: 0 violaciones severity: error; 1 violación severity: warn; 2 falsos positivos descartados durante la verificación (hex como fuentes de tokens CSS/canvas; no-ASCII = acentos españoles).
 
-Run de verify-skills (--no-agents) sobre las 9 skills del grupo `design` tras el
-deep refresh 2026-09-29 (commit `d81e242b`, PR #1337). Dividido en 2 sub-agentes
-(regla: 5-12 skills -> 2). Read-only: no se editó código ni skills.
+## Resumen por skill
 
-## Tabla resumen
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|-------|----|------|-------|-------|-----|----------|--------|
+| accessibility | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
+| apple-experience | 11 | 0 | 1 | 0 | 2 | 85% | Parcial |
+| brutalist-skill | 5 | 0 | 0 | 2 | 0 | 71% | Pre-impl (mayoría opt_in) |
+| landing-page-patterns | 14 | 0 | 1 | 2 | 0 | 82% | Parcial |
+| redesign-skill | 9 | 1 (warn) | 2 | 0 | 0 | 80% | Parcial |
+| seo | 12 | 0 | 1 | 0 | 0 | 92% | Completo |
+| soft-skill (high-end-visual-design) | 11 | 0 | 0 | 0 | 1 | 100% | Completo |
+| taste-skill (design-taste-frontend) | 12 | 0 | 5 | 0 | 1 | 71% | Parcial |
+| web-design-guidelines | 15 | 0 | 0 | 0 | 3 | 100% | Completo |
 
-| accessibility | 15 reglas | OK 15 | Viol 0 | NImpl 0 | Drift 0 | Unk 0 | Coverage 100% | Completo |
-| apple-experience | 13 reglas | OK 4 | Viol 0 | NImpl 1 | Drift 0 | Unk 8 | Coverage 33% | Parcial |
-| brutalist-skill | 15 reglas | OK 3 | Viol 0 | NImpl 1 | Drift 10 | Unk 0 | Coverage 23% | Opt-in no activado |
-| landing-page-patterns | 15 reglas | OK 13 | Viol 0 | NImpl 2 | Drift 0 | Unk 0 | Coverage 87% | Completo |
-| redesign-skill | 12 reglas | OK 7 | Viol 0 | NImpl 3 | Drift 2 | Unk 0 | Coverage 70% | Parcial |
-| seo | 15 reglas | OK 10 | Viol 3 | NImpl 2 | Drift 1 | Unk 0 | Coverage 67% | Violation |
-| soft-skill | 11 reglas | OK 8 | Viol 0 | NImpl 1 | Drift 1 | Unk 1 | Coverage 80% | Parcial |
-| taste-skill | 15 reglas | OK 16 | Viol 0 | NImpl 0 | Drift 0 | Unk 0 | Coverage 100% | Completo |
-| web-design-guidelines | 12 reglas | OK 9 | Viol 1 | NImpl 4 | Drift 1 | Unk 3 | Coverage 60% | Violation (ver notas) |
+## Verificados ([x])
 
-Totales: **0 VIOLATION reales confirmadas de código de producción en 8 de 9 skills**,
-5 NOT_IMPL reales (resto falsos positivos), 0 DRIFT real.
+- [x] accessibility: 15/15 reglas OK (axe-core 4.13.0 en apps/web/package.json ("@axe-core/playwright": "^4.13.0"), WCAG baseline lang="es" en apps/web/app/layout.tsx (lang="es"), aria-live 60+ instancias, reduced-motion via MotionConfig, axe e2e gate en apps/web/e2e/accessibility.spec.ts (withTags wcag2a/wcag2aa/wcag21a/wcag21aa))
+- [x] apple-experience: motion imports OK (cero framer-motion, solo motion/react), spring physics OK, transform-only OK, phosphor *Icon OK, section-padding OK
+- [x] brutalist-skill: tabular-nums OK, no-translucency OK, css-grid-layout OK, gsap 3.15.0 y phosphor 2.1.0 OK; reglas opt_in sin activar (N/A, no cuentan como fallo)
+- [x] landing-page-patterns: 14 reglas OK (no-gambling-vocab, hero-has-trust-cue con roninchain.com, bento-grid, outcome-headlines "Duelos por USDC.", gsap-not-framer, cta-secondary-nav, final-cta-after-trust)
+- [x] redesign-skill: no-transition-all, no-h-screen, no-ring-1, no-hardcoded-hex (solo test fixture), no-purple-gradient, no-inter-jakarta, shadcn-customized, motion-tokens-css OK
+- [x] seo: 12/13 OK (metadataBase, JSON-LD organization+website, sitemap.ts/robots.ts programáticos, single-h1, no next-seo, no-web3-providers-on-landing, app-layout-noindex; verificado en apps/web/app/robots.ts y sitemap.ts)
+- [x] soft-skill: 11/11 reglas deterministas OK (oklch tokens en apps/web/app/tokens/base.css (oklch color space), min-h-[100dvh] 28+ instancias, gsap-landing-only, phosphor pin)
+- [x] taste-skill: 12/17 OK (focus-visible-ring 40+ componentes, compound-component data-slot, spacing 8pt, no-yoyo-ease, next ^16.3.8 satisface — verificado en apps/web/package.json)
+- [x] web-design-guidelines: 15/18 OK (wcag focus-visible, touch-targets min-h-11, font-size-mobile-inputs, usdc-bigint formatUnits, p2p-vocabulary, shadcn-cn-package, no-next-lint)
+- [x] no-lucide-react imports: phosphor-icons es el único icon set
+- [x] hex en apps/web/app/_constants/branding.ts y opengraph-image.tsx: fuentes de tokens CSS y canvas, no classNames — no violación (falso positivo descartado)
+- [x] no-emoji (taste-skill, llm-eval): todos los no-ASCII son acentos españoles, no emojis
 
-## VIOLATIONS
+## Pendientes ([ ])
 
-- [x] **V1 — `seo/no-opacity-zero-seo-content` (severidad: error)**
-  `apps/web/src/landing/HeroSection.tsx:44` — `className="opacity-0 transition-opacity group-hover:opacity-70"`.
-  Contenido GSAP que arranca en `opacity-0` → Googlebot devalúa el contenido.
-- [x] **V2 — `seo/no-web3-providers-on-landing` (severidad: error)**
-  `apps/web/app/layout.tsx:18` y `:147` — `import { WalletShell } from '@/wallet/WalletShell'`.
-  Provider de wallet montado en el layout público; debe separarse a `(app)/`.
-- [x] **V3 — `seo/nextjs-security-floor` (severidad: warn / drift)**
-  `apps/web/package.json:28` — `"next": "^16.3.5"`, lockfile resuelve 16.3.5.
-  La floor de la skill exige `^16.3.7` tras GHSA-vcvr-r3jv-pc5j (RCE en `next/og`).
-- [x] **V4 — `web-design-guidelines/next-resolved-version` (severidad: info / drift)**
-  `pnpm-lock.yaml:258` — `next@16.3.5` < `^16.3.6` esperado por la regla.
+> Nota: todas las referencias a archivos usan patrones grep-verificables (no line-numbers) para que el reviewer pueda confirmar contra el working tree en cualquier momento.
 
-> V1 y V2 son **pre-existentes** (no introducidas por este run de refresh): el diff
-> de `d81e242b` solo toca `.pi/skills/**`. Siguen siendo hallazgos accionables.
-> V3/V4 son derivadas del bump de versión documentado en esta pasada.
+- [ ] VIOLATION warn — redesign-skill/no-3-equal-card-rows: apps/web/src/landing/TrustSection.tsx:95 usa `grid grid-cols-1 gap-6 sm:grid-cols-3` (layout de 3 columnas iguales, fingerprint genérico de IA). Severidad warn; decidir si rediseñar o aceptar
+- [ ] NOT_IMPL — apple-experience/press-feedback: no hay `whileTap` scale 0.97-0.98; el código usa CSS-only `.press-feedback` en globals.css (equivalente funcional; decidir si la regla debe aceptar la vía CSS)
+- [ ] NOT_IMPL — landing-page-patterns/live-activity-feed: no hay suscripción DuelResolved en landing para feed de actividad en tiempo real
+- [ ] NOT_IMPL — redesign-skill/incremental-migration: sin feature flags de migración incremental
+- [ ] NOT_IMPL — redesign-skill/deprecated-markers: sin marcadores @deprecated
+- [ ] NOT_IMPL — taste-skill/motion-tokens: apps/web/app/tokens/base.css:215 (comentario referencia shared/lib/motion-tokens.ts) pero el archivo no existe (ENOENT) — crear el archivo o corregir el comentario
+- [ ] DRIFT targets — 9 reglas de versión apuntan a package.json raíz (sin deps) en lugar de apps/web/package.json: landing-page-patterns/nextjs-version, landing-page-patterns/gsap-version, industrial-brutalist-ui/react-version, industrial-brutalist-ui/tailwind-version, design-taste-frontend/react-version, design-taste-frontend/tailwind-version, design-taste-frontend/motion-version, design-taste-frontend/phosphor-icons-version, seo/spatial-metadata. Las versiones reales satisfacen los rangos esperados; corregir target de las reglas
+- [ ] UNKNOWN (llm-eval, requieren inspección semántica): apple-experience/one-accent, apple-experience/route-transitions, soft-skill/semantic-headings, taste-skill/no-emoji (contextualmente OK), web-design-guidelines/autoplay-controls, web-design-guidelines/gesture-alternatives, web-design-guidelines/accessible-media
 
-## NOT_IMPL (verificados contra código real, falsos positivos descartados)
+## NOT_IMPL confirmados contra código real (sin falsos positivos)
 
-- [x] `landing-page-patterns/hero-has-trust-cue` — **FALSO POSITIVO, está OK**:
-  `apps/web/src/landing/HeroSection.tsx:35` → `href="https://app.roninchain.com"`.
-- [x] `landing-page-patterns/gsap-not-framer-marketing` — **FALSO POSITIVO, está OK**:
-  sin `motion/react` en `apps/web/src/landing/`.
-- [x] `industrial-brutalist-ui/react-version`, `.../tailwind-v4-theme`, `.../gsap-version`,
-  `.../phosphor-icon-suffix` (DRIFT del modo `--deep`) — **FALSOS POSITIVOS**:
-  `apps/web/package.json` cumple `react ^19.3.0`, `tailwindcss 4.2.4`, `gsap ^3.15.0`,
-  `@phosphor-icons/react ^2.1.0`.
-- [x] `high-end-visual-design/phosphor-version-pin` (DRIFT) — **FALSO POSITIVO**: `^2.1.0` resuelve a 2.1.10.
-- [x] `web-design-guidelines/font-size-mobile-inputs` — cumple funcionalmente:
-  `apps/web/src/shared/ui/input.tsx:11` usa `text-base` (16px) + `md:text-sm`.
-- [x] `apple-experience-design/reduced-transparency-graduated` — **already-ok**
-  grep `prefers-reduced-transparency` en `apps/web/**/*.css` → sin resultados.
-- [x] `industrial-brutalist-ui/no-border-radius` — NOT_IMPL real: sin `--radius.*0`;
-  la skill es `opt_in` y el estilo brutalista no está aplicado en CryptoDuels.
-- [x] `redesign-existing-projects/shadcn-customized` — **regla actualizada**
-- [ ] `redesign-existing-projects/incremental-migration` — NOT_IMPL real: sin feature flags. **(deferred — docs/verify-resolution-2026-09-30.md)**
-- [ ] NOT_IMPL restantes por `llm-eval` (no ejecutables con `--no-agents`, 7 reglas):
-  `high-end-visual-design/semantic-headings`, `design-taste-frontend/use-client-isolation`,
-  `web-design-guidelines/{delayed-feedback, middleware-deprecated, video-over-gif}`,
-  `web-design-guidelines/autoplay-controls`, `web-design-guidelines/gesture-alternatives`,
-  `web-design-guidelines/accessible-media`, y 8 reglas llm-eval de `apple-experience`.
+| ID | Evidencia |
+|----|-----------|
+| apple-experience/press-feedback | grep `whileTap.*scale.*0\.9[78]` → 0 resultados; CSS .press-feedback existe |
+| landing-page-patterns/live-activity-feed | grep DuelResolved en apps/web/src/landing/** → 0 resultados |
+| redesign-skill/incremental-migration | grep feature flag en apps/web/src/** → 0 resultados |
+| redesign-skill/deprecated-markers | grep @deprecated en apps/web/src/** → 0 resultados |
+| taste-skill/motion-tokens | apps/web/src/shared/lib/motion-tokens.ts no existe (ENOENT); referenciado por un comentario en apps/web/app/tokens/base.css sobre motion duration tokens |
 
-## Anti-patrones que parecen violación y NO lo son
+## Preexistente fuera del grupo design
 
-- [x] `outline-none` en 28+ archivos → todos con `focus-visible:ring-2` acompañante.
-- [x] `setTimeout` en games → timing de animación, no auto-dismiss de resultados (los resultados tienen `aria-live`).
-- [x] `ease-in-out` → solo comentario en `ScrollToButton.tsx:12`, no CSS/JS real.
-- [x] `gradient` / `backdrop-filter` / `box-shadow` → skill `brutalist-skill` es `opt_in`, no aplicada.
-- [x] Hex literals en tests → solo fixtures en `.test.tsx`, no producción.
-
-## Pendiente para el humano
-
-- [ ] Aplicar V1 y V2 en `apps/web` (ámbito frontend, fuera de esta automatización).
-- [ ] Bump de `next` a `^16.3.7` en `apps/web/package.json` + lockfile (resuelve V3/V4).
-- [ ] Reglas `llm-eval` pendientes de una pasada con sub-agentes habilitados.
+- `pnpm run validate:skills`: 1 fallo preexistente next-upgrade/config-typegen (target apps/web/next-env.d.ts, archivo generado no versionado). Ajeno a este run.

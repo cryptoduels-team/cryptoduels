@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-29 (pino v10.3.1 GA — npm latest; Node 22+ native TS; AsyncLocalStorage overhead <2%; worker thread auto-detection via `process.threadName`; worker custom logger 4 niveles; OTel semconv ATTR_* estable; pino-std-serializers v7; @pinojs/redact namespace; pino-pretty v13)
+> Verificado: 2026-10-06 (pino v10.4.0 — npm latest; Node 22+ native TS; pino-based worker con WideEvent, dual-layer redaction, WORKER_LOG_FILE; AsyncLocalStorage overhead <2%; OTel semconv ATTR_* estable; pino-pretty v13)
 
 # Logging Best Practices
 
@@ -139,20 +139,18 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
 - JSON estructurado en produccion, pretty-print en desarrollo
 - Configurar una sola instancia en `src/lib/logger.ts` e importar en toda la app
 - Pino sigue siendo ~6x mas rapido que Winston en benchmarks 2026 (~222k ops/s vs ~36k ops/s)
-- **Pino v10.3.1** (npm latest, publicado 2026-02-09) dropea soporte Node.js 18 — usar Node.js 20+ (22 LTS recomendado). Native TypeScript type stripping en Node.js 22+ permite ejecutar `.ts` sin transpilar. TypeScript 6.x type stripping funciona con Pino v10+.
+- **Pino v10.4.0** (npm latest, dist-tags) — requiere Node.js 20+ (22 LTS recomendado). Pino v10 elimina soporte para Node 18 y TypeScript 5.x type stripping.
 - **Breaking changes en v10.x:**
   - `pino-std-serializers` → v7 (breaking): cambios en serializacion de errores, requests/responses, y errores HTTP. Migrar imports y verificar custom serializers.
-  - `pino-redact` → `@pinojs/redact` (nuevo namespace oficial): migrar `redact.paths` y opciones de redaccion al nuevo paquete.
   - `thread-stream` → v4.0.0 (breaking): mejor manejo de hilos, menos leaks, API actualizada. Compatible con Node 20+.
+  - `pino.formatters.timestamp` eliminado: Pino 10+ emite ISO 8601 via `time` key por defecto; no se necesita `formatters.timestamp` explicito.
+  - **Nota**: NO se usa `@pinojs/redact` — el worker usa `redact.paths` inline + funcion `redactDeep()` boundary layer (ver `apps/worker/src/logger.ts`).
 - **pino-pretty v13** (dev deps en dev): pretty-print con colores, timestamp relativo, y formateo mejorado para ambiente de desarrollo.
-- Considerar Pino v10 para nuevos servicios; v9.x sigue soportada en mantenimiento pero sin features nuevas.
 - Referencias:
-  - Pino master package.json (v10.3.1): `https://raw.githubusercontent.com/pinojs/pino/master/package.json`
-  - npm latest: `https://registry.npmjs.org/-/v1/search?text=pino&size=1`
+  - Pino npm latest: `https://registry.npmjs.org/-/package/pino/dist-tags`
   - Pino docs: `https://getpino.io`
   - pino-std-serializers: `https://github.com/pinojs/pino-std-serializers`
-  - @pinojs/redact: `https://github.com/pinojs/redact`
-  - thread-stream v4: `https://github.com/mcollina/thread-stream`
+  - thread-stream: `https://github.com/mcollina/thread-stream`
 
 ### Vercel Observability
 
@@ -183,13 +181,36 @@ En Next.js no hay middleware con request context nativo. Opciones:
 
 ## Node.js Worker (CryptoDuels backend)
 
-### Stack actual
+### Stack actual (pino — implementado)
 
-El worker usa un **logger custom** (`apps/worker/src/logger.ts`): JSON sobre stdout via `console.error/warn/log`, sin dependencias externas. Railway captura stdout automaticamente y parsea JSON. No se usa Pino en el worker — Pino es recomendado para nuevos servicios o si el logger crece en complejidad (transports, redact automatico, child loggers).
-
+El worker usa **pino** (`apps/worker/src/logger.ts`) como logger principal:
+- **pino v10.x** configurado con `redact.paths` inline + función `redactDeep()` boundary layer (dual-layer redaction)
+- Salida dual: **stdout** (12-factor, Railway parsea JSON) + opcional **file tee** vía `WORKER_LOG_FILE` env (path containment + probe write)
+- **WideEvent** class (builder pattern `new WideEvent('fund:deposit').add(...).info()`) — garantiza una sola línea por operacion
+- **Child loggers** por operacion: `baseLogger.child({ ...envCtx, action })` donde `envCtx` viene de `@cryptoduels/shared/lib/env-context` (`version`, `commit`, `region`, `instance`)
 - **AsyncLocalStorage** para `connectionId`/`playerId`/`traceId` — overhead <2% en Node.js 22+ (V8 async context slot, O(1) lookup)
 - **OTel SDK** opcional para correlacion logs↔traces; inyectar `trace_id`/`span_id` en cada wide event
-- Salida a **stdout siempre** (12-factor) — Railway parsea JSON line-delimited
+- **LogLevel** type export: `'info' | 'warn' | 'error' | 'debug' | 'off'`
+- Public API: `logger.info/warn/error/debug(action, details?)` — `redactDeep()` se aplica en la frontera del logger
+
+```typescript
+// apps/worker/src/logger.ts — public API
+declare const logger: {
+  info: (action: string, details?: Record<string, unknown>) => void;
+  warn: (action: string, details?: Record<string, unknown>) => void;
+  error: (action: string, details?: Record<string, unknown>) => void;
+  debug: (action: string, details?: Record<string, unknown>) => void;
+};
+
+// WideEvent builder
+const e = new WideEvent('fund:deposit')
+  .add('playerId', addr)
+  .add('amount', amount)
+  .add('txHash', hash)
+  .info();  // single-line log, dual-layer redact applied
+```
+
+**Security hardening (engram #1707):** `WORKER_LOG_FILE` validacion de path containment (solo `process.cwd()` o `os.tmpdir()`), probe write al boot, y silent-failure guard. Redaccion en dos capas: pino `redact.paths` (exact path match, ~30 paths: `siweNonce`, `token`, `apiKey`, `privateKey`, `signature`, etc.) + `redactDeep()` boundary (substring matching para compound keys: `playerSignature`, `wsSignature`, etc.).
 
 ### Niveles CryptoDuels (4-level model)
 
@@ -281,66 +302,22 @@ redact: {
 
 > **Regla CryptoDuels**: antes de loguear cualquier objeto de un mensaje WS, verificar que no contenga `signature`, `privateKey`, `rawMessage`, o `authorization`. Preferir proyectar solo los campos conocidos.
 
-### Patron AsyncLocalStorage (si se migra a Pino)
+### Implementacion real de pino en el worker
 
-Si el worker escala y se migra a Pino, el patrón de child logger con proxy:
+El worker ya usa pino (no es hipotetico). El patron real es:
 
-```typescript
-import pino from 'pino';
-import { AsyncLocalStorage } from 'node:async_hooks';
+- `baseLogger` creado con `redact.paths` y `dualDestination()` stream
+- Cada llamada `logger.info/warn/error/debug(action, details?)` crea un **child logger** con `{ ...envCtx, action }` y aplica `redactDeep(details)` antes de emit
+- **WideEvent class**: builder pattern que acumula campos y emite una sola vez, garantizando canonical log line
 
-type WsLogContext = { connectionId: string; playerId?: string; traceId?: string };
-export const wsLogContext = new AsyncLocalStorage<WsLogContext>();
+El patron de child logger con proxy de la seccion anterior es una alternativa valida si se necesita auto-inyeccion de WS context via `AsyncLocalStorage`. En la implementacion actual, el child logger se crea explicitamente en cada llamada `logger[level]()` y el env context se inyecta via `getEnvContext()` de `@cryptoduels/shared`.
 
-const baseLogger = pino({
-  level: process.env.LOG_LEVEL ?? 'info',
-  base: {
-    service: 'cryptoduels-worker',
-    version: process.env.GIT_SHA,
-    region: process.env.RAILWAY_REGION,
-    environment: process.env.NODE_ENV,
-    // Pino 10.x auto-detecta `process.threadName` — util cuando multiplos transports
-    // (WS, HTTP, background jobs) comparten el mismo worker. Cada thread tiene un
-    // nombre unico que se inyecta automaticamente en el log base.
-    // Ver: https://getpino.io/#/docs/api?id=threadname
-    // Nota: thread-stream v4.0.0 (en Pino 10.3.1) mejora el manejo de hilos y reduce
-    // leaks de memoria respecto a v3.x.
-  },
-  redact: {
-    paths: ['*.privateKey', '*.signature', '*.password', '*.rawMessage'],
-    censor: '[REDACTED]',
-  },
-});
+**Ventajas del patron actual:**
+- Cero threading de `action`/`envCtx` por la cadena async
+- `redactDeep()` aplicado en la frontera del logger (no en cada callsite)
+- `WideEvent` class garantiza una sola linea por operacion
+- Child logger por llamada: cada log tiene su propio `action` + env context
 
-export const logger = new Proxy(baseLogger, {
-  get(target, prop) {
-    const ctx = wsLogContext.getStore();
-    if (ctx && typeof (target as Record<string | symbol, unknown>)[prop] === 'function') {
-      const child = target.child(ctx);
-      return (child as Record<string | symbol, unknown>)[prop].bind(child);
-    }
-    return (target as Record<string | symbol, unknown>)[prop];
-  },
-});
-```
-
-**Ventajas vs. parameter-drilling:**
-- Cero threading de `connectionId`/`playerId` por la cadena async
-- Sobrevive `await`, callbacks, background jobs
-- Error handlers reciben contexto sin parámetros extra
-
-### Worker thread names (Pino 10.x auto-detection)
-
-Pino 10.x auto-detecta `process.threadName` y lo inyecta en el `base` de cada log. Cuando el worker tiene multiplos transports (WS handler, HTTP API, background reconciliation), cada thread tiene un nombre unico que aparece en Railway logs — permite filtrar por `@thread_name:ws-handler` o `@thread_name:http-api`.
-
-```typescript
-// En Railway, filtrar logs por transport:
-// @thread_name:ws-handler   → solo mensajes WS
-// @thread_name:bg-reconcile → solo jobs de fondo
-// @thread_name:http-api     → solo requests HTTP
-```
-
-**Uso**: definir `process.threadName = 'ws-handler'` al inicio de cada transport. Pino lo inyecta automaticamente en el `base` del logger — no hace falta incluirlo manualmente en cada log.
 
 ### Railway log drains
 
