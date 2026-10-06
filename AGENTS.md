@@ -120,7 +120,6 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | implementar tests E2E Playwright | `e2e-testing-patterns` | cuando implementes tests E2E con Playwright, debuggees tests flaky, o estable... |
 | implementar error handling | `error-handling-patterns` | cuando implementes error handling, Result types, o degradacion graceful |
 | should we add this package | `evaluate-dependency` | cuando evalúes añadir o rechazar una librería/dependencia nueva |
-| Use when relevant: Run adversarial browser tests against code changes | `expect-cli` |  |
 | crear workflows GitHub Actions | `github-actions-templates` | cuando configures CI/CD con GitHub Actions, automatices workflows, o crees te... |
 | implementar idempotencia | `idempotency-patterns` | cuando implementes idempotencia, deduplicacion, retry-safe, o exactly-once se... |
 | production is degraded, run the playbook | `incident-response` | cuando ocurra un incidente en producción o escribas un postmortem |
