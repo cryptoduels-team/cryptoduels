@@ -3,7 +3,8 @@
  *
  * Uses ioredis pub/sub for typed message passing between worker instances.
  *
- * This module logs degraded/handler/parse errors for observability.
+ * This module logs degraded/handler/parse errors via the structured pino
+ * logger (src/logger.ts) for observability.
  */
 
 import type { Redis } from 'ioredis';

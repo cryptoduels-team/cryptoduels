@@ -98,6 +98,6 @@ rules:
   - id: verification-before-completion/max-file-lines
     type: pattern
     target: "docs/verify-resolution-2026-09-30.md"
-    expect: "400"
-    description: "400-line cap is a review convention enforced at review time, not grep-verifiable; tracked debt documented here"
+    expect: ">400"
+    description: "400-line cap is a review convention enforced at review time, not grep-verifiable; tracked debt (files exceeding the cap) documented here"
     severity: warn

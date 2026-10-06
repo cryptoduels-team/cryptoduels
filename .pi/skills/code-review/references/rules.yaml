@@ -130,8 +130,8 @@ rules:
   - id: code-review/d1-biome-any-type
     type: anti-pattern
     target: "apps/*/src/**/*.ts|packages/shared/src/**/*.ts"
-    expect: ": any($|[^a-z])"
-    description: "Biome 2.5.x noExplicitAny active in business logic — prefer unknown + type guard"
+    expect: "(:|as)\\s+any($|[^a-z])"
+    description: "Biome 2.5.x noExplicitAny active in business logic — prefer unknown + type guard (covers ': any' and 'as any', incl. end of line)"
     severity: warn
 
   # --- Pino / WideEvent (worker fund-moving ops) ---
