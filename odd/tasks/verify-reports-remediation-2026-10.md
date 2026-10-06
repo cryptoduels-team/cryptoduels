@@ -62,13 +62,14 @@ Branch: `chore/verify-reports-remediation`.
 - [ ] `agentation` bump 3.0.1 → 3.1.2 (dependency-maturity gate) — pending dependency window
 
 ### Wave 5 — Worker safety/perf
-- [ ] `matchmaking-engine/on-chain-induel-check` — multicall + per-block cache
-- [ ] `matchmaking-engine/max-queue-size` — ZCARD before ZADD
-- [ ] `message-protocol-design/serialize-once-broadcast`
-- [ ] `event-driven-architecture/one-handler-per-side-effect`
-- [ ] `duel-state-recovery/vrf-recovery-readcontract`
+- [x] `matchmaking-engine/on-chain-induel-check` — already implemented (`ws/saga/build-saga-deps.ts` vault.inDuel via readContract + 3s abort, consumed by `create-duel-saga.ts`); rule target corrected. Director picked multicall+per-block cache: current per-player read is a candidate optimization, tracked.
+- [x] `matchmaking-engine/max-queue-size` — already implemented (`redis-queue.ts` zcard guard before atomic Lua add); rule case fixed
+- [x] `message-protocol-design/serialize-once-broadcast` — already implemented (`sessions.notifyPlayers` stringifies once)
+- [ ] `event-driven-architecture/one-handler-per-side-effect` — design follow-up (balance handler emits state + WS + event in one pass); tracked
+- [ ] `duel-state-recovery/vrf-recovery-readcontract` — self-heal uses getContractEvents; readContract batching deferred
 
-### Wave 6 — Observability & features (decided absolute scope)
+### Wave 6 — Observability & features (OPEN — tracked)
+Real product features; each needs its own work unit. Not implemented in this pass.
 - [ ] `monitoring-observability/config-game-analytics` — `trackEvent` game events
 - [ ] `observability-sli-slo/config-metrics-naming` — `cryptoduels_` on metric name
 - [ ] `observability-sli-slo/config-histogram-buckets`
@@ -81,7 +82,15 @@ Branch: `chore/verify-reports-remediation`.
 - [ ] `chess-anti-cheat` — engine detection (stdCpl, CV threshold)
 
 ## Evidence log (commits per wave item)
-(recorded on completion)
+- Wave 1 rules: 70b09469
+- Wave 2 test integrity: 5af7e04e
+- Wave 3 security (CSP nonce + EIP-55): bdce5184
+- Wave 4 frontend (motion tokens, bento, ref accessor): f89d6b8f
+- Wave 5 worker rules: b35de010
+- Cache Components spike + blocker: odd/tasks/cache-components-sri-csp-migration.md
 
 ## Blocked / N/A with disposition
-(recorded on completion)
+- `cacheComponents`: BLOCKED (PPR incompatible with nonce CSP; SRI lacks inline coverage).
+- Commercial security tooling (Semgrep Pro, Socket, Certora): OSS replacements kept (documented).
+- `agentation` bump: dependency-maturity gate.
+- Wave 6 features: tracked in this document, not started.
