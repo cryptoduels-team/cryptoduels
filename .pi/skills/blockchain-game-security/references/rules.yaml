@@ -175,7 +175,7 @@ rules:
     type: version
     target: "package.json"
     expect: "next.*16\\.3\\.\\d+|next.*>=.*16\\.3\\.\\d+"
-    description: "Next.js MUST track monthly security releases. Target: >= 16.3.8 (minimum security-patched). 16.3.3 disabled AVIF due to RCE (16.3.4 re-enabled). 16.3.6 patches GHSA-vcvr-r3jv-pc5j RCE in next/og ImageResponse — CryptoDuels uses ImageResponse in opengraph-image.tsx, apple-icon.tsx, icon.tsx, app/_constants/branding.ts. 16.3.7 = bug fix backport only. >= 16.3.0 required for CVE-2025-13465 + validateRSCRequestHeaders. 16.2.11 patchea 4 HIGH + 5 MEDIUM CVEs (jul)."
+    description: "Next.js MUST track monthly security releases. Target: >= 16.3.8 (minimum security-patched). 16.3.3 disabled AVIF due to RCE (16.3.4 re-enabled). 16.3.6 patches GHSA-vcvr-r3jv-pc5j RCE in next/og ImageResponse — CryptoDuels uses ImageResponse in opengraph-image.tsx, apple-icon.tsx, icon.tsx, app/_constants/branding.ts. 16.3.7 = bug fix backport only. 16.3.8 patches 6 GHSAs (1 HIGH SSRF Image Optimization relevant to next/og, 4 MEDIUM/LOW low-impact, dev-only MCP). >= 16.3.0 required for CVE-2025-13465 + validateRSCRequestHeaders. 16.2.11 patchea 4 HIGH + 5 MEDIUM CVEs (jul)."
     severity: error
 
   - id: blockchain-game-security/config/npm-install-scripts-policy
