@@ -17,6 +17,8 @@ auto_invoke:
   - "verificar evento Approval on-chain"
   - "parseEventLogs verificacion deposito"
   - "getAllowance con token symbol"
+  - "bump viem 2.56.x a 2.57.x"
+  - "migrar viem 2.57.0 breaking logIndex"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
@@ -42,7 +44,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-09-29 (Wagmi v2.x, viem 2.56.x estable — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; dist-tag `latest` de viem = 2.57.1 (2026-09-29), dist-tag `next` = 3.0.0-next.10, **el proyecto resuelve viem 2.56.7 por `pnpm-lock.yaml` (CI: `--frozen-lockfile`), no por el caret range** — ver §1.5 para breaking changes de 2.57.x y plan de bump; wagmi v3 latest 3.7.7, wagmi v2 latest 2.19.5 con peer `viem: 2.x`; tanto-widget 0.0.6 actual). package.json pin: `"viem": "^2.56.7"`, `"wagmi": "^2"`.
+> Verificado: 2026-10-06 (Wagmi v2.x, viem 2.56.x estable — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; dist-tag `latest` de viem = 2.57.3 (2026-10-06), dist-tag `next` = 3.0.0-next.10, **el proyecto resuelve viem 2.56.7 por `pnpm-lock.yaml` (CI: `--frozen-lockfile`), no por el caret range** — ver §1.5 para breaking changes de 2.57.x y plan de bump; wagmi v3 latest 3.7.7, wagmi v2 latest 2.19.5 con peer `viem: 2.x`; tanto-widget 0.0.6 actual). package.json pin: `"viem": "^2.56.7"`, `"wagmi": "^2"`.
 >
 > **Breaking: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0 cambio critico: ERC-20 token actions ahora resuelven simbolo desde `Client.tokens[]` array, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). viem 2.56.0 anade breaking SOLO en `viem/tempo` (`Abis.abis`→`Abis.all`, exports `viem/tempo/zones` movidos a `viem/tempo`, factories curried → `Zone.from`) — Tempo no se usa en CryptoDuels; approval/`parseEventLogs` no se ven afectados (fuente: https://github.com/wevm/viem/releases/tag/viem%402.56.0). viem 2.57.0 ELIMINA entrypoints modulares, cambia `logIndex`/`transactionIndex` de `bigint` a `number` en `parseEventLogs` — ver §1.5 detallado. El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
 
@@ -140,7 +142,7 @@ However, any direct `client.token.getBalance({ account, token: "usdc" })` call (
 | 2.55.18 | Various bugfixes | Patch — sin impacto en approval flows |
 | 2.55.19 | Morph Tachyon y YNX Testnet chain additions; multisig implementation update ([release](https://github.com/wevm/viem/releases/tag/viem%402.55.19)) | Patch — sin impacto en approval flows. Nuevas chains no relevantes para Ronin USDC workflow. |
 
-**dist-tag `latest` de viem en npm es 2.57.1** (2026-09-29; fuente: https://registry.npmjs.org/-/package/viem/dist-tags). El proyecto declara `"viem": "^2.56.7"` en `apps/web/package.json` (verificado 2026-09-29). El rango `^2.56.7` := `>=2.56.7 <3.0.0` **incluye** 2.57.x — el caret NO protege contra 2.57.0. El proyecto resuelve **2.56.7** únicamente por `pnpm-lock.yaml` (CI: `pnpm install --frozen-lockfile`); un `pnpm update` desbloqueado pulleria viem 2.57.1, lo cual introduciria los breaking changes de §1.5 — por eso tratar el bump como una migration controlada, no como algo que el range bloquee. El salto 2.55 → 2.56 trae breaking changes **solo en `viem/tempo`** (ver §1.3.2) que CryptoDuels no usa, asi que **no hay trabajo de migracion** para exact-approve: las firmas de `useSimulateContract`/`useWriteContract`/`useReadContract`, `erc20Abi` y `parseEventLogs` no cambian. Upgrade a ≥2.55.14 sigue siendo **seguro** para approval flows (withRetry, SIWE RFC 3339, Isthmus GPO son mejoras internas que solo refuerzan seguridad). **Nota sobre viem 2.56.2–2.56.7:** parches menores y `parseEventLogs` RpcLog normalization mejorada — sin impacto en approval flows. **Gota a documentar:** viem viene rompiendo `viem/tempo` en *minors* (2.54, 2.55.8, 2.56.0) y un caret range auto-pullea la rotura — hoy es inerte porque nada importa `viem/tempo`; si alguna se adopta Tempo, fijar version exacta o `~2.56.7`. Recomendacion: mantener `^2.56.7` (cubre 2.56.x) y verificar con `pnpm why viem` tras el proximo bump de CI.
+**dist-tag `latest` de viem en npm es 2.57.3** (2026-10-06; fuente: https://registry.npmjs.org/-/package/viem/dist-tags). El proyecto declara `"viem": "^2.56.7"` en `apps/web/package.json` (verificado 2026-10-06). El rango `^2.56.7` := `>=2.56.7 <3.0.0` **incluye** 2.57.x — el caret NO protege contra 2.57.0. El proyecto resuelve **2.56.7** únicamente por `pnpm-lock.yaml` (CI: `pnpm install --frozen-lockfile`); un `pnpm update` desbloqueado pulleria viem 2.57.3, lo cual introduciria los breaking changes de §1.5 — por eso tratar el bump como una migration controlada, no como algo que el range bloquee. El salto 2.55 → 2.56 trae breaking changes **solo en `viem/tempo`** (ver §1.3.2) que CryptoDuels no usa, asi que **no hay trabajo de migracion** para exact-approve: las firmas de `useSimulateContract`/`useWriteContract`/`useReadContract`, `erc20Abi` y `parseEventLogs` no cambian. Upgrade a ≥2.55.14 sigue siendo **seguro** para approval flows (withRetry, SIWE RFC 3339, Isthmus GPO son mejoras internas que solo refuerzan seguridad). **Nota sobre viem 2.56.2–2.56.7:** parches menores y `parseEventLogs` RpcLog normalization mejorada — sin impacto en approval flows. **Gota a documentar:** viem viene rompiendo `viem/tempo` en *minors* (2.54, 2.55.8, 2.56.0) y un caret range auto-pullea la rotura — hoy es inerte porque nada importa `viem/tempo`; si alguna se adopta Tempo, fijar version exacta o `~2.56.7`. Recomendacion: mantener `^2.56.7` (cubre 2.56.x) y verificar con `pnpm why viem` tras el proximo bump de CI.
 
 **Breaking changes viem 2.56.x en entrypoints:** viem 2.56.x removio los entrypoints `viem/abi`, `viem/contract`, `viem/wallet` — las funciones deben importarse directamente desde `'viem'` ([fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)). viem 2.57.0 removio adicionalmente `viem/public` (§1.5.1). El proyecto **no usa ninguno de estos entrypoints removidos** — verificado en toda la codebase: todas las imports de viem son `from "viem"` (no `from "viem/contract"` ni similares). La skill en §2.x ya usa el canon correcto (`import { parseEventLogs, erc20Abi, type Hash } from "viem"`).
 
@@ -148,7 +150,7 @@ However, any direct `client.token.getBalance({ account, token: "usdc" })` call (
 
 ## 1.5. viem 2.57.0 — Breaking
 
-**viem 2.57.0** fue publicado el 2026-09-29 con breaking changes significativos. El pin del proyecto es `"viem": "^2.56.7"` (= `>=2.56.7 <3.0.0`) — el caret **SÍ incluye** 2.57.x (`semver.satisfies("2.57.0", "^2.56.7")` → `true`). El proyecto resuelve **2.56.7** únicamente por `pnpm-lock.yaml` (CI: `pnpm install --frozen-lockfile`); un `pnpm update` desbloqueado instalaria viem 2.57.1 (`latest`, 2026-09-29). Tratar el bump como una migration controlada, no como algo que el range bloquee.
+**viem 2.57.0** fue publicado el 2026-09-29 con breaking changes significativos. El pin del proyecto es `"viem": "^2.56.7"` (= `>=2.56.7 <3.0.0`) — el caret **SÍ incluye** 2.57.x (`semver.satisfies("2.57.0", "^2.56.7")` → `true`). El proyecto resuelve **2.56.7** únicamente por `pnpm-lock.yaml` (CI: `pnpm install --frozen-lockfile`); un `pnpm update` desbloqueado instalaria viem 2.57.3 (`latest`, 2026-10-06). Tratar el bump como una migration controlada, no como algo que el range bloquee.
 
 ### 1.5.1. Modular entrypoints eliminados
 
@@ -199,6 +201,8 @@ La funcion `prepareRequest` en `viem/actions` fue renombrada a `prepareTransacti
 | `prepareRequest` rename | Cero (no se usa) | Ninguna |
 
 **Recommendation:** Bump a `"viem": "^2.57.0"` en la proxima actualizacion de dependencias es **seguro**. El unico lugar de friccion son comparaciones de `logIndex` con `bigint`. Todo lo demas es transparente. El caret `^2.57.0` protege contra v3 igual que `^2.56.7` protege contra v3 hoy.
+
+**viem 2.57.2–2.57.3:** parches de estabilidad sin impacto en approval flows. Sin cambios de API, sin breaking changes adicionales a los de §1.5. Ver [2.57.2](https://github.com/wevm/viem/releases/tag/viem%402.57.2), [2.57.3](https://github.com/wevm/viem/releases/tag/viem%402.57.3).
 
 **Nota sobre viem v3:** `3.0.0-next.10` (dist-tag `next`) sigue en prerelease. `^2.57.0` := `>=2.57.0 <3.0.0` — **no auto-pull v3**. El migration a v3 sera manual, como siempre.
 
@@ -420,6 +424,7 @@ const formatted = result.formatted;       // string
 | §1.3.1 | tanto-widget 0.0.6 update |
 | §1.3.2 | viem 2.56.x breaking — scoped to `viem/tempo`, no CryptoDuels impact |
 | §1.4 | USDC constants (Ronin) |
+| §1.5 | viem 2.57.x breaking — entrypoints, logIndex/transactionIndex types, prepareTransactionRequest |
 | §2.1 | Exact approval rule |
 | §2.2 | Core `useDepositFlow` hook |
 | §2.3 | `useSimulateContract` pre-validation |

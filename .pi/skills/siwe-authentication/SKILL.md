@@ -36,7 +36,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-09-29 (update) — viem latest 2.57.0; patch #5132 `parseSiweMessage`; jose 6.2.12; ws 8.22.0; SIWE standalone migration: `spruceid/siwe` → `signinwithethereum/siwe` (+ parser) npm `@signinwithethereum/siwe@4.2.1`; CryptoDuels usa `viem/siwe`, no migra; tanto-widget 0.0.5; EIP-4361/1271/6492/1898; EIP-7702 not on Ronin; Waypoint→Stash CRITICAL **2026-09-30**; @safe-global/siwe removed; Privy gated; Wagmi 3.7.7
+> Verificado: 2026-10-06 (update) — viem latest 2.57.3; patch #5132 `parseSiweMessage`; jose 6.2.12; ws 8.22.0; SIWE standalone migration: `spruceid/siwe` → `signinwithethereum/siwe` (+ parser) npm `@signinwithethereum/siwe@4.2.1`; CryptoDuels usa `viem/siwe`, no migra; tanto-widget 0.0.5; EIP-4361/1271/6492/1898; EIP-7702 not on Ronin; Waypoint→Stash CRITICAL **2026-09-30**; @safe-global/siwe removed; Privy gated; Wagmi 3.7.7
 
 ## Context Economy
 
@@ -88,8 +88,8 @@ metadata:
 
 **viem/siwe** es la unica lib que usamos para SIWE. Soporta EIP-4361 (message), EIP-1271 (smart wallet), EIP-6492 (pre-deployed wallets), EIP-1898 (blockHash pinning).
 
-> **⚠️ viem 2.57.0/2.57.1 — next bump (DENTRO del rango `^2.56.7`; el lockfile es lo que hoy fija 2.56.7)**
-> Published 2026-09-29: <https://github.com/wevm/viem/releases/tag/viem%402.57.0>
+> **⚠️ viem 2.57.x — next bump (DENTRO del rango `^2.56.7`; el lockfile es lo que hoy fija 2.56.7)**
+> Latest: 2.57.3 (2026-10-06, dist-tag `latest`). Source: <https://registry.npmjs.org/viem>
 >
 > **Breaking changes (do not affect `viem/siwe` directly):**
 > - Modular entrypoints removed: `viem/abi`, `viem/contract`, `viem/public`, `viem/test`, `viem/wallet` → import from `viem` root. <https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx>
