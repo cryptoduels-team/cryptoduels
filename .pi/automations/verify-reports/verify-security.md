@@ -34,7 +34,7 @@ Ejecución: verify-skills --no-agents --group security, dividido en 3 sub-agente
 - [ ] `transient_storage`: sin uso en contracts/test/
 - [ ] `expectDelegateCall`: sin uso en contracts/test/
 
-### security-hardening-app (2, 2 falsos positivos descartados)
+### security-hardening-app (4, 2 falsos positivos descartados)
 - [ ] `trustedTypes`: no implementado (sin `createPolicy` en security-headers.ts/csp.ts)
 - [ ] `config/zod-strip`: sin `.strip()` en producción (validación implícita Zod 4.6)
 - [x] FALSO POSITIVO descartado: `anti-pattern/chess-coep` (no existe ruta /chess; regla obsoleta)

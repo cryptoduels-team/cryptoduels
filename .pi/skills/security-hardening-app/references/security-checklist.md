@@ -26,7 +26,7 @@
 | 20 | Vercel preview WS allow-list scoped to staging worker only | Worker |
 | 21 | `next-resume` header blocked at reverse proxy/WAF (CVE-2026-27979) | Edge |
 | 22 | `ws` dependency pinned to `>=8.21.3` (memory exhaustion DoS fix + permessage-deflate) | Worker |
-| 23 | Next.js pinned to `>=16.3.8` (2 CRITICAL RCEs patched + AVIF re-enabled + 6 CVEs from 16.3.8) | Frontend |
+| 23 | Next.js pinned to `>=16.3.8` (2 RCEs patched from earlier releases + AVIF re-enabled + 6 GHSAs from 16.3.8) | Frontend |
 | 24 | `i18n.locales` multi-value if single locale → proxy bypass risk (CVE-2026-64642) | Frontend |
 | 25 | Next.js `>=16.3.0` for CVE-2025-13465 + `validateRSCRequestHeaders` default on | Frontend |
 
@@ -37,7 +37,7 @@ See `references/security-examples.md` → `anti-patterns.md` for the full table
 
 - `origin: '*'` — allows any domain; WS hijacking
 - **Using ws < 8.21.3** — memory exhaustion DoS via tiny fragments + permessage-deflate attack
-- **Using next.js < 16.3.8** — missing 2 CRITICAL RCEs (Windows-hosted servers, Image Optimization AVIF) + AVIF disabled in 16.3.3. Also missing 4 HIGH CVEs from 16.2.11 (Server Actions DoS, proxy bypass, SSRF, SSRF on custom servers) + 6 CVEs from 16.3.8 security release (SSRF Image Optimization HIGH)
+- **Using next.js < 16.3.8** — missing RCEs patched from earlier releases + AVIF disabled in 16.3.3. Also missing 4 advisories from 16.2.11 (Server Actions DoS, proxy bypass, SSRF, SSRF on custom servers) + 6 GHSAs from 16.3.8 security release (SSRF Image Optimization HIGH)
 - **Using next.js < 16.3.0** — missing CVE-2025-13465 (lodash), `validateRSCRequestHeaders` not enabled by default
 - `unsafe-inline` in CSP `script-src` — nullifies XSS protection
 - `middleware.ts` in Next.js 16 — deprecated, use `proxy.ts`
@@ -73,15 +73,15 @@ The following topics live in `references/operational-defense.md` — load it
 
 | Skill | When to use |
 |-------|-------------|
-| `defi-security` | Smart contract security, reentrancy, VRF edge cases |
-| `vulnerability-scanner` | Automated scanning, OWASP checklist |
-| `siwe-authentication` | SIWE nonce lifecycle, replay prevention |
-| `data-validation-patterns` | Full Zod patterns, transform chains, error formatting |
-| `zod-4` | Zod 4 breaking changes, new validation patterns |
-| `nextjs-rate-limiting-protection` | Next.js-specific rate limiting at the edge/proxy layer |
 | `chess-anti-cheat` | Why `/chess/*` MUST stay non-cross-origin-isolated (no COEP) |
-| `ws-protocol` | Full WS server setup, heartbeat, SIWE flow |
+| `data-validation-patterns` | Full Zod patterns, transform chains, error formatting |
+| `defi-security` | Smart contract security, reentrancy, VRF edge cases |
 | `# error-tracking-ttp-policy` | Trusted Types policy para replay de error tracking (solo si se adopta) |
+| `nextjs-rate-limiting-protection` | Next.js-specific rate limiting at the edge/proxy layer |
+| `siwe-authentication` | SIWE nonce lifecycle, replay prevention |
+| `vulnerability-scanner` | Automated scanning, OWASP checklist |
+| `ws-protocol` | Full WS server setup, heartbeat, SIWE flow |
+| `zod-4` | Zod 4 breaking changes, new validation patterns |
 
 Full code examples: `references/security-examples.md`
 
@@ -89,7 +89,7 @@ Full code examples: `references/security-examples.md`
 
 ## Verified 2026-10-06
 
-- **Next.js 16.3.8** (Sep 30: security release). 6 CVEs: HIGH SSRF in Image Optimization (GHSA-cjq9-62q9-8jv4), MEDIUM dynamicParams bypass (GHSA-f87g-xv8r-7p7x), MEDIUM cache poisoning SSG/ISR (GHSA-4jqv-mc3x-m676), MEDIUM Draft Mode cache leak (GHSA-mcj8-r9mp-w47p), MEDIUM cache leak nested use cache (GHSA-3w37-wq28-93x7), LOW MCP dev info disclosure (GHSA-h694-7cp9-m8p3). **ALL deployments MUST use `>=16.3.8`**. 16.3.3/16.3.4/16.3.5/16.3.6/16.3.7 already documented in SKILL.md. [source](https://github.com/vercel/next.js/releases/tag/v16.3.8)
+- **Next.js 16.3.8** (Sep 30: security release). 6 GHSAs: HIGH SSRF in Image Optimization (GHSA-cjq9-62q9-8jv4), MEDIUM dynamicParams bypass (GHSA-f87g-xv8r-7p7x), MEDIUM cache poisoning SSG/ISR (GHSA-4jqv-mc3x-m676), MEDIUM Draft Mode cache leak (GHSA-mcj8-r9mp-w47p), MEDIUM cache leak nested use cache (GHSA-3w37-wq28-93x7), LOW MCP dev info disclosure (GHSA-h694-7cp9-m8p3). **ALL deployments MUST use `>=16.3.8`**. 16.3.3/16.3.4/16.3.5/16.3.6/16.3.7 already documented in SKILL.md. [source](https://github.com/vercel/next.js/releases/tag/v16.3.8)
 - **ws 8.22.0** (Sep 26: features + bug fixes). Adds `protocols` subprotocol negotiation (RFC 6455 §1.9) and fixes invalid `close()` args (#2337). No security fix — `>=8.21.3` pin unchanged. [source](https://github.com/websockets/ws/releases/tag/8.22.0)
 - **Zod 4.6.5** (Sep 13: patch). Latest 4.6.x patch. No advisories. `>=4.6.5` remains the minimum. [npm info](https://www.npmjs.com/package/zod?activeTab=versions)
 - **ws 8.21.3** (Aug 6: bug fix). Correctly rejects permessage-deflate offers if the incoming `client_max_window_bits` parameter value is smaller than its configured `clientMaxWindowBits`. Pinned to `>=8.21.3`. 8.21.0 (May: remote memory exhaustion DoS fix), 8.21.1 (Jul: empty fragments count fix, tighter defaults). [source](https://github.com/websockets/ws/releases/tag/8.21.3), [source](https://github.com/websockets/ws/releases/tag/8.21.0), [source](https://github.com/websockets/ws/releases/tag/8.21.1)
