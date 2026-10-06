@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
+import { isAddressEqual } from 'viem';
+import { useAccount, useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import {
@@ -68,9 +69,17 @@ export function useDuelResultVerification(
   wsWinner: `0x${string}` | undefined,
 ) {
   const [state, setState] = useState<VerificationState>(PENDING);
+  // Connected account, used only to classify the verified result as win/loss
+  // for product analytics. Never sent to analytics itself (privacy rule).
+  const { address: accountAddress } = useAccount();
   // Terminal-state guard outside React render — prevents late `onLogs` from
   // regressing terminal state when StrictMode double-invokes the callback.
   const terminalRef = useRef(false);
+
+  // Analytics dedupe ref: prevents firing `duel_resolved` more than once per
+  // duelId, even when StrictMode double-invokes the callback or the polling
+  // path races with the watch-event path.
+  const firedResolvedRef = useRef(false);
 
   // Polling refs — guard setState after unmount, track active polling, attempts, and client
   const pollingRef = useRef(false);
@@ -82,6 +91,7 @@ export function useDuelResultVerification(
   // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
   useEffect(() => {
     terminalRef.current = false;
+    firedResolvedRef.current = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(PENDING);
   }, [duelId]);
@@ -148,6 +158,26 @@ export function useDuelResultVerification(
     chainId: CHAIN_ID,
     query: { enabled: !!VAULT_ADDRESS && !!duelId },
   });
+
+  // Analytics: fire `duel_resolved` exactly once when the chain-verified
+  // result lands (watch path or polling path). Fired on `verified`, NOT on
+  // `finalized`: `verified` already means an on-chain DuelResolved log was
+  // decoded and cross-checked, and a player who leaves before the safe block
+  // passes would otherwise never be counted. `outcome` compares the chain
+  // winner with the connected account locally; no address is ever tracked.
+  useEffect(() => {
+    if (state.kind !== 'verified' || firedResolvedRef.current) return;
+    firedResolvedRef.current = true;
+    const outcome = accountAddress
+      ? isAddressEqual(state.verifiedResult.winner, accountAddress)
+        ? 'win'
+        : 'loss'
+      : undefined;
+    trackEvent('duel_resolved', {
+      gameType: state.verifiedResult.gameType,
+      ...(outcome !== undefined && { outcome }),
+    });
+  }, [state, accountAddress]);
 
   // Transition verified → finalized when safeBlock passes event blockNumber
   useEffect(() => {
@@ -283,8 +313,8 @@ export function useDuelResultVerification(
     };
     trackEvent('duel_mismatch', mismatchProps as Record<string, string | number | boolean>);
 
-    notify('Duel result mismatch', {
-      description: `On-chain result (winner: ${winner?.slice(0, 10)}…) disagrees with WS prediction. Using on-chain truth.`,
+    notify('Resultado no coincide', {
+      description: `El resultado en la blockchain (ganador: ${winner?.slice(0, 10)}…) no coincide con la predicción del servidor. Se muestra el resultado confirmado en la blockchain.`,
       type: 'error',
     });
   }, [state, duelId, wsWinner]);

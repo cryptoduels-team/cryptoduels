@@ -48,10 +48,15 @@ vi.mock('@/wallet/lib/error-logger', () => ({
   useErrorLogger: vi.fn(),
 }));
 
+vi.mock('@/shared/lib/analytics', () => ({
+  trackEvent: vi.fn(),
+}));
+
 import { useQueryClient } from '@tanstack/react-query';
 // Import mocked modules to configure per-test
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { USDC_ADDRESS, VAULT_ADDRESS } from '@/contracts/addresses';
+import { trackEvent as trackEventImport } from '@/shared/lib/analytics';
 import { useDepositFlow } from '@/wallet/hooks/useDepositFlow';
 import {
   ADDRESS,
@@ -458,6 +463,50 @@ describe('useDepositFlow', () => {
       expect(result.current.step).toBe('done');
       expect(result.current.confirmedAmount).toBe(amount);
       expect(mockWriteApprove).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // ── Wave 6: deposit_confirmed analytics ─────────────────────────────────
+  describe('analytics: deposit_confirmed', () => {
+    it('fires deposit_confirmed on receipt-success path', async () => {
+      const trackEvent = vi.mocked(trackEventImport);
+      const { publicClient } = setupDefaultMocks();
+      const amount = parseUnits('5', 6);
+      const receipt = createDepositReceipt(ADDRESS, amount);
+
+      mockWriteApprove.mockResolvedValue(APPROVE_TX);
+      mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
+
+      (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
+        .mockResolvedValueOnce({ status: 'success', logs: [] }) // approve receipt
+        .mockResolvedValueOnce(receipt); // deposit receipt
+
+      const { result } = renderHook(() => useDepositFlow());
+
+      await act(async () => {
+        await result.current.deposit('5');
+      });
+
+      expect(result.current.step).toBe('done');
+      expect(trackEvent).toHaveBeenCalledWith('deposit_confirmed', {
+        amount: 5,
+      });
+    });
+
+    it('does NOT fire deposit_confirmed on error path', async () => {
+      const trackEvent = vi.mocked(trackEventImport);
+      setupDefaultMocks();
+
+      mockWriteApprove.mockRejectedValue(new Error('User rejected'));
+
+      const { result } = renderHook(() => useDepositFlow());
+
+      await act(async () => {
+        await result.current.deposit('5');
+      });
+
+      expect(result.current.step).toBe('error');
+      expect(trackEvent).not.toHaveBeenCalledWith('deposit_confirmed', expect.anything());
     });
   });
 });

@@ -65,5 +65,5 @@ rules:
     type: pattern
     target: "apps/web/src/**/*.tsx"
     expect: "trackEvent|track\\("
-    description: "Game events (game_selected, queue_joined, duel_resolved) must be tracked"
+    description: "Game analytics events (duel_created, duel_resolved, duel_mismatch, deposit_confirmed, withdraw_confirmed) must be instrumented via trackEvent from src/shared/lib/analytics"
     severity: warn

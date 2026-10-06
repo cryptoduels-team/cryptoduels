@@ -2,13 +2,14 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
+import { useAccount, useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
 import { useDuelResultVerification } from './useDuelResultVerification';
 
 vi.mock('wagmi', () => ({
   useWatchContractEvent: vi.fn(),
   useBlockNumber: vi.fn(),
   usePublicClient: vi.fn(),
+  useAccount: vi.fn(),
 }));
 
 vi.mock('@/contracts/vault-abi', () =>
@@ -79,6 +80,7 @@ describe('useDuelResultVerification', () => {
 
     (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
     (usePublicClient as Mock).mockReturnValue(mockClient);
+    (useAccount as Mock).mockReturnValue({ address: undefined });
 
     for (const key of Object.keys(sessionStorage)) {
       sessionStorage.removeItem(key);
@@ -483,6 +485,103 @@ describe('useDuelResultVerification', () => {
     });
   });
 
+  // ── duel_resolved analytics (Wave 6: monitoring-observability/config-game-analytics) ──
+  // Firing semantics: exactly once when the result reaches on-chain `verified`
+  // (never on mismatch, never again on finalized). `outcome` is derived by
+  // comparing the chain winner with the connected account locally; the
+  // address itself is never tracked (privacy rule).
+  describe('duel_resolved analytics', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('fires duel_resolved on verified with outcome=win when the account is the chain winner', () => {
+      const trackEvent = getTrackEvent();
+      (useAccount as Mock).mockReturnValue({ address: PLAYER_A });
+
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
+      });
+
+      expect(trackEvent).toHaveBeenCalledWith('duel_resolved', {
+        gameType: 1,
+        outcome: 'win',
+      });
+    });
+
+    it('fires duel_resolved with outcome=loss when the account is not the chain winner', () => {
+      const trackEvent = getTrackEvent();
+      (useAccount as Mock).mockReturnValue({ address: PLAYER_B });
+
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
+      });
+
+      expect(trackEvent).toHaveBeenCalledWith('duel_resolved', {
+        gameType: 1,
+        outcome: 'loss',
+      });
+    });
+
+    it('fires duel_resolved without outcome when no account is connected', () => {
+      const trackEvent = getTrackEvent();
+
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
+      });
+
+      expect(trackEvent).toHaveBeenCalledWith('duel_resolved', { gameType: 1 });
+    });
+
+    it('does NOT fire duel_resolved on mismatch (duel_mismatch fires instead)', () => {
+      const trackEvent = getTrackEvent();
+      (useAccount as Mock).mockReturnValue({ address: PLAYER_A });
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
+      });
+
+      expect(result.current.state.kind).toBe('mismatch');
+      expect(trackEvent).not.toHaveBeenCalledWith('duel_resolved', expect.anything());
+    });
+
+    it('does NOT fire duel_resolved twice for verified then finalized (dedupe ref)', () => {
+      const trackEvent = getTrackEvent();
+      (useAccount as Mock).mockReturnValue({ address: PLAYER_A });
+      mockSafeBlock = 150n;
+      (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
+      });
+
+      const firstCallCount = trackEvent.mock.calls.filter((c) => c[0] === 'duel_resolved').length;
+      expect(firstCallCount).toBe(1);
+
+      // Flush timers and settle verified -> finalized: still exactly one fire.
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(result.current.state.kind).toBe('finalized');
+      const secondCallCount = trackEvent.mock.calls.filter((c) => c[0] === 'duel_resolved').length;
+      expect(secondCallCount).toBe(1);
+    });
+  });
+
   // ── grv-06: mismatch alert ──────────────────────────────────────────────
   describe('mismatch alert', () => {
     beforeEach(() => {
@@ -511,8 +610,8 @@ describe('useDuelResultVerification', () => {
         onChainWinner: PLAYER_B,
       });
       expect(notify).toHaveBeenCalledTimes(1);
-      expect(notify).toHaveBeenCalledWith('Duel result mismatch', {
-        description: expect.stringContaining('On-chain result'),
+      expect(notify).toHaveBeenCalledWith('Resultado no coincide', {
+        description: expect.stringContaining('El resultado en la blockchain'),
         type: 'error',
       });
 

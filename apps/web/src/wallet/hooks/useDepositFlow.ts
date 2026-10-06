@@ -6,6 +6,7 @@ import { decodeEventLog, erc20Abi, type Hash, parseUnits, type TransactionReceip
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
+import { trackEvent } from '@/shared/lib/analytics';
 import {
   isAllowanceQuery,
   isPlayerBalanceQuery,
@@ -307,6 +308,11 @@ export function useDepositFlow() {
 
       // Show success IMMEDIATELY — don't block on RPC read
       setState((s) => ({ ...s, step: 'done', confirmedAmount }));
+
+      // Analytics: fire `deposit_confirmed` after receipt is successfully obtained.
+      trackEvent('deposit_confirmed', {
+        amount: Number(Number(amountStr).toFixed(2)),
+      });
 
       // Apply optimistic cache updates from event data
       applyOptimisticUpdate(address, confirmedAmount);

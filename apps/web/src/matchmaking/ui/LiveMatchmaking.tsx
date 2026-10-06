@@ -20,6 +20,7 @@ import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { trackEvent } from '@/shared/lib/analytics';
 import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -123,8 +124,16 @@ function LiveMatchmakingInner() {
 
   // Countdown drives navigation to /duel. Redirect in onComplete (not useEffect)
   // to satisfy nextjs-no-client-side-redirect (engram #1734 Layer 21).
+  // Analytics: fire `duel_created` once when the client learns a duel is matched.
   const isMatchFound = phase === 'found';
   const countdown = useCountdown(isMatchFound, COUNTDOWN_SECONDS, () => {
+    // Fire duel_created in the navigation callback (outside render body).
+    if (assignedGameId !== null) {
+      trackEvent('duel_created', {
+        gameType: assignedGameId,
+        tier: tierId ?? 0,
+      });
+    }
     const targetTier = tierId ?? 0;
     const duelId = ws.activeDuelId;
     if (!duelId || assignedGameId === null) {

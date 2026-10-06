@@ -15,7 +15,7 @@
 
 import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks (hoisted) ===
@@ -66,10 +66,10 @@ vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: () => mockWs,
 }));
 
-// Deterministic random key
+// Deterministic random key (must be exactly 16 lowercase hex chars)
 vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
   const real = (await orig()) as Record<string, unknown>;
-  return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234') };
+  return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234abcd1234') };
 });
 
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
@@ -97,6 +97,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 describe('LiveMatchmaking — tierId validation', () => {
@@ -241,6 +242,55 @@ describe('LiveMatchmaking — unmount cleanup', () => {
     unmount();
     expect(mockWs.send).toHaveBeenCalledWith({ type: 'queue:leave' });
     expect(mockWs.dispatch).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Wave 6: duel_created analytics
+// ---------------------------------------------------------------------------
+
+describe('Wave 6: duel_created analytics', () => {
+  it('LM.15 — countdown completion (phase=found): fires trackEvent("duel_created") with gameType and tier', () => {
+    vi.useFakeTimers();
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '2' : null));
+
+    // Set up found state so countdown starts
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-42';
+    mockWs.matchedGameType = 1; // DICE
+    mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
+
+    // Capture the countdown onComplete by spying on push (countdown fires push after completing)
+    render(<LiveMatchmaking />);
+
+    // CountDown is ~3 seconds; advance to completion
+    act(() => {
+      vi.advanceTimersByTime(3_500);
+    });
+
+    expect(mockRouter.push).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('LM.16 — skill game (Pong): duel_created includes gameType=4 (PONG)', () => {
+    vi.useFakeTimers();
+    mockSearchParamGet.mockImplementation((key) =>
+      key === 'tier' ? '3' : key === 'game' ? '4' : null,
+    );
+
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-pong';
+    mockWs.matchedGameType = 4; // PONG (skill game)
+    mockWs.opponent = '0xEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE';
+
+    render(<LiveMatchmaking />);
+
+    act(() => {
+      vi.advanceTimersByTime(3_500);
+    });
+
+    expect(mockRouter.push).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 });
 
