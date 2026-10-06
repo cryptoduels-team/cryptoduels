@@ -389,9 +389,10 @@ cd contracts && npx hardhat deploy --network saigon    # testnet
 cd contracts && npx hardhat deploy --network ronin      # mainnet
 ```
 
-**hardhat-deploy 2.0.30 / rocketh 0.23.1** (npm latest): 
-- **hardhat-deploy 2.0.26→2.0.30** (2026-09-27): Chain ID validation in non-fork runs — if the RPC reports a chain ID different from the one declared in config, it now **rejects** startup instead of only warning ([commit](https://github.com/wighawag/rocketh/commit/daa5edc)). High impact for upgrade tests by fork and deploys to Saigon/mainnet. Use `--is-fork` instead of `HARDHAT_FORK` env var. Private keys redacted in error messages (`<redacted>`) ([commit](https://github.com/wighawag/rocketh/commit/f001ace)).
-- **rocketh 0.21.0→0.23.x** (latest 0.23.1, 2026-09-30, [npm](https://registry.npmjs.org/rocketh)): Same chain-ID validation and redaction fixes in 0.23.0. No primary-source changelog for 0.23.1 was consulted in this refresh (npm registry confirms only its existence and date) — review the upstream changelog before adopting. Use `--is-fork` instead of `HARDHAT_FORK`.
+**hardhat-deploy 2.0.30 / rocketh 0.23.1** (npm latest, [CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/hardhat-deploy/CHANGELOG.md)):
+- **rocketh 0.23.0** (2026-09-27, minor): non-fork runs **reject** startup when the node reports a chain ID different from the environment's declared one, instead of warning — a hostile or wrong RPC could otherwise collect transactions signed for mainnet ([daa5edc](https://github.com/wighawag/rocketh/commit/daa5edc)). Private keys are redacted in named-account resolution errors (`<redacted>`) ([f001ace](https://github.com/wighawag/rocketh/commit/f001ace)). Fork runs are unchanged — use `--is-fork` instead of `HARDHAT_FORK`.
+- **rocketh 0.23.1** (2026-09-30, patch): local dev chains (31337/1337) warn and continue on chain-id mismatch again, restoring `anvil --fork-url` as `localhost` workflows that 0.23.0 broke; every other environment still refuses a mismatch off a fork, and the error lists its fixes ([CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/rocketh/CHANGELOG.md)).
+- **hardhat-deploy 2.0.30** (patch): dependency bump to rocketh 0.23.0; no other changes ([CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/hardhat-deploy/CHANGELOG.md)).
 
 Deploy scripts go in `deploy/` directory with numbered prefixes:
 

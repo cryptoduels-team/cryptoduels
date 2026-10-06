@@ -1,8 +1,8 @@
 # Verify-skills — Grupo blockchain (2026-10-06)
 
-## Resumen
+Run: update-skills --deep --group blockchain · PR #1392 · base 57fbbb5e · commits b5e806d8, 68a83c58.
 
-Coverage = reglas OK / total de reglas de la skill (denominador uniforme: los NOT_IMPL cuentan en el denominador porque también fueron verificados, con disposición documentada).
+## Resumen
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
@@ -11,6 +11,8 @@ Coverage = reglas OK / total de reglas de la skill (denominador uniforme: los NO
 | subgraph-indexing | 12 | 0 | 1 | 0 | 0 | 85.7% (12/14) | Parcial (pre-consumption) |
 | uups-proxy-patterns | 9 | 0 | 3 | 0 | 0 | 75.0% (9/12) | Parcial (NImpl por diseño) |
 | **TOTAL** | **46** | **0** | **7** | **0** | **0** | **82.1% (46/56)** | **Parcial** |
+
+Coverage = reglas OK / total de reglas de la skill (denominador uniforme: los NOT_IMPL cuentan en el denominador porque también fueron verificados, con disposición documentada).
 
 Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con disposición documentada (N/A, decisión de diseño o etapa pre-consumo); `- [ ]` queda reservado para pendientes reales de implementación.
 
@@ -34,9 +36,9 @@ Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con di
 ### solidity-ronin
 
 - [x] `solidity_version` — OK — `contracts/hardhat.config.ts` (`version: '0.8.28'`)
-- [x] `uups-only` — OK — sin `TransparentUpgradeableProxy` en `contracts/contracts/**`
-- [x] `hardhat-deploy-only` — OK — `import HardhatDeploy from 'hardhat-deploy'`; sin `@openzeppelin/hardhat-upgrades`
-- [x] `custom-errors` — OK — sin `require("...")`; solo custom errors
+- [x] `uups-only` — OK — `grep -rn 'TransparentUpgradeableProxy' contracts/contracts/ --include='*.sol'` → 0 matches (2026-10-06); imports solo de `@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol`
+- [x] `hardhat-deploy-only` — OK — `import HardhatDeploy from 'hardhat-deploy'` (`contracts/hardhat.config.ts:11`); `grep -rn 'hardhat-upgrades' contracts/ scripts/` → 0 matches (2026-10-06)
+- [x] `custom-errors` — OK — `grep -rn 'require(' contracts/contracts/ --include='*.sol'` → 0 matches (2026-10-06); todas las condiciones de error usan `error Name(...)`
 - [x] `no-selfdestruct` — OK
 - [x] `initialize-not-constructor` — OK — init vía `initialize()` con `reinitializer(1)`
 - [x] `disable-initializers` — OK — `_disableInitializers()` en constructor

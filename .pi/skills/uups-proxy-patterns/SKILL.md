@@ -308,7 +308,7 @@ export default func;
 
 **`proxy` field breakdown:**
 - `proxyContract: "UUPS"` — deploys ERC1967Proxy without ProxyAdmin (TransparentProxy + OZ v5 is BROKEN on Ronin)
-- **chain ID validation** (rocketh 0.23.1 / hardhat-deploy 2.0.30): non-fork runs now reject if the RPC reports a chain ID different from config, instead of just warning ([commit](https://github.com/wighawag/rocketh/commit/daa5edc)). Affects Saigon/mainnet deploys and fork testing — ensure `chainId` in `hardhat.config.ts` exactly matches the target RPC. Error messages now redact private keys (`<redacted>`) instead of leaking them ([commit](https://github.com/wighawag/rocketh/commit/f001ace)). rocketh 0.23.1 = npm latest (dist-tag, 2026-09-30, [registry](https://registry.npmjs.org/rocketh)); patch-level bump from 0.23.0 — no changelog documented separately.
+- **chain ID validation** (rocketh 0.23.0 / hardhat-deploy 2.0.30): non-fork runs now reject if the RPC reports a chain ID different from config, instead of just warning ([commit](https://github.com/wighawag/rocketh/commit/daa5edc)). Affects Saigon/mainnet deploys and fork testing — ensure `chainId` in `hardhat.config.ts` exactly matches the target RPC. Error messages now redact private keys (`<redacted>`) instead of leaking them ([commit](https://github.com/wighawag/rocketh/commit/f001ace)). rocketh 0.23.1 = npm latest (2026-09-30): local dev chains (31337/1337) warn and continue on mismatch again, restoring `anvil --fork-url` as `localhost`; every other environment still refuses ([CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/rocketh/CHANGELOG.md)).
 - `execute.init.methodName` — called once on first deploy only
 - `execute.init.args` — passed to the initializer
 
