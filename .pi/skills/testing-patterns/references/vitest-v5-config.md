@@ -1,7 +1,7 @@
-# Vitest V5 Config Reference (pin: `vitest@^5.0.1` → resuelto 5.0.2)
+# Vitest V5 Config Reference (pin: `vitest@^5.0.1` → resuelto 5.0.1 en lockfile)
 
 > Detalle completo: skill `vitest`. Aqui solo lo que afecta a la configuracion del runner para los patrones descritos en `SKILL.md`.
-> Versión instalada: **5.0.2** (`^5.0.1` en package.json, resuelto en pnpm-lock.yaml).
+> Versión instalada: **5.0.1** (`^5.0.1` en package.json, resuelto a 5.0.1 en pnpm-lock.yaml). Última estable upstream: **5.0.3** (2026-09-30, [releases](https://github.com/vitest-dev/vitest/releases)) — los patches 5.0.2/5.0.3 NO están activos en este repo hasta bump del pin.
 
 ## V5 Breaking Changes (stable)
 
@@ -80,16 +80,19 @@ export default defineWorkspace([
 | `@vitest/runner` inlined | Runner integrado — menos deps, mejor performance |
 | Benchmark rewrite | `bench()` API completamente reescrita — compatible con v5, no v4 |
 
-### Patch 5.0.2 (2026-09-25) — [RELEASE](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2)
+### Patches upstream 5.0.2 (2026-09-25) y 5.0.3 (2026-09-30) — NO activos en este repo
 
-Aplicativos a CryptoDuels:
+> El lockfile resuelve `vitest@5.0.1`: estos fixes NO están activos en CryptoDuels hoy.
+> Se listan porque aplican en cuanto se haga bump del pin a `^5.0.2`/`^5.0.3`.
+> Fuentes: [v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2) · [v5.0.3](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3)
 
-| Fix | Issue | Impacto en CryptoDuels |
-|-----|-------|------------------------|
-| `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Falsos positivos eliminados en worker tests (pool:forks usa stdio) |
-| `expect.toMatchObject` con asymmetric matchers | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | `expect.any()`, `expect.objectContaining()` funcionan en nested objects — ya no se rompen |
-| Spy stack overflow con `Set.prototype.add` | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | Si se spyear Set methods con `vi.spyOn` recursivamente, ya no crashea |
-| jsdom `Request` con Blob body | [#11295](https://github.com/vitest-dev/vitest/issues/11295) | Peticiones con Blob body fallaban en jsdom 30.1.0 — actualizado a 30.1.1 (resuelto) |
+| Fix (upstream) | Issue | Relevancia para CryptoDuels al hacer bump |
+|-----|-------|----------------------------------------|
+| `detect-async-leaks` ignora handles de `process.stdio` (5.0.2) | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Worker tests con pool:forks usan stdio — elimina falsos positivos de async leaks |
+| `expect.toMatchObject` con asymmetric matchers (5.0.2) | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | `expect.any()` / `expect.objectContaining()` anidados dejan de romperse |
+| Spy stack overflow con `Set.prototype.add` (5.0.2) | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | `vi.spyOn` sobre métodos de Set deja de crashear |
+| jsdom `Request` con Blob body (5.0.2, jsdom 28+) (5.0.3: soporte jsdom 30.1) | [#11295](https://github.com/vitest-dev/vitest/issues/11295) · [#11379](https://github.com/vitest-dev/vitest/issues/11379) | El repo usa jsdom 30.1.0 resuelto; el fix de Blob body llega con el bump de vitest, no de jsdom |
+| Isolate `result.status` entre runs de `--repeats` (5.0.3) | [#11218](https://github.com/vitest-dev/vitest/issues/11218) | Debug de tests flaky con `--repeats` sin contaminación de estado |
 
 ## Multi-Project Setup
 
