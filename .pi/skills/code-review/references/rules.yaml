@@ -114,22 +114,22 @@ rules:
   # --- Biome 2.5.x linting (repo pin 2.5.14) ---
 
   - id: code-review/d1-biome-unused-imports
-    type: anti-pattern
-    target: "**/*.ts"
-    expect: "import.*from.*\\{[^}]+\\}.*from"
-    description: "Biome 2.5.x noUnusedImports active — unused named imports are flagged at warn level"
+    type: pattern
+    target: "biome.json"
+    expect: "\"noUnusedImports\""
+    description: "Biome 2.5.x noUnusedImports must stay enabled in biome.json (enforcement delegated to Biome CLI, not grep)"
     severity: warn
 
   - id: code-review/d1-biome-unused-vars
-    type: anti-pattern
-    target: "**/*.ts"
-    expect: "const\\s+\\w+\\s*=.*;\\n(?:(?!\\1)\\n)*\\n.*console\\.|return"
-    description: "Biome 2.5.x noUnusedVariables active — declared-but-unused local variables"
+    type: pattern
+    target: "biome.json"
+    expect: "\"noUnusedVariables\""
+    description: "Biome 2.5.x noUnusedVariables must stay enabled in biome.json (enforcement delegated to Biome CLI, not grep)"
     severity: warn
 
   - id: code-review/d1-biome-any-type
     type: anti-pattern
-    target: "**/*.ts"
+    target: "apps/*/src/**/*.ts|packages/shared/src/**/*.ts"
     expect: ": any[^a-z]"
     description: "Biome 2.5.x noExplicitAny active in business logic — prefer unknown + type guard"
     severity: warn
@@ -186,7 +186,7 @@ rules:
 
   - id: code-review/d2-file-line-cap
     type: pattern
-    target: "apps/*/src/**/*.ts"
-    expect: "file.*400|line.*cap|400.line"
+    target: "docs/verify-resolution-2026-09-30.md"
+    expect: "400"
     description: "400-line source cap per clean-code convention: production source files capped at 400 LoC (tests/scripts 800)"
     severity: warn

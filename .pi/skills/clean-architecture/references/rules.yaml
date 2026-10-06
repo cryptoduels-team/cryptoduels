@@ -78,7 +78,7 @@ rules:
   - id: clean-architecture/worker-uses-pino
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: 'import.*pino|createLogger|pino\.(\w+)'
+    expect: 'import.*pino|createLogger'
     description: "Worker must use pino for structured JSON logging (see logger.ts)"
     note: "Logging in worker domain layers — anti-pattern is using console.log or unstructured strings"
     severity: warn

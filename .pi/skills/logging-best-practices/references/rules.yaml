@@ -70,7 +70,7 @@ rules:
   - id: logging-best-practices/pino-v10
     type: config
     target: "apps/worker/package.json"
-    expect: "\"pino\": \"\\^10\\|\\~10\\|\\*\"|\"pino\": \"\\*\""
+    expect: '"pino": "^10'
     description: "Worker uses pino v10.x — Node 20+ required, no @pinojs/redact (uses inline redact.paths + redactDeep boundary layer)"
     severity: info
 
