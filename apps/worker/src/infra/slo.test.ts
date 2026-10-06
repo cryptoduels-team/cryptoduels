@@ -313,6 +313,35 @@ describe('tier boundaries', () => {
   });
 });
 
+describe('fallback conservatism — null SLI never hides degradation', () => {
+  it('null SLI → never "ok" severity (conservative: no-data = unknown)', () => {
+    // When there is no data, severity must be "unknown" — never "ok".
+    // This prevents the error budget from looking healthier than reality.
+    const entry = evaluateSingle(DUEL_SLO, EMPTY_SNAPSHOT);
+    expect(entry.severity).toBe('unknown');
+    expect(entry.sli).toBeNull();
+    expect(entry.burnRate).toBeNull();
+  });
+
+  it('computeErrorBudget(null) → 100 % remaining (never fabricate consumption)', () => {
+    const result = computeErrorBudget(DUEL_SLO, null);
+    expect(result.budget_consumed_pct).toBe(0);
+    expect(result.budget_remaining_pct).toBe(100);
+  });
+
+  it('computeBurnRate(null) → null (never compute burn on fabricate data)', () => {
+    expect(computeBurnRate(DUEL_SLO, null)).toBeNull();
+  });
+
+  it('evaluateSloAlerts: null SLI → "unknown" not "ok"', () => {
+    const alerts = evaluateSloAlerts();
+    const duelAlert = alerts.find((a) => a.id === 'duel-resolution-latency');
+    // With empty metrics, computeSli returns null → severity 'unknown'.
+    // MUST NOT be 'ok' — unknown must never be treated as success.
+    expect(duelAlert!.severity).toBe('unknown');
+  });
+});
+
 describe('evaluateSloAlerts', () => {
   it('no data on duel-resolution-latency → unknown severity', () => {
     // With empty metrics, computeSli returns null → unknown

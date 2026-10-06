@@ -4,14 +4,14 @@
  * to domain handlers using txHash+logIndex deduplication.
  */
 
-import { GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
+import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
 import type { DuelStateManager } from '../duels/state.js';
 import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
-import { recordResolvedDuelActivity } from '../infra/activity-feed.js';
 import type { DomainEvents, TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
@@ -19,11 +19,12 @@ import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { handleDepositedEvent, handleWithdrawnEvent } from './balance-handlers.js';
-import { startChessDuel } from './chess-handlers.js';
 import { handleDuelCancelled } from './commands/cancelled.js';
 import { handleDuelCreated } from './commands/created.js';
 import { handleDuelResolved } from './commands/resolved.js';
-import { startPongDuel } from './pong-handlers.js';
+import { toGameType } from './game-type.js';
+import { blockTimestampToMs, dispatchResolvedActivity } from './resolved-activity-dispatch.js';
+import { routeGameStart } from './skill-game-routing.js';
 import { handleSkillDuelDrawDecidedEvent, handleSkillDuelResolvedEvent } from './skill-handlers.js';
 import type {
   DepositedArgs,
@@ -34,24 +35,6 @@ import type {
   SkillDuelResolvedArgs,
   WithdrawnArgs,
 } from './types.js';
-
-/** Convert a viem Log blockTimestamp (bigint of Unix seconds) to Unix ms. */
-function blockTimestampToMs(blockTimestamp: bigint | number | null | undefined): number {
-  if (blockTimestamp == null) return Date.now();
-  // viem returns block timestamps as bigint seconds; normalize to ms exactly once.
-  return Number(blockTimestamp) * 1000;
-}
-
-/** Validate and convert a raw bigint/number to a typed GameType. */
-function toGameType(raw: number | bigint): GameType {
-  // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent — uint8 gameType always decodes to a number via viem, so the bigint coercion branch is unreachable from event processing
-  const n = typeof raw === 'bigint' ? Number(raw) : raw;
-  if (!KNOWN_GAME_TYPE_VALUES.has(n)) {
-    // Stryker disable next-line CallExpression: equivalent — processLogs' catch stringifies a non-Error throw into the same telemetry path, so the Error value is unobservable
-    throw new Error(`Unknown gameType: ${n}`);
-  }
-  return n as GameType;
-}
 
 /** Dedup set bound: past this, oldest keys are evicted (halved) — see processLog. */
 export const MAX_PROCESSED_EVENTS = 10_000;
@@ -257,39 +240,17 @@ export class EventProcessor {
       },
     );
 
-    // Skill game routing stays here — it depends on chess/pong managers
-    // not available in the command handler interface.
-    const duelId = args.duelId.toString();
+    // Skill game routing depends on chess/pong managers not available
+    // in the command handler interface — delegates to the routing module.
+    const gameType = toGameType(args.gameType);
     const player1 = args.player1.toLowerCase() as `0x${string}`;
     const player2 = args.player2.toLowerCase() as `0x${string}`;
-    const gameType = toGameType(args.gameType);
-
-    if (gameType === GameType.CHESS) {
-      if (this.chessGameManager) {
-        startChessDuel(args, player1, player2, {
-          chessManager: this.chessGameManager,
-          sessions: this.sessions,
-          deliveryManager: this.deliveryManager,
-        });
-      } else {
-        logger.warn('event:skill_game_no_manager', { duelId, gameType });
-      }
-    } else if (gameType === GameType.PONG) {
-      if (this.pongGameManager) {
-        startPongDuel(args, player1, player2, {
-          pongManager: this.pongGameManager,
-          sessions: this.sessions,
-          deliveryManager: this.deliveryManager,
-        });
-      } else {
-        logger.warn('event:pong_no_manager', { duelId, gameType });
-      }
-    } else {
-      this.sessions.notifyPlayers([player1, player2], {
-        type: 'duel:resolving',
-        payload: { duelId },
-      });
-    }
+    routeGameStart(args, player1, player2, gameType, {
+      chessManager: this.chessGameManager,
+      pongManager: this.pongGameManager,
+      sessions: this.sessions,
+      deliveryManager: this.deliveryManager,
+    });
   }
 
   // @security Processes on-chain DuelResolved event. Prize distribution happened on-chain.
@@ -318,12 +279,12 @@ export class EventProcessor {
       },
     );
 
-    // Activity feed — producer (fail-open).
+    // Activity feed — producer (fail-open, fire-and-forget).
+    // Participants are captured above (feedDuel) before the command removes
+    // the duel. The record is persisted verbatim, so the Redis client is
+    // passed separately and can never leak into the stored entry.
     if (this.redis) {
-      // Await the call (swallowed by recordResolvedDuelActivity's own try/catch).
-      // A dead feed must not break the duel pipeline.
-      const blockTs = log.blockTimestamp;
-      await recordResolvedDuelActivity(this.redis, {
+      const entry: ResolvedDuelActivity = {
         duelId: args.duelId.toString(),
         gameType: args.gameType as GameType,
         winner: args.winner.toLowerCase() as `0x${string}`,
@@ -338,14 +299,13 @@ export class EventProcessor {
         })(),
         prize: args.prize.toString(),
         blockNumber: log.blockNumber?.toString() ?? '',
-        resolvedAt: blockTimestampToMs(blockTs),
+        resolvedAt: blockTimestampToMs(log.blockTimestamp),
         txHash: log.transactionHash ?? '',
-      });
+      };
+      dispatchResolvedActivity(this.redis, entry);
     }
   }
 
-  // @security Processes on-chain DuelCancelled event. Escrowed funds returned
-  // to players by Vault contract. Clears local duel/matchmaking state.
   private async handleDuelCancelled(args: DuelCancelledArgs, log: Log): Promise<void> {
     await handleDuelCancelled(
       args,
@@ -364,19 +324,14 @@ export class EventProcessor {
     );
   }
 
-  // @security Processes on-chain Deposited event. Amount from verified blockchain event
-  // (not user input). Post-fact confirmation only — no fund movement here.
   private handleDeposited(args: DepositedArgs, log: Log): void {
     handleDepositedEvent(args, log, { bus: this.bus });
   }
 
-  // @security Processes on-chain Withdrawn event. Amount from verified blockchain event.
-  // Post-fact confirmation — funds already moved on-chain.
   private handleWithdrawn(args: WithdrawnArgs, log: Log): void {
     handleWithdrawnEvent(args, log, { bus: this.bus });
   }
 
-  // @security Processes on-chain SkillDuelResolved event. Prize distributed on-chain.
   private async handleSkillDuelResolved(args: SkillDuelResolvedArgs, log: Log): Promise<void> {
     const gameType = toGameType(args.gameType);
     await handleSkillDuelResolvedEvent(args, log, gameType, {

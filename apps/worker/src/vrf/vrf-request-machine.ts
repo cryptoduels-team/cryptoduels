@@ -41,10 +41,18 @@ const ZERO_BYTES32 =
 
 export type VrfRequestState = 'REQUESTED' | 'PENDING_CALLBACK' | 'FULFILLED' | 'TIMED_OUT';
 
+/**
+ * Lifecycle events for one VRF request.
+ *
+ * `TIMEOUT` requires `nowMs`: the reaper watches blocks and derives it from
+ * `block.timestamp` (hex -> bigint -> ms).  Block time is the authoritative
+ * clock for the VRF window, and there is no safe default (0 yields a negative
+ * delta that silently prevents expiry).
+ */
 export type VrfRequestEvent =
   | { type: 'REQUEST_SENT'; requestId: `0x${string}` }
   | { type: 'CALLBACK_RECEIVED'; seed: bigint; nowMs?: number }
-  | { type: 'TIMEOUT'; nowMs?: number };
+  | { type: 'TIMEOUT'; nowMs: number };
 
 /**
  * Typed context for the VRF request lifecycle machine.
@@ -110,12 +118,15 @@ const duelStillActive: GuardFn = ({ context }) => {
 
 /**
  * callbackTimedOut — elapsed > vrfTimeoutMs.
- * Uses injectable `nowMs` from the TIMEOUT event for test determinism.
+ *
+ * `nowMs` is required on TIMEOUT events (type-level guarantee): the reaper
+ * supplies block-derived time at cutover, and a missing clock (0 default)
+ * produces a negative delta that silently prevents expiry.
  */
 const callbackTimedOut: GuardFn = ({ context, event }) => {
   if (event.type !== 'TIMEOUT') return false;
-  const nowMs = event.nowMs ?? 0;
-  return nowMs - context.requestedAtMs > context.vrfTimeoutMs;
+  // Now required: event.nowMs is guaranteed by the type.
+  return event.nowMs - context.requestedAtMs > context.vrfTimeoutMs;
 };
 
 // ---------------------------------------------------------------------------

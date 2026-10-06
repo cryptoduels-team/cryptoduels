@@ -13,6 +13,7 @@ import type { DuelStateManager } from '../duels/state.js';
 import { readRecentActivity } from '../infra/activity-feed.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { redisHealthCheck } from '../infra/redis.js';
+import { logger } from '../logger.js';
 import { MatchmakingPauseController } from '../matchmaking/pause-controller.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { HealthServer } from './server.js';
@@ -40,7 +41,9 @@ export function bootstrapHealthServer(deps: {
     getQueueDepth: () => deps.matchmaking.getTotalWaiting(),
     getActiveDuels: () => deps.duelState.getActiveDuels().length,
     checkRedis: deps.redis ? redisHealthCheck : undefined,
-    getRecentActivity: deps.redis ? () => readRecentActivity(deps.redis as Redis) : undefined,
+    getRecentActivity: deps.redis
+      ? () => readRecentActivity(deps.redis as Redis, 20, logger)
+      : undefined,
     isMatchmakingPaused: () => pauseController.isPaused(),
     getPauseReason: () => pauseController.getReason(),
   });

@@ -36,9 +36,10 @@ export interface HealthDeps {
    * Optional recent activity feed getter.
    * Public endpoint (/activityz) serves social-proof data — on-chain addresses
    * and prizes are public by design. Fails closed (503) when unavailable so the
-   * landing page does not cache a stale empty 200.
+   * landing page does not cache a stale empty 200.  Returns `undefined` for
+   * stale feeds (initialized but empty) so the handler can return 503.
    */
-  getRecentActivity?: () => Promise<ResolvedDuelActivity[]>;
+  getRecentActivity?: () => Promise<ResolvedDuelActivity[] | undefined>;
 }
 
 export class HealthServer {
@@ -217,8 +218,9 @@ export class HealthServer {
    * no fee breakdown beyond the prize field. Intended for leaderboards and
    * landing-page social proof.
    *
-   * Fails closed (503) when the dep is absent or throws — prevents the
-   * landing page from caching a stale empty-200 that the user would see.
+   * Fails closed (503) when the dep is absent, throws, or returns
+   * `undefined` (stale/unavailable).  A legitimately empty feed (200 + [])
+   * is allowed — it signals a fresh start with no duels yet.
    */
   private async handleActivity(res: ServerResponse): Promise<void> {
     if (!this.deps.getRecentActivity) {
@@ -229,6 +231,12 @@ export class HealthServer {
 
     try {
       const feed = await this.deps.getRecentActivity();
+      if (feed === undefined) {
+        // Stale/unavailable — initialized but no entries.
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'unavailable' }));
+        return;
+      }
       res.writeHead(200, {
         'Content-Type': 'application/json',
         'Cache-Control': 'public, max-age=15',

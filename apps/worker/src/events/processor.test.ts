@@ -320,6 +320,102 @@ describe('EventProcessor', () => {
     });
   });
 
+  describe('DuelResolved — feed push does not block resolution', () => {
+    it('P.21 — resolution completes even when feed pipeline never settles', async () => {
+      const { EventProcessor } = await import('./processor.js');
+      const { DuelStateManager, WorkerDuelStatus } = await import('../duels/state.js');
+
+      const duelState = new DuelStateManager();
+      duelState.addDuel({
+        duelId: 1n,
+        player1: PLAYER1.toLowerCase() as `0x${string}`,
+        player2: PLAYER2.toLowerCase() as `0x${string}`,
+        gameType: COIN_FLIP,
+        tierId: 1,
+        entryAmount: 1_000000n,
+        status: WorkerDuelStatus.ACTIVE,
+        seed: null,
+        winner: null,
+        createdAt: Date.now(),
+        resolvedAt: null,
+      });
+
+      // Redis pipeline that never settles — simulates a hung Redis.
+      // The feed push is fire-and-forget (no await), so the duel resolution
+      // must NOT wait for it to settle.
+      const hungPipeline = vi.fn(() => ({
+        lpush: vi.fn().mockReturnThis(),
+        ltrim: vi.fn().mockReturnThis(),
+        set: vi.fn().mockReturnThis(),
+        exec: vi.fn(
+          () =>
+            new Promise(() => {
+              /* never resolves */
+            }),
+        ),
+      }));
+
+      const redis = {
+        pipeline: hungPipeline,
+        connect: vi.fn().mockResolvedValue(undefined),
+        ping: vi.fn().mockResolvedValue('PONG'),
+        on: vi.fn(),
+        lrange: vi.fn().mockResolvedValue([]),
+        get: vi.fn().mockResolvedValue(null),
+        lpush: vi.fn().mockResolvedValue(1),
+        ltrim: vi.fn().mockResolvedValue(1),
+      } as unknown as import('ioredis').Redis;
+
+      const processor = new EventProcessor(
+        duelState,
+        {
+          notifyPlayer: vi.fn().mockReturnValue(true),
+          notifyPlayers: vi.fn(),
+          register: vi.fn(),
+          remove: vi.fn(),
+          get: vi.fn(),
+          onlineCount: 0,
+          values: vi.fn().mockReturnValue([]),
+          entries: vi.fn().mockReturnValue([]),
+          closeAll: vi.fn(),
+        } as unknown as import('../ws/sessions.js').SessionManager,
+        new (await import('../matchmaking/queue.js')).MatchmakingQueue(),
+        {
+          emit: vi.fn(),
+          on: vi.fn(),
+          off: vi.fn(),
+        } as unknown as import('../infra/event-bus.js').TypedEventBus,
+        undefined,
+        '0x3333333333333333333333333333333333333333',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        redis,
+      );
+
+      const log = makeLog('DuelResolved', {
+        duelId: 1n,
+        winner: PLAYER1,
+        seed: 42n,
+        gameType: COIN_FLIP,
+        prize: 1_900000n,
+        fee: 100000n,
+      });
+
+      // Must resolve — feed push is fire-and-forget, never settles.
+      await expect(processor.processLogs([log])).resolves.toBeUndefined();
+
+      // Pipeline was invoked (feed push dispatched).
+      expect(hungPipeline).toHaveBeenCalledTimes(1);
+
+      // Duel is resolved — feed hang did NOT block the durable path.
+      const duel = duelState.getDuel('1');
+      expect(duel).toBeDefined();
+      expect(duel!.status).toBe(WorkerDuelStatus.RESOLVED);
+    });
+  });
+
   describe('Event deduplication', () => {
     it('P.13 — same event log processed twice → second time is no-op', async () => {
       const ctx = createTestContext();

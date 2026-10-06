@@ -188,3 +188,33 @@ SUGGESTIONs (cleanups): `R1-cors-activityz`, `R1-tsnum`, `R2-feed-addr-log-comme
 `R3-activity-endpoint-cache-grace`, `R3-feed-relative-time-stale`, `R3-read-activity-console-logger`,
 `R3-resolved-feed-serialized-await`, `R3-duelstatus-frozen`, `R3-flag-unwired`, `R3-vrf-context-any`.
 (`R2-task-checkbox-mismatch` was fixed in this same commit.)
+
+### Wave 6 hardening unit — commit `13dc2d1a` (closes the WARNINGs)
+
+Fixed: `R4-redis-hang-blocks-resolution` (feed push no longer awaited inside `handleDuelResolved`),
+`R4-stale-empty-200` (never-written `[]` → 200 vs stale/errored `undefined` → 503), logging consistency
+(structured logger instead of a console shim), `R3-timeout-nowms-default` (`TIMEOUT` requires `nowMs`
+at the type level). `R3-sli-fallback-overreport` needed no code change — `null` SLI already maps to
+`unknown`, never `ok` — so tests now pin that behaviour.
+
+Structural: `processor.ts` was already **440 lines at HEAD**, so the 400-line cap blocked ANY commit
+touching it. Extracted `skill-game-routing.ts`, `resolved-activity-dispatch.ts` (with
+`blockTimestampToMs`) and `game-type.ts`; `processor.ts` is now 395 lines with no behaviour change.
+Readback defects corrected during the unit (writer output): a dropped `Date.now()` fallback that
+produced `NaN` timestamps, doc comments deleted purely to save lines, and the Redis client being
+cast into the persisted activity record (its `JSON.stringify` would have hit the client's circular
+structure and killed the feed silently).
+
+Review: lineage `review-9de429260406d5a7`, tier high, 4 lenses — **APPROVED**, authority burned.
+
+Residual advisory from that review (new; separate later work, never a reason to re-review):
+
+- `R3-init-flag-ttl` (WARNING): the feed "initialized" flag carries a 24 h TTL, so after a full day
+  without duels an empty list is served as a legitimately-empty 200 and store health is lost.
+- `R4-feed-stale-misclassification` (WARNING): `initialized && raw.length === 0` cannot arise from
+  normal LTRIM behaviour, so it really signals key expiry/eviction — that deserves its own metric
+  instead of being folded into "stale".
+- `R2-001` (WARNING, readability) at `processor.ts:288`.
+- SUGGESTIONs: `R1-unvalidated-game-type-in-feed-entry`, `R3-gametype-cast`, `R2-002`, `R2-003`,
+  `R2-004`, `R3-ff-lost-entry`, `R3-malformed-empty-200`, `R4-activityz-positive-path`,
+  `R4-dispatch-no-retry`, `R4-vrf-timeout-nan`.

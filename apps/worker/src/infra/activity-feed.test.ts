@@ -10,6 +10,7 @@ import type { Redis } from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';
 import {
+  ACTIVITY_INITIALIZED_KEY,
   ACTIVITY_KEY,
   ACTIVITY_MAX_ENTRIES,
   readRecentActivity,
@@ -40,20 +41,24 @@ function makeRedisMock(): Redis & {
   const pipeline = vi.fn(() => ({
     lpush: vi.fn().mockReturnThis(),
     ltrim: vi.fn().mockReturnThis(),
+    set: vi.fn().mockReturnThis(),
     exec: vi.fn().mockResolvedValue([null, null]),
   }));
   const lrange = vi.fn().mockResolvedValue([] as string[]);
+  const get = vi.fn().mockResolvedValue(null as string | null);
 
   return {
     lpush,
     ltrim,
     pipeline,
     lrange,
+    get,
   } as unknown as Redis & {
     lpush: typeof lpush;
     ltrim: typeof ltrim;
     pipeline: typeof pipeline;
     lrange: typeof lrange;
+    get: typeof get;
   };
 }
 
@@ -104,6 +109,7 @@ describe('recordResolvedDuelActivity', () => {
       value: vi.fn(() => ({
         lpush: vi.fn().mockReturnThis(),
         ltrim: vi.fn().mockReturnThis(),
+        set: vi.fn().mockReturnThis(),
         exec: vi.fn().mockRejectedValue(new Error('Redis connection lost')),
       })),
     };
@@ -131,70 +137,122 @@ describe('recordResolvedDuelActivity', () => {
       duelId: '42',
     });
   });
+
+  it('sets the initialization flag on successful write (EX 86400)', async () => {
+    await recordResolvedDuelActivity(redis, sampleEntry, logger);
+
+    const pipe = redis.pipeline.mock.results[0].value;
+    // The pipeline includes LPUSH + LTRIM + SET (initialized flag).
+    expect(pipe.lpush).toHaveBeenCalledOnce();
+    expect(pipe.ltrim).toHaveBeenCalledOnce();
+    // SET with EX 86400 (24 h) — positional args.
+    const setCall = pipe.set.mock.calls[0];
+    expect(setCall[0]).toBe(ACTIVITY_INITIALIZED_KEY);
+    expect(setCall[1]).toBe('1');
+    expect(setCall[2]).toBe('EX');
+    expect(setCall[3]).toBe(86400);
+  });
 });
 
 // ── readRecentActivity tests ───────────────────────────────────────────
 
 describe('readRecentActivity', () => {
-  let redis: ReturnType<typeof makeRedisMock>;
+  let redis: ReturnType<typeof makeRedisMock> & { get: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
-    redis = makeRedisMock();
+    redis = makeRedisMock() as typeof redis;
+    redis.get = vi.fn().mockResolvedValue('1') as typeof redis.get;
     vi.clearAllMocks();
   });
 
   it('returns parsed entries from LRANGE', async () => {
     redis.lrange.mockResolvedValueOnce([JSON.stringify(sampleEntry)]);
+    redis.get.mockResolvedValueOnce('1'); // initialized
 
     const result = await readRecentActivity(redis);
 
     expect(result).toHaveLength(1);
-    expect(result[0]).toEqual(sampleEntry);
+    expect(result![0]).toEqual(sampleEntry);
   });
 
   it('honours limit parameter', async () => {
-    // lrange is called with the limit; the mock returns only that many items.
     redis.lrange.mockResolvedValueOnce([
       JSON.stringify({ ...sampleEntry, duelId: '1' }),
       JSON.stringify({ ...sampleEntry, duelId: '2' }),
     ]);
+    redis.get.mockResolvedValueOnce('1');
 
     const result = await readRecentActivity(redis, 2);
 
     expect(result).toHaveLength(2);
-    expect((result[0] as { duelId: string }).duelId).toBe('1');
-    expect((result[1] as { duelId: string }).duelId).toBe('2');
+    expect((result![0] as { duelId: string }).duelId).toBe('1');
+    expect((result![1] as { duelId: string }).duelId).toBe('2');
   });
 
-  it('skips malformed JSON entries (warn logged), returns valid ones', async () => {
+  it('skips malformed JSON entries, returns valid ones, and reports the count', async () => {
+    const warn = vi.fn();
     redis.lrange.mockResolvedValueOnce([
       JSON.stringify(sampleEntry),
       'NOT VALID JSON',
       JSON.stringify({ ...sampleEntry, duelId: '99' }),
     ]);
+    redis.get.mockResolvedValueOnce('1');
 
-    const result = await readRecentActivity(redis);
+    const result = await readRecentActivity(redis, 20, { warn });
+
+    expect(warn).toHaveBeenCalledWith('activity-feed:malformed_entries_skipped', { count: 1 });
 
     expect(result).toHaveLength(2);
-    // Malformed entry skipped
-    const ids = result.map((e) => (e as { duelId: string }).duelId);
+    const ids = result!.map((e) => (e as { duelId: string }).duelId);
     expect(ids).toContain('42');
     expect(ids).toContain('99');
   });
 
-  it('returns [] on Redis error (fail-closed)', async () => {
+  it('returns undefined on Redis error (fail-closed: outage must not look empty)', async () => {
     redis.lrange.mockRejectedValueOnce(new Error('Redis timeout'));
+
+    const result = await readRecentActivity(redis);
+
+    expect(result).toBeUndefined();
+  });
+
+  it('legitimately empty: no init flag + no entries → [] (200)', async () => {
+    redis.lrange.mockResolvedValueOnce([]);
+    redis.get.mockResolvedValueOnce(null);
 
     const result = await readRecentActivity(redis);
 
     expect(result).toEqual([]);
   });
+});
 
-  it('returns [] when feed is empty', async () => {
+// ── readRecentActivity — stale detection ───────────────────────────
+
+describe('readRecentActivity — stale detection', () => {
+  let redis: ReturnType<typeof makeRedisMock> & { get: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    redis = makeRedisMock() as typeof redis;
+    redis.get = vi.fn().mockResolvedValue('1') as typeof redis.get;
+    vi.clearAllMocks();
+  });
+
+  it('stale: init flag present + empty → undefined (caller returns 503)', async () => {
     redis.lrange.mockResolvedValueOnce([]);
+    redis.get.mockResolvedValueOnce('1');
 
     const result = await readRecentActivity(redis);
 
-    expect(result).toEqual([]);
+    expect(result).toBeUndefined();
+  });
+
+  it('healthy: init flag present + entries → entries', async () => {
+    redis.lrange.mockResolvedValueOnce([JSON.stringify(sampleEntry)]);
+    redis.get.mockResolvedValueOnce('1');
+
+    const result = await readRecentActivity(redis);
+
+    expect(result).toHaveLength(1);
+    expect((result![0] as { duelId: string }).duelId).toBe('42');
   });
 });

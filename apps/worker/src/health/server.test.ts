@@ -238,5 +238,29 @@ describe('HealthServer', () => {
       expect(res.status).toBe(503);
       expect(res.body.error).toBe('unavailable');
     });
+
+    it('returns 503 when getRecentActivity returns undefined (stale)', async () => {
+      server = new HealthServer({
+        ...createMockDeps(),
+        getRecentActivity: vi.fn().mockResolvedValue(undefined),
+      });
+      await server.listen(0);
+
+      const res = await makeRequest(server, '/activityz');
+      expect(res.status).toBe(503);
+      expect(res.body.error).toBe('unavailable');
+    });
+
+    it('returns 200 when feed is legitimately empty (fresh start)', async () => {
+      server = new HealthServer({
+        ...createMockDeps(),
+        getRecentActivity: vi.fn().mockResolvedValue([]),
+      });
+      await server.listen(0);
+
+      const res = await makeRequest(server, '/activityz');
+      expect(res.status).toBe(200);
+      expect(res.body.feed as unknown[]).toHaveLength(0);
+    });
   });
 });

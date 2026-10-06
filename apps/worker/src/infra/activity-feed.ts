@@ -24,9 +24,15 @@ export const ACTIVITY_KEY = 'cryptoduels:activity:recent';
 /** Maximum number of entries retained (oldest evicted via LTRIM). */
 export const ACTIVITY_MAX_ENTRIES = 50;
 
-// ── Logger-like shim (works with pino logger or mock) ────────────────
+/** Redis key for the "initialized" flag — set on first successful write. */
+export const ACTIVITY_INITIALIZED_KEY = 'cryptoduels:activity:initialized';
 
-/** Minimal logger interface consumed by this module. */
+/** TTL for the initialization flag (24 h; refreshed on every successful write). */
+const INITIALIZED_TTL_S = 86400;
+
+// ── Logger interface ─────────────────────────────────────────────────
+
+/** Structured logger consumed by this module (pino-compatible). */
 export interface LoggerLike {
   warn: (action: string, details?: Record<string, unknown>) => void;
 }
@@ -36,7 +42,11 @@ export interface LoggerLike {
 /**
  * Record a resolved-duel activity entry.
  *
- * Uses a Redis pipeline (MULTI/EXEC) for LPUSH + LTRIM in a single round-trip.
+ * Uses a Redis pipeline (MULTI/EXEC) for LPUSH + LTRIM + INIT flag
+ * in a single round-trip.  On first successful write the "initialized"
+ * flag is set so consumers can distinguish a genuinely empty feed
+ * (200 + []) from stale/unavailable data (503).
+ *
  * Fail-open: any Redis error is caught, logged at warn (structured JSON),
  * and silently swallowed — never thrown to the duel pipeline.
  *
@@ -53,6 +63,10 @@ export async function recordResolvedDuelActivity(
     const pipe = redis.pipeline();
     pipe.lpush(ACTIVITY_KEY, JSON.stringify(entry));
     pipe.ltrim(ACTIVITY_KEY, 0, ACTIVITY_MAX_ENTRIES - 1);
+    // Set the "initialized" flag so consumers can distinguish a genuinely
+    // empty feed from stale data.  Refreshed on every successful write so
+    // it stays valid as long as the feed is alive.
+    pipe.set(ACTIVITY_INITIALIZED_KEY, '1', 'EX', INITIALIZED_TTL_S);
     await pipe.exec();
   } catch (err) {
     logger.warn('activity-feed:record_failed', {
@@ -68,19 +82,44 @@ export async function recordResolvedDuelActivity(
 /**
  * Read recent activity entries from the feed.
  *
+ * Distinguishes LEGITIMATELY EMPTY (never written → 200 + `[]`)
+ * from STALE/UNAVAILABLE (initialized but empty → caller treats as 503).
+ *
  * Uses LRANGE with defensive JSON parsing — malformed entries are
  * skipped (warn-logged, counted) and never thrown.
  *
  * @param redis  - The Redis client.
  * @param limit  - Max entries to return (default 20).
- * @returns Resolved activity entries, or [] on Redis error.
+ * @param logger - Optional structured logger; malformed entries are reported
+ *                 through it (never `console.*`).
+ * @returns Parsed entries, `[]` only when the feed was never written
+ *          (legitimately empty), or `undefined` when the feed is stale or the
+ *          store errored — callers must fail closed on `undefined`.
  */
 export async function readRecentActivity(
   redis: Redis,
   limit = 20,
-): Promise<ResolvedDuelActivity[]> {
+  logger?: LoggerLike,
+): Promise<ResolvedDuelActivity[] | undefined> {
   try {
-    const raw = await redis.lrange(ACTIVITY_KEY, 0, limit - 1);
+    // Read the initialization flag alongside the feed data.
+    const [raw, initialized] = await Promise.all([
+      redis.lrange(ACTIVITY_KEY, 0, limit - 1),
+      redis.get(ACTIVITY_INITIALIZED_KEY),
+    ]);
+
+    // Feed is genuinely empty: never written (fresh start) → LEGITIMATELY
+    // EMPTY.  Caller returns 200 with [] for social-proof dashboards.
+    if (!initialized && raw.length === 0) {
+      return [];
+    }
+
+    // Feed is stale: initialized but no entries → UNAVAILABLE.
+    // Caller must NOT serve a stale 200 with [] to end users.
+    if (initialized && raw.length === 0) {
+      return undefined;
+    }
+
     const results: ResolvedDuelActivity[] = [];
     let malformedCount = 0;
     for (const item of raw) {
@@ -91,25 +130,15 @@ export async function readRecentActivity(
       }
     }
     if (malformedCount > 0) {
-      // Must construct a logger-like object — we log only when needed.
-      const _logger: LoggerLike = {
-        warn:
-          typeof console !== 'undefined'
-            ? (action, details) =>
-                console.warn(
-                  JSON.stringify({
-                    action,
-                    timestamp: new Date().toISOString(),
-                    ...details,
-                  }),
-                )
-            : () => {},
-      };
-      _logger.warn('activity-feed:malformed_entries_skipped', { count: malformedCount });
+      // Structured log via the injected logger — dropping corrupt entries
+      // silently would hide feed decay from operators.
+      logger?.warn('activity-feed:malformed_entries_skipped', { count: malformedCount });
     }
     return results;
   } catch {
-    // Fail-closed — return empty array, never throw.
-    return [];
+    // An errored store is NOT a legitimately empty feed: returning [] here
+    // would be served as 200 with an empty list and cached by the landing,
+    // hiding the outage. `undefined` makes the route fail closed (503).
+    return undefined;
   }
 }
