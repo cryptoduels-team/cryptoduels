@@ -1,6 +1,6 @@
 # Verify-skills — Grupo design (2026-10-06)
 
-Método: verificación manual inline estilo verify-skills --no-agents (2 sub-agentes, 9 skills). Read-only — el script pnpm run validate:skills no llegó a ejecutarse en este run (deps del entorno; su único fallo es preexistente y ajeno a design, ver nota al final).
+Método: verificación manual inline estilo verify-skills --no-agents (2 sub-agentes, 9 skills). Read-only. `pnpm run validate:skills` se ejecutó aparte tras instalar deps: su único fallo es preexistente y ajeno a design (ver nota al final).
 Resultado consolidado: 0 violaciones severity: error; 1 violación severity: warn; 2 falsos positivos descartados durante la verificación (hex como fuentes de tokens CSS/canvas; no-ASCII = acentos españoles).
 
 ## Resumen por skill
@@ -53,7 +53,7 @@ Resultado consolidado: 0 violaciones severity: error; 1 violación severity: war
 | landing-page-patterns/live-activity-feed | grep DuelResolved en apps/web/src/landing/** → 0 resultados |
 | redesign-skill/incremental-migration | grep feature flag en apps/web/src/** → 0 resultados |
 | redesign-skill/deprecated-markers | grep @deprecated en apps/web/src/** → 0 resultados |
-| taste-skill/motion-tokens | shared/lib/motion-tokens.ts ENOENT (referenciado en apps/web/app/tokens/base.css ("Motion duration tokens" comment)) |
+| taste-skill/motion-tokens | apps/web/src/shared/lib/motion-tokens.ts no existe (ENOENT); referenciado por un comentario en apps/web/app/tokens/base.css sobre motion duration tokens |
 
 ## Preexistente fuera del grupo design
 

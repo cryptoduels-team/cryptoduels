@@ -378,10 +378,10 @@ Playwright 1.63 (package.json: `^1.63.0`) introduce cambios relevantes para a11y
 |---------|--------------|--------------------|
 | **AbortSignal** | Timeout-safe para `page.waitFor*` — previene hangs infinitos si el AT no responde | `page.waitForSelector(..., { signal: AbortSignal.timeout(5000) })` en e2e de WCAG |
 | **isolated retries** | Cada assertion retry en su propio contexto — previene cascada de fallos | Estabiliza `accessibility.spec.ts` al reintentar solo assertions a11y específicas |
-| **`locator.visible()`** | Verifica que el elemento sea visible y accesible al AT/usuario antes de interactuar | Pre-condición antes de `click()` en elementos focusable — `await loc.visible()` |
+| **`locator.isVisible()` / `toBeVisible()`** | Verifica que el elemento sea visible y accesible al AT/usuario antes de interactuar | Pre-condición antes de `click()` en elementos focusable — `await expect(loc).toBeVisible()` |
 | **`waitForFunction`** | Evalua funciones arbitrarias en el navegador — útil para verificar AT state | `page.waitForFunction(() => document.activeElement?.getAttribute('aria-expanded') === 'true')` |
 | **aria traces** | Captura el accessibility tree en screenshots/traces para debugging | `trace: 'on-first-failure'` en config — debugging de `role="status"` announcements |
-| **`scroll: none`** | Deshabilita scroll programático en navigation — útil para tests de focus | `page.goto(url, { scroll: false })` al entrar en game flows para verificar focus immediately |
+| **`scroll: 'none'` (opción de `page.goto`)** | Deshabilita scroll programático en navigation — útil para tests de focus | `page.goto(url, { scroll: false })` al entrar en game flows para verificar focus immediately |
 | **WebP screenshots** | Capturas optimizadas — menos overhead en CI | Aceptado en CI report de e2e a11y (diferencia visual conservada) |
 
 **Patrón recomendado para a11y e2e con Playwright 1.63**:
