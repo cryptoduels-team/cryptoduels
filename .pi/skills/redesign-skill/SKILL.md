@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-09-30. Tailwind v4.2.4 pinned (proyecto actual). React 19.3.0 estable (latest). Next.js ^16.3.7 (pin del proyecto) — latest stable 16.3.8 (2026-09-30) (see security note below). TanStack Query ^5.103.1 — latest 5.104.0. shadcn/ui v4+ con Base UI/React Aria primitives. shadcn `cn` package migration available ([shadcn@4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [shadcn@4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) — project still uses clsx + tailwind-merge (see migration note below). framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.5 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.5)). GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). motion 13.4.x stable (13.4.6 latest): AnimateView, scroll optimizations, ScrollTimeline JS callbacks removed, AnimatePresence reentry fix — see delta below. Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
+> Verificado: 2026-10-06. Tailwind v4.2.4 pinned (proyecto actual). React 19.3.0 estable (latest). Next.js 16.3.8 (proyecto) — latest stable 16.3.8 (see security note below). TanStack Query ^5.103.1 — latest 5.104.0 (minor, no breaking). tailwind-merge 3.7.0 (lockfile; project uses via clsx + tailwind-merge, NOT the cn package yet). shadcn/ui v4+ con Base UI/React Aria primitives. shadcn `cn` package migration available ([shadcn@4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [shadcn@4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) — project still uses clsx + tailwind-merge (see migration note below). framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.5 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.5)). GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). motion 13.4.x stable (13.4.6 latest): AnimateView, scroll optimizations, ScrollTimeline JS callbacks removed, AnimatePresence reentry fix — see delta below. Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
 
 # Redesign Skill
 
@@ -138,14 +138,15 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0)) introduces `npx shadcn migrate cn` — replaces `clsx` + `tailwind-merge` with the `cn` package for Tailwind v4. shadcn@4.21.0 (2026-09-04, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) generates `export { cn } from "cn"` in lib/utils. CryptoDuels currently uses `clsx` ^2.1.0 + `tailwind-merge` ^3.6.0 in `apps/web/`. This migration is optional and should be evaluated during a redesign surface if it reduces bundle size or simplifies the utility chain. Not a blocker — the current setup works fine with Tailwind 4.2.4.
 
-### Package Delta (2026-09-29 refresh)
+### Package Delta (2026-10-06 refresh)
 
 | Package | Project pin | Latest stable | Delta | Relevant for CryptoDuels |
 |---------|-------------|---------------|-------|--------------------------|
 | `motion` (framer-motion) | — (resolved via workspace) | 13.4.6 | 13.4.0→13.4.6 stable | See breaking changes note below |
-| `next` | ^16.3.5 | 16.3.7 | 16.3.5→16.3.7 + security patch | RCE fix GHSA-vcvr-r3jv-pc5j |
+| `next` | 16.3.8 | 16.3.8 | current | Security: GHSA-cjq9-62q9-8jv4 + 6 advisories patched |
 | `@tanstack/react-query` | ^5.103.1 | 5.104.0 | 5.103.1→5.104.0 | Minor bump, no breaking |
 | `tailwindcss` | 4.2.4 | 4.3.3 | pinned, not latest | v4.2.4 stable, v4.3.x utilities may differ |
+| `tailwind-merge` | 3.7.0 | 3.7.0 | current | Lockfile matches latest |
 | `react` | ^19.3.0 | 19.3.0 | same | Stable |
 | `gsap` | ^3.15.0 | 3.15.0 | same | Stable |
 | `@phosphor-icons/react` | 2.1.10 | 2.1.10 | same | Stable |
@@ -223,7 +224,7 @@ For CryptoDuels game animations (CoinFlip, Dice, HigherLower), the AnimatePresen
 - [ ] `queryClient.prefetchQuery()` deprecated in favor of `queryClient.setQueryData()` / `queryClient.query()` for prefetching patterns. Prefer `queryClient.query()` to read existing cache without re-fetching.
 - [ ] Turbopack `--turbo-cache` is now the default — no flag needed.
 - [ ] React Compiler is stable — `reactCompiler` in `next.config` is permanent; no opt-in toggle.
-- [ ] **SECURITY**: Next.js ≤ 16.3.5 vulnerable to RCE in `next/og ImageResponse` (GHSA-vcvr-r3jv-pc5j). Fix in 16.3.6 ([release](https://github.com/vercel/next.js/releases/tag/v16.3.6)). Upgrade to ^16.3.6 or later immediately.
+- [ ] **SECURITY**: Next.js ≤ 16.3.5 vulnerable to RCE in `next/og ImageResponse` (GHSA-vcvr-r3jv-pc5j). Fix in 16.3.6 ([release](https://github.com/vercel/next.js/releases/tag/v16.3.6)). Project is on 16.3.8 which also patches GHSA-cjq9-62q9-8jv4 + 6 additional advisories ([release](https://github.com/vercel/next.js/releases/tag/v16.3.8)). Upgrade to ≥ 16.3.8 for all security fixes.
 
 **Fix**: audit for removed `experimental.useCache` / `dynamicIO` / `edgeRuntime` patterns; migrate prefetching to `queryClient.query()`; ensure Turbopack uses default caching; confirm React Compiler is stable in config.
 
@@ -274,7 +275,7 @@ Check for these problems and fix them:
 
 ### Color and Surfaces
 
-- **Pure `#000000` background.** Replace with off-black, dark charcoal, or tinted dark (`#0a0a0a`, `#121212`, or a dark navy).
+- **Pure `#000000` background.** Replace with off-black, dark charcoal, or tinted dark (`#0a0a0a`, `#121212`, or a dark navy). **Rule**: no hardcoded hex literals in CSS or JSX — use semantic CSS tokens from `@theme` inline.
 - **Oversaturated accent colors.** Keep saturation below 80%. Desaturate accents so they blend with neutrals instead of screaming.
 - **More than one accent color.** Pick one. Remove the rest. Consistency beats variety.
 - **Mixing warm and cool grays.** Stick to one gray family. Tint all grays with a consistent hue (warm or cool, not both).
@@ -376,7 +377,7 @@ Check for these problems and fix them:
 - **No "skip to content" link.** Essential for keyboard users. Add a hidden skip-link.
 - **No cookie consent.** If required by jurisdiction, add a compliant consent banner.
 - **No PWA support.** In Web3 gaming, PWA enables fast repeat loading, offline fallback, and push notifications (CryptoDuels ships Serwist 9.5 — protect it). Faster, more stable pages reduce abandonment; the exact percentage is an internal heuristic, not a citable Google figure. [Fuente: https://web.dev/articles/vitals]
-- **No AI-powered design automation.** Use AI for concept generation, layout optimization, and UX personalization — but always verify outputs against the audit checklist. AI can accelerate redesign but cannot replace the systematic audit approach. [Fuente: Web3 AI design tools 2026 industry survey]
+- **No AI-powered design automation.** Use AI for concept generation, layout optimization, and UX personalization — but always verify outputs against the audit checklist. AI can accelerate redesign but cannot replace the systematic audit approach. (Note: no primary source exists for "Web3 AI design tools 2026 industry survey" claims — treat as speculative.)
 
 ## Upgrade Techniques
 
@@ -445,6 +446,7 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 | `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
 | `shadcn-ui` | shadcn/ui v4+ (base-ui default), registry config, icon migration |
 | `web-vitals` | Core Web Vitals monitoring, INP optimization, web.dev metrics |
+| `core-web-vitals` | LCP/INP/CLS diagnostic y optimizacion, Web Vitals 6.2 Soft Nav support, thresholdes Google, web.dev latest |
 | `tanstack-query` | TanStack Query ^5.103.1 (latest 5.104.0) — `queryClient.query()` for prefetching, cache invalidation patterns |
 | `gsap-scrolltrigger` / `gsap-plugins` | Landing scrolltelling only; GSAP 3.15 `easeReverse` (`yoyoEase` deprecado) |
 
