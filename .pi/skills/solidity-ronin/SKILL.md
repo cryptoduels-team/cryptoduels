@@ -391,7 +391,7 @@ cd contracts && npx hardhat deploy --network ronin      # mainnet
 
 **hardhat-deploy 2.0.30 / rocketh 0.23.1** (npm latest): 
 - **hardhat-deploy 2.0.26→2.0.30** (2026-09-27): Chain ID validation in non-fork runs — if the RPC reports a chain ID different from the one declared in config, it now **rejects** startup instead of only warning ([commit](https://github.com/wighawag/rocketh/commit/daa5edc)). High impact for upgrade tests by fork and deploys to Saigon/mainnet. Use `--is-fork` instead of `HARDHAT_FORK` env var. Private keys redacted in error messages (`<redacted>`) ([commit](https://github.com/wighawag/rocketh/commit/f001ace)).
-- **rocketh 0.21.0→0.23.x** (latest 0.23.1, 2026-09-30, [npm](https://registry.npmjs.org/rocketh)): Same chain-ID validation and redaction fixes in 0.23.0; 0.23.1 is a patch release with no known breaking changes. Use `--is-fork` instead of `HARDHAT_FORK`.
+- **rocketh 0.21.0→0.23.x** (latest 0.23.1, 2026-09-30, [npm](https://registry.npmjs.org/rocketh)): Same chain-ID validation and redaction fixes in 0.23.0. No primary-source changelog for 0.23.1 was consulted in this refresh (npm registry confirms only its existence and date) — review the upstream changelog before adopting. Use `--is-fork` instead of `HARDHAT_FORK`.
 
 Deploy scripts go in `deploy/` directory with numbered prefixes:
 

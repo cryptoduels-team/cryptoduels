@@ -2,13 +2,17 @@
 
 ## Resumen
 
+Coverage = reglas OK / total de reglas de la skill (denominador uniforme: los NOT_IMPL cuentan en el denominador porque también fueron verificados, con disposición documentada).
+
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| gnosis-safe-multisig | 11 | 0 | 1 | 0 | 0 | 100% | Parcial (NImpl por diseño) |
-| solidity-ronin | 14 | 0 | 2 | 0 | 0 | 87.5% | Parcial (NImpl por diseño) |
-| subgraph-indexing | 12 | 0 | 1 | 0 | 0 | 92.3% | Parcial (pre-consumption) |
-| uups-proxy-patterns | 9 | 0 | 3 | 0 | 0 | 75.0% | Parcial (NImpl por diseño) |
-| **TOTAL** | **46** | **0** | **7** | **0** | **0** | **86.8%** | **Parcial** |
+| gnosis-safe-multisig | 11 | 0 | 1 | 0 | 0 | 91.7% (11/12) | Parcial (NImpl por diseño) |
+| solidity-ronin | 14 | 0 | 2 | 0 | 0 | 77.8% (14/18) | Parcial (NImpl por diseño) |
+| subgraph-indexing | 12 | 0 | 1 | 0 | 0 | 85.7% (12/14) | Parcial (pre-consumption) |
+| uups-proxy-patterns | 9 | 0 | 3 | 0 | 0 | 75.0% (9/12) | Parcial (NImpl por diseño) |
+| **TOTAL** | **46** | **0** | **7** | **0** | **0** | **82.1% (46/56)** | **Parcial** |
+
+Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con disposición documentada (N/A, decisión de diseño o etapa pre-consumo); `- [ ]` queda reservado para pendientes reales de implementación.
 
 ## Verificación por skill
 
@@ -17,7 +21,7 @@
 - [x] `safe-version-ronin` — OK — `packages/shared/src/constants/safe.ts` (`safeVersion: '1.3.0'`)
 - [x] `contract-networks` — OK — `RONIN_CONTRACT_NETWORKS` exportado con todas las direcciones v1.3.0
 - [x] `authorize-upgrade-safe` — OK — `contracts/contracts/CryptoDuelsVault.sol` (`_authorizeUpgrade` + `DEFAULT_ADMIN_ROLE`)
-- [ ] `initialize-with-safe` — NOT_IMPL (por diseño) — Vault usa `AccessControl`, no `Ownable`; Safe recibe `DEFAULT_ADMIN_ROLE` post-deploy vía `scripts/post-deploy/transfer-ownership.ts`; la propia nota de la regla reconoce el patrón AccessControl
+- [x] `initialize-with-safe` — NOT_IMPL (por diseño) — Vault usa `AccessControl`, no `Ownable`; Safe recibe `DEFAULT_ADMIN_ROLE` post-deploy vía `scripts/post-deploy/transfer-ownership.ts`; la propia nota de la regla reconoce el patrón AccessControl
 - [x] `threshold-minimum` — OK — `docs/product/SAFE-RUNBOOK.md` (2-of-3 MVP → 3-of-5 post-revenue)
 - [x] `singleton-address` — OK — `0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552`
 - [x] `timelock-guard` — OK — `CryptoDuelsVaultAdmin.sol` (`scheduleUpgrade`/`executeUpgrade` con `upgradeDelay`); timelock propio del vault, no OZ `TimelockController`
@@ -40,9 +44,9 @@
 - [x] `vrf-no-subscriptions` — OK — sin `VRFCoordinatorV2`; base `VRFConsumer` propia
 - [x] `vrf-callback-check` — OK — guard `duel.status != DuelStatus.ACTIVE` en `_fulfillRandomSeed`
 - [x] `cei-pattern` — OK — `SafeERC20` (`safeTransfer`/`safeTransferFrom`)
-- [ ] `evm-version-pinned` — NOT_IMPL (N/A por nota de regla) — solc 0.8.28 no soporta `evmVersion: amsterdam`; config documenta el default
+- [x] `evm-version-pinned` — NOT_IMPL (N/A por nota de regla) — solc 0.8.28 no soporta `evmVersion: amsterdam`; config documenta el default
 - [x] `pragma-pinned` — OK — `pragma solidity 0.8.28` exacto en todos los archivos
-- [ ] `nonce-mgmt` — NOT_IMPL (N/A por nota de regla) — gestión de fees vive en worker/operator por diseño
+- [x] `nonce-mgmt` — NOT_IMPL (N/A por nota de regla) — gestión de fees vive en worker/operator por diseño
 - [x] `foundry-err-cheatcode` — OK — sin `vm.error(`
 - [x] `slither-ci` — OK — `.github/workflows/slither.yml`
 - [x] `aderyn-ci` — OK — `.github/workflows/aderyn.yml` (`--highs-only`)
@@ -60,7 +64,7 @@
 - [x] `derived-from` — OK — `@derivedFrom(field: "player")`
 - [x] `codegen-step` — OK — CI subgraph (`pnpm exec graph codegen`)
 - [x] `graph-build` — OK — CI subgraph (`pnpm exec graph build`)
-- [ ] `graphql-first-limit` — NOT_IMPL (pre-consumption) — sin consumidores GraphQL en `apps/web/` aún; nota de regla lo marca pre-impl
+- [x] `graphql-first-limit` — NOT_IMPL (pre-consumption) — sin consumidores GraphQL en `apps/web/` aún; nota de regla lo marca pre-impl
 - [x] `not-for-live-state` — OK — documentado en `docs/product/SUBGRAPH-DEPLOY.md`
 - [x] `assemblyscript-null-check` — OK — checks explícitos en `subgraph/src/mapping.ts`
 - [x] `entity-save` — OK — todo handler llama `.save()`
@@ -72,13 +76,13 @@
 - [x] `authorize-upgrade-access-control` — OK
 - [x] `initializer-modifier` — OK — `external reinitializer(1)`
 - [x] `storage-gap` — OK — `uint256[30] private __gap;`
-- [ ] `oz-v5-imports` — NOT_IMPL (falso positivo por nota de regla) — `contracts-upgradeable` ES el path canónico upgradeable; la regla apunta al paquete no-upgradeable
+- [x] `oz-v5-imports` — NOT_IMPL (falso positivo por nota de regla) — `contracts-upgradeable` ES el path canónico upgradeable; la regla apunta al paquete no-upgradeable
 - [x] `no-upgradeTo` — OK — solo `upgradeToAndCall()`
-- [ ] `proxy-deploy` — NOT_IMPL (por decisión documentada) — deploy usa ERC1967 proxy vía scripts, no `proxyContract: 'UUPS'` de hardhat-deploy
+- [x] `proxy-deploy` — NOT_IMPL (por decisión documentada) — deploy usa ERC1967 proxy vía scripts, no `proxyContract: 'UUPS'` de hardhat-deploy
 - [x] `oz-unsafe-annotation` — OK — `/// @custom:oz-upgrades-unsafe-allow constructor`
 - [x] `reinitializer-pattern` — OK — `reinitializer(2)/(4)/(5)/(6)` en migraciones V2+
 - [x] `storage-layout-validation` — OK — CI `pnpm run storage:check`
-- [ ] `proxiable-uuid` — NOT_IMPL (por decisión documentada) — UUID heredado de `UUPSUpgradeable`, sin override explícito
+- [x] `proxiable-uuid` — NOT_IMPL (por decisión documentada) — UUID heredado de `UUPSUpgradeable`, sin override explícito
 
 ## Conclusión
 
