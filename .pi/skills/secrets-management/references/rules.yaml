@@ -90,13 +90,6 @@ rules:
   - id: secrets-management/pin-to-digests
     type: pattern
     target: "pnpm-lock.yaml"
-    expect: "integrity"
+    expect: "integrity: sha512"
     description: "pnpm lockfile must have sha512 integrity hashes for all dependencies (prevents tag tampering)"
     severity: warn
-
-  - id: secrets-management/verified-2026-08-25
-    type: config
-    target: ".pi/skills/secrets-management/SKILL.md"
-    expect: "2026-08-25"
-    description: "secrets-management skill must be verified as of 2026-08-25 (credential revocation by token type, Aug 18)"
-    severity: info

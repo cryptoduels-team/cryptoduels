@@ -39,12 +39,13 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-09-22** (refresh mensual). Sourcify v4.0.0 (API v1 eliminada, solo v2) + monitor v1.6.1. VRF fee 21 gwei mínimo. Hardhat 3.17.0 (gas estimation mode `noInternalOutOfGas`, improved Ethers test perf, cryptography deps). hardhat-deploy 2.0.26 / rocketh 0.21.0 (fork --reset rejected, capturedTransactions, --is-fork). @rocketh/verifier 0.19.25. @nomicfoundation/hardhat-verify 3.1.0. OZ v5.7.0.
+> **Verificado: 2026-10-06** (refresh mensual). Sourcify v4.0.0 (API v1 eliminada, solo v2) + monitor v1.6.1. VRF fee 21 gwei mínimo. OZ v5.7.0. hardhat-deploy 2.0.26 / rocketh 0.21.0 (fork --reset rejected, capturedTransactions, --is-fork). @rocketh/verifier 0.19.28. @nomicfoundation/hardhat-verify 3.1.0.
+> **Upstream actual (2026-10-06):** hardhat 3.18.1, hardhat-deploy 2.0.30, rocketh 0.23.1, @rocketh/verifier 0.19.28 — ver [Version deltas](#version-deltas--upstream-vs-project-pin).
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
-> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.26 + rocketh 0.21.0 (ver `@rocketh/verifier@0.19.25`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.26 + rocketh 0.21.0 (ver `@rocketh/verifier@0.19.28`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
 
-> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. 2.0.26 / @rocketh/verifier 0.19.25 — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy). **BREAKING en 2.0.26**: `fork run` ahora **RECHAZA `--reset`** ([ADR 014](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)) — previene borrado accidental de deployment records. Usar `--is-fork` en vez de `HARDHAT_FORK`. `env.capturedTransactions` guarda historial de txs por run (debug de deploys). unknown-signer prompt acepta hash re-paste.
+> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. 2.0.26 / @rocketh/verifier 0.19.28 — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy). **BREAKING en 2.0.26**: `fork run` ahora **RECHAZA `--reset`** ([ADR 014](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)) — previene borrado accidental de deployment records. Usar `--is-fork` en vez de `HARDHAT_FORK`. `env.capturedTransactions` guarda historial de txs por run (debug de deploys). unknown-signer prompt acepta hash re-paste.
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
@@ -366,7 +367,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
 | VRF address post-L2 hardfork | Verificar en docs.roninchain.com/developers/tools/vrf — confirmar addresses post-hardfork |
-| hardhat-deploy v2 / rocketh (current) | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts`. rocketh 0.21.0 + hardhat-deploy 2.0.26. `--reset` RECHAZADO en fork runs (ADR 014) — usar `--is-fork` |
+| hardhat-deploy v2 / rocketh | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts`. Pin del proyecto: hardhat-deploy 2.0.26 / rocketh 0.21.0 (upstream disponible: 2.0.30 / 0.23.1 — ver [Version deltas](#version-deltas--upstream-vs-project-pin)). `--reset` RECHAZADO en fork runs (ADR 014) — usar `--is-fork`. Upstream 0.23.0: non-fork runs rechazan mismatch de chain ID (seguridad); 0.23.1: fix regresivo anvil `--fork-url` (restaurado). |
 | Block time post-L2 | **100-200ms** (15× más rápido). Re-medir polling intervals en worker/frontend |
 
 ## L2 Migration — Estado Post-Hardfork
@@ -490,14 +491,40 @@ await verifyContract({
 
 Ver [hardhat-verify docs](https://www.npmjs.com/package/@nomicfoundation/hardhat-verify).
 
-### Hardhat 3.17.0 (latest)
+### Hardhat 3.17.0
 
-- New gas estimation mode `noInternalOutOfGas` — more accurate gas estimation for transactions that have internal calls that might run out of gas — [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
-- Improved Ethers test performance — faster test execution in Ethers-based tests
-- Cryptography dependencies update — security patch on underlying crypto libs
+- New gas estimation mode `noInternalOutOfGas` — more accurate gas estimation for transactions that have internal calls that might run out of gas — [PR #8501](https://github.com/NomicFoundation/hardhat/pull/8501)
+- Improved Ethers test performance — faster test execution in Ethers-based tests (Keccak-256 via EDR native) — [PR #8580](https://github.com/NomicFoundation/hardhat/pull/8580)
+- Cryptography dependencies update — security patch on underlying crypto libs — [PR #8210](https://github.com/NomicFoundation/hardhat/pull/8210)
+- EDR bumped to v0.21.0 — [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
+
+### Hardhat 3.18.0
+
+- **Solidity test profiles** — test settings can now vary across environments (local vs CI). Useful for CryptoDuels CI where you may want different fuzz runs or timeouts. [PR #8590](https://github.com/NomicFoundation/hardhat/pull/8590), [test profiles guide](https://hardhat.org/docs/guides/testing/test-profiles)
+- **Removed pre-Byzantium hardforks** — `chainstart`, `homestead`, `dao`, `tangerineWhistle`, `spuriousDragon` are no longer accepted in `hardfork`/`hardforkHistory` config. EDR cannot execute them. **No impact for CryptoDuels** (we target post-Byzantium EVM via L2) — [PR #8574](https://github.com/NomicFoundation/hardhat/pull/8574)
+- **Ethers secp256k1 via EDR native** — faster `new Wallet()`, `Wallet.createRandom()`, HD derivation, `computeAddress` — [PR #8595](https://github.com/NomicFoundation/hardhat/pull/8595)
+- `mocha` updated to `^12.0.0` in init templates only — no impact on our test runner
+
+### Hardhat 3.18.1 (bugfix)
+
+- Fixed `edr-simulated` networks with `forking.enabled: false` starting without L2 predeploys (OP's `GasPriceOracle`, `L1Block`, etc.) — [PR #8631](https://github.com/NomicFoundation/hardhat/pull/8631)
+- Fixed Solidity test error formatting — [PR #8636](https://github.com/NomicFoundation/hardhat/pull/8636)
+
+### Version deltas — upstream vs project pin
+
+El proyecto fija las versiones en `contracts/package.json`. Estas son las últimas estables y sus cambios relevantes para CryptoDuels:
+
+| Package | Proyecto (package.json) | Última estable | Cambios relevantes |
+|---------|------------------------|----------------|-------------------|
+| `hardhat` | `^3.17.0` | **3.18.1** | Test profiles (S), pre-Byzantium hardforks removidos (sin impacto), secp256k1 EDR native (perf) |
+| `hardhat-deploy` | `^2.0.26` | **2.0.30** | Chain ID validation en runs non-fork (antes advertía → ahora rechaza, previene deploys a red equivocada). Private keys redactadas en error messages — [release](https://github.com/wighawag/rocketh/releases/tag/hardhat-deploy%402.0.30) |
+| `rocketh` | `^0.21.0` | **0.23.1** | 0.22.0: `legacy` transactionType para chains sin EIP-1559. 0.23.0: non-fork runs **rechazan** mismatch de chain ID (seguridad). 0.23.1: fix regresivo de `anvil --fork-url` (restaurado). **BREAKING 0.23.0**: si configuras un `localhost` con `chain: 31337` y anvil reporta otro ID, se rechaza el inicio — [0.23.0 release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.23.0) |
+| `@rocketh/verifier` | `0.19.25` → `0.19.28` | **0.19.28** | Patch only — ver [npm](https://www.npmjs.com/package/@rocketh/verifier) |
+
+> **Decision**: actualizar `package.json` a las últimas versiones es una decisión de producto separada. La skill documenta el estado actual del repo (lo que fija `package.json`) y las últimas versiones con sus cambios. El deployer puede elegir actualizar o no; la skill cubre ambos escenarios.
 
 ---
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/hardhat-3-13-0-aug-12-2026-no-breaking.md`](references/hardhat-3-13-0-aug-12-2026-no-breaking.md): Hardhat 3.13.0 (Aug 12, 2026) — No-Breaking, Hardhat 3.15.0 (Sep 7, 2026), Hardhat 3.16.0 (Sep 7, 2026), Hardhat 3.17.0 (Sep 17, 2026), rocketh 0.21.0 / hardhat-deploy 2.0.26 (Ago 30, 2026), Soft Launch Strategy & TDS, Rollback Strategy, Anti-Patterns, Reference Map, Deployment Log.
+El contenido de profundidad de este documento vive en [`references/hardhat-3-13-0-aug-12-2026-no-breaking.md`](references/hardhat-3-13-0-aug-12-2026-no-breaking.md): Hardhat 3.13.0 (Aug 12, 2026) — No-Breaking, Hardhat 3.15.0 (Sep 7, 2026), Hardhat 3.16.0 (Sep 7, 2026), Hardhat 3.17.0 (Sep 17, 2026), Hardhat 3.18.x (Oct 2026), rocketh 0.21.0 / hardhat-deploy 2.0.26 (Ago 30, 2026), rocketh 0.22.0 / 0.23.x (Oct 2026), Soft Launch Strategy & TDS, Rollback Strategy, Anti-Patterns, Reference Map, Deployment Log.

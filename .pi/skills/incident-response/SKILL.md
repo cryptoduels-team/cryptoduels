@@ -15,7 +15,7 @@ scope: shared
 metadata:
   filePattern:
     - "docs/runbooks/**"
-  updated: "2026-08-30"
+  updated: "2026-10-06"
 ---
 
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
@@ -66,6 +66,7 @@ with expected output + rollback) · Verification after fix · Escalation · Last
   communicate to affected players.
 - **Bot consent flip** (`docs/runbooks/bot-consent-flip.md`): flip `BOT_CONSENT_ENABLED=true` in production after the pre-flip checklist is green (Property #8 consent gate) → validate the paired-consent flow.
 - **Vercel preview build cache poisoned** (`docs/runbooks/vercel-preview-build-cache.md`): preview deploys fail during `pnpm install` (~11s builds, poisoned `pnpm .tools` stub) → flush the preview cache and rebuild. SEV3 (SEV2 if it blocks an urgent release preview); the production build cache lineage is separate.
+- **Emergency vault pause** (`docs/runbooks/emergency-pause.md`): exploit active, critical vulnerability, or anomalous worker behavior → deploy admin-pause via multisig (`pause()` blocks deposits + createDuel; withdraw/cancel remain active via CEI pattern) → verify safe paths → investigate root cause → unpause after fix. SEV1 by default, requires Gnosis Safe DEFAULT_ADMIN_ROLE. Last tested 2026-10-05 (tabletop).
 
 ## Postmortems
 

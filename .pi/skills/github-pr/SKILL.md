@@ -5,9 +5,9 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.8"
-  gh_cli: ">=2.100.0"
-verified: 2026-09-16
+  version: "1.9"
+  gh_cli: ">=2.102.0"
+verified: 2026-10-06
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
@@ -373,7 +373,7 @@ updates:
     # cooldown: 7  # custom 7-day window
 ```
 
-### gh skills — code review agent skill (v2.97.0)
+### gh skills — code review agent skill (v2.97.0, security-fixed in v2.102.0)
 
 gh v2.97.0 introduces `gh skills preview` — a code review agent skill that can be invoked from the CLI. Combined with Copilot automations (see above), this enables comment-triggered review workflows.
 
@@ -387,34 +387,63 @@ gh pr edit <num> --add-reviewer @copilot
 
 This complements the existing `/enterprise-review` workflow — use `gh skills` for lightweight automated checks and `/enterprise-review` for deep adversarial review.
 
+> **Security**: GHSA-qcwj-mr2r-2cx7 (option injection via `gh skill search`) is fixed in v2.102.0+. Do not use `gh skill install` from search results on older versions.
+
 ---
 
-## Security — gh CLI ≥ 2.100.0 (CRITICAL — update immediately)
+## Security — gh CLI ≥ 2.102.0 (CRITICAL — update immediately)
 
-gh v2.97.0 fixes **4 security vulnerabilities**. v2.98.0 fixes a critical codespace CVE. All contributors MUST update to v2.100.0+:
+**Minimum version bumped to `≥2.102.0`** due to a supply-chain security cluster in v2.102.0. All contributors MUST update before any PR workflow that downloads CI artifacts or verifies attestations.
+
+### v2.102.0 — 4 CVEs (1 CRITICAL, 2 HIGH, 1 MEDIUM — actualizar a ≥2.102.0)
+
+Released 2026-09-30. Fixes four security vulnerabilities that directly affect CI/CD pipelines using `gh` to download artifacts and verify attestations:
 
 | CVE | Severity | Impact |
 |-----|----------|--------|
-| GHSA-3m3g-3wcr-px46 | CRITICAL | Escape-sequence injection via `gh pr diff`, `gh release download`, `gh gist view`, `gh skills preview`, and others — external content printed without neutralization can inject terminal escape sequences |
-| GHSA-4fjg-2h4q-fwg3 | CRITICAL | URL path injection — values with URL path metacharacters could alter request paths and cause gh to address a different resource than intended |
-| GHSA-cg6r-mpgc-h9mm | HIGH | Auth token leak — `gh auth status` (without `--show-token`) prints a portion of the token for `github_pat_*`, `ghs_*`, `ghu_*` formats |
-| GHSA-mm27-mwq9-fr5g | HIGH | Attestation bypass — `gh attestation verify` builds matcher from `--signer-repo`/`--signer-workflow` without escaping regex metacharacters |
+| [GHSA-39wj-f2f4-978v](https://github.com/cli/cli/security/advisories/GHSA-39wj-f2f4-978v) | CRITICAL | Symlink attack via `gh release download`, `gh run download`, `gh repo read-file --output`, `gh attestation download` — remote content written to unintended local file when destination contained symbolic links |
+| [GHSA-4mq3-hpgx-9cx8](https://github.com/cli/cli/security/advisories/GHSA-4mq3-hpgx-9cx8) | HIGH | Case-insensitive branch matching in `gh attestation verify` — an attestation from a branch whose name differs only in case could satisfy a policy |
+| [GHSA-qcwj-mr2r-2cx7](https://github.com/cli/cli/security/advisories/GHSA-qcwj-mr2r-2cx7) | MEDIUM | Option injection via `gh skill search` — search results passed to `gh skill install` without separator could inject installer options |
+| [GHSA-wjmr-j3rp-mh2g](https://github.com/cli/cli/security/advisories/GHSA-wjmr-j3rp-mh2g) | HIGH | Prefix match bypass in `gh attestation verify --signer-workflow` — only matched start of signing cert identity, allowing different workflow in same repo to pass |
 
-**Action**: `gh version` → must report ≥ 2.100.0. If not, update before any PR workflow.
+**CryptoDuels supply chain impact**:
+
+- **CI artifact download**: `gh run download` is used in PR workflows to pull build artifacts from previous steps. The symlink attack (GHSA-39wj-f2f4-978v) means a malicious commit could redirect downloads. **Never use `gh run download` in a context where untrusted content could be present.**
+- **Attestation verification**: if you use `gh attestation verify` for SBOM or supply chain integrity, GHSA-4mq3-hpgx-9cx8 and GHSA-wjmr-j3rp-mh2g could bypass branch/workflow policies.
+- **Skill installs**: `gh skill install` from search results is safe only on ≥2.102.0.
+
+**Action**: `gh version` → must report ≥ 2.102.0. If not, update before any PR workflow.
+
+### v2.101.0 — Linux package signing key rotation
+
+gh v2.101.0 rotated the APT/RPM Linux package repository signing key (new PGP fingerprint: `7F38BBB59D064DBCB3D84D725612B36462313325`). Linux users who installed `gh` before 2026-04-08 and haven't refreshed their keyring may see update failures. Follow the [key rotation guidance](https://github.com/cli/cli/issues/13118). Windows/macOS/Homebrew users are unaffected.
+
+Other v2.101.0 changes: `gh auth login`/`refresh` now copies OAuth device codes to clipboard by default; repository clones now use API SSH URLs.
+
+### Historical — v2.97.0 (4 CVEs, superseded by v2.102.0)
+
+gh v2.97.0 fixed 4 security vulnerabilities. These are **also fixed in v2.102.0** — no need to address separately once on ≥2.102.0:
+
+| CVE | Severity | Impact |
+|-----|----------|--------|
+| GHSA-3m3g-3wcr-px46 | CRITICAL | Escape-sequence injection via `gh pr diff`, `gh release download`, `gh gist view`, `gh skills preview`, and others |
+| GHSA-4fjg-2h4q-fwg3 | CRITICAL | URL path injection — values with URL path metacharacters could alter request paths |
+| GHSA-cg6r-mpgc-h9mm | HIGH | Auth token leak — `gh auth status` prints a portion of the token |
+| GHSA-mm27-mwq9-fr5g | HIGH | Attestation bypass — `gh attestation verify` builds matcher from `--signer-repo`/`--signer-workflow` without escaping regex metacharacters |
 
 ### v2.98.0 — CRITICAL: codespace port forward (CRITICO — actualizar inmediatamente)
 
-gh v2.98.0 introduce una vulnerabilidad de seguridad nueva que afecta usuarios de `gh codespace ports forward`:
+gh v2.98.0 introduces a new security vulnerability affecting `gh codespace ports forward`:
 
 | CVE | Severity | Impact |
 |-----|----------|--------|
-| GHSA-vfhh-p7hm-pxfh | CRITICAL | El puerto reenviado se enlaza a todas las interfaces de red por defecto, no solo localhost. Usuarios de `gh codespace ports forward` deben actualizar a v2.98.0 lo antes posible. |
+| GHSA-vfhh-p7hm-pxfh | CRITICAL | Forwarded port binds to all network interfaces by default, not just localhost. Users of `gh codespace ports forward` must update to v2.98.0 as soon as possible. |
 
-Fuente: [GitHub Security Advisory](https://github.com/cli/cli/security/advisories/GHSA-vfhh-p7hm-pxfh)
+Source: [GitHub Security Advisory](https://github.com/cli/cli/security/advisories/GHSA-vfhh-p7hm-pxfh)
 
 ---
 
-## Features — gh CLI ≥ 2.100.0
+## Features — gh CLI ≥ 2.102.0
 
 ### `gh pr checkout --worktree PATH` (v2.98.0)
 
@@ -439,7 +468,7 @@ Useful for finding related issues or tracking PRs by semantic similarity.
 
 ---
 
-## `gh pr attach` / `gh issue attach` — Local Media Upload (v2.99.0)
+## `gh pr attach` / `gh issue attach` — Local Media Upload (v2.99.0, fixed in v2.102.0)
 
 Attach local images and videos directly to PRs, issues, and comments:
 
@@ -460,7 +489,8 @@ gh pr comment 42 --attach ./before.png --attach ./after.png
 **CryptoDuels use case**: Attach QA visual evidence (screenshots, screen recordings) directly to PRs during `/enterprise-review` or `/qa-visual` runs. No need to upload to external hosting — the media lives in the GitHub comment permanently.
 
 > **Note**: `--attach` is available on `gh pr comment`, `gh issue comment`, `gh pr edit`, and `gh issue edit`. Not available on `gh pr create` — attach after creation.
-> Fuente: [gh CLI v2.99.0](https://github.com/cli/cli/releases/tag/v2.99.0)
+
+> **v2.102.0 fix**: `ghu_` tokens are now allowed for supported actors to attach files ([#14516](https://github.com/cli/cli/pull/14516)).
 
 ---
 

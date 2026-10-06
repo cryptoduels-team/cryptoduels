@@ -20,7 +20,7 @@ rules:
   - id: deployment-strategies/config-drain-seconds
     type: config
     target: ".railway/railway.ts"
-    expect: '"drainingSeconds"'
+    expect: "drainingSeconds"
     description: "Railway worker must have drainingSeconds configured"
     note: "Target updated from **/railway.json to .railway/railway.ts (IaC replaces deprecated railway.json)"
     severity: warn
