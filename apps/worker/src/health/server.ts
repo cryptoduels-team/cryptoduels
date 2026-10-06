@@ -15,6 +15,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { PublicClient } from 'viem';
 import { metrics } from '../infra/metrics.js';
+import { sloStatus } from '../infra/slo.js';
 import { logger } from '../logger.js';
 
 export type HealthState = 'starting' | 'ready' | 'draining';
@@ -98,6 +99,9 @@ export class HealthServer {
       case '/metricsz':
         this.handleMetrics(req, res);
         break;
+      case '/sloz':
+        this.handleSLO(req, res);
+        break;
       default:
         res.writeHead(404, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'Not found' }));
@@ -170,25 +174,44 @@ export class HealthServer {
     );
   }
 
+  /** SLO status endpoint — serves error-budget and burn-rate overview.
+   * Gated exactly like /metricsz (METRICS_TOKEN bearer): this is operational
+   * telemetry, not a liveness probe. Latency percentiles and budget burn are
+   * a reconnaissance surface on a fund-handling platform, so anonymous reads
+   * are not allowed. */
+  private handleSLO(req: IncomingMessage, res: ServerResponse): void {
+    if (!this.metricsAuthorized(req)) {
+      this.notFound(res);
+      return;
+    }
+    const status = sloStatus(metrics.snapshot());
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(status));
+  }
+
   /** Metrics endpoint — gated by optional METRICS_TOKEN env var */
   private handleMetrics(req: IncomingMessage, res: ServerResponse): void {
-    const token = process.env.METRICS_TOKEN;
-    if (!token) {
-      res.writeHead(404, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Not found' }));
+    if (!this.metricsAuthorized(req)) {
+      this.notFound(res);
       return;
     }
-
-    const auth = req.headers.authorization ?? '';
-    const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    if (!this._constantTimeMatch(bearer, token)) {
-      res.writeHead(404, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Not found' }));
-      return;
-    }
-
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(metrics.snapshot()));
+  }
+
+  /** True only when METRICS_TOKEN is configured and the bearer matches
+   * (constant-time). Unconfigured token means metrics endpoints stay off. */
+  private metricsAuthorized(req: IncomingMessage): boolean {
+    const token = process.env.METRICS_TOKEN;
+    if (!token) return false;
+    const auth = req.headers.authorization ?? '';
+    const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    return this._constantTimeMatch(bearer, token);
+  }
+
+  private notFound(res: ServerResponse): void {
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Not found' }));
   }
 
   /** SHA-256 hash of a string for constant-time comparison */

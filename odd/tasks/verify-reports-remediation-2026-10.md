@@ -87,6 +87,8 @@ Real product features; each needs its own work unit. Not implemented in this pas
 - Wave 3 security (CSP nonce + EIP-55): bdce5184
 - Wave 4 frontend (motion tokens, bento, ref accessor): f89d6b8f
 - Wave 5 worker rules: b35de010
+- Wave 6 game analytics instrumentation: a2d61902
+- Wave 6 SLO/error-budget as code: be5fcd39
 - Cache Components spike + blocker: odd/tasks/cache-components-sri-csp-migration.md
 
 ## Blocked / N/A with disposition
@@ -117,8 +119,15 @@ maintainer decision and stays at `glm5.3-flash`/`low` as chosen.)
 ## Wave 6 — status
 - [x] Metrics namespacing `cryptoduels_` + cumulative histogram buckets (`infra/metrics.ts`) + tests
 - [x] `AsyncLocalStorage` request/log context (worker) — `infra/async-context.ts` + logger/handler wiring; tests
-- [ ] game analytics: extend + instrument more `trackEvent` call sites
-- [ ] SLO / error-budget as code
+- [x] game analytics: `trackEvent` instrumented at all 4 remaining call sites —
+      `duel_created` (LiveMatchmaking countdown), `duel_resolved` (useDuelResultVerification,
+      on-chain verified, win/loss vs connected account, dedupe ref), `deposit_confirmed`,
+      `withdraw_confirmed` (receipt-success step). Privacy: no addresses in props.
+      Tests: 80 focused cases. Commit a2d61902.
+- [x] SLO / error-budget as code — `apps/worker/src/infra/slo.ts`: registry (duel-resolution-latency
+      live; matchmaking-wait and rpc-availability `planned: true`), pure SLI/budget/burn-rate
+      computation, Google SRE tiers (page 14.4x, warn 3x, no-data = unknown), `/sloz` route
+      gated like `/metricsz`. Tests: 42 focused cases. Commit be5fcd39.
 - [ ] landing live-activity feed
 - [ ] `useSyncExternalStore` (web)
 - [ ] XState v5 duel lifecycle / wallet `useReducer`
