@@ -18,7 +18,7 @@ Semántica de checkboxes: `- [x]` = regla verificada, incluyendo NOT_IMPL con di
 
 ## Verificación por skill
 
-Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commits b5e806d8 → 6f840224). Cada ítem lista: ID de regla (definida en `references/rules.yaml` de la skill), resultado, y evidencia reproducible — comando con alcance y fecha de ejecución para claims de ausencia, o referencia `archivo:línea` para claims de presencia.
+Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commit inicial b5e806d8, seguido de commits de corrección hasta HEAD del PR). Cada ítem lista: ID de regla (definida en `references/rules.yaml` de la skill), resultado, y evidencia reproducible — comando con alcance y fecha de ejecución para claims de ausencia, o referencia `archivo:línea` para claims de presencia.
 
 ### gnosis-safe-multisig — 12 reglas (references/rules.yaml)
 
@@ -28,9 +28,9 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commits b5e806
 - [x] `initialize-with-safe` — NOT_IMPL (por diseño) — Vault usa `AccessControl`, no `Ownable`; Safe recibe `DEFAULT_ADMIN_ROLE` post-deploy vía `scripts/post-deploy/transfer-ownership.ts`; la propia nota de la regla reconoce el patrón AccessControl
 - [x] `threshold-minimum` — OK — `docs/product/SAFE-RUNBOOK.md` (2-of-3 MVP → 3-of-5 post-revenue)
 - [x] `singleton-address` — OK — `0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552`
-- [x] `timelock-guard` — OK — `contracts/contracts/CryptoDuelsVaultAdmin.sol:196-208` (`scheduleUpgrade`/`executeUpgrade` con `upgradeDelay`); timelock propio del vault, no OZ `TimelockController` (grep 2026-10-06: 0 matches en contracts/contracts/)
-- [x] `hardware-wallet` — OK — Ledger/Trezor documentados en `docs/product/SAFE-RUNBOOK.md`
-- [x] `owner-operator-separation` — OK — separación enforced por roles (`AccessControl`)
+- [x] `timelock-guard` — OK — `contracts/contracts/CryptoDuelsVaultAdmin.sol:196-208` (`scheduleUpgrade`/`executeUpgrade` con `upgradeDelay`); timelock propio del vault: `grep -rn 'TimelockController' contracts/contracts/ --include='*.sol'` → 0 matches (2026-10-06)
+- [x] `hardware-wallet` — OK — `docs/product/SAFE-RUNBOOK.md:63-64, 103` (dispositivos Ledger/Trezor, threshold 2-of-3 → 3-of-5)
+- [x] `owner-operator-separation` — OK — `docs/product/SAFE-RUNBOOK.md:63` (owners vs operator) y `contracts/scripts/post-deploy/transfer-ownership.ts` (Safe recibe `DEFAULT_ADMIN_ROLE` post-deploy, separado del operator)
 - [x] `signing-verification` — OK — `safe-tx-hashes-util`, EIP-712, calldata decode documentados
 - [x] `no-active-duels-upgrade` — OK — `if (activeDuelCount > 0) revert ActiveDuelsExist()`
 - [x] `ui-domain` — OK — `SAFE_UI_URL = 'https://ronin.safe.onchainden.com'`
@@ -52,8 +52,8 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commits b5e806
 - [x] `pragma-pinned` — OK — `pragma solidity 0.8.28` exacto en todos los archivos
 - [x] `nonce-mgmt` — NOT_IMPL (N/A por nota de regla) — gestión de fees vive en worker/operator por diseño
 - [x] `foundry-err-cheatcode` — OK — sin `vm.error(`
-- [x] `slither-ci` — OK — `.github/workflows/slither.yml`
-- [x] `aderyn-ci` — OK — `.github/workflows/aderyn.yml` (`--highs-only`)
+- [x] `slither-ci` — OK — `.github/workflows/slither.yml:1` (gate de análisis estático en CI)
+- [x] `aderyn-ci` — OK — `.github/workflows/aderyn.yml:1` (`--highs-only`, segunda opinión estática)
 
 ### subgraph-indexing — 14 reglas (references/rules.yaml)
 
