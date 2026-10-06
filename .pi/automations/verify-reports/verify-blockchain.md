@@ -43,7 +43,7 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commit inicial
 - [x] `custom-errors` — OK — `grep -rn 'require(' contracts/contracts/ --include='*.sol'` → 0 matches (2026-10-06); todas las condiciones de error usan `error Name(...)`
 - [x] `no-selfdestruct` — OK
 - [x] `initialize-not-constructor` — OK — init vía `initialize()` con `reinitializer(1)`
-- [x] `disable-initializers` — OK — `_disableInitializers()` en constructor
+- [x] `disable-initializers` — OK — `contracts/contracts/CryptoDuelsVault.sol:30` (`_disableInitializers()` en constructor)
 - [x] `authorize-upgrade` — OK — `onlyRole(DEFAULT_ADMIN_ROLE)`
 - [x] `vrf-no-subscriptions` — OK — sin `VRFCoordinatorV2`; base `VRFConsumer` propia
 - [x] `vrf-callback-check` — OK — guard `duel.status != DuelStatus.ACTIVE` en `_fulfillRandomSeed`
@@ -63,7 +63,7 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commit inicial
 - [x] `startblock-configured` — OK — `startBlock: 47760690`
 - [x] `abi-match` — OK — `subgraph/subgraph.yaml` (eventHandlers, líneas 16-21) vs ABIs de `contracts/artifacts/` (Deposited, Withdrawn, DuelCreated, DuelResolved, DuelCancelled)
 - [x] `schema-entities` — OK — `subgraph/schema.graphql:4` (`Duel`), `:22` (`Player`), tipos `Deposit`/`Withdrawal` presentes
-- [x] `player-aggregates` — OK — `subgraph/schema.graphql` (Player: `totalDuels`, `wins`, `totalEntered`, `totalWon`)
+- [x] `player-aggregates` — OK — `subgraph/schema.graphql:22-28` (Player: `totalDuels`, `wins`, `totalEntered`, `totalWon`)
 - [x] `derived-from` — OK — `subgraph/schema.graphql:32-35` (`@derivedFrom(field: "player")` etc.)
 - [x] `codegen-step` — OK — `.github/workflows/subgraph.yml:75-76` (`pnpm exec graph codegen`)
 - [x] `graph-build` — OK — `.github/workflows/subgraph.yml:79` (`pnpm exec graph build`)
@@ -85,7 +85,7 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commit inicial
 - [x] `oz-unsafe-annotation` — OK — `contracts/contracts/CryptoDuelsVault.sol:29`, `contracts/contracts/CryptoDuelsVaultSkill.sol:53` (`/// @custom:oz-upgrades-unsafe-allow constructor`)
 - [x] `reinitializer-pattern` — OK — `contracts/contracts/CryptoDuelsVault.sol` (`reinitializer(2)/(4)/(5)/(6)` en migraciones V2+)
 - [x] `storage-layout-validation` — OK — `.github/workflows/contracts-tests.yml:115` (`pnpm run storage:check`); `contracts/package.json:14`
-- [x] `proxiable-uuid` — NOT_IMPL (por decisión documentada) — UUID heredado de `UUPSUpgradeable`, sin override explícito
+- [x] `proxiable-uuid` — NOT_IMPL (por decisión documentada) — UUID heredado de `UUPSUpgradeable`, sin override explícito (`grep -rn 'proxiableUUID' contracts/contracts/ --include='*.sol'` → 0 matches, 2026-10-06)
 
 ## Conclusión
 
@@ -93,7 +93,7 @@ Sin violaciones. Los 7 NOT_IMPL están documentados en las notas de regla como N
 
 ## Contexto del run
 
-- Run: update-skills --deep --group blockchain (2026-10-06) · PR #1392 · base 57fbbb5e · commit inicial b5e806d8 (refresh) seguido de commits de corrección de hallazgos de review (68a83c58 en adelante; ver `git log` del PR para el historial completo)
+- Run: update-skills --deep --group blockchain (2026-10-06) · PR #1392 · base 57fbbb5e92358a17eb5e71ae2abaa17f293d8787 · commit inicial b5e806d88a5caa58760583844ead1f971d8a6ed2 (refresh) seguido de commits de corrección de hallazgos de review (68a83c58dd617e3c56ca1cf81228d661964bdba7 en adelante; ver `git log` del PR para el historial completo)
 - Actualizadas: solidity-ronin (75→95/100: único FAIL era version match rocketh 0.23.0→0.23.1, corregido + nota de pin del proyecto), uups-proxy-patterns (75→95/100: mismo único FAIL, misma corrección)
 - Skipped por idempotencia: gnosis-safe-multisig, subgraph-indexing (actualizadas el 2026-10-01; sin delta verificado desde entonces — researcher sin acceso a red, claims unverified no pueden entrar a skills)
 - Nota ambiental: `scripts/skills/validate-skills.mjs` reporta 256 fallos `target-exists` en Windows (el glob `contracts/**/...` no resuelve paths win32); preexistente, reproducible con los cambios stasheados; CI Linux (job "Skills Layer") resuelve los globs correctamente
