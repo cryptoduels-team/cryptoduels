@@ -9,6 +9,7 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 import { WsErrorCode, type WsErrorCodeValue } from '@cryptoduels/shared/types/ws-error-codes';
 import { WebSocket } from 'ws';
+import { enrichContext, runWithContext } from '../infra/async-context.js';
 import { logger, WideEvent } from '../logger.js';
 // Session re-validation threshold used by _handleMessageBody.
 import { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
@@ -33,17 +34,15 @@ export { AUTH_SESSION_LIFETIME_MS, handleAuthMessage };
 /** Timeout in milliseconds for client requests with a correlationId. */
 export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
 
+/** Re-export HandlerDeps for consumers of auth handlers. */
+export type { HandlerDeps } from './types.js';
+
 /** Message types that require SIWE re-validation (fund-critical actions).
  *
  * duel:choose excluded — it's purely cosmetic (CARA/CRUZ selection for VRF
  * instant games). The outcome is determined by VRF seed, not the player's
  * choice. No escrow, prize, or fund movement involved. See choose.ts.
  */
-
-/** Re-export HandlerDeps for consumers of auth handlers. */
-export type { HandlerDeps } from './types.js';
-
-/** Message types that require SIWE re-validation (fund-critical actions). */
 const FUND_CRITICAL_TYPES = new Set<string>(['queue:join', 'chess:resign', 'pong:resign']);
 
 /**
@@ -56,7 +55,10 @@ export async function handleMessage(
   deps: HandlerDeps,
 ): Promise<void> {
   const handler = async (): Promise<void> => {
-    await _handleMessageBody(ws, data, deps);
+    // Request-scoped logging context: every log line emitted while handling
+    // this message carries playerId (and, once decoded, correlationId/command),
+    // so a busy multi-tenant log stream stays attributable under load.
+    await runWithContext({ playerId: ws.address }, () => _handleMessageBody(ws, data, deps));
   };
 
   if (deps.messageSerializer && ws.address) {
@@ -98,6 +100,12 @@ async function _handleMessageBody(
   }
 
   const msg = result.data;
+
+  // Enrich the request-scoped logging context now that the message is decoded.
+  enrichContext({
+    command: msg.type,
+    ...('correlationId' in msg && msg.correlationId ? { correlationId: msg.correlationId } : {}),
+  });
 
   // Rate limit check — auth:siwe from an authenticated socket is a protocol
   // violation and counts toward the bucket like any other message type.
