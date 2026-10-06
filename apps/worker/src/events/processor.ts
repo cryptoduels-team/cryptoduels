@@ -5,11 +5,13 @@
  */
 
 import { GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
+import type { Redis } from 'ioredis';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
 import type { DuelStateManager } from '../duels/state.js';
 import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
+import { recordResolvedDuelActivity } from '../infra/activity-feed.js';
 import type { DomainEvents, TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
@@ -32,6 +34,13 @@ import type {
   SkillDuelResolvedArgs,
   WithdrawnArgs,
 } from './types.js';
+
+/** Convert a viem Log blockTimestamp (bigint of Unix seconds) to Unix ms. */
+function blockTimestampToMs(blockTimestamp: bigint | number | null | undefined): number {
+  if (blockTimestamp == null) return Date.now();
+  // viem returns block timestamps as bigint seconds; normalize to ms exactly once.
+  return Number(blockTimestamp) * 1000;
+}
 
 /** Validate and convert a raw bigint/number to a typed GameType. */
 function toGameType(raw: number | bigint): GameType {
@@ -70,6 +79,7 @@ export class EventProcessor {
     private readonly chessGameManager?: ChessGameManager,
     private readonly pongGameManager?: PongGameManager,
     private readonly pongEndedGames?: Map<bigint, { reason: GameEndContext['reason'] }>,
+    private readonly redis?: Redis,
   ) {}
 
   /**
@@ -285,12 +295,19 @@ export class EventProcessor {
   // @security Processes on-chain DuelResolved event. Prize distribution happened on-chain.
   // Updates local state to match verified on-chain result.
   private async handleDuelResolved(args: DuelResolvedArgs, log: Log): Promise<void> {
+    // Activity feed: capture participants BEFORE the command finalizes and
+    // removes the duel from state — after it, getDuel() would be undefined
+    // and the feed would silently lose the loser field.
+    const feedDuel = this.redis ? this.duelState.getDuel(args.duelId.toString()) : undefined;
+
     await handleDuelResolved(
       args,
       {
         txHash: log.transactionHash ?? '',
         // Stryker disable next-line LogicalOperator: equivalent — ctx.logIndex is declared by the command context but never read downstream, so the ?? fallback is unobservable
         logIndex: log.logIndex ?? 0,
+        blockNumber: log.blockNumber ?? undefined,
+        blockTimestamp: log.blockTimestamp ?? undefined,
       },
       {
         duelState: this.duelState,
@@ -300,6 +317,31 @@ export class EventProcessor {
         deliveryManager: this.deliveryManager,
       },
     );
+
+    // Activity feed — producer (fail-open).
+    if (this.redis) {
+      // Await the call (swallowed by recordResolvedDuelActivity's own try/catch).
+      // A dead feed must not break the duel pipeline.
+      const blockTs = log.blockTimestamp;
+      await recordResolvedDuelActivity(this.redis, {
+        duelId: args.duelId.toString(),
+        gameType: args.gameType as GameType,
+        winner: args.winner.toLowerCase() as `0x${string}`,
+        // Derive loser from the duel captured before command finalization
+        // (same convention as events/commands/resolved.ts).
+        loser: (() => {
+          if (!feedDuel) return undefined;
+          const winnerLower = args.winner.toLowerCase();
+          if (feedDuel.player1.toLowerCase() === winnerLower) return feedDuel.player2;
+          if (feedDuel.player2.toLowerCase() === winnerLower) return feedDuel.player1;
+          return undefined;
+        })(),
+        prize: args.prize.toString(),
+        blockNumber: log.blockNumber?.toString() ?? '',
+        resolvedAt: blockTimestampToMs(blockTs),
+        txHash: log.transactionHash ?? '',
+      });
+    }
   }
 
   // @security Processes on-chain DuelCancelled event. Escrowed funds returned

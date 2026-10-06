@@ -21,7 +21,7 @@ export default defineConfig({
     globals: true,
     pool: 'forks',
     setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}', 'src/**/*.test-d.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'src/**/*.test-d.ts', 'app/**/*.test.{ts,tsx}'],
     exclude: ['**/*.property.test.{ts,tsx}'],
     css: false,
     env: {

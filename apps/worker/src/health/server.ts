@@ -13,6 +13,7 @@
 
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
 import type { PublicClient } from 'viem';
 import { metrics } from '../infra/metrics.js';
 import { sloStatus } from '../infra/slo.js';
@@ -31,6 +32,13 @@ export interface HealthDeps {
   isMatchmakingPaused?: () => boolean;
   /** Optional reason when matchmaking is paused. */
   getPauseReason?: () => string | null;
+  /**
+   * Optional recent activity feed getter.
+   * Public endpoint (/activityz) serves social-proof data — on-chain addresses
+   * and prizes are public by design. Fails closed (503) when unavailable so the
+   * landing page does not cache a stale empty 200.
+   */
+  getRecentActivity?: () => Promise<ResolvedDuelActivity[]>;
 }
 
 export class HealthServer {
@@ -101,6 +109,9 @@ export class HealthServer {
         break;
       case '/sloz':
         this.handleSLO(req, res);
+        break;
+      case '/activityz':
+        this.handleActivity(res);
         break;
       default:
         res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -197,6 +208,37 @@ export class HealthServer {
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(metrics.snapshot()));
+  }
+
+  /**
+   * Recent activity feed — public social-proof endpoint.
+   *
+   * Privacy boundary: addresses and prizes are on-chain-public. No VRF seed,
+   * no fee breakdown beyond the prize field. Intended for leaderboards and
+   * landing-page social proof.
+   *
+   * Fails closed (503) when the dep is absent or throws — prevents the
+   * landing page from caching a stale empty-200 that the user would see.
+   */
+  private async handleActivity(res: ServerResponse): Promise<void> {
+    if (!this.deps.getRecentActivity) {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'unavailable' }));
+      return;
+    }
+
+    try {
+      const feed = await this.deps.getRecentActivity();
+      res.writeHead(200, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'public, max-age=15',
+        'Access-Control-Allow-Origin': '*',
+      });
+      res.end(JSON.stringify({ timestamp: Date.now(), feed }));
+    } catch {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'unavailable' }));
+    }
   }
 
   /** True only when METRICS_TOKEN is configured and the bearer matches

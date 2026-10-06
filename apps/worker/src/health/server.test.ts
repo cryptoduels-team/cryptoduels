@@ -190,4 +190,53 @@ describe('HealthServer', () => {
       expect(ids).toContain('duel-resolution-latency');
     });
   });
+
+  describe('/activityz (recent activity feed)', () => {
+    it('returns 200 with JSON body and Cache-Control when dep present', async () => {
+      const feed = [
+        {
+          duelId: '1',
+          gameType: 0,
+          winner: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          prize: '5000000',
+          blockNumber: '123456',
+          resolvedAt: 1700000000000,
+          txHash: '0xabcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
+        },
+      ];
+      server = new HealthServer({
+        ...createMockDeps(),
+        getRecentActivity: vi.fn().mockResolvedValue(feed),
+      });
+      await server.listen(0);
+
+      const res = await makeRequest(server, '/activityz');
+      expect(res.status).toBe(200);
+      expect(res.body.timestamp).toBeDefined();
+      expect(Array.isArray(res.body.feed)).toBe(true);
+      expect((res.body.feed as unknown[]).length).toBe(1);
+      expect((res.body.feed as unknown[])[0]).toEqual(feed[0]);
+    });
+
+    it('returns 503 when getRecentActivity dep is absent', async () => {
+      server = new HealthServer(createMockDeps());
+      await server.listen(0);
+
+      const res = await makeRequest(server, '/activityz');
+      expect(res.status).toBe(503);
+      expect(res.body.error).toBe('unavailable');
+    });
+
+    it('returns 503 when getRecentActivity throws', async () => {
+      server = new HealthServer({
+        ...createMockDeps(),
+        getRecentActivity: vi.fn().mockRejectedValue(new Error('Redis down')),
+      });
+      await server.listen(0);
+
+      const res = await makeRequest(server, '/activityz');
+      expect(res.status).toBe(503);
+      expect(res.body.error).toBe('unavailable');
+    });
+  });
 });

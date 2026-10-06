@@ -7,6 +7,7 @@ import { HeroSection } from '@/landing/HeroSection';
 import { HowItWorksSection } from '@/landing/HowItWorksSection';
 import { HeroReveal, LandingSmoothProvider, ScrollReveal } from '@/landing/LandingAnimations';
 import { LandingNav } from '@/landing/LandingNav';
+import { LiveActivityFeed } from '@/landing/LiveActivityFeed';
 import { StatsSection } from '@/landing/StatsSection';
 import { TrustSection } from '@/landing/TrustSection';
 
@@ -32,6 +33,7 @@ export default function HomePage() {
         </ScrollReveal>
         <StatsSection />
         <TrustSection />
+        <LiveActivityFeed />
         <FAQSection />
         <CTASection />
       </main>
