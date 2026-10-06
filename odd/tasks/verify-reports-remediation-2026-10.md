@@ -116,9 +116,6 @@ maintainer decision and stays at `glm5.3-flash`/`low` as chosen.)
 
 ## Wave 6 — status
 - [x] Metrics namespacing `cryptoduels_` + cumulative histogram buckets (`infra/metrics.ts`) + tests
-- [ ] game analytics: extend + instrument more `trackEvent` call sites
-- [ ] SLO / error-budget as code
-- [ ] landing live-activity feed
 - [x] `AsyncLocalStorage` request/log context (worker) — `infra/async-context.ts` + logger/handler wiring; tests
 - [ ] game analytics: extend + instrument more `trackEvent` call sites
 - [ ] SLO / error-budget as code
