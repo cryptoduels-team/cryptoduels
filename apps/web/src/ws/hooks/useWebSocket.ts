@@ -1,6 +1,6 @@
 'use client';
 import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/types/message';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 import { evaluateAuthFailure, NO_RETRY_CLOSE_CODES } from '@/ws/lib/close-policy';
 import { backoffDelay } from '@/ws/lib/ws-backoff';
@@ -13,6 +13,7 @@ import {
   type WsMessageQueue,
 } from '@/ws/lib/ws-message-queue';
 import { clearResumeToken, performAuth, setResumeToken } from '@/ws/lib/ws-siwe-auth';
+import { useConnectionState } from './connection-store';
 import {
   type UseWebSocketOptions,
   WS_KEEPALIVE_INTERVAL_MS,
@@ -40,7 +41,7 @@ export function useWebSocket({
   const { signMessageAsync } = useSignMessage();
   const { data: connectorClient } = useConnectorClient();
 
-  const [state, setState] = useState<WsConnectionState>('disconnected');
+  const [state, setState] = useConnectionState();
   const wsRef = useRef<WebSocket | null>(null);
   const attemptsRef = useRef(0);
   const authFailuresRef = useRef(0);
@@ -351,7 +352,7 @@ export function useWebSocket({
       setState('disconnected');
       clearResumeToken();
     }
-  }, [isConnected, address, connectorClient]);
+  }, [isConnected, address, connectorClient, setState]);
 
   // Unmount-only: fires when WebSocketProvider tree tears down.
   useEffect(() => {
