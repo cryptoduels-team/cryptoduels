@@ -46,10 +46,10 @@ rules:
     description: "React 19 pasa ref como prop — NO usar forwardRef"
     severity: error
   - id: vercel-react-best-practices/config-cache-components
-    type: config
+    type: anti-pattern
     target: "apps/web/next.config.*"
-    expect: "cacheComponents"
-    description: "Next.js 16 usa cacheComponents: true para PPR"
+    expect: "cacheComponents:\\s*true"
+    description: "cacheComponents stays OFF — nonce-based CSP (apps/web/proxy.ts) is incompatible with PPR; SRI does not cover inline flight scripts (verified 2026-10-06). Revisit as a dedicated migration."
     severity: error
   - id: vercel-react-best-practices/config-turbopack
     type: config

@@ -54,12 +54,12 @@ Branch: `chore/verify-reports-remediation`.
 - [ ] `websocket-client-react` / `web3` — (see Feature waves)
 
 ### Wave 4 — Frontend architecture (decided)
-- [ ] `cacheComponents: true` + `'use cache'` adoption
-- [ ] `vercel-composition-patterns/anti-pattern-use-context` — documented decision
-- [ ] `anti-pattern-manual-memo` — ref accessor simplification
-- [ ] `redesign-skill/no-3-equal-card-rows` — TrustSection redesign
-- [ ] `taste-skill/motion-tokens` — create `shared/lib/motion-tokens.ts`
-- [ ] `agentation` bump 3.0.1 → 3.1.2; `react-doctor` config key
+- [~] `cacheComponents: true` — SPIKE done; **BLOCKED**: PPR incompatible with nonce CSP and SRI does not cover inline flight scripts. Config reverted; see `odd/tasks/cache-components-sri-csp-migration.md`. Rules retargeted to forbid it with evidence.
+- [x] `vercel-composition-patterns/anti-pattern-use-context` — retargeted (useContext is canonical for unconditional reads)
+- [x] `anti-pattern-manual-memo` — ref accessor refactored: module-level `requireInterpolator`, no manual `useCallback`
+- [x] `redesign-skill/no-3-equal-card-rows` — TrustSection asymmetric bento (VRF primary + 2 stacked)
+- [x] `taste-skill/motion-tokens` — created `shared/lib/motion-tokens.ts` + CSS↔TS parity test
+- [ ] `agentation` bump 3.0.1 → 3.1.2 (dependency-maturity gate) — pending dependency window
 
 ### Wave 5 — Worker safety/perf
 - [ ] `matchmaking-engine/on-chain-induel-check` — multicall + per-block cache
