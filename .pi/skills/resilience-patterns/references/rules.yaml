@@ -59,7 +59,7 @@ rules:
     expect: "never.pause.withdrawal|never.pause.cancel|withdrawal.*guard|withdraw.*guard"
     description: Circuit breaker open OR degraded mode MUST NEVER block withdraw() or cancelDuel() — these are on-chain user-initiated
     note: "NOTE — grep can't verify absence of blocking; this is a code-review item. The guard lives in the saga/circuit-breaker layer."
-    severity: error
+    severity: info
 
   - id: worker-resilience/hard-watchdog
     type: pattern

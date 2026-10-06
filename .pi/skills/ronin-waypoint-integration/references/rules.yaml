@@ -62,10 +62,10 @@ rules:
     severity: warn
 
   - id: ronin-waypoint-integration/no-audience-skip
-    type: anti-pattern
-    target: "apps/worker/**/*.{ts,tsx}"
-    expect: "jwtVerify.*audience|jwtVerify.*client"
-    description: "No omitir audience en JWT verify — cualquier JWT Waypoint seria aceptado"
+    type: pattern
+    target: "apps/worker/src/auth/waypoint.ts"
+    expect: "audience"
+    description: "jwtVerify MUST pass audience: clientId — omitting audience would accept any Waypoint JWT"
     severity: error
 
   # --- Pattern rules ---
@@ -93,7 +93,7 @@ rules:
   - id: ronin-waypoint-integration/redirect-uri
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "redirectUrl|redirect.*uri"
+    expect: "REDIRECT_URL|appUrl|redirectUri"
     description: "Redirect URI debe coincidir EXACTAMENTE con registrado en Developer Console"
     severity: warn
 

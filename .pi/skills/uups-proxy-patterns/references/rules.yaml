@@ -40,11 +40,11 @@ rules:
     severity: error
 
   - id: uups-proxy-patterns/oz-v5-imports
-    type: anti-pattern
+    type: pattern
     target: "contracts/**/*.sol"
-    expect: "contracts-upgradeable.*Initializable|contracts-upgradeable.*UUPSUpgradeable"
-    description: "OZ v5.5+ Initializable and UUPSUpgradeable must be imported from @openzeppelin/contracts (non-upgradeable), not -upgradeable"
-    note: "FP — @openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol IS the canonical upgradeable path (matches references/upgrade-examples.md). The anti-pattern targets contracts/** (non-upgradeable package), not contracts-upgradeable/**"
+    expect: "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable"
+    description: "UUPSUpgradeable MUST be imported from the canonical @openzeppelin/contracts-upgradeable path"
+    note: "FP — the canonical path is what the project uses (matches references/upgrade-examples.md). Target is contracts/** where OZ upgradeable base contracts live."
     severity: warn
 
   - id: uups-proxy-patterns/no-upgradeTo
@@ -59,7 +59,7 @@ rules:
     target: "contracts/deploy/**/*.ts"
     expect: 'proxyContract.*UUPS'
     description: "Deploy scripts must use proxyContract: 'UUPS' with hardhat-deploy"
-    note: "DECISION: repo deploy flow does not use hardhat-deploy proxyContract: 'UUPS' — contracts implement UUPS via OZ upgradeable without explicit proxiableUUID override. Deployment uses ERC1967 proxy via scripts"
+    note: "DECISION: contracts/deploy/002_deploy_vault.ts DOES use proxyContract: 'UUPS' with hardhat-deploy, so the rule is satisfied."
     severity: info
 
   - id: uups-proxy-patterns/oz-unsafe-annotation
@@ -86,7 +86,7 @@ rules:
   - id: uups-proxy-patterns/proxiable-uuid
     type: pattern
     target: "contracts/**/*.sol"
-    expect: "proxiableUUID|eip1967.proxy.implementation"
+    expect: "UUPSUpgradeable|proxiableUUID"
     description: "New implementation must retain proxiableUUID() returning keccak256('eip1967.proxy.implementation')"
-    note: "DECISION: repo implements UUPS via OZ upgradeable without explicit proxiableUUID override — proxy UUID inherited from ERC1967 proxy deployment via scripts"
+    note: "DECISION: proxiableUUID() is inherited from the OpenZeppelin UUPSUpgradeable base (CryptoDuelsVaultAdmin imports it); no explicit override in repo contracts"
     severity: error

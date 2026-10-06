@@ -85,7 +85,7 @@ rules:
   # --- VERSION rules ---
   - id: industrial-brutalist-ui/react-version
     type: version
-    target: "package.json"
+    target: "apps/web/package.json"
     expect: "react@^19.2"
     description: React 19.2+ required (project pin ^19.2.8; Compiler confirms compatibility)
     severity: error

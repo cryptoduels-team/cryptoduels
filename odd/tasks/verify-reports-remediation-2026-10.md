@@ -1,0 +1,96 @@
+# Feature: verify-reports-remediation-2026-10
+
+Resolve every DRIFT, VIOLATION and NOT_IMPL from the 10 current reports in
+`.pi/automations/verify-reports/` (run 2026-10-06). Director scope decision
+(2026-10-06): **full program by waves, features included**.
+
+Branch: `chore/verify-reports-remediation`.
+
+## Director decisions (locked)
+
+1. **Cache Components** — enable `cacheComponents: true` (Next 16.3.8) and adopt
+   `'use cache'` incrementally. Clears 3 frontend VIOLATIONs + core-web-vitals drift.
+2. **On-chain `inDuel` re-check** — implement via `multicall` + short per-block
+   cache, never a bare per-match RPC. Clears `matchmaking-engine/on-chain-induel-check`.
+3. **Scope** — all waves, features included, one work-unit commit per wave item.
+
+## Classification rules (inherited)
+
+| Class | Action |
+|---|---|
+| Real code VIOLATION | Fix code + tests |
+| Rule target/pattern wrong (DRIFT / FP) | Fix `.pi/skills/**/references/rules.yaml`, never code |
+| Deliberate documented decision | Rule `severity: info` or `note:`; never change code |
+| Small NOT_IMPL quick win | Implement with tests |
+| Large NOT_IMPL feature | Implement this program (director chose absolute scope) |
+
+## Wave plan
+
+### Wave 1 — Rule/verification layer (DRIFT + false positives)
+- [ ] `next-upgrade/config-typegen` → target must exist (recurring `validate:skills` FAIL)
+- [ ] `matchmaking-engine/queue-key-format` → `cryptoduels:mm:`
+- [ ] `duel-state-recovery/health-gates` → `/healthz` + `/readyz`
+- [ ] `on-chain-event-listener/polling-interval` → `EVENTS_POLL_INTERVAL_MS`
+- [ ] `operator-wallet-management/rbf-10pct-bump` → `1\.1`
+- [ ] `redis-patterns/multi-exec-atomicity` → accept Lua
+- [ ] `resilience-patterns/never-pause-withdraw-cancel` → documented decision (`info`)
+- [ ] frontend version rules → `apps/web/package.json`
+- [ ] `web3` rules: `queryclient-staletime`, `redirect-uri`, `no-audience-skip`, `nonce-ttl`
+- [ ] `add-game/motion-version` `@range` format; `nextjs16-skills/config-headers-redirect`
+- [ ] `tailwind-v4-shadcn` `@theme` target → `apps/web/app/**/*.css`
+- [ ] `deploy-ronin/fee-addresses-immutable` → initialize-once pattern
+- [ ] `performance-load-testing/config-bundle-script` regex; `railway` port/bind rules
+- [ ] `vulnerability-scanner/trust-policy` → documented OSS replacement
+
+### Wave 2 — Test integrity (real VIOLATIONs)
+- [ ] `react-component-testing/anti-pattern-single-queryclient` (2 files)
+- [ ] `vitest-worker-testing/fake-timers-cleanup` (9 files)
+- [ ] `vitest-worker-testing/viem-mock-factory` (2 files)
+- [ ] `anti-pattern-assert-tailwind` (info) — documented
+
+### Wave 3 — Security
+- [ ] `blockchain-game-security/csp-nonce-cache-poisoning` — defensive nonce validation
+- [ ] `message-protocol-design/checksum-addresses` — EIP-55 `getAddress`
+- [ ] `websocket-client-react` / `web3` — (see Feature waves)
+
+### Wave 4 — Frontend architecture (decided)
+- [ ] `cacheComponents: true` + `'use cache'` adoption
+- [ ] `vercel-composition-patterns/anti-pattern-use-context` — documented decision
+- [ ] `anti-pattern-manual-memo` — ref accessor simplification
+- [ ] `redesign-skill/no-3-equal-card-rows` — TrustSection redesign
+- [ ] `taste-skill/motion-tokens` — create `shared/lib/motion-tokens.ts`
+- [ ] `agentation` bump 3.0.1 → 3.1.2; `react-doctor` config key
+
+### Wave 5 — Worker safety/perf
+- [x] `matchmaking-engine/on-chain-induel-check` — already implemented (`ws/saga/build-saga-deps.ts` vault.inDuel via readContract + 3s abort, consumed by `create-duel-saga.ts`); rule target corrected. Director picked multicall+per-block cache: current per-player read is a candidate optimization, tracked.
+- [x] `matchmaking-engine/max-queue-size` — already implemented (`redis-queue.ts` zcard guard before atomic Lua add); rule case fixed
+- [x] `message-protocol-design/serialize-once-broadcast` — already implemented (`sessions.notifyPlayers` stringifies once)
+- [ ] `event-driven-architecture/one-handler-per-side-effect` — design follow-up (balance handler emits state + WS + event in one pass); tracked
+- [ ] `duel-state-recovery/vrf-recovery-readcontract` — self-heal uses getContractEvents; readContract batching deferred
+
+### Wave 6 — Observability & features (OPEN — tracked)
+Real product features; each needs its own work unit. Not implemented in this pass.
+- [ ] `monitoring-observability/config-game-analytics` — `trackEvent` game events
+- [ ] `observability-sli-slo/config-metrics-naming` — `cryptoduels_` on metric name
+- [ ] `observability-sli-slo/config-histogram-buckets`
+- [ ] `observability-sli-slo/config-error-budget-policy`
+- [ ] `landing-page-patterns/live-activity-feed` — DuelResolved feed
+- [ ] `performance-load-testing` — k6 `tests/load/` + lighthouse assertion
+- [ ] `dependency-injection-node/asynclocalstorage-injectable` + logging context
+- [ ] `websocket-client-react/ussync-external-store`
+- [ ] `state-machine-patterns` — XState v5 / wallet `useReducer`
+- [ ] `chess-anti-cheat` — engine detection (stdCpl, CV threshold)
+
+## Evidence log (commits per wave item)
+- Wave 1 rules: 70b09469
+- Wave 2 test integrity: 5af7e04e
+- Wave 3 security (CSP nonce + EIP-55): bdce5184
+- Wave 4 frontend (motion tokens, bento, ref accessor): f89d6b8f
+- Wave 5 worker rules: b35de010
+- Cache Components spike + blocker: odd/tasks/cache-components-sri-csp-migration.md
+
+## Blocked / N/A with disposition
+- `cacheComponents`: BLOCKED (PPR incompatible with nonce CSP; SRI lacks inline coverage).
+- Commercial security tooling (Semgrep Pro, Socket, Certora): OSS replacements kept (documented).
+- `agentation` bump: dependency-maturity gate.
+- Wave 6 features: tracked in this document, not started.

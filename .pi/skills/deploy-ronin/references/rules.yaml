@@ -21,8 +21,8 @@ rules:
   - id: deploy-ronin/fee-addresses-immutable
     type: config
     target: "contracts/**/*.sol"
-    expect: "IMMUTABLE|immutable.*feeReceiver"
-    description: "feeReceiverRON and feeReceiverTreasury must be immutable (set once in initialize)"
+    expect: "feeReceiver.*immutable|immutable.*feeReceiver|initialize.*feeReceiver"
+    description: "feeReceiverRON/feeReceiverTreasury are set once in initialize and never mutated afterwards (OZ Initializable semantics; the Solidity immutable keyword is not used because they are storage vars)"
     severity: error
 
   - id: deploy-ronin/address-drift-sync

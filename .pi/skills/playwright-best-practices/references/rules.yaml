@@ -36,8 +36,8 @@ rules:
     target: "**/playwright.config.*"
     expect: "trace: process.env.CI ? 'on-first-retry'"
     description: "Trace viewer obligatorio en CI con on-first-retry."
-    note: "DECISION — repo uses trace: process.env.CI ? 'retain-on-failure' : 'off' (apps/web/playwright.config.ts:48), not 'on-first-retry'"
-    severity: warn
+    note: "DECISION — repo uses trace: retain-on-failure in apps/web/playwright.config.ts (documented) — do not require on-first-retry"
+    severity: info
 
   - id: playwright-best-practices/pattern/web3-fixture
     type: pattern

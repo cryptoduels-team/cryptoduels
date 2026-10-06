@@ -34,8 +34,8 @@ rules:
   - id: operator-wallet-management/rbf-10pct-bump
     type: config
     target: "apps/worker/src/operator/**/*.ts"
-    expect: "1.1"
-    description: RBF speed-up MUST bump maxPriorityFeePerGas by at least 10% — below = rejected by mempool
+    expect: "1100n|RBF_BUMP_FACTOR|1\\.1"
+    description: RBF speed-up MUST bump maxPriorityFeePerGas by at least 10% (repo uses 1100n/1000n BigInt factor, zero float) — below = rejected by mempool
     severity: error
 
   - id: operator-wallet-management/volume-cap

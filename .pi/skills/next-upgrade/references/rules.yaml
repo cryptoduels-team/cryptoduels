@@ -104,7 +104,7 @@ rules:
 
   - id: next-upgrade/config-typegen
     type: pattern
-    target: "apps/web/next-env.d.ts"
-    expect: "next/typegen"
+    target: "apps/web/package.json"
+    expect: "next typegen"
     description: "Ejecutar pnpm exec next typegen tras migrar a async Request APIs"
     severity: info
