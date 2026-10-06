@@ -40,7 +40,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-25. ioredis v6.0.0 (2026-07-31) — latest estable, sin versiones post-v6.0.0 (https://registry.npmjs.org/ioredis/latest, https://github.com/redis/ioredis/releases). Redis server latest: 8.10.1 (2026-08-17, https://github.com/redis/redis/releases/tag/8.10.1) — 10+ CVEs de seguridad (ver §10b). ioredis v6 breaking changes (ya documentados abajo): subscribe desde `ready` no `connect` (breaking), `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK`/`LMOVEM`/`BLMOVEM`/`himport`/`MAXCOUNT`/`MAXSIZE` commands, `ZInter`/`ZUnion` COUNT option, `VECTOR SETS` (VADD/VRANGE/VSCORE, https://github.com/redis/ioredis/pull/2116). RESP3 by default, `replyMapping:"legacy"` mantiene v5 shapes. Railway 7.x usa RESP2 por defecto — `protocol: 2` fuerza RESP2, `protocol: 3, replyMapping: "resp3"` activa RESP3. Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets). **Redis 8.8**: compact hashes (encoding nuevo para hashes con schema compartido, reduce memoria al almacenar field names una sola vez — aplica a `cryptoduels:session:{addr}`, `cryptoduels:saga:{duelId}`, y todas las hashes del worker). Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). **ioredis-mock**: deprecated, sin mantenimiento desde 2023; usar testcontainers (integration) + vi.mock('ioredis') (unit). Source: https://github.com/SamVerschueren/ioredis-mock. Redis 8 series incluye fixes de RCE — mantener version actualizada y verificar siempre post-deploy (especialmente Railway 8.10.1). Release notes: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
+> Verificado: 2026-10-09. ioredis v6.0.0 (2026-07-31) — latest estable, sin versiones post-v6.0.0 (https://registry.npmjs.org/ioredis/latest, https://github.com/redis/ioredis/releases). Redis server latest: 8.10.2 (2026-09-17, https://github.com/redis/redis/releases/tag/8.10.2) — security patch con CVEs adicionales (ver §10b). ioredis v6 breaking changes (ya documentados abajo): subscribe desde `ready` no `connect` (breaking), `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK`/`LMOVEM`/`BLMOVEM`/`himport`/`MAXCOUNT`/`MAXSIZE` commands, `ZInter`/`ZUnion` COUNT option, `VECTOR SETS` (VADD/VRANGE/VSCORE, https://github.com/redis/ioredis/pull/2116). RESP3 by default, `replyMapping:"legacy"` mantiene v5 shapes. Railway 7.x usa RESP2 por defecto — `protocol: 2` fuerza RESP2, `protocol: 3, replyMapping: "resp3"` activa RESP3. Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets). **Redis 8.8**: compact hashes (encoding nuevo para hashes con schema compartido, reduce memoria al almacenar field names una sola vez — aplica a `cryptoduels:session:{addr}`, `cryptoduels:saga:{duelId}`, y todas las hashes del worker). Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). **ioredis-mock**: deprecated, sin mantenimiento desde 2023; usar testcontainers (integration) + vi.mock('ioredis') (unit). Source: https://github.com/SamVerschueren/ioredis-mock. Redis 8 series incluye fixes de RCE — mantener version actualizada y verificar siempre post-deploy (especialmente Railway ≥8.10.2). Release notes: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
 
 > **ioredis v6.0.0 breaking changes (ya aplicados en package.json `^6.0.0`):** RESP3 by default — Railway 7.x usa RESP2, por lo que `replyMapping: "legacy"` mantiene v5 reply shapes sin cambios. Si algun dia subimos a Redis 8+ en Railway, cambiar a `protocol: 3, replyMapping: "resp3"` para RESP3 nativo con types tipados. New commands en v6: `LMOVEM`/`BLMOVEM`, `himport`, `MAXCOUNT`/`MAXSIZE` para streams, set cardinality commands. **`stringNumbers: true`** serializa large integers en notación decimal — útil para `zscore` con BigInt scores (USDC base units) donde ioredis v5 retorna números floats. Source: https://github.com/redis/ioredis/releases/tag/v6.0.0, https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6
 
@@ -144,7 +144,7 @@ const unionCount = await redis.sunioncard("cryptoduels:queue:tier:1", "cryptodue
 const diffCount = await redis.sdiffcard("cryptoduels:queue:tier:1", "cryptoduels:queue:tier:2")
 ```
 
-Source: Redis 8.2.0 release notes — https://github.com/redis/redis/releases/tag/8.10.0
+Source: Redis 8.2.0 release notes — https://github.com/redis/redis/releases/tag/8.2.0
 
 ### Commands
 
@@ -393,7 +393,7 @@ Hashes con schema compartido (mismos campos en múltiples keys) usan un encoding
 | `cryptoduels:saga:{duelId}` | `status`, `step`, `stepData`, `resolvedAt` | ~500 sagas concurrentes con mismo schema |
 | `cryptoduels:ratelimit:{ip}` | `count`, `firstSeen` | 1000+ IPs concurrentes |
 
-Con compact hashes: ~15% menos memoria en hashes del worker → mas slots de Redis disponibles para matchmaking queues y caches sin aumentar maxmemory. Solo activo si Railway actualiza a 8.8+. Source: https://github.com/redis/redis/releases/tag/8.10.0 (compact hashes introducidos en 8.10.0).
+Con compact hashes: ~15% menos memoria en hashes del worker → mas slots de Redis disponibles para matchmaking queues y caches sin aumentar maxmemory. Solo activo si Railway actualiza a 8.8+. Source: https://github.com/redis/redis/releases/tag/8.8.0 (compact hashes introducidos en 8.8.0).
 
 | Key category | TTL rationale |
 |-------------|---------------|
@@ -425,13 +425,15 @@ maxmemory-policy allkeys-lfm     # Redis 8.6+ — least recently MODIFIED
 
 BACKUP node-side basado en multi-part AOF (MP-AOF) — Redis 8.10.0 introduce multi-part append-only file para backups distribuidos. **Post-MVP** si usamos replication + backups automatizados: MP-AOF reduce backup window y permite restore granular de sub-sets de logs. No aplica a Railway provisioned (ellos manejan backups). Source: https://github.com/redis/redis/releases/tag/8.10.0
 
+**Railway requirement**: la instancia provisionada de Redis DEBE correr ≥8.10.2 para incluir los patches de seguridad de la serie 8.10.x (ver §10b CVEs). Railway actualiza automaticamente; verificar post-deploy con `redis-cli INFO server | grep redis_version`.
+
 **Monitor**: `MEMORY USAGE cryptoduels:leaderboard:wins` — sorted sets grow with player count. Redis 8.6 reduce sorted set memory ~30%, asi que 10k players ≈ 350 KB (antes 500 KB).
 
 **NEVER use `KEYS *` in production** — it blocks Redis on the full keyspace. Use `SCAN` with a cursor instead.
 
-### 🔴 Security — Redis 8.10.1 (Critical: 10+ CVEs)
+### 🔴 Security — Redis 8.10.2 (Critical: 10+ CVEs)
 
-**2026-08-17**: Redis 8.10.1 lanzado como security patch con 10+ CVEs de alta severidad. **Aplica directamente a CryptoDuels** porque Railway provisiona Redis y puede actualizar automaticamente.
+**2026-09-17**: Redis 8.10.2 lanzado como security patch (continuation de la serie 8.10.x). Aplica directamente a CryptoDuels porque Railway provisiona Redis y puede actualizar automaticamente. **La instancia de Redis DEBE correr ≥8.10.2.**
 
 | CVE | Vector | Impacto |
 |-----|--------|---------|
@@ -443,7 +445,7 @@ BACKUP node-side basado en multi-part AOF (MP-AOF) — Redis 8.10.0 introduce mu
 | CVE-2026-* | Use-after-free en blocked-client list | Crash / RCE |
 | CVE-2026-* | 3 vulnerabilities en Vector Sets | Crash / RCE |
 
-**Source**: https://github.com/redis/redis/releases/tag/8.10.1
+**Source**: https://github.com/redis/redis/releases/tag/8.10.2
 
 ### 🔴 Security — Redis 8.8.2 / 8.6.6 / 8.4.6 (ACL Key Permission Bypass)
 

@@ -43,7 +43,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-28. TypedEventBus en `apps/worker/src/infra/event-bus.ts` usa `node:events` EventEmitter (built-in) con `DomainEvents` type map y error handling integrado (sync catch + async .catch()). Redis pub/sub — `apps/worker/src/lib/pubsub.ts` (RedisPubSub wrapper con fail-closed, degraded mode, instance-aware self-filtering) y `apps/worker/src/infra/redis-pubsub.ts` (PubSubCoordinator para notificaciones cross-worker multi-instancia). Matchmaking congestion alerts — `apps/worker/src/matchmaking/congestion.ts` (SLO-based, 80% threshold, 30s dedup). ioredis v6.0.0 RESP3: permite emitir commands while subscribed (alivia limitation de subscriber/publisher separado), pero el codigo actual sigue usando clientes separados por compatibilidad y stability. Redis 8.6 stream idempotency (deduplicacion por stream entry ID): fortalece el patron de outbox (§15 de `eda-evolution.md`) para at-least-once → effectively-exactly-once. XState 5.32.x latest — no aplica a EDA del worker. Vitest 5.0.1 stable.`clearMocks` default `true`.
+> Verificado: 2026-10-05. TypedEventBus en `apps/worker/src/infra/event-bus.ts` usa `node:events` EventEmitter (built-in) con `DomainEvents` type map y error handling integrado (sync catch + async .catch()). Redis pub/sub — `apps/worker/src/infra/pubsub.ts` (RedisPubSub wrapper con fail-closed, degraded mode, instance-aware self-filtering) y `apps/worker/src/infra/redis-pubsub.ts` (PubSubCoordinator para notificaciones cross-worker multi-instancia). Matchmaking congestion alerts — `apps/worker/src/matchmaking/congestion.ts` (SLO-based, 80% threshold, 30s dedup). ioredis v6.0.0 RESP3: permite emitir commands while subscribed (alivia limitation de subscriber/publisher separado), pero el codigo actual sigue usando clientes separados por compatibilidad y stability. Redis 8.10 stream idempotency (deduplicacion por stream entry ID): fortalece el patron de outbox (§15 de `eda-evolution.md`) para at-least-once → effectively-exactly-once. XState 5.32.x latest — no aplica a EDA del worker. Vitest 5.0+ stable.`clearMocks` default `true`.
 
 # Event-Driven Architecture — CryptoDuels Worker
 
@@ -112,10 +112,11 @@ All events are PascalCase identifiers defined in `DomainEvents` interface. Paylo
 | `MatchmakingUpdated`    | Matchmaking queue state changed          | State sync for lobby UI                           |
 | `BalanceChanged`        | Vault `Deposited` / `Withdrawn` log      | Update cached balance, notify player via WS      |
 | `PlayerConnectionChanged` | WS client connect / disconnect         | Presence tracking, cleanup                        |
-| `ChessGameEnded`        | Chess engine finishes game               | Trigger on-chain resolution saga                 |
-| `PongGameEnded`         | Pong game finishes                       | Trigger on-chain resolution saga                 |
+| `ChessGameEnded`        | Chess engine finishes game               | Trigger on-chain resolution saga                  |
+| `PongGameEnded`         | Pong game finishes                       | Trigger on-chain resolution saga (replayLog, seed, timeRemainingMs) |
 | `CompensationEscalation`| Compensation retry exhausted             | Alert operator for manual intervention           |
-| `VrfTimeout`            | VRF callback timed out (VrfTimeoutMonitor) | Alert operator, prepare refund                 |
+| `VrfTimeout`            | VRF callback timed out (VrfTimeoutMonitor) | Alert operator, prepare refund                   |
+| `DuelSeedStored`        | Vault `DuelSeedStored` log (VRF callback)| Internal: seed ready for game resolution          |
 
 ## 4. Typed Event Bus
 
@@ -128,7 +129,7 @@ Node.js `EventEmitter` accepts `string` event names and `any[]` args — no comp
 | `mitt`           | ~200 B  | First-class generics | `on/off/emit` only | Good for pure frontend      |
 | `events.on()` (built-in) | 0 bytes | AsyncIterator pull | `for await...of` | Tests / monitors (ver §12 index en `eda-evolution.md`) |
 
-**Chosen approach**: Built-in `node:events` wrapped in a `TypedEventBus` class (see `apps/worker/src/infra/event-bus.ts`). The wrapper provides: compile-time event name & payload safety, auto-catch of synchronous subscriber errors, `.catch()` on async subscribers to prevent unhandled rejections, auto-unsubscribe via `on()` returning a cleanup function, `setMaxListeners(50)` for multiple subscribers per event, and a `removeAllListeners()` hook for shutdown.
+**Chosen approach**: Built-in `node:events` wrapped in a `TypedEventBus` class (see `apps/worker/src/infra/event-bus.ts`). The wrapper provides: compile-time event name & payload safety, auto-catch of synchronous subscriber errors, `.catch()` on async subscribers to prevent unhandled rejections, auto-unsubscribe via `on()` returning a cleanup function, `once()` for single-fire subscriptions, `listenerCount()` for diagnostics, `removeAllListeners()` for shutdown, `setMaxListeners(50)` for multiple subscribers per event, and structured error logging (not silently swallowed).
 
 ```typescript
 // Pattern — full implementation in apps/worker/src/infra/event-bus.ts
@@ -153,16 +154,34 @@ export class TypedEventBus {
     return () => this.emitter.off(event, handler as (...args: unknown[]) => void);
   }
 
+  /** Fire once, then auto-unsubscribe. */
+  once<E extends DomainEventName>(event: E, handler: (payload: DomainEvents[E]) => void | Promise<void>): void {
+    this.emitter.once(event, handler as (...args: unknown[]) => void);
+  }
+
   emit<E extends DomainEventName>(event: E, payload: DomainEvents[E]): void {
-    // Error-handling loop: sync catch + async .catch() per subscriber
-    for (const listener of this.emitter.rawListeners(event)) {
+    const listeners = this.emitter.rawListeners(event);
+    if (listeners.length === 0) {
+      logger.debug('bus:no_listeners', { event });
+      return;
+    }
+
+    for (const listener of listeners) {
       try {
         const result = (listener as (p: DomainEvents[E]) => unknown)(payload);
         if (result != null && typeof (result as Promise<unknown>).catch === 'function') {
-          (result as Promise<unknown>).catch((err) => { /* log error */ });
+          (result as Promise<unknown>).catch((err: unknown) => {
+            logger.error('bus:async_subscriber_error', {
+              event,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          });
         }
       } catch (err) {
-        // Log sync error — never crash the emitter
+        logger.error('bus:subscriber_error', {
+          event,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }
   }
@@ -231,7 +250,7 @@ Rules for the bridge:
 
 ## 7. CQRS Lite
 
-This is NOT full CQRS with separate read/write databases. It is simple handler separation: functions that mutate state live in `commands/`, functions that only read live in `queries/`.
+This is NOT full CQRS with separate read/write databases. It is simple handler separation: functions that mutate state live in `events/commands/`, functions that only read live in `events/commands/` (query helpers).
 
 **Commands** — mutate state, may emit domain events, return `void` or `Result<T>`:
 - `joinQueue(player: Address, gameId: string, tier: Tier): void`
@@ -461,7 +480,7 @@ The following topics live in `references/eda-evolution.md` to keep this file und
 Quick rules without loading the file:
 - **Correlation**: use `AsyncLocalStorage` (Node 24 `AsyncContextFrame`) wrapping `bus.emit`. Never a global var.
 - **Versioning**: bump version on any breaking shape change; upcast at the bridge, not in handlers.
-- **CQRS**: stay lite (single worker, blockchain IS the log). Revisit on multi-instance or > 100/s duels.
+- **CQRS**: stay lite (single worker, blockchain IS the log). Commands live in `events/commands/`. Revisit on multi-instance or > 100/s duels.
 - **Broker**: stay on `node:events` + TypedEventBus for in-process. Outbox to Redis Streams ONLY for events that must survive a crash.
 
 ## 16. Anti-Patterns
@@ -480,9 +499,13 @@ Quick rules without loading the file:
 | Not persisting checkpoint block       | Full replay from genesis on every restart           | Save `lastProcessedBlock` to disk after each batch|
 | Emitting during dry-run replay        | Sends stale WS notifications on startup             | Pass `dryRun` flag; suppress bus emissions       |
 | Redis pub/sub without self-filtering  | Duplicate notifications for players on same worker  | Use `instanceId` field; discard own messages     |
-| Silent Redis pub/sub failure          | Multi-worker coordination fails silently            | Track `degraded` flag; fail-closed (ver §19)     |
+| Silent Redis pub/sub failure          | Multi-worker coordination fails silently            | Track `degraded` flag; fail-closed (§19)         |
 | Blocking congestion alerts            | Alert storms flood logs and WS layer                 | Dedup within 30s window per queue key (§20)      |
+| Emitting during DryRunReplay         | Sends stale WS notifications on startup             | Use `DryRunReplay` class in `events/dry-run-replay.ts` to gate |
 
 ## Reference material
 
-El contenido de profundidad de este documento vive en [`references/17-event-sourcing-pattern.md`](references/17-event-sourcing-pattern.md): 17. Event Sourcing Pattern, 18. Reference Map, 19. Pub/Sub Cross-Worker, 20. SLO Congestion Alerts, 21. ioredis v6 Pub/Sub Behavior Changes, 22. Cross-References.
+El contenido de profundidad de este documento vive en [`references/`](references/):
+- `17-event-sourcing-pattern.md` — §17 Event Sourcing Pattern, §18 Reference Map
+- `eda-evolution.md` — §12-§16 Correlation, versioning, CQRS decision, broker decision, AsyncIterator pull
+- `eda-examples.md` — Implementation examples

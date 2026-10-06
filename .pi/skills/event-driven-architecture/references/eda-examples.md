@@ -8,7 +8,7 @@ Full reference implementations. Copy and adapt; do not use as-is without reviewi
 
 ```typescript
 // apps/worker/src/events/event-bus.ts
-import EventEmitter from 'eventemitter3';
+import { EventEmitter } from 'node:events';
 import type { EventMap } from './domain-events';
 
 /**
@@ -120,7 +120,7 @@ export interface PlayerDisconnectedEvent {
   disconnectedAt: number;
 }
 
-/** EventMap ties event names to their payload types for eventemitter3 generics. */
+/** EventMap ties event names to their payload types for typed emitter generics. */
 export type EventMap = {
   'player:deposited':      [PlayerDepositedEvent];
   'player:withdrawn':      [PlayerWithdrawnEvent];
@@ -321,7 +321,7 @@ export function makeOnDuelResolved(deps: {
 ## 5. `commands/join-queue.ts`
 
 ```typescript
-// apps/worker/src/commands/join-queue.ts
+// apps/worker/src/events/commands/join-queue.ts
 import type { Queue }      from '../state/queue';
 import type { ActiveDuels } from '../state/active-duels';
 import { bus }             from '../events/event-bus';
