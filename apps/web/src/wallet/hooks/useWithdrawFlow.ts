@@ -1,32 +1,22 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { decodeEventLog, type Hash, parseUnits } from 'viem';
+import { useEffect, useReducer, useRef } from 'react';
+import { decodeEventLog, parseUnits } from 'viem';
 import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { trackEvent } from '@/shared/lib/analytics';
 import { isPlayerBalanceQuery, isUsdcBalanceQuery } from '@/wallet/hooks/usePlayerBalance';
 import { parseWithdrawError } from '@/wallet/lib/parse-errors';
+import {
+  INITIAL_WITHDRAW_STATE,
+  type WithdrawEvent,
+  withdrawTransition,
+} from '@/wallet/lib/withdraw-machine';
 
 /** Delay before invalidating queries to allow Ronin RPC read cache to expire. */
 const RPC_CACHE_DELAY_MS = 4_000;
-
-/**
- * Withdraw step state machine:
- * idle -> withdrawing -> confirming -> done
- *                                    -> error (from any step)
- */
-type WithdrawStep = 'idle' | 'withdrawing' | 'confirming' | 'done' | 'error';
-
-export interface WithdrawFlowState {
-  step: WithdrawStep;
-  error: string | null;
-  txHash: Hash | undefined;
-  /** Amount confirmed via on-chain Withdrawn event (source of truth). */
-  confirmedAmount: bigint | undefined;
-}
 
 /**
  * 1-step withdraw from Vault — no approval needed.
@@ -62,12 +52,11 @@ export function useWithdrawFlow() {
     };
   }, []);
 
-  const [state, setState] = useState<WithdrawFlowState>({
-    step: 'idle',
-    error: null,
-    txHash: undefined,
-    confirmedAmount: undefined,
-  });
+  const [state, dispatch] = useReducer(
+    withdrawTransition,
+    INITIAL_WITHDRAW_STATE,
+    () => INITIAL_WITHDRAW_STATE,
+  );
 
   /**
    * Schedule a delayed invalidation for all balance queries.
@@ -112,6 +101,10 @@ export function useWithdrawFlow() {
     );
   };
 
+  function dispatchError(error: string) {
+    dispatch({ type: 'ERROR', error } as WithdrawEvent);
+  }
+
   const withdraw = async (amountStr: string) => {
     if (!address) {
       console.error(
@@ -121,12 +114,7 @@ export function useWithdrawFlow() {
           reason: 'wallet not connected',
         }),
       );
-      setState({
-        step: 'error',
-        error: 'Billetera no conectada',
-        txHash: undefined,
-        confirmedAmount: undefined,
-      });
+      dispatchError('Billetera no conectada');
       return;
     }
     if (!publicClient) {
@@ -137,12 +125,7 @@ export function useWithdrawFlow() {
           reason: 'Wagmi provider not ready (often Tanto Widget getProvider failure)',
         }),
       );
-      setState({
-        step: 'error',
-        error: 'Error de conexión con la red. Recarga la página e intenta de nuevo.',
-        txHash: undefined,
-        confirmedAmount: undefined,
-      });
+      dispatchError('Error de conexión con la red. Recarga la página e intenta de nuevo.');
       return;
     }
     if (!VAULT_ADDRESS) {
@@ -153,18 +136,13 @@ export function useWithdrawFlow() {
           reason: 'env var NEXT_PUBLIC_VAULT_ADDRESS not set',
         }),
       );
-      setState({
-        step: 'error',
-        error: 'Configuración incompleta: dirección Vault no configurada',
-        txHash: undefined,
-        confirmedAmount: undefined,
-      });
+      dispatchError('Configuración incompleta: dirección Vault no configurada');
       return;
     }
 
     const amount = parseUnits(amountStr, USDC_DECIMALS);
 
-    setState({ step: 'withdrawing', error: null, txHash: undefined, confirmedAmount: undefined });
+    dispatch({ type: 'WITHDRAW' } as WithdrawEvent);
 
     try {
       const txHash = await writeContractAsync({
@@ -175,7 +153,7 @@ export function useWithdrawFlow() {
         chainId: CHAIN_ID,
       });
 
-      setState({ step: 'confirming', error: null, txHash, confirmedAmount: undefined });
+      dispatch({ type: 'TX_SUBMITTED', txHash } as WithdrawEvent);
       const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
 
       // Parse Withdrawn event from receipt logs — source of truth
@@ -199,7 +177,7 @@ export function useWithdrawFlow() {
       }
 
       // Show success IMMEDIATELY — don't block on RPC read
-      setState({ step: 'done', error: null, txHash, confirmedAmount });
+      dispatch({ type: 'TX_CONFIRMED', confirmedAmount } as WithdrawEvent);
 
       // Analytics: fire `withdraw_confirmed` after receipt is successfully obtained.
       trackEvent('withdraw_confirmed', {
@@ -213,7 +191,7 @@ export function useWithdrawFlow() {
       scheduleDelayedInvalidation(address);
     } catch (err: unknown) {
       const msg = parseWithdrawError(err);
-      setState((s) => ({ ...s, step: 'error', error: msg }));
+      dispatchError(msg);
     }
   };
 
@@ -223,7 +201,7 @@ export function useWithdrawFlow() {
       clearTimeout(timer);
     }
     pendingTimers.current = [];
-    setState({ step: 'idle', error: null, txHash: undefined, confirmedAmount: undefined });
+    dispatch({ type: 'RESET' } as WithdrawEvent);
   };
 
   const isBusy = state.step === 'withdrawing' || state.step === 'confirming';
