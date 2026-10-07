@@ -242,6 +242,38 @@ describe('engine-analysis-queue', () => {
     expect(s2.dropped).toBe(2);
   });
 
+  it('never throws when every slot is busy and the buffer is empty', () => {
+    const deps = buildDeps();
+    const queue = createEngineAnalysisQueue({
+      ...deps,
+      detectionConfig: detectionConfig(),
+      // Two slots and room for two: the buffer empties out as both start.
+      queueConfig: queueConfig(2, 2),
+    });
+
+    const job = (duelId: string, priority: 'flagged' | 'sampled') => ({
+      duelId,
+      moves: ['e2e4', 'e7e5'],
+      white: '0x0000000000000000000000000000000000000001' as const,
+      black: '0x0000000000000000000000000000000000000002' as const,
+      priority,
+      isBot: false,
+    });
+
+    queue.enqueue(job('a', 'sampled'));
+    queue.enqueue(job('b', 'sampled'));
+
+    // Both slots are busy and the buffer is empty, so there is nothing to
+    // evict: the incoming job is the one that goes.  The old drop loop spliced
+    // an empty array, dereferenced undefined and threw a TypeError straight
+    // into the ChessGameEnded handler.
+    expect(() => queue.enqueue(job('c', 'flagged'))).not.toThrow();
+
+    const s = queue.stats();
+    expect(s.dropped).toBe(1);
+    expect(s.pending).toBe(0);
+  });
+
   // NOTE: The failure-path queue stats don't update reliably under
   // vitest's fake timer + module mock interop. This test verifies the
   // behavioral contract (mock rejection → logger warn) without relying

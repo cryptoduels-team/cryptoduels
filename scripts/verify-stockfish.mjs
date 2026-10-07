@@ -24,7 +24,7 @@
 // Official release page: https://github.com/official-stockfish/Stockfish/releases/tag/sf_19
 
 import { execSync } from 'node:child_process';
-import { chmodSync, readFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -88,6 +88,11 @@ const destDir = dirname(installDest);
 // 1. Download the tarball to a temp file
 const tmpDir = join(dirname(installDest), '.stockfish-tmp');
 const tmpTarball = join(tmpDir, manifest.assetName);
+
+// The temp directory must exist before curl writes into it.  Without this the
+// download fails and, because the provisioning phase is mandatory, every build
+// would fail instead of leaving engine detection off.
+mkdirSync(tmpDir, { recursive: true });
 
 log('downloading', manifest.downloadUrl);
 try {
