@@ -247,6 +247,32 @@ describe('createVrfRequestActor factory', () => {
     expect(actor.getSnapshot().context.duelStatus).toBe('VRF_PENDING');
     actor.stop();
   });
+
+  it('STATUS_CHANGED updates the status the guard reads', () => {
+    const actor = createVrfRequestActor(makeInput({ duelStatus: 'ACTIVE' }));
+    actor.start();
+    actor.send({ type: 'REQUEST_SENT', requestId: `0x${'01'.repeat(32)}` as `0x${string}` });
+    expect(actor.getSnapshot().value).toBe('PENDING_CALLBACK');
+
+    actor.send({ type: 'STATUS_CHANGED', status: 'CANCELLED' });
+
+    expect(actor.getSnapshot().context.duelStatus).toBe('CANCELLED');
+    actor.stop();
+  });
+
+  it('a duel that ended after the request was sent refuses a late callback', () => {
+    const actor = createVrfRequestActor(makeInput({ duelStatus: 'ACTIVE' }));
+    actor.start();
+    actor.send({ type: 'REQUEST_SENT', requestId: `0x${'01'.repeat(32)}` as `0x${string}` });
+    actor.send({ type: 'STATUS_CHANGED', status: 'RESOLVED' });
+
+    actor.send({ type: 'CALLBACK_RECEIVED', seed: 42n });
+
+    // The guard must read the live value: a duel that already ended is never
+    // fulfilled by a callback that arrives late.
+    expect(actor.getSnapshot().value).toBe('PENDING_CALLBACK');
+    actor.stop();
+  });
 });
 
 // ---------------------------------------------------------------------------

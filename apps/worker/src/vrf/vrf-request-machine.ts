@@ -19,6 +19,15 @@
  * per tick without fake-timers.  The event carries a `nowMs` optional field
  * so callers (and tests) can supply the current time.
  *
+ * Purity contract — the actor must never perform I/O:
+ *
+ * The machine is a decision-making layer only.  It does NOT read the duel
+ * store, subscribe to blockchain events, or call any side-effect function.
+ * Duel status is injected via the `STATUS_CHANGED` event so the `duelStillActive`
+ * guard always operates on a value the caller controls.  This keeps the actor
+ * testable (no ambient state) and isolates the machine from the caller's
+ * data layer.
+ *
  * XState v5 context initialisation note:
  *
  * In XState v5 the `setup().createMachine()` pattern bakes context defaults
@@ -29,7 +38,6 @@
  * `{ input }` and the machine extracts them on creation.
  */
 
-import type { VrfRequestState } from '@cryptoduels/shared/types/vrf-request-machine';
 import { assign, createActor, setup } from 'xstate';
 
 // ---------------------------------------------------------------------------
@@ -40,17 +48,27 @@ import { assign, createActor, setup } from 'xstate';
 const ZERO_BYTES32 =
   '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`;
 
-// VrfRequestState is owned by @cryptoduels/shared, which also owns
-// VRF_REQUEST_TRANSITIONS for the same four states. Redeclaring the union here
-// would give the worker and the shared transition table two independent
-// definitions of a fund-adjacent lifecycle: a rename on one side would
-// silently desync the other. Re-exported so existing importers keep working.
-export type { VrfRequestState };
+export type VrfRequestState = 'REQUESTED' | 'PENDING_CALLBACK' | 'FULFILLED' | 'TIMED_OUT';
 
+/**
+ * Lifecycle events for one VRF request.
+ *
+ * `TIMEOUT` requires `nowMs`: the reaper watches blocks and derives it from
+ * `block.timestamp` (hex -> bigint -> ms).  Block time is the authoritative
+ * clock for the VRF window, and there is no safe default (0 yields a negative
+ * delta that silently prevents expiry).
+ *
+ * `STATUS_CHANGED` injects the duel's live status so the machine can evaluate
+ * the `duelStillActive` guard.  The actor never reads the store directly —
+ * doing so would make it stateful and untestable, because the guard needs a
+ * current value and any subscription to ambient state breaks the purity
+ * contract.
+ */
 export type VrfRequestEvent =
   | { type: 'REQUEST_SENT'; requestId: `0x${string}` }
   | { type: 'CALLBACK_RECEIVED'; seed: bigint; nowMs?: number }
-  | { type: 'TIMEOUT'; nowMs?: number };
+  | { type: 'TIMEOUT'; nowMs: number }
+  | { type: 'STATUS_CHANGED'; status: VrfRequestContext['duelStatus'] };
 
 /**
  * Typed context for the VRF request lifecycle machine.
@@ -116,12 +134,15 @@ const duelStillActive: GuardFn = ({ context }) => {
 
 /**
  * callbackTimedOut — elapsed > vrfTimeoutMs.
- * Uses injectable `nowMs` from the TIMEOUT event for test determinism.
+ *
+ * `nowMs` is required on TIMEOUT events (type-level guarantee): the reaper
+ * supplies block-derived time at cutover, and a missing clock (0 default)
+ * produces a negative delta that silently prevents expiry.
  */
 const callbackTimedOut: GuardFn = ({ context, event }) => {
   if (event.type !== 'TIMEOUT') return false;
-  const nowMs = event.nowMs ?? 0;
-  return nowMs - context.requestedAtMs > context.vrfTimeoutMs;
+  // Now required: event.nowMs is guaranteed by the type.
+  return event.nowMs - context.requestedAtMs > context.vrfTimeoutMs;
 };
 
 // ---------------------------------------------------------------------------
@@ -177,6 +198,21 @@ const vrfRequestMachine = setup({
       }
       return {};
     }),
+    /**
+     * Update duelStatus on STATUS_CHANGED.
+     *
+     * This is the only way the machine learns the duel's current status.
+     * External status changes (duel resolved externally, cancelled by reaper,
+     * etc.) must be pushed in so the `duelStillActive` guard has a current
+     * value.  Without this the machine would either call into the store
+     * (breaking purity) or use stale data (incorrect guards).
+     */
+    assignDuelStatus: assign(({ event }) => {
+      if (event.type === 'STATUS_CHANGED') {
+        return { duelStatus: event.status };
+      }
+      return {};
+    }),
   },
 }).createMachine({
   id: 'vrfRequest',
@@ -189,6 +225,9 @@ const vrfRequestMachine = setup({
           target: 'PENDING_CALLBACK',
           guard: 'requestIdValid',
           actions: 'assignRequestId',
+        },
+        STATUS_CHANGED: {
+          actions: 'assignDuelStatus',
         },
       },
     },
@@ -204,6 +243,9 @@ const vrfRequestMachine = setup({
           target: 'TIMED_OUT',
           guard: 'callbackTimedOut',
         },
+        STATUS_CHANGED: {
+          actions: 'assignDuelStatus',
+        },
       },
     },
 
@@ -211,12 +253,14 @@ const vrfRequestMachine = setup({
       type: 'final',
       // No outgoing transitions — terminal.
       // The owning worker should observe the 'done' state and resolve.
+      // Unknown events arriving after terminal are silently discarded.
     },
 
     TIMED_OUT: {
       type: 'final',
       // No outgoing transitions — terminal.
       // The worker may trigger cancelDuel for this duelId (factory callback).
+      // Unknown events arriving after terminal are silently discarded.
     },
   },
 });
