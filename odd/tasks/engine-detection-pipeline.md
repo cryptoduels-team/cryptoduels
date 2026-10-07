@@ -217,3 +217,21 @@ The flag still defaults to false, so production behaviour is unchanged. What
 remains for the full cutover is the other three call sites (request tracking,
 the reaper timeout, status propagation) and the ADR, which is written only
 once the cutover is real.
+
+## 6b.2 — CLOSED at the decision point (director decision, 2026-10-07)
+
+The director chose to stop the cutover where it earns its keep: the machine
+decides whether a callback pays a duel (done, parity verified against the real
+services, reviewed and approved), while the request registry, the reaper
+timeout and the status propagation stay imperative. Migrating those would
+require a live actor per duel - TTL, cleanup and restart semantics - which is
+new state on the fund path for little gain.
+
+Decision recorded in `docs/adr/0017-vrf-cutover-decision-point.md`, including
+the criterion for revisiting it: if the imperative registry ever becomes a
+source of fund bugs (a timeout cancelling an already resolved duel, a lost
+request leaving a duel unresolved), the full cutover with an actor registry is
+justified.
+
+Remaining ODD work: the matchmaking saga in XState (the 6c scope the director
+chose) and the threshold calibration during the shadow window.
