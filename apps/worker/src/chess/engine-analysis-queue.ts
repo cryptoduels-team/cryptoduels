@@ -265,6 +265,24 @@ export function createEngineAnalysisQueue(deps: EngineAnalysisQueueDeps) {
       // Check if total in-flight exceeds maxPending.
       // totalInFlight includes queue items + p-limit pending + p-limit active.
       while (totalInFlight() >= queueConfig.maxPending) {
+        // With every slot busy inside the limiter the buffer can be empty.
+        // There is then nothing to evict, so the incoming job is the one that
+        // goes - and it is counted, never silent.  Splicing an empty array
+        // here would dereference `undefined` and throw a TypeError straight
+        // into the caller's ChessGameEnded handler, breaking the promise that
+        // enqueue() never throws into the request path.
+        if (state.queue.length === 0) {
+          state.stats.dropped += 1;
+          metrics.engineAnalysisJobsDropped.increment({ droppedPriority: job.priority });
+          logger.warn('engine:job_dropped', {
+            action: 'engine_job_dropped',
+            duelId: job.duelId,
+            droppedPriority: job.priority,
+            reason: 'queue full and every slot busy in flight',
+          });
+          return;
+        }
+
         let droppedIndex = -1;
         let dropped = false;
 
