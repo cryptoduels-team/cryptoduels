@@ -76,6 +76,7 @@ const mockConfig: Config = {
   engineStdCplThreshold: 80,
   engineCvThreshold: 60,
   engineMinMoves: 8,
+  engineCalibrationMode: true,
 } as Config;
 
 describe('EventListener — dry-run', () => {

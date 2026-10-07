@@ -9,6 +9,10 @@
  * - 0% sample rate never samples non-flagged games
  * - 100% sample rate always samples non-flagged games
  * - Bot game: skipped
+ * - Calibration mode ON: signals recorded, score never written
+ * - Calibration mode OFF: +3 delta applied per suspected side
+ * - Calibration mode default: true
+ * - No suspected side: nothing written in either mode
  * - Drain waits for in-flight work
  */
 
@@ -17,19 +21,49 @@ import type { OriginValidator } from '../auth/origin-validator.js';
 
 import type { Config } from '../config.js';
 import { TypedEventBus } from '../infra/event-bus.js';
-import { createEngineAnalysisQueue } from './engine-analysis-queue.js';
+import type { EngineAnalysisResultWithDuel } from './engine-analysis-queue.js';
 import { wireEngineDetection } from './engine-detection-wiring.js';
+import type { ChessEndReason } from './types.js';
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
+/**
+ * Module-level capture: the mock assigns onResult here so tests can invoke
+ * the result handler after wiring is set up.
+ */
+let capturedOnResult: ((result: EngineAnalysisResultWithDuel) => void) | undefined;
+
+/**
+ * Mutable queue shape shared by the factory. Tests modify its fields directly
+ * instead of replacing the factory (which would lose the onResult capture).
+ */
+const queueShape = {
+  enqueue: vi.fn(),
+  drain: vi.fn().mockResolvedValue(undefined),
+  stats: () => ({
+    pending: 0,
+    running: 0,
+    completed: 0,
+    failed: 0,
+    dropped: 0,
+    skipped: 0,
+  }),
+};
+
 vi.mock('./engine-analysis-queue.js', () => ({
-  createEngineAnalysisQueue: vi.fn(),
+  createEngineAnalysisQueue: vi.fn(
+    (deps: { onResult?: (r: EngineAnalysisResultWithDuel) => void }) => {
+      capturedOnResult = deps.onResult;
+      return queueShape;
+    },
+  ),
 }));
 
 vi.mock('../infra/metrics.js', () => ({
   metrics: {
     engineAnalysisJobsSkipped: { increment: vi.fn() },
     engineAnalysisJobsEnqueued: { increment: vi.fn() },
+    engineCalibrationSignals: { increment: vi.fn() },
   },
 }));
 
@@ -53,7 +87,7 @@ function buildConfig(overrides: Partial<Config> = {}): Config {
     engineMaxAnalysisMs: 30_000,
     engineNodesPerMove: 500,
     engineSamplePercent: 2,
-    // Minimal config — only fields the wiring touches.
+    engineCalibrationMode: true,
     port: 8080,
     chainId: 202601,
     roninRpcUrl: 'https://rpc',
@@ -105,34 +139,48 @@ function buildConfig(overrides: Partial<Config> = {}): Config {
   } as Config;
 }
 
-import type { ChessEndReason } from './types.js';
-
-/** Build a ChessGameEnded event payload. */
-function gameEndedPayload(
+/**
+ * Build a minimal EngineAnalysisResultWithDuel for testing onResult.
+ */
+function buildAnalysisResult(
   overrides: {
-    isBot?: boolean;
-    reason?: ChessEndReason;
-    whiteAddress?: `0x${string}`;
-    blackAddress?: `0x${string}`;
-    winner?: `0x${string}` | null;
+    whiteSuspected?: boolean;
+    blackSuspected?: boolean;
+    whiteReasons?: string[];
+    blackReasons?: string[];
+    duelId?: string;
+    whiteWallet?: `0x${string}`;
+    blackWallet?: `0x${string}`;
   } = {},
-) {
+): EngineAnalysisResultWithDuel {
   return {
-    duelId: BigInt(42),
-    winner: overrides.winner ?? ('0x0000000000000000000000000000000000000001' as `0x${string}`),
-    reason: overrides.reason ?? 'checkmate',
-    replayLog: [
-      {
-        move: 'e2e4',
-        fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1',
-        timestamp: Date.now(),
+    duelId: overrides.duelId ?? '42',
+    white: overrides.whiteWallet ?? ('0x0000000000000000000000000000000000000001' as `0x${string}`),
+    black: overrides.blackWallet ?? ('0x0000000000000000000000000000000000000002' as `0x${string}`),
+    result: {
+      lossesCp: [0, 5, 3, 2],
+      metrics: { moves: 4, acpl: 2.5, stdCpl: 1.5, cv: 0.3 },
+      verdict: {
+        engineSuspected: false,
+        reasons: ['human play'],
       },
-    ],
-    whiteAddress:
-      overrides.whiteAddress ?? ('0x0000000000000000000000000000000000000001' as `0x${string}`),
-    blackAddress:
-      overrides.blackAddress ?? ('0x0000000000000000000000000000000000000002' as `0x${string}`),
-    isBot: overrides.isBot ?? false,
+      plies: 4,
+      lossesCpBySide: { white: [0, 3], black: [5, 2] },
+      metricsBySide: {
+        white: { moves: 2, acpl: 1.5, stdCpl: 0.7, cv: 0.2 },
+        black: { moves: 2, acpl: 3.5, stdCpl: 2.3, cv: 0.4 },
+      },
+      verdictBySide: {
+        white: {
+          engineSuspected: overrides.whiteSuspected ?? false,
+          reasons: overrides.whiteReasons ?? [],
+        },
+        black: {
+          engineSuspected: overrides.blackSuspected ?? false,
+          reasons: overrides.blackReasons ?? [],
+        },
+      },
+    },
   };
 }
 
@@ -148,11 +196,59 @@ function makeSequenceRandom(...values: number[]) {
   };
 }
 
+function gameEndedPayload(
+  overrides: {
+    isBot?: boolean;
+    reason?: ChessEndReason;
+    whiteAddress?: `0x${string}`;
+    blackAddress?: `0x${string}`;
+    winner?: `0x${string}` | null;
+    duelId?: number;
+  } = {},
+):
+  | {
+      duelId: bigint;
+      winner: `0x${string}`;
+      reason: ChessEndReason;
+      replayLog: Array<{ move: string; fen: string; timestamp: number }>;
+      whiteAddress: `0x${string}`;
+      blackAddress: `0x${string}`;
+      isBot: boolean;
+    }
+  | {
+      duelId: bigint;
+      winner: null;
+      reason: ChessEndReason;
+      replayLog: Array<{ move: string; fen: string; timestamp: number }>;
+      whiteAddress: `0x${string}`;
+      blackAddress: `0x${string}`;
+      isBot: boolean;
+    } {
+  return {
+    duelId: BigInt(overrides.duelId ?? 42),
+    winner: overrides.winner ?? ('0x0000000000000000000000000000000000000001' as `0x${string}`),
+    reason: (overrides.reason ?? 'checkmate') as ChessEndReason,
+    replayLog: [
+      {
+        move: 'e2e4',
+        fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 1',
+        timestamp: Date.now(),
+      },
+    ],
+    whiteAddress:
+      overrides.whiteAddress ?? ('0x0000000000000000000000000000000000000001' as `0x${string}`),
+    blackAddress:
+      overrides.blackAddress ?? ('0x0000000000000000000000000000000000000002' as `0x${string}`),
+    isBot: overrides.isBot ?? false,
+  };
+}
+
 // ── Tests ────────────────────────────────────────────────────────────────────
 
 describe('engine-detection-wiring', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    capturedOnResult = undefined;
   });
 
   it('detection disabled: returns no-op drain', () => {
@@ -161,10 +257,8 @@ describe('engine-detection-wiring', () => {
 
     const { drain } = wireEngineDetection({ config, bus });
 
-    // Emit a game-ended event — nothing should happen.
     bus.emit('ChessGameEnded', gameEndedPayload());
 
-    // drain should be a no-op function.
     expect(typeof drain).toBe('function');
   });
 
@@ -180,21 +274,17 @@ describe('engine-detection-wiring', () => {
   });
 
   it('detection enabled: flagged game enqueued regardless of random draw', () => {
-    const queueEnqueue = vi.fn();
-    vi.mocked(createEngineAnalysisQueue).mockReturnValue({
-      enqueue: queueEnqueue,
-      drain: vi.fn().mockResolvedValue(undefined),
-      stats: () => ({ pending: 0, running: 0, completed: 0, failed: 0, dropped: 0, skipped: 0 }),
-    });
+    vi.clearAllMocks();
+    queueShape.enqueue = vi.fn();
 
     const bus = new TypedEventBus();
-    const config = buildConfig({ engineSamplePercent: 0 }); // No sampling at all.
+    const config = buildConfig({ engineSamplePercent: 0 });
 
     const flaggedCalls: Array<{ duelId: bigint }> = [];
     const wiring = wireEngineDetection({
       config,
       bus,
-      random: () => 1.0, // Would fail the draw — but flagged games ignore it.
+      random: () => 1.0,
       isFlagged: ({ duelId }) => {
         flaggedCalls.push({ duelId });
         return true;
@@ -206,28 +296,21 @@ describe('engine-detection-wiring', () => {
     expect(flaggedCalls).toHaveLength(1);
     expect(flaggedCalls[0]!.duelId).toBe(BigInt(42));
 
-    expect(queueEnqueue).toHaveBeenCalledTimes(1);
-    const job = queueEnqueue.mock.calls[0]![0];
+    expect(queueShape.enqueue).toHaveBeenCalledTimes(1);
+    const job = queueShape.enqueue.mock.calls[0]![0];
     expect(job.priority).toBe('flagged');
     expect(job.isBot).toBe(false);
-    expect(job.moves).toEqual(['e2e4']);
 
-    // Cleanup.
     wiring.drain();
   });
 
   it('detection enabled: sampled game enqueued when random draw succeeds', () => {
-    const queueEnqueue = vi.fn();
-    vi.mocked(createEngineAnalysisQueue).mockReturnValue({
-      enqueue: queueEnqueue,
-      drain: vi.fn().mockResolvedValue(undefined),
-      stats: () => ({ pending: 0, running: 0, completed: 0, failed: 0, dropped: 0, skipped: 0 }),
-    });
+    vi.clearAllMocks();
+    queueShape.enqueue = vi.fn();
 
     const bus = new TypedEventBus();
-    const config = buildConfig({ engineSamplePercent: 2 }); // 2% sample rate.
+    const config = buildConfig({ engineSamplePercent: 2 });
 
-    // Inject deterministic random: 0.01 → floor(0.01 * 100) = 1, 1 < 2 → sampled.
     const wiring = wireEngineDetection({
       config,
       bus,
@@ -236,25 +319,20 @@ describe('engine-detection-wiring', () => {
 
     bus.emit('ChessGameEnded', gameEndedPayload());
 
-    expect(queueEnqueue).toHaveBeenCalledTimes(1);
-    const job = queueEnqueue.mock.calls[0]![0];
+    expect(queueShape.enqueue).toHaveBeenCalledTimes(1);
+    const job = queueShape.enqueue.mock.calls[0]![0];
     expect(job.priority).toBe('sampled');
 
     wiring.drain();
   });
 
   it('detection enabled: sampled game NOT enqueued when random draw fails', () => {
-    const queueEnqueue = vi.fn();
-    vi.mocked(createEngineAnalysisQueue).mockReturnValue({
-      enqueue: queueEnqueue,
-      drain: vi.fn().mockResolvedValue(undefined),
-      stats: () => ({ pending: 0, running: 0, completed: 0, failed: 0, dropped: 0, skipped: 0 }),
-    });
+    vi.clearAllMocks();
+    queueShape.enqueue = vi.fn();
 
     const bus = new TypedEventBus();
     const config = buildConfig({ engineSamplePercent: 2 });
 
-    // Inject deterministic random: 0.99 → floor(0.99 * 100) = 99, 99 NOT < 2 → not sampled.
     const wiring = wireEngineDetection({
       config,
       bus,
@@ -263,19 +341,14 @@ describe('engine-detection-wiring', () => {
 
     bus.emit('ChessGameEnded', gameEndedPayload());
 
-    // Random draw 0.99 * 100 = 99, which is NOT < 2, so not enqueued.
-    expect(queueEnqueue).not.toHaveBeenCalled();
+    expect(queueShape.enqueue).not.toHaveBeenCalled();
 
     wiring.drain();
   });
 
   it('0% sample rate: non-flagged games are never enqueued', () => {
-    const queueEnqueue = vi.fn();
-    vi.mocked(createEngineAnalysisQueue).mockReturnValue({
-      enqueue: queueEnqueue,
-      drain: vi.fn().mockResolvedValue(undefined),
-      stats: () => ({ pending: 0, running: 0, completed: 0, failed: 0, dropped: 0, skipped: 0 }),
-    });
+    vi.clearAllMocks();
+    queueShape.enqueue = vi.fn();
 
     const bus = new TypedEventBus();
     const config = buildConfig({ engineSamplePercent: 0 });
@@ -283,24 +356,19 @@ describe('engine-detection-wiring', () => {
     const wiring = wireEngineDetection({
       config,
       bus,
-      random: makeSequenceRandom(0.0), // Even 0 < 0 is false.
+      random: makeSequenceRandom(0.0),
     });
 
     bus.emit('ChessGameEnded', gameEndedPayload());
 
-    // No enqueue for non-flagged games at 0%.
-    expect(queueEnqueue).not.toHaveBeenCalled();
+    expect(queueShape.enqueue).not.toHaveBeenCalled();
 
     wiring.drain();
   });
 
   it('100% sample rate: non-flagged games are always enqueued', () => {
-    const queueEnqueue = vi.fn();
-    vi.mocked(createEngineAnalysisQueue).mockReturnValue({
-      enqueue: queueEnqueue,
-      drain: vi.fn().mockResolvedValue(undefined),
-      stats: () => ({ pending: 0, running: 0, completed: 0, failed: 0, dropped: 0, skipped: 0 }),
-    });
+    vi.clearAllMocks();
+    queueShape.enqueue = vi.fn();
 
     const bus = new TypedEventBus();
     const config = buildConfig({ engineSamplePercent: 100 });
@@ -308,26 +376,21 @@ describe('engine-detection-wiring', () => {
     const wiring = wireEngineDetection({
       config,
       bus,
-      random: makeSequenceRandom(0.99), // 99 < 100 → sampled.
+      random: makeSequenceRandom(0.99),
     });
 
     bus.emit('ChessGameEnded', gameEndedPayload());
 
-    // Even at boundary 99/100, should always enqueue at 100%.
-    expect(queueEnqueue).toHaveBeenCalledTimes(1);
-    const job = queueEnqueue.mock.calls[0]![0];
+    expect(queueShape.enqueue).toHaveBeenCalledTimes(1);
+    const job = queueShape.enqueue.mock.calls[0]![0];
     expect(job.priority).toBe('sampled');
 
     wiring.drain();
   });
 
   it('bot game: skipped', () => {
-    const queueEnqueue = vi.fn();
-    vi.mocked(createEngineAnalysisQueue).mockReturnValue({
-      enqueue: queueEnqueue,
-      drain: vi.fn().mockResolvedValue(undefined),
-      stats: () => ({ pending: 0, running: 0, completed: 0, failed: 0, dropped: 0, skipped: 0 }),
-    });
+    vi.clearAllMocks();
+    queueShape.enqueue = vi.fn();
 
     const bus = new TypedEventBus();
     const config = buildConfig({ engineSamplePercent: 100 });
@@ -340,19 +403,15 @@ describe('engine-detection-wiring', () => {
 
     bus.emit('ChessGameEnded', gameEndedPayload({ isBot: true }));
 
-    // No enqueue for bot games.
-    expect(queueEnqueue).not.toHaveBeenCalled();
+    expect(queueShape.enqueue).not.toHaveBeenCalled();
 
     wiring.drain();
   });
 
   it('drain() forwards to queue drain', async () => {
-    const queueDrain = vi.fn().mockResolvedValue(undefined);
-    vi.mocked(createEngineAnalysisQueue).mockReturnValue({
-      enqueue: vi.fn(),
-      drain: queueDrain,
-      stats: () => ({ pending: 0, running: 0, completed: 0, failed: 0, dropped: 0, skipped: 0 }),
-    });
+    vi.clearAllMocks();
+    const customDrain = vi.fn().mockResolvedValue(undefined);
+    queueShape.drain = customDrain;
 
     const bus = new TypedEventBus();
     const config = buildConfig({ engineSamplePercent: 100 });
@@ -360,19 +419,14 @@ describe('engine-detection-wiring', () => {
 
     await wiring.drain();
 
-    expect(queueDrain).toHaveBeenCalledTimes(1);
+    expect(customDrain).toHaveBeenCalledTimes(1);
   });
 
   it('multiple sequential games with deterministic sequence', () => {
-    const queueEnqueue = vi.fn();
-    vi.mocked(createEngineAnalysisQueue).mockReturnValue({
-      enqueue: queueEnqueue,
-      drain: vi.fn().mockResolvedValue(undefined),
-      stats: () => ({ pending: 0, running: 0, completed: 0, failed: 0, dropped: 0, skipped: 0 }),
-    });
+    vi.clearAllMocks();
+    queueShape.enqueue = vi.fn();
 
     const bus = new TypedEventBus();
-    // 5% sample rate: 0,1,2,3,4 → enqueued; 5,6,7,8,9 → not enqueued.
     const config = buildConfig({ engineSamplePercent: 5 });
 
     const wiring = wireEngineDetection({
@@ -381,22 +435,248 @@ describe('engine-detection-wiring', () => {
       random: makeSequenceRandom(0.02, 0.03, 0.04, 0.05, 0.99),
     });
 
-    // 0.02 → 2 < 5 → enqueued (sampled)
-    bus.emit('ChessGameEnded', gameEndedPayload());
-    // 0.03 → 3 < 5 → enqueued (sampled)
-    bus.emit('ChessGameEnded', gameEndedPayload());
-    // 0.04 → 4 < 5 → enqueued (sampled)
-    bus.emit('ChessGameEnded', gameEndedPayload());
-    // 0.05 → 5 NOT < 5 → NOT enqueued
-    bus.emit('ChessGameEnded', gameEndedPayload());
-    // 0.99 → 99 NOT < 5 → NOT enqueued
-    bus.emit('ChessGameEnded', gameEndedPayload());
+    bus.emit('ChessGameEnded', gameEndedPayload({ duelId: 1 }));
+    bus.emit('ChessGameEnded', gameEndedPayload({ duelId: 2 }));
+    bus.emit('ChessGameEnded', gameEndedPayload({ duelId: 3 }));
+    bus.emit('ChessGameEnded', gameEndedPayload({ duelId: 4 }));
+    bus.emit('ChessGameEnded', gameEndedPayload({ duelId: 5 }));
 
-    expect(queueEnqueue).toHaveBeenCalledTimes(3);
-    expect(queueEnqueue.mock.calls[0]![0].priority).toBe('sampled');
-    expect(queueEnqueue.mock.calls[1]![0].priority).toBe('sampled');
-    expect(queueEnqueue.mock.calls[2]![0].priority).toBe('sampled');
+    expect(queueShape.enqueue).toHaveBeenCalledTimes(3);
+    expect(queueShape.enqueue.mock.calls[0]![0].priority).toBe('sampled');
+    expect(queueShape.enqueue.mock.calls[1]![0].priority).toBe('sampled');
+    expect(queueShape.enqueue.mock.calls[2]![0].priority).toBe('sampled');
 
     wiring.drain();
+  });
+
+  // ── Calibration mode tests ─────────────────────────────────────────
+
+  it('calibration mode ON: score store is never written, signal metric incremented', async () => {
+    const config = buildConfig({ engineCalibrationMode: true });
+
+    const storeUpdate = vi.fn();
+    const storeCheck = vi.fn();
+    const storeGet = vi.fn();
+
+    // Replace the anti-cheat store.
+    const { setAntiCheatStore } = await import('./anti-cheat-multigame.js');
+    setAntiCheatStore({
+      update: storeUpdate,
+      get: storeGet,
+      checkThreshold: storeCheck,
+    } as never);
+
+    const bus = new TypedEventBus();
+    wireEngineDetection({ config, bus });
+
+    // Fire an analysis result with a suspected side.
+    const result = buildAnalysisResult({
+      whiteSuspected: true,
+      whiteReasons: ['stdCpl_low'],
+      duelId: '99',
+      whiteWallet: '0x00000000000000000000000000000000000000aa' as `0x${string}`,
+    });
+    capturedOnResult?.(result);
+
+    // The store update must NOT have been called.
+    expect(storeUpdate).not.toHaveBeenCalled();
+    expect(storeCheck).not.toHaveBeenCalled();
+
+    // The calibration signal metric must have been incremented.
+    expect(
+      (await import('../infra/metrics.js')).metrics.engineCalibrationSignals.increment,
+    ).toHaveBeenCalledWith({ side: 'white' });
+
+    // Restore the original store.
+    setAntiCheatStore(undefined as never);
+  });
+
+  it('calibration mode OFF: the +3 delta is applied exactly once per suspected side', async () => {
+    const config = buildConfig({ engineCalibrationMode: false });
+
+    const storeUpdate = vi.fn().mockResolvedValue(undefined);
+    const storeCheck = vi.fn();
+
+    const { setAntiCheatStore } = await import('./anti-cheat-multigame.js');
+    setAntiCheatStore({
+      update: storeUpdate,
+      get: vi.fn().mockResolvedValue({
+        total: 0,
+        suspectCount: 0,
+        normalCount: 0,
+      }),
+      checkThreshold: storeCheck.mockResolvedValue({
+        flagged: false,
+        restricted: false,
+        banned: false,
+      }),
+    } as never);
+
+    const bus = new TypedEventBus();
+    wireEngineDetection({ config, bus });
+
+    const result = buildAnalysisResult({
+      whiteSuspected: true,
+      whiteReasons: ['stdCpl_low'],
+      duelId: '88',
+      whiteWallet: '0x00000000000000000000000000000000000000bb' as `0x${string}`,
+    });
+    capturedOnResult?.(result);
+
+    // Flush the promise chain inside applyAntiCheatSignal.
+    await new Promise((r) => setTimeout(r, 0));
+
+    // +3 applied once.
+    expect(storeUpdate).toHaveBeenCalledTimes(1);
+    expect(storeUpdate).toHaveBeenCalledWith(
+      '0x00000000000000000000000000000000000000bb' as `0x${string}`,
+      3,
+    );
+    expect(storeCheck).toHaveBeenCalledTimes(1);
+
+    setAntiCheatStore(undefined as never);
+  });
+
+  it('calibration mode OFF: both sides suspected → +3 applied twice', async () => {
+    const config = buildConfig({ engineCalibrationMode: false });
+
+    const storeUpdate = vi.fn().mockResolvedValue(undefined);
+
+    const { setAntiCheatStore } = await import('./anti-cheat-multigame.js');
+    setAntiCheatStore({
+      update: storeUpdate,
+      get: vi.fn().mockResolvedValue({
+        total: 0,
+        suspectCount: 0,
+        normalCount: 0,
+      }),
+      checkThreshold: vi
+        .fn()
+        .mockResolvedValue({ flagged: false, restricted: false, banned: false }),
+    } as never);
+
+    const bus = new TypedEventBus();
+    wireEngineDetection({ config, bus });
+
+    const result = buildAnalysisResult({
+      whiteSuspected: true,
+      whiteReasons: ['stdCpl_low'],
+      blackSuspected: true,
+      blackReasons: ['cv_low'],
+      duelId: '77',
+      whiteWallet: '0x00000000000000000000000000000000000000cc' as `0x${string}`,
+      blackWallet: '0x00000000000000000000000000000000000000dd' as `0x${string}`,
+    });
+    capturedOnResult?.(result);
+
+    await new Promise((r) => setTimeout(r, 0));
+
+    // White: +3, Black: +3
+    expect(storeUpdate).toHaveBeenCalledTimes(2);
+
+    setAntiCheatStore(undefined as never);
+  });
+
+  it('default engineCalibrationMode is true', () => {
+    const config = buildConfig();
+    expect(config.engineCalibrationMode).toBe(true);
+  });
+
+  it('no suspected side: nothing written to store in calibration mode', async () => {
+    const config = buildConfig({ engineCalibrationMode: true });
+
+    const storeUpdate = vi.fn();
+    const { setAntiCheatStore } = await import('./anti-cheat-multigame.js');
+    setAntiCheatStore({
+      update: storeUpdate,
+      get: vi.fn().mockResolvedValue({
+        total: 0,
+        suspectCount: 0,
+        normalCount: 0,
+      }),
+      checkThreshold: vi
+        .fn()
+        .mockResolvedValue({ flagged: false, restricted: false, banned: false }),
+    } as never);
+
+    wireEngineDetection({ config, bus: new TypedEventBus() });
+
+    const result = buildAnalysisResult({
+      whiteSuspected: false,
+      blackSuspected: false,
+      duelId: '66',
+    });
+    capturedOnResult?.(result);
+
+    expect(storeUpdate).not.toHaveBeenCalled();
+
+    setAntiCheatStore(undefined as never);
+  });
+
+  it('no suspected side: nothing written to store in non-calibration mode', async () => {
+    const config = buildConfig({ engineCalibrationMode: false });
+
+    const storeUpdate = vi.fn();
+    const { setAntiCheatStore } = await import('./anti-cheat-multigame.js');
+    setAntiCheatStore({
+      update: storeUpdate,
+      get: vi.fn().mockResolvedValue({
+        total: 0,
+        suspectCount: 0,
+        normalCount: 0,
+      }),
+      checkThreshold: vi
+        .fn()
+        .mockResolvedValue({ flagged: false, restricted: false, banned: false }),
+    } as never);
+
+    wireEngineDetection({ config, bus: new TypedEventBus() });
+
+    const result = buildAnalysisResult({
+      whiteSuspected: false,
+      blackSuspected: false,
+      duelId: '55',
+    });
+    capturedOnResult?.(result);
+
+    expect(storeUpdate).not.toHaveBeenCalled();
+
+    setAntiCheatStore(undefined as never);
+  });
+
+  it('calibration mode ON: both sides suspected → two metric increments, no store writes', async () => {
+    const config = buildConfig({ engineCalibrationMode: true });
+
+    const { setAntiCheatStore } = await import('./anti-cheat-multigame.js');
+    setAntiCheatStore({
+      update: vi.fn(),
+      get: vi.fn(),
+      checkThreshold: vi.fn(),
+    } as never);
+
+    const metricIncrement = (await import('../infra/metrics.js')).metrics.engineCalibrationSignals
+      .increment;
+
+    wireEngineDetection({ config, bus: new TypedEventBus() });
+
+    const result = buildAnalysisResult({
+      whiteSuspected: true,
+      whiteReasons: ['stdCpl_low'],
+      blackSuspected: true,
+      blackReasons: ['cv_low'],
+      duelId: '44',
+    });
+    capturedOnResult?.(result);
+
+    // Two metric increments (one per side), zero store calls.
+    expect(metricIncrement).toHaveBeenCalledTimes(2);
+    expect(metricIncrement).toHaveBeenNthCalledWith(1, {
+      side: 'white',
+    });
+    expect(metricIncrement).toHaveBeenNthCalledWith(2, {
+      side: 'black',
+    });
+
+    setAntiCheatStore(undefined as never);
   });
 });

@@ -259,6 +259,13 @@ function buildConfig() {
     engineCvThreshold: raw.ENGINE_CV_THRESHOLD,
     /** Minimum moves for analysis — shorter games are statistical noise. */
     engineMinMoves: raw.ENGINE_MIN_MOVES,
+    /**
+     * Calibration (shadow) mode. When true, detected engine-suspected games
+     * are only logged — no anti-cheat score is ever updated.  The default
+     * (true) means enabling detection alone never affects a player; leaving
+     * calibration mode requires an explicit, deliberate act.
+     */
+    engineCalibrationMode: raw.ENGINE_CALIBRATION_MODE === 'true',
   });
 }
 

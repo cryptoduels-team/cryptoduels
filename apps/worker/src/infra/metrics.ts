@@ -235,6 +235,9 @@ export const metrics = {
   engineAnalysisJobsDropped: new Counter(`${METRIC_PREFIX}engine_analysis_jobs_dropped_total`),
   engineAnalysisJobsSkipped: new Counter(`${METRIC_PREFIX}engine_analysis_jobs_skipped_total`),
 
+  /** Calibration-mode signal: engine-suspected side collected without scoring. Labels: `side` (white|black), `reason` (bounded codes). Never emits duelId, wallet, or move data. */
+  engineCalibrationSignals: new Counter(`${METRIC_PREFIX}engine_calibration_signals_total`),
+
   /** Snapshot all metrics as JSON — served at /metricsz */
   snapshot(): object {
     return {
@@ -267,6 +270,7 @@ export const metrics = {
         failed: metrics.engineAnalysisJobsFailed.toJSON(),
         dropped: metrics.engineAnalysisJobsDropped.toJSON(),
         skipped: metrics.engineAnalysisJobsSkipped.toJSON(),
+        calibrationSignals: metrics.engineCalibrationSignals.toJSON(),
       },
     };
   },

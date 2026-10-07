@@ -15,10 +15,16 @@
  * The random draw is injectable via the `random` dep (defaulting to `Math.random`)
  * so that production auditing and deterministic testing are possible.
  *
- * On analysis result, for each side whose verdict is engine-suspected (and which
- * is not the bot), the existing anti-cheat delta (+3) is applied. A structured
- * signal is logged with the duel id and the side. The score is a signal only —
- * never a ban, never an enforcement action.
+ * Calibration (shadow) mode:
+ * When `engineCalibrationMode` is true, detected engine-suspected sides are only
+ * recorded as a bounded signal metric and logged — no anti-cheat score is ever
+ * updated.  The default (true) means that enabling detection alone never affects
+ * a player.  Calibration-pending thresholds are explicitly called out in every
+ * log line emitted by this module.
+ *
+ * When calibration mode is OFF, the existing behaviour applies: +3 per suspected
+ * side is written to the anti-cheat score store (delta convention from
+ * anti-cheat-multigame.test.ts).
  *
  * The analysis is fire-and-forget relative to the event bus: the ChessGameEnded
  * handler never awaits the analysis, so the duel resolution is never blocked.
@@ -90,9 +96,21 @@ export function wireEngineDetection(deps: WiringDeps): { drain(): Promise<void> 
       reason: !config.engineDetectionEnabled
         ? 'ENGINE_DETECTION_ENABLED is false'
         : 'STOCKFISH_PATH is empty',
+      calibrationMode: config.engineCalibrationMode ? 'ON (shadow)' : 'OFF',
     });
     return { drain: async () => {} };
   }
+
+  // Startup audit: announce detection + calibration state in one line so an
+  // operator never has to read code to know if a deployment can affect a player.
+  logger.info('engine:detection_startup_audit', {
+    action: 'engine_detection_startup_audit',
+    detectionEnabled: true,
+    calibrationMode: config.engineCalibrationMode ? 'ON (shadow)' : 'OFF',
+    stdCplThreshold: config.engineStdCplThreshold,
+    cvThreshold: config.engineCvThreshold,
+    thresholdsCalibrationPending: config.engineCalibrationMode,
+  });
 
   // Detection config derived from the calibrated thresholds.
   const detectionConfig = {
@@ -119,15 +137,36 @@ export function wireEngineDetection(deps: WiringDeps): { drain(): Promise<void> 
     stockfishPath: config.stockfishPath,
   });
 
-  // ── onResult: apply anti-cheat delta for suspected sides ────────────
+  // ── onResult: apply anti-cheat delta or record calibration signal ──
   function onResult(result: EngineAnalysisResultWithDuel): void {
     const whiteSuspected = result.result.verdictBySide.white.engineSuspected;
     const blackSuspected = result.result.verdictBySide.black.engineSuspected;
 
-    // Skip if neither side is suspected (no delta to apply).
+    // Skip if neither side is suspected (no signal to record or delta to apply).
     if (!whiteSuspected && !blackSuspected) return;
 
-    // Apply +3 for each suspected side (existing anti-cheat delta convention).
+    if (config.engineCalibrationMode) {
+      // Calibration mode ON: record signal only, never write to any store.
+      if (whiteSuspected) {
+        recordCalibrationSignal(
+          result.white,
+          result.result.verdictBySide.white.reasons,
+          result.duelId,
+          'white',
+        );
+      }
+      if (blackSuspected) {
+        recordCalibrationSignal(
+          result.black,
+          result.result.verdictBySide.black.reasons,
+          result.duelId,
+          'black',
+        );
+      }
+      return;
+    }
+
+    // Calibration mode OFF: apply +3 per suspected side (existing behaviour).
     if (whiteSuspected) {
       applyAntiCheatSignal(result.white, result.duelId);
     }
@@ -137,7 +176,38 @@ export function wireEngineDetection(deps: WiringDeps): { drain(): Promise<void> 
   }
 
   /**
-   * Apply the anti-cheat suspect signal for a side.
+   * Record a calibration-mode signal. In shadow mode we never touch the
+   * anti-cheat store — only emit a bounded metric and a structured log.
+   *
+   * Bounded labels: `side` (white|black), `reasons` (reason codes joined).
+   * Never emits: duelId, wallet address, or move data.
+   */
+  function recordCalibrationSignal(
+    _wallet: `0x${string}`,
+    reasons: readonly string[],
+    duelId: string,
+    side: 'white' | 'black',
+  ): void {
+    // _wallet is accepted but never emitted: calibration mode never writes
+    // wallet data to metrics or logs (privacy by design).
+    // Only bounded labels here.  The reason strings carry measured numbers
+    // ("CV 0.1234 < threshold 0.2000"), so using them as a label would mint a
+    // new time series for nearly every game and grow the registry without
+    // limit.  The reason detail belongs in the log line below, where high
+    // cardinality is expected and cheap to query.
+    metrics.engineCalibrationSignals.increment({ side });
+
+    logger.info('engine:calibration_signal_collected', {
+      action: 'engine_calibration_signal_collected',
+      duelId,
+      side,
+      reasons,
+      note: 'Shadow mode — no score written. Thresholds are calibration-pending.',
+    });
+  }
+
+  /**
+   * Apply the anti-cheat suspect signal for a side (calibration mode OFF).
    *
    * The existing convention (anti-cheat-multigame.test.ts) uses:
    * - +3 for a suspect game
