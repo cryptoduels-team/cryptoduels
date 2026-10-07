@@ -144,3 +144,26 @@ player accumulate a score that no measurement backs. Shadow mode is therefore:
 
 Exiting shadow mode is a separate, deliberate step: pick the thresholds from
 the collected distribution, then enable scoring.
+
+## 6c scope — director decision (2026-10-07): XState only where it earns it
+
+Rejected: migrating the whole duel lifecycle (matchmaking -> create -> VRF ->
+resolve/pay) to a single statechart. The resolution path works, its tests
+pass, and rewriting a short linear sequence moves risk into new code instead
+of removing it.
+
+Chosen scope:
+- **Duel resolution stays imperative** and untested code is not rewritten for
+  its own sake. Every step must stay repeatable without double side effects,
+  which it already is.
+- **XState is used where the state is genuinely tangled**: the VRF window
+  (machine already built, commit 88f7ff3f) and the matchmaking saga (queue,
+  double-match, cancellation, bot recovery).
+- Accepted gap: the "impossible state" paths that today are guarded by
+  scattered checks rather than by construction stay as they are. Each has a
+  test; none is assumed.
+
+Consequence for the queue of work: **6b.2 (wiring the VRF machine into the
+four real call sites) is now in scope and is the next unit**, followed by the
+matchmaking saga in XState, followed by the shadow-mode implementation already
+recorded above.
