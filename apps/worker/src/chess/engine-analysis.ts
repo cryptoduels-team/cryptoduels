@@ -48,6 +48,12 @@
  * should treat this as a transient failure: retry with lower `nodesPerMove`
  * or skip the game entirely.  Partial `lossesCp` arrays are never returned
  * on error — the consumer must never see them.
+ *
+ * ── Per-side attribution ─────────────────────────────────────────────────
+ * `lossesCpBySide`, `metricsBySide`, and `verdictBySide` break the game
+ * result into white (even ply indices 0,2,4…) and black (odd 1,3,5…).
+ * A side with zero moves produces a not-suspect verdict with reason
+ * "insufficient moves" and a neutral metrics snapshot (moves: 0).
  */
 
 import { Chess } from 'chess.js';
@@ -101,7 +107,58 @@ export interface EngineAnalysisResult {
   verdict: EngineDetectionVerdict;
   /** Total plies analysed (equals `moves.length`). */
   plies: number;
+
+  // ── Per-side attribution ───────────────────────────────────────────
+  /** Centipawn loss split by side: white (even ply indices), black (odd). */
+  lossesCpBySide: { white: readonly number[]; black: readonly number[] };
+  /** Metrics computed per-side (empty-side → not-suspect verdict). */
+  metricsBySide: { white: MoveMetrics; black: MoveMetrics };
+  /** Per-side engine-detection verdict. */
+  verdictBySide: { white: EngineDetectionVerdict; black: EngineDetectionVerdict };
 }
+
+// ── Per-side attribution helpers ─────────────────────────────────────────
+
+/**
+ * Split a centipawn-loss array by side: even ply indices → white, odd → black.
+ * Ply 0 is White's first move, ply 1 is Black's, etc.
+ */
+function splitBySide(lossesCp: readonly number[]): {
+  white: readonly number[];
+  black: readonly number[];
+} {
+  const white: number[] = [];
+  const black: number[] = [];
+  for (let i = 0; i < lossesCp.length; i++) {
+    if (i % 2 === 0) white.push(lossesCp[i]);
+    else black.push(lossesCp[i]);
+  }
+  return { white, black };
+}
+
+/**
+ * Compute metrics for a side.  Throws if the side has zero moves
+ * (caller must guard before calling).
+ */
+function computeSideMetrics(
+  lossesCp: readonly number[],
+  config: EngineDetectionConfig,
+): {
+  metrics: MoveMetrics;
+  verdict: EngineDetectionVerdict;
+} {
+  const metrics = computeMoveMetrics(lossesCp);
+  return {
+    metrics,
+    verdict: evaluateEngineDetection(metrics, config),
+  };
+}
+
+/**
+ * Neutral metrics for a side that has zero moves.  Never throws; the caller
+ * must not pass an empty array to `computeMoveMetrics`.
+ */
+const EMPTY_SIDE_METRICS: MoveMetrics = { moves: 0, acpl: 0, stdCpl: 0, cv: null };
 
 // ── Typed error ────────────────────────────────────────────────────────────
 
@@ -157,6 +214,12 @@ export function analyzeGameWithEngine(
   // Create the engine process via injected factory (allows scripted test fakes).
   const process = createProcess();
 
+  // Tracks the run's own failure so cleanup can neither mask it with a
+  // disposal error nor silently swallow the disposal error.
+  let runFailure: unknown;
+  let disposeFailure: unknown;
+  let result: EngineAnalysisResult | undefined;
+
   return (async () => {
     try {
       // ── Start the engine process ─────────────────────────────────
@@ -200,13 +263,10 @@ export function analyzeGameWithEngine(
         }
 
         const prefix = input.moves.slice(0, i);
+        const prefixMoves = prefix.length === 0 ? '' : ` moves ${prefix.join(' ')}`;
 
         // --- Pass 1: evaluate current position (before move i) ---
-        if (prefix.length === 0) {
-          await process.send(`position ${base}`);
-        } else {
-          await process.send(`position ${base} moves ${prefix.join(' ')}`);
-        }
+        await process.send(`position ${base}${prefixMoves}`);
         await process.send(`go nodes ${nodesPerMove}`);
         const bestLines = await process.readUntil((line) => line.startsWith('bestmove '));
         const bestScore = pickFinalScore(bestLines);
@@ -246,15 +306,73 @@ export function analyzeGameWithEngine(
       const metrics = computeMoveMetrics(lossesCp);
       const verdict = evaluateEngineDetection(metrics, config);
 
-      return {
+      // ── Per-side attribution ─────────────────────────────────────
+      // Split by ply parity: white (even indices), black (odd indices).
+      const { white, black } = splitBySide(lossesCp);
+
+      // Compute per-side metrics & verdict (guard: a side with zero plies
+      // has not moved and cannot be assessed — no throw, no fabrication).
+      let whiteSide: { metrics: MoveMetrics; verdict: EngineDetectionVerdict };
+      let blackSide: { metrics: MoveMetrics; verdict: EngineDetectionVerdict };
+
+      if (white.length === 0) {
+        whiteSide = {
+          metrics: EMPTY_SIDE_METRICS,
+          verdict: {
+            engineSuspected: false,
+            reasons: ['White has no moves — insufficient moves'],
+          },
+        };
+      } else {
+        whiteSide = computeSideMetrics(white, config);
+      }
+
+      if (black.length === 0) {
+        blackSide = {
+          metrics: EMPTY_SIDE_METRICS,
+          verdict: {
+            engineSuspected: false,
+            reasons: ['Black has no moves — insufficient moves'],
+          },
+        };
+      } else {
+        blackSide = computeSideMetrics(black, config);
+      }
+
+      result = {
         lossesCp,
         metrics,
         verdict,
         plies: lossesCp.length,
+        lossesCpBySide: { white, black },
+        metricsBySide: { white: whiteSide.metrics, black: blackSide.metrics },
+        verdictBySide: { white: whiteSide.verdict, black: blackSide.verdict },
       };
+    } catch (runError) {
+      runFailure = runError;
+      throw runError;
     } finally {
-      // Unconditional cleanup: dispose even when a ply throws.
-      await process.dispose();
+      // Unconditional cleanup: dispose even when a ply throws.  Nothing is
+      // thrown from here — a rejection inside `finally` would overwrite the
+      // control flow above.  The outcome is decided after cleanup instead.
+      try {
+        await process.dispose();
+      } catch (disposeError) {
+        disposeFailure = disposeError;
+        // A run failure stays the error the caller sees; the cleanup failure
+        // travels with it rather than replacing it.
+        if (runFailure instanceof Error && runFailure.cause === undefined) {
+          runFailure.cause = disposeError;
+        }
+      }
     }
+
+    // A leaked engine process is a real failure, so it surfaces when the run
+    // itself succeeded; it is never swallowed.
+    if (disposeFailure !== undefined) throw disposeFailure;
+    if (result === undefined) {
+      throw new Error('analyzeGameWithEngine: no result and no failure recorded');
+    }
+    return result;
   })();
 }

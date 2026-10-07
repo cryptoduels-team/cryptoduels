@@ -138,7 +138,7 @@ export function pickFinalScore(lines: readonly string[]): number | undefined {
     if (parsed.scoreCp == null) continue; // skip lines without a score
 
     const d = parsed.depth ?? 0;
-    if (bestDepth == null || d > bestDepth || d === bestDepth) {
+    if (bestDepth == null || d >= bestDepth) {
       // Deeper wins; at equal depth, last wins (engine refines upward).
       bestDepth = d;
       bestScore = parsed.scoreCp;
