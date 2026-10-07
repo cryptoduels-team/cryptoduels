@@ -65,6 +65,12 @@ import {
   evaluateEngineDetection,
   type MoveMetrics,
 } from './engine-metrics.js';
+import {
+  computeSideMetrics,
+  EMPTY_SIDE_METRICS,
+  firstMover,
+  splitBySide,
+} from './engine-side-attribution.js';
 import type { IStockfishProcess } from './stockfish-process.js';
 import { computeLossesCp, pickFinalScore } from './uci-response-parser.js';
 
@@ -117,50 +123,7 @@ export interface EngineAnalysisResult {
   verdictBySide: { white: EngineDetectionVerdict; black: EngineDetectionVerdict };
 }
 
-// ── Per-side attribution helpers ─────────────────────────────────────────
-
-/**
- * Split a centipawn-loss array by side: even ply indices → white, odd → black.
- * Ply 0 is White's first move, ply 1 is Black's, etc.
- */
-function splitBySide(lossesCp: readonly number[]): {
-  white: readonly number[];
-  black: readonly number[];
-} {
-  const white: number[] = [];
-  const black: number[] = [];
-  for (let i = 0; i < lossesCp.length; i++) {
-    if (i % 2 === 0) white.push(lossesCp[i]);
-    else black.push(lossesCp[i]);
-  }
-  return { white, black };
-}
-
-/**
- * Compute metrics for a side.  Throws if the side has zero moves
- * (caller must guard before calling).
- */
-function computeSideMetrics(
-  lossesCp: readonly number[],
-  config: EngineDetectionConfig,
-): {
-  metrics: MoveMetrics;
-  verdict: EngineDetectionVerdict;
-} {
-  const metrics = computeMoveMetrics(lossesCp);
-  return {
-    metrics,
-    verdict: evaluateEngineDetection(metrics, config),
-  };
-}
-
-/**
- * Neutral metrics for a side that has zero moves.  Never throws; the caller
- * must not pass an empty array to `computeMoveMetrics`.
- */
-const EMPTY_SIDE_METRICS: MoveMetrics = { moves: 0, acpl: 0, stdCpl: 0, cv: null };
-
-// ── Typed error ────────────────────────────────────────────────────────────
+// ── Typed error ─────────────────────────────────────────────────────────
 
 /**
  * Thrown when the total analysis time budget is exhausted before all plies
@@ -308,7 +271,7 @@ export function analyzeGameWithEngine(
 
       // ── Per-side attribution ─────────────────────────────────────
       // Split by ply parity: white (even indices), black (odd indices).
-      const { white, black } = splitBySide(lossesCp);
+      const { white, black } = splitBySide(lossesCp, firstMover(input.fen));
 
       // Compute per-side metrics & verdict (guard: a side with zero plies
       // has not moved and cannot be assessed — no throw, no fabrication).
@@ -349,8 +312,13 @@ export function analyzeGameWithEngine(
         verdictBySide: { white: whiteSide.verdict, black: blackSide.verdict },
       };
     } catch (runError) {
-      runFailure = runError;
-      throw runError;
+      // Normalised to an Error so the cleanup failure always has somewhere to
+      // attach: a non-Error rejection would otherwise hide it completely.
+      runFailure =
+        runError instanceof Error
+          ? runError
+          : new Error(`analyzeGameWithEngine failed: ${String(runError)}`);
+      throw runFailure;
     } finally {
       // Unconditional cleanup: dispose even when a ply throws.  Nothing is
       // thrown from here — a rejection inside `finally` would overwrite the

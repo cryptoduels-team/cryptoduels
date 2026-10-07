@@ -788,23 +788,22 @@ describe('analyzeGameWithEngine', () => {
     expect(result.metricsBySide.black.cv).toBeNull();
   });
 
-  // ── 14. FEN black-to-move: parity-based attribution regardless of actual color ──
+  // ── 14. FEN with black to move: ply 0 belongs to black ──
 
-  it('FEN black-to-move: parity-based attribution regardless of actual color', async () => {
-    // FEN where it's black's turn, but attribution is purely by index parity.
+  it('FEN with black to move: ply 0 is attributed to black, not to white', async () => {
+    // The position says black moves first, so ply 0 is black's move.  Parity
+    // alone would hand it to white and flag the wrong player.
     const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
 
     const responses: string[][] = [
       ['info string id name Stockfish 19', 'uciok'],
       ['info string id name Stockfish 19', 'readyok'],
-      // Ply 0 Pass 1: best 50
-      ['info depth 10 score cp 50', 'bestmove e7e5'],
-      // Ply 0 Pass 2: best 50 (no loss)
-      ['info depth 10 score cp -50', 'bestmove g1f3'],
-      // Ply 1 Pass 1: best 50
-      ['info depth 10 score cp 50', 'bestmove e7e5'],
-      // Ply 1 Pass 2: best 50 (no loss)
-      ['info depth 10 score cp -50', 'bestmove g1f3'],
+      // Ply 0 (black): best 500, played line 100 → loss 400
+      ['info depth 10 score cp 500', 'bestmove e7e5'],
+      ['info depth 10 score cp -100', 'bestmove g1f3'],
+      // Ply 1 (white): best 100, played line 100 → loss 0
+      ['info depth 10 score cp 100', 'bestmove g1f3'],
+      ['info depth 10 score cp -100', 'bestmove e7e5'],
     ];
 
     const { factory } = createFakeProcessFactory(responses);
@@ -819,14 +818,45 @@ describe('analyzeGameWithEngine', () => {
       { fen, moves: ['e7e5', 'g1f3'] },
     );
 
-    // 2 plies: index 0 (even→white), index 1 (odd→black).
-    // Attribution is purely by index parity, not by who actually moved.
-    expect(result.lossesCpBySide.white).toEqual([0]); // index 0
-    expect(result.lossesCpBySide.black).toEqual([0]); // index 1
+    expect(result.lossesCp).toEqual([400, 0]);
+    // Index 0 is black's move and index 1 is white's.
+    expect(result.lossesCpBySide.black).toEqual([400]);
+    expect(result.lossesCpBySide.white).toEqual([0]);
 
     // Both have 1 move → insufficient.
     expect(result.verdictBySide.white.engineSuspected).toBe(false);
     expect(result.verdictBySide.black.engineSuspected).toBe(false);
+  });
+
+  it('a non-Error run failure still carries the disposal failure as cause', async () => {
+    const { factory } = createFakeProcessFactory([['info string id name Stockfish 19', 'uciok']]);
+    const rejecting = (): IStockfishProcess => ({
+      ...factory(),
+      send: () => Promise.reject('engine exploded'),
+      dispose: async () => {
+        throw new Error('dispose boom');
+      },
+    });
+
+    let caught: unknown;
+    try {
+      await analyzeGameWithEngine(
+        {
+          createProcess: rejecting,
+          config: DEFAULT_CONFIG,
+          nodesPerMove: DEFAULT_NODES_PER_MOVE,
+          maxAnalysisMs: DEFAULT_MAX_ANALYSIS_MS,
+        },
+        { moves: ['e2e4'] },
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(Error);
+    const runError = caught as Error;
+    expect(runError.message).toContain('engine exploded');
+    expect((runError.cause as Error).message).toBe('dispose boom');
   });
 
   // ── 15. Game-level metrics unchanged by per-side addition ──
