@@ -96,6 +96,7 @@ export interface MockRedis {
   atomicAddPlayer: ReturnType<typeof vi.fn>;
   atomicPair: ReturnType<typeof vi.fn>;
   atomicClearDuel: ReturnType<typeof vi.fn>;
+  atomicRemovePlayer: ReturnType<typeof vi.fn>;
 }
 
 export interface MockRedisOptions {
@@ -230,7 +231,8 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     (_name: string, _options: { numberOfKeys: number; lua: string }) => {},
   );
 
-  const { atomicAddPlayer, atomicPair, atomicClearDuel } = createLuaCommands(store);
+  const { atomicAddPlayer, atomicRemovePlayer, atomicPair, atomicClearDuel } =
+    createLuaCommands(store);
 
   const mock: MockRedis = {
     _store: store,
@@ -291,6 +293,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     atomicAddPlayer,
     atomicPair,
     atomicClearDuel,
+    atomicRemovePlayer,
   } as unknown as MockRedis;
   return mock;
 }

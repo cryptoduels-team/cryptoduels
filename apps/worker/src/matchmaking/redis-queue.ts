@@ -46,12 +46,11 @@ import {
   ensureCommandsRegistered,
   type RedisWithMatchmakingCommands,
 } from './redis-queue-commands.js';
-import { type GraceData, parseGraceData } from './redis-queue-grace.js';
+import { parseGraceData } from './redis-queue-grace.js';
 import {
   DUEL_KEY,
   DUEL_KEY_PREFIX,
   GRACE_KEY,
-  GRACE_PERIOD_SECONDS,
   INDUEL_KEY,
   PLAYER_KEY,
   PLAYER_KEY_PREFIX,
@@ -176,29 +175,23 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const joinedAt = Number(info.joinedAt);
     const queueKey = QUEUE_KEY(tierId, gameType);
 
-    const pipeline = this.redis.pipeline();
-    pipeline.zrem(queueKey, addr);
-    pipeline.del(PLAYER_KEY(addr));
-    // Atomic: grace key SET inside the same pipeline as ZREM+DEL to avoid
-    // crash-window where player stays in queue AND has a grace key.
-    if (disconnect) {
-      // Grace data: encode `undefined` gameType as `null` for JSON storage.
-      const graceData: GraceData = { tierId, gameType: gameType ?? null, joinedAt };
-      pipeline.set(GRACE_KEY(addr), JSON.stringify(graceData), 'EX', GRACE_PERIOD_SECONDS);
-      logger.info('mm:grace_saved', { address: addr, tierId, gameType, ttl: GRACE_PERIOD_SECONDS });
-    }
-    const results = await pipeline.exec();
-    if (results?.some(([err]) => err !== null)) {
-      logger.error('mm:remove_player_pipeline_error', {
-        address: addr,
-        // Stryker disable next-line OptionalChaining,MethodExpression: equivalent — reached only when results is non-null (the some-check above gates it); dropping filter/map only reshapes the error-string array inside this log payload
-        errors: results?.filter(([err]) => err).map(([err]) => String(err)),
-      });
-      return false;
-    }
+    // Atomic: ZREM queue + DEL player hash + (SET or DEL grace key) in a
+    // single Lua script. No JS pipeline runs between these operations,
+    // eliminating the desync where PLAYER_KEY survived a queue removal
+    // (isInQueue=true silently, tryMatch returns null forever).
+    const removed = await this.redis.atomicRemovePlayer(
+      queueKey,
+      PLAYER_KEY(addr),
+      GRACE_KEY(addr),
+      addr,
+      disconnect ? '1' : '0',
+      String(tierId),
+      queueGameSuffix(gameType),
+      String(joinedAt),
+    );
 
-    logger.debug('mm:player_removed', { address: addr });
-    return true;
+    logger.debug('mm:player_removed', { address: addr, removed });
+    return removed > 0;
   }
 
   async tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null> {

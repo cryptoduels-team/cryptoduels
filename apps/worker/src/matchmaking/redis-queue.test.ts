@@ -346,32 +346,17 @@ describe('RedisMatchmakingQueue', () => {
   });
 
   describe('error handling', () => {
-    it('RQ.6: pipeline exec returns error tuple — returns false and logs error', async () => {
+    it('RQ.6: atomicRemovePlayer — ZREM + DEL executed atomically, no pipeline', async () => {
       await queue.addPlayer(addrAAA, 1, 0);
+      // Verify player is in queue before removal
+      expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(1);
+      expect(await redis.exists('cryptoduels:mm:player:' + addrAAA)).toBe(1);
 
-      // Spy on pipeline to simulate an error in one of the pipeline results
-      const origPipeline = redis.pipeline.bind(redis);
-      vi.spyOn(redis, 'pipeline').mockImplementationOnce(() => {
-        const pipe = origPipeline();
-        pipe.exec = async () => {
-          // Return error tuples — [Error, null] for each command
-          return [
-            [new Error('READONLY'), null],
-            [new Error('READONLY'), null],
-          ] as [Error | null, unknown][];
-        };
-        return pipe;
-      });
-
-      const { logger: mockLogger } = await import('../logger.js');
-
-      // removePlayer uses a pipeline internally — pipeline errors cause false return
       const removed = await queue.removePlayer(addrAAA);
-      expect(removed).toBe(false);
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        'mm:remove_player_pipeline_error',
-        expect.objectContaining({ address: addrAAA }),
-      );
+      expect(removed).toBe(true);
+      // Verify sorted set entry and player hash both removed atomically
+      expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
+      expect(await redis.exists('cryptoduels:mm:player:' + addrAAA)).toBe(0);
     });
 
     it('RQ.7: Lua call throws — error propagated', async () => {

@@ -23,10 +23,12 @@ import {
   ATOMIC_CLEAR_DUEL_NUM_KEYS,
   ATOMIC_PAIR_LUA,
   ATOMIC_PAIR_NUM_KEYS,
+  ATOMIC_REMOVE_PLAYER_LUA,
+  ATOMIC_REMOVE_PLAYER_NUM_KEYS,
 } from './redis-queue-lua.js';
 
 /**
- * The ioredis client extended with the three matchmaking custom commands.
+ * The ioredis client extended with the four matchmaking custom commands.
  *
  * Surfacing these as typed methods (instead of `redis.call('atomicPair', ...)`)
  * keeps the orchestrator class type-safe at the call sites — a wrong ARGV
@@ -52,12 +54,22 @@ export interface RedisWithMatchmakingCommands extends Redis {
     duelKeyPrefix: string,
   ): Promise<string[]>;
   atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
+  atomicRemovePlayer(
+    queueKey: string,
+    playerKey: string,
+    graceKey: string,
+    address: string,
+    disconnect: string,
+    tierId: string,
+    gameType: string,
+    joinedAt: string,
+  ): Promise<number>;
 }
 
 const commandsRegistered = new WeakSet<Redis>();
 
 /**
- * Idempotent: registers the three custom commands on `redis` if not already
+ * Idempotent: registers the four custom commands on `redis` if not already
  * registered, and returns the same client narrowed to
  * `RedisWithMatchmakingCommands`. Callers may invoke this every constructor
  * — the tracker guarantees we never call `defineCommand` twice for the same
@@ -76,6 +88,10 @@ export function ensureCommandsRegistered(redis: Redis): RedisWithMatchmakingComm
     redis.defineCommand('atomicClearDuel', {
       numberOfKeys: ATOMIC_CLEAR_DUEL_NUM_KEYS,
       lua: ATOMIC_CLEAR_DUEL_LUA,
+    });
+    redis.defineCommand('atomicRemovePlayer', {
+      numberOfKeys: ATOMIC_REMOVE_PLAYER_NUM_KEYS,
+      lua: ATOMIC_REMOVE_PLAYER_LUA,
     });
     commandsRegistered.add(redis);
   }
