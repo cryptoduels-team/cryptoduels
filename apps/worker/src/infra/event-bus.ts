@@ -83,6 +83,12 @@ export interface DomainEvents {
     winner: `0x${string}` | null;
     reason: ChessEndReason;
     replayLog: ReplayEntry[];
+    /** Address of the white player (carried into game-resolution / anti-cheat). */
+    whiteAddress: `0x${string}`;
+    /** Address of the black player (carried into game-resolution / anti-cheat). */
+    blackAddress: `0x${string}`;
+    /** True if the game involved the bot (analysis must skip). */
+    isBot: boolean;
   };
 
   /** Pong game ended — trigger on-chain resolution saga (T17 / P2b) */

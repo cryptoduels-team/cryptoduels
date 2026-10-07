@@ -16,6 +16,7 @@ import { ChessBot } from './bot.js';
 import { ClockTicker } from './clock-ticker.js';
 import { ChessGameManager } from './game-manager.js';
 import { OrphanHandler } from './orphan-handler.js';
+import type { ChessGameEndPayload } from './types.js';
 
 export interface ChessSubsystem {
   readonly chessManager: ChessGameManager;
@@ -41,19 +42,22 @@ export function bootstrapChess(deps: {
       chessTimeLimitMs: config.chessTimeLimitMs,
       chessMaxConcurrentGames: config.chessMaxConcurrentGames,
     },
-    async (result) => {
-      const duelIdStr = result.duelId.toString();
+    async (payload: ChessGameEndPayload) => {
+      const duelIdStr = payload.duelId.toString();
       bus.emit('ChessGameEnded', {
-        duelId: result.duelId,
-        winner: result.winner,
-        reason: result.reason,
-        replayLog: result.replayLog,
+        duelId: payload.duelId,
+        winner: payload.winner,
+        reason: payload.reason,
+        replayLog: payload.replayLog,
+        whiteAddress: payload.whiteAddress,
+        blackAddress: payload.blackAddress,
+        isBot: payload.isBot,
       });
       logger.info('chess:game_end_callback', {
         action: 'chess_game_end_callback',
         duelId: duelIdStr,
-        winner: result.winner,
-        reason: result.reason,
+        winner: payload.winner,
+        reason: payload.reason,
       });
     },
   );
