@@ -192,4 +192,11 @@ export const envSchema = z.object({
   ENGINE_CV_THRESHOLD: intField(60),
   /** Minimum moves for analysis — shorter games are statistical noise. */
   ENGINE_MIN_MOVES: intField(8),
+  /**
+   * Calibration (shadow) mode — when true, engine detection collects signals
+   * without ever updating a player's anti-cheat score.  The default is true
+   * so that enabling detection does NOT enable scoring; calibration must be
+   * an explicit, deliberate act (the director's fail-safe).
+   */
+  ENGINE_CALIBRATION_MODE: stripOptionalQuotes.default('true'),
 });
