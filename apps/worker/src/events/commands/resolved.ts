@@ -8,41 +8,32 @@
  * If already RESOLVED, skip and log vrf_duplicate_ignored.
  * CANCELLED duels are allowed through — DuelStateManager.resolveDuel overrides
  * CANCELLED → RESOLVED because on-chain state is authoritative.
+ *
+ * Flag-ON: the XState v5 VRF request machine decides whether the callback
+ * fulfils the request.  Side effects (resolveDuel, clearDuel, bus, notify)
+ * stay outside the machine — the machine only decides.
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { WorkerDuel } from '../../duels/state.js';
 import { logger } from '../../logger.js';
+import { createVrfRequestActor } from '../../vrf/vrf-request-machine.js';
 import { notifyDuelResolved } from '../notify-helpers.js';
 import type { DuelResolvedArgs } from '../types.js';
 import type { DuelResolvedCtx, DuelResolvedDeps } from './resolved-types.js';
 
 export type { DuelResolvedCtx, DuelResolvedDeps } from './resolved-types.js';
 
-export async function handleDuelResolved(
+/** Execute the side-effects of resolving a duel (shared by both paths). */
+async function executeResolution(
+  duelId: string,
+  winner: `0x${string}`,
+  gameType: GameType,
+  duel: WorkerDuel,
   args: Readonly<DuelResolvedArgs>,
   ctx: Readonly<DuelResolvedCtx>,
   deps: Readonly<DuelResolvedDeps>,
 ): Promise<void> {
-  const duelId = args.duelId.toString();
-  const winner = args.winner.toLowerCase() as `0x${string}`;
-  const gameType = args.gameType as GameType;
-
-  const duel = deps.duelState.getDuel(duelId);
-
-  // Guard: skip only if already RESOLVED (truly duplicate VRF callback).
-  // CANCELLED duels are allowed through — DuelStateManager.resolveDuel has
-  // explicit logic to override CANCELLED → RESOLVED because on-chain state
-  // is authoritative (late VRF callback means the duel actually resolved).
-  if (!duel || duel.status === 'RESOLVED') {
-    logger.info('vrf_duplicate_ignored', {
-      action: 'vrf_duplicate_ignored',
-      duelId,
-      status: duel?.status ?? 'unknown',
-      timestamp: new Date().toISOString(),
-    });
-    return;
-  }
-
   logger.info('event:duel_resolved', {
     action: 'duel_resolution',
     duelId,
@@ -55,7 +46,6 @@ export async function handleDuelResolved(
   });
 
   deps.duelState.resolveDuel(duelId, winner, args.seed);
-
   await deps.matchmaking.clearDuel(duel.player1);
   await deps.matchmaking.clearDuel(duel.player2);
 
@@ -77,5 +67,74 @@ export async function handleDuelResolved(
       { duelId, seed: args.seed.toString(), winner, gameType },
       { sessions: deps.sessions, deliveryManager: deps.deliveryManager },
     );
+  }
+}
+
+export async function handleDuelResolved(
+  args: Readonly<DuelResolvedArgs>,
+  ctx: Readonly<DuelResolvedCtx>,
+  deps: Readonly<DuelResolvedDeps>,
+): Promise<void> {
+  const duelId = args.duelId.toString();
+  const winner = args.winner.toLowerCase() as `0x${string}`;
+  const gameType = args.gameType as GameType;
+
+  const duel = deps.duelState.getDuel(duelId);
+
+  // ── Flag-OFF: legacy code path (unchanged) ──
+  if (!deps.useXstate) {
+    if (!duel || duel.status === 'RESOLVED') {
+      logger.info('vrf_duplicate_ignored', {
+        action: 'vrf_duplicate_ignored',
+        duelId,
+        status: duel?.status ?? 'unknown',
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    await executeResolution(duelId, winner, gameType, duel, args, ctx, deps);
+    return;
+  }
+
+  // ── Flag-ON: VRF request lifecycle machine decides ──
+  // Look up the VRF request that this callback corresponds to.
+  const requestId = deps.duelState.getVrfRequestsForDuel(duelId).at(0);
+  if (!requestId) {
+    // Unknown or foreign requestId — this duel has no pending VRF.
+    logger.info('vrf:xstate_unknown_request_id', {
+      action: 'vrf_callback_unknown_request_id',
+      duelId,
+    });
+    return;
+  }
+
+  const actor = createVrfRequestActor({
+    duelId: BigInt(duelId),
+    duelStatus: duel?.status ?? 'RESOLVED',
+  });
+
+  // Feed the machine: request was sent → status (double-check) → callback.
+  actor.send({ type: 'REQUEST_SENT', requestId: requestId as `0x${string}` });
+  actor.send({ type: 'STATUS_CHANGED', status: duel?.status ?? 'RESOLVED' });
+  actor.send({ type: 'CALLBACK_RECEIVED', seed: args.seed });
+
+  const snapshot = actor.getSnapshot();
+  const decided = snapshot.value === 'FULFILLED';
+  actor.stop();
+
+  if (!decided) {
+    logger.info('vrf:xstate_denied', {
+      action: 'vrf_callback_denied',
+      duelId,
+      machineState: snapshot.value,
+      duelStatus: duel?.status ?? 'unknown',
+    });
+    return;
+  }
+
+  // Machine decided FULFILLED → same side effects as legacy.
+  if (duel) {
+    await executeResolution(duelId, winner, gameType, duel, args, ctx, deps);
   }
 }

@@ -120,16 +120,18 @@ const requestIdValid: GuardFn = ({ event }) => {
 };
 
 /**
- * duelStillActive — duel has not reached a terminal on-chain status.
- * The skill reference checks `duelStatus === 'ACTIVE'`, but by the time the
- * VRF callback arrives the worker's duel is in VRF_PENDING (ACTIVE →
- * VRF_PENDING → RESOLVED).  "Still active" therefore means "not resolved and
- * not cancelled": accepting only ACTIVE would reject every legitimate
- * fulfillment at cutover.  A RESOLVED or CANCELLED duel must NOT be fulfilled
- * off-chain (double-check against chain truth at wiring time).
+ * duelStillActive — duel has not been fulfilled by this callback.
+ *
+ * ACTIVE / VRF_PENDING: clearly in-flight.
+ * CANCELLED: allowed through — the side-effect (resolveDuel) overrides
+ *   CANCELLED → RESOLVED because on-chain state is authoritative
+ *   (late VRF callback means the duel actually resolved).
+ * RESOLVED: cannot be re-fulfilled — this callback was already processed.
+ *
+ * Mirrors the legacy guard: the only status that blocks is RESOLVED.
  */
 const duelStillActive: GuardFn = ({ context }) => {
-  return context.duelStatus === 'ACTIVE' || context.duelStatus === 'VRF_PENDING';
+  return context.duelStatus !== 'RESOLVED';
 };
 
 /**

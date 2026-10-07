@@ -73,19 +73,24 @@ describe('guard: requestIdValid', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Guard: callback with CANCELLED duel does NOT reach FULFILLED
+// Guard: duelStillActive
 // ---------------------------------------------------------------------------
+// CANCELLED is allowed through — on-chain resolution overrides local
+// cancel (late VRF callback means the duel actually resolved).
+// Only RESOLVED blocks the callback (already fulfilled by this callback).
 
 describe('guard: duelStillActive', () => {
-  it('CALLBACK_RECEIVED with CANCELLED status does NOT reach FULFILLED', () => {
+  it('CALLBACK_RECEIVED with CANCELLED status DOES reach FULFILLED', () => {
+    // On-chain resolution overrides local cancel — the side-effect
+    // (resolveDuel) overrides CANCELLED → RESOLVED.
     const actor = createVrfRequestActor(makeInput({ duelStatus: 'CANCELLED' }));
 
     actor.send({ type: 'REQUEST_SENT', requestId: VALID_REQUEST_ID });
     expect(actor.getSnapshot().value).toBe('PENDING_CALLBACK');
 
     actor.send({ type: 'CALLBACK_RECEIVED', seed: 99n });
-    expect(actor.getSnapshot().value).toBe('PENDING_CALLBACK');
-    expect(actor.getSnapshot().context.seed).toBe(null);
+    expect(actor.getSnapshot().value).toBe('FULFILLED');
+    expect(actor.getSnapshot().context.seed).toBe(99n);
 
     actor.stop();
   });

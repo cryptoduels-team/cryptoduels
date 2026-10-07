@@ -122,3 +122,78 @@ What the cutover unit must do, in this order:
    a reimplementation, and must include a duplicate callback and a
    callback-vs-timeout race.
 5. Write the ADR only once the cutover is real.
+
+## Detection enablement — director decision (2026-10-07): SHADOW FIRST
+
+The director chose: collect signals in production for 2-3 weeks with **no
+consequence for any player**, calibrate the thresholds with that data, and
+only then decide the warning level.
+
+That has one precise engineering consequence: **shadow mode must NOT write the
+anti-cheat score.** Today the wiring applies the suspect delta (+3) as soon as
+a side looks engine-assisted; with uncalibrated thresholds that would let a
+player accumulate a score that no measurement backs. Shadow mode is therefore:
+
+- analysis runs in production at the configured sample plus reports/triage;
+- the signal is recorded as a metric and one structured log line (duel id,
+  side, reason codes, metrics — never the move list);
+- `updateAntiCheatScore` is NOT called, so `checkThreshold` can never flip on
+  uncalibrated data;
+- the mode is explicit in config and stated in the startup log, so nobody has
+  to read the code to know whether a deployment can affect a player.
+
+Exiting shadow mode is a separate, deliberate step: pick the thresholds from
+the collected distribution, then enable scoring.
+
+## 6c scope — director decision (2026-10-07): XState only where it earns it
+
+Rejected: migrating the whole duel lifecycle (matchmaking -> create -> VRF ->
+resolve/pay) to a single statechart. The resolution path works, its tests
+pass, and rewriting a short linear sequence moves risk into new code instead
+of removing it.
+
+Chosen scope:
+- **Duel resolution stays imperative** and untested code is not rewritten for
+  its own sake. Every step must stay repeatable without double side effects,
+  which it already is.
+- **XState is used where the state is genuinely tangled**: the VRF window
+  (machine already built, commit 88f7ff3f) and the matchmaking saga (queue,
+  double-match, cancellation, bot recovery).
+- Accepted gap: the "impossible state" paths that today are guarded by
+  scattered checks rather than by construction stay as they are. Each has a
+  test; none is assumed.
+
+Consequence for the queue of work: **6b.2 (wiring the VRF machine into the
+four real call sites) is now in scope and is the next unit**, followed by the
+matchmaking saga in XState, followed by the shadow-mode implementation already
+recorded above.
+
+## 6b.2a — callback-path cutover: DELIVERED BUT NOT ARMED (two hard blockers)
+
+Committed work (flag-gated, and the flag defaults to false, so production is
+untouched today): a real adapter drives the machine for the callback decision
+and hands the outcome to the SAME `executeResolution()` the legacy path uses.
+Parity tests import and drive the real `handleDuelResolved` and
+`DuelStateManager` with fake transports — no reimplementation anywhere, which
+is what the rejected attempt got wrong.
+
+**Blocker 1 — the cutover is not wired.** `VRF_USE_XSTATE=true` changes
+nothing in production: `apps/worker/src/events/processor.ts:264` calls
+`handleDuelResolved` without passing `useXstate`, so the deps default to
+false and the legacy branch always runs. Finishing it needs the flag in the
+processor (constructor) and in its bootstrap call site. Until then the flag is
+decoration, not a cutover.
+
+**Blocker 2 — one parity divergence, and it can strand money.** For a
+callback whose request id is NOT tracked (restart, lost state), the legacy
+path proceeds and resolves the duel, while the machine SKIPS the resolution.
+The parity table recorded this as "extra safety"; it is not. On the fund path
+an unresolved duel means the money stays where it is. The machine must be
+aligned with the legacy behaviour — or the legacy behaviour must be changed
+deliberately — **before** the flag is ever enabled. Recommended: align the
+machine (proceed on an unknown request id, exactly as legacy does) and add a
+parity row that fails while they differ.
+
+Exit criteria for 6b.2: flag plumbed through the processor, SC.8 divergence
+gone with a test that proves it, parity table green for every row, and the ADR
+written only then.
