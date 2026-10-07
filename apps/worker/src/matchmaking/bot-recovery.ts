@@ -286,8 +286,11 @@ async function handleCancelError(
       await redis.del(FAILURE_KEY(addr));
     }
     // Reset failure counter and disabled flag
-    _localFailures = 0;
-    _localBotDisabled = false;
+    // Reset the SHARED state.  The counters moved to
+    // bot-recovery-shared-state, so writing to a module-local variable here
+    // would forgive nothing: the failure count and the disabled flag would
+    // survive a clean outcome and the bot could stay disabled forever.
+    resetLocalState();
     return;
   }
 
@@ -321,8 +324,6 @@ async function handleCancelError(
 }
 
 // Process-local state needed by handleCancelError for DuelNotActive path.
-let _localBotDisabled = false;
-let _localFailures = 0;
 
 /** Clear matchmaking local state after on-chain cancel. */
 async function clearBotLocalState(botAddress: `0x${string}`, deps: RecoveryDeps): Promise<void> {
