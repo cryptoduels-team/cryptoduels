@@ -14,8 +14,10 @@ import type { SessionManager } from '../ws/sessions.js';
 import { AntiCheatStore, setAntiCheatStore } from './anti-cheat-multigame.js';
 import { ChessBot } from './bot.js';
 import { ClockTicker } from './clock-ticker.js';
+import { wireEngineDetection } from './engine-detection-wiring.js';
 import { ChessGameManager } from './game-manager.js';
 import { OrphanHandler } from './orphan-handler.js';
+import { probeStockfish } from './stockfish-provisioning.js';
 import type { ChessGameEndPayload } from './types.js';
 
 export interface ChessSubsystem {
@@ -23,6 +25,8 @@ export interface ChessSubsystem {
   readonly chessBot: ChessBot;
   readonly clockTicker: ClockTicker;
   readonly orphanHandler: OrphanHandler;
+  /** Drain function for engine detection queue — call during shutdown. */
+  readonly engineDetectionDrain?: () => Promise<void>;
 }
 
 export function bootstrapChess(deps: {
@@ -93,5 +97,37 @@ export function bootstrapChess(deps: {
   clockTicker.start();
   const orphanHandler = new OrphanHandler(chessManager, config.chessDisconnectGraceMs);
 
-  return { chessManager, chessBot, clockTicker, orphanHandler };
+  // ── Engine detection provisioning & wiring ─────────────────────────
+  // Run at bootstrap, before the queue is enabled.  If the engine is
+  // unusable, log one structured warning and keep detection disabled.
+  // Never retry in a loop, never block startup for more than 2 seconds.
+  const stockfishPath = config.stockfishPath;
+  let engineDetectionDrain: (() => Promise<void>) | undefined;
+
+  if (stockfishPath) {
+    const probe = probeStockfish(stockfishPath);
+    if (probe.usable) {
+      logger.info('engine:probe_ok', {
+        action: 'engine_probe_ok',
+        variant: probe.variant,
+        reason: probe.reason,
+        stockfishPath,
+      });
+      // Wire detection to the event bus (fire-and-forget on ChessGameEnded).
+      engineDetectionDrain = wireEngineDetection({ config, bus }).drain;
+    } else {
+      logger.warn('engine:detection_disabled', {
+        action: 'engine_detection_disabled',
+        reason: probe.unusableReason,
+        stockfishPath,
+      });
+    }
+  } else {
+    logger.info('engine:detection_disabled', {
+      action: 'engine_detection_disabled',
+      reason: 'STOCKFISH_PATH is empty',
+    });
+  }
+
+  return { chessManager, chessBot, clockTicker, orphanHandler, engineDetectionDrain };
 }

@@ -9,6 +9,8 @@
 //   2. restartPolicyType === "ALWAYS"
 //   3. healthcheckPath points at an existing route in apps/worker source
 //   4. watchPatterns covers apps/worker
+//   5. Engine detection build gate: stockfish manifest exists and
+//      nixpacks.toml has the stockfish-provision phase
 //
 // Source: Railway Config-as-Code reference
 // https://docs.railway.com/config-as-code/reference
@@ -122,6 +124,65 @@ if (!watchPatternsMatch) {
     err(`watchPatterns does not cover apps/worker: [${patternsStr.trim()}]`);
   } else {
     ok(`watchPatterns covers apps/worker`);
+  }
+}
+
+// ── 5. Engine detection build gate: stockfish artifact provisioned ─────
+
+// When engine detection is enabled, the build must provision the pinned
+// binary and STOCKFISH_PATH must point at it.  This invariant ties the
+// provisioning files to the deployment config.
+
+const STOCKFISH_MANIFEST = 'apps/worker/stockfish.manifest.json';
+const STOCKFISH_NIXPACKS = 'nixpacks.toml';
+
+if (!existsSync(STOCKFISH_MANIFEST)) {
+  err(
+    `${STOCKFISH_MANIFEST} missing — stockfish manifest required for engine detection build gate`,
+  );
+} else {
+  const manifestRaw = readFileSync(STOCKFISH_MANIFEST, 'utf-8');
+  let manifest;
+  try {
+    manifest = JSON.parse(manifestRaw);
+  } catch {
+    err(`${STOCKFISH_MANIFEST} is not valid JSON`);
+    manifest = null;
+  }
+
+  if (manifest) {
+    for (const field of ['version', 'tag', 'downloadUrl', 'sha256', 'assetName']) {
+      if (!manifest[field]) {
+        err(`${STOCKFISH_MANIFEST} missing required field: ${field}`);
+      }
+    }
+    ok(`${STOCKFISH_MANIFEST} present and complete (version ${manifest.version})`);
+  }
+}
+
+if (!existsSync(STOCKFISH_NIXPACKS)) {
+  err(
+    `${STOCKFISH_NIXPACKS} missing — nixpacks build phase required to provision stockfish binary`,
+  );
+} else {
+  const nixpacksRaw = readFileSync(STOCKFISH_NIXPACKS, 'utf-8');
+  if (!nixpacksRaw.includes('stockfish-provision')) {
+    err(
+      `${STOCKFISH_NIXPACKS} does not define a stockfish-provision phase — engine detection build gate is incomplete`,
+    );
+  } else {
+    ok(`${STOCKFISH_NIXPACKS} defines stockfish-provision phase`);
+
+    // Nixpacks copies only the application directory into the runtime image,
+    // so an engine installed anywhere else (for example /usr/local/bin) never
+    // reaches the container and detection would silently stay unusable.
+    if (!/--install\s+\/app\//.test(nixpacksRaw)) {
+      err(
+        `${STOCKFISH_NIXPACKS} must install the engine under /app — a path outside the app directory does not survive into the runtime image`,
+      );
+    } else {
+      ok(`${STOCKFISH_NIXPACKS} installs the engine under /app (reaches the runtime image)`);
+    }
   }
 }
 

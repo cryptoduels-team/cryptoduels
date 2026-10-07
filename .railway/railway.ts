@@ -51,6 +51,11 @@ export default defineRailway(() => {
       BOT_MATCH_DELAY_MS: preserve(),
       BOT_PRIVATE_KEY: preserve(),
       CHAIN_ID: preserve(),
+      // Engine detection stays off until the thresholds are calibrated; the
+      // path is the binary the build provisions under /app, which is the only
+      // directory Nixpacks copies into the runtime image.
+      ENGINE_DETECTION_ENABLED: 'false',
+      STOCKFISH_PATH: '/app/bin/stockfish',
       NODE_ENV: preserve(),
       OPERATOR_PRIVATE_KEY: preserve(),
       RAILWAY_ENVIRONMENT: preserve(),
