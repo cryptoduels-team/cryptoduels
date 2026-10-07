@@ -2,8 +2,8 @@
  * Shared RecoveryDeps factory for bot-recovery tests.
  *
  * Creates mock deps for attemptBotRecovery with scenario-specific options.
- * Provides a minimal mock Redis so the atomic counter path is always exercised
- * (even when the Redis client has no real backend).
+ * Provides a minimal mock Redis that faithfully models the ATOMIC contracts
+ * used by bot-recovery (SET NX/PX, Lua EVAL for failure increment, DEL).
  */
 
 import { DuelStatus } from '@cryptoduels/shared/types/duel';
@@ -16,39 +16,111 @@ import { BOT, CHAIN_ID, RPC_URL } from './constants.js';
 const RECOVERY_VAULT = '0x000000000000000000000000000000000000dead' as `0x${string}`;
 
 /**
- * Create a minimal mock Redis that only implements what bot-recovery needs.
+ * Create a minimal mock Redis that models the atomic contracts used by
+ * bot-recovery: SET NX/PX, Lua EVAL for failure increment, DEL, etc.
+ *
+ * TTL expiry is tracked so NX/PX cooldown works correctly across mocked
+ * `Date.now` boundaries — keys expire when the mocked clock passes their
+ * TTL, matching real Redis behaviour.
+ *
+ * Also exposes `__expireCallCount()` so tests can verify EXPIRE was
+ * triggered (proving Lua was executed rather than the old separate
+ * incr+expire path).
  */
 export function createMockRedis(): NonNullable<RecoveryDeps['redis']> {
   const store = new Map<string, string>();
+  const keyExpiry = new Map<string, number>();
+  let expireCallCount = 0;
 
-  return {
+  const mock: NonNullable<RecoveryDeps['redis']> = {
     incr: vi.fn(async (key: string): Promise<number> => {
       const current = Number(store.get(key) ?? '0');
       const next = current + 1;
       store.set(key, String(next));
       return next;
     }),
-    set: vi.fn(async (key: string, value: string, ...args: unknown[]): Promise<string> => {
+    set: vi.fn(async (key: string, value: string, ...args: unknown[]): Promise<string | null> => {
+      let nx = false;
+      let pxTtl = 0;
+      let i = 0;
+      while (i < args.length) {
+        const opt = String(args[i]).toUpperCase();
+        if (opt === 'NX') {
+          nx = true;
+          i++;
+        } else if (opt === 'PX') {
+          pxTtl = Number(args[i + 1]);
+          i += 2;
+        } else if (opt === 'EX') {
+          i += 2;
+        } else {
+          i++;
+        }
+      }
+      if (nx && store.has(key)) {
+        const expiry = keyExpiry.get(key);
+        if (expiry !== undefined && Date.now() < expiry) return null;
+        store.delete(key);
+        keyExpiry.delete(key);
+      }
       store.set(key, value);
+      if (pxTtl > 0) keyExpiry.set(key, Date.now() + pxTtl);
       return 'OK';
     }),
-    expire: vi.fn(async (_key: string, _seconds: number): Promise<number> => 1),
+    expire: vi.fn(async (key: string, seconds: number): Promise<number> => {
+      store.set(`${key}:ttl`, String(seconds));
+      expireCallCount++;
+      return 1;
+    }),
     del: vi.fn(async (...keys: string[]): Promise<number> => {
-      for (const key of keys) store.delete(key);
-      return keys.length;
+      let count = 0;
+      for (const key of keys) {
+        if (store.delete(key)) count++;
+        keyExpiry.delete(key);
+        store.delete(`${key}:ttl`);
+      }
+      return count;
     }),
     get: vi.fn(async (key: string): Promise<string | null> => store.get(key) ?? null),
     getdel: vi.fn(async (key: string): Promise<string | null> => {
       const val = store.get(key) ?? null;
       if (val !== null) store.delete(key);
+      keyExpiry.delete(key);
       return val;
     }),
+    /**
+     * Minimal Lua evaluator for the ATOMIC_FAILURE_INCR_LUA script.
+     *
+     * Script: INCR key → EXPIRE key ttl → disabled ? 1 : 0
+     * eval args: [key, maxFailures, ttlSeconds]
+     */
+    eval: vi.fn(
+      async (_script: string, _numKeys: number, ...evalArgs: unknown[]): Promise<unknown> => {
+        const key = evalArgs[0] as string;
+        const maxFailures = Number(evalArgs[1]);
+        const ttlSeconds = String(evalArgs[2]);
+        const current = Number(store.get(key) ?? '0');
+        const next = current + 1;
+        store.set(key, String(next));
+        store.set(`${key}:ttl`, ttlSeconds);
+        keyExpiry.set(key, Date.now() + Number(ttlSeconds) * 1000);
+        expireCallCount++;
+        const disabled = next >= maxFailures ? 1 : 0;
+        return [next, disabled];
+      },
+    ),
     ping: vi.fn(async (): Promise<string> => 'PONG'),
     flushall: vi.fn(async (): Promise<string> => {
       store.clear();
+      keyExpiry.clear();
       return 'OK';
     }),
   } as unknown as NonNullable<RecoveryDeps['redis']>;
+
+  // Expose expire call count for FAIL.1 verification.
+  (mock as unknown as Record<string, unknown>).__expireCallCount = () => expireCallCount;
+
+  return mock;
 }
 
 /**

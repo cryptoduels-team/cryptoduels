@@ -27,13 +27,12 @@ import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import { scanForStuckDuel } from './bot-recovery-scan.js';
 import {
-  checkCooldown,
   clearBotRecoveryState,
   incrementFailureAndCheck,
   isLocalBotDisabled,
-  recordAttemptTimestamp,
   resetLocalState,
   setBotDisabled,
+  tryAcquireCooldown,
 } from './bot-recovery-shared-state.js';
 import { isTimeoutError } from './bot-recovery-timeout.js';
 import { getBotWalletClient, resetBotWalletClient } from './bot-recovery-wallet.js';
@@ -95,18 +94,15 @@ export async function attemptBotRecovery(botAddress: string, deps: RecoveryDeps)
     return false;
   }
 
-  // Check rate limit — atomic GETDEL read.
-  const rateLimited = await checkCooldown(addr, redis, RECOVERY_COOLDOWN_MS);
-  if (rateLimited) {
+  // F1 fix — single atomic SET NX PX. Returns true if acquired (proceed), false if blocked.
+  const canProceed = await tryAcquireCooldown(addr, redis, RECOVERY_COOLDOWN_MS);
+  if (!canProceed) {
     logger.debug('bot:recovery:rate_limited', {
       botAddress: addr,
       note: 'within cooldown window',
     });
     return false;
   }
-
-  // Record attempt timestamp atomically.
-  await recordAttemptTimestamp(addr, redis);
 
   logger.info('bot:recovery:start', { botAddress: addr });
 
@@ -278,19 +274,10 @@ async function handleCancelError(
     logger.warn('bot:recovery:already_resolved', {
       botAddress,
       duelId: duelId.toString(),
-      note: 'Duel already resolved/cancelled — clearing local state',
+      note: 'Duel already resolved/cancelled — clearing all recovery state',
     });
     await clearBotLocalState(botAddress, deps);
-    if (redis) {
-      const { FAILURE_KEY } = await import('./bot-recovery-redis-keys.js');
-      await redis.del(FAILURE_KEY(addr));
-    }
-    // Reset failure counter and disabled flag
-    // Reset the SHARED state.  The counters moved to
-    // bot-recovery-shared-state, so writing to a module-local variable here
-    // would forgive nothing: the failure count and the disabled flag would
-    // survive a clean outcome and the bot could stay disabled forever.
-    resetLocalState();
+    await clearBotRecoveryState(addr, redis);
     return;
   }
 
@@ -304,7 +291,7 @@ async function handleCancelError(
   }
 
   if (matches('NotDuelParticipant')) {
-    setBotDisabled(addr, redis);
+    await setBotDisabled(addr, redis);
     logger.error('bot:recovery:not_participant_disabled', {
       botAddress,
       duelId: duelId.toString(),
