@@ -66,6 +66,16 @@ const mockConfig: Config = {
   vrfEstimatorBufferBps: 15000,
   vrfCallbackGasLimit: 500_000,
   wsRequestIdReplayWindowMs: 300_000,
+  stockfishPath: '',
+  engineDetectionEnabled: false,
+  engineAnalysisConcurrency: 1,
+  engineNodesPerMove: 500,
+  engineMaxAnalysisMs: 30_000,
+  engineQueueMaxPending: 100,
+  engineSamplePercent: 2,
+  engineStdCplThreshold: 80,
+  engineCvThreshold: 60,
+  engineMinMoves: 8,
 } as Config;
 
 describe('EventListener — dry-run', () => {

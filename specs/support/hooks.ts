@@ -257,9 +257,14 @@ Before(
 Before({ tags: '@chess', timeout: 30_000 }, async function (this: BDDWorld) {
   const { ChessGameManager } = await import('../../apps/worker/src/chess/game-manager.js');
   const onGameEnd = async (
-    result: import('../../apps/worker/src/chess/types.js').ChessGameResult,
+    result: import('../../apps/worker/src/chess/types.js').ChessGameEndPayload,
   ) => {
-    this.state.chessGameResult = result;
+    this.state.chessGameResult = {
+      duelId: result.duelId,
+      winner: result.winner,
+      reason: result.reason,
+      replayLog: result.replayLog,
+    } as import('../../apps/worker/src/chess/types.js').ChessGameResult;
   };
   this.state.chessManager = new ChessGameManager(
     { chessTimeLimitMs: 60_000, chessMaxConcurrentGames: 1 },

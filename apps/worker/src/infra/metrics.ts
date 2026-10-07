@@ -17,6 +17,9 @@
  *   cryptoduels_ws_messages_total           — counter by type
  *   cryptoduels_delivery_pending            — gauge
  *   cryptoduels_redis_commands_total        — counter by command + status
+ *   cryptoduels_engine_analysis_pending     — gauge (jobs waiting in queue)
+ *   cryptoduels_engine_analysis_duration_ms — histogram (analysis wall-clock)
+ *   cryptoduels_engine_analysis_jobs_total  — counter (completed / failed / dropped / skipped)
  */
 
 /** Global metric-name namespace. Changing it is a breaking dashboard change. */
@@ -220,6 +223,18 @@ export const metrics = {
   // Redis
   redisCommands: new Counter(`${METRIC_PREFIX}redis_commands_total`),
 
+  // Engine analysis
+  engineAnalysisPending: new Gauge(`${METRIC_PREFIX}engine_analysis_pending`),
+  engineAnalysisDuration: new Histogram(
+    `${METRIC_PREFIX}engine_analysis_duration_ms`,
+    [500, 1000, 2500, 5000, 10000, 20000, 30000, 60000],
+  ),
+  engineAnalysisJobsEnqueued: new Counter(`${METRIC_PREFIX}engine_analysis_jobs_enqueued_total`),
+  engineAnalysisJobsCompleted: new Counter(`${METRIC_PREFIX}engine_analysis_jobs_completed_total`),
+  engineAnalysisJobsFailed: new Counter(`${METRIC_PREFIX}engine_analysis_jobs_failed_total`),
+  engineAnalysisJobsDropped: new Counter(`${METRIC_PREFIX}engine_analysis_jobs_dropped_total`),
+  engineAnalysisJobsSkipped: new Counter(`${METRIC_PREFIX}engine_analysis_jobs_skipped_total`),
+
   /** Snapshot all metrics as JSON — served at /metricsz */
   snapshot(): object {
     return {
@@ -243,6 +258,15 @@ export const metrics = {
       },
       redis: {
         commands: metrics.redisCommands.toJSON(),
+      },
+      engineAnalysis: {
+        pending: metrics.engineAnalysisPending.toJSON(),
+        duration: metrics.engineAnalysisDuration.toJSON(),
+        enqueued: metrics.engineAnalysisJobsEnqueued.toJSON(),
+        completed: metrics.engineAnalysisJobsCompleted.toJSON(),
+        failed: metrics.engineAnalysisJobsFailed.toJSON(),
+        dropped: metrics.engineAnalysisJobsDropped.toJSON(),
+        skipped: metrics.engineAnalysisJobsSkipped.toJSON(),
       },
     };
   },

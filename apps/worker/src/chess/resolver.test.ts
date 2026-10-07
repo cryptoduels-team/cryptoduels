@@ -263,6 +263,9 @@ describe('ChessResolver', () => {
       winner: PLAYER_A,
       reason: 'checkmate',
       replayLog: [],
+      whiteAddress: PLAYER_A,
+      blackAddress: PLAYER_B,
+      isBot: false,
     });
 
     // Flush the void this.resolve(...) microtask
@@ -284,6 +287,9 @@ describe('ChessResolver', () => {
       winner: null,
       reason: 'stalemate',
       replayLog: [],
+      whiteAddress: PLAYER_A,
+      blackAddress: PLAYER_B,
+      isBot: false,
     });
 
     await vi.advanceTimersByTimeAsync(0);
