@@ -282,13 +282,18 @@ describe('Bot Matchmaking — edge cases', () => {
 
   describe('GAP-18: onCompensationRequeue with bot disabled by recovery', () => {
     it('BOT.L1: Bot disabled by recovery → compensation re-queues human → onCompensationRequeue fires → scheduleBotMatch is a no-op (no new timer)', async () => {
-      // Setup: disable bot via 3 recovery failures
+      // Setup: disable bot via 3 recovery failures using a shared mock Redis.
       const { attemptBotRecovery } = await import('./bot-recovery.js');
-      const { makeRecoveryDeps } = await import('../__tests__/factories/recovery-deps.js');
+      const { makeRecoveryDeps, createMockRedis } = await import(
+        '../__tests__/factories/recovery-deps.js'
+      );
+
+      const sharedRedis = createMockRedis();
 
       for (let i = 0; i < 3; i++) {
         await vi.advanceTimersByTimeAsync(61_000);
         const rDeps = makeRecoveryDeps({
+          redis: sharedRedis,
           cancelSimulateError: new Error('permanent error'),
         });
         await attemptBotRecovery(BOT_ADDRESS, rDeps);
@@ -320,13 +325,18 @@ describe('Bot Matchmaking — edge cases', () => {
     });
 
     it('BOT.L2: Bot disabled → onCompensationRequeue → verify no pendingTimer created for the key', async () => {
-      // Setup: disable bot via 3 recovery failures
+      // Setup: disable bot via 3 recovery failures using a shared mock Redis.
       const { attemptBotRecovery } = await import('./bot-recovery.js');
-      const { makeRecoveryDeps } = await import('../__tests__/factories/recovery-deps.js');
+      const { makeRecoveryDeps, createMockRedis } = await import(
+        '../__tests__/factories/recovery-deps.js'
+      );
+
+      const sharedRedis = createMockRedis();
 
       for (let i = 0; i < 3; i++) {
         await vi.advanceTimersByTimeAsync(61_000);
         const rDeps = makeRecoveryDeps({
+          redis: sharedRedis,
           cancelSimulateError: new Error('permanent error'),
         });
         await attemptBotRecovery(BOT_ADDRESS, rDeps);

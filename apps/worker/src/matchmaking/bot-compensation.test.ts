@@ -225,11 +225,16 @@ describe('Bot Matchmaking — compensation', () => {
 
       // Force bot disabled via the recovery module (3 failures)
       const { attemptBotRecovery } = await import('./bot-recovery.js');
-      const { makeRecoveryDeps } = await import('../__tests__/factories/recovery-deps.js');
+      const { makeRecoveryDeps, createMockRedis } = await import(
+        '../__tests__/factories/recovery-deps.js'
+      );
+
+      const sharedRedis = createMockRedis();
 
       for (let i = 0; i < 3; i++) {
         await vi.advanceTimersByTimeAsync(61_000);
         const rDeps = makeRecoveryDeps({
+          redis: sharedRedis,
           cancelSimulateError: new Error('permanent error'),
         });
         await attemptBotRecovery(BOT_ADDRESS, rDeps);
