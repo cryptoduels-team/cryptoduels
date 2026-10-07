@@ -66,7 +66,9 @@ echo ""
 # missing or broken python3 makes the block fail, and the captured status is
 # non-zero, so the gate still fails closed.
 verdict=0
-python3 - "$report" "$summary_path" << 'PYEOF' || verdict=$?
+# Use uv rather than a bare python3: on Windows the Store alias hijacks
+# python/python3 and opens the Microsoft Store instead of running the script.
+uv run python - "$report" "$summary_path" << 'PYEOF' || verdict=$?
 import json
 import sys
 
