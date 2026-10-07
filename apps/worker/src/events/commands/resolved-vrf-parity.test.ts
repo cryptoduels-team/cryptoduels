@@ -147,24 +147,23 @@ describe('parity: XState machine vs legacy code path', () => {
     expect(captureOutcome(ls, '1')).toEqual(captureOutcome(ms, '1'));
   });
 
-  // ── SC.2 — Unknown requestId: machine skips, legacy proceeds ──────
-  // Note: legacy does NOT check VRF tracking — it only checks RESOLVED.
-  // Machine explicitly requires a tracked requestId.
-  // Parity requirement: the machine adds a safety gate that legacy lacks.
+  // ── SC.2 — Unknown requestId: both paths resolve (on-chain authoritative) ──
+  // Legacy does NOT check VRF tracking — it only checks RESOLVED.
+  // Machine is aligned: no tracked requestId → resolve anyway (on-chain is authoritative).
 
-  it('SC.2 — unknown requestId: machine skips, legacy proceeds', async () => {
+  it('SC.2 — unknown requestId: both paths resolve identically', async () => {
     // Legacy: no VRF check, not RESOLVED → resolves
     const ls = new DuelStateManager();
     ls.addDuel(makeDuel('2', PLAYER_A, PLAYER_B, 'ACTIVE'));
     await handleDuelResolved(makeResolvedArgs(2n, PLAYER_A), ctx, makeDeps(ls, false));
 
-    // Machine: no requestId in pendingVrf → skip
+    // Machine: no requestId in pendingVrf → resolve (aligned with legacy)
     const ms = new DuelStateManager();
     ms.addDuel(makeDuel('2', PLAYER_A, PLAYER_B, 'ACTIVE'));
     await handleDuelResolved(makeResolvedArgs(2n, PLAYER_A), ctx, makeDeps(ms, true));
 
-    expect(captureOutcome(ls, '2').status).toBe('RESOLVED');
-    expect(captureOutcome(ms, '2').status).toBe('ACTIVE');
+    // Parity: identical outcomes
+    expect(captureOutcome(ls, '2')).toEqual(captureOutcome(ms, '2'));
   });
 
   // ── SC.3 — Already RESOLVED: both paths skip ─────────────────────
@@ -280,13 +279,13 @@ describe('parity: XState machine vs legacy code path', () => {
 
   // ── SC.8 — Unknown requestId (no VRF tracking) ──────────────────
 
-  it('SC.8 — no VRF tracking: machine skips (extra safety vs legacy)', async () => {
+  it('SC.8 — no VRF tracking: machine resolves (aligned with legacy)', async () => {
     const ms = new DuelStateManager();
     ms.addDuel(makeDuel('8', PLAYER_A, PLAYER_B, 'ACTIVE'));
     // No trackVrfRequest → requestId not found
     await handleDuelResolved(makeResolvedArgs(8n, PLAYER_A), ctx, makeDeps(ms, true));
-    // Machine skips: no pending VRF request
-    expect(captureOutcome(ms, '8').status).toBe('ACTIVE');
+    // Machine resolves: aligned with legacy (on-chain authoritative)
+    expect(captureOutcome(ms, '8').status).toBe('RESOLVED');
   });
 });
 

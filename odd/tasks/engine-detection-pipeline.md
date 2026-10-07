@@ -197,3 +197,23 @@ parity row that fails while they differ.
 Exit criteria for 6b.2: flag plumbed through the processor, SC.8 divergence
 gone with a test that proves it, parity table green for every row, and the ADR
 written only then.
+
+## 6b.2a blockers — CLOSED
+
+**Blocker 1 closed**: the flag now travels
+`config.vrfUseXstate` -> bootstrap -> `EventProcessor` constructor (default
+false) -> `DuelResolvedDeps.useXstate` -> the guard in `resolved.ts`. A test
+spies on the actor factory and proves the machine is never constructed when
+the flag is off. The processor stays at 397 lines, under the 400 cap.
+
+**Blocker 2 closed**: the legacy path for an untracked request id resolves the
+duel (it checks only that the duel exists and is not RESOLVED, because the
+on-chain callback is authoritative). The machine path now does the same under
+the same guard, so both paths agree. The parity rows SC.2 and SC.8 were
+observed FAILING before the alignment (`expected { status: 'ACTIVE' } to equal
+{ status: 'RESOLVED' }`) and pass after it.
+
+The flag still defaults to false, so production behaviour is unchanged. What
+remains for the full cutover is the other three call sites (request tracking,
+the reaper timeout, status propagation) and the ADR, which is written only
+once the cutover is real.

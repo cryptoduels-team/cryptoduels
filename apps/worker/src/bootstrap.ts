@@ -221,6 +221,7 @@ export async function main(): Promise<void> {
     pong.manager,
     pong.endedGames,
     redis ?? undefined,
+    config.vrfUseXstate,
   );
   const eventListener = new EventListener(
     clients.publicClient,
