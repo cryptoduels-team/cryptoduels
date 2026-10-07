@@ -79,6 +79,35 @@ fake that hides the difference.
 - Before/after proof that `FAIL.1`, `FAIL.2`, `COOLDOWN.2` fail on the
   pre-change code.
 
+## Result — COMPLETED (commit `e5cb388b`)
+
+- F1–F5 fixed; tests OWED.1, OWED.2 (real `DuelNotActive` path), COOLDOWN.1/2,
+  FAIL.1/2, DISABLE.1 added; the Redis double models `SET NX/PX` + the Lua
+  increment instead of a fake.
+- Genuine RED for F4: with the pre-fix branch restored, OWED.2 fails with
+  `expected '1' to be null` (the Redis `DISABLED_KEY` survived the clean outcome).
+- Verification: `vitest run src/matchmaking` 40 files / 390 tests pass;
+  `tsc --noEmit` clean; `biome check` clean.
+- Native review (RDD): lineage `review-72288e9bd9a5bc35`, tier medium,
+  1 lens (reliability), 7 files / 593 lines → **approved**, authority burned
+  (`gentle-ai.review-acknowledged/v1`). Delivery under ordinary repository
+  policy (not pushed, no PR).
+
+### Informational advisories from the review (non-blocking, separate later work)
+
+- `R3-eval-reply-type` (WARNING) — `bot-recovery-shared-state.ts:133-140`:
+  the `eval` reply shape handling; the run-time guard is defensive but the
+  cast path could be typed more strictly.
+- `R3-lua-asset-load` (WARNING) — `bot-recovery-shared-state.ts:20-31`:
+  `readFileSync` at module load; consistent with `redis-queue-lua.ts` and the
+  existing `atomic-*.lua` assets, so the build already ships `.lua` files —
+  worth a build-output assertion.
+- `R3-lua-eof` (SUGGESTION) — `lua/atomic-failure-incr.lua:17`: trailing newline.
+- `R3-mock-expire-proxy` (SUGGESTION) — `recovery-deps.ts:113-126`: the mock
+  proxies TTL via a `${key}:ttl` store entry.
+- `R3-removed-exports` (SUGGESTION) — `bot-recovery-redis-keys.ts:8-19`:
+  `LAST_ATTEMPT_TTL_SECONDS` removed.
+
 ## Out of scope (tracked separately)
 
 - XState matchmaking saga (director's 6c scope, not started).
