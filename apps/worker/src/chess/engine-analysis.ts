@@ -159,6 +159,13 @@ export function analyzeGameWithEngine(
 
   return (async () => {
     try {
+      // ── Start the engine process ─────────────────────────────────
+      // `start()` is what spawns the binary; sending a command before it
+      // would either throw or rely on undocumented lazy spawning.  Tests
+      // use fakes that enforce this ordering, so a missing start fails
+      // loudly here instead of hanging a production analysis.
+      await process.start();
+
       // ── UCI handshake ────────────────────────────────────────────
       await process.send('uci');
       const uciokLines = await process.readUntil((line) => line.includes('uciok'));

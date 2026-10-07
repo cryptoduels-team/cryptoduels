@@ -40,20 +40,30 @@ function createFakeProcessFactory(responses: string[][]): {
 } {
   let index = 0;
   let disposeCalled = false;
+  let startCalled = false;
+  // Mirrors the real driver: a command before start() must never be silently
+  // accepted.  This is the regression guard for the missing `process.start()`
+  // finding (R3-001) — every test below fails loudly if the orchestrator ever
+  // forgets to start the engine.
+  const assertStarted = (what: string): void => {
+    if (!startCalled) throw new Error(`Fake engine: ${what} before start()`);
+  };
 
   return {
     factory: () => {
       index = 0; // Reset for each new process instance.
       disposeCalled = false;
+      startCalled = false;
 
       return {
         async start() {
-          /* no-op */
+          startCalled = true;
         },
         async send(_command: string) {
-          /* no-op */
+          assertStarted('command sent');
         },
         async readUntil(predicate: (line: string) => boolean) {
+          assertStarted('readUntil');
           if (index >= responses.length) {
             throw new Error(
               `Fake engine ran out of responses at index ${index} — predicate: ${predicate.name || predicate.toString().slice(0, 40)}`,
