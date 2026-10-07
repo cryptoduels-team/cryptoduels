@@ -78,17 +78,6 @@ export class EngineTimeout extends Error {
     this.timeoutMs = timeoutMs;
   }
 }
-/**
- * Thrown when a caller starts a second `readUntil` while one is still
- * waiting.  This is a caller bug — two concurrent readers would silently
- * interleave responses from the engine.
- */
-export class ConcurrentReadError extends Error {
-  override name = 'ConcurrentReadError';
-  constructor() {
-    super('Concurrent read: one readUntil call must complete before the next');
-  }
-}
 /** Thrown when operations are attempted after the process died or was killed. */
 export class EngineDeadError extends Error {
   override name = 'EngineDeadError';
@@ -96,28 +85,37 @@ export class EngineDeadError extends Error {
     super(`Engine is dead — ${action} rejected`);
   }
 }
+
 // ── Internal state shape ──────────────────────────────────────────────
+import {
+  ConcurrentReadError as CRE,
+  type CursorLineReader,
+  createCursorLineReader,
+} from './stockfish-line-reader.js';
+
+// Re-export so callers don't need to import from the reader module.
+export { ConcurrentReadError } from './stockfish-line-reader.js';
+
 interface EngineState {
   proc: ChildProcess | null;
   stdin: Writable | null;
   stdout: Readable | null;
   started: boolean;
   dead: boolean;
-  lines: string[];
-  cursor: number;
-  pending: ReadWaiter | null;
-  cmdAbort: AbortController | null;
+  reader: CursorLineReader;
+  cmdTimeoutCtrl: AbortController | null;
   // Lifecycle bookkeeping (internal).
   _disposed: boolean;
   _dataHandler: ((chunk: Buffer) => void) | null;
   _closeHandler: ((code: number | null, signal: string | null) => void) | null;
 }
-interface ReadWaiter {
-  predicate: (line: string) => boolean;
-  resolve: (lines: string[]) => void;
-  reject: (err: Error) => void;
-}
 // ── Factory ───────────────────────────────────────────────────────────
+
+/**
+ * Grace period granted to a graceful `quit` before the engine is force-killed.
+ * Bounded so a stuck engine cannot stall the analysis queue behind it.
+ */
+const QUIT_GRACE_MS = 2_000;
 
 export function createStockfishProcess({
   spawn,
@@ -130,10 +128,8 @@ export function createStockfishProcess({
     stdout: null,
     started: false,
     dead: false,
-    lines: [],
-    cursor: 0,
-    pending: null,
-    cmdAbort: null,
+    reader: createCursorLineReader(),
+    cmdTimeoutCtrl: null,
     _disposed: false,
     _dataHandler: null,
     _closeHandler: null,
@@ -147,32 +143,6 @@ export function createStockfishProcess({
     if (proc.stdin) proc.stdin.removeAllListeners('error');
     if (proc.stdout && st._dataHandler) {
       proc.stdout.off('data', st._dataHandler);
-    }
-  }
-  /**
-   * Try to resolve a pending read waiter using lines already buffered.
-   */
-  function drainWaiters() {
-    if (!st.pending) return;
-    const { predicate, resolve } = st.pending;
-    const startCursor = st.cursor;
-    while (st.cursor < st.lines.length) {
-      const line = st.lines[st.cursor];
-      if (predicate(line)) {
-        const result = st.lines.slice(startCursor, st.cursor + 1);
-        st.cursor++;
-        resolve(result);
-        st.pending = null;
-        finishCommand();
-        return;
-      }
-      st.cursor++;
-    }
-  }
-  function finishCommand() {
-    if (st.cmdAbort) {
-      st.cmdAbort.abort();
-      st.cmdAbort = null;
     }
   }
   /**
@@ -222,31 +192,16 @@ export function createStockfishProcess({
         st.dead = true;
         st.stdin = null;
         st.stdout = null;
-        if (st.pending) {
-          // Advance cursor past all buffered lines so linesRead is empty
-          // (all lines were "read" even if predicate didn't match).
-          st.cursor = st.lines.length;
-          const err = new EngineExited(code, signal, st.lines.slice(st.cursor));
-          st.pending.reject(err);
-          st.pending = null;
+        if (st.reader.hasPending()) {
+          st.reader.advanceCursorToEnd();
+          st.reader.abortPending(new EngineExited(code, signal, st.reader.linesRead()));
         }
-        st.cursor = st.lines.length;
       };
       st._closeHandler = onClose;
       proc.on('close', onClose);
-      let pendingPartial = ''; // buffer for lines split across chunks
       const onData = (chunk: Buffer) => {
         if (st.dead) return;
-        const text = chunk.toString('utf8');
-        const combined = pendingPartial + text;
-        const parts = combined.split('\n');
-        // Last element is the pending partial line (empty string if chunk
-        // ended on a newline boundary).
-        pendingPartial = parts.pop() ?? '';
-        for (let i = 0; i < parts.length; i++) {
-          st.lines.push(parts[i]);
-        }
-        drainWaiters();
+        st.reader.pushLines(chunk.toString('utf8'));
       };
       st._dataHandler = onData;
       if (proc.stdout) proc.stdout.on('data', onData);
@@ -302,54 +257,22 @@ export function createStockfishProcess({
       if (st.dead) throw new EngineDeadError('readUntil');
 
       // 3. Check concurrent-read invariant before creating the waiter.
-      if (st.pending !== null) throw new ConcurrentReadError();
+      if (st.reader.hasPending()) throw new CRE();
 
-      // 4. Create the waiter promise, register it, flush buffered lines, then
-      // start the timeout timer.  Exactly ONE channel through which the
-      // returned promise can reject.
-      let waiterResolved = false;
-      const waiter = new Promise<string[]>((resolve, reject) => {
-        const myPending: ReadWaiter = {
-          predicate,
-          resolve: (lines: string[]) => {
-            if (waiterResolved) return;
-            waiterResolved = true;
-            resolve(lines);
-          },
-          reject: (err: Error) => {
-            if (waiterResolved) return;
-            waiterResolved = true;
-            reject(err);
-          },
-        };
-        st.pending = myPending;
-      });
-
-      // Check already-buffered lines (no dedup — every line is real data).
-      const startCursor = st.cursor;
-      while (st.cursor < st.lines.length) {
-        if (predicate(st.lines[st.cursor])) {
-          const result = st.lines.slice(startCursor, st.cursor + 1);
-          st.cursor++;
-          st.pending = null; // waiter consumed synchronously.
-          finishCommand();
-          return result;
-        }
-        st.cursor++;
-      }
-
-      // Per-command timeout via AbortController + setTimeout.
+      // 4. Create the timeout and read promise in one shot.
+      // drainWaiters (now the reader's internal drain) checks all buffered
+      // lines (already present or arriving) and advances the cursor.
+      // Exactly ONE channel through which the returned promise can reject.
       const abort = new AbortController();
-      st.cmdAbort = abort;
+      st.cmdTimeoutCtrl = abort;
       const timer = setTimeout(() => {
-        // One-shot: mark dead, kill, cleanup, finishCommand, reject once.
+        // One-shot: mark dead, kill, cleanup, reject once.
         st.dead = true;
         st.proc?.kill('SIGKILL');
         cleanupListeners(st.proc);
-        finishCommand(); // clears cmdAbort so dispose won't abort again.
-        if (st.pending) {
-          st.pending.reject(new EngineTimeout(commandTimeoutMs));
-          st.pending = null;
+        st.cmdTimeoutCtrl = null; // timeout claimed it — dispose won't abort.
+        if (st.reader.hasPending()) {
+          st.reader.abortPending(new EngineTimeout(commandTimeoutMs));
         }
       }, commandTimeoutMs);
       abort.signal.addEventListener(
@@ -359,29 +282,83 @@ export function createStockfishProcess({
         },
         { once: true },
       );
-      drainWaiters();
-      return waiter;
+      // The read may resolve immediately (drain finds a match) or later.
+      // Wrap the promise so abort fires on completion — clears the timer.
+      const readerPromise = st.reader.readUntil(predicate);
+      return readerPromise.finally(() => {
+        if (st.cmdTimeoutCtrl) {
+          st.cmdTimeoutCtrl.abort();
+          st.cmdTimeoutCtrl = null;
+        }
+      });
     },
     async dispose() {
       if (st._disposed) return;
       st._disposed = true;
-      // Best-effort quit.
-      if (st.stdin && !st.stdin.destroyed) {
+
+      const proc = st.proc;
+      // `close` will never arrive for a process that is already gone, so
+      // waiting out the grace period would add its full cost to every
+      // analysis that runs after a crash or an earlier timeout kill.
+      // A live child reports `exitCode`/`signalCode` as null, so only an
+      // actual number or signal string counts as "already gone".
+      const alreadyGone =
+        !proc ||
+        st.dead ||
+        typeof proc.exitCode === 'number' ||
+        typeof proc.signalCode === 'string';
+
+      // Graceful quit first: a healthy engine exits on its own.
+      if (!alreadyGone && st.stdin && !st.stdin.destroyed) {
         try {
           st.stdin.write('quit\n');
         } catch {
-          // Engine already dead — ignore.
+          /* dead — ignore */
         }
       }
-      // Kill if still alive.
-      if (st.proc) {
+
+      if (!alreadyGone) {
+        // Bounded grace period, then force-kill.  The timer is always cleared
+        // and the close listener always removed, whichever wins the race.
+        let killTimer: ReturnType<typeof setTimeout> | null = null;
+        await new Promise<void>((resolve) => {
+          const done = (): void => {
+            if (killTimer !== null) {
+              clearTimeout(killTimer);
+              killTimer = null;
+            }
+            proc.removeListener?.('close', done);
+            resolve();
+          };
+          proc.once('close', done);
+          killTimer = setTimeout(() => {
+            st.dead = true;
+            try {
+              proc.kill('SIGKILL');
+            } catch {
+              /* dead */
+            }
+            done();
+          }, QUIT_GRACE_MS);
+        });
+      }
+
+      // Fallback: still alive after the grace period, or a death nobody saw.
+      if (
+        !st.dead &&
+        proc &&
+        !proc.killed &&
+        typeof proc.exitCode !== 'number' &&
+        typeof proc.signalCode !== 'string'
+      ) {
         try {
-          st.proc.kill('SIGKILL');
+          proc.kill('SIGKILL');
         } catch {
-          // Already dead or no such process.
+          /* dead */
         }
       }
-      cleanupListeners(st.proc);
+
+      cleanupListeners(proc);
       st.proc = null;
       st.stdin = null;
       st.stdout = null;
