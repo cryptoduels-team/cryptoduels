@@ -102,10 +102,14 @@ export async function handleDuelResolved(
   const requestId = deps.duelState.getVrfRequestsForDuel(duelId).at(0);
   if (!requestId) {
     // Unknown or foreign requestId — this duel has no pending VRF.
+    // Match legacy behaviour: resolve anyway (on-chain is authoritative).
     logger.info('vrf:xstate_unknown_request_id', {
       action: 'vrf_callback_unknown_request_id',
       duelId,
     });
+    if (duel && duel.status !== 'RESOLVED') {
+      await executeResolution(duelId, winner, gameType, duel, args, ctx, deps);
+    }
     return;
   }
 

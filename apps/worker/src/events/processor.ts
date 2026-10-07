@@ -80,6 +80,7 @@ export class EventProcessor {
     private readonly pongGameManager?: PongGameManager,
     private readonly pongEndedGames?: Map<bigint, { reason: GameEndContext['reason'] }>,
     private readonly redis?: Redis,
+    private readonly useXstate: boolean = false,
   ) {}
 
   /**
@@ -315,6 +316,7 @@ export class EventProcessor {
         matchmaking: this.matchmaking,
         bus: this.bus,
         deliveryManager: this.deliveryManager,
+        useXstate: this.useXstate,
       },
     );
 
