@@ -388,7 +388,7 @@ describe('createStockfishProcess', () => {
   });
 
   describe('dispose idempotency', () => {
-    it('twice — no throw, kill at most once, listener count restored', async () => {
+    it('twice — no throw, listener count restored (graceful close)', async () => {
       const fake = createFakeProcess();
       const sf = createStockfishProcess({
         spawn: makeSpawn(fake),
@@ -398,18 +398,19 @@ describe('createStockfishProcess', () => {
 
       await sf.start();
 
-      // After spawning, count listeners on the fake process stdout.
       const stdoutListenersBefore = fake.stdout.listenerCount('data');
-      // The onData handler is attached to stdout.
       expect(stdoutListenersBefore).toBe(1);
 
-      await sf.dispose();
+      // Close during the grace period so dispose resolves without kill.
+      const disposePromise = sf.dispose();
+      fake.proc.emit('close', 0, null);
+      await disposePromise;
 
       // Second dispose must not throw.
       await expect(sf.dispose()).resolves.not.toThrow();
 
-      // killSpy should have been called at most once.
-      expect(fake.killSpy.mock.calls.length).toBeLessThanOrEqual(1);
+      // No kill — engine exited gracefully.
+      expect(fake.killSpy).not.toHaveBeenCalled();
 
       // Listeners should be zero after dispose.
       expect(fake.stdout.listenerCount('data')).toBe(0);
@@ -436,7 +437,6 @@ describe('createStockfishProcess', () => {
         commandTimeoutMs: 5000,
       });
 
-      // Pre-start listener counts.
       const procEeBefore = fake.proc.listenerCount('error');
       const stdoutEeBefore = fake.stdout.listenerCount('data');
 
@@ -445,15 +445,128 @@ describe('createStockfishProcess', () => {
       const procEeAfter = fake.proc.listenerCount('error');
       const stdoutEeAfter = fake.stdout.listenerCount('data');
 
-      // After start, we expect one "error" listener on proc and one "data" on stdout.
       expect(procEeAfter).toBe(procEeBefore + 1);
       expect(stdoutEeAfter).toBe(stdoutEeBefore + 1);
 
-      await sf.dispose();
+      // Close during the grace period so dispose resolves without kill.
+      const disposePromise = sf.dispose();
+      fake.proc.emit('close', 0, null);
+      await disposePromise;
 
-      // After dispose, counts should be back to pre-start.
       expect(fake.proc.listenerCount('error')).toBe(procEeBefore);
       expect(fake.stdout.listenerCount('data')).toBe(stdoutEeBefore);
+    });
+  });
+
+  describe('dispose graceful shutdown', () => {
+    it('responsive engine is NOT killed — exits on its own', async () => {
+      const fake = createFakeProcess();
+      const sf = createStockfishProcess({
+        spawn: makeSpawn(fake),
+        binaryPath: '/usr/local/bin/stockfish',
+        commandTimeoutMs: 5000,
+      });
+
+      await sf.start();
+
+      // Fire close during the 2 s grace period — engine exits before SIGKILL.
+      const disposePromise = sf.dispose();
+      fake.proc.emit('close', 0, null);
+      await disposePromise;
+
+      // No SIGKILL should have been called.
+      expect(fake.killSpy).not.toHaveBeenCalled();
+    });
+
+    it('stuck engine IS killed after 2 s bound', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      const fake = createFakeProcess();
+      const sf = createStockfishProcess({
+        spawn: makeSpawn(fake),
+        binaryPath: '/usr/local/bin/stockfish',
+        commandTimeoutMs: 5000,
+      });
+
+      await sf.start();
+
+      const disposePromise = sf.dispose();
+      // Advance past the 2-second grace period (engine never emits close).
+      await vi.advanceTimersByTimeAsync(2_001);
+
+      // SIGKILL should have been called.
+      expect(fake.killSpy).toHaveBeenCalledWith('SIGKILL');
+
+      // Dispose completes.
+      await disposePromise;
+      vi.useRealTimers();
+    });
+
+    it('second dispose is a no-op (graceful close)', async () => {
+      const fake = createFakeProcess();
+      const sf = createStockfishProcess({
+        spawn: makeSpawn(fake),
+        binaryPath: '/usr/local/bin/stockfish',
+        commandTimeoutMs: 5000,
+      });
+
+      await sf.start();
+
+      const disposePromise = sf.dispose();
+      fake.proc.emit('close', 0, null);
+      await disposePromise;
+
+      // Second dispose returns immediately — no extra work.
+      await expect(sf.dispose()).resolves.not.toThrow();
+      // No kill — engine exited gracefully on first dispose.
+      expect(fake.killSpy).not.toHaveBeenCalled();
+    });
+
+    it('second dispose is a no-op (stuck engine killed)', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      const fake = createFakeProcess();
+      const sf = createStockfishProcess({
+        spawn: makeSpawn(fake),
+        binaryPath: '/usr/local/bin/stockfish',
+        commandTimeoutMs: 5000,
+      });
+
+      await sf.start();
+
+      const disposePromise = sf.dispose();
+      // Advance past 2 s — first dispose kills.
+      await vi.advanceTimersByTimeAsync(2_001);
+
+      // First dispose completed (kill happened in the timer callback).
+      await disposePromise;
+
+      // Second dispose is a no-op — returns immediately without killing again.
+      await expect(sf.dispose()).resolves.not.toThrow();
+      // Kill was called exactly once (by the first dispose).
+      expect(fake.killSpy).toHaveBeenCalledTimes(1);
+      vi.useRealTimers();
+    });
+
+    it('an already-exited engine is not waited for', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      const fake = createFakeProcess();
+      const sf = createStockfishProcess({
+        spawn: makeSpawn(fake),
+        binaryPath: '/usr/local/bin/stockfish',
+        commandTimeoutMs: 5000,
+      });
+
+      await sf.start();
+
+      // The engine dies on its own: crash, or a kill from an earlier timeout.
+      fake.proc.emit('close', 1, null);
+
+      // With fake timers, a dispose that awaited the grace period would never
+      // settle here.  It must return immediately instead.
+      await sf.dispose();
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(fake.killSpy).not.toHaveBeenCalled();
+      vi.useRealTimers();
     });
   });
 
