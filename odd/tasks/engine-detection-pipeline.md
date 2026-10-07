@@ -167,3 +167,33 @@ Consequence for the queue of work: **6b.2 (wiring the VRF machine into the
 four real call sites) is now in scope and is the next unit**, followed by the
 matchmaking saga in XState, followed by the shadow-mode implementation already
 recorded above.
+
+## 6b.2a — callback-path cutover: DELIVERED BUT NOT ARMED (two hard blockers)
+
+Committed work (flag-gated, and the flag defaults to false, so production is
+untouched today): a real adapter drives the machine for the callback decision
+and hands the outcome to the SAME `executeResolution()` the legacy path uses.
+Parity tests import and drive the real `handleDuelResolved` and
+`DuelStateManager` with fake transports — no reimplementation anywhere, which
+is what the rejected attempt got wrong.
+
+**Blocker 1 — the cutover is not wired.** `VRF_USE_XSTATE=true` changes
+nothing in production: `apps/worker/src/events/processor.ts:264` calls
+`handleDuelResolved` without passing `useXstate`, so the deps default to
+false and the legacy branch always runs. Finishing it needs the flag in the
+processor (constructor) and in its bootstrap call site. Until then the flag is
+decoration, not a cutover.
+
+**Blocker 2 — one parity divergence, and it can strand money.** For a
+callback whose request id is NOT tracked (restart, lost state), the legacy
+path proceeds and resolves the duel, while the machine SKIPS the resolution.
+The parity table recorded this as "extra safety"; it is not. On the fund path
+an unresolved duel means the money stays where it is. The machine must be
+aligned with the legacy behaviour — or the legacy behaviour must be changed
+deliberately — **before** the flag is ever enabled. Recommended: align the
+machine (proceed on an unknown request id, exactly as legacy does) and add a
+parity row that fails while they differ.
+
+Exit criteria for 6b.2: flag plumbed through the processor, SC.8 divergence
+gone with a test that proves it, parity table green for every row, and the ADR
+written only then.

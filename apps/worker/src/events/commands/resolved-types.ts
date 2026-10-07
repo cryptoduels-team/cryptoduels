@@ -23,4 +23,8 @@ export interface DuelResolvedDeps {
   readonly matchmaking: IMatchmakingQueue;
   readonly bus?: TypedEventBus;
   readonly deliveryManager?: DeliveryManager;
+  /** Feature flag: when true, the VRF request lifecycle machine decides
+   * whether this callback fulfils the request. When false the legacy guard
+   * (RESOLVED skip) is used — unchanged production code. */
+  useXstate?: boolean;
 }
