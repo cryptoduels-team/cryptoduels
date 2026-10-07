@@ -122,3 +122,25 @@ What the cutover unit must do, in this order:
    a reimplementation, and must include a duplicate callback and a
    callback-vs-timeout race.
 5. Write the ADR only once the cutover is real.
+
+## Detection enablement — director decision (2026-10-07): SHADOW FIRST
+
+The director chose: collect signals in production for 2-3 weeks with **no
+consequence for any player**, calibrate the thresholds with that data, and
+only then decide the warning level.
+
+That has one precise engineering consequence: **shadow mode must NOT write the
+anti-cheat score.** Today the wiring applies the suspect delta (+3) as soon as
+a side looks engine-assisted; with uncalibrated thresholds that would let a
+player accumulate a score that no measurement backs. Shadow mode is therefore:
+
+- analysis runs in production at the configured sample plus reports/triage;
+- the signal is recorded as a metric and one structured log line (duel id,
+  side, reason codes, metrics — never the move list);
+- `updateAntiCheatScore` is NOT called, so `checkThreshold` can never flip on
+  uncalibrated data;
+- the mode is explicit in config and stated in the startup log, so nobody has
+  to read the code to know whether a deployment can affect a player.
+
+Exiting shadow mode is a separate, deliberate step: pick the thresholds from
+the collected distribution, then enable scoring.
