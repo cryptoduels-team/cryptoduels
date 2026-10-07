@@ -124,7 +124,7 @@ export function computeMoveMetrics(lossesCp: readonly number[]): MoveMetrics {
 
   const acpl = sum / n;
   const stdCpl = populationStd(lossesCp, acpl);
-  const cv = acpl === 0 ? null : stdCpl / acpl;
+  const cv = acpl === 0 ? null : stdCpl / acpl; // acpl=0 → cv=null (R3-cv-boundary)
 
   return { moves: n, acpl, stdCpl, cv };
 }

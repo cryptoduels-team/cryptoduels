@@ -695,4 +695,240 @@ describe('analyzeGameWithEngine', () => {
     expect(result.lossesCp).toEqual([0, 0]);
     expect(disposeCalled).toBe(true);
   });
+
+  // ── 12. Per-side attribution: normal game (3 moves, both sides have moves) ──
+
+  it('per-side attribution: normal 3-move game has both white and black', async () => {
+    const responses: string[][] = [
+      ['info string id name Stockfish 19', 'uciok'],
+      ['info string id name Stockfish 19', 'readyok'],
+      // Ply 0 Pass 1: best 100
+      ['info depth 10 score cp 100', 'bestmove d2d4'],
+      // Ply 0 Pass 2: played -100 → loss 0
+      ['info depth 10 score cp -100', 'bestmove d7d5'],
+      // Ply 1 Pass 1: best 150
+      ['info depth 10 score cp 150', 'bestmove d4d5'],
+      // Ply 1 Pass 2: played -150 → loss 0
+      ['info depth 10 score cp -150', 'bestmove d5d6'],
+      // Ply 2 Pass 1: best 200
+      ['info depth 10 score cp 200', 'bestmove d5d6'],
+      // Ply 2 Pass 2: played -200 → loss 0
+      ['info depth 10 score cp -200', 'bestmove d6d7'],
+    ];
+
+    const { factory } = createFakeProcessFactory(responses);
+
+    const result = await analyzeGameWithEngine(
+      {
+        createProcess: factory,
+        config: DEFAULT_CONFIG,
+        nodesPerMove: DEFAULT_NODES_PER_MOVE,
+        maxAnalysisMs: DEFAULT_MAX_ANALYSIS_MS,
+      },
+      { moves: ['d2d4', 'd7d5', 'd4d5'] },
+    );
+
+    // lossesCp: [0, 0, 0]
+    expect(result.lossesCp).toEqual([0, 0, 0]);
+    expect(result.plies).toBe(3);
+
+    // White (even indices 0, 2): [0, 0]
+    expect(result.lossesCpBySide.white).toEqual([0, 0]);
+    // Black (odd index 1): [0]
+    expect(result.lossesCpBySide.black).toEqual([0]);
+
+    // Per-side metrics: both sides have moves > 0, so metrics computed.
+    expect(result.metricsBySide.white.moves).toBe(2);
+    expect(result.metricsBySide.black.moves).toBe(1);
+
+    // Both sides not suspected (white: 2 moves < minMoves 4; black: 1 move < minMoves 4).
+    expect(result.verdictBySide.white.engineSuspected).toBe(false);
+    expect(result.verdictBySide.black.engineSuspected).toBe(false);
+  });
+
+  // ── 13. Empty black side: single-move game ──
+
+  it('empty black side: single-move game → black has insufficient moves', async () => {
+    const responses: string[][] = [
+      ['info string id name Stockfish 19', 'uciok'],
+      ['info string id name Stockfish 19', 'readyok'],
+      ['info depth 10 score cp 100', 'bestmove d2d4'],
+      ['info depth 10 score cp -100', 'bestmove d7d5'],
+    ];
+
+    const { factory } = createFakeProcessFactory(responses);
+
+    const result = await analyzeGameWithEngine(
+      {
+        createProcess: factory,
+        config: DEFAULT_CONFIG,
+        nodesPerMove: DEFAULT_NODES_PER_MOVE,
+        maxAnalysisMs: DEFAULT_MAX_ANALYSIS_MS,
+      },
+      { moves: ['d2d4'] },
+    );
+
+    // 1 move → white has 1 ply, black has 0 plies.
+    expect(result.lossesCpBySide.white).toEqual([0]);
+    expect(result.lossesCpBySide.black).toEqual([]);
+
+    // White: 1 move → not enough for analysis (minMoves=4).
+    expect(result.verdictBySide.white.engineSuspected).toBe(false);
+    expect(result.verdictBySide.white.reasons).toContainEqual(
+      expect.stringContaining('statistical noise'),
+    );
+
+    // Black: 0 moves → insufficient_moves verdict.
+    expect(result.verdictBySide.black.engineSuspected).toBe(false);
+    expect(result.verdictBySide.black.reasons).toContain('Black has no moves — insufficient moves');
+
+    // Empty side metrics: neutral snapshot, moves=0.
+    expect(result.metricsBySide.black.moves).toBe(0);
+    expect(result.metricsBySide.black.acpl).toBe(0);
+    expect(result.metricsBySide.black.cv).toBeNull();
+  });
+
+  // ── 14. FEN black-to-move: parity-based attribution regardless of actual color ──
+
+  it('FEN black-to-move: parity-based attribution regardless of actual color', async () => {
+    // FEN where it's black's turn, but attribution is purely by index parity.
+    const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1';
+
+    const responses: string[][] = [
+      ['info string id name Stockfish 19', 'uciok'],
+      ['info string id name Stockfish 19', 'readyok'],
+      // Ply 0 Pass 1: best 50
+      ['info depth 10 score cp 50', 'bestmove e7e5'],
+      // Ply 0 Pass 2: best 50 (no loss)
+      ['info depth 10 score cp -50', 'bestmove g1f3'],
+      // Ply 1 Pass 1: best 50
+      ['info depth 10 score cp 50', 'bestmove e7e5'],
+      // Ply 1 Pass 2: best 50 (no loss)
+      ['info depth 10 score cp -50', 'bestmove g1f3'],
+    ];
+
+    const { factory } = createFakeProcessFactory(responses);
+
+    const result = await analyzeGameWithEngine(
+      {
+        createProcess: factory,
+        config: DEFAULT_CONFIG,
+        nodesPerMove: DEFAULT_NODES_PER_MOVE,
+        maxAnalysisMs: DEFAULT_MAX_ANALYSIS_MS,
+      },
+      { fen, moves: ['e7e5', 'g1f3'] },
+    );
+
+    // 2 plies: index 0 (even→white), index 1 (odd→black).
+    // Attribution is purely by index parity, not by who actually moved.
+    expect(result.lossesCpBySide.white).toEqual([0]); // index 0
+    expect(result.lossesCpBySide.black).toEqual([0]); // index 1
+
+    // Both have 1 move → insufficient.
+    expect(result.verdictBySide.white.engineSuspected).toBe(false);
+    expect(result.verdictBySide.black.engineSuspected).toBe(false);
+  });
+
+  // ── 15. Game-level metrics unchanged by per-side addition ──
+
+  it('per-side fields do not affect game-level metrics or verdict', async () => {
+    const responses: string[][] = [
+      ['info string id name Stockfish 19', 'uciok'],
+      ['info string id name Stockfish 19', 'readyok'],
+      ['info depth 10 score cp 100', 'bestmove d2d4'], // Pass 1, ply 0: best=100
+      ['info depth 10 score cp 30', 'bestmove d7d5'], // Pass 2, ply 0: playedEvals=-30 → loss=130
+      ['info depth 10 score cp 200', 'bestmove d4d5'], // Pass 1, ply 1: best=200
+      ['info depth 10 score cp 100', 'bestmove d5d6'], // Pass 2, ply 1: playedEvals=-100 → loss=300
+      ['info depth 10 score cp 300', 'bestmove d5d6'], // Pass 1, ply 2: best=300
+      ['info depth 10 score cp 150', 'bestmove d6d7'], // Pass 2, ply 2: playedEvals=-150 → loss=450
+    ];
+
+    const { factory } = createFakeProcessFactory(responses);
+
+    const result = await analyzeGameWithEngine(
+      {
+        createProcess: factory,
+        config: DEFAULT_CONFIG,
+        nodesPerMove: DEFAULT_NODES_PER_MOVE,
+        maxAnalysisMs: DEFAULT_MAX_ANALYSIS_MS,
+      },
+      { moves: ['d2d4', 'd7d5', 'd4d5'] },
+    );
+
+    // Game-level: losses [130, 300, 450], acpl ~293.33
+    expect(result.lossesCp).toEqual([130, 300, 450]);
+    expect(result.metrics.acpl).toBeCloseTo(293.333, 1);
+    // 3 moves < minMoves 4 → not suspected.
+    expect(result.verdict.engineSuspected).toBe(false);
+
+    // Per-side: white [130, 450], black [300].
+    expect(result.lossesCpBySide.white).toEqual([130, 450]);
+    expect(result.lossesCpBySide.black).toEqual([300]);
+  });
+
+  // ── Disposal contract ──────────────────────────────────────────────
+  // A cleanup failure must never be silently swallowed, and must never mask
+  // the failure that came from the run itself.
+
+  it('a disposal failure surfaces when the run itself succeeded', async () => {
+    const { factory } = createFakeProcessFactory([
+      ['info string id name Stockfish 19', 'uciok'],
+      ['info string id name Stockfish 19', 'readyok'],
+      ['info depth 10 score cp 100', 'bestmove d2d4'],
+      ['info depth 10 score cp -100', 'bestmove d7d5'],
+    ]);
+    const withThrowingDispose = (): IStockfishProcess => ({
+      ...factory(),
+      dispose: async () => {
+        throw new Error('dispose boom');
+      },
+    });
+
+    await expect(
+      analyzeGameWithEngine(
+        {
+          createProcess: withThrowingDispose,
+          config: DEFAULT_CONFIG,
+          nodesPerMove: DEFAULT_NODES_PER_MOVE,
+          maxAnalysisMs: DEFAULT_MAX_ANALYSIS_MS,
+        },
+        { moves: ['d2d4'] },
+      ),
+    ).rejects.toThrow('dispose boom');
+  });
+
+  it('a disposal failure is attached as cause and never masks a failed run', async () => {
+    const { factory } = createFakeProcessFactory([
+      ['info string id name Stockfish 19', 'uciok'],
+      ['info string id name Stockfish 19', 'readyok'],
+      // No `score` token: pass 1 yields no eval, so the run itself must throw.
+      ['info depth 10', 'bestmove d2d4'],
+    ]);
+    const withThrowingDispose = (): IStockfishProcess => ({
+      ...factory(),
+      dispose: async () => {
+        throw new Error('dispose boom');
+      },
+    });
+
+    let caught: unknown;
+    try {
+      await analyzeGameWithEngine(
+        {
+          createProcess: withThrowingDispose,
+          config: DEFAULT_CONFIG,
+          nodesPerMove: DEFAULT_NODES_PER_MOVE,
+          maxAnalysisMs: DEFAULT_MAX_ANALYSIS_MS,
+        },
+        { moves: ['d2d4'] },
+      );
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(Error);
+    const runError = caught as Error;
+    expect(runError.message).toContain('no score');
+    expect((runError.cause as Error).message).toBe('dispose boom');
+  });
 });
