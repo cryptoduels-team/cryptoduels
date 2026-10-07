@@ -94,3 +94,31 @@ L2 (engine) analysis runs only on: L1 statistical triage flags, rival reports, h
 and a ~2% random sample. Never per-duel, never live. Benchmarks: 10k duels/day at 100% coverage
 ≈ 1.2 cores; triaged ≈ 0.05-0.15 cores; one persistent engine process ≈ 8.6k games/day per core.
 Verdicts are signals; a human decides enforcement.
+
+## 6b.2 state (VRF cutover) — machine ready, cutover open
+
+Done and committed: `vrf-request-machine.ts` tracks the duel's live status
+through a `STATUS_CHANGED` event (the actor stays pure — no store reads, no
+subscriptions, deterministic with an injected clock), with tests that pin the
+behaviour that matters (a duel that ended refuses a late callback).
+
+Rejected and removed: an adapter that shipped **shadow reimplementations** of
+the legacy lifecycle (`vrf-impl.ts`), so the "parity evidence" compared two
+new code paths with each other while the real call sites
+(`DuelStateManager.pendingVrf`, `events/vrf-double-check.ts`,
+`events/commands/created.ts`, the reaper) were never modified, and the
+adapter was wired into nothing.
+
+What the cutover unit must do, in this order:
+1. Read the four real legacy call sites and write down their exact
+   obligations: exactly-once fulfilment, the Redis `vrf:pending` fast path,
+   the player mutex, the reaper's block-based timeout.
+2. Adapt the machine to those obligations (the reaper clock is block time,
+   the machine clock is injected — they must not drift).
+3. Wire the adapter into the real call sites with the flag OFF running the
+   existing code path untouched, and prove it with a test that the machine is
+   not even constructed when the flag is off.
+4. Parity evidence must drive the REAL services with a fake transport, never
+   a reimplementation, and must include a duplicate callback and a
+   callback-vs-timeout race.
+5. Write the ADR only once the cutover is real.
