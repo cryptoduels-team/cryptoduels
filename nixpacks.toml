@@ -1,0 +1,13 @@
+# Nixpacks build configuration for the CryptoDuels worker.
+#
+# Custom phase: stockfish-provision
+# Downloads the pinned Stockfish binary, verifies SHA-256, and places it at
+# /app/bin/stockfish inside the build image.  Because Nixpacks layers
+# every build-phase side-effect into the final OCI image, the binary survives
+# into the runtime container (Nixpacks "How it Works": *Run shell commands*
+# and *Add assets to the image* — source:
+# https://nixpacks.com/docs/how-it-works).
+
+[phases.stockfish-provision]
+dependsOn = ["build"]
+cmds = ["node scripts/verify-stockfish.mjs --install /app/bin/stockfish"]

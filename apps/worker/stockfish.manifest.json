@@ -1,0 +1,10 @@
+{
+  "version": "19",
+  "tag": "sf_19",
+  "downloadUrl": "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/stockfish-linux-x86-64-universal.tar.gz",
+  "sha256": "9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f",
+  "assetName": "stockfish-linux-x86-64-universal.tar.gz",
+  "binaryPathInTarball": "stockfish/stockfish-linux-x86-64-universal",
+  "officialReleaseUrl": "https://github.com/official-stockfish/Stockfish/releases/tag/sf_19",
+  "officialApiUrl": "https://api.github.com/repos/official-stockfish/Stockfish/releases/latest"
+}
