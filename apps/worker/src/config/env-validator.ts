@@ -265,7 +265,12 @@ function buildConfig() {
      * (true) means enabling detection alone never affects a player; leaving
      * calibration mode requires an explicit, deliberate act.
      */
-    engineCalibrationMode: raw.ENGINE_CALIBRATION_MODE === 'true',
+    // Fail-safe parse: only an explicit "false" leaves calibration mode.
+    // Any other value - a typo, an unexpected casing - keeps shadow mode on,
+    // because the dangerous direction is silently enabling scoring on
+    // uncalibrated data.  With this predicate the unsafe state is reachable
+    // only by writing the exact word.
+    engineCalibrationMode: raw.ENGINE_CALIBRATION_MODE.trim().toLowerCase() !== 'false',
   });
 }
 
