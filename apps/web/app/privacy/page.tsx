@@ -27,6 +27,12 @@ export default function PrivacyPage() {
               Historial de duelos y transacciones (almacenado on-chain, no en nuestros servidores).
             </li>
             <li>Preferencias de idioma y tema (almacenadas en tu navegador).</li>
+            <li>
+              Eventos de uso agregados (tipo de duelo, resultado, importe) sin identificadores
+              personales, para medir conversión y detectar discrepancias entre el servidor y la
+              cadena; los procesa Vercel como encargado del tratamiento.{' '}
+              <strong>No usamos cookies.</strong>
+            </li>
           </ul>
           <h2 className="font-display text-xl font-semibold text-text-primary">Tus derechos</h2>
           <p className="text-pretty">
