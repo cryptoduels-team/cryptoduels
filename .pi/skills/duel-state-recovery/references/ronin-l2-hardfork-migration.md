@@ -28,7 +28,7 @@
    - Trigger restart del worker.
    - Worker arranca → carga checkpoint → detecta `gap > THRESHOLD` (10h) → full rebuild desde `DEPLOY_BLOCK`.
    - **El `DEPLOY_BLOCK` constant sigue siendo válido** — el contrato persiste su address y storage; solo cambia la capa de consenso.
-6. **T+24h**: monitorear métricas SLI/SLO (`duel_resolution_latency`, `vrf_callback_time`) — esperar caída por mejor finality.
+6. **T+24h**: monitorear métricas SLI/SLO (`duel_resolution_latency`, `vrf_callback_time`) — esperar caída por mejor finality. Ojo con los nombres: el registro del worker expone `cryptoduels_duel_resolution_latency_ms`, y `vrf_callback_time` **no está registrada** todavía (ver el catálogo real en la skill `observability-sli-slo`).
 
 ## Dual-mode code pattern
 

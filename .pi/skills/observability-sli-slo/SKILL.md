@@ -98,6 +98,13 @@ Para flujos que requieren N pasos encadenados, el SLI compuesto puede definirse 
 | `withdraw_cancel_availability` | % del tiempo que withdraw/cancelDuel están disponibles on-chain | ratio (duration-based) | % |
 | `deposit_completion_latency` | USDC approve → transferFrom → DepositCompleted event observed | p99 | seconds |
 | `duel_resolution_latency` | `createDuel` tx confirmed → `DuelResolved` event | p50, p95, p99 | seconds |
+
+> **Estado real (2026-10-08)**: la tabla de arriba es el catálogo OBJETIVO, no lo que existe. El
+> registro que hay hoy en `apps/worker/src/infra/metrics.ts` expone exactamente estos nombres (con el
+> prefijo `cryptoduels_`): `rpc_requests_total`, `rpc_circuit_state`, `matchmaking_matches_total`,
+> `duel_resolution_latency_ms`, `ws_connections_active`, `ws_messages_total`, `delivery_pending`,
+> `redis_commands_total`. **Y ninguno se emite todavía** (no hay call sites): al consultarlos espera
+> `0`, no un nombre distinto. Cualquier métrica de la tabla que no esté en esa lista no está registrada.
 | `matchmaking_wait` | Player joins queue → matched with opponent | p50, p95, p99 | seconds |
 | `ws_connection_uptime` | % of session time with WS connected | ratio (duration-based) | % |
 | `vrf_callback_latency` | VRF request submitted → `_fulfillRandomSeed` callback | p50, p95 | seconds |

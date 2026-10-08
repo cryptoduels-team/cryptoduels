@@ -10,6 +10,13 @@ Three reference modules for the worker (`apps/worker/`):
 
 ## metrics.ts
 
+> **Ojo con estos ejemplos**: muestran la FORMA de llamada que se pretendía (`metricsEmitter.count(...)`,
+> `metricsEmitter.distribution(...)`). Esa interfaz **no existe**: el registro real que hay en
+> `apps/worker/src/infra/metrics.ts` se usa así — `metrics.<nombre>.increment({ labels }, delta)`,
+> `metrics.<nombre>.set(valor)`, `metrics.<nombre>.observe(ms)` — y solo expone los ocho nombres listados
+> en la skill (ver «Estado real» en `SKILL.md`). `slo-config.ts` e `instrumentation-points.ts` tampoco
+> existen todavía: son los módulos que este documento describe como objetivo.
+
 ```typescript
 /**
  * CryptoDuels custom metrics.
