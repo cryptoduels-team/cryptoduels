@@ -10,6 +10,7 @@
  * as before.
  */
 
+import { parseFlagsEnv } from '@cryptoduels/shared/lib/flags';
 import type { z } from 'zod';
 import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
@@ -271,6 +272,9 @@ function buildConfig() {
     // uncalibrated data.  With this predicate the unsafe state is reachable
     // only by writing the exact word.
     engineCalibrationMode: raw.ENGINE_CALIBRATION_MODE.trim().toLowerCase() !== 'false',
+
+    /** Feature flags map parsed from FEATURE_FLAGS env var (empty map when unset). */
+    featureFlags: parseFlagsEnv(raw.FEATURE_FLAGS),
   });
 }
 

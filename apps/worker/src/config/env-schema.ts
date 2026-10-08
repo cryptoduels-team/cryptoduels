@@ -199,4 +199,12 @@ export const envSchema = z.object({
    * an explicit, deliberate act (the director's fail-safe).
    */
   ENGINE_CALIBRATION_MODE: stripOptionalQuotes.default('true'),
+
+  // --- Feature flags (key=value map) ---
+  /**
+   * Comma-separated `key=value` pairs.  Parsed by `parseFlagsEnv` into a
+   * `{ [key]: value }` record.  Empty by default so the parsed map is `{}` and
+   * all flags fall through to their caller's fallback.
+   */
+  FEATURE_FLAGS: stripOptionalQuotes.default(''),
 });

@@ -15,6 +15,8 @@ import {
   ACTIVITY_MAX_ENTRIES,
   readRecentActivity,
   recordResolvedDuelActivity,
+  resetActivityFeedEnabled,
+  setActivityFeedEnabled,
 } from './activity-feed.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -151,6 +153,45 @@ describe('recordResolvedDuelActivity', () => {
     expect(setCall[1]).toBe('1');
     expect(setCall[2]).toBe('EX');
     expect(setCall[3]).toBe(86400);
+  });
+});
+
+// ── Feature flag gating ──────────────────────────────────────────────
+
+describe('activity feed flag gating', () => {
+  let redis: ReturnType<typeof makeRedisMock>;
+
+  beforeEach(() => {
+    redis = makeRedisMock();
+    vi.clearAllMocks();
+    resetActivityFeedEnabled();
+  });
+
+  it('skips the Redis write when the feed is disabled', async () => {
+    setActivityFeedEnabled(false);
+
+    await recordResolvedDuelActivity(redis, sampleEntry, logger);
+
+    // pipeline must NOT be called — early return before try {
+    expect(redis.pipeline).not.toHaveBeenCalled();
+  });
+
+  it('still writes when the feed is enabled after being disabled', async () => {
+    setActivityFeedEnabled(false);
+    setActivityFeedEnabled(true);
+
+    await recordResolvedDuelActivity(redis, sampleEntry, logger);
+
+    expect(redis.pipeline).toHaveBeenCalledTimes(1);
+  });
+
+  it('default is enabled (resetActivityFeedEnabled restores true)', async () => {
+    setActivityFeedEnabled(false);
+    resetActivityFeedEnabled();
+
+    await recordResolvedDuelActivity(redis, sampleEntry, logger);
+
+    expect(redis.pipeline).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -16,6 +16,31 @@
 import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
 import type { Redis } from 'ioredis';
 
+// ── Module-level flag ─────────────────────────────────────────────────
+
+let activityFeedEnabled = true;
+
+/**
+ * Toggle the activity feed producer at runtime.
+ *
+ * Default is `true` so the feed writes on boot.  Callers that want the feed
+ * disabled (e.g. feature-flag off or test isolation) should call this first
+ * and verify that `recordResolvedDuelActivity` becomes a no-op.
+ */
+export function setActivityFeedEnabled(enabled: boolean): void {
+  activityFeedEnabled = enabled;
+}
+
+/**
+ * Reset the activity feed flag back to its default (`true`).
+ *
+ * Call this in `beforeEach` when testing code that depends on the feed
+ * being active, after other tests may have toggled it off.
+ */
+export function resetActivityFeedEnabled(): void {
+  activityFeedEnabled = true;
+}
+
 // ── Constants ─────────────────────────────────────────────────────────
 
 /** Redis key for the recent activity feed stack. */
@@ -59,6 +84,7 @@ export async function recordResolvedDuelActivity(
   entry: ResolvedDuelActivity,
   logger: LoggerLike = { warn: () => {} },
 ): Promise<void> {
+  if (!activityFeedEnabled) return;
   try {
     const pipe = redis.pipeline();
     pipe.lpush(ACTIVITY_KEY, JSON.stringify(entry));

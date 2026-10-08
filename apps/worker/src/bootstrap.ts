@@ -17,6 +17,7 @@ import { bootstrapChess } from './chess/bootstrap-chess.js';
 import type { DrawSeedService } from './chess/resolver.js';
 import { ChessResolver } from './chess/resolver.js';
 import { FencingToken } from './concurrency/fencing-token.js';
+import { applyWorkerFlags } from './config/flags.js';
 import { config } from './config.js';
 import { DuelCreator } from './duels/creator.js';
 import { DrawSeedServiceImpl } from './duels/draw-seed-service.js';
@@ -125,6 +126,7 @@ export async function main(): Promise<void> {
 
   // ── Infra (matchmaking, mutex, checkpoint, bus) ───────────────────
   const fencingToken = redis ? new FencingToken(redis) : undefined;
+  applyWorkerFlags(config);
 
   // Arm the hourly operator spend cap now that Redis exists: the NonceQueue is built
   // before the Redis client, so the cap cannot be injected at construction time.
