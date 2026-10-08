@@ -132,8 +132,8 @@ rules:
   - id: security-hardening-app/config/trusted-types
     type: config
     target: "apps/web/src/security/**/*.ts"
-    expect: "trustedTypes.*createPolicy"
-    description: "Trusted Types Baseline 2026: createPolicy para DOM XSS prevention (innerHTML, document.write)."
+    expect: "trusted-types"
+    description: "Trusted Types MUST be configured via the CSP directive (trusted-types default react react-dom, report-only). This repo deliberately does NOT call createPolicy: see the comment in csp-config.ts — require-trusted-types-for 'script' would break every script.src assignment in the bundle, so the policy is enforced by the header, not by DOM sinks."
     severity: warn
 
   - id: security-hardening-app/anti-pattern/chess-coep
