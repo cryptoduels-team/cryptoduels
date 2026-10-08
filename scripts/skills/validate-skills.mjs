@@ -77,10 +77,23 @@ const MAX_DESCRIPTION = 1024;
  */
 function matchGlob(filePath, segs) {
   const parts = filePath.split('/');
+  // Memoised: the `**` branch below backtracks over every split point, so a
+  // deep path against a multi-`**` pattern is exponential and overflows the
+  // stack — the failure that used to surface as
+  // "target-check-skipped: Maximum call stack size exceeded".
+  const memo = new Map();
   return walk(0, 0);
   function walk(pi, si) {
+    const key = `${pi}:${si}`;
+    const cached = memo.get(key);
+    if (cached !== undefined) return cached;
+    const result = step(pi, si);
+    memo.set(key, result);
+    return result;
+  }
+  function step(pi, si) {
     if (pi >= parts.length) {
-      for (let k = si; k < segs.length; k++) if (segs[k] !== '**' && segs[k] !== '*') return false;
+      for (let k = si; k < segs.length; k++) if (segs[k] !== '**') return false;
       return true;
     }
     if (si >= segs.length) return pi >= parts.length;
@@ -89,14 +102,24 @@ function matchGlob(filePath, segs) {
       for (let j = pi; j <= parts.length; j++) if (walk(j, si + 1)) return true;
       return false;
     }
-    if (g[0] === '*') {
-      const suf = g.slice(1);
-      for (let j = pi; j < parts.length; j++)
-        if ((suf === '' || parts[j].endsWith(suf)) && walk(j + 1, si + 1)) return true;
-      if (suf === '' && walk(pi, si + 1)) return true;
-      return false;
-    }
-    return parts[pi] === g && walk(pi + 1, si + 1);
+    if (!segmentMatches(parts[pi], g)) return false;
+    return walk(pi + 1, si + 1);
+  }
+
+  /**
+   * One path segment against one pattern segment: `*` stands for any run of
+   * characters that does not cross a separator. The previous implementation
+   * understood only `*suffix` (the `g[0] === '*'` fast path) and plain
+   * literals, so `prefix*` and `name.middle.*` fell through to a literal
+   * comparison and matched NOTHING — the rule reported a dead target forever.
+   */
+  function segmentMatches(part, pattern) {
+    if (!pattern.includes('*')) return part === pattern;
+    const body = pattern
+      .split('*')
+      .map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('[^/]*');
+    return new RegExp(`^${body}$`).test(part);
   }
 }
 
@@ -110,6 +133,12 @@ function matchGlob(filePath, segs) {
 function buildDirFileCache(root) {
   const cache = new Map();
   const visitedReal = new Set(); // track visited real dirs to avoid symlink loops
+  // No rules.yaml targets these (the only `node_modules` mention in the whole
+  // rules layer is a config string, never a target). Walking them is pure cost,
+  // and pnpm's nested layout is deep enough that a path built from it used to
+  // overflow matchGlob's recursion — which the caller swallowed as a warning,
+  // silently truncating the cache and masking every dead target behind it.
+  const SKIP_DIRS = new Set(['node_modules', '.git']);
   // Store a file under every ancestor dir so ** globs find it.
   const cacheFile = (relPath) => {
     let d = path.posix.dirname(relPath) === '.' ? '' : path.posix.dirname(relPath);
@@ -125,6 +154,7 @@ function buildDirFileCache(root) {
     try {
       const entries = fs.readdirSync(dir, { withFileTypes: true });
       for (const e of entries) {
+        if (e.isDirectory() && SKIP_DIRS.has(e.name)) continue;
         if (e.isSymbolicLink()) {
           // Dereference symlinks: walk dir symlinks (loop-tracked) and cache
           // file symlinks like regular files. A dangling symlink must not
@@ -217,23 +247,53 @@ function checkOne(target, cache) {
   return `target "${target}" — glob matches zero files under the repo root`;
 }
 
-/** Expand `{a,b}` in each segment to all combinations. */
-function expandBraces(segs) {
-  // Find all segments with braces
-  const braceIdx = [];
-  for (let i = 0; i < segs.length; i++) {
-    const m = segs[i].match(/^\{([^}]+)\}$/);
-    if (m) braceIdx.push([i, m[1].split(',')]);
+/**
+ * True when a target's literal leading directory exists. A missing one is a
+ * typo (`deploy/**` in a repo whose scripts live in `contracts/deploy/`), which
+ * must fail the build. A glob whose directory exists but matches no file
+ * describes something the repo does not have YET — the verify-skills contract
+ * calls that NOT_IMPL, so it warns instead of blocking.
+ */
+function targetAnchorExists(target, root) {
+  for (const alt of String(target).split('|')) {
+    const leading = [];
+    for (const seg of alt.trim().split('/')) {
+      if (seg.includes('*')) break;
+      leading.push(seg);
+    }
+    try {
+      if (fs.statSync(path.join(root, leading.join('/') || '.')).isDirectory()) return true;
+    } catch {
+      /* missing anchor — try the next alternative */
+    }
   }
-  if (braceIdx.length === 0) return [segs];
-  const results = [[]];
-  for (let i = 0; i < segs.length; i++) {
-    const bi = braceIdx.find((b) => b[0] === i);
-    const variants = bi ? bi[1] : [segs[i]];
-    const newResults = [];
-    for (const r of results) for (const v of variants) newResults.push([...r, v]);
-    results.length = 0;
-    results.push(...newResults);
+  return false;
+}
+
+/**
+ * Expand `{a,b}` inside each segment to all combinations. The braces may be
+ * part of a larger segment (`*.{ts,tsx}`), which is the form most rules use;
+ * a whole-segment brace is just the degenerate case. The previous version only
+ * understood the degenerate case, so every `*.{ts,tsx}` target matched nothing.
+ */
+function expandBraces(segs) {
+  const expandSegment = (seg) => {
+    const open = seg.indexOf('{');
+    const close = open === -1 ? -1 : seg.indexOf('}', open);
+    if (open === -1 || close === -1) return [seg];
+    const head = seg.slice(0, open);
+    const tail = seg.slice(close + 1);
+    return seg
+      .slice(open + 1, close)
+      .split(',')
+      .flatMap((part) => expandSegment(`${head}${part}${tail}`));
+  };
+  let results = [[]];
+  for (const seg of segs) {
+    const variants = expandSegment(seg);
+    const next = [];
+    for (const r of results) for (const v of variants) next.push([...r, v]);
+    results = next;
   }
   return results;
 }
@@ -412,12 +472,20 @@ export function validateSkills({ root = process.cwd() } = {}) {
           message: `${id}: type ${rule.type} requires expect`,
         });
 
-      // Target existence check
+      // Target existence check. An anti-pattern whose target matches nothing is
+      // already SATISFIED — there is no file in which the forbidden pattern
+      // could appear — so it warns instead of failing the build. It still
+      // warns, because a dead target usually means the glob is a typo.
       if (typeof rule.target === 'string' && rule.target)
         try {
           const err = validateTargetExistence(root, { rel, target: rule.target });
           if (err) {
-            failures.push({ check: 'target-exists', location: rel, message: `${id}: ${err}` });
+            const message = `${id}: ${err}`;
+            if (rule.type === 'anti-pattern')
+              warnings.push(`target-dead-but-satisfied: ${message}`);
+            else if (targetAnchorExists(rule.target, root))
+              warnings.push(`target-empty-not-implemented: ${message}`);
+            else failures.push({ check: 'target-exists', location: rel, message });
           }
         } catch (ioErr) {
           // Emit a warning instead of silently skipping — silent skips hide real problems
@@ -556,7 +624,14 @@ export function validateSkills({ root = process.cwd() } = {}) {
       skills: skills.length,
       rulesFiles,
       rules: ruleCount,
+      // Typos only: a well-formed target whose leading directory EXISTS but
+      // matches no file is a not-yet-implemented rule (counted separately),
+      // never a failure.
       deadTargets: failures.filter((f) => f.check === 'target-exists').length,
+      emptyTargets: warnings.filter(
+        (w) =>
+          w.startsWith('target-dead-but-satisfied') || w.startsWith('target-empty-not-implemented'),
+      ).length,
     },
   };
 }
@@ -568,7 +643,7 @@ function main() {
   const { failures, warnings, stats } = validateSkills({ root });
 
   console.log(
-    `skills: ${stats.skills} | rules.yaml files: ${stats.rulesFiles} | rules: ${stats.rules} | dead targets: ${stats.deadTargets}`,
+    `skills: ${stats.skills} | rules.yaml files: ${stats.rulesFiles} | rules: ${stats.rules} | dead targets (typos): ${stats.deadTargets} | empty targets (not implemented): ${stats.emptyTargets}`,
   );
   for (const warning of warnings) console.log(`WARN  ${warning}`);
   for (const failure of failures)

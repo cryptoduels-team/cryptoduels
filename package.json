@@ -54,7 +54,7 @@
     "check:semantic": "jscpd apps/worker packages/shared --semantic --kind semantic --threshold 100",
     "postinstall": "node scripts/hooks/install-hooks.mjs",
     "validate:skills": "node scripts/skills/validate-skills.mjs",
-    "test:skills": "node --test scripts/skills/validate-skills.test.mjs .pi/skills/learn/tests/learn-migration.test.mjs",
+    "test:skills": "node --test scripts/skills/validate-skills.test.mjs scripts/skills/validate-skills-globs.test.mjs .pi/skills/learn/tests/learn-migration.test.mjs",
     "test:bdd:mutation": "node scripts/bdd-mutation-probe.mjs",
     "test:bdd:mutations": "node scripts/bdd-mutation-suite.mjs",
     "test:bdd:lcov": "node scripts/bdd-lcov.mjs",
