@@ -6,6 +6,7 @@ import { decodeEventLog, type Hash, parseUnits } from 'viem';
 import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
+import { trackEvent } from '@/shared/lib/analytics';
 import { isPlayerBalanceQuery, isUsdcBalanceQuery } from '@/wallet/hooks/usePlayerBalance';
 import { parseWithdrawError } from '@/wallet/lib/parse-errors';
 
@@ -199,6 +200,11 @@ export function useWithdrawFlow() {
 
       // Show success IMMEDIATELY — don't block on RPC read
       setState({ step: 'done', error: null, txHash, confirmedAmount });
+
+      // Analytics: fire `withdraw_confirmed` after receipt is successfully obtained.
+      trackEvent('withdraw_confirmed', {
+        amount: Number(Number(amountStr).toFixed(2)),
+      });
 
       // Apply optimistic cache updates from event data
       applyOptimisticUpdate(address, confirmedAmount);

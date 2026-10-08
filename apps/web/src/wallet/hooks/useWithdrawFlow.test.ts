@@ -64,9 +64,14 @@ vi.mock('@/wallet/lib/parse-errors', async () => {
   return actual;
 });
 
+vi.mock('@/shared/lib/analytics', () => ({
+  trackEvent: vi.fn(),
+}));
+
 import { useQueryClient } from '@tanstack/react-query';
 // Must import after mocks are declared
 import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { trackEvent as trackEventImport } from '@/shared/lib/analytics';
 import { useWithdrawFlow } from './useWithdrawFlow';
 
 // ---------------------------------------------------------------------------
@@ -439,5 +444,42 @@ describe('useWithdrawFlow', () => {
     });
 
     expect(mockInvalidateQueries).not.toHaveBeenCalled();
+  });
+
+  // ── Wave 6: withdraw_confirmed analytics ────────────────────────────────
+  describe('analytics: withdraw_confirmed', () => {
+    it('fires withdraw_confirmed on receipt-success path', async () => {
+      const trackEvent = vi.mocked(trackEventImport);
+      const withdrawAmount = 5_000_000n; // 5 USDC
+      const receipt = makeWithdrawnReceipt(MOCK_ADDRESS, withdrawAmount);
+
+      mockWriteContractAsync.mockResolvedValue(MOCK_TX_HASH);
+      mockWaitForTransactionReceipt.mockResolvedValue(receipt);
+
+      const { result } = renderHook(() => useWithdrawFlow());
+
+      await act(async () => {
+        await result.current.withdraw('5');
+      });
+
+      expect(result.current.step).toBe('done');
+      expect(trackEvent).toHaveBeenCalledWith('withdraw_confirmed', {
+        amount: 5,
+      });
+    });
+
+    it('does NOT fire withdraw_confirmed on error path', async () => {
+      const trackEvent = vi.mocked(trackEventImport);
+      mockWriteContractAsync.mockRejectedValue(new Error('User rejected'));
+
+      const { result } = renderHook(() => useWithdrawFlow());
+
+      await act(async () => {
+        await result.current.withdraw('5');
+      });
+
+      expect(result.current.step).toBe('error');
+      expect(trackEvent).not.toHaveBeenCalledWith('withdraw_confirmed', expect.anything());
+    });
   });
 });
