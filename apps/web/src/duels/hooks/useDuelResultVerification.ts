@@ -306,18 +306,17 @@ export function useDuelResultVerification(
 
     const winner = state.kind === 'mismatch' ? state.verifiedResult.winner : undefined;
 
-    const mismatchProps = {
-      duelId: duelId.toString(),
-      ...(wsWinner && { wsWinner }),
-      ...(winner && { onChainWinner: winner }),
-    };
-    trackEvent('duel_mismatch', mismatchProps as Record<string, string | number | boolean>);
+    // Privacy: analytics is a third-party processor and a wallet address is
+    // personal data, so this event carries only the duel id. The two addresses
+    // used to be sent here; they add nothing the event does not already say, and
+    // the identities belong in our own logs, not in a third party's.
+    trackEvent('duel_mismatch', { duelId: duelId.toString() });
 
     notify('Resultado no coincide', {
       description: `El resultado en la blockchain (ganador: ${winner?.slice(0, 10)}…) no coincide con la predicción del servidor. Se muestra el resultado confirmado en la blockchain.`,
       type: 'error',
     });
-  }, [state, duelId, wsWinner]);
+  }, [state, duelId]);
 
   // ── grv-03: sessionStorage persistence ──────────────────────────────────
   // Persist non-pending state to sessionStorage for mid-session tab-close recovery

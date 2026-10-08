@@ -604,11 +604,9 @@ describe('useDuelResultVerification', () => {
 
       expect(result.current.state.kind).toBe('mismatch');
       expect(trackEvent).toHaveBeenCalledTimes(1);
-      expect(trackEvent).toHaveBeenCalledWith('duel_mismatch', {
-        duelId: DUEL_ID.toString(),
-        wsWinner: PLAYER_A,
-        onChainWinner: PLAYER_B,
-      });
+      // Privacy: the event carries the duel id and NOT the two wallet
+      // addresses (`toHaveBeenCalledWith` is exact, so extra keys fail).
+      expect(trackEvent).toHaveBeenCalledWith('duel_mismatch', { duelId: DUEL_ID.toString() });
       expect(notify).toHaveBeenCalledTimes(1);
       expect(notify).toHaveBeenCalledWith('Resultado no coincide', {
         description: expect.stringContaining('El resultado en la blockchain'),
@@ -651,11 +649,7 @@ describe('useDuelResultVerification', () => {
 
       expect(result.current.state.kind).toBe('mismatch');
       expect(trackEvent).toHaveBeenCalledTimes(1);
-      expect(trackEvent).toHaveBeenCalledWith('duel_mismatch', {
-        duelId: DUEL_ID.toString(),
-        wsWinner: PLAYER_A,
-        onChainWinner: PLAYER_B,
-      });
+      expect(trackEvent).toHaveBeenCalledWith('duel_mismatch', { duelId: DUEL_ID.toString() });
       expect(notify).toHaveBeenCalledTimes(1);
     });
   });

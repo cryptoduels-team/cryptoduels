@@ -29,6 +29,20 @@ para la sesión). Retención: duración de la sesión + TTL de colas.
 Nuevas actividades de procesamiento (vías de pago, KYC, listas de marketing) requieren
 agregar una fila de flujo aquí **y** revisar la base jurídica antes de publicar.
 
+**Analítica de producto.** Eventos agregados de flujo de juego (`duel_created`,
+`duel_resolved`, `duel_mismatch`, `deposit_confirmed`, `withdraw_confirmed`) con
+propiedades no identificativas (tipo de juego, tier, importe redondeado, resultado
+win/loss derivado **en el navegador**, id de duelo) → `@vercel/analytics`, que los
+envía al endpoint **del propio dominio** (`/_vercel/insights`). Propósito: medir
+conversión y detectar discrepancias entre el servidor y la cadena. Base jurídica:
+interés legítimo en producto (analítica sin cookies ni fingerprinting); pendiente de
+confirmar contra la postura de la AEPD antes de publicar. **No se envía ninguna
+dirección de wallet**: `duel_mismatch` enviaba las dos direcciones y se corrigió en
+la capa `feat/web-game-analytics` (ver `shared/lib/analytics.ts`, regla de
+privacidad del módulo). Transferencia: Vercel Inc. como encargado del tratamiento
+(DPA de Vercel); el proveedor RPC no interviene. Retención: según la retención por
+defecto de Vercel Web Analytics (agregada, sin datos personales directos).
+
 ## Ley de Resiliencia Cibernética de la UE (Cyber Resilience Act)
 
 | # | Requisito | Control en CryptoDuels | Evidencia | Estado |
