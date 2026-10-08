@@ -30,7 +30,7 @@ describe('deployLog', () => {
 
     const parsed = JSON.parse(captured[0]) as Record<string, unknown>;
     assert.equal(parsed.action, 'granted DEFAULT_ADMIN_ROLE');
-    assert.equal(parsed.level, 'info');
+    assert.equal(parsed.level, 30, 'level must be pino numeric (30 = info)');
     assert.equal(parsed.timelockAddress, '0xdead');
   });
 
@@ -44,10 +44,10 @@ describe('deployLog', () => {
 
   it('fields never override action, level or timestamp', () => {
     capture();
-    deployLog('real-action', { action: 'spoofed', level: 'error', timestamp: 'nope' });
+    deployLog('real-action', { action: 'spoofed', level: 60, timestamp: 'nope' });
     const parsed = JSON.parse(captured[0]) as Record<string, unknown>;
     assert.equal(parsed.action, 'real-action');
-    assert.equal(parsed.level, 'info');
+    assert.equal(parsed.level, 30);
     assert.notEqual(parsed.timestamp, 'nope');
   });
 
