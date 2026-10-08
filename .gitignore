@@ -91,6 +91,8 @@ desktop.ini
 
 # Logs
 *.log
+# Local structured-log output (WORKER_LOG_FILE tee) — never committed.
+.tmp/
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
