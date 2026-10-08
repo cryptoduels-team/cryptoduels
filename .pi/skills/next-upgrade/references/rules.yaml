@@ -85,7 +85,7 @@ rules:
     type: config
     target: "apps/web/next.config.mjs"
     expect: "cacheComponents"
-    description: "experimental.dynamicIO y experimental.ppr eliminados — usar cacheComponents"
+    description: "experimental.dynamicIO y experimental.ppr eliminados en Next 16; cacheComponents es su reemplazo, PERO sigue OFF en CryptoDuels (nonce CSP incompatible con PPR — ver next-best-practices/config/cache-components-off)"
     severity: warn
 
   - id: next-upgrade/version-tailwind-pinned

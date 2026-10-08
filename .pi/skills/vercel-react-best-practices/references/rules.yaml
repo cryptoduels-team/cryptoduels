@@ -13,7 +13,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "next@^16.3.8"
-    description: "CryptoDuels usa Next.js 16.3.8 con cacheComponents: true"
+    description: "CryptoDuels usa Next.js 16.3.8 con cacheComponents OFF (nonce CSP incompatible con PPR — ver la regla anti-pattern config-cache-components de este mismo fichero)"
     severity: error
   - id: vercel-react-best-practices/version-compiler
     type: version

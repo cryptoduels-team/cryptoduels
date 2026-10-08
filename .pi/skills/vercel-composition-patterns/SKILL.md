@@ -40,7 +40,7 @@ NO en carpetas genericas `components/`. Cada dominio es autocontenido.
 - Next.js 16.3.5 (App Router, Server Components por defecto)
 - Tailwind CSS v4.2.4 + shadcn/ui customizado
 - NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza
-- `use()` en vez de `useContext()`, ref como prop regular (sin `forwardRef`)
+- `useContext()` para lecturas INCONDICIONALES (canónico: `wallet/context/WalletContext.ts`); `use()` solo si el contexto se lee condicionalmente (dentro de un `if`/loop). Ref como prop regular (sin `forwardRef`)
 - Server Components por defecto, `'use client'` solo cuando necesario
 
 ## Cuando aplicar
