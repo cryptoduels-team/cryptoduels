@@ -38,7 +38,7 @@ export function parseSafeInt(value: string): number {
 /** Strip quotes from a value that might be undefined (missing env var). */
 const stripOptionalQuotes = z.coerce
   .string()
-  .transform((s: string) => s.trim().replace(/^['"]|['"]$/g, ''));
+  .overwrite((s: string) => s.trim().replace(/^['"]|['"]$/g, ''));
 
 /** Integer field: strip quotes, coerce to safe int, validate, apply default. */
 const intField = (def: number): z.ZodType<number> =>
