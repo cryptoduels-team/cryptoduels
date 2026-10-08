@@ -23,8 +23,8 @@ rules:
   - id: slither-analysis/upgradeability-check
     type: config
     target: ".github/workflows/*.yml"
-    expect: "slither.*upgradeability|slither-check-upgradeability"
-    description: "CI must include slither-check-upgradeability for UUPS contracts"
+    expect: "storage:check|storage-layout"
+    description: "UUPS upgrade safety is enforced by the source-level storage-layout drift gate (contracts/scripts/storage-layout, `pnpm --filter contracts storage:check` in contracts-tests.yml) plus the UUPS upgrade tests. slither-check-upgradeability needs deployed proxy+implementation addresses and is not usable in a source-only CI; the storage-layout gate is the stronger, deterministic replacement."
     severity: error
 
   - id: slither-analysis/high-findings-block
