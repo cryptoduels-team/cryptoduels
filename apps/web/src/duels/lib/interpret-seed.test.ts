@@ -22,22 +22,24 @@ describe('interpretSeed — dispatch', () => {
     });
   });
 
-  it('refuses a non-VRF game (chess is a skill game)', () => {
-    expect(interpretSeed({ seed: SEED, gameType: 3, players: [P1, P2] })).toEqual({
-      ok: false,
-      reason: 'not_vrf_resolution',
-    });
+  it('refuses a non-VRF game (chess and pong are skill games)', () => {
+    for (const gameType of [3, 4]) {
+      expect(interpretSeed({ seed: SEED, gameType, players: [P1, P2] })).toEqual({
+        ok: false,
+        reason: 'not_vrf_resolution',
+      });
+    }
   });
 
-  it('resolves the VRF chance games by their uint8 gameType', () => {
-    for (const gameType of [0, 1, 2]) {
+  it('resolves every VRF game by its uint8 gameType', () => {
+    for (const gameType of [0, 1, 2, 5]) {
       const outcome = interpretSeed({ seed: SEED, gameType, players: [P1, P2] });
       expect(outcome.ok).toBe(true);
     }
   });
 
   it('always names one of the two players as the winner', () => {
-    for (const gameType of [0, 1, 2]) {
+    for (const gameType of [0, 1, 2, 5]) {
       const outcome = interpretSeed({ seed: SEED, gameType, players: [P1, P2] });
       if (!outcome.ok) throw new Error('expected ok');
       expect([P1, P2]).toContain(outcome.result.winnerId);
@@ -85,6 +87,20 @@ describe('interpretSeed — golden outcomes', () => {
         loserId: '0x2222222222222222222222222222222222222222',
         winnerDisplay: '29',
         loserDisplay: '19',
+        isTie: false,
+      },
+    });
+  });
+
+  it('rock-paper-scissors (gameType 5) for the fixed seed', () => {
+    const outcome = interpretSeed({ seed: SEED, gameType: 5, players: [P1, P2] });
+    expect(outcome).toEqual({
+      ok: true,
+      result: {
+        winnerId: '0x2222222222222222222222222222222222222222',
+        loserId: '0x1111111111111111111111111111111111111111',
+        winnerDisplay: 'Papel',
+        loserDisplay: 'Piedra',
         isTie: false,
       },
     });
