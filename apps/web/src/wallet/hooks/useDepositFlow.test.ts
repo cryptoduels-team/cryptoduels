@@ -383,6 +383,31 @@ describe('useDepositFlow', () => {
     expect(result.current.error).toBe('Transacción revertida');
   });
 
+  it('error: deposit simulation reverts before the wallet prompt', async () => {
+    const { publicClient } = setupDefaultMocks();
+
+    mockWriteApprove.mockResolvedValue(APPROVE_TX);
+    (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      status: 'success',
+      logs: [],
+    });
+
+    (publicClient!.simulateContract as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error('Transaction reverted: reason: VaultPaused'),
+    );
+
+    const { result } = renderHook(() => useDepositFlow());
+
+    await act(async () => {
+      await result.current.deposit('5');
+    });
+
+    expect(result.current.step).toBe('error');
+    expect(result.current.error).toBe('Transacción revertida');
+    // A failed simulation must never reach the wallet prompt.
+    expect(mockWriteDeposit).not.toHaveBeenCalled();
+  });
+
   describe('post-deposit approval revocation', () => {
     it('LLAMA approve(0) al completar el deposit', async () => {
       const { publicClient } = setupDefaultMocks();

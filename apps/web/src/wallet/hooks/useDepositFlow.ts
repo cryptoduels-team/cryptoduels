@@ -219,10 +219,19 @@ export function useDepositFlow() {
         );
       }
 
-      // Step 2: Simulate deposit before sending (catches revert before wallet prompt)
+      // Step 2: Simulate the deposit before the wallet prompt — catches a
+      // revert (vault paused, amount out of range) without paying gas.
       dispatch({ type: 'DEPOSITING' } as DepositEvent);
       let depositReceipt: TransactionReceipt;
       try {
+        await publicClient.simulateContract({
+          address: VAULT_ADDRESS,
+          abi: vaultAbi,
+          functionName: 'deposit',
+          args: [amount],
+          account: address,
+        });
+
         const depositTxHash = await writeDeposit({
           address: VAULT_ADDRESS,
           abi: vaultAbi,

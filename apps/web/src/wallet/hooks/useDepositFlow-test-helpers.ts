@@ -26,9 +26,11 @@ export const DEPOSIT_TX =
 // non-portable internal `Procedure` type (TS2883 under declaration emit).
 export function createMockPublicClient(): {
   waitForTransactionReceipt: ReturnType<typeof vi.fn>;
+  simulateContract: ReturnType<typeof vi.fn>;
 } {
   return {
     waitForTransactionReceipt: vi.fn(),
+    simulateContract: vi.fn(),
   };
 }
 
