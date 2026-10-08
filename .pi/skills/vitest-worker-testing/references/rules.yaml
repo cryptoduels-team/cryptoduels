@@ -117,8 +117,8 @@ rules:
 
   - id: vitest-worker-testing/biome-no-unused
     type: config
-    target: "package.json"
-    expect: "(warn|error)"
+    target: "biome.json"
+    expect: "noUnused(Imports|Variables).*(warn|error)"
     description: "Biome (monorepo root devDependency) enforces noUnusedImports + noUnusedVariables — no unused imports or variables in tests"
     note: "DECISION: warn is intentional (non-blocking debt signal) per docs/verify-resolution-2026-09-30.md"
     severity: error
