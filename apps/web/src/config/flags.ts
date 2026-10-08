@@ -17,6 +17,11 @@ const FLAGS = parseFlagsEnv(FEATURE_FLAGS);
  * Default fallback is `false` — unknown flags are off until explicitly enabled.
  * The `activity-feed` flag uses `true` as its fallback so the feed renders
  * unchanged when the env var is absent (default-on gate).
+ *
+ * A percentage value (`50%`) needs a stable `subjectId`. The landing renders
+ * with no player identity, so a `%` flag evaluated here fails closed and the
+ * gate disappears — use `on`/`off` for web-wide gates, and pass the connected
+ * wallet as `subjectId` when a real rollout is wanted.
  */
 export function isWebFlagEnabled(key: string, subjectId?: string, fallback = false): boolean {
   return isFlagEnabled({ raw: FLAGS[key], flagKey: key, subjectId, fallback });
