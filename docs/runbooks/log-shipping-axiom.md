@@ -4,6 +4,11 @@
 through OpenTelemetry, so logs survive restarts, scale-out and Railway's short
 retention. Decision: ADR-0019 (stdout + aggregator). Logger engine: ADR-0012.
 
+**Verified end-to-end on 2026-10-08** (org edge: EU Central 1, dataset
+`cryptoduels-worker`): a `logger.info(...)` emitted from the real
+`apps/worker/src/logger.ts` landed in Axiom with `attributes.action`,
+`severity_text` and `service.name` — so the code path is proven.
+
 ## Why this shape
 
 - The worker already writes **one JSON line per event to stdout** (12-Factor XI).
@@ -54,16 +59,19 @@ locally (`isOtlpEndpointMisconfigured`); a malformed URL warns once
 railway logs --service worker --tail 50 | jq -c 'select(.action=="duel:resolved")'
 ```
 
-In Axiom, open the dataset and filter by `action`. Example APL:
+In Axiom, the pino fields land under `attributes.*` (the OTLP data model), so
+filter by `attributes.action` — NOT `action`. The top-level OTLP fields are
+`_time`, `observed_time`, `severity_text`, `severity_number`, `service.name`.
+Verified 2026-10-08 against a real shipped event:
 
 ```apl
 ['cryptoduels-worker']
-| where action == "duel:resolved"
+| where attributes.action == "duel:resolved"
 | summarize count() by bin_auto(_time)
 ```
 
-Errors only: `| where level >= 50` (pino levels: 30 info, 40 warn, **50 error**,
-60 fatal — the same numeric scale the deploy scripts emit).
+Errors only: `| where severity_number >= 17` (OTLP severity numbers: info 9,
+warn 13, **error 17**, fatal 21).
 
 ## Behaviour and limits
 
