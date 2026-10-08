@@ -9,11 +9,7 @@ import {
 import { hardhat } from 'viem/chains';
 import { deployScript } from '../rocketh/deploy.js';
 import { assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
-
-/** Structured deploy log (no raw console.log — the repo lint gate rejects it). */
-const log = (msg: string, meta: Record<string, unknown> = {}): void => {
-  console.error(JSON.stringify({ msg, ...meta }));
-};
+import { deployLog } from '../rocketh/deploy-log.js';
 
 /**
  * Transfer DEFAULT_ADMIN_ROLE from deployer to TimelockController.
@@ -80,7 +76,7 @@ export default deployScript(
       await vaultContract.write.grantRole([DEFAULT_ADMIN_ROLE, timelockAddress], {
         account: deployer,
       });
-      log('granted DEFAULT_ADMIN_ROLE', { timelockAddress });
+      deployLog('granted DEFAULT_ADMIN_ROLE', { timelockAddress });
     } catch (error) {
       console.error('Failed to grant DEFAULT_ADMIN_ROLE to TimelockController:', error);
       throw error;
@@ -91,7 +87,7 @@ export default deployScript(
     // Recovery: manually run revokeRole via TimelockController.
     try {
       await vaultContract.write.revokeRole([DEFAULT_ADMIN_ROLE, deployer], { account: deployer });
-      log('revoked DEFAULT_ADMIN_ROLE', { deployer });
+      deployLog('revoked DEFAULT_ADMIN_ROLE', { deployer });
     } catch (error) {
       console.error(
         `Failed to revoke DEFAULT_ADMIN_ROLE from deployer. ` +
@@ -101,7 +97,7 @@ export default deployScript(
       throw error;
     }
 
-    log('transferred DEFAULT_ADMIN_ROLE', { from: deployer, to: timelockAddress });
+    deployLog('transferred DEFAULT_ADMIN_ROLE', { from: deployer, to: timelockAddress });
   },
   { tags: ['TransferVaultOwnership'], dependencies: ['TimelockController', 'CryptoDuelsVault'] },
 );
