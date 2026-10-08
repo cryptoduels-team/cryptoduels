@@ -15,7 +15,12 @@ import { cancelBotMatch } from '../matchmaking/bot.js';
 import { cancelQueueTimeout } from '../matchmaking/queue-timeout.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { extractClientIp } from './extract-client-ip.js';
-import { type HandlerDeps, handleAuthMessage, handleMessage } from './handlers.js';
+import {
+  HANDLER_ERROR_LOGGED,
+  type HandlerDeps,
+  handleAuthMessage,
+  handleMessage,
+} from './handlers.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
 const AUTH_TIMEOUT_MS = 10_000; // 10 seconds — wallet signing should be fast
@@ -208,9 +213,13 @@ export class WsServer {
           });
           return;
         }
-        // Defensive catch — handleMessage CAN reject (e.g. createDuelSaga throws
-        // in the irreversible DLQ path); logging prevents a WS handler crash.
+        // Last-resort catch — handleMessage CAN reject (e.g. createDuelSaga
+        // throws in the irreversible DLQ path). It only logs errors that never
+        // reached the handler's own try/catch: inside that scope the same line
+        // is emitted WITH the request context (correlationId, command, duelId),
+        // which is not reachable from here.
         handleMessage(ws, data, this.deps).catch((err) => {
+          if (err !== null && typeof err === 'object' && HANDLER_ERROR_LOGGED in err) return;
           // Stryker disable next-line CallExpression: log line; removal alters no behavior
           logger.error('ws:handler_error', {
             address: ws.address,

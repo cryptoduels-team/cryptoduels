@@ -6,7 +6,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
+import type { ClientMessage, ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 import { WsErrorCode, type WsErrorCodeValue } from '@cryptoduels/shared/types/ws-error-codes';
 import { WebSocket } from 'ws';
 import { enrichContext, runWithContext } from '../infra/async-context.js';
@@ -23,6 +23,7 @@ import { handleLeaveQueue } from './commands/leave-queue.js';
 import { handlePongPaddleInput } from './commands/pong-input.js';
 import { handlePongResign } from './commands/pong-resign.js';
 import { isDuplicateWsMessage } from './dedup.js';
+import { logHandlerFailureAndRethrow } from './handler-error.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
 import { claimForReplay, storeOutcome } from './request-id-registry.js';
 import { ClientMessageSchema } from './schemas.js';
@@ -34,16 +35,27 @@ export { AUTH_SESSION_LIFETIME_MS, handleAuthMessage };
 /** Timeout in milliseconds for client requests with a correlationId. */
 export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
 
-/** Re-export HandlerDeps for consumers of auth handlers. */
-export type { HandlerDeps } from './types.js';
-
 /** Message types that require SIWE re-validation (fund-critical actions).
  *
  * duel:choose excluded — it's purely cosmetic (CARA/CRUZ selection for VRF
  * instant games). The outcome is determined by VRF seed, not the player's
  * choice. No escrow, prize, or fund movement involved. See choose.ts.
  */
-const FUND_CRITICAL_TYPES = new Set<string>(['queue:join', 'chess:resign', 'pong:resign']);
+/** Re-exported so the last-resort catch in ws/server.ts recognises a logged error. */
+export { HANDLER_ERROR_LOGGED } from './handler-error.js';
+/** Re-export HandlerDeps for consumers of auth handlers. */
+export type { HandlerDeps } from './types.js';
+
+/**
+ * Commands that move funds and therefore require a fresh SIWE validation.
+ * Typed against the message union, so renaming a command in the schema becomes a
+ * compile error here instead of silently widening the gate.
+ */
+const FUND_CRITICAL_TYPES: ReadonlySet<ClientMessage['type']> = new Set([
+  'queue:join',
+  'chess:resign',
+  'pong:resign',
+]);
 
 /**
  * Handle message from authenticated connection.
@@ -58,7 +70,15 @@ export async function handleMessage(
     // Request-scoped logging context: every log line emitted while handling
     // this message carries playerId (and, once decoded, correlationId/command),
     // so a busy multi-tenant log stream stays attributable under load.
-    await runWithContext({ playerId: ws.address }, () => _handleMessageBody(ws, data, deps));
+    await runWithContext({ playerId: ws.address }, async () => {
+      try {
+        await _handleMessageBody(ws, data, deps);
+      } catch (err) {
+        // Emits the line inside this scope (see handler-error.ts for why) and
+        // marks the error so the outer catch stays silent.
+        logHandlerFailureAndRethrow(err);
+      }
+    });
   };
 
   if (deps.messageSerializer && ws.address) {
