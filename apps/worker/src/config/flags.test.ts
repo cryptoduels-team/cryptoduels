@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { isWorkerFlagEnabled } from './flags.js';
+import { describe, expect, it, vi } from 'vitest';
+import type { Config } from '../config.js';
+import { recordResolvedDuelActivity, resetActivityFeedEnabled } from '../infra/activity-feed.js';
+import { applyWorkerFlags, isWorkerFlagEnabled } from './flags.js';
 
 function makeConfig(featureFlags?: Record<string, string>) {
   return {
@@ -102,5 +104,42 @@ describe('isWorkerFlagEnabled', () => {
     // bucketOf('rollout-flag', 'alice') = 3531 → 3531 < 5000 → enabled
     const enabled = isWorkerFlagEnabled(config, 'rollout-flag', 'alice');
     expect(enabled).toBe(true);
+  });
+});
+
+/**
+ * `applyWorkerFlags` is the wiring that pushes the flag map into subsystems
+ * which cannot read config directly (the activity feed producer). It is tested
+ * through its observable effect: whether the producer writes to Redis.
+ */
+describe('applyWorkerFlags', () => {
+  function makeRedis() {
+    const exec = vi.fn(async () => []);
+    const lpush = vi.fn();
+    const ltrim = vi.fn();
+    const set = vi.fn();
+    return {
+      pipeline: vi.fn(() => ({ lpush, ltrim, set, exec })),
+    } as unknown as Parameters<typeof recordResolvedDuelActivity>[0];
+  }
+
+  it('turns the activity-feed producer OFF when the flag is off', async () => {
+    resetActivityFeedEnabled();
+    applyWorkerFlags(makeConfig({ 'activity-feed': 'off' }) as unknown as Config);
+    const redis = makeRedis();
+    await recordResolvedDuelActivity(redis, { duelId: '1' } as never);
+    expect(
+      (redis as unknown as { pipeline: ReturnType<typeof vi.fn> }).pipeline,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('leaves the producer ON when the flag is absent (default-on)', async () => {
+    resetActivityFeedEnabled();
+    applyWorkerFlags(makeConfig({}) as unknown as Config);
+    const redis = makeRedis();
+    await recordResolvedDuelActivity(redis, { duelId: '1' } as never);
+    expect(
+      (redis as unknown as { pipeline: ReturnType<typeof vi.fn> }).pipeline,
+    ).toHaveBeenCalled();
   });
 });
