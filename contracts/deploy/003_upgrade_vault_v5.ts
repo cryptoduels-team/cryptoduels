@@ -21,11 +21,7 @@
 import { parseEther } from 'viem';
 import { artifacts, deployScript } from '../rocketh/deploy.js';
 import { assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
-
-/** Structured deploy log (no raw console.log — the repo lint gate rejects it). */
-const log = (msg: string, meta: Record<string, unknown> = {}): void => {
-  console.error(JSON.stringify({ msg, ...meta }));
-};
+import { deployLog } from '../rocketh/deploy-log.js';
 
 /** Default VRF fee fallback: 0.05 RON — covers Ronin Saigon real fee (~0.036 RON) + ~40% buffer. */
 const DEFAULT_FALLBACK = parseEther('0.05');
@@ -56,7 +52,7 @@ export default deployScript(
       initialFallback = parseEther(parsed.toString());
     }
 
-    log('V5 post-upgrade init', {
+    deployLog('V5 post-upgrade init', {
       proxy: vault.address,
       initialFallbackWei: initialFallback.toString(),
       initialFallbackRon: Number(initialFallback) / 1e18,
@@ -74,7 +70,7 @@ export default deployScript(
       },
     );
 
-    log('reinitializeV5 complete', {
+    deployLog('reinitializeV5 complete', {
       vrfFeeFallbackRon: Number(initialFallback) / 1e18,
       note: 'a non-zero pre-existing vrfFeeFallback makes reinitializeV5 a no-op on value',
     });
