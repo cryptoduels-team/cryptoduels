@@ -110,6 +110,17 @@ if command -v trufflehog &>/dev/null; then
     exit 1
   fi
 
+  # TruffleHog is a NATIVE binary: under MSYS/Git-Bash the POSIX form above
+  # (/y/cryptoduels/...) is not a path it can open. It fails with "unable to open
+  # filter file", which silently disables every exclusion, so the scan then
+  # reports pre-existing findings the file exists to allow — a gate that blocks a
+  # clean push at random. Translate it when the helper is available; on
+  # Linux/macOS (CI, contributors) cygpath does not exist and the POSIX path is
+  # already the native one, so this is a no-op there.
+  if command -v cygpath &>/dev/null; then
+    TRUFFLE_EXCLUDES="$(cygpath -w "$TRUFFLE_EXCLUDES")"
+  fi
+
   if [ -z "$STDIN_BUF" ]; then
     # No stdin: cannot determine refs — fall back to full history scan.
     echo "TruffleHog: empty stdin, falling back to full history scan..." >&2
