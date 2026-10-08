@@ -52,6 +52,23 @@ Redeploy after setting them. Startup is unaffected: the endpoint is validated
 locally (`isOtlpEndpointMisconfigured`); a malformed URL warns once
 (`logger:otlp_endpoint_rejected`) and the logger keeps writing to stdout.
 
+### Current production configuration (2026-10-08, verified end-to-end)
+
+| Variable | Value |
+|---|---|
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/logs` |
+| `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | `authorization=Bearer <sealed>,x-axiom-dataset=cryptoduels-worker` — **sealed** in the dashboard; the value never lives in this repo |
+| `OTEL_RESOURCE_ATTRIBUTES` | `service.name=worker,service.version=${{RAILWAY_GIT_COMMIT_SHA}},deployment.environment=production` |
+
+Axiom organization edge: **EU Central 1**. Dataset: **`cryptoduels-worker`**
+(type Events). `service.version` resolves to the commit of each deployment via
+Railway's own `RAILWAY_GIT_COMMIT_SHA`, so every log line is attributable to a
+build.
+
+> Railway deploys the **`main`** branch. These variables are inert until a
+deployment that CONTAINS the OTLP wiring reaches `main` — setting a variable
+does not add code.
+
 ## Verify
 
 ```bash
