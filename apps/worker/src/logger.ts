@@ -43,7 +43,12 @@ import { getEnvContext } from '@cryptoduels/shared/lib/env-context';
 import pino from 'pino';
 import { currentContextFields } from './infra/async-context.js';
 import { redactDeep } from './infra/logger-redaction.js';
-import { isOtlpEndpointMisconfigured, resolveOtlpLogsConfig } from './infra/otel-logs.js';
+import {
+  createOtlpStreamOrUndefined,
+  isOtlpEndpointMisconfigured,
+  normalizeOtlpEndpointEnv,
+  resolveOtlpLogsConfig,
+} from './infra/otel-logs.js';
 
 export { redactDeep } from './infra/logger-redaction.js';
 
@@ -188,6 +193,7 @@ const baseDestination = LOG_FILE_PATH
  * endpoint warns once (the operator asked to ship and is not shipping) but never
  * breaks the stdout destination.
  */
+normalizeOtlpEndpointEnv(process.env);
 const otlpConfig = resolveOtlpLogsConfig(process.env);
 if (isOtlpEndpointMisconfigured(process.env)) {
   console.warn(
@@ -200,11 +206,30 @@ if (isOtlpEndpointMisconfigured(process.env)) {
   );
 }
 
-const destination = otlpConfig
-  ? pino.multistream([
-      { stream: baseDestination },
-      { stream: pino.transport({ target: 'pino-opentelemetry-transport' }) },
-    ])
+/** One-time warn guard: a failing exporter must not flood the logs it cannot ship. */
+let otlpWarned = false;
+const warnOtlpFailure = (err: unknown): void => {
+  if (otlpWarned) return;
+  otlpWarned = true;
+  console.warn(
+    JSON.stringify({
+      action: 'logger:otlp_transport_error',
+      level: 'warn',
+      timestamp: new Date().toISOString(),
+      error: err instanceof Error ? err.message : String(err),
+    }),
+  );
+};
+
+const otlpStream = otlpConfig
+  ? createOtlpStreamOrUndefined(
+      () => pino.transport({ target: 'pino-opentelemetry-transport' }),
+      warnOtlpFailure,
+    )
+  : undefined;
+
+const destination = otlpStream
+  ? pino.multistream([{ stream: baseDestination }, { stream: otlpStream }])
   : baseDestination;
 
 // ── Pino logger ────────────────────────────────────────────────────

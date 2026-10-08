@@ -66,3 +66,44 @@ export function isOtlpEndpointMisconfigured(
 ): boolean {
   return readRawEndpoint(env) !== undefined && resolveOtlpLogsConfig(env) === undefined;
 }
+
+/**
+ * Trim the OTLP endpoint variables IN PLACE.
+ *
+ * The transport reads `process.env` itself, so validating a trimmed value would
+ * otherwise disagree with the untrimmed value the transport actually uses.
+ * Normalizing the env closes that gap.
+ */
+export function normalizeOtlpEndpointEnv(env: Record<string, string | undefined>): void {
+  for (const key of ['OTEL_EXPORTER_OTLP_LOGS_ENDPOINT', 'OTEL_EXPORTER_OTLP_ENDPOINT']) {
+    const value = env[key];
+    if (value !== undefined && value !== value.trim()) env[key] = value.trim();
+  }
+}
+
+/** Minimal shape of a stream that can report asynchronous failures. */
+export interface ErrorEmittingStream {
+  on(event: 'error', listener: (err: unknown) => void): unknown;
+}
+
+/**
+ * Build the OTLP transport stream, or `undefined` when it cannot be built.
+ *
+ * A transport that fails must never take the logger down at boot: the stdout
+ * destination keeps working either way. Both the synchronous construction failure
+ * and later asynchronous stream errors are routed to `onError`.
+ */
+export function createOtlpStreamOrUndefined<T extends ErrorEmittingStream>(
+  create: () => T,
+  onError: (err: unknown) => void,
+): T | undefined {
+  let stream: T;
+  try {
+    stream = create();
+  } catch (err) {
+    onError(err);
+    return undefined;
+  }
+  stream.on('error', onError);
+  return stream;
+}
