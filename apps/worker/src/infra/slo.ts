@@ -42,18 +42,19 @@ export interface SLODefinition {
   description: string;
   /** Latency histogram proportion or success/ratio counter. */
   sliKind: SLIKind;
-  /** Target proportion, e.g. `0.95` → 95 % of requests within threshold. */
+  /** Target proportion, e.g. `0.99` → 99 % of requests within threshold. */
   sloTarget: number;
-  /** Observation window in calendar days. */
-  windowDays: number;
   /**
-   * Latency threshold in ms. Required for `'latency'` kind; ignored for `'ratio'`.
+   * Latency threshold in ms. MUST be one of `DEFAULT_LATENCY_BUCKETS_MS`: the
+   * SLI reads histogram buckets, so a threshold falling between two edges
+   * cannot be measured without interpolation — pick the bucket that states the
+   * guarantee exactly, or add one. `slo.test.ts` pins this invariant.
    */
   threshold?: number;
-  /**
-   * Which metric in `metrics.ts` feeds this SLO (base name without prefix).
-   */
-  metricSource: string;
+  /** Who gets paged when this SLO breaches. */
+  owner?: string;
+  /** Repository-relative path an on-call reads first. A breach without one is decoration. */
+  runbook?: string;
   /**
    * When `true` the SLO is registered in the catalog but excluded from live
    * `/sloz` output until the underlying metric/labels are wired.
@@ -81,6 +82,10 @@ export interface SLOStatusEntry {
   };
   /** Burn rate: `errorRate / (1 - sloTarget)`. `null` when SLI is unknown. */
   burnRate: number | null;
+  /** Who to page. Omitted when the definition declares no owner. */
+  owner?: string;
+  /** What they read first. Omitted when the definition declares no runbook. */
+  runbook?: string;
   severity: SLOSeverity;
   /** Present when the SLO is `planned: true`. */
   planned?: true;
@@ -116,12 +121,17 @@ export const SLO_DEFINITIONS: readonly SLODefinition[] = Object.freeze([
     name: 'Duel Resolution Latency',
     description:
       '95 % of duels resolve within 5 000 ms (matchmaking + VRF + on-chain tx). ' +
-      'Computed from the duelResolutionLatency histogram cumulative buckets.',
+      'Measured from the duelResolutionLatency histogram cumulative buckets, observed in ' +
+      'duels/state.ts resolveDuel() — the single choke point every resolution path passes ' +
+      'through. DISCREPANCY, deliberately not resolved here: the observability-sli-slo skill ' +
+      'documents p99 ≤ 6 s for this same service, which is a different promise (which tail do ' +
+      'we stand behind?). Pick one and change this definition or the skill — never both by ' +
+      'accident.',
     sliKind: 'latency',
     sloTarget: 0.95,
-    windowDays: 30,
     threshold: 5_000,
-    metricSource: 'duel_resolution_latency_ms',
+    owner: 'worker',
+    runbook: 'docs/runbooks/vrf-callback-stuck.md',
   },
   {
     id: 'matchmaking-wait',
@@ -133,9 +143,7 @@ export const SLO_DEFINITIONS: readonly SLODefinition[] = Object.freeze([
       'planned: true — no histogram metric emitted yet.',
     sliKind: 'latency',
     sloTarget: 0.95,
-    windowDays: 30,
     threshold: 60_000,
-    metricSource: 'matchmaking_wait_ms',
     planned: true,
   },
   {
@@ -147,8 +155,6 @@ export const SLO_DEFINITIONS: readonly SLODefinition[] = Object.freeze([
       'planned: true — metrics.rpcRequests labels are not yet standardized.',
     sliKind: 'ratio',
     sloTarget: 0.99,
-    windowDays: 30,
-    metricSource: 'rpc_requests_total',
     planned: true,
   },
 ]);
@@ -206,8 +212,12 @@ function computeRatioSli(_definition: SLODefinition, _snapshot: object): number 
   // Not computable yet: the rpc counter labels are not standardized, so
   // success/failure counts cannot be separated. The `rpc-availability` SLO
   // carries `planned: true` and is excluded from live /sloz output until the
-  // labels are wired. Returning null keeps the "unknown" semantics — we never
-  // fabricate a 100 % SLI from missing data.
+  // labels are wired.
+  //
+  // `null` here means "no samples" everywhere else in this module, so it must
+  // NOT be the only signal for "not implemented": `evaluateSloAlerts` marks a
+  // ratio SLO that is not `planned` with `reason: 'ratio_sli_not_implemented'`,
+  // which is what keeps the two apart. Never fabricate a 100 % SLI.
   return null;
 }
 
@@ -323,12 +333,22 @@ function severityFor(sli: number | null, burnRate: number | null): SLOSeverity {
  *   - highest matching tier wins (page takes priority over warn).
  *   - burns below the lowest tier threshold → `'ok'`.
  */
-export function evaluateSloAlerts(now?: number): Array<{ id: string; severity: SLOSeverity }> {
+export function evaluateSloAlerts(
+  now?: number,
+): Array<{ id: string; severity: SLOSeverity; reason?: string }> {
   void now; // Reserved for future multi-window evaluation
   const snapshot = metrics.snapshot();
   return SLO_DEFINITIONS.map((def) => {
+    // A ratio SLI has no computation behind it yet. Marked `planned` it is
+    // honestly absent from the catalog; unmarked it would report `unknown`,
+    // which reads exactly like "no samples" to an on-call. Say which it is.
+    const notImplemented = def.sliKind === 'ratio' && !def.planned;
     const sli = computeSli(def, snapshot);
-    return { id: def.id, severity: severityFor(sli, computeBurnRate(def, sli)) };
+    return {
+      id: def.id,
+      severity: severityFor(sli, computeBurnRate(def, sli)),
+      ...(notImplemented ? { reason: 'ratio_sli_not_implemented' } : {}),
+    };
   });
 }
 
@@ -372,6 +392,8 @@ export function evaluateSingle(definition: SLODefinition, snapshot: object): SLO
     error_budget: budget,
     burnRate,
     severity: severityFor(sli, burnRate),
+    ...(definition.owner ? { owner: definition.owner } : {}),
+    ...(definition.runbook ? { runbook: definition.runbook } : {}),
     ...(definition.planned ? { planned: true } : {}),
   };
 }

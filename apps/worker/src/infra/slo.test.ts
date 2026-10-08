@@ -1,3 +1,4 @@
+import { DEFAULT_LATENCY_BUCKETS_MS } from './metrics.js';
 /**
  * SLO module tests — SLI computation, error budget, burn rate, alert severity.
  *
@@ -196,9 +197,7 @@ describe('computeErrorBudget', () => {
       description: '',
       sliKind: 'latency',
       sloTarget: 1,
-      windowDays: 30,
       threshold: 1_000,
-      metricSource: '',
     };
     // Error → infinite consumed
     const errorResult = computeErrorBudget(perfectSlo, 0.9);
@@ -248,9 +247,7 @@ describe('computeBurnRate', () => {
       description: '',
       sliKind: 'latency',
       sloTarget: 1,
-      windowDays: 30,
       threshold: 1_000,
-      metricSource: '',
     };
     expect(computeBurnRate(perfectSlo, 0.9)).toBe(Number.POSITIVE_INFINITY);
   });
@@ -262,9 +259,7 @@ describe('computeBurnRate', () => {
       description: '',
       sliKind: 'latency',
       sloTarget: 1,
-      windowDays: 30,
       threshold: 1_000,
-      metricSource: '',
     };
     expect(computeBurnRate(perfectSlo, 1.0)).toBe(0);
   });
@@ -417,5 +412,29 @@ describe('end-to-end: compute → budget → burn → severity', () => {
     // 4.0 is between 3 and 14.4 → warn
     const status = sloStatus(snap);
     expect(status.slos[0].severity).toBe('warn');
+  });
+
+  it('keeps every latency SLO measurable and owned', () => {
+    // The SLI reads cumulative buckets, so a threshold between two edges cannot
+    // be measured without interpolation: it would silently round to a neighbour.
+    // And the objective must be the one the observability-sli-slo skill
+    // documents, or an on-call applies the wrong budget formula.
+    for (const def of SLO_DEFINITIONS) {
+      if (def.sliKind !== 'latency') continue;
+      // A planned SLO has no metric behind it yet, so its threshold is an
+      // aspiration: the bucket it needs may not exist (matchmaking-wait asks for
+      // 60 s in a histogram whose edges stop at 10 s). Living SLOs have no such
+      // excuse — their threshold must be observable exactly.
+      if (def.planned) continue;
+      expect(def.threshold).toBeDefined();
+      expect(DEFAULT_LATENCY_BUCKETS_MS as readonly number[]).toContain(def.threshold);
+    }
+    const duel = SLO_DEFINITIONS.find((d) => d.id === 'duel-resolution-latency');
+    // The objective itself (p95@5 s vs the skill's p99@6 s) is a product decision
+    // recorded in the definition's description, not silently settled here.
+    expect(duel?.threshold).toBe(5_000);
+    // A breach nobody owns or can look up is decoration.
+    expect(duel?.owner).toBeTruthy();
+    expect(duel?.runbook).toBeTruthy();
   });
 });
