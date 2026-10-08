@@ -85,11 +85,15 @@ export type RpcChainCheck = { readonly ok: true } | { readonly ok: false; readon
  * `fetchImpl` is injected so the decision — including the parse and the
  * comparison — is testable without a live node. Any transport or parse failure
  * is a refusal: an unverified RPC is exactly what this guard exists to stop.
+ *
+ * Every request carries an `AbortSignal.timeout(timeoutMs)`: a hung RPC must
+ * fail the preflight, not hang it forever waiting for a socket.
  */
 export async function verifyRpcChainId(
   rpcUrl: string,
   expected: number,
   fetchImpl: typeof fetch = fetch,
+  timeoutMs = 10_000,
 ): Promise<RpcChainCheck> {
   let reported: number;
   try {
@@ -97,6 +101,7 @@ export async function verifyRpcChainId(
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return { ok: false, reason: `RPC responded HTTP ${res.status}` };
     const json = (await res.json()) as { result?: string; error?: { message?: string } };

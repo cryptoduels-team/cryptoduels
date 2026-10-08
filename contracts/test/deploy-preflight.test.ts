@@ -113,4 +113,22 @@ describe('verifyRpcChainId', () => {
     assert.equal(result.ok, false);
     assert.match(result.ok ? '' : result.reason, /could not reach/);
   });
+
+  it('sends an abort signal so a hung RPC cannot hang the preflight', async () => {
+    let seen: RequestInit | undefined;
+    const fetchImpl = (async (_url: string, init: RequestInit) => {
+      seen = init;
+      return rpcResponse({ result: '0x3' });
+    }) as unknown as typeof fetch;
+    await verifyRpcChainId(URL, 3, fetchImpl, 50);
+    assert.ok(seen?.signal instanceof AbortSignal, 'fetch must receive an AbortSignal');
+  });
+
+  it('refuses when the request is aborted by the timeout (TimeoutError)', async () => {
+    const fetchImpl = (async () => {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    }) as unknown as typeof fetch;
+    const result = await verifyRpcChainId(URL, 3, fetchImpl, 50);
+    assert.equal(result.ok, false);
+  });
 });
