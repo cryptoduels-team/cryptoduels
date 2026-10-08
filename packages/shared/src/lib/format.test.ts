@@ -96,4 +96,13 @@ describe('formatUsdcLocale', () => {
     expect(formatted).toContain(','); // thousands separator
     expect(formatted).toContain('USDC');
   });
+
+  it('is exact beyond Number.MAX_SAFE_INTEGER (no parseFloat)', () => {
+    expect(formatUsdcLocale(123_456_789_012_345_678n)).toBe('123.456.789.012,345678 USDC');
+  });
+
+  it('formats zero and negatives', () => {
+    expect(formatUsdcLocale(0n)).toBe('0,000000 USDC');
+    expect(formatUsdcLocale(-1_500_000n)).toBe('-1,500000 USDC');
+  });
 });

@@ -99,19 +99,23 @@ export function formatUsdc(amount: bigint): string {
   return `${negative ? '-' : ''}${whole}.${fracStr}`;
 }
 
+const usdcWholeFormatter = new Intl.NumberFormat('es-ES', { useGrouping: true });
+
 /**
  * Format a USDC amount for display in a localized context (es-ES).
- * Uses Intl.NumberFormat per money-decimal-handling USDC formatter convention.
  *
- * @param amount — BigInt in smallest unit.
- * @returns Localized string with 'USDC' suffix.
+ * Exact by construction: `Intl.NumberFormat` formats the BigInt integer part
+ * (never a float) and the 6-digit fraction is appended as a string, so no
+ * precision is ever lost — a `parseFloat` on the raw amount rounds values past
+ * Number.MAX_SAFE_INTEGER and is rejected by money-decimal-handling.
+ *
+ * @param amount — BigInt in smallest unit (6 decimals).
+ * @returns Localized string with 'USDC' suffix, e.g. "1.234,567890 USDC".
  */
 export function formatUsdcLocale(amount: bigint): string {
-  const raw = formatUsdc(amount);
-  const number = parseFloat(raw);
-  return `${new Intl.NumberFormat('es-ES', {
-    style: 'decimal',
-    minimumFractionDigits: 6,
-    maximumFractionDigits: 6,
-  }).format(number)} USDC`;
+  const negative = amount < 0n;
+  const abs = negative ? -amount : amount;
+  const whole = abs / 1_000_000n;
+  const frac = (abs % 1_000_000n).toString().padStart(6, '0');
+  return `${negative ? '-' : ''}${usdcWholeFormatter.format(whole)},${frac} USDC`;
 }
