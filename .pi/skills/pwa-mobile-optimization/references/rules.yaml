@@ -27,15 +27,15 @@ rules:
   - id: pwa-mobile-optimization/config/viewport
     type: config
     target: "apps/web/app/layout.tsx"
-    expect: "viewport"
-    description: "Viewport export con userScalable: false, maximumScale: 1, viewportFit: 'cover'"
+    expect: "viewportFit"
+    description: "Viewport export must set viewportFit: 'cover' for edge-to-edge safe areas. Zoom is deliberately NOT disabled (no userScalable:false / maximumScale:1): blocking pinch-zoom fails WCAG 2.2 1.4.4 Resize Text, and iOS Safari ignores userScalable anyway. Double-tap zoom is handled by touch-action: manipulation."
     severity: warn
 
-  - id: pwa-mobile-optimization/anti-pattern/sw-dev
-    type: anti-pattern
-    target: "apps/web/src/sw.ts"
-    expect: "disable"
-    description: "SW debe deshabilitarse en desarrollo (NODE_ENV === 'development')"
+  - id: pwa-mobile-optimization/config/sw-dev
+    type: config
+    target: "apps/web/next.config.mjs"
+    expect: "disable.*development"
+    description: "The service worker must be disabled in development — Serwist `disable: process.env.NODE_ENV === 'development'`. The flag lives in the build config (next.config.mjs), not in src/sw.ts."
     severity: warn
 
   - id: pwa-mobile-optimization/config/offline-page
@@ -67,10 +67,10 @@ rules:
     severity: error
 
   - id: pwa-mobile-optimization/pattern/notification-tag
-    type: pattern
+    type: n/a
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "tag:"
-    description: "Notificaciones deben usar tag para deduplicación (tag: 'match-found')"
+    description: "N/A: no push/Notification code exists yet (the app uses toasts, not the Notification API). When push lands, notifications must set `tag` for deduplication (e.g. tag: 'match-found')."
     severity: warn
 
   - id: pwa-mobile-optimization/anti-pattern/sw-cache-game-state

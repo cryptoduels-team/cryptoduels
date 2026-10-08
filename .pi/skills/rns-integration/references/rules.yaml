@@ -63,10 +63,10 @@ rules:
     severity: warn
 
   - id: rns-integration/rns-input-resolution
-    type: pattern
+    type: n/a
     target: "apps/web/src/wallet/ui/RnsAddressInput*"
     expect: "useRnsAddress"
-    description: "Input fields con .ron names deben usar useRnsAddress con debounce + chainId"
+    description: "N/A today: the app never asks the user to type a counterparty address (matchmaking is by tier and duels are created by the operator), so there is no address input to resolve. When a transfer or allowlist UI needs one, resolve it with useRnsAddress (debounce + chainId) rather than shipping an unused component."
     severity: warn
 
   - id: rns-integration/truncation-fallback
