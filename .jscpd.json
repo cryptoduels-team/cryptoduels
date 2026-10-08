@@ -38,6 +38,12 @@
     "**/report/**",
     "**/.deepsec/**",
     "**/*.log",
+    "**/pnpm-lock.yaml",
+    "**/package-lock.json",
+    "**/npm-shrinkwrap.json",
+    "**/yarn.lock",
+    "**/bun.lock",
+    "**/bun.lockb",
     "**/.github/workflows/**"
   ]
 }
