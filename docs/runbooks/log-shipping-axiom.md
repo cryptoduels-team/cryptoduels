@@ -17,19 +17,24 @@ retention. Decision: ADR-0019 (stdout + aggregator). Logger engine: ADR-0012.
 
 ## Axiom setup (one time, ~5 minutes)
 
-1. Create an account at <https://axiom.co> (Personal plan: **$0 permanent**,
-   no credit card — 25 GB storage, **30-day retention**).
+1. Create an account at <https://axiom.co> (sign-up, then the Console lives at
+   <https://app.axiom.co>). Personal plan: **$0 permanent**, no credit card —
+   25 GB storage, **30-day retention**.
 2. **Create a dataset** of type **Events** (for logs). Pick a name, e.g.
    `cryptoduels-worker`.
 3. **Create an API token** with permission to **ingest** into that dataset.
    Copy it once — Axiom does not show it again.
-4. Note your **edge domain** (usually `api.axiom.co`).
+4. Note your **edge deployment base domain** — Console → **Settings → General**, in
+   the *Edge deployment* section. Ingest goes to that domain, **not** `api.axiom.co`
+   (which serves Axiom's other API endpoints):
+   - US East 1 (AWS): `us-east-1.aws.edge.axiom.co`
+   - EU Central 1 (AWS): `eu-central-1.aws.edge.axiom.co`
 
 ## Railway variables (worker service)
 
 | Variable | Value | Secret? |
 |---|---|---|
-| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://api.axiom.co/v1/logs` | no |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://<EDGE_DOMAIN>/v1/logs` (e.g. `https://us-east-1.aws.edge.axiom.co/v1/logs`) | no |
 | `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` | `http/protobuf` (default) | no |
 | `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | `authorization=Bearer <API_TOKEN>,x-axiom-dataset=<DATASET>` | **YES — seal it** |
 | `OTEL_RESOURCE_ATTRIBUTES` | `service.name=worker,service.version=<git sha>,deployment.environment=production` | no |

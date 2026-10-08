@@ -15,10 +15,10 @@ describe('resolveOtlpLogsConfig', () => {
   it('accepts the per-signal logs endpoint (highest precedence)', () => {
     expect(
       resolveOtlpLogsConfig({
-        OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://api.axiom.co/v1/logs',
+        OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://us-east-1.aws.edge.axiom.co/v1/logs',
         OTEL_EXPORTER_OTLP_ENDPOINT: 'https://other.example/v1',
       }),
-    ).toEqual({ endpoint: 'https://api.axiom.co/v1/logs' });
+    ).toEqual({ endpoint: 'https://us-east-1.aws.edge.axiom.co/v1/logs' });
   });
 
   it('falls back to the generic OTLP endpoint', () => {
@@ -41,7 +41,7 @@ describe('resolveOtlpLogsConfig', () => {
       'not-a-url',
       'ftp://host/logs',
       'javascript:alert(1)',
-      'api.axiom.co/v1/logs',
+      'a-host-without-a-scheme/v1/logs',
     ]) {
       expect(resolveOtlpLogsConfig({ OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: bad })).toBeUndefined();
     }

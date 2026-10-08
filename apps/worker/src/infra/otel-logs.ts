@@ -14,8 +14,12 @@
  *   OTEL_EXPORTER_OTLP_LOGS_HEADERS   >  OTEL_EXPORTER_OTLP_HEADERS
  *   OTEL_EXPORTER_OTLP_LOGS_PROTOCOL  >  OTEL_EXPORTER_OTLP_PROTOCOL
  *
- * For Axiom: endpoint `https://api.axiom.co/v1/logs` (or the configured
- * AXIOM_DOMAIN), headers `authorization=Bearer <token>,x-axiom-dataset=<dataset>`.
+ * For Axiom: endpoint `https://<edge-domain>/v1/logs`, where `<edge-domain>` is
+ * the organization's edge deployment base domain (Console -> Settings ->
+ * General), e.g. `us-east-1.aws.edge.axiom.co` or
+ * `eu-central-1.aws.edge.axiom.co`. Ingest goes to the EDGE domain;
+ * `api.axiom.co` serves the other API endpoints, not log ingest. Headers:
+ * `authorization=Bearer <token>,x-axiom-dataset=<dataset>`.
  * See `docs/runbooks/log-shipping-axiom.md`.
  *
  * @module infra/otel-logs
