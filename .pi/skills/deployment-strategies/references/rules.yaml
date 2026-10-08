@@ -33,11 +33,11 @@ rules:
     severity: error
 
   - id: deployment-strategies/config-feature-flags
-    type: config
-    target: "**/package.json"
-    expect: "@vercel/flags"
-    description: "Project should use @vercel/flags or GrowthBook for feature flags"
-    severity: info
+    type: pattern
+    target: "packages/shared/src/lib/flags.ts"
+    expect: "isFlagEnabled"
+    description: "Feature flags resolve through the deterministic shared core (env on/off/N%, MurmurHash3 bucketing, fail-closed without a subject) so web and worker decide identically; @vercel/flags is unusable in the Railway worker (ADR-0018)"
+    severity: warn
 
   - id: deployment-strategies/config-timelock
     type: config
