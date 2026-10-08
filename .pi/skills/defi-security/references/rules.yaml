@@ -110,8 +110,8 @@ rules:
 
   - id: contract-security/oz-v560-proxy-init
     type: pattern
-    target: "deploy/**/*.ts"
-    expect: "deployUpgrades|initialize.*deploy"
+    target: "contracts/deploy/**/*.ts"
+    expect: "proxyContract.*UUPS|deployUpgrades"
     description: "OZ v5.6.0+: ERC1967Proxy/TransparentUpgradeableProxy must be initialized during construction. Deploy scripts must use hardhat-deploy 'deployUpgrades' mode or factory pattern — never separate initialize() tx post-deploy."
     severity: error
 
