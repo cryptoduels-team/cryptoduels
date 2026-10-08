@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { isWebFlagEnabled } from '@/config/flags';
 import { CTASection } from '@/landing/CTASection';
 import { FAQSection } from '@/landing/FAQSection';
 import { Footer } from '@/landing/Footer';
@@ -33,7 +34,7 @@ export default function HomePage() {
         </ScrollReveal>
         <StatsSection />
         <TrustSection />
-        <LiveActivityFeed />
+        {isWebFlagEnabled('activity-feed', undefined, true) && <LiveActivityFeed />}
         <FAQSection />
         <CTASection />
       </main>
