@@ -9,7 +9,11 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { evaluateDeployPreflight, TARGET_CHAIN_ID } from '../scripts/deploy-preflight.lib.js';
+import {
+  evaluateDeployPreflight,
+  TARGET_CHAIN_ID,
+  verifyRpcChainId,
+} from '../scripts/deploy-preflight.lib.js';
 
 const KEY = { DEPLOYER_PRIVATE_KEY: `0x${'ab'.repeat(32)}` };
 
@@ -56,5 +60,57 @@ describe('evaluateDeployPreflight', () => {
   it('keeps the target chain ids canonical (Saigon 202601, Ronin mainnet 2020)', () => {
     assert.equal(TARGET_CHAIN_ID.saigon, 202_601);
     assert.equal(TARGET_CHAIN_ID.mainnet, 2_020);
+  });
+});
+
+/** Minimal Response-shaped stub: only `ok`, `status` and `json()` are read. */
+function rpcResponse(payload: unknown, ok = true, status = 200): Response {
+  return {
+    ok,
+    status,
+    json: async () => payload,
+  } as unknown as Response;
+}
+
+describe('verifyRpcChainId', () => {
+  const URL = 'https://rpc.example';
+
+  it('passes when the RPC reports the expected chain id (hex)', async () => {
+    const fetchImpl = (async () => rpcResponse({ result: '0x3' })) as unknown as typeof fetch;
+    assert.deepEqual(await verifyRpcChainId(URL, 3, fetchImpl), { ok: true });
+  });
+
+  it('refuses when the RPC reports a different chain (hex 2020 vs 202601)', async () => {
+    const fetchImpl = (async () => rpcResponse({ result: '0x7e4' })) as unknown as typeof fetch;
+    const result = await verifyRpcChainId(URL, 202_601, fetchImpl);
+    assert.equal(result.ok, false);
+  });
+
+  it('refuses on a non-2xx response', async () => {
+    const fetchImpl = (async () => rpcResponse({}, false, 502)) as unknown as typeof fetch;
+    const result = await verifyRpcChainId(URL, 3, fetchImpl);
+    assert.equal(result.ok, false);
+  });
+
+  it('refuses when the response carries no result', async () => {
+    const fetchImpl = (async () =>
+      rpcResponse({ error: { message: 'rate limited' } })) as unknown as typeof fetch;
+    const result = await verifyRpcChainId(URL, 3, fetchImpl);
+    assert.equal(result.ok, false);
+    assert.match(result.ok ? '' : result.reason, /rate limited/);
+  });
+
+  it('refuses an unparseable chain id', async () => {
+    const fetchImpl = (async () => rpcResponse({ result: 'not-a-hex' })) as unknown as typeof fetch;
+    assert.equal((await verifyRpcChainId(URL, 3, fetchImpl)).ok, false);
+  });
+
+  it('fails closed when the RPC is unreachable', async () => {
+    const fetchImpl = (async () => {
+      throw new Error('ECONNREFUSED');
+    }) as unknown as typeof fetch;
+    const result = await verifyRpcChainId(URL, 3, fetchImpl);
+    assert.equal(result.ok, false);
+    assert.match(result.ok ? '' : result.reason, /could not reach/);
   });
 });

@@ -73,3 +73,44 @@ export function evaluateDeployPreflight(input: PreflightInput): PreflightResult 
 
   return { ok: true, target, chainId: TARGET_CHAIN_ID[target] };
 }
+
+// ── RPC identity check ───────────────────────────────────────────────
+
+/** Outcome of verifying that the configured RPC serves the expected chain. */
+export type RpcChainCheck = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+
+/**
+ * Ask the RPC for its chain id and refuse when it is not the expected one.
+ *
+ * `fetchImpl` is injected so the decision — including the parse and the
+ * comparison — is testable without a live node. Any transport or parse failure
+ * is a refusal: an unverified RPC is exactly what this guard exists to stop.
+ */
+export async function verifyRpcChainId(
+  rpcUrl: string,
+  expected: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<RpcChainCheck> {
+  let reported: number;
+  try {
+    const res = await fetchImpl(rpcUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
+    });
+    if (!res.ok) return { ok: false, reason: `RPC responded HTTP ${res.status}` };
+    const json = (await res.json()) as { result?: string; error?: { message?: string } };
+    if (!json.result) return { ok: false, reason: json.error?.message ?? 'no result field' };
+    reported = Number.parseInt(json.result, 16);
+    if (!Number.isFinite(reported)) {
+      return { ok: false, reason: `unparseable chain id "${json.result}"` };
+    }
+  } catch (err) {
+    return { ok: false, reason: `could not reach the RPC: ${(err as Error).message}` };
+  }
+
+  if (reported !== expected) {
+    return { ok: false, reason: `expected chainId ${expected} but the RPC reports ${reported}` };
+  }
+  return { ok: true };
+}

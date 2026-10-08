@@ -19,7 +19,7 @@
 import {
   DEPLOY_TARGETS,
   evaluateDeployPreflight,
-  TARGET_CHAIN_ID,
+  verifyRpcChainId,
 } from './deploy-preflight.lib.js';
 
 const RPC_ENV: Record<string, string> = { saigon: 'SAIGON_RPC_URL', mainnet: 'MAINNET_RPC_URL' };
@@ -27,20 +27,6 @@ const DEFAULT_RPC: Record<string, string> = {
   saigon: 'https://saigon-testnet.roninchain.com/rpc',
   mainnet: 'https://api.roninchain.com/rpc',
 };
-
-async function fetchChainId(rpcUrl: string): Promise<number> {
-  const res = await fetch(rpcUrl, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
-  });
-  if (!res.ok) throw new Error(`RPC responded HTTP ${res.status}`);
-  const json = (await res.json()) as { result?: string; error?: { message?: string } };
-  if (!json.result) throw new Error(json.error?.message ?? 'no result field');
-  const chainId = Number.parseInt(json.result, 16);
-  if (!Number.isFinite(chainId)) throw new Error(`unparseable chain id "${json.result}"`);
-  return chainId;
-}
 
 async function main(): Promise<void> {
   const network = process.argv[2] ?? '';
@@ -53,19 +39,10 @@ async function main(): Promise<void> {
 
   const envVar = RPC_ENV[decision.target];
   const rpcUrl = process.env[envVar] || DEFAULT_RPC[decision.target];
-  try {
-    const reported = await fetchChainId(rpcUrl);
-    if (reported !== decision.chainId) {
-      console.error(
-        `Refusing to deploy: ${decision.target} expects chainId ${TARGET_CHAIN_ID[decision.target]} but ${envVar} reports ${reported}.`,
-      );
-      process.exit(1);
-    }
-  } catch (err) {
+  const rpcCheck = await verifyRpcChainId(rpcUrl, decision.chainId);
+  if (!rpcCheck.ok) {
     // Fail closed: deploying with an unverified RPC is exactly the mistake this gate exists for.
-    console.error(
-      `Refusing to deploy: could not verify the RPC chain id for ${decision.target}: ${(err as Error).message}`,
-    );
+    console.error(`Refusing to deploy: ${decision.target} RPC check failed — ${rpcCheck.reason}.`);
     process.exit(1);
   }
 
