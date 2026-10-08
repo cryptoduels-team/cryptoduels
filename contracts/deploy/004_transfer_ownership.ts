@@ -8,6 +8,12 @@ import {
 } from 'viem';
 import { hardhat } from 'viem/chains';
 import { deployScript } from '../rocketh/deploy.js';
+import { assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
+
+/** Structured deploy log (no raw console.log — the repo lint gate rejects it). */
+const log = (msg: string, meta: Record<string, unknown> = {}): void => {
+  console.error(JSON.stringify({ msg, ...meta }));
+};
 
 /**
  * Transfer DEFAULT_ADMIN_ROLE from deployer to TimelockController.
@@ -33,6 +39,8 @@ import { deployScript } from '../rocketh/deploy.js';
  */
 export default deployScript(
   async ({ get, namedAccounts, network }) => {
+    assertDeployableEnvironment({ network });
+
     const { deployer } = namedAccounts;
 
     const vault = get('CryptoDuelsVault');
@@ -72,7 +80,7 @@ export default deployScript(
       await vaultContract.write.grantRole([DEFAULT_ADMIN_ROLE, timelockAddress], {
         account: deployer,
       });
-      console.log(`Granted DEFAULT_ADMIN_ROLE to ${timelockAddress}`);
+      log('granted DEFAULT_ADMIN_ROLE', { timelockAddress });
     } catch (error) {
       console.error('Failed to grant DEFAULT_ADMIN_ROLE to TimelockController:', error);
       throw error;
@@ -83,7 +91,7 @@ export default deployScript(
     // Recovery: manually run revokeRole via TimelockController.
     try {
       await vaultContract.write.revokeRole([DEFAULT_ADMIN_ROLE, deployer], { account: deployer });
-      console.log(`Revoked DEFAULT_ADMIN_ROLE from ${deployer}`);
+      log('revoked DEFAULT_ADMIN_ROLE', { deployer });
     } catch (error) {
       console.error(
         `Failed to revoke DEFAULT_ADMIN_ROLE from deployer. ` +
@@ -93,7 +101,7 @@ export default deployScript(
       throw error;
     }
 
-    console.log(`Transferred DEFAULT_ADMIN_ROLE from ${deployer} to ${timelockAddress}`);
+    log('transferred DEFAULT_ADMIN_ROLE', { from: deployer, to: timelockAddress });
   },
   { tags: ['TransferVaultOwnership'], dependencies: ['TimelockController', 'CryptoDuelsVault'] },
 );

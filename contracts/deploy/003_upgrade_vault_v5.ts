@@ -20,6 +20,12 @@
  */
 import { parseEther } from 'viem';
 import { artifacts, deployScript } from '../rocketh/deploy.js';
+import { assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
+
+/** Structured deploy log (no raw console.log — the repo lint gate rejects it). */
+const log = (msg: string, meta: Record<string, unknown> = {}): void => {
+  console.error(JSON.stringify({ msg, ...meta }));
+};
 
 /** Default VRF fee fallback: 0.05 RON — covers Ronin Saigon real fee (~0.036 RON) + ~40% buffer. */
 const DEFAULT_FALLBACK = parseEther('0.05');
@@ -29,7 +35,9 @@ const MIN_FALLBACK_RON = 0.001;
 const MAX_FALLBACK_RON = 1;
 
 export default deployScript(
-  async ({ execute, get, namedAccounts }) => {
+  async ({ execute, get, namedAccounts, network }) => {
+    assertDeployableEnvironment({ network });
+
     const { deployer } = namedAccounts;
 
     // Read the existing vault deployment (must exist from 002_deploy_vault.ts).
@@ -40,7 +48,7 @@ export default deployScript(
     const envFallback = process.env.VRF_FEE_FALLBACK_RON;
     if (envFallback) {
       const parsed = parseFloat(envFallback);
-      if (isNaN(parsed) || parsed < MIN_FALLBACK_RON || parsed > MAX_FALLBACK_RON) {
+      if (Number.isNaN(parsed) || parsed < MIN_FALLBACK_RON || parsed > MAX_FALLBACK_RON) {
         throw new Error(
           `Invalid VRF_FEE_FALLBACK_RON="${envFallback}". Must be a number in [${MIN_FALLBACK_RON}, ${MAX_FALLBACK_RON}] RON.`,
         );
@@ -48,12 +56,12 @@ export default deployScript(
       initialFallback = parseEther(parsed.toString());
     }
 
-    console.log(`\nV5 post-upgrade init:`);
-    console.log(`  Proxy:           ${vault.address}`);
-    console.log(
-      `  initialFallback: ${initialFallback} wei (${Number(initialFallback) / 1e18} RON)`,
-    );
-    console.log(`  Deployer:        ${deployer}`);
+    log('V5 post-upgrade init', {
+      proxy: vault.address,
+      initialFallbackWei: initialFallback.toString(),
+      initialFallbackRon: Number(initialFallback) / 1e18,
+      deployer,
+    });
 
     // Call reinitializeV5 on the proxy. The rocketh execute helper resolves the
     // account from namedAccounts[deployer] and wraps in EIP-1559 tx.
@@ -66,9 +74,10 @@ export default deployScript(
       },
     );
 
-    console.log(`\nreinitializeV5 complete.`);
-    console.log(`  vrfFeeFallback seeded to ${Number(initialFallback) / 1e18} RON on proxy.`);
-    console.log(`  (If vrfFeeFallback was already != 0, reinitializeV5 was a no-op on value.)`);
+    log('reinitializeV5 complete', {
+      vrfFeeFallbackRon: Number(initialFallback) / 1e18,
+      note: 'a non-zero pre-existing vrfFeeFallback makes reinitializeV5 a no-op on value',
+    });
   },
   { tags: ['V5Init'], dependencies: ['CryptoDuelsVault'] },
 );

@@ -1,4 +1,5 @@
 import { deployScript } from '../rocketh/deploy.js';
+import { assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
 
 /**
  * Deploy TimelockController as the new owner of the vault.
@@ -16,7 +17,9 @@ import { deployScript } from '../rocketh/deploy.js';
  *   the artifact is not yet compiled.
  */
 export default deployScript(
-  async ({ deploy, namedAccounts }) => {
+  async ({ deploy, namedAccounts, network }) => {
+    assertDeployableEnvironment({ network });
+
     const { deployer } = namedAccounts;
 
     const delay = parseInt(process.env.TIMELOCK_DELAY ?? '86400', 10);

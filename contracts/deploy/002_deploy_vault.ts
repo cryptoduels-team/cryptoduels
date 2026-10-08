@@ -1,5 +1,6 @@
 import { getAddress } from 'viem';
 import { artifacts, deployScript } from '../rocketh/deploy.js';
+import { assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
 
 /** Known USDC addresses per chain ID. Lowercase to match on-chain canonical form. */
 const USDC: Record<number, string> = {
@@ -42,6 +43,8 @@ function requireEnv(name: string): string {
 
 export default deployScript(
   async ({ deploy: _deploy, deployViaProxy, namedAccounts, network, get }) => {
+    assertDeployableEnvironment({ network });
+
     const { deployer } = namedAccounts;
     const chainId = network.chain.id;
 
