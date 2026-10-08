@@ -1,7 +1,28 @@
 import { getAddress } from 'viem';
 
 /** 0x-prefixed 20-byte (40 hex nibble) address. */
-const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
+export const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
+
+/**
+ * EIP-55 carries information only when BOTH letter cases are present, so only a
+ * mixed-case spelling can carry a checksum to verify: an all-lowercase or
+ * all-uppercase address is a valid spelling with no checksum to check.
+ */
+export function addressesCarryChecksum(address: string): boolean {
+  const body = address.slice(2);
+  return /[a-f]/.test(body) && /[A-Z]/.test(body);
+}
+
+/**
+ * True when an address is a valid 20-byte hex address whose mixed-case spelling
+ * (if any) matches its own EIP-55 checksum. This is the ONE address rule for the
+ * whole monorepo: `normalizeAddress` throws on it and `AddressSchema` (the
+ * branded type) refines on it, so the two cannot disagree.
+ */
+export function isCanonicalAddress(address: string): boolean {
+  if (!ADDRESS_PATTERN.test(address)) return false;
+  return !addressesCarryChecksum(address) || getAddress(address as `0x${string}`) === address;
+}
 
 /**
  * Normalizes an Ethereum-style hex address to lowercase form.
@@ -25,18 +46,8 @@ export function normalizeAddress(address: `0x${string}`): `0x${string}` {
   if (!ADDRESS_PATTERN.test(address)) {
     throw new Error(`normalizeAddress: not a 20-byte hex address: ${address}`);
   }
-  const body = address.slice(2);
-  // EIP-55 carries information only when both letter cases are present.
-  const hasMixedCase = /[a-f]/.test(body) && /[A-F]/.test(body);
-  if (hasMixedCase) {
-    // getAddress() returns the canonical EIP-55 form; comparing it with the
-    // input validates the checksum (a mismatch means a typo or poisoning).
-    const checksummed = getAddress(address);
-    if (checksummed !== address) {
-      throw new Error(`normalizeAddress: invalid EIP-55 checksum: ${address}`);
-    }
-    return checksummed.toLowerCase() as `0x${string}`;
+  if (!isCanonicalAddress(address)) {
+    throw new Error(`normalizeAddress: invalid EIP-55 checksum: ${address}`);
   }
-  // No checksum to verify: an all-lower or all-upper input canonicalizes directly.
   return address.toLowerCase() as `0x${string}`;
 }

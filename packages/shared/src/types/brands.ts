@@ -12,6 +12,7 @@
  */
 
 import { z } from 'zod';
+import { ADDRESS_PATTERN, isCanonicalAddress } from '../validation/normalize-address.js';
 
 // ── Schemas (smart constructors) ─────────────────────────────────────
 
@@ -21,10 +22,16 @@ export const DuelIdSchema = z
   .regex(/^0x[0-9a-fA-F]{64}$/, 'Invalid DuelId (bytes32)')
   .brand<'DuelId'>();
 
-/** EVM address: 0x + 40 hex chars */
+/**
+ * EVM address: 0x + 40 hex chars, and a mixed-case spelling MUST match its own
+ * EIP-55 checksum. Shares the rule with `normalizeAddress`
+ * (validation/normalize-address.ts) so the branded type and the runtime
+ * normalizer can never disagree about what a valid address is.
+ */
 export const AddressSchema = z
   .string()
-  .regex(/^0x[0-9a-fA-F]{40}$/, 'Invalid Address')
+  .regex(ADDRESS_PATTERN, 'Invalid Address')
+  .refine(isCanonicalAddress, 'Invalid EIP-55 checksum')
   .brand<'Address'>();
 
 /** USDC amount in base units (bigint, positive) */
