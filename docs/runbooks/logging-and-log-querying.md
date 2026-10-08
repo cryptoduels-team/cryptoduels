@@ -102,6 +102,9 @@ long-term search. To close that gap, forward stdout to an aggregator:
 Recommended next step: pick **one** aggregator (Axiom or Better Stack are the
 simplest) and wire the drain. Until then, treat logs as **short-lived**.
 
+The worker's OTLP shipping to **Axiom** is implemented and documented in
+`docs/runbooks/log-shipping-axiom.md` (additive, off by default).
+
 ## Security rules
 
 - **Never log secrets.** Pino redacts exact paths (`privateKey`, `signature`,
