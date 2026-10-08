@@ -360,6 +360,10 @@ const ERROR_CODE_MAP: Record<ErrorCode, WsErrorCodeValue> = {
   INTERNAL_ERROR: WsErrorCode.INTERNAL_ERROR,
   COOLDOWN_ACTIVE: WsErrorCode.COOLDOWN_ACTIVE,
   DUPLICATE_REQUEST_ID: WsErrorCode.INVALID_MESSAGE,
+  // The client's address failed validation. 4002 (INVALID_MESSAGE) is the
+  // accurate wire code — the SIWE message itself is invalid — and it is a code
+  // the frontend already handles, so no shared-contract change is needed.
+  INVALID_ADDRESS: WsErrorCode.INVALID_MESSAGE,
 };
 
 /** Send an error message to a WebSocket — maps internal codes to wire-format WsErrorCodeValue. */

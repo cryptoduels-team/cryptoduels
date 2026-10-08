@@ -1,12 +1,15 @@
 /**
- * getAddress for checksum addresses — TDD for EIP-55 normalization.
+ * Address normalization — the properties viem's `getAddress` gives us.
  *
- * Desired behavior:
- * - Address from SIWE → normalized with getAddress (not toLowerCase)
- * - Address used as Redis key → checksummed (consistent across lookups)
+ * These tests pin the HELPER, not the application: whether a call site should
+ * store a checksummed or a lowercase spelling is a separate design decision (the
+ * matchmaking queue and the session map use lowercase — see
+ * handlers-normalize-address.test.ts). What is pinned here is what viem
+ * guarantees, so the code relying on it can be reasoned about.
  *
- * The current code uses toLowerCase() in handlers.ts line 109.
- * These tests describe the desired getAddress behavior.
+ * The application-level consequence of a bad address — the SIWE claim is
+ * CLIENT-CONTROLLED, so a wrong checksum can reach the auth path and must be
+ * rejected actionably — lives in handlers-address-rejected.test.ts.
  */
 
 import { getAddress } from 'viem';
@@ -103,12 +106,17 @@ describe('getAddress for checksum addresses', () => {
     expect(mixed.toLowerCase()).toBe(lower);
   });
   it('HC.3 — SIWE auth stores lowercase address (system-wide convention)', async () => {
-    // The entire matchmaking/duel pipeline uses lowercase addresses.
-    // getAddress() (EIP-55 checksum) would break session lookups because
-    // Map.get('0xde0B...') !== Map.get('0xde0b...'). The system must use
-    // toLowerCase consistently until ALL layers migrate together.
-    const mixedCaseAddress = '0xAAAaAaa1111BBBBbbb2222CCCCccc3333DDDDddd' as `0x${string}`;
-    const lowercaseAddress = mixedCaseAddress.toLowerCase() as `0x${string}`;
+    // Storage stays lowercase: getAddress() (EIP-55 checksum) would break session
+    // lookups because Map.get('0xde0B...') !== Map.get('0xde0b...'). Every
+    // matchmaking/duel layer reads lowercase, so they all migrate together or not
+    // at all.
+    //
+    // The claim itself is CLIENT-CONTROLLED — auth/siwe.ts verifies the signature
+    // against the address written in the SIWE message — so a mixed-case spelling
+    // with a WRONG checksum does reach this path. completeAuth now rejects it
+    // before touching the session (see handlers-address-rejected.test.ts AR.1/AR.2).
+    const lowercaseAddress = '0xaaaaaaa1111bbbbbbb2222ccccccc3333ddddddd' as `0x${string}`;
+    const mixedCaseAddress = getAddress(lowercaseAddress);
 
     const siweVerifier = {
       verify: vi.fn().mockResolvedValue({
@@ -148,7 +156,7 @@ describe('getAddress for checksum addresses', () => {
     expect(sessions.register).toHaveBeenCalledWith(lowercaseAddress, ws);
   });
 
-  it('HC.4 — address used as Redis key should be checksummed', () => {
+  it('HC.4 — getAddress folds any casing into one checksummed spelling (helper property)', () => {
     // Mixed-case address
     const mixed = '0xAAAaAaa1111BBBBbbb2222CCCCccc3333DDDDddd' as `0x${string}`;
 
@@ -178,9 +186,10 @@ describe('getAddress for checksum addresses', () => {
     expect(getAddress(checksummed)).toBe(checksummed);
   });
 
-  it('HC.6 — handleDuelResolved should use getAddress for winner', async () => {
-    // The resolved handler currently uses toLowerCase for winner.
-    // Desired: use getAddress for consistent checksummed addresses.
+  it('HC.6 — getAddress yields one canonical spelling for a winner address (helper property)', () => {
+    // Pins the helper only: this does NOT exercise handleDuelResolved. Whether a
+    // winner is looked up by its lowercase or checksummed spelling is a call-site
+    // decision, and today every layer uses lowercase (see HC.3).
     const mixedWinner = '0xAAAaAaa1111BBBBbbb2222CCCCccc3333DDDDddd' as `0x${string}`;
     const checksummedWinner = getAddress(mixedWinner);
 

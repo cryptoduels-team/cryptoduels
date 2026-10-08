@@ -12,7 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { buildConnectSrcExtra, SAIGON_RPC_ORIGIN } from './csp';
-import { buildCsp } from './csp-config';
+import { buildCsp, sanitizeNonce } from './csp-config';
 
 const WS = 'wss://ws.cryptoduels.gg';
 
@@ -73,5 +73,23 @@ describe('buildCsp trusted-types directive', () => {
     expect(trustedTypesReportOnly).not.toContain('require-trusted-types-for');
     // The relaxed directive still protects DOM sinks.
     expect(trustedTypesReportOnly).toContain('trusted-types default react react-dom');
+  });
+});
+
+describe('sanitizeNonce', () => {
+  it('accepts a base64/base64url nonce of at least 128 bits (24 chars)', () => {
+    expect(sanitizeNonce('Rk9vYmFyMTIzNDU2Nzg5MA==')).toBe('Rk9vYmFyMTIzNDU2Nzg5MA==');
+    // base64url alphabet (charset guard; 18 chars > 16-char minimum)
+    expect(sanitizeNonce('aZ09-_aZ09-_aZ09-_')).toBe('aZ09-_aZ09-_aZ09-_');
+  });
+
+  it('rejects a nonce with unsafe characters (header injection / cache poisoning)', () => {
+    expect(() => sanitizeNonce('bad; nonce')).toThrow(/SECURITY/);
+    expect(() => sanitizeNonce('bad\r\nX-Injected: 1')).toThrow(/SECURITY/);
+    expect(() => sanitizeNonce('"quote"')).toThrow(/SECURITY/);
+  });
+
+  it('rejects a nonce shorter than 128 bits', () => {
+    expect(() => sanitizeNonce('short')).toThrow(/SECURITY/);
   });
 });

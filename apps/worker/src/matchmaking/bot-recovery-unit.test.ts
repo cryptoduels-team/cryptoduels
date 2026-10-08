@@ -1,6 +1,7 @@
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOT } from '../__tests__/factories/constants.js';
+
 import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
 import { logger } from '../logger.js';
 import {

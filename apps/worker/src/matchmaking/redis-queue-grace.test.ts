@@ -10,6 +10,7 @@ import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockRedis } from '../testing/mock-redis-store.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+import { addrAAA, addrBBB } from './test-addresses.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -21,8 +22,8 @@ vi.mock('../logger.js', () => ({
 }));
 
 // Player addresses (same pattern as redis-queue.test.ts)
-const PLAYER_A = '0xaaa' as `0x${string}`;
-const PLAYER_B = '0xbbb' as `0x${string}`;
+const PLAYER_A = addrAAA as `0x${string}`;
+const PLAYER_B = addrBBB as `0x${string}`;
 
 // Queue config
 const TIER_1 = 1;

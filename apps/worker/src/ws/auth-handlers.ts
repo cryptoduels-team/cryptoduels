@@ -7,6 +7,7 @@
 import crypto from 'node:crypto';
 import { normalizeAddress } from '@cryptoduels/shared/validation/normalize-address';
 import type { z } from 'zod';
+import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { sendError, sendMessage } from './handlers.js';
 import { AuthMessageSchema } from './schemas.js';
@@ -113,9 +114,26 @@ async function completeAuth(
   address: `0x${string}`,
   deps: HandlerDeps,
 ): Promise<void> {
-  // Auth successful — validate EIP-55 checksum before normalizing
+  // SECURITY/UX: normalize BEFORE mutating the session. The address reaching
+  // this point is the one CLAIMED in the SIWE message (auth/siwe.ts verifies the
+  // signature against that claim), i.e. it is client-controlled, and
+  // `normalizeAddress` rejects a spelling whose mixed-case EIP-55 checksum does
+  // not match. Previously the session was marked authenticated first, so that
+  // rejection left `authenticated = true` with no address and died in the
+  // generic 4001 catch in ws/server.ts, telling the player nothing. Now the
+  // failure is explicit, actionable and leaves no half-applied session behind.
+  let normalized: `0x${string}`;
+  try {
+    normalized = normalizeAddress(address);
+  } catch (err) {
+    logger.warn('auth:address_rejected', {
+      reason: err instanceof Error ? err.message : String(err),
+    });
+    sendError(ws, 'INVALID_ADDRESS');
+    ws.close(CLOSE_CODES.AUTH_FAILED, 'Address failed validation');
+    return;
+  }
   ws.authenticated = true;
-  const normalized = normalizeAddress(address);
   ws.address = normalized;
   ws.lastAuthValidation = Date.now();
   if (ws.authTimeout) {

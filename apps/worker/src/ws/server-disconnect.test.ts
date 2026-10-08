@@ -16,6 +16,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WebSocketClient from 'ws';
 import { BOT, COIN_FLIP, PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
+
 import {
   bootWsHarness,
   closeAndAwaitServerSide,

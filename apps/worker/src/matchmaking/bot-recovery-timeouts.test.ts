@@ -21,6 +21,7 @@ vi.mock('../logger.js', () => ({
 }));
 
 import { BOT } from '../__tests__/factories/constants.js';
+
 import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
 import {
   attemptBotRecovery,

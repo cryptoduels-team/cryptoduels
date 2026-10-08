@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockRedis } from '../testing/mock-redis-store.js';
 import { MatchmakingQueue } from './queue.js';
 import { reconcileQueues } from './queue-reconcile.js';
+import { addrAAA, addrBBB, addrCCC } from './test-addresses.js';
 
 // Stub the logger to silence output during tests
 vi.mock('../logger.js', () => ({
@@ -67,7 +68,7 @@ describe('reconcileQueues (PR7)', () => {
       // Pre-populate the Redis queue with player info hashes
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
       store._store.hashes.set(
-        'cryptoduels:mm:player:0xaaa',
+        'cryptoduels:mm:player:' + addrAAA,
         new Map([
           ['tierId', '1'],
           ['gameType', '0'],
@@ -76,7 +77,7 @@ describe('reconcileQueues (PR7)', () => {
       );
 
       // Also add player to in-memory queue so removePlayer can find them
-      const r1 = await matchmaking.addPlayer('0xaaa', 1, 0);
+      const r1 = await matchmaking.addPlayer(addrAAA, 1, 0);
       expect(r1.success).toBe(true);
 
       // Mock on-chain inDuel returns true for 0xaaa
@@ -95,14 +96,14 @@ describe('reconcileQueues (PR7)', () => {
       expect(result.errors).toBe(0);
 
       // Verify the player was removed from the in-memory queue
-      const inQueue = await matchmaking.isInQueue('0xaaa');
+      const inQueue = await matchmaking.isInQueue(addrAAA);
       expect(inQueue).toBe(false);
     });
 
     it('no mismatch: on-chain not inDuel — no removal', async () => {
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
       store._store.hashes.set(
-        'cryptoduels:mm:player:0xaaa',
+        'cryptoduels:mm:player:' + addrAAA,
         new Map([
           ['tierId', '1'],
           ['gameType', '0'],
@@ -111,7 +112,7 @@ describe('reconcileQueues (PR7)', () => {
       );
 
       // Also add player to in-memory queue
-      await matchmaking.addPlayer('0xaaa', 1, 0);
+      await matchmaking.addPlayer(addrAAA, 1, 0);
 
       // on-chain inDuel returns false — no mismatch
       readContractSpy.mockImplementation(async (opts) => {
@@ -132,7 +133,7 @@ describe('reconcileQueues (PR7)', () => {
     it('RPC failure — graceful degradation (skip, no crash)', async () => {
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
       store._store.hashes.set(
-        'cryptoduels:mm:player:0xaaa',
+        'cryptoduels:mm:player:' + addrAAA,
         new Map([
           ['tierId', '1'],
           ['gameType', '0'],
@@ -140,7 +141,7 @@ describe('reconcileQueues (PR7)', () => {
         ]),
       );
 
-      await matchmaking.addPlayer('0xaaa', 1, 0);
+      await matchmaking.addPlayer(addrAAA, 1, 0);
 
       // Mock RPC failure
       readContractSpy.mockRejectedValue(new Error('RPC timeout'));
@@ -184,7 +185,7 @@ describe('reconcileQueues (PR7)', () => {
     it('mixed: some mismatches, some OK, some RPC errors', async () => {
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
 
-      for (const addr of ['0xaaa', '0xbbb', '0xccc'] as `0x${string}`[]) {
+      for (const addr of [addrAAA, addrBBB, addrCCC] as `0x${string}`[]) {
         store._store.hashes.set(
           `cryptoduels:mm:player:${addr}`,
           new Map([
@@ -202,10 +203,10 @@ describe('reconcileQueues (PR7)', () => {
       readContractSpy.mockImplementation(async (opts) => {
         if (opts.functionName !== 'inDuel') return false;
         const arg = opts.args?.[0] as string;
-        if (arg === '0xccc') {
+        if (arg === addrCCC) {
           throw new Error('RPC connection refused');
         }
-        return arg === '0xaaa';
+        return arg === addrAAA;
       });
 
       const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
@@ -217,7 +218,7 @@ describe('reconcileQueues (PR7)', () => {
     });
 
     it('in-memory queue only (no Redis) — no reconciliation', async () => {
-      await matchmaking.addPlayer('0xaaa', 1, 0);
+      await matchmaking.addPlayer(addrAAA, 1, 0);
 
       const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
       const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
