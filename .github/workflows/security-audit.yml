@@ -3,8 +3,10 @@
 # WHY this workflow exists:
 #   Security NOT_IMPL gaps — vulnerability-scanner (pnpm audit, SBOM, Semgrep),
 #   self-security-audit (trufflehog, semgrep OWASP).
-#   Replaces commercial tools (Socket.dev, Semgrep Pro, OZ Monitor) with
-#   their OSS equivalents.
+#   Replaces the COMMERCIAL tier of those tools (Semgrep Pro, OZ Monitor) with
+#   tested OSS equivalents. Socket.dev is NOT replaced here: it keeps running as
+#   the Socket Security GitHub App on pull requests (behavioral supply-chain
+#   analysis), which is complementary to this run.
 #
 #   Semgrep runs the public OSS rulesets (p/owasp-top-ten + p/security-audit),
 #   blocks on ERROR severity, and disables telemetry (--metrics=off) so no
@@ -126,14 +128,31 @@ jobs:
         # --severity ERROR + --error: fail the job only on ERROR findings.
         # --metrics=off: no source or telemetry leaves the runner.
         run: |
-          .semgrep-venv/bin/semgrep scan \
-            --config p/owasp-top-ten \
-            --config p/security-audit \
-            --severity ERROR \
-            --error \
-            --metrics=off \
-            --sarif --output semgrep.sarif \
-            apps packages
+          # 0 = clean, 1 = findings (a real gate result — never retried, or a
+          # flaky registry would mask a failing gate). Anything else is a
+          # registry/network error worth retrying so a transient Semgrep
+          # registry outage does not fail the whole security audit.
+          max=3
+          attempt=1
+          while :; do
+            status=0
+            .semgrep-venv/bin/semgrep scan \
+              --config p/owasp-top-ten \
+              --config p/security-audit \
+              --severity ERROR \
+              --error \
+              --metrics=off \
+              --sarif --output semgrep.sarif \
+              apps packages || status=$?
+            if [ "$status" -le 1 ]; then exit "$status"; fi
+            if [ "$attempt" -ge "$max" ]; then
+              echo "::error::semgrep scan failed with status $status after $attempt attempts (registry or network?)"
+              exit "$status"
+            fi
+            echo "semgrep scan failed with status $status (attempt $attempt/$max) — retrying"
+            attempt=$((attempt + 1))
+            sleep 5
+          done
 
       - name: Upload Semgrep SARIF
         if: always()
