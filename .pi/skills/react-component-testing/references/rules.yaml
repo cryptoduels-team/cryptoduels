@@ -90,8 +90,8 @@ rules:
   - id: react-component-testing/anti-pattern-single-queryclient
     type: anti-pattern
     target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
-    expect: "new QueryClient"
-    description: "Cada test debe crear un nuevo QueryClient — NO compartir entre tests"
+    expect: "^const .*new QueryClient|^let .*new QueryClient"
+    description: A QueryClient MUST NOT be created at module scope (shared across tests) — create a fresh client per test in a factory/helper
     severity: error
 
   - id: react-component-testing/anti-pattern-render-async-rsc

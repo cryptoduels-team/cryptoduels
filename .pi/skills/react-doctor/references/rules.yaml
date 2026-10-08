@@ -13,7 +13,7 @@ rules:
   - id: react-doctor/config-file
     type: config
     target: "apps/web/react-doctor.config.json"
-    expect: "falsePositives"
+    expect: "ignore"
     description: "react-doctor.config.json existe con false positives suprimidos"
     severity: warn
 

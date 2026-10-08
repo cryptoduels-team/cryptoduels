@@ -19,7 +19,7 @@ rules:
 
   - id: api-patterns/siwe-nonce-route-handler
     type: config
-    target: "apps/web/src/app/api/auth/nonce/**/*.ts"
+    target: "apps/web/app/api/auth/nonce/**/*.ts"
     expect: "GET"
     description: "SIWE nonce endpoint must be a Route Handler (GET), not a Server Action"
     severity: error

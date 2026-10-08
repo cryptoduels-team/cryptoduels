@@ -45,6 +45,44 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/_policy-guard.yml
 
+  # A retargeted rule that still matches nothing ships silently: the schema
+  # validator is happy, CI is green, and the next verify-skills run keeps
+  # reporting the same stale DRIFT the retarget claimed to fix. This job gates
+  # only that invariant, so it is cheap enough to run before a merge — unlike
+  # `skills-layer` below, which is schedule-only (every saved minute counts
+  # against the 2,000-min free quota).
+  rules-gate:
+    name: Rules match their targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # REQUIRED by --baseline-from-ref: it needs origin/main's rules.yaml to
+          # know which retargeted rules this change must make match.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
+      - name: Setup Node 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Baseline ref is available (check:rules:gate)
+        run: git rev-parse --verify origin/main
+
+      - name: Every retargeted rule matches its target
+        run: pnpm run check:rules:gate
+
   skills-layer:
     name: Skills Layer
     runs-on: ubuntu-latest

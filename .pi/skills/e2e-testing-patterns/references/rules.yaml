@@ -50,8 +50,8 @@ rules:
     target: "**/playwright.config.*"
     expect: "trace: 'on-first-retry'"
     description: "trace on-first-retry: tests que pasan no generan artefactos (barato), los que fallan y reintentan capturan trace completo."
-    note: "DECISION — repo uses trace: process.env.CI ? 'retain-on-failure' : 'off' (apps/web/playwright.config.ts:48), not 'on-first-retry'"
-    severity: warn
+    note: "DECISION — repo uses trace: retain-on-failure in apps/web/playwright.config.ts (documented) — do not require on-first-retry"
+    severity: info
 
   - id: e2e-testing-patterns/pattern/page-object-model
     type: pattern

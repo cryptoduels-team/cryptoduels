@@ -55,8 +55,8 @@ rules:
   - id: duel-state-recovery/health-gates
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "/health"
-    description: Worker MUST serve /health/live (always 200) and /health/ready (503 during recovery) — reject WS until ready
+    expect: "/healthz|/readyz"
+    description: Worker MUST serve /healthz (always 200) and /readyz (503 during recovery) — reject WS until ready
     severity: error
 
   - id: duel-state-recovery/recovery-timeout

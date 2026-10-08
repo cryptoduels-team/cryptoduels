@@ -62,7 +62,7 @@ rules:
   - id: performance-load-testing/config-bundle-script
     type: config
     target: "apps/web/scripts/check-bundle-size.mjs"
-    expect: "BUDGETS"
+    expect: "TOTAL_INITIAL_GZIP_BUDGET_KB|PER_CHUNK_GZIP_BUDGET_KB|BUDGET"
     description: "Bundle size check script must define per-route budget limits"
     severity: warn
 

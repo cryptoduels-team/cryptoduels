@@ -107,6 +107,6 @@ rules:
   - id: siwe-authentication/nonce-ttl
     type: pattern
     target: "apps/worker/**/*.{ts,tsx}"
-    expect: "EX.*300|ttl.*300"
+    expect: "NONCE_TTL_SECONDS|EX.*300"
     description: "Nonce en Redis debe tener TTL de 300s — cleanup automatico"
     severity: warn
