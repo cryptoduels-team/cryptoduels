@@ -6,6 +6,7 @@
  * - Live on-chain stats: total duels, volume, uptime.
  */
 import Link from 'next/link';
+import { cn } from '@/shared/lib/cn';
 
 const EXPLORER_URL = 'https://app.roninchain.com';
 
@@ -99,15 +100,12 @@ export function TrustSection() {
           {TRUST_SIGNALS.map((signal, index) => (
             <div
               key={signal.label}
-              className={[
+              className={cn(
                 'group rounded-2xl border border-border-subtle bg-background-subtle p-6',
                 'transition-colors duration-200 hover:border-border hover:bg-background-subtle/80',
-                index === 0
-                  ? 'md:col-span-2 lg:col-span-1 lg:row-span-2 lg:flex lg:flex-col lg:justify-center lg:p-10'
-                  : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
+                index === 0 &&
+                  'md:col-span-2 lg:col-span-1 lg:row-span-2 lg:flex lg:flex-col lg:justify-center lg:p-10',
+              )}
             >
               <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent group-hover:bg-accent/20">
                 {signal.icon}

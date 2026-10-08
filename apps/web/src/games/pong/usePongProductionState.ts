@@ -68,7 +68,7 @@ const PADDLE_INPUT_REASSERT_MS = 250;
  * `useCallback` accessor. The ref is initialised synchronously during render
  * and never replaced, so it is non-null for the hook's lifetime. A module-level
  * function keeps a stable identity for effect dependencies without defeating
- * React Compiler (vercel-composition-patterns/anti-pattern-manual-memo).
+ * React Compiler (vercel-composition-patterns: no manual useMemo/useCallback).
  */
 function requireInterpolator(ref: MutableRefObject<BallInterpolator | null>): BallInterpolator {
   const interp = ref.current;

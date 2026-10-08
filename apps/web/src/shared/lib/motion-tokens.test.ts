@@ -58,6 +58,17 @@ describe('motion tokens ↔ base.css parity', () => {
     expect(motionTokens.hover.enterMs).toBe(motionDurationMs.fast);
   });
 
+  it('every easing is a valid cubic-bezier (x1 and x2 within [0, 1])', () => {
+    // cubic-bezier() only accepts x coordinates in [0, 1]; a y outside the range
+    // is legal (that is how overshoot easings work), an x outside is not.
+    for (const [name, [x1, , x2]] of Object.entries(motionEase)) {
+      expect(x1, `${name}: x1`).toBeGreaterThanOrEqual(0);
+      expect(x1, `${name}: x1`).toBeLessThanOrEqual(1);
+      expect(x2, `${name}: x2`).toBeGreaterThanOrEqual(0);
+      expect(x2, `${name}: x2`).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('the seconds view is derived from the millisecond view', () => {
     for (const [key, value] of Object.entries(motionDurationMs)) {
       expect(motionDurationS[key as keyof typeof motionDurationS]).toBe(value / 1000);

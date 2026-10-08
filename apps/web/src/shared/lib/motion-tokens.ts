@@ -7,6 +7,10 @@
  * pure-CSS transitions where springs are not available.
  *
  * `motion-tokens.test.ts` asserts the CSS↔TS parity so the two cannot drift.
+ *
+ * Status: NOT yet imported by any component — adopt it where Motion
+ * (`motion/react`) transitions are authored, instead of inline duration/easing
+ * numbers, and delete the numbers it replaces.
  */
 
 /** Cubic-bezier control points `(x1, y1, x2, y2)`. */
