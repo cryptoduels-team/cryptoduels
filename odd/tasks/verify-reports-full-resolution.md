@@ -117,3 +117,50 @@ with the reason, and keep them as roadmap instead of defects.
 - `pnpm --filter web exec tsc --noEmit` → clean
 - `pnpm exec biome check` on touched files → clean
 - `pnpm validate:skills` → consistent, 0 dead targets
+
+## Second pass — 2026-10-08 (option 2: implement)
+
+Re-checking the "still OPEN" list against real code corrected several entries
+the reports had overstated:
+
+- **`money/usdc-formatter-es-ES` was not a missing feature but a correctness
+  bug + dead code.** The public `formatUsdcLocale` in
+  `packages/shared/src/lib/format.ts` routed money through `parseFloat` (loses
+  precision past `Number.MAX_SAFE_INTEGER`, and violates
+  money-decimal-handling's own "never parseFloat on BigInt amounts" rule).
+  `packages/shared/src/format.ts` was a second, unreachable copy (no `./format`
+  export subpath) with the same bug, imported only by its own test.
+- **`core-web-vitals` image items are N/A**: the landing hero is text/CSS
+  (`HeroSection`, no `next/image`), so `sizes`/`priority` have no target yet.
+- **`error-handling-patterns/cause-chain`** is a `type: pattern` rule (presence)
+  and already matched; the report's "below threshold" was a semantic over-read.
+- **Zod deprecated APIs are already clean** (no `.strict()`/`.passthrough()`/
+  `.merge()`/`z.record(z.`); the only genuine Zod 4 idiom gap was one
+  `.transform()` doing type-preserving normalization.
+
+Implemented (commits):
+
+- `5a8bbad8` `refactor(shared)`: `formatUsdcLocale` is exact (Intl over the
+  BigInt part + string fraction, never parseFloat); deleted the dead duplicate
+  `format.ts` + test. Tests: 465 shared pass incl. a >`MAX_SAFE_INTEGER` case.
+- `e577a1d3` `chore(skills)`: retargeted the money rule to
+  `packages/shared/src/lib/format.ts`.
+- `ed9aa7e7` `refactor(worker)`: `stripOptionalQuotes` uses Zod 4 `.overwrite()`.
+
+Native review: lineage `review-af16f76f975d2694` (medium, 1 lens, 6 files /
+143 lines) → **approved**, authority burned; 4 informational advisories.
+
+### What remains genuinely open (needs an architecture/product decision)
+
+- `deployment-strategies/config-feature-flags` — new dependency choice: Vercel
+  Flags (web-only, Edge Config) vs OpenFeature (CNCF, vendor-neutral, works in
+  the Railway worker too) vs a home-grown typed env+override flag layer.
+- `error-handling-patterns/result-type` — new dependency (`neverthrow`) or a
+  home-grown `Result`; a repo-wide boundary convention, not a rule fix.
+- `rns-integration/rns-input-resolution`, `game-result-verification/seed-interpreter`,
+  `pwa-mobile-optimization`, `redesign-skill/incremental-migration` /
+  `deprecated-markers`, `secrets-management/config-sealed-variables`,
+  `deploy-ronin` fork guardrails / deployments, `self-security-audit` CI
+  (foundry lock-build, Medusa, Semgrep/Certik, slither upgradeability).
+- Repo rule: any new dependency requires the `evaluate-dependency` flow +
+  ADR + `docs/dependencies.md`, so the flag/Result choices are ADR-gated.
