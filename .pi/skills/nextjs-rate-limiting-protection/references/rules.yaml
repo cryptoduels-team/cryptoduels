@@ -19,7 +19,7 @@ rules:
 
   - id: nextjs-rate-limiting-protection/pattern/rate-limit-route-handler
     type: pattern
-    target: "apps/web/src/app/**/route.ts"
+    target: "apps/web/app/**/route.ts"
     expect: "429"
     description: "Route Handlers deben retornar 429 con headers X-RateLimit-* y Retry-After"
     severity: warn

@@ -118,7 +118,7 @@ rules:
 
   - id: foundry-fuzz-testing/invariant-assert-macros
     type: pattern
-    target: "contracts/test/invariants/**/*.sol"
+    target: "contracts/foundry/**/*.t.sol"
     expect: "assert(Gt|Eq|Lt|Ge|Le|Eq|NotEq|NotEq|ApproxEq|ApproxEq|NaN|NotNaN|ZeroAddress|NotZeroAddress|NotEq|NotEq)"
     description: "Invariant functions should use assert* macros, not return bool (forge-std v1.16.1+ warns on bool returns)"
     severity: warn
@@ -153,7 +153,7 @@ rules:
 
   - id: foundry-fuzz-testing/cast-events
     type: pattern
-    target: "scripts/**/*.sol"
+    target: "contracts/scripts/**"
     expect: "cast.*events|cast\\s+log"
     description: "Foundry 1.8.0+: cast events subcommand for querying on-chain events. Use for post-deploy verification of DuelResolved events on Saigon."
     severity: info

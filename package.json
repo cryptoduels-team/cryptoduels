@@ -56,7 +56,7 @@
     "validate:skills": "node scripts/skills/validate-skills.mjs",
     "check:rules": "node scripts/skills/check-rules.mjs",
     "check:rules:gate": "node scripts/skills/check-rules.mjs --baseline-from-ref origin/main",
-    "test:skills": "node --test scripts/skills/validate-skills.test.mjs scripts/skills/check-rules.test.mjs .pi/skills/learn/tests/learn-migration.test.mjs",
+    "test:skills": "node --test scripts/skills/validate-skills.test.mjs scripts/skills/check-rules.test.mjs scripts/skills/validate-skills-globs.test.mjs .pi/skills/learn/tests/learn-migration.test.mjs",
     "test:bdd:mutation": "node scripts/bdd-mutation-probe.mjs",
     "test:bdd:mutations": "node scripts/bdd-mutation-suite.mjs",
     "test:bdd:lcov": "node scripts/bdd-lcov.mjs",
