@@ -6,7 +6,7 @@
  * and DuelSeedStored handling.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { TypedEventBus } from '../infra/event-bus.js';
 import { logger } from '../logger.js';
@@ -22,10 +22,6 @@ vi.mock('../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 const DUEL_ID = 1n;
 

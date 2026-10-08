@@ -5,7 +5,7 @@
  * stop behavior, and safe multiple stops.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClockTicker } from './clock-ticker.js';
 
 vi.mock('../logger.js', () => ({
@@ -17,10 +17,6 @@ vi.mock('../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 function mockManager() {
   return {

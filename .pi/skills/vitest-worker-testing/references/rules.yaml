@@ -33,9 +33,9 @@ rules:
 
   - id: vitest-worker-testing/fake-timers-cleanup
     type: pattern
-    target: "apps/worker/**/*.test.ts"
+    target: "apps/worker/test/setup.ts"
     expect: "useRealTimers"
-    description: Tests using vi.useFakeTimers() MUST call vi.useRealTimers() in afterEach — always restore
+    description: Timers MUST be restored after every test. The restore lives ONCE in the shared setup file (loaded by setupFiles for every worker project); a per-*.test.ts target would force the same block into 100+ files and none of them would cover a file that forgets to copy it
     severity: error
 
   - id: vitest-worker-testing/bigint-assertions

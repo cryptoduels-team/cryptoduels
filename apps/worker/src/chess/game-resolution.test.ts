@@ -6,7 +6,7 @@
  */
 
 import { Chess } from 'chess.js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkGameEnd, endGame, endGameDraw, endGameWin } from './game-resolution.js';
 import type { ChessGameResult, ChessGameState } from './types.js';
 
@@ -19,10 +19,6 @@ vi.mock('../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 const PLAYER_A = '0x0000000000000000000000000000000000000001' as `0x${string}`;
 const PLAYER_B = '0x0000000000000000000000000000000000000002' as `0x${string}`;

@@ -5,7 +5,7 @@
  * (single and both players), cancelForGame, and shutdown cleanup.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B, PLAYER_C } from '../__tests__/factories/constants.js';
 import { OrphanHandler } from './orphan-handler.js';
 
@@ -18,10 +18,6 @@ vi.mock('../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 const DUEL_ID = 1n;
 const GRACE_MS = 30_000;

@@ -16,7 +16,7 @@
  *   - `chess.move({from, to})` throws "Invalid move" for illegal inputs.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { ChessGameManager } from './game-manager.js';
 
@@ -29,10 +29,6 @@ vi.mock('../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
-
-afterEach(() => {
-  vi.useRealTimers();
-});
 
 const TIME_LIMIT = 60_000; // 60 seconds — easy arithmetic
 const MAX_CONCURRENT = 10;
