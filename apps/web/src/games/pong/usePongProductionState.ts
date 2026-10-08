@@ -15,14 +15,8 @@ import {
   SERVE_PAUSE_MS,
 } from '@cryptoduels/shared/games/pong/physics';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
-import {
-  type MutableRefObject,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import type { MutableRefObject, RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { applySnapshot } from '@/games/pong/applySnapshot';
 import {
   type BallInterpolator,
@@ -69,6 +63,19 @@ const KEYBOARD_DISPATCH_THROTTLE_MS = 33;
  * 250 ms ≈ 7.5 snapshot intervals — well beyond healthy ack latency. */
 const PADDLE_INPUT_REASSERT_MS = 250;
 
+/**
+ * Narrows `ballInterpolatorRef.current` for closures without a manual
+ * `useCallback` accessor. The ref is initialised synchronously during render
+ * and never replaced, so it is non-null for the hook's lifetime. A module-level
+ * function keeps a stable identity for effect dependencies without defeating
+ * React Compiler (vercel-composition-patterns: no manual useMemo/useCallback).
+ */
+function requireInterpolator(ref: MutableRefObject<BallInterpolator | null>): BallInterpolator {
+  const interp = ref.current;
+  if (interp === null) throw new Error('ball interpolator not initialised');
+  return interp;
+}
+
 export interface UsePongProductionStateReturn {
   mouseYRef: RefObject<number>;
   onPaddleTarget: (targetY: number) => void;
@@ -107,13 +114,8 @@ export function usePongProductionState({
   if (ballInterpolatorRef.current === null) {
     ballInterpolatorRef.current = createBallInterpolator();
   }
-  // TS cannot narrow ref.current across closures — this stable accessor
+  // TS cannot narrow ref.current across closures — requireInterpolator()
   // carries the invariant set above (non-null for the hook's lifetime).
-  const getInterpolator = useCallback((): BallInterpolator => {
-    const interp = ballInterpolatorRef.current;
-    if (interp === null) throw new Error('ball interpolator not initialised');
-    return interp;
-  }, []);
   // Serving overlay: the worker sets serving=false once at game creation and
   // then only ever sets serving=true on a score — it never flips back to
   // false (immediate re-serve is accepted design), so the raw flag would
@@ -219,7 +221,7 @@ export function usePongProductionState({
 
         // Ball sample for entity interpolation (arrival clock = performance.now,
         // the same origin rAF timestamps use).
-        pushSample(getInterpolator(), {
+        pushSample(requireInterpolator(ballInterpolatorRef), {
           x: snap.ball.x,
           y: snap.ball.y,
           vx: snap.ball.vx,
@@ -270,7 +272,7 @@ export function usePongProductionState({
     };
 
     return wsCtx.subscribe(listener);
-  }, [duelId, playerAddress, opponentAddress, wsCtx.subscribe, getInterpolator]);
+  }, [duelId, playerAddress, opponentAddress, wsCtx.subscribe]);
 
   function onPaddleTarget(targetY: number) {
     // R4 fix: after pong:game_over no further input may be queued — the
@@ -350,7 +352,7 @@ export function usePongProductionState({
         const paddleKey = mySideRef.current === 'left' ? 'p1Y' : 'p2Y';
         state[paddleKey] = integrateLocalPaddle(predictor, dtMs);
       }
-      const ball = interpolateBall(getInterpolator(), nowMs);
+      const ball = interpolateBall(requireInterpolator(ballInterpolatorRef), nowMs);
       if (ball) {
         state.ball.x = ball.x;
         state.ball.y = ball.y;

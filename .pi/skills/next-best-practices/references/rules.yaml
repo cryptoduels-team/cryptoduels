@@ -61,10 +61,10 @@ rules:
     severity: warn
 
   - id: next-best-practices/config/cache-components-off
-    type: config
+    type: anti-pattern
     target: "apps/web/next.config.mjs"
-    expect: "cacheComponents: true"
-    description: "cacheComponents debe estar DESHABILITADO en CryptoDuels (nonce CSP incompatible con PPR)"
+    expect: "cacheComponents:\\s*true"
+    description: "cacheComponents MUST stay OFF: Next.js documents that PPR is incompatible with nonce-based CSP, and SRI does not cover the inline React flight scripts. Verified 2026-10-06: static HTML emits ~20 inline scripts without nonce/hash and 16 src scripts without integrity, so enabling it would block hydration under a strict CSP."
     severity: error
 
   - id: next-best-practices/config/react-compiler

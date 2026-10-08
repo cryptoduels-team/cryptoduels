@@ -34,10 +34,10 @@ rules:
     description: "React 19: ref como prop regular, NO usar forwardRef"
     severity: error
   - id: vercel-composition-patterns/anti-pattern-use-context
-    type: anti-pattern
+    type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
-    expect: "useContext"
-    description: "React 19: usar use(Context) en vez de useContext"
+    expect: "useContext|use\\("
+    description: "Context is read via useContext for unconditional reads (documented canonical, see wallet/context/WalletContext.ts); React 19 use(Context) is reserved for conditional reads. Not an anti-pattern."
     severity: warn
   - id: vercel-composition-patterns/pattern-use-effect-event
     type: pattern

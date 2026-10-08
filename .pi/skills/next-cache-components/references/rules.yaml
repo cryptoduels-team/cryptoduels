@@ -4,10 +4,10 @@
 
 rules:
   - id: next-cache-components/config/cache-components-off
-    type: config
+    type: anti-pattern
     target: "apps/web/next.config.mjs"
-    expect: "cacheComponents: true"
-    description: "cacheComponents debe estar DESHABILITADO en CryptoDuels (nonce CSP incompatible con PPR)"
+    expect: "cacheComponents:\\s*true"
+    description: "cacheComponents MUST stay OFF in CryptoDuels — nonce-based CSP (proxy.ts) is incompatible with PPR and SRI does not cover inline flight scripts (see next-best-practices/config/cache-components-off for verified evidence)."
     severity: error
 
   - id: next-cache-components/anti-pattern/headers-in-cache
