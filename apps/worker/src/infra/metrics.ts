@@ -49,7 +49,10 @@ class Counter {
     if (entry) {
       entry.value += delta;
     } else {
-      this.entries.set(key, { value: delta, labels });
+      // Copy the labels: the caller owns its object and may reuse it (the
+      // classic `labels.status = x; counter.increment(labels)` loop would
+      // otherwise rewrite the labels of a series already counted).
+      this.entries.set(key, { value: delta, labels: { ...labels } });
     }
   }
 
@@ -57,7 +60,16 @@ class Counter {
     name: string;
     series: Array<{ value: number; labels: Record<string, string> }>;
   } {
-    return { name: this.name, series: Array.from(this.entries.values()) };
+    // Snapshot, do not alias: `Array.from(this.entries.values())` hands out the
+    // live entries, so a consumer (or a test) editing a snapshot would corrupt
+    // the in-memory store.
+    return {
+      name: this.name,
+      series: Array.from(this.entries.values(), (entry) => ({
+        value: entry.value,
+        labels: { ...entry.labels },
+      })),
+    };
   }
 
   private labelKey(labels: Record<string, string>): string {
