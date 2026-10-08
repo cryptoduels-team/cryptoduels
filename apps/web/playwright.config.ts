@@ -29,22 +29,6 @@ export default defineConfig({
   },
   use: {
     baseURL: 'http://localhost:3000',
-    // The cookie banner (src/shared/ui/CookieConsent.tsx) is a fixed overlay pinned
-    // to the bottom of the viewport at z-40. It intercepts pointer events for any
-    // control near that edge, so clicks on the duel controls never land: Playwright
-    // reports "element is visible, enabled and stable" and then "subtree intercepts
-    // pointer events" until the 30s timeout, and in Pong the bot finishes the game
-    // while the test waits. Seeding the same value the app writes on "Aceptar"
-    // before any navigation means the banner never renders.
-    storageState: {
-      cookies: [],
-      origins: [
-        {
-          origin: 'http://localhost:3000',
-          localStorage: [{ name: 'cookie-consent', value: 'accepted' }],
-        },
-      ],
-    },
     trace: process.env.CI ? 'retain-on-failure' : 'off',
     screenshot: 'only-on-failure',
     colorScheme: 'dark',

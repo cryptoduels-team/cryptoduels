@@ -13,7 +13,6 @@ import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
-import { CookieConsent } from '@/shared/ui/CookieConsent';
 import { WebVitals } from '@/shared/ui/WebVitals';
 import 'sileo/styles.css';
 import { BRAND_DARK } from './_constants/branding';
@@ -168,7 +167,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SpeedInsights />
         <Analytics />
         <ServiceWorkerProvider />
-        <CookieConsent />
       </body>
     </html>
   );
