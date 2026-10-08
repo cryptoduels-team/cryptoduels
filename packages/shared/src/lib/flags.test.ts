@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucketOf, isFlagEnabled, parseFlagMode } from './flags.js';
+import { bucketOf, isFlagEnabled, parseFlagMode, parseFlagsEnv } from './flags.js';
 
 describe('parseFlagMode', () => {
   it('parses static on/off (case-insensitive, trimmed)', () => {
@@ -93,5 +93,64 @@ describe('isFlagEnabled', () => {
         }
       }
     }
+  });
+});
+
+describe('parseFlagsEnv', () => {
+  it('returns {} for undefined or empty input', () => {
+    expect(parseFlagsEnv(undefined)).toEqual({});
+    expect(parseFlagsEnv('')).toEqual({});
+  });
+
+  it('parses a simple key=value pair', () => {
+    expect(parseFlagsEnv('activity-feed=on')).toEqual({ 'activity-feed': 'on' });
+  });
+
+  it('parses multiple comma-separated key=value pairs', () => {
+    const result = parseFlagsEnv('activity-feed=off,engine-verdicts=5%');
+    expect(result).toEqual({
+      'activity-feed': 'off',
+      'engine-verdicts': '5%',
+    });
+  });
+
+  it('trims whitespace around keys and values', () => {
+    const result = parseFlagsEnv('  activity-feed = on  ,  engine = 5%  ');
+    expect(result).toEqual({
+      'activity-feed': 'on',
+      engine: '5%',
+    });
+  });
+
+  it('ignores entries without =', () => {
+    const result = parseFlagsEnv('good=on, bad-entry, also-good=true');
+    expect(result).toEqual({
+      good: 'on',
+      'also-good': 'true',
+    });
+  });
+
+  it('ignores empty entries between commas', () => {
+    const result = parseFlagsEnv('a=1,,b=2,,');
+    expect(result).toEqual({ a: '1', b: '2' });
+  });
+
+  it('last duplicate wins', () => {
+    const result = parseFlagsEnv('key=first,key=second');
+    expect(result).toEqual({ key: 'second' });
+  });
+
+  it('ignores entries with empty key', () => {
+    const result = parseFlagsEnv('=value,good=on');
+    expect(result).toEqual({ good: 'on' });
+  });
+});
+
+describe('bucketOf — golden values', () => {
+  it('pins exact bucket for known (flag, subject) pairs to guard against hash changes', () => {
+    // These values must never change — the hash algorithm is frozen.
+    expect(bucketOf('activity-feed', 'alice')).toBe(9615);
+    expect(bucketOf('activity-feed', 'bob')).toBe(335);
+    expect(bucketOf('engine-verdicts', '0xdeadbeef')).toBe(3639);
   });
 });
