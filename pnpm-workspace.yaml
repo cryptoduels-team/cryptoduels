@@ -213,6 +213,7 @@ allowBuilds:
   bufferutil: true
   esbuild: true
   keccak: true
+  protobufjs: false
   simple-git-hooks: true
   unrs-resolver: true
   utf-8-validate: true
