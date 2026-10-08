@@ -139,15 +139,15 @@ rules:
   - id: blockchain-game-security/config/game-sequence-validation
     type: config
     target: "apps/worker/src/**/*.ts"
-    expect: "WAITING.*MATCHED.*ACTIVE.*RESOLVED"
-    description: "Worker debe validar secuencia de mensajes: WAITING -> MATCHED -> ACTIVE -> RESOLVED. Reject out-of-sequence."
+    expect: "InvalidDuelTransitionError|DUEL_TRANSITIONS"
+    description: "Worker valida la secuencia del duelo (PENDING -> ACTIVE -> RESOLVED/CANCELLED) y rechaza transiciones fuera de orden; implementado en duels/duel-state-machine.ts."
     severity: error
 
   - id: blockchain-game-security/config/ws-requestid-idempotency
     type: config
     target: "apps/worker/src/**/*.ts"
-    expect: "requestId.*UUID"
-    description: "WS messages state-mutating requieren requestId (UUID) para deduplicacion. Mismo requestId = resultado cached."
+    expect: "correlationId"
+    description: "WS messages state-mutating requieren correlationId para deduplicacion/request-response (worker usa crypto.randomUUID; los schemas shared aceptan UUID y ULID)."
     severity: warn
 
   - id: blockchain-game-security/anti-pattern/csp-nonce-cache-poisoning

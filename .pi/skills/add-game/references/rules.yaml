@@ -27,8 +27,8 @@ rules:
 
   - id: add-game/motion-version
     type: version
-    target: "package.json"
-    expect: "motion"
+    target: "apps/web/package.json"
+    expect: "motion@^13"
     description: Framer Motion rebranded to `motion` (v14.x latest, v13.x verified in production) — React imports must use `motion/react` (not `framer-motion`)
     severity: error
 
