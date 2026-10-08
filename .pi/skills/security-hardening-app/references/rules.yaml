@@ -12,7 +12,7 @@ rules:
 
   - id: security-hardening-app/config/csp-strict-dynamic
     type: config
-    target: "apps/web/src/security/*.ts"
+    target: "apps/web/src/security/**/*.ts"
     expect: "strict-dynamic"
     description: "CSP script-src debe usar 'nonce-{n}' 'strict-dynamic'. No 'unsafe-inline'."
     severity: error
@@ -131,7 +131,7 @@ rules:
 
   - id: security-hardening-app/config/trusted-types
     type: config
-    target: "apps/web/src/security/*.ts"
+    target: "apps/web/src/security/**/*.ts"
     expect: "trustedTypes.*createPolicy"
     description: "Trusted Types Baseline 2026: createPolicy para DOM XSS prevention (innerHTML, document.write)."
     severity: warn

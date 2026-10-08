@@ -93,7 +93,7 @@ rules:
 
   - id: game-result-verification/aria-live-result
     type: pattern
-    target: "apps/web/**/DuelResult*"
+    target: "apps/web/src/duels/ui/**/*.tsx"
     expect: "aria-live.*polite|role.*status"
     description: "Result verifier debe tener role='status' aria-live='polite'"
     severity: warn
