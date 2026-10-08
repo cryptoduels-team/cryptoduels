@@ -57,4 +57,15 @@ describe('trackEvent', () => {
 
     expect(mockTrack).not.toHaveBeenCalled();
   });
+
+  it('never throws when the provider throws (a beacon must not break the caller)', () => {
+    // The call sites sit inside the deposit/withdraw try/catch, whose failure UI
+    // is about the real operation: a thrown beacon would tell a player their
+    // successful deposit failed.
+    mockTrack.mockImplementationOnce(() => {
+      throw new Error('beacon exploded');
+    });
+
+    expect(() => trackEvent('deposit_confirmed', { amount: 5 })).not.toThrow();
+  });
 });
