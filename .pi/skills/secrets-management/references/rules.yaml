@@ -40,9 +40,9 @@ rules:
 
   - id: secrets-management/config-sealed-variables
     type: pattern
-    target: "**/.railwayignore"
-    expect: "railway"
-    description: "Sensitive Railway variables (OPERATOR_PRIVATE_KEY, RPC keys) should be sealed"
+    target: "docs/runbooks/railway-sealed-variables.md"
+    expect: "sealed"
+    description: "Railway 'sealed' is a service/dashboard setting (a write-only value), not a repo file. .railwayignore only affects the `railway up` CLI, and this service deploys through the GitHub integration, so an ignore file would be a no-op. The list of variables that must be sealed lives in docs/runbooks/railway-sealed-variables.md."
     severity: warn
 
   - id: secrets-management/anti-commit-dotenv

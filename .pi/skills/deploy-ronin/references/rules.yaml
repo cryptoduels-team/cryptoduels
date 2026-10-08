@@ -55,9 +55,9 @@ rules:
 
   - id: deploy-ronin/deployments-committed
     type: config
-    target: ".gitignore"
-    expect: "!deployments|^deployments"
-    description: "deployments/ artifacts must be committed to git (not ignored)"
+    target: "contracts/.gitignore"
+    expect: "!deployments"
+    description: "deployments/ artifacts must be committed to git (not ignored) so upgrades and Sourcify re-verification have the record; contracts/.gitignore carries `!deployments` and contracts/deployments/** is tracked"
     severity: error
 
   - id: deploy-ronin/no-hardcoded-gas
@@ -129,8 +129,8 @@ rules:
     severity: info
 
   - id: deploy-ronin/fork-run-no-reset
-    type: anti-pattern
-    target: "contracts/deploy/**/*.ts"
-    expect: "--is-fork|--reset.*REJECTED"
-    description: "hardhat-deploy 2.0.26 / rocketh 0.21.0 (project pin) reject --reset in fork runs (ADR 014). Use --is-fork instead of HARDHAT_FORK. Prevents accidental deployment record deletion. Upstream 0.23.0 also rejects non-fork chain ID mismatches (security); 0.23.1 restored anvil --fork-url workflow."
+    type: config
+    target: "contracts/package.json"
+    expect: "preflight-deploy"
+    description: "Deploy scripts run a preflight guard (contracts/scripts/preflight-deploy.ts) before `hardhat deploy`: it rejects any target that is not saigon/mainnet (there is no default network for signing), requires DEPLOYER_PRIVATE_KEY, requires CONFIRM_MAINNET_DEPLOY=true for mainnet (real funds), and verifies the RPC chain id. rocketh 0.21 itself rejects --reset in fork runs."
     severity: error
