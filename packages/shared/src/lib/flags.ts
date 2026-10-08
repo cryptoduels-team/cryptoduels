@@ -126,3 +126,27 @@ export function isFlagEnabled(params: {
   if (params.subjectId === undefined || params.subjectId === '') return false;
   return bucketOf(params.flagKey, params.subjectId) < mode.percent * (ROLLOUT_SLOTS / 100);
 }
+
+/**
+ * Parse a raw env value into a `{ key: value }` map.
+ *
+ * Format: `key1=value1,key2=value2` — comma-separated `key=value` pairs.
+ * Trims each entry, ignores empty entries and entries without `=`, and keeps
+ * the last duplicate key (last-write-wins).  Returns `{}` for undefined or
+ * empty input.
+ */
+export function parseFlagsEnv(raw: string | undefined): Record<string, string> {
+  if (raw === undefined || raw === '') return {};
+  const result: Record<string, string> = {};
+  for (const entry of raw.split(',')) {
+    const trimmed = entry.trim();
+    if (trimmed === '') continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    const value = trimmed.slice(eqIdx + 1).trim();
+    if (key === '') continue;
+    result[key] = value;
+  }
+  return result;
+}
