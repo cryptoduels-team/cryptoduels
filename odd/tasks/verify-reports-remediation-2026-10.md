@@ -93,4 +93,36 @@ Real product features; each needs its own work unit. Not implemented in this pas
 - `cacheComponents`: BLOCKED (PPR incompatible with nonce CSP; SRI lacks inline coverage).
 - Commercial security tooling (Semgrep Pro, Socket, Certora): OSS replacements kept (documented).
 - `agentation` bump: dependency-maturity gate.
-- Wave 6 features: tracked in this document, not started.
+
+## Native review outcome (lineage review-33965414ed157531)
+
+The 4-lens ordinary review completed and ended **escalated** (`native_stop_required`),
+cause `unknown_causality`. The maintainer accepted the escalation (delivery under
+ordinary repository policy). Findings triaged:
+
+| Finding | Lens | Sev | Disposition |
+|---|---|---|---|
+| `R3-001` | reliability | CRITICAL | **Not a defect** — describes the candidate's EIP-55 hardening as a claim; `unknown` causality |
+| `R4-eip55-checksum-validation` | resilience | CRITICAL | **Not a defect** — same EIP-55 hardening; `unknown` causality |
+| `R4-csp-nonce-sanitization` | resilience | CRITICAL | Informational — describes the nonce-sanitisation hardening |
+| `R3-002` | reliability | CRITICAL | Informational — describes the nonce-sanitisation hardening |
+| `R4-test-timer-isolation`, `R4-react-compiler-closure`, `R4-cache-components-guard`, `R3-003` | resilience/reliability | WARNING | Informational |
+| `R2-001`, `R3-004` | readability/reliability | SUGGESTION | Informational |
+
+Root cause of the escalation: the lens model (`nan/glm5.3-flash`, `thinking: low`)
+emitted the candidate's own hardening as CRITICAL "findings" with `unknown`
+causality. No actionable defect was found. (The reviewers' model routing is a
+maintainer decision and stays at `glm5.3-flash`/`low` as chosen.)
+
+## Wave 6 — status
+- [x] Metrics namespacing `cryptoduels_` + cumulative histogram buckets (`infra/metrics.ts`) + tests
+- [ ] game analytics: extend + instrument more `trackEvent` call sites
+- [ ] SLO / error-budget as code
+- [ ] landing live-activity feed
+- [ ] `AsyncLocalStorage` request/log context (worker)
+- [ ] `useSyncExternalStore` (web)
+- [ ] XState v5 duel lifecycle / wallet `useReducer`
+- [ ] chess engine detection (stdCpl / CV)
+
+(Note: `tests/load/` k6 scripts and `shared/lib/analytics.ts` already existed from
+prior work; the 2026-10-06 report rows for those were stale.)

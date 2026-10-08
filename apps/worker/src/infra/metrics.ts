@@ -4,17 +4,31 @@
  * Exposes counters and histograms as JSON at /metricsz (health server).
  * No Prometheus/OpenTelemetry dependency — just plain objects.
  *
+ * Naming: every metric carries a canonical name prefixed `cryptoduels_`
+ * (Prometheus/OpenTelemetry convention: `<namespace>_<subsystem>_<name>_<unit>`),
+ * so a future exporter can map them 1:1 without renaming dashboards or alerts.
+ *
  * Metrics:
- *   rpc_requests_total          — counter by method + status
- *   rpc_circuit_state           — gauge (0=closed, 1=open, 2=half_open)
- *   matchmaking_queue_depth     — gauge by tier+gameType
- *   matchmaking_matches_total   — counter
- *   duel_resolution_latency_ms  — histogram (p50, p95, p99)
- *   ws_connections_active       — gauge
- *   ws_messages_total           — counter by type
- *   delivery_pending            — gauge
- *   redis_commands_total        — counter by command + status
+ *   cryptoduels_rpc_requests_total          — counter by method + status
+ *   cryptoduels_rpc_circuit_state           — gauge (0=closed, 1=open, 2=half_open)
+ *   cryptoduels_matchmaking_matches_total   — counter
+ *   cryptoduels_duel_resolution_latency_ms  — histogram (p50, p95, p99 + le buckets)
+ *   cryptoduels_ws_connections_active       — gauge
+ *   cryptoduels_ws_messages_total           — counter by type
+ *   cryptoduels_delivery_pending            — gauge
+ *   cryptoduels_redis_commands_total        — counter by command + status
  */
+
+/** Global metric-name namespace. Changing it is a breaking dashboard change. */
+export const METRIC_PREFIX = 'cryptoduels_';
+
+/**
+ * Default latency buckets in milliseconds, aligned with the SLI targets of
+ * `observability-sli-slo` (duel resolution p99 < 5s). Bucket edges are
+ * cumulative `le` boundaries, exactly like Prometheus histograms, so p95/p99
+ * can be estimated without the raw ring buffer.
+ */
+export const DEFAULT_LATENCY_BUCKETS_MS = [50, 100, 250, 500, 1000, 2500, 5000, 10000] as const;
 
 // ── Counter ───────────────────────────────────────────────────────────
 
@@ -24,6 +38,8 @@ interface CounterEntry {
 }
 
 class Counter {
+  constructor(readonly name: string) {}
+
   private readonly entries = new Map<string, CounterEntry>();
 
   increment(labels: Record<string, string> = {}, delta = 1): void {
@@ -33,12 +49,27 @@ class Counter {
     if (entry) {
       entry.value += delta;
     } else {
-      this.entries.set(key, { value: delta, labels });
+      // Copy the labels: the caller owns its object and may reuse it (the
+      // classic `labels.status = x; counter.increment(labels)` loop would
+      // otherwise rewrite the labels of a series already counted).
+      this.entries.set(key, { value: delta, labels: { ...labels } });
     }
   }
 
-  toJSON(): Array<{ value: number; labels: Record<string, string> }> {
-    return Array.from(this.entries.values());
+  toJSON(): {
+    name: string;
+    series: Array<{ value: number; labels: Record<string, string> }>;
+  } {
+    // Snapshot, do not alias: `Array.from(this.entries.values())` hands out the
+    // live entries, so a consumer (or a test) editing a snapshot would corrupt
+    // the in-memory store.
+    return {
+      name: this.name,
+      series: Array.from(this.entries.values(), (entry) => ({
+        value: entry.value,
+        labels: { ...entry.labels },
+      })),
+    };
   }
 
   private labelKey(labels: Record<string, string>): string {
@@ -52,6 +83,8 @@ class Counter {
 // ── Gauge ─────────────────────────────────────────────────────────────
 
 class Gauge {
+  constructor(readonly name: string) {}
+
   private value = 0;
 
   set(v: number): void {
@@ -63,22 +96,41 @@ class Gauge {
   dec(delta = 1): void {
     this.value -= delta;
   }
-  toJSON(): number {
-    return this.value;
+  toJSON(): { name: string; value: number } {
+    return { name: this.name, value: this.value };
   }
 }
 
 // ── Histogram ─────────────────────────────────────────────────────────
 
+export interface HistogramSnapshot {
+  name: string;
+  count: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  mean: number;
+  /** Cumulative `le` buckets (Prometheus semantics) + +Inf. */
+  buckets: Array<{ le: number; count: number }>;
+}
+
 class Histogram {
   private values: number[] = [];
   private readonly maxSize: number;
+  private readonly buckets: readonly number[];
 
-  constructor(maxSize = 1000) {
+  constructor(
+    readonly name: string,
+    buckets: readonly number[] = DEFAULT_LATENCY_BUCKETS_MS,
+    maxSize = 1000,
+  ) {
+    // Bucket edges must be ascending and finite, or `le` is meaningless.
+    this.buckets = [...buckets].sort((a, b) => a - b).filter((b) => Number.isFinite(b) && b > 0);
     this.maxSize = maxSize;
   }
 
   observe(value: number): void {
+    if (!Number.isFinite(value)) return;
     this.values.push(value);
     // Ring buffer — evict oldest when full
     if (this.values.length > this.maxSize) {
@@ -86,19 +138,38 @@ class Histogram {
     }
   }
 
-  toJSON(): { count: number; p50: number; p95: number; p99: number; mean: number } {
-    if (this.values.length === 0) {
-      return { count: 0, p50: 0, p95: 0, p99: 0, mean: 0 };
-    }
+  toJSON(): HistogramSnapshot {
+    const empty: HistogramSnapshot = {
+      name: this.name,
+      count: 0,
+      p50: 0,
+      p95: 0,
+      p99: 0,
+      mean: 0,
+      buckets: this.cumulativeBuckets([]),
+    };
+    if (this.values.length === 0) return empty;
+
     const sorted = [...this.values].sort((a, b) => a - b);
     const count = sorted.length;
     return {
+      name: this.name,
       count,
       p50: sorted[Math.floor(count * 0.5)] ?? 0,
       p95: sorted[Math.floor(count * 0.95)] ?? 0,
       p99: sorted[Math.floor(count * 0.99)] ?? 0,
       mean: Math.round(sorted.reduce((a, b) => a + b, 0) / count),
+      buckets: this.cumulativeBuckets(sorted),
     };
+  }
+
+  private cumulativeBuckets(sorted: readonly number[]): Array<{ le: number; count: number }> {
+    const out = this.buckets.map((le) => ({
+      le,
+      count: sorted.filter((v) => v <= le).length,
+    }));
+    out.push({ le: Number.POSITIVE_INFINITY, count: sorted.length });
+    return out;
   }
 }
 
@@ -106,24 +177,27 @@ class Histogram {
 
 export const metrics = {
   // RPC
-  rpcRequests: new Counter(),
-  rpcCircuitState: new Gauge(), // 0=closed, 1=open, 2=half_open
+  rpcRequests: new Counter(`${METRIC_PREFIX}rpc_requests_total`),
+  rpcCircuitState: new Gauge(`${METRIC_PREFIX}rpc_circuit_state`), // 0=closed, 1=open, 2=half_open
 
   // Matchmaking
-  matchmakingMatches: new Counter(),
+  matchmakingMatches: new Counter(`${METRIC_PREFIX}matchmaking_matches_total`),
 
   // Duels
-  duelResolutionLatency: new Histogram(),
+  duelResolutionLatency: new Histogram(
+    `${METRIC_PREFIX}duel_resolution_latency_ms`,
+    DEFAULT_LATENCY_BUCKETS_MS,
+  ),
 
   // WebSocket
-  wsConnectionsActive: new Gauge(),
-  wsMessages: new Counter(),
+  wsConnectionsActive: new Gauge(`${METRIC_PREFIX}ws_connections_active`),
+  wsMessages: new Counter(`${METRIC_PREFIX}ws_messages_total`),
 
   // Delivery
-  deliveryPending: new Gauge(),
+  deliveryPending: new Gauge(`${METRIC_PREFIX}delivery_pending`),
 
   // Redis
-  redisCommands: new Counter(),
+  redisCommands: new Counter(`${METRIC_PREFIX}redis_commands_total`),
 
   /** Snapshot all metrics as JSON — served at /metricsz */
   snapshot(): object {
