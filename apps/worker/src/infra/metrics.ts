@@ -120,10 +120,16 @@ export interface HistogramSnapshot {
   mean: number;
   /** Cumulative `le` buckets (Prometheus semantics) + +Inf. */
   buckets: Array<{ le: number; count: number }>;
+  /**
+   * Raw observations with their timestamps, oldest first (bounded by the ring
+   * buffer). The alerting windows need time, and a bucket aggregate cannot be
+   * un-aggregated: this is the data `slo.ts` filters per window.
+   */
+  observations: Array<{ value: number; at: number }>;
 }
 
 class Histogram {
-  private values: number[] = [];
+  private values: Array<{ value: number; at: number }> = [];
   private readonly maxSize: number;
   private readonly buckets: readonly number[];
 
@@ -137,9 +143,14 @@ class Histogram {
     this.maxSize = maxSize;
   }
 
-  observe(value: number): void {
+  /**
+   * Record one observation. `at` is explicit so tests and replays can control
+   * time — the alerting windows are defined in wall-clock terms, not in
+   * "last N observations".
+   */
+  observe(value: number, at: number = Date.now()): void {
     if (!Number.isFinite(value)) return;
-    this.values.push(value);
+    this.values.push({ value, at });
     // Ring buffer — evict oldest when full
     if (this.values.length > this.maxSize) {
       this.values = this.values.slice(-this.maxSize);
@@ -155,10 +166,11 @@ class Histogram {
       p99: 0,
       mean: 0,
       buckets: this.cumulativeBuckets([]),
+      observations: [],
     };
     if (this.values.length === 0) return empty;
 
-    const sorted = [...this.values].sort((a, b) => a - b);
+    const sorted = this.values.map((o) => o.value).sort((a, b) => a - b);
     const count = sorted.length;
     return {
       name: this.name,
@@ -168,6 +180,7 @@ class Histogram {
       p99: sorted[Math.floor(count * 0.99)] ?? 0,
       mean: Math.round(sorted.reduce((a, b) => a + b, 0) / count),
       buckets: this.cumulativeBuckets(sorted),
+      observations: this.values.map(({ value, at }) => ({ value, at })),
     };
   }
 

@@ -91,12 +91,53 @@ export interface SLOStatusEntry {
   planned?: true;
 }
 
-/** Burn-rate tiers from the Google SRE multi-window model (long-window values only). */
+/**
+ * Google SRE Workbook, "Multiwindow, Multi-Burn-Rate Alerts" (Table 5-8).
+ *
+ * A tier fires only when BOTH its long window and its short window exceed the
+ * burn rate. The short window (1/12 of the long one) is what stops the alert
+ * ~5 minutes after the incident instead of an hour later — it exists to cut the
+ * reset time, so dropping it is not a simplification. Tiers are ordered most
+ * severe first: the first match wins, which is the Workbook's alert suppression.
+ *
+ * The third row is a "ticket" there. Our severity model has page/warn and a
+ * ticket means exactly "tell someone, do not wake them", which is what `warn`
+ * already means here.
+ */
 const BURN_TIERS = [
-  { severity: 'page' as const, threshold: 14.4, label: 'fast-burn-2pct-1h' },
-  { severity: 'warn' as const, threshold: 3, label: 'slow-burn-10pct-1d' },
-  { severity: 'ok' as const, threshold: 0, label: 'normal' },
+  {
+    severity: 'page' as const,
+    longMs: 3_600_000, // 1 hour
+    shortMs: 300_000, // 5 minutes
+    burnRate: 14.4, // 2 % of a 30-day budget
+    label: 'fast-burn-2pct-1h',
+  },
+  {
+    severity: 'page' as const,
+    longMs: 21_600_000, // 6 hours
+    shortMs: 1_800_000, // 30 minutes
+    burnRate: 6, // 5 % of a 30-day budget
+    label: 'slow-burn-5pct-6h',
+  },
+  {
+    severity: 'warn' as const,
+    longMs: 259_200_000, // 3 days
+    shortMs: 21_600_000, // 6 hours
+    burnRate: 1, // 10 % of a 30-day budget
+    label: 'ticket-10pct-3d',
+  },
 ] as const;
+
+/**
+ * Minimum observations the SHORT window needs before a tier may fire.
+ *
+ * The Workbook's "Low-Traffic Services" section is explicit about why: at ~10
+ * requests an hour, a single failure is a 10 % error rate and a 1000x burn,
+ * which pages immediately — and a budget that allows seven failures a month is
+ * not a budget anyone can defend. CryptoDuels launches with exactly that traffic
+ * profile, so the guard is not optional: an alert needs a sample to stand on.
+ */
+const MIN_SHORT_WINDOW_SAMPLES = 10;
 
 // ── SLO Definitions ─────────────────────────────────────────────────
 
@@ -308,11 +349,60 @@ export function computeBurnRate(definition: SLODefinition, sli: number | null): 
  *   - highest matching tier wins (page takes priority over warn).
  *   - burns below the lowest alerting tier threshold → `'ok'`.
  */
+/**
+ * The tier verdict for a definition, or `null` when it cannot be evaluated.
+ * Shared by the alerts and by /sloz so an on-call never sees two answers.
+ */
+function windowsSeverity(
+  definition: SLODefinition,
+  snapshot: object,
+  now: number,
+): SLOSeverity | null {
+  if (definition.planned || definition.sliKind !== 'latency') return null;
+
+  // Not enough data to speak is NOT health. An empty histogram used to fall
+  // through to 'ok' here, which is the one thing this module refuses to do:
+  // reporting a healthy SLO on no evidence. Same for a window too thin to
+  // evaluate — the Workbook's low-traffic section is about a service that pages
+  // on a single failure, and the honest answer there is "we cannot tell yet".
+  const observations = getLatencyObservations(snapshot);
+  if (observations == null || observations.length < MIN_SHORT_WINDOW_SAMPLES) return 'unknown';
+
+  // Most severe tier first: the first one whose LONG and SHORT windows both
+  // exceed its burn rate wins, and the rest are suppressed by construction.
+  for (const tier of BURN_TIERS) {
+    const longSli = computeSliInWindow(definition, snapshot, now, tier.longMs);
+    const shortSli = computeSliInWindow(
+      definition,
+      snapshot,
+      now,
+      tier.shortMs,
+      MIN_SHORT_WINDOW_SAMPLES,
+    );
+    if (longSli == null || shortSli == null) continue;
+
+    const longBurn = computeBurnRate(definition, longSli);
+    const shortBurn = computeBurnRate(definition, shortSli);
+    if (longBurn == null || shortBurn == null) continue;
+
+    if (longBurn >= tier.burnRate && shortBurn >= tier.burnRate) return tier.severity;
+  }
+  return 'ok';
+}
+
+/**
+ * Severity from a single burn-rate number.
+ *
+ * Falls back to the tiers' own rates, so a change in the alerting table cannot
+ * leave this out of step. Note that the two page rows (14.4 and 6) collapse here:
+ * with one window and no short-window confirmation, 14.4x is simply a special
+ * case of 6x. The distinction only exists in `windowsSeverity`.
+ */
 function severityFor(sli: number | null, burnRate: number | null): SLOSeverity {
   if (sli == null) return 'unknown';
   if (burnRate == null) return 'ok';
-  if (burnRate >= BURN_TIERS[0].threshold) return BURN_TIERS[0].severity; // page
-  if (burnRate >= BURN_TIERS[1].threshold) return BURN_TIERS[1].severity; // warn
+  if (burnRate >= BURN_TIERS[1].burnRate) return BURN_TIERS[1].severity; // 6x → page
+  if (burnRate >= BURN_TIERS[2].burnRate) return BURN_TIERS[2].severity; // 1x → warn
   return 'ok';
 }
 
@@ -333,21 +423,23 @@ function severityFor(sli: number | null, burnRate: number | null): SLOSeverity {
  *   - burns below the lowest tier threshold → `'ok'`.
  */
 export function evaluateSloAlerts(
-  now?: number,
-): Array<{ id: string; severity: SLOSeverity; reason?: string }> {
-  void now; // Reserved for future multi-window evaluation
-  const snapshot = metrics.snapshot();
+  now: number = Date.now(),
+  snapshot: object = metrics.snapshot(),
+): Array<{ id: string; severity: SLOSeverity; reason?: string; tier?: string }> {
   return SLO_DEFINITIONS.map((def) => {
     // A ratio SLI has no computation behind it yet. Marked `planned` it is
     // honestly absent from the catalog; unmarked it would report `unknown`,
     // which reads exactly like "no samples" to an on-call. Say which it is.
-    const notImplemented = def.sliKind === 'ratio' && !def.planned;
-    const sli = computeSli(def, snapshot);
-    return {
-      id: def.id,
-      severity: severityFor(sli, computeBurnRate(def, sli)),
-      ...(notImplemented ? { reason: 'ratio_sli_not_implemented' } : {}),
-    };
+    if (def.sliKind === 'ratio' && !def.planned) {
+      return { id: def.id, severity: 'unknown' as const, reason: 'ratio_sli_not_implemented' };
+    }
+    if (def.planned) {
+      return { id: def.id, severity: 'unknown' as const, reason: 'planned_metric_not_emitted' };
+    }
+
+    const severity = windowsSeverity(def, snapshot, now) ?? 'unknown';
+    const tier = BURN_TIERS.find((t) => t.severity === severity)?.label;
+    return { id: def.id, severity, ...(tier && severity !== 'ok' ? { tier } : {}) };
   });
 }
 
@@ -379,10 +471,19 @@ export function sloStatus(snapshot?: object): {
  * Full per-SLO status entry — used internally by `sloStatus` and
  * exposed for direct consumption when the caller needs the full payload.
  */
-export function evaluateSingle(definition: SLODefinition, snapshot: object): SLOStatusEntry {
+export function evaluateSingle(
+  definition: SLODefinition,
+  snapshot: object,
+  now: number = Date.now(),
+): SLOStatusEntry {
   const sli = computeSli(definition, snapshot);
   const burnRate = computeBurnRate(definition, sli);
   const budget = computeErrorBudget(definition, sli);
+
+  // The severity shown on /sloz is the SAME multi-window verdict the alerts use:
+  // an on-call reading this must not see a different answer from the page they
+  // just received. Planned and ratio SLIs have no windows to evaluate.
+  const severity = windowsSeverity(definition, snapshot, now) ?? severityFor(sli, burnRate);
 
   return {
     id: definition.id,
@@ -390,7 +491,7 @@ export function evaluateSingle(definition: SLODefinition, snapshot: object): SLO
     sli,
     error_budget: budget,
     burnRate,
-    severity: severityFor(sli, burnRate),
+    severity,
     ...(definition.owner ? { owner: definition.owner } : {}),
     ...(definition.runbook ? { runbook: definition.runbook } : {}),
     ...(definition.planned ? { planned: true } : {}),
@@ -416,6 +517,42 @@ export const SLO_METRIC_NAME = `${METRIC_PREFIX}error_budget_remaining_pct`;
  * We hard-code the path (there is exactly one latency histogram in the
  * worker) for simplicity and performance.
  */
+/**
+ * The latency observations of the duel-resolution histogram, or null.
+ */
+function getLatencyObservations(snapshot: object): Array<{ value: number; at: number }> | null {
+  const hist = getLatencyHistogram(snapshot);
+  if (hist == null) return null;
+  return Array.isArray(hist.observations) ? hist.observations : null;
+}
+
+/**
+ * SLI observed INSIDE a window, computed from the raw timestamped observations.
+ *
+ * Returns null when the window holds fewer than `minSamples` observations — the
+ * caller must never turn "not enough data to know" into "healthy" or into a
+ * page, which is the failure mode the Workbook's low-traffic section describes.
+ */
+function computeSliInWindow(
+  definition: SLODefinition,
+  snapshot: object,
+  nowMs: number,
+  windowMs: number,
+  minSamples = 1,
+): number | null {
+  const threshold = definition.threshold;
+  if (threshold == null) return null;
+  const observations = getLatencyObservations(snapshot);
+  if (observations == null) return null;
+
+  const from = nowMs - windowMs;
+  const inWindow = observations.filter((o) => o.at >= from);
+  if (inWindow.length < minSamples) return null;
+
+  const within = inWindow.filter((o) => o.value <= threshold).length;
+  return within / inWindow.length;
+}
+
 function getLatencyHistogram(snapshot: object): HistogramSnapshot | null {
   const s = snapshot as Record<string, unknown>;
   const duels = s.duels as Record<string, unknown> | undefined;
