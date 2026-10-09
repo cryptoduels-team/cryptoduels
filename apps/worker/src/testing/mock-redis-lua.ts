@@ -33,6 +33,44 @@ export function createLuaCommands(store: MockRedisStore) {
     },
   );
 
+  const atomicRemovePlayer = createMockFn(
+    async (
+      queueKey: string,
+      playerKey: string,
+      graceKey: string,
+      _address: string,
+      disconnect: string,
+      tierId: string,
+      gameType: string,
+      joinedAt: string,
+    ): Promise<number> => {
+      // ZREM from queue sorted set.
+      const zset = store.sortedSets.get(queueKey);
+      const removed = zset?.has(_address) ? 1 : 0;
+      if (zset) zset.delete(_address);
+
+      // DEL player hash.
+      const playerDeleted = store.hashes.has(playerKey) ? 1 : 0;
+      store.hashes.delete(playerKey);
+
+      if (disconnect === '1') {
+        // Grace period: save player's original position.
+        // cjson.encode from Lua: tierId=number, gameType=number|null, joinedAt=number
+        const gt = gameType === 'instant' ? null : Number(gameType);
+        const graceData = JSON.stringify({
+          tierId: Number(tierId),
+          gameType: gt,
+          joinedAt: Number(joinedAt),
+        });
+        store.strings.set(graceKey, graceData);
+        store.ttls.set(graceKey, 15);
+        return removed + playerDeleted + 1;
+      }
+
+      return removed + playerDeleted;
+    },
+  );
+
   const atomicPair = createMockFn(
     async (
       queueKey: string,
@@ -82,5 +120,5 @@ export function createLuaCommands(store: MockRedisStore) {
     },
   );
 
-  return { atomicAddPlayer, atomicPair, atomicClearDuel };
+  return { atomicAddPlayer, atomicRemovePlayer, atomicPair, atomicClearDuel };
 }

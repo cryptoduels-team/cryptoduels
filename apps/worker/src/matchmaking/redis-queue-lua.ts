@@ -123,3 +123,26 @@ return removed
 export const ATOMIC_ADD_PLAYER_NUM_KEYS = 3;
 export const ATOMIC_PAIR_NUM_KEYS = 2;
 export const ATOMIC_CLEAR_DUEL_NUM_KEYS = 1;
+export const ATOMIC_REMOVE_PLAYER_NUM_KEYS = 3;
+
+/**
+ * Atomic removePlayer — ZREM queue + DEL player hash + DEL grace key.
+ *
+ * Replaces the non-atomic pipeline (ZREM → DEL player → SET grace)
+ * that could leave stale PLAYER_KEY or orphaned queue entries on partial
+ * failure. When a worker crashes mid-pipeline, the sorted set entry
+ * disappears but the PLAYER_KEY survives — isInQueue keeps returning true
+ * and the player is locked out of rejoining.
+ *
+ * KEYS[1] = queue sorted set key
+ * KEYS[2] = player hash key
+ * KEYS[3] = grace key
+ * ARGV[1] = address
+ * ARGV[2] = "1" if disconnect (delete grace), "0" if voluntary
+ *
+ * Returns: number of keys deleted (0, 1, or 2).
+ */
+export const ATOMIC_REMOVE_PLAYER_LUA = readFileSync(
+  join(__dirname, 'lua', 'atomic-remove.lua'),
+  'utf-8',
+);

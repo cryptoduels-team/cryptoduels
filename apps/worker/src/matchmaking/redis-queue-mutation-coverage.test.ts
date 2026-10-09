@@ -403,45 +403,21 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
 
   // ─── Pipeline result handling in removePlayer (L330, L333) ──────────
 
-  describe('removePlayer pipeline error handling', () => {
-    /**
-     * MK-RQ-22 — L330/L333 MethodExpression on `results?.some` and
-     * `results?.filter`. Mock pipeline.exec to return an error in one
-     * of the operations → removePlayer must return false and log.
-     */
-    it('removePlayer logs error and returns false when pipeline operation fails', async () => {
+  describe('removePlayer atomic Lua errors', () => {
+    it('atomicRemovePlayer error propagates - caller sees the thrown error', async () => {
       await q.addPlayer(ADDR_A, 1, 0);
-
-      // Override pipeline to return one that always fails on exec
-      const fakePipeline = vi.spyOn(redis, 'pipeline').mockImplementation(
-        () =>
-          ({
-            exec: vi.fn(async () => [
-              [null, 1] as [Error | null, unknown],
-              [new Error('DEL failed'), null] as [Error | null, unknown],
-            ]),
-            zrem: vi.fn().mockReturnThis(),
-            del: vi.fn().mockReturnThis(),
-            set: vi.fn().mockReturnThis(),
-            get length() {
-              return 0;
-            },
-          }) as unknown as ReturnType<typeof redis.pipeline>,
+      vi.mocked((redis as any).atomicRemovePlayer).mockRejectedValueOnce(
+        new Error('Redis timeout'),
       );
+      await expect(q.removePlayer(ADDR_A, false)).rejects.toThrow('Redis timeout');
+    });
 
-      const loggerMod = await import('../logger.js');
-      const errorMock = vi.mocked(loggerMod.logger.error);
-      errorMock.mockClear();
-
-      const result = await q.removePlayer(ADDR_A, false);
-      expect(result).toBe(false);
-
-      const errors = errorMock.mock.calls.filter((c) => c[0] === 'mm:remove_player_pipeline_error');
-      expect(errors.length).toBe(1);
-      const payload = errors[0][1] as { errors?: string[] } | undefined;
-      expect(payload?.errors).toContain('Error: DEL failed');
-
-      fakePipeline.mockRestore();
+    it('atomicRemovePlayer succeeds - ZREM and DEL both happen', async () => {
+      await q.addPlayer(ADDR_A, 1, 0);
+      expect(await q.removePlayer(ADDR_A, false)).toBe(true);
+      expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
+      expect(await redis.exists('cryptoduels:mm:player:' + ADDR_A)).toBe(0);
+      expect(await redis.exists('cryptoduels:mm:grace:' + ADDR_A)).toBe(0);
     });
   });
 
@@ -518,8 +494,8 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       await clearLogs();
       await q.addPlayer(ADDR_A, 1, undefined);
       expect(await q.removePlayer(ADDR_A, true)).toBe(true);
-      expect(await logs('info', 'mm:grace_saved')).toHaveLength(1);
-
+      // Grace period saved inside the atomic Lua script (no separate pipeline),
+      // but the functional contract is the same: disconnect=true -> position restored.
       const rejoin = await q.addPlayer(ADDR_A, 1, undefined);
       expect(rejoin.success).toBe(true);
       const restored = await logs('info', 'mm:grace_restored');
@@ -527,65 +503,23 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
     });
   });
 
-  describe('removePlayer and pipeline resilience (campaign)', () => {
-    /**
-     * MK-RQ-24 — L230/L238: a pipeline exec that yields undefined must be
-     * treated as success (no error path, debug emitted).
-     */
-    it('removePlayer tolerates an undefined pipeline exec result', async () => {
-      await clearLogs();
+  describe('removePlayer atomic Lua - disconnect and voluntary flows', () => {
+    it('removePlayer disconnect=true saves grace period and removes player atomically', async () => {
       await q.addPlayer(ADDR_A, 1, 0);
-      vi.spyOn(redis, 'pipeline').mockImplementation(
-        () =>
-          ({
-            zrem: function () {
-              return this;
-            },
-            del: function () {
-              return this;
-            },
-            set: function () {
-              return this;
-            },
-            exec: async () => undefined,
-          }) as unknown as ReturnType<typeof redis.pipeline>,
-      );
-
-      await expect(q.removePlayer(ADDR_A)).resolves.toBe(true);
-      expect(await logs('debug', 'mm:player_removed')).toHaveLength(1);
-      expect(await logs('error', 'mm:remove_player_pipeline_error')).toHaveLength(0);
-      vi.restoreAllMocks();
+      expect(await q.removePlayer(ADDR_A, true)).toBe(true);
+      expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
+      expect(await redis.exists('cryptoduels:mm:player:' + ADDR_A)).toBe(0);
+      expect(await redis.exists('cryptoduels:mm:grace:' + ADDR_A)).toBe(1);
+      const ttl = await redis.ttl('cryptoduels:mm:grace:' + ADDR_A);
+      expect(ttl).toBeGreaterThan(0);
     });
 
-    /**
-     * MK-RQ-25 — L233: a failing pipeline op must return false and log the
-     * error list as STRINGS (MethodExpression removal would leak Error
-     * objects into the payload).
-     */
-    it('removePlayer surfaces stringified pipeline errors and returns false', async () => {
-      await clearLogs();
+    it('removePlayer disconnect=false removes player without touching grace', async () => {
       await q.addPlayer(ADDR_A, 1, 0);
-      vi.spyOn(redis, 'pipeline').mockImplementation(
-        () =>
-          ({
-            zrem: function () {
-              return this;
-            },
-            del: function () {
-              return this;
-            },
-            set: function () {
-              return this;
-            },
-            exec: async () => [[new Error('boom'), null]] as never,
-          }) as unknown as ReturnType<typeof redis.pipeline>,
-      );
-
-      await expect(q.removePlayer(ADDR_A)).resolves.toBe(false);
-      const errLogs = await logs('error', 'mm:remove_player_pipeline_error');
-      expect(errLogs).toHaveLength(1);
-      expect((errLogs[0][1] as { errors?: unknown[] }).errors).toEqual(['Error: boom']);
-      vi.restoreAllMocks();
+      expect(await q.removePlayer(ADDR_A, false)).toBe(true);
+      expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
+      expect(await redis.exists('cryptoduels:mm:player:' + ADDR_A)).toBe(0);
+      expect(await redis.exists('cryptoduels:mm:grace:' + ADDR_A)).toBe(0);
     });
   });
 

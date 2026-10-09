@@ -21,7 +21,7 @@ vi.mock('../logger.js', () => ({
 
 import { BOT } from '../__tests__/factories/constants.js';
 
-import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
+import { createMockRedis, makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
@@ -84,25 +84,36 @@ describe('G6: Bot recovery flow end-to-end', () => {
   });
 
   it('G6.2 — bot stuck + recovery fails → recoveryFailures increments → after 3 failures, bot disabled', async () => {
-    // Each attempt will fail because simulateContract throws
+    // Each attempt will fail because simulateContract throws.
+    // Use a shared mock Redis so the counter accumulates across attempts.
+    const sharedRedis = createMockRedis();
     const simulateError = new Error('some transient RPC error');
 
     // Attempt 1 — rate limit is fresh, should attempt
-    const deps1 = createRecoveryDeps({ cancelSimulateError: simulateError });
+    const deps1 = createRecoveryDeps({
+      redis: sharedRedis,
+      cancelSimulateError: simulateError,
+    });
     const result1 = await attemptBotRecovery(BOT_ADDRESS, deps1);
     expect(result1).toBe(false);
     expect(isBotDisabledByRecovery()).toBe(false);
 
     // Attempt 2 — advance past rate limit (60s)
     await vi.advanceTimersByTimeAsync(61_000);
-    const deps2 = createRecoveryDeps({ cancelSimulateError: simulateError });
+    const deps2 = createRecoveryDeps({
+      redis: sharedRedis,
+      cancelSimulateError: simulateError,
+    });
     const result2 = await attemptBotRecovery(BOT_ADDRESS, deps2);
     expect(result2).toBe(false);
     expect(isBotDisabledByRecovery()).toBe(false);
 
     // Attempt 3 — advance past rate limit again
     await vi.advanceTimersByTimeAsync(61_000);
-    const deps3 = createRecoveryDeps({ cancelSimulateError: simulateError });
+    const deps3 = createRecoveryDeps({
+      redis: sharedRedis,
+      cancelSimulateError: simulateError,
+    });
     const result3 = await attemptBotRecovery(BOT_ADDRESS, deps3);
     expect(result3).toBe(false);
 
@@ -111,12 +122,16 @@ describe('G6: Bot recovery flow end-to-end', () => {
   });
 
   it('G6.3 — bot disabled → reset recovery state → bot re-enabled', async () => {
-    // Force 3 failures to disable bot
+    // Force 3 failures to disable bot using shared mock Redis.
+    const sharedRedis = createMockRedis();
     const simulateError = new Error('permanent error');
 
     for (let i = 0; i < 3; i++) {
       await vi.advanceTimersByTimeAsync(61_000);
-      const deps = createRecoveryDeps({ cancelSimulateError: simulateError });
+      const deps = createRecoveryDeps({
+        redis: sharedRedis,
+        cancelSimulateError: simulateError,
+      });
       await attemptBotRecovery(BOT_ADDRESS, deps);
     }
 
@@ -142,15 +157,18 @@ describe('G6: Bot recovery flow end-to-end', () => {
   });
 
   it('G6.4 — recovery rate-limited (1/min) → second attempt within 1 min is skipped', async () => {
+    // Use shared mock Redis so cooldown check works across attempts.
+    const sharedRedis = createMockRedis();
+
     // First attempt — should run (the scan+cancel flow executes)
-    const deps1 = createRecoveryDeps();
+    const deps1 = createRecoveryDeps({ redis: sharedRedis });
     const _result1 = await attemptBotRecovery(BOT_ADDRESS, deps1);
     // result1 may be true or false depending on internal wallet client behavior
     // but the scan MUST have executed
     expect(deps1.publicClient.readContract).toHaveBeenCalled();
 
     // Immediately try again (within 60s) — should be rate-limited
-    const deps2 = createRecoveryDeps();
+    const deps2 = createRecoveryDeps({ redis: sharedRedis });
     const result2 = await attemptBotRecovery(BOT_ADDRESS, deps2);
     expect(result2).toBe(false); // rate-limited
 
@@ -162,7 +180,7 @@ describe('G6: Bot recovery flow end-to-end', () => {
     await vi.advanceTimersByTimeAsync(61_000);
 
     // Third attempt should be allowed through
-    const deps3 = createRecoveryDeps();
+    const deps3 = createRecoveryDeps({ redis: sharedRedis });
     const _result3 = await attemptBotRecovery(BOT_ADDRESS, deps3);
     // The scan executes again
     expect(deps3.publicClient.readContract).toHaveBeenCalled();

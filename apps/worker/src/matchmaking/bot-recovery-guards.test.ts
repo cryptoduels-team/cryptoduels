@@ -24,7 +24,7 @@ vi.mock('../logger.js', () => ({
 
 import { BOT } from '../__tests__/factories/constants.js';
 
-import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
+import { createMockRedis, makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
@@ -49,11 +49,17 @@ describe('Gap 3: Bot-recovery guards', () => {
   });
 
   it('BR.1 — attemptBotRecovery when already disabled by recovery — early return, no scan', async () => {
-    // Force 3 failures to disable bot
+    // Force 3 failures to disable bot using a shared mock Redis.
+    // All iterations share the same mock Redis so the counter accumulates.
+    const sharedRedis = createMockRedis();
     const simulateError = new Error('permanent error');
+
     for (let i = 0; i < 3; i++) {
       await vi.advanceTimersByTimeAsync(61_000);
-      const deps = createRecoveryDeps({ cancelSimulateError: simulateError });
+      const deps = createRecoveryDeps({
+        redis: sharedRedis,
+        cancelSimulateError: simulateError,
+      });
       await attemptBotRecovery(BOT_ADDRESS, deps);
     }
     expect(isBotDisabledByRecovery()).toBe(true);

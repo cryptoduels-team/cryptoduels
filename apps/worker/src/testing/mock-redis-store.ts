@@ -96,6 +96,7 @@ export interface MockRedis {
   atomicAddPlayer: ReturnType<typeof vi.fn>;
   atomicPair: ReturnType<typeof vi.fn>;
   atomicClearDuel: ReturnType<typeof vi.fn>;
+  atomicRemovePlayer: ReturnType<typeof vi.fn>;
 }
 
 export interface MockRedisOptions {
@@ -230,7 +231,8 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     (_name: string, _options: { numberOfKeys: number; lua: string }) => {},
   );
 
-  const { atomicAddPlayer, atomicPair, atomicClearDuel } = createLuaCommands(store);
+  const { atomicAddPlayer, atomicRemovePlayer, atomicPair, atomicClearDuel } =
+    createLuaCommands(store);
 
   const mock: MockRedis = {
     _store: store,
@@ -272,7 +274,16 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     flushdb,
     eval: vi.fn(
       async (_script: string, numKeys?: string | number, ...rest: unknown[]): Promise<unknown> => {
-        // Lightweight eval stub — real Lua commands use atomicAddPlayer, etc.
+        // Models exactly ONE real script: the INCR-with-TTL in
+        // operator/volume-cap.ts, whose Lua ends with `return c` and therefore
+        // yields a bare number — which is what the caller casts to. It does not
+        // execute Lua and does not model any other return shape. A caller that
+        // expects something else (bot recovery expects `[count, disabled]` from
+        // lua/atomic-failure-incr.lua) must use the double that models it:
+        // __tests__/factories/recovery-deps.ts for recovery, mock-redis-lua.ts
+        // for the queue scripts. Do not widen this stub to guess: a stub that
+        // returns a plausible shape for a script it does not model is how a test
+        // ends up asserting the mock instead of the code.
         if (typeof numKeys === 'number' && rest.length > 0) {
           const key = rest[0] as string;
           const ttlArg = rest[numKeys] as number | undefined;
@@ -291,6 +302,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     atomicAddPlayer,
     atomicPair,
     atomicClearDuel,
+    atomicRemovePlayer,
   } as unknown as MockRedis;
   return mock;
 }
