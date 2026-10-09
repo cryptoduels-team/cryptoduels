@@ -92,7 +92,11 @@ jobs:
     name: Type-check (all workspaces)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: github.event_name == 'schedule'
+    # Runs on every trigger this workflow declares: the 4-day schedule, pull
+    # requests targeting main, and pushes to main. It previously carried
+    # `if: github.event_name == 'schedule'`, so the pull_request and push
+    # triggers fired and then skipped the only job that does anything: the gate
+    # looked present and never validated a single merge.
 
     steps:
       # Pin all third-party actions to a full commit SHA (renovate-friendly
