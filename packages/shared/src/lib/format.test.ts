@@ -106,3 +106,19 @@ describe('formatUsdcLocale', () => {
     expect(formatUsdcLocale(-1_500_000n)).toBe('-1,500000 USDC');
   });
 });
+
+describe('formatUsdc — negative amounts', () => {
+  // formatUsdcLocale already covers negatives, but the plain formatter is the
+  // one the rest of the codebase uses, and it had no negative case. A sign that
+  // goes missing is a wrong number shown as a right one.
+  it('keeps the sign and the six-decimal shape', () => {
+    expect(formatUsdc(-1_000_000n)).toBe('-1.000000');
+    expect(formatUsdc(-123n)).toBe('-0.000123');
+    expect(formatUsdc(-12_345_678n)).toBe('-12.345678');
+  });
+
+  it('does not produce a signed zero', () => {
+    expect(formatUsdc(0n)).toBe('0.000000');
+    expect(formatUsdc(-0n)).toBe('0.000000');
+  });
+});

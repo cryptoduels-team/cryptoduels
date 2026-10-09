@@ -387,3 +387,13 @@ function logAt(
     warnOtlpFailure(err);
   }
 }
+
+/** Flush queued records before exit: the OTLP transport is a worker thread, so
+ * its queue dies with the process — taking the last seconds before a restart. */
+export function flushLogger(): void {
+  try {
+    baseLogger.flush();
+  } catch {
+    /* silent on purpose: never turn a shutdown into a crash */
+  }
+}
