@@ -80,15 +80,30 @@ export async function handleDuelResolved(
 
   // Cross-instance guard. The in-process dedup set cannot see another worker,
   // and the checkpoint can be read by two instances before either advances it,
-  // so a peer may be working this same duel right now. Never waits: if the lock
-  // is held, the peer is handling it and the TTL covers a peer that died.
-  const token = deps.redis ? await acquireDuelLock(duelId, deps.redis) : null;
-  if (deps.redis && !token) {
-    logger.info('vrf:resolution_locked_by_peer', {
-      action: 'vrf_resolution_locked_by_peer',
-      duelId,
-    });
-    return;
+  // so a peer may be working this same duel right now.
+  //
+  // Fails OPEN on anything other than a definite "a peer holds it": the contract
+  // already reverts a second resolution, so standing down is an optimisation and
+  // refusing to resolve at all would freeze the duel instead.
+  let token: string | null = null;
+  if (deps.redis) {
+    const lock = await acquireDuelLock(duelId, deps.redis);
+    if (lock.status === 'held') {
+      logger.info('vrf:resolution_locked_by_peer', {
+        action: 'vrf_resolution_locked_by_peer',
+        duelId,
+      });
+      return;
+    }
+    if (lock.status === 'error') {
+      logger.warn('vrf:resolution_lock_unavailable', {
+        action: 'vrf_resolution_lock_unavailable',
+        duelId,
+        error: lock.error instanceof Error ? lock.error.message : String(lock.error),
+      });
+    } else {
+      token = lock.token;
+    }
   }
 
   try {

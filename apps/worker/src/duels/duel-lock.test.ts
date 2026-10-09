@@ -1,9 +1,12 @@
 /**
- * The per-duel lock is the guard that the in-process dedup set cannot provide,
- * so these tests use a fake that models the two Redis behaviours the lock
- * depends on — `SET ... NX ... PX` and compare-and-delete — rather than a stub
- * that returns whatever makes the test pass. A mock that lies about atomicity is
+ * The per-duel lock is the guard the in-process dedup set cannot provide, so
+ * these tests use a fake that models the two Redis behaviours the lock depends
+ * on — `SET ... NX ... PX` and compare-and-delete — rather than a stub that
+ * returns whatever makes the test pass. A mock that lies about atomicity is
  * worse than no test at all.
+ *
+ * The last case is the one that matters most: a lock that cannot be evaluated
+ * must not stop the resolution.
  */
 import { describe, expect, it } from 'vitest';
 import { acquireDuelLock, DUEL_LOCK_TTL_MS, duelLockKey, releaseDuelLock } from './duel-lock.js';
@@ -45,43 +48,60 @@ function makeFakeRedis(): FakeRedis {
 const asRedis = (fake: FakeRedis) => fake as unknown as Parameters<typeof acquireDuelLock>[1];
 
 describe('duel lock', () => {
-  it('grants the lock to the first caller and refuses the second', async () => {
+  it('grants the lock to the first caller and reports the second as held', async () => {
     const redis = makeFakeRedis();
 
     const first = await acquireDuelLock('42', asRedis(redis));
     const second = await acquireDuelLock('42', asRedis(redis));
 
-    expect(first).not.toBeNull();
-    expect(second).toBeNull();
+    expect(first.status).toBe('acquired');
+    expect(second.status).toBe('held');
   });
 
   it('scopes the lock per duel: another duel is unaffected', async () => {
     const redis = makeFakeRedis();
 
-    expect(await acquireDuelLock('42', asRedis(redis))).not.toBeNull();
-    expect(await acquireDuelLock('43', asRedis(redis))).not.toBeNull();
+    expect((await acquireDuelLock('42', asRedis(redis))).status).toBe('acquired');
+    expect((await acquireDuelLock('43', asRedis(redis))).status).toBe('acquired');
   });
 
   it('frees the duel once the holder releases it', async () => {
     const redis = makeFakeRedis();
 
-    const token = await acquireDuelLock('42', asRedis(redis));
-    expect(await releaseDuelLock('42', asRedis(redis), token as string)).toBe(true);
-    expect(await acquireDuelLock('42', asRedis(redis))).not.toBeNull();
+    const lock = await acquireDuelLock('42', asRedis(redis));
+    if (lock.status !== 'acquired') throw new Error('expected the lock');
+    expect(await releaseDuelLock('42', asRedis(redis), lock.token)).toBe(true);
+    expect((await acquireDuelLock('42', asRedis(redis))).status).toBe('acquired');
   });
 
   it('does not release a lock that a different holder acquired', async () => {
     const redis = makeFakeRedis();
 
-    const staleToken = await acquireDuelLock('42', asRedis(redis));
-    await releaseDuelLock('42', asRedis(redis), staleToken as string);
-    const freshToken = await acquireDuelLock('42', asRedis(redis));
+    const stale = await acquireDuelLock('42', asRedis(redis));
+    if (stale.status !== 'acquired') throw new Error('expected the lock');
+    await releaseDuelLock('42', asRedis(redis), stale.token);
+    const fresh = await acquireDuelLock('42', asRedis(redis));
+    if (fresh.status !== 'acquired') throw new Error('expected the lock');
 
     // The first holder comes back late and tries to release what is now the
     // second holder's lock. A plain DEL here would let a third instance in.
-    const releasedByStale = await releaseDuelLock('42', asRedis(redis), staleToken as string);
-    expect(releasedByStale).toBe(false);
-    expect(redis.strings.get(duelLockKey('42'))).toBe(freshToken);
+    expect(await releaseDuelLock('42', asRedis(redis), stale.token)).toBe(false);
+    expect(redis.strings.get(duelLockKey('42'))).toBe(fresh.token);
+  });
+
+  it('reports an error instead of pretending the lock is held', async () => {
+    const broken = {
+      set: async () => {
+        throw new Error('redis is down');
+      },
+    } as unknown as Parameters<typeof acquireDuelLock>[1];
+
+    const result = await acquireDuelLock('42', broken);
+
+    // 'error', NOT 'held'. The caller must keep going: the contract already
+    // reverts a second resolution, and failing closed here would leave the duel
+    // unresolved — frozen funds in exchange for saving one doomed transaction.
+    expect(result.status).toBe('error');
   });
 
   it('writes a TTL, so a crashed holder cannot wedge the duel forever', async () => {

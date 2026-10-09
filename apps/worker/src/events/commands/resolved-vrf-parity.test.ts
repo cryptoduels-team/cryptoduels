@@ -444,3 +444,25 @@ describe('LOCK.1 — two concurrent callbacks for one duel', () => {
     expect(captureOutcome(ms, '10').winner).toBe(PLAYER_A);
   });
 });
+
+describe('LOCK.2 — the lock must fail open', () => {
+  it('a Redis that cannot answer does not stop the resolution', async () => {
+    const ms = new DuelStateManager();
+    ms.addDuel(makeDuel('11', PLAYER_A, PLAYER_B, 'ACTIVE'));
+    ms.trackVrfRequest(VALID_REQUEST_ID, '11');
+
+    // Redis down. The resolution MUST go through: the contract already reverts a
+    // second resolution, so refusing to resolve would only freeze the duel.
+    const broken = {
+      set: async () => {
+        throw new Error('redis is down');
+      },
+      eval: async () => 0,
+    } as unknown as NxRedis;
+    const base = makeDeps(ms, false);
+
+    await handleDuelResolved(makeResolvedArgs(11n, PLAYER_A), fctx, withRedis(base, broken));
+
+    expect(captureOutcome(ms, '11').winner).toBe(PLAYER_A);
+  });
+});

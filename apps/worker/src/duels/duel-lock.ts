@@ -45,21 +45,44 @@ export function duelLockKey(duelId: string): string {
 }
 
 /**
- * Try to take the lock. Returns an opaque token to release with later, or `null`
- * when another instance holds it.
+ * Outcome of trying to take the lock.
+ *
+ * `held` and `error` are deliberately different. `held` means a peer is working
+ * this duel and we should stand down. `error` means we could not tell — Redis is
+ * down or refused the command — and the caller must keep going.
+ *
+ * That distinction is the whole safety argument: the contract already reverts a
+ * second resolution, so this lock is an optimisation that saves a transaction
+ * doomed to fail. Failing closed on it would trade that saving for a duel that
+ * never resolves, which is worse in every direction — a stuck duel means frozen
+ * funds, and the guard it would be protecting is already enforced on-chain.
+ */
+export type DuelLockResult =
+  | { readonly status: 'acquired'; readonly token: string }
+  | { readonly status: 'held' }
+  | { readonly status: 'error'; readonly error: unknown };
+
+/**
+ * Try to take the lock. Never waits and never throws: a callback that cannot
+ * take it is one a peer is handling, and a callback that cannot even ask must
+ * still run (see DuelLockResult).
  */
 export async function acquireDuelLock(
   duelId: string,
   redis: Redis,
   ttlMs: number = DUEL_LOCK_TTL_MS,
-): Promise<string | null> {
+): Promise<DuelLockResult> {
   const token = randomUUID();
-  // ioredis typing does not model the NX+PX spread — same cast the bot-recovery
-  // lock uses, for the same reason.
-  const result = await (
-    redis as unknown as { set(k: string, v: string, ...opts: string[]): Promise<string | null> }
-  ).set(duelLockKey(duelId), token, 'NX', 'PX', String(ttlMs));
-  return result === 'OK' ? token : null;
+  try {
+    // ioredis typing does not model the NX+PX spread — same cast the bot-recovery
+    // lock uses, for the same reason.
+    const result = await (
+      redis as unknown as { set(k: string, v: string, ...opts: string[]): Promise<string | null> }
+    ).set(duelLockKey(duelId), token, 'NX', 'PX', String(ttlMs));
+    return result === 'OK' ? { status: 'acquired', token } : { status: 'held' };
+  } catch (error) {
+    return { status: 'error', error };
+  }
 }
 
 /** Release the lock only if we still hold it. */
