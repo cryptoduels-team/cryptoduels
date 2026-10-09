@@ -327,11 +327,20 @@ describe('Bot recovery — shared counters across worker instances', () => {
         await incrementFailureAndCheck(BOT_ADDR, sharedRedis, 3);
       }
 
-      // Verify count and TTL coexist:
+      // Assert what production actually does. The mock used to expose a
+      // synthetic `${key}:ttl` string, but the real atomic-failure-incr.lua never
+      // creates one: it calls EXPIRE on the counter key and returns
+      // [count, disabled]. Asserting the synthetic key asserted the mock, so
+      // this now checks the counter and the argument the script was handed.
       const count = await sharedRedis.get(FAILURE_KEY(BOT_ADDR as string));
-      const ttl = await sharedRedis.get(`${FAILURE_KEY(BOT_ADDR as string)}:ttl`);
       expect(count).toBe('3');
-      expect(ttl).toBe('120');
+
+      const evalCalls = (sharedRedis.eval as ReturnType<typeof vi.fn>).mock.calls;
+      expect(evalCalls).toHaveLength(3);
+      for (const call of evalCalls) {
+        // The TTL travels INTO the script; the script is what expires the key.
+        expect(call).toContain('120');
+      }
 
       // The mock's direct `incr` was NOT called by the Lua path.
       // If incr was called separately, it would mean INCR+EXPIRE were separate ops.
