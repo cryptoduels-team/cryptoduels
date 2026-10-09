@@ -44,6 +44,7 @@ import pino from 'pino';
 import { currentContextFields } from './infra/async-context.js';
 import { redactDeep } from './infra/logger-redaction.js';
 import {
+  createOtlpFailureReporter,
   createOtlpStreamOrUndefined,
   isOtlpEndpointMisconfigured,
   normalizeOtlpEndpointEnv,
@@ -206,20 +207,12 @@ if (isOtlpEndpointMisconfigured(process.env)) {
   );
 }
 
-/** One-time warn guard: a failing exporter must not flood the logs it cannot ship. */
-let otlpWarned = false;
-const warnOtlpFailure = (err: unknown): void => {
-  if (otlpWarned) return;
-  otlpWarned = true;
-  console.warn(
-    JSON.stringify({
-      action: 'logger:otlp_transport_error',
-      level: 'warn',
-      timestamp: new Date().toISOString(),
-      error: err instanceof Error ? err.message : String(err),
-    }),
-  );
-};
+/**
+ * Rate-limited reporter (see otel-logs.ts). One-shot was wrong: an endpoint can
+ * fail at boot and fail again days later, and swallowing every later failure is
+ * how observability dies unnoticed.
+ */
+const warnOtlpFailure = createOtlpFailureReporter();
 
 const otlpStream = otlpConfig
   ? createOtlpStreamOrUndefined(
@@ -386,5 +379,11 @@ function logAt(
 ): void {
   if (LOG_LEVEL === 'off') return;
   const safe = details ? redactDeep(details) : undefined;
-  baseLogger.child({ ...envCtx, ...currentContextFields(), action })[level](safe);
+  try {
+    baseLogger.child({ ...envCtx, ...currentContextFields(), action })[level](safe);
+  } catch (err) {
+    // A logging failure must never break the caller: this runs on WS handlers and
+    // saga steps that move funds. The transport reports its own failures above.
+    warnOtlpFailure(err);
+  }
 }

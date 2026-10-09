@@ -111,3 +111,40 @@ export function createOtlpStreamOrUndefined<T extends ErrorEmittingStream>(
   stream.on('error', onError);
   return stream;
 }
+
+/**
+ * Rate-limited reporter for a failing OTLP exporter.
+ *
+ * Not one-shot. An endpoint can refuse the first batch at boot and then fail
+ * again days later, and a guard that warns once and never again turns "log
+ * shipping is dead" into something nobody sees. This warns on the first failure
+ * and then at most once per window, each warning reporting how many failures it
+ * swallowed, so an outage stays visible without flooding the logs it cannot ship.
+ *
+ * `now` is injectable so the window is testable without fake timers.
+ */
+export function createOtlpFailureReporter(
+  warn: (payload: Record<string, unknown>) => void = (payload) =>
+    console.warn(JSON.stringify(payload)),
+  windowMs = 60_000,
+  now: () => number = Date.now,
+): (err: unknown) => void {
+  let windowStartedAt = 0;
+  let suppressed = 0;
+  return (err: unknown): void => {
+    const current = now();
+    if (windowStartedAt !== 0 && current - windowStartedAt < windowMs) {
+      suppressed += 1;
+      return;
+    }
+    warn({
+      action: 'logger:otlp_transport_error',
+      level: 'warn',
+      timestamp: new Date(current).toISOString(),
+      error: err instanceof Error ? err.message : String(err),
+      ...(suppressed > 0 ? { suppressedSinceLastWarning: suppressed } : {}),
+    });
+    suppressed = 0;
+    windowStartedAt = current;
+  };
+}
