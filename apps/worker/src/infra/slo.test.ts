@@ -35,6 +35,19 @@ function makeLatencySnapshot(count: number, leCounts: Record<number, number>): o
   const p95Edge = leEdges[leEdges.length - 2] ?? 5_000;
   const p99Edge = 10_000;
 
+  // Observations with timestamps: the alerting windows filter on `at`, and a
+  // bucket aggregate cannot be un-aggregated. Every observation is stamped now,
+  // so it falls inside every window — these fixtures test the SLI arithmetic,
+  // not the window boundaries (the multi-window tests cover those).
+  const at = Date.now();
+  const observations: Array<{ value: number; at: number }> = [];
+  let seen = 0;
+  for (const bucket of buckets) {
+    const delta = Math.max(0, bucket.count - seen);
+    for (let i = 0; i < delta; i += 1) observations.push({ value: bucket.le, at });
+    seen = bucket.count;
+  }
+
   return {
     timestamp: '2026-01-01T00:00:00.000Z',
     duels: {
@@ -46,6 +59,7 @@ function makeLatencySnapshot(count: number, leCounts: Record<number, number>): o
         p99: p99Edge,
         mean: Math.round(p50Edge * 1.5),
         buckets,
+        observations,
       },
     },
     rpc: { requests: { name: '', series: [] }, circuitState: { name: '', value: 0 } },
@@ -277,43 +291,90 @@ describe('tier boundaries', () => {
     expect(entry.severity).toBe('page');
   });
 
-  it('burn rate between 3 and 14.4 → warn severity', () => {
-    // We need burnRate >= 3: errorRate >= 0.15 → sli <= 0.85
-    // burnRate = 3.6 (sli = 0.82)
-    // We need a burn in the warn band (3 .. 14.4): sli = 0.90 → errorRate 10 %
-    // against a 1 % budget → burnRate = 10.
+  it('burn rate between 1 and 6 → warn severity (the ticket band)', () => {
+    // The Workbook's ticket row fires at 1x and page starts at 6x. sli = 0.97 →
+    // errorRate 3 % against a 1 % budget → burnRate = 3.
     const warnSnap = makeLatencySnapshot(100, {
       50: 0,
       100: 3,
       250: 8,
       500: 20,
-      1000: 90,
-      2500: 90,
-      5000: 90,
-      6000: 90,
+      1000: 97,
+      2500: 97,
+      5000: 97,
+      6000: 97,
       10000: 100,
     });
     const entry2 = evaluateSingle(DUEL_SLO, warnSnap);
     // sli = 0.83, burnRate = (0.17/0.05) = 3.4 → warn
-    expect(entry2.burnRate).toBeCloseTo(10.0, 2);
+    expect(entry2.burnRate).toBeCloseTo(3.0, 2);
     expect(entry2.severity).toBe('warn');
   });
 
-  it('burn rate < 3 → ok severity', () => {
-    // SLI = 0.98 → burnRate = (0.02/0.01) = 2 → below the 3 warn floor → ok
+  it('burn rate < 1 → ok severity', () => {
+    // Below the 1x ticket floor nothing fires. sli = 1.0 → burnRate = 0.
     const okSnap = makeLatencySnapshot(100, {
       50: 0,
       100: 5,
       250: 15,
       500: 40,
-      1000: 97,
-      2500: 98,
-      5000: 98,
-      6000: 98,
+      1000: 100,
+      2500: 100,
+      5000: 100,
+      6000: 100,
       10000: 100,
     });
     const entry = evaluateSingle(DUEL_SLO, okSnap);
     expect(entry.severity).toBe('ok');
+  });
+});
+
+describe('multiwindow burn-rate alerting (Workbook Table 5-8)', () => {
+  /** The same snapshot shape, with observations we control the age of. */
+  function snapFromObservations(observations: Array<{ value: number; at: number }>): object {
+    const snap = makeLatencySnapshot(observations.length, {}) as {
+      duels: { resolutionLatency: { observations: unknown } };
+    };
+    snap.duels.resolutionLatency.observations = observations;
+    return snap;
+  }
+
+  it('MW.1 — a recovered short window suppresses the page', () => {
+    const now = Date.now();
+    const observations = [
+      // A bad burst eight hours ago: still inside the 3-day long window, long
+      // gone from every short one (the longest short window is 6 hours).
+      ...Array.from({ length: 90 }, () => ({ value: 30_000, at: now - 8 * 3_600_000 })),
+      ...Array.from({ length: 10 }, () => ({ value: 500, at: now - 60_000 })),
+    ];
+    // sli(1h) = 1.0, sli(5m) = 1.0 → the fast tier never fires.
+    // sli(3d) = 0.10 → burn 90, far past the 1x ticket tier — but its 6-hour
+    // short window no longer sees the burst, so every tier is vetoed and the SLO
+    // is ok again. That veto is the reset time this pair exists to buy: a
+    // single-window rule would keep a ticket open for three days.
+    expect(evaluateSloAlerts(now, snapFromObservations(observations))[0].severity).toBe('ok');
+  });
+
+  it('MW.2 — both windows burning fires the fast tier, with its label', () => {
+    const now = Date.now();
+    const observations = [
+      ...Array.from({ length: 95 }, () => ({ value: 30_000, at: now - 60_000 })),
+      ...Array.from({ length: 5 }, () => ({ value: 500, at: now - 60_000 })),
+    ];
+    // sli(1h) = sli(5m) = 0.05 → burn 95 ≥ 14.4 in both → page on the fast tier.
+    expect(evaluateSloAlerts(now, snapFromObservations(observations))[0]).toMatchObject({
+      severity: 'page',
+      tier: 'fast-burn-2pct-1h',
+    });
+  });
+
+  it('MW.3 — too few samples is never healthy and never pages (launch traffic)', () => {
+    const now = Date.now();
+    // One duel in the last hour, and it failed: a 1000x burn on a single sample.
+    // Paging here is precisely the failure mode the Workbook's low-traffic
+    // section describes, and "unknown" is the only honest thing left to say.
+    const snap = snapFromObservations([{ value: 30_000, at: now - 60_000 }]);
+    expect(evaluateSloAlerts(now, snap)[0].severity).toBe('unknown');
   });
 });
 
