@@ -343,3 +343,35 @@ describe('flag ON: machine decision matches legacy', () => {
     actor.stop();
   });
 });
+
+// ── Legacy counterparts of SC.5 and SC.7 ───────────────────────────
+// SC.5 and SC.7 exercise only the machine path, but the whole point of this
+// file is that BOTH paths reach the same outcome through the same timeout
+// window. Each gets its legacy counterpart here, so a future divergence in the
+// reaper window fails a test instead of reaching production.
+
+describe('SC.5b / SC.7b — the same timeout windows on the legacy path', () => {
+  it('SC.5b — timeout then self-heal then callback keeps the self-healed winner', async () => {
+    const ls = new DuelStateManager();
+    ls.addDuel(makeDuel('5', PLAYER_A, PLAYER_B, 'ACTIVE'));
+    ls.trackVrfRequest(VALID_REQUEST_ID, '5');
+    ls.cancelDuel('5');
+    ls.resolveDuel('5', PLAYER_A, 0n);
+
+    await handleDuelResolved(makeResolvedArgs(5n, PLAYER_B), fctx, makeDeps(ls, false));
+
+    expect(captureOutcome(ls, '5').winner).toBe(PLAYER_A);
+  });
+
+  it('SC.7b — timeout then callback then duplicate resolves exactly once', async () => {
+    const ls = new DuelStateManager();
+    ls.addDuel(makeDuel('7', PLAYER_A, PLAYER_B, 'ACTIVE'));
+    ls.trackVrfRequest(VALID_REQUEST_ID, '7');
+    ls.cancelDuel('7');
+
+    await handleDuelResolved(makeResolvedArgs(7n, PLAYER_A), fctx, makeDeps(ls, false));
+    await handleDuelResolved(makeResolvedArgs(7n, PLAYER_B), fctx, makeDeps(ls, false));
+
+    expect(captureOutcome(ls, '7').winner).toBe(PLAYER_A);
+  });
+});
