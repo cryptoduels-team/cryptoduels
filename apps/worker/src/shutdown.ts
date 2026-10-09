@@ -1,4 +1,4 @@
-import { logger } from './logger.js';
+import { flushLogger, logger } from './logger.js';
 
 export interface GracefulShutdownInput {
   signal: string;
@@ -77,6 +77,11 @@ export async function runGracefulShutdown(input: GracefulShutdownInput): Promise
   try {
     await input.steps();
     logger.info('worker:shutdown_complete', { signal: input.signal });
+    // Flush AFTER the final line is queued: the OTLP transport is a worker
+    // thread, so records still in its queue die with the process. Without this
+    // the last seconds before a restart — exactly the interesting ones — are
+    // the ones that never reach the collector.
+    flushLogger();
     clearTimeout(watchdog);
     exit(0);
   } catch (error) {
@@ -85,6 +90,9 @@ export async function runGracefulShutdown(input: GracefulShutdownInput): Promise
       error: error instanceof Error ? error.message : String(error),
       hint: 'Graceful shutdown failed; forcing exit',
     });
+    // Same reason as above, and it matters more here: a shutdown that failed is
+    // the one a human will go looking for in the logs.
+    flushLogger();
     exit(1);
   }
 }
