@@ -18,6 +18,13 @@ const FLAGS = parseFlagsEnv(FEATURE_FLAGS);
  * The `activity-feed` flag uses `true` as its fallback so the feed renders
  * unchanged when the env var is absent (default-on gate).
  *
+ * That default-on is a deliberate exception, not the pattern: the feed is a
+ * marketing surface — no funds, no game logic, nothing a player can lose — so
+ * failing open costs nothing, while a landing page that silently loses its
+ * social proof because an env var was missing costs attention. Anything
+ * money-adjacent must default OFF (see the worker's engine-detection flags,
+ * which fail safe to shadow mode on any unrecognised value).
+ *
  * A percentage value (`50%`) needs a stable `subjectId`. The landing renders
  * with no player identity, so a `%` flag evaluated here fails closed and the
  * gate disappears — use `on`/`off` for web-wide gates, and pass the connected

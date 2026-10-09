@@ -5,6 +5,17 @@
  * shows the result that the on-chain callback paid out. These vectors pin the
  * dispatch (gameType -> plugin) AND the outcome for fixed seeds, so a resolver
  * change that moves a known seed's winner fails here instead of shipping.
+ *
+ * Scope, stated so nobody asks these vectors to prove more than they do: this is
+ * a REGRESSION PIN, not a parity proof. The claim "the web agrees with the
+ * contract" is proved elsewhere and by construction, not here:
+ *   - contracts/test/game-parity.test.ts — 200 seeds x 4 gameTypes, Solidity
+ *     resolve()/getAssignment() against the shared registry, plus boundary seeds
+ *     (0, 1, 2^128-1, 2^256-1).
+ *   - packages/shared/src/types/duel-seed-interpretation.golden.test.ts — 138
+ *     real Saigon duel seeds replayed through the same registry.
+ * If those two ever disagree with the chain, the fix belongs there; a change
+ * here only means "a known seed now resolves differently".
  */
 
 import { describe, expect, it } from 'vitest';
