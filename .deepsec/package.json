@@ -19,6 +19,8 @@
     }
   },
   "dependencies": {
-    "deepsec": "^2.0.10"
+    "@modelcontextprotocol/sdk": "1.31.0",
+    "deepsec": "^2.0.10",
+    "zod": "4.6.5"
   }
 }
