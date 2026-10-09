@@ -73,19 +73,24 @@ describe('guard: requestIdValid', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Guard: callback with CANCELLED duel does NOT reach FULFILLED
+// Guard: duelStillActive
 // ---------------------------------------------------------------------------
+// CANCELLED is allowed through — on-chain resolution overrides local
+// cancel (late VRF callback means the duel actually resolved).
+// Only RESOLVED blocks the callback (already fulfilled by this callback).
 
 describe('guard: duelStillActive', () => {
-  it('CALLBACK_RECEIVED with CANCELLED status does NOT reach FULFILLED', () => {
+  it('CALLBACK_RECEIVED with CANCELLED status DOES reach FULFILLED', () => {
+    // On-chain resolution overrides local cancel — the side-effect
+    // (resolveDuel) overrides CANCELLED → RESOLVED.
     const actor = createVrfRequestActor(makeInput({ duelStatus: 'CANCELLED' }));
 
     actor.send({ type: 'REQUEST_SENT', requestId: VALID_REQUEST_ID });
     expect(actor.getSnapshot().value).toBe('PENDING_CALLBACK');
 
     actor.send({ type: 'CALLBACK_RECEIVED', seed: 99n });
-    expect(actor.getSnapshot().value).toBe('PENDING_CALLBACK');
-    expect(actor.getSnapshot().context.seed).toBe(null);
+    expect(actor.getSnapshot().value).toBe('FULFILLED');
+    expect(actor.getSnapshot().context.seed).toBe(99n);
 
     actor.stop();
   });
@@ -245,6 +250,32 @@ describe('createVrfRequestActor factory', () => {
       duelStatus: 'VRF_PENDING',
     });
     expect(actor.getSnapshot().context.duelStatus).toBe('VRF_PENDING');
+    actor.stop();
+  });
+
+  it('STATUS_CHANGED updates the status the guard reads', () => {
+    const actor = createVrfRequestActor(makeInput({ duelStatus: 'ACTIVE' }));
+    actor.start();
+    actor.send({ type: 'REQUEST_SENT', requestId: `0x${'01'.repeat(32)}` as `0x${string}` });
+    expect(actor.getSnapshot().value).toBe('PENDING_CALLBACK');
+
+    actor.send({ type: 'STATUS_CHANGED', status: 'CANCELLED' });
+
+    expect(actor.getSnapshot().context.duelStatus).toBe('CANCELLED');
+    actor.stop();
+  });
+
+  it('a duel that ended after the request was sent refuses a late callback', () => {
+    const actor = createVrfRequestActor(makeInput({ duelStatus: 'ACTIVE' }));
+    actor.start();
+    actor.send({ type: 'REQUEST_SENT', requestId: `0x${'01'.repeat(32)}` as `0x${string}` });
+    actor.send({ type: 'STATUS_CHANGED', status: 'RESOLVED' });
+
+    actor.send({ type: 'CALLBACK_RECEIVED', seed: 42n });
+
+    // The guard must read the live value: a duel that already ended is never
+    // fulfilled by a callback that arrives late.
+    expect(actor.getSnapshot().value).toBe('PENDING_CALLBACK');
     actor.stop();
   });
 });
