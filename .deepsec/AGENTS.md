@@ -32,25 +32,29 @@ was left as an empty directory (Windows symlink race, pnpm 9). Recovery:
 
 Verify with `./node_modules/.bin/deepsec --version`.
 
-## Open: GHSA-6qxp-vccf-f47h in `@modelcontextprotocol/sdk`
+## Closed: GHSA-6qxp-vccf-f47h in `@modelcontextprotocol/sdk`
 
-Dependabot #126 (HIGH): the MCP TypeScript SDK's OAuth client can send
-credentials to an authorization server chosen by the MCP server. Fixed in
-1.31.0.
+Dependabot #126 (HIGH): the MCP TypeScript SDK's OAuth client could send
+credentials to an authorization server chosen by the MCP server. Fixed in 1.31.0.
 
-**It cannot be closed with an override here.** The SDK arrives as a *peer*
-dependency (`deepsec > @anthropic-ai/claude-agent-sdk@0.3.150 >
-@modelcontextprotocol/sdk`), and 1.31.0 requires `zod@^4` while this workspace
-resolves `zod@3.24.4`. Both an override in `pnpm.overrides` and one in
-`pnpm-workspace.yaml` were tried: pnpm keeps 1.29.0 and reports
-`✕ unmet peer zod@^4.0.0: found 3.24.4`.
+**An override cannot move it here.** The SDK arrives as a *peer* of
+`@anthropic-ai/claude-agent-sdk`, and pnpm satisfies a peer from what the
+consuming workspace **declares** — not from `pnpm.overrides` (tried) nor from
+`pnpm-workspace.yaml` (tried). Both left it at 1.29.0.
 
-Bumping zod here is a **major** change to a tool that currently works
-(`pnpm exec deepsec --version` → 2.0.10), and the scanner cannot be validated
-end to end from CI.
+What worked — declare the peer directly, at a version that can run here:
 
-**Exposure: local only.** This workspace is not deployed and no workflow runs
-it; the SDK is exercised when a human runs `deepsec` on this machine.
+```bash
+pnpm add -w zod@^4 @modelcontextprotocol/sdk@1.31.0
+```
 
-**Exit path**, either: bump `zod` to 4 here and verify the scanner still runs,
-or wait for `deepsec` / `@anthropic-ai/claude-agent-sdk` to move off zod 3.
+`zod@^4` because 1.31.0 requires it. Result: **1.31.0** with zod 4.6.5, pinned exactly rather than with a caret: the repo supply-chain gate refuses a dependency published less than 7 days ago, and 1.32.1 was published 2026-10-05. 1.31.0 is the minimum patched version, so it is also the correct one.
+
+**Verified with the scanner itself, not `--version`:**
+
+```bash
+pnpm exec deepsec scan     # 501 files, 968 candidate matches, 11.1s
+```
+
+`scan` runs the regex matchers and needs no AI token, so it is the command that
+proves the tool still runs after the bump.
