@@ -39,7 +39,6 @@ interface FeedItem {
   readonly id: string;
   readonly gameName: string;
   readonly winnerShort: string;
-  readonly winnerFull: string;
   readonly loserShort: string;
   readonly loserFull?: string;
   readonly prizeUsdc: string;
@@ -103,7 +102,6 @@ function toItems(feed: readonly ResolvedDuelActivity[]): FeedItem[] {
         id: entry.duelId,
         gameName,
         winnerShort: shortAddr(entry.winner),
-        winnerFull: entry.winner,
         loserShort: entry.loser ? shortAddr(entry.loser) : '',
         loserFull: entry.loser,
         prizeUsdc: formatPrize(entry.prize),
@@ -210,7 +208,7 @@ export function LiveActivityFeed() {
               >
                 <span className="text-foreground font-medium">{item.gameName}</span>
                 {' · '}
-                <span title={item.winnerFull}>{item.winnerShort}</span>
+                <span>{item.winnerShort}</span>
                 {' venció a '}
                 <span title={item.loserFull || undefined}>{item.loserShort}</span>
                 {' · '}

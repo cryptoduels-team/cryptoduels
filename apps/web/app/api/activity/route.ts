@@ -97,13 +97,35 @@ function isValidResponse(body: unknown): body is ActivityResponse {
   return true;
 }
 
+/**
+ * Truncate an address to the 6+4 form the feed displays.
+ *
+ * Minimisation happens at THIS boundary, not in the component: whatever the
+ * browser receives is what a visitor can read in devtools, and truncating after
+ * delivery would leave the full address in the response body and in the cache.
+ */
+function shortenAddress(address: string): string {
+  return address.length <= 10 ? address : `${address.slice(0, 6)}…${address.slice(-4)}`;
+}
+
 function ok(res: ActivityResponse, cacheState: 'hit' | 'miss' | 'stale'): NextResponse {
-  return NextResponse.json(res, {
-    headers: {
-      'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
-      'X-Activity-Cache': cacheState,
+  // A public feed must not hand out wallet addresses: they are personal data in
+  // this repo's own compliance matrix, and a 6-hex prefix is already linkable to
+  // on-chain history.
+  const feed = res.feed.map((entry) => ({
+    ...entry,
+    winner: shortenAddress(entry.winner),
+    ...(entry.loser ? { loser: shortenAddress(entry.loser) } : {}),
+  }));
+  return NextResponse.json(
+    { timestamp: res.timestamp, feed },
+    {
+      headers: {
+        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+        'X-Activity-Cache': cacheState,
+      },
     },
-  });
+  );
 }
 
 function unavailable(): NextResponse {

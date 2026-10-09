@@ -232,7 +232,10 @@ export class HealthServer {
       res.writeHead(200, {
         'Content-Type': 'application/json',
         'Cache-Control': 'public, max-age=15',
-        'Access-Control-Allow-Origin': '*',
+        // No Access-Control-Allow-Origin: this endpoint lists wallet addresses and
+        // prize amounts, and `*` lets any site scrape a live profile of every duel
+        // from a visitor's browser. The web app reads it server-side through
+        // /api/activity, which is not a cross-origin request and needs no header.
       });
       res.end(JSON.stringify({ timestamp: Date.now(), feed }));
     } catch {
