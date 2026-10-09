@@ -69,16 +69,6 @@ Source of truth: `.github/workflows/_policy-guard.yml` (first lines) and `docs/r
 
 Because CI only sweeps every 4 days, **local verification is the only per-change guarantee**: `pnpm run type-check`, the package's tests, and the pre-push hook. The hook now refuses to report a pass when the commit being pushed is neither HEAD nor an ancestor of HEAD, which is how a broken `main` was pushed while the gate said success (#1435, restored in #1438).
 
-## Status
-
-- [x] S1 Shared foundations — PR #1437 merged (502 shared tests, type-check 5/5)
-- [ ] S2 Observability and logs
-- [ ] S3 VRF lifecycle — layer `#1407` already on `main` via #1434; the wiring and cutover remain
-- [ ] S4 Matchmaking and state recovery
-- [ ] S5 Chess engine and anti-cheat
-- [ ] S6 Web and activity feed
-- [ ] S7 Gates, CI, contracts, docs, skills
-
 ## Kept for reference: the method, and the trap
 
 1. `git checkout -b slice/<name> origin/main`
