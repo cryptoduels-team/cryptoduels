@@ -130,9 +130,16 @@ maintainer decision and stays at `glm5.3-flash`/`low` as chosen.)
       live; matchmaking-wait and rpc-availability `planned: true`), pure SLI/budget/burn-rate
       computation, Google SRE tiers (page 14.4x, warn 3x, no-data = unknown), `/sloz` route
       gated like `/metricsz`. Tests: 42 focused cases. Commit be5fcd39.
-- [ ] landing live-activity feed — DONE (commits 3ca26a94 producer, d36fad6a consumer)
+- [x] landing live-activity feed — DONE (commits 3ca26a94 producer, d36fad6a consumer)
 - [x] `useSyncExternalStore` (web) — per-instance connection store + adapter; 242 ws tests green; commit 0aab3bbb
-- [ ] XState v5 duel lifecycle / wallet `useReducer` (Wave6a wallet useReducer → Wave6b VRF machine → Wave6c full duel lifecycle; director chose full migration, multi-candidate program)
+- [ ] XState v5 duel lifecycle / wallet `useReducer` — wallet useReducer DONE (commit d09900f3,
+      typed pure transition tables + 32 machine tests, 360 wallet tests green unmodified);
+      Wave6b VRF machine INCREMENT 1 DONE (XState v5.33.2 added to worker; machine + 13 tests
+      + inert flag VRF_USE_XSTATE; cutover pending). Parent readback caught a guard bug
+      (duelStillActive only accepted ACTIVE; callbacks legally arrive while VRF_PENDING) —
+      fixed in-increment with a positive test; at wiring time the guard reads a snapshot
+      passed at creation (no live duelStatus updates yet).
+      next: Wave6b increment 2 (wire creator/reaper behind flag) → Wave6c full duel lifecycle
 - [ ] chess engine detection (Wave6d) — **policy locked by director**: Stockfish 19 in image,
       post-game only, persistent child_process + bounded queue; coverage = L1 statistical triage
       flags + rival reports + high-tier + ~2% random sample (never per-duel, never live).
@@ -140,3 +147,44 @@ maintainer decision and stays at `glm5.3-flash`/`low` as chosen.)
 
 (Note: `tests/load/` k6 scripts and `shared/lib/analytics.ts` already existed from
 prior work; the 2026-10-06 report rows for those were stale.)
+
+## Wave 6 — native review outcomes (2026-10-06)
+
+Two chained slices, both **APPROVED** and authority **burned**; delivery follows ordinary
+repository policy (no push/merge implied):
+
+- **Slice B** `75076fb4..5a8ed20a` (wallet `useReducer` + deps overrides + XState VRF increment 1):
+  lineage `review-2d505c674f9812da`, tier medium, 1 lens (reliability), 17 files / 1789 lines.
+- **Slice A** `7b2ca448..75076fb4` (game analytics + SLO as code + activity feed + WS store):
+  lineage `review-779f1d8a642e35f1`, tier high, 4 lenses (risk/resilience/readability/reliability),
+  37 files / 3366 lines.
+
+Process note: a merged slice (`7b2ca448..HEAD`, ~5155 lines) was refused by the provider with
+`lens_context_budget_exceeded` (terminal, not retryable). Because a `committedOnly` range always
+ends at the current HEAD, retrospective slices need the slice head checked out in a detached
+worktree (`git worktree add --detach`) passed as `workspaceRoot`; it was created and removed cleanly.
+
+### Advisory findings (non-blocking — separate later work, never a reason to re-run a review)
+
+WARNINGs worth a hardening unit:
+
+- `R4-redis-hang-blocks-resolution` — `apps/worker/src/events/processor.ts:320-342`: the activity-feed
+  push is awaited inside `handleDuelResolved`, so a hung Redis can delay duel resolution
+  (fund-adjacent path). Prefer a bounded timeout/`Promise.race` or fire-and-forget with retry.
+- `R4-feed-fetch-no-timeout` / `R3-feed-fetch-no-abort` — `LiveActivityFeed.tsx`: fetch has no
+  `AbortSignal` timeout, so a stalled worker request can pile up polls.
+- `R4-stale-empty-200` — `apps/worker/src/infra/activity-feed.ts:105-115`: a stale/empty payload can
+  yield HTTP 200 with an empty list (landing reads it as "no activity" instead of degraded).
+- `R3-sli-fallback-overreport` — `apps/worker/src/infra/slo.ts:224-236`: the fallback SLI path can
+  over-report success, so the error budget looks healthier than reality.
+- `R2-feed-silent-default-logger` — `apps/worker/src/infra/activity-feed.ts:50-60`: silent default logger.
+- `R3-timeout-nowms-default` — `apps/worker/src/vrf/vrf-request-machine.ts:107-113`: `TIMEOUT` without
+  `nowMs` defaults to 0, elapsed goes negative, and the machine never times out (silent no-op).
+- `R3-test-coverage-duel-created` — `apps/web/src/matchmaking/ui/LiveMatchmaking.test.tsx:249-297`:
+  test name vs assertion gap.
+
+SUGGESTIONs (cleanups): `R1-cors-activityz`, `R1-tsnum`, `R2-feed-addr-log-comment`,
+`R2-mm-tests-name-vs-assert`, `R2-route-dead-stale-branch`, `R2-slo-dead-ternary`,
+`R3-activity-endpoint-cache-grace`, `R3-feed-relative-time-stale`, `R3-read-activity-console-logger`,
+`R3-resolved-feed-serialized-await`, `R3-duelstatus-frozen`, `R3-flag-unwired`, `R3-vrf-context-any`.
+(`R2-task-checkbox-mismatch` was fixed in this same commit.)

@@ -265,6 +265,7 @@ export function buildTestDeps(): HandlerDeps {
       maxQueueWaitMs: 60_000,
       testnetVrfAddress: '' as const,
       vrfAutoFulfillQa: false,
+      vrfUseXstate: false,
       vrfTimeoutMs: 300_000,
       vrfCheckIntervalMs: 60_000,
       vaultDeployBlock: 0,
