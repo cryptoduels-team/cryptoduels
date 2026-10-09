@@ -278,7 +278,7 @@ export function createEngineAnalysisQueue(deps: EngineAnalysisQueueDeps) {
             action: 'engine_job_dropped',
             duelId: job.duelId,
             droppedPriority: job.priority,
-            reason: 'queue full and every slot busy in flight',
+            reason: 'every analysis slot is in flight and this game was not worth displacing one',
           });
           return;
         }
@@ -340,9 +340,15 @@ export function createEngineAnalysisQueue(deps: EngineAnalysisQueueDeps) {
       if (state.queue.length === 0 && state.limiter.activeCount === 0) return;
 
       // Wait for all active work to complete.
-      // The p-limit itself does not expose a "wait for queue to drain" method,
-      // so we poll the active/pending counts with a bounded timeout.
-      const maxWaitMs = queueConfig.maxAnalysisMs * queueConfig.maxPending * 1.5;
+      //
+      // The cap matters. The worst-case estimate alone (maxAnalysisMs ×
+      // maxPending × 1.5) computes to 75 minutes at defaults, which is longer
+      // than the worker itself is given to shut down — so the drain would never
+      // be the thing that ends the wait, and a bound that never binds is not a
+      // bound. Two analysis windows is the honest ceiling here: the job already
+      // running plus one more, which is what a live game actually costs.
+      const worstCaseMs = queueConfig.maxAnalysisMs * queueConfig.maxPending * 1.5;
+      const maxWaitMs = Math.min(worstCaseMs, queueConfig.maxAnalysisMs * 2);
       const deadline = Date.now() + maxWaitMs;
 
       return new Promise<void>((resolve) => {
