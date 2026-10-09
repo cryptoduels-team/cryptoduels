@@ -116,6 +116,14 @@ export function parseFlagMode(raw: string | undefined): FlagMode | null {
  */
 export function isFlagEnabled(params: {
   readonly raw: string | undefined;
+  /**
+   * Flag name. A plain string, deliberately: a typo compiles and the flag then
+   * evaluates to its fallback — a configuration bug that shows up on first use,
+   * not a runtime failure. A branded `FlagKey` would catch it at compile time,
+   * and it is not here because this helper is shared: branding would change the
+   * public signature for every consumer. Worth doing the day flag names stop
+   * being free-form strings chosen by whoever adds one.
+   */
   readonly flagKey: string;
   readonly subjectId?: string;
   readonly fallback?: boolean;

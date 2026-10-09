@@ -49,12 +49,14 @@ export function splitEvenly(total: bigint, parts: number): bigint[] {
  * all parts are non-negative bigints, and they sum to a specific total.
  *
  * Useful for validating externally-provided splits (e.g. fee distribution).
+ *
+ * `total` is a plain `bigint`, not a generic. A generic `<T extends bigint>`
+ * inferred `T` from the argument, so `splitSchema(100n, 3, z.bigint())` demanded
+ * a validator of the literal type `100n` — which no real value satisfies — and
+ * the validator silently became a no-op. For a fee-distribution guard that is
+ * the wrong failure mode.
  */
-export const splitSchema = <T extends bigint>(
-  total: T,
-  parts: number,
-  partValidator: z.ZodType<T>,
-) => {
+export const splitSchema = (total: bigint, parts: number, partValidator: z.ZodType<bigint>) => {
   return z
     .array(partValidator)
     .length(parts)
@@ -104,10 +106,14 @@ const usdcWholeFormatter = new Intl.NumberFormat('es-ES', { useGrouping: true })
 /**
  * Format a USDC amount for display in a localized context (es-ES).
  *
- * Exact by construction: `Intl.NumberFormat` formats the BigInt integer part
- * (never a float) and the 6-digit fraction is appended as a string, so no
- * precision is ever lost — a `parseFloat` on the raw amount rounds values past
- * Number.MAX_SAFE_INTEGER and is rejected by money-decimal-handling.
+ * Exact by construction for any amount USDC can hold: `Intl.NumberFormat`
+ * formats the BigInt integer part and the 6-digit fraction is appended as a
+ * string, so the cent digits never pass through a float. The integer part does:
+ * `Intl.NumberFormat.prototype.format` converts a BigInt to a Number internally,
+ * which would round past Number.MAX_SAFE_INTEGER. USDC's whole part tops out
+ * around 10^7 (unit base 10^6), orders of magnitude below that, so it cannot be
+ * reached here — but the earlier version of this comment claimed precision was
+ * never lost at all, which was not true and would have been believed.
  *
  * @param amount — BigInt in smallest unit (6 decimals).
  * @returns Localized string with 'USDC' suffix, e.g. "1.234,567890 USDC".
