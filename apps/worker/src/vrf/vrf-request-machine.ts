@@ -29,6 +29,7 @@
  * `{ input }` and the machine extracts them on creation.
  */
 
+import type { VrfRequestState } from '@cryptoduels/shared/types/vrf-request-machine';
 import { assign, createActor, setup } from 'xstate';
 
 // ---------------------------------------------------------------------------
@@ -39,7 +40,12 @@ import { assign, createActor, setup } from 'xstate';
 const ZERO_BYTES32 =
   '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`;
 
-export type VrfRequestState = 'REQUESTED' | 'PENDING_CALLBACK' | 'FULFILLED' | 'TIMED_OUT';
+// VrfRequestState is owned by @cryptoduels/shared, which also owns
+// VRF_REQUEST_TRANSITIONS for the same four states. Redeclaring the union here
+// would give the worker and the shared transition table two independent
+// definitions of a fund-adjacent lifecycle: a rename on one side would
+// silently desync the other. Re-exported so existing importers keep working.
+export type { VrfRequestState };
 
 export type VrfRequestEvent =
   | { type: 'REQUEST_SENT'; requestId: `0x${string}` }

@@ -11,3 +11,16 @@ in `state.ts`) and the consumer side (VRF callback handler in `events/vrf.ts`)
 will be migrated in the next PR.  Until then, the existing `pendingVrf` Map and
 reaper-based block-scan remain the single source of truth for VRF state
 management.
+
+## Dependency
+
+XState v5 (`^5.33.2`) is a runtime dependency of `apps/worker` only.  It is
+admitted for one reason: this lifecycle has guards (`requestIdValid`,
+`duelStillActive`, `callbackTimedOut`) and two terminal states that must not be
+re-entered, and a state machine library enforces that structurally instead of
+by convention.
+
+The states are not redeclared here.  `@cryptoduels/shared/types/vrf-request-machine`
+owns both the state union and `VRF_REQUEST_TRANSITIONS`, so the worker
+re-exports the shared type; a second definition would let a rename on one side
+silently desync a fund-adjacent lifecycle.
