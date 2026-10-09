@@ -53,6 +53,15 @@ export default defineRailway(() => {
       CHAIN_ID: preserve(),
       NODE_ENV: preserve(),
       OPERATOR_PRIVATE_KEY: preserve(),
+      // OTLP log shipping to Axiom — see docs/runbooks/log-shipping-axiom.md.
+      // The endpoint is non-secret and stable. The headers carry the ingest
+      // token (`authorization=Bearer …,x-axiom-dataset=cryptoduels-worker`), so
+      // their value lives only in Railway's encrypted store. The resource
+      // attributes are preserved rather than inlined because the value
+      // references Railway's own `${RAILWAY_GIT_COMMIT_SHA}` template.
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://eu-central-1.aws.edge.axiom.co/v1/logs',
+      OTEL_EXPORTER_OTLP_LOGS_HEADERS: preserve(),
+      OTEL_RESOURCE_ATTRIBUTES: preserve(),
       RAILWAY_ENVIRONMENT: preserve(),
       RAILWAY_ENVIRONMENT_ID: preserve(),
       RAILWAY_ENVIRONMENT_NAME: preserve(),

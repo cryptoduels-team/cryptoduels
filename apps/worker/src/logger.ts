@@ -10,6 +10,12 @@
  * test diagnostics where Playwright's `globalSetup` does NOT reliably
  * forward the worker child's stdout to the test reporter (engram #1707).
  *
+ * Optional OTLP log export: when the standard `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`
+ * (or `OTEL_EXPORTER_OTLP_ENDPOINT`) is set, lines are ALSO shipped to an OTLP
+ * endpoint through `pino-opentelemetry-transport` (Axiom in production). It is
+ * ADDITIVE and OFF by default: with no endpoint the logger is byte-identical to
+ * before and no worker thread is spawned. See docs/runbooks/log-shipping-axiom.md.
+ *
  * Security hardening (engram #1707 adversarial review):
  *   - Path containment: the resolved path MUST be inside `process.cwd()` or
  *     `os.tmpdir()`. Anything else is rejected with a one-time warn. Prevents
@@ -37,6 +43,13 @@ import { getEnvContext } from '@cryptoduels/shared/lib/env-context';
 import pino from 'pino';
 import { currentContextFields } from './infra/async-context.js';
 import { redactDeep } from './infra/logger-redaction.js';
+import {
+  createOtlpFailureReporter,
+  createOtlpStreamOrUndefined,
+  isOtlpEndpointMisconfigured,
+  normalizeOtlpEndpointEnv,
+  resolveOtlpLogsConfig,
+} from './infra/otel-logs.js';
 
 export { redactDeep } from './infra/logger-redaction.js';
 
@@ -166,6 +179,52 @@ function dualDestination(
   } as unknown as NodeJS.WritableStream;
 }
 
+// ── Destinations: stdout (+ file tee) and, when configured, OTLP ───
+
+const baseDestination = LOG_FILE_PATH
+  ? dualDestination(
+      process.stdout as unknown as NodeJS.WritableStream,
+      pino.destination(LOG_FILE_PATH) as unknown as NodeJS.WritableStream,
+    )
+  : pino.destination(1);
+
+/**
+ * OTLP export is additive: the transport reads the standard OpenTelemetry env
+ * vars itself, so this module only decides whether to attach it. A misconfigured
+ * endpoint warns once (the operator asked to ship and is not shipping) but never
+ * breaks the stdout destination.
+ */
+normalizeOtlpEndpointEnv(process.env);
+const otlpConfig = resolveOtlpLogsConfig(process.env);
+if (isOtlpEndpointMisconfigured(process.env)) {
+  console.warn(
+    JSON.stringify({
+      action: 'logger:otlp_endpoint_rejected',
+      level: 'warn',
+      timestamp: new Date().toISOString(),
+      reason: 'endpoint_is_not_an_http_url',
+    }),
+  );
+}
+
+/**
+ * Rate-limited reporter (see otel-logs.ts). One-shot was wrong: an endpoint can
+ * fail at boot and fail again days later, and swallowing every later failure is
+ * how observability dies unnoticed.
+ */
+const warnOtlpFailure = createOtlpFailureReporter();
+
+const otlpStream = otlpConfig
+  ? createOtlpStreamOrUndefined(
+      () => pino.transport({ target: 'pino-opentelemetry-transport' }),
+      warnOtlpFailure,
+    )
+  : undefined;
+
+const destination = otlpStream
+  ? pino.multistream([{ stream: baseDestination }, { stream: otlpStream }])
+  : baseDestination;
+
 // ── Pino logger ────────────────────────────────────────────────────
 
 const baseLogger = pino(
@@ -181,12 +240,7 @@ const baseLogger = pino(
       remove: false,
     },
   },
-  LOG_FILE_PATH
-    ? dualDestination(
-        process.stdout as unknown as NodeJS.WritableStream,
-        pino.destination(LOG_FILE_PATH) as unknown as NodeJS.WritableStream,
-      )
-    : pino.destination(1),
+  destination,
 );
 
 // ── WideEvent builder ──────────────────────────────────────────────
@@ -325,5 +379,11 @@ function logAt(
 ): void {
   if (LOG_LEVEL === 'off') return;
   const safe = details ? redactDeep(details) : undefined;
-  baseLogger.child({ ...envCtx, ...currentContextFields(), action })[level](safe);
+  try {
+    baseLogger.child({ ...envCtx, ...currentContextFields(), action })[level](safe);
+  } catch (err) {
+    // A logging failure must never break the caller: this runs on WS handlers and
+    // saga steps that move funds. The transport reports its own failures above.
+    warnOtlpFailure(err);
+  }
 }
