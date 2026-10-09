@@ -16,6 +16,23 @@ este cambio; no queda fallback transitorio.
 
 Todos los checks de CI se ejecutan sobre un único sweep programado cada 4 días del mes, a las 03:xx UTC en minutos escalonados (uno por workflow):
 
+### Excepción (2026-10-09): `type-check` también en pull requests
+
+`type-check` es el **único** check que además corre en `pull_request` que toca
+código (`apps/**`, `packages/**`, tsconfigs, lockfile, `turbo.json`). Razón: es
+el más barato de la suite y el que habría cazado el 2026-10-09 un error de tipos
+que vivió en `main` sin detectarse hasta el sweep. Los caros (`e2e`,
+`contracts-tests`, `slither`, `bdd`, `property-tests`) siguen solo en el sweep.
+
+Está acotado por dos cosas: los `paths` del trigger (un PR que no toca código no
+lo dispara) y `concurrency` con `cancel-in-progress: true` (un solo run vivo por
+rama). `push` sigue **skipped** a propósito: el PR ya validó el mismo árbol y
+volver a comprobarlo gastaría minutos para nada.
+
+**Compromiso de medición**: revisar el consumo del primer mes y volver a decidir
+con el número real. La marcha atrás es devolver este job a
+`if: github.event_name == 'schedule'`.
+
 | Workflow | Minuto UTC |
 |---|---|
 | type-check | 02 |
