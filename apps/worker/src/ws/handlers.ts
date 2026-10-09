@@ -8,7 +8,8 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ClientMessage, ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 import { WsErrorCode, type WsErrorCodeValue } from '@cryptoduels/shared/types/ws-error-codes';
-import { WebSocket } from 'ws';
+import type { WebSocket } from 'ws';
+import type { z } from 'zod';
 import { enrichContext, runWithContext } from '../infra/async-context.js';
 import { logger, WideEvent } from '../logger.js';
 // Session re-validation threshold used by _handleMessageBody.
@@ -27,6 +28,7 @@ import { logHandlerFailureAndRethrow } from './handler-error.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
 import { claimForReplay, storeOutcome } from './request-id-registry.js';
 import { ClientMessageSchema } from './schemas.js';
+import { sendError, sendMessage } from './send-messages.js';
 import type { AuthenticatedWebSocket, HandlerDeps } from './types.js';
 import { formatZodErrorTree } from './zod-errors.js';
 
@@ -48,10 +50,19 @@ export type { HandlerDeps } from './types.js';
 
 /**
  * Commands that move funds and therefore require a fresh SIWE validation.
- * Typed against the message union, so renaming a command in the schema becomes a
- * compile error here instead of silently widening the gate.
+ * Typed against the parsed message union, so renaming a command in the schema
+ * becomes a compile error here instead of silently widening the gate.
+ *
+ * Note the type is derived from `ClientMessageSchema` (the schema the handler
+ * actually parses with), not from the `ClientMessage` type re-exported by
+ * `@cryptoduels/shared`. The two have drifted: the worker schema accepts
+ * `commit:submit` and `reveal:submit`, while the shared type does not list
+ * them. Typing against the shared type narrowed the gate and broke the build.
  */
-const FUND_CRITICAL_TYPES: ReadonlySet<ClientMessage['type']> = new Set([
+type ParsedClientMessage = z.infer<typeof ClientMessageSchema>;
+type FundCriticalType = ParsedClientMessage['type'];
+
+const FUND_CRITICAL_TYPES: ReadonlySet<FundCriticalType> = new Set([
   'queue:join',
   'chess:resign',
   'pong:resign',
@@ -355,47 +366,4 @@ async function _handleMessageBody(
 // duel:choose → ws/commands/choose.ts (handleChoose)
 // Saga: duel creation → ws/saga/create-duel-saga.ts
 
-/** Send a typed message to a WebSocket */
-export function sendMessage(ws: WebSocket, payload: ServerMessage): void {
-  if (ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify(payload));
-  }
-}
-
-/**
- * Error-code mapping from internal ErrorCode strings to wire-format WsErrorCodeValue.
- * Keeps the internal ErrorCode enum unchanged while emitting standardized numeric codes.
- */
-const ERROR_CODE_MAP: Record<ErrorCode, WsErrorCodeValue> = {
-  AUTH_FAILED: WsErrorCode.AUTH_FAILED,
-  AUTH_EXPIRED: WsErrorCode.AUTH_EXPIRED,
-  QUEUE_FULL: WsErrorCode.QUEUE_FULL,
-  ALREADY_IN_QUEUE: WsErrorCode.ALREADY_IN_QUEUE,
-  ALREADY_IN_DUEL: WsErrorCode.ALREADY_IN_DUEL,
-  INVALID_TIER: WsErrorCode.INVALID_MESSAGE,
-  INSUFFICIENT_BALANCE: WsErrorCode.INSUFFICIENT_BALANCE,
-  RATE_LIMITED: WsErrorCode.RATE_LIMITED,
-  CHOICE_TIMEOUT: WsErrorCode.CHOICE_TIMEOUT,
-  CHOICE_INVALID: WsErrorCode.CHOICE_INVALID,
-  ILLEGAL_MOVE: WsErrorCode.CHOICE_INVALID,
-  NOT_YOUR_TURN: WsErrorCode.INVALID_MESSAGE,
-  CHESS_GAME_NOT_FOUND: WsErrorCode.CHESS_GAME_NOT_FOUND,
-  PONG_GAME_NOT_FOUND: WsErrorCode.PONG_GAME_NOT_FOUND,
-  INVALID_JSON: WsErrorCode.PROTOCOL_ERROR,
-  INVALID_MESSAGE: WsErrorCode.INVALID_MESSAGE,
-  UNKNOWN_MESSAGE_TYPE: WsErrorCode.INVALID_MESSAGE,
-  ALREADY_AUTHENTICATED: WsErrorCode.AUTH_FAILED,
-  INTERNAL_ERROR: WsErrorCode.INTERNAL_ERROR,
-  COOLDOWN_ACTIVE: WsErrorCode.COOLDOWN_ACTIVE,
-  DUPLICATE_REQUEST_ID: WsErrorCode.INVALID_MESSAGE,
-  // The client's address failed validation. 4002 (INVALID_MESSAGE) is the
-  // accurate wire code — the SIWE message itself is invalid — and it is a code
-  // the frontend already handles, so no shared-contract change is needed.
-  INVALID_ADDRESS: WsErrorCode.INVALID_MESSAGE,
-};
-
-/** Send an error message to a WebSocket — maps internal codes to wire-format WsErrorCodeValue. */
-export function sendError(ws: WebSocket, code: ErrorCode): void {
-  const wireCode = ERROR_CODE_MAP[code] ?? WsErrorCode.INTERNAL_ERROR;
-  sendMessage(ws, { type: 'error', payload: { code: wireCode } });
-}
+export { sendError, sendMessage };
