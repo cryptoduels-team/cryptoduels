@@ -34,6 +34,35 @@ fi
 
 # === Type-check gate (fail-hard) ===
 # Catches type regressions before they reach the remote.
+#
+# The gate below validates the WORKING TREE, and a push can publish a different
+# commit: `git push origin some-other-branch` from an unrelated checkout runs
+# this hook against the checkout, not against the branch being published. That
+# is exactly how a broken `main` got pushed (and merged) unnoticed, because CI
+# cannot afford to re-check it (docs/runbooks/ci-runners.md). So when the ref
+# being pushed is neither HEAD nor an ancestor of HEAD, block instead of
+# reporting a pass for a tree nobody is publishing.
+if [ -n "$STDIN_BUF" ]; then
+  _HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || true)"
+  while IFS=' ' read -r _LOCAL_REF LOCAL_SHA_TO_PUSH _REMOTE_REF _REMOTE_SHA; do
+    [ -z "$LOCAL_SHA_TO_PUSH" ] && continue
+    # All-zeros = deleting a remote ref; there is nothing to type-check.
+    [ "$LOCAL_SHA_TO_PUSH" = "0000000000000000000000000000000000000000" ] && continue
+    [ "$LOCAL_SHA_TO_PUSH" = "$_HEAD_SHA" ] && continue
+    if git merge-base --is-ancestor "$LOCAL_SHA_TO_PUSH" HEAD 2>/dev/null; then
+      echo "Type-check note: pushing $LOCAL_SHA_TO_PUSH, an ancestor of HEAD; validating HEAD (a superset)." >&2
+      continue
+    fi
+    echo "Type-check gate blocked the push." >&2
+    echo "  You are publishing commit $LOCAL_SHA_TO_PUSH (ref $_LOCAL_REF)" >&2
+    echo "  but the working tree is at $_HEAD_SHA." >&2
+    echo "  This gate validates the working tree, so it would have passed a tree" >&2
+    echo "  that is not the one being published." >&2
+    echo "  Check out the branch you are pushing (or push from its worktree) and retry." >&2
+    exit 1
+  done <<< "$STDIN_BUF"
+fi
+
 if command -v pnpm &>/dev/null; then
   echo "Running pnpm type-check..."
   if ! pnpm type-check 2>&1; then

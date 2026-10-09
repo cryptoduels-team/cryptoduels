@@ -92,11 +92,20 @@ jobs:
     name: Type-check (all workspaces)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Runs on every trigger this workflow declares: the 4-day schedule, pull
-    # requests targeting main, and pushes to main. It previously carried
-    # `if: github.event_name == 'schedule'`, so the pull_request and push
-    # triggers fired and then skipped the only job that does anything: the gate
-    # looked present and never validated a single merge.
+    # Cadence policy (director's decision, 2026-09-28): every check runs on the
+    # staggered 4-day sweep and nowhere else, because 16 workflows on every push
+    # is what exhausted the free allowance in September 2026 and blocked hosted
+    # runs for the rest of that month. The push and pull_request triggers above
+    # are kept deliberately: the job is skipped, receives no runner, costs zero,
+    # and the block stays VISIBLE as a skipped check instead of going silent.
+    # Rationale and quota math: docs/runbooks/ci-runners.md.
+    #
+    # This was briefly removed in #1435, which was a mistake: it made the job run
+    # on every push and pull request and consumed quota the policy exists to
+    # protect. The gap it was meant to close — a broken build reaching main
+    # between sweeps — is closed by the local pre-push hook instead, which runs
+    # `pnpm type-check` on the developer's machine at zero CI cost.
+    if: github.event_name == 'schedule'
 
     steps:
       # Pin all third-party actions to a full commit SHA (renovate-friendly
