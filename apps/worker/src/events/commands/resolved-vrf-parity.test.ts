@@ -17,6 +17,7 @@ import { createVrfRequestActor } from '../../vrf/vrf-request-machine.js';
 import type { SessionManager } from '../../ws/sessions.js';
 import type { DuelResolvedArgs } from '../types.js';
 import { handleDuelResolved } from './resolved.js';
+import type { DuelResolvedDeps } from './resolved-types.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -373,5 +374,95 @@ describe('SC.5b / SC.7b — the same timeout windows on the legacy path', () => 
     await handleDuelResolved(makeResolvedArgs(7n, PLAYER_B), fctx, makeDeps(ls, false));
 
     expect(captureOutcome(ls, '7').winner).toBe(PLAYER_A);
+  });
+});
+
+// ── Cross-instance guard ───────────────────────────────────────────
+// The in-process dedup set cannot see a peer worker, and the checkpoint can be
+// read by two instances before either advances it. This simulates that: two
+// callbacks for the same duel, one shared Redis, so the lock decides.
+// The faithful fake lives in duel-lock.test.ts; this is the minimum it needs.
+
+interface NxRedis {
+  set(key: string, value: string, ...opts: string[]): Promise<string | null>;
+  eval(script: string, numKeys: number, key: string, token: string): Promise<number>;
+}
+
+function makeNxRedis(): NxRedis {
+  const strings = new Map<string, string>();
+  return {
+    async set(key, value, ...opts) {
+      if (opts.includes('NX') && strings.has(key)) return null;
+      strings.set(key, value);
+      return 'OK';
+    },
+    async eval(_s, _n, key, token) {
+      if (strings.get(key) !== token) return 0;
+      strings.delete(key);
+      return 1;
+    },
+  };
+}
+
+const withRedis = (deps: ReturnType<typeof makeDeps>, redis: NxRedis): DuelResolvedDeps => ({
+  ...deps,
+  redis: redis as unknown as DuelResolvedDeps['redis'],
+});
+
+describe('LOCK.1 — two concurrent callbacks for one duel', () => {
+  it('resolves once: the peer that cannot take the lock leaves the duel alone', async () => {
+    const ms = new DuelStateManager();
+    ms.addDuel(makeDuel('9', PLAYER_A, PLAYER_B, 'ACTIVE'));
+    ms.trackVrfRequest(VALID_REQUEST_ID, '9');
+
+    const redis = makeNxRedis();
+    const base = makeDeps(ms, false);
+
+    // Both instances see the same duel, un-resolved, and both try to pay it.
+    await Promise.all([
+      handleDuelResolved(makeResolvedArgs(9n, PLAYER_A), fctx, withRedis(base, redis)),
+      handleDuelResolved(makeResolvedArgs(9n, PLAYER_B), fctx, withRedis(base, redis)),
+    ]);
+
+    // Exactly one callback did the work, and the loser did not overwrite it.
+    expect(captureOutcome(ms, '9').winner).toBe(PLAYER_A);
+  });
+
+  it('releases the lock, so the next callback is not blocked by a finished one', async () => {
+    const ms = new DuelStateManager();
+    ms.addDuel(makeDuel('10', PLAYER_A, PLAYER_B, 'ACTIVE'));
+    ms.trackVrfRequest(VALID_REQUEST_ID, '10');
+
+    const redis = makeNxRedis();
+    const base = makeDeps(ms, false);
+
+    await handleDuelResolved(makeResolvedArgs(10n, PLAYER_A), fctx, withRedis(base, redis));
+    // A later callback for the same, now-resolved duel still gets through to the
+    // RESOLVED guard rather than being turned away by a stale lock.
+    await handleDuelResolved(makeResolvedArgs(10n, PLAYER_B), fctx, withRedis(base, redis));
+
+    expect(captureOutcome(ms, '10').winner).toBe(PLAYER_A);
+  });
+});
+
+describe('LOCK.2 — the lock must fail open', () => {
+  it('a Redis that cannot answer does not stop the resolution', async () => {
+    const ms = new DuelStateManager();
+    ms.addDuel(makeDuel('11', PLAYER_A, PLAYER_B, 'ACTIVE'));
+    ms.trackVrfRequest(VALID_REQUEST_ID, '11');
+
+    // Redis down. The resolution MUST go through: the contract already reverts a
+    // second resolution, so refusing to resolve would only freeze the duel.
+    const broken = {
+      set: async () => {
+        throw new Error('redis is down');
+      },
+      eval: async () => 0,
+    } as unknown as NxRedis;
+    const base = makeDeps(ms, false);
+
+    await handleDuelResolved(makeResolvedArgs(11n, PLAYER_A), fctx, withRedis(base, broken));
+
+    expect(captureOutcome(ms, '11').winner).toBe(PLAYER_A);
   });
 });

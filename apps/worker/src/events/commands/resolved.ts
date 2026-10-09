@@ -15,6 +15,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
+import { acquireDuelLock, releaseDuelLock } from '../../duels/duel-lock.js';
 import type { WorkerDuel } from '../../duels/state.js';
 import { logger } from '../../logger.js';
 import { createVrfRequestActor } from '../../vrf/vrf-request-machine.js';
@@ -76,6 +77,48 @@ export async function handleDuelResolved(
   deps: Readonly<DuelResolvedDeps>,
 ): Promise<void> {
   const duelId = args.duelId.toString();
+
+  // Cross-instance guard. The in-process dedup set cannot see another worker,
+  // and the checkpoint can be read by two instances before either advances it,
+  // so a peer may be working this same duel right now.
+  //
+  // Fails OPEN on anything other than a definite "a peer holds it": the contract
+  // already reverts a second resolution, so standing down is an optimisation and
+  // refusing to resolve at all would freeze the duel instead.
+  let token: string | null = null;
+  if (deps.redis) {
+    const lock = await acquireDuelLock(duelId, deps.redis);
+    if (lock.status === 'held') {
+      logger.info('vrf:resolution_locked_by_peer', {
+        action: 'vrf_resolution_locked_by_peer',
+        duelId,
+      });
+      return;
+    }
+    if (lock.status === 'error') {
+      logger.warn('vrf:resolution_lock_unavailable', {
+        action: 'vrf_resolution_lock_unavailable',
+        duelId,
+        error: lock.error instanceof Error ? lock.error.message : String(lock.error),
+      });
+    } else {
+      token = lock.token;
+    }
+  }
+
+  try {
+    await resolveDuelCallback(args, ctx, deps, duelId);
+  } finally {
+    if (deps.redis && token) await releaseDuelLock(duelId, deps.redis, token);
+  }
+}
+
+async function resolveDuelCallback(
+  args: Readonly<DuelResolvedArgs>,
+  ctx: Readonly<DuelResolvedCtx>,
+  deps: Readonly<DuelResolvedDeps>,
+  duelId: string,
+): Promise<void> {
   const winner = args.winner.toLowerCase() as `0x${string}`;
   const gameType = args.gameType as GameType;
 

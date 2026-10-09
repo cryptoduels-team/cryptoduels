@@ -317,6 +317,7 @@ export class EventProcessor {
         bus: this.bus,
         deliveryManager: this.deliveryManager,
         useXstate: this.useXstate,
+        redis: this.redis,
       },
     );
 
