@@ -11,6 +11,10 @@ import type { SessionManager } from '../../ws/sessions.js';
 export interface DuelResolvedCtx {
   readonly txHash: string;
   readonly logIndex: number;
+  /** Block number where the DuelResolved event was emitted */
+  readonly blockNumber?: bigint;
+  /** Block timestamp (Unix seconds, bigint from viem). The producer converts to ms. */
+  readonly blockTimestamp?: bigint | number;
 }
 
 export interface DuelResolvedDeps {

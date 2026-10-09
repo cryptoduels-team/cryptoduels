@@ -89,6 +89,8 @@ Real product features; each needs its own work unit. Not implemented in this pas
 - Wave 5 worker rules: b35de010
 - Wave 6 game analytics instrumentation: a2d61902
 - Wave 6 SLO/error-budget as code: be5fcd39
+- Wave 6 landing live-activity feed: 3ca26a94 (worker) + d36fad6a (web)
+- Wave 6 useSyncExternalStore WS store: 0aab3bbb
 - Cache Components spike + blocker: odd/tasks/cache-components-sri-csp-migration.md
 
 ## Blocked / N/A with disposition
@@ -128,10 +130,13 @@ maintainer decision and stays at `glm5.3-flash`/`low` as chosen.)
       live; matchmaking-wait and rpc-availability `planned: true`), pure SLI/budget/burn-rate
       computation, Google SRE tiers (page 14.4x, warn 3x, no-data = unknown), `/sloz` route
       gated like `/metricsz`. Tests: 42 focused cases. Commit be5fcd39.
-- [ ] landing live-activity feed
-- [ ] `useSyncExternalStore` (web)
-- [ ] XState v5 duel lifecycle / wallet `useReducer`
-- [ ] chess engine detection (stdCpl / CV)
+- [ ] landing live-activity feed — DONE (commits 3ca26a94 producer, d36fad6a consumer)
+- [x] `useSyncExternalStore` (web) — per-instance connection store + adapter; 242 ws tests green; commit 0aab3bbb
+- [ ] XState v5 duel lifecycle / wallet `useReducer` (Wave6a wallet useReducer → Wave6b VRF machine → Wave6c full duel lifecycle; director chose full migration, multi-candidate program)
+- [ ] chess engine detection (Wave6d) — **policy locked by director**: Stockfish 19 in image,
+      post-game only, persistent child_process + bounded queue; coverage = L1 statistical triage
+      flags + rival reports + high-tier + ~2% random sample (never per-duel, never live).
+      Rationale and numbers: Engram `chess-anti-cheat-l2-policy`.
 
 (Note: `tests/load/` k6 scripts and `shared/lib/analytics.ts` already existed from
 prior work; the 2026-10-06 report rows for those were stale.)

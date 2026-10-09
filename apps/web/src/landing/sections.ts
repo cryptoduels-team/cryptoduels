@@ -11,7 +11,7 @@
  * - next-cache-components/pattern/revalidate-tag-profile → revalidateTag() in server actions
  *
  * NOT applicable (not cached):
- * - LiveActivityFeed   → real-time chain events
+ * - LiveActivityFeed   → real-time chain events (client island, polls every 20 s)
  * - StatsSection       → demo data, but not cacheable (would mislead)
  * - Wallet-adjacent UI → per-user data
  */

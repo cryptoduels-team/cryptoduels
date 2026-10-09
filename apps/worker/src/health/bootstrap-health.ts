@@ -6,9 +6,11 @@
  * operator-balance monitor pauses and resumes matchmaking through it.
  */
 
+import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { DuelStateManager } from '../duels/state.js';
+import { readRecentActivity } from '../infra/activity-feed.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { redisHealthCheck } from '../infra/redis.js';
 import { MatchmakingPauseController } from '../matchmaking/pause-controller.js';
@@ -26,7 +28,7 @@ export function bootstrapHealthServer(deps: {
   readonly sessions: SessionManager;
   readonly matchmaking: IMatchmakingQueue;
   readonly duelState: DuelStateManager;
-  readonly redisEnabled: boolean;
+  readonly redis: Redis | null;
 }): HealthSubsystem {
   // Declared BEFORE HealthServer: the health endpoints call these getters and
   // healthServer.listen() awaits, releasing the event loop — a probe arriving
@@ -37,7 +39,8 @@ export function bootstrapHealthServer(deps: {
     getOnlineCount: () => deps.sessions.onlineCount,
     getQueueDepth: () => deps.matchmaking.getTotalWaiting(),
     getActiveDuels: () => deps.duelState.getActiveDuels().length,
-    checkRedis: deps.redisEnabled ? redisHealthCheck : undefined,
+    checkRedis: deps.redis ? redisHealthCheck : undefined,
+    getRecentActivity: deps.redis ? () => readRecentActivity(deps.redis as Redis) : undefined,
     isMatchmakingPaused: () => pauseController.isPaused(),
     getPauseReason: () => pauseController.getReason(),
   });
