@@ -156,6 +156,12 @@ export function useDepositFlow() {
   }
 
   async function deposit(amountStr: string) {
+    // Concurrency guard. The button disables on `isBusy`, but that lands a render
+    // later: two invocations in the same tick share one wagmi mutation instance,
+    // and the second `await writeApprove(...)` can resolve without prompting the
+    // wallet — the flow would then send a SECOND deposit. The machine's transition
+    // map already rejects the duplicate START; this stops the I/O before it starts.
+    if (BUSY_STEPS.has(state.step)) return;
     if (!address) {
       console.error(JSON.stringify({ event: 'ui:deposit_no_wallet' }));
       dispatchError('Wallet no conectada');

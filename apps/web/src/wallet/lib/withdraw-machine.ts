@@ -46,6 +46,13 @@ export type WithdrawEvent =
 
 // ── Transition map ───────────────────────────────────────────────────────────
 
+/**
+ * Allowed transitions per step. `error` and `done` are terminal IN THIS TABLE:
+ * the only way out of either is the RESET event, which is handled before the
+ * lookup and always returns the initial state. The asymmetry is deliberate — a
+ * user must always be able to retry a failed withdrawal — but it means this table
+ * alone does not describe every exit.
+ */
 const TRANSITIONS: Record<WithdrawStep, WithdrawStep[]> = {
   idle: ['withdrawing', 'error'],
   withdrawing: ['confirming', 'error'],
@@ -53,6 +60,24 @@ const TRANSITIONS: Record<WithdrawStep, WithdrawStep[]> = {
   done: [], // terminal
   error: [], // terminal
 };
+
+const EVENT_TARGET: Record<WithdrawEvent['type'], WithdrawStep> = {
+  WITHDRAW: 'withdrawing',
+  TX_SUBMITTED: 'confirming',
+  TX_CONFIRMED: 'done',
+  ERROR: 'error',
+  RESET: 'idle', // never reaches the lookup (handled above); present so the Record is total
+};
+
+/**
+ * Steps during which the hook is mid-transaction. The deposit machine exports the
+ * equivalent set; keeping both next to their states is what stops a consumer from
+ * recomputing "busy" inline and getting it subtly wrong.
+ */
+export const WITHDRAW_BUSY_STEPS: ReadonlySet<WithdrawStep> = new Set([
+  'withdrawing',
+  'confirming',
+]);
 
 /**
  * Pure transition function — table-driven, side-effect-free.
@@ -79,26 +104,10 @@ export function withdrawTransition(
 
   // Determine the target step for this event from the transition map.
   // Each event maps to exactly one allowed next step (if valid from current state).
-  let targetStep: WithdrawStep | undefined;
-
-  switch (event.type) {
-    case 'WITHDRAW':
-      targetStep = 'withdrawing';
-      break;
-    case 'TX_SUBMITTED':
-      targetStep = 'confirming';
-      break;
-    case 'TX_CONFIRMED':
-      targetStep = 'done';
-      break;
-    case 'ERROR':
-      targetStep = 'error';
-      break;
-  }
-
-  if (targetStep === undefined) {
-    return state;
-  }
+  // A Record, not a switch: a missing key is now a compile error, so a new event
+  // cannot be added and silently no-op here while the state-shaping switch below
+  // handles it.
+  const targetStep: WithdrawStep = EVENT_TARGET[event.type];
 
   if (!allowed.includes(targetStep)) {
     // Invalid transition — return state unchanged (unrepresentable transitions)
@@ -118,7 +127,9 @@ export function withdrawTransition(
     case 'TX_SUBMITTED':
       return { ...state, step: 'confirming', txHash: event.txHash };
     case 'TX_CONFIRMED':
-      return { ...state, step: 'done', confirmedAmount: event.confirmedAmount };
+      // `error: null` explicitly: the flow succeeded, and a spread would carry a
+      // stale error into a state the UI renders as success.
+      return { ...state, step: 'done', error: null, confirmedAmount: event.confirmedAmount };
     case 'ERROR':
       return { ...state, step: 'error', error: event.error };
   }

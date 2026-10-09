@@ -76,6 +76,13 @@ export type DepositEvent =
 
 // ── Transition map ───────────────────────────────────────────────────────────
 
+/**
+ * Allowed transitions per step. `error` and `done` are terminal IN THIS TABLE:
+ * the only way out of either is the RESET event, which is handled before the
+ * lookup and always returns the initial state. The asymmetry is deliberate — a
+ * user must always be able to retry a failed deposit — but it means this table
+ * alone does not describe every exit.
+ */
 const TRANSITIONS: Record<DepositStep, DepositStep[]> = {
   idle: ['checking', 'error'],
   checking: ['approving', 'depositing', 'error'],
@@ -85,6 +92,17 @@ const TRANSITIONS: Record<DepositStep, DepositStep[]> = {
   'deposit-confirming': ['done', 'error'],
   done: [], // terminal
   error: [], // terminal
+};
+
+const EVENT_TARGET: Record<DepositEvent['type'], DepositStep> = {
+  START: 'checking',
+  NEEDS_APPROVAL: 'approving',
+  APPROVE_SUBMITTED: 'approve-confirming',
+  DEPOSITING: 'depositing',
+  DEPOSIT_SUBMITTED: 'deposit-confirming',
+  DEPOSIT_CONFIRMED: 'done',
+  ERROR: 'error',
+  RESET: 'idle', // never reaches the lookup (handled above); present so the Record is total
 };
 
 /**
@@ -109,35 +127,10 @@ export function depositTransition(state: DepositFlowState, event: DepositEvent):
 
   // Determine the target step for this event from the transition map.
   // Each event maps to exactly one allowed next step (if valid from current state).
-  let targetStep: DepositStep | undefined;
-
-  switch (event.type) {
-    case 'START':
-      targetStep = 'checking';
-      break;
-    case 'NEEDS_APPROVAL':
-      targetStep = 'approving';
-      break;
-    case 'APPROVE_SUBMITTED':
-      targetStep = 'approve-confirming';
-      break;
-    case 'DEPOSITING':
-      targetStep = 'depositing';
-      break;
-    case 'DEPOSIT_SUBMITTED':
-      targetStep = 'deposit-confirming';
-      break;
-    case 'DEPOSIT_CONFIRMED':
-      targetStep = 'done';
-      break;
-    case 'ERROR':
-      targetStep = 'error';
-      break;
-  }
-
-  if (targetStep === undefined) {
-    return state;
-  }
+  // A Record, not a switch: a missing key is now a compile error, so a new event
+  // cannot be added and silently no-op here while the state-shaping switch below
+  // handles it.
+  const targetStep: DepositStep = EVENT_TARGET[event.type];
 
   if (!allowed.includes(targetStep)) {
     // Invalid transition — return state unchanged (unrepresentable transitions)
@@ -164,7 +157,9 @@ export function depositTransition(state: DepositFlowState, event: DepositEvent):
     case 'DEPOSIT_SUBMITTED':
       return { ...state, step: 'deposit-confirming', depositTxHash: event.depositTxHash };
     case 'DEPOSIT_CONFIRMED':
-      return { ...state, step: 'done', confirmedAmount: event.confirmedAmount };
+      // `error: null` explicitly: the flow succeeded, and a spread would carry a
+      // stale error into a state the UI renders as success.
+      return { ...state, step: 'done', error: null, confirmedAmount: event.confirmedAmount };
     case 'ERROR':
       return { ...state, step: 'error', error: event.error };
   }

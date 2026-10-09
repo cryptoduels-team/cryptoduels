@@ -11,6 +11,7 @@ import { isPlayerBalanceQuery, isUsdcBalanceQuery } from '@/wallet/hooks/usePlay
 import { parseWithdrawError } from '@/wallet/lib/parse-errors';
 import {
   INITIAL_WITHDRAW_STATE,
+  WITHDRAW_BUSY_STEPS,
   type WithdrawEvent,
   withdrawTransition,
 } from '@/wallet/lib/withdraw-machine';
@@ -106,6 +107,10 @@ export function useWithdrawFlow() {
   }
 
   const withdraw = async (amountStr: string) => {
+    // Concurrency guard — see useDepositFlow's deposit() for the reasoning: the
+    // button's disabled state lands a render late, and a second in-flight call
+    // would send a second withdrawal.
+    if (WITHDRAW_BUSY_STEPS.has(state.step)) return;
     if (!address) {
       console.error(
         JSON.stringify({
