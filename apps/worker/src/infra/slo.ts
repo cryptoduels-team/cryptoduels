@@ -120,16 +120,15 @@ export const SLO_DEFINITIONS: readonly SLODefinition[] = Object.freeze([
     id: 'duel-resolution-latency',
     name: 'Duel Resolution Latency',
     description:
-      '95 % of duels resolve within 5 000 ms (matchmaking + VRF + on-chain tx). ' +
-      'Measured from the duelResolutionLatency histogram cumulative buckets, observed in ' +
-      'duels/state.ts resolveDuel() — the single choke point every resolution path passes ' +
-      'through. DISCREPANCY, deliberately not resolved here: the observability-sli-slo skill ' +
-      'documents p99 ≤ 6 s for this same service, which is a different promise (which tail do ' +
-      'we stand behind?). Pick one and change this definition or the skill — never both by ' +
-      'accident.',
+      'p99 ≤ 6 000 ms for duel resolution (matchmaking + VRF + on-chain tx) — the objective the ' +
+      'observability-sli-slo skill documents. With four sequential dependent stages the tail ' +
+      'compounds (Dean & Barroso, The Tail at Scale), so a p95 objective hides exactly the duels ' +
+      'that hang with funds in escrow. Measured from the duelResolutionLatency histogram ' +
+      'cumulative buckets, observed in duels/state.ts resolveDuel() — the single choke point ' +
+      'every resolution path passes through.',
     sliKind: 'latency',
-    sloTarget: 0.95,
-    threshold: 5_000,
+    sloTarget: 0.99,
+    threshold: 6_000,
     owner: 'worker',
     runbook: 'docs/runbooks/vrf-callback-stuck.md',
   },

@@ -26,7 +26,7 @@ import {
  */
 function makeLatencySnapshot(count: number, leCounts: Record<number, number>): object {
   // Build cumulative le buckets from the provided counts.
-  const leEdges = [50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000];
+  const leEdges = [50, 100, 250, 500, 1_000, 2_500, 5_000, 6_000, 10_000];
   const buckets = leEdges.map((le) => ({ le, count: leCounts[le] ?? 0 }));
   buckets.push({ le: Number.POSITIVE_INFINITY, count });
 
@@ -74,6 +74,7 @@ const SNAPSHOT_95_PCT = makeLatencySnapshot(100, {
   1000: 95, // 95 values ≤ 1 000 ms
   2500: 95,
   5000: 95, // 95 values ≤ 5 000 ms
+  6000: 95,
   10000: 100,
 });
 
@@ -88,6 +89,7 @@ const SNAPSHOT_100_PCT = makeLatencySnapshot(100, {
   1000: 50,
   2500: 100,
   5000: 100,
+  6000: 100,
   10000: 100,
 });
 
@@ -100,6 +102,7 @@ const SNAPSHOT_0_PCT = makeLatencySnapshot(100, {
   1000: 0,
   2500: 0,
   5000: 0,
+  6000: 0,
   10000: 100,
 });
 
@@ -123,6 +126,7 @@ describe('computeSli', () => {
       1000: 0,
       2500: 4,
       5000: 100,
+      6000: 100,
       10000: 100,
     });
     const sli = computeSli(DUEL_SLO, boundarySnap);
@@ -154,6 +158,7 @@ describe('computeSli', () => {
       1000: 3,
       2500: 3,
       5000: 3,
+      6000: 3,
       10000: 3,
     });
     const sli = computeSli(DUEL_SLO, partialSnap);
@@ -162,30 +167,30 @@ describe('computeSli', () => {
 });
 
 describe('computeErrorBudget', () => {
-  it('target 0.95, observed 0.90 → 200 % consumed → clamped to 100, remaining 0', () => {
+  it('target 0.99, observed 0.90 → 1000 % consumed → clamped to 100, remaining 0', () => {
     const result = computeErrorBudget(DUEL_SLO, 0.9);
-    expect(result.budget_total_pct).toBe(5);
+    expect(result.budget_total_pct).toBe(1);
     expect(result.budget_consumed_pct).toBe(100); // clamped
     expect(result.budget_remaining_pct).toBe(0);
   });
 
-  it('target 0.95, observed 0.975 → half budget consumed', () => {
+  it('target 0.99, observed 0.975 → 250 % consumed → clamped to 100', () => {
     const result = computeErrorBudget(DUEL_SLO, 0.975);
-    expect(result.budget_total_pct).toBe(5);
-    expect(result.budget_consumed_pct).toBe(50);
-    expect(result.budget_remaining_pct).toBe(50);
+    expect(result.budget_total_pct).toBe(1);
+    expect(result.budget_consumed_pct).toBe(100);
+    expect(result.budget_remaining_pct).toBe(0);
   });
 
-  it('target 0.95, observed 0.99 → 20 % consumed', () => {
+  it('target 0.99, observed 0.99 → at target → 100 % consumed', () => {
     const result = computeErrorBudget(DUEL_SLO, 0.99);
-    expect(result.budget_total_pct).toBe(5);
-    expect(result.budget_consumed_pct).toBe(20);
-    expect(result.budget_remaining_pct).toBe(80);
+    expect(result.budget_total_pct).toBe(1);
+    expect(result.budget_consumed_pct).toBe(100);
+    expect(result.budget_remaining_pct).toBe(0);
   });
 
-  it('target 0.95, observed 1.0 → 0 % consumed', () => {
+  it('target 0.99, observed 1.0 → 0 % consumed', () => {
     const result = computeErrorBudget(DUEL_SLO, 1.0);
-    expect(result.budget_total_pct).toBe(5);
+    expect(result.budget_total_pct).toBe(1);
     expect(result.budget_consumed_pct).toBe(0);
     expect(result.budget_remaining_pct).toBe(100);
   });
@@ -213,21 +218,21 @@ describe('computeErrorBudget', () => {
 
   it('null SLI → full budget remaining (never fabricate)', () => {
     const result = computeErrorBudget(DUEL_SLO, null);
-    expect(result.budget_total_pct).toBe(5);
+    expect(result.budget_total_pct).toBe(1);
     expect(result.budget_consumed_pct).toBe(0);
     expect(result.budget_remaining_pct).toBe(100);
   });
 });
 
 describe('computeBurnRate', () => {
-  it('SLI = 0.90 with target 0.95 → burnRate = 2.0', () => {
+  it('SLI = 0.90 with target 0.99 → burnRate = 10.0', () => {
     const br = computeBurnRate(DUEL_SLO, 0.9);
-    expect(br).toBeCloseTo(2.0, 5);
+    expect(br).toBeCloseTo(10.0, 5);
   });
 
-  it('SLI = 0.975 with target 0.95 → burnRate = 0.5', () => {
+  it('SLI = 0.975 with target 0.99 → burnRate = 2.5', () => {
     const br = computeBurnRate(DUEL_SLO, 0.975);
-    expect(br).toBeCloseTo(0.5, 5);
+    expect(br).toBeCloseTo(2.5, 5);
   });
 
   it('monotonicity: higher error rate → higher burn rate', () => {
@@ -275,32 +280,36 @@ describe('tier boundaries', () => {
   it('burn rate between 3 and 14.4 → warn severity', () => {
     // We need burnRate >= 3: errorRate >= 0.15 → sli <= 0.85
     // burnRate = 3.6 (sli = 0.82)
+    // We need a burn in the warn band (3 .. 14.4): sli = 0.90 → errorRate 10 %
+    // against a 1 % budget → burnRate = 10.
     const warnSnap = makeLatencySnapshot(100, {
       50: 0,
       100: 3,
       250: 8,
       500: 20,
-      1000: 83,
-      2500: 83,
-      5000: 83,
+      1000: 90,
+      2500: 90,
+      5000: 90,
+      6000: 90,
       10000: 100,
     });
     const entry2 = evaluateSingle(DUEL_SLO, warnSnap);
     // sli = 0.83, burnRate = (0.17/0.05) = 3.4 → warn
-    expect(entry2.burnRate).toBeCloseTo(3.4, 2);
+    expect(entry2.burnRate).toBeCloseTo(10.0, 2);
     expect(entry2.severity).toBe('warn');
   });
 
   it('burn rate < 3 → ok severity', () => {
-    // SLI = 0.97 → burnRate = (0.03/0.05) = 0.6 → ok
+    // SLI = 0.98 → burnRate = (0.02/0.01) = 2 → below the 3 warn floor → ok
     const okSnap = makeLatencySnapshot(100, {
       50: 0,
       100: 5,
       250: 15,
       500: 40,
       1000: 97,
-      2500: 97,
-      5000: 97,
+      2500: 98,
+      5000: 98,
+      6000: 98,
       10000: 100,
     });
     const entry = evaluateSingle(DUEL_SLO, okSnap);
@@ -365,6 +374,7 @@ describe('sloStatus', () => {
       1000: 3,
       2500: 3,
       5000: 3,
+      6000: 3,
       10000: 3,
     });
     // Should not throw
@@ -375,19 +385,19 @@ describe('sloStatus', () => {
 });
 
 describe('end-to-end: compute → budget → burn → severity', () => {
-  it('full pipeline: SLI 0.95 → budget exactly consumed (at target) → burn 1 → ok', () => {
+  it('full pipeline: SLI 0.95 (five points under target) → 5× burn → warn', () => {
     const sli = computeSli(DUEL_SLO, SNAPSHOT_95_PCT);
     expect(sli).toBeCloseTo(0.95, 5);
     const budget = computeErrorBudget(DUEL_SLO, sli!);
-    // sli == sloTarget → errorRate == budgetTotal → consumed == 100 %
+    // errorRate 5 % against a 1 % budget → clamped
     expect(budget.budget_consumed_pct).toBeCloseTo(100, 1);
     expect(budget.budget_remaining_pct).toBeCloseTo(0, 1);
     const br = computeBurnRate(DUEL_SLO, sli);
-    expect(br).toBeCloseTo(1.0, 5); // burn rate = 1 = at boundary of ok, so ok
+    expect(br).toBeCloseTo(5.0, 5); // burn 5 → warn (page starts at 14.4)
     const status = sloStatus(SNAPSHOT_95_PCT);
     const entry = status.slos[0];
     expect(entry.id).toBe('duel-resolution-latency');
-    expect(entry.severity).toBe('ok');
+    expect(entry.severity).toBe('warn');
   });
 
   it('full pipeline: SLI 0.80 → 4.0× burn → warn', () => {
@@ -399,19 +409,20 @@ describe('end-to-end: compute → budget → burn → severity', () => {
       1000: 0,
       2500: 0,
       5000: 80,
+      6000: 80,
       10000: 100,
     });
     const sli = computeSli(DUEL_SLO, snap);
     expect(sli).toBeCloseTo(0.8, 5);
     const budget = computeErrorBudget(DUEL_SLO, sli);
-    expect(budget.budget_consumed_pct).toBe(100); // 0.20/0.05 = 400 % → clamped
+    expect(budget.budget_consumed_pct).toBe(100); // 0.20/0.01 = 2000 % → clamped
     expect(budget.budget_remaining_pct).toBe(0);
     const br = computeBurnRate(DUEL_SLO, sli);
-    // sli = 0.80 → errorRate = 0.20 → burnRate = 0.20/0.05 = 4.0
-    expect(br).toBeCloseTo(4.0, 5);
-    // 4.0 is between 3 and 14.4 → warn
+    // sli = 0.80 → errorRate = 0.20 → burnRate = 0.20/0.01 = 20
+    expect(br).toBeCloseTo(20.0, 5);
+    // 20 is past 14.4 → page
     const status = sloStatus(snap);
-    expect(status.slos[0].severity).toBe('warn');
+    expect(status.slos[0].severity).toBe('page');
   });
 
   it('keeps every latency SLO measurable and owned', () => {
@@ -430,9 +441,9 @@ describe('end-to-end: compute → budget → burn → severity', () => {
       expect(DEFAULT_LATENCY_BUCKETS_MS as readonly number[]).toContain(def.threshold);
     }
     const duel = SLO_DEFINITIONS.find((d) => d.id === 'duel-resolution-latency');
-    // The objective itself (p95@5 s vs the skill's p99@6 s) is a product decision
-    // recorded in the definition's description, not silently settled here.
-    expect(duel?.threshold).toBe(5_000);
+    // p99 ≤ 6 s: the objective the observability-sli-slo skill documents, chosen
+    // because the four sequential stages compound their tails.
+    expect(duel).toMatchObject({ sloTarget: 0.99, threshold: 6_000 });
     // A breach nobody owns or can look up is decoration.
     expect(duel?.owner).toBeTruthy();
     expect(duel?.runbook).toBeTruthy();
