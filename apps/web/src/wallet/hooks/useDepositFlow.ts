@@ -1,8 +1,8 @@
 'use client';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { decodeEventLog, erc20Abi, type Hash, parseUnits, type TransactionReceipt } from 'viem';
+import { useEffect, useReducer, useRef } from 'react';
+import { decodeEventLog, erc20Abi, parseUnits, type TransactionReceipt } from 'viem';
 import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
@@ -12,49 +12,19 @@ import {
   isPlayerBalanceQuery,
   isUsdcBalanceQuery,
 } from '@/wallet/hooks/usePlayerBalance';
+import {
+  BUSY_STEPS,
+  type DepositEvent,
+  type DepositFlowState,
+  type DepositStep,
+  depositTransition,
+  INITIAL_DEPOSIT_STATE,
+} from '@/wallet/lib/deposit-machine';
 import { useErrorLogger } from '@/wallet/lib/error-logger';
 import { parseWriteError } from '@/wallet/lib/parse-errors';
 
 /** Delay before invalidating queries to allow Ronin RPC read cache to expire. */
 const RPC_CACHE_DELAY_MS = 4_000;
-
-/**
- * Deposit step state machine:
- * idle -> checking -> approving -> approve-confirming -> depositing -> deposit-confirming -> done
- *                                                                                         -> error (from any step)
- */
-export type DepositStep =
-  | 'idle'
-  | 'checking'
-  | 'approving'
-  | 'approve-confirming'
-  | 'depositing'
-  | 'deposit-confirming'
-  | 'done'
-  | 'error';
-
-export interface DepositFlowState {
-  step: DepositStep;
-  error: string | null;
-  approveTxHash: Hash | undefined;
-  depositTxHash: Hash | undefined;
-  /** Amount confirmed via on-chain Deposited event (source of truth). */
-  confirmedAmount: bigint | undefined;
-}
-
-/**
- * Steps during which the hook is mid-transaction. Exported so test factories
- * can mirror the production isBusy derivation without manual duplication
- * (R3 cross-model MEDIUM on PR feature/deposit-page-coverage — drift risk
- * when adding new busy states).
- */
-export const BUSY_STEPS: ReadonlySet<DepositStep> = new Set([
-  'checking',
-  'approving',
-  'approve-confirming',
-  'depositing',
-  'deposit-confirming',
-]);
 
 /**
  * 2-step deposit flow: approve USDC (exact amount) -> deposit into Vault.
@@ -96,13 +66,11 @@ export function useDepositFlow() {
     };
   }, []);
 
-  const [state, setState] = useState<DepositFlowState>({
-    step: 'idle',
-    error: null,
-    approveTxHash: undefined,
-    depositTxHash: undefined,
-    confirmedAmount: undefined,
-  });
+  const [state, dispatch] = useReducer(
+    depositTransition,
+    INITIAL_DEPOSIT_STATE,
+    () => INITIAL_DEPOSIT_STATE,
+  );
 
   // Current allowance — live read, auto-refreshes
   const {
@@ -183,19 +151,25 @@ export function useDepositFlow() {
     );
   }
 
+  function dispatchError(error: string) {
+    dispatch({ type: 'ERROR', error } as DepositEvent);
+  }
+
   async function deposit(amountStr: string) {
+    // Concurrency guard. The button disables on `isBusy`, but that lands a render
+    // later: two invocations in the same tick share one wagmi mutation instance,
+    // and the second `await writeApprove(...)` can resolve without prompting the
+    // wallet — the flow would then send a SECOND deposit. The machine's transition
+    // map already rejects the duplicate START; this stops the I/O before it starts.
+    if (BUSY_STEPS.has(state.step)) return;
     if (!address) {
       console.error(JSON.stringify({ event: 'ui:deposit_no_wallet' }));
-      setState((s) => ({ ...s, step: 'error', error: 'Wallet no conectada' }));
+      dispatchError('Wallet no conectada');
       return;
     }
     if (!publicClient) {
       console.error(JSON.stringify({ event: 'ui:deposit_no_public_client' }));
-      setState((s) => ({
-        ...s,
-        step: 'error',
-        error: 'Error de conexión con la red. Recarga la página e intenta de nuevo.',
-      }));
+      dispatchError('Error de conexión con la red. Recarga la página e intenta de nuevo.');
       return;
     }
     if (!USDC_ADDRESS || !VAULT_ADDRESS) {
@@ -206,11 +180,7 @@ export function useDepositFlow() {
           vault: !!VAULT_ADDRESS,
         }),
       );
-      setState((s) => ({
-        ...s,
-        step: 'error',
-        error: 'Configuración incompleta: dirección de contrato no configurada',
-      }));
+      dispatchError('Configuración incompleta: dirección de contrato no configurada');
       return;
     }
 
@@ -219,17 +189,11 @@ export function useDepositFlow() {
     // Pre-flight: balance check
     // wagmi v2 useReadContract returns unknown; balanceOf always yields bigint
     if (usdcBalance !== undefined && amount > (usdcBalance as bigint)) {
-      setState((s) => ({ ...s, step: 'error', error: 'Saldo USDC insuficiente' }));
+      dispatchError('Saldo USDC insuficiente');
       return;
     }
 
-    setState({
-      step: 'checking',
-      error: null,
-      approveTxHash: undefined,
-      depositTxHash: undefined,
-      confirmedAmount: undefined,
-    });
+    dispatch({ type: 'START' } as DepositEvent);
 
     try {
       // Re-fetch allowance right before acting (avoid stale cache)
@@ -240,7 +204,7 @@ export function useDepositFlow() {
 
       if (needsApprove) {
         // Step 1: Approve exact amount — NEVER MaxUint256
-        setState((s) => ({ ...s, step: 'approving' }));
+        dispatch({ type: 'NEEDS_APPROVAL' } as DepositEvent);
         const approveTxHash = await writeApprove({
           address: USDC_ADDRESS,
           abi: erc20Abi,
@@ -248,7 +212,7 @@ export function useDepositFlow() {
           args: [VAULT_ADDRESS, amount],
           chainId: CHAIN_ID,
         });
-        setState((s) => ({ ...s, step: 'approve-confirming', approveTxHash }));
+        dispatch({ type: 'APPROVE_SUBMITTED', approveTxHash } as DepositEvent);
         await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
 
         // After approve confirms, optimistically update allowance so deposit step
@@ -262,7 +226,7 @@ export function useDepositFlow() {
       }
 
       // Step 2: Simulate deposit before sending (catches revert before wallet prompt)
-      setState((s) => ({ ...s, step: 'depositing' }));
+      dispatch({ type: 'DEPOSITING' } as DepositEvent);
       let depositReceipt: TransactionReceipt;
       try {
         const depositTxHash = await writeDeposit({
@@ -272,7 +236,7 @@ export function useDepositFlow() {
           args: [amount],
           chainId: CHAIN_ID,
         });
-        setState((s) => ({ ...s, step: 'deposit-confirming', depositTxHash }));
+        dispatch({ type: 'DEPOSIT_SUBMITTED', depositTxHash } as DepositEvent);
         depositReceipt = await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
       } catch (depositErr) {
         // Log full error for debugging — parseWriteError strips detail
@@ -307,7 +271,7 @@ export function useDepositFlow() {
       }
 
       // Show success IMMEDIATELY — don't block on RPC read
-      setState((s) => ({ ...s, step: 'done', confirmedAmount }));
+      dispatch({ type: 'DEPOSIT_CONFIRMED', confirmedAmount } as DepositEvent);
 
       // Analytics: fire `deposit_confirmed` after receipt is successfully obtained.
       trackEvent('deposit_confirmed', {
@@ -342,7 +306,7 @@ export function useDepositFlow() {
     } catch (err: unknown) {
       console.error(JSON.stringify({ event: 'ui:deposit_flow_error', error: String(err) }));
       const msg = parseWriteError(err);
-      setState((s) => ({ ...s, step: 'error', error: msg }));
+      dispatchError(msg);
     }
   }
 
@@ -351,13 +315,7 @@ export function useDepositFlow() {
       clearTimeout(timer);
     }
     pendingTimers.current = [];
-    setState({
-      step: 'idle',
-      error: null,
-      approveTxHash: undefined,
-      depositTxHash: undefined,
-      confirmedAmount: undefined,
-    });
+    dispatch({ type: 'RESET' } as DepositEvent);
   }
 
   return {
@@ -376,3 +334,16 @@ export function useDepositFlow() {
     address,
   };
 }
+
+// ── Backward-compatible re-exports ──────────────────────────────────────────
+// These imports/exports must remain on useDepositFlow so that existing import
+// sites (e.g. DepositPageInner.tsx) keep working without refactoring.
+
+export { depositTransition } from '@/wallet/lib/deposit-machine';
+export {
+  BUSY_STEPS,
+  type DepositEvent,
+  type DepositFlowState,
+  type DepositStep,
+  INITIAL_DEPOSIT_STATE,
+};

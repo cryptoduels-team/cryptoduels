@@ -17,4 +17,9 @@ describe('useWebSocket structure (GGA compliance)', () => {
     const modulePath = resolve(__dirname, '..', 'lib', 'ws-siwe-auth.ts');
     expect(existsSync(modulePath)).toBe(true);
   });
+
+  it('connection-store.ts module exists alongside useWebSocket.ts', () => {
+    const modulePath = resolve(__dirname, 'connection-store.ts');
+    expect(existsSync(modulePath)).toBe(true);
+  });
 });
