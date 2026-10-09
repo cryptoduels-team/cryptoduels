@@ -82,5 +82,13 @@ export type ClientMessage =
       readonly type: 'pong:resign';
       readonly payload: { readonly duelId: string };
     }
+  | {
+      readonly type: 'commit:submit';
+      readonly payload: { readonly duelId: string; readonly txHash: string };
+    }
+  | {
+      readonly type: 'reveal:submit';
+      readonly payload: { readonly duelId: string; readonly txHash: string };
+    }
   | { readonly type: 'ack'; readonly correlationId: string }
   | { readonly type: 'ping' };

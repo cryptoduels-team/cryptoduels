@@ -66,6 +66,12 @@ const FUND_CRITICAL_TYPES: ReadonlySet<FundCriticalType> = new Set([
   'queue:join',
   'chess:resign',
   'pong:resign',
+  // Commit-reveal reports a txHash for an on-chain commitChoice/revealChoice, so
+  // the request is fund-adjacent by nature. No handler consumes them yet, which
+  // is exactly why they belong here now: if one is wired without a fresh SIWE
+  // check, the gate would already be closed rather than opened by omission.
+  'commit:submit',
+  'reveal:submit',
 ]);
 
 /**
