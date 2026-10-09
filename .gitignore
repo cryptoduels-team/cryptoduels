@@ -80,6 +80,9 @@ contracts/generated/artifacts/
 .DS_Store
 Thumbs.db
 desktop.ini
+# Reserved Windows device name. A shell redirect to `nul` creates a real file on
+# Git for Windows, and it then shows up as untracked in every status.
+nul
 
 # IDE
 .idea/
