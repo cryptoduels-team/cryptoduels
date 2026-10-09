@@ -11,7 +11,6 @@ import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
 import type { DuelStateManager } from '../duels/state.js';
 import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
-import { recordResolvedDuelActivity } from '../infra/activity-feed.js';
 import type { DomainEvents, TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
@@ -23,7 +22,9 @@ import { startChessDuel } from './chess-handlers.js';
 import { handleDuelCancelled } from './commands/cancelled.js';
 import { handleDuelCreated } from './commands/created.js';
 import { handleDuelResolved } from './commands/resolved.js';
+import { emitResolvedDuelActivity } from './duel-resolved-feed.js';
 import { startPongDuel } from './pong-handlers.js';
+import { verifyReceiptBatch } from './receipt-verifier.js';
 import { handleSkillDuelDrawDecidedEvent, handleSkillDuelResolvedEvent } from './skill-handlers.js';
 import type {
   DepositedArgs,
@@ -34,13 +35,6 @@ import type {
   SkillDuelResolvedArgs,
   WithdrawnArgs,
 } from './types.js';
-
-/** Convert a viem Log blockTimestamp (bigint of Unix seconds) to Unix ms. */
-function blockTimestampToMs(blockTimestamp: bigint | number | null | undefined): number {
-  if (blockTimestamp == null) return Date.now();
-  // viem returns block timestamps as bigint seconds; normalize to ms exactly once.
-  return Number(blockTimestamp) * 1000;
-}
 
 /** Validate and convert a raw bigint/number to a typed GameType. */
 function toGameType(raw: number | bigint): GameType {
@@ -92,42 +86,14 @@ export class EventProcessor {
    * Batches receipt checks per txHash to avoid redundant RPC calls when
    * multiple events come from the same transaction.
    */
-  private async verifyReceiptBatch(logs: Log[]): Promise<Map<string, boolean>> {
-    const receiptStatus = new Map<string, boolean>();
-    if (!this.publicClient) return receiptStatus;
-
-    // Deduplicate txHashes within the batch (filter nulls from viem Log type)
-    const uniqueTxHashes = [
-      ...new Set(logs.map((l) => l.transactionHash).filter((h): h is `0x${string}` => !!h)),
-    ];
-
-    await Promise.allSettled(
-      uniqueTxHashes.map(async (txHash) => {
-        try {
-          // Stryker disable next-line OptionalChaining: equivalent — the `if (!this.publicClient) return` guard above proves publicClient set, so ?. never short-circuits here
-          const receipt = await this.publicClient?.getTransactionReceipt({ hash: txHash });
-          receiptStatus.set(txHash, receipt?.status === 'success');
-        } catch {
-          // @security Receipt check failure is non-fatal — process the event
-          // defensively. The worst case is processing a reverted event, which
-          // is bounded by idempotent handlers (same end state on replay).
-          logger.warn('events:receipt_check_failed', { txHash });
-          // Defensive mode: NO set(true) here — an absent key passes the
-          // has() && !get() gate below, so the event is processed identically
-          // while the map stays free of phantom successes.
-        }
-      }),
-    );
-
-    return receiptStatus;
-  }
-
   /** Process a batch of on-chain event logs */
   async processLogs(logs: Log[]): Promise<void> {
     // @security Pre-verify receipt status for ALL events in the batch.
     // This gates every event behind a success check and batches receipt
     // RPC calls per unique txHash.
-    const receiptStatus = await this.verifyReceiptBatch(logs);
+    const receiptStatus = await verifyReceiptBatch(logs, this.publicClient, (txHash) => {
+      logger.warn('events:receipt_check_failed', { txHash });
+    });
 
     for (const log of logs) {
       try {
@@ -323,34 +289,14 @@ export class EventProcessor {
 
     // Activity feed — producer (best-effort, DECOUPLED from the pipeline).
     if (this.redis) {
-      // Deliberately NOT awaited: awaiting couples duel-event processing — and with
-      // it the players' resolution notifications — to the health of a non-essential
-      // feed. A degraded Redis would stall the pipeline that announces duels, which
-      // is a far worse failure than a late feed entry. Order is still guaranteed:
-      // these writes go to the same Redis connection, and Redis executes commands
-      // from a single connection in order.
-      const blockTs = log.blockTimestamp;
-      void recordResolvedDuelActivity(this.redis, {
+      emitResolvedDuelActivity({
+        redis: this.redis,
         duelId: args.duelId.toString(),
         gameType: args.gameType as GameType,
         winner: args.winner.toLowerCase() as `0x${string}`,
-        // Derive loser from the duel captured before command finalization
-        // (same convention as events/commands/resolved.ts).
-        loser: (() => {
-          if (!feedDuel) return undefined;
-          const winnerLower = args.winner.toLowerCase();
-          if (feedDuel.player1.toLowerCase() === winnerLower) return feedDuel.player2;
-          if (feedDuel.player2.toLowerCase() === winnerLower) return feedDuel.player1;
-          return undefined;
-        })(),
         prize: args.prize.toString(),
-        blockNumber: log.blockNumber?.toString() ?? '',
-        resolvedAt: blockTimestampToMs(blockTs),
-        txHash: log.transactionHash ?? '',
-      }).catch(() => {
-        // The function swallows its own errors; this catch is the belt to those
-        // braces. A detached promise that rejects becomes an unhandled rejection,
-        // and a best-effort feed is never worth taking the process down for.
+        log,
+        feedDuel,
       });
     }
   }
