@@ -42,6 +42,17 @@ la capa `feat/web-game-analytics` (ver `shared/lib/analytics.ts`, regla de
 privacidad del módulo). Transferencia: Vercel Inc. como encargado del tratamiento
 (DPA de Vercel); el proveedor RPC no interviene. Retención: según la retención por
 defecto de Vercel Web Analytics (agregada, sin datos personales directos).
+**Feed de actividad del landing.** Últimos duelos resueltos (tipo de juego, premio,
+bloque, hash de transacción, marca de tiempo) → el worker los guarda en Redis (LIST
+acotada, TTL 24 h) y los publica en `GET /activityz`; el frontend los lee **por el
+servidor** (`apps/web/app/api/activity`) y los muestra en la portada. Propósito:
+señales de actividad real (credibilidad del producto). Base jurídica: interés
+legítimo; la información on-chain ya es pública, pero el feed la agrega. **Direcciones
+de wallet: se truncan a 6+4 caracteres en la frontera de la API**, no en el navegador
+(`route.ts` → `shortenAddress`), así que la dirección completa no sale hacia el cliente
+ni entra en la caché; y el endpoint del worker **no envía cabeceras CORS**, de modo que
+ningún sitio de terceros puede rasparlo desde el navegador de un visitante. Retención:
+24 h en Redis; la página no almacena nada. Transferencia: ninguna a terceros.
 
 ## Ley de Resiliencia Cibernética de la UE (Cyber Resilience Act)
 
