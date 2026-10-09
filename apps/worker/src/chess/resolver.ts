@@ -45,6 +45,9 @@ export class ChessResolver {
   /** Subscribe to ChessGameEnded + DuelSeedStored events on the bus. */
   start(bus: TypedEventBus): void {
     this.unsubscribe = bus.on('ChessGameEnded', (payload) => {
+      // payload has extra fields (whiteAddress, blackAddress, isBot) but the
+      // resolve method only needs ChessGameResult — the cast is safe because
+      // ChessGameEndPayload extends ChessGameResult.
       void this.resolve(payload as ChessGameResult);
     });
     this.seedStoredUnsub = bus.on('DuelSeedStored', (payload) => {

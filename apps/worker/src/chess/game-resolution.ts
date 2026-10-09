@@ -11,18 +11,24 @@
  */
 
 import { logger } from '../logger.js';
-import type { ChessGameResult, ChessGameState, DrawReason, WinReason } from './types.js';
+import type {
+  ChessGameEndPayload,
+  ChessGameResult,
+  ChessGameState,
+  DrawReason,
+  WinReason,
+} from './types.js';
 
 /**
- * End a game with a winner and fire the resolution callback.
- * Exact replacement for `ChessGameManager.endGameWin`.
+ * End a game with a winner. The resolution callback fires exactly once, so a
+ * duel always settles even when the winner's socket is already gone.
  */
 export async function endGameWin(
   duelId: bigint,
   winner: `0x${string}`,
   reason: WinReason,
   state: ChessGameState,
-  onGameEnd: (result: ChessGameResult) => Promise<void>,
+  onGameEnd: (result: ChessGameEndPayload) => Promise<void>,
   removeGame: (duelId: bigint) => void,
 ): Promise<boolean> {
   return await endGame(
@@ -42,7 +48,7 @@ export async function endGameDraw(
   duelId: bigint,
   reason: DrawReason,
   state: ChessGameState,
-  onGameEnd: (result: ChessGameResult) => Promise<void>,
+  onGameEnd: (result: ChessGameEndPayload) => Promise<void>,
   removeGame: (duelId: bigint) => void,
 ): Promise<boolean> {
   return await endGame(
@@ -62,15 +68,20 @@ export async function endGame(
   duelId: bigint,
   state: ChessGameState,
   partialResult: ChessGameResult,
-  onGameEnd: (result: ChessGameResult) => Promise<void>,
+  onGameEnd: (result: ChessGameEndPayload) => Promise<void>,
   removeGame: (duelId: bigint) => void,
 ): Promise<boolean> {
   if (state.status === 'resolving' || state.status === 'resolved') return true; // Already resolving
 
-  const result = {
-    ...partialResult,
+  const result: ChessGameEndPayload = {
+    duelId: partialResult.duelId,
+    winner: partialResult.winner,
+    reason: partialResult.reason,
     replayLog: [...state.replayLog],
-  } satisfies ChessGameResult;
+    whiteAddress: state.whiteAddress,
+    blackAddress: state.blackAddress,
+    isBot: state.isBot,
+  };
 
   logger.info('chess:game_ended', {
     action: 'chess_game_ended',
@@ -124,7 +135,7 @@ export async function endGame(
 export async function checkGameEnd(
   duelId: bigint,
   state: ChessGameState,
-  onGameEnd: (result: ChessGameResult) => Promise<void>,
+  onGameEnd: (result: ChessGameEndPayload) => Promise<void>,
   removeGame: (duelId: bigint) => void,
 ): Promise<void> {
   const chess = state.chess;

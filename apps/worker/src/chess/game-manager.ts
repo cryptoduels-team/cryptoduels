@@ -17,7 +17,12 @@ import { Chess } from 'chess.js';
 import { keccak256, toBytes } from 'viem';
 import { logger } from '../logger.js';
 import { checkGameEnd, endGameDraw, endGameWin } from './game-resolution.js';
-import type { ChessGameResult, ChessGameSnapshot, ChessGameState, ReplayEntry } from './types.js';
+import type {
+  ChessGameEndPayload,
+  ChessGameSnapshot,
+  ChessGameState,
+  ReplayEntry,
+} from './types.js';
 
 export class ChessGameManager {
   private games = new Map<bigint, ChessGameState>();
@@ -31,7 +36,7 @@ export class ChessGameManager {
       chessTimeLimitMs: number;
       chessMaxConcurrentGames: number;
     },
-    private readonly onGameEnd: (result: ChessGameResult) => Promise<void>,
+    private readonly onGameEnd: (result: ChessGameEndPayload) => Promise<void>,
   ) {}
 
   /** Create a new game. player1 = white, player2 = black. */
@@ -81,7 +86,7 @@ export class ChessGameManager {
     return state;
   }
 
-  /** Apply a move. Validates turn, legality, and clock. Returns updated state. */
+  /** Rejects an out-of-turn, illegal or out-of-time move before the board moves. */
   applyMove(duelId: bigint, playerAddress: `0x${string}`, moveStr: string): ChessGameState {
     const state = this.getGameOrThrow(duelId);
 

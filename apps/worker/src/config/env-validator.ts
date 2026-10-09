@@ -15,102 +15,29 @@ import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
 import { resolveBotEnabled } from '../matchmaking/bot-network-gate.js';
 import { envSchema, parseSafeInt } from './env-schema.js';
+import {
+  optional,
+  optionalInt,
+  optionalPositiveInt,
+  required,
+  validateAddress,
+  validatePrivateKey,
+} from './field-validators.js';
 
 // ---------------------------------------------------------------------------
-// Re-export parseSafeInt for callers that need per-var access
+// Re-exports — preserve the public API for callers that import from
+// env-validator.ts directly or via the barrel at config.ts
 // ---------------------------------------------------------------------------
 
-export { parseSafeInt };
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Read a required env var. Logs the variable name and exits if missing.
- * Whitespace and surrounding quotes are stripped (Railway deploys can add these).
- */
-export function required(name: string): string {
-  const raw = process.env[name];
-  if (!raw) {
-    logger.error('config:missing_env', { variable: name });
-    process.exit(1);
-  }
-  return raw.trim().replace(/^['"]|['"]$/g, '');
-}
-
-/** Read an optional env var with a string fallback. */
-export function optional(name: string, fallback: string): string {
-  const raw = process.env[name];
-  if (raw === undefined) return fallback;
-  return raw.trim().replace(/^['"]|['"]$/g, '');
-}
-
-// ---------------------------------------------------------------------------
-// Validators
-// ---------------------------------------------------------------------------
-
-const PRIVATE_KEY_RE = /^0x[0-9a-fA-F]{64}$/;
-
-/**
- * Validate that a private key matches 0x + 64 hex chars.
- * Logs detailed diagnostics and exits on mismatch.
- */
-export function validatePrivateKey(name: string, value: string): `0x${string}` {
-  if (PRIVATE_KEY_RE.test(value)) return value as `0x${string}`;
-
-  logger.error('config:invalid_private_key', {
-    variable: name,
-    length: value.length,
-    startsWithOx: value.startsWith('0x'),
-    hasWhitespace: /\s/.test(value),
-  });
-  process.exit(1);
-}
-
-const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-
-/**
- * Validate that a value matches 0x + 40 hex chars (Ethereum address).
- */
-export function validateAddress(value: string, name: string): `0x${string}` {
-  if (ADDRESS_RE.test(value)) return value as `0x${string}`;
-
-  logger.error('config:invalid_address', { variable: name });
-  process.exit(1);
-}
-
-/**
- * Read an optional env var and parse it as a safe integer.
- * Falls back to the provided default. Logs and exits if the value is present
- * but not a valid safe integer.
- */
-export function optionalInt(name: string, fallback: number): number {
-  const raw = process.env[name];
-  if (raw === undefined) return fallback;
-  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
-  if (cleaned === '') return fallback;
-  return parseSafeInt(cleaned);
-}
-
-/**
- * Read an optional env var and parse it as a strictly positive safe integer
- * (>= 1). Refuses 0, negative numbers, NaN, and empty strings — values that
- * would silently brick the running service (e.g. cap=0 → reject every
- * connection).
- */
-export function optionalPositiveInt(name: string, fallback: number): number {
-  const raw = process.env[name];
-  if (raw === undefined) return fallback;
-  const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
-  if (cleaned === '') return fallback;
-  const n = parseSafeInt(cleaned);
-  if (n < 1) {
-    logger.error('config:invalid_positive_int', { variable: name, value: cleaned });
-    process.exit(1);
-  }
-  return n;
-}
+export {
+  optional,
+  optionalInt,
+  optionalPositiveInt,
+  parseSafeInt,
+  required,
+  validateAddress,
+  validatePrivateKey,
+};
 
 // ---------------------------------------------------------------------------
 // Config object — frozen after construction
@@ -244,7 +171,6 @@ function buildConfig() {
     /** Interval between VRF timeout checks in milliseconds (default: 1 min) */
     vrfCheckIntervalMs: raw.VRF_CHECK_INTERVAL_MS,
 
-    // Polling interval for the public client (default: 250ms).
     roninPollingIntervalMs: raw.RONIN_POLLING_INTERVAL_MS,
 
     /**
@@ -311,6 +237,40 @@ function buildConfig() {
      * Default 300000 (5 min), minimum 1000 (1 s).
      */
     wsRequestIdReplayWindowMs: raw.WS_REQUEST_ID_REPLAY_WINDOW_MS,
+
+    // --- Post-game engine detection ---
+    /** Path to the Stockfish binary. Empty = engine detection disabled. */
+    stockfishPath: raw.STOCKFISH_PATH,
+    /** Run post-game engine analysis on chess games. Default false — nothing changes until the binary is provisioned and thresholds are calibrated. */
+    engineDetectionEnabled: raw.ENGINE_DETECTION_ENABLED === 'true',
+    /** Maximum concurrent engine analysis processes. CPU-bound; keeps WS event loop free. */
+    engineAnalysisConcurrency: raw.ENGINE_ANALYSIS_CONCURRENCY,
+    /** Nodes per move to search. Lower = faster, less accurate. */
+    engineNodesPerMove: raw.ENGINE_NODES_PER_MOVE,
+    /** Maximum analysis time per game in ms. Budget enforced across all plies. */
+    engineMaxAnalysisMs: raw.ENGINE_MAX_ANALYSIS_MS,
+    /** Max jobs queued before dropping lowest-priority. */
+    engineQueueMaxPending: raw.ENGINE_QUEUE_MAX_PENDING,
+    /** Percent of non-flagged games to sample for analysis. Random draw over the whole population. */
+    engineSamplePercent: raw.ENGINE_SAMPLE_PERCENT,
+    /** Calibration-pending: stdCpl threshold below which a game is "engine-consistent". Tentative value — needs real-player calibration. */
+    engineStdCplThreshold: raw.ENGINE_STD_CPL_THRESHOLD,
+    /** Calibration-pending: cv (coefficient of variation) threshold. Tentative value — needs real-player calibration. */
+    engineCvThreshold: raw.ENGINE_CV_THRESHOLD,
+    /** Minimum moves for analysis — shorter games are statistical noise. */
+    engineMinMoves: raw.ENGINE_MIN_MOVES,
+    /**
+     * Calibration (shadow) mode. When true, detected engine-suspected games
+     * are only logged — no anti-cheat score is ever updated.  The default
+     * (true) means enabling detection alone never affects a player; leaving
+     * calibration mode requires an explicit, deliberate act.
+     */
+    // Fail-safe parse: only an explicit "false" leaves calibration mode.
+    // Any other value - a typo, an unexpected casing - keeps shadow mode on,
+    // because the dangerous direction is silently enabling scoring on
+    // uncalibrated data.  With this predicate the unsafe state is reachable
+    // only by writing the exact word.
+    engineCalibrationMode: raw.ENGINE_CALIBRATION_MODE.trim().toLowerCase() !== 'false',
   });
 }
 
@@ -318,7 +278,6 @@ export const config = buildConfig() as Omit<
   ReturnType<typeof buildConfig>,
   'roninPollingIntervalMs'
 > & {
-  /** Polling interval for the public client (default: 250ms). */
   readonly roninPollingIntervalMs?: number;
 };
 

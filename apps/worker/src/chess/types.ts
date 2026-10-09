@@ -55,6 +55,28 @@ export type ChessGameResult =
   | { duelId: bigint; winner: `0x${string}`; reason: WinReason; replayLog: ReplayEntry[] }
   | { duelId: bigint; winner: null; reason: DrawReason; replayLog: ReplayEntry[] };
 
+/**
+ * Extended game-end payload — includes player addresses and bot flag
+ * so downstream consumers (anti-cheat wiring) have the full context
+ * without needing to reconstruct it from the game state.
+ *
+ * Note: ChessGameEndPayload is NOT a subtype of ChessGameResult (TypeScript
+ * does not allow extending a union with an interface). Callers who need the
+ * base ChessGameResult can pick the discriminant fields: duelId, winner, reason, replayLog.
+ */
+export interface ChessGameEndPayload {
+  duelId: bigint;
+  winner: `0x${string}` | null;
+  reason: ChessEndReason;
+  replayLog: ReplayEntry[];
+  /** Address of the white player. */
+  whiteAddress: `0x${string}`;
+  /** Address of the black player. */
+  blackAddress: `0x${string}`;
+  /** True if the game involved the bot (analysis must skip). */
+  isBot: boolean;
+}
+
 /** Read-only snapshot of a chess game for WS command handlers. */
 export interface ChessGameSnapshot {
   readonly duelId: bigint;

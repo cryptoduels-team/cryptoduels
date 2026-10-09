@@ -164,4 +164,39 @@ export const envSchema = z.object({
 
   // WS request-id replay window (dedup window in ms — 5 min default, 1 s min)
   WS_REQUEST_ID_REPLAY_WINDOW_MS: intFieldMin({ fallback: 300_000, min: 1_000 }),
+
+  // --- Post-game engine detection ---
+  /** Path to the Stockfish binary (e.g. /usr/local/bin/stockfish). Empty = disabled until provisioned. */
+  STOCKFISH_PATH: stripOptionalQuotes.default(''),
+  /** Feature flag: run post-game engine analysis on chess games. Default false — nothing changes until the binary is provisioned and thresholds are calibrated. */
+  ENGINE_DETECTION_ENABLED: stripOptionalQuotes.default('false'),
+  /** Maximum concurrent engine analysis processes (1-4). CPU-bound; keeps WS event loop free. */
+  ENGINE_ANALYSIS_CONCURRENCY: intFieldMin({ fallback: 1, min: 1 }),
+  /** Nodes per move to search (default 500). Lower = faster, less accurate. */
+  // Nodes per search.  The analysis is dual-pass (best move and played move
+  // for every ply), so this value is paid twice per ply.  50k nodes take
+  // roughly 0.05 s per search on a modern core: about 6 s for a 60-ply game,
+  // which keeps a hundred-billion-node answer honest without turning the queue
+  // into a CPU sink.  Too shallow a search makes the centipawn losses noise,
+  // and a noisy signal is worse than no signal.  Calibration-pending.
+  ENGINE_NODES_PER_MOVE: intField(50_000),
+  /** Maximum analysis time per game in ms (default 30 s). Budget enforced across all plies. */
+  ENGINE_MAX_ANALYSIS_MS: intField(30_000),
+  /** Max jobs queued before dropping lowest-priority (default 100, min 1). */
+  ENGINE_QUEUE_MAX_PENDING: intFieldMin({ fallback: 100, min: 1 }),
+  /** Percent of non-flagged games to sample for analysis (default 2). Random draw over the whole population. */
+  ENGINE_SAMPLE_PERCENT: intField(2),
+  /** Calibration-pending: stdCpl threshold below which a game is "engine-consistent". Tentative value — needs real-player calibration. */
+  ENGINE_STD_CPL_THRESHOLD: intField(80),
+  /** Calibration-pending: cv (coefficient of variation) threshold. Tentative value — needs real-player calibration. */
+  ENGINE_CV_THRESHOLD: intField(60),
+  /** Minimum moves for analysis — shorter games are statistical noise. */
+  ENGINE_MIN_MOVES: intField(8),
+  /**
+   * Calibration (shadow) mode — when true, engine detection collects signals
+   * without ever updating a player's anti-cheat score.  The default is true
+   * so that enabling detection does NOT enable scoring; calibration must be
+   * an explicit, deliberate act (the director's fail-safe).
+   */
+  ENGINE_CALIBRATION_MODE: stripOptionalQuotes.default('true'),
 });

@@ -287,6 +287,17 @@ export function buildTestDeps(): HandlerDeps {
       vrfEstimatorBufferBps: 15_000,
       vrfCallbackGasLimit: 500_000,
       sagaTimeoutMs: 45_000,
+      stockfishPath: '',
+      engineDetectionEnabled: false,
+      engineAnalysisConcurrency: 1,
+      engineNodesPerMove: 500,
+      engineMaxAnalysisMs: 30_000,
+      engineQueueMaxPending: 100,
+      engineSamplePercent: 2,
+      engineStdCplThreshold: 80,
+      engineCvThreshold: 60,
+      engineMinMoves: 8,
+      engineCalibrationMode: true,
     } as Config as unknown as Config,
     publicClient: {
       readContract: createMockFn((_args: unknown): unknown => {
