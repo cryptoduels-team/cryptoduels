@@ -318,12 +318,16 @@ export class EventProcessor {
       },
     );
 
-    // Activity feed — producer (fail-open).
+    // Activity feed — producer (best-effort, DECOUPLED from the pipeline).
     if (this.redis) {
-      // Await the call (swallowed by recordResolvedDuelActivity's own try/catch).
-      // A dead feed must not break the duel pipeline.
+      // Deliberately NOT awaited: awaiting couples duel-event processing — and with
+      // it the players' resolution notifications — to the health of a non-essential
+      // feed. A degraded Redis would stall the pipeline that announces duels, which
+      // is a far worse failure than a late feed entry. Order is still guaranteed:
+      // these writes go to the same Redis connection, and Redis executes commands
+      // from a single connection in order.
       const blockTs = log.blockTimestamp;
-      await recordResolvedDuelActivity(this.redis, {
+      void recordResolvedDuelActivity(this.redis, {
         duelId: args.duelId.toString(),
         gameType: args.gameType as GameType,
         winner: args.winner.toLowerCase() as `0x${string}`,
@@ -340,6 +344,10 @@ export class EventProcessor {
         blockNumber: log.blockNumber?.toString() ?? '',
         resolvedAt: blockTimestampToMs(blockTs),
         txHash: log.transactionHash ?? '',
+      }).catch(() => {
+        // The function swallows its own errors; this catch is the belt to those
+        // braces. A detached promise that rejects becomes an unhandled rejection,
+        // and a best-effort feed is never worth taking the process down for.
       });
     }
   }
