@@ -21,12 +21,13 @@ function createMockDeps(rpcOk: boolean = true): HealthDeps {
 async function makeRequest(
   server: HealthServer,
   path: string,
+  headers?: Record<string, string>,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   return new Promise((resolve) => {
     const port = (server.httpServer.address() as { port: number }).port;
     const url = `http://localhost:${port}${path}`;
 
-    fetch(url)
+    fetch(url, { headers })
       .then(async (res) => {
         const body = (await res.json()) as Record<string, unknown>;
         resolve({ status: res.status, body });
@@ -144,6 +145,49 @@ describe('HealthServer', () => {
 
       const res = await makeRequest(server, '/unknown');
       expect(res.status).toBe(404);
+    });
+  });
+
+  describe('/sloz (SLO status)', () => {
+    const TOKEN = 'sloz-test-token';
+
+    afterEach(() => {
+      delete process.env.METRICS_TOKEN;
+    });
+
+    it('returns 404 when METRICS_TOKEN is not configured (endpoint stays off)', async () => {
+      delete process.env.METRICS_TOKEN;
+      server = new HealthServer(createMockDeps());
+      await server.listen(0);
+
+      const res = await makeRequest(server, '/sloz');
+      expect(res.status).toBe(404);
+    });
+
+    it('returns 404 with wrong or missing bearer when METRICS_TOKEN is set', async () => {
+      process.env.METRICS_TOKEN = TOKEN;
+      server = new HealthServer(createMockDeps());
+      await server.listen(0);
+
+      const resWrong = await makeRequest(server, '/sloz', { authorization: 'Bearer nope' });
+      expect(resWrong.status).toBe(404);
+      const resNone = await makeRequest(server, '/sloz');
+      expect(resNone.status).toBe(404);
+    });
+
+    it('returns 200 with application/json and includes duel-resolution-latency', async () => {
+      process.env.METRICS_TOKEN = TOKEN;
+      server = new HealthServer(createMockDeps());
+      await server.listen(0);
+
+      const res = await makeRequest(server, '/sloz', { authorization: `Bearer ${TOKEN}` });
+      expect(res.status).toBe(200);
+      // JSON parse in makeRequest would throw if content were not JSON.
+      expect(res.body).toBeDefined();
+      expect(res.body.timestamp).toBeDefined();
+      expect(Array.isArray(res.body.slos)).toBe(true);
+      const ids = (res.body.slos as Array<{ id: string }>).map((s) => s.id);
+      expect(ids).toContain('duel-resolution-latency');
     });
   });
 });

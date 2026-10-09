@@ -14,6 +14,7 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { withJitter } from '../infra/jitter.js';
+import { metrics } from '../infra/metrics.js';
 import { logger } from '../logger.js';
 import { drawSeedKey, PENDING_DRAW_TTL_SECONDS } from './duel-draw-seed-key.js';
 import { scanRedisPendingDrawSeeds as _scanRedisPendingDrawSeeds } from './duel-draw-seed-recovery.js';
@@ -127,12 +128,22 @@ export class DuelStateManager {
     }
     transition(fromNum, DuelStatus.RESOLVED, ctx);
 
+    // The duel-resolution SLO is computed from this histogram and NOTHING else in
+    // the worker observed it: without this line the SLI is always null, the
+    // severity always "unknown" and the error budget always reads 100 % — an SLO
+    // that can never fire, which is worse than no SLO because the dashboard
+    // looks healthy while duels rot. `createdAt` is when the createDuel tx was
+    // confirmed and recorded, i.e. where the guarantee this SLO states begins.
+    // Observed once per duel: the guard above rejects a second resolution.
+    const resolvedAt = Date.now();
+    metrics.duelResolutionLatency.observe(resolvedAt - duel.createdAt);
+
     this.duels.set(duelId, {
       ...duel,
       status: WorkerDuelStatus.RESOLVED,
       winner,
       seed,
-      resolvedAt: Date.now(),
+      resolvedAt,
     });
     if (duel.status === WorkerDuelStatus.CANCELLED) {
       logger.warn('duel:resolve_overriding_cancelled', {

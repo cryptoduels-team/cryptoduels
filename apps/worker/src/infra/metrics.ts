@@ -28,7 +28,15 @@ export const METRIC_PREFIX = 'cryptoduels_';
  * cumulative `le` boundaries, exactly like Prometheus histograms, so p95/p99
  * can be estimated without the raw ring buffer.
  */
-export const DEFAULT_LATENCY_BUCKETS_MS = [50, 100, 250, 500, 1000, 2500, 5000, 10000] as const;
+/**
+ * Latency buckets in ms. 6 000 is not arbitrary: it is the duel-resolution SLO's
+ * p99 threshold (see observability-sli-slo). The SLI reads cumulative buckets, so
+ * a threshold falling between two edges can only be interpolated — the SLO would
+ * measure the neighbouring bucket instead of its own guarantee.
+ */
+export const DEFAULT_LATENCY_BUCKETS_MS = [
+  50, 100, 250, 500, 1000, 2500, 5000, 6000, 10000,
+] as const;
 
 // ── Counter ───────────────────────────────────────────────────────────
 
