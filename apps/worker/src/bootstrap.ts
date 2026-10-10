@@ -22,6 +22,7 @@ import { DuelCreator } from './duels/creator.js';
 import { DrawSeedServiceImpl } from './duels/draw-seed-service.js';
 import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
+import { verifyVrfCoordinatorAlignment } from './duels/vrf-coordinator-guard.js';
 import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
@@ -66,6 +67,12 @@ export async function main(): Promise<void> {
     // Fail-fast: the RPC must serve the configured chain before the operator
     // signs anything (misconfig otherwise surfaces at the first transaction).
     await verifyChainId(clients.publicClient, config.chainId);
+    // Fail-fast: fulfill-target coordinator must match the vault’s (a mismatch hung every instant duel).
+    await verifyVrfCoordinatorAlignment({
+      publicClient: clients.publicClient,
+      vaultAddress: config.vaultAddress,
+      testnetVrfAddress: config.testnetVrfAddress || undefined,
+    });
     // Drift watch: on mismatch the operator pauses (manual resume only —
     // auto-resuming signing after the RPC served the wrong chain is unsafe).
     chainWatch = startChainIdWatch(clients.publicClient, config.chainId, {

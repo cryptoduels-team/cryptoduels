@@ -245,8 +245,6 @@ export class DuelCreator {
         const hash = await this.walletClient.writeContract(request);
         return hash;
       });
-      this.fulfilledTxHashes.add(createDuelTxHash);
-
       // @security Wait for fulfillPending to be mined — the DuelResolved event
       // is emitted in this tx, so the event listener needs the receipt before
       // it can detect it. Do NOT throw on revert; vrf-timeout.ts handles stuck VRFs.
@@ -255,6 +253,21 @@ export class DuelCreator {
           hash: fulfillHash,
           timeout: 30_000,
         });
+        // Dedupe-on-success only: a reverted or unconfirmed fulfill tx must stay
+        // retryable. The contract is idempotent (empty queue = no-op), so a retry
+        // after an actually-mined tx only wastes gas — but skipping the retry after
+        // a real failure hangs the duel until the reaper refunds it (Saigon 2026-10-10).
+        if (receipt.status === 'success') {
+          this.fulfilledTxHashes.add(createDuelTxHash);
+        } else {
+          // Stryker disable next-line CallExpression: log line; removal alters no behavior
+          logger.warn('vrf:fulfill_pending_reverted', {
+            action: 'vrf_fulfill',
+            txHash: fulfillHash,
+            createDuelTxHash,
+            status: receipt.status,
+          });
+        }
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.info('vrf:fulfill_pending_mined', {
           action: 'vrf_fulfill',
