@@ -514,6 +514,116 @@ describe('VRF Fulfillment', () => {
     });
   });
 
+  // ─── TP.1–TP.4: Poisoned Queue Regression (live Saigon failure mode) ──
+
+  // A single failing consumer callback must never block fulfillment of the
+  // healthy requests in the queue. Live failure mode (2026-10-10): the vault's
+  // immutable coordinator pointed to a different coordinator than the one
+  // holding the pending requests → `OnlyCoordinatorCanFulfill` →
+  // `CallbackFailed` reverted the WHOLE batch → every instant duel hung until
+  // the reaper refunded it.
+  describe('poisoned queue regression', () => {
+    it('TP.1 — one poisoned request must NOT block a live duel in fulfillPending', async () => {
+      const { vault, testnetVRF, operator, player1, player2, owner, publicClient } =
+        await deployWithTestnetVRFFixture();
+
+      // Live request (index 0): real duel through the vault.
+      await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+        account: operator.account,
+        value: parseUnits('0.02', 18),
+      });
+
+      // Poisoned request (index 1): consumer whose callback always reverts.
+      const reverting = await viem.deployContract('MockRevertingConsumer');
+      await testnetVRF.write.requestRandomSeed([0n, 0n, reverting.address, owner.account.address], {
+        account: owner.account,
+      });
+      assert.equal(await testnetVRF.read.pendingCount(), 2n);
+
+      // Must NOT revert: live request fulfills, poisoned request is dropped.
+      const hash = await testnetVRF.write.fulfillPending({ account: owner.account });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      assert.equal(receipt.status, 'success');
+
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.RESOLVED);
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+
+      // RandomnessFailed emitted for the dropped poisoned request.
+      const failed = receipt.logs
+        .map((log) => {
+          try {
+            return decodeEventLog({
+              abi: testnetVRF.abi,
+              data: log.data,
+              topics: log.topics,
+            });
+          } catch {
+            return null;
+          }
+        })
+        .find((e) => e?.eventName === 'RandomnessFailed');
+      assert.ok(failed, 'RandomnessFailed event not found');
+    });
+
+    it('TP.2 — fulfillRequest(index) fulfills a single live request', async () => {
+      const { vault, testnetVRF, operator, player1, player2, owner } =
+        await deployWithTestnetVRFFixture();
+
+      await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+        account: operator.account,
+        value: parseUnits('0.02', 18),
+      });
+
+      await testnetVRF.write.fulfillRequest([0n], { account: owner.account });
+
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.RESOLVED);
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+    });
+
+    it('TP.3 — fulfillRequest on a poisoned request drops it without reverting', async () => {
+      const { testnetVRF, owner, publicClient } = await deployWithTestnetVRFFixture();
+
+      const reverting = await viem.deployContract('MockRevertingConsumer');
+      await testnetVRF.write.requestRandomSeed([0n, 0n, reverting.address, owner.account.address], {
+        account: owner.account,
+      });
+
+      const hash = await testnetVRF.write.fulfillRequest([0n], { account: owner.account });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      assert.equal(receipt.status, 'success');
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+    });
+
+    it('TP.4 — batch cap bounds gas: fulfillPending processes MAX_BATCH per call, caller repeats', async () => {
+      const { vault, testnetVRF, operator, player1, player2, owner } =
+        await deployWithTestnetVRFFixture();
+
+      // Fill the queue beyond the cap with cheap poisoned requests.
+      const reverting = await viem.deployContract('MockRevertingConsumer');
+      for (let i = 0; i < 51; i++) {
+        await testnetVRF.write.requestRandomSeed(
+          [0n, 0n, reverting.address, owner.account.address],
+          { account: owner.account },
+        );
+      }
+      // Live request lands LAST, beyond the cap.
+      await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+        account: operator.account,
+        value: parseUnits('0.02', 18),
+      });
+      assert.equal(await testnetVRF.read.pendingCount(), 52n);
+
+      // First call: bounded, no revert, drops exactly MAX_BATCH poisoned.
+      await testnetVRF.write.fulfillPending({ account: owner.account });
+      assert.equal(await testnetVRF.read.pendingCount(), 2n); // 52 - 50
+
+      // Caller repeats until drained: live duel resolves.
+      await testnetVRF.write.fulfillPending({ account: owner.account });
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.RESOLVED);
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+    });
+  });
+
   // ─── V.17–V.19: VRF Edge Cases ─────────────────────────────────────
 
   describe('VRF edge cases', () => {
