@@ -530,127 +530,194 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // --------- Cancel Duel ------------------------------------------------------------------------------------------------------------------------------------------------------------
+  // --------- Instant (VRF) Duel: cancelDuel reverts PlayerCancelUnavailable ------------------
 
-  describe('cancelDuel', () => {
-    it('returns funds to both players after delay', async () => {
-      const { vault, player1, player2, testClient } = await withActiveDuelFixture();
-
-      // Mine past CANCEL_DELAY (300 blocks @ 2s = 10 min Saigon)
-      await testClient.mine({ blocks: 301 });
-
-      await vault.write.cancelDuel([1n], { account: player1.account });
-
-      // Both players get their 5 USDC back
-      const p1Balance = await vault.read.balances([player1.account.address]);
-      const p2Balance = await vault.read.balances([player2.account.address]);
-      assert.equal(p1Balance, parseUnits('100', 6));
-      assert.equal(p2Balance, parseUnits('100', 6));
-    });
-
-    it('resets inDuel for both players', async () => {
-      const { vault, player1, player2, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 301 });
-      await vault.write.cancelDuel([1n], { account: player1.account });
-      assert.equal(await vault.read.inDuel([player1.account.address]), false);
-      assert.equal(await vault.read.inDuel([player2.account.address]), false);
-    });
-
-    it('sets status to CANCELLED', async () => {
+  describe('cancelDuel — instant duels', () => {
+    it('cancelDuel reverts PlayerCancelUnavailable for instant duels', async () => {
       const { vault, player1, testClient } = await withActiveDuelFixture();
+      // Past CANCEL_DELAY — cancel should STILL revert for instant duels.
       await testClient.mine({ blocks: 301 });
-      await vault.write.cancelDuel([1n], { account: player1.account });
-      const duel = await vault.read.duels([1n]);
-      assert.equal(duel[DUEL_FIELD.status], DuelStatus.CANCELLED);
-    });
-
-    it('reverts before CANCEL_DELAY', async () => {
-      const { vault, player1 } = await withActiveDuelFixture();
       await assert.rejects(
         vault.write.cancelDuel([1n], { account: player1.account }),
         (err: unknown) => {
-          assert.ok((err as Error).message.includes('CancelTooEarly'));
+          const message = (err as Error).message;
+          assert.ok(
+            message.includes('PlayerCancelUnavailable'),
+            `Expected PlayerCancelUnavailable, got: ${message}`,
+          );
           return true;
         },
       );
+      // Duel remains ACTIVE — cancel did not happen.
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.ACTIVE);
     });
 
-    it('reverts for non-participant', async () => {
+    it('player2 cancelDuel also reverts PlayerCancelUnavailable for instant duels', async () => {
+      const { vault, player2, testClient } = await withActiveDuelFixture();
+      await testClient.mine({ blocks: 301 });
+      await assert.rejects(
+        vault.write.cancelDuel([1n], { account: player2.account }),
+        /PlayerCancelUnavailable/,
+      );
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.ACTIVE);
+    });
+
+    it('non-participant cancelDuel on instant duel reverts PlayerCancelUnavailable', async () => {
+      const { vault, outsider, testClient } = await withActiveDuelFixture();
+      await testClient.mine({ blocks: 301 });
+      // Non-participant first hits the participant check, but for instant duels
+      // the gameType guard also fires. The contract checks isSkillGameType first
+      // only after participant check, so we get NotDuelParticipant.
+      // Actually the order is: status check → participant check → isSkillGameType.
+      // Non-participant → NotDuelParticipant.
+      await assert.rejects(
+        vault.write.cancelDuel([1n], { account: outsider.account }),
+        /NotDuelParticipant/,
+      );
+    });
+
+    it('double cancelDuel on instant duel: both revert PlayerCancelUnavailable', async () => {
+      const { vault, player1, testClient } = await withActiveDuelFixture();
+      await testClient.mine({ blocks: 301 });
+      // First call already reverts — second will too.
+      await assert.rejects(
+        vault.write.cancelDuel([1n], { account: player1.account }),
+        /PlayerCancelUnavailable/,
+      );
+      await assert.rejects(
+        vault.write.cancelDuel([1n], { account: player1.account }),
+        /PlayerCancelUnavailable/,
+      );
+      // Duel still ACTIVE.
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.ACTIVE);
+    });
+  });
+
+  // --------- resolveFallback (new settlement path for instant duels) --------------------------------
+
+  describe('resolveFallback', () => {
+    it('settles after FALLBACK_MIN_AGE: RESOLVED, inDuel cleared, escrow emptied', async () => {
+      const { vault, operator, player1, player2, testClient, publicClient } =
+        await withActiveDuelFixture();
+      const escrowBefore = await vault.read.totalEscrow();
+      assert.equal(escrowBefore, TIER_1.amount * 2n);
+
+      await testClient.mine({ blocks: 301 });
+      const hash = await vault.write.resolveFallback([1n], { account: operator.account });
+
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
+      assert.equal(await vault.read.inDuel([player1.account.address]), false);
+      assert.equal(await vault.read.inDuel([player2.account.address]), false);
+      assert.ok(
+        escrowBefore - (await vault.read.totalEscrow()) >= TIER_1.amount * 2n,
+        'escrow reduced by at least the full pot',
+      );
+
+      // Exactly one player got the prize (pot - fee).
+      const expectedPrize =
+        TIER_1.amount * 2n - (TIER_1.amount * 2n * BigInt(TIER_1.feeBps)) / 10_000n;
+      const p1Delta = (await vault.read.balances([player1.account.address])) - parseUnits('95', 6);
+      const p2Delta = (await vault.read.balances([player2.account.address])) - parseUnits('95', 6);
+      assert.equal(p1Delta + p2Delta, expectedPrize);
+      assert.ok(
+        p1Delta === expectedPrize || p2Delta === expectedPrize,
+        'winner got the full prize',
+      );
+
+      // DuelResolved event emitted.
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      const resolvedEvent = receipt.logs.some((log) => {
+        try {
+          const decoded = decodeEventLog({
+            abi: vault.abi,
+            data: log.data,
+            topics: log.topics,
+          });
+          return decoded.eventName === 'DuelResolved';
+        } catch {
+          return false;
+        }
+      });
+      assert.ok(resolvedEvent, 'DuelResolved event must be emitted');
+    });
+
+    it('reverts FallbackTooEarly before FALLBACK_MIN_AGE', async () => {
+      const { vault, operator } = await withActiveDuelFixture();
+      await assert.rejects(
+        vault.write.resolveFallback([1n], { account: operator.account }),
+        /FallbackTooEarly/,
+      );
+    });
+
+    it('operator only between 1x and 2x: reverts FallbackOnlyOperator', async () => {
       const { vault, outsider, testClient } = await withActiveDuelFixture();
       await testClient.mine({ blocks: 301 });
       await assert.rejects(
-        vault.write.cancelDuel([1n], { account: outsider.account }),
-        (err: unknown) => {
-          assert.ok((err as Error).message.includes('NotDuelParticipant'));
-          return true;
-        },
+        vault.write.resolveFallback([1n], { account: outsider.account }),
+        /FallbackOnlyOperator/,
       );
     });
 
-    it('reverts on double cancel', async () => {
-      const { vault, player1, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 301 });
-      await vault.write.cancelDuel([1n], { account: player1.account });
-      await assert.rejects(
-        vault.write.cancelDuel([1n], { account: player1.account }),
-        (err: unknown) => {
-          assert.ok((err as Error).message.includes('DuelNotActive'));
-          return true;
-        },
-      );
+    it('anyone can resolve at 2x the deadline', async () => {
+      const { vault, outsider, testClient, publicClient } = await withActiveDuelFixture();
+      await testClient.mine({ blocks: 601 });
+      const hash = await vault.write.resolveFallback([1n], { account: outsider.account });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      assert.equal(receipt.status, 'success');
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
     });
 
-    it('works when paused (CRITICAL: never paused)', async () => {
-      const { vault, owner, player1, testClient } = await withActiveDuelFixture();
+    it('works when paused (CRITICAL: fallback always works)', async () => {
+      const { vault, owner, operator, testClient, publicClient } = await withActiveDuelFixture();
       await vault.write.pause({ account: owner.account });
       await testClient.mine({ blocks: 301 });
-      // cancelDuel MUST work during pause
-      await vault.write.cancelDuel([1n], { account: player1.account });
-      const duel = await vault.read.duels([1n]);
-      assert.equal(duel[DUEL_FIELD.status], DuelStatus.CANCELLED);
-    });
-
-    it('player2 can also cancel', async () => {
-      const { vault, player2, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 301 });
-      await vault.write.cancelDuel([1n], { account: player2.account });
-      const duel = await vault.read.duels([1n]);
-      assert.equal(duel[DUEL_FIELD.status], DuelStatus.CANCELLED);
-    });
-
-    it('reduces totalEscrow', async () => {
-      const { vault, player1, testClient } = await withActiveDuelFixture();
-      await testClient.mine({ blocks: 301 });
-      await vault.write.cancelDuel([1n], { account: player1.account });
-      assert.equal(await vault.read.totalEscrow(), 0n);
+      // resolveFallback MUST work during pause (like withdraw / cancel did).
+      const hash = await vault.write.resolveFallback([1n], { account: operator.account });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      assert.equal(receipt.status, 'success');
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
     });
   });
 
   // --------- Late VRF Callback ---------------------------------------------------------------------------------------------------------------------------------------
 
   describe('late VRF callback', () => {
-    it('ignores callback after cancellation (no state change)', async () => {
-      const { vault, vrfCoordinator, player1, player2, testClient } = await withActiveDuelFixture();
+    it('ignores callback after fallback resolution (balances unchanged, no re-resolve)', async () => {
+      const { vault, vrfCoordinator, operator, player1, player2, testClient } =
+        await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
-      // Cancel first
+      // Resolve via fallback first
       await testClient.mine({ blocks: 301 });
-      await vault.write.cancelDuel([1n], { account: player1.account });
+      await vault.write.resolveFallback([1n], { account: operator.account });
 
-      // Late VRF callback -- should be silent
+      const p1Before = await vault.read.balances([player1.account.address]);
+      const p2Before = await vault.read.balances([player2.account.address]);
+      const escrowBefore = await vault.read.totalEscrow();
+
+      // Late VRF callback -- should be a no-op
       await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
 
-      // Funds should still be returned from cancellation
-      const p1Balance = await vault.read.balances([player1.account.address]);
-      const p2Balance = await vault.read.balances([player2.account.address]);
-      assert.equal(p1Balance, parseUnits('100', 6));
-      assert.equal(p2Balance, parseUnits('100', 6));
-
-      // Status still CANCELLED, not RESOLVED
-      const duelAfter = await vault.read.duels([1n]);
-      assert.equal(duelAfter[5], DuelStatus.CANCELLED);
+      // Balances unchanged
+      assert.equal(
+        await vault.read.balances([player1.account.address]),
+        p1Before,
+        'P1 balance unchanged after late callback',
+      );
+      assert.equal(
+        await vault.read.balances([player2.account.address]),
+        p2Before,
+        'P2 balance unchanged after late callback',
+      );
+      assert.equal(
+        await vault.read.totalEscrow(),
+        escrowBefore,
+        'Escrow unchanged after late callback',
+      );
+      // Status still RESOLVED
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
     });
   });
 
@@ -979,12 +1046,12 @@ describe('CryptoDuelsVault', () => {
       );
     });
 
-    it('invariant holds after cancellation', async () => {
-      const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
+    it('invariant holds after fallback resolution (settles instant duel)', async () => {
+      const { vault, usdc, operator, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
         await withActiveDuelFixture();
 
       await testClient.mine({ blocks: 301 });
-      await vault.write.cancelDuel([1n], { account: player1.account });
+      await vault.write.resolveFallback([1n], { account: operator.account });
 
       await checkInvariant(
         vault,
