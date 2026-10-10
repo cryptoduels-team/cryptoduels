@@ -85,3 +85,24 @@ Covered (planned): batch skip-on-failure; per-request fulfill; live+cancelled mi
 non-owner rejected; refund path; double-fulfill; worker dedupe-on-success-only; retry after tx failure.
 Out of scope: mainnet Ronin VRF wiring (real coordinator, unaffected); frontend (no change);
 rescue of the currently deployed poisoned queue (cutover procedure documented at T4).
+
+## Enterprise review (PR #1454) — R1 findings + fixes
+Ran /enterprise-review v3.2.0 on the PR (SUBSTANTIAL: 9 files, 8 critical paths, R0+R1+R2+R3).
+R1 THOROUGH team (6 agents) → 10 deduped findings. Fixes applied in this round:
+- F-A retry/throw: known-reverted fulfill gets ONE internal retry; second revert throws
+  VrfFulfillRevertedError (saga can react). Unknown outcomes stay fail-open (D.1–D.4).
+- F-B gas: _fulfillBatch now O(1) per request (newest-first pop) — no shift loops, a deep
+  queue can never OOG the drain; requests are independent so delivery order carries no weight.
+- F-C refunds: RefundStuck gains reqHash; sweepStuckRefunds(to) owner-only dust recovery;
+  worker scans fulfill receipts and warns on stuck refunds. Tests TP.5–TP.8.
+- F-D tests: IndexOutOfBounds, exact MAX_BATCH=50 boundary, zero-events no-op, swap-pop
+  order-instability documented + tested.
+- F-F hot drift: verifyAndWatchVrfCoordinatorAlignment re-checks every 60s; drift →
+  pauseController.pause(VRF_COORDINATOR_MISMATCH) (new PauseReason). Bootstrap stops the
+  watch on shutdown; file kept ≤400 LoC by comment compression.
+- Minor: EIP-55 checksum in G4 (viem getAddress), guard-skip info log, double-log merged,
+  guard type widened to accept empty-string config.
+Accepted with rationale: fulfilledTxHashes stays in-memory (bounded per worker lifetime;
+contract+vault idempotent → restart duplicate is a no-op); RandomnessFailed event subscription
+deferred to PR 2 (fallback resolution replaces reaper-cancel); no fulfillPending(maxCount)
+overload (per-request path covers it); D-tests keep mock-call-count assertions (public contract).

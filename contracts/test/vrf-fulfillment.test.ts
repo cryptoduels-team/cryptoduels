@@ -430,11 +430,13 @@ describe('VRF Fulfillment', () => {
       assert.equal(await vault.read.inDuel([player2.account.address]), false);
     });
 
-    it('V.14 — fulfillPending with no pending requests → succeeds (no-op)', async () => {
-      const { testnetVRF, owner } = await deployWithTestnetVRFFixture();
+    it('V.14 — fulfillPending with no pending requests → succeeds (no-op, zero events)', async () => {
+      const { testnetVRF, owner, publicClient } = await deployWithTestnetVRFFixture();
 
-      // Should not revert
-      await testnetVRF.write.fulfillPending({ account: owner.account });
+      // Should not revert and emit nothing
+      const hash = await testnetVRF.write.fulfillPending({ account: owner.account });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      assert.equal(receipt.logs.length, 0);
       assert.equal(await testnetVRF.read.pendingCount(), 0n);
     });
 
@@ -592,6 +594,125 @@ describe('VRF Fulfillment', () => {
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       assert.equal(receipt.status, 'success');
       assert.equal(await testnetVRF.read.pendingCount(), 0n);
+    });
+
+    it('TP.8 — fulfillRequest swap-and-pop: remaining indices shift (documented instability)', async () => {
+      const { testnetVRF, owner, viem } = await deployWithTestnetVRFFixture();
+
+      // Queue two requests with distinct reqHashes.
+      const reverting = await viem.deployContract('MockRevertingConsumer');
+      await testnetVRF.write.requestRandomSeed([0n, 0n, reverting.address, owner.account.address], {
+        account: owner.account,
+      });
+      await testnetVRF.write.requestRandomSeed([0n, 0n, reverting.address, owner.account.address], {
+        account: owner.account,
+      });
+      const first = await testnetVRF.read.pendingRequests([0n]);
+      const second = await testnetVRF.read.pendingRequests([1n]);
+
+      // Fulfill the first position → the LAST entry swaps into index 0.
+      await testnetVRF.write.fulfillRequest([0n], { account: owner.account });
+
+      const after = await testnetVRF.read.pendingRequests([0n]);
+      assert.equal(after[3], second[3]); // reqHash of the original LAST entry
+      assert.notEqual(after[3], first[3]);
+      assert.equal(await testnetVRF.read.pendingCount(), 1n);
+    });
+
+    it('TP.6 — fulfillRequest(index >= length) reverts with IndexOutOfBounds', async () => {
+      const { testnetVRF, owner, viem } = await deployWithTestnetVRFFixture();
+
+      const reverting = await viem.deployContract('MockRevertingConsumer');
+      await testnetVRF.write.requestRandomSeed([0n, 0n, reverting.address, owner.account.address], {
+        account: owner.account,
+      });
+
+      await assert.rejects(
+        testnetVRF.write.fulfillRequest([1n], { account: owner.account }),
+        (err: unknown) => {
+          const message = err instanceof Error ? err.message : String(err);
+          assert.ok(
+            message.includes('IndexOutOfBounds'),
+            `Expected IndexOutOfBounds, got: ${message}`,
+          );
+          return true;
+        },
+      );
+    });
+
+    it('TP.7 — exactly MAX_BATCH pending: a single fulfillPending drains all', async () => {
+      const { testnetVRF, owner, viem } = await deployWithTestnetVRFFixture();
+
+      const reverting = await viem.deployContract('MockRevertingConsumer');
+      for (let i = 0; i < 50; i++) {
+        await testnetVRF.write.requestRandomSeed(
+          [0n, 0n, reverting.address, owner.account.address],
+          { account: owner.account },
+        );
+      }
+      assert.equal(await testnetVRF.read.pendingCount(), 50n);
+
+      await testnetVRF.write.fulfillPending({ account: owner.account });
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+    });
+
+    it('TP.5 — stuck refund: RefundStuck emitted, batch continues, sweep recovers the dust', async () => {
+      const { vault, testnetVRF, operator, player1, player2, owner, outsider, publicClient, viem } =
+        await deployWithTestnetVRFFixture();
+
+      // Live duel (healthy request) + a request whose refundAddr rejects value.
+      await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+        account: operator.account,
+        value: parseUnits('0.02', 18),
+      });
+      const rejecting = await viem.deployContract('RejectingRefundAddr');
+      const FEE = parseUnits('0.01', 18);
+      await testnetVRF.write.requestRandomSeed([0n, 0n, rejecting.address, rejecting.address], {
+        account: owner.account,
+        value: FEE,
+      });
+      assert.equal(await testnetVRF.read.pendingCount(), 2n);
+
+      // Batch must NOT revert: stuck refund dropped with event, duel resolves.
+      const hash = await testnetVRF.write.fulfillPending({ account: owner.account });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      assert.equal(receipt.status, 'success');
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.RESOLVED);
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+
+      // RefundStuck carries reqHash + refundAddr + fee.
+      const stuck = receipt.logs
+        .map((log) => {
+          try {
+            return decodeEventLog({
+              abi: Artifact_TestnetVRFCoordinator.abi,
+              data: log.data,
+              topics: log.topics,
+            });
+          } catch {
+            return null;
+          }
+        })
+        .find((e) => e?.eventName === 'RefundStuck');
+      assert.ok(stuck, 'RefundStuck event not found');
+      if (stuck.eventName !== 'RefundStuck') throw new Error('unreachable');
+      assert.equal(getAddress(stuck.args.refundAddr), getAddress(rejecting.address));
+      assert.equal(stuck.args.fee, FEE);
+
+      // Owner sweeps the held dust; non-owner cannot.
+      const balanceBefore = await publicClient.getBalance({ address: owner.account.address });
+      await assert.rejects(
+        testnetVRF.write.sweepStuckRefunds([owner.account.address], {
+          account: outsider.account,
+        }),
+        /OnlyOwner/,
+      );
+      await testnetVRF.write.sweepStuckRefunds([owner.account.address], {
+        account: owner.account,
+      });
+      const balanceAfter = await publicClient.getBalance({ address: owner.account.address });
+      assert.ok(balanceAfter > balanceBefore, 'sweep did not recover the stuck fee');
+      assert.equal(await publicClient.getBalance({ address: testnetVRF.address }), 0n);
     });
 
     it('TP.4 — batch cap bounds gas: fulfillPending processes MAX_BATCH per call, caller repeats', async () => {

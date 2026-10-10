@@ -48,14 +48,16 @@ contract TestnetVRFCoordinator {
 
     error OnlyOwner();
     error IndexOutOfBounds(uint256 index, uint256 length);
+    error SweepFailed(address to);
 
     /// @notice Emitted when a request cannot be delivered; the request is dropped
     ///         (never retried) so it cannot poison the queue.
     event RandomnessFailed(bytes32 indexed reqHash, address indexed consumer);
 
     /// @notice Emitted when a fee refund cannot be delivered; the fee stays held
-    ///         by this contract (receive) instead of reverting the batch.
-    event RefundStuck(address indexed refundAddr, uint256 fee);
+    ///         by this contract (recoverable via sweepStuckRefunds) instead of
+    ///         reverting the batch.
+    event RefundStuck(bytes32 indexed reqHash, address indexed refundAddr, uint256 fee);
 
     constructor() {
         owner = msg.sender;
@@ -99,17 +101,24 @@ contract TestnetVRFCoordinator {
         return reqHash;
     }
 
-    /// @notice Fulfill up to MAX_BATCH pending requests, oldest first.
+    /// @notice Fulfill up to MAX_BATCH pending requests, newest first.
     /// @dev Skip-on-failure: a consumer whose callback reverts is dropped with a
     ///      `RandomnessFailed` event instead of reverting the batch — a single
-    ///      stale consumer can never poison the queue again.
+    ///      stale consumer can never poison the queue again. Removal is O(1)
+    ///      per request (array pop), so batch gas never scales with queue depth.
+    ///      Delivery order is newest-first; requests are independent, so order
+    ///      carries no fairness weight (the worker drains by repeating calls).
     function fulfillPending() external {
         if (msg.sender != owner) revert OnlyOwner();
         _fulfillBatch(MAX_BATCH);
     }
 
-    /// @notice Fulfill exactly one pending request by index (oldest = 0).
-    /// @dev Lets the worker drain the queue incrementally at predictable gas.
+    /// @notice Fulfill exactly one pending request by current array position.
+    /// @param index Position in the CURRENT array. Removal is swap-and-pop, so
+    ///        indices of remaining entries shift unpredictably after ANY call —
+    ///        callers must re-read `pendingRequests(i)` between calls and never
+    ///        hold stale indices. For incremental draining, prefer repeated
+    ///        `fulfillRequest(0)` or batch `fulfillPending()` calls.
     function fulfillRequest(uint256 index) external {
         if (msg.sender != owner) revert OnlyOwner();
         if (index >= pendingRequests.length) {
@@ -120,25 +129,14 @@ contract TestnetVRFCoordinator {
         _deliver(req);
     }
 
-    /// @dev CEI: copy the batch out, shrink storage, then make external calls.
+    /// @dev CEI: pop each request (state) BEFORE its external calls. O(1) per
+    ///      request — no shift loops, so a deep queue can never OOG the drain.
     function _fulfillBatch(uint256 maxCount) private {
-        uint256 total = pendingRequests.length;
-        uint256 count = total > maxCount ? maxCount : total;
-
-        PendingRequest[] memory batch = new PendingRequest[](count);
+        uint256 count = pendingRequests.length > maxCount ? maxCount : pendingRequests.length;
         for (uint256 i = 0; i < count; ++i) {
-            batch[i] = pendingRequests[i];
-        }
-        // Shift the remainder to the front, then shrink the array tail.
-        for (uint256 i = count; i < total; ++i) {
-            pendingRequests[i - count] = pendingRequests[i];
-        }
-        for (uint256 i = 0; i < count; ++i) {
+            PendingRequest memory req = pendingRequests[pendingRequests.length - 1];
             pendingRequests.pop();
-        }
-
-        for (uint256 i = 0; i < count; ++i) {
-            _deliver(batch[i]);
+            _deliver(req);
         }
     }
 
@@ -164,7 +162,7 @@ contract TestnetVRFCoordinator {
     function _refund(PendingRequest memory req) private {
         if (req.fee > 0 && req.refundAddr != address(0)) {
             (bool refunded,) = req.refundAddr.call{value: req.fee}("");
-            if (!refunded) emit RefundStuck(req.refundAddr, req.fee);
+            if (!refunded) emit RefundStuck(req.reqHash, req.refundAddr, req.fee);
         }
     }
 
@@ -176,6 +174,20 @@ contract TestnetVRFCoordinator {
         }
         pendingRequests.pop();
     }
+
+    /// @notice Recover RON held by stuck fee refunds (RefundStuck). Testnet dust
+    ///         recovery — owner-only so nobody can drain refund float in flight.
+    /// @param to Destination for the contract's entire RON balance.
+    function sweepStuckRefunds(address payable to) external {
+        if (msg.sender != owner) revert OnlyOwner();
+        uint256 amount = address(this).balance;
+        (bool ok,) = to.call{value: amount}("");
+        if (!ok) revert SweepFailed(to);
+        emit StuckRefundsSwept(to, amount);
+    }
+
+    /// @notice Emitted when stuck refund fees are swept to `to`.
+    event StuckRefundsSwept(address indexed to, uint256 amount);
 
     /// @notice Number of pending VRF requests.
     function pendingCount() external view returns (uint256) {
