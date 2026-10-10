@@ -524,7 +524,7 @@ describe('VRF Fulfillment', () => {
   // the reaper refunded it.
   describe('poisoned queue regression', () => {
     it('TP.1 — one poisoned request must NOT block a live duel in fulfillPending', async () => {
-      const { vault, testnetVRF, operator, player1, player2, owner, publicClient } =
+      const { vault, testnetVRF, operator, player1, player2, owner, publicClient, viem } =
         await deployWithTestnetVRFFixture();
 
       // Live request (index 0): real duel through the vault.
@@ -581,7 +581,7 @@ describe('VRF Fulfillment', () => {
     });
 
     it('TP.3 — fulfillRequest on a poisoned request drops it without reverting', async () => {
-      const { testnetVRF, owner, publicClient } = await deployWithTestnetVRFFixture();
+      const { testnetVRF, owner, publicClient, viem } = await deployWithTestnetVRFFixture();
 
       const reverting = await viem.deployContract('MockRevertingConsumer');
       await testnetVRF.write.requestRandomSeed([0n, 0n, reverting.address, owner.account.address], {
@@ -595,7 +595,7 @@ describe('VRF Fulfillment', () => {
     });
 
     it('TP.4 — batch cap bounds gas: fulfillPending processes MAX_BATCH per call, caller repeats', async () => {
-      const { vault, testnetVRF, operator, player1, player2, owner } =
+      const { vault, testnetVRF, operator, player1, player2, owner, viem } =
         await deployWithTestnetVRFFixture();
 
       // Fill the queue beyond the cap with cheap poisoned requests.

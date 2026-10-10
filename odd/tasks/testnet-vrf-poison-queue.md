@@ -22,7 +22,7 @@ Coordinator (per-request, async) and is untouched.
 - [x] T1 — On-chain verification (pendingCount/owner) vs deployed Saigon coordinator
 - [x] T2 — Read Vault VRF wiring + worker creator dedupe/retry path
 - [x] T3 — RED: test reproducing the poisoned queue (TP.1–TP.4)
-- [ ] T4 — GREEN: coordinator fix (skip-on-failure batch + per-request fulfillment)
+- [x] T4 — GREEN: coordinator fix (skip-on-failure batch + per-request fulfillment)
 - [ ] T5 — Coordinator unit/integration tests + worker hardening tests
 - [ ] T6 — Full verification: forge test + worker vitest + typecheck; work-unit commits
 
@@ -40,6 +40,12 @@ Coordinator (per-request, async) and is untouched.
   late-safe (V.17–V.19) — the live poison mechanism is `OnlyCoordinatorCanFulfill`.
 - T3 (RED): TP.1–TP.4 fail as expected (fulfillPending reverts / fulfillRequest missing);
   V.1–V.24 still green. Mock `contracts/contracts/test/MockRevertingConsumer.sol` added.
+- T4 (GREEN): v2 coordinator — `fulfillPending()` bounded to MAX_BATCH=50, skip-on-failure
+  (drops + `RandomnessFailed` event), `fulfillRequest(index)`, non-reverting refund
+  (`RefundStuck` event — a reverting refundAddr can no longer poison the batch either),
+  CEI preserved, OnlyOwner kept (V.16). Self-critique catch: first draft reverted on refund
+  failure — would have reintroduced the poison via the fee path (testnet duels send 0.02 RON).
+  contracts suite: 481 passing, 0 failing.
 
 ## Commits (work units)
 (none yet)

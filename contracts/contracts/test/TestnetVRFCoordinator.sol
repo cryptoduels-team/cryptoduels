@@ -8,20 +8,25 @@ pragma solidity 0.8.28;
  * @dev NEVER deploy to mainnet. Uses block.prevrandao for randomness which is
  *      not cryptographically secure but sufficient for testnet gameplay testing.
  *
- *      Previous version fulfilled synchronously in the same tx as createDuel,
- *      but CryptoDuelsVault.createDuel has a nonReentrant modifier, so the
- *      callback was silently blocked by the reentrancy guard.
- *
- *      This version stores pending requests and fulfills them in a separate tx
- *      via fulfillPending(), called by the worker after createDuel confirms.
+ *      Fulfillment contract (v2): one failing consumer callback must NEVER block
+ *      the healthy requests in the queue. The v1 `fulfillPending()` reverted the
+ *      whole batch on the first failed callback (`CallbackFailed`), so a single
+ *      stale consumer (e.g. a vault whose immutable coordinator points elsewhere,
+ *      reverting `OnlyCoordinatorCanFulfill`) poisoned the queue permanently and
+ *      hung every instant duel until the reaper refunded it (live Saigon incident,
+ *      2026-10-10). v2 drops failed requests (with a `RandomnessFailed` event),
+ *      fulfills per-request via `fulfillRequest(index)`, and bounds each batch to
+ *      `MAX_BATCH` entries so callers cannot exceed block gas limits.
  *
  * @custom:security TESTNET-ONLY — block.timestamp and block.prevrandao are used
  *      as pseudo-random sources. On mainnet, the official Ronin VRF Coordinator
- *      (0x16a62a...) provides cryptographically secure randomness. This contract
- *      exists solely to unblock testnet gameplay without depending on Ronin's
- *      testnet VRF infrastructure.
+ *      provides cryptographically secure randomness. This contract exists solely
+ *      to unblock testnet gameplay without depending on Ronin's testnet VRF
+ *      infrastructure.
  */
 contract TestnetVRFCoordinator {
+    /// @title Testnet-only deferred VRF coordinator
+    /// @author CryptoDuels
     /// @notice A VRF request pending fulfillment.
     struct PendingRequest {
         address consumer;
@@ -31,16 +36,26 @@ contract TestnetVRFCoordinator {
         uint256 seed;
     }
 
-    /// @notice All pending VRF requests awaiting fulfillPending().
+    /// @notice Maximum requests processed per `fulfillPending()` call — bounds gas.
+    uint256 public constant MAX_BATCH = 50;
+
+    /// @notice All pending VRF requests awaiting fulfillment.
     PendingRequest[] public pendingRequests;
     uint256 private _nonce;
 
-    /// @notice The deployer address — only account allowed to call fulfillPending().
+    /// @notice The deployer address — only account allowed to fulfill requests.
     address public immutable owner;
 
-    error CallbackFailed(bytes32 reqHash);
-    error RefundFailed(address refundAddr);
     error OnlyOwner();
+    error IndexOutOfBounds(uint256 index, uint256 length);
+
+    /// @notice Emitted when a request cannot be delivered; the request is dropped
+    ///         (never retried) so it cannot poison the queue.
+    event RandomnessFailed(bytes32 indexed reqHash, address indexed consumer);
+
+    /// @notice Emitted when a fee refund cannot be delivered; the fee stays held
+    ///         by this contract (receive) instead of reverting the batch.
+    event RefundStuck(address indexed refundAddr, uint256 fee);
 
     constructor() {
         owner = msg.sender;
@@ -64,7 +79,7 @@ contract TestnetVRFCoordinator {
         address consumer,
         address refundAddr
     ) external payable returns (bytes32 reqHash) {
-        // @security TESTNET-ONLY: prevrandao is miner-influenceable on PoA chains.
+        // @security TESTNET-ONLY: prevrandao is validator-influenceable on PoA/L2 chains.
         // Mainnet uses Ronin VRF Coordinator with provably fair randomness.
         ++_nonce;
         uint256 seed = uint256(keccak256(abi.encodePacked(
@@ -84,34 +99,82 @@ contract TestnetVRFCoordinator {
         return reqHash;
     }
 
-    /// @notice Fulfill all pending VRF requests. Called by worker after createDuel.
-    /// @dev Restricted to owner to prevent front-running or griefing on testnet.
+    /// @notice Fulfill up to MAX_BATCH pending requests, oldest first.
+    /// @dev Skip-on-failure: a consumer whose callback reverts is dropped with a
+    ///      `RandomnessFailed` event instead of reverting the batch — a single
+    ///      stale consumer can never poison the queue again.
     function fulfillPending() external {
         if (msg.sender != owner) revert OnlyOwner();
-        // CEI: copy to memory and delete storage before external calls
-        PendingRequest[] memory reqs = pendingRequests;
-        delete pendingRequests;
+        _fulfillBatch(MAX_BATCH);
+    }
 
-        for (uint256 i = 0; i < reqs.length; ++i) {
-            PendingRequest memory req = reqs[i];
-
-            (bool ok,) = req.consumer.call(
-                abi.encodeWithSignature(
-                    "rawFulfillRandomSeed(bytes32,uint256)",
-                    req.reqHash,
-                    req.seed
-                )
-            );
-            if (!ok) revert CallbackFailed(req.reqHash);
-
-            emit RandomnessFulfilled(req.reqHash, req.seed);
-
-            // Refund fee
-            if (req.fee > 0 && req.refundAddr != address(0)) {
-                (bool refunded,) = req.refundAddr.call{value: req.fee}("");
-                if (!refunded) revert RefundFailed(req.refundAddr);
-            }
+    /// @notice Fulfill exactly one pending request by index (oldest = 0).
+    /// @dev Lets the worker drain the queue incrementally at predictable gas.
+    function fulfillRequest(uint256 index) external {
+        if (msg.sender != owner) revert OnlyOwner();
+        if (index >= pendingRequests.length) {
+            revert IndexOutOfBounds(index, pendingRequests.length);
         }
+        PendingRequest memory req = pendingRequests[index];
+        _removeAt(index);
+        _deliver(req);
+    }
+
+    /// @dev CEI: copy the batch out, shrink storage, then make external calls.
+    function _fulfillBatch(uint256 maxCount) private {
+        uint256 total = pendingRequests.length;
+        uint256 count = total > maxCount ? maxCount : total;
+
+        PendingRequest[] memory batch = new PendingRequest[](count);
+        for (uint256 i = 0; i < count; ++i) {
+            batch[i] = pendingRequests[i];
+        }
+        // Shift the remainder to the front, then shrink the array tail.
+        for (uint256 i = count; i < total; ++i) {
+            pendingRequests[i - count] = pendingRequests[i];
+        }
+        for (uint256 i = 0; i < count; ++i) {
+            pendingRequests.pop();
+        }
+
+        for (uint256 i = 0; i < count; ++i) {
+            _deliver(batch[i]);
+        }
+    }
+
+    /// @dev Deliver one request. A failing callback is dropped (event), not a revert.
+    function _deliver(PendingRequest memory req) private {
+        (bool ok,) = req.consumer.call(
+            abi.encodeWithSignature(
+                "rawFulfillRandomSeed(bytes32,uint256)",
+                req.reqHash,
+                req.seed
+            )
+        );
+        if (ok) {
+            emit RandomnessFulfilled(req.reqHash, req.seed);
+        } else {
+            emit RandomnessFailed(req.reqHash, req.consumer);
+        }
+        _refund(req);
+    }
+
+    /// @dev Refund the request fee. Never reverts: a stuck refund is emitted
+    ///      (fee stays held by this contract) so it cannot poison the batch.
+    function _refund(PendingRequest memory req) private {
+        if (req.fee > 0 && req.refundAddr != address(0)) {
+            (bool refunded,) = req.refundAddr.call{value: req.fee}("");
+            if (!refunded) emit RefundStuck(req.refundAddr, req.fee);
+        }
+    }
+
+    /// @dev Swap-and-pop removal — O(1), order of remaining entries not preserved.
+    function _removeAt(uint256 index) private {
+        uint256 last = pendingRequests.length - 1;
+        if (index != last) {
+            pendingRequests[index] = pendingRequests[last];
+        }
+        pendingRequests.pop();
     }
 
     /// @notice Number of pending VRF requests.
