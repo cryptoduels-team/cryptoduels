@@ -136,3 +136,11 @@ optional chaining; unified aligned log label with tick field; duplicate docblock
 Senior gate (operativo, sobre cada fichero del diff final): CEI fund-path OK, owner-only gates OK,
 fund-adjacent observability señalizada, no silent failures abiertos, escala O(1) por request.
 VERDICT FINAL: CLEARED — 0 HIGH+ tras fixes.
+
+## CUTOVER EJECUTADO (2026-10-10) — fix vivo en Saigon
+- Descubrimiento clave: Railway worker YA corre el merge (#1454, commit 88674678, deploy 12:34Z) con TESTNET_VRF_ADDRESS=0x9Ed1… (el coordinador REAL del Vault) y VRF_AUTO_FULFILL_QA=true → boot guard PASS. El incidente original fue el mismatch worker→0xa3d4; hoy están alineados.
+- El Vault vivo es un build PRE-draw-seed (struct de 8 campos, 17277 bytes, keccak 0xa3ed7ab0…) — NO coincide con el source actual (delta: _settleDuel #1383, fixes #1382, draw features sin desplegar). Upgrade UUPS a ciegas habría llevado código no desplegado al camino del dinero.
+- Decisión (conservadora, dentro del runbook): alivio inmediato SIN upgrade on-chain. Evidencia: el Vault vivo es late-callback safe (LateVrfCallback no-op verificado en vivo, tx 0x0a3db22a) y descarta reqHash desconocidos sin revertir; 0x9Ed1 no está envenenado.
+- Ejecutado: fulfillPending en 0x9Ed1 como owner → cola drenada a 0 (tx 0x0a3db22a, LateVrfCallback duel 227). Smoke E2E en Saigon real (scripts/e2e-vrf-fix-verify.ts, PR #1455 merged): duelo 228 CREATED→RESOLVED, premio 1.9 USDC, fee 0.1, inDuel limpio.
+- DEUDA registrada (va con PR 2): upgrade UUPS del Vault al coordinador v2 (skip-on-failure) + cambios pendientes del vault (_settleDuel etc.) revisados en bloque, con storage:check + timelock (scheduleUpgrade→executeUpgrade, upgradeDelay=0 en testnet) + smoke. Residual aceptado mientras tanto: v1 es envenenable por la vía de refund (RefundFailed revierte el lote) si un atacante quema RON propio — mainnet usa el VRF real de Ronin.
+- Env worker local (si pruebas en local): TESTNET_VRF_ADDRESS=0x9Ed1cd7CFFb81c18197C201ea2969036064000cE · VRF_AUTO_FULFILL_QA=true (el boot guard verifica la alineación al arrancar).
