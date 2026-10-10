@@ -25,12 +25,13 @@ describe('Security: VRF Callback Safety', () => {
   // LateVrfCallback — is gated by the V8 test below (cancelDuel) and by the emergencyCancel
   // test in contracts/test/emergency-cancel.test.ts. Keep both; neither replaces the other.
   it('callback whose reqHash maps to no duel (unknown request): no fund movement, no revert', async () => {
-    const { vault, vrfCoordinator, player1, player2, testClient, feeRON } =
+    const { vault, vrfCoordinator, operator, player1, player2, testClient, feeRON } =
       await withActiveDuelFixture();
 
-    // Cancel the duel first
+    // Emergency cancel the duel (cancelDuel reverts on instant duels).
+    // This reaches CANCELLED state and zeroes vrfRequestHash.
     await testClient.mine({ blocks: 301 });
-    await vault.write.cancelDuel([1n], { account: player1.account });
+    await vault.write.emergencyCancel([1n], { account: operator.account });
 
     // Snapshot state after cancellation
     const p1BalAfterCancel = await vault.read.balances([player1.account.address]);
@@ -119,7 +120,7 @@ describe('Security: VRF Callback Safety', () => {
   // keep the silent no-op.
 
   it('late callback emits LateVrfCallback and deletes vrfRequestToDuelId', async () => {
-    const { vault, vrfCoordinator, player1, publicClient, testClient } =
+    const { vault, vrfCoordinator, operator, publicClient, testClient } =
       await withActiveDuelFixture();
 
     // Capture the reqHash BEFORE cancelling (after cancel, status==CANCELLED
@@ -131,13 +132,14 @@ describe('Security: VRF Callback Safety', () => {
     // Pre-condition: the mapping points to duelId 1.
     assert.equal(await vault.read.vrfRequestToDuelId([reqHash]), 1n);
 
-    // Cancel the duel (cancelDuel needs CANCEL_DELAY = 300 blocks).
+    // Emergency cancel the duel (cancelDuel reverts on instant duels).
+    // Mine past emergencyTimeoutBlocks.
     await testClient.mine({ blocks: 301 });
-    await vault.write.cancelDuel([1n], { account: player1.account });
+    await vault.write.emergencyCancel([1n], { account: operator.account });
 
     // Late VRF callback fires with the ORIGINAL reqHash captured pre-cancel.
-    // We bypass `resolveDuelWithSeed` here because that helper reads `vrfRequestHash`
-    // from the struct, which is now cleared by V9 cancelDuel hygiene — in production
+    // We bypass `resolveDuelWithSeed` here because after emergencyCancel the
+    // vrfRequestHash is cleared by _clearVrfState in the emergencyCancel path. — in production
     // the coordinator delivers the original reqHash from its own memory, not the vault's.
     const hash = await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -217,22 +219,10 @@ describe('Security: VRF Callback Safety', () => {
     );
   });
 
-  it('chance duel cancelDuel: duel.vrfRequestHash is cleared', async () => {
-    const { vault, player1, testClient } = await withActiveDuelFixture();
-    await testClient.mine({ blocks: 301 });
-    await vault.write.cancelDuel([1n], { account: player1.account });
-
-    const reqHashAfter = (await vault.read.duels([1n]))[DUEL_FIELD.vrfRequestHash];
-    assert.equal(
-      reqHashAfter,
-      `0x${'00'.repeat(32)}`,
-      'vrfRequestHash should be cleared on cancel',
-    );
-  });
-
   it('chance duel emergencyCancel: duel.vrfRequestHash is cleared', async () => {
+    // NOTE: cancelDuel reverts on instant duels (PlayerCancelUnavailable).
+    // This test covers the vrfRequestHash cleanup on emergencyCancel for instant duels.
     const { vault, operator, testClient } = await withActiveDuelFixture();
-    // emergencyTimeoutBlocks default is 300 in initialize; mine just past it.
     await testClient.mine({ blocks: 301 });
     await vault.write.emergencyCancel([1n], { account: operator.account });
 

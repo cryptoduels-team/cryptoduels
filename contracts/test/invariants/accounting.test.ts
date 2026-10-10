@@ -90,27 +90,25 @@ describe('INV-Accounting (example-based)', () => {
     });
   });
 
-  it('after cancelDuel: escrow returned to balances, total unchanged', async () => {
-    const { vault, usdc, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
+  it('after fallback resolution: escrow settled, winner credited, total unchanged', async () => {
+    const { vault, usdc, operator, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
       await withActiveDuelFixture();
 
-    // Mine past CANCEL_DELAY
+    // Mine past FALLBACK_MIN_AGE
     await testClient.mine({ blocks: 301 });
-    await vault.write.cancelDuel([1n], { account: player1.account });
+    await vault.write.resolveFallback([1n], { account: operator.account });
 
     // Escrow should be cleared
     const escrow = await vault.read.totalEscrow();
     assert.equal(escrow, 0n);
 
-    // Both players should get their entry back
+    // Exactly one player got the prize = pot - fee (not symmetric refunds)
     const p1Bal = await vault.read.balances([player1.account.address]);
     const p2Bal = await vault.read.balances([player2.account.address]);
-    assert.equal(p1Bal, parseUnits('100', 6)); // Full deposit restored
-    assert.equal(p2Bal, parseUnits('100', 6));
-
-    // No fees on cancellation
-    const ronFees = await vault.read.accumulatedFees([feeRON.account.address]);
-    assert.equal(ronFees, 0n);
+    const pot = parseUnits('10', 6); // 2 * 5 USDC
+    const expectedPrize = pot - (pot * 400n) / 10000n; // pot - 400bps fee
+    const expectedDelta = parseUnits('95', 6) + expectedPrize; // 95 + prize
+    assert.ok(p1Bal === expectedDelta || p2Bal === expectedDelta, 'winner got the prize');
 
     // Core invariant holds
     await assertAccountingInvariant({

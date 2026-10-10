@@ -43,23 +43,23 @@ describe('INV-InDuel (example-based)', () => {
     assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.RESOLVED);
   });
 
-  it('after cancelDuel: both players inDuel == false', async () => {
-    const { vault, player1, player2, testClient } = await withActiveDuelFixture();
+  it('after fallback resolution: both players inDuel == false', async () => {
+    const { vault, operator, player1, player2, testClient } = await withActiveDuelFixture();
 
-    // Confirm inDuel is true before cancel
+    // Confirm inDuel is true before resolution
     assert.equal(await vault.read.inDuel([player1.account.address]), true);
     assert.equal(await vault.read.inDuel([player2.account.address]), true);
 
-    // Mine past CANCEL_DELAY and cancel
+    // Mine past FALLBACK_MIN_AGE and resolve
     await testClient.mine({ blocks: 301 });
-    await vault.write.cancelDuel([1n], { account: player1.account });
+    await vault.write.resolveFallback([1n], { account: operator.account });
 
     // Both players should be free
     assert.equal(await vault.read.inDuel([player1.account.address]), false);
     assert.equal(await vault.read.inDuel([player2.account.address]), false);
 
-    // Duel status should be CANCELLED
+    // Duel status should be RESOLVED
     const duelAfter = await vault.read.duels([1n]);
-    assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.CANCELLED);
+    assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.RESOLVED);
   });
 });
