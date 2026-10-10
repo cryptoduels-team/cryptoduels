@@ -23,8 +23,8 @@ Coordinator (per-request, async) and is untouched.
 - [x] T2 — Read Vault VRF wiring + worker creator dedupe/retry path
 - [x] T3 — RED: test reproducing the poisoned queue (TP.1–TP.4)
 - [x] T4 — GREEN: coordinator fix (skip-on-failure batch + per-request fulfillment)
-- [ ] T5 — Coordinator unit/integration tests + worker hardening tests
-- [ ] T6 — Full verification: forge test + worker vitest + typecheck; work-unit commits
+- [x] T5 — Coordinator unit/integration tests + worker hardening tests
+- [x] T6 — Full verification: forge test + worker vitest + typecheck; work-unit commits
 
 ## Evidence
 - T1 (2026-10-10, Saigon): coordinator `0xa3d4…61aa` → `pendingCount()=2`; `owner()` REVERTS (deployed
@@ -46,9 +46,37 @@ Coordinator (per-request, async) and is untouched.
   CEI preserved, OnlyOwner kept (V.16). Self-critique catch: first draft reverted on refund
   failure — would have reintroduced the poison via the fee path (testnet duels send 0.02 RON).
   contracts suite: 481 passing, 0 failing.
+- T5 (RED→GREEN): D.1–D.3 dedupe-on-success tests (creator-vrf-dedupe.test.ts) — pre-fix the
+  fulfilledTxHashes marker ran before the receipt, so a reverted/lost fulfill tx was never
+  retried. Fixed: mark only on receipt.status === 'success'. Startup guard
+  `verifyVrfCoordinatorAlignment` (vrf-coordinator-guard.ts, G1–G5) reads
+  `vault.vrfCoordinator()` at boot and fail-fasts on mismatch — the live Saigon failure mode
+  (vault → 0x9Ed1…, worker fulfilling 0xa3d4…) can no longer boot silently. Wired into
+  bootstrap after verifyChainId; testnet-only (no-op when TESTNET_VRF_ADDRESS unset).
+- T6: contracts 481 passing / 0 failing · worker 2818 passing / 4 skipped · type-check
+  contracts+worker+web all green · solhint + aderyn + GGA + commitlint + trufflehog passed
+  per commit. Debugging note: two self-caught issues — fake-timer deadlock in the retry tests
+  (await-before-advance) and a first-draft `_refund` that reverted (would have reintroduced
+  the poison via the fee path; fixed to non-reverting `RefundStuck` event).
 
 ## Commits (work units)
-(none yet)
+- `8f328860` test(contracts): reproduce poisoned VRF fulfill queue (RED)
+- `a65e901c` fix(contracts): per-request skip-on-failure VRF fulfillment
+- `c4b63ea3` fix(worker): add VRF coordinator guard and dedupe on success
+- `b972d25a` test(contracts): use artifact ABI for RandomnessFailed decode
+
+## Deployment cutover (director's decision, NOT in this PR)
+The fix is in the coordinator SOURCE. The live QA coordinator `0xa3d4…61aa` is an old
+version and the vault's immutable coordinator points to `0x9Ed1…000cE`. To activate:
+1. Deploy the new coordinator (`deploy-testnet-vrf`).
+2. UUPS-upgrade the Vault to an implementation constructed with the new coordinator
+   (immutable in VRFConsumer — fund-path operation; use storage:check + upgrade tests).
+3. Set worker `TESTNET_VRF_ADDRESS=<new coordinator>` (boot guard now enforces alignment).
+4. Drain: owner calls fulfillPending() — with v2 semantics the poisoned requests are
+   dropped (RandomnessFailed) and the live ones fulfill.
+5. The 2 stuck ACTIVE duels (1 & 2): resolve via cutover or emergency-cancel by operator.
+Alternative considered: full testnet redeploy (fresh vault+proxy) — strands player balances;
+UUPS upgrade preserves state and exercises the production upgrade path.
 
 ## Coverage
 Covered (planned): batch skip-on-failure; per-request fulfill; live+cancelled mix; empty queue;
