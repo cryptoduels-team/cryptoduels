@@ -42,6 +42,14 @@ abstract contract CryptoDuelsVaultSkill is
     error CancelTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
     error NotDuelParticipant(uint256 duelId, address caller);
     error EmergencyCancelTooEarly(uint256 duelId);
+    /// @notice Instant (VRF) duels always resolve — participant cancel is not available.
+    error PlayerCancelUnavailable(uint256 duelId);
+    /// @notice The fallback resolver ran before the duel reached FALLBACK_MIN_AGE.
+    error FallbackTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
+    /// @notice Only the operator may resolve fallback before the permissionless window.
+    error FallbackOnlyOperator(uint256 duelId, uint256 currentBlock, uint256 permissionlessAt);
+    /// @notice Skill duels resolve through their engine, not the VRF fallback.
+    error FallbackNotForSkillGames(uint256 duelId);
     error SelfDuel(address player);
     error InvalidWinner(uint8 winner);
     error NotSkillGame(uint256 duelId);
