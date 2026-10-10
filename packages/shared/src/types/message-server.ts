@@ -127,7 +127,7 @@ export type ServerMessage =
          * Source of resolution: 'vrf' (normal VRF callback) or 'fallback'
          * (operator-initiated resolveFallback). Always present.
          */
-        readonly resolutionSource: 'vrf' | 'fallback';
+        readonly resolutionSource?: 'vrf' | 'fallback';
       };
     }
   | {
