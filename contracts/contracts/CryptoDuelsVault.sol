@@ -54,6 +54,10 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
     }
 
     uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
+    /// @notice Minimum duel age (blocks) before `resolveFallback` may run. Same
+    ///         scale as CANCEL_DELAY: gives the normal VRF callback a generous
+    ///         window before the system settles the duel on its own.
+    uint256 public constant FALLBACK_MIN_AGE = 300;
 
     // ─── Events (vault-specific) ────────────────────────────────────
     event Deposited(address indexed player, uint256 amount);
@@ -64,6 +68,10 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
     event FeesClaimed(address indexed receiver, uint256 amount);
     event RonReceived(address indexed from, uint256 amount);
     event LateVrfCallback(uint256 indexed duelId, bytes32 indexed reqHash, CryptoDuelsVaultSkill.DuelStatus status);
+    /// @notice Emitted when a duel is settled by the system fallback instead of
+    ///         the VRF callback. Additive to `DuelResolved` — consumers read the
+    ///         existing event for winner/prize and this one for the source label.
+    event DuelResolvedByFallback(uint256 indexed duelId, uint256 seed);
 
     // ─── Player Functions ───────────────────────────────────────────────
     /// @notice Deposit USDC. Credits actual received (fee-on-transfer safe). Revoke approval post-deposit for safety. @security pull-pattern, balance-before/after defense, auto-revoke approval.
@@ -88,10 +96,15 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
         emit Withdrawn(msg.sender, amount);
     }
     /// @notice Cancel active duel after CANCEL_DELAY blocks. NEVER paused. @security participant-only, full escrow returned.
+    /// @dev Instant (VRF) duels can NO LONGER be player-cancelled: once both
+    ///      stakes are escrowed the duel settles — worst case the system
+    ///      resolves it via `resolveFallback` (finding: cancel + a pre-readable
+    ///      seed was a griefing window). Skill duels keep participant cancel.
     function cancelDuel(uint256 duelId) external nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
         if (msg.sender != duel.player1 && msg.sender != duel.player2) revert NotDuelParticipant(duelId, msg.sender);
+        if (!isSkillGameType[duel.gameType]) revert PlayerCancelUnavailable(duelId);
         uint256 requiredBlock = duel.createdBlock + CANCEL_DELAY;
         if (block.number <= requiredBlock) revert CancelTooEarly(duelId, block.number, requiredBlock);
         duel.status = DuelStatus.CANCELLED;
@@ -124,6 +137,37 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
         duel.vrfRequestHash = bytes32(0); // struct hygiene
         emit EmergencyCancelled(duelId, block.number - duel.createdBlock);
         activeDuelCount--;
+    }
+
+    // ─── Fallback Resolution ────────────────────────────────────────
+    /// @notice Settle an ACTIVE instant duel with on-chain fallback randomness.
+    /// @dev Product rule: a matched duel ALWAYS resolves — never refunds, never
+    ///      voids. The operator may resolve after `FALLBACK_MIN_AGE` blocks;
+    ///      ANYONE may resolve after twice that (liveness never depends on our
+    ///      infrastructure). Randomness is drawn at resolution time from the
+    ///      previous block hash + prevrandao + per-duel salt: unknowable before
+    ///      the resolving block, EV-neutral for both players (pure-chance games),
+    ///      and labeled by `DuelResolvedByFallback` so the client can tell the
+    ///      player exactly what happened. A late REAL VRF callback afterwards is
+    ///      a no-op (`_fulfillRandomSeed` late-safety). Skill duels are excluded:
+    ///      their engine decides, not the VRF.
+    function resolveFallback(uint256 duelId) external nonReentrant {
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
+        if (isSkillGameType[duel.gameType]) revert FallbackNotForSkillGames(duelId);
+        uint256 requiredBlock = duel.createdBlock + FALLBACK_MIN_AGE;
+        if (block.number < requiredBlock) revert FallbackTooEarly(duelId, block.number, requiredBlock);
+        if (!hasRole(OPERATOR_ROLE, msg.sender)) {
+            uint256 permissionlessAt = duel.createdBlock + FALLBACK_MIN_AGE * 2;
+            if (block.number < permissionlessAt) {
+                revert FallbackOnlyOperator(duelId, block.number, permissionlessAt);
+            }
+        }
+        uint256 seed = uint256(keccak256(
+            abi.encode(block.prevrandao, blockhash(block.number - 1), duelId, address(this))
+        ));
+        emit DuelResolvedByFallback(duelId, seed);
+        _resolveDuelWithSeed(duelId, seed);
     }
 
     // ─── Operator Functions ─────────────────────────────────────────────

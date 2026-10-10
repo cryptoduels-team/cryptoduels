@@ -26,12 +26,14 @@ pragma solidity 0.8.28;
  */
 contract TestnetVRFCoordinator {
     /// @notice A VRF request pending fulfillment.
+    /// @dev Deliberately stores NO randomness: the seed is drawn only when the
+    ///      fulfillment transaction executes (commit(request) → reveal(fulfill)),
+    ///      so nobody can read or recompute the outcome before the duel settles.
     struct PendingRequest {
         address consumer;
         address refundAddr;
         uint256 fee;
         bytes32 reqHash;
-        uint256 seed;
         uint256 callbackGasLimit; // caller-supplied gas bound for the consumer callback
     }
 
@@ -96,20 +98,20 @@ contract TestnetVRFCoordinator {
         address consumer,
         address refundAddr
     ) external payable returns (bytes32 reqHash) {
-        // @security TESTNET-ONLY: prevrandao is validator-influenceable on PoA/L2 chains.
-        // Mainnet uses Ronin VRF Coordinator with provably fair randomness.
+        // @security The reqHash is ONLY a request identifier (commit). The seed
+        // is derived at FULFILL time from that block's prevrandao/parent hash —
+        // unknowable when the duel is created, so there is nothing to leak and
+        // no cancel-griefing window. Mainnet uses Ronin VRF Coordinator.
         ++_nonce;
-        uint256 seed = uint256(keccak256(abi.encodePacked(
+        reqHash = keccak256(abi.encode(
             block.timestamp, block.prevrandao, msg.sender, _nonce
-        )));
-        reqHash = bytes32(seed);
+        ));
 
         pendingRequests.push(PendingRequest({
             consumer: consumer,
             refundAddr: refundAddr,
             fee: msg.value,
             reqHash: reqHash,
-            seed: seed,
             callbackGasLimit: callbackGasLimit
         }));
 
@@ -164,7 +166,11 @@ contract TestnetVRFCoordinator {
     ///      Gas forwarded is bounded by `MAX_CALLBACK_GAS_LIMIT` so one burning
     ///      consumer cannot exhaust the entire tx and poison the queue.
     function _deliver(PendingRequest memory req) private {
-        // Clamp forwarded gas: honor caller's bound but never exceed the global max.
+        // Reveal: the seed exists only from this block onward. prevrandao + the
+        // parent hash + the unique reqHash give a per-request, per-block draw.
+        uint256 randomSeed = uint256(keccak256(
+            abi.encode(block.prevrandao, blockhash(block.number - 1), req.reqHash)
+        ));
         uint256 gasForward = req.callbackGasLimit > MAX_CALLBACK_GAS_LIMIT
             ? MAX_CALLBACK_GAS_LIMIT
             : req.callbackGasLimit;
@@ -173,11 +179,11 @@ contract TestnetVRFCoordinator {
             abi.encodeWithSignature(
                 "rawFulfillRandomSeed(bytes32,uint256)",
                 req.reqHash,
-                req.seed
+                randomSeed
             )
         );
         if (ok) {
-            emit RandomnessFulfilled(req.reqHash, req.seed);
+            emit RandomnessFulfilled(req.reqHash, randomSeed);
         } else {
             emit RandomnessFailed(req.reqHash, req.consumer);
         }
