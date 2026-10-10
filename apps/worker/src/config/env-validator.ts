@@ -191,6 +191,13 @@ function buildConfig() {
     reaperEmergencyTimeoutBlocks: raw.REAPER_EMERGENCY_TIMEOUT_BLOCKS,
     /** VRF callback timeout in blocks — instant games with a filled VRF hash that never got fulfilled (default: 20 ≈ 40s @ 2s/block). Saigon callbacks normally land in 1-3 blocks; this is an emergency escape, not the happy path. */
     reaperVrfTimeoutBlocks: raw.REAPER_VRF_TIMEOUT_BLOCKS,
+    /**
+     * Fallback resolution timeout in blocks — after this many blocks the
+     * worker calls resolveFallback() to settle the duel on-chain (emits
+     * DuelResolvedByFallback) instead of emergency cancelling (refund). This
+     * applies to both no-VRF-hash games and VRF callback timeouts. Default: 300.
+     */
+    fallbackResolveAfterBlocks: raw.FALLBACK_RESOLVE_AFTER_BLOCKS,
 
     // --- Chess game configuration ---
     /** When true, reads X-Forwarded-For from upstream proxies for IP-based

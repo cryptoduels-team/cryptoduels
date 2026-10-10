@@ -16,6 +16,8 @@ export interface DuelResolvedCtx {
   readonly blockNumber?: bigint;
   /** Block timestamp (Unix seconds, bigint from viem). The producer converts to ms. */
   readonly blockTimestamp?: bigint | number;
+  /** Source of this resolution: 'vrf' for VRF callback, 'fallback' for resolveFallback() */
+  readonly resolutionSource?: 'vrf' | 'fallback';
 }
 
 export interface DuelResolvedDeps {

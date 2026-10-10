@@ -24,6 +24,8 @@ export interface ResolvedPayload {
   readonly seed: string;
   readonly winner: `0x${string}`;
   readonly gameType: GameType;
+  /** Source of resolution: 'vrf' or 'fallback'. Always set. */
+  readonly resolutionSource: 'vrf' | 'fallback';
 }
 
 /** Critical message: `duel:resolved` to both players with per-player correlationId. */

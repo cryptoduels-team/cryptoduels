@@ -50,6 +50,7 @@ export interface OperatorTxEvent {
     | 'cancelDuel'
     | 'emergencyCancel'
     | 'fulfillVrf'
+    | 'resolveFallback'
     | 'resolveSkillDuel'
     | 'requestDrawSeed'
     | 'resolveDrawSeed';
