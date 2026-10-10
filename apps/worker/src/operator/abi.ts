@@ -98,6 +98,31 @@ export const vaultAbi = [
     stateMutability: 'nonpayable',
     type: 'function',
   },
+  {
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    name: 'resolveFallback',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: false, name: 'seed', type: 'uint256' },
+    ],
+    name: 'DuelResolvedByFallback',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'reqHash', type: 'bytes32' },
+      { indexed: true, name: 'consumer', type: 'address' },
+    ],
+    name: 'RandomnessFailed',
+    type: 'event',
+  },
 
   // --- Skill game resolution ---
   {

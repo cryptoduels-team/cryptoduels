@@ -222,9 +222,24 @@ describe('DuelReaper', () => {
     beforeEach(() => {
       const staleDuel = makeDuel();
       mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
-      // Created at block 800, current block 1000 → 200 blocks >= 100 threshold
-      mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 800n));
+      // Created at block 800, current block 1000 → 200 blocks >= 100 threshold.
+      // Use a non-empty VRF hash so the emergency cancel path is reached
+      // (the VRF timeout check gates on fallbackResolveAfterBlocks=300).
+      const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+      tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+      tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+      tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+      tuple[DUEL_FIELD.GAME_TYPE] = COIN_FLIP;
+      tuple[DUEL_FIELD.TIER] = 1;
+      tuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.ACTIVE);
+      tuple[DUEL_FIELD.CREATED_BLOCK] = 800n;
+      tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+        '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+      mocks.publicClient.readContract.mockResolvedValue(tuple);
       mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+      // resolveFallback returns too_early (blocksElapsed=200 < 300), so
+      // the code falls through to the emergency timeout check (200 >= 100).
+      mocks.creator.resolveFallback.mockResolvedValue({ status: 'too_early' });
     });
 
     it('R.7 — emergencyCancel sent triggers reap with receipt wait', async () => {
@@ -335,7 +350,7 @@ describe('DuelReaper', () => {
    * @see Bug: coinflip active for eternity because contract never fires
    *      DuelResolved (VRF callback never arrives, blocksElapsed < 300).
    */
-  it('VRF — instant game ACTIVE with empty vrfHash calls emergencyCancel even when blocksElapsed < timeout', async () => {
+  it('VRF — instant game ACTIVE with empty vrfHash calls resolveFallback even when blocksElapsed < timeout', async () => {
     // 100 blocks threshold, current block only 10 → blocksElapsed = 10 << 100
     const reaper = createReaper(mocks, { reaperEmergencyTimeoutBlocks: 100 });
     const staleDuel = makeDuel({ gameType: COIN_FLIP });
@@ -345,18 +360,16 @@ describe('DuelReaper', () => {
       makeOnChainTuple(DuelStatus.ACTIVE, 990n), // status=ACTIVE, vrfHash=zero by default
     );
     mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+    mocks.creator.resolveFallback.mockResolvedValue({ status: 'sent', txHash: '0x1234' });
 
     await reaper.tick();
 
-    // Should call emergencyCancel IMMEDIATELY — NOT blocked by the 100-block threshold
-    expect(mocks.creator.emergencyCancel).toHaveBeenCalledWith(1n);
-    // blocksElapsed is only 10, far below the 100-block threshold
-    // If the fix is not present, emergencyCancel would NOT be called here
-    // because the code only enters the cancel path when blocksElapsed >= 100
-    expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled(); // sent status → waits for receipt
+    // Should call resolveFallback IMMEDIATELY — a matched instant duel always
+    // settles (never refunds), regardless of block count.
+    expect(mocks.creator.resolveFallback).toHaveBeenCalledWith(1n);
     // Logger should emit the specific log for this condition
     expect(logger.warn).toHaveBeenCalledWith(
-      'reaper:emergency_cancel',
+      'reaper:vrf_game_no_vrf_hash',
       expect.objectContaining({
         duelId: '1',
       }),
@@ -429,13 +442,14 @@ describe('DuelReaper', () => {
    * reaperEmergencyTimeoutBlocks=200 so the existing general path does NOT
    * call emergencyCancel.
    */
-  it('VRF.1 — instant game ACTIVE with filled vrfHash cancels when blocksElapsed >= reaperVrfTimeoutBlocks', async () => {
-    // VRF timeout at 40 blocks, general emergency at 200 blocks.
-    // 40 blocks elapsed: at VRF threshold but far below general (200),
-    // so existing code does NOT cancel — this test provides RED coverage.
+  it('VRF.1 — instant game ACTIVE with filled vrfHash settles via resolveFallback when blocksElapsed >= fallbackResolveAfterBlocks', async () => {
+    // Fallback resolve at 40 blocks, general emergency at 200 blocks.
+    // 40 blocks elapsed: at fallback threshold but far below general (200).
+    // A matched instant duel always settles (never refunds) via resolveFallback.
     const reaper = createReaper(mocks, {
       reaperEmergencyTimeoutBlocks: 200,
-      reaperVrfTimeoutBlocks: 40,
+      reaperVrfTimeoutBlocks: 60,
+      fallbackResolveAfterBlocks: 40,
     });
     const staleDuel = makeDuel({ gameType: COIN_FLIP });
     mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
@@ -453,18 +467,19 @@ describe('DuelReaper', () => {
       '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
     mocks.publicClient.readContract.mockResolvedValue(tuple);
     mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+    mocks.creator.resolveFallback.mockResolvedValue({ status: 'sent', txHash: '0x5678' });
 
     await reaper.tick();
 
-    // Must call emergencyCancel — VRF callback timeout exceeded
-    // (40 >= 40 VRF threshold, but 40 < 200 general threshold)
-    expect(mocks.creator.emergencyCancel).toHaveBeenCalledWith(1n);
+    // Must call resolveFallback — VRF callback timeout exceeded.
+    // (40 >= 40 fallback threshold, but 40 < 200 emergency threshold).
+    expect(mocks.creator.resolveFallback).toHaveBeenCalledWith(1n);
     // Should log the specific VRF timeout reason
     expect(logger.warn).toHaveBeenCalledWith(
       'reaper:vrf_callback_timeout',
       expect.objectContaining({
         duelId: '1',
-        vrfTimeoutBlocks: 40,
+        fallbackBlocks: 40,
         blocksElapsed: '40',
       }),
     );
@@ -479,6 +494,7 @@ describe('DuelReaper', () => {
     const reaper = createReaper(mocks, {
       reaperEmergencyTimeoutBlocks: 200,
       reaperVrfTimeoutBlocks: 60,
+      fallbackResolveAfterBlocks: 300,
     });
     const staleDuel = makeDuel({ gameType: COIN_FLIP });
     mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
@@ -499,8 +515,8 @@ describe('DuelReaper', () => {
 
     await reaper.tick();
 
-    // Should NOT call emergencyCancel — VRF timeout not yet reached
-    expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+    // Should NOT call resolveFallback — VRF timeout not yet reached
+    expect(mocks.creator.resolveFallback).not.toHaveBeenCalled();
     // Soft timeout log is expected
     expect(logger.warn).toHaveBeenCalledWith(
       'reaper:soft_timeout_pending',
@@ -510,12 +526,13 @@ describe('DuelReaper', () => {
 
   /**
    * VRF.3 (regression) — instant game ACTIVE with EMPTY vrfHash:
-   * The existing empty-hash immediate cancel path must still work.
+   * The existing empty-hash immediate resolve path must still work.
    */
-  it('VRF.3 (regression) — empty vrfHash still cancels immediately without waiting blocksElapsed', async () => {
+  it('VRF.3 (regression) — empty vrfHash still resolves immediately without waiting blocksElapsed', async () => {
     const reaper = createReaper(mocks, {
       reaperEmergencyTimeoutBlocks: 200,
       reaperVrfTimeoutBlocks: 60,
+      fallbackResolveAfterBlocks: 300,
     });
     const staleDuel = makeDuel({ gameType: COIN_FLIP });
     mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
@@ -528,10 +545,12 @@ describe('DuelReaper', () => {
 
     await reaper.tick();
 
-    // Should still cancel immediately
-    expect(mocks.creator.emergencyCancel).toHaveBeenCalledWith(1n);
+    // Should still resolve immediately — empty VRF hash means the duel
+    // can never resolve on-chain, so settle via resolveFallback.
+    mocks.creator.resolveFallback.mockResolvedValue({ status: 'sent', txHash: '0x9abc' });
+    expect(mocks.creator.resolveFallback).toHaveBeenCalledWith(1n);
     // blocksElapsed is only 10, far below the 200-block threshold
-    // If regression, emergencyCancel would NOT be called here
+    // If regression, resolveFallback would NOT be called here
     expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled(); // sent status → waits for receipt
   });
 });

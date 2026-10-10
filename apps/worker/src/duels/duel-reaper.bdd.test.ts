@@ -54,6 +54,7 @@ const _makeReaper = (overrides?: {
     reaperSkillTimeoutMs: overrides?.skillTimeoutMs ?? 120_000,
     reaperVrfTimeoutBlocks: overrides?.vrfTimeoutBlocks ?? 60,
     reaperEmergencyTimeoutBlocks: overrides?.emergencyTimeoutBlocks ?? 10,
+    fallbackResolveAfterBlocks: 300,
     vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
   };
 
@@ -92,6 +93,7 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
           reaperSkillTimeoutMs: 120_000,
           reaperVrfTimeoutBlocks: 60,
           reaperEmergencyTimeoutBlocks: 10,
+          fallbackResolveAfterBlocks: 300,
           vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
         }),
     ).toThrow(/reaperIntervalMs must be positive/);
@@ -112,6 +114,7 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
           reaperSkillTimeoutMs: 120_000,
           reaperVrfTimeoutBlocks: 60,
           reaperEmergencyTimeoutBlocks: 10,
+          fallbackResolveAfterBlocks: 300,
           vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
         }),
     ).toThrow(/reaperInstantTimeoutMs must be positive/);
@@ -132,6 +135,7 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
           reaperSkillTimeoutMs: 120_000,
           reaperVrfTimeoutBlocks: 60,
           reaperEmergencyTimeoutBlocks: 0,
+          fallbackResolveAfterBlocks: 300,
           vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
         }),
     ).toThrow(/reaperEmergencyTimeoutBlocks must be positive/);

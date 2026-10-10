@@ -147,6 +147,8 @@ export const envSchema = z.object({
   REAPER_SKILL_TIMEOUT_MS: intField(150_000),
   REAPER_EMERGENCY_TIMEOUT_BLOCKS: intField(300),
   REAPER_VRF_TIMEOUT_BLOCKS: intField(20),
+  /** Fallback resolution timeout in blocks (default 300). After this threshold the operator calls resolveFallback() instead of emergencyCancel(). */
+  FALLBACK_RESOLVE_AFTER_BLOCKS: intField(300),
 
   // Chess
   TRUST_PROXY: stripOptionalQuotes.default('false'),

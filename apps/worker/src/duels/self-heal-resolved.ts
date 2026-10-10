@@ -93,6 +93,7 @@ function notifyResolved(
       seed: seed.toString(),
       winner,
       gameType: duel.gameType,
+      resolutionSource: 'fallback',
     },
   };
   const p1 = sessions.notifyPlayer(duel.player1, message);
