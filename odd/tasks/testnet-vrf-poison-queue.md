@@ -126,3 +126,13 @@ Accepted: D.2 dedup-via-call-count (public contract; Set is private by design); 
 ternary (clear as written); viem skips corrupt individual logs silently (documented behavior,
 O.4 locks it in).
 Verification: contracts 485/485, worker 2825+4 skipped, type-check 4/4, GGA+solhint+commitlint green.
+
+## Enterprise review — R3 polish + senior gate (FINAL)
+4 agents: code-reviewer 1 MED (CEI in sweepStuckRefunds — reentrancy could drain in-flight fees),
+2 LOW + 2 NIT; silent-failure-hunter CLEARED; pr-test-analyzer CLEARED; code-simplifier 1 NIT.
+Fixes: CEI reorder in sweepStuckRefunds (counter+event BEFORE transfer); fee.toString() without
+optional chaining; unified aligned log label with tick field; duplicate docblocks removed
+(guard + contract natspec).
+Senior gate (operativo, sobre cada fichero del diff final): CEI fund-path OK, owner-only gates OK,
+fund-adjacent observability señalizada, no silent failures abiertos, escala O(1) por request.
+VERDICT FINAL: CLEARED — 0 HIGH+ tras fixes.
