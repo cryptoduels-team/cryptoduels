@@ -182,6 +182,7 @@ When(
         seed: '42',
         winner: '0x0000000000000000000000000000000000000abc',
         gameType: 1 as any,
+        resolutionSource: 'vrf' as const,
       },
     };
 
