@@ -1,5 +1,7 @@
 # Feature: testnet-vrf-poison-queue
 
+PR: #1454 (fix/testnet-vrf-poison-queue → main)
+
 ## Goal
 Fix the persistent VRF duel cancellation cascade on testnet: `TestnetVRFCoordinator.fulfillPending()`
 is all-or-nothing over the shared pending-request queue; a cancelled duel's orphaned request
