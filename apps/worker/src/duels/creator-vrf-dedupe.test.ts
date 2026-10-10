@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
 import { DuelCreator } from './creator.js';
+import { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';
 
 const VAULT_ADDRESS = '0x000000000000000000000000000000000000dead' as `0x${string}`;
 const VRF_ADDRESS = '0x000000000000000000000000000000000000000f' as `0x${string}`;
@@ -158,8 +159,10 @@ describe('VRF fulfill failure semantics', () => {
     const creator = makeCreator(publicClient);
 
     // Happy path: attempt 1 + internal retry both revert → the failure must NOT
-    // be swallowed: createDuel rejects (saga receipt-success path can react).
-    await expect(createDuelHappyPath(creator)).rejects.toThrow();
+    // be swallowed: createDuel rejects with the TYPED error as cause (saga path).
+    const failure = await createDuelHappyPath(creator).catch((err: unknown) => err);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as { cause?: unknown }).cause).toBeInstanceOf(VrfFulfillRevertedError);
     expect(simulateContract).toHaveBeenCalledTimes(3); // createDuel + 2 fulfill attempts
   });
 });

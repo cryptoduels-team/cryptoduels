@@ -47,7 +47,9 @@ describe('verifyVrfCoordinatorAlignment', () => {
         vaultAddress: VAULT,
         testnetVrfAddress: COORD,
       }),
-    ).rejects.toThrow(/mismatch/i);
+    ).rejects.toThrow(
+      `VRF coordinator mismatch: vault resolves via ${OTHER} but worker fulfills ${COORD}`,
+    );
   });
 
   it('G4 — same address, different checksum case → aligned', async () => {
@@ -94,6 +96,7 @@ describe('verifyVrfCoordinatorAlignment', () => {
       // The vault's coordinator changes (UUPS upgrade cutover) → drift on next tick.
       readContract.mockResolvedValue(OTHER);
       await vi.advanceTimersByTimeAsync(1_100);
+      await vi.advanceTimersByTimeAsync(0);
       expect(onDrift).toHaveBeenCalledWith(OTHER);
       expect(onDrift.mock.calls.length).toBeGreaterThanOrEqual(1);
 

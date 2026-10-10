@@ -106,3 +106,23 @@ Accepted with rationale: fulfilledTxHashes stays in-memory (bounded per worker l
 contract+vault idempotent → restart duplicate is a no-op); RandomnessFailed event subscription
 deferred to PR 2 (fallback resolution replaces reaper-cancel); no fulfillPending(maxCount)
 overload (per-request path covers it); D-tests keep mock-call-count assertions (public contract).
+
+## Enterprise review — R2 hardening (STANDARD team, incremental 20a7f7bb...HEAD)
+4 agents: code-reviewer CLEARED (root-cause soundness table verified), silent-failure-hunter CLEARED,
+pr-test-analyzer 1 HIGH + 2 MED, code-simplifier 3 LOW + 2 NIT. Fixes applied:
+- sweepStuckRefunds now sweeps ONLY totalStuckRefunds (counter incremented on RefundStuck) —
+  in-flight pending-request fees can never be drained (real bug found by review).
+- onlyOwner modifier replaces 3 duplicated guards; StuckRefundsSwept moved to the event group;
+  natspec on custom errors.
+- warnOnStuckRefunds: empty catch → vrf:fulfill_refund_decode_failed warn (decode failures now
+  leave a signal); redundant eventName filter removed. Covered by new vrf-fulfill-observability
+  tests O.1–O.4 (real encoded log, clean receipt, missing logs, corrupt log skip).
+- Guard watch: onDrift call guarded (no unhandled rejection), per-tick aligned log at debug
+  (no 1,440 info lines/day), label vrf:alignment_watch_check_failed (not rpc-blaming).
+- Test hardening: G3 full mismatch message, D.4 asserts typed cause (VrfFulfillRevertedError),
+  TP.5 asserts exact StuckRefundsSwept amount + totalStuckRefunds reset, TP.7 asserts the 49
+  RandomnessFailed events of the newest-first batch, G4/G6/G7 timer flushes.
+Accepted: D.2 dedup-via-call-count (public contract; Set is private by design); attemptKey
+ternary (clear as written); viem skips corrupt individual logs silently (documented behavior,
+O.4 locks it in).
+Verification: contracts 485/485, worker 2825+4 skipped, type-check 4/4, GGA+solhint+commitlint green.

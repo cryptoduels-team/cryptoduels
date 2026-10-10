@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { WalletClient } from '@nomicfoundation/hardhat-viem/types';
 import { network } from 'hardhat';
-import { decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
+import {
+  decodeEventLog,
+  encodeEventTopics,
+  encodeFunctionData,
+  getAddress,
+  parseUnits,
+} from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
@@ -699,24 +705,43 @@ describe('VRF Fulfillment', () => {
       assert.equal(getAddress(stuck.args.refundAddr), getAddress(rejecting.address));
       assert.equal(stuck.args.fee, FEE);
 
-      // Owner sweeps the held dust; non-owner cannot.
-      const balanceBefore = await publicClient.getBalance({ address: owner.account.address });
+      // Owner sweeps exactly the stuck amount; non-owner cannot.
       await assert.rejects(
         testnetVRF.write.sweepStuckRefunds([owner.account.address], {
           account: outsider.account,
         }),
-        /OnlyOwner/,
+        (err: unknown) => {
+          const message = err instanceof Error ? err.message : String(err);
+          assert.ok(message.includes('OnlyOwner'));
+          return true;
+        },
       );
-      await testnetVRF.write.sweepStuckRefunds([owner.account.address], {
+      const sweepHash = await testnetVRF.write.sweepStuckRefunds([owner.account.address], {
         account: owner.account,
       });
-      const balanceAfter = await publicClient.getBalance({ address: owner.account.address });
-      assert.ok(balanceAfter > balanceBefore, 'sweep did not recover the stuck fee');
+      const sweepReceipt = await publicClient.waitForTransactionReceipt({ hash: sweepHash });
+      assert.equal(await testnetVRF.read.totalStuckRefunds(), 0n);
       assert.equal(await publicClient.getBalance({ address: testnetVRF.address }), 0n);
+      const swept = sweepReceipt.logs
+        .map((log) => {
+          try {
+            return decodeEventLog({
+              abi: Artifact_TestnetVRFCoordinator.abi,
+              data: log.data,
+              topics: log.topics,
+            });
+          } catch {
+            return null;
+          }
+        })
+        .find((e) => e?.eventName === 'StuckRefundsSwept');
+      assert.ok(swept, 'StuckRefundsSwept event not found');
+      if (swept.eventName !== 'StuckRefundsSwept') throw new Error('unreachable');
+      assert.equal(swept.args.amount, FEE);
     });
 
     it('TP.4 — batch cap bounds gas: fulfillPending processes MAX_BATCH per call, caller repeats', async () => {
-      const { vault, testnetVRF, operator, player1, player2, owner, viem } =
+      const { vault, testnetVRF, operator, player1, player2, owner, viem, publicClient } =
         await deployWithTestnetVRFFixture();
 
       // Fill the queue beyond the cap with cheap poisoned requests.
@@ -735,12 +760,23 @@ describe('VRF Fulfillment', () => {
       assert.equal(await testnetVRF.read.pendingCount(), 52n);
 
       // First call: bounded, no revert, drops exactly MAX_BATCH poisoned.
-      await testnetVRF.write.fulfillPending({ account: owner.account });
-      assert.equal(await testnetVRF.read.pendingCount(), 2n); // 52 - 50
-
-      // Caller repeats until drained: live duel resolves.
-      await testnetVRF.write.fulfillPending({ account: owner.account });
+      const capHash = await testnetVRF.write.fulfillPending({ account: owner.account });
+      const capReceipt = await publicClient.waitForTransactionReceipt({ hash: capHash });
+      const failedEvents = capReceipt.logs.filter(
+        (log) =>
+          log.topics[0] ===
+          encodeEventTopics({
+            abi: Artifact_TestnetVRFCoordinator.abi,
+            eventName: 'RandomnessFailed',
+          })[0],
+      );
+      // Newest-first: the batch fulfills the LIVE duel (last queued) + 49 poisons.
+      assert.equal(failedEvents.length, 49, 'expected 49 RandomnessFailed events');
       assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.RESOLVED);
+      assert.equal(await testnetVRF.read.pendingCount(), 2n); // 52 - 50 (the 2 oldest poisons)
+
+      // Caller repeats until drained: the last poisoned request is dropped.
+      await testnetVRF.write.fulfillPending({ account: owner.account });
       assert.equal(await testnetVRF.read.pendingCount(), 0n);
     });
   });

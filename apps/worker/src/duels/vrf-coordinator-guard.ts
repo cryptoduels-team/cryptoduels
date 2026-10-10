@@ -39,12 +39,18 @@ export class VrfCoordinatorMismatchError extends Error {
  * coordinator was `0x9Ed1…` while the QA coordinator holding the pending
  * requests was `0xa3d4…` — every fulfillPending reverted `CallbackFailed`).
  */
-export async function verifyVrfCoordinatorAlignment(deps: VrfCoordinatorGuardDeps): Promise<void> {
+/**
+ * Shared alignment check. `tick=false` (boot) logs at info; `tick=true`
+ * (watch re-check) logs aligned at debug to avoid ~1,440 info lines/day.
+ */
+async function checkAlignment(deps: VrfCoordinatorGuardDeps, tick: boolean): Promise<void> {
   if (!deps.testnetVrfAddress) {
-    logger.info('vrf:coordinator_guard_skipped', {
-      action: 'vrf_coordinator_guard',
-      reason: 'testnetVrfAddress not configured (mainnet / official VRF) — guard not applicable',
-    });
+    if (!tick) {
+      logger.info('vrf:coordinator_guard_skipped', {
+        action: 'vrf_coordinator_guard',
+        reason: 'testnetVrfAddress not configured (mainnet / official VRF) — guard not applicable',
+      });
+    }
     return;
   }
 
@@ -64,10 +70,24 @@ export async function verifyVrfCoordinatorAlignment(deps: VrfCoordinatorGuardDep
     throw new VrfCoordinatorMismatchError(onChain, deps.testnetVrfAddress);
   }
 
-  logger.info('vrf:coordinator_aligned', {
-    action: 'vrf_coordinator_guard',
-    coordinator: onChain,
-  });
+  const aligned = { action: 'vrf_coordinator_guard', coordinator: onChain } as const;
+  if (tick) {
+    logger.debug('vrf:coordinator_aligned_tick', aligned);
+  } else {
+    logger.info('vrf:coordinator_aligned', aligned);
+  }
+}
+
+/**
+ * Fail-fast guard: the worker's fulfill-target coordinator MUST be the same
+ * coordinator the vault requests randomness from. A mismatch is silent at
+ * request time and surfaces only as every instant duel hanging until the
+ * reaper refunds it (live Saigon incident 2026-10-10: the vault's immutable
+ * coordinator was `0x9Ed1…` while the QA coordinator holding the pending
+ * requests was `0xa3d4…` — every fulfillPending reverted `CallbackFailed`).
+ */
+export async function verifyVrfCoordinatorAlignment(deps: VrfCoordinatorGuardDeps): Promise<void> {
+  await checkAlignment(deps, false);
 }
 
 /**
@@ -89,13 +109,21 @@ export async function verifyAndWatchVrfCoordinatorAlignment(
 
   const intervalMs = deps.intervalMs ?? 60_000;
   const timer = setInterval(() => {
-    void verifyVrfCoordinatorAlignment(deps).catch((err: unknown) => {
+    void checkAlignment(deps, true).catch((err: unknown) => {
       if (err instanceof VrfCoordinatorMismatchError) {
         // Persistent visibility: every tick re-logs and re-notifies until fixed.
-        deps.onDrift?.(err.onChainCoordinator);
+        // Guarded: a throwing onDrift must never become an unhandled rejection.
+        try {
+          deps.onDrift?.(err.onChainCoordinator);
+        } catch (driftErr) {
+          logger.error('vrf:alignment_drift_callback_failed', {
+            action: 'vrf_coordinator_guard',
+            error: driftErr instanceof Error ? driftErr.message : String(driftErr),
+          });
+        }
       } else {
-        // RPC blips must not pause the operator — next tick retries.
-        logger.error('vrf:alignment_watch_rpc_failed', {
+        // Next tick retries — the label must not blame RPC for every error kind.
+        logger.error('vrf:alignment_watch_check_failed', {
           action: 'vrf_coordinator_guard',
           error: err instanceof Error ? err.message : String(err),
         });

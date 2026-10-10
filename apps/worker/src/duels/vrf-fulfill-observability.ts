@@ -41,7 +41,6 @@ export function warnOnStuckRefunds(fulfillHash: `0x${string}`, receipt: Transact
   try {
     const stuck = parseEventLogs({ abi: REFUND_STUCK_ABI, logs: receipt.logs });
     for (const event of stuck) {
-      if (event.eventName !== 'RefundStuck') continue;
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.warn('vrf:fulfill_refund_stuck', {
         action: 'vrf_fulfill',
@@ -52,7 +51,13 @@ export function warnOnStuckRefunds(fulfillHash: `0x${string}`, receipt: Transact
         hint: 'Fee held by the coordinator — recover via sweepStuckRefunds (owner).',
       });
     }
-  } catch {
-    // Receipt decode is best-effort observability only.
+  } catch (decodeErr) {
+    // Best-effort observability — but a decode failure must leave a signal:
+    // if RefundStuck events are present and undecodable, nobody sees the dust.
+    logger.warn('vrf:fulfill_refund_decode_failed', {
+      action: 'vrf_fulfill',
+      txHash: fulfillHash,
+      error: decodeErr instanceof Error ? decodeErr.message : String(decodeErr),
+    });
   }
 }

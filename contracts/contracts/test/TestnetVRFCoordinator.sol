@@ -46,8 +46,15 @@ contract TestnetVRFCoordinator {
     /// @notice The deployer address — only account allowed to fulfill requests.
     address public immutable owner;
 
+    /// @notice Sum of fees held after failed refunds — the ONLY amount
+    ///         `sweepStuckRefunds` may move, never in-flight request fees.
+    uint256 public totalStuckRefunds;
+
+    /// @notice Caller is not the coordinator owner.
     error OnlyOwner();
+    /// @notice Request index does not exist in the current pending array.
     error IndexOutOfBounds(uint256 index, uint256 length);
+    /// @notice The sweep destination rejected the transfer.
     error SweepFailed(address to);
 
     /// @notice Emitted when a request cannot be delivered; the request is dropped
@@ -58,6 +65,9 @@ contract TestnetVRFCoordinator {
     ///         by this contract (recoverable via sweepStuckRefunds) instead of
     ///         reverting the batch.
     event RefundStuck(bytes32 indexed reqHash, address indexed refundAddr, uint256 fee);
+
+    /// @notice Emitted when stuck refund fees are swept to `to`.
+    event StuckRefundsSwept(address indexed to, uint256 amount);
 
     constructor() {
         owner = msg.sender;
@@ -108,8 +118,7 @@ contract TestnetVRFCoordinator {
     ///      per request (array pop), so batch gas never scales with queue depth.
     ///      Delivery order is newest-first; requests are independent, so order
     ///      carries no fairness weight (the worker drains by repeating calls).
-    function fulfillPending() external {
-        if (msg.sender != owner) revert OnlyOwner();
+    function fulfillPending() external onlyOwner {
         _fulfillBatch(MAX_BATCH);
     }
 
@@ -119,8 +128,7 @@ contract TestnetVRFCoordinator {
     ///        callers must re-read `pendingRequests(i)` between calls and never
     ///        hold stale indices. For incremental draining, prefer repeated
     ///        `fulfillRequest(0)` or batch `fulfillPending()` calls.
-    function fulfillRequest(uint256 index) external {
-        if (msg.sender != owner) revert OnlyOwner();
+    function fulfillRequest(uint256 index) external onlyOwner {
         if (index >= pendingRequests.length) {
             revert IndexOutOfBounds(index, pendingRequests.length);
         }
@@ -138,6 +146,12 @@ contract TestnetVRFCoordinator {
             pendingRequests.pop();
             _deliver(req);
         }
+    }
+
+    /// @dev Owner gate shared by fulfillPending/fulfillRequest/sweepStuckRefunds.
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert OnlyOwner();
+        _;
     }
 
     /// @dev Deliver one request. A failing callback is dropped (event), not a revert.
@@ -162,7 +176,10 @@ contract TestnetVRFCoordinator {
     function _refund(PendingRequest memory req) private {
         if (req.fee > 0 && req.refundAddr != address(0)) {
             (bool refunded,) = req.refundAddr.call{value: req.fee}("");
-            if (!refunded) emit RefundStuck(req.reqHash, req.refundAddr, req.fee);
+            if (!refunded) {
+                totalStuckRefunds += req.fee;
+                emit RefundStuck(req.reqHash, req.refundAddr, req.fee);
+            }
         }
     }
 
@@ -175,19 +192,21 @@ contract TestnetVRFCoordinator {
         pendingRequests.pop();
     }
 
-    /// @notice Recover RON held by stuck fee refunds (RefundStuck). Testnet dust
-    ///         recovery — owner-only so nobody can drain refund float in flight.
-    /// @param to Destination for the contract's entire RON balance.
-    function sweepStuckRefunds(address payable to) external {
-        if (msg.sender != owner) revert OnlyOwner();
-        uint256 amount = address(this).balance;
+    /// @notice Recover fees held by stuck refunds (RefundStuck). Sweeps ONLY
+    ///         `totalStuckRefunds` — fees of in-flight pending requests stay
+    ///         untouched, so a sweep can never break a future fulfillment.
+    ///         Owner-only; testnet dust recovery.
+    /// @param to Destination for the stuck amount.
+    function sweepStuckRefunds(address payable to) external onlyOwner {
+        uint256 amount = totalStuckRefunds > address(this).balance
+            ? address(this).balance
+            : totalStuckRefunds;
+        if (amount == 0) return; // nothing stuck — nothing to sweep
         (bool ok,) = to.call{value: amount}("");
         if (!ok) revert SweepFailed(to);
+        totalStuckRefunds -= amount;
         emit StuckRefundsSwept(to, amount);
     }
-
-    /// @notice Emitted when stuck refund fees are swept to `to`.
-    event StuckRefundsSwept(address indexed to, uint256 amount);
 
     /// @notice Number of pending VRF requests.
     function pendingCount() external view returns (uint256) {
