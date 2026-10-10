@@ -22,6 +22,7 @@ import { DuelCreator } from './duels/creator.js';
 import { DrawSeedServiceImpl } from './duels/draw-seed-service.js';
 import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
+import { verifyAndWatchVrfCoordinatorAlignment } from './duels/vrf-coordinator-guard.js';
 import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
@@ -61,13 +62,20 @@ export async function main(): Promise<void> {
   const CHAIN_WATCH_INTERVAL_MS = 60_000;
   const clients = createClients(config);
   let chainWatch: { stop(): void } | undefined;
+  let stopVrfAlignmentWatch: (() => void) | undefined;
   let blockNumber: bigint;
   try {
     // Fail-fast: the RPC must serve the configured chain before the operator
     // signs anything (misconfig otherwise surfaces at the first transaction).
     await verifyChainId(clients.publicClient, config.chainId);
-    // Drift watch: on mismatch the operator pauses (manual resume only —
-    // auto-resuming signing after the RPC served the wrong chain is unsafe).
+    // Fail-fast + hot drift watch: coordinator must match the vault's (mismatch hung every duel).
+    stopVrfAlignmentWatch = await verifyAndWatchVrfCoordinatorAlignment({
+      publicClient: clients.publicClient,
+      vaultAddress: config.vaultAddress,
+      testnetVrfAddress: config.testnetVrfAddress || undefined,
+      onDrift: (_onChain) => pauseController.pause('VRF_COORDINATOR_MISMATCH'),
+    });
+    // Drift watch: on mismatch the operator pauses (manual resume only — auto-resume is unsafe).
     chainWatch = startChainIdWatch(clients.publicClient, config.chainId, {
       intervalMs: CHAIN_WATCH_INTERVAL_MS,
       onDrift: (actual) => {
@@ -84,9 +92,7 @@ export async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // ── Nonce queue ───────────────────────────────────────────────────
-  // Wired after Redis (for volume cap) but before it is connected.
-  // The walletClient is needed for stuck-tx recovery on restart.
+  // ── Nonce queue ── wired after Redis (volume cap) but before it connects.
   const nonceQueue = new NonceQueue(
     clients.publicClient,
     clients.operatorAccount.address,
@@ -243,10 +249,7 @@ export async function main(): Promise<void> {
     const cancelled = await nonceQueue.recoverStuckTransactions();
     logger.info('nonce:stuck_recovery', {
       cancelled,
-      hint:
-        cancelled > 0
-          ? 'Cancelled stuck nonce gaps on startup; operator should verify.'
-          : 'No stuck transactions found.',
+      hint: cancelled > 0 ? 'Cancelled stuck nonce gaps on startup.' : 'No stuck txs found.',
     });
   } catch (err) {
     logger.error('nonce:stuck_recovery_failed', {
@@ -264,8 +267,7 @@ export async function main(): Promise<void> {
     );
   }
 
-  // Resume any pending draw-seed resolutions that survived a restart.
-  // This must happen after reconcileDuelState so the duel state is accurate.
+  // Resume pending draw-seed resolutions after reconcileDuelState (needs accurate state).
   if (redis) {
     const pendingSeeds = await duelState.scanRedisPendingDrawSeeds();
     for (const { duelId } of pendingSeeds) {
@@ -277,9 +279,8 @@ export async function main(): Promise<void> {
   const chessResolver = new ChessResolver(duelCreator, duelState, drawSeedService);
   chessResolver.start(bus);
 
-  // @security The pong resolver subscribes to PongGameEnded on the bus and
-  // settles the duel on-chain via DuelCreator. Starting BEFORE replay would
-  // cause the same nonce desync as chess.
+  // @security The pong resolver settles duels on-chain via DuelCreator. Starting BEFORE
+  // replay would cause the same nonce desync as chess.
   pong.resolver.start(bus);
 
   // ── WS server ─────────────────────────────────────────────────────
@@ -354,6 +355,7 @@ export async function main(): Promise<void> {
     onStart: (signal) => logger.info('worker:shutdown_start', { signal }),
     steps: async () => {
       chainWatch.stop();
+      stopVrfAlignmentWatch?.();
       healthServer.setState('draining');
       cancelAllBotTimers();
       duelReaper.stop();

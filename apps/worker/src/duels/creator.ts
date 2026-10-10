@@ -6,7 +6,7 @@
  */
 
 import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
-import type { PublicClient, WalletClient } from 'viem';
+import type { PublicClient, TransactionReceipt, WalletClient } from 'viem';
 import { parseAbi } from 'viem';
 import type { Config } from '../config.js';
 import { FundAction } from '../events/fund-action.js';
@@ -23,7 +23,9 @@ import {
   resolveSkillDuel,
 } from './duel-operator.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
+import { VrfFulfillRevertedError, warnOnStuckRefunds } from './vrf-fulfill-observability.js';
 
+export { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';
 export type { EmergencyCancelResult };
 
 /** Check if a game type is a skill game (no VRF needed). */
@@ -220,7 +222,9 @@ export class DuelCreator {
     // @security At-most-once per createDuel txHash: the happy path already
     // fulfilled inside createDuelInternal, and the saga recovery composition
     // fires after the saga's receipt-success step — a second fulfillPending()
-    // for the same request is always redundant (wasted nonce + gas).
+    // for the same request is always redundant (wasted nonce + gas). The Set
+    // is per-worker-lifetime (bounded by deploys/restarts); contract + vault
+    // are idempotent, so a post-restart duplicate is a no-op, never a double pay.
     if (this.fulfilledTxHashes.has(createDuelTxHash)) {
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.debug('vrf:fulfill_dedup_skip', {
@@ -230,38 +234,49 @@ export class DuelCreator {
       return;
     }
 
-    const fulfillKey = `fulfillVrf:${createDuelTxHash}`;
+    // Failure semantics (finding R3-retry-trigger-external):
+    // - KNOWN revert (receipt status reverted) → ONE internal retry, then a
+    //   typed throw so the saga receipt-success path can surface/compensate.
+    // - UNKNOWN outcome (submit error or lost receipt) → fail-open with warn;
+    //   throwing here would compensate duels that may already be resolved.
+    // The reaper (and PR 2's fallback resolution) owns everything else.
+    const MAX_FULFILL_ATTEMPTS = 2;
+    for (let attempt = 1; attempt <= MAX_FULFILL_ATTEMPTS; attempt++) {
+      const attemptKey =
+        attempt === 1 ? `fulfillVrf:${createDuelTxHash}` : `fulfillVrf:${createDuelTxHash}:retry`;
 
-    try {
-      const fulfillHash = await this.nonceQueue.enqueue(fulfillKey, async (nonce) => {
-        // Simulate first to catch reverts before wasting gas/nonce
-        const { request } = await this.publicClient.simulateContract({
-          address: this.cfg.testnetVrfAddress as `0x${string}`,
-          abi: parseAbi(['function fulfillPending() external']),
-          functionName: 'fulfillPending',
-          account: this.account,
-          nonce,
-        });
-        const hash = await this.walletClient.writeContract(request);
-        return hash;
-      });
-      this.fulfilledTxHashes.add(createDuelTxHash);
-
-      // @security Wait for fulfillPending to be mined — the DuelResolved event
-      // is emitted in this tx, so the event listener needs the receipt before
-      // it can detect it. Do NOT throw on revert; vrf-timeout.ts handles stuck VRFs.
+      let fulfillHash: `0x${string}`;
       try {
-        const receipt = await this.publicClient.waitForTransactionReceipt({
+        fulfillHash = await this.nonceQueue.enqueue(attemptKey, async (nonce) => {
+          // Simulate first to catch reverts before wasting gas/nonce
+          const { request } = await this.publicClient.simulateContract({
+            address: this.cfg.testnetVrfAddress as `0x${string}`,
+            abi: parseAbi(['function fulfillPending() external']),
+            functionName: 'fulfillPending',
+            account: this.account,
+            nonce,
+          });
+          const hash = await this.walletClient.writeContract(request);
+          return hash;
+        });
+      } catch (err) {
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
+        logger.error('vrf:fulfill_pending_failed', {
+          action: 'vrf_fulfill',
+          error: err instanceof Error ? err.message : String(err),
+          createDuelTxHash,
+        });
+        return; // unknown outcome → fail-open
+      }
+
+      let receipt: TransactionReceipt;
+      try {
+        // @security Wait for fulfillPending to be mined — the DuelResolved event
+        // is emitted in this tx, so the event listener needs the receipt before
+        // it can detect it.
+        receipt = await this.publicClient.waitForTransactionReceipt({
           hash: fulfillHash,
           timeout: 30_000,
-        });
-        // Stryker disable next-line CallExpression: log line; removal alters no behavior
-        logger.info('vrf:fulfill_pending_mined', {
-          action: 'vrf_fulfill',
-          txHash: fulfillHash,
-          createDuelTxHash,
-          status: receipt.status,
-          blockNumber: receipt.blockNumber.toString(),
         });
       } catch (receiptErr) {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
@@ -271,15 +286,39 @@ export class DuelCreator {
           createDuelTxHash,
           error: receiptErr instanceof Error ? receiptErr.message : String(receiptErr),
         });
+        return; // unknown outcome → fail-open
       }
-    } catch (err) {
+
+      if (receipt.status !== 'success') {
+        // Dedupe-on-success only: a reverted fulfill tx must stay retryable.
+        // The contract is idempotent (empty queue = no-op), so a retry after an
+        // actually-mined tx only wastes gas — but skipping the retry after a real
+        // failure hangs the duel until the reaper refunds it (Saigon 2026-10-10).
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
+        logger.warn('vrf:fulfill_pending_reverted', {
+          action: 'vrf_fulfill',
+          txHash: fulfillHash,
+          createDuelTxHash,
+          attempt,
+          status: receipt.status,
+        });
+        continue; // known revert → next attempt (typed throw after the last one)
+      }
+
+      this.fulfilledTxHashes.add(createDuelTxHash);
+      warnOnStuckRefunds(fulfillHash, receipt);
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.error('vrf:fulfill_pending_failed', {
+      logger.info('vrf:fulfill_pending_mined', {
         action: 'vrf_fulfill',
-        error: err instanceof Error ? err.message : String(err),
+        txHash: fulfillHash,
         createDuelTxHash,
+        status: receipt.status,
+        blockNumber: receipt.blockNumber.toString(),
       });
+      return;
     }
+
+    throw new VrfFulfillRevertedError(createDuelTxHash, MAX_FULFILL_ATTEMPTS);
   }
 
   async resolveSkillDuel(
