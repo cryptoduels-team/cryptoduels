@@ -779,6 +779,57 @@ describe('VRF Fulfillment', () => {
       await testnetVRF.write.fulfillPending({ account: owner.account });
       assert.equal(await testnetVRF.read.pendingCount(), 0n);
     });
+
+    it('TP.9 — gas-burning consumer: dropped without reverting the batch, live duel resolves', async () => {
+      const { vault, testnetVRF, operator, player1, player2, owner, publicClient, viem } =
+        await deployWithTestnetVRFFixture();
+
+      // Queue a gas-burning request (it lands first in the queue).
+      const burning = await viem.deployContract('GasBurningConsumer');
+      await testnetVRF.write.requestRandomSeed(
+        [500_000n, 0n, burning.address, owner.account.address],
+        { account: owner.account },
+      );
+
+      // Queue a live duel (lands last → served first, newest-first drain).
+      await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+        account: operator.account,
+        value: parseUnits('0.02', 18),
+      });
+      assert.equal(await testnetVRF.read.pendingCount(), 2n);
+
+      // fulfillPending must NOT revert: the burning request is dropped,
+      // the live duel resolves, and the drain tx succeeds.
+      const hash = await testnetVRF.write.fulfillPending({ account: owner.account });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      assert.equal(
+        receipt.status,
+        'success',
+        'fulfillPending must not revert with a burning consumer',
+      );
+
+      // The live duel resolved.
+      assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.RESOLVED);
+      // Queue is fully drained.
+      assert.equal(await testnetVRF.read.pendingCount(), 0n);
+      // RandomnessFailed emitted for the burning consumer.
+      const failed = receipt.logs
+        .map((log) => {
+          try {
+            return decodeEventLog({
+              abi: Artifact_TestnetVRFCoordinator.abi,
+              data: log.data,
+              topics: log.topics,
+            });
+          } catch {
+            return null;
+          }
+        })
+        .find((e) => e?.eventName === 'RandomnessFailed');
+      assert.ok(failed, 'RandomnessFailed event not found for burning consumer');
+      if (failed.eventName !== 'RandomnessFailed') throw new Error('unreachable');
+      assert.equal(getAddress(failed.args.consumer), getAddress(burning.address));
+    });
   });
 
   // ─── V.17–V.19: VRF Edge Cases ─────────────────────────────────────

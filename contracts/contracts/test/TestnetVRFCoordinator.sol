@@ -32,10 +32,17 @@ contract TestnetVRFCoordinator {
         uint256 fee;
         bytes32 reqHash;
         uint256 seed;
+        uint256 callbackGasLimit; // caller-supplied gas bound for the consumer callback
     }
 
     /// @notice Maximum requests processed per `fulfillPending()` call — bounds gas.
     uint256 public constant MAX_BATCH = 50;
+
+    /// @notice Maximum gas forwarded to a single consumer callback. Prevents a
+    ///         deliberately gas-burning consumer from exhausting the entire tx.
+    ///         Set to match the vault's VRF_CALLBACK_GAS_LIMIT so a valid request
+    ///         never gets penalized.
+    uint256 public constant MAX_CALLBACK_GAS_LIMIT = 500_000;
 
     /// @notice All pending VRF requests awaiting fulfillment.
     PendingRequest[] public pendingRequests;
@@ -84,7 +91,7 @@ contract TestnetVRFCoordinator {
     /// @notice Queue a randomness request for deferred fulfillment.
     /// @return reqHash The request identifier.
     function requestRandomSeed(
-        uint256 /* callbackGasLimit */,
+        uint256 callbackGasLimit,
         uint256 /* gasPrice */,
         address consumer,
         address refundAddr
@@ -102,7 +109,8 @@ contract TestnetVRFCoordinator {
             refundAddr: refundAddr,
             fee: msg.value,
             reqHash: reqHash,
-            seed: seed
+            seed: seed,
+            callbackGasLimit: callbackGasLimit
         }));
 
         emit RandomnessRequested(reqHash, consumer);
@@ -153,8 +161,15 @@ contract TestnetVRFCoordinator {
     }
 
     /// @dev Deliver one request. A failing callback is dropped (event), not a revert.
+    ///      Gas forwarded is bounded by `MAX_CALLBACK_GAS_LIMIT` so one burning
+    ///      consumer cannot exhaust the entire tx and poison the queue.
     function _deliver(PendingRequest memory req) private {
-        (bool ok,) = req.consumer.call(
+        // Clamp forwarded gas: honor caller's bound but never exceed the global max.
+        uint256 gasForward = req.callbackGasLimit > MAX_CALLBACK_GAS_LIMIT
+            ? MAX_CALLBACK_GAS_LIMIT
+            : req.callbackGasLimit;
+
+        (bool ok,) = req.consumer.call{gas: gasForward}(
             abi.encodeWithSignature(
                 "rawFulfillRandomSeed(bytes32,uint256)",
                 req.reqHash,
