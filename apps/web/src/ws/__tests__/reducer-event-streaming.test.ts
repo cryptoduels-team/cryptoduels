@@ -75,6 +75,7 @@ function duelResolved(
       seed: opts.seed ?? '123456789',
       winner: opts.winner ?? '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
       gameType: (opts.gameType ?? GameType.COIN_FLIP) as GameType,
+      resolutionSource: 'vrf',
     },
   };
 }

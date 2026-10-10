@@ -33,10 +33,12 @@ export type PongOpponentDisconnect = Extract<
  */
 export type MatchPhase = 'idle' | 'searching' | 'pending' | 'matched' | 'resolving' | 'resolved';
 
-/** Derived from the canonical `duel:resolved` payload — keeps `gameType` narrowed
- * to the `GameType` union (the hand-redefined shape widened it to `number`,
- * letting illegal values like 999 be representable in `duelResult`). */
-export type DuelResolvedPayload = Extract<ServerMessage, { type: 'duel:resolved' }>['payload'];
+/** Derived from the canonical `duel:resolved` wire payload.
+ * Note: `resolutionSource` is always present on the wire — see
+ * `packages/shared/src/types/message-server.ts`. */
+export type DuelResolvedPayload = Extract<ServerMessage, { type: 'duel:resolved' }>['payload'] & {
+  readonly resolutionSource?: 'vrf' | 'fallback';
+};
 
 /** Buffered `chess:game_start` for the lobby → /duel route race (message may
  * arrive before SkillDuelContent mounts). Derived to track the wire shape. */

@@ -187,6 +187,15 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
 
     // Sync TanStack Query cache on critical events
     if (msg.type === 'duel:resolved') {
+      // Show info toast when resolution was via fallback (VRF callback delayed).
+      // The player may wonder why the result appeared without a VRF coin flip.
+      if (msg.payload.resolutionSource === 'fallback') {
+        toast.info(
+          'Duelo resuelto por el sistema',
+          'El callback de VRF tardó más de lo habitual. El sistema ha resuelto el duelo de forma justa con un seed generado automáticamente. Ambos jugadores han sido informados.',
+        );
+      }
+
       // Invalidate Wagmi's readContract query for vault balances.
       // queryKeys.wallet.all does NOT match Wagmi's internal key shape
       // (['readContract', { functionName, address, args, ... }]), so we

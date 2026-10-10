@@ -71,6 +71,7 @@ function duelResolved(
       seed: opts.seed ?? '123456789',
       winner: opts.winner ?? '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
       gameType: (opts.gameType ?? GameType.COIN_FLIP) as GameType,
+      resolutionSource: 'vrf',
     },
   };
 }
@@ -202,6 +203,7 @@ describe('WS Game Reducer — phase guards', () => {
           seed: '1',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: GameType.COIN_FLIP,
+          resolutionSource: 'vrf',
         },
       };
       const next = gameReducer(prev, wsMsg(matchFound({ duelId: '99', gameType: GameType.DICE })));
@@ -323,6 +325,7 @@ describe('WS Game Reducer — phase guards', () => {
           seed: '1',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: 0,
+          resolutionSource: 'vrf',
         },
       };
       const next = gameReducer(

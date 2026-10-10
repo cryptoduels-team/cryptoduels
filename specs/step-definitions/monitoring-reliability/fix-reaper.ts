@@ -54,6 +54,7 @@ function _makeReaper(
     reaperInstantTimeoutMs: opts.instantTimeoutMs ?? 60_000,
     reaperSkillTimeoutMs: opts.skillTimeoutMs ?? 120_000,
     reaperVrfTimeoutBlocks: 20,
+    fallbackResolveAfterBlocks: 300,
     reaperEmergencyTimeoutBlocks: opts.emergencyTimeoutBlocks ?? 10,
     vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
   };

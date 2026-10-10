@@ -84,6 +84,7 @@ function duelResolved(
       seed: opts.seed ?? '123456789',
       winner: opts.winner ?? '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
       gameType: (opts.gameType ?? GameType.COIN_FLIP) as GameType,
+      resolutionSource: 'vrf',
     },
   };
 }
@@ -125,6 +126,7 @@ describe('WS Game Reducer', () => {
           seed: '1',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: 0,
+          resolutionSource: 'vrf',
         },
         lastError: WsErrorCode.INTERNAL_ERROR,
       };
@@ -231,6 +233,7 @@ describe('WS Game Reducer', () => {
         seed: '987654321',
         winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
         gameType: GameType.COIN_FLIP,
+        resolutionSource: 'vrf',
       });
     });
 
@@ -326,6 +329,7 @@ describe('WS Game Reducer', () => {
           seed: '1',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: 0,
+          resolutionSource: 'vrf',
         },
       };
       const next = gameReducer(prev, { type: 'RESET_MATCH' });
@@ -346,6 +350,7 @@ describe('WS Game Reducer', () => {
           seed: '1',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: 0,
+          resolutionSource: 'vrf',
         },
       };
       const next = gameReducer(prev, { type: 'RESET_MATCH' });
@@ -368,6 +373,7 @@ describe('WS Game Reducer', () => {
           seed: '1',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: 0,
+          resolutionSource: 'vrf',
         },
         lastError: WsErrorCode.INTERNAL_ERROR,
       };
