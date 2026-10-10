@@ -39,6 +39,7 @@ export class VrfCoordinatorMismatchError extends Error {
  * coordinator was `0x9Ed1…` while the QA coordinator holding the pending
  * requests was `0xa3d4…` — every fulfillPending reverted `CallbackFailed`).
  */
+
 /**
  * Shared alignment check. `tick=false` (boot) logs at info; `tick=true`
  * (watch re-check) logs aligned at debug to avoid ~1,440 info lines/day.
@@ -71,11 +72,10 @@ async function checkAlignment(deps: VrfCoordinatorGuardDeps, tick: boolean): Pro
   }
 
   const aligned = { action: 'vrf_coordinator_guard', coordinator: onChain } as const;
-  if (tick) {
-    logger.debug('vrf:coordinator_aligned_tick', aligned);
-  } else {
-    logger.info('vrf:coordinator_aligned', aligned);
-  }
+  logger[tick ? 'debug' : 'info']('vrf:coordinator_aligned', {
+    ...aligned,
+    tick,
+  });
 }
 
 /**

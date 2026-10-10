@@ -47,7 +47,7 @@ function refundStuckLog(): TransactionReceipt['logs'] {
   return [
     {
       address: '0x00000000000000000000000000000000000000c3',
-      topics,
+      topics: topics as [`0x${string}`, ...`0x${string}`[]],
       data,
       blockNumber: 1n,
       blockHash: `0x${'cc'.repeat(32)}`,

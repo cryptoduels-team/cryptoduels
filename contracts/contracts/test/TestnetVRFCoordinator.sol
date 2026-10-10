@@ -25,8 +25,6 @@ pragma solidity 0.8.28;
  *      infrastructure.
  */
 contract TestnetVRFCoordinator {
-    /// @title Testnet-only deferred VRF coordinator
-    /// @author CryptoDuels
     /// @notice A VRF request pending fulfillment.
     struct PendingRequest {
         address consumer;
@@ -202,10 +200,12 @@ contract TestnetVRFCoordinator {
             ? address(this).balance
             : totalStuckRefunds;
         if (amount == 0) return; // nothing stuck — nothing to sweep
-        (bool ok,) = to.call{value: amount}("");
-        if (!ok) revert SweepFailed(to);
+        // CEI: counter + event BEFORE the transfer — a reentrant `to` must see
+        // the updated counter or it could drain more than is actually stuck.
         totalStuckRefunds -= amount;
         emit StuckRefundsSwept(to, amount);
+        (bool ok,) = to.call{value: amount}("");
+        if (!ok) revert SweepFailed(to);
     }
 
     /// @notice Number of pending VRF requests.

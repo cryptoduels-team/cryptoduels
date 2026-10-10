@@ -47,7 +47,7 @@ export function warnOnStuckRefunds(fulfillHash: `0x${string}`, receipt: Transact
         txHash: fulfillHash,
         reqHash: event.args.reqHash,
         refundAddr: event.args.refundAddr,
-        fee: event.args.fee?.toString(),
+        fee: event.args.fee.toString(),
         hint: 'Fee held by the coordinator — recover via sweepStuckRefunds (owner).',
       });
     }
