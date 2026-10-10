@@ -358,9 +358,9 @@ describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => 
 // E2E.2 -- cancelDuel returns full escrow to both players
 // ===========================================================================
 
-describe('E2E -- cancelDuel', () => {
-  // Single duel cancel: deposit 100 USDC, create duel, cancel -> full refund
-  it('E2E.2 -- cancelDuel returns full escrow to both players (CANCELLED)', async () => {
+describe('E2E -- fallback resolution for instant duels', () => {
+  // Single duel fallback: deposit 100 USDC, create instant duel, resolve via fallback -> winner gets pot-fee
+  it('E2E.2 -- resolveFallback settles instant duel (winner gets pot-fee)', async () => {
     const {
       vault,
       usdc,
@@ -379,12 +379,12 @@ describe('E2E -- cancelDuel', () => {
 
     await setupPlayers(vault, usdc, player1, player2);
 
-    // Deposit 100 USDC each (enough for escrow + cancel refund)
+    // Deposit 100 USDC each
     const depositAmount = parseUnits('100', 6);
     await vault.write.deposit([depositAmount], { account: p1Addr });
     await vault.write.deposit([depositAmount], { account: p2Addr });
 
-    // Create duel for cancel test
+    // Create duel (CoinFlip, tier prod)
     await createDuel(vault, operator, p1Addr, p2Addr);
 
     const d1 = await vault.read.duels([1n]);
@@ -397,28 +397,39 @@ describe('E2E -- cancelDuel', () => {
     assert.equal(await vault.read.inDuel([p2Addr]), true);
     assert.equal(await vault.read.totalEscrow(), TIER_PROD.amount * 2n);
 
-    // Mine past CANCEL_DELAY (300 blocks)
+    // Mine past FALLBACK_MIN_AGE (300 blocks)
     await testClient.mine({ blocks: 301 });
 
-    // Cancel from player1's account
-    const cancelHash = await vault.write.cancelDuel([1n], { account: player1.account });
-    const cancelReceipt = await publicClient.waitForTransactionReceipt({ hash: cancelHash });
+    // Resolve via fallback (operator)
+    const resolveHash = await vault.write.resolveFallback([1n], { account: operator.account });
+    const resolveReceipt = await publicClient.waitForTransactionReceipt({ hash: resolveHash });
 
-    const d1Cancel = await vault.read.duels([1n]);
-    assert.equal(d1Cancel[D.status], DuelStatus.CANCELLED);
+    const d1Resolve = await vault.read.duels([1n]);
+    assert.equal(d1Resolve[D.status], DuelStatus.RESOLVED);
     assert.equal(await vault.read.inDuel([p1Addr]), false);
     assert.equal(await vault.read.inDuel([p2Addr]), false);
-    // Full deposit returned (escrowed 1M refunded to each)
-    assert.equal(await vault.read.balances([p1Addr]), 100_000_000n);
-    assert.equal(await vault.read.balances([p2Addr]), 100_000_000n);
+
     // Escrow emptied
     assert.equal(await vault.read.totalEscrow(), 0n);
-    // No fees on cancel
-    assert.equal(await vault.read.accumulatedFees([feeRON.account.address]), 0n);
-    assert.equal(await vault.read.accumulatedFees([feeTreasury.account.address]), 0n);
-    assert.equal(await vault.read.accumulatedFees([feeOps.account.address]), 0n);
 
-    // Invariant
+    // After fallback: one player got pot-fee, other got nothing extra.
+    // Total balances = 2 * depositAmount - fee (total conserved minus fee).
+    const pot = TIER_PROD.amount * 2n;
+    const expectedFee = (pot * BigInt(TIER_PROD.feeBps)) / 10_000n;
+    const p1Bal = await vault.read.balances([p1Addr]);
+    const p2Bal = await vault.read.balances([p2Addr]);
+    const expectedTotalBalances = 2n * depositAmount - expectedFee;
+    assert.equal(p1Bal + p2Bal, expectedTotalBalances);
+    // Exactly one player got the prize (the other stayed at depositAmount - tier.amount).
+    const tierAmount = TIER_PROD.amount;
+    const expectedPrize = pot - expectedFee;
+    const expectedWinnerBal = depositAmount - tierAmount + expectedPrize;
+    assert.ok(
+      p1Bal === expectedWinnerBal || p2Bal === expectedWinnerBal,
+      'winner got the full prize (pot - fee)',
+    );
+
+    // The invariant holds.
     await assertInvariant(
       vault,
       usdc,
@@ -429,9 +440,22 @@ describe('E2E -- cancelDuel', () => {
       feeOps.account.address,
     );
 
-    // DuelCancelled event
-    const cancelEvent = findEvent(cancelReceipt.logs, 'DuelCancelled', vault.abi);
-    assert.ok(cancelEvent, 'DuelCancelled event not found');
-    assert.equal(cancelEvent.eventName, 'DuelCancelled');
+    // DuelResolved event
+    const resolvedEvent = findEvent(
+      resolveReceipt.logs as { data: string; topics: string[] }[],
+      'DuelResolved',
+      vault.abi,
+    );
+    assert.ok(resolvedEvent, 'DuelResolved event not found');
+    assert.equal(resolvedEvent.eventName, 'DuelResolved');
+
+    // DuelResolvedByFallback event
+    const fallbackEvent = findEvent(
+      resolveReceipt.logs as { data: string; topics: string[] }[],
+      'DuelResolvedByFallback',
+      vault.abi,
+    );
+    assert.ok(fallbackEvent, 'DuelResolvedByFallback event not found');
+    assert.equal(fallbackEvent.eventName, 'DuelResolvedByFallback');
   });
 });

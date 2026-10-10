@@ -197,26 +197,25 @@ describe('CryptoDuelsVault V4 — emergencyTimeoutBlocks configurable', () => {
     );
   });
 
-  // ─── G.6 CANCEL_DELAY recalibrated to 300 ──────────────────────────────
+  // ─── G.6 FALLBACK_MIN_AGE recalibrated to 300 ──────────────────────────────
 
-  it('G.6: cancelDuel works after 300 blocks (new CANCEL_DELAY, not legacy 2000)', async () => {
+  it('G.6: resolveFallback works after 300 blocks (new FALLBACK_MIN_AGE)', async () => {
     const base = await withActiveDuelFixture();
-    // V3 required 2001 blocks. V4 requires only 301.
     await base.testClient.mine({ blocks: 301 });
 
-    const txHash = await base.vault.write.cancelDuel([1n], {
-      account: base.player1.account,
+    const txHash = await base.vault.write.resolveFallback([1n], {
+      account: base.operator.account,
     });
     const rcpt = await base.publicClient.waitForTransactionReceipt({ hash: txHash });
-    assert.equal(rcpt.status, 'success', 'cancelDuel must succeed after 301 blocks under V4');
+    assert.equal(rcpt.status, 'success', 'resolveFallback must succeed after 301 blocks under V4');
   });
 
-  it('G.6b: cancelDuel still rejects before 300 blocks', async () => {
+  it('G.6b: resolveFallback rejects FallbackTooEarly before 300 blocks', async () => {
     const base = await withActiveDuelFixture();
     await base.testClient.mine({ blocks: 200 });
     await assert.rejects(
-      base.vault.write.cancelDuel([1n], { account: base.player1.account }),
-      /CancelTooEarly|reverted/,
+      base.vault.write.resolveFallback([1n], { account: base.operator.account }),
+      /FallbackTooEarly|reverted/,
     );
   });
 

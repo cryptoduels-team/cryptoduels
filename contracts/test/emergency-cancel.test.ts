@@ -180,13 +180,13 @@ describe('emergencyCancel', () => {
   // ─── T5: Not active (cancelled) ──────────────────────────────────────
 
   it('reverts with DuelNotActive on already-cancelled duel', async () => {
-    const { vault, operator, player1, testClient } = await withDuelForEmergencyCancel();
+    const { vault, operator, testClient } = await withDuelForEmergencyCancel();
 
-    // Cancel via player's cancelDuel first (after CANCEL_DELAY)
+    // Cancel via emergencyCancel first (instant duels no longer support player cancelDuel)
     await testClient.mine({ blocks: 301 });
-    await vault.write.cancelDuel([1n], { account: player1.account });
+    await vault.write.emergencyCancel([1n], { account: operator.account });
 
-    // Now try emergency cancel — should fail (already cancelled)
+    // Now try emergencyCancel again — should fail (already cancelled)
     await testClient.mine({ blocks: EMERGENCY_TIMEOUT });
 
     await assert.rejects(

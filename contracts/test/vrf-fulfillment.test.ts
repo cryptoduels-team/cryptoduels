@@ -841,9 +841,11 @@ describe('VRF Fulfillment', () => {
       const duel = await vault.read.duels([1n]);
       const reqHash = duel[D.vrfRequestHash];
 
-      // Cancel after delay
+      // Cancel via the operator emergency valve (instant duels are no longer
+      // player-cancellable — they always settle via VRF or fallback).
+      const { operator } = await withActiveDuelFixture();
       await testClient.mine({ blocks: 301 });
-      await vault.write.cancelDuel([1n], { account: player1.account });
+      await vault.write.emergencyCancel([1n], { account: operator.account });
       assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.CANCELLED);
 
       // Late VRF callback — should NOT revert, should be silent no-op
@@ -891,9 +893,10 @@ describe('VRF Fulfillment', () => {
       // Duel is ACTIVE with a pending VRF request
       assert.equal(duel[D.status], DuelStatus.ACTIVE);
 
-      // Cancel
+      // Cancel via the operator emergency valve.
+      const { operator } = await withActiveDuelFixture();
       await testClient.mine({ blocks: 301 });
-      await vault.write.cancelDuel([1n], { account: player1.account });
+      await vault.write.emergencyCancel([1n], { account: operator.account });
       assert.equal((await vault.read.duels([1n]))[D.status], DuelStatus.CANCELLED);
 
       // VRF arrives late — should not change anything
