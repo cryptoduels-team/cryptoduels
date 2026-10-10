@@ -187,6 +187,7 @@ export function useDuelOnChainResolver({
         tierCfg,
         tierAmount: amount,
         txHash: event.transactionHash ?? '',
+        resolutionSource: wsDuelResult?.resolutionSource,
       });
 
       onResolvedRef.current({ result: duelResult, gameResult });

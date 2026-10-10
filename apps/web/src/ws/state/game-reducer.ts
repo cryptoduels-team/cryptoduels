@@ -200,6 +200,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
           seed: msg.payload.seed,
           winner: msg.payload.winner,
           gameType: msg.payload.gameType,
+          resolutionSource: msg.payload.resolutionSource,
         },
       };
     case 'duel:cancelled':

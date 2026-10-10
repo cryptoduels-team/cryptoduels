@@ -72,6 +72,7 @@ function duelResolved(
       seed: opts.seed ?? '123456789',
       winner: opts.winner ?? '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
       gameType: (opts.gameType ?? GameType.COIN_FLIP) as GameType,
+      resolutionSource: 'vrf',
     },
   };
 }
@@ -97,6 +98,7 @@ describe('WS Game Reducer — play-again + reconnect', () => {
           seed: '1',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: 0,
+          resolutionSource: 'vrf',
         },
       };
 
@@ -233,6 +235,7 @@ describe('WS Game Reducer — play-again + reconnect', () => {
           seed: '1',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: 0,
+          resolutionSource: 'vrf',
         },
       };
 
@@ -271,6 +274,7 @@ describe('WS Game Reducer — play-again + reconnect', () => {
           seed: '999',
           winner: '0x1111111111111111111111111111111111111111',
           gameType: GameType.COIN_FLIP,
+          resolutionSource: 'vrf',
         },
       };
 
@@ -365,6 +369,7 @@ describe('WS Game Reducer — play-again + reconnect', () => {
           seed: '999',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: GameType.COIN_FLIP,
+          resolutionSource: 'vrf',
         },
         lastDuelId: '42',
       };

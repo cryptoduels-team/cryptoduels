@@ -98,6 +98,7 @@ describe('WS Game Reducer — edge cases (sync transitions)', () => {
           seed: '1',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: GameType.COIN_FLIP,
+          resolutionSource: 'vrf',
         },
       };
 
