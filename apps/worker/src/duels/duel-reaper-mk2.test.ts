@@ -109,12 +109,16 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
    * MK-R-10 — L331 LogicalOperator (`!p1 || !p2` -> `&&`) and BooleanLiteral.
    * notifyPlayers must log "undelivered" if EITHER notification fails (OR),
    * not only when BOTH fail (AND).
+   * Uses a non-empty VRF hash to reach the emergency cancel path.
    */
   it('MK-R-10 — notification undelivered logs warn when only ONE player fails', async () => {
     const reaper = createReaper(mocks);
     mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ createdAt: Date.now() - 60_000 })]);
-    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 1000n));
+    const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 1000n);
+    tuple[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
+    mocks.publicClient.readContract.mockResolvedValue(tuple);
     mocks.publicClient.getBlockNumber.mockResolvedValue(1100n);
+    mocks.creator.resolveFallback.mockResolvedValue({ status: 'too_early' });
     mocks.creator.emergencyCancel.mockResolvedValue({
       status: 'sent',
       txHash: TX_HASH,
@@ -145,6 +149,7 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
    * MK-R-11 — L244/L254/L270 BooleanLiteral on emergencyCancel branch
    * return values. Each branch returns specific true/false to drive
    * the outer reaped++ counter.
+   * Uses a non-empty VRF hash to reach the emergency cancel path.
    */
   it('MK-R-11 — emergencyCancel too_early returns false, already_handled returns true', async () => {
     const reaper = createReaper(mocks);
@@ -152,10 +157,11 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
 
     // First tick: too_early
     mocks.duelState.getActiveDuels.mockReturnValueOnce([duel]);
-    mocks.publicClient.readContract.mockResolvedValueOnce(
-      makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
-    );
+    const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 1000n);
+    tuple[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
+    mocks.publicClient.readContract.mockResolvedValueOnce(tuple);
     mocks.publicClient.getBlockNumber.mockResolvedValue(1100n);
+    mocks.creator.resolveFallback.mockResolvedValueOnce({ status: 'too_early' });
     mocks.creator.emergencyCancel.mockResolvedValueOnce({ status: 'too_early' });
 
     const debugMock = vi.mocked((await import('../logger.js')).logger.debug);
@@ -169,9 +175,10 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
 
     // Second tick: already_handled → reaped=1
     mocks.duelState.getActiveDuels.mockReturnValueOnce([duel]);
-    mocks.publicClient.readContract.mockResolvedValueOnce(
-      makeOnChainTuple(DuelStatus.ACTIVE, 1000n),
-    );
+    const tuple2 = makeOnChainTuple(DuelStatus.ACTIVE, 1000n);
+    tuple2[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
+    mocks.publicClient.readContract.mockResolvedValueOnce(tuple2);
+    mocks.creator.resolveFallback.mockResolvedValueOnce({ status: 'already_handled' });
     mocks.creator.emergencyCancel.mockResolvedValueOnce({ status: 'already_handled' });
     debugMock.mockClear();
 

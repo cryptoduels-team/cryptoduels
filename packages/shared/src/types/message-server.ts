@@ -123,6 +123,11 @@ export type ServerMessage =
         readonly seed: string;
         readonly winner: `0x${string}`;
         readonly gameType: GameType;
+        /**
+         * Source of resolution: 'vrf' (normal VRF callback) or 'fallback'
+         * (operator-initiated resolveFallback). Always present.
+         */
+        readonly resolutionSource: 'vrf' | 'fallback';
       };
     }
   | {

@@ -26,12 +26,26 @@ export function ResultState({
   onPlayAgain,
 }: ResultStateProps) {
   const isWin = result.outcome === 'win';
+  const isFallback = result.resolutionSource === 'fallback';
 
   const playerCardVariant = isWin ? 'winner' : 'loser';
   const opponentCardVariant = isWin ? 'loser' : 'winner';
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
+      {/* Fallback resolution badge */}
+      {isFallback && (
+        <m.span
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={spring.smooth}
+          className="inline-flex items-center gap-1.5 rounded-full border border-warning-subtle bg-warning-subtle px-3 py-1 font-body text-[12px] font-medium text-warning"
+          aria-label="Resolución por fallback del sistema"
+        >
+          Resuelto por el sistema
+        </m.span>
+      )}
+
       {/* Heading */}
       <m.h1
         initial={isWin ? { opacity: 0, scale: 0.85, y: 16 } : { opacity: 0, scale: 0.95 }}

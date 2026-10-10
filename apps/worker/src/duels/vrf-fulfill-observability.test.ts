@@ -13,7 +13,7 @@ import {
   toHex,
 } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { warnOnStuckRefunds } from './vrf-fulfill-observability.js';
+import { warnOnRandomnessFailed, warnOnStuckRefunds } from './vrf-fulfill-observability.js';
 
 const REFUND_STUCK_ABI = parseAbi([
   'event RefundStuck(bytes32 indexed reqHash, address indexed refundAddr, uint256 fee)',
@@ -111,5 +111,64 @@ describe('warnOnStuckRefunds', () => {
     const broken = refundStuckLog().map((log) => ({ ...log, data: toHex(new Uint8Array(1)) }));
     expect(() => warnOnStuckRefunds(FULFILL_HASH, receiptWith(broken))).not.toThrow();
     expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
+
+// ─── RandomnessFailed observability ─────────────────────────────────────
+
+const RANDOMNESS_FAILED_ABI = parseAbi([
+  'event RandomnessFailed(bytes32 indexed reqHash, address indexed consumer)',
+]);
+
+const CONSUMER_ADDR = '0x00000000000000000000000000000000000000e5' as const;
+
+/** Synthetic receipt log matching RandomnessFailed event shape. */
+function randomnessFailedLog(): TransactionReceipt['logs'] {
+  const topics = encodeEventTopics({
+    abi: RANDOMNESS_FAILED_ABI,
+    eventName: 'RandomnessFailed',
+    args: { reqHash: REQ_HASH, consumer: getAddress(CONSUMER_ADDR) },
+  });
+  return [
+    {
+      address: '0x00000000000000000000000000000000000000c3',
+      topics: topics as [`0x${string}`, ...`0x${string}`[]],
+      data: '0x',
+      blockNumber: 1n,
+      blockHash: `0x${'cc'.repeat(32)}`,
+      transactionHash: FULFILL_HASH,
+      transactionIndex: 0,
+      logIndex: 0,
+      removed: false,
+    },
+  ];
+}
+
+describe('warnOnRandomnessFailed', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('O.5 — RandomnessFailed log → error emitted with reqHash and consumer', () => {
+    warnOnRandomnessFailed(FULFILL_HASH, receiptWith(randomnessFailedLog()));
+
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      'vrf:fulfill_randomness_failed',
+      expect.objectContaining({
+        action: 'vrf_fulfill',
+        txHash: FULFILL_HASH,
+        reqHash: REQ_HASH,
+        consumer: getAddress(CONSUMER_ADDR),
+      }),
+    );
+  });
+
+  it('O.6 — no RandomnessFailed event → no error emitted', () => {
+    warnOnRandomnessFailed(FULFILL_HASH, receiptWith([]));
+    expect(logger.error).not.toHaveBeenCalled();
   });
 });

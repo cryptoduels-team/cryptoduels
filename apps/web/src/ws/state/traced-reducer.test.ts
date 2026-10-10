@@ -119,6 +119,7 @@ describe('tracedGameReducer', () => {
           seed: '123',
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: GameType.COIN_FLIP,
+          resolutionSource: 'vrf',
         },
       } as ServerMessage),
     );

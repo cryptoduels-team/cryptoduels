@@ -97,6 +97,7 @@
       "payload": {
         "duelId": "32",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "60723574972659718698296555307901156857022897839712567052054701144349675296272",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -107,6 +108,7 @@
       "payload": {
         "duelId": "32",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "60723574972659718698296555307901156857022897839712567052054701144349675296272",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -137,6 +139,7 @@
       "payload": {
         "duelId": "33",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "84667848576841287053713955587419641640077350726672698884568413350912606158711",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -147,6 +150,7 @@
       "payload": {
         "duelId": "33",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "84667848576841287053713955587419641640077350726672698884568413350912606158711",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -213,6 +217,7 @@
       "payload": {
         "duelId": "35",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "104775390001653044755639376340094061587546180503180410823547766697737540358235",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -223,6 +228,7 @@
       "payload": {
         "duelId": "35",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "104775390001653044755639376340094061587546180503180410823547766697737540358235",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -253,6 +259,7 @@
       "payload": {
         "duelId": "36",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "83512125951224597853455045057492949300044330389031046589198759792754643701679",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -263,6 +270,7 @@
       "payload": {
         "duelId": "36",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "83512125951224597853455045057492949300044330389031046589198759792754643701679",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -293,6 +301,7 @@
       "payload": {
         "duelId": "37",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "85204684855414471634370172608187012240884765646948485522596228492026976160267",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -303,6 +312,7 @@
       "payload": {
         "duelId": "37",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "85204684855414471634370172608187012240884765646948485522596228492026976160267",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -333,6 +343,7 @@
       "payload": {
         "duelId": "38",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "62217457317017831429996351668563688723397106313787773025986494326741541908831",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -343,6 +354,7 @@
       "payload": {
         "duelId": "38",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "62217457317017831429996351668563688723397106313787773025986494326741541908831",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -373,6 +385,7 @@
       "payload": {
         "duelId": "39",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "66733624075055051960160585071820087335110899605893962975090738963479005796515",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -383,6 +396,7 @@
       "payload": {
         "duelId": "39",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "66733624075055051960160585071820087335110899605893962975090738963479005796515",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -413,6 +427,7 @@
       "payload": {
         "duelId": "40",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "69265841374476924841032773301004739563435606251274542024483466918620445876657",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -423,6 +438,7 @@
       "payload": {
         "duelId": "40",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "69265841374476924841032773301004739563435606251274542024483466918620445876657",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -453,6 +469,7 @@
       "payload": {
         "duelId": "41",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "66477257616016142548010496181987211555597028298176118334394166366175277671325",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -463,6 +480,7 @@
       "payload": {
         "duelId": "41",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "66477257616016142548010496181987211555597028298176118334394166366175277671325",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -493,6 +511,7 @@
       "payload": {
         "duelId": "42",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "32568935435146470812406334587522537235871700781344171157639529349461383912494",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -503,6 +522,7 @@
       "payload": {
         "duelId": "42",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "32568935435146470812406334587522537235871700781344171157639529349461383912494",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -533,6 +553,7 @@
       "payload": {
         "duelId": "43",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "3650682944252378960123795599203749848127444398696965703611628086608231164156",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -543,6 +564,7 @@
       "payload": {
         "duelId": "43",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "3650682944252378960123795599203749848127444398696965703611628086608231164156",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -573,6 +595,7 @@
       "payload": {
         "duelId": "44",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "100596814964225201230744881633174591294639201963563497075424842164892839558769",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -583,6 +606,7 @@
       "payload": {
         "duelId": "44",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "100596814964225201230744881633174591294639201963563497075424842164892839558769",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -613,6 +637,7 @@
       "payload": {
         "duelId": "45",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "105176228341894357051845227519835708311740848756644305321147925837929104845276",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -623,6 +648,7 @@
       "payload": {
         "duelId": "45",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "105176228341894357051845227519835708311740848756644305321147925837929104845276",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -653,6 +679,7 @@
       "payload": {
         "duelId": "46",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "41670755034434975747033493441046528565885166412226427679974678115764842655404",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -663,6 +690,7 @@
       "payload": {
         "duelId": "46",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "41670755034434975747033493441046528565885166412226427679974678115764842655404",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -693,6 +721,7 @@
       "payload": {
         "duelId": "47",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "53596235325367874661257064344444408597367261248654542572108347517209638959845",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -703,6 +732,7 @@
       "payload": {
         "duelId": "47",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "53596235325367874661257064344444408597367261248654542572108347517209638959845",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -733,6 +763,7 @@
       "payload": {
         "duelId": "48",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "87941770813805327749584858948804554663655223658336975076069202613714486202490",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -743,6 +774,7 @@
       "payload": {
         "duelId": "48",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "87941770813805327749584858948804554663655223658336975076069202613714486202490",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -773,6 +805,7 @@
       "payload": {
         "duelId": "49",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "98377146186379544275313249430930806533083593415355401229018632972964337694463",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -783,6 +816,7 @@
       "payload": {
         "duelId": "49",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "98377146186379544275313249430930806533083593415355401229018632972964337694463",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -813,6 +847,7 @@
       "payload": {
         "duelId": "50",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "110108725286992010396105236111376317668484055843491736285607158177073442136211",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -823,6 +858,7 @@
       "payload": {
         "duelId": "50",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "110108725286992010396105236111376317668484055843491736285607158177073442136211",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -853,6 +889,7 @@
       "payload": {
         "duelId": "51",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "97827635559941194809432604769741632647747452292061429071471129850339170720545",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -863,6 +900,7 @@
       "payload": {
         "duelId": "51",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "97827635559941194809432604769741632647747452292061429071471129850339170720545",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -893,6 +931,7 @@
       "payload": {
         "duelId": "52",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "59857387555039112028538676485706088235155387635916623939361494400402281638516",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -903,6 +942,7 @@
       "payload": {
         "duelId": "52",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "59857387555039112028538676485706088235155387635916623939361494400402281638516",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -933,6 +973,7 @@
       "payload": {
         "duelId": "53",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "99310844502725539662552829612789618275038930015580463750158054752010949960760",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -943,6 +984,7 @@
       "payload": {
         "duelId": "53",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "99310844502725539662552829612789618275038930015580463750158054752010949960760",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -973,6 +1015,7 @@
       "payload": {
         "duelId": "54",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "66391629246012461938845178296506732630284440602470374487491463193137195530489",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -983,6 +1026,7 @@
       "payload": {
         "duelId": "54",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "66391629246012461938845178296506732630284440602470374487491463193137195530489",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1013,6 +1057,7 @@
       "payload": {
         "duelId": "55",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "35452977144618979271085705976567186077195705271889628553568836871968250910019",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1023,6 +1068,7 @@
       "payload": {
         "duelId": "55",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "35452977144618979271085705976567186077195705271889628553568836871968250910019",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1053,6 +1099,7 @@
       "payload": {
         "duelId": "56",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35531341272432260326277416818825441158174007247786699941897360023167692377225",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1063,6 +1110,7 @@
       "payload": {
         "duelId": "56",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35531341272432260326277416818825441158174007247786699941897360023167692377225",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1093,6 +1141,7 @@
       "payload": {
         "duelId": "57",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "113184471494717231525568106585072990782606260772883002156570516434519580417746",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1103,6 +1152,7 @@
       "payload": {
         "duelId": "57",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "113184471494717231525568106585072990782606260772883002156570516434519580417746",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1133,6 +1183,7 @@
       "payload": {
         "duelId": "58",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1143,6 +1194,7 @@
       "payload": {
         "duelId": "58",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1213,6 +1265,7 @@
       "payload": {
         "duelId": "60",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1223,6 +1276,7 @@
       "payload": {
         "duelId": "60",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1273,6 +1327,7 @@
       "payload": {
         "duelId": "61",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1283,6 +1338,7 @@
       "payload": {
         "duelId": "61",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1333,6 +1389,7 @@
       "payload": {
         "duelId": "62",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1343,6 +1400,7 @@
       "payload": {
         "duelId": "62",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1393,6 +1451,7 @@
       "payload": {
         "duelId": "63",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1403,6 +1462,7 @@
       "payload": {
         "duelId": "63",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1453,6 +1513,7 @@
       "payload": {
         "duelId": "64",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1463,6 +1524,7 @@
       "payload": {
         "duelId": "64",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1513,6 +1575,7 @@
       "payload": {
         "duelId": "65",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1523,6 +1586,7 @@
       "payload": {
         "duelId": "65",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1573,6 +1637,7 @@
       "payload": {
         "duelId": "66",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1583,6 +1648,7 @@
       "payload": {
         "duelId": "66",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1633,6 +1699,7 @@
       "payload": {
         "duelId": "67",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1643,6 +1710,7 @@
       "payload": {
         "duelId": "67",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1693,6 +1761,7 @@
       "payload": {
         "duelId": "68",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1703,6 +1772,7 @@
       "payload": {
         "duelId": "68",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1789,6 +1859,7 @@
       "payload": {
         "duelId": "70",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "23982020127549338967080512417305538304955798996163934140726471148062505988459",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1799,6 +1870,7 @@
       "payload": {
         "duelId": "70",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "23982020127549338967080512417305538304955798996163934140726471148062505988459",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1829,6 +1901,7 @@
       "payload": {
         "duelId": "71",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "74916998203568334344081763356099004450074763165250100963526057996888819103588",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1839,6 +1912,7 @@
       "payload": {
         "duelId": "71",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "74916998203568334344081763356099004450074763165250100963526057996888819103588",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1869,6 +1943,7 @@
       "payload": {
         "duelId": "72",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "101377665742411521128376939654904896110006833014676486188485055454322375939620",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1879,6 +1954,7 @@
       "payload": {
         "duelId": "72",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "101377665742411521128376939654904896110006833014676486188485055454322375939620",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1909,6 +1985,7 @@
       "payload": {
         "duelId": "73",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "108381602152118972377478196175330089986578913307803384703818953039391562315667",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1919,6 +1996,7 @@
       "payload": {
         "duelId": "73",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "108381602152118972377478196175330089986578913307803384703818953039391562315667",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1949,6 +2027,7 @@
       "payload": {
         "duelId": "74",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "57156277517322562083119521673654121132863202947017230634649425992614573159684",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1959,6 +2038,7 @@
       "payload": {
         "duelId": "74",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "57156277517322562083119521673654121132863202947017230634649425992614573159684",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -1989,6 +2069,7 @@
       "payload": {
         "duelId": "75",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "107927762595349788153095562691393786558103890974569947245472680523813171549349",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -1999,6 +2080,7 @@
       "payload": {
         "duelId": "75",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "107927762595349788153095562691393786558103890974569947245472680523813171549349",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -2029,6 +2111,7 @@
       "payload": {
         "duelId": "76",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -2039,6 +2122,7 @@
       "payload": {
         "duelId": "76",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -2089,6 +2173,7 @@
       "payload": {
         "duelId": "77",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "85042379617193410107233143744510780094511415997754715642777070017596586772715",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -2099,6 +2184,7 @@
       "payload": {
         "duelId": "77",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "85042379617193410107233143744510780094511415997754715642777070017596586772715",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -2129,6 +2215,7 @@
       "payload": {
         "duelId": "78",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "16819819932813011707702594682790478042070468811908653786515584477122487801922",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -2139,6 +2226,7 @@
       "payload": {
         "duelId": "78",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "16819819932813011707702594682790478042070468811908653786515584477122487801922",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -2169,6 +2257,7 @@
       "payload": {
         "duelId": "79",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "23126551967117681685825946387488544570865978810431529425567514464838504611096",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -2179,6 +2268,7 @@
       "payload": {
         "duelId": "79",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "23126551967117681685825946387488544570865978810431529425567514464838504611096",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -2349,6 +2439,7 @@
       "payload": {
         "duelId": "87",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "86311111324946790612521759524501892781541856721242681733824056280953625426946",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2359,6 +2450,7 @@
       "payload": {
         "duelId": "87",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "86311111324946790612521759524501892781541856721242681733824056280953625426946",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2389,6 +2481,7 @@
       "payload": {
         "duelId": "88",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "1094236605163646771191695560380243047038032288303388478952256755638799871351",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2399,6 +2492,7 @@
       "payload": {
         "duelId": "88",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "1094236605163646771191695560380243047038032288303388478952256755638799871351",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2429,6 +2523,7 @@
       "payload": {
         "duelId": "89",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35822578003792485764337248015766090049786010039096217788663801783011271899442",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2439,6 +2534,7 @@
       "payload": {
         "duelId": "89",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35822578003792485764337248015766090049786010039096217788663801783011271899442",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2469,6 +2565,7 @@
       "payload": {
         "duelId": "90",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35383278294734684692945460499885822306112615081603779531826451062795605482654",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2479,6 +2576,7 @@
       "payload": {
         "duelId": "90",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35383278294734684692945460499885822306112615081603779531826451062795605482654",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2509,6 +2607,7 @@
       "payload": {
         "duelId": "91",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18409387474476412923139532026748765975748390044300618573220976314470427693530",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2519,6 +2618,7 @@
       "payload": {
         "duelId": "91",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18409387474476412923139532026748765975748390044300618573220976314470427693530",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2549,6 +2649,7 @@
       "payload": {
         "duelId": "92",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "37297121693077719784361628687805867025931144202653188646652469653877981126612",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2559,6 +2660,7 @@
       "payload": {
         "duelId": "92",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "37297121693077719784361628687805867025931144202653188646652469653877981126612",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2589,6 +2691,7 @@
       "payload": {
         "duelId": "93",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35747328981325668367719442085233711373071988019827546165568792844940502913923",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2599,6 +2702,7 @@
       "payload": {
         "duelId": "93",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35747328981325668367719442085233711373071988019827546165568792844940502913923",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2629,6 +2733,7 @@
       "payload": {
         "duelId": "94",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "79469206276961867795205690197007292724590297422938561623836684655319822936491",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2639,6 +2744,7 @@
       "payload": {
         "duelId": "94",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "79469206276961867795205690197007292724590297422938561623836684655319822936491",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2669,6 +2775,7 @@
       "payload": {
         "duelId": "95",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "74516982853073752463454671146765579890398978833583693079474202574140170291547",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2679,6 +2786,7 @@
       "payload": {
         "duelId": "95",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "74516982853073752463454671146765579890398978833583693079474202574140170291547",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2709,6 +2817,7 @@
       "payload": {
         "duelId": "96",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "52838113734169238872529611666664106453299810379590689568450569547713783711201",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2719,6 +2828,7 @@
       "payload": {
         "duelId": "96",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "52838113734169238872529611666664106453299810379590689568450569547713783711201",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2749,6 +2859,7 @@
       "payload": {
         "duelId": "97",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "79715921162699581359712385692435301305619216713794783389906628808125999702012",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2759,6 +2870,7 @@
       "payload": {
         "duelId": "97",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "79715921162699581359712385692435301305619216713794783389906628808125999702012",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2789,6 +2901,7 @@
       "payload": {
         "duelId": "98",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "3881754307968791869756117497272506327147892542973314700211793182858336850700",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2799,6 +2912,7 @@
       "payload": {
         "duelId": "98",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "3881754307968791869756117497272506327147892542973314700211793182858336850700",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2829,6 +2943,7 @@
       "payload": {
         "duelId": "99",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "69130966440244932283833300466723980853410647491082451230809859931308146778224",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2839,6 +2954,7 @@
       "payload": {
         "duelId": "99",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "69130966440244932283833300466723980853410647491082451230809859931308146778224",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2869,6 +2985,7 @@
       "payload": {
         "duelId": "100",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "107949222164578912843532892949080354245396186830687103731038858799728174757917",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2879,6 +2996,7 @@
       "payload": {
         "duelId": "100",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "107949222164578912843532892949080354245396186830687103731038858799728174757917",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2909,6 +3027,7 @@
       "payload": {
         "duelId": "101",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "92453292187289207907302925123367144329324690814536353631025235063654879380439",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2919,6 +3038,7 @@
       "payload": {
         "duelId": "101",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "92453292187289207907302925123367144329324690814536353631025235063654879380439",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2949,6 +3069,7 @@
       "payload": {
         "duelId": "102",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "90039264702652634841950419937311973970689267675770292526550345159042458027749",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2959,6 +3080,7 @@
       "payload": {
         "duelId": "102",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "90039264702652634841950419937311973970689267675770292526550345159042458027749",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -2989,6 +3111,7 @@
       "payload": {
         "duelId": "103",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "37516118712752955710755500144735667972555462123415347658933845138527113077902",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -2999,6 +3122,7 @@
       "payload": {
         "duelId": "103",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "37516118712752955710755500144735667972555462123415347658933845138527113077902",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3029,6 +3153,7 @@
       "payload": {
         "duelId": "104",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "58179274833743964236017344566540574329458008104739679517095561662114057775992",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3039,6 +3164,7 @@
       "payload": {
         "duelId": "104",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "58179274833743964236017344566540574329458008104739679517095561662114057775992",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3069,6 +3195,7 @@
       "payload": {
         "duelId": "105",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "103664039484265532287624217080280536590822073317760679265409841029096868257491",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -3079,6 +3206,7 @@
       "payload": {
         "duelId": "105",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "103664039484265532287624217080280536590822073317760679265409841029096868257491",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -3109,6 +3237,7 @@
       "payload": {
         "duelId": "106",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "106366858441637543791165014303901637513286839155122723684255456441050459253019",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3119,6 +3248,7 @@
       "payload": {
         "duelId": "106",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "106366858441637543791165014303901637513286839155122723684255456441050459253019",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3149,6 +3279,7 @@
       "payload": {
         "duelId": "107",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "56244848636596057140215244169669304140350533850867499569218927632539295989773",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3159,6 +3290,7 @@
       "payload": {
         "duelId": "107",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "56244848636596057140215244169669304140350533850867499569218927632539295989773",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3189,6 +3321,7 @@
       "payload": {
         "duelId": "108",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "48553631118482352392046199556692615280519923936425625622640675948225706834604",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3199,6 +3332,7 @@
       "payload": {
         "duelId": "108",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "48553631118482352392046199556692615280519923936425625622640675948225706834604",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3229,6 +3363,7 @@
       "payload": {
         "duelId": "109",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "87020945170890539034356593219296358267178286459490721214859573922816641828158",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3239,6 +3374,7 @@
       "payload": {
         "duelId": "109",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "87020945170890539034356593219296358267178286459490721214859573922816641828158",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3269,6 +3405,7 @@
       "payload": {
         "duelId": "110",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "21890725455556395946454035371259487825158961233275825615207130306545080680233",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3279,6 +3416,7 @@
       "payload": {
         "duelId": "110",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "21890725455556395946454035371259487825158961233275825615207130306545080680233",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3309,6 +3447,7 @@
       "payload": {
         "duelId": "111",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "103152347368428765777686160580540487332079715288590562694514875850131037521428",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3319,6 +3458,7 @@
       "payload": {
         "duelId": "111",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "103152347368428765777686160580540487332079715288590562694514875850131037521428",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3349,6 +3489,7 @@
       "payload": {
         "duelId": "112",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "26027266444498600450360826455229894477426413181817844347748039192583962045456",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3359,6 +3500,7 @@
       "payload": {
         "duelId": "112",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "26027266444498600450360826455229894477426413181817844347748039192583962045456",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3389,6 +3531,7 @@
       "payload": {
         "duelId": "113",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "25841285613830313119085052559694258159472773936790399727877673073387865705859",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3399,6 +3542,7 @@
       "payload": {
         "duelId": "113",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "25841285613830313119085052559694258159472773936790399727877673073387865705859",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3429,6 +3573,7 @@
       "payload": {
         "duelId": "114",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "95038723903514813002737262876471108113046274701392606156351059068340131973538",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3439,6 +3584,7 @@
       "payload": {
         "duelId": "114",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "95038723903514813002737262876471108113046274701392606156351059068340131973538",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3469,6 +3615,7 @@
       "payload": {
         "duelId": "115",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "38651627039450919255859434836611183516140989800745663078739155908017267465310",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3479,6 +3626,7 @@
       "payload": {
         "duelId": "115",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "38651627039450919255859434836611183516140989800745663078739155908017267465310",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3509,6 +3657,7 @@
       "payload": {
         "duelId": "116",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "46683115472433284827828053339900779569234157738705856829445826440293431902189",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3519,6 +3668,7 @@
       "payload": {
         "duelId": "116",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "46683115472433284827828053339900779569234157738705856829445826440293431902189",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3549,6 +3699,7 @@
       "payload": {
         "duelId": "117",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35387825789550083981254096186431434475749035365418715423543267024129794940467",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3559,6 +3710,7 @@
       "payload": {
         "duelId": "117",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35387825789550083981254096186431434475749035365418715423543267024129794940467",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3589,6 +3741,7 @@
       "payload": {
         "duelId": "118",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18956977109958710604945261129206427211347337698311448641740779340384823884114",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3599,6 +3752,7 @@
       "payload": {
         "duelId": "118",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18956977109958710604945261129206427211347337698311448641740779340384823884114",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3629,6 +3783,7 @@
       "payload": {
         "duelId": "119",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "329474278354086608692514065874070299313022605590642285193176715020255962890",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3639,6 +3794,7 @@
       "payload": {
         "duelId": "119",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "329474278354086608692514065874070299313022605590642285193176715020255962890",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3669,6 +3825,7 @@
       "payload": {
         "duelId": "120",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "60117294475346614556350440115655870599449683088471854563323533382395704840851",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3679,6 +3836,7 @@
       "payload": {
         "duelId": "120",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "60117294475346614556350440115655870599449683088471854563323533382395704840851",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3709,6 +3867,7 @@
       "payload": {
         "duelId": "121",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "102791020407895100668381433469814970355691095619882254907262609966470885644926",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3719,6 +3878,7 @@
       "payload": {
         "duelId": "121",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "102791020407895100668381433469814970355691095619882254907262609966470885644926",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3749,6 +3909,7 @@
       "payload": {
         "duelId": "122",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "3515511831824348970950387358839047393282416685953905445322823216145029416963",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3759,6 +3920,7 @@
       "payload": {
         "duelId": "122",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "3515511831824348970950387358839047393282416685953905445322823216145029416963",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3789,6 +3951,7 @@
       "payload": {
         "duelId": "123",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "93056088093506162728584682628137643036854524302886012774891311194144930678904",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3799,6 +3962,7 @@
       "payload": {
         "duelId": "123",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "93056088093506162728584682628137643036854524302886012774891311194144930678904",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3829,6 +3993,7 @@
       "payload": {
         "duelId": "124",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "82576985525833491567531848333899606163181069638664978172593882321720965490562",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3839,6 +4004,7 @@
       "payload": {
         "duelId": "124",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "82576985525833491567531848333899606163181069638664978172593882321720965490562",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3869,6 +4035,7 @@
       "payload": {
         "duelId": "125",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "60964203153799362184218982339363431487026894850241438221065085719233481238761",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3879,6 +4046,7 @@
       "payload": {
         "duelId": "125",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "60964203153799362184218982339363431487026894850241438221065085719233481238761",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3909,6 +4077,7 @@
       "payload": {
         "duelId": "126",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "50821487599706007001939782332399660965443724720574103510569043142878391554507",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3919,6 +4088,7 @@
       "payload": {
         "duelId": "126",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "50821487599706007001939782332399660965443724720574103510569043142878391554507",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3949,6 +4119,7 @@
       "payload": {
         "duelId": "127",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "30758446919958904690489236747551832207649384473123537299069494056163732798104",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3959,6 +4130,7 @@
       "payload": {
         "duelId": "127",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "30758446919958904690489236747551832207649384473123537299069494056163732798104",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -3989,6 +4161,7 @@
       "payload": {
         "duelId": "128",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "80933695748640024288908126752973209972951060724496210126747425728595473866753",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -3999,6 +4172,7 @@
       "payload": {
         "duelId": "128",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "80933695748640024288908126752973209972951060724496210126747425728595473866753",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4029,6 +4203,7 @@
       "payload": {
         "duelId": "129",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "50159989680705053305310656900310648686574745387228861361883989412451327371240",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4039,6 +4214,7 @@
       "payload": {
         "duelId": "129",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "50159989680705053305310656900310648686574745387228861361883989412451327371240",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4069,6 +4245,7 @@
       "payload": {
         "duelId": "130",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "92704512103246835702742680396578919934575387164808774852998651092684105402266",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4079,6 +4256,7 @@
       "payload": {
         "duelId": "130",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "92704512103246835702742680396578919934575387164808774852998651092684105402266",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4109,6 +4287,7 @@
       "payload": {
         "duelId": "131",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "32274390546646839712054646854189584305409581602710013674853980903744331107249",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4119,6 +4298,7 @@
       "payload": {
         "duelId": "131",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "32274390546646839712054646854189584305409581602710013674853980903744331107249",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4149,6 +4329,7 @@
       "payload": {
         "duelId": "132",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "92542646702603152015214263943009373190276890356834617295665925558705568938030",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4159,6 +4340,7 @@
       "payload": {
         "duelId": "132",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "92542646702603152015214263943009373190276890356834617295665925558705568938030",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4189,6 +4371,7 @@
       "payload": {
         "duelId": "133",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "34099407010273816789590453405758820453900555852808435475194960196517662756848",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4199,6 +4382,7 @@
       "payload": {
         "duelId": "133",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "34099407010273816789590453405758820453900555852808435475194960196517662756848",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4229,6 +4413,7 @@
       "payload": {
         "duelId": "134",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "88938117687467522114874812788444878292968219464498096581406028103294839355988",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4239,6 +4424,7 @@
       "payload": {
         "duelId": "134",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "88938117687467522114874812788444878292968219464498096581406028103294839355988",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4269,6 +4455,7 @@
       "payload": {
         "duelId": "135",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "37053235797569021232874896744241914604574742884461021895416365063914963023972",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4279,6 +4466,7 @@
       "payload": {
         "duelId": "135",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "37053235797569021232874896744241914604574742884461021895416365063914963023972",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4309,6 +4497,7 @@
       "payload": {
         "duelId": "136",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "92773260985112385451700981919036154586902042008838414737190037516151665371449",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4319,6 +4508,7 @@
       "payload": {
         "duelId": "136",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "92773260985112385451700981919036154586902042008838414737190037516151665371449",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4349,6 +4539,7 @@
       "payload": {
         "duelId": "137",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "111847117600327756260545439646108887447163973794069418822972368735287081215635",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4359,6 +4550,7 @@
       "payload": {
         "duelId": "137",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "111847117600327756260545439646108887447163973794069418822972368735287081215635",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4389,6 +4581,7 @@
       "payload": {
         "duelId": "138",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "91177559217383016151818614225616218704683526039473940016440616856038484510840",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4399,6 +4592,7 @@
       "payload": {
         "duelId": "138",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "91177559217383016151818614225616218704683526039473940016440616856038484510840",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4429,6 +4623,7 @@
       "payload": {
         "duelId": "139",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "104092635558443561634730572316677899007565818871264853030896922239332840093920",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4439,6 +4634,7 @@
       "payload": {
         "duelId": "139",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "104092635558443561634730572316677899007565818871264853030896922239332840093920",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4469,6 +4665,7 @@
       "payload": {
         "duelId": "140",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "16713106792972967166712679810751102863372591786889717605785448526217950562072",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4479,6 +4676,7 @@
       "payload": {
         "duelId": "140",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "16713106792972967166712679810751102863372591786889717605785448526217950562072",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4509,6 +4707,7 @@
       "payload": {
         "duelId": "141",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "95393860620436809141281959541393264454890370774134991731727390699449920010038",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4519,6 +4718,7 @@
       "payload": {
         "duelId": "141",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "95393860620436809141281959541393264454890370774134991731727390699449920010038",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4549,6 +4749,7 @@
       "payload": {
         "duelId": "142",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "90385066706608387281949545587779592406213288434377588276173971922026099719071",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4559,6 +4760,7 @@
       "payload": {
         "duelId": "142",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "90385066706608387281949545587779592406213288434377588276173971922026099719071",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4589,6 +4791,7 @@
       "payload": {
         "duelId": "143",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "68086999773536011210122959547501557755223908222200097449663776294919858281654",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4599,6 +4802,7 @@
       "payload": {
         "duelId": "143",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "68086999773536011210122959547501557755223908222200097449663776294919858281654",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4629,6 +4833,7 @@
       "payload": {
         "duelId": "144",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "69782685561204785050751570736799233739899887621261864647552167952948943729412",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4639,6 +4844,7 @@
       "payload": {
         "duelId": "144",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "69782685561204785050751570736799233739899887621261864647552167952948943729412",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4669,6 +4875,7 @@
       "payload": {
         "duelId": "145",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "5090954988135417311084562135759294263126350493685003369536722050012695953884",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4679,6 +4886,7 @@
       "payload": {
         "duelId": "145",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "5090954988135417311084562135759294263126350493685003369536722050012695953884",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4709,6 +4917,7 @@
       "payload": {
         "duelId": "146",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "74502330221504464742613438695029163894662526189106460305692097087711062671028",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4719,6 +4928,7 @@
       "payload": {
         "duelId": "146",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "74502330221504464742613438695029163894662526189106460305692097087711062671028",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4749,6 +4959,7 @@
       "payload": {
         "duelId": "147",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "85240759663074461785887954520321024909436053704220963868363043026998895389050",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4759,6 +4970,7 @@
       "payload": {
         "duelId": "147",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "85240759663074461785887954520321024909436053704220963868363043026998895389050",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4789,6 +5001,7 @@
       "payload": {
         "duelId": "148",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "28747926152085948141666647198510291460684862372055485626750770707076957689827",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4799,6 +5012,7 @@
       "payload": {
         "duelId": "148",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "28747926152085948141666647198510291460684862372055485626750770707076957689827",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4829,6 +5043,7 @@
       "payload": {
         "duelId": "149",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "7654765550310429563435466009103420840904310331185908680629840354480067771124",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4839,6 +5054,7 @@
       "payload": {
         "duelId": "149",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "7654765550310429563435466009103420840904310331185908680629840354480067771124",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4869,6 +5085,7 @@
       "payload": {
         "duelId": "150",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "47487327208746961837703204470158425682452936050323635519255445908579211339554",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4879,6 +5096,7 @@
       "payload": {
         "duelId": "150",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "47487327208746961837703204470158425682452936050323635519255445908579211339554",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4909,6 +5127,7 @@
       "payload": {
         "duelId": "151",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35547276768049156290200586269100063686186343292653909235017635744106608437356",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4919,6 +5138,7 @@
       "payload": {
         "duelId": "151",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "35547276768049156290200586269100063686186343292653909235017635744106608437356",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -4949,6 +5169,7 @@
       "payload": {
         "duelId": "152",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18562612254129855829164953327502072609449733536971944343217727790420780523087",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4959,6 +5180,7 @@
       "payload": {
         "duelId": "152",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18562612254129855829164953327502072609449733536971944343217727790420780523087",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4989,6 +5211,7 @@
       "payload": {
         "duelId": "153",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "104949529296940497469160339253552942558968104466248393210079084426641802029377",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -4999,6 +5222,7 @@
       "payload": {
         "duelId": "153",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "104949529296940497469160339253552942558968104466248393210079084426641802029377",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5029,6 +5253,7 @@
       "payload": {
         "duelId": "154",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "3290713358086187687930389910734505531149115603568379747739390072483521344630",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5039,6 +5264,7 @@
       "payload": {
         "duelId": "154",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "3290713358086187687930389910734505531149115603568379747739390072483521344630",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5069,6 +5295,7 @@
       "payload": {
         "duelId": "155",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "10022209187300329595909273383513322384885137218434598222517498003208068246216",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5079,6 +5306,7 @@
       "payload": {
         "duelId": "155",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "10022209187300329595909273383513322384885137218434598222517498003208068246216",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5109,6 +5337,7 @@
       "payload": {
         "duelId": "156",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "74078480246039245762654744524890338021507012061882033935877495822527961097207",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5119,6 +5348,7 @@
       "payload": {
         "duelId": "156",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "74078480246039245762654744524890338021507012061882033935877495822527961097207",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5149,6 +5379,7 @@
       "payload": {
         "duelId": "157",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "22745181009180729272415028078880894678677105799046589445089087621190510827526",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5159,6 +5390,7 @@
       "payload": {
         "duelId": "157",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "22745181009180729272415028078880894678677105799046589445089087621190510827526",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5189,6 +5421,7 @@
       "payload": {
         "duelId": "158",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "1876636892962442325592137484036543681948848847044527279000007197821934585088",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5199,6 +5432,7 @@
       "payload": {
         "duelId": "158",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "1876636892962442325592137484036543681948848847044527279000007197821934585088",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5229,6 +5463,7 @@
       "payload": {
         "duelId": "159",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "96061054493751083380121447077561919508661202601221808454992720508192970317728",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5239,6 +5474,7 @@
       "payload": {
         "duelId": "159",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "96061054493751083380121447077561919508661202601221808454992720508192970317728",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5269,6 +5505,7 @@
       "payload": {
         "duelId": "160",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "57493883302547851727709970973271295486420418337875993742310852562608774053143",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5279,6 +5516,7 @@
       "payload": {
         "duelId": "160",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "57493883302547851727709970973271295486420418337875993742310852562608774053143",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5309,6 +5547,7 @@
       "payload": {
         "duelId": "161",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "63485535615640331228371264334744413190144752843770713277733349178103947078491",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5319,6 +5558,7 @@
       "payload": {
         "duelId": "161",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "63485535615640331228371264334744413190144752843770713277733349178103947078491",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5349,6 +5589,7 @@
       "payload": {
         "duelId": "162",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "54746371554581105708827402469370768328717883470584174789042717732893540692172",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5359,6 +5600,7 @@
       "payload": {
         "duelId": "162",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "54746371554581105708827402469370768328717883470584174789042717732893540692172",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5389,6 +5631,7 @@
       "payload": {
         "duelId": "163",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "61543324399069378024295312388207452499885980155210809968733102906074436201009",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5399,6 +5642,7 @@
       "payload": {
         "duelId": "163",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "61543324399069378024295312388207452499885980155210809968733102906074436201009",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5429,6 +5673,7 @@
       "payload": {
         "duelId": "164",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18721210379508047817231362862598646682423633834815421624104456426355853673113",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5439,6 +5684,7 @@
       "payload": {
         "duelId": "164",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18721210379508047817231362862598646682423633834815421624104456426355853673113",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5469,6 +5715,7 @@
       "payload": {
         "duelId": "165",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18988523899062879803741385692893225144878159785022713459874931987063844223702",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5479,6 +5726,7 @@
       "payload": {
         "duelId": "165",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "18988523899062879803741385692893225144878159785022713459874931987063844223702",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5509,6 +5757,7 @@
       "payload": {
         "duelId": "166",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "85871178348924236141354176910214135742562513079729063630181227071463458390662",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5519,6 +5768,7 @@
       "payload": {
         "duelId": "166",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "85871178348924236141354176910214135742562513079729063630181227071463458390662",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5549,6 +5799,7 @@
       "payload": {
         "duelId": "167",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "40334938769554027312935838041662275448951993695933170942180462817962486974692",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5559,6 +5810,7 @@
       "payload": {
         "duelId": "167",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "40334938769554027312935838041662275448951993695933170942180462817962486974692",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5589,6 +5841,7 @@
       "payload": {
         "duelId": "168",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "37104475196455252448236072608039817439451537965673184872560778568932931352098",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5599,6 +5852,7 @@
       "payload": {
         "duelId": "168",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "37104475196455252448236072608039817439451537965673184872560778568932931352098",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5629,6 +5883,7 @@
       "payload": {
         "duelId": "169",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "89432509645452472958008333811219446341007192561517243374775692556760692883212",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5639,6 +5894,7 @@
       "payload": {
         "duelId": "169",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "89432509645452472958008333811219446341007192561517243374775692556760692883212",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5669,6 +5925,7 @@
       "payload": {
         "duelId": "170",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "88992434377116116846275225779882531168894903445278483936836117833126973983570",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5679,6 +5936,7 @@
       "payload": {
         "duelId": "170",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "88992434377116116846275225779882531168894903445278483936836117833126973983570",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5709,6 +5967,7 @@
       "payload": {
         "duelId": "171",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "69394547177952088716675353358408004453591710405054107700069531451134881483370",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5719,6 +5978,7 @@
       "payload": {
         "duelId": "171",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "69394547177952088716675353358408004453591710405054107700069531451134881483370",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5749,6 +6009,7 @@
       "payload": {
         "duelId": "172",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "57072426539720906243687042762918834213131046835798636290052735013546405914648",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5759,6 +6020,7 @@
       "payload": {
         "duelId": "172",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "57072426539720906243687042762918834213131046835798636290052735013546405914648",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -5789,6 +6051,7 @@
       "payload": {
         "duelId": "173",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "112049222506521350590202599622457761294096357576905702079257687911829705934041",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5799,6 +6062,7 @@
       "payload": {
         "duelId": "173",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "112049222506521350590202599622457761294096357576905702079257687911829705934041",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5829,6 +6093,7 @@
       "payload": {
         "duelId": "174",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "57513039123861504491384457548540722365476026232965591211497634294199010890403",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -5839,6 +6104,7 @@
       "payload": {
         "duelId": "174",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "57513039123861504491384457548540722365476026232965591211497634294199010890403",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -5869,6 +6135,7 @@
       "payload": {
         "duelId": "175",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "89933064640145926850195204982780599755982902811606566154810333267831683500290",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -5879,6 +6146,7 @@
       "payload": {
         "duelId": "175",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "89933064640145926850195204982780599755982902811606566154810333267831683500290",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -5909,6 +6177,7 @@
       "payload": {
         "duelId": "176",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "51512381295605336911636258465841919049491249095812999432051223158429571054741",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -5919,6 +6188,7 @@
       "payload": {
         "duelId": "176",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "51512381295605336911636258465841919049491249095812999432051223158429571054741",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -5989,6 +6259,7 @@
       "payload": {
         "duelId": "179",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -5999,6 +6270,7 @@
       "payload": {
         "duelId": "179",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6099,6 +6371,7 @@
       "payload": {
         "duelId": "182",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "72804913863852884565520881618183828374864290478867262470021277734107005987549",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6109,6 +6382,7 @@
       "payload": {
         "duelId": "182",
         "gameType": 2,
+        "resolutionSource": "vrf",
         "seed": "72804913863852884565520881618183828374864290478867262470021277734107005987549",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6139,6 +6413,7 @@
       "payload": {
         "duelId": "183",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "7956846950424794570654861018556116163218093833965683461303007688139956374468",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6149,6 +6424,7 @@
       "payload": {
         "duelId": "183",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "7956846950424794570654861018556116163218093833965683461303007688139956374468",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6179,6 +6455,7 @@
       "payload": {
         "duelId": "184",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "108285232088575865192582398901485324368132570962555457964536701714669303244391",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6189,6 +6466,7 @@
       "payload": {
         "duelId": "184",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "108285232088575865192582398901485324368132570962555457964536701714669303244391",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6219,6 +6497,7 @@
       "payload": {
         "duelId": "185",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6229,6 +6508,7 @@
       "payload": {
         "duelId": "185",
         "gameType": 3,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6299,6 +6579,7 @@
       "payload": {
         "duelId": "187",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "102812500036907282692127088044921748795190789256626476002080967005825732703562",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6309,6 +6590,7 @@
       "payload": {
         "duelId": "187",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "102812500036907282692127088044921748795190789256626476002080967005825732703562",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -6339,6 +6621,7 @@
       "payload": {
         "duelId": "188",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "74356783143215501240235592967659432407523528202149727461616558566544985215750",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -6349,6 +6632,7 @@
       "payload": {
         "duelId": "188",
         "gameType": 1,
+        "resolutionSource": "vrf",
         "seed": "74356783143215501240235592967659432407523528202149727461616558566544985215750",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -6459,6 +6743,7 @@
       "payload": {
         "duelId": "193",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "66037200975274497770269853805899315425788775268420273016802903183462078916601",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -6469,6 +6754,7 @@
       "payload": {
         "duelId": "193",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "66037200975274497770269853805899315425788775268420273016802903183462078916601",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -6679,6 +6965,7 @@
       "payload": {
         "duelId": "203",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "59389726709166338341681612403729700972893211393718245721735215648256354303951",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6689,6 +6976,7 @@
       "payload": {
         "duelId": "203",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "59389726709166338341681612403729700972893211393718245721735215648256354303951",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6719,6 +7007,7 @@
       "payload": {
         "duelId": "204",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "104311024659311483045572347276490948180208043230585077163993560976089643753196",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -6729,6 +7018,7 @@
       "payload": {
         "duelId": "204",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "104311024659311483045572347276490948180208043230585077163993560976089643753196",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -6759,6 +7049,7 @@
       "payload": {
         "duelId": "205",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "106514581283915655291814064154975800015281573035826369009977216198275238823583",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6769,6 +7060,7 @@
       "payload": {
         "duelId": "205",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "106514581283915655291814064154975800015281573035826369009977216198275238823583",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6799,6 +7091,7 @@
       "payload": {
         "duelId": "206",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "75786603325145015723596191800026262976744823412266684994544543664284308961687",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6809,6 +7102,7 @@
       "payload": {
         "duelId": "206",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "75786603325145015723596191800026262976744823412266684994544543664284308961687",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6839,6 +7133,7 @@
       "payload": {
         "duelId": "207",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "57367399811455761602589463465908909050918705899920678616723607812264603674845",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6849,6 +7144,7 @@
       "payload": {
         "duelId": "207",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "57367399811455761602589463465908909050918705899920678616723607812264603674845",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6879,6 +7175,7 @@
       "payload": {
         "duelId": "208",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "24912740697524961505979824042111594188008223202299422328871944463622772413489",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6889,6 +7186,7 @@
       "payload": {
         "duelId": "208",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "24912740697524961505979824042111594188008223202299422328871944463622772413489",
         "winner": "0x9b3f24fb5ae8a8a3214f49bb93517393f0466b29"
       },
@@ -6939,6 +7237,7 @@
       "payload": {
         "duelId": "210",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "29698209647857941633982071089883365224503100304111653832419187231450356809818",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -6949,6 +7248,7 @@
       "payload": {
         "duelId": "210",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "29698209647857941633982071089883365224503100304111653832419187231450356809818",
         "winner": "0xabbe31792be2403967ff0da0ee7e5e910d84cf52"
       },
@@ -6979,6 +7279,7 @@
       "payload": {
         "duelId": "211",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "91021599383117905267401016911305955855863090021703444434129905777054712405827",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -6989,6 +7290,7 @@
       "payload": {
         "duelId": "211",
         "gameType": 0,
+        "resolutionSource": "vrf",
         "seed": "91021599383117905267401016911305955855863090021703444434129905777054712405827",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7019,6 +7321,7 @@
       "payload": {
         "duelId": "212",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7029,6 +7332,7 @@
       "payload": {
         "duelId": "212",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7089,6 +7393,7 @@
       "payload": {
         "duelId": "213",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7099,6 +7404,7 @@
       "payload": {
         "duelId": "213",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7159,6 +7465,7 @@
       "payload": {
         "duelId": "214",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7169,6 +7476,7 @@
       "payload": {
         "duelId": "214",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7229,6 +7537,7 @@
       "payload": {
         "duelId": "215",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7239,6 +7548,7 @@
       "payload": {
         "duelId": "215",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7299,6 +7609,7 @@
       "payload": {
         "duelId": "216",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7309,6 +7620,7 @@
       "payload": {
         "duelId": "216",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7369,6 +7681,7 @@
       "payload": {
         "duelId": "217",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7379,6 +7692,7 @@
       "payload": {
         "duelId": "217",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7439,6 +7753,7 @@
       "payload": {
         "duelId": "218",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7449,6 +7764,7 @@
       "payload": {
         "duelId": "218",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7509,6 +7825,7 @@
       "payload": {
         "duelId": "219",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7519,6 +7836,7 @@
       "payload": {
         "duelId": "219",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7579,6 +7897,7 @@
       "payload": {
         "duelId": "220",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7589,6 +7908,7 @@
       "payload": {
         "duelId": "220",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7649,6 +7969,7 @@
       "payload": {
         "duelId": "221",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7659,6 +7980,7 @@
       "payload": {
         "duelId": "221",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7719,6 +8041,7 @@
       "payload": {
         "duelId": "222",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7729,6 +8052,7 @@
       "payload": {
         "duelId": "222",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7789,6 +8113,7 @@
       "payload": {
         "duelId": "223",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7799,6 +8124,7 @@
       "payload": {
         "duelId": "223",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -7859,6 +8185,7 @@
       "payload": {
         "duelId": "224",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7869,6 +8196,7 @@
       "payload": {
         "duelId": "224",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7929,6 +8257,7 @@
       "payload": {
         "duelId": "225",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7939,6 +8268,7 @@
       "payload": {
         "duelId": "225",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x16d925123bb3ecf5fc07e32a9a33c304895609e9"
       },
@@ -7999,6 +8329,7 @@
       "payload": {
         "duelId": "226",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },
@@ -8009,6 +8340,7 @@
       "payload": {
         "duelId": "226",
         "gameType": 4,
+        "resolutionSource": "vrf",
         "seed": "0",
         "winner": "0x257cad0e46e98c155765060bed21df70ebb5d11e"
       },

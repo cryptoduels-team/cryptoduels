@@ -20,7 +20,8 @@ import type { Config } from '../config.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
-import type { DuelCreator, EmergencyCancelResult } from './creator.js';
+import type { DuelCreator } from './creator.js';
+import { attemptEmergencyCancel, attemptResolveFallback } from './duel-reaper-attempts.js';
 import { EMPTY_BYTES32, isSkillGameType, validateReaperConfig } from './duel-reaper-config.js';
 import { clearMatchmaking as _clearMatchmaking, reapDuel as _reapDuel } from './duel-reaper-ops.js';
 import { selfHealResolvedDuel } from './self-heal-resolved.js';
@@ -43,6 +44,7 @@ export class DuelReaper {
       | 'reaperSkillTimeoutMs'
       | 'reaperEmergencyTimeoutBlocks'
       | 'reaperVrfTimeoutBlocks'
+      | 'fallbackResolveAfterBlocks'
       | 'vaultAddress'
     >,
   ) {
@@ -207,42 +209,78 @@ export class DuelReaper {
       // Instant games with no VRF hash can never resolve — cancel immediately.
       if (!isSkillGameType(duel.gameType)) {
         const vrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH];
+
+        // Instant games with no VRF hash can never resolve — settle via
+        // fallback. A matched instant duel always settles; never refunds.
         if (vrfHash === EMPTY_BYTES32) {
           // Stryker disable next-line CallExpression: log line; removal alters no behavior
           logger.warn('reaper:vrf_game_no_vrf_hash', {
-            action: 'duel:reaper_cancel',
+            action: 'duel:reaper_fallback_resolve',
             duelId: duelIdStr,
             gameType: duel.gameType,
             player1: duel.player1,
             player2: duel.player2,
             ageMs,
           });
-          return await this.attemptEmergencyCancel(duel, duelIdStr, now);
+          return await attemptResolveFallback(
+            {
+              creator: this.creator,
+              publicClient: this.publicClient,
+              duelState: this.duelState,
+              matchmaking: this.matchmaking,
+              sessions: this.sessions,
+            },
+            duel,
+            duelIdStr,
+            now,
+          );
         }
 
         // VRF callback timeout — instant games with a filled VRF request hash
         // that never got fulfilled. This is the fast path to break the
         // "Resolviendo on-chain…" frontend loop (~2 min instead of 10).
         // Skill games resolve via their own engine, not VRF — only instant
-        // games that depend on the VRF callback get this earlier cancel.
-        if (blocksElapsed >= BigInt(this.config.reaperVrfTimeoutBlocks)) {
+        // games that depend on the VRF callback get this earlier resolve.
+        if (blocksElapsed >= BigInt(this.config.fallbackResolveAfterBlocks)) {
           logger.warn('reaper:vrf_callback_timeout', {
-            action: 'duel:reaper_cancel',
+            action: 'duel:reaper_fallback_resolve',
             duelId: duelIdStr,
             gameType: duel.gameType,
             player1: duel.player1,
             player2: duel.player2,
             ageMs,
             blocksElapsed: blocksElapsed.toString(),
-            vrfTimeoutBlocks: this.config.reaperVrfTimeoutBlocks,
+            fallbackBlocks: this.config.fallbackResolveAfterBlocks,
           });
-          return await this.attemptEmergencyCancel(duel, duelIdStr, now);
+          return await attemptResolveFallback(
+            {
+              creator: this.creator,
+              publicClient: this.publicClient,
+              duelState: this.duelState,
+              matchmaking: this.matchmaking,
+              sessions: this.sessions,
+            },
+            duel,
+            duelIdStr,
+            now,
+          );
         }
       }
 
       // Check if enough blocks have elapsed for on-chain emergency cancel
       if (blocksElapsed >= BigInt(this.config.reaperEmergencyTimeoutBlocks)) {
-        return await this.attemptEmergencyCancel(duel, duelIdStr, now);
+        return await attemptEmergencyCancel(
+          {
+            creator: this.creator,
+            publicClient: this.publicClient,
+            duelState: this.duelState,
+            matchmaking: this.matchmaking,
+            sessions: this.sessions,
+          },
+          duel,
+          duelIdStr,
+          now,
+        );
       }
 
       // Soft timeout: not enough blocks yet, keep in active list for retry
@@ -267,81 +305,5 @@ export class DuelReaper {
       rawStatus: onChainStatus,
     });
     return false;
-  }
-
-  /**
-   * Attempt emergency cancel for a stale duel.
-   *
-   * Orchestrates the full cancel lifecycle: call on-chain, handle result
-   * status (too_early / already_handled / sent), wait for receipt, and reap.
-   * This is the shared path for both block-based timeout and VRF-empty detection.
-   */
-  private async attemptEmergencyCancel(
-    duel: WorkerDuel,
-    duelIdStr: string,
-    now: number,
-  ): Promise<boolean> {
-    const ageMs = now - duel.createdAt;
-
-    logger.warn('reaper:emergency_cancel', {
-      action: 'duel:reaper_cancel',
-      duelId: duelIdStr,
-      player1: duel.player1,
-      player2: duel.player2,
-      ageMs,
-    });
-
-    const result: EmergencyCancelResult = await this.creator.emergencyCancel(duel.duelId);
-
-    if (result.status === 'too_early') {
-      // On-chain emergency timeout not yet reached — retry next tick
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.debug('reaper:emergency_cancel_too_early', { duelId: duelIdStr });
-      return false;
-    }
-
-    if (result.status === 'already_handled') {
-      // Duel already resolved/cancelled on-chain — self-heal in-memory
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.info('reaper:emergency_cancel_already_resolved', {
-        action: 'duel:reaper_self_heal',
-        duelId: duelIdStr,
-      });
-      await _reapDuel(
-        this.duelState,
-        this.matchmaking,
-        this.sessions,
-        duel,
-        duelIdStr,
-        'emergency',
-      );
-      return true;
-    }
-
-    // status === 'sent' — wait for on-chain confirmation before updating in-memory state
-    // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.info('reaper:emergency_cancel_sent', {
-      action: 'duel:reaper_cancel',
-      duelId: duelIdStr,
-      txHash: result.txHash,
-    });
-    const receipt = await this.publicClient.waitForTransactionReceipt({
-      hash: result.txHash as `0x${string}`,
-      timeout: 30_000,
-    });
-
-    if (receipt.status !== 'success') {
-      logger.error('reaper:emergency_cancel_reverted', {
-        action: 'duel:reaper_reverted',
-        duelId: duelIdStr,
-        txHash: result.txHash,
-        blockNumber: receipt.blockNumber.toString(),
-      });
-      return false;
-    }
-
-    // NOW safe to update in-memory state
-    await _reapDuel(this.duelState, this.matchmaking, this.sessions, duel, duelIdStr, 'emergency');
-    return true;
   }
 }

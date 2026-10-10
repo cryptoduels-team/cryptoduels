@@ -41,7 +41,7 @@ vi.mock('@/shared/lib/query-keys', () => ({
 }));
 
 vi.mock('@/shared/lib/toast', () => ({
-  toast: { error: vi.fn(), success: vi.fn() },
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }));
 
 vi.mock('@/ws/lib/ws-log', () => {
@@ -249,6 +249,7 @@ describe('WebSocketProvider — handleMessage flow', () => {
           seed: '12345',
           winner: '0xabc' as `0x${string}`,
           gameType: 0,
+          resolutionSource: 'vrf',
         },
       }),
     );
@@ -286,6 +287,50 @@ describe('WebSocketProvider — handleMessage flow', () => {
     expect(firstCall.predicate?.({ queryKey: ['readContract', 'not-an-object'] })).toBe(false);
 
     expect(harness.invalidateSpy).toHaveBeenNthCalledWith(2, { queryKey: ['duels'] });
+  });
+
+  it('WP.12b — duel:resolved with resolutionSource: fallback → info toast', () => {
+    renderHook(() => useWsContext(), { wrapper: makeHarness().wrapper });
+
+    act(() =>
+      capturedOnMessage?.({
+        type: 'duel:resolved',
+        correlationId: 'cid-resolved-fb',
+        payload: {
+          duelId: '99',
+          seed: '777',
+          winner: '0xdef' as `0x${string}`,
+          gameType: 1,
+          resolutionSource: 'fallback',
+        },
+      }),
+    );
+
+    expect(toast.info).toHaveBeenCalledTimes(1);
+    expect(toast.info).toHaveBeenCalledWith(
+      'Duelo resuelto por el sistema',
+      'El callback de VRF tardó más de lo habitual. El sistema ha resuelto el duelo de forma justa con un seed generado automáticamente. Ambos jugadores han sido informados.',
+    );
+  });
+
+  it('WP.12c — duel:resolved with resolutionSource: vrf does NOT show fallback toast', () => {
+    renderHook(() => useWsContext(), { wrapper: makeHarness().wrapper });
+
+    act(() =>
+      capturedOnMessage?.({
+        type: 'duel:resolved',
+        correlationId: 'cid-resolved-vrf',
+        payload: {
+          duelId: '10',
+          seed: '42',
+          winner: '0xabc' as `0x${string}`,
+          gameType: 0,
+          resolutionSource: 'vrf',
+        },
+      }),
+    );
+
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it('WP.13 — match:found invalidates duels.all queryKey', () => {

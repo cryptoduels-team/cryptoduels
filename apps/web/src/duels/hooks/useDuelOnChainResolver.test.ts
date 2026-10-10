@@ -105,7 +105,7 @@ function makeMockClient(options?: {
 }
 
 function makeWsDuelResult(duelId: string = DUEL_ID): DuelResolvedPayload {
-  return { duelId, seed: SEED.toString() } as DuelResolvedPayload;
+  return { duelId, seed: SEED.toString(), resolutionSource: 'vrf' } as DuelResolvedPayload;
 }
 
 /** OnResolved callback type — matches the hook's prop signature. */

@@ -36,7 +36,7 @@ async function decodeVaultEvents(
         return decodeEventLog({
           abi: Artifact_CryptoDuelsVault.abi,
           data: log.data,
-          topics: log.topics,
+          topics: log.topics as [signature: `0x${string}`, ...args: `0x${string}`[]],
         });
       } catch {
         return null;
