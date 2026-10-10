@@ -40,8 +40,13 @@ vi.mock('../logger.js', () => ({
 function setupEmergencyEligibleDuel(mocks: Mocks) {
   const staleDuel = makeDuel();
   mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
-  // Created at block 800, current block 1000 → 200 blocks >= 100 threshold
-  mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 800n));
+  // Created at block 800, current block 1000 → 200 blocks >= 100 threshold.
+  // Use a non-empty VRF hash. blocksElapsed=200 < fallbackResolveAfterBlocks(default 300),
+  // so the VRF timeout gate does NOT trigger resolveFallback. blocksElapsed=200 >= emergencyTimeoutBlocks=100
+  // reaches emergencyCancel.
+  const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 800n);
+  tuple[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
+  mocks.publicClient.readContract.mockResolvedValue(tuple);
   mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
   // emergencyCancel returns 'sent' with our known tx hash
   mocks.creator.emergencyCancel.mockResolvedValue({ status: 'sent', txHash: TX_HASH });

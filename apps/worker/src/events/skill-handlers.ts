@@ -95,7 +95,7 @@ export async function handleSkillDuelResolvedEvent(
   notifyDuelResolved(
     duel.player1,
     duel.player2,
-    { duelId, seed: '0', winner, gameType },
+    { duelId, seed: '0', winner, gameType, resolutionSource: 'vrf' },
     { sessions: deps.sessions, deliveryManager: deps.deliveryManager },
   );
 
@@ -187,7 +187,7 @@ export async function handleSkillDuelDrawDecidedEvent(
   notifyDuelResolved(
     duel.player1,
     duel.player2,
-    { duelId, seed: args.seed.toString(), winner: winnerAddr, gameType },
+    { duelId, seed: args.seed.toString(), winner: winnerAddr, gameType, resolutionSource: 'vrf' },
     { sessions: deps.sessions, deliveryManager: deps.deliveryManager },
   );
 

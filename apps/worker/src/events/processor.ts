@@ -4,7 +4,7 @@
  * to domain handlers using txHash+logIndex deduplication.
  */
 
-import { GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
+import { DuelStatus, GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
@@ -22,6 +22,8 @@ import { startChessDuel } from './chess-handlers.js';
 import { handleDuelCancelled } from './commands/cancelled.js';
 import { handleDuelCreated } from './commands/created.js';
 import { handleDuelResolved } from './commands/resolved.js';
+import type { DuelResolvedByFallbackArgs } from './commands/resolved-fallback.js';
+import { handleDuelResolvedByFallback } from './commands/resolved-fallback.js';
 import { emitResolvedDuelActivity } from './duel-resolved-feed.js';
 import { startPongDuel } from './pong-handlers.js';
 import { verifyReceiptBatch } from './receipt-verifier.js';
@@ -46,10 +48,8 @@ function toGameType(raw: number | bigint): GameType {
   }
   return n as GameType;
 }
-
 /** Dedup set bound: past this, oldest keys are evicted (halved) — see processLog. */
 export const MAX_PROCESSED_EVENTS = 10_000;
-
 export class EventProcessor {
   /** Set of processed event keys (txHash:logIndex) for deduplication */
   private readonly processedEvents = new Set<string>();
@@ -173,10 +173,10 @@ export class EventProcessor {
         await this.handleDuelCancelled(args as unknown as DuelCancelledArgs, log);
         break;
       case 'Deposited':
-        this.handleDeposited(args as unknown as DepositedArgs, log);
+        handleDepositedEvent(args as unknown as DepositedArgs, log, { bus: this.bus });
         break;
       case 'Withdrawn':
-        this.handleWithdrawn(args as unknown as WithdrawnArgs, log);
+        handleWithdrawnEvent(args as unknown as WithdrawnArgs, log, { bus: this.bus });
         break;
       case 'SkillDuelResolved':
         await this.handleSkillDuelResolved(args as unknown as SkillDuelResolvedArgs, log);
@@ -186,6 +186,19 @@ export class EventProcessor {
         break;
       case 'DuelSeedStored':
         this.handleDuelSeedStored(args as unknown as DomainEvents['DuelSeedStored']);
+        break;
+      case 'DuelResolvedByFallback':
+        await handleDuelResolvedByFallback(args as unknown as DuelResolvedByFallbackArgs, log, {
+          publicClient: this.publicClient,
+          vaultAddress: this.vaultAddress,
+          duelState: this.duelState,
+          sessions: this.sessions,
+          matchmaking: this.matchmaking,
+          bus: this.bus,
+          deliveryManager: this.deliveryManager,
+          useXstate: this.useXstate,
+          redis: this.redis,
+        });
         break;
       default:
         // Defensive: viem decoded an event the switch does not route — the
@@ -319,18 +332,6 @@ export class EventProcessor {
         deliveryManager: this.deliveryManager,
       },
     );
-  }
-
-  // @security Processes on-chain Deposited event. Amount from verified blockchain event
-  // (not user input). Post-fact confirmation only — no fund movement here.
-  private handleDeposited(args: DepositedArgs, log: Log): void {
-    handleDepositedEvent(args, log, { bus: this.bus });
-  }
-
-  // @security Processes on-chain Withdrawn event. Amount from verified blockchain event.
-  // Post-fact confirmation — funds already moved on-chain.
-  private handleWithdrawn(args: WithdrawnArgs, log: Log): void {
-    handleWithdrawnEvent(args, log, { bus: this.bus });
   }
 
   // @security Processes on-chain SkillDuelResolved event. Prize distributed on-chain.

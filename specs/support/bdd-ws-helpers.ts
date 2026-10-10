@@ -274,6 +274,7 @@ export function buildTestDeps(): HandlerDeps {
       reaperInstantTimeoutMs: 90_000,
       reaperSkillTimeoutMs: 150_000,
       reaperEmergencyTimeoutBlocks: 300,
+      fallbackResolveAfterBlocks: 300,
       reaperVrfTimeoutBlocks: 20,
       trustProxy: false,
       trustedProxyCidrs: [] as readonly string[],

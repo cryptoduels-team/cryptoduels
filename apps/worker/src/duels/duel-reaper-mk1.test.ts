@@ -95,6 +95,8 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
   /**
    * MK-R-4 — L225 EqualityOperator on `blocksElapsed >= BigInt(reaperEmergencyTimeoutBlocks)`.
    * Kills mutations to `>` that exclude exact boundary.
+   * Uses a non-empty VRF hash so the reaper reaches the emergency cancel
+   * path (the fallback/reserveFallback paths gate on VRF timeout first).
    */
   it('MK-R-4 — emergencyCancel triggered at exact block boundary', async () => {
     const reaper = createReaper(mocks, {
@@ -103,9 +105,14 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
     });
     const duel = makeDuel({ createdAt: Date.now() - 60_000 });
     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
-    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.ACTIVE, 1000n));
+    // Provide a non-empty VRF hash so the emergency cancel path is reached
+    // (fallback path checks VRF timeout before emergency timeout).
+    const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 1000n);
+    tuple[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
+    mocks.publicClient.readContract.mockResolvedValue(tuple);
     // currentBlock - createdBlock = 100 (exactly the threshold)
     mocks.publicClient.getBlockNumber.mockResolvedValue(1100n);
+    mocks.creator.resolveFallback.mockResolvedValue({ status: 'too_early' });
     mocks.creator.emergencyCancel.mockResolvedValue({
       status: 'sent',
       txHash: TX_HASH,

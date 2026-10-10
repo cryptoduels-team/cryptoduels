@@ -54,6 +54,7 @@ const mockConfig: Config = {
   reaperSkillTimeoutMs: 150_000,
   reaperEmergencyTimeoutBlocks: 300,
   reaperVrfTimeoutBlocks: 20,
+  fallbackResolveAfterBlocks: 300,
   trustProxy: false,
   trustedProxyCidrs: [],
   maxConnectionsPerIp: 3,

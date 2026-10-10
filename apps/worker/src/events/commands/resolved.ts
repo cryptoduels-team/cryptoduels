@@ -65,7 +65,13 @@ async function executeResolution(
     notifyDuelResolved(
       resolvedDuel.player1,
       resolvedDuel.player2,
-      { duelId, seed: args.seed.toString(), winner, gameType },
+      {
+        duelId,
+        seed: args.seed.toString(),
+        winner,
+        gameType,
+        resolutionSource: ctx.resolutionSource ?? 'vrf',
+      },
       { sessions: deps.sessions, deliveryManager: deps.deliveryManager },
     );
   }

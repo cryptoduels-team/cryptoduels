@@ -18,15 +18,21 @@ import {
   cancelDuel,
   type EmergencyCancelResult,
   emergencyCancel,
+  type ResolveFallbackResult,
   requestDrawSeed,
   resolveDrawSeed,
+  resolveFallback,
   resolveSkillDuel,
 } from './duel-operator.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
-import { VrfFulfillRevertedError, warnOnStuckRefunds } from './vrf-fulfill-observability.js';
+import {
+  VrfFulfillRevertedError,
+  warnOnRandomnessFailed,
+  warnOnStuckRefunds,
+} from './vrf-fulfill-observability.js';
 
 export { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';
-export type { EmergencyCancelResult };
+export type { EmergencyCancelResult, ResolveFallbackResult };
 
 /** Check if a game type is a skill game (no VRF needed). */
 const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
@@ -307,6 +313,7 @@ export class DuelCreator {
 
       this.fulfilledTxHashes.add(createDuelTxHash);
       warnOnStuckRefunds(fulfillHash, receipt);
+      warnOnRandomnessFailed(fulfillHash, receipt);
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.info('vrf:fulfill_pending_mined', {
         action: 'vrf_fulfill',
@@ -331,6 +338,10 @@ export class DuelCreator {
 
   async emergencyCancel(duelId: bigint): Promise<EmergencyCancelResult> {
     return emergencyCancel(this.operatorDeps, duelId);
+  }
+
+  async resolveFallback(duelId: bigint): Promise<ResolveFallbackResult> {
+    return resolveFallback(this.operatorDeps, duelId);
   }
 
   async cancelDuel(duelId: bigint): Promise<`0x${string}`> {

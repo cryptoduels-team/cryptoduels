@@ -32,6 +32,40 @@ const REFUND_STUCK_ABI = parseAbi([
   'event RefundStuck(bytes32 indexed reqHash, address indexed refundAddr, uint256 fee)',
 ]);
 
+/** Coordinator event ABI fragment — RandomnessFailed from VRFCoordinatorV2.x / TestnetVRFCoordinator. */
+const RANDOMNESS_FAILED_ABI = parseAbi([
+  'event RandomnessFailed(bytes32 indexed reqHash, address indexed consumer)',
+]);
+
+/**
+ * Scan the fulfill receipt for RandomnessFailed events. When present, the
+ * coordinator could not fulfill this request — downstream duels may be stuck.
+ * Logs at error level so ops can alert.
+ */
+export function warnOnRandomnessFailed(
+  fulfillHash: `0x${string}`,
+  receipt: TransactionReceipt,
+): void {
+  try {
+    const failed = parseEventLogs({ abi: RANDOMNESS_FAILED_ABI, logs: receipt.logs });
+    for (const event of failed) {
+      logger.error('vrf:fulfill_randomness_failed', {
+        action: 'vrf_fulfill',
+        txHash: fulfillHash,
+        reqHash: event.args.reqHash,
+        consumer: event.args.consumer,
+      });
+    }
+  } catch (decodeErr) {
+    // Best-effort observability — decode failures never affect the fulfill flow.
+    logger.warn('vrf:fulfill_randomness_decode_failed', {
+      action: 'vrf_fulfill',
+      txHash: fulfillHash,
+      error: decodeErr instanceof Error ? decodeErr.message : String(decodeErr),
+    });
+  }
+}
+
 /**
  * Surface held fee dust decoded from the fulfill receipt (finding
  * R3-stuck-refund-accumulation). Decode failures are log-only and never
