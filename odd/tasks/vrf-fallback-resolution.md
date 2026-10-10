@@ -25,19 +25,19 @@ resolution source).
   (_settleDuel #1383, fixes #1382) — one reviewed deployment, storage-gated.
 
 ## Tasks
-- [ ] T1 — Recon: vault resolution/cancel paths (Vault, VaultSkill, Admin), reaper
-- [ ] T2 — RED: vault fallback tests (deadline, operator, permissionless 2×, source
+[x] T1 — Recon: vault resolution/cancel paths (Vault, VaultSkill, Admin), reaper
+[x] T2 — RED: vault fallback tests (deadline, operator, permissionless 2×, source
         event, instant-cancel blocked, skill cancel intact, late real callback no-op,
         reentrancy, zero-address/unknown-id edges)
-- [ ] T3 — RED: coordinator commit-reveal tests (commitment stored, no plaintext seed
+[x] T3 — RED: coordinator commit-reveal tests (commitment stored, no plaintext seed
         readable pre-fulfill, revealed seed verifies keccak == commitment)
-- [ ] T4 — GREEN: vault resolveFallback + instant-cancel gate + event
-- [ ] T5 — GREEN: coordinator commit-reveal
-- [ ] T6 — Worker: reaper fallback-resolve path (env deadline), RandomnessFailed
+[x] T4 — GREEN: vault resolveFallback + instant-cancel gate + event
+[x] T5 — GREEN: coordinator commit-reveal
+[x] T6 — Worker: reaper fallback-resolve path (env deadline), RandomnessFailed
         alert subscription, tests
-- [ ] T7 — Shared types + frontend: source in duel:result, Sileo toast, history
+[x] T7 — Shared types + frontend: source in duel:result, Sileo toast, history
         badge, tests
-- [ ] T8 — Full verification (forge-equivalent hardhat suite, worker vitest, web
+[x] T8 — Full verification (forge-equivalent hardhat suite, worker vitest, web
         vitest, type-check) + work-unit commits + PR
 
 ## Evidence
@@ -50,3 +50,14 @@ resolution source).
 - Mainnet deployment (real Ronin VRF + F2 both supported by the same vault code).
 - Bot / matchmaking changes (fallback does not touch pairing).
 - skill games (chess/pong) — their timeout/forfeit mechanics are separate.
+
+## Evidence (final)
+- T2/T3 RED: 8 FB tests fallando antes de implementar (resolveFallback inexistente).
+- T4/T5 GREEN: vrf-fallback 8/8 · vrf-fulfillment 33/33 (V.17/V.19 reescritas al nuevo diseño con emergencyCancel).
+- Contratos totales: 494 passing (18 tests de cancel reescritos al nuevo diseño por el worker, verificados).
+- T6/T7 (worker delegado): reaper→resolveFallback (env REAPER_FALLBACK_RESOLVE_AFTER_BLOCKS=300), RandomnessFailed alerta error-level, resolutionSource vrf|fallback end-to-end (ABI→operator→reaper→processor→shared→web reducer→Sileo toast→badge ResultState), golden snapshot actualizado, 3 ficheros partidos al cap 400 (processor 398, duel-operator 197, duel-reaper 309).
+- Verificación: contratos 494 · worker 2827+4 skip · web 2128 · type-check 4/4 · GGA/solhint/commitlint/trufflehog por commit.
+## Commits
+- 23f2a308 feat(contracts): vrf fallback resolution and commit-reveal seed
+- 8ab296ed test(contracts): rewrite instant-duel cancel tests to fallback
+- 7efbaedb feat(worker): fallback resolution pipeline to player surface
