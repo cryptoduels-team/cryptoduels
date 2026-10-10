@@ -553,7 +553,7 @@ describe('VRF Fulfillment', () => {
         .map((log) => {
           try {
             return decodeEventLog({
-              abi: testnetVRF.abi,
+              abi: Artifact_TestnetVRFCoordinator.abi,
               data: log.data,
               topics: log.topics,
             });
