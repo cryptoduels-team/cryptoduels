@@ -125,6 +125,7 @@ export function MockWebSocketProvider({ children }: { children: React.ReactNode 
             seed: MOCK_SEED,
             winner: MOCK_OPPONENT,
             gameType: msg.type === 'chess:resign' ? 3 : 4,
+            resolutionSource: 'vrf',
           },
         });
         break;
@@ -133,7 +134,13 @@ export function MockWebSocketProvider({ children }: { children: React.ReactNode 
         emit(handleMessage, 1200, {
           type: 'duel:resolved',
           correlationId: 'mock-vr',
-          payload: { duelId: MOCK_DUEL_ID, seed: MOCK_SEED, winner: MOCK_OPPONENT, gameType: 0 },
+          payload: {
+            duelId: MOCK_DUEL_ID,
+            seed: MOCK_SEED,
+            winner: MOCK_OPPONENT,
+            gameType: 0,
+            resolutionSource: 'vrf',
+          },
         });
         break;
       case 'queue:leave':

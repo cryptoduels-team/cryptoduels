@@ -96,7 +96,7 @@ const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
     .map<ServerMessage>(([duelId, seed, winner, gt]) => ({
       type: 'duel:resolved',
       correlationId: 'cid',
-      payload: { duelId, seed, winner, gameType: gt },
+      payload: { duelId, seed, winner, gameType: gt, resolutionSource: 'vrf' as const },
     })),
   arbDuelId.map<ServerMessage>((duelId) => ({
     type: 'duel:cancelled',
@@ -281,7 +281,7 @@ describe('gameReducer · property-based invariants', () => {
           .map<ServerMessage>(([duelId, seed, winner, gt]) => ({
             type: 'duel:resolved',
             correlationId: 'cid',
-            payload: { duelId, seed, winner, gameType: gt },
+            payload: { duelId, seed, winner, gameType: gt, resolutionSource: 'vrf' as const },
           })),
         (phase, activeDuelId, msg) => {
           // Force a different duelId so the R2-1 guard fires.
@@ -314,7 +314,7 @@ describe('gameReducer · property-based invariants', () => {
           .map<ServerMessage>(([duelId, seed, winner, gt]) => ({
             type: 'duel:resolved',
             correlationId: 'cid',
-            payload: { duelId, seed, winner, gameType: gt },
+            payload: { duelId, seed, winner, gameType: gt, resolutionSource: 'vrf' as const },
           })),
         (phase, msg) => {
           const activeDuelId = msg.type === 'duel:resolved' ? msg.payload.duelId : '0';

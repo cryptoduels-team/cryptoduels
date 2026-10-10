@@ -21,6 +21,7 @@ interface BuildDuelResultInput {
   tierCfg: TierConfig | undefined;
   tierAmount: string;
   txHash: string;
+  resolutionSource?: 'vrf' | 'fallback';
 }
 
 export interface BuildDuelResultOutput {
@@ -33,7 +34,17 @@ export interface BuildDuelResultOutput {
  * Pure function — no refs, no React, no side effects.
  */
 export function buildDuelResultFromEvent(input: BuildDuelResultInput): BuildDuelResultOutput {
-  const { winner, seed, playerAddr, opponentAddr, plugin, tierCfg, tierAmount, txHash } = input;
+  const {
+    winner,
+    seed,
+    playerAddr,
+    opponentAddr,
+    plugin,
+    tierCfg,
+    tierAmount,
+    txHash,
+    resolutionSource,
+  } = input;
 
   const lowerPlayer = playerAddr.toLowerCase();
   const isWin = winner.toLowerCase() === lowerPlayer;
@@ -71,6 +82,7 @@ export function buildDuelResultFromEvent(input: BuildDuelResultInput): BuildDuel
     entryAmount: tierAmount,
     feeAmount: formatUnits(fee, 6),
     txHash,
+    resolutionSource,
   };
 
   return { duelResult, gameResult: resolved };
