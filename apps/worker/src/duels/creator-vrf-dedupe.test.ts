@@ -92,6 +92,11 @@ async function createDuelHappyPath(creator: DuelCreator): Promise<`0x${string}`>
     COIN_FLIP,
     1,
   );
+  // Attach a no-op rejection guard BEFORE advancing timers: scenarios D.3/D.4
+  // reject during advanceTimersByTimeAsync, before the caller attaches its own
+  // .catch — without this guard Node flags the rejection as unhandled. The
+  // caller's handler still receives the rejection (promise handlers multiply).
+  promise.catch(() => {});
   // advance past the 3s delay in createDuelInternal
   await vi.advanceTimersByTimeAsync(5_000);
   return promise;
