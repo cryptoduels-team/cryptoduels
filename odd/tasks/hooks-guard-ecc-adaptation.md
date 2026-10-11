@@ -22,6 +22,9 @@ Port three enforcement patterns from ECC's Claude Code hooks into our Pi extensi
 
 ## Evidence
 - Branch: feat/hooks-guard-ecc-adaptation
-- Commits: (record per work unit)
+- Commits:
+  - `4f8f0d37` feat(pi): add ECC-adapted guards to hooks-guard
+- Native review: lineage `review-12d6c148cf33aeaf` — approved, authority burned (`gentle-ai.review-acknowledged/v1`, store revision `sha256:fc886bdb…`). 4 advisory findings (3 WARNING + 1 SUGGESTION) on the heuristic parsing zones (ecc-adapted-rules.ts:58-80,121-140,190-200; index.ts:337-345) — known documented limitations, non-blocking.
+- Pre-existing debt: scripts/hooks/hooks.test.mjs test 35 (pre-push.sh LOCAL_REF binding) fails on main — unrelated, register separately.
 - Design decision during implementation: bidirectional contiguous-segment path coverage (read of ancestor dir covers deeper targets; absolute Windows reads cover relative targets). Wiring placed in index.ts closure (session reads, cap 100); pure rules stay dependency-free.
 - Upstream pattern sources: Y:\ecc-upstream scripts/hooks/{config-protection,block-no-verify,gateguard-fact-force}.js (patterns only, MIT)
