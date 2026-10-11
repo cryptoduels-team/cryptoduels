@@ -63,6 +63,16 @@ de ambos stakes, eliminando la clase "duelo skill colgado para siempre".
       DuelExpirationNotSeeded con ventana 0 (0 = expiración deshabilitada, setter
       acepta 0 como kill-switch), seeding movido a reinitializer(9), +2 tests
       (suite 513 passing). Validator aprobó; 4 hallazgos informativos diferidos.
+      Fase 2 (integración worker, commit `38039878`): R3-001 corregido
+      (`04de9fd6`, floor MIN_DUEL_EXPIRATION_BLOCKS=900), evento DuelExpired
+      integrado end-to-end (shared, abi, processor + commands/expired.ts,
+      reaper self-heal + attemptExpire permissionless como último recurso,
+      env DUEL_EXPIRATION_BLOCKS). Verify agent: VERIFIED tras corregir el
+      test de la state machine en shared. Review nativa del candidato
+      completo (lineage review-b360bfbbf16ac0c6): approved directo; 5
+      hallazgos informativos diferidos (contract-reason-mismatch WARNING,
+      expire-ws-reason-coupling, reinit-unchanged-value-event,
+      selfheal-fabricated-winner WARNING, test-invariant-omits-fees WARNING).
 
 ## Fuera de alcance
 - Worker/web; subastas de incentivo (patrón 4 de la ADR); cambios de fees.
