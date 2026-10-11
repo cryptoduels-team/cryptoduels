@@ -50,9 +50,11 @@ export class DuelReaper {
       | 'reaperEmergencyTimeoutBlocks'
       | 'reaperVrfTimeoutBlocks'
       | 'fallbackResolveAfterBlocks'
-      | 'duelExpirationBlocks'
       | 'vaultAddress'
-    >,
+    > &
+      // Optional: the reaper prefers the on-chain duelExpirationBlocks value;
+      // this env fallback (0 = disabled) may be omitted by fixtures/tests.
+      Pick<Partial<Config>, 'duelExpirationBlocks'>,
   ) {
     validateReaperConfig(this.config);
   }

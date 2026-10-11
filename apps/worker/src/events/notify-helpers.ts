@@ -60,8 +60,11 @@ export interface CancelledPayload {
   readonly reason: string;
 }
 
-/** Critical message: `duel:cancelled` to both players with per-player correlationId. */
-export function notifyDuelCancelled(
+/** Shared critical-notification core for the `duel:cancelled` wire type —
+ *  both cancellation and expiration (ADR-0021) ride this message; consumers
+ *  differentiate by `payload.reason`. Extracted so the trackCritical /
+ *  notifyPlayers fallback lives in exactly one place. */
+function notifyTerminalDuel(
   player1: `0x${string}`,
   player2: `0x${string}`,
   payload: CancelledPayload,
@@ -87,6 +90,16 @@ export function notifyDuelCancelled(
   }
 }
 
+/** Critical message: `duel:cancelled` to both players with per-player correlationId. */
+export function notifyDuelCancelled(
+  player1: `0x${string}`,
+  player2: `0x${string}`,
+  payload: CancelledPayload,
+  deps: NotifyResolvedDeps,
+): void {
+  notifyTerminalDuel(player1, player2, payload, deps);
+}
+
 export interface ExpiredPayload {
   readonly duelId: string;
   readonly reason: string;
@@ -103,22 +116,5 @@ export function notifyDuelExpired(
   payload: ExpiredPayload,
   deps: NotifyResolvedDeps,
 ): void {
-  if (deps.deliveryManager) {
-    deps.deliveryManager.trackCritical(player1, {
-      type: 'duel:cancelled' as const,
-      correlationId: generateUlidBranded(),
-      payload,
-    });
-    deps.deliveryManager.trackCritical(player2, {
-      type: 'duel:cancelled' as const,
-      correlationId: generateUlidBranded(),
-      payload,
-    });
-  } else {
-    deps.sessions.notifyPlayers([player1, player2], {
-      type: 'duel:cancelled',
-      correlationId: generateUlidBranded(),
-      payload,
-    });
-  }
+  notifyTerminalDuel(player1, player2, payload, deps);
 }
