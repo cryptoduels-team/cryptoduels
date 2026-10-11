@@ -32,11 +32,19 @@ receipts (the operator choosing the resolving block was the last trust gap).
 - [ ] T1 — RED: vault tests FA.1–FA.12 (announce/execute/expiry/vrf-race/skill/cancel/fees)
 - [ ] T2 — GREEN: vault announceFallback + executeFallback, remove resolveFallback
 - [ ] T3 — Worker: reaper two-state machine (announce → execute), operator ABI, tests
-- [ ] T4 — Full verification + commits + PR + post-merge upgrade on Saigon (timelock path)
-- [ ] T5 — Live smoke on Saigon: announce → execute → RESOLVED
+[x] T4 — Full verification + commits + PR + post-merge upgrade on Saigon (timelock path)
+[x] T5 — Live smoke on Saigon: announce → execute → RESOLVED
 
 ## Evidence
 (none yet)
 
 ## Commits
 (none yet)
+
+## UPGRADE UUPS EJECUTADO (2026-10-11) — paquete completo en Saigon
+- Coordinador v3: 0xEa89B2d4B7aB5C4e9c3DEF19BBbfC441dD56D0a8 (v2 + commit-block fallback).
+- Vault impl nueva: 0x5a0e121ecc38fa3d338bd838a43b64103b254e33 (upgrade tx en bloque 56218023). Proxy intacto.
+- Worker Railway alineado: vrf:coordinator_aligned con 0xEa89 (drift watch detectó el mismatch durante la ventana).
+- Smoke happy-path: duelo #231 CREATED→RESOLVED.
+- Smoke fallback EN VIVO: duelo #232 sin fulfill → announceFallback → executeFallback tras revealAt → RESOLVED. COMMIT-BLOCK FALLBACK LIVE VERIFIED.
+- Ledger pendiente de reconciliar (nueva impl 0x5a0e…).
