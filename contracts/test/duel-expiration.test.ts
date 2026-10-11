@@ -522,4 +522,63 @@ describe('Duel Expiration (ADR-0021)', () => {
       );
     });
   });
+
+  // ─── Zero-value safety (R3-reinit-version-mismatch correction) ─────────
+
+  describe('expireDuel — zero window is disabled, never instant', () => {
+    it('reverts DuelExpirationNotSeeded when duelExpirationBlocks is 0, even past the would-be deadline', async () => {
+      const { vault, operator, testClient, owner, player1, player2, usdc } =
+        await withDepositsFixture();
+
+      await vault.write.setSkillGameType([5, true], { account: owner.account });
+      const escrowBefore = await vault.read.totalEscrow();
+      await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
+        account: operator.account,
+        value: parseUnits('0', 18),
+      });
+      const escrowAfterCreate = await vault.read.totalEscrow();
+      assert.ok(escrowAfterCreate > escrowBefore, 'duel escrow added on create');
+
+      // Admin disables expiration: 0 is now a valid value (kill-switch).
+      await vault.write.setDuelExpirationBlocks([0n], { account: owner.account });
+      assert.equal(await vault.read.duelExpirationBlocks(), 0n);
+
+      // Mine far past any would-be deadline: the duel must NOT be expirable.
+      await testClient.mine({ blocks: 10000 });
+      await assert.rejects(vault.write.expireDuel([1n], {}), (err: unknown) => {
+        const msg = (err as Error).message;
+        assert.ok(
+          msg.includes('DuelExpirationNotSeeded'),
+          `Expected DuelExpirationNotSeeded, got: ${msg}`,
+        );
+        return true;
+      });
+
+      // Funds stay escrowed and the duel stays ACTIVE.
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.ACTIVE);
+      assert.equal(
+        await vault.read.totalEscrow(),
+        escrowAfterCreate,
+        'escrow must be untouched by the failed expire',
+      );
+      assert.ok((await usdc.read.balanceOf([vault.address])) > 0n);
+    });
+
+    it('re-enabling the window via setDuelExpirationBlocks restores expiration', async () => {
+      const { vault, operator, testClient, owner, player1, player2 } = await withDepositsFixture();
+
+      await vault.write.setSkillGameType([5, true], { account: owner.account });
+      await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
+        account: operator.account,
+        value: parseUnits('0', 18),
+      });
+
+      await vault.write.setDuelExpirationBlocks([0n], { account: owner.account });
+      await vault.write.setDuelExpirationBlocks([7200n], { account: owner.account });
+
+      await testClient.mine({ blocks: 7200 });
+      await vault.write.expireDuel([1n], { account: player1.account });
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.EXPIRED);
+    });
+  });
 });

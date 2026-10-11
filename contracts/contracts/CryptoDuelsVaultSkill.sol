@@ -41,6 +41,7 @@ abstract contract CryptoDuelsVaultSkill is
     error TierNotActive(uint8 tier);
     error CancelTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
     error DuelExpiredTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
+    error DuelExpirationNotSeeded(uint256 duelId);
     error NotDuelParticipant(uint256 duelId, address caller);
     error EmergencyCancelTooEarly(uint256 duelId);
     /// @notice Instant (VRF) duels always resolve — participant cancel is not available.
