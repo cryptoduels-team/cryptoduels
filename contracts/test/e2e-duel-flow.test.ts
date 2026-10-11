@@ -360,7 +360,7 @@ describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => 
 
 describe('E2E -- fallback resolution for instant duels', () => {
   // Single duel fallback: deposit 100 USDC, create instant duel, resolve via fallback -> winner gets pot-fee
-  it('E2E.2 -- resolveFallback settles instant duel (winner gets pot-fee)', async () => {
+  it('E2E.2 -- announceFallback + executeFallback settle instant duel (winner gets pot-fee)', async () => {
     const {
       vault,
       usdc,
@@ -400,8 +400,12 @@ describe('E2E -- fallback resolution for instant duels', () => {
     // Mine past FALLBACK_MIN_AGE (300 blocks)
     await testClient.mine({ blocks: 301 });
 
-    // Resolve via fallback (operator)
-    const resolveHash = await vault.write.resolveFallback([1n], { account: operator.account });
+    // Two-step fallback: announce then execute
+    const announceHash = await vault.write.announceFallback([1n], { account: operator.account });
+    const announceReceipt = await publicClient.waitForTransactionReceipt({ hash: announceHash });
+    const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+    await testClient.mine({ blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2 });
+    const resolveHash = await vault.write.executeFallback([1n], { account: operator.account });
     const resolveReceipt = await publicClient.waitForTransactionReceipt({ hash: resolveHash });
 
     const d1Resolve = await vault.read.duels([1n]);

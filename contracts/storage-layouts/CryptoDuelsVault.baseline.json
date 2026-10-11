@@ -181,8 +181,16 @@
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "__gap",
       "offset": 0,
+      "slot": "23",
+      "type": "t_array(t_uint256)29_storage"
+    },
+    {
+      "astId": 99999,
+      "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
+      "label": "fallbackRevealAt",
+      "offset": 0,
       "slot": "22",
-      "type": "t_array(t_uint256)30_storage"
+      "type": "t_mapping(t_uint256,t_uint256)"
     }
   ],
   "types": {

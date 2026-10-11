@@ -54,10 +54,21 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
     }
 
     uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
-    /// @notice Minimum duel age (blocks) before `resolveFallback` may run. Same
+    /// @notice Blocks between `announceFallback` and the target block whose hash
+    ///         settles the duel. Short enough to resolve promptly, long enough
+    ///         that the target hash is unknowable at announcement time.
+    uint256 public constant FALLBACK_REVEAL_DISTANCE = 50;
+    /// @notice Blocks after the target block during which `blockhash(revealAt)`
+    ///         is still retrievable (EVM keeps only the last 256). Execution
+    ///         past this window reverts; re-announce a fresh target.
+    uint256 public constant FALLBACK_REVEAL_WINDOW = 200;
+    /// @notice Minimum duel age (blocks) before `announceFallback` may run. Same
     ///         scale as CANCEL_DELAY: gives the normal VRF callback a generous
     ///         window before the system settles the duel on its own.
     uint256 public constant FALLBACK_MIN_AGE = 300;
+    /// @notice Per-duel target block for the commit-to-future-block fallback.
+    ///         0 = not announced. The seed is keccak256(blockhash(revealAt), duelId)
+    ///         — unknowable at announcement time, outside anyone's control after.
 
     // ─── Events (vault-specific) ────────────────────────────────────
     event Deposited(address indexed player, uint256 amount);
@@ -72,6 +83,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
     ///         the VRF callback. Additive to `DuelResolved` — consumers read the
     ///         existing event for winner/prize and this one for the source label.
     event DuelResolvedByFallback(uint256 indexed duelId, uint256 seed);
+    event FallbackAnnounced(uint256 indexed duelId, uint256 revealAtBlock);
 
     // ─── Player Functions ───────────────────────────────────────────────
     /// @notice Deposit USDC. Credits actual received (fee-on-transfer safe). Revoke approval post-deposit for safety. @security pull-pattern, balance-before/after defense, auto-revoke approval.
@@ -139,19 +151,15 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
         activeDuelCount--;
     }
 
-    // ─── Fallback Resolution ────────────────────────────────────────
-    /// @notice Settle an ACTIVE instant duel with on-chain fallback randomness.
-    /// @dev Product rule: a matched duel ALWAYS resolves — never refunds, never
-    ///      voids. The operator may resolve after `FALLBACK_MIN_AGE` blocks;
-    ///      ANYONE may resolve after twice that (liveness never depends on our
-    ///      infrastructure). Randomness is drawn at resolution time from the
-    ///      previous block hash + prevrandao + per-duel salt: unknowable before
-    ///      the resolving block, EV-neutral for both players (pure-chance games),
-    ///      and labeled by `DuelResolvedByFallback` so the client can tell the
-    ///      player exactly what happened. A late REAL VRF callback afterwards is
-    ///      a no-op (`_fulfillRandomSeed` late-safety). Skill duels are excluded:
-    ///      their engine decides, not the VRF.
-    function resolveFallback(uint256 duelId) external nonReentrant {
+    // ─── Fallback Resolution (commit-to-future-block) ────────────────
+    /// @notice Commit to settling an ACTIVE instant duel with the hash of a
+    ///      FUTURE block. Product rule: a matched duel ALWAYS resolves — never
+    ///      refunds, never voids. The operator may announce after
+    ///      `FALLBACK_MIN_AGE` blocks; ANYONE after twice that (liveness never
+    ///      depends on our infrastructure). Neither the operator nor a validator
+    ///      can influence `blockhash(revealAt)` after it is announced — this is
+    ///      the standard on-chain lottery fairness pattern. Skill duels excluded.
+    function announceFallback(uint256 duelId) external nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
         if (isSkillGameType[duel.gameType]) revert FallbackNotForSkillGames(duelId);
@@ -163,9 +171,30 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
                 revert FallbackOnlyOperator(duelId, block.number, permissionlessAt);
             }
         }
-        uint256 seed = uint256(keccak256(
-            abi.encode(block.prevrandao, blockhash(block.number - 1), duelId, address(this))
-        ));
+        uint256 existing = fallbackRevealAt[duelId];
+        if (existing != 0) {
+            if (block.number <= existing + FALLBACK_REVEAL_WINDOW) revert AlreadyAnnounced(duelId);
+            // Window expired — blockhash is unretrievable, re-announce a fresh target.
+        }
+        uint256 revealAt = block.number + FALLBACK_REVEAL_DISTANCE;
+        fallbackRevealAt[duelId] = revealAt;
+        emit FallbackAnnounced(duelId, revealAt);
+    }
+
+    /// @notice Settle the duel using the hash of the pre-announced block.
+    ///      ANYONE can execute — the seed is determined by the chain, not by the
+    ///      caller. If the real VRF callback resolved the duel first, this reverts
+    ///      DuelNotActive (oracle data beats fallback; the announcement is inert).
+    function executeFallback(uint256 duelId) external nonReentrant {
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
+        uint256 revealAt = fallbackRevealAt[duelId];
+        if (revealAt == 0) revert FallbackNotAnnounced(duelId);
+        if (block.number <= revealAt) revert FallbackRevealNotReady(duelId, revealAt, block.number);
+        bytes32 targetHash = blockhash(revealAt);
+        if (targetHash == bytes32(0)) revert FallbackBlockhashExpired(duelId, revealAt);
+        delete fallbackRevealAt[duelId];
+        uint256 seed = uint256(keccak256(abi.encode(targetHash, duelId)));
         emit DuelResolvedByFallback(duelId, seed);
         _resolveDuelWithSeed(duelId, seed);
     }

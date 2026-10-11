@@ -593,17 +593,25 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // --------- resolveFallback (new settlement path for instant duels) --------------------------------
+  // --------- announceFallback + executeFallback (commit-to-future-block two-step fallback) --------
 
-  describe('resolveFallback', () => {
+  describe('vrf-fallback', () => {
     it('settles after FALLBACK_MIN_AGE: RESOLVED, inDuel cleared, escrow emptied', async () => {
       const { vault, operator, player1, player2, testClient, publicClient } =
         await withActiveDuelFixture();
       const escrowBefore = await vault.read.totalEscrow();
       assert.equal(escrowBefore, TIER_1.amount * 2n);
 
+      // Two-step: announce then execute
       await testClient.mine({ blocks: 301 });
-      const hash = await vault.write.resolveFallback([1n], { account: operator.account });
+      const announceHash = await vault.write.announceFallback([1n], { account: operator.account });
+      // After announce, duel is still ACTIVE
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.ACTIVE);
+      // Mine past revealAt
+      const announceReceipt = await publicClient.waitForTransactionReceipt({ hash: announceHash });
+      const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+      await testClient.mine({ blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2 });
+      const hash = await vault.write.executeFallback([1n], { account: operator.account });
 
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
       assert.equal(await vault.read.inDuel([player1.account.address]), false);
@@ -644,7 +652,7 @@ describe('CryptoDuelsVault', () => {
     it('reverts FallbackTooEarly before FALLBACK_MIN_AGE', async () => {
       const { vault, operator } = await withActiveDuelFixture();
       await assert.rejects(
-        vault.write.resolveFallback([1n], { account: operator.account }),
+        vault.write.announceFallback([1n], { account: operator.account }),
         /FallbackTooEarly/,
       );
     });
@@ -653,7 +661,7 @@ describe('CryptoDuelsVault', () => {
       const { vault, outsider, testClient } = await withActiveDuelFixture();
       await testClient.mine({ blocks: 301 });
       await assert.rejects(
-        vault.write.resolveFallback([1n], { account: outsider.account }),
+        vault.write.announceFallback([1n], { account: outsider.account }),
         /FallbackOnlyOperator/,
       );
     });
@@ -661,7 +669,12 @@ describe('CryptoDuelsVault', () => {
     it('anyone can resolve at 2x the deadline', async () => {
       const { vault, outsider, testClient, publicClient } = await withActiveDuelFixture();
       await testClient.mine({ blocks: 601 });
-      const hash = await vault.write.resolveFallback([1n], { account: outsider.account });
+      // Non-operator can announce at 2x, then anyone can execute
+      const announceHash = await vault.write.announceFallback([1n], { account: outsider.account });
+      const announceReceipt = await publicClient.waitForTransactionReceipt({ hash: announceHash });
+      const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+      await testClient.mine({ blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2 });
+      const hash = await vault.write.executeFallback([1n], { account: outsider.account });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       assert.equal(receipt.status, 'success');
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
@@ -671,8 +684,12 @@ describe('CryptoDuelsVault', () => {
       const { vault, owner, operator, testClient, publicClient } = await withActiveDuelFixture();
       await vault.write.pause({ account: owner.account });
       await testClient.mine({ blocks: 301 });
-      // resolveFallback MUST work during pause (like withdraw / cancel did).
-      const hash = await vault.write.resolveFallback([1n], { account: operator.account });
+      // announceFallback + executeFallback MUST work during pause
+      const announceHash = await vault.write.announceFallback([1n], { account: operator.account });
+      const announceReceipt = await publicClient.waitForTransactionReceipt({ hash: announceHash });
+      const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+      await testClient.mine({ blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2 });
+      const hash = await vault.write.executeFallback([1n], { account: operator.account });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       assert.equal(receipt.status, 'success');
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
@@ -683,15 +700,19 @@ describe('CryptoDuelsVault', () => {
 
   describe('late VRF callback', () => {
     it('ignores callback after fallback resolution (balances unchanged, no re-resolve)', async () => {
-      const { vault, vrfCoordinator, operator, player1, player2, testClient } =
+      const { vault, vrfCoordinator, operator, player1, player2, testClient, publicClient } =
         await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
-      // Resolve via fallback first
+      // Resolve via fallback (two-step: announce + execute)
       await testClient.mine({ blocks: 301 });
-      await vault.write.resolveFallback([1n], { account: operator.account });
+      const announceHash = await vault.write.announceFallback([1n], { account: operator.account });
+      const announceReceipt = await publicClient.waitForTransactionReceipt({ hash: announceHash });
+      const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+      await testClient.mine({ blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2 });
+      await vault.write.executeFallback([1n], { account: operator.account });
 
       const p1Before = await vault.read.balances([player1.account.address]);
       const p2Before = await vault.read.balances([player2.account.address]);
@@ -1047,11 +1068,26 @@ describe('CryptoDuelsVault', () => {
     });
 
     it('invariant holds after fallback resolution (settles instant duel)', async () => {
-      const { vault, usdc, operator, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
-        await withActiveDuelFixture();
+      const {
+        vault,
+        usdc,
+        operator,
+        player1,
+        player2,
+        feeRON,
+        feeTreasury,
+        feeOps,
+        testClient,
+        publicClient,
+      } = await withActiveDuelFixture();
 
+      // Two-step fallback
       await testClient.mine({ blocks: 301 });
-      await vault.write.resolveFallback([1n], { account: operator.account });
+      const announceHash = await vault.write.announceFallback([1n], { account: operator.account });
+      const announceReceipt = await publicClient.waitForTransactionReceipt({ hash: announceHash });
+      const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+      await testClient.mine({ blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2 });
+      await vault.write.executeFallback([1n], { account: operator.account });
 
       await checkInvariant(
         vault,

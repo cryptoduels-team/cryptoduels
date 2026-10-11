@@ -44,15 +44,20 @@ describe('INV-InDuel (example-based)', () => {
   });
 
   it('after fallback resolution: both players inDuel == false', async () => {
-    const { vault, operator, player1, player2, testClient } = await withActiveDuelFixture();
+    const { vault, operator, player1, player2, testClient, publicClient } =
+      await withActiveDuelFixture();
 
     // Confirm inDuel is true before resolution
     assert.equal(await vault.read.inDuel([player1.account.address]), true);
     assert.equal(await vault.read.inDuel([player2.account.address]), true);
 
-    // Mine past FALLBACK_MIN_AGE and resolve
+    // Two-step fallback: announce then execute
     await testClient.mine({ blocks: 301 });
-    await vault.write.resolveFallback([1n], { account: operator.account });
+    const announceHash = await vault.write.announceFallback([1n], { account: operator.account });
+    const announceReceipt = await publicClient.waitForTransactionReceipt({ hash: announceHash });
+    const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+    await testClient.mine({ blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2 });
+    await vault.write.executeFallback([1n], { account: operator.account });
 
     // Both players should be free
     assert.equal(await vault.read.inDuel([player1.account.address]), false);
