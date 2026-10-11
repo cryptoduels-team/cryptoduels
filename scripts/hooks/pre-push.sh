@@ -44,7 +44,7 @@ fi
 # reporting a pass for a tree nobody is publishing.
 if [ -n "$STDIN_BUF" ]; then
   _HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || true)"
-  while IFS=' ' read -r _LOCAL_REF LOCAL_SHA_TO_PUSH _REMOTE_REF _REMOTE_SHA; do
+  while IFS=' ' read -r LOCAL_REF LOCAL_SHA_TO_PUSH _REMOTE_REF _REMOTE_SHA; do
     [ -z "$LOCAL_SHA_TO_PUSH" ] && continue
     # All-zeros = deleting a remote ref; there is nothing to type-check.
     [ "$LOCAL_SHA_TO_PUSH" = "0000000000000000000000000000000000000000" ] && continue
@@ -54,7 +54,7 @@ if [ -n "$STDIN_BUF" ]; then
       continue
     fi
     echo "Type-check gate blocked the push." >&2
-    echo "  You are publishing commit $LOCAL_SHA_TO_PUSH (ref $_LOCAL_REF)" >&2
+    echo "  You are publishing commit $LOCAL_SHA_TO_PUSH (ref $LOCAL_REF)" >&2
     echo "  but the working tree is at $_HEAD_SHA." >&2
     echo "  This gate validates the working tree, so it would have passed a tree" >&2
     echo "  that is not the one being published." >&2
