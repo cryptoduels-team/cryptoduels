@@ -12,6 +12,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 |--------|-------|---------|
 | agregar nuevo juego P2P | `add-game` | cuando agregues un juego nuevo, modifiques GameResolver, o extiendas tipos de... |
 | Use agent-browser for browser automation, visual QA, screenshot verification, smoke tests, or responsive testing | `agent-browser` |  |
+| crear o revisar skills, prompts o definiciones de agente | `agent-harness-construction` | agent harness, action space, tool definition, observation format, disenar ski... |
 | Use when relevant: Add Agentation visual feedback toolbar to a Next.js project | `agentation` |  |
 | Use when the user asks to \"critique this page,\" \"add design annotations,\" \"review the UI,\" \"self-driving mode,\" \"auto-annotate,\" or wants an AI agent to autonomously add design feedback annotations to a web page via the browser | `agentation-self-driving` |  |
 | Use when cloning a new repo, onboarding, or evaluating third-party libraries | `analyze-new-repo` | analyze repo, new repo, repo walkthrough, onboard, what does this repo do, ar... |
@@ -58,6 +59,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | Structuring worker services with dependency injection | `dependency-injection-node` | cuando se estructura el worker con dependencias inyectables |
 | Implementing worker startup and state recovery after crash or deploy | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
 | Designing internal event flow in the worker | `event-driven-architecture` | cuando se diseña el flujo de eventos interno del worker |
+| optimizar latencia de duelo o notificacion WS | `latency-critical-systems` | latencia, hot path, p95, p99, throughput, freshness, realtime, queue depth, o... |
 | Implementing or modifying matchmaking queue logic | `matchmaking-engine` | cuando se implementa o modifica el motor de matchmaking o colas de duelos |
 | Subscribing to contract events on Ronin | `on-chain-event-listener` | cuando se implementa escucha de eventos on-chain en el worker |
 | Implementing operator transaction sending | `operator-wallet-management` | cuando se implementa el operator wallet, se gestionan transacciones del backe... |
