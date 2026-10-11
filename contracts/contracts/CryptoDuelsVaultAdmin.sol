@@ -28,6 +28,13 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     uint256 public constant MIN_UPGRADE_DELAY = 0; // 0 = testnet
     uint256 public constant MAX_UPGRADE_DELAY = 30 days;
     uint256 internal constant MAX_DUEL_EXPIRATION_BLOCKS = 30 days; // ceiling — must exceed VRF callback timeout budget (7200 default)
+    /// @dev Floor for a non-zero expiration window: must exceed the chance-duel
+    ///      fallback liveness path (2×FALLBACK_MIN_AGE = 600 to announce for anyone,
+    ///      + FALLBACK_REVEAL_WINDOW = 200 to execute, + 100 margin = 900). Below
+    ///      this, expiration could race ahead of healthy resolution for instant
+    ///      duels — the admin-induced variant of the zero-window drain. 0 stays
+    ///      allowed at any time (expiration disabled).
+    uint256 internal constant MIN_DUEL_EXPIRATION_BLOCKS = 900;
 
     // ─── Enums & Structs ────────────────────────────────────────────────
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED }
@@ -178,12 +185,13 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         emit EmergencyTimeoutUpdated(old, newValue, msg.sender);
     }
 
-    /// @notice Tune the duel expiration window. Bounded `[0, 30 days]`: `0` disables
-    ///     expiration entirely (expireDuel reverts DuelExpirationNotSeeded — the safe
-    ///     pre-seeding state). Non-zero must exceed the VRF callback timeout budget
-    ///     (7200 default @ 2s/block). Only DEFAULT_ADMIN_ROLE.
+    /// @notice Tune the duel expiration window. Bounded: `0` disables expiration
+    ///     entirely (expireDuel reverts DuelExpirationNotSeeded — the safe pre-seeding
+    ///     state); non-zero must be `>= MIN_DUEL_EXPIRATION_BLOCKS` (above the chance-
+    ///     duel fallback liveness window) and `<= 30 days`. Only DEFAULT_ADMIN_ROLE.
     function setDuelExpirationBlocks(uint256 newValue) external onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (newValue > MAX_DUEL_EXPIRATION_BLOCKS) revert DuelExpirationOutOfRange(newValue, 0, MAX_DUEL_EXPIRATION_BLOCKS);
+        if (newValue != 0 && (newValue < MIN_DUEL_EXPIRATION_BLOCKS || newValue > MAX_DUEL_EXPIRATION_BLOCKS))
+            revert DuelExpirationOutOfRange(newValue, MIN_DUEL_EXPIRATION_BLOCKS, MAX_DUEL_EXPIRATION_BLOCKS);
         uint256 old = duelExpirationBlocks; duelExpirationBlocks = newValue;
         emit DuelExpirationBlocksUpdated(old, newValue, msg.sender);
     }

@@ -523,6 +523,55 @@ describe('Duel Expiration (ADR-0021)', () => {
     });
   });
 
+  // ─── Window bounds safety (R3-001: floor above fallback liveness) ──────
+
+  describe('setDuelExpirationBlocks — window bounds', () => {
+    it('rejects a non-zero window below the fallback liveness floor', async () => {
+      const { vault, owner } = await deployFixture();
+      await assert.rejects(
+        vault.write.setDuelExpirationBlocks([899n], { account: owner.account }),
+        (err: unknown) => {
+          const msg = (err as Error).message;
+          assert.ok(
+            msg.includes('DuelExpirationOutOfRange'),
+            `Expected DuelExpirationOutOfRange, got: ${msg}`,
+          );
+          return true;
+        },
+      );
+      assert.equal(
+        await vault.read.duelExpirationBlocks(),
+        7200n,
+        'value must be untouched after revert',
+      );
+    });
+
+    it('accepts the exact floor and keeps accepting 0 (disabled) and the max', async () => {
+      const { vault, owner } = await deployFixture();
+      await vault.write.setDuelExpirationBlocks([900n], { account: owner.account });
+      assert.equal(await vault.read.duelExpirationBlocks(), 900n);
+      await vault.write.setDuelExpirationBlocks([0n], { account: owner.account });
+      assert.equal(await vault.read.duelExpirationBlocks(), 0n);
+      await vault.write.setDuelExpirationBlocks([2592000n], { account: owner.account });
+      assert.equal(await vault.read.duelExpirationBlocks(), 2592000n);
+    });
+
+    it('rejects values above the 30-day ceiling', async () => {
+      const { vault, owner } = await deployFixture();
+      await assert.rejects(
+        vault.write.setDuelExpirationBlocks([2592001n], { account: owner.account }),
+        (err: unknown) => {
+          const msg = (err as Error).message;
+          assert.ok(
+            msg.includes('DuelExpirationOutOfRange'),
+            `Expected DuelExpirationOutOfRange, got: ${msg}`,
+          );
+          return true;
+        },
+      );
+    });
+  });
+
   // ─── Zero-value safety (R3-reinit-version-mismatch correction) ─────────
 
   describe('expireDuel — zero window is disabled, never instant', () => {
