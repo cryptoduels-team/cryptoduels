@@ -47,10 +47,15 @@ de ambos stakes, eliminando la clase "duelo skill colgado para siempre".
 - [x] T3 — Suite completa verde: unit + invariants (incl. contabilidad
       `sum(balances)+totalEscrow+fees`) + sentinel de storage layout.
 - [x] T4 — Verificación independiente (verify agent): suite completa + slither.
-- [x] T5 — Work-unit commit: `5e5d4c76` (feat(vault): add duel expiration with
-      permissionless refunds) en `feat/adr-0021-duel-expiration`. GGA code review
-      del pre-commit: PASSED. Verificación independiente: VERIFIED (9/9 pasos;
-      aderyn UNAVAILABLE en este host — pendiente de WSL, deuda documentada).
+- [x] T5 — Work-unit commits: `5e5d4c76` (feat: implementación) y `b5b5955d`
+      (fix: corrección R3-storage-shift — colocación slot-compatible del var,
+      patrón V8 del propio repo) en `feat/adr-0021-duel-expiration`. GGA code
+      review del pre-commit: PASSED. Verificación independiente: VERIFIED (9/9;
+      aderyn UNAVAILABLE en este host — deuda WSL).
+      Review nativa (lineage review-6e77146d834dda5e): refuter detectó el CRITICAL
+      de storage-shift, correction plan de 32 líneas aplicado, validator aprobó;
+      5 hallazgos informativos diferidos (admin-untested, invariant-omits-fees,
+      late-event-unasserted, migration-untethered, vrfhash-clear).
 
 ## Fuera de alcance
 - Worker/web; subastas de incentivo (patrón 4 de la ADR); cambios de fees.
