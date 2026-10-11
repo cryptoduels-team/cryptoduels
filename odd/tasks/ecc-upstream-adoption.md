@@ -36,16 +36,19 @@ Both passed audit: no network calls, no runtime installs, no API keys, no inject
 ## Tasks
 - [x] T1 — Clone ECC v2.2.3 read-only reference to `Y:\ecc-upstream` (outside repo)
 - [x] T2 — Audit pi/core candidates vs `.pi/skills` registry; record verdicts
-- [ ] T3 — Promote `latency-critical-systems` (adapted to CryptoDuels hot path, ECC attribution, skill-creator conventions)
-- [ ] T4 — Promote `agent-harness-construction` (light adaptation, ECC attribution)
-- [ ] T5 — Run skill-sync; validate AGENTS.md tables; byte/frontmatter check on new skills
-- [ ] T6 — Close: report outcome, memory save, session summary
+- [x] T3 — Promote `latency-critical-systems` (adapted to CryptoDuels hot path, ECC attribution, skill-creator conventions)
+- [x] T4 — Promote `agent-harness-construction` (light adaptation, ECC attribution)
+- [x] T5 — Run skill-sync; validate AGENTS.md tables; byte/frontmatter check on new skills
+- [x] T6 — Close: report outcome, memory save, session summary
 
 ## Evidence
 - Upstream pin: v2.2.3 @ c05b2d6614f62f6db0047669aa4eefb223d478f9 (2026-10-01)
 - Skill files audited: `Y:\ecc-upstream\pi\core\skills\{latency-critical-systems,agent-harness-construction}\SKILL.md`
 - Branch: feat/ecc-upstream-adoption
-- Commits: (record per work unit)
+- Commits:
+  - `cb10cfb9` docs(repo): add ecc-upstream-adoption feature doc with audit results
+  - `dca197c9` feat(skills): promote two skills from ECC upstream
+- Validation: frontmatter bytes `2d2d2d` (no BOM) on both SKILL.md; YAML frontmatter keys complete; 102/91 lines (<500); both skills present in AGENTS.md auto-invoke tables (skill-sync: 126/128 processed, 2 skipped auto_invoke=false); commitlint hooks passed; TruffleHog secrets scan clean.
 
 ## Non-goals
 - No ECC hooks, agents roster, commands, memory vault, AgentShield, or guided installer (`npx ecc-universal`) — installer does not target Pi and its runtime layer is Claude Code-only.
