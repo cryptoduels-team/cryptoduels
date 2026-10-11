@@ -70,8 +70,6 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     uint256 public vrfFeeFallback;
     /// @notice Number of currently active duels — gates upgrades, GameResolver changes, and config changes.
     uint256 public activeDuelCount;
-    /// @notice Duel expiration window (in blocks) — ACTIVE duels past createdBlock + this value may be expired by anyone. Admin-tunable [1, 30 days]. Defaults to 7200 via reinitializeV7.
-    uint256 public duelExpirationBlocks;
     /// @notice Timelock delay for UUPS upgrades — admin must wait `upgradeDelay` seconds after schedule.
     uint256 public upgradeDelay;
     /// @notice block.timestamp at which `pendingUpgradeImpl` may be executed (scheduleAt + upgradeDelay).
@@ -82,6 +80,12 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///         0 = not announced. Appended BEFORE the gap with __gap shrunk
     ///         30→29 in the V8 upgrade (2026-10-11) — slot-compatible.
     mapping(uint256 => uint256) public fallbackRevealAt;
+    /// @notice Duel expiration window (in blocks) — ACTIVE duels past createdBlock + this value may be expired by anyone. Admin-tunable [1, 30 days]. Defaults to 7200 via reinitializeV7.
+    ///         Appended BEFORE the gap with __gap shrunk 29→28 in the V9 upgrade
+    ///         (2026-11-26) — same slot-compatible pattern as fallbackRevealAt (V8):
+    ///         the inserted slot was a never-written gap entry (always zero) on
+    ///         already-deployed proxies, and reinitializeV7 seeds it.
+    uint256 public duelExpirationBlocks;
     uint256[28] private __gap;
 
     // ─── Admin Events ───────────────────────────────────────────────────

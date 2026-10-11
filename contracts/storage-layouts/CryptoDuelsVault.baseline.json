@@ -153,19 +153,11 @@
       "type": "t_uint256"
     },
     {
-      "astId": 4467,
-      "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
-      "label": "duelExpirationBlocks",
-      "offset": 0,
-      "slot": "19",
-      "type": "t_uint256"
-    },
-    {
       "astId": 4470,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "upgradeDelay",
       "offset": 0,
-      "slot": "20",
+      "slot": "19",
       "type": "t_uint256"
     },
     {
@@ -173,7 +165,7 @@
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "nextScheduledUpgrade",
       "offset": 0,
-      "slot": "21",
+      "slot": "20",
       "type": "t_uint256"
     },
     {
@@ -181,7 +173,7 @@
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "pendingUpgradeImpl",
       "offset": 0,
-      "slot": "22",
+      "slot": "21",
       "type": "t_address"
     },
     {
@@ -189,8 +181,16 @@
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "fallbackRevealAt",
       "offset": 0,
-      "slot": "23",
+      "slot": "22",
       "type": "t_mapping(t_uint256,t_uint256)"
+    },
+    {
+      "astId": 4467,
+      "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
+      "label": "duelExpirationBlocks",
+      "offset": 0,
+      "slot": "23",
+      "type": "t_uint256"
     },
     {
       "astId": 4485,
