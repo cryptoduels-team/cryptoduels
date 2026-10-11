@@ -11,7 +11,9 @@
  *
  * Ported from the retired OpenCode plugin `.opencode/plugins/hooks-bridge/`
  * (backup: Desktop/opencode-backup-20260909). The per-guard disposition of all
- * 15 retired hooks is recorded in docs/HOOKS-INVENTORY.md.
+ * 15 retired hooks is recorded in docs/HOOKS-INVENTORY.md. The ECC-adapted
+ * rules (config-guard, no-verify-guard, evidence-gate) live in
+ * `ecc-adapted-rules.ts` — pattern port only, zero ECC code (ADR-0020).
  *
  * Layering: the global extension permission-guard.ts still owns the OpenCode
  * permission table (bash ask-list, read deny-list). This guard deliberately
@@ -52,6 +54,11 @@ export interface PiExtensionApi {
 /*  secrets-guard — content written through write/edit                 */
 /* ------------------------------------------------------------------ */
 
+import {
+  findBlockedConfigPath,
+  findGitHookBypass,
+  findUngatedDestructive,
+} from './ecc-adapted-rules.ts';
 import { findLockfileMutation, isGeneratedLockfilePath } from './lockfile-rules.ts';
 
 interface ContentRule {
@@ -209,6 +216,8 @@ function targetsProtectedRef(arg: string): boolean {
 function inspectSegment(segment: string): string | undefined {
   const tokens = segment.split(/\s+/);
   const binary = tokens[0];
+  const hookBypass = findGitHookBypass(segment);
+  if (hookBypass !== undefined) return hookBypass;
   const lockfileMutation = findLockfileMutation(segment);
   if (lockfileMutation !== undefined) return lockfileMutation;
   if (binary === 'npm' || binary === 'yarn') {
@@ -308,6 +317,10 @@ function guardWrite(filePath: string, content: string): ToolCallResult | undefin
   if (blockedPath !== undefined) {
     return { block: true, reason: `hooks-guard: writing ${filePath} is denied (${blockedPath})` };
   }
+  const blockedConfig = findBlockedConfigPath(filePath);
+  if (blockedConfig !== undefined) {
+    return { block: true, reason: `hooks-guard: editing ${filePath} is denied (${blockedConfig})` };
+  }
   const secret = detectSecret(content, filePath);
   if (secret !== undefined) {
     return {
@@ -319,13 +332,33 @@ function guardWrite(filePath: string, content: string): ToolCallResult | undefin
 }
 
 export default function hooksGuard(pi: PiExtensionApi): void {
+  // Session-scoped evidence for the destructive-bash gate (ecc-adapted-rules):
+  // paths the session read before attempting a destructive command. Capped to
+  // keep memory bounded; a read older than the cap simply stops counting.
+  const sessionReads: string[] = [];
+  const MAX_SESSION_READS = 100;
+
   pi.on('tool_call', (event, ctx) => {
+    const readPath = stringField(event.input, 'path');
+    if (
+      readPath.length > 0 &&
+      (event.toolName === 'read' || event.toolName === 'grep' || event.toolName === 'glob')
+    ) {
+      sessionReads.push(readPath);
+      if (sessionReads.length > MAX_SESSION_READS) sessionReads.shift();
+    }
+
     if (event.toolName === 'bash') {
       try {
-        const blocked = findBlockedCommand(stringField(event.input, 'command'));
-        return blocked === undefined
+        const command = stringField(event.input, 'command');
+        const blocked = findBlockedCommand(command);
+        if (blocked !== undefined) {
+          return { block: true, reason: `hooks-guard: ${blocked}` };
+        }
+        const ungated = findUngatedDestructive(command, sessionReads);
+        return ungated === undefined
           ? undefined
-          : { block: true, reason: `hooks-guard: ${blocked}` };
+          : { block: true, reason: `hooks-guard: ${ungated}` };
       } catch (error) {
         // Security guards fail closed: an unusable guard must not become a bypass.
         return { block: true, reason: `hooks-guard failed closed: ${String(error)}` };

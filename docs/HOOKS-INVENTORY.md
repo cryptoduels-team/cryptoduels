@@ -1,8 +1,9 @@
 # Inventario de Hooks
 
 > Fuente única de verdad para cada hook de enforcement en este repositorio.
-> Última verificación: 2026-09-30 (layer 1: lockfile-edit-guard — bloqueo de edición manual
-> de lockfiles).
+> Última verificación: 2026-10-11 (layer 1: ecc-adapted-rules — config-guard,
+> no-verify-guard y evidence-gate portados de ECC; layer 1: lockfile-edit-guard
+> desde 2026-09-30).
 
 ## Qué cuenta como un hook
 
@@ -27,19 +28,45 @@ aquí en su lugar.
 El layer 3 es el único que también cubre a un humano escribiendo `git push` directamente,
 y el único con un hard file-size gate.
 
-### Layer 1 — `.pi/extensions/hooks-guard.ts`
+### Layer 1 — `.pi/extensions/hooks-guard/index.ts`
 
 | Guard | Aplica a | Acción | Bloquea / avisa sobre |
 |-------|----------|--------|----------------------|
 | secrets-guard | `write`, `edit` (content) | block | private keys, tokens AWS/GitHub/provider, bloques PEM, JWTs, strings de conexión con credenciales, webhooks Slack/Discord, passwords hardcodeadas, `eval` dinámico, `innerHTML` inseguro |
 | file-guard | `write`, `edit` (path) | block | `*.env` / `.env*`, private keys y keystores, `solcInputs`, `node_modules`, `.next`, `dist`, `contracts/artifacts`, `contracts/cache`, **lockfiles generados** (`pnpm-lock.yaml`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lock[b]`, a cualquier profundidad) |
 | git-conventions-guard | `bash` | block | `git push` sobre `main`/`master` (cualquier forma, incluyendo chained commands), `npm`/`yarn` (usar pnpm), **mutación de lockfile vía shell** (redirección `>`/`>>`, `sed -i`/`perl -pi`, `tee`, destino de `cp`/`mv`) — lector (`git diff`, `grep`, `pnpm install`) sigue permitido |
+| config-guard | `write`, `edit` (path) | block | configs activas de lint/format: `.eslintrc*`, `eslint.config.*`, `.prettierrc*`, `prettier.config.*`, `.stylelintrc*`, `stylelint.config.*`, `commitlint.config.*`, `oxlint.config.*` — el agente arregla el código, no relaja el check |
+| no-verify-guard | `bash` | block | `git --no-verify` (commit/merge/push) y overrides `git -c core.hooksPath=` (formas separada y adjunta) — la capa 3 no se salta |
+| evidence-gate | `bash` (destructivo) + tracking de `read`/`grep`/`glob` | block | `rm` de paths fuente no leídos (dirs generados exentos), `git restore`/`git checkout --` de cambios no leídos, y descartes repo-wide (`git reset --hard`, `git clean -f…`) sin ninguna lectura previa en sesión |
 | code-hygiene | `write`, `edit` (content) | warn | `console.log`, `debugger`, `forwardRef`, `TODO` sin issue ref, archivo cruzando 400 líneas |
 
 Ambos guards de seguridad **fallan closed**: si el propio guard lanza, la tool call
 se bloquea en lugar de permitirse.
 
 El markdown está exento de los escaneos de content (docs cita formatos de key legítimamente).
+
+**ecc-adapted-rules (2026-10-11).** Tres patrones portados de los hooks de Claude
+Code de ECC (`config-protection`, `block-no-verify`, subset destructivo de
+`gateguard-fact-force`), reimplementados contra nuestra API sin código ni
+dependencias de ECC (política ADR-0020: portar el patrón, no el código). Viven en
+`hooks-guard/ecc-adapted-rules.ts` (reglas puras) y se cablean en `index.ts`.
+Notas de diseño honestas:
+
+- **Solapamiento con layer 2.** La tabla `deny` de `permission-guard` ya bloquea
+  `git reset --hard`, `git clean -f`, `git checkout .` y `rm -r*` en esta máquina,
+  así que para esas clases el evidence-gate es redundante en sesión. Se mantiene
+  porque (a) esta capa **viaja con el repositorio** y layer 2 es de máquina, y
+  (b) aporta cobertura neta donde layer 2 no lista: `rm` simple (sin `-r`), y
+  discard dirigido (`git restore <paths>`, `git checkout -- <paths>`).
+- **Condicionales, no absolutos.** A diferencia de layer 2, el evidence-gate se
+  *abre* con evidencia: una lectura previa del archivo, de su directorio ancestro
+  o de un archivo dentro del objetivo (match de subsecuencia contigua de
+  segmentos, tolerante a read absoluto Windows vs target relativo) habilita el
+  comando. Los dirs generados (`node_modules`, `dist`, `.next`, `coverage`,
+  `artifacts`, `cache`, `.turbo`) quedan exentos de gate: regenerables.
+- **Estado de sesión.** El buffer de lecturas vive en la factory de la extensión
+  (cap 100, FIFO), sin estado en disco. Heurística por diseño: no pretende
+  parsear shell completo ni resolver expansiones `$VAR`/`$(...)` en targets.
 
 **lockfile-edit-guard (2026-09-30).** Un lockfile es un artefacto generado: su
 único escritor legítimo es `pnpm install`. La detección en bash, ahora en
