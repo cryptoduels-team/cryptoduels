@@ -1,0 +1,230 @@
+/**
+ * Focused tests for attemptExpire — the ADR-0021 reaper attempt.
+ *
+ * Covers: success (writeContract → read EXPIRED → reap), already handled,
+ * still active (revert), and no vault address.
+ */
+
+import { DuelStatus } from '@cryptoduels/shared/types/duel';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { attemptExpire } from './duel-reaper-attempts.js';
+import { type Mocks, makeDuel } from './duel-reaper-test-helpers.js';
+
+/** Extend makeMocks with writeContract for attemptExpire tests. */
+function makeExpireMocks(): Mocks & { publicClient: Record<string, ReturnType<typeof vi.fn>> } {
+  const mocks = {
+    duelState: {
+      getActiveDuels: vi.fn().mockReturnValue([]),
+      resolveDuel: vi.fn(),
+      cancelDuel: vi.fn(),
+      getVrfRequestsForDuel: vi.fn().mockReturnValue([]),
+      clearVrfRequest: vi.fn(),
+      expireDuel: vi.fn(),
+    },
+    creator: {
+      emergencyCancel: vi.fn(),
+      resolveFallback: vi.fn(),
+    },
+    matchmaking: {
+      clearDuel: vi.fn().mockResolvedValue(undefined),
+    },
+    sessions: {
+      notifyPlayer: vi.fn().mockReturnValue(true),
+    },
+    publicClient: {
+      readContract: vi.fn(),
+      writeContract: vi.fn(),
+      getBlockNumber: vi.fn().mockResolvedValue(1000n),
+      waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
+      getContractEvents: vi.fn().mockResolvedValue([]),
+    },
+  };
+  return mocks;
+}
+
+vi.mock('../logger.js', () => ({
+  logger: {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    fatal: vi.fn(),
+  },
+}));
+
+describe('attemptExpire', () => {
+  let mocks: ReturnType<typeof makeExpireMocks>;
+  const VAULT = '0x1111111111111111111111111111111111111111' as `0x${string}`;
+  const mockCreator = { emergencyCancel: vi.fn(), resolveFallback: vi.fn() };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mocks = makeExpireMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('A.1 — on-chain expire succeeds → self-heal in-memory', async () => {
+    const duel = makeDuel();
+    mocks.publicClient.writeContract.mockResolvedValue('0xtx' as `0x${string}`);
+    // After write, readContract returns EXPIRED status
+    mocks.publicClient.readContract.mockResolvedValueOnce(
+      // First call: duels() inside attemptExpire (the on-chain status check)
+      [
+        PLAYER_A,
+        PLAYER_B,
+        1_000_000n,
+        0,
+        1,
+        BigInt(DuelStatus.EXPIRED),
+        100n,
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
+      ],
+    );
+
+    const result = await attemptExpire(
+      {
+        publicClient: mocks.publicClient as never,
+        creator: mockCreator as never,
+        duelState: mocks.duelState as never,
+        matchmaking: mocks.matchmaking as never,
+        sessions: mocks.sessions as never,
+        vaultAddress: VAULT,
+      },
+      duel,
+      '1',
+      Date.now(),
+    );
+
+    expect(result).toBe(true);
+    // reapDuel internally calls duelState.cancelDuel()
+    expect(mocks.duelState.cancelDuel).toHaveBeenCalledWith('1');
+  });
+
+  it('A.2 — writeContract reverts → still active → return false', async () => {
+    const duel = makeDuel();
+    // writeContract throws (e.g. DuelExpiredTooEarly)
+    mocks.publicClient.writeContract.mockRejectedValue(
+      new Error('DuelExpiredTooEarly(1, 1000, 1100)'),
+    );
+    // After the failed write, readContract returns ACTIVE
+    mocks.publicClient.readContract.mockResolvedValue([
+      PLAYER_A,
+      PLAYER_B,
+      1_000_000n,
+      0,
+      1,
+      BigInt(DuelStatus.ACTIVE),
+      100n,
+      '0x0000000000000000000000000000000000000000000000000000000000000000',
+    ]);
+
+    const result = await attemptExpire(
+      {
+        publicClient: mocks.publicClient as never,
+        creator: mockCreator as never,
+        duelState: mocks.duelState as never,
+        matchmaking: mocks.matchmaking as never,
+        sessions: mocks.sessions as never,
+        vaultAddress: VAULT,
+      },
+      duel,
+      '1',
+      Date.now(),
+    );
+
+    expect(result).toBe(false);
+  });
+
+  it('A.3 — no vault address → return false immediately', async () => {
+    const duel = makeDuel();
+
+    const result = await attemptExpire(
+      {
+        publicClient: mocks.publicClient as never,
+        creator: mockCreator as never,
+        duelState: mocks.duelState as never,
+        matchmaking: mocks.matchmaking as never,
+        sessions: mocks.sessions as never,
+        vaultAddress: undefined,
+      },
+      duel,
+      '1',
+      Date.now(),
+    );
+
+    expect(result).toBe(false);
+    expect(mocks.publicClient.writeContract).not.toHaveBeenCalled();
+  });
+
+  it('A.4 — already handled on-chain (RESOLVED) → self-heal as resolved', async () => {
+    const duel = makeDuel();
+    mocks.publicClient.writeContract.mockRejectedValue(new Error('DuelNotActive'));
+    // After write, readContract returns RESOLVED
+    mocks.publicClient.readContract.mockResolvedValue([
+      PLAYER_A,
+      PLAYER_B,
+      1_000_000n,
+      0,
+      1,
+      BigInt(DuelStatus.RESOLVED),
+      100n,
+      '0x0000000000000000000000000000000000000000000000000000000000000000',
+    ]);
+
+    const result = await attemptExpire(
+      {
+        publicClient: mocks.publicClient as never,
+        creator: mockCreator as never,
+        duelState: mocks.duelState as never,
+        matchmaking: mocks.matchmaking as never,
+        sessions: mocks.sessions as never,
+        vaultAddress: VAULT,
+      },
+      duel,
+      '1',
+      Date.now(),
+    );
+
+    expect(result).toBe(true);
+    // Should call resolveDuel for RESOLVED status
+    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', PLAYER_A, 0n);
+  });
+
+  it('A.5 — already handled on-chain (CANCELLED) → self-heal as cancelled', async () => {
+    const duel = makeDuel();
+    mocks.publicClient.writeContract.mockRejectedValue(new Error('DuelNotActive'));
+    // After write, readContract returns CANCELLED
+    mocks.publicClient.readContract.mockResolvedValue([
+      PLAYER_A,
+      PLAYER_B,
+      1_000_000n,
+      0,
+      1,
+      BigInt(DuelStatus.CANCELLED),
+      100n,
+      '0x0000000000000000000000000000000000000000000000000000000000000000',
+    ]);
+
+    const result = await attemptExpire(
+      {
+        publicClient: mocks.publicClient as never,
+        creator: mockCreator as never,
+        duelState: mocks.duelState as never,
+        matchmaking: mocks.matchmaking as never,
+        sessions: mocks.sessions as never,
+        vaultAddress: VAULT,
+      },
+      duel,
+      '1',
+      Date.now(),
+    );
+
+    expect(result).toBe(true);
+    // Should call cancelDuel for CANCELLED status
+    expect(mocks.duelState.cancelDuel).toHaveBeenCalledWith('1');
+  });
+});

@@ -1,7 +1,7 @@
 /**
  * Event processor — routes on-chain events (DuelCreated, DuelResolved,
- * DuelCancelled, Deposited, Withdrawn, SkillDuelResolved, SkillDuelDrawDecided)
- * to domain handlers using txHash+logIndex deduplication.
+ * DuelCancelled, DuelExpired, Deposited, Withdrawn, SkillDuelResolved,
+ * SkillDuelDrawDecided) to domain handlers using txHash+logIndex deduplication.
  */
 
 import { DuelStatus, GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
@@ -21,6 +21,7 @@ import { handleDepositedEvent, handleWithdrawnEvent } from './balance-handlers.j
 import { startChessDuel } from './chess-handlers.js';
 import { handleDuelCancelled } from './commands/cancelled.js';
 import { handleDuelCreated } from './commands/created.js';
+import { handleDuelExpired } from './commands/expired.js';
 import { handleDuelResolved } from './commands/resolved.js';
 import type { DuelResolvedByFallbackArgs } from './commands/resolved-fallback.js';
 import { handleDuelResolvedByFallback } from './commands/resolved-fallback.js';
@@ -32,6 +33,7 @@ import type {
   DepositedArgs,
   DuelCancelledArgs,
   DuelCreatedArgs,
+  DuelExpiredArgs,
   DuelResolvedArgs,
   SkillDuelDrawDecidedArgs,
   SkillDuelResolvedArgs,
@@ -171,6 +173,9 @@ export class EventProcessor {
         break;
       case 'DuelCancelled':
         await this.handleDuelCancelled(args as unknown as DuelCancelledArgs, log);
+        break;
+      case 'DuelExpired':
+        await this.handleDuelExpired(args as unknown as DuelExpiredArgs, log);
         break;
       case 'Deposited':
         handleDepositedEvent(args as unknown as DepositedArgs, log, { bus: this.bus });
@@ -318,6 +323,26 @@ export class EventProcessor {
   // to players by Vault contract. Clears local duel/matchmaking state.
   private async handleDuelCancelled(args: DuelCancelledArgs, log: Log): Promise<void> {
     await handleDuelCancelled(
+      args,
+      {
+        txHash: log.transactionHash ?? '',
+        // Stryker disable next-line LogicalOperator: equivalent — ctx.logIndex is declared by the command context but never read downstream, so the ?? fallback is unobservable
+        logIndex: log.logIndex ?? 0,
+      },
+      {
+        duelState: this.duelState,
+        sessions: this.sessions,
+        matchmaking: this.matchmaking,
+        bus: this.bus,
+        deliveryManager: this.deliveryManager,
+      },
+    );
+  }
+
+  // @security Processes on-chain DuelExpired event. Permissionless refund
+  // (ADR-0021). Clears local duel/matchmaking state.
+  private async handleDuelExpired(args: DuelExpiredArgs, log: Log): Promise<void> {
+    await handleDuelExpired(
       args,
       {
         txHash: log.transactionHash ?? '',

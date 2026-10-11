@@ -18,6 +18,7 @@ export function defaultConfig() {
     reaperEmergencyTimeoutBlocks: 100,
     reaperVrfTimeoutBlocks: 60,
     fallbackResolveAfterBlocks: 300,
+    duelExpirationBlocks: 7200,
     vaultAddress: VAULT,
   };
 }
@@ -67,6 +68,7 @@ export function makeMocks(): {
   };
   const publicClient = {
     readContract: vi.fn(),
+    writeContract: vi.fn(),
     getBlockNumber: vi.fn().mockResolvedValue(1000n),
     waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
     getContractEvents: vi.fn().mockResolvedValue([]),

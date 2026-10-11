@@ -14,9 +14,10 @@ export class InvalidTransitionError<S extends string | number = DuelStatus> exte
 
 export const DUEL_TRANSITIONS: Record<DuelStatus, DuelStatus[]> = {
   0: [1, 3], // PENDING → ACTIVE, CANCELLED
-  1: [2, 3], // ACTIVE → RESOLVED, CANCELLED
+  1: [2, 3, 4], // ACTIVE → RESOLVED, CANCELLED, EXPIRED
   2: [], // RESOLVED (terminal)
   3: [], // CANCELLED (terminal)
+  4: [], // EXPIRED (terminal — ADR-0021 permissionless refund)
 };
 
 export function makeStateMachine<S extends string | number>(transitions: Record<S, S[]>) {

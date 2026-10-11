@@ -198,6 +198,14 @@ function buildConfig() {
      * applies to both no-VRF-hash games and VRF callback timeouts. Default: 300.
      */
     fallbackResolveAfterBlocks: raw.FALLBACK_RESOLVE_AFTER_BLOCKS,
+    /**
+     * ADR-0021: blocks after which an ACTIVE duel may be expired by anyone
+     * (permissionless refund). 0 = disabled — the actual default: the reaper
+     * reads the on-chain `duelExpirationBlocks` value first, and this env var
+     * is only a fallback when that read fails. Recommended production value:
+     * 7200 (~4h @ 2s/block).
+     */
+    duelExpirationBlocks: raw.DUEL_EXPIRATION_BLOCKS,
 
     // --- Chess game configuration ---
     /** When true, reads X-Forwarded-For from upstream proxies for IP-based

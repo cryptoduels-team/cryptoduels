@@ -22,6 +22,10 @@ export interface DuelCancelledArgs {
   readonly duelId: bigint;
 }
 
+export interface DuelExpiredArgs {
+  readonly duelId: bigint;
+}
+
 export interface DepositedArgs {
   readonly player: `0x${string}`;
   readonly amount: bigint;

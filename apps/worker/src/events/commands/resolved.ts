@@ -162,6 +162,13 @@ async function resolveDuelCallback(
     return;
   }
 
+  // ADR-0021: skip VRF resolution for expired duels — the refund already
+  // happened on-chain. A late VRF callback for an expired duel is noise.
+  if (duel?.status === 'EXPIRED') {
+    logger.info('vrf:callback_for_expired', { duelId });
+    return;
+  }
+
   const actor = createVrfRequestActor({
     duelId: BigInt(duelId),
     duelStatus: duel?.status ?? 'RESOLVED',

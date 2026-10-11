@@ -553,4 +553,55 @@ describe('DuelReaper', () => {
     // If regression, resolveFallback would NOT be called here
     expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled(); // sent status → waits for receipt
   });
+
+  // ── ADR-0021: Duel Expiration ─────────────────────────────────────
+
+  /**
+   * R.EXP — reaper's attemptExpire is called as last fallback after
+   * emergencyCancel was too_early, and blocks elapsed >= on-chain
+   * duelExpirationBlocks. Verifies the on-chain read and write call.
+   */
+  it('R.EXP — attemptExpire called after emergencyCancel too_early past deadline', async () => {
+    const reaper = createReaper(mocks, {
+      reaperEmergencyTimeoutBlocks: 50,
+      // duelExpirationBlocks read from contract below
+    });
+    // Skill game: skip no-VRF-hash resolveFallback path
+    // makeDuel default: createdAt = Date.now() - 60_000 (60s)
+    // Skill game timeout: reaperSkillTimeoutMs = 120_000 (120s)
+    // Need > 120s to be stale
+    const staleDuel = makeDuel({ gameType: CHESS, createdAt: Date.now() - 150_000 });
+    mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
+
+    // 100 blocks elapsed, emergency threshold = 50 → emergency tried
+    // then on-chain expiration deadline = 50 → 100 >= 50, attemptExpire called
+    // Use a CHESS on-chain tuple: isSkillGameType=1 → skip VRF paths
+    const chessTuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+    chessTuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+    chessTuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+    chessTuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+    chessTuple[DUEL_FIELD.GAME_TYPE] = CHESS;
+    chessTuple[DUEL_FIELD.TIER] = 1;
+    chessTuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.ACTIVE);
+    chessTuple[DUEL_FIELD.CREATED_BLOCK] = 900n;
+    chessTuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+      '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+
+    // Chain: duels() → getBlockNumber() → [attemptExpire] read contract
+    // Only duels() and duelExpirationBlocks() use readContract.
+    mocks.publicClient.readContract
+      .mockResolvedValueOnce(chessTuple) // duels()
+      .mockResolvedValueOnce(50n); // duelExpirationBlocks()
+    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+    mocks.creator.emergencyCancel.mockResolvedValue({ status: 'too_early' });
+
+    await reaper.tick();
+
+    // emergencyCancel tried first (blocksElapsed 100 >= emergency 50)
+    expect(mocks.creator.emergencyCancel).toHaveBeenCalledWith(1n);
+    // attemptExpire: writeContract expireDuel should be called
+    expect(mocks.publicClient.writeContract).toHaveBeenCalledWith(
+      expect.objectContaining({ functionName: 'expireDuel' }),
+    );
+  });
 });

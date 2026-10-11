@@ -45,6 +45,7 @@ const LABEL_MAP: Record<number, string> = {
   1: 'ACTIVE',
   2: 'RESOLVED',
   3: 'CANCELLED',
+  4: 'EXPIRED',
 };
 
 /** Map a numeric status to its human-readable label. */
@@ -90,6 +91,7 @@ export const DUEL_TRANSITIONS: Record<number, ReadonlyArray<DeclaredTransition>>
   1: [
     { to: 2 }, // ACTIVE → RESOLVED
     { to: 3 }, // ACTIVE → CANCELLED
+    { to: 4 }, // ACTIVE → EXPIRED (ADR-0021 permissionless refund)
   ],
   2: [], // RESOLVED (terminal)
   3: [
@@ -112,6 +114,7 @@ export const DUEL_TRANSITIONS: Record<number, ReadonlyArray<DeclaredTransition>>
       },
     },
   ],
+  4: [], // EXPIRED (terminal — ADR-0021 permissionless refund)
 };
 
 // ── Public API ─────────────────────────────────────────────────────────────

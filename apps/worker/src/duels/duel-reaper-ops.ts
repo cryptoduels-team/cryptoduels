@@ -29,7 +29,7 @@ export async function reapDuel(
   sessions: ISessionManager,
   duel: WorkerDuel,
   duelIdStr: string,
-  reason: 'timeout' | 'emergency' | 'fallback_resolved',
+  reason: 'timeout' | 'emergency' | 'fallback_resolved' | 'expire',
 ): Promise<void> {
   duelState.cancelDuel(duelIdStr);
   clearVrfTracking(duelState, duelIdStr);
@@ -48,11 +48,13 @@ export function notifyPlayers(
   sessions: ISessionManager,
   duel: WorkerDuel,
   duelId: string,
-  reason: 'timeout' | 'emergency' | 'fallback_resolved',
+  reason: 'timeout' | 'emergency' | 'fallback_resolved' | 'expire',
 ): void {
   // Map resolution reason to the WS message's expected values.
   // 'fallback_resolved' → 'timeout' (both are non-admin cleanup paths).
-  const wsReason: 'timeout' | 'emergency' = reason === 'fallback_resolved' ? 'timeout' : reason;
+  // 'expire' → 'emergency' (ADR-0021: same as emergency cancel).
+  const wsReason: 'timeout' | 'emergency' =
+    reason === 'fallback_resolved' ? 'timeout' : reason === 'expire' ? 'emergency' : reason;
   const message: ServerMessage = {
     type: 'duel:force_cancelled',
     payload: {

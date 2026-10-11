@@ -3,8 +3,9 @@
  *
  * Replaces VrfTimeoutMonitor with a unified approach that handles both
  * instant games (VRF-based) and skill games: duels past the on-chain emergency
- * timeout get emergencyCancel() (refund on-chain); duels already resolved or
- * cancelled on-chain but stale in-memory get self-healed.
+ * timeout get emergencyCancel() (refund on-chain); duels past the on-chain
+ * expiration deadline get expireDuel() (permissionless refund); duels already
+ * resolved or cancelled on-chain but stale in-memory get self-healed.
  *
  * Key behaviors:
  * - Per-duel error isolation (one bad duel doesn't block others)
@@ -21,7 +22,11 @@ import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js'
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator } from './creator.js';
-import { attemptEmergencyCancel, attemptResolveFallback } from './duel-reaper-attempts.js';
+import {
+  attemptEmergencyCancel,
+  attemptExpire,
+  attemptResolveFallback,
+} from './duel-reaper-attempts.js';
 import { EMPTY_BYTES32, isSkillGameType, validateReaperConfig } from './duel-reaper-config.js';
 import { clearMatchmaking as _clearMatchmaking, reapDuel as _reapDuel } from './duel-reaper-ops.js';
 import { selfHealResolvedDuel } from './self-heal-resolved.js';
@@ -45,6 +50,7 @@ export class DuelReaper {
       | 'reaperEmergencyTimeoutBlocks'
       | 'reaperVrfTimeoutBlocks'
       | 'fallbackResolveAfterBlocks'
+      | 'duelExpirationBlocks'
       | 'vaultAddress'
     >,
   ) {
@@ -201,6 +207,19 @@ export class DuelReaper {
       return true;
     }
 
+    if (onChainStatus === ON_CHAIN_STATUS.EXPIRED) {
+      // Self-healing: DuelExpired event was missed — the on-chain refund
+      // already happened; reconcile in-memory state.
+      logger.info('reaper:self_heal_expired', {
+        action: 'duel:reaper_self_heal',
+        duelId: duelIdStr,
+        ageMs,
+      });
+      this.duelState.expireDuel(duelIdStr);
+      await _clearMatchmaking(this.matchmaking, duel.player1, duel.player2, duelIdStr);
+      return true;
+    }
+
     if (onChainStatus === ON_CHAIN_STATUS.ACTIVE) {
       // Read current block for soft_timeout_pending log and blocksElapsed calc
       const currentBlock = await this.publicClient.getBlockNumber();
@@ -269,18 +288,57 @@ export class DuelReaper {
 
       // Check if enough blocks have elapsed for on-chain emergency cancel
       if (blocksElapsed >= BigInt(this.config.reaperEmergencyTimeoutBlocks)) {
-        return await attemptEmergencyCancel(
+        const emergencyResult = await attemptEmergencyCancel(
           {
             creator: this.creator,
             publicClient: this.publicClient,
             duelState: this.duelState,
             matchmaking: this.matchmaking,
             sessions: this.sessions,
+            vaultAddress: this.config.vaultAddress,
           },
           duel,
           duelIdStr,
           now,
         );
+        if (emergencyResult) return true;
+        // Emergency cancel failed or was too early — fall through to expireDuel
+      }
+
+      // ADR-0021: permissionless expireDuel as last resort. When the operator
+      // wallet is unavailable or the emergency cancel itself timed out, anyone
+      // can call expireDuel() on-chain. This guarantees liveness for duels that
+      // would otherwise remain ACTIVE forever.
+      if (this.config.vaultAddress) {
+        // Read the on-chain expiration deadline — 0 means disabled.
+        const expirationBlocks = await this.publicClient
+          .readContract({
+            address: this.config.vaultAddress,
+            abi: vaultAbi,
+            functionName: 'duelExpirationBlocks',
+            args: [],
+          })
+          .catch(() => undefined);
+
+        const deadlineBlocks =
+          typeof expirationBlocks === 'bigint'
+            ? expirationBlocks
+            : BigInt(this.config.duelExpirationBlocks ?? 0);
+        if (deadlineBlocks > 0n && blocksElapsed >= deadlineBlocks) {
+          return await attemptExpire(
+            {
+              creator: this.creator,
+              publicClient: this.publicClient,
+              duelState: this.duelState,
+              matchmaking: this.matchmaking,
+              sessions: this.sessions,
+              vaultAddress: this.config.vaultAddress,
+            },
+            duel,
+            duelIdStr,
+            now,
+          );
+        }
       }
 
       // Soft timeout: not enough blocks yet, keep in active list for retry

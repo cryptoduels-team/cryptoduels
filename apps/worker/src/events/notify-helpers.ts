@@ -86,3 +86,39 @@ export function notifyDuelCancelled(
     });
   }
 }
+
+export interface ExpiredPayload {
+  readonly duelId: string;
+  readonly reason: string;
+}
+
+/** Critical message: `duel:expired` to both players with per-player correlationId.
+ *
+ * Reuses the same `duel:cancelled` wire type — no new WS protocol message.
+ * Consumers differentiate by payload.reason === 'expired'.
+ */
+export function notifyDuelExpired(
+  player1: `0x${string}`,
+  player2: `0x${string}`,
+  payload: ExpiredPayload,
+  deps: NotifyResolvedDeps,
+): void {
+  if (deps.deliveryManager) {
+    deps.deliveryManager.trackCritical(player1, {
+      type: 'duel:cancelled' as const,
+      correlationId: generateUlidBranded(),
+      payload,
+    });
+    deps.deliveryManager.trackCritical(player2, {
+      type: 'duel:cancelled' as const,
+      correlationId: generateUlidBranded(),
+      payload,
+    });
+  } else {
+    deps.sessions.notifyPlayers([player1, player2], {
+      type: 'duel:cancelled',
+      correlationId: generateUlidBranded(),
+      payload,
+    });
+  }
+}
