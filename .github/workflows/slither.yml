@@ -63,7 +63,8 @@ jobs:
     name: Slither (0.11.6)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.event_name == 'schedule'
+    # PR gate for contract changes (see contracts-tests.yml rationale).
+    if: github.event_name == 'schedule' || github.event_name == 'pull_request'
 
     steps:
       - name: Checkout
