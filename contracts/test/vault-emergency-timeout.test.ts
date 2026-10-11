@@ -199,22 +199,33 @@ describe('CryptoDuelsVault V4 — emergencyTimeoutBlocks configurable', () => {
 
   // ─── G.6 FALLBACK_MIN_AGE recalibrated to 300 ──────────────────────────────
 
-  it('G.6: resolveFallback works after 300 blocks (new FALLBACK_MIN_AGE)', async () => {
+  it('G.6: announceFallback + executeFallback work after 300 blocks (new FALLBACK_MIN_AGE)', async () => {
     const base = await withActiveDuelFixture();
     await base.testClient.mine({ blocks: 301 });
 
-    const txHash = await base.vault.write.resolveFallback([1n], {
+    const announceHash = await base.vault.write.announceFallback([1n], {
+      account: base.operator.account,
+    });
+    const announceReceipt = await base.publicClient.waitForTransactionReceipt({
+      hash: announceHash,
+    });
+    const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+    await base.testClient.mine({
+      blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2,
+    });
+
+    const txHash = await base.vault.write.executeFallback([1n], {
       account: base.operator.account,
     });
     const rcpt = await base.publicClient.waitForTransactionReceipt({ hash: txHash });
-    assert.equal(rcpt.status, 'success', 'resolveFallback must succeed after 301 blocks under V4');
+    assert.equal(rcpt.status, 'success', 'executeFallback must succeed after 301 blocks under V4');
   });
 
-  it('G.6b: resolveFallback rejects FallbackTooEarly before 300 blocks', async () => {
+  it('G.6b: announceFallback rejects FallbackTooEarly before 300 blocks', async () => {
     const base = await withActiveDuelFixture();
     await base.testClient.mine({ blocks: 200 });
     await assert.rejects(
-      base.vault.write.resolveFallback([1n], { account: base.operator.account }),
+      base.vault.write.announceFallback([1n], { account: base.operator.account }),
       /FallbackTooEarly|reverted/,
     );
   });

@@ -91,12 +91,26 @@ describe('INV-Accounting (example-based)', () => {
   });
 
   it('after fallback resolution: escrow settled, winner credited, total unchanged', async () => {
-    const { vault, usdc, operator, player1, player2, feeRON, feeTreasury, feeOps, testClient } =
-      await withActiveDuelFixture();
+    const {
+      vault,
+      usdc,
+      operator,
+      player1,
+      player2,
+      feeRON,
+      feeTreasury,
+      feeOps,
+      testClient,
+      publicClient,
+    } = await withActiveDuelFixture();
 
-    // Mine past FALLBACK_MIN_AGE
+    // Two-step fallback: announce then execute
     await testClient.mine({ blocks: 301 });
-    await vault.write.resolveFallback([1n], { account: operator.account });
+    const announceHash = await vault.write.announceFallback([1n], { account: operator.account });
+    const announceReceipt = await publicClient.waitForTransactionReceipt({ hash: announceHash });
+    const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+    await testClient.mine({ blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2 });
+    await vault.write.executeFallback([1n], { account: operator.account });
 
     // Escrow should be cleared
     const escrow = await vault.read.totalEscrow();

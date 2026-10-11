@@ -75,7 +75,11 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     uint256 public nextScheduledUpgrade;
     /// @notice Implementation address waiting for timelock to expire.
     address public pendingUpgradeImpl;
-    uint256[30] private __gap;
+    /// @notice Per-duel target block for the commit-to-future-block fallback.
+    ///         0 = not announced. Appended BEFORE the gap with __gap shrunk
+    ///         30→29 in the V8 upgrade (2026-10-11) — slot-compatible.
+    mapping(uint256 => uint256) public fallbackRevealAt;
+    uint256[29] private __gap;
 
     // ─── Admin Events ───────────────────────────────────────────────────
     event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);

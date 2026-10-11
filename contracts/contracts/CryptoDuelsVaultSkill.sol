@@ -50,6 +50,14 @@ abstract contract CryptoDuelsVaultSkill is
     error FallbackOnlyOperator(uint256 duelId, uint256 currentBlock, uint256 permissionlessAt);
     /// @notice Skill duels resolve through their engine, not the VRF fallback.
     error FallbackNotForSkillGames(uint256 duelId);
+    /// @notice The fallback has not been announced for this duel.
+    error FallbackNotAnnounced(uint256 duelId);
+    /// @notice The target block has not been reached yet.
+    error FallbackRevealNotReady(uint256 duelId, uint256 revealAtBlock, uint256 currentBlock);
+    /// @notice The EVM blockhash window expired — re-announce a fresh target.
+    error FallbackBlockhashExpired(uint256 duelId, uint256 revealAtBlock);
+    /// @notice The fallback is already announced and the window is still open.
+    error AlreadyAnnounced(uint256 duelId);
     error SelfDuel(address player);
     error InvalidWinner(uint8 winner);
     error NotSkillGame(uint256 duelId);
