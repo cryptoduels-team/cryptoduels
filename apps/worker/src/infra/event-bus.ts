@@ -45,6 +45,13 @@ export interface DomainEvents {
     txHash: string;
   };
 
+  /** On-chain DuelExpired event confirmed (ADR-0021 permissionless refund) */
+  DuelExpired: {
+    duelId: string;
+    player: `0x${string}`;
+    txHash: string;
+  };
+
   /** Two players matched in matchmaking queue */
   PlayerMatched: {
     player1: `0x${string}`;

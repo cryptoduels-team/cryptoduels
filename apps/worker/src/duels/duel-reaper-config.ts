@@ -29,6 +29,7 @@ export function validateReaperConfig(config: {
   reaperEmergencyTimeoutBlocks: number;
   reaperVrfTimeoutBlocks: number;
   fallbackResolveAfterBlocks: number;
+  duelExpirationBlocks?: number;
 }): void {
   const {
     reaperIntervalMs,
@@ -37,6 +38,7 @@ export function validateReaperConfig(config: {
     reaperEmergencyTimeoutBlocks,
     reaperVrfTimeoutBlocks,
     fallbackResolveAfterBlocks,
+    duelExpirationBlocks,
   } = config;
   if (reaperIntervalMs <= 0) throw new Error('reaperIntervalMs must be positive');
   if (reaperInstantTimeoutMs <= 0) throw new Error('reaperInstantTimeoutMs must be positive');
@@ -46,6 +48,9 @@ export function validateReaperConfig(config: {
   if (reaperVrfTimeoutBlocks <= 0) throw new Error('reaperVrfTimeoutBlocks must be positive');
   if (fallbackResolveAfterBlocks <= 0)
     throw new Error('fallbackResolveAfterBlocks must be positive');
+  if (duelExpirationBlocks !== undefined && duelExpirationBlocks < 0) {
+    throw new Error('duelExpirationBlocks must be >= 0 (0 = disabled)');
+  }
   if (reaperIntervalMs >= reaperInstantTimeoutMs) {
     logger.warn('reaper:config_warn', {
       action: 'duel:reaper_config_warn',

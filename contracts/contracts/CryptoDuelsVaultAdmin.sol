@@ -27,9 +27,17 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     uint256 internal constant MAX_VRF_FEE_FALLBACK = 1 ether;     // 1 RON ceiling — operational sanity bound
     uint256 public constant MIN_UPGRADE_DELAY = 0; // 0 = testnet
     uint256 public constant MAX_UPGRADE_DELAY = 30 days;
+    uint256 internal constant MAX_DUEL_EXPIRATION_BLOCKS = 30 days; // ceiling — must exceed VRF callback timeout budget (7200 default)
+    /// @dev Floor for a non-zero expiration window: must exceed the chance-duel
+    ///      fallback liveness path (2×FALLBACK_MIN_AGE = 600 to announce for anyone,
+    ///      + FALLBACK_REVEAL_WINDOW = 200 to execute, + 100 margin = 900). Below
+    ///      this, expiration could race ahead of healthy resolution for instant
+    ///      duels — the admin-induced variant of the zero-window drain. 0 stays
+    ///      allowed at any time (expiration disabled).
+    uint256 internal constant MIN_DUEL_EXPIRATION_BLOCKS = 900;
 
     // ─── Enums & Structs ────────────────────────────────────────────────
-    enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
+    enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED }
     struct TierConfig { uint256 amount; uint16 feeBps; bool active; }
     struct Duel {
         address player1;
@@ -79,7 +87,13 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///         0 = not announced. Appended BEFORE the gap with __gap shrunk
     ///         30→29 in the V8 upgrade (2026-10-11) — slot-compatible.
     mapping(uint256 => uint256) public fallbackRevealAt;
-    uint256[29] private __gap;
+    /// @notice Duel expiration window (in blocks) — ACTIVE duels past createdBlock + this value may be expired by anyone. Admin-tunable [0, 30 days]; 0 disables expiration (safe pre-seeding state). Defaults to 7200 via reinitializeV9.
+    ///         Appended BEFORE the gap with __gap shrunk 29→28 in the V9 upgrade
+    ///         (2026-11-26) — same slot-compatible pattern as fallbackRevealAt (V8):
+    ///         the inserted slot was a never-written gap entry (always zero) on
+    ///         already-deployed proxies, and reinitializeV9 seeds it.
+    uint256 public duelExpirationBlocks;
+    uint256[28] private __gap;
 
     // ─── Admin Events ───────────────────────────────────────────────────
     event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
@@ -95,6 +109,8 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     event DuelSeedStored(uint256 indexed duelId, uint256 seed);
     event DuelSeedRequested(uint256 indexed duelId, bytes32 requestHash);
     event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee, uint256 seed);
+    event DuelExpired(uint256 indexed duelId);
+    event DuelExpirationBlocksUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
 
     // ─── Admin Errors ───────────────────────────────────────────────────
     error ZeroAddress();
@@ -114,6 +130,7 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     error DrawSeedNotAvailable(uint256 duelId);
     error DrawSeedAlreadyStored(uint256 duelId);
     error DrawSeedAlreadyRequested(uint256 duelId);
+    error DuelExpirationOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
 
     // ─── Admin Functions ────────────────────────────────────────────────
     /// @notice Configure a tier's entry amount, fee, and active status.
@@ -166,6 +183,17 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         if (newValue < MIN_EMERGENCY_TIMEOUT || newValue > MAX_EMERGENCY_TIMEOUT) revert EmergencyTimeoutOutOfRange(newValue, MIN_EMERGENCY_TIMEOUT, MAX_EMERGENCY_TIMEOUT);
         uint256 old = emergencyTimeoutBlocks; emergencyTimeoutBlocks = newValue;
         emit EmergencyTimeoutUpdated(old, newValue, msg.sender);
+    }
+
+    /// @notice Tune the duel expiration window. Bounded: `0` disables expiration
+    ///     entirely (expireDuel reverts DuelExpirationNotSeeded — the safe pre-seeding
+    ///     state); non-zero must be `>= MIN_DUEL_EXPIRATION_BLOCKS` (above the chance-
+    ///     duel fallback liveness window) and `<= 30 days`. Only DEFAULT_ADMIN_ROLE.
+    function setDuelExpirationBlocks(uint256 newValue) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newValue != 0 && (newValue < MIN_DUEL_EXPIRATION_BLOCKS || newValue > MAX_DUEL_EXPIRATION_BLOCKS))
+            revert DuelExpirationOutOfRange(newValue, MIN_DUEL_EXPIRATION_BLOCKS, MAX_DUEL_EXPIRATION_BLOCKS);
+        uint256 old = duelExpirationBlocks; duelExpirationBlocks = newValue;
+        emit DuelExpirationBlocksUpdated(old, newValue, msg.sender);
     }
 
     /// @notice Recover stale `inDuel[player]=true` for a terminal duel. @security replay-safe via lastActiveDuelId guard (engram #1566); admin cannot abuse to unlock a player mid-ACTIVE-duel.

@@ -1,0 +1,117 @@
+# Expiración on-chain de duelos y refunds permissionless
+
+**Estado**: Propuesto
+**Fecha**: 2026-11-26
+**Origen**: feature `odd/tasks/rea-platform-study.md` — convergencia de tres
+fuentes externas (PoolTogether V5, quip.gg, Nakama) con el estado actual del
+vault. Evidencia del estudio en `odd/rea-intelligence/` (local).
+
+## Contexto
+
+El ciclo de duelo actual es `DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }`
+(`contracts/CryptoDuelsVaultAdmin.sol`). La resolución de un duelo ACTIVE
+depende del worker/operator: VRF callback (juegos instantáneos, ver
+ADR-0016/ADR-0017) o resolución arbitral (skill). Si el operator cae o el
+callback nunca llega, el duelo queda en ACTIVE sin deadline on-chain; los
+fondos solo salen por los paths existentes:
+
+- `cancelDuel()` (usuario-por-usuario, tras `CANCEL_DELAY` 300 bloques —
+  runbook `docs/runbooks/vrf-callback-stuck.md`).
+- `emergencyCancel()` (admin, pendiente de multisig — checklist D3).
+- `withdraw()` funciona sin worker (checklist D2, DONE).
+
+El runbook de mass cancel (`docs/runbooks/mass-cancel.md`) cubre el incidente
+sistémico, pero todos los paths comparten la misma debilidad estructural:
+**la recuperación de fondos requiere que alguien sepa que debe actuar y pueda
+pagar gas**, y ningún mecanismo on-chain garantiza que un duelo no quede
+eternamente en ACTIVE.
+
+Tres plataformas en producción resuelven el mismo problema con el mismo
+patrón, desde tres ángulos:
+
+- **PoolTogether V5**: el draw tiene ciclo `Open→Closed→Awarded→Finalized`;
+  tras `Finalized` nadie reclama, y las subastas de RNG deben completarse en
+  la primera mitad del draw siguiente — el tiempo restante para reclamaciones
+  está garantizado por diseño, no por disciplina operacional.
+- **quip.gg**: refunds *permissionless* una vez expira la ventana de depósito —
+  "los fondos jamás pueden quedar atados a la ausencia del operador"; y un
+  resultado disputado nunca paga (se anula y se devuelve).
+- **Nakama**: los matches vacíos mueren por idle ticks — la expiración es
+  parte del ciclo de vida, no un incidente.
+
+## Decisión
+
+Vamos a extender el ciclo de vida del duelo con **expiración on-chain y
+refunds permissionless**:
+
+1. Nuevo estado terminal `EXPIRED` en `DuelStatus`: un duelo ACTIVE cuyo
+   `createdBlock` excede un deadline determinístico (en bloques, como el
+   `CANCEL_DELAY` existente) puede ser marcado `EXPIRED` por **cualquiera**,
+   y el marcado dispara el refund completo de ambos jugadores — sin rol,
+   sin worker, sin multisig.
+2. Los refunds post-expiración son permissionless con la misma regla de
+   contabilidad plana actual (`2×wager` íntegro de vuelta, sin fee: la fee
+   solo se cobra en resolución con resultado).
+3. El deadline se fija por tier/config en `TierConfig` con acotación
+   `MAX_*` ya usada en el vault, y su valor debe garantizar holgura respecto
+   al tiempo máximo del callback VRF (el runbook actual da 300 bloques como
+   referencia empírica).
+4. `resolveDuel` gana la carrera contra la expiración: si el operator resuelve
+   antes del deadline, el duelo nunca entra en `EXPIRED`; la expiración es el
+   fallback, no un camino de negocio normal.
+
+Dónde aplica: `CryptoDuelsVaultAdmin.sol` (estado y transiciones),
+`CryptoDuelsVault.sol` (refund), invariante nuevo en
+`contracts/test/invariants/` ("todo duelo no-EXPIRED es resoluble o
+cancelable por cualquiera tras su deadline"). No aplica a duelos ya resueltos
+ni cambia el flujo feliz.
+
+Afecta a los items D1/D2/D4 del checklist
+`docs/product/PRE-MAINNET-CHECKLIST.md`: D2 se refuerza (refund sin worker
+pasa de `withdraw()` a cualquier duelo atascado), D4 obtiene el mecanismo
+que le falta (el runbook "VRF caído > 1h" pasa de procedimiento manual a
+propiedad on-chain).
+
+## Consecuencias
+
+- **Positiva**: elimina la clase "duelo colgado por operator ausente" — los
+  fondos dejan de depender de la disponibilidad del worker; reduce la presión
+  del runbook de mass cancel a un caso de emergencia real; garantía on-chain
+  auditable de que ningún stake queda atrapado; superficie de confianza
+  menor para el usuario (argumento de producto, igual que quip.gg).
+- **Negativa**: un estado terminal más que auditar (storage layout del struct
+  `Duel` ya congelado por ADR de fields alignment — requiere sentinel test
+  actualizado); la expiración automática puede competir con una resolución
+  válida que llegue tarde, hence la regla (4) y el deadline holgado deben
+  estar bien elegidos; más gas en `createDuel` (escribir deadline) — marginal.
+- **Compensación**: se acepta que un duelo con resolución válida pero
+  extraordinariamente retrasada termine en refund en lugar de pago — es el
+  mismo trade-off de quip.gg (contested ⇒ void + refund) y de PoolTogether
+  (ventana Finalized), y el precio razonable de no retener fondos a cambio
+  de un caso borde improbable.
+
+## Alternativas consideradas
+
+- **Depender solo de los runbooks actuales** (`cancelDuel` por usuario +
+  `emergencyCancel`): rechazada — requiere que los usuarios sepan y paguen gas
+  por duelos individuales, y deja D4 en PENDING; el modo de fallo del operator
+  multiplica el trabajo manual exactamente cuando hay menos capacidad de
+  operar (incidente).
+- **Keeper/relay de terceros (Chainlink Automation u ops propio)**: rechazada
+  por ahora — añade dependencia y coste recurrente para resolver lo que un
+  patrón permissionless resuelve sin infraestructura; revisable si aparecen
+  transiciones temporizadas más complejas (subastas de incentivo de
+  PoolTogether, patrón 4 del estudio).
+- **Modificación de estado por timestamp del propio worker vía proxy upgrade**
+  sin estado `EXPIRED`: rechazada — recicla la dependencia del operator que
+  este cambio precisamente elimina; un refund permissionless solo es tal si
+  no pasa por ningún actor privilegiado.
+
+## Referencias
+
+- Estudio: `odd/rea-intelligence/duel-lifecycle/pooltogether-v5.md`,
+  `odd/rea-intelligence/duel-payments/quipgg-settlement.md`,
+  `odd/rea-intelligence/matchmaking/nakama-benchmark.md` (local, gitignored).
+- Relacionadas: ADR-0016 (retiro del path de semilla operatoria — la única
+  fuente de aleatoriedad es el coordinator), ADR-0017 (VRF cutover),
+  ADR-0014 (same-tier matching — deadline por tier).

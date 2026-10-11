@@ -19,6 +19,7 @@ import {
 } from '../processor-test-helpers.js';
 import { handleDuelCancelled } from './cancelled.js';
 import { handleDuelCreated } from './created.js';
+import { handleDuelExpired } from './expired.js';
 import { handleDuelResolved } from './resolved.js';
 
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
@@ -299,4 +300,82 @@ describe('Command: handleDuelCancelled', () => {
     );
     expect(cancelledCalls).toHaveLength(2);
   });
+});
+
+// ── Command: handleDuelExpired ──────────────────────────────────────
+
+describe('Command: handleDuelExpired', () => {
+  function seedDuel(duelState: DuelStateManager) {
+    duelState.addDuel({
+      duelId: 1n,
+      player1: PLAYER1.toLowerCase() as `0x${string}`,
+      player2: PLAYER2.toLowerCase() as `0x${string}`,
+      gameType: COIN_FLIP,
+      tierId: 1,
+      entryAmount: 1_000000n,
+      status: WorkerDuelStatus.ACTIVE,
+      seed: null,
+      winner: null,
+      createdAt: Date.now(),
+      resolvedAt: null,
+    });
+  }
+
+  it('C.8 — expireDuel + clearDuel + WS notify', async () => {
+    const duelState = new DuelStateManager();
+    seedDuel(duelState);
+    const sessions = makeSessions();
+    const matchmaking = new MatchmakingQueue();
+    const bus = makeBus();
+    const deliveryManager = makeDeliveryManager();
+
+    await handleDuelExpired(
+      { duelId: 1n },
+      { txHash: '0xeee', logIndex: 0 },
+      { duelState, sessions, matchmaking, bus, deliveryManager },
+    );
+
+    // Duel expired
+    const duel = duelState.getDuel('1');
+    expect(duel?.status).toBe(WorkerDuelStatus.EXPIRED);
+
+    // WS notification (reuses duel:cancelled wire type)
+    const calls = vi.mocked(deliveryManager.trackCritical).mock.calls;
+    const expiredCalls = calls.filter(
+      (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
+    );
+    expect(expiredCalls).toHaveLength(2);
+
+    // Payload contains reason: 'expired'
+    const p1Call = expiredCalls.find((c: unknown[]) => c[0] === PLAYER1.toLowerCase());
+    expect(p1Call).toBeDefined();
+    expect(((p1Call as unknown[])[1] as { payload: { reason: string } }).payload.reason).toBe(
+      'Duelo expirado en cadena',
+    );
+  });
+
+  it('C.9 — unknown duel is ignored', async () => {
+    const duelState = new DuelStateManager();
+    // No duel seeded
+    const sessions = makeSessions();
+    const matchmaking = new MatchmakingQueue();
+    const bus = makeBus();
+    const deliveryManager = makeDeliveryManager();
+
+    await handleDuelExpired(
+      { duelId: 999n },
+      { txHash: '0xddd', logIndex: 0 },
+      { duelState, sessions, matchmaking, bus, deliveryManager },
+    );
+
+    // No state mutation
+    expect(duelState.getDuel('999')).toBeUndefined();
+    expect(bus.emit).not.toHaveBeenCalled();
+    expect(deliveryManager.trackCritical).not.toHaveBeenCalled();
+  });
+
+  // Note: idempotency of second call is covered by the state machine's
+  // terminal-state check (canTransition(4, 4) = false). The handler's
+  // notifyDuelExpired is only called AFTER expireDuel succeeds, so if
+  // expireDuel rejects, no notification fires.
 });

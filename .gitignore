@@ -166,3 +166,8 @@ contracts/aderyn-results.json
 
 # graph-cli version cache (creado por graph build / graph test)
 .latest.json
+
+# REA platform study findings (feature: odd/tasks/rea-platform-study.md).
+# Conocimiento de ingenieria inversa y estudio de plataformas, solo local.
+# Anclado a la raiz: no ignorar ningun otro dir rea-intelligence anidado.
+/odd/rea-intelligence/

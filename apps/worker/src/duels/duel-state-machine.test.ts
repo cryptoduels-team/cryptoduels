@@ -24,7 +24,7 @@ import {
 
 describe('DUEL_TRANSITIONS structure', () => {
   it('declares entries for all on-chain DuelStatus values', () => {
-    expect(Object.keys(DUEL_TRANSITIONS)).toEqual(['0', '1', '2', '3']);
+    expect(Object.keys(DUEL_TRANSITIONS)).toEqual(['0', '1', '2', '3', '4']);
   });
 
   it('PENDING (0) has two declared transitions', () => {
@@ -34,16 +34,22 @@ describe('DUEL_TRANSITIONS structure', () => {
     expect(p.map((e) => e.to)).toContain(3);
   });
 
-  it('ACTIVE (1) has two declared transitions', () => {
+  it('ACTIVE (1) has three declared transitions', () => {
     const a = DUEL_TRANSITIONS[1] as DeclaredTransition[];
-    expect(a.length).toBe(2);
+    expect(a.length).toBe(3);
     expect(a.map((e) => e.to)).toContain(2);
     expect(a.map((e) => e.to)).toContain(3);
+    expect(a.map((e) => e.to)).toContain(4);
   });
 
   it('RESOLVED (2) is terminal (empty array)', () => {
     const r = DUEL_TRANSITIONS[2];
     expect(r?.length).toBe(0);
+  });
+
+  it('EXPIRED (4) is terminal (empty array)', () => {
+    const e = DUEL_TRANSITIONS[4];
+    expect(e?.length).toBe(0);
   });
 
   it('CANCELLED (3) has one declared transition (RESOLVED with guard)', () => {
@@ -82,6 +88,10 @@ describe('canTransition — legal pairs', () => {
     expect(canTransition(DuelStatus.ACTIVE, DuelStatus.CANCELLED)).toBe(true);
   });
 
+  it('ACTIVE → EXPIRED (ADR-0021)', () => {
+    expect(canTransition(DuelStatus.ACTIVE, DuelStatus.EXPIRED)).toBe(true);
+  });
+
   it('CANCELLED → RESOLVED without guard is false', () => {
     expect(canTransition(DuelStatus.CANCELLED, DuelStatus.RESOLVED)).toBe(false);
   });
@@ -107,6 +117,7 @@ describe('canTransition — illegal pairs', () => {
     [DuelStatus.CANCELLED, DuelStatus.PENDING],
     [DuelStatus.CANCELLED, DuelStatus.CANCELLED],
     [DuelStatus.ACTIVE, DuelStatus.ACTIVE],
+    [DuelStatus.EXPIRED, DuelStatus.ACTIVE],
   ])('status %s → %s is false', (from, to) => {
     expect(canTransition(from, to)).toBe(false);
   });
@@ -157,6 +168,8 @@ describe('transition() — illegal throws InvalidDuelTransitionError', () => {
     [DuelStatus.CANCELLED, DuelStatus.ACTIVE],
     [DuelStatus.CANCELLED, DuelStatus.PENDING],
     [DuelStatus.PENDING, DuelStatus.RESOLVED],
+    [DuelStatus.EXPIRED, DuelStatus.ACTIVE],
+    [DuelStatus.EXPIRED, DuelStatus.CANCELLED],
   ])('throws InvalidDuelTransitionError', (from, to) => {
     expect(() => transition(from, to)).toThrow(InvalidDuelTransitionError);
   });
@@ -252,6 +265,7 @@ describe('Property test — random valid sequences never land in undeclared stat
       DuelStatus.ACTIVE,
       DuelStatus.RESOLVED,
       DuelStatus.CANCELLED,
+      DuelStatus.EXPIRED,
     ]) {
       expect(visited.has(expected)).toBe(true);
     }

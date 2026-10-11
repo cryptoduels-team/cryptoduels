@@ -46,8 +46,22 @@ export const vaultAbi = [
     type: 'function',
   },
   {
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    name: 'expireDuel',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
     inputs: [],
     name: 'duelCounter',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'duelExpirationBlocks',
     outputs: [{ name: '', type: 'uint256' }],
     stateMutability: 'view',
     type: 'function',
@@ -185,6 +199,12 @@ export const vaultAbi = [
     anonymous: false,
     inputs: [{ indexed: true, name: 'duelId', type: 'uint256' }],
     name: 'DuelCancelled',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [{ indexed: true, name: 'duelId', type: 'uint256' }],
+    name: 'DuelExpired',
     type: 'event',
   },
   {

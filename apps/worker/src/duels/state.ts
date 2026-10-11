@@ -29,6 +29,10 @@ function statusToNumber(status: WorkerDuelStatus): DuelStatus {
       return DuelStatus.RESOLVED;
     case 'CANCELLED':
       return DuelStatus.CANCELLED;
+    case 'EXPIRED':
+      return DuelStatus.EXPIRED;
+    default:
+      throw new Error(`Unknown status: ${status}`);
   }
 }
 
@@ -39,6 +43,8 @@ export const WorkerDuelStatus = {
   RESOLVED: 'RESOLVED',
   /** Duel cancelled (timeout, error, or player cancel) */
   CANCELLED: 'CANCELLED',
+  /** Duel expired — permissionless refund (ADR-0021) */
+  EXPIRED: 'EXPIRED',
 } as const;
 export type WorkerDuelStatus = (typeof WorkerDuelStatus)[keyof typeof WorkerDuelStatus];
 
@@ -177,6 +183,28 @@ export class DuelStateManager {
       resolvedAt: Date.now(),
     });
     logger.info('duel:cancelled', { duelId });
+  }
+
+  /** Mark a duel as expired (ADR-0021: permissionless on-chain refund) */
+  expireDuel(duelId: string): void {
+    const duel = this.duels.get(duelId);
+    if (!duel) {
+      logger.warn('duel:expire_unknown', { duelId });
+      return;
+    }
+    const fromNum = statusToNumber(duel.status);
+    if (fromNum === undefined || !canTransition(fromNum, DuelStatus.EXPIRED)) {
+      logger.warn('duel:expire_not_active', { duelId, status: duel.status });
+      return;
+    }
+    transition(fromNum, DuelStatus.EXPIRED, undefined, 'expire');
+
+    this.duels.set(duelId, {
+      ...duel,
+      status: WorkerDuelStatus.EXPIRED,
+      resolvedAt: Date.now(),
+    });
+    logger.info('duel:expired', { duelId });
   }
 
   /** Track a pending VRF request */
@@ -396,7 +424,7 @@ export class DuelStateManager {
     }
   }
 
-  /** Cleanup resolved/cancelled duels older than maxAge (milliseconds) */
+  /** Cleanup resolved/cancelled/expired duels older than maxAge (milliseconds) */
   cleanup(maxAgeMs: number = 60 * 60 * 1000): void {
     const cutoff = Date.now() - maxAgeMs;
     let cleaned = 0;

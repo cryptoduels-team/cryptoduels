@@ -60,8 +60,11 @@ export interface CancelledPayload {
   readonly reason: string;
 }
 
-/** Critical message: `duel:cancelled` to both players with per-player correlationId. */
-export function notifyDuelCancelled(
+/** Shared critical-notification core for the `duel:cancelled` wire type —
+ *  both cancellation and expiration (ADR-0021) ride this message; consumers
+ *  differentiate by `payload.reason`. Extracted so the trackCritical /
+ *  notifyPlayers fallback lives in exactly one place. */
+function notifyTerminalDuel(
   player1: `0x${string}`,
   player2: `0x${string}`,
   payload: CancelledPayload,
@@ -85,4 +88,33 @@ export function notifyDuelCancelled(
       payload,
     });
   }
+}
+
+/** Critical message: `duel:cancelled` to both players with per-player correlationId. */
+export function notifyDuelCancelled(
+  player1: `0x${string}`,
+  player2: `0x${string}`,
+  payload: CancelledPayload,
+  deps: NotifyResolvedDeps,
+): void {
+  notifyTerminalDuel(player1, player2, payload, deps);
+}
+
+export interface ExpiredPayload {
+  readonly duelId: string;
+  readonly reason: string;
+}
+
+/** Critical message: `duel:expired` to both players with per-player correlationId.
+ *
+ * Reuses the same `duel:cancelled` wire type — no new WS protocol message.
+ * Consumers differentiate by payload.reason === 'expired'.
+ */
+export function notifyDuelExpired(
+  player1: `0x${string}`,
+  player2: `0x${string}`,
+  payload: ExpiredPayload,
+  deps: NotifyResolvedDeps,
+): void {
+  notifyTerminalDuel(player1, player2, payload, deps);
 }

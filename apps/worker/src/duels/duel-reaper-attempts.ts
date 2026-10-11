@@ -1,14 +1,16 @@
 /**
  * DuelReaper attempt methods — extracted from the main class.
  *
- * attemptResolveFallback / attemptEmergencyCancel orchestrate operator calls,
- * receipt waiting, and in-memory cleanup. Pure functions with deps, extracted
- * to keep DuelReaper under 400 lines.
+ * attemptResolveFallback / attemptEmergencyCancel / attemptExpire orchestrate
+ * on-chain calls, receipt waiting, and in-memory cleanup. Pure functions with
+ * deps, extracted to keep DuelReaper under 400 lines.
  */
 
+import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator, EmergencyCancelResult, ResolveFallbackResult } from './creator.js';
 import { reapDuel } from './duel-reaper-ops.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
@@ -20,6 +22,7 @@ export interface ReaperAttemptDeps {
   readonly duelState: DuelStateManager;
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: ISessionManager;
+  readonly vaultAddress?: `0x${string}`;
 }
 
 /**
@@ -176,4 +179,104 @@ export async function attemptEmergencyCancel(
   // NOW safe to update in-memory state
   await reapDuel(deps.duelState, deps.matchmaking, deps.sessions, duel, duelIdStr, 'emergency');
   return true;
+}
+
+/**
+ * Attempt on-chain expireDuel for a stale duel past its expiration deadline.
+ *
+ * expireDuel is permissionless — anyone can call it. The reaper uses it as a
+ * last resort after emergencyCancel fails or is unavailable, ensuring liveness
+ * even when the operator wallet is offline. The refund happens on-chain;
+ * this handler only reconciles in-memory state.
+ *
+ * @returns true if the duel was expired (already handled locally or on-chain);
+ *         false if too early or the tx reverted.
+ */
+export async function attemptExpire(
+  deps: ReaperAttemptDeps,
+  duel: WorkerDuel,
+  duelIdStr: string,
+  now: number,
+): Promise<boolean> {
+  const ageMs = now - duel.createdAt;
+
+  logger.warn('reaper:expire', {
+    action: 'duel:reaper_expire',
+    duelId: duelIdStr,
+    player1: duel.player1,
+    player2: duel.player2,
+    ageMs,
+  });
+
+  try {
+    // Call expireDuel on-chain — permissionless, no operator wallet needed.
+    if (!deps.vaultAddress) {
+      logger.warn('reaper:expire_no_vault_address', { duelId: duelIdStr });
+      return false;
+    }
+    // cast: viem's PublicClient type doesn't include writeContract, but our
+    // production publicClient uses the wallet extension.
+    await (
+      deps.publicClient as unknown as {
+        writeContract: (p: {
+          address: `0x${string}`;
+          abi: readonly unknown[];
+          functionName: string;
+          args: unknown[];
+        }) => Promise<`0x${string}`>;
+      }
+    ).writeContract({
+      address: deps.vaultAddress,
+      abi: vaultAbi,
+      functionName: 'expireDuel',
+      args: [duel.duelId],
+    });
+  } catch {
+    // writeContract already logs errors via viem; the reaper handles failures
+    // per-duel. A revert here (e.g. already resolved) means another actor
+    // handled it — fall through to the self-heal path below.
+    logger.debug('reaper:expire_tx_failed', { duelId: duelIdStr });
+  }
+
+  // Check on-chain status — if already expired/resolved/cancelled, self-heal.
+  if (!deps.vaultAddress) return false;
+  const onChainDuel = await deps.publicClient.readContract({
+    address: deps.vaultAddress,
+    abi: vaultAbi,
+    functionName: 'duels',
+    args: [duel.duelId],
+  });
+  const tuple = onChainDuel as unknown as number[];
+  const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
+
+  if (onChainStatus === ON_CHAIN_STATUS.EXPIRED) {
+    logger.info('reaper:expire_self_heal', {
+      action: 'duel:reaper_self_heal',
+      duelId: duelIdStr,
+    });
+    await reapDuel(deps.duelState, deps.matchmaking, deps.sessions, duel, duelIdStr, 'expire');
+    return true;
+  }
+
+  // If someone else resolved/cancelled it while we were trying:
+  if (onChainStatus === ON_CHAIN_STATUS.RESOLVED || onChainStatus === ON_CHAIN_STATUS.CANCELLED) {
+    logger.info('reaper:expire_already_handled', {
+      action: 'duel:reaper_self_heal',
+      duelId: duelIdStr,
+      onChainStatus,
+    });
+    if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
+      await deps.duelState.resolveDuel(duelIdStr, duel.player1, 0n);
+    } else {
+      deps.duelState.cancelDuel(duelIdStr);
+    }
+    await deps.matchmaking.clearDuel(duel.player1);
+    await deps.matchmaking.clearDuel(duel.player2);
+    return true;
+  }
+
+  // Still ACTIVE on-chain — the expireDuel call reverted (e.g. deadline not met).
+  // The caller should check the block-based deadline before invoking this.
+  logger.debug('reaper:expire_still_active', { duelId: duelIdStr });
+  return false;
 }

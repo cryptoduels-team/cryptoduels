@@ -53,10 +53,11 @@ describe('DuelStateMachine', () => {
       ]);
     });
 
-    it('ACTIVE allows RESOLVED and CANCELLED', () => {
+    it('ACTIVE allows RESOLVED, CANCELLED and EXPIRED', () => {
       expect(DuelStateMachine.allowed(DuelStatus.ACTIVE)).toEqual([
         DuelStatus.RESOLVED,
         DuelStatus.CANCELLED,
+        DuelStatus.EXPIRED,
       ]);
     });
 

@@ -17,9 +17,9 @@ import {CryptoDuelsVaultSkill} from "./CryptoDuelsVaultSkill.sol";
  *
  *      Invariants: (1) sum(balances)+totalEscrow+sum(accFees)==USDC.balanceOf(this)
  *      (2) inDuel prevents simultaneous duels (3) only VRF coordinator resolves
- *      (4) fee <= configured bps (5) withdraw/cancelDuel work during pause
+ *      (4) fee <= configured bps (5) withdraw/cancelDuel/expireDuel work during pause
  *      (6) upgrade timelock: scheduleUpgrade → wait upgradeDelay → executeUpgrade,
- *          blocked when activeDuelCount > 0.
+ *          blocked when activeDuelCount > 0 (7) expired duels refund without fee.
  */
 contract CryptoDuelsVault is CryptoDuelsVaultSkill
 {
@@ -51,6 +51,17 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
     function reinitializeV6() public reinitializer(6) onlyRole(DEFAULT_ADMIN_ROLE) {
         // Empty — version 6 marker. Consumes reinitializer(6) so an earlier
         // reinitializer cannot be replayed on a future upgrade.
+    }
+
+    /// @notice One-shot V9 init: seeds `duelExpirationBlocks=7200` (~4h @ 2s) if zero.
+    ///         Version 9 (not 7): proxies upgraded through the V7/V8 series already
+    ///         consumed reinitializer(7)/reinitializer(8), which would revert here and
+    ///         leave the value unseeded. Failure mode is safe by construction: while
+    ///         the value is 0, expireDuel reverts DuelExpirationNotSeeded (expiration
+    ///         disabled, no instant-expiry drain) until the admin seeds it — via this
+    ///         init or `setDuelExpirationBlocks`.
+    function reinitializeV9() public reinitializer(9) onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (duelExpirationBlocks == 0) { duelExpirationBlocks = 7200; emit DuelExpirationBlocksUpdated(0, 7200, msg.sender); }
     }
 
     uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
@@ -148,6 +159,32 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
         // LateVrfCallback and turns that branch into dead code.
         duel.vrfRequestHash = bytes32(0); // struct hygiene
         emit EmergencyCancelled(duelId, block.number - duel.createdBlock);
+        activeDuelCount--;
+    }
+
+    /// @notice Expire an ACTIVE duel past its block-time deadline and refund both players. NEVER paused — permissionless, anyone may call. @security CEI pattern, full refund without fee (no resolution occurred), vrfRequestHash survives (mapping cleanup mirrors cancelDuel). Reverts DuelNotActive if status ≠ ACTIVE or duel does not exist.
+    function expireDuel(uint256 duelId) external nonReentrant {
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
+        // Zero means the expiration window was never seeded (e.g. a proxy whose
+        // reinitializer could not run). Expiration is disabled rather than
+        // instant: requiredBlock == createdBlock would let anyone drain every
+        // ACTIVE duel the moment it is created. Admin seeds via reinitializeV9
+        // or setDuelExpirationBlocks.
+        if (duelExpirationBlocks == 0) revert DuelExpirationNotSeeded(duelId);
+        uint256 requiredBlock = duel.createdBlock + duelExpirationBlocks;
+        if (block.number < requiredBlock) revert DuelExpiredTooEarly(duelId, block.number, requiredBlock);
+        duel.status = DuelStatus.EXPIRED;
+        balances[duel.player1] += duel.amount;
+        balances[duel.player2] += duel.amount;
+        totalEscrow -= duel.amount * 2;
+        inDuel[duel.player1] = false;
+        inDuel[duel.player2] = false;
+        // Mapping must survive: it is the pending-request index and the only way
+        // _fulfillRandomSeed can attribute a late callback; deleting it early silences
+        // LateVrfCallback and turns that branch into dead code.
+        duel.vrfRequestHash = bytes32(0); // struct hygiene (chance duels); skill duels reqHash is already 0
+        emit DuelExpired(duelId);
         activeDuelCount--;
     }
 

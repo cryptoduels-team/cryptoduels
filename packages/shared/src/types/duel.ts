@@ -3,6 +3,7 @@ export const DuelStatus = {
   ACTIVE: 1,
   RESOLVED: 2,
   CANCELLED: 3,
+  EXPIRED: 4,
 } as const;
 export type DuelStatus = (typeof DuelStatus)[keyof typeof DuelStatus];
 

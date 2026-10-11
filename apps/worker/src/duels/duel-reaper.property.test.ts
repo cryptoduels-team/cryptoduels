@@ -37,6 +37,7 @@ function defaultConfig() {
     reaperSkillTimeoutMs: SKILL_TIMEOUT_MS,
     reaperVrfTimeoutBlocks: 60,
     reaperEmergencyTimeoutBlocks: BLOCK_THRESHOLD,
+    duelExpirationBlocks: 7200,
     fallbackResolveAfterBlocks: 300,
     vaultAddress: VAULT,
   };
