@@ -50,3 +50,10 @@ resolution source).
 - Mainnet deployment (real Ronin VRF + F2 both supported by the same vault code).
 - Bot / matchmaking changes (fallback does not touch pairing).
 - skill games (chess/pong) — their timeout/forfeit mechanics are separate.
+
+## UPGRADE UUPS EJECUTADO (2026-10-11) — paquete completo vivo en Saigon
+- Coordinador v2: 0x7de2e0Fd4E494Ff6bF608d46f99E45b7a362423C (skip-on-failure + commit-reveal + gas cap + sweep).
+- Vault impl nueva: 0xf0617030863b2c46c92c47a651626ac574873952 (upgrade tx 0xd01a1f55, bloque 56214962). Proxy intacto 0xf46e…77e. storage:check ✓ antes.
+- Worker Railway realineado: vrf:coordinator_aligned con 0x7de2e0 (boot guard PASS) tras actualizar VRF_ADDRESS+TESTNET_VRF_ADDRESS.
+- Smoke happy-path: duelo #229 CREATED→RESOLVED (premio 1.9 USDC). Smoke fallback: duelo #230 sin fulfill → resolveFallback tras 302 bloques → RESOLVED. FALLBACK LIVE VERIFIED.
+- Commit del e2e con coordinador v2: pendiente (scripts/e2e-vrf-fix-verify.ts modificado en local).

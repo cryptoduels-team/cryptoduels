@@ -34,7 +34,7 @@ import { saigon } from './lib/saigon.js';
 
 // --- Addresses ---
 const VAULT: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
-const VRF: Address = '0x9Ed1cd7CFFb81c18197C201ea2969036064000cE'; // live vault coordinator (aligned worker)
+const VRF: Address = '0x7de2e0Fd4E494Ff6bF608d46f99E45b7a362423C'; // live vault coordinator v2 (aligned worker)
 const USDC: Address = '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77';
 
 // --- ABIs ---
