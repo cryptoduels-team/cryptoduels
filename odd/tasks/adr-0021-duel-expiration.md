@@ -56,6 +56,13 @@ de ambos stakes, eliminando la clase "duelo skill colgado para siempre".
       de storage-shift, correction plan de 32 líneas aplicado, validator aprobó;
       5 hallazgos informativos diferidos (admin-untested, invariant-omits-fees,
       late-event-unasserted, migration-untethered, vrfhash-clear).
+      Segunda review nativa (lineage review-cd193fc7885ec770, target acumulado con
+      docs): refuter detectó R3-reinit-version-mismatch CRITICAL — reinitializer(7)
+      revertiría en proxies ya reinitializados por la serie V7/V8 dejando la
+      ventana a 0 (drain instantáneo). Corrección `abed3fa9`: guard
+      DuelExpirationNotSeeded con ventana 0 (0 = expiración deshabilitada, setter
+      acepta 0 como kill-switch), seeding movido a reinitializer(9), +2 tests
+      (suite 513 passing). Validator aprobó; 4 hallazgos informativos diferidos.
 
 ## Fuera de alcance
 - Worker/web; subastas de incentivo (patrón 4 de la ADR); cambios de fees.
