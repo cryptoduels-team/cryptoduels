@@ -9,32 +9,32 @@
     "artifactMatchesChain": true
   },
   "implementation": {
-    "address": "0xf0617030863b2c46c92c47a651626ac574873952",
-    "runtimeBytes": 18355,
-    "codeHash": "0x27dbf9118a2a03d07062be2e91083c7282553869db5bd2981ba4e15e8fdd59f6",
+    "address": "0x5a0e121ecc38fa3d338bd838a43b64103b254e33",
+    "runtimeBytes": 18915,
+    "codeHash": "0x74cc03102e1b3185f78aa95a86c20b8f4c4c02fa99ed384a5d0b9379ac42701a",
     "matchesArtifactInThisCheckout": true,
-    "artifactComparisonNote": "Deployed 2026-10-11 via scripts/deploy-testnet-vrf.ts from this checkout (tree fff378b4, feat/vrf-fallback-resolution merged). Runtime bytes match the artifact; code differs only by the embedded coordinator immutable (0x7de2e0Fd4E494Ff6bF608d46f99E45b7a362423C), resolved by the immutables-aware comparison in verify-deployment-ledger.ts."
+    "artifactComparisonNote": "Deployed 2026-10-11 via scripts/deploy-testnet-vrf.ts from this checkout (tree d0f73ea4, feat/vrf-fallback-commit-block merged). Runtime bytes match the artifact; code differs only by the embedded coordinator immutable (0xEa89B2d4B7aB5C4e9c3DEF19BBbfC441dD56D0a8), resolved by the immutables-aware comparison in verify-deployment-ledger.ts."
   },
   "coordinator": {
-    "address": "0x7de2e0Fd4E494Ff6bF608d46f99E45b7a362423C",
-    "role": "TestnetVRFCoordinator v2 — deferred fulfillment with per-request skip-on-failure, gas-capped callbacks, commit(request)/reveal(fulfill) seed, precise stuck-refund sweep. Owner: deployer.",
-    "replaced": "0x9Ed1cd7CFFb81c18197C201ea2969036064000cE (v1, all-or-nothing batch — the Saigon 2026-10-10 queue-poison incident coordinator)"
+    "address": "0xEa89B2d4B7aB5C4e9c3DEF19BBbfC441dD56D0a8",
+    "role": "TestnetVRFCoordinator v3 — v2 skip-on-failure + gas-capped callbacks + commit(request)/reveal(fulfill) seed + precise stuck-refund sweep. The vault's fallback uses commit-to-future-block (announceFallback/executeFallback). Owner: deployer.",
+    "replaced": "0x7de2e0Fd4E494Ff6bF608d46f99E45b7a362423C (v2, prevrandao-based fallback — the PR 2 upgrade coordinator)"
   },
   "retiredArtifactSnapshot": {
     "path": "CryptoDuelsVault_Implementation.json",
     "address": "0x5b8b1ae7aba60e83456ee459552d2b0ad6120fe0",
-    "role": "V5 implementation, recorded 2026-08-20. The 0x80f75706… implementation (V6-era, 17277 bytes, built ~2026-09-26, live until 2026-10-11) has no artifact snapshot in this checkout — its source is git history at 448838f8~ (pre draw-seed).",
+    "role": "V5 implementation (2026-08-20). The 0x80f75706… impl (V6-era, live until 2026-10-10) and the 0xf0617030… impl (PR 2 fallback, live 2026-10-10 → 2026-10-11) have no artifact snapshots in this checkout — their source is git history.",
     "keptBecause": "Provenance chain of vault upgrades. Not a description of the live contract."
   },
   "sourceProvenance": {
     "status": "verified-this-checkout",
-    "basis": "The implementation was deployed 2026-10-11 by scripts/deploy-testnet-vrf.ts from this checkout (tree fff378b4, feat/vrf-fallback-resolution), which compiles CryptoDuelsVault to a 18355-byte runtime matching the live runtime. The embedded immutable is the new TestnetVRFCoordinator address deployed in step 1 of the same script run.",
-    "conclusion": "Live implementation source == this checkout's CryptoDuelsVault (fallback resolution + _settleDuel + draw-seed deltas). Byte-verified modulo immutables.",
+    "basis": "The implementation was deployed 2026-10-11 by scripts/deploy-testnet-vrf.ts from this checkout (tree d0f73ea4, feat/vrf-fallback-commit-block). The embedded immutable is the new TestnetVRFCoordinator v3 address (0xEa89…), deployed in step 1 of the same script run. Runtime is 18915 bytes, matching the artifact compiled from this checkout's source (announceFallback/executeFallback + _settleDuel + draw-seed).",
+    "conclusion": "Live implementation source == this checkout's CryptoDuelsVault (commit-to-future-block fallback + _settleDuel + draw-seed deltas). Byte-verified modulo immutables.",
     "verifiedBy": "deployed code hash, runtime length, and immutables-aware artifact comparison"
   },
   "upgradeRequired": {
     "needed": false,
-    "reason": "The 2026-10-11 upgrade (tx 0xd01a1f551afc315a5071c65584b5d24ee9dafdbfdfd873507c73dbb50d608491) shipped the v2 coordinator re-point, resolveFallback, and the pending draw-seed/_settleDuel deltas. Worker Railway env realigned (VRF_ADDRESS + TESTNET_VRF_ADDRESS = 0x7de2e0…); boot guard confirmed vrf:coordinator_aligned.",
+    "reason": "The 2026-10-11 upgrade shipped the commit-to-future-block fallback (announceFallback + executeFallback) and the v3 coordinator re-point. Worker Railway env realigned; boot guard confirmed vrf:coordinator_aligned. Both happy-path (duel #231) and fallback (duel #232 announce→execute→RESOLVED) smoke-verified on Saigon.",
     "ownerAction": "None. Future upgrades follow scheduleUpgrade → executeUpgrade (timelock, activeDuelCount == 0 gate)."
   }
 }
