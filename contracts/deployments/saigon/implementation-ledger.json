@@ -1,7 +1,7 @@
 {
   "network": "saigon",
   "chainId": 202601,
-  "observedAt": "2026-09-27",
+  "observedAt": "2026-10-11",
   "proxy": {
     "address": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
     "runtimeBytes": 855,
@@ -9,27 +9,32 @@
     "artifactMatchesChain": true
   },
   "implementation": {
-    "address": "0x80f75706c2cae96c9bba08984108a1beeda29b35",
-    "runtimeBytes": 17277,
-    "codeHash": "0xa3ed7ab0c7c778a257b3056fd121388ad3e61bb32b567bd73269b52b04836408",
-    "matchesArtifactInThisCheckout": false,
-    "artifactComparisonNote": "This checkout compiles CryptoDuelsVault to a 18277-byte runtime; the live runtime is 17277 bytes. Different build, not a metadata difference."
+    "address": "0xf0617030863b2c46c92c47a651626ac574873952",
+    "runtimeBytes": 18355,
+    "codeHash": "0x27dbf9118a2a03d07062be2e91083c7282553869db5bd2981ba4e15e8fdd59f6",
+    "matchesArtifactInThisCheckout": true,
+    "artifactComparisonNote": "Deployed 2026-10-11 via scripts/deploy-testnet-vrf.ts from this checkout (tree fff378b4, feat/vrf-fallback-resolution merged). Runtime bytes match the artifact; code differs only by the embedded coordinator immutable (0x7de2e0Fd4E494Ff6bF608d46f99E45b7a362423C), resolved by the immutables-aware comparison in verify-deployment-ledger.ts."
+  },
+  "coordinator": {
+    "address": "0x7de2e0Fd4E494Ff6bF608d46f99E45b7a362423C",
+    "role": "TestnetVRFCoordinator v2 — deferred fulfillment with per-request skip-on-failure, gas-capped callbacks, commit(request)/reveal(fulfill) seed, precise stuck-refund sweep. Owner: deployer.",
+    "replaced": "0x9Ed1cd7CFFb81c18197C201ea2969036064000cE (v1, all-or-nothing batch — the Saigon 2026-10-10 queue-poison incident coordinator)"
   },
   "retiredArtifactSnapshot": {
     "path": "CryptoDuelsVault_Implementation.json",
     "address": "0x5b8b1ae7aba60e83456ee459552d2b0ad6120fe0",
-    "role": "V5 implementation, recorded 2026-08-20, no longer the proxy's implementation",
-    "keptBecause": "Provenance of the V5 upgrade and the artifact used to verify it. It is not a description of the live contract."
+    "role": "V5 implementation, recorded 2026-08-20. The 0x80f75706… implementation (V6-era, 17277 bytes, built ~2026-09-26, live until 2026-10-11) has no artifact snapshot in this checkout — its source is git history at 448838f8~ (pre draw-seed).",
+    "keptBecause": "Provenance chain of vault upgrades. Not a description of the live contract."
   },
   "sourceProvenance": {
-    "status": "inferred-not-verified",
-    "basis": "The live runtime carries 65 of the 67 functions in the current artifact. Missing: requestDuelSeed(uint256) and resolveSkillDraw(uint256,bytes32).",
-    "conclusion": "The live implementation predates the commits that added those two entry points (8ab06c7f, 7dfc1e8f). The exact revision is not byte-verified.",
-    "verifiedBy": "deployed code hash and function-selector presence, not a source checkout"
+    "status": "verified-this-checkout",
+    "basis": "The implementation was deployed 2026-10-11 by scripts/deploy-testnet-vrf.ts from this checkout (tree fff378b4, feat/vrf-fallback-resolution), which compiles CryptoDuelsVault to a 18355-byte runtime matching the live runtime. The embedded immutable is the new TestnetVRFCoordinator address deployed in step 1 of the same script run.",
+    "conclusion": "Live implementation source == this checkout's CryptoDuelsVault (fallback resolution + _settleDuel + draw-seed deltas). Byte-verified modulo immutables.",
+    "verifiedBy": "deployed code hash, runtime length, and immutables-aware artifact comparison"
   },
   "upgradeRequired": {
-    "needed": true,
-    "reason": "HEAD's worker and web call requestDuelSeed and resolveSkillDraw; the live implementation does not expose them, so the Saigon rail cannot run HEAD.",
-    "ownerAction": "Upgrade deploy with the operator key and the activeDuelCount == 0 gate, following scripts/upgrade-vault-v10-vrf-stability.ts. Not a code change."
+    "needed": false,
+    "reason": "The 2026-10-11 upgrade (tx 0xd01a1f551afc315a5071c65584b5d24ee9dafdbfdfd873507c73dbb50d608491) shipped the v2 coordinator re-point, resolveFallback, and the pending draw-seed/_settleDuel deltas. Worker Railway env realigned (VRF_ADDRESS + TESTNET_VRF_ADDRESS = 0x7de2e0…); boot guard confirmed vrf:coordinator_aligned.",
+    "ownerAction": "None. Future upgrades follow scheduleUpgrade → executeUpgrade (timelock, activeDuelCount == 0 gate)."
   }
 }
