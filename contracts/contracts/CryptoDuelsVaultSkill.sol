@@ -40,6 +40,7 @@ abstract contract CryptoDuelsVaultSkill is
     error DuelNotActive(uint256 duelId, CryptoDuelsVaultAdmin.DuelStatus currentStatus);
     error TierNotActive(uint8 tier);
     error CancelTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
+    error DuelExpiredTooEarly(uint256 duelId, uint256 currentBlock, uint256 requiredBlock);
     error NotDuelParticipant(uint256 duelId, address caller);
     error EmergencyCancelTooEarly(uint256 duelId);
     /// @notice Instant (VRF) duels always resolve — participant cancel is not available.
@@ -100,6 +101,7 @@ abstract contract CryptoDuelsVaultSkill is
         emergencyTimeoutBlocks = 300; // 10 min @ 2s Saigon
         vrfFeeFallback = 0.05 ether; // covers Ronin Saigon fee + buffer
         upgradeDelay = 0; // testnet — increase before mainnet
+        duelExpirationBlocks = 7200; // ~4h @ 2s — VRF callback timeout budget
         _reentrancyGuardStorageSlot().getUint256Slot().value = 1; // OZ v5.6 RG constructor doesn't run in proxies
     }
 

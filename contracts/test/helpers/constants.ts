@@ -33,6 +33,7 @@ export const DuelStatus = {
   ACTIVE: 1,
   RESOLVED: 2,
   CANCELLED: 3,
+  EXPIRED: 4,
 } as const;
 
 // ─── Game Types ─────────────────────────────────────────────────────────
@@ -44,9 +45,10 @@ export const GameType = {
 } as const;
 
 // ─── Duel Struct Field Indices ──────────────────────────────────────────
-// Mapeo a `struct Duel` en `CryptoDuelsVault.sol` (orden source-of-truth).
-// Si añades/reordenas un field on-chain, ACTUALIZA aquí — y los tests fallarán
-// inmediatamente porque cambia la indexación de las tuplas que `viem` devuelve.
+// Mapping to the `struct Duel` layout in `CryptoDuelsVault.sol`
+// (source-of-truth order). If you add/reorder a field on-chain, UPDATE this
+// map — tests will fail immediately because the indexing of the tuples that
+// `viem` returns changes.
 export const DUEL_FIELD = {
   player1: 0,
   player2: 1,

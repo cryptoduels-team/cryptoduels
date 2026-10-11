@@ -1,0 +1,53 @@
+# Feature: ADR-0021 — Duel expiration y refunds permissionless
+
+**Creado:** 2026-11-26 · **ADR:** `docs/adr/0021-duel-expiration-and-permissionless-refunds.md` (estado Propuesto)
+**Objetivo:** implementar el ciclo `ACTIVE → EXPIRED` con refund permissionless
+de ambos stakes, eliminando la clase "duelo skill colgado para siempre".
+**Rama:** `feat/adr-0021-duel-expiration` (desde `docs/rea-platform-study`).
+
+## Estado real del código (hallazgo clave de la exploración)
+
+- Juegos instantáneos YA tienen liveness permissionless:
+  `announceFallback` (cualquiera tras 2×FALLBACK_MIN_AGE) + `executeFallback`.
+  Regla de producto vigente: "a matched duel ALWAYS resolves".
+- `cancelDuel` (skill, participante, tras CANCEL_DELAY) y `emergencyCancel`
+  (operator) existen.
+- **Hueco real:** duelo skill donde NINGÚN participante actúa queda en ACTIVE
+  eterno — bloquea `inDuel` de ambos jugadores para siempre y congela
+  `activeDuelCount` (que a su vez bloquea upgrades). No hay path
+  permissionless para skill games.
+
+## Decisiones de implementación (derivadas de la ADR + exploración)
+
+1. `EXPIRED` se **añade al final** del enum `DuelStatus` (mismo uint8, sin
+   reordenar: compatibilidad de storage layout con el sentinel test).
+2. Sin campos nuevos en el struct `Duel`: deadline calculado como
+   `createdBlock + duelExpirationBlocks` (var global nueva, no per-tier).
+   **Desviación menor de la ADR** (que decía per-tier en TierConfig): un solo
+   valor global con bounds `MAX_*` es más simple, uniforme y no toca el ABI de
+   gestión de tiers. Documentado en el commit.
+3. `expireDuel(duelId)`: permissionless, NEVER paused, no reentrante, exige
+   `status == ACTIVE` y `block.number >= createdBlock + duelExpirationBlocks`;
+   refund íntegro 2×amount (sin fee — la fee solo se cobra en resolución con
+   resultado); limpia `vrfRequestHash` (comentario del mapping pending-request),
+   `inDuel` a false, `activeDuelCount--`, emite `DuelExpired(duelId)`.
+4. El deadline debe superar con margen la ventana del fallback (2×300 + 200
+   reveal + margen): default propuesto 7200 bloques (~4h @ 2s), ajustable por
+   admin con bounds.
+5. Late VRF callback tras EXPIRED ya cubierto por la rama `LateVrfCallback`.
+6. Worker/web fuera de alcance de esta ADR (evento nuevo aditivo; integración
+   posterior).
+
+## Tareas
+
+- [x] T1 — RED: tests que fallan (unit: expire permissionless, deadline,
+      refund exacto sin fee, reverts; e2e/edge: skill duel expirado con late
+      seed; instant duel: fallback gana antes del deadline).
+- [x] T2 — GREEN: enum + `duelExpirationBlocks` + setter + `expireDuel`.
+- [x] T3 — Suite completa verde: unit + invariants (incl. contabilidad
+      `sum(balances)+totalEscrow+fees`) + sentinel de storage layout.
+- [x] T4 — Verificación independiente (verify agent): suite completa + slither.
+- [x] T5 — Work-unit commit(s) Convencional en la rama de feature.
+
+## Fuera de alcance
+- Worker/web; subastas de incentivo (patrón 4 de la ADR); cambios de fees.
