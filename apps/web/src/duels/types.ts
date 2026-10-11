@@ -6,8 +6,11 @@
 
 export type DuelPhase = 'resolving' | 'animating' | 'result' | 'cancelled';
 
-/** Why a duel was force-cancelled — mirrors the worker `duel:force_cancelled` payload. */
-export type DuelCancelReason = 'timeout' | 'emergency';
+/** Why a duel was force-cancelled — mirrors the worker `duel:force_cancelled` payload.
+ *  `expired` (ADR-0021): the on-chain expiration deadline passed and anyone
+ *  triggered the permissionless refund — semantically distinct from an
+ *  operator emergency-cancel. */
+export type DuelCancelReason = 'timeout' | 'emergency' | 'expired';
 export type DuelOutcome = 'win' | 'lose' | 'draw';
 
 export interface DuelResult {

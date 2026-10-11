@@ -52,9 +52,10 @@ export function notifyPlayers(
 ): void {
   // Map resolution reason to the WS message's expected values.
   // 'fallback_resolved' → 'timeout' (both are non-admin cleanup paths).
-  // 'expire' → 'emergency' (ADR-0021: same as emergency cancel).
-  const wsReason: 'timeout' | 'emergency' =
-    reason === 'fallback_resolved' ? 'timeout' : reason === 'expire' ? 'emergency' : reason;
+  // 'expire' → 'expired' (ADR-0021: truthful token, rendered by the web as
+  // "Duelo expirado" — never masquerade an expiry as an emergency cancel).
+  const wsReason: 'timeout' | 'emergency' | 'expired' =
+    reason === 'fallback_resolved' ? 'timeout' : reason === 'expire' ? 'expired' : reason;
   const message: ServerMessage = {
     type: 'duel:force_cancelled',
     payload: {

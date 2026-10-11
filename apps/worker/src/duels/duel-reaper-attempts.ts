@@ -8,6 +8,7 @@
 
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
+import { parseAbiItem } from 'viem';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
@@ -182,6 +183,51 @@ export async function attemptEmergencyCancel(
 }
 
 /**
+ * Recover the real (winner, seed) of an on-chain resolved duel from the
+ * DuelResolved event log. Returns undefined when the log cannot be found
+ * (provider block-range limits, RPC failure, race) — the caller must then
+ * reconcile WITHOUT fabricating a result: funds are already on the winner's
+ * balance on-chain (source of truth), and the event replay path backfills
+ * in-memory state.
+ */
+async function resolveWinnerFromLogs(
+  publicClient: ReaperAttemptDeps['publicClient'],
+  vaultAddress: `0x${string}`,
+  duelId: bigint,
+  ageMs: number,
+): Promise<{ winner: `0x${string}`; seed: bigint } | undefined> {
+  try {
+    // Bounded window: the duel is at least this old (blocks ≈ ageMs / 2s on
+    // Saigon) plus generous margin for reorgs and estimate drift. A 0-from
+    // scan would exceed most RPC block-range caps.
+    const currentBlock = await publicClient.getBlockNumber();
+    const blocksBack = BigInt(Math.floor(ageMs / 2_000) + 5_000);
+    const fromBlock = currentBlock > blocksBack ? currentBlock - blocksBack : 0n;
+    const logs = await publicClient.getLogs({
+      address: vaultAddress,
+      event: parseAbiItem(
+        'event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee)',
+      ),
+      args: { duelId },
+      fromBlock,
+      toBlock: 'latest',
+    });
+    const log = logs.at(-1);
+    if (!log) return undefined;
+    const { winner, seed } = log.args;
+    if (!winner || seed === undefined) return undefined;
+    return { winner, seed };
+  } catch (err) {
+    logger.warn('reaper:resolved_logs_failed', {
+      action: 'duel:reaper_self_heal',
+      duelId: duelId.toString(),
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return undefined;
+  }
+}
+
+/**
  * Attempt on-chain expireDuel for a stale duel past its expiration deadline.
  *
  * expireDuel is permissionless — anyone can call it. The reaper uses it as a
@@ -266,7 +312,27 @@ export async function attemptExpire(
       onChainStatus,
     });
     if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
-      await deps.duelState.resolveDuel(duelIdStr, duel.player1, 0n);
+      // Reconcile with the REAL winner/seed from the DuelResolved log — never
+      // fabricate a result: this state feeds the result screen and analytics.
+      // (R3 selfheal-fabricated-winner: previously recorded player1 with seed 0.)
+      const resolved = deps.vaultAddress
+        ? await resolveWinnerFromLogs(
+            deps.publicClient,
+            deps.vaultAddress,
+            duel.duelId,
+            now - duel.createdAt,
+          )
+        : undefined;
+      if (resolved) {
+        await deps.duelState.resolveDuel(duelIdStr, resolved.winner, resolved.seed);
+      } else {
+        // Unknown winner — drop matchmaking state (funds are on-chain safe) and
+        // leave in-memory reconciliation to the event replay path.
+        logger.warn('reaper:resolved_winner_unknown', {
+          action: 'duel:reaper_self_heal',
+          duelId: duelIdStr,
+        });
+      }
     } else {
       deps.duelState.cancelDuel(duelIdStr);
     }

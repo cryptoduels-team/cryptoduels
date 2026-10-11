@@ -245,12 +245,13 @@ export function gameReducer(state: GameState, action: Action): GameState {
       };
     case 'duel:force_cancelled': {
       const { duelId, reason } = msg.payload ?? {};
-      if (!duelId || (reason !== 'timeout' && reason !== 'emergency')) {
+      const validReason = reason === 'timeout' || reason === 'emergency' || reason === 'expired';
+      if (!duelId || !validReason) {
         // Structured log — discrete fields only, no payload spread
         // (project rule: "Never log WS payloads or auth tokens").
         wsLog('ws:invalid_force_cancelled_payload', {
           duelIdPresent: Boolean(duelId),
-          reasonValid: reason === 'timeout' || reason === 'emergency',
+          reasonValid: validReason,
         });
         return state;
       }

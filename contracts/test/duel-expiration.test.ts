@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { decodeEventLog, parseUnits } from 'viem';
+import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
@@ -404,8 +405,16 @@ describe('Duel Expiration (ADR-0021)', () => {
 
   describe('expireDuel — late VRF callback after EXPIRED', () => {
     it('late VRF callback does not revert and emits LateVrfCallback(status=EXPIRED)', async () => {
-      const { vault, vrfCoordinator, operator, testClient, outsider, player1, player2 } =
-        await withDepositsFixture();
+      const {
+        vault,
+        vrfCoordinator,
+        operator,
+        testClient,
+        publicClient,
+        outsider,
+        player1,
+        player2,
+      } = await withDepositsFixture();
 
       // Create a CHANCE duel (CoinFlip) — it will have a VRF request hash
       await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
@@ -428,10 +437,33 @@ describe('Duel Expiration (ADR-0021)', () => {
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
       // The VRF callback MUST NOT revert — it goes through the LateVrfCallback branch
-      await assert.doesNotReject(
-        vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]),
-        'Late VRF callback after EXPIRED must not revert',
-      );
+      const tx = await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
+
+      // Assert the LateVrfCallback event fields (R3-late-event-unasserted):
+      // the event must carry our duelId, the original reqHash, and EXPIRED status.
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: tx });
+      const lateEvents = receipt.logs
+        .map((l) => {
+          try {
+            return decodeEventLog({
+              data: l.data,
+              topics: l.topics,
+              abi: Artifact_CryptoDuelsVault.abi,
+            });
+          } catch {
+            return null; // unrelated event in the same tx (e.g. VRF coordinator logs)
+          }
+        })
+        .filter((e): e is NonNullable<typeof e> => e !== null && e.eventName === 'LateVrfCallback');
+      assert.equal(lateEvents.length, 1, 'exactly one LateVrfCallback event expected');
+      const lateArgs = lateEvents[0].args as {
+        duelId: bigint;
+        reqHash: `0x${string}`;
+        status: number;
+      };
+      assert.equal(lateArgs.duelId, 1n, 'LateVrfCallback.duelId mismatch');
+      assert.equal(lateArgs.reqHash, reqHash, 'LateVrfCallback.reqHash mismatch');
+      assert.equal(Number(lateArgs.status), DuelStatus.EXPIRED, 'LateVrfCallback.status mismatch');
 
       // Check that status is still EXPIRED (not re-resolved)
       assert.equal(
@@ -475,8 +507,19 @@ describe('Duel Expiration (ADR-0021)', () => {
 
     it('expireDuel on a duel where both players already withdrew their refund — balances unchanged', async () => {
       // This tests that after expiry, players can withdraw their refunded balances normally.
-      const { vault, usdc, operator, testClient, outsider, player1, player2, owner } =
-        await withDepositsFixture();
+      const {
+        vault,
+        usdc,
+        operator,
+        testClient,
+        outsider,
+        player1,
+        player2,
+        owner,
+        feeRON,
+        feeTreasury,
+        feeOps,
+      } = await withDepositsFixture();
 
       await vault.write.setSkillGameType([5, true], { account: owner.account });
       await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
@@ -510,15 +553,21 @@ describe('Duel Expiration (ADR-0021)', () => {
       await vault.write.withdraw([parseUnits('99', 6)], { account: player1.account });
       await vault.write.withdraw([parseUnits('99', 6)], { account: player2.account });
 
-      // Accounting invariant still holds
+      // Accounting invariant still holds — COMPLETE form: balances + escrow +
+      // accumulated fees (R3-invariant-omits-fees). Expiry takes no fee, but the
+      // fixture may have fee residue from other fixtures; include it explicitly.
       const p1Bal = await vault.read.balances([player1.account.address]);
       const p2Bal = await vault.read.balances([player2.account.address]);
       const escrow = await vault.read.totalEscrow();
       const vaultUsdc = await usdc.read.balanceOf([vault.address]);
+      const fees =
+        (await vault.read.accumulatedFees([feeRON.account.address])) +
+        (await vault.read.accumulatedFees([feeTreasury.account.address])) +
+        (await vault.read.accumulatedFees([feeOps.account.address]));
       assert.equal(
-        p1Bal + p2Bal + escrow,
+        p1Bal + p2Bal + escrow + fees,
         vaultUsdc,
-        'Accounting invariant must hold after expiry + withdraw',
+        'Accounting invariant (incl. fees) must hold after expiry + withdraw',
       );
     });
   });

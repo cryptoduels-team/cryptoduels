@@ -63,7 +63,9 @@ export async function handleDuelExpired(
   notifyDuelExpired(
     duel.player1,
     duel.player2,
-    { duelId, reason: 'Duelo expirado en cadena' },
+    // Machine token — the web maps it to the user-facing label. Never put
+    // human text in a wire reason field (it is a discriminating value).
+    { duelId, reason: 'expired' },
     { sessions: deps.sessions, deliveryManager: deps.deliveryManager },
   );
 

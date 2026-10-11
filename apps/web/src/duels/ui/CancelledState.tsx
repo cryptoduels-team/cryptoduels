@@ -13,6 +13,7 @@ interface CancelledStateProps {
 const REASON_LABEL: Record<DuelCancelReason, string> = {
   timeout: 'Tiempo de espera agotado',
   emergency: 'Cancelado por seguridad',
+  expired: 'Duelo expirado',
 };
 
 /**

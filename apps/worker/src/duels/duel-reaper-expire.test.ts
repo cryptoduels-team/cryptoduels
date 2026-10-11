@@ -38,6 +38,7 @@ function makeExpireMocks(): Mocks & { publicClient: Record<string, ReturnType<ty
       getBlockNumber: vi.fn().mockResolvedValue(1000n),
       waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
       getContractEvents: vi.fn().mockResolvedValue([]),
+      getLogs: vi.fn().mockResolvedValue([]),
     },
   };
   return mocks;
@@ -160,7 +161,7 @@ describe('attemptExpire', () => {
     expect(mocks.publicClient.writeContract).not.toHaveBeenCalled();
   });
 
-  it('A.4 — already handled on-chain (RESOLVED) → self-heal as resolved', async () => {
+  it('A.4 — already handled on-chain (RESOLVED) → self-heal with the REAL winner from logs', async () => {
     const duel = makeDuel();
     mocks.publicClient.writeContract.mockRejectedValue(new Error('DuelNotActive'));
     // After write, readContract returns RESOLVED
@@ -174,6 +175,9 @@ describe('attemptExpire', () => {
       100n,
       '0x0000000000000000000000000000000000000000000000000000000000000000',
     ]);
+    // R3 selfheal-fabricated-winner: the winner/seed must come from the
+    // DuelResolved event log, never fabricated (player1/seed 0).
+    mocks.publicClient.getLogs.mockResolvedValue([{ args: { winner: PLAYER_B, seed: 424242n } }]);
 
     const result = await attemptExpire(
       {
@@ -190,8 +194,43 @@ describe('attemptExpire', () => {
     );
 
     expect(result).toBe(true);
-    // Should call resolveDuel for RESOLVED status
-    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', PLAYER_A, 0n);
+    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', PLAYER_B, 424242n);
+  });
+
+  it('A.5 — RESOLVED on-chain but logs unavailable → no fabricated winner, state untouched', async () => {
+    const duel = makeDuel();
+    mocks.publicClient.writeContract.mockRejectedValue(new Error('DuelNotActive'));
+    mocks.publicClient.readContract.mockResolvedValue([
+      PLAYER_A,
+      PLAYER_B,
+      1_000_000n,
+      0,
+      1,
+      BigInt(DuelStatus.RESOLVED),
+      100n,
+      '0x0000000000000000000000000000000000000000000000000000000000000000',
+    ]);
+    mocks.publicClient.getLogs.mockResolvedValue([]); // log not found
+
+    const result = await attemptExpire(
+      {
+        publicClient: mocks.publicClient as never,
+        creator: mockCreator as never,
+        duelState: mocks.duelState as never,
+        matchmaking: mocks.matchmaking as never,
+        sessions: mocks.sessions as never,
+        vaultAddress: VAULT,
+      },
+      duel,
+      '1',
+      Date.now(),
+    );
+
+    expect(result).toBe(true);
+    // Never fabricate a winner — leave reconciliation to the event replay path.
+    expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
+    // Matchmaking cleanup still happens (funds are on-chain safe).
+    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledTimes(2);
   });
 
   it('A.5 — already handled on-chain (CANCELLED) → self-heal as cancelled', async () => {

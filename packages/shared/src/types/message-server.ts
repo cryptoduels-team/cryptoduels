@@ -222,7 +222,9 @@ export type ServerMessage =
       readonly payload: {
         /** Decimal string representation of bigint for JSON-safe wire format */
         readonly duelId: string;
-        readonly reason: 'timeout' | 'emergency';
+        /** Machine token — mirrors the web `DuelCancelReason`. `expired` (ADR-0021):
+         *  on-chain deadline passed, permissionless refund by any third party. */
+        readonly reason: 'timeout' | 'emergency' | 'expired';
       };
     }
   | {

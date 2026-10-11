@@ -339,18 +339,18 @@ describe('Command: handleDuelExpired', () => {
     const duel = duelState.getDuel('1');
     expect(duel?.status).toBe(WorkerDuelStatus.EXPIRED);
 
-    // WS notification (reuses duel:cancelled wire type)
+    // WS notification (force_cancelled wire type with reason 'expired')
     const calls = vi.mocked(deliveryManager.trackCritical).mock.calls;
     const expiredCalls = calls.filter(
-      (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
+      (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:force_cancelled',
     );
     expect(expiredCalls).toHaveLength(2);
 
-    // Payload contains reason: 'expired'
+    // Payload contains the machine reason token (web maps it to the label)
     const p1Call = expiredCalls.find((c: unknown[]) => c[0] === PLAYER1.toLowerCase());
     expect(p1Call).toBeDefined();
     expect(((p1Call as unknown[])[1] as { payload: { reason: string } }).payload.reason).toBe(
-      'Duelo expirado en cadena',
+      'expired',
     );
   });
 

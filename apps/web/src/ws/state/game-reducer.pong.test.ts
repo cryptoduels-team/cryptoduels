@@ -312,3 +312,36 @@ describe('gameReducer — CLEAR_PENDING_PONG_GAME_START', () => {
     expect(next.pendingPongGameStart).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// duel:force_cancelled — reason 'expired' (ADR-0021)
+// ---------------------------------------------------------------------------
+
+describe('gameReducer — duel:force_cancelled accepts reason expired', () => {
+  it('clears the active duel for a reason expired payload (ADR-0021)', () => {
+    const state: GameState = {
+      ...matchedState(DUEL_ID),
+      pendingPongGameStart: GAME_START_PAYLOAD,
+    };
+    const next = gameReducer(
+      state,
+      wsMsg({ type: 'duel:force_cancelled', payload: { duelId: DUEL_ID, reason: 'expired' } }),
+    );
+    expect(next.activeDuelId).toBeNull();
+    expect(next.matchPhase).toBe('idle');
+    expect(next.forceCancelledDuel).toEqual({ duelId: DUEL_ID, reason: 'expired' });
+  });
+
+  it('still rejects unknown reason tokens', () => {
+    const state: GameState = matchedState(DUEL_ID);
+    const next = gameReducer(
+      state,
+      wsMsg({
+        type: 'duel:force_cancelled',
+        payload: { duelId: DUEL_ID, reason: 'hacked' as never },
+      }),
+    );
+    // Unchanged — invalid payload absorbed.
+    expect(next).toBe(state);
+  });
+});
