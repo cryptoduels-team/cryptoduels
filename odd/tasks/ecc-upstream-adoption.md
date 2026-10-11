@@ -4,7 +4,7 @@
 Adopt ECC (affaan-m/ECC) as a curated upstream skills channel for the CryptoDuels Pi registry, via read-only reference clone plus surgical promotion of audited skills. No wholesale import; no hooks/agents/memory layer (Gentle-Shell owns those roles).
 
 ## Scope
-- Reference: `Y:\ecc-upstream` — shallow clone, pinned `v2.2.3` (commit `c05b2d6614f62f6db0047669aa4eefb223d478f9`), MIT.
+- Reference: local machine clone at `Y:\ecc-upstream` (replaceable; re-create with `git clone --depth 1 --branch v2.2.3 https://github.com/affaan-m/ECC.git`) — shallow clone, pinned `v2.2.3` (commit `c05b2d6614f62f6db0047669aa4eefb223d478f9`), MIT.
 - Source profile: `pi/core` (official Pi-native curation: 132 skills, no hooks/network/SaaS).
 - Promotion gate: per-skill audit (portability, network/runtime deps, prompt-injection surface, duplication vs registry) before entering `.pi/skills/`.
 

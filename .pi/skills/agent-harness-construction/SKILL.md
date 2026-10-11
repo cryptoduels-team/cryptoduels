@@ -2,9 +2,8 @@
 name: agent-harness-construction
 description: >
   Design and optimize AI agent action spaces, tool definitions, and observation
-  formatting for higher completion rates. Trigger: when defining or revising an
-  agent's tool set, action space, observation format, skills, prompts, or agent
-  definitions in .pi/ — building or tuning any AI-agent harness surface.
+  formatting for higher completion rates. Apply when defining or revising an
+  agent's tool set, action space, or observation format.
 trigger: "agent harness, action space, tool definition, observation format, disenar skill, disenar agente, prompt de agente"
 scope: root
 auto_invoke:

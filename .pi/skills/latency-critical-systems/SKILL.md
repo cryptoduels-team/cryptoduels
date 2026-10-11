@@ -4,9 +4,6 @@ description: >
   Optimize and verify latency-sensitive systems — realtime game flows, market
   data, streaming agents, queues, and caches — by tracking p50/p95/p99 latency,
   freshness age, and queue depth, mapping hot paths, and running live readbacks.
-  Trigger: when p95 latency, throughput, or data freshness matters, when
-  optimizing duel hot paths, WS notification latency, matchmaking wait, or VRF
-  callback time.
 trigger: "latencia, hot path, p95, p99, throughput, freshness, realtime, queue depth, optimizar velocidad"
 scope: backend
 auto_invoke:
