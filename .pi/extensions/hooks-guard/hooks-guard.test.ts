@@ -520,3 +520,75 @@ describe('extension wiring', () => {
     assert.equal(result?.block, true);
   });
 });
+
+/* ------------------------------------------------------------------ */
+/*  ECC-adapted guards — wiring (rules live in ecc-adapted-rules.ts)    */
+/* ------------------------------------------------------------------ */
+
+describe('ECC-adapted guard wiring', () => {
+  test('blocks an edit of a lint config', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      {
+        toolName: 'edit',
+        input: { path: 'commitlint.config.js', edits: [{ oldText: 'a', newText: 'b' }] },
+      },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+    assert.match(result?.reason ?? '', /lint\/format config/);
+  });
+
+  test('blocks git commit --no-verify', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'git commit --no-verify -m "feat: x"' } },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+  });
+
+  test('blocks a core.hooksPath override', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'git -c core.hooksPath=/dev/null commit -m "x"' } },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+  });
+
+  test('destructive rm of an unread path is blocked, then allowed after a read', async () => {
+    const { handlers, ctx } = harness();
+    const blocked = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'rm -rf src/legacy' } },
+      ctx,
+    );
+    assert.equal(blocked?.block, true);
+    assert.match(blocked?.reason ?? '', /investigate first/);
+
+    await handlers[0]?.({ toolName: 'read', input: { path: 'src/legacy/index.ts' } }, ctx);
+    const allowed = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'rm -rf src/legacy' } },
+      ctx,
+    );
+    assert.equal(allowed, undefined);
+  });
+
+  test('generated output dirs stay ungated for rm', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'rm -rf node_modules packages/shared/dist' } },
+      ctx,
+    );
+    assert.equal(result, undefined);
+  });
+
+  test('git reset --hard without any session read is blocked', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'git reset --hard' } },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+  });
+});
