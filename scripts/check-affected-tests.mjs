@@ -308,6 +308,12 @@ function executeStep(step) {
       encoding: 'utf8',
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
+      // A suite that emits wide structured logs (the worker prints thousands of
+      // JSON lines) blows past execFileSync's default 1 MiB maxBuffer, which
+      // KILLS the child — and a killed child reads exactly like a failing test.
+      // Measured: the worker suite passes standalone in 8.7 s but the gate
+      // reported FAIL until this was raised.
+      maxBuffer: 64 * 1024 * 1024,
       timeout: 120_000, // 2-minute safety valve
     });
 

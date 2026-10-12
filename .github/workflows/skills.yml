@@ -68,7 +68,7 @@ jobs:
       - name: Enable corepack (the packageManager field pins pnpm)
         run: corepack enable
 
-      - name: Setup Node 22
+      - name: Setup Node (version from package.json)
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: 'package.json'
@@ -106,7 +106,7 @@ jobs:
           [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
           [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
-      - name: Setup Node 22
+      - name: Setup Node (version from package.json)
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: 'package.json'
