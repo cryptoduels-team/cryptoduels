@@ -98,6 +98,20 @@ export function isExpirationEligible({
     };
   }
 
+  // Defence in depth: `createdBlock === 0` means the caller never read the
+  // struct (block 0 predates the contract, so no real duel was created there).
+  // Without this, a placeholder 0n makes the deadline equal to the window and
+  // the guard passes on every live chain — the exact CRITICAL false positive
+  // the native review found in modeExecute. Never treat unread data as
+  // eligible.
+  if (createdBlock === 0n) {
+    return {
+      eligible: false,
+      reason:
+        'Created block is 0 — the duel struct was not read; refusing to treat unread data as eligible',
+    };
+  }
+
   const deadline = expirationDeadline(createdBlock, windowBlocks);
 
   if (currentBlock < deadline) {

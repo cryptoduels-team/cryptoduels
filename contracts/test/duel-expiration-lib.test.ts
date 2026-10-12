@@ -73,9 +73,9 @@ describe('expirationDeadline', () => {
 /* ------------------------------------------------------------------ */
 
 describe('isExpirationEligible — ACTIVE duels', () => {
-  const activeOpts = { status: DUEL_STATUS.ACTIVE, createdBlock: 0n, windowBlocks: 7200n };
+  const activeOpts = { status: DUEL_STATUS.ACTIVE, createdBlock: 100n, windowBlocks: 7200n }; // createdBlock is never 0 on a real chain
 
-  it('deadline reached: currentBlock=8300 ≥ 8300 → eligible', () => {
+  it('deadline reached: currentBlock past the deadline → eligible', () => {
     const res = isExpirationEligible({ ...activeOpts, currentBlock: 8300n });
     assert.equal(res.eligible, true);
     assert.equal(res.reason, 'Eligible for expiration');
@@ -94,13 +94,13 @@ describe('isExpirationEligible — ACTIVE duels', () => {
   });
 
   it('before deadline: currentBlock=7199 → not eligible, 1 block remaining', () => {
-    const res = isExpirationEligible({ ...activeOpts, currentBlock: 7199n });
+    const res = isExpirationEligible({ ...activeOpts, currentBlock: 7299n });
     assert.equal(res.eligible, false);
     assert.ok(res.reason.includes('1 block'), 'should say 1 block remaining');
   });
 
   it('far before deadline: 1000 blocks remaining', () => {
-    const res = isExpirationEligible({ ...activeOpts, currentBlock: 6200n });
+    const res = isExpirationEligible({ ...activeOpts, currentBlock: 6300n });
     assert.equal(res.eligible, false);
     assert.ok(res.reason.includes('1000 blocks'), 'should report remaining count');
   });
@@ -160,7 +160,7 @@ describe('Large IDs and zero counter', () => {
     // We verify eligibility for a hypothetical duel 0 doesn't crash.
     const res = isExpirationEligible({
       status: DUEL_STATUS.ACTIVE,
-      createdBlock: 0n,
+      createdBlock: 100n,
       windowBlocks: 7200n,
       currentBlock: 8300n,
     });
@@ -366,5 +366,31 @@ describe('E2E — bad RPC URL', () => {
         },
       );
     });
+  });
+});
+
+describe('isExpirationEligible — unread-data guard (R3-001 regression)', () => {
+  it('refuses createdBlock 0 even when the head is far past the window', () => {
+    // The placeholder bug: with createdBlock 0n the deadline equals the window
+    // itself, and every live chain head (millions of blocks) is >= it, so the
+    // guard returned eligible=true for a duel that had NOT expired.
+    const r = isExpirationEligible({
+      status: DUEL_STATUS.ACTIVE,
+      createdBlock: 0n,
+      windowBlocks: 7200n,
+      currentBlock: 56_000_000n,
+    });
+    assert.equal(r.eligible, false);
+    assert.match(r.reason, /not read/i);
+  });
+
+  it('still accepts a real duel at its deadline (the guard is not over-broad)', () => {
+    const r = isExpirationEligible({
+      status: DUEL_STATUS.ACTIVE,
+      createdBlock: 1000n,
+      windowBlocks: 7200n,
+      currentBlock: 8200n,
+    });
+    assert.equal(r.eligible, true);
   });
 });

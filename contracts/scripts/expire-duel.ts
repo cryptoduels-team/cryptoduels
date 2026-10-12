@@ -566,23 +566,27 @@ async function modeExecute(
     process.exit(1);
   }
 
+  // Read the full struct BEFORE the eligibility check: the guard needs the real
+  // createdBlock. Passing 0n as a placeholder made the deadline equal to the
+  // window itself, so on any live chain (head >> window) the guard passed
+  // unconditionally — a CRITICAL false positive in a fund-moving tool (native
+  // review R3-001).
+  const full = await _readFullDuel(client, duelId);
+  if (!full) {
+    console.error(`\nERROR: Inconsistent state — slot is inhabited but full read failed.\n`);
+    process.exit(1);
+  }
+
   // Guard: must be eligible (deadline reached)
   const eligible = isExpirationEligible({
-    status,
-    createdBlock: 0n, // placeholder — will be read via _readFullDuel
+    status: full.status,
+    createdBlock: full.createdBlock,
     windowBlocks,
     currentBlock: head,
   });
 
   if (!eligible.eligible) {
     console.error(`\nERROR: Duel #${duelId} is NOT eligible: ${eligible.reason}\n`);
-    process.exit(1);
-  }
-
-  // Re-read full struct for display & post-execution verification.
-  const full = await _readFullDuel(client, duelId);
-  if (!full) {
-    console.error(`\nERROR: Inconsistent state — slot is inhabited but full read failed.\n`);
     process.exit(1);
   }
 
