@@ -95,6 +95,34 @@ jobs:
         # build the AST and the gate reports "no analysis" and fails closed.
         run: pnpm install --frozen-lockfile
 
+      - name: Install Slither 0.11.6
+        # Nothing used to install the analyser: the gate only ran
+        # `pnpm install` and then invoked `slither`, so every run died with
+        # "slither: command not found" (exit 127) and the contract security
+        # gate never analysed anything (measured on the 2026-10-12 02:07 run).
+        #
+        # PEP 668: Ubuntu's system Python refuses `pip install --user`, so the
+        # tool goes into its own venv. Slither 0.11.6 crashes on Python 3.14 —
+        # which Ubuntu 26.04 will ship as `python3` — and the runner image
+        # documents Python 3.12.3, so the interpreter is asserted instead of
+        # trusted. `python3-venv` is not guaranteed on the image, hence the
+        # one-shot install fallback.
+        run: |
+          python3 - <<'PY'
+          import sys
+          if sys.version_info[:2] > (3, 13):
+              raise SystemExit(
+                  f"Slither 0.11.6 needs Python <= 3.13, found {sys.version.split()[0]}"
+              )
+          PY
+          python3 -m venv "$RUNNER_TEMP/slither-venv" || {
+            sudo apt-get update -qq && sudo apt-get install -y -qq python3-venv
+            python3 -m venv "$RUNNER_TEMP/slither-venv"
+          }
+          "$RUNNER_TEMP/slither-venv/bin/pip" install --quiet --disable-pip-version-check "slither-analyzer==0.11.6"
+          "$RUNNER_TEMP/slither-venv/bin/slither" --version
+          echo "$RUNNER_TEMP/slither-venv/bin" >> "$GITHUB_PATH"
+
       - name: Run Slither (native Linux)
         # Native Linux execution — no WSL layer. Exit codes propagate directly.
         working-directory: ${{ github.workspace }}

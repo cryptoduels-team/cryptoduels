@@ -66,9 +66,33 @@ echo ""
 # missing or broken python3 makes the block fail, and the captured status is
 # non-zero, so the gate still fails closed.
 verdict=0
-# Use uv rather than a bare python3: on Windows the Store alias hijacks
-# python/python3 and opens the Microsoft Store instead of running the script.
-uv run python - "$report" "$summary_path" << 'PYEOF' || verdict=$?
+# Pick an interpreter that actually runs here.
+#
+# On Linux/macOS CI runners a real python3 exists. On Windows the Microsoft
+# Store ships a `python3.exe` alias under WindowsApps that opens the Store
+# instead of executing anything — so a python3 living there counts as ABSENT,
+# and uv is the reliable path on that platform.
+is_real_python() {
+  local bin="$1"
+  command -v "$bin" >/dev/null 2>&1 || return 1
+  case "$(command -v "$bin")" in
+    *WindowsApps*) return 1 ;;
+  esac
+  return 0
+}
+
+if is_real_python python3; then
+  PY_CMD=(python3)
+elif is_real_python python; then
+  PY_CMD=(python)
+elif command -v uv >/dev/null 2>&1; then
+  PY_CMD=(uv run python)
+else
+  echo "ERROR: no usable python interpreter (python3, python and uv all absent or hijacked)." >&2
+  exit 2
+fi
+
+"${PY_CMD[@]}" - "$report" "$summary_path" << 'PYEOF' || verdict=$?
 import json
 import sys
 
