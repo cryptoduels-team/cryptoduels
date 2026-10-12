@@ -13,7 +13,7 @@
     "runtimeBytes": 18915,
     "codeHash": "0x74cc03102e1b3185f78aa95a86c20b8f4c4c02fa99ed384a5d0b9379ac42701a",
     "matchesArtifactInThisCheckout": true,
-    "artifactComparisonNote": "Deployed 2026-10-11 via scripts/deploy-testnet-vrf.ts from this checkout (tree d0f73ea4, feat/vrf-fallback-commit-block merged). Runtime bytes match the artifact; code differs only by the embedded coordinator immutable (0xEa89B2d4B7aB5C4e9c3DEF19BBbfC441dD56D0a8), resolved by the immutables-aware comparison in verify-deployment-ledger.ts."
+    "artifactComparisonNote": "Deployed 2026-10-11 via scripts/deploy-testnet-vrf.ts from this checkout (tree d0f73ea4, feat/vrf-fallback-commit-block merged). Runtime bytes match the artifact; code differs only by the embedded coordinator immutable (0xEa89B2d4B7aB5C4e9c3DEF19BBbfC441dD56D0a8), resolved by the immutables-aware comparison in verify-deployment-ledger.ts.Sourcify: the Ronin-hosted instance (sourcify.roninchain.com) answers API clients with a Cloudflare challenge (403), so verification runs against the GLOBAL instance (sourcify.dev/server), which lists Ronin Saigon as supported (chainId 202601). Submission is accepted (HTTP 202) but Sourcify currently fails server-side with \"Failed fetching solc v0.8.28 for platform bin\" — the official index does serve that build (binaries.soliditylang.org/linux-amd64/list.json, HTTP 200), so the block is on their side. Retry with: cd contracts && npx tsx scripts/verify-sourcify.ts (exit 0 = match, 1 = not verified or server failure, 2 = usage). Script and payload tests: contracts/scripts/verify-sourcify.ts, contracts/scripts/lib/sourcify-payload.ts, contracts/test/sourcify-payload.test.ts."
   },
   "coordinator": {
     "address": "0xEa89B2d4B7aB5C4e9c3DEF19BBbfC441dD56D0a8",
