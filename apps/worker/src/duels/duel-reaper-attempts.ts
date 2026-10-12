@@ -5,8 +5,8 @@
  * receipt waiting, and in-memory cleanup. Pure functions with deps,
  * extracted to keep DuelReaper under 400 lines.
  *
- * The old attemptResolveFallback was replaced by the two-step
- * settleFallbackStep in duel-reaper-fallback.ts (commit-to-future-block).
+ * The old single-step resolveFallback was replaced by the two-step
+ * announce/executeFallback flow in duel-reaper-fallback.ts (commit-to-future-block).
  */
 
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';

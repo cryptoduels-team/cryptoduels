@@ -2,8 +2,10 @@
  * Operator transaction helpers — skill resolution, draw-seed workflow.
  *
  * Pure functions that accept dependencies explicitly; DuelCreator composes them.
- * Cancel operations (resolveFallback, emergencyCancel, cancelDuel) are extracted
- * to duel-operator-cancel.ts to keep each file under 400 lines.
+ * Cancel operations (emergencyCancel, cancelDuel) are extracted to
+ * duel-operator-cancel.ts to keep each file under 400 lines.
+ * Two-step fallback operations (announceFallback, executeFallback) are
+ * extracted to duel-operator-fallback.ts.
  */
 
 import type { PublicClient, WalletClient } from 'viem';

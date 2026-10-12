@@ -193,9 +193,11 @@ function buildConfig() {
     reaperVrfTimeoutBlocks: raw.REAPER_VRF_TIMEOUT_BLOCKS,
     /**
      * Fallback resolution timeout in blocks — after this many blocks the
-     * worker calls resolveFallback() to settle the duel on-chain (emits
-     * DuelResolvedByFallback) instead of emergency cancelling (refund). This
-     * applies to both no-VRF-hash games and VRF callback timeouts. Default: 300.
+     * worker performs the two-step announce/executeFallback flow to commit
+     * the result to a future block (emits DuelResolvedByFallback) instead
+     * of emergency cancelling (refund). This applies to both no-VRF-hash
+     * games and VRF callback timeouts. Default: 300.
+     * Must match contract `emergencyTimeoutBlocks` storage for liveness.
      */
     fallbackResolveAfterBlocks: raw.FALLBACK_RESOLVE_AFTER_BLOCKS,
     /**
