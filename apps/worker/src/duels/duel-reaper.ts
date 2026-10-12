@@ -45,7 +45,6 @@ export class DuelReaper {
       | 'reaperInstantTimeoutMs'
       | 'reaperSkillTimeoutMs'
       | 'reaperEmergencyTimeoutBlocks'
-      | 'reaperVrfTimeoutBlocks'
       | 'fallbackResolveAfterBlocks'
       | 'vaultAddress'
     > &

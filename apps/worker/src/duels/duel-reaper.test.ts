@@ -434,14 +434,8 @@ describe('DuelReaper', () => {
 
   /**
    * VRF.1 — instant game ACTIVE with NON-EMPTY vrfHash:
-   * When blocksElapsed >= reaperVrfTimeoutBlocks (config default ~60),
-   * the reaper must call attemptEmergencyCancel to cut stuck VRF callback
-   * timeout from ~10 min down to ~2 min.
-   *
-   * Must RED: reaperVrfTimeoutBlocks config field and the VRF timeout check
-   * inside handleStaleDuel do not exist yet. blocksElapsed=40 <
-   * reaperEmergencyTimeoutBlocks=200 so the existing general path does NOT
-   * call emergencyCancel.
+   * When blocksElapsed >= fallbackResolveAfterBlocks, the reaper must call
+   * announceFallback to settle via the two-step commit-to-future-block flow.
    */
   it('VRF.1 — instant game ACTIVE with filled vrfHash settles via announceFallback when blocksElapsed >= fallbackResolveAfterBlocks', async () => {
     // Fallback announce at 40 blocks, general emergency at 200 blocks.
@@ -449,7 +443,6 @@ describe('DuelReaper', () => {
     // A matched instant duel always settles (never refunds) via announceFallback.
     const reaper = createReaper(mocks, {
       reaperEmergencyTimeoutBlocks: 200,
-      reaperVrfTimeoutBlocks: 60,
       fallbackResolveAfterBlocks: 40,
     });
     const staleDuel = makeDuel({ gameType: COIN_FLIP });
@@ -491,13 +484,12 @@ describe('DuelReaper', () => {
 
   /**
    * VRF.2 — instant game ACTIVE with NON-EMPTY vrfHash:
-   * blocksElapsed < reaperVrfTimeoutBlocks → soft timeout only, no cancel.
-   * Regression guard: ensures we don't over-cancel before VRF threshold.
+   * blocksElapsed < fallbackResolveAfterBlocks → soft timeout only, no cancel.
+   * Regression guard: ensures we don't over-cancel before fallback threshold.
    */
   it('VRF.2 — instant game ACTIVE with filled vrfHash respects timeout — no cancel before threshold', async () => {
     const reaper = createReaper(mocks, {
       reaperEmergencyTimeoutBlocks: 200,
-      reaperVrfTimeoutBlocks: 60,
       fallbackResolveAfterBlocks: 300,
     });
     const staleDuel = makeDuel({ gameType: COIN_FLIP });
@@ -538,7 +530,6 @@ describe('DuelReaper', () => {
   it('VRF.3 (regression) — empty vrfHash still announces immediately without waiting blocksElapsed', async () => {
     const reaper = createReaper(mocks, {
       reaperEmergencyTimeoutBlocks: 200,
-      reaperVrfTimeoutBlocks: 60,
       fallbackResolveAfterBlocks: 300,
     });
     const staleDuel = makeDuel({ gameType: COIN_FLIP });
