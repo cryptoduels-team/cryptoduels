@@ -86,11 +86,31 @@ real entre entornos. Node 26 no es LTS todavía; Node 22 muere un año antes.
    corren dentro del MISMO job (`for i in 1 2 3 4`), así que los nombres `html`, `json` y
    `junit` no colisionan.
 
-## Pendiente de decisión
+## Cómo se hace cumplir realmente (medido)
 
-`engine-strict` no está activado, así que `engines: 24.x` es una recomendación que pnpm no hace
-cumplir: la máquina local con Node 22 seguirá compilando. Activarlo convierte la migración en
-efectiva y romperá a propósito cualquier `pnpm install` con Node 22 hasta que se actualice.
+Se probaron los tres mecanismos declarativos y **ninguno** impone la versión del runtime:
+
+| Mecanismo | Resultado medido |
+|---|---|
+| `engine-strict=true` en `.npmrc` | **ignorado**: pnpm 11+ lee settings solo de `pnpm-workspace.yaml` |
+| `engineStrict: true` en `pnpm-workspace.yaml` | aceptado, pero con Node 22 `pnpm install` y `pnpm exec` **pasan sin error** — solo protege la compatibilidad de DEPENDENCIAS |
+| `useNodeVersion: 24.x` | **rechazado** por pnpm 12 (`ERR_PNPM_UNRECOGNIZED_WORKSPACE_SETTINGS`) |
+| `nodeVersion: 24.x` | aceptado por pnpm 12 pero **sin efecto**: `pnpm exec node --version` y `pnpm run` siguen usando el Node del sistema |
+
+**Lo que sí funciona** (comando oficial de pnpm):
+
+```bash
+pnpm env use --global 24
+```
+
+Descarga node 24.21.0 al almacén de pnpm y ejecuta **todos** los scripts con esa versión, sin
+tocar el Node del sistema. Verificado: `pnpm exec node --version` → `v24.21.0` y
+`pnpm --filter @cryptoduels/shared exec node --version` → `v24.21.0`. Es reversible con
+`pnpm env remove --global 24`. Documentado en el README.
+
+Para lo que se ejecute FUERA de pnpm (`node`, `npx`): `fnm install 24 && fnm default 24`
+(fnm y Volta ya están instalados en la máquina).
+
 - [x] Documentación — README.md no tiene sección de requisitos (solo menciona "Node.js" en el stack); AGENTS.md no menciona versión de Node en ninguna parte. No se modifica ningún documento.
 
 ## Verificación real (orquestador, binario oficial)
