@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-30. Proyecto CryptoDuels usa `next@^16.3.7` → resuelto en pnpm-lock.yaml **16.3.7** (npm latest **16.3.8**, 2026-09-30). Precedente: **16.3.7** (2026-09-29, bugfix backports, sin breaking changes), **16.3.6** (2026-09-22, security fix — GHSA-vcvr-r3jv-pc5j CRITICAL RCE en next/og), **16.3.5** (2026-09-11, bugfix-only), **16.3.4** (2026-08-31, bugfix-only; re-habilita AVIF Optimization #97949), **16.3.3** (2026-08-25, security release). Canary: **16.4.0-canary.x** (previews no estables — no presentar como disponible). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. 16.3.1 trae: optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration (#97321), literal exports in 'use cache' (#97312), HMR dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). 16.3.3 parcha dos Critical CVEs (RCE Windows, AVIF RCE). Ver `nextjs16-skills` §Version History para detalle completo.
+> Verificado: 2026-10-12. Proyecto CryptoDuels usa `next@^16.3.8` → resuelto en pnpm-lock.yaml **16.3.8** (npm latest **16.4.0**, 2026-10-07). DRIFT: el repo pinna 16.3.8; 16.4.0 es latest estable [verified] https://registry.npmjs.org/-/package/next/dist-tags. Actual stable: 16.4.0 (2026-10-07, GitHub Latest) [verified] https://github.com/vercel/next.js/releases. Precedente: **16.3.8** (2026-09-30, bugfix backports), **16.3.7** (2026-09-29, bugfix backports), **16.3.6** (2026-09-22, security fix — GHSA-vcvr-r3jv-pc5j CRITICAL RCE en next/og), **16.3.5** (2026-09-11, bugfix-only), **16.3.4** (2026-08-31, bugfix-only; re-habilita AVIF #97949), **16.3.3** (2026-08-25, security release). Canary: **16.5.0-canary.x** (previews no estables). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. Ver `nextjs16-skills` §Version History.
 
 ## Context Economy
 
@@ -420,6 +420,18 @@ async headers() {
 > **Actual stable**: **16.3.8** (2026-09-30, npm latest). Ver https://github.com/vercel/next.js/releases/tag/v16.3.8
 
 > **Full CVE catalog**: ver skill `nextjs16-skills` §Version History.
+
+### Next.js 16.4.0 — Novedades
+
+- **Auth con Cache Components** (new guide): guia oficial de autenticacion usando `cache` + Cache Components [verified] https://nextjs.org/docs/app/guides/auth-with-cache
+- **`next analyze`** export + Skills: tool CLI para metrics de build y bundle [verified] https://github.com/vercel/next.js/releases/tag/v16.4.0 (doc #99738)
+- **Instant Navigation quick start**: docs de arranque para Instant Navigation [verified] https://nextjs.org/docs/app/getting-started/instant-navigation
+- **Client-side fetching guide** (new): guia oficial de patrones de fetching en cliente [verified] https://nextjs.org/docs/app/building-your-application/data-fetching/client-side-fetching
+- **Legacy PPR code paths removidos**: senal interna de PPR via Cache Components (#96868, #96827). No afecta Apps con PPR habilitado.
+- **Fixes**: Server Actions en rutas dynamic PPR (#96932), stale data tras navigation con revalidation (#95439).
+- **Pages Router React 18 deprecated** en 16.4.0-canary.10 (#97689) — Pages Router en si NO esta deprecado, pero React 18 queda como version legacy.
+
+> **Nota bump**: 16.4.0 es la version stable mas reciente. Bump de `next` en package.json es decision del humano (gestionado via `pnpm install`). La skill documenta la version, no la aplica.
 
 ## Deprecated Browser APIs — Evitar
 

@@ -9,13 +9,13 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
-> Verificado: 2026-10-05 — Next.js 16.3.8 estable (proyecto), 16.4.0-canary activo
+> Verificado: 2026-10-12 — Next.js 16.4.0 estable (latest npm), proyecto pinna a 16.3.8 — 16.4.0 es siguiente upgrade candidato
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.3.8 (App Router) — version stable mas reciente
+- **Next.js actual**: 16.3.8 (App Router) — proyecto pinna a `^16.3.8`; 16.4.0 es la ultima stable (07 Oct 2026)
 - **React**: 19.3.0 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
 - **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
 - **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
@@ -31,7 +31,7 @@ Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias o
 
 | Componente | Version actual | Ultima estable | Canary |
 |---|---|---|---|
-| Next.js | 16.3.8 | 16.3.8 | 16.4.0-canary |
+| Next.js | 16.3.8 | 16.4.0 (07 Oct 2026) | 16.5.0-canary |
 | React | 19.3.0 | 19.3.0 | — |
 
 | tailwindcss | 4.2.4 | 4.2.4 | — |
@@ -310,7 +310,7 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **`experimental.turbopack` no tiene efecto en 16.2+** — si existe en `next.config.mjs`, moverlo a top-level `turbopack`
 - **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero
 - **Version minima de seguridad: 16.2.6** — 12 CVEs parcheados (mayo 2026), incluyendo SSRF critico (CVE-2026-44578) y middleware bypass. NO usar versiones anteriores de 16.x
-- **Version actual obligatoria: 16.3.8** — security and stability patch (setiembre 2026). Incluye todos los CVEs de 16.2.6 + 16.3.x patches. GGA rule: `>=16.3.8` en todos los deploys
+- **Version actual obligatoria: 16.3.8** — security and stability patch (setiembre 2026). Incluye todos los CVEs de 16.2.6 + 16.3.x patches. GGA rule: `>=16.3.8` en todos los deploys. **Siguiente upgrade candidato: 16.4.0** — ver cambios arriba
 - **webpack key en next.config.mjs** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next build --webpack` pero la migracion larga plazo es eliminarlo
 - **Scroll behavior** — Next.js 16 ya no override scroll-behavior. Si necesitas scroll instant en navigation, agregar `data-scroll-behavior="smooth"` a `<html>`
 - **Parallel routes** — todos los slots requieren `default.js`. Builds fallan si no existe
@@ -359,6 +359,31 @@ Mayo 2026: 12 vulnerabilidades parcheadas en 16.2.6. Versiones anteriores de 16.
 - **Build Adapters stable** — `adapterPath` stable desde 16.2
 
 > **Nota**: `useExperimentalReact` fue removido en 16.3 stable (el stable de React ahora es el default). No es necesario activar ningun flag experimental.
+
+## 16.4.0 — Cambios relevantes (07 Oct 2026) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.0
+
+16.4.0 es la version stable mas reciente. El proyecto CryptoDuels permanece en 16.3.8 hasta que se autorice la actualizacion.
+
+**Cambios relevantes para CryptoDuels:**
+
+- **Legacy PPR code paths removed** — Cache Components como senal interna de PPR (#96868, #96827). Si tenias config `experimental_ppr` residual, limpiarla.
+- **Server Actions in dynamic PPR routes fixed** — Server Actions ahora funcionan correctamente en rutas PPR dynamic con fallback a client-side (#96932). No requiere accion manual si ya usas PPR.
+- **`use cache` invalidation dev fix** — correccion de invalidacion de cache en desarrollo (#96235). Afecta solo dev mode; prod unaffected.
+- **`revalidateTag` stale data fix** — stale data tras navigation con revalidation corregido (#95439). No requiere accion manual.
+- **create-next-app: Tailwind Turbopack loader** (#96606). N/A para CryptoDuels (monorepo existente).
+
+**Nuevas documentaciones oficiales (16.4):**
+- **Auth with Cache Components** — guia oficial de autenticacion usando `use cache` para sesiones. [Next.js docs](https://nextjs.org/docs/app/guides/auth-with-cache-components)
+- **Client-side fetching** — guia de patrones de fetching del lado del cliente con `use cache`. [Next.js docs](https://nextjs.org/docs/app/guides/client-side-fetching)
+- **`next analyze` export** — nueva herramienta de analisis de bundle para Next.js (#99738). [Doc](https://nextjs.org/docs/app/building-your-application/optimizing/analyzing)
+- **Instant Navigation quick start** — guia de activacion de instant navigation.
+
+**No aplica a CryptoDuels (sin impacto):**
+- Turbopack shared runtime por defecto (canary-gated)
+- ESLint 10 en proyectos nuevos (canary)
+- `create-next-app` scaffolding
+
+**Nota CVE:** canary incluyo fixture bump por CVE-2026-94483 (#99838) — no se reporta en 16.4.0 stable; verificar alcance si se upgradea.
 
 ## 16.3.8 — Security and Stability Patch (setiembre 2026)
 

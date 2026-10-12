@@ -2,8 +2,8 @@
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, GCRA leaky bucket, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
 version: "2.6"
-verificado: 2026-09-23
-next_version: "16.3.8"
+verificado: 2026-10-12
+next_version: "16.4.0"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -398,13 +398,38 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 > **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: Ver `references/ddos-advanced.md` para defense-in-depth completo y patrón DAL.
 
-## Next.js 16.3.x Impacto en Rate Limiting
+## Next.js 16.4.x Impacto en Rate Limiting
 
-Updated: 2026-09-30 (crypto-duels `next@^16.3.7` → resuelto 16.3.7, npm latest **16.3.8**) — all releases are bugfix-only, no impact on rate limiting.
+Updated: 2026-10-12 (crypto-duels `next@^16.3.8` → npm latest **16.4.0**) — 16.4.0 is a bugfix release with zero breaking changes and no rate-limiting impact.
 
-### 16.3.8 — Latest Published (2026-09-30)
+### 16.4.0 — Latest Published (2026-10-07)
 
-Latest published version (npm dist-tag: latest). Bugfix-only, sin impacto en rate limiting.
+[Verified](https://github.com/vercel/next.js/releases/tag/v16.4.0) | [npm](https://registry.npmjs.org/-/package/next/dist-tags)
+
+Bugfix release. **Cero breaking changes** que afecten rate limiting, `proxy.ts`, o Route Handlers.
+
+#### Cambios relevantes para CryptoDuels
+
+| Cambio | Impacto | Nota |
+|--------|---------|------|
+| [#93246] Detectar `proxy.ts` con `pageExtensions` compuestos | **Mínimo** — bugfix de detección de archivos. Solo afecta proyectos que usan `pageExtensions` no-default. CryptoDuels usa defaults → **sin impacto** |
+| [#99061] Harden `next/og` SVG serialization | **Bajo** — refuerza protección contra XSS via SVG. Si se usa `next/og` (metadatos OG), ya está protegido. Ver CVE en 16.3.6 (GHSA-vcvr-r3jv-pc5j) |
+| [#99057] Stabilize `forbidden()` / `unauthorized()` | **Sin impacto** — APIs de auth, no rate limiting (revertido parcialmente en #99734) |
+| `next/og` RCE (GHSA-vcvr-r3jv-pc5j) — 16.3.6 | **CRITICO** — si se usa `next/og`, actualizar a 16.3.6+. Ver sección 16.3.6 abajo |
+| Durable `use-cache` entries | **Sin impacto** — caching, no rate limiting |
+| PPF `unstable_navigation()` → `navigation()`, `unstable_prefetch()` → `prefetch()` | **Sin impacto** — APIs de navegación, no rate limiting |
+
+> **Resumen**: 16.4.0 es seguro para el patrón de rate limiting de CryptoDuels. No se requieren cambios.
+
+#### Nota sobre 16.3.x (repo pinna `next@^16.3.8`)
+
+Si el repo pinna `next@^16.3.8`, `pnpm install` puede resolver a 16.4.0 ya que 16.4.0 satisface `^16.3.8`. Para forzar 16.3.8, usar `next@16.3.8` exacto o actualizar el caret a `^16.4.0`.
+
+Drift documentado: repo pinna `^16.3.8` pero latest stable es 16.4.0.
+
+### 16.3.8 — Bugfix (2026-09-30)
+
+Bugfix-only, sin impacto en rate limiting.
 
 ### 16.3.7 — Bugfix Backports (2026-09-29)
 

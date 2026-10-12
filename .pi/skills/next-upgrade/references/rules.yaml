@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: next-upgrade
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Actualizado: 2026-10-05
+# Actualizado: 2026-10-12
 
 rules:
   - id: next-upgrade/version-minimum
@@ -15,7 +15,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "next@^16.3.8"
-    description: "Pin del proyecto: ^16.3.8, resuelto 16.3.8 en pnpm-lock.yaml. 16.3.8 patches 7 advisories disclosed 2026-09-30 (GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv)."
+    description: "Pin del proyecto: ^16.3.8, resuelto 16.3.8 en pnpm-lock.yaml. Siguiente upgrade candidato: 16.4.0 (07 Oct 2026). 16.3.8 patches 7 advisories disclosed 2026-09-30."
     severity: warn
 
   - id: next-upgrade/config/proxy-exists

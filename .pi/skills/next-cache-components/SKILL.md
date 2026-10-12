@@ -8,9 +8,9 @@ auto_invoke:
 
 # Cache Components (Next.js 16.3+)
 
-> Verificado: 2026-09-30 contra Next.js 16.3.8 (latest published, npm dist-tag latest 2026-09-30). Pin del proyecto: `^16.3.7` (resuelto en pnpm-lock.yaml como 16.3.7). 16.3.7 = 2026-09-29 (bugfix backports, sin breaking changes). 16.3.6 = 2026-09-22 (security fix: GHSA-vcvr-r3jv-pc5j). 16.3.5 = 2026-09-11 (bugfix-only). 16.3.3 fue security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF image opt. PPR no cambia constraint CSP-7 (#89754 sigue open).
-> Canary watch-list (16.4.0, aún NO stable — no tratar como disponible): opción Cache Components en create-next-app ([#97695](https://github.com/vercel/next.js/pull/97695), canary.10), cache keys más granulares para `use cache` ([#95233](https://github.com/vercel/next.js/pull/95233), canary.11), `durableUseCacheEntries` expuesto en workStore ([#97926](https://github.com/vercel/next.js/pull/97926), canary.10), fixes de `navigation()` en prospective prerenders PPF ([#98000](https://github.com/vercel/next.js/pull/98000), canary.11). Sin promoción de Cache Components a stable entre 2026-08-26 y 2026-09-28; fuente: https://github.com/vercel/next.js/releases
-> Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable, `catchError()` custom error boundaries, `next/root-params`, Better ISR, `experimental.useOffline`, Rust-based React Compiler (34% cold / 46% warm faster), immutable static assets, TS 7 type checking, Turbopack build cache.
+> Verificado: 2026-10-12 contra Next.js 16.4.0 (latest published, npm dist-tag latest 2026-10-07). Pin del proyecto: `^16.3.8` (resuelto en pnpm-lock.yaml como 16.3.8). 16.3.8 = 2026-09-30 (bugfix backports). 16.3.7 = 2026-09-29 (bugfix backports, sin breaking changes). 16.3.6 = 2026-09-22 (security fix: GHSA-vcvr-r3jv-pc5j). 16.3.5 = 2026-09-11 (bugfix-only). 16.3.3 fue security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF image opt. PPR no cambia constraint CSP-7 (#89754 sigue open).
+> Canary watch-list (16.5.0, en curso: v16.5.0-canary.0 a .8, 06-10 Oct 2026): canary releases en curso. Sin promoción de Cache Components a stable entre 2026-08-26 y 2026-09-28; fuente: https://github.com/vercel/next.js/releases
+> Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable, `catchError()` custom error boundaries, `next/root-params`, Better ISR, `experimental.useOffline`, Rust-based React Compiler (34% cold / 46% warm faster), immutable static assets, TS 7 type checking, Turbopack build cache. 16.4.0 (2026-10-07): ver sección below.
 
 PPR (Partial Prerendering) con Cache Components habilita static shell + dynamic holes. `use cache`, `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` son APIs estables. `cacheComponents` reemplaza `experimental.ppr` + `experimental.dynamicIO`. `partialPrefetching` prefetch reutilizable shell por ruta (no por link).
 
@@ -334,6 +334,58 @@ export async function markDuelRead(id: string) {
 ```
 
 > **Deprecation**: `revalidateTag('tag')` single-arg form deprecated. Always pass profile (`revalidateTag('tag', 'max')`) or `{ expire }`. Single-arg usage contribuye a cache confusion (GHSA-68g3, GHSA-4633).
+
+---
+
+## Next.js 16.4.0 — Cambios Estables
+
+16.4.0 publicado 07 Oct 2026 como "Latest" en npm dist-tag latest. [verified] https://registry.npmjs.org/-/package/next/dist-tags | https://github.com/vercel/next.js/releases
+
+### Breaking: Legacy PPR code paths removidos
+
+- `experimental.ppr` eliminado de next.config — Cache Components es ahora la única señal interna de PPR ([#96868](https://github.com/vercel/next.js/pull/96868), [#96827](https://github.com/vercel/next.js/pull/96827)).
+- Si el proyecto aún tiene `experimental.ppr` en next.config, debe migrar a `cacheComponents: true`.
+- **CryptoDuels**: No afecta — `cacheComponents` ya está documentado como OFF (CSP-7), no se usa PPR.
+
+### Fix: Server Actions en rutas dynamic PPR fallback ([#96932](https://github.com/vercel/next.js/pull/96932))
+
+Server Actions en rutas que fallback a `dynamic` dentro de un layout PPR ahora funcionan correctamente. Previo a 16.4, las llamadas a Server Actions desde componentes dinámicos en rutas PPR podían fallar con errores de cache resolution.
+
+### Fix: Stale data after navigation ([#95439](https://github.com/vercel/next.js/pull/95439))
+
+Bug donde datos cacheados podían persistir tras navegación después de una revalidación. Las rutas que usan `revalidateTag` ahora invalidan correctamente el cache del cliente durante la navegación.
+
+### Fix: `use cache` over/under-invalidation (dev) ([#96235](https://github.com/vercel/next.js/pull/96235))
+
+Arreglado comportamiento de invalidación en desarrollo — entradas cacheadas podían ser invalidadas incorrectamente o no invalidadas según el orden de los tags.
+
+### New: Guía de autenticación con Cache Components
+
+Next.js 16.4 incluye guía oficial para usar Cache Components con autenticación (cookies/sesiones) — patrón relevante para CryptoDuels cuando se remueva CSP-7 en el futuro.
+
+### New: `next analyze` export
+
+Nueva herramienta `next analyze` para analizar el bundle y detectar dependencias grandes. [doc #99738](https://github.com/vercel/next.js/issues/99738).
+
+### New: Instant Navigation quick start
+
+Guía quick-start para Instant Navigations (estable en 16.3, ahora documentada como feature principal).
+
+### New: Client-side fetching guide
+
+Nueva guía oficial de client-side fetching, complementa la docs de `use cache`.
+
+### Canary-gated en 16.4+
+
+- `create-next-app` opción Cache Components ([#97695](https://github.com/vercel/next.js/pull/97695)) — ahora en stable.
+- `next analyze` export ([doc #99738](https://github.com/vercel/next.js/issues/99738)) — ahora en stable.
+- `durableUseCacheEntries` expuesto en workStore ([#97926](https://github.com/vercel/next.js/pull/97926)) — ahora en stable.
+- `navigation()` fixes en prospective prerenders PPF ([#98000](https://github.com/vercel/next.js/pull/98000)) — ahora en stable.
+- **`use cache` keys más granulares** ([#95233](https://github.com/vercel/next.js/pull/95233)) — SOLO en canary, NO afirmar como estable.
+
+### Nota: CVE fixture bump en canary
+
+Fix de CVE-2026-94483 en canary ([#99838](https://github.com/vercel/next.js/pull/99838)). Rango de alcance en CryptoDuels: [unverified] — no afirmar como impactante hasta confirmar advisory.
 
 ---
 

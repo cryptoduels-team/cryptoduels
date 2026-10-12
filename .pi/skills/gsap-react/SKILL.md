@@ -16,7 +16,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "gsap 3.15.0 / @gsap/react 2.1.2"
-  lastUpdated: "2026-09-28"
+  lastUpdated: "2026-10-12"
   filePattern:
     - "**/*animation*"
     - "**/*gsap*"
