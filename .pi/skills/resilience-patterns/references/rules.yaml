@@ -1,13 +1,13 @@
 # Reglas verificables — Skill: worker-resilience
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Actualizado: 2026-10-05 — Effect-TS 4.0.0 STABLE (production path); rc.115 → 4.0.x team decision; breaking changes mapped to worker; zero-deps core, Socket API pull-based
+# Actualizado: 2026-10-12 — Effect-TS rc.115 (repo pin); 4.0.3 npm latest; OTLP flushLogger en shutdown; Cause.isTimeoutError fix; health endpoints ampliado (#8)
 
 rules:
   - id: worker-resilience/circuit-breaker-on-rpc
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "circuitBreaker|CircuitBreaker|makeCircuitBreaker|effect-circuit-breaker"
+    expect: "circuitBreaker|CircuitBreaker|makeCircuitBreaker|effect-circuit-breaker|wrapWithResilience|CbOpenError|RpcCircuitOpenError"
     description: All RPC calls (publicClient and walletClient) MUST be wrapped with a circuit breaker (Effect-based or legacy)
     severity: error
 
@@ -107,6 +107,14 @@ rules:
     type: note
     target: "apps/worker/src/infra/effect-rpc-layer.ts"
     expect: "wrapWithResilience"
-    description: "RPC resilience uses Effect-TS 4.0.0 STABLE (project pin) — circuit breaker + retry + timeout via Effect.Schedule, Effect.timeout, Effect.Ref"
-    note: "Production path: Effect-TS 4.0.0 (STABLE, shipped 2026-10-01). 4.0.1 (2026-10-04) patch-level — no code changes needed. rc.115 → 4.0.x is a team decision (ADR 0009 review point reached). Breaking changes: race interruption (#8607, beneficial), cached/RcRef abandonment (#8719, N/A), Queue.takeN/takers (#8619, N/A), Schema.brand (#8580, N/A). zero-deps core, Socket API pull-based (not used by worker)."
+    description: "RPC resilience uses Effect-TS rc.115 (repo pin); 4.0.3 is npm latest — CB/Schedule/Fiber compatible. Cause.isTimeoutError fix (#8607). Defense-in-depth timeout + AbortSignal.any merge."
+    note: "Production path: Effect-TS rc.115 (repo pin). 4.0.3 npm latest (maintenance patch). RC→stable breaking changes verified compatible. src/infra/effect-rpc-layer.ts:203 (Cause.isTimeoutError fix), src/infra/effect-rpc-layer.ts:177-181 (defense-in-depth timer), src/shutdown.ts:84,95 (flushLogger before exit), src/health/server.ts (/healthz, /readyz, /metricsz, /sloz, /activityz)"
     severity: warn
+
+  - id: worker-resilience/otlp-flush-on-shutdown
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "flushLogger"
+    description: Shutdown MUST call flushLogger() before process.exit to prevent OTLP transport queue data loss
+    severity: error
+

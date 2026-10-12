@@ -2,17 +2,17 @@
 name: resilience-patterns
 description: >-
   Resilience and lifecycle patterns for CryptoDuels Node.js backend worker. Effect-TS
-  (4.0.0 STABLE) as production path
-  for RPC resilience — CircuitBreaker, Schedule-based retry with backoff,
+  (rc.115 in repo pin; production path toward 4.0.x STABLE) for RPC resilience
+  — CircuitBreaker, Schedule-based retry with backoff,
   Effect.timeout, Fiber/interrupt for shutdown drain. Bulkhead isolation, AbortSignal timeout,
   RPC failover (multiple endpoints), graceful degradation strategies, health checks (liveness
   vs readiness), graceful shutdown (SIGTERM, drain WS connections, flush nonce queue, save event
-  checkpoint), Railway drainingSeconds integration, hard-exit watchdog. Triggers on circuit
-  breaker, resilience, timeout, retry, backoff, fallback, failover, graceful shutdown, SIGTERM,
-  SIGINT, health check, liveness, readiness, bulkhead, degrade, AbortController, drain,
-  startup, initialization, lifecycle, draining, startup order, going away, railway restart,
-  shutdown sequence, nonce flush, ws close, event listener cleanup, redis quit, matchmaking
-  drain, process exit, signal handler, effect, schedule, fiber.
+  checkpoint, flush OTLP logs), Railway drainingSeconds integration, hard-exit watchdog.
+  Triggers on circuit breaker, resilience, timeout, retry, backoff, fallback, failover,
+  graceful shutdown, SIGTERM, SIGINT, health check, liveness, readiness, bulkhead, degrade,
+  AbortController, drain, startup, initialization, lifecycle, draining, startup order, going
+  away, railway restart, shutdown sequence, nonce flush, ws close, event listener cleanup,
+  redis quit, matchmaking drain, process exit, signal handler, effect, schedule, fiber.
 trigger: "cuando se implementa tolerancia a fallos, graceful shutdown, inicialización del worker, o drenado de conexiones"
 scope: backend
 auto_invoke:
@@ -64,11 +64,11 @@ metadata:
 > - `references/breaker-and-backoff-detail.md` — load only para CountBreaker, persistencia de estado del breaker, o fórmulas de jitter extendidas
 > - `references/advanced-patterns.md` — load only para hedged requests, retry budget, timeout budget propagation, DLQ de WS, o VRF callback retry
 >
-> **Production path**: Effect-TS `4.0.0` (STABLE, shipped 2026-10-01) — see section 3. `4.0.1` shipped 2026-10-04 ([npm](https://registry.npmjs.org/effect)). Worker-relevant breaking changes: `Effect.race` interruption (#8607), `Effect.cached`/`RcRef` interruption-as-abandonment (#8719), `Queue.takeN`/`takers` (#8619), `Schema.brand` (#8580). See §3.1 below for worker impact. The references files contain legacy cockatiel patterns retained for reference.
+> **Production path**: Effect-TS `4.0.0-rc.115` (repo pin) — see section 3. `4.0.3` is npm latest ([npm](https://registry.npmjs.org/effect/latest)), patch-level from 4.0.0 STABLE (shipped 2026-10-01) with no breaking changes to CB/Schedule/ Fiber APIs used by the worker (4.0.2 and 4.0.3 are maintenance patches). Worker-relevant breaking changes verified between rc.115 and 4.0.0 STABLE: `Effect.race` interruption (#8607), `Effect.cached`/`RcRef` interruption-as-abandonment (#8719), `Queue.takeN`/`takers` (#8619), `Schema.brand` (#8580). See §3.1 below for worker impact. The references files contain legacy cockatiel patterns retained for reference.
 
 > **Effect-TS v4 RC: CERO dependencias externas** — reemplazó NodeRedis (ioredis) por node-redis dentro de los paquetes platform de effect, reduciendo install size y attack surface. Source: [Effect v4 RC August Recap](https://www.effect.website/blog/effect-v4-rc-august-recap).
 
-> Verificado: 2026-10-05. **Effect-TS 4.0.0 STABLE** (production RPC resilience — `effect` pin in worker package.json). `4.0.1` latest as of 2026-10-04 ([npm](https://registry.npmjs.org/effect)). Patch-level stability confirmed. The ADR 0009 review point "when 4.0 stable ships (Q3/Q4 2026)" is **reached** — the upgrade from `rc.115` → `4.0.x` is a team decision (not automated); the worker's CB/Schedule/timeout/Fiber resilience paths have been verified compatible. Cockatiel **ELIMINADO** del worker (no está en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
+> Verificado: 2026-10-12. **Effect-TS** repo pin is `4.0.0-rc.115` (worker package.json). `4.0.3` is npm latest ([registry](https://registry.npmjs.org/effect/latest)); 4.0.2 and 4.0.3 are maintenance patches from 4.0.0 STABLE with no breaking changes to CB/Schedule/Fiber APIs used by the worker. The ADR 0009 review point "when 4.0 stable ships" is **reached** — the upgrade from `rc.115` → `4.0.x` is a team decision (not automated); the worker's CB/Schedule/timeout/Fiber resilience paths are verified compatible. Cockatiel **ELIMINADO** del worker (no en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) cubiertos. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in. pino `^10.3.1` + `pino-opentelemetry-transport` `^4.0.2` (OTLP → Axiom): `flushLogger()` en shutdown (`src/logger.ts:393`) para vaciar el transport worker thread antes de `process.exit` (`src/shutdown.ts:84,95`). `Cause.isTimeoutError` duck-typing fix (`src/infra/effect-rpc-layer.ts:203` — private `_tag` ahora se rechaza). Health endpoints `/healthz` (liveness), `/readyz` (readiness con deps), `/metricsz`, `/sloz`, `/activityz` en `src/health/server.ts`.
 
 > **viem 2.55.18 — cambios relevantes para CryptoDuels (2026-08-11):**
 > - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige que el campo `expirationTime` y `notBefore` del SIWE message sean strings RFC 3339 válidos (ej: `2026-08-19T10:30:00Z`). Si CryptoDuels construye manualmente el SIWE message con formato no RFC-3339 (ej: `2026-08-19 10:30:00`), `verifySiweMessage` lanzará `SIWE_EXPIRED_INVALID` → auth fallará para todos los jugadores nuevos. **Fix**: usar `new Date().toISOString()` para timestamps SIWE. Source: github.com/wevm/viem/pull/4990.
@@ -251,13 +251,20 @@ const merged = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
 ### Where Effect-TS is used in the worker
 
 | Module | Path | Purpose |
-|--------|------|---------|
+|--------|------|------|
 | `effect-rpc-layer.ts` | `src/infra/` | RPC CB + retry + timeout wrapping `PublicClient.request` |
 | `effect-circuit-breaker.ts` | `src/infra/` | Reusable CB for saga, listener, operator |
 | `effect-retry.ts` | `src/infra/` | Generic retry with `Schedule.exponential` |
 | `effect-listener-resilience.ts` | `src/events/` | Event listener CB + reconnect retry + checkpoint |
 | `effect-operator-resilience.ts` | `src/operator/` | Operator tx retry + timeout + simulate pre-send |
-| `effect-logger.ts` | `src/infra/` | Effect-native structured logger |
+| `effect-logger.ts` | `src/infra/` | Effect-native structured logger (lazy `Effect<void>`) |
+| `cb-state-machine.ts` | `src/infra/` | Ref-based CB state machine (CLOSED/OPEN/HALF_OPEN) |
+
+### Shutdown logging with OTLP transport
+
+pino `^10.3.1` + `pino-opentelemetry-transport` `^4.0.2` writes structured logs via an OTLP worker thread to Axiom (`src/infra/otel-logs.ts`, `src/logger.ts:219`). On shutdown, the transport's internal queue must be flushed before `process.exit` or the last seconds of logs (exactly the ones needed for post-mortem) are lost.
+
+Implementation: `src/shutdown.ts` calls `flushLogger()` in both the success path (line 84) and the error path (line 95) of `runGracefulShutdown()`. `flushLogger()` is defined in `src/logger.ts:393` — calls `baseLogger.flush()`. Logging failures never break the caller (`src/logger.ts:13` — `warnOtlpFailure(err)` instead). The `shutdown.ts` module is idempotent via `createShutdownHandler()` — first signal runs the full sequence, subsequent signals are ignored (`src/shutdown.ts:26`).
 
 ### Legacy infrastructure deleted
 

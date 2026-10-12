@@ -2,6 +2,8 @@
 
 Full reference implementations for the dependency injection patterns in `SKILL.md`.
 
+> **Legacy note (2026-10-12):** `types/deps.ts` no longer exists as a file. Interfaces have been distributed across `infra/interfaces.ts` (domain interfaces), `ws/types.ts` (handler deps), and co-located in service files. These examples preserve the conceptual patterns with the old import path for illustration. See `bootstrap.ts` for current composition root wiring.
+
 ---
 
 ## 1. `types/deps.ts` — All CryptoDuels Dependency Interfaces

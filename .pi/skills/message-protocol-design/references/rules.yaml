@@ -7,8 +7,8 @@ rules:
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "type"
-    description: "Every WS message MUST use the standard envelope: { type, v, timestamp, correlationId?, data }"
-    note: "Updated field names: correlationId (not cid), timestamp (not ts) — matches packages/shared/src/schemas/ws-messages.ts"
+    description: "Every WS message MUST use the standard envelope: { type, v?, correlationId? }"
+    note: "Envelope base: type (required), v (optional, default 1), correlationId (optional ULID). Message-specific fields live under payload. See packages/shared/src/schemas/ws-messages.ts"
     severity: error
 
   - id: message-protocol-design/bigint-to-string
@@ -22,7 +22,7 @@ rules:
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "correlationId"
-    description: All client requests MUST include a ULID correlationId (tolerant validator in packages/shared/src/schemas/ws-messages.ts) — the server echoes it in the response
+    description: All client requests MUST include a ULID correlationId (tolerant validator in packages/shared/src/schemas/ws-messages.ts — accepts UUID or ULID) — the server echoes it in the response
     severity: warn
 
   - id: message-protocol-design/request-timeout
@@ -32,11 +32,14 @@ rules:
     description: Client MUST enforce a 10-second timeout per request — no response → reject promise
     severity: warn
 
-  - id: message-protocol-design/max-payload-1kb
+  - id: message-protocol-design/max-payload-4kb
     type: config
     target: "apps/worker/src/ws/**/*.ts"
     expect: "maxPayload"
-    description: WS server maxPayload MUST be 4096 (4KB) — game messages ~200 bytes, 4KB is the canonical limit per ws-protocol skill; oversized frames dropped at transport level with code 1009
+    description: >-
+      WS server maxPayload MUST be 4096 (4KB) — set in apps/worker/src/ws/server.ts
+      as `maxPayload: 4 * 1024`; oversized frames dropped at transport level
+      with code 1009
     severity: error
 
   - id: message-protocol-design/zod-discriminated-union
@@ -56,7 +59,7 @@ rules:
     type: pattern
     target: "packages/shared/src/schemas/ws-messages.ts"
     expect: "versionField"
-    description: Protocol version field MUST be bumped on breaking changes; worker MUST accept both v1 and v2 during migration window
+    description: Protocol version field MUST be forward-compatible (`z.number().int().min(1).default(1).optional()`); worker MUST accept both v1 and v2 during migration window
     severity: warn
 
   - id: message-protocol-design/checksum-addresses
@@ -91,7 +94,7 @@ rules:
     type: pattern
     target: "packages/shared/src/**/*.ts"
     expect: "type"
-    description: Request/response messages (auth, join_queue, leave_queue, ping) MUST include cid; server push events MUST NOT
+    description: Request/response messages (auth:siwe, auth:resume, queue:join, queue:leave, ping) MUST include correlationId; server push events (queue:position_update, queue:heartbeat, duel:*) MUST NOT
     severity: warn
 
   - id: message-protocol-design/max-buffered-chunks

@@ -21,7 +21,7 @@ metadata:
   priority: 80
 ---
 
-> Verificado: 2026-09-28. `ws` latest: **8.22.0** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). **8.22.0**: feature `protocols` option en el constructor — permite definir supported protocols directamente en `new WebSocketServer({ protocols: [...] })` en vez de filtrar en `upgrade` event; bugfix: `websocket.close()` con args invalidos ya no transiciona a `CLOSING` (#2337). **8.21.3**: permessage-deflate hardening — server ahora rechaza correctamente ofertas de cliente donde `client_max_window_bits < configured clientMaxWindowBits` (CVE-related DoS via compression negotiation, commit e97a20e). **8.21.2**: compatibilidad con Node.js 22.23.2+ (fix de regression en Node 22.23.2+). **8.21.1 bugfix**: empty fragments now counted toward limit (evita DoS por frames vacíos); default values de `maxBufferedChunks` y `maxFragments` reduced (mas restrictivo por defecto). **8.21.0**: `maxBufferedChunks` (default reducido) y `maxFragments` (default reducido) — limitan fragmentos acumulados antes de ensamblar, previenen DoS por memory exhaustion (CVE-related). Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fix**: `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`. **8.20.0**: exporta `PerMessageDeflate` class y utilidades headers. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio. Refresh sep 2026: §Rate Limiting multi-instance Redis, §Graceful Shutdown Railway drainingSeconds, §Upgrade Handler x-forwarded-for. **Zod 4.5 perf** (de `zod-4`): `z.compile()` AOT 3-9× más rápido en parse (aplicable al handler de mensajes WS entrantes — compilar schemas una vez al arrancar, no per-message); `z.validate(schema, input)` boolean check 16× más rápido en inválidos; `safeParse` path de fallo 7.5× más rápido sin stack trace (https://github.com/colinhacks/zod/releases/tag/v4.5.0).
+> Verificado: 2026-10-12. `ws` latest: **8.22.0** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). **8.22.0**: feature `protocols` option en el constructor — permite definir supported protocols directamente en `new WebSocketServer({ protocols: [...] })` en vez de filtrar en `upgrade` event; bugfix: `websocket.close()` con args invalidos ya no transiciona a `CLOSING` (#2337, [fuente](https://github.com/websockets/ws/releases/tag/8.22.0)). **8.21.3**: permessage-deflate hardening — server ahora rechaza correctamente ofertas de cliente donde `client_max_window_bits < configured clientMaxWindowBits` (CVE-related DoS via compression negotiation, commit e97a20e). **8.21.2**: compatibilidad con Node.js 22.23.2+ (fix de regression en Node 22.23.2+). **8.21.1 bugfix**: empty fragments now counted toward limit (evita DoS por frames vacíos); default values de `maxBufferedChunks` y `maxFragments` reduced (mas restrictivo por defecto). **8.21.0**: `maxBufferedChunks` (default reducido) y `maxFragments` (default reducido) — limitan fragmentos acumulados antes de ensamblar, previenen DoS por memory exhaustion (CVE-related). Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fix**: `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`. **8.20.0**: exporta `PerMessageDeflate` class y utilidades headers. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio. Refresh oct 2026: §Close Code 4010 AUTH_EXPIRED, §Zod 4.6 + CVE-2023-54404. **Zod 4.5 perf** (de `zod-4`): `z.compile()` AOT 3-9× más rápido en parse (aplicable al handler de mensajes WS entrantes — compilar schemas una vez al arrancar, no per-message); `z.validate(schema, input)` boolean check 16× más rápido en inválidos; `safeParse` path de fallo 7.5× más rápido sin stack trace (https://github.com/colinhacks/zod/releases/tag/v4.5.0).
 >
 > **Hallazgos 2026-05 sin cambios en API:**
 > - **CSWSH activo en 2026** — CVE-2026-34403 (nginx-ui critical) y CVE-2026-22689 (Mailpit) confirman que `CheckOrigin` faltante o que retorna `true` sigue siendo vector #1. El upgrade handler de CryptoDuels ya valida origin contra allow-list — ver § Upgrade Handler.
@@ -81,8 +81,8 @@ const wss = new WebSocketServer({
   maxPayload: 4 * 1024,       // 4KB — control JSON only
   clientTracking: false,       // Own Map<address, ws>
   perMessageDeflate: false,    // REQUIRED — prevents CRIME compression attack
-  maxBufferedChunks: 5,       // ws 8.21 — DoS protection: max fragmented chunks before assembly
-  maxFragments: 4,            // ws 8.21 — DoS protection: max fragments per message
+  maxBufferedChunks: 1024,     // ws 8.21+ DoS protection (actual config: 1024 vs ws default 5 in 8.21.1)
+  maxFragments: 256,           // ws 8.21+ DoS protection (actual config: 256 vs ws default 4 in 8.21.1)
 });
 ```
 
@@ -92,11 +92,11 @@ const wss = new WebSocketServer({
 - `perMessageDeflate: false` — CRIME attack prevention + compression overhead exceeds savings for ~200 byte messages
 - `maxPayload: 4096` — DoS protection; game messages are ~200 bytes
 
-**ws 8.21.x-8.22.0**: `maxBufferedChunks` (default reducido en 8.21.1) + `maxFragments` (default reducido en 8.21.1) — proteccion DoS contra memory exhaustion por fragmentos acumulados. **8.21.1**: empty fragments now counted toward limit (evita frames vacíos acumulandose). **8.22.0**: nueva opcion `protocols` en el constructor de `WebSocketServer` — permite definir supported protocols directamente sin filtrar en el evento `upgrade` (ve § Sub-Protocol Versioning). `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + utilidades headers (8.20). Node.js 24 LTS tiene `WebSocket` + `WebSocketStream` nativos pero **solo cliente** — `ws` sigue siendo necesario para servidor.
+**ws 8.21.x-8.22.0**: `maxBufferedChunks` (default reducido en 8.21.1 a 5) + `maxFragments` (default reducido en 8.21.1 a 4) — proteccion DoS contra memory exhaustion por fragmentos acumulados. **8.21.1**: empty fragments now counted toward limit (evita frames vacíos acumulandose). CryptoDuels usa valores mayores (1024/256) para tolerar burst legitimate de mensajes. **8.22.0**: nueva opcion `protocols` en el constructor de `WebSocketServer` — permite definir supported protocols directamente sin filtrar en el evento `upgrade` (ve § Sub-Protocol Versioning). `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + utilidades headers (8.20). Node.js 24 LTS tiene `WebSocket` + `WebSocketStream` nativos pero **solo cliente** — `ws` sigue siendo necesario para servidor.
 
 **Node.js 24 LTS relevante para WS workers**: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing mas eficiente), `URLPattern` global (util para origin matching en upgrade handler). **Node.js 20 llegó a EOL el 30-abr-2026** — si el worker corre en 20, el upgrade a 22 LTS o 24 LTS no es opcional.
 
-**Required deps**: `ws@^8.21.3`, `viem@^2.55.0`, `zod@^4.5`
+**Required deps**: `ws@^8.21.3` (npm latest 8.22.0 — bump pendiente), `viem@^2.55.0`, `zod@^4.6` (npm latest 4.6.7 — ver § ZOD CVE ADVISORY abajo)
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---
@@ -137,6 +137,8 @@ WS auth flow (code in [references/connection-lifecycle.md](references/connection
 8. Auth timeout: no auth in 10s → `ws.close(4001, "Auth timeout")`
 
 **ChainId validation**: 2020 (mainnet) or 202601 (Saigon) — per config.
+
+**Session expiry (re-auth)**: Authenticated sessions have a token that expires after ~30 min. On critical actions (e.g., creating a duel), the server validates the token age and closes with `ws.close(4010, 'Session expired')` if it has expired — the client must re-authenticate via SIWE. Full reauth flow in [references/siwe-auth-flow.md](references/siwe-auth-flow.md).
 
 ---
 
@@ -189,6 +191,24 @@ const ClientMessage = z.discriminatedUnion("type", [
 
 **Zod 4.5 performance tip** ([source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)): Compile schemas once at startup with `z.compile(schema)` — the AOT-compiled validator is 3-9× faster per parse than raw `safeParse` on the hot path. For high-frequency WS messages (skill-game inputs at 60Hz), this measurably reduces per-message latency. `z.validate(schema, input)` returns a boolean 16× faster on invalid input — useful for fast-reject before the full parse in rate-limit checks.
 
+**Zod 4.6 deprecations**: `flatten()` / `format()` → use `treeifyError()` / `flattenError()` instead. `z.array()` without length constraint → use `.nonempty()` with `.max()` (see CVE below).
+
+**ZOD CVE ADVISORY — CVE-2023-54404**
+
+> **Source**: https://www.cve.org/CVERecord?id=CVE-2023-54404
+
+**Affected**: Zod ≤ 4.6.5 · **Fixed**: 4.6.6+ (latest: 4.6.7)
+
+Zod schemas using `z.array()` or `z.tuple()` **without a `.max()` length constraint** allow attackers to submit arbitrarily large arrays, exhausting server memory during validation.
+
+- **Current pin**: `^4.6` in `apps/worker/package.json` resolves to vulnerable range (4.6.0 → 4.6.5)
+- **Action**: bump to `^4.6.6` or `>=4.6.6` when feasible
+- **Defense-in-depth**: all Zod schemas should use `.max()` on arrays (even after upgrade)
+- **Immediate risk for CryptoDuels**: LOW — current WS schemas use no `z.array()` patterns (all `z.object` / `z.discriminatedUnion` / `z.string` / `z.number`), so arrays without `.max()` are not an attack surface here
+- **Future-proofing**: any new schema adding `z.array()` must include `.max()` on length
+
+> Source: https://github.com/colinhacks/zod/releases/tag/v4.6.6
+
 ---
 
 ## Custom Close Codes
@@ -200,6 +220,7 @@ const ClientMessage = z.discriminatedUnion("type", [
 | 4003 | RATE_LIMITED | Exceeded message rate limit persistently |
 | 4008 | POLICY_VIOLATION | Persistent malformed messages |
 | 4009 | SERVER_SHUTDOWN | Graceful shutdown in progress |
+| 4010 | AUTH_EXPIRED | Session expired — SIWE token older than ~30 min, re-auth required |
 
 Range 4000-4999 is for custom application codes (RFC 6455).
 
@@ -224,9 +245,9 @@ Sending these manually violates RFC 6455 and causes undefined behavior in browse
 
 ### Application Code Range
 
-Codes 4000-4999 are free for application use (RFC 6455 §7.4.2). CryptoDuels uses 4001-4009 (see table above). When adding new codes, use the next sequential value and document in this table.
+Codes 4000-4999 are free for application use (RFC 6455 §7.4.2). CryptoDuels uses 4001-4010 (see table above). When adding new codes, use the next sequential value and document in this table.
 
-**ws 8.22.0 bugfix**: `websocket.close()` con argumentos invalidos (ej. reason no-string, code fuera de rango) ya no transiciona el estado a `CLOSING` (#2337, [fuente](https://github.com/websockets/ws/releases/tag/8.22.0)). Antes, pasar un code no-valid podia poner el socket en estado `CLOSING` sin cerrar realmente la conexion — ahora se queda en `OPEN` y el error se propaga. **Implicacion para CryptoDuels**: asegurar que todos los `ws.close()` usen codes validos (uint16 1000-4999) y reasons string — el bugfix evita silent failures si se pasa un valor invalido. Verificar en § Graceful Shutdown (4009), § Authentication (4001), § Player Session Map (4002).
+**ws 8.22.0 bugfix**: `websocket.close()` con argumentos invalidos (ej. reason no-string, code fuera de rango) ya no transiciona el estado a `CLOSING` (#2337, [fuente](https://github.com/websockets/ws/releases/tag/8.22.0)). Antes, pasar un code no-valid podia poner el socket en estado `CLOSING` sin cerrar realmente la conexion — ahora se queda en `OPEN` y el error se propaga. **Implicacion para CryptoDuels**: asegurar que todos los `ws.close()` usen codes validos (uint16 1000-4999) y reasons string — el bugfix evita silent failures si se pasa un valor invalido. Verificar en § Graceful Shutdown (4009), § Authentication (4001), § Reauth (4010), § Player Session Map (4002).
 
 ### Client-Side Backpressure Monitoring
 
@@ -317,17 +338,13 @@ Steps:
 3. Track IP count, decrement on close
 4. `wss.handleUpgrade` → `wss.emit("connection")`
 
-**Real client IP behind proxy**: Railway/Cloudflare/Nginx terminate TLS and forward to the worker. Use `x-forwarded-for` header (first IP in the chain) instead of `req.socket.remoteAddress` (which is the proxy IP, not the client):
+**Real client IP behind proxy**: Railway/Cloudflare/Nginx terminate TLS and forward to the worker. The actual implementation uses `extractClientIp()` from [extract-client-ip.ts](https://github.com/cryptoduels/cryptoduels/blob/main/apps/worker/src/ws/extract-client-ip.ts) — it reads `X-Forwarded-For` ONLY when the TCP peer is in `trustedProxyCidrs` (a configurable allowlist, not a simple boolean). Key security properties:
+- **Defensive defaults**: `trustProxy=false` → always uses `socket.remoteAddress`, XFF ignored. `trustProxy=true` with no CIDRs → falls back to TCP peer (NOT trusting XFF).
+- **Right-to-left XFF parsing**: the rightmost hop NOT in the trusted CIDR set is the real client — proxy appends at the END of XFF, not the beginning.
+- **Hardened bounds**: 1024-byte max header cap, 20-hop max chain depth, IPv4-mapped IPv6 normalization.
+- **Never fails open**: returns `'unknown'` only when `remoteAddress` itself is undefined.
 
-```typescript
-function getClientIP(req: IncomingMessage): string {
-  const xff = req.headers['x-forwarded-for'];
-  if (typeof xff === 'string') return xff.split(',')[0].trim();
-  return req.socket.remoteAddress ?? 'unknown';
-}
-```
-
-**Security**: only trust `x-forwarded-for` if the request came through your trusted proxy. If the worker is directly exposed (no proxy), ignore `x-forwarded-for` — it can be spoofed.
+> Do NOT implement your own XFF parsing — use the shared `extractClientIp()` module to avoid spoofing.
 
 ---
 

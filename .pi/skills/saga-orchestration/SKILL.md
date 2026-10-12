@@ -6,13 +6,12 @@ description: >-
   Orchestrator-based sagas with compensation actions, NEVER-PAUSE rule for user-initiated
   on-chain flows, event-driven observer flows, idempotency by eventKey (txHash:logIndex),
   JSON structured logs for fund-moving steps, outbox pattern for Redis+WS delivery,
-  DLQ/stuck-saga handling, saga state persistence in Redis, and durable execution decision.
-  viem 2.56.9 (last of 2.56.x; repo resolves 2.56.7 via lockfile, npm latest 2.57.3), gas estimation Math.round.
-  Zod 4.4.3 catch handling. ioredis v6 pub/sub behavior update.
-  Effect v4 RC pending breaks (MessagePack/RPC, Config PascalCase, fast-check — not in prod).
+  DLQ/stuck-saga handling, saga state persistence in Redis, durable execution.
+  viem 2.56.x gas estimation Math.round. Zod 4.6.x. ioredis v6 pub/sub.
+  Effect 4.0.x STABLE (rc.115 → stable). Breaking changes RC→STABLE fixed.
   Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
   transaction, duel flow, timeout, recovery, step, deposit, withdraw.
-  Redis 8.10 compact hashes, stringNumbers, 8.10.1 security patch, ioredis-mock deprecated.
+  Redis 8.10 compact hashes, stringNumbers, ioredis-mock deprecated.
 trigger: "cuando se implementan flujos multi-paso con compensación"
 scope: backend
 auto_invoke:
@@ -37,7 +36,7 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-10-05. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.56.9 is the last of the 2.56.x line (2026-09-24); npm dist-tag latest is 2.57.3 (2026-10-04); this repo resolves 2.56.7 via pnpm-lock.yaml. 2.56.4–2.56.9 todos patch-only, sin breaking changes; 2.57.2 chain/token additions [release](https://github.com/wevm/viem/releases/tag/viem%402.57.2) — no saga impact; 2.57.3 sendCalls `experimental_fallback` fix + `getContractError` non-object error cause fix [release](https://github.com/wevm/viem/releases/tag/viem%402.57.3) — both NULO/marginal for CryptoDuels; [2.56.9](https://github.com/wevm/viem/releases/tag/viem@2.56.9) `getStorageValues` batch action + `maxUsedGas` opcional en `simulateBlocks` — bajo impacto saga pero relevante para gas estimation en compensation; [2.56.8](https://github.com/wevm/viem/releases/tag/viem@2.56.8) fix declaration inference para Tempo chains — no aplica a CryptoDuels; [2.56.5–2.56.7](https://github.com/wevm/viem/releases) chain additions + linea estimateGas fix — nada saga-relevante; 2.56.2 fix defensivo hexToBigInt/hexToNumber odd-length [PR](https://github.com/wevm/viem/pull/4913) e isHash false positive [PR](https://github.com/wevm/viem/pull/5042); 2.55.11 withRetry fix, 2.55.13 expiring nonces fix). Zod 4.4.3 estable (catch handling fix, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6.0.0 estable (RESP3 default, pub/sub concurrent, stringNumbers, himport). Effect v4 RC: breaking changes pendientes — [MessagePack/RPC removed](https://effect.website/blog/effect-v4-rc-august-recap) (usar `effect/unstable/encoding/SchemaBinary`), [Config constructors PascalCase](https://effect.website/blog/effect-v4-rc-august-recap) (`Config.String`, `Config.mapEffect`), [Socket API pull-based](https://effect.website/blog/effect-v4-rc-august-recap) (reader/writer), [fast-check no re-exportado](https://effect.website/blog/effect-v4-rc-august-recap) — no impacta CryptoDuels en prod actualmente pero planificar migracion cuando v4 stable. Redis 8.10+ compact hashes para saga state con schema compartido. Redis 8.10.1 security patch — verificar con `INFO server` post-deploy.
+> Verificado: 2026-10-12. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.56.9 is the last of the 2.56.x line (2026-09-24); npm dist-tag latest is 2.57.5 — repo pin `^2.56.7` via pnpm-lock.yaml (2.57.x compat patch). Zod 4.6.x estable (catch handling, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6.0.0 estable (RESP3 default, pub/sub concurrent, stringNumbers, himport). Effect 4.0.x STABLE (≈2026-10-01): ya no es RC. Breaking changes RC recap [documentados](https://effect.website/blog/effect-v4-rc-august-recap) — MessagePack/RPC removed, Config constructors PascalCase, Socket API pull-based, fast-check no re-exportado — ninguno impacta CryptoDuels en prod. PRs RC→STABLE fixes: [#8607 race](https://github.com/Effect-TS/effect/pull/8607), [#8719 cached/RcRef](https://github.com/Effect-TS/effect/pull/8719), [#8619 Queue.takeN/State.takers](https://github.com/Effect-TS/effect/pull/8619), [#8580 Schema.brand](https://github.com/Effect-TS/effect/pull/8580) — todos aplicados en STABLE. Pin repo actual `4.0.0-rc.115` (acción pendiente: bump a `4.0.x`). Redis 8.10+ compact hashes para saga state con schema compartido. Redis 8.10.1 security patch — verificar con `INFO server` post-deploy.
 
 # Saga Orchestration — CryptoDuels
 
@@ -312,20 +311,26 @@ await redis.info('server');
 // Verificar que redis_version >= 8.10.1 y no hay CVEs abiertos
 ```
 
-### 10c. Effect v4 RC — Breaking Changes Pendientes (no prod)
+### 10c. Effect 4.0.x STABLE — Breaking Changes RC→STABLE (resueltos)
 
-> Source: [Effect v4 RC August Recap](https://effect.website/blog/effect-v4-rc-august-recap)
+> Source: [Effect 4.0.0 STABLE announcement](https://effect.website/blog/effect-v4-rc-august-recap) · [GitHub releases](https://github.com/Effect-TS/effect/releases) · [Effect v4 RC August Recap](https://effect.website/blog/effect-v4-rc-august-recap)
 
-CryptoDuels usa Effect 4.0.0-rc.115 pin (resilience patterns: CircuitBreaker, Schedule, Fiber). El team de Effect anuncio Effect v4 RC el 2026-08-12 y confirmo que **no se planifican breaking changes amplios durante el ciclo RC** (fuente: [Effect v4 RC announcement](https://effect.website/blog/releases/effect/40-rc)), pero los siguientes breaking changes se documentaron en el recap de agosto:
+Effect 4.0.0 STABLE fue shippeado ~2026-10-01 (4.0.0 → 4.0.1 → 4.0.2 → 4.0.3). Los breaking changes que se documentaron durante el ciclo RC fueron **resueltos** en STABLE — no son pending, son resolved.
 
-| Breaking change | Migra a | Impacto en CryptoDuels |
-|----------------|---------|------------------------|
-| MessagePack/RPC serialization eliminado | `effect/unstable/encoding/SchemaBinary` | Ninguno — no usamos MessagePack |
-| `Config.MapOrFail` → `Config.mapEffect` | Constructor PascalCase | Planificar al migrar a v4 stable |
-| `fast-check` ya no se re-exporta desde `effect` | Import directo de `fast-check` | Ninguno — no usamos fast-check en sagas |
-| Socket API: reader/writer pull-based | Nuevos methods `reader()` / `writer()` | Ninguno — no usamos Sockets de Effect |
+| Breaking change RC | Status en STABLE | Impacto en CryptoDuels |
+|-------------------|-----------------|------------------------|
+| MessagePack/RPC serialization eliminado | Resuelto (usar `effect/unstable/encoding/SchemaBinary`) | Ninguno — no usamos MessagePack |
+| `Config.MapOrFail` → `Config.mapEffect` (PascalCase) | Resuelto (nomes actualizados) | Planificar al bump pin `rc.115` → `4.0.x` |
+| `fast-check` ya no re-exportado | Resuelto (import directo de `fast-check`) | Ninguno — no usamos fast-check en sagas |
+| Socket API: reader/writer pull-based | Resuelto (methods `reader()`/`writer()`) | Ninguno — no usamos Sockets de Effect |
 
-**Veredicto:** No impacta la saga-orchestration hoy. Cuando Effect v4 se stable, verificar que los imports de `effect` en `apps/worker/` usen los nombres en PascalCase para Config constructors.
+**PRs fixes RC→STABLE:**
+- [#8607 race condition](https://github.com/Effect-TS/effect/pull/8607) — race en Schedule/Fiber
+- [#8719 cached/RcRef](https://github.com/Effect-TS/effect/pull/8719) — cached reference fix
+- [#8619 Queue.takeN/State.takers](https://github.com/Effect-TS/effect/pull/8619) — Queue API adjustment
+- [#8580 Schema.brand](https://github.com/Effect-TS/effect/pull/8580) — Schema branding fix
+
+**Veredicto:** Effect 4.0.x es STABLE. Los RC breaking changes ya no son pending — están aplicados. Pin del repo actual `4.0.0-rc.115` (acción pendiente: bump a `4.0.x`). El worker usa Effect para `Schedule`, `Fiber`, `CircuitBreaker` — sin impact por los RC breaks (MessagePack, Config PascalCase, fast-check, Socket no se usan).
 
 ---
 
@@ -444,7 +449,7 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 |----------------|------------------|
 | `state-machine-patterns` | Duel status transitions mapean a saga steps |
 | `idempotency-patterns` | Cada step debe ser idempotente; eventKey protocol |
-| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.56.9) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations; viem latest 2.57.3 — no changes relevant to gas estimation |
+| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.56.9) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations; viem latest 2.57.5 — no changes relevant to gas estimation |
 | `concurrency-patterns` | Player mutex (lockPlayers step) |
 | `resilience-patterns` | Retry con backoff para errores transitorios antes de compensar |
 | `event-driven-architecture` | Typed event bus; observer flows usan este bus |

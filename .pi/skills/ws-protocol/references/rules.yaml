@@ -42,7 +42,7 @@ rules:
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "4002"
-    description: Custom close codes MUST use 4000-4999 range (4001=AUTH_FAILED, 4002=SESSION_REPLACED, 4003=RATE_LIMITED, 4008=POLICY_VIOLATION, 4009=SERVER_SHUTDOWN)
+    description: Custom close codes MUST use 4000-4999 range (4001=AUTH_FAILED, 4002=SESSION_REPLACED, 4003=RATE_LIMITED, 4008=POLICY_VIOLATION, 4009=SERVER_SHUTDOWN, 4010=AUTH_EXPIRED)
     severity: warn
 
   - id: ws-protocol/heartbeat-interval
@@ -71,6 +71,20 @@ rules:
     target: "apps/worker/package.json"
     expect: "ws@>=8.21.3"
     description: ws dependency MUST be >=8.21.3 (pinned ^8.21.3 in repo — latest 8.22.0 available; bump pending).
+    severity: warn
+
+  - id: ws-protocol/zod-dep-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "zod@>=4.6.6"
+    description: Zod dependency SHOULD be >=4.6.6 to patch CVE-2023-54404 (uncontrolled resource consumption on arrays without .max()); current pin ^4.6 is potentially vulnerable (resolved to 4.6.0-4.6.5).
+    severity: warn
+
+  - id: ws-protocol/zod-cve-array-max
+    type: pattern
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "z\\.array\\(.*\\)\\.max\\("
+    description: When using z.array() in Zod schemas, MUST include .max() length constraint to prevent CVE-2023-54404 memory exhaustion
     severity: warn
 
   - id: ws-protocol/session-map

@@ -44,7 +44,7 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-10-05. viem 2.56.9 is the last of the 2.56.x line (2026-09-24); npm dist-tag latest is 2.57.3 (2026-10-04); this repo resolves 2.56.7 via pnpm-lock.yaml. 2.57.3 — [#5152](https://github.com/wevm/viem/pull/5152): `getContractError` más robusto cuando el error cause no es un objeto (marginal: mejora robustez del decode de errores en replay/recovery); [#5151](https://github.com/wevm/viem/pull/5151): fix de `sendCalls` con experimental_fallback (NULO — CryptoDuels no usa AA). No breaking changes. 2.57.2 — [#5138](https://github.com/wevm/viem/pull/5138): chain additions (Berachain bArtio → bScout); [#5139](https://github.com/wevm/viem/pull/5139): token additions for multiple chains. Solo chain/token — sin impacto para recovery. No breaking changes. 2.56.9 — `getStorageValues` batch action (NULO — recovery no lee storage directo); `maxUsedGas` opcional en `simulateBlocks` (NULO — recovery no usa simulate). 2.56.8 — [#5100](https://github.com/wevm/viem/pull/5100): declaration inference fix for exported Tempo chains (NULO — CryptoDuels no usa Tempo). 2.56.4–2.56.7: patch releases únicamente (chain additions, linea estimateGas stateOverride fix) — sin breaking changes ni cambios relevantes para recovery. 2.56.2 — [#4913](https://github.com/wevm/viem/pull/4913): **CRÍTICO para recovery** — `hexToBigInt` / `hexToNumber` con hex firmado de longitud impar ahora convierte correctamente en vez de producir valores erróneos silenciosos. Impacto en CryptoDuels: durante replay de eventos via `getLogs`, los fields de log (blockNumber, logIndex, topics) son hex-encoded — un hex odd-length causaba decode corrupto silencioso en viem < 2.56.2, potencialmente generando args de evento con valores numericos incorrectos en `entryAmount`, `prizePool`, o `blockNumber`. [#5042](https://github.com/wevm/viem/pull/5042): `isHash` ya no retorna `true` para hex strings de 63 chars (false positive por redondeo de `size`). [#5029](https://github.com/wevm/viem/pull/5029): Tempo Multisig accounts (NULO). 2.56.0 — Breaking changes SOLO en Tempo Zone/Earn ([#5040](https://github.com/wevm/viem/pull/5040)) — CryptoDuels NO usa Tempo → sin impacto. 2.55.19 — [#5022](https://github.com/wevm/viem/pull/5022): updated multisig implementation (NULO — CryptoDuels usa UUPS, no Safe multisig); [#5018](https://github.com/wevm/viem/pull/5018): Morph Tachyon chains (NULO); [#5017](https://github.com/wevm/viem/pull/5017): YNX Testnet (NULO). 2.55.0 — `depositNonce` / `depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898. 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.7 — hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.11 — `withRetry` fix CRITICAL: ya no hanging cuando shouldRetry o retry delay callback throw (impacta recovery retry logic en §10). 2.55.13 — expiring nonces ya no consumen slots sequenciales (impacto en nonce recovery en §7). 2.55.15 — `#5002`: encrypted Zone deposits limitados al parent-chain portal caller. CryptoDuels no usa Tempo Zone → impacto NULO (§16c). 2.55.16 — `#4990`: SIWE (`verifySiweMessage`) ahora exige RFC 3339 date-time strings (`time` field) y rechaza invalidos. Impacto CRITICO en §6b: SIWE session re-validation post-crash debe formatear timestamp como RFC 3339 ISO 8601 (`YYYY-MM-DDTHH:mm:ssZ`). Viem lanza error si el formato no es RFC 3339 — recovery falla silenciosamente si no se actualiza (§16b). 2.55.17 — `#4290`: Operator Fee estimation cambia a usar `getOperatorFee()` del Gas Price Oracle en lugar de computar manualmente desde L1Block params (post-Isthmus upgrade). Impacto DIRECTO en operator wallet management: post-L2 Ronin (OP Stack Isthmus) las estimaciones de gas son incorrectas usando la formula antigua → operator tx fallan o sobre-pagan gas. Funcion nueva: `getOperatorFee(account, request)` de viem (`viem/op` module). Actualizar cualquier `estimateFeesPerGas` o gas cost manual para operator tx en recovery flow a usar `getOperatorFee()` (§16a). 2.55.18 — `#5016`: Tempo Earn `recoveryRecipient` renombrado a `tempoRefundRecipient` — breaking en `viem/tempo`. CryptoDuels no usa Tempo → impacto NULO (§16c). ioredis 6.0.0 — Node.js 20+ obligatorio, RESP3 por defecto (set `protocol: 2` para v5 wire compat), LMOVEM/BLMOVEM, Redis 8.10 set cardinality, stream MAXCOUNT/MAXSIZE. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Aug 2026: withRetry CRITICAL fix, expiring nonces, ioredis v6 migrated, ioredis-mock replacement, SIWE RFC 3339 (#4990), Operator Fee post-Isthmus (#4290), Tempo Zone deposit bounds (#5002, no-impact), Tempo renamed (#5016, no-impact) (§16).
+> Verificado: 2026-10-12. viem 2.56.7 is the version resolved by pnpm-lock.yaml in this repo (2026-09-24, last of 2.56.x); npm dist-tag latest is 2.57.5 (2026-10-12); the skill previously documented 2.57.3 but 2.57.4 and 2.57.5 have since been released — see §20d for known changes. This repo resolves 2.56.7 via pnpm-lock.yaml. 2.57.5 — [#5200](https://github.com/wevm/viem/pull/5200): http transport timeout fix (timeout not applied while reading response body or with abortSignal — relevant for Effect.timeout/AbortSignal in worker RPC layer); [#5192](https://github.com/wevm/viem/pull/5192): waitForTransactionReceipt fix for RBF/replacement tx (RPC returning addresses in different case — relevant for operator wallet RBF flow); [#5201](https://github.com/wevm/viem/pull/5201): normalizeSignature fix for space-after-paren (minor, NULO para recovery); [#5214](https://github.com/wevm/viem/pull/5214): tempo plugin Relay.keyAuth (NULO); [#5220](https://github.com/wevm/viem/pull/5220): tempo KeyAuthorizationManager.from (NULO); QMS Testnet, Arc Testnet URL update, waitForCallsStatus concurrent fix (all NULO). No breaking changes for recovery path. 2.57.4 — [#5204](https://github.com/wevm/viem/pull/5204): ox updated to 0.14.54 (Tempo key-authorization limits — NULO); [#5190](https://github.com/wevm/viem/pull/5190): Tempo ZoneInbox ABI/selectors/predeploy for deposit outcomes (NULO — CryptoDuels no usa Tempo). No breaking changes. 2.57.3 — [#5152](https://github.com/wevm/viem/pull/5152): `getContractError` más robusto cuando el error cause no es un objeto (marginal: mejora robustez del decode de errores en replay/recovery); [#5151](https://github.com/wevm/viem/pull/5151): fix de `sendCalls` con experimental_fallback (NULO — CryptoDuels no usa AA). No breaking changes. 2.57.2 — [#5138](https://github.com/wevm/viem/pull/5138): chain additions (Berachain bArtio → bScout); [#5139](https://github.com/wevm/viem/pull/5139): token additions for multiple chains. Solo chain/token — sin impacto para recovery. No breaking changes. 2.56.9 — `getStorageValues` batch action (NULO — recovery no lee storage directo); `maxUsedGas` opcional en `simulateBlocks` (NULO — recovery no usa simulate). 2.56.8 — [#5100](https://github.com/wevm/viem/pull/5100): declaration inference fix for exported Tempo chains (NULO — CryptoDuels no usa Tempo). 2.56.4–2.56.7: patch releases únicamente (chain additions, linea estimateGas stateOverride fix) — sin breaking changes ni cambios relevantes para recovery. 2.56.2 — [#4913](https://github.com/wevm/viem/pull/4913): **CRÍTICO para recovery** — `hexToBigInt` / `hexToNumber` con hex firmado de longitud impar ahora convierte correctamente en vez de producir valores erróneos silenciosos. Impacto en CryptoDuels: durante replay de eventos via `getLogs`, los fields de log (blockNumber, logIndex, topics) son hex-encoded — un hex odd-length causaba decode corrupto silencioso en viem < 2.56.2, potencialmente generando args de evento con valores numericos incorrectos en `entryAmount`, `prizePool`, o `blockNumber`. [#5042](https://github.com/wevm/viem/pull/5042): `isHash` ya no retorna `true` para hex strings de 63 chars (false positive por redondeo de `size`). [#5029](https://github.com/wevm/viem/pull/5029): Tempo Multisig accounts (NULO). 2.56.0 — Breaking changes SOLO en Tempo Zone/Earn ([#5040](https://github.com/wevm/viem/pull/5040)) — CryptoDuels NO usa Tempo → sin impacto. 2.55.19 — [#5022](https://github.com/wevm/viem/pull/5022): updated multisig implementation (NULO — CryptoDuels usa UUPS, no Safe multisig); [#5018](https://github.com/wevm/viem/pull/5018): Morph Tachyon chains (NULO); [#5017](https://github.com/wevm/viem/pull/5017): YNX Testnet (NULO). 2.55.0 — `depositNonce` / `depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898. 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.7 — hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.11 — `withRetry` fix CRITICAL: ya no hanging cuando shouldRetry o retry delay callback throw (impacta recovery retry logic en §10). 2.55.13 — expiring nonces ya no consumen slots sequenciales (impacto en nonce recovery en §7). 2.55.15 — `#5002`: encrypted Zone deposits limitados al parent-chain portal caller. CryptoDuels no usa Tempo Zone → impacto NULO (§16c). 2.55.16 — `#4990`: SIWE (`verifySiweMessage`) ahora exige RFC 3339 date-time strings (`time` field) y rechaza invalidos. Impacto CRITICO en §6b: SIWE session re-validation post-crash debe formatear timestamp como RFC 3339 ISO 8601 (`YYYY-MM-DDTHH:mm:ssZ`). Viem lanza error si el formato no es RFC 3339 — recovery falla silenciosamente si no se actualiza (§16b). 2.55.17 — `#4290`: Operator Fee estimation cambia a usar `getOperatorFee()` del Gas Price Oracle en lugar de computar manualmente desde L1Block params (post-Isthmus upgrade). Impacto DIRECTO en operator wallet management: post-L2 Ronin (OP Stack Isthmus) las estimaciones de gas son incorrectas usando la formula antigua → operator tx fallan o sobre-pagan gas. Funcion nueva: `getOperatorFee(account, request)` de viem (`viem/op` module). Actualizar cualquier `estimateFeesPerGas` o gas cost manual para operator tx en recovery flow a usar `getOperatorFee()` (§16a). 2.55.18 — `#5016`: Tempo Earn `recoveryRecipient` renombrado a `tempoRefundRecipient` — breaking en `viem/tempo`. CryptoDuels no usa Tempo → impacto NULO (§16c). ioredis 6.0.0 — Node.js 20+ obligatorio, RESP3 por defecto (set `protocol: 2` para v5 wire compat), LMOVEM/BLMOVEM, Redis 8.10 set cardinality, stream MAXCOUNT/MAXSIZE. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Aug 2026: withRetry CRITICAL fix, expiring nonces, ioredis v6 migrated, ioredis-mock replacement, SIWE RFC 3339 (#4990), Operator Fee post-Isthmus (#4290), Tempo Zone deposit bounds (#5002, no-impact), Tempo renamed (#5016, no-impact) (§16). Oct 2026: viem 2.57.4–2.57.5 sin breaking changes para recovery; bot-recovery system added (8+ files, atomic Redis, Lua INCR), VRF XState state machine (vrf-request-machine.ts, REQUESTED→PENDING_CALLBACK→FULFILLED/TIMED_OUT), VRF coordinator alignment watch, health endpoints expanded to /healthz+/readyz+/metricsz+/sloz+/activityz, checkpoint key `worker:lastProcessedBlock` with atomic SET-if-greater Lua script, block tag `latest - 2` margin replaces `safe` for sweep target.
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -86,18 +86,34 @@ Orden estricto: (1) validate env → (2) connect Redis → (3) connect Ronin RPC
 ## 3. Checkpoint Persistence
 
 ```typescript
-// Redis keys
-const CHECKPOINT_KEY = 'recovery:checkpoint:lastBlock';
+// Redis key (actual: 'worker:lastProcessedBlock' — infra/checkpoint-store.ts:15)
+const CHECKPOINT_KEY = 'worker:lastProcessedBlock';
 
 // Read checkpoint at startup
 async function loadCheckpoint(redis: Redis): Promise<bigint> {
-  const stored = await redis.get(CHECKPOINT_KEY);
-  return stored ? BigInt(stored) : DEPLOY_BLOCK; // fallback to contract deploy block
+  const value = await redis.get(CHECKPOINT_KEY);
+  if (!value) return 0n; // 0n = DEPLOY_BLOCK equivalent; infra:checkpoint-store.ts:23
+  const block = BigInt(value);
+  return block;
 }
 
-// Atomic checkpoint update — call after successfully processing each chunk
-async function saveCheckpoint(redis: Redis, blockNumber: bigint): Promise<void> {
-  await redis.set(CHECKPOINT_KEY, blockNumber.toString());
+// Atomic SET-if-greater: only update if new block > stored block
+// Uses a Lua script for atomicity — infra/checkpoint-store.ts:27-39
+// Never use plain redis.set() — a concurrent worker could overwrite a higher value
+async function saveCheckpoint(redis: Redis, block: bigint): Promise<void> {
+  await redis.eval(
+    `
+    local current = redis.call('GET', KEYS[1])
+    if current == false or tonumber(ARGV[1]) > tonumber(current) then
+      redis.call('SET', KEYS[1], ARGV[1])
+      return 1
+    end
+    return 0
+    `,
+    1,
+    CHECKPOINT_KEY,
+    block.toString(),
+  );
 }
 ```
 
@@ -228,12 +244,7 @@ async function markProcessed(redis: Redis, dedupeKey: string): Promise<void> {
 
 ---
 
-**Reorg handling (post-L2)**: NO uses `CONFIRMATION_DEPTH` numérico (depth=5 @ 200ms/block = 1s — insuficiente). Usa `blockTag: 'safe'` (~10-30 min) como `toBlock` en replay; `'finalized'` solo para reconciliación contable.
-
-```typescript
-const safeBlock = await client.getBlock({ blockTag: 'safe' });
-// pasar safeBlock.number como toBlock a replayEvents()
-```
+**Reorg handling (post-L2)**: NO uses `CONFIRMATION_DEPTH` numérico (depth=5 @ 200ms/block = 1s — insuficiente). **DECISION**: repo usa `latest - margin` (margin=2) en lugar de `safe` porque `safe` en Ronin OP Stack retrasa la chain head 5-6 minutos, lo que haría que el sweep pierda eventos recientes entre ticks. El sweep es idempotente via `handleDuelCreated` guards. Ver `listener-recovery-strategy.ts:23-62` para la implementación. También se monitorea el lag entre `safe` y `latest` para observabilidad (`logger.info('event:poll_sweep_lag')`).
 
 **Rate limit**: Chainstack/dRPC ~300-500 req/s. 2 `getLogs` × 500-block chunks → 24h downtime post-L2 ≈ 3456 reqs. Trivial. Skynet SUNSET — ver §8b.
 
@@ -363,26 +374,28 @@ async function recoverVrfState(
 
 **Late VRF**: duel ACTIVE with `vrfRequestId` set → VRF callback still incoming. Subscribe to `DuelResolved` (via `on-chain-event-listener` skill) to catch it on arrival.
 
-### §6b. requireCanonical — VRF at Canonical Block (viem 2.55.1+)
+### §6b. SIWE chainId validation (no requireCanonical en prod)
 
-Cuando el worker necesita verificar la identidad de un signer (SIWE nonce validation, signature replay check) durante recovery, usar `requireCanonical: true` para garantizar que la verificacion se hace contra la canonical chain y no un reorg orphan:
+**IMPORTANT**: Viem's `requireCanonical` existe pero la implementacion actual de CryptoDuels NO la usa. En `auth/siwe.ts` se valida via `fields.chainId === this.cfg.chainId` (chainValid gate) — esa es la proteccion real contra chain mismatches. `requireCanonical` de viem es para verificacion contra canonical chain post-reorg, no chain mismatches.
+
+Cuando el worker necesita verificar la identidad de un signer (SIWE nonce validation, signature replay check) durante recovery, validar `chainId` contra la configuracion:
 
 ```typescript
-import { verifySiweMessage } from 'viem';
+import { verifySiweMessage, type SiweMessage } from 'viem';
 
 const verification = await verifySiweMessage({
   message: siweMessage,
   signature: signature,
   domain: process.env.WEBSITE_URL || '',
   clientId: playerId,
-  requireCanonical: true,    // viem 2.55.1+ — no verifica contra reorg
-  blockNumber: safeBlock.number, // opcional: pin a block fijo via EIP-1898
+  // chainId validation en prod: auth/siwe.ts — fields.chainId === this.cfg.chainId
+  // requireCanonical no se usa en produccion (ver rules.yaml: siwe-require-canonical)
 });
 ```
 
-**Relevante en recovery**: si un SIWE session no expiró en Redis (TTL activo) tras crash, el worker debe re-validar signature contra canonical chain antes de reconstituir la connection. Sin `requireCanonical`, se podría aceptar un signature que fue valida en un bloque que luego fue orfanado por reorg. Sin efecto en VRF readContract (solo en funciones de verification de firma).
+**Relevante en recovery**: si un SIWE session no expiro en Redis (TTL activo) tras crash, el worker debe re-validar signature contra canonical chain antes de reconstituir la connection. La validacion de `chainId` (no `requireCanonical`) es la proteccion contra chain mismatches. Sin efecto en VRF readContract (solo en funciones de verification de firma).
 
-**Fuente**: added `blockHash` and `requireCanonical` params to `verifyHash`, `verifyMessage`, `verifyTypedData`, and `verifySiweMessage` — viem 2.55.1: https://github.com/wevm/viem/pull/4823 (still valid in 2.55.10)
+**Fuente**: SIWE chainId validation en auth/siwe.ts — `fields.chainId === this.cfg.chainId` es la proteccion real contra chain mismatches.
 
 ---
 
@@ -452,20 +465,30 @@ async function reconcileQueues(
 
 ## 8. Incremental vs Full Recovery
 
-Threshold en **tiempo wall-clock** (no bloques fijos — post-L2 hay 15-30× más bloques/min). Post-L2 activo: **1800s (30 min)** — el `safe` block lag ya es 10-30 min, un gap mayor implica checkpoint potencialmente pre-`safe`.
+Threshold en **tiempo wall-clock** (no bloques fijos — post-L2 hay 15-30× más bloques/min). Post-L2 activo: **1800s (30 min)** — un gap mayor implica checkpoint potencialmente pre-`safe`.
+
+**Implementación actual** (`listener-recovery-strategy.ts`):
+- `getBlockNumberSafe()` → `latest - 2` (margin=2) como currentBlock — NO usa `safe` como target
+- `chooseRecoveryStrategy(checkpointBlock, currentBlock)` → `gapSeconds = (currentBlock - checkpointBlock) * 2` (2s/block Ronin post-L2)
+- Si `gapSeconds < 1800` → `'incremental'`; else → `'full'`
 
 ```typescript
-const INCREMENTAL_THRESHOLD_SECONDS = 1800; // 30 min post-L2
+// listener-recovery-strategy.ts:47-55
+import { INCREMENTAL_THRESHOLD_SECONDS } from './listener-recovery-strategy.js';
 
-async function chooseRecoveryStrategy(client: PublicClient, checkpoint: bigint) {
-  const safeBlock      = await client.getBlock({ blockTag: 'safe' }); // NOT 'latest'
-  const checkpointBlock = await client.getBlock({ blockNumber: checkpoint });
-  const gapSeconds = Number(safeBlock.timestamp - checkpointBlock.timestamp);
+// Ronin block time post-L2: ~2 segundos por bloque
+const RON_SECONDS_PER_BLOCK = 2;
+
+function chooseRecoveryStrategy(
+  checkpointBlock: bigint,
+  currentBlock: bigint,
+): 'incremental' | 'full' {
+  const gapSeconds = Number(currentBlock - checkpointBlock) * RON_SECONDS_PER_BLOCK;
   return gapSeconds < INCREMENTAL_THRESHOLD_SECONDS ? 'incremental' : 'full';
 }
 ```
 
-Usar `safe` (no `latest`) evita que bloques del sequencer sin confirmar inflen el gap artificialmente. `DEPLOY_BLOCK` sigue válido post-hardfork — el contrato persiste en L2.
+**Nota**: `currentBlock` viene de `getBlockNumberSafe()` que retorna `latest - 2`. Esto da near-real-time numbers mientras mantiene un buffer pequeno de reorg de 2 bloques. El sweep es idempotente via `handleDuelCreated` guards. `DEPLOY_BLOCK` sigue valido post-hardfork — el contrato persiste en L2.
 
 ---
 
@@ -492,6 +515,171 @@ const wsClient  = createPublicClient({ chain: ronin, transport: webSocket(proces
 
 ---
 
+## 17. Bot Recovery — Auto-healing de Stuck Duels
+
+Cuando el bot se queda atrapado en un duelo on-chain (`inDuel=true` pero el duelo no se resolvió), el sistema de bot recovery detecta y cancela automáticamente el duelo atrapado. Este es un patrón de recuperación **operacional** (no de startup), separado de la recovery de restart.
+
+### §17a. Arquitectura (8+ archivos)
+
+| Archivo | Responsabilidad |
+|---------|----------------|
+| `bot-recovery.ts` | Punto de entrada — `attemptBotRecovery()`: escanea duels del bot, detecta stuck, cancela |
+| `bot-recovery-shared-state.ts` | Estado compartido Redis (failures, cooldown, disabled flag) — atomic SET NX/PX, Lua INCR |
+| `bot-recovery-redis-keys.ts` | Key builders + TTLs: `cryptoduels:bot:{address}:failures`, `:disabled`, `:last_attempt` |
+| `bot-recovery-scan.ts` | Scan de duels recientes del bot (SCAN_GLOBAL_TIMEOUT_MS, per-duel RPC calls) |
+| `bot-recovery-timeout.ts` | Timeouts: per-call y global para evitar hang en RPC lento |
+| `bot-recovery-state.ts` | State cleanup: clear player duels after recovery |
+| `bot-recovery-wallet.ts` | Wallet client desde BOT_PRIVATE_KEY para cancelDuel |
+| `lua/atomic-failure-incr.lua` | Script Lua: INCR + EXPIRE en un round-trip atomico |
+
+### §17b. Flujo de recuperación
+
+```
+Bot matchmaking tick
+  └─► detecta inDuel=true on-chain
+      └─► call attemptBotRecovery(botAddress, deps)
+           ├─► SET NX PX cooldown (60s rate-limit)
+           ├─► SCAN últimos duels del bot
+           ├─► para cada duel: readContract(getDuel)
+           │   └─► si inDuel=true && createdBlock < umbral → STUCK
+           │       └─► simulateContract(cancelDuel) as bot
+           │           ├─► success → clearBotRecoveryState() → reset
+           │           └─► revert → incrementFailureAndCheck()
+           │               └─► si failures >= 3 → setBotDisabled()
+           └─► return recovered (true/false)
+```
+
+### §17c. Estado Redis (shared across instances)
+
+- **failures**: contador de intentos fallidos de recovery. Lua `INCR` + `EXPIRE` atomico. Si >= 3 → bot se disable.
+- **disabled**: flag booleano. Si active → `isBotDisabledByRecovery()` returns `true` → matchmaking skip.
+- **last_attempt**: cooldown de 60s via `SET NX PX` — previene que múltiples worker instances hagan recovery simultaneamente.
+
+### §17d. Integración con bot matchmaking (`matchmaking/bot.ts`)
+
+- Cuando `inDuel` on-chain es true → se skip y se llama `attemptBotRecovery()`.
+- Recovery exitoso → reset de retry counter + scheduling de re-match 1.5s despues.
+- Recovery fail → incrementa failure counter; after 3 failures → bot disabled permanently until manual intervention.
+- El health server serve el estado de pause controller que el operator-balance monitor usa para pausar matchmaking.
+
+### §17e. Log events
+
+| Acción | Logger key | Level |
+|--------|-----------|-------|
+| Scan global timeout | `bot:recovery:scan_global_timeout` | warn |
+| RPC timeout during scan | `bot:recovery:rpc_timeout` | warn |
+| Scan error (non-timeout) | `bot:recovery:scan_error` | error |
+| No active duel found | `bot:recovery:no_active_duel_found` | warn |
+| Stuck duel detected | `bot:recovery:stuck_duel_found` | warn |
+| Failure counter invalid | `bot:recovery:counter_result_invalid` | error |
+| Disabled permanently | `bot:recovery:disabled_permanently` | error |
+| Disable persist failed | `bot:recovery:disable_persist_failed` | error |
+| Retry scheduled after recovery | `bot:recovery:scheduling_retry` | info |
+
+### §17f. Stuck tx recovery on startup
+
+En bootstrap startup, se llama `nonceQueue.recoverStuckTransactions()` para cancelar nonce gaps stuck (logs: `nonce:stuck_recovery`, `nonce:stuck_recovery_failed`). Esto es independiente del bot recovery — es recovery de operator nonce queue.
+
+**Cross-references**: `concurrency-patterns` (Redis SET NX/PX, Lua scripts), `redis-patterns` §Atomic (EVAL), `resilience-patterns` (operator wallet), `concurrency/in-flight-dedupe.ts` (InFlightDedupe — no confundir: dedup vs recovery).
+
+---
+
+## 18. VRF Request Machine — XState v5
+
+CryptoDuels implementa un maquina de estados XState v5 para modelar el ciclo de vida de cada solicitud VRF: `REQUESTED → PENDING_CALLBACK → FULFILLED | TIMED_OUT`. El maquina es un actor injectable puro (sin I/O), accedido via `createVrfRequestActor()`.
+
+### §18a. Machine definition (`vrf/vrf-request-machine.ts`)
+
+- **States**: `REQUESTED` → `PENDING_CALLBACK` → `FULFILLED` / `TIMED_OUT`
+- **Guards**: `requestIdValid` (no zero hash), `duelStillActive` (not RESOLVED), `callbackTimedOut` (elapsed > vrfTimeoutMs)
+- **Context**: `duelId`, `requestId`, `requestedAtMs`, `vrfTimeoutMs`, `duelStatus`, `seed`
+- **Purity contract**: el actor nunca realiza I/O — duel status se inject via `STATUS_CHANGED` event
+- **Clock**: `nowMs` required on `TIMEOUT` event — type-level guarantee (missing = compilation error)
+- **Final states**: `FULFILLED` y `TIMED_OUT` son terminales — no outgoing transitions
+
+### §18b. Eventos
+
+| Evento | Estado origen | Acción |
+|--------|--------------|--------|
+| `REQUEST_SENT { requestId }` | REQUESTED | → PENDING_CALLBACK (guard: requestIdValid) |
+| `CALLBACK_RECEIVED { seed, nowMs? }` | PENDING_CALLBACK | → FULFILLED (guard: duelStillActive) |
+| `TIMEOUT { nowMs }` | PENDING_CALLBACK | → TIMED_OUT (guard: callbackTimedOut) |
+| `STATUS_CHANGED { status }` | any | actualiza duelStatus en context |
+
+### §18c. Integración actual
+
+**IMPORTANT**: El maquina VRF XState **NO está wireado en producción yet** — el flag `VRF_USE_XSTATE` en `config/env-validator.ts:159` controla si se usa. La implementación actual usa el patron legacy de recovery con `readContract` (§6). El cutover se track en un PR separado.
+
+### §18d. VRF Coordinator Alignment Watch
+
+En bootstrap, se arma un `verifyAndWatchVrfCoordinatorAlignment` que verifica que el coordinator VRF en la chain sea el esperado (se logea/act upon misalignment). Se limpia en shutdown via `stopVrfAlignmentWatch()`.
+
+**Cross-references**: `add-game` (VRF integration), `vrf/README.md` (no-implement yet), `duels/creator.ts` (VRF fulfillment path).
+
+---
+
+## 19. Health Server — Endpoints Completos
+
+El health server (`infra/health/server.ts`) es un HTTP server standalone inyectado en bootstrap. Reemplaza el patrón antiguo de `/health/live` + `/health/ready`.
+
+| Endpoint | Path | Response | Auth |
+|----------|------|----------|------|
+| Liveness | `GET /healthz` | 200 `ok` (always) | none |
+| Readiness | `GET /readyz` | 200/503 (checks RPC, Redis, pause) | none |
+| Metrics | `GET /metricsz` | Prometheus metrics | METRICS_TOKEN bearer |
+| SLO | `GET /sloz` | Error budget + burn rate | METRICS_TOKEN bearer |
+| Activity | `GET /activityz` | Recent duel feed (social proof) | none |
+
+**HealthStates**: `starting | ready | draining`. El WS server se bloquea si `state !== 'ready'`.
+
+**Railway**: `healthcheckPath = /healthz` para liveness. No confundir readiness con liveness.
+
+**Bootstrap order** (actual): config → RPC → Redis → infra (mutex, checkpoint, bus) → nonce queue → HTTP server → WS server → event listener → resolvers → `healthServer.setState('ready')` → bot.
+
+---
+
+## 20. viem 2.57.x — Cambios post-2.56.9
+
+> **Contexto**: El repo resolve viem 2.56.7 via pnpm-lock.yaml. npm latest es 2.57.5 (2026-10-08). Las siguientes versiones no introducen breaking changes para el path de recovery de CryptoDuels.
+
+### §20a. viem 2.57.4
+
+- [#5204](https://github.com/wevm/viem/pull/5204): `ox` updated to 0.14.54 (Tempo key-authorization limits distinction — NULO — CryptoDuels no usa Tempo).
+- [#5190](https://github.com/wevm/viem/pull/5190): Tempo ZoneInbox ABI/selectors/predeploy for reading deposit outcomes (NULO — CryptoDuels no usa Tempo).
+
+**Breaking**: Ninguna. Safe para upgrade.
+
+### §20b. viem 2.57.5
+
+- [#5200](https://github.com/wevm/viem/pull/5200): `http` transport timeout fix — timeout was not applied while reading the response body or with `AbortSignal`. **Relevante para CryptoDuels**: el worker usa `Effect.timeout` con `AbortSignal` para limitar llamadas RPC durante recovery backfill; sin este fix, un timeout configurado podía ignorarse, causando hangs potenciales.
+- [#5192](https://github.com/wevm/viem/pull/5192): `waitForTransactionReceipt` fix — lost a replacement tx or reported it as replaced when RPC returned addresses in different case. **Relevante para CryptoDuels**: operator wallet usa RBF; un RBF con case mismatch en direcciones reportadas por el RPC podía causar detección incorrecta de txs reemplazadas durante recovery.
+- [#5201](https://github.com/wevm/viem/pull/5201): `normalizeSignature` (y `toFunctionSelector`/`toEventSelector`/`toSignature`) perdía el primer parámetro si había espacio tras el paréntesis de apertura — NULO para recovery (no se usa normalizeSignature en replay path).
+- [#5214](https://github.com/wevm/viem/pull/5214): viem/tempo plugin Relay.keyAuth (NULO — CryptoDuels no usa Tempo).
+- [#5220](https://github.com/wevm/viem/pull/5220): viem/tempo KeyAuthorizationManager.from desde Store (NULO — CryptoDuels no usa Tempo).
+- Otras: QMS Testnet chain addition, Arc Testnet URL update (`arc.network`→`arc.io`), `waitForCallsStatus` concurrent waits fix — NULO para recovery.
+
+**Breaking**: Ninguna. Safe para upgrade.
+
+### §20c. Decision de upgrade
+
+El repo resolve viem 2.56.7 via lockfile. Para upgrade a 2.57.x:
+
+1. Actualizar `package.json` (resolves → `"viem": "^2.57.0"`)
+2. Ejecutar `pnpm install` — verificar que no hay breaking changes
+3. Verificar que las skills `solidity-ronin` y `vitest-worker-testing` no requieren cambios
+4. Ejecutar tests del worker: `pnpm --filter @cryptoduels/worker test`
+
+**Recomendacion**: Dado que no hay breaking changes observados en el path de recovery, el upgrade es low-risk. La version 2.56.7 funciona correctamente para los patrones de recovery actuales.
+
+### §20d. Fuentes
+
+- viem releases: https://github.com/wevm/viem/releases
+- viem 2.57.5: https://github.com/wevm/viem/releases/tag/viem%402.57.5
+- viem 2.57.4: https://github.com/wevm/viem/releases/tag/viem%402.57.4
+- viem 2.57.3: https://github.com/wevm/viem/releases/tag/viem%402.57.3
+
+---
+
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/9-health-gates.md`](references/9-health-gates.md): 9. Health Gates, 10. Error Handling During Recovery, 11. Recovery Playbook, 12. Common Pitfalls, 13. Exactly-Once Effects + Outbox (Recovery-Safe), 14. Ronin L2 Hardfork — Estado Post-Migración (completado 12-may-2026), 15a. ioredis v6 — Producción Activa + Ioredis-Mock Replacement, 16a. Operator Fee Estimation — Post-Isthmus upgrade (viem 2.55.17+), 16b. SIWE RFC 3339 Date-Time Required (viem 2.55.16+), 16c. Tempo Zone Deposit Bounds — No-Impact for CryptoDuels (viem 2.55.15+), 15. Reference Map.
+El contenido de profundidad de este documento vive en [`references/9-health-gates.md`](references/9-health-gates.md): 9. Health Gates, 10. Error Handling During Recovery, 11. Recovery Playbook, 12. Common Pitfalls, 13. Exactly-Once Effects + Outbox (Recovery-Safe), 14. Ronin L2 Hardfork — Estado Post-Migración (completado 12-may-2026), 15a. ioredis v6 — Producción Activa + Ioredis-Mock Replacement, 16a. Operator Fee Estimation — Post-Isthmus upgrade (viem 2.55.17+), 16b. SIWE chainId vs requireCanonical (viem 2.55.1+), 16c. Tempo Zone Deposit Bounds — No-Impact for CryptoDuels (viem 2.55.15+), 15. Reference Map.

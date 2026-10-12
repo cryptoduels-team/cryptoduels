@@ -48,8 +48,8 @@ rules:
   - id: operator-wallet-management/balance-monitoring
     type: pattern
     target: "apps/worker/src/operator/**/*.ts"
-    expect: "RON"
-    description: Operator RON balance MUST be monitored via polling (setInterval 60s) with 3-tier alerts and auto-pause at EMERGENCY
+    expect: "RON|BalanceMonitor|OperatorBalanceMonitor"
+    description: Operator RON balance MUST be monitored via polling (setInterval 60s) with 4-tier alerts (HEALTHY/WARNING/CRITICAL/EMERGENCY) and auto-pause at EMERGENCY. Tier transitions debounced (2 consecutive checks).
     severity: warn
 
   - id: operator-wallet-management/key-storage-env
@@ -86,6 +86,57 @@ rules:
     expect: "watchBlocks"
     description: NEVER use watchBlocks for balance checks — wastes Ronin WS subscriptions (100/day cap). Use setInterval.
     severity: error
+
+  - id: operator-wallet-management/balance-debounce
+    type: pattern
+    target: "apps/worker/src/operator/balance-monitor.ts"
+    expect: "consecutiveAgree|DEBOUNCE_COUNT|2"
+    description: Balance tier transitions MUST be debounced — 2 consecutive checks commit a tier change. Prevents flickering on RPC fluctuation.
+    severity: warn
+
+  - id: operator-wallet-management/lua-volume-cap
+    type: pattern
+    target: "apps/worker/src/operator/volume-cap.ts"
+    expect: "LUA_SCRIPT|redis.call.*INCR.*EXPIRE"
+    description: Volume cap MUST use atomic Lua script (INCR+EXPIRE in one call) — not separate INCR and EXPIRE calls.
+    severity: error
+
+  - id: operator-wallet-management/volume-cap-fail-closed
+    type: pattern
+    target: "apps/worker/src/operator/volume-cap.ts"
+    expect: "DEGRADED|fail-closed|Redis failure"
+    description: >-
+      Volume cap MUST fail-closed: Redis failure → reject createDuel
+      (not permit via in-memory fallback). ADR 0008.
+    severity: error
+
+  - id: operator-wallet-management/nonce-persist-bigint-string
+    type: pattern
+    target: "apps/worker/src/operator/nonce-persist.ts"
+    expect: "BigInt.*toString.*JSON|parseInt.*BigInt"
+    description: In-flight persistence MUST serialize BigInt fields to JSON strings (AGENTS.md rule) and deserialize back on recovery.
+    severity: warn
+
+  - id: operator-wallet-management/rbf-bigint-only
+    type: pattern
+    target: "apps/worker/src/operator/rbf.ts"
+    expect: "1100n.*1000n|BigInt.*factor"
+    description: RBF gas bumping MUST use BigInt-only math (1100n/1000n) — zero floating point to avoid precision issues.
+    severity: error
+
+  - id: operator-wallet-management/cancel-tx-fixed-gas
+    type: config
+    target: "apps/worker/src/operator/nonce-queue.ts"
+    expect: "21_000n|CANCEL_TX_GAS"
+    description: Cancel tx (self-send 0-value, no calldata) MUST use fixed gas 21,000 — no estimateGas needed (Ethereum Yellow Paper §104).
+    severity: warn
+
+  - id: operator-wallet-management/redact-rpc-urls
+    type: anti-pattern
+    target: "apps/worker/src/operator/**/*.ts"
+    expect: "redactRpcUrl"
+    description: RPC URLs in logs MUST be redacted via redactRpcUrl() — raw URLs contain auth tokens.
+    severity: warn
 
   - id: operator-wallet-management/key-rotation-on-chain-first
     type: note

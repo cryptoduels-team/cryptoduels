@@ -14,10 +14,15 @@
 | `MatchmakingQueue` (in-memory) | No | Uses no external I/O |
 | Redis client | Yes | External I/O, conditional availability |
 | viem clients | Yes | External I/O, injected via `createClients()` |
-| Logger | Yes — singleton | Cross-cutting concern, custom JSON logger |
+| Logger | Yes — singleton | Cross-cutting concern, custom JSON logger (ambient infra, exempt from injection per §11 of SKILL.md) |
 | Config | Yes — injected | Needed for testability (override `botEnabled`, etc.) |
-| SessionManager | No | In-memory Map, no external dependency |
-| DuelStateManager | No | In-memory Map, no external dependency |
+| SessionManager | No | In-memory Map, no external dependency (ISessionManager) |
+| DuelStateManager | No | In-memory Map, no external dependency (DuelStateManagerDeps) |
+| PauseController | No | Health-driven state machine, cross-cutting, not injected |
+| VolumeCap | Yes (setter) | Wired after Redis via `nonceQueue.setVolumeCap(volumeCap)` — setter injection pattern |
+| ResumeTokenStore | Yes | Conditional Redis-backed store, injected in WsServerDeps |
+| ChessBot | Yes | External process, injected via bootstrapChess factory return |
+| FencingToken | Yes | Conditional Redis-backed, injected in WsServerDeps |
 
 ---
 
@@ -39,7 +44,7 @@ Manual wiring stays optimal up to ~15 services. Beyond that, consider [awilix](h
 
 **Migration path:** The `createMatchmaker(deps)` factory functions need zero changes. Only `index.ts` changes — replace manual `const x = createX({ ... })` calls with `container.register({ matchmaker: asFunction(createMatchmaker).singleton() })`.
 
-**CryptoDuels current state:** 25+ services wired in index.ts (including ChessGameManager, Pong, CompensationMonitor, DuelReaper, HealthServer, etc.). Still under the 15 root *distinct dependency types* threshold because many services share the same deps (publicClient, EventBus, Config). The polymorphic selection pattern + shared deps keeps wiring manageable. Revisit when wiring becomes non-obvious or when per-duel request scoping becomes a real requirement.
+**CryptoDuels current state:** 35+ services wired in bootstrap.ts (including ChessGameManager, Pong, CompensationMonitor, DuelReaper, HealthServer, EngineAnalysisQueue, VrfCoordinatorGuard, DrawSeedService, PauseController, etc.). Still under the 15 root *distinct dependency types* threshold because many services share the same deps (publicClient, EventBus, Config, sessions). The polymorphic selection pattern + shared deps keeps wiring manageable. Revisit when wiring becomes non-obvious or when per-duel request scoping becomes a real requirement.
 
 ---
 
@@ -57,7 +62,8 @@ Manual wiring stays optimal up to ~15 services. Beyond that, consider [awilix](h
 | Interface for every single utility | Only model things that have side effects or swap points |
 | Injecting the DI container itself into services | Container becomes a service locator — defeats the purpose |
 | Constructors with 8+ positional args | Use a deps object (e.g. `WsServerDps`) for 3+ deps |
-| Mixing composition root logic into domain files | `index.ts` does wiring; domain files receive wired deps |
+| Mixing composition root logic into domain files | `bootstrap.ts` does wiring; domain files receive wired deps |
+| Setter injection for optional late-bound deps | `VolumeCap` uses `nonceQueue.setVolumeCap()` because VolumeCap needs Redis but NonceQueue was wired before Redis connected — documented exception, not a general pattern |
 | Wrapping viem clients in custom interfaces | Structural typing is sufficient — viem shapes are already well-typed |
 
 ---
@@ -136,6 +142,8 @@ In tests: pass a fresh `new AsyncLocalStorage()` (zero cost, no globals leaked b
 | `matchmaking-engine` | IMatchmakingQueue polymorphic selection (Redis vs in-memory) |
 | `duel-state-recovery` | CheckpointStore interface (RedisCheckpointStore vs InMemoryCheckpointStore) |
 | `operator-wallet-management` | viem walletClient/walletAccount injected via createClients() |
-| `ws-protocol` | WsServerDeps interface — the largest deps shape (~10 fields) |
+| `ws-protocol` | WsServerDeps interface extends HandlerDeps (15+ fields, ws/types.ts) |
+| `chess-anti-cheat` | ChessBot, EngineAnalysisQueue injected via bootstrapChess factory |
+| `pwa-mobile-optimization` | N/A — kept for completeness |
 
-Full code examples in `references/di-examples.md` (if it exists).
+Full code examples in `references/di-examples.md` (legacy wiring examples — see `bootstrap.ts` for current composition root).

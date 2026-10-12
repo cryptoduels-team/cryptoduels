@@ -2,31 +2,36 @@
 
 ## 9. Health Gates
 
-Two distinct endpoints. Never conflate them:
+Two distinct health states with 5 endpoints. Never conflate liveness with readiness:
 
 | Probe | Path | During Recovery | After Ready | Action on failure |
 |---|---|---|---|---|
-| Liveness | `GET /health/live` | 200 (process alive) | 200 | Railway restarts pod |
-| Readiness | `GET /health/ready` | 503 `recovering` | 200 `ready` | Stop routing traffic |
+| Liveness | `GET /healthz` | 200 `ok` (process alive) | 200 | Railway restarts pod |
+| Readiness | `GET /readyz` | 503 `starting`/`draining` | 200 `ready` (+ checks) | Stop routing traffic |
+| Metrics | `GET /metricsz` | 404 (METRICS_TOKEN required) | 200 (prometheus metrics) | Auth failure → 404 |
+| SLO | `GET /sloz` | 404 (METRICS_TOKEN required) | 200 (error budget) | Auth failure → 404 |
+| Activity | `GET /activityz` | 503 (unavailable) | 200 (recent duel feed) | Cache-Control: public, max-age=15 |
 
 ```typescript
-type WorkerState = 'starting' | 'recovering' | 'ready' | 'draining';
-let workerState: WorkerState = 'starting';
+import { HealthServer } from '../health/server.js';
+import { bootstrapHealthServer } from '../health/bootstrap-health.js';
 
-app.get('/health/live', (_req, res) => res.json({ status: 'ok', state: workerState }));
+// In bootstrap.ts:
+const { healthServer, pauseController } = bootstrapHealthServer({ config, publicClient, sessions, matchmaking, duelState, redis });
+await healthServer.listen(config.port);
 
-app.get('/health/ready', (_req, res) => {
-  if (workerState !== 'ready') return res.status(503).json({ status: workerState });
-  res.json({ status: 'ready' });
-});
+// Health state machine
+type HealthState = 'starting' | 'ready' | 'draining';
+healthServer.setState('ready');  // after full recovery completes
+healthServer.setState('draining');  // during shutdown
 
 // Reject WS upgrades until recovery complete
-wsServer.on('headers', () => {
-  if (workerState !== 'ready') throw new Error('Worker not ready');
-});
+// ws/ commands check healthServer.getState() === 'ready'
 ```
 
-Railway `healthcheckPath` should point to `/health/live`. Full Railway config: `resilience-patterns` skill → section 9.
+Railway `healthcheckPath` should point to `/healthz`. Full Railway config: `resilience-patterns` skill → section 9.
+
+**Health deps exposed by readyz**: RPC connectivity, Redis connectivity, matchmaking pause status, queue depth, active duels count, online player count.
 
 ---
 
@@ -99,11 +104,12 @@ try {
 | Long outage (> 50 min) | Checkpoint stale | Full rebuild from deploy block |
 | RPC down at startup | `replay_failed` in logs | Worker exits; Railway retries; RPC must recover first |
 | Redis down at startup | Cannot load checkpoint | Worker exits; fatal; Redis must recover first |
-| Corrupt checkpoint | Gap looks wrong | Delete `recovery:checkpoint:lastBlock` from Redis; next boot does full rebuild |
+| Corrupt checkpoint | Gap looks wrong | Delete `worker:lastProcessedBlock` from Redis; next boot does full rebuild |
 | VRF resolved while down | Duel stuck ACTIVE in memory | `recoverVrfState` detects via `readContract`; removes from active map |
 | Player in queue + in duel | Duplicate matchmaking | `reconcileQueues` removes from queue before WS opens |
+| Bot stuck in on-chain duel | Bot matchmaking skips (inDuel=true) with no resolution | `bot-recovery.ts` auto-heals: scan → detect → cancelDuel; after 3 failures bot disabled |
 
-**Emergency reset**: `redis-cli DEL recovery:checkpoint:lastBlock` — next boot does full rebuild from `DEPLOY_BLOCK`.
+**Emergency reset**: `redis-cli DEL worker:lastProcessedBlock` — next boot does full rebuild from `DEPLOY_BLOCK`.
 
 ---
 
@@ -140,6 +146,13 @@ try {
 | depositNonce post-L2 no usado para dedupe | Mismo deposito replayado N veces (L1→L2) tras crash mid-chunk | viem 2.55.0+ — usar `depositNonce` como dedupe key cuando presente, fallback a `txHash:logIndex` (§4b) |
 | viem 2.55.13: expiring nonces consumen slots | Nonces que expiran por `nonceTracker` se consumian como slots sequenciales → podian saltar nonces válidos | viem 2.55.13 fix: expiring nonces no consumen slots (§15a). Actualizar a viem ≥ 2.55.13. |
 | viem < 2.56.2: `hexToBigInt`/`hexToNumber` hex odd-length | Hex strings de longitud impar en log fields (blockNumber, logIndex, topics) producen valores numericos incorrectos silenciosos → sort corrupto, montos equivocados, matching imposible | Actualizar a viem ≥ 2.56.2 (§4e). Fix transparente, no requiere cambios de codigo. PR [#4913](https://github.com/wevm/viem/pull/4913). |
+| Bot recovery: usar read-modify-write para failure counter | Múltiples worker instances pierden counts → maxFailures nunca alcanzado → bot no disabled | Usar Lua EVAL `atomic-failure-incr.lua` (INCR+EXPIRE en un round-trip) — matchmaking/bot-recovery-shared-state.ts |
+| Bot recovery: no verificar isBotDisabledByRecovery() | Bot deshabilitado por 3 failures sigue intentando matchmaking → wasting RPC calls | matchmaking/bot.ts: check isBotDisabledByRecovery() antes de scheduleBotMatch |
+| VRF XState: asumir que está wireado en producción | El maquina VRF XState (vrf-request-machine.ts) NO está en producción — flag VRF_USE_XSTATE = false | El cutover se track en un PR separado; la implementación actual usa readContract legacy (§6) |
+| Health endpoint: usar /health/live o /health/ready | Estos endpoints ya no existen — el health server usa /healthz (liveness) y /readyz (readiness) | infra/health/server.ts: switch(url) case '/healthz' | '/readyz' | '/metricsz' | '/sloz' | '/activityz' |
+| Checkpoint: usar redis.set() plano | Concurrency entre worker instances puede corromper checkpoint (overwrite con valor menor) | Usar SET-if-greater Lua script en infra/checkpoint-store.ts:27-39 |
+| Recovery block tag: usar 'safe' como toBlock | 'safe' en Ronin retrasa 5-6 min → sweep pierde eventos entre ticks | Usar latest - 2 margin (listener-recovery-strategy.ts:36). 'safe' solo se consulta para lag observability. |
+| Bootstrap: aceptar WS antes de ready | Players pueden unirse a matchmaking antes de que recovery complete | healthServer.setState('ready') es el último paso antes de WS (bootstrap.ts:331) |
 
 ---
 
@@ -283,6 +296,11 @@ viem 2.55.15 (`#5002`: https://github.com/wevm/viem/pull/5002) bounded encrypted
 | Idempotency + outbox + dedupe inbox | `.pi/skills/idempotency-patterns` |
 | Redis Streams (XAUTOCLAIM, PEL, persistence) | `.pi/skills/redis-patterns` |
 | Railway worker recovery as mitigación | `.pi/skills/railway-general-knowledge` |
+| Bot recovery system (self-healing stuck duels) | `apps/worker/src/matchmaking/bot-recovery.ts` (+ 8 sibling files) |
+| VRF XState machine (not production yet) | `apps/worker/src/vrf/vrf-request-machine.ts` |
+| Checkpoint store (atomic SET-if-greater) | `apps/worker/src/infra/checkpoint-store.ts` |
+| Health server (healthz/readyz/metricsz/sloz/activityz) | `apps/worker/src/health/server.ts` |
+| Recovery strategy wiring (latest - margin) | `apps/worker/src/events/listener-recovery-strategy.ts` |
 | viem getLogs docs | https://viem.sh/docs/actions/public/getLogs.html |
 | Ronin L2 hardfork blog | https://blog.roninchain.com/p/ronin-is-coming-home-to-ethereum |
 | Ronin RPC limits + L2 cutover | AGENTS.md → Gotchas de Ronin section + RONIN.md |
@@ -302,3 +320,4 @@ viem 2.55.15 (`#5002`: https://github.com/wevm/viem/pull/5002) bounded encrypted
 | viem 2.56.2 hexToBigInt/hexToNumber odd-length fix | https://github.com/wevm/viem/pull/4913 |
 | viem 2.56.2 isHash false positive fix | https://github.com/wevm/viem/pull/5042 |
 | Redis 8.10.1 — CVEs críticos (RCE, TLS bypass) | https://github.com/redis/redis/releases/tag/8.10.1 |
+| XState v5 docs | https://xstate.js.org/docs/ |
