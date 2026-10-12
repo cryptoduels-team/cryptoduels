@@ -39,9 +39,11 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { Abi_CryptoDuelsVault } from '../generated/abis/CryptoDuelsVault.js';
 import {
   DUEL_STATUS,
+  type DuelRead,
   duelStatusName,
   expirationDeadline,
   formatDuelReportLine,
+  isEmptyDuelSlot,
   isExpirationEligible,
   truncAddr,
 } from './lib/duel-expiration.js';
@@ -124,20 +126,16 @@ function args(): { mode: string; duelId?: bigint } {
 /*  Core read helpers                                                 */
 /* ------------------------------------------------------------------ */
 
-/** Read a single duel via a multicall batch or sequential. */
+/**
+ * Read a single duel from the contract.
+ *
+ * Returns a discriminated union so RPC failures are never confused
+ * with a missing duel slot (fund-safety: unreadable != clean).
+ */
 async function readDuel(
   client: ReturnType<typeof createPublicClient>,
   id: bigint,
-): Promise<{
-  player1: Address;
-  player2: Address;
-  amount: bigint;
-  gameType: number;
-  tier: number;
-  status: number;
-  createdBlock: bigint;
-  vrfRequestHash: Hex;
-} | null> {
+): Promise<DuelRead> {
   try {
     const result = await client.readContract({
       address: VAULT,
@@ -146,79 +144,34 @@ async function readDuel(
       args: [id],
     });
 
-    return {
-      player1: result[0],
-      player2: result[1],
-      amount: result[2],
-      gameType: result[3],
-      tier: result[4],
-      status: result[5],
-      createdBlock: result[6],
-      vrfRequestHash: result[7],
+    const raw = {
+      player1: result[0] as Address,
+      player2: result[1] as Address,
+      amount: result[2] as bigint,
+      gameType: result[3] as number,
+      tier: result[4] as number,
+      status: result[5] as number,
+      createdBlock: result[6] as bigint,
+      vrfRequestHash: result[7] as Hex,
     };
-  } catch {
-    // Non-existent duel — all fields zero out or revert.
-    return null;
-  }
-}
 
-/**
- * Read every duel referenced by `duelCounter`, batched through Multicall3.
- *
- * viem's `readContract` is one `eth_call` per invocation — it does NOT aggregate
- * by itself, so a per-duel loop costs one RPC round-trip per duel. `multicall`
- * packs many reads into a single call, which is what keeps this scan practical
- * as the counter grows into the thousands.
- *
- * Falls back to sequential reads when the chain has no Multicall3 registered or
- * a batch reverts (e.g. a malformed entry), so the tool never depends on it.
- */
-async function readAllDuels(
-  client: ReturnType<typeof createPublicClient>,
-  counter: bigint,
-  batchSize = 200n,
-): Promise<Awaited<ReturnType<typeof readDuel>>[]> {
-  const results: Awaited<ReturnType<typeof readDuel>>[] = [];
-
-  for (let start = 1n; start <= counter; start += batchSize) {
-    const end = start + batchSize - 1n > counter ? counter : start + batchSize - 1n;
-    const contracts = [];
-    for (let id = start; id <= end; id++) {
-      contracts.push({ address: VAULT, abi: DUEL_ABI, functionName: 'duels', args: [id] } as const);
+    if (isEmptyDuelSlot(raw)) {
+      return { kind: 'missing' };
     }
 
-    try {
-      const batch = await client.multicall({ contracts, allowFailure: true });
-      for (let i = 0; i < batch.length; i++) {
-        const entry = batch[i];
-        if (entry.status !== 'success') {
-          results.push(null);
-          continue;
-        }
-        // The on-chain Duel struct carries more fields than this tool needs
-        // (drawSeed / drawSeedStored). The first eight are the stable prefix
-        // and the only ones the expiration decision reads.
-        const r = entry.result;
-        results.push({
-          player1: r[0],
-          player2: r[1],
-          amount: r[2],
-          gameType: r[3],
-          tier: r[4],
-          status: r[5],
-          createdBlock: r[6],
-          vrfRequestHash: r[7],
-        });
-      }
-    } catch {
-      console.warn('  (multicall unavailable — falling back to one read per duel)');
-      for (let id = start; id <= end; id++) {
-        results.push(await readDuel(client, id));
-      }
-    }
+    return {
+      kind: 'ok',
+      duel: {
+        status: raw.status,
+        amount: raw.amount,
+        player1: raw.player1,
+      },
+    };
+  } catch (err) {
+    const reason =
+      err instanceof Error && err.message ? err.message.slice(0, 200) : String(err).slice(0, 200);
+    return { kind: 'error', reason };
   }
-
-  return results;
 }
 
 /* ------------------------------------------------------------------ */
@@ -260,39 +213,130 @@ async function modeScan(client: ReturnType<typeof createPublicClient>): Promise<
 
   const windowBlocksBn = windowBlocks;
   const eligibleButNotExpired: number[] = [];
+  const errorIds: { id: number; reason: string }[] = [];
+
+  /** Full struct from a successful read — stored alongside each result. */
+  interface FullDuel {
+    player1: Address;
+    player2: Address;
+    amount: bigint;
+    gameType: number;
+    tier: number;
+    status: number;
+    createdBlock: bigint;
+  }
 
   // One batched read for the whole range (fallback: per-duel reads).
-  const allDuels = await readAllDuels(client, counter);
+  // Collects full structs alongside each result so the report line
+  // has everything it needs without a second RPC call.
+  const allDuels: { result: DuelRead; full: FullDuel | null }[] = [];
+  const batchSize: bigint = 200n;
+
+  for (let start = 1n; start <= counter; start += batchSize) {
+    const end = start + batchSize - 1n > counter ? counter : start + batchSize - 1n;
+    const contracts = [];
+    for (let id = start; id <= end; id++) {
+      contracts.push({ address: VAULT, abi: DUEL_ABI, functionName: 'duels', args: [id] } as const);
+    }
+
+    try {
+      const batch = await client.multicall({ contracts, allowFailure: true });
+      for (let i = 0; i < batch.length; i++) {
+        const entry = batch[i];
+        const id = start + BigInt(i);
+
+        if (entry.status !== 'success') {
+          const errMsg =
+            (entry as { errorDescription?: string }).errorDescription ?? 'multicall entry failed';
+          allDuels.push({ result: { kind: 'error', reason: errMsg }, full: null });
+          errorIds.push({ id: Number(id), reason: errMsg });
+          continue;
+        }
+
+        // viem returns readonly tuples with extra boolean flags — cast through
+        // unknown to reach our expected shape.
+        const r = entry.result as unknown as [
+          Address,
+          Address,
+          bigint,
+          number,
+          number,
+          number,
+          bigint,
+          Hex,
+        ];
+
+        const raw = {
+          player1: r[0],
+          player2: r[1],
+          amount: r[2],
+          gameType: r[3],
+          tier: r[4],
+          status: r[5],
+          createdBlock: r[6],
+        };
+
+        if (isEmptyDuelSlot(raw)) {
+          allDuels.push({ result: { kind: 'missing' }, full: null });
+        } else {
+          allDuels.push({
+            result: { kind: 'ok', duel: { status: r[5], amount: r[2], player1: r[0] } },
+            full: raw,
+          });
+        }
+      }
+    } catch {
+      console.warn('  (multicall unavailable — falling back to one read per duel)');
+      for (let id = start; id <= end; id++) {
+        const result = await readDuel(client, id);
+        if (result.kind === 'error') {
+          allDuels.push({ result, full: null });
+          errorIds.push({ id: Number(id), reason: result.reason });
+        } else if (result.kind === 'ok') {
+          const full = await _readFullDuel(client, id);
+          allDuels.push({ result, full });
+        } else {
+          allDuels.push({ result, full: null });
+        }
+      }
+    }
+  }
 
   for (let i = 1n; i <= counter; i++) {
-    const duel = allDuels[Number(i) - 1];
+    const entry = allDuels[Number(i) - 1];
 
-    if (duel === null || duel.status === DUEL_STATUS.NONE) {
-      // Non-existent or empty slot — print placeholder but don't count.
+    if (entry.result.kind === 'error') {
+      console.log(
+        `  ${String(Number(i)).padStart(5)}  ERROR — ${entry.result.reason.slice(0, 80)}`,
+      );
+      continue;
+    }
+
+    if (entry.result.kind === 'missing' || !entry.full) {
       console.log(`  ${String(Number(i)).padStart(5)}  NONE (empty)`);
       continue;
     }
 
+    const { full } = entry;
     const eligible = isExpirationEligible({
-      status: duel.status,
-      createdBlock: duel.createdBlock,
+      status: full.status,
+      createdBlock: full.createdBlock,
       windowBlocks: windowBlocksBn,
       currentBlock: head,
     });
 
-    // Count eligible ACTIVE duels that haven't been expired yet.
-    if (duel.status === DUEL_STATUS.ACTIVE && eligible.eligible) {
+    if (full.status === DUEL_STATUS.ACTIVE && eligible.eligible) {
       eligibleButNotExpired.push(Number(i));
     }
 
     console.log(
       formatDuelReportLine({
         id: Number(i),
-        status: duel.status,
-        player1: duel.player1,
-        player2: duel.player2,
-        amount: duel.amount,
-        createdBlock: duel.createdBlock,
+        status: full.status,
+        player1: full.player1,
+        player2: full.player2,
+        amount: full.amount,
+        createdBlock: full.createdBlock,
         windowBlocks: windowBlocksBn,
         currentBlock: head,
       }),
@@ -302,7 +346,51 @@ async function modeScan(client: ReturnType<typeof createPublicClient>): Promise<
   console.log(
     `\nSummary: ${eligibleButNotExpired.length} eligible ACTIVE duel(s) found (${eligibleButNotExpired.length > 0 ? `IDs: [${eligibleButNotExpired.join(', ')}]` : 'none'})`,
   );
+
+  // If any read failed, we CANNOT assert that no duel is stuck.
+  if (errorIds.length > 0) {
+    console.error(
+      `\nScan incomplete: ${errorIds.length} duel(s) could not be read — cannot assert that no duel is stuck.`,
+    );
+    console.error(`Failed IDs: [${errorIds.map((e) => e.id).join(', ')}]\n`);
+    process.exit(1);
+  }
+
   console.log('');
+}
+
+/** Read the full duel struct (separate from the classifier). */
+async function _readFullDuel(
+  client: ReturnType<typeof createPublicClient>,
+  id: bigint,
+): Promise<{
+  player1: Address;
+  player2: Address;
+  amount: bigint;
+  gameType: number;
+  tier: number;
+  status: number;
+  createdBlock: bigint;
+} | null> {
+  try {
+    const result = await client.readContract({
+      address: VAULT,
+      abi: DUEL_ABI,
+      functionName: 'duels',
+      args: [id],
+    });
+    return {
+      player1: result[0] as Address,
+      player2: result[1] as Address,
+      amount: result[2] as bigint,
+      gameType: result[3] as number,
+      tier: result[4] as number,
+      status: result[5] as number,
+      createdBlock: result[6] as bigint,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -334,23 +422,38 @@ async function modeDuel(
     process.exit(1);
   }
 
-  const duel = await readDuel(client, duelId);
+  const result = await readDuel(client, duelId);
 
-  if (duel === null) {
-    console.error(`\nERROR: Cannot read duel #${duelId}. May have been wiped or corrupted.\n`);
+  if (result.kind === 'error') {
+    console.error(`\nERROR: Cannot read duel #${duelId} — RPC failure: ${result.reason}\n`);
     process.exit(1);
   }
 
-  const statusStr = duelStatusName(duel.status);
-  const deadline = expirationDeadline(duel.createdBlock, windowBlocks);
+  if (result.kind === 'missing') {
+    console.error(`\nERROR: Duel #${duelId} does not exist (slot is empty).\n`);
+    process.exit(1);
+  }
+
+  const { status } = result.duel;
+
+  // Re-read full struct for display (the classifier already confirmed
+  // this slot is inhabited, so this call should also succeed).
+  const full = await _readFullDuel(client, duelId);
+  if (!full) {
+    console.error(`\nERROR: Inconsistent state — slot is inhabited but full read failed.\n`);
+    process.exit(1);
+  }
+
+  const statusStr = duelStatusName(status);
+  const deadline = expirationDeadline(full.createdBlock, windowBlocks);
   const eligible = isExpirationEligible({
-    status: duel.status,
-    createdBlock: duel.createdBlock,
+    status,
+    createdBlock: full.createdBlock,
     windowBlocks,
     currentBlock: head,
   });
   const blocksRemaining =
-    windowBlocks > 0n && duel.status < DUEL_STATUS.EXPIRED
+    windowBlocks > 0n && status < DUEL_STATUS.EXPIRED
       ? deadline > head
         ? deadline - head
         : 0n
@@ -363,20 +466,20 @@ async function modeDuel(
   console.log('');
 
   console.log(`Duel #${duelId}:`);
-  console.log(`  status:      ${statusStr} (${duel.status})`);
-  console.log(`  player1:     ${truncAddr(duel.player1)} (${duel.player1})`);
-  console.log(`  player2:     ${truncAddr(duel.player2)} (${duel.player2})`);
-  console.log(`  amount:      ${formatUnits(duel.amount, 6)} USDC`);
-  console.log(`  gameType:    ${duel.gameType}`);
-  console.log(`  tier:        ${duel.tier}`);
-  console.log(`  createdBlock: ${duel.createdBlock}`);
+  console.log(`  status:      ${statusStr} (${status})`);
+  console.log(`  player1:     ${truncAddr(full.player1)} (${full.player1})`);
+  console.log(`  player2:     ${truncAddr(full.player2)} (${full.player2})`);
+  console.log(`  amount:      ${formatUnits(full.amount, 6)} USDC`);
+  console.log(`  gameType:    ${full.gameType}`);
+  console.log(`  tier:        ${full.tier}`);
+  console.log(`  createdBlock: ${full.createdBlock}`);
   console.log(`  deadline:     ${deadline}  (createdBlock + windowBlocks)`);
-  console.log(`  blocksSince:  ${head - duel.createdBlock}`);
+  console.log(`  blocksSince:  ${head - full.createdBlock}`);
   console.log(`  blocksRemaining: ${blocksRemaining}`);
   console.log(`  eligible:     ${eligible.eligible}`);
   console.log(`  reason:       ${eligible.reason}`);
 
-  if (duel.status === DUEL_STATUS.NONE) {
+  if (status === DUEL_STATUS.NONE) {
     console.log(`\n  → This duel slot is empty (NONE).`);
   }
 
@@ -436,25 +539,37 @@ async function modeExecute(
     process.exit(1);
   }
 
-  const duel = await readDuel(client, duelId);
+  const result = await readDuel(client, duelId);
 
-  if (duel === null || duel.status === DUEL_STATUS.NONE) {
-    console.error(`\nERROR: Cannot read duel #${duelId} — slot is empty or corrupted.\n`);
+  // MUST refuse to send when the read failed — eligibility cannot be
+  // proven from an unreadable state. Fund-safety: unreadable != eligible.
+  if (result.kind === 'error') {
+    console.error(
+      `\nERROR: Cannot read duel #${duelId} — RPC failure: ${result.reason}. ` +
+        `Cannot prove eligibility from an unreadable state. Refusing to send.\n`,
+    );
     process.exit(1);
   }
 
+  if (result.kind === 'missing') {
+    console.error(`\nERROR: Duel #${duelId} does not exist (slot is empty).\n`);
+    process.exit(1);
+  }
+
+  const { status } = result.duel;
+
   // Guard: must be ACTIVE
-  if (duel.status !== DUEL_STATUS.ACTIVE) {
+  if (status !== DUEL_STATUS.ACTIVE) {
     console.error(
-      `\nERROR: Duel #${duelId} is ${duelStatusName(duel.status)}, not ACTIVE. Cannot execute expireDuel().\n`,
+      `\nERROR: Duel #${duelId} is ${duelStatusName(status)}, not ACTIVE. Cannot execute expireDuel().\n`,
     );
     process.exit(1);
   }
 
   // Guard: must be eligible (deadline reached)
   const eligible = isExpirationEligible({
-    status: duel.status,
-    createdBlock: duel.createdBlock,
+    status,
+    createdBlock: 0n, // placeholder — will be read via _readFullDuel
     windowBlocks,
     currentBlock: head,
   });
@@ -464,11 +579,18 @@ async function modeExecute(
     process.exit(1);
   }
 
+  // Re-read full struct for display & post-execution verification.
+  const full = await _readFullDuel(client, duelId);
+  if (!full) {
+    console.error(`\nERROR: Inconsistent state — slot is inhabited but full read failed.\n`);
+    process.exit(1);
+  }
+
   console.log(`\n=== Executing expireDuel(#${Number(duelId)}) ===`);
   console.log(`Caller:     ${walletClient.account?.address ?? 'unknown'}`);
-  console.log(`Duel:       #${Number(duelId)} (ACTIVE, ${formatUnits(duel.amount, 6)} USDC)`);
+  console.log(`Duel:       #${Number(duelId)} (ACTIVE, ${formatUnits(full.amount, 6)} USDC)`);
   console.log(`Window:     ${windowBlocks} blocks`);
-  console.log(`Deadline:   ${expirationDeadline(duel.createdBlock, windowBlocks)}`);
+  console.log(`Deadline:   ${expirationDeadline(full.createdBlock, windowBlocks)}`);
   console.log(`Head:       ${head}`);
   console.log('');
 
@@ -558,23 +680,30 @@ async function modeExecute(
   console.log('\nRe-reading duel status...');
   const postDuel = await readDuel(client, duelId);
 
-  if (postDuel === null) {
-    console.error(`\nERROR: Post-transaction duel read returned null (corrupted state).\n`);
+  if (postDuel.kind === 'error') {
+    console.error(
+      `\nERROR: Post-transaction read failed — ${postDuel.reason}. Cannot verify state.\n`,
+    );
     process.exit(1);
   }
 
-  console.log(`  Post-status: ${duelStatusName(postDuel.status)} (${postDuel.status})`);
+  if (postDuel.kind === 'missing') {
+    console.error(`\nERROR: Post-transaction duel read returned missing (corrupted state).\n`);
+    process.exit(1);
+  }
 
-  if (postDuel.status !== DUEL_STATUS.EXPIRED) {
+  console.log(`  Post-status: ${duelStatusName(postDuel.duel.status)} (${postDuel.duel.status})`);
+
+  if (postDuel.duel.status !== DUEL_STATUS.EXPIRED) {
     console.error(
-      `\nERROR: Expected status EXPIRED (4), got ${duelStatusName(postDuel.status)} (${postDuel.status}). ` +
+      `\nERROR: Expected status EXPIRED (4), got ${duelStatusName(postDuel.duel.status)} (${postDuel.duel.status}). ` +
         `Transaction succeeded but state is wrong.\n`,
     );
     process.exit(1);
   }
 
   console.log(`\n=== SUCCESS: Duel #${duelId} expired. Both players refunded. ===`);
-  console.log(`  Refund: ${formatUnits(duel.amount, 6)} USDC × 2 (full, no fee)`);
+  console.log(`  Refund: ${formatUnits(full.amount, 6)} USDC × 2 (full, no fee)`);
   console.log('');
 }
 

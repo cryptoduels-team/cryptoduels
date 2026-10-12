@@ -10,12 +10,15 @@
  */
 
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   DUEL_STATUS,
   duelStatusName,
   expirationDeadline,
   formatDuelReportLine,
+  isEmptyDuelSlot,
   isExpirationEligible,
   truncAddr,
 } from '../scripts/lib/duel-expiration.js';
@@ -235,5 +238,133 @@ describe('formatDuelReportLine', () => {
     const line = formatDuelReportLine({ ...sample, currentBlock: 7200n });
     assert.ok(line.includes('100 block')); // deadline=7300, currentBlock=7200, 100 blocks remaining
     assert.ok(!line.includes('ELIGIBLE'));
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Slot classification — isEmptyDuelSlot                             */
+/* ------------------------------------------------------------------ */
+
+const ZERO_ADDR = '0x0000000000000000000000000000000000000000';
+
+const zeroedSlot = {
+  status: DUEL_STATUS.NONE,
+  amount: 0n,
+  player1: ZERO_ADDR,
+} as const;
+
+describe('isEmptyDuelSlot', () => {
+  it('zeroed slot (status=0, amount=0, addr=0x0) → empty', () => {
+    assert.equal(isEmptyDuelSlot(zeroedSlot), true);
+  });
+
+  it('real ACTIVE duel → NOT empty', () => {
+    const active = {
+      status: DUEL_STATUS.ACTIVE,
+      amount: 5_000_000n,
+      player1: '0x1111111111111111111111111111111111111111',
+    };
+    assert.equal(isEmptyDuelSlot(active), false);
+  });
+
+  it('status=0 but non-zero amount (anomaly) → NOT empty', () => {
+    const anomaly = {
+      status: DUEL_STATUS.NONE,
+      amount: 1_000_000n,
+      player1: ZERO_ADDR,
+    };
+    assert.equal(isEmptyDuelSlot(anomaly), false);
+  });
+
+  it('status=0, amount=0, but non-zero addr → NOT empty', () => {
+    const partial = {
+      status: DUEL_STATUS.NONE,
+      amount: 0n,
+      player1: '0x9999999999999999999999999999999999999999',
+    };
+    assert.equal(isEmptyDuelSlot(partial), false);
+  });
+
+  it('RESOLVED duel → NOT empty', () => {
+    const resolved = {
+      status: DUEL_STATUS.RESOLVED,
+      amount: 5_000_000n,
+      player1: '0x2222222222222222222222222222222222222222',
+    };
+    assert.equal(isEmptyDuelSlot(resolved), false);
+  });
+
+  it('EXPIRED duel → NOT empty', () => {
+    const expired = {
+      status: DUEL_STATUS.EXPIRED,
+      amount: 5_000_000n,
+      player1: '0x3333333333333333333333333333333333333333',
+    };
+    assert.equal(isEmptyDuelSlot(expired), false);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  E2E — bad RPC URL exits non-zero                                 */
+/* ------------------------------------------------------------------ */
+
+describe('E2E — bad RPC URL', () => {
+  it('exits non-zero on an unreachable RPC (read failures surface, not silence)', async () => {
+    // Use a clearly unreachable address — RFC 5737 TEST-NET-1 on a random
+    // port. TCP SYN to a non-listening port will fail, and the script's
+    // top-level .catch() will exit non-zero. The key assertion is that the
+    // tool no longer swallows the error as "NONE (empty)" — it surfaces
+    // the actual error message.
+    const badRpc = 'http://192.0.2.1:9999';
+    // cwd: test/ → .. = contracts/ (where scripts/ lives)
+    const cwd = fileURLToPath(new URL('..', import.meta.url));
+    const node = process.execPath;
+
+    return new Promise<void>((resolve, reject) => {
+      execFile(
+        node,
+        ['--import', 'tsx', 'scripts/expire-duel.ts', '--scan'],
+        {
+          cwd,
+          env: { ...process.env, SAIGON_RPC_URL: badRpc },
+          timeout: 120_000,
+        },
+        (err, stdout, stderr) => {
+          try {
+            // The script must exit non-zero — never "silent ok".
+            assert.ok(
+              err !== null,
+              'expected non-zero exit code on bad RPC, err=' +
+                JSON.stringify({ code: err?.code, message: err?.message }),
+            );
+
+            const combined = (stdout ?? '') + (stderr ?? '');
+
+            // The error must NOT be "NONE (empty)" (that was the old false negative).
+            // It should contain the actual RPC/transport error.
+            assert.ok(
+              !combined.includes('0 eligible') ||
+                combined.includes('Scan incomplete') ||
+                combined.includes('Execution failed'),
+              `should NOT report "0 eligible" from a failed read, got: ${combined.slice(0, 800)}`,
+            );
+
+            // Must surface an error, not silently succeed.
+            assert.ok(
+              combined.includes('Execution failed') ||
+                combined.includes('Scan incomplete') ||
+                combined.includes('could not be read') ||
+                combined.includes('error') ||
+                combined.toLowerCase().includes('fail'),
+              `output must surface an error, got: ${combined.slice(0, 800)}`,
+            );
+
+            resolve();
+          } catch (e) {
+            reject(e);
+          }
+        },
+      );
+    });
   });
 });

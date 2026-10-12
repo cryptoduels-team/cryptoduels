@@ -15,6 +15,22 @@
  */
 
 /* ------------------------------------------------------------------ */
+/*  Duel read result — discriminated union                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Possible outcomes of reading a duel from the contract.
+ *
+ * Distinguishes RPC failures from a duel slot that was never
+ * created. This avoids the false-negative where an unreadable
+ * chain state looks like a clean state.
+ */
+export type DuelRead =
+  | { kind: 'ok'; duel: { status: number; amount: bigint; player1: string } }
+  | { kind: 'missing' }
+  | { kind: 'error'; reason: string };
+
+/* ------------------------------------------------------------------ */
 /*  Status                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -147,5 +163,33 @@ export function formatDuelReportLine({
     `  ${String(id).padStart(5)}  ${statusStr.padEnd(8)} | ${p1Short}×${p2Short} | ` +
     `${amtStr.padEnd(12)} | blk ${createdBlock.toString().padStart(8)} → ` +
     `dl ${deadline.toString().padStart(8)} | ${remainingStr.padEnd(15)} | ${eligibleFlag}`
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/*  Slot classification                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Classify a raw duel struct returned by `duels(id)`.
+ *
+ * The EVM zero-initialises a struct for a slot that was never
+ * created. A zeroed struct therefore means "duel does not exist",
+ * NOT a read error.
+ *
+ * Zeroed struct: status==0, amount==0, player1==0x000…000.
+ * Any non-zero field means the slot is inhabited (even if the
+ * status is anomalous — such anomalies must be surfaced, not
+ * hidden).
+ */
+export function isEmptyDuelSlot(duel: {
+  status: number;
+  amount: bigint;
+  player1: string;
+}): boolean {
+  return (
+    duel.status === DUEL_STATUS.NONE &&
+    duel.amount === 0n &&
+    duel.player1 === '0x0000000000000000000000000000000000000000'
   );
 }
