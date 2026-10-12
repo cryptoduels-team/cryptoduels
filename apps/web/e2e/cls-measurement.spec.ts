@@ -1,0 +1,215 @@
+/**
+ * CLS (Cumulative Layout Shift) measurement with attribution.
+ *
+ * Measures layout stability at two viewports (mobile 390×844, desktop 1440×900)
+ * for the landing (/) and mock duel (/matchmaking?game=0&tier=1) routes.
+ *
+ * Uses PerformanceObserver (buffered) to capture real layout-shift entries
+ * from the Performance API. This is the authoritative CLS measurement method
+ * (same as Google's web-vitals library). The observer is installed before
+ * navigation so no entries are missed.
+ *
+ * Usage:
+ *   npx playwright test e2e/cls-measurement.spec.ts --project=chromium --timeout=180000
+ *
+ * Budget: 0.1 (Google "good" threshold).
+ */
+
+import type { Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+
+interface Rect {
+  width: number;
+  height: number;
+  x: number;
+  y: number;
+}
+
+interface AttributionSource {
+  node: string;
+  previousRect: Rect;
+  currentRect: Rect;
+}
+
+interface LayoutShiftEntry {
+  value: number;
+  sources: AttributionSource[];
+}
+
+interface CLSResult {
+  cls: number;
+  entries: LayoutShiftEntry[];
+  debug: string;
+}
+
+/**
+ * Install a PerformanceObserver to capture ALL layout-shift entries.
+ * Returns a cleanup function. MUST be called BEFORE navigation.
+ */
+async function installCLSObserver(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const entries: LayoutShiftEntry[] = [];
+    let cls = 0;
+
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const layoutEntry = entry as PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+          sources: Array<{
+            node?: Element;
+            previousRect?: DOMRectReadOnly;
+            currentRect?: DOMRectReadOnly;
+          }>;
+        };
+        if (layoutEntry.hadRecentInput) continue;
+        const sources: AttributionSource[] = layoutEntry.sources.map(
+          (src: {
+            node?: Element;
+            previousRect?: DOMRectReadOnly;
+            currentRect?: DOMRectReadOnly;
+          }) => {
+            const node = src.node;
+            let selector = '';
+            if (node) {
+              try {
+                selector = node.tagName.toLowerCase();
+                const id = node.id ? `#${node.id}` : '';
+                const classes =
+                  node.className && typeof node.className === 'string'
+                    ? `.${node.className.trim().split(/\s+/).join('.')}`
+                    : '';
+                selector += classes + id;
+              } catch {
+                selector = node.tagName.toLowerCase();
+              }
+            }
+            const prev = src.previousRect;
+            const curr = src.currentRect;
+            return {
+              node: selector || '(detached node)',
+              previousRect: prev
+                ? { width: prev.width, height: prev.height, x: prev.x, y: prev.y }
+                : { width: 0, height: 0, x: 0, y: 0 },
+              currentRect: curr
+                ? { width: curr.width, height: curr.height, x: curr.x, y: curr.y }
+                : { width: 0, height: 0, x: 0, y: 0 },
+            };
+          },
+        );
+
+        entries.push({ value: layoutEntry.value, sources });
+        cls += layoutEntry.value;
+      }
+    });
+
+    observer.observe({ type: 'layout-shift', buffered: true });
+
+    (window as any).__CLS_OBServer__ = observer;
+    (window as any).__CLS_GET__ = () => ({
+      cls,
+      entries,
+      debug: `Captured ${entries.length} layout-shift entries, CLS=${cls.toFixed(6)}`,
+    });
+  });
+}
+
+/**
+ * Measure CLS: install observer → navigate → wait → collect.
+ */
+async function measureCLS(page: Page, url: string): Promise<CLSResult> {
+  await installCLSObserver(page);
+  await page.goto(url, { waitUntil: 'networkidle' });
+
+  // Wait for fonts to swap and animations to settle.
+  await page.waitForTimeout(3000);
+
+  // Scroll to trigger GSAP ScrollTrigger on landing page.
+  await page.evaluate(() => {
+    window.scrollTo(0, document.body.scrollHeight);
+  });
+  await page.waitForTimeout(2000);
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+  await page.waitForTimeout(1000);
+
+  // Collect results.
+  const result = await page.evaluate(() => {
+    return (window as any).__CLS_GET__?.() ?? { cls: 0, entries: [], debug: 'no result' };
+  });
+
+  // Disconnect observer.
+  await page.evaluate(() => {
+    (window as any).__CLS_OBServer__?.disconnect();
+  });
+
+  return result as CLSResult;
+}
+
+function formatAttribution(entry: LayoutShiftEntry): string {
+  const contrib = (entry.value * 1000).toFixed(1);
+  if (entry.sources.length === 0) {
+    return `  CLS contribution: ${contrib}m (no attribution source)`;
+  }
+  return entry.sources
+    .map((src) => {
+      return `  → ${src.node}\n     prev: ${JSON.stringify(src.previousRect)}\n     curr: ${JSON.stringify(src.currentRect)}`;
+    })
+    .join('\n');
+}
+
+type Viewport = { name: string; width: number; height: number };
+
+const VIEWPORTS: Viewport[] = [
+  { name: 'mobile-390', width: 390, height: 844 },
+  { name: 'desktop-1440', width: 1440, height: 900 },
+];
+
+const ROUTES = ['/', '/matchmaking?game=0&tier=1'];
+
+test.describe('CLS Measurement', () => {
+  for (const viewport of VIEWPORTS) {
+    test.describe(`${viewport.name} (${viewport.width}×${viewport.height})`, () => {
+      for (const route of ROUTES) {
+        test(`CLS on ${route}`, async ({ page }) => {
+          await page.setViewportSize({ width: viewport.width, height: viewport.height });
+
+          console.log(`\n═══════════════════════════════════════════════════════════`);
+          console.log(`CLS MEASUREMENT: ${viewport.name} — ${route}`);
+          console.log(`Viewport: ${viewport.width}×${viewport.height}`);
+          console.log(`═══════════════════════════════════════════════════════════\n`);
+
+          const result = await measureCLS(page, route);
+          const { cls, entries } = result;
+
+          console.log(`TOTAL CLS: ${cls.toFixed(6)} (${(cls * 1000).toFixed(1)}m)`);
+          console.log(`Total layout-shift entries: ${entries.length}`);
+          console.log(`Debug: ${result.debug}`);
+
+          // Sort by contribution descending, show top 5.
+          const sorted = entries.sort((a, b) => b.value - a.value);
+
+          if (sorted.length === 0) {
+            console.log('  (no layout-shift entries captured — page loaded cleanly)');
+          } else {
+            console.log(`\nATTRIBUTION (top ${Math.min(5, sorted.length)}):`);
+            sorted.slice(0, 5).forEach((entry, i) => {
+              console.log(`\n#${i + 1} — CLS: ${(entry.value * 1000).toFixed(1)}m`);
+              console.log(formatAttribution(entry));
+            });
+          }
+
+          console.log(`\n═══════════════════════════════════════════════════════════\n`);
+
+          // Budget assertion.
+          const BUDGET = 0.1;
+          expect(
+            cls,
+            `CLS on ${route} at ${viewport.name} must be ≤ ${BUDGET}`,
+          ).toBeLessThanOrEqual(BUDGET);
+        });
+      }
+    });
+  }
+});

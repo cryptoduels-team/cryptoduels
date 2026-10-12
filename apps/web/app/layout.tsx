@@ -26,18 +26,21 @@ const TOASTER_FILL = '#18181b';
 const outfit = Outfit({
   subsets: ['latin'],
   display: 'swap',
+  adjustFontFallback: true,
   variable: '--font-display',
 });
 
 const geistSans = Geist({
   subsets: ['latin'],
   display: 'swap',
+  adjustFontFallback: true,
   variable: '--font-body',
 });
 
 const geistMono = Geist_Mono({
   subsets: ['latin'],
   display: 'swap',
+  adjustFontFallback: true,
   variable: '--font-mono',
 });
 
@@ -142,7 +145,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <TrustedTypesProvider>
           <MotionFeaturesProvider>
             <QueryProvider>
-              <main id="main-content" className="min-h-0">
+              <main id="main-content" className="min-h-screen">
                 {children}
               </main>
               <CommandPalette />

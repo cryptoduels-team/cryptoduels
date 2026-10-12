@@ -1,6 +1,6 @@
 'use client';
 
-import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
 /**
  * LandingSmoothProvider — wraps landing page content in a ScrollSmoother.
  *
@@ -13,7 +13,11 @@ import { useGSAP } from '@gsap/react';
  * (gsap.com/docs/ScrollSmoother): set `smoothTouch: false` on touch devices.
  *
  * Reduced motion: the smoother is skipped entirely when `prefers-reduced-motion`
- * is active (gsap-core, gsap-performance rule).
+ * is active (gsap-core rule).
+ *
+ * CLS prevention: initialization is deferred to after the first paint
+ * (two rAFs) so the initial layout is stable and the wrapper's full-content
+ * height → viewport-height reflow does not shift the page.
  *
  * Implementation: creates ScrollSmoother targeting `#smooth-wrapper` /
  * `#smooth-content` divs injected around children. On unmount, reverts the
@@ -21,7 +25,6 @@ import { useGSAP } from '@gsap/react';
  *
  * @see https://gsap.com/docs/ScrollSmoother/
  */
-import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useEffect, useState } from 'react';
 import { getScrollSmoother, initGsap } from '@/landing/gsap-config';
@@ -36,7 +39,7 @@ interface ScrollSmootherConstructor {
   }) => void;
 }
 
-gsap.registerPlugin(ScrollTrigger, useGSAP);
+gsap.registerPlugin(ScrollTrigger);
 
 export interface LandingSmoothProviderProps {
   children: React.ReactNode;
@@ -44,9 +47,9 @@ export interface LandingSmoothProviderProps {
 
 export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) {
   // Chunk-load state: null until gsap-config resolves ScrollSmoother. When the
-  // late import lands, this state bump re-runs the useGSAP effect — without
+  // late import lands, this state bump triggers the rAF init effect — without
   // it, a single-mount SPA session where the first run raced the chunk would
-  // never get smooth scrolling (review advisory R3-skipnomount).
+  // never get smooth scrolling.
   const [smoother, setSmoother] = useState<unknown>(() => getScrollSmoother());
 
   useEffect(() => {
@@ -82,31 +85,39 @@ export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) 
   }, [smoother]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useGSAP(
-    () => {
-      // Skip smoother under reduced motion (gsap-performance / gsap-core).
-      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (prefersReduced) return;
-
-      // Progressive enhancement: while the plugin chunk has not resolved,
-      // skip — the state bump above re-runs this effect once it lands. Never
-      // crash the whole landing over a cosmetic effect (production crash
-      // 2026-10-02: unguarded null .create behind the error boundary).
-      if (!smoother) return;
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      (smoother as ScrollSmootherConstructor).create({
-        wrapper: '#smooth-wrapper',
-        content: '#smooth-content',
-        smooth: 1.2,
-        normalizeScroll: false,
-        smoothTouch: false,
+  useEffect(() => {
+    if (!smoother) return;
+    // Skip under reduced motion (gsap-core / gsap-performance).
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+    // Defer ScrollSmoother until after the first paint so the initial
+    // layout is stable. This prevents CLS when the wrapper (full
+    // content height) collapses to viewport height after content has
+    // already painted.
+    const raf1 = requestAnimationFrame(() => {
+      const raf2 = requestAnimationFrame(() => {
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
+        (smoother as ScrollSmootherConstructor).create({
+          wrapper: '#smooth-wrapper',
+          content: '#smooth-content',
+          smooth: 1.2,
+          normalizeScroll: false,
+          smoothTouch: false,
+        });
       });
-    },
-    { dependencies: [smoother], revertOnUpdate: true },
-  );
+      return () => cancelAnimationFrame(raf2);
+    });
+    return () => cancelAnimationFrame(raf1);
+  }, [smoother]);
 
   return (
-    <div id="smooth-wrapper">
+    <div
+      id="smooth-wrapper"
+      // Set explicit height before GSAP takes over so the initial paint
+      // does not contain the full scrollable content (which would then
+      // collapse to viewport height and cause massive CLS).
+      style={{ height: '100vh' }}
+    >
       <div id="smooth-content">{children}</div>
     </div>
   );
