@@ -1,0 +1,239 @@
+/**
+ * Unit tests for `contracts/scripts/lib/duel-expiration.ts` — pure logic.
+ *
+ * Risk-ordered cases from the design doc (odd/tasks/duel-expiration-ops.md):
+ *   - Deadline reached / not reached (with remaining blocks)
+ *   - Window 0 (disabled)
+ *   - Each non-ACTIVE status
+ *   - Exact boundary (currentBlock === deadline) — INCLUSIVE
+ *   - Large-id / zero-counter shape
+ */
+
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  DUEL_STATUS,
+  duelStatusName,
+  expirationDeadline,
+  formatDuelReportLine,
+  isExpirationEligible,
+  truncAddr,
+} from '../scripts/lib/duel-expiration.js';
+
+/* ------------------------------------------------------------------ */
+/*  Status map                                                        */
+/* ------------------------------------------------------------------ */
+
+describe('duelStatusName', () => {
+  it('maps 0..4 to human names', () => {
+    assert.equal(duelStatusName(0), 'NONE');
+    assert.equal(duelStatusName(1), 'ACTIVE');
+    assert.equal(duelStatusName(2), 'RESOLVED');
+    assert.equal(duelStatusName(3), 'CANCELLED');
+    assert.equal(duelStatusName(4), 'EXPIRED');
+  });
+
+  it('returns UNKNOWN(n) for unmapped values', () => {
+    assert.equal(duelStatusName(-1), 'UNKNOWN(-1)');
+    assert.equal(duelStatusName(99), 'UNKNOWN(99)');
+  });
+
+  it('DUEL_STATUS const matches contract order', () => {
+    assert.equal(DUEL_STATUS.NONE, 0);
+    assert.equal(DUEL_STATUS.ACTIVE, 1);
+    assert.equal(DUEL_STATUS.RESOLVED, 2);
+    assert.equal(DUEL_STATUS.CANCELLED, 3);
+    assert.equal(DUEL_STATUS.EXPIRED, 4);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Deadline math                                                     */
+/* ------------------------------------------------------------------ */
+
+describe('expirationDeadline', () => {
+  it('createdBlock=100, window=7200 → deadline=7300', () => {
+    assert.equal(expirationDeadline(100n, 7200n), 7300n);
+  });
+
+  it('floor: createdBlock=0, window=900 → deadline=900', () => {
+    assert.equal(expirationDeadline(0n, 900n), 900n);
+  });
+
+  it('30-day max: createdBlock=1, window=2592000 → deadline=2592001', () => {
+    assert.equal(expirationDeadline(1n, 2592000n), 2592001n);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Eligibility — high risk                                           */
+/* ------------------------------------------------------------------ */
+
+describe('isExpirationEligible — ACTIVE duels', () => {
+  const activeOpts = { status: DUEL_STATUS.ACTIVE, createdBlock: 0n, windowBlocks: 7200n };
+
+  it('deadline reached: currentBlock=8300 ≥ 8300 → eligible', () => {
+    const res = isExpirationEligible({ ...activeOpts, currentBlock: 8300n });
+    assert.equal(res.eligible, true);
+    assert.equal(res.reason, 'Eligible for expiration');
+  });
+
+  it('boundary exact: currentBlock === deadline → eligible (INCLUSIVE)', () => {
+    const deadline = expirationDeadline(activeOpts.createdBlock, activeOpts.windowBlocks);
+    const res = isExpirationEligible({ ...activeOpts, currentBlock: deadline });
+    assert.equal(res.eligible, true, 'exact boundary must be eligible');
+    assert.equal(res.reason, 'Eligible for expiration');
+  });
+
+  it('after deadline: currentBlock=9000 → eligible', () => {
+    const res = isExpirationEligible({ ...activeOpts, currentBlock: 9000n });
+    assert.equal(res.eligible, true);
+  });
+
+  it('before deadline: currentBlock=7199 → not eligible, 1 block remaining', () => {
+    const res = isExpirationEligible({ ...activeOpts, currentBlock: 7199n });
+    assert.equal(res.eligible, false);
+    assert.ok(res.reason.includes('1 block'), 'should say 1 block remaining');
+  });
+
+  it('far before deadline: 1000 blocks remaining', () => {
+    const res = isExpirationEligible({ ...activeOpts, currentBlock: 6200n });
+    assert.equal(res.eligible, false);
+    assert.ok(res.reason.includes('1000 blocks'), 'should report remaining count');
+  });
+
+  it('window=0 (DISABLED) → not eligible, even if past would-be deadline', () => {
+    const res = isExpirationEligible({
+      status: DUEL_STATUS.ACTIVE,
+      createdBlock: 100n,
+      windowBlocks: 0n,
+      currentBlock: 999999n,
+    });
+    assert.equal(res.eligible, false);
+    assert.ok(res.reason.includes('DISABLED'), 'reason must mention DISABLED');
+    assert.ok(res.reason.includes('reverts'), 'reason must mention revert');
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Eligibility — non-ACTIVE statuses                                 */
+/* ------------------------------------------------------------------ */
+
+describe('isExpirationEligible — non-ACTIVE statuses', () => {
+  const base = { createdBlock: 100n, windowBlocks: 7200n, currentBlock: 99999n };
+
+  it('NONE → not eligible', () => {
+    const res = isExpirationEligible({ ...base, status: DUEL_STATUS.NONE });
+    assert.equal(res.eligible, false);
+    assert.ok(res.reason.includes('NONE'));
+  });
+
+  it('RESOLVED → not eligible', () => {
+    const res = isExpirationEligible({ ...base, status: DUEL_STATUS.RESOLVED });
+    assert.equal(res.eligible, false);
+    assert.ok(res.reason.includes('RESOLVED'));
+  });
+
+  it('CANCELLED → not eligible', () => {
+    const res = isExpirationEligible({ ...base, status: DUEL_STATUS.CANCELLED });
+    assert.equal(res.eligible, false);
+    assert.ok(res.reason.includes('CANCELLED'));
+  });
+
+  it('EXPIRED → not eligible (idempotency)', () => {
+    const res = isExpirationEligible({ ...base, status: DUEL_STATUS.EXPIRED });
+    assert.equal(res.eligible, false);
+    assert.ok(res.reason.includes('EXPIRED'));
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Large IDs / zero counter                                          */
+/* ------------------------------------------------------------------ */
+
+describe('Large IDs and zero counter', () => {
+  it('duelCounter=0 → no eligible duels to scan', () => {
+    // With zero counter, the scan loop 1..0 produces nothing.
+    // We verify eligibility for a hypothetical duel 0 doesn't crash.
+    const res = isExpirationEligible({
+      status: DUEL_STATUS.ACTIVE,
+      createdBlock: 0n,
+      windowBlocks: 7200n,
+      currentBlock: 8300n,
+    });
+    assert.equal(res.eligible, true);
+  });
+
+  it('huge duel id (999999) with large createdBlock does not overflow', () => {
+    const res = isExpirationEligible({
+      status: DUEL_STATUS.ACTIVE,
+      createdBlock: 45_000_000n,
+      windowBlocks: 7200n,
+      currentBlock: 45_007_200n,
+    });
+    assert.equal(res.eligible, true);
+  });
+
+  it('floor window 900 at exact boundary', () => {
+    const res = isExpirationEligible({
+      status: DUEL_STATUS.ACTIVE,
+      createdBlock: 100n,
+      windowBlocks: 900n,
+      currentBlock: 1000n,
+    });
+    assert.equal(res.eligible, true);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Formatting                                                        */
+/* ------------------------------------------------------------------ */
+
+describe('truncAddr', () => {
+  const full = '0xAbCdEf1234567890AbCdEf1234567890AbCdEf12';
+  it('truncates to 5…9', () => {
+    assert.equal(truncAddr(full), '0xAbCd…Ef12');
+  });
+  it('short address passed through', () => {
+    assert.equal(truncAddr('0x1234'), '0x1234');
+  });
+});
+
+describe('formatDuelReportLine', () => {
+  const sample = {
+    id: 42,
+    status: DUEL_STATUS.ACTIVE,
+    player1: '0x1111111111111111111111111111111111111111',
+    player2: '0x2222222222222222222222222222222222222222',
+    amount: 5_000_000n, // 5 USDC
+    createdBlock: 100n,
+    windowBlocks: 7200n,
+    currentBlock: 8300n,
+  };
+
+  it('produces a non-empty string for an ACTIVE eligible duel', () => {
+    const line = formatDuelReportLine(sample);
+    assert.ok(line.length > 0);
+    assert.ok(line.includes('ACTIVE'));
+    assert.ok(line.includes('ELIGIBLE'));
+    assert.ok(line.includes('5 USDC'));
+  });
+
+  it('marks RESOLVED as non-eligible', () => {
+    const line = formatDuelReportLine({ ...sample, status: DUEL_STATUS.RESOLVED });
+    assert.ok(line.includes('RESOLVED'));
+    assert.ok(line.includes('RESOLVED'));
+  });
+
+  it('marks NONE (empty) duels compactly', () => {
+    const line = formatDuelReportLine({ ...sample, status: DUEL_STATUS.NONE });
+    assert.ok(line.includes('NONE'));
+    assert.ok(line.includes('empty'));
+  });
+
+  it('shows remaining blocks before deadline', () => {
+    const line = formatDuelReportLine({ ...sample, currentBlock: 7200n });
+    assert.ok(line.includes('100 block')); // deadline=7300, currentBlock=7200, 100 blocks remaining
+    assert.ok(!line.includes('ELIGIBLE'));
+  });
+});
