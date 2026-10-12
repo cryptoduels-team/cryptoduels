@@ -47,6 +47,7 @@ import {
   isExpirationEligible,
   truncAddr,
 } from './lib/duel-expiration.js';
+import { parseExpireArgs } from './lib/expire-duel-args.js';
 import { saigon } from './lib/saigon.js';
 
 /* ------------------------------------------------------------------ */
@@ -100,26 +101,23 @@ GUARDS:
   process.exit(0);
 }
 
-function args(): { mode: string; duelId?: bigint } {
+/**
+ * Parse CLI args via the strict parser. Calls `process.exit` only
+ * for __help__ or usage errors — the parser itself never prints.
+ */
+function args(): { mode: string; duelId: bigint | undefined } {
   const raw = process.argv.slice(2);
-  let mode = 'scan';
-  let duelId: bigint | undefined;
+  const parsed = parseExpireArgs(raw);
 
-  for (let i = 0; i < raw.length; i++) {
-    const arg = raw[i];
-    if (arg === '--help' || arg === '-h') printHelp();
-    if (arg === '--scan') mode = 'scan';
-    if (arg === '--duel' && raw[i + 1]) {
-      mode = 'duel';
-      duelId = BigInt(raw[++i]);
+  if (!parsed.ok) {
+    if (parsed.error === '__help__') {
+      printHelp();
     }
-    if (arg === '--execute' && raw[i + 1] === '--duel' && raw[i + 2]) {
-      mode = 'execute';
-      duelId = BigInt(raw[i + 2]);
-    }
+    console.error(`ERROR: ${parsed.error}\n`);
+    process.exit(2);
   }
 
-  return { mode, duelId };
+  return { mode: parsed.mode, duelId: parsed.duelId };
 }
 
 /* ------------------------------------------------------------------ */
@@ -517,12 +515,6 @@ async function modeExecute(
 
   const head = await client.getBlockNumber();
 
-  // Guard: --duel is required
-  if (!duelId || duelId <= 0n) {
-    console.error(`\nERROR: --execute requires --duel <id>. Got: ${duelId}\n`);
-    process.exit(1);
-  }
-
   // Guard: duel must exist
   if (duelId > counter) {
     console.error(
@@ -730,15 +722,15 @@ async function main(): Promise<void> {
     }
     await modeDuel(publicClient, duelId);
   } else if (mode === 'execute') {
+    if (!duelId || duelId <= 0n) {
+      console.error('ERROR: --execute requires --duel <id>.\n');
+      process.exit(1);
+    }
+
     const pk = process.env.DEPLOYER_PRIVATE_KEY;
     if (!pk) {
       console.error('ERROR: DEPLOYER_PRIVATE_KEY not set in environment.\n');
       console.error('The --execute mode requires the operator key to sign the expireDuel() tx.\n');
-      process.exit(1);
-    }
-
-    if (!duelId || duelId <= 0n) {
-      console.error('ERROR: --execute requires --duel <id>.\n');
       process.exit(1);
     }
 

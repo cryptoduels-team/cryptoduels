@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { formatUnits } from 'viem';
 import {
   DUEL_STATUS,
   duelStatusName,
@@ -392,5 +393,63 @@ describe('isExpirationEligible — unread-data guard (R3-001 regression)', () =>
       currentBlock: 8200n,
     });
     assert.equal(r.eligible, true);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  Money formatting — fund-safety tests (Defect 1)                    */
+/*  USDC = 6 decimals. NEVER route money through float.              */
+/* ------------------------------------------------------------------ */
+
+describe('formatDuelReportLine — money formatting (Defect 1)', () => {
+  const base = {
+    id: 1,
+    status: DUEL_STATUS.ACTIVE,
+    player1: '0x1111111111111111111111111111111111111111',
+    player2: '0x2222222222222222222222222222222222222222',
+    createdBlock: 100n,
+    windowBlocks: 7200n,
+    currentBlock: 8300n,
+  };
+
+  it('0n → "0 USDC" (zero)', () => {
+    const line = formatDuelReportLine({ ...base, amount: 0n });
+    assert.ok(line.includes('0 USDC'));
+  });
+
+  it('1n → "0.000001 USDC" (sub-1-unit, no scientific notation)', () => {
+    const line = formatDuelReportLine({ ...base, amount: 1n });
+    assert.ok(line.includes('0.000001 USDC'));
+  });
+
+  it('1000000n → "1 USDC" (exact 1 unit)', () => {
+    const line = formatDuelReportLine({ ...base, amount: 1_000_000n });
+    assert.ok(line.includes('1 USDC'));
+  });
+
+  it('5_000_000n → "5 USDC"', () => {
+    const line = formatDuelReportLine({ ...base, amount: 5_000_000n });
+    assert.ok(line.includes('5 USDC'));
+  });
+
+  it('huge balance > 2^53: 123456789012345678n renders exact digits', () => {
+    // formatUnits(123456789012345678n, 6) === "123456789.012345"
+    // Number(123456789012345678) === 123456789012345680  (lost precision)
+    const expected = formatUnits(123456789012345678n, 6);
+    const line = formatDuelReportLine({ ...base, amount: 123456789012345678n });
+    assert.ok(line.includes(expected), `line must contain exact formatUnits result: ${expected}`);
+
+    // Verify that Number(...) would have produced a different result.
+    const floatApprox = `${Number(123456789012345678n) / 1e6}`;
+    assert.notEqual(
+      floatApprox,
+      expected,
+      `float path should differ — float produced "${floatApprox}" but bigint produced "${expected}"`,
+    );
+  });
+
+  it('formatUnits produces "123456789012.345678" for 123456789012345678n', () => {
+    // 123456789012345678 / 10^6 = 123456789012.345678 (not 123456789.x)
+    assert.equal(formatUnits(123456789012345678n, 6), '123456789012.345678');
   });
 });

@@ -14,6 +14,8 @@
  * Boundary is INCLUSIVE (currentBlock === deadline counts).
  */
 
+import { formatUnits } from 'viem';
+
 /* ------------------------------------------------------------------ */
 /*  Duel read result — discriminated union                            */
 /* ------------------------------------------------------------------ */
@@ -161,7 +163,7 @@ export function formatDuelReportLine({
 
   const p1Short = truncAddr(player1);
   const p2Short = truncAddr(player2);
-  const amtStr = `${Number(amount) / 1e6} USDC`;
+  const amtStr = `${formatUnits(amount, 6)} USDC`;
 
   if (status === DUEL_STATUS.NONE) {
     return `  ${String(id).padStart(5)}  NONE (empty)`;
