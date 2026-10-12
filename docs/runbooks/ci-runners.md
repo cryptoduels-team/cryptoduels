@@ -76,6 +76,30 @@ quitar `&& github.event_name == 'schedule'` de los jobs del workflow afectado en
 un commit puntual (el `policy-guard` sigue bloqueando los dispatch manuales) y
 revertirlo después. Ese commit ejecuta los jobs en hosted y consume cuota.
 
+### Tensión sin señal pre-merge y la respuesta: gate local
+
+La cuota prohíbe triggers de pull_request para tests, así que no hay señal de que los
+tests pasen antes de un merge. Esto es intencional: cada push/PR con 16 checks en
+hosted habría consumido ~20 min, y la cuenta ya estaba bloqueada en septiembre 2026.
+
+La respuesta es un gate local que corre solo los tests afectados por lo que se empuja.
+No cuesta nada en Actions:
+
+- `pnpm check:affected-tests` — ejecuta manualmente el gate (lee stdin o usa `--range` /
+  `--files`).
+- `--dry-run` — imprime el plan sin ejecutar nada (útil para verificar qué se ejecutaría).
+- `--range <base>..<head>` — compara un rango de commits (ej: `HEAD~3..HEAD`).
+- `--files <path ...>` — lista archivos manualmente.
+
+El gate usa `vitest --related` para web/worker (selección granular por dependencias);
+~7 s medidos para web, ~22 s para contratos. Si `vitest related` no encuentra archivos
+de test, escala automáticamente a la suite completa. El gate nunca bloquea cuando no
+puede determinar los archivos cambiados (fail-open) — solo bloquea en un fallo real
+de tests.
+
+Para el push, el gate se ejecuta automáticamente en el hook pre-push (después de
+type-check y antes del DRY gate). Ver `docs/HOOKS-INVENTORY.md` para detalles.
+
 ### Cron es best-effort
 
 GitHub documenta delays de 5–30 minutos para cron; reportes de la comunidad 2026 muestran horas (este repo midió 6.5 h de delay el 2026-09-28). La cadencia, no la precisión, es el contrato.
