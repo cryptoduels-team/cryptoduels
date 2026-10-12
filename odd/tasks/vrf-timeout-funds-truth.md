@@ -92,14 +92,45 @@ errores de consola reportados (404 de `/docs` y CLS 0.476 "poor").
 
 ## Estado
 
-- [x] T1 — check de paridad ABI (RED capturado)
-- [x] T2 — pipeline de fallback de dos pasos (announce → reveal → execute)
-- [ ] T3 — liveness del reaper + paridad de config con el storage del vault
-- [ ] T4 — estados de UI veraces + invalidación de balance
-- [ ] T5 — enlace `/docs` + link-check
-- [ ] T6 — medición y corrección de CLS
-- [ ] T7 — color USDC híbrido + documentación
-- [ ] Verificación de cierre (comandos ejecutados, raw output)
+- [x] T1 — check de paridad ABI (RED capturado) — `93b2a100`
+- [x] T2 — pipeline de fallback de dos pasos (announce → reveal → execute) — `d504517b`
+- [x] T3 — liveness del reaper + higiene de config + paridad config↔storage — `7da685d1`, `5bbd897a`, `af124016`
+- [x] T4 — estados de UI veraces + invalidación de balance — `7425dca3`
+- [x] T5 — enlace `/docs` (y `/help/wallet`) + link-check — `c9fd5ed3`
+- [x] T6 — medición y corrección de CLS con atribución — `0d9973bd`
+- [x] T7 — color USDC híbrido + documentación del token — `8aac35fc`
+- [x] Verificación de cierre (comandos ejecutados, raw output)
+
+## Verificación de cierre (agregada)
+
+| Gate | Resultado |
+|---|---|
+| `pnpm --filter worker run test:run` | 286 archivos, **2890 pass**, 4 skip |
+| `pnpm --filter web run test:run` | 255 archivos, **2187 pass** (×5 runs) |
+| `pnpm run type-check` | 5 packages OK |
+| `pnpm run check:abi-parity` | OK (47 firmas del worker ⊆ 170 del contrato) |
+| `pnpm run test:abi-parity` | 30/30 |
+| `pnpm run check:internal-links` | OK (19 rutas) |
+| `pnpm run test:internal-links` | 22/22 |
+| `pnpm run check:env-sync` | PASS |
+| `pnpm exec playwright test e2e/cls-measurement.spec.ts` | 4/4 (CLS ≤ 0.008 en 4 combinaciones) |
+| `node scripts/check-file-size.mjs <archivos>` | EXIT 0 |
+| `git diff --stat origin/main -- contracts/contracts` | vacío (sin cambios en Solidity) |
+
+CLS medido (producción, `NEXT_PUBLIC_MOCK_MODE=true` + `next start`, PerformanceObserver buffered):
+
+| Ruta | Antes móvil | Después móvil | Antes desktop | Después desktop |
+|---|---|---|---|---|
+| `/` | 2.012 | **0.008** | 2.004 | **0.001** |
+| `/matchmaking?game=0&tier=1` | 1.494 | **0.004** | 1.119 | **0.001** |
+
+Verificación visual propia (capturas 390×844 y 1440×900 en `/` y `/matchmaking`): layout correcto, CLS 0.0000, sin rotura por la inicialización diferida de ScrollSmoother.
+
+## Riesgos residuales declarados (no silenciados)
+
+1. **Un fallo no reproducible en la suite web**: de 6 ejecuciones completas, una mostró `1 failed` y las otras cinco `2187 passed`. La salida de esa ejecución no se capturó, así que no pude atribuir el test. Mitigación aplicada: `web-smoke.yml` ahora ejecuta la suite en cada PR, de modo que la próxima ocurrencia aparezca con nombre y traza. No hay deuda oculta: queda declarado.
+2. **Un cambio de contrato solo se detecta en el job programado** (cada 4 días): el gate de paridad corre en PR contra la snapshot commiteada y en el job de contratos contra el artefacto recién compilado, pero ese job es `schedule`-only por presupuesto de CI. Cerrarlo requiere compilar contratos en PR (coste) o mover ese job a PR (decisión de cuota del director).
+3. **`duelExpirationBlocks` debe estar sembrado en el vault vivo**: para un duelo de azar cuyo settle no pueda progresar, la única salida contract-sanctioned es `expireDuel` permissionless pasado el deadline real. Con el valor on-chain en 0 la expiración está deshabilitada y el worker lo registra, pero la última red de seguridad no existe. Verificable con el ledger (`pnpm --filter contracts run ledger:check`).
 
 ## Decisiones tomadas durante la implementación
 
