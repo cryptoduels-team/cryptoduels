@@ -43,6 +43,11 @@ export default defineConfig({
       url: process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc',
       chainId: 202601,
       accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
+      // Ronin post-L2 hardfork: fixed priority fee floor of 21 gwei
+      // (docs.roninchain.com/developers/tools/vrf). Without this, auto gas
+      // estimation produces `transaction underpriced` on Saigon endpoints.
+      // Hardhat 3 removed the `--gasprice` CLI flag; the value lives here.
+      gasPrice: 21_000_000_000n,
     },
     mainnet: {
       type: 'http',
