@@ -57,7 +57,11 @@
   --warning: #f59e0b;
   --warning-muted: #451a03;
 
-  /* USDC Brand */
+  /* USDC Brand — asset-identity token. Use ONLY where USDC appears as a
+     named asset (balance pill in navs, wallet balance card). Narrative
+     amounts that read as part of a sentence or form use the app hierarchy
+     (text-foreground / text-text-muted) instead. This prevents a second
+     accent from competing with the single-emerald accent system. */
   /* WCAG AA for normal-size text on the dark surfaces: the official USDC blue
      (#2775ca) reaches only 3.78:1 on background-surface #18181b, below the 4.5:1
      floor, and the label is used at 11-16px across the nav, tier cards and wallet

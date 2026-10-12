@@ -42,8 +42,8 @@ export function ContextPill({
 
       {/* Entry section */}
       <div className="flex items-baseline gap-1.5">
-        <span className="font-mono text-[14px] font-semibold text-usdc">{entryAmount}</span>
-        <span className="font-mono text-[11px] font-medium text-usdc">USDC</span>
+        <span className="font-mono text-[14px] font-semibold text-foreground">{entryAmount}</span>
+        <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
         <span className="font-body text-[13px] font-normal text-text-muted">entrada</span>
       </div>
 

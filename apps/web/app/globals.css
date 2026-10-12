@@ -32,7 +32,10 @@
   --sileo-state-success: var(--accent);
   --sileo-state-error: var(--danger);
   --sileo-state-warning: var(--warning);
-  --sileo-state-info: var(--usdc);
+  /* Dedicated info token — independent of the USDC brand colour.
+     Prevents a future brand-colour change from silently repainting
+     informational toasts. */
+  --sileo-state-info: #478ad2;
   --sileo-state-loading: var(--text-muted);
   --sileo-state-action: var(--accent);
   --sileo-width: 360px;

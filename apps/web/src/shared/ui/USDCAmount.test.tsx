@@ -77,3 +77,21 @@ describe('USDCAmount — className passthrough', () => {
     expect(wrapper).toHaveClass('font-mono');
   });
 });
+
+describe('USDCAmount — tickerVariant', () => {
+  it('UA.9 — tickerVariant="inline" (default): ticker uses text-text-muted', () => {
+    render(<USDCAmount amount="100.00" />);
+    expect(screen.getByText('USDC')).toHaveClass('text-text-muted');
+  });
+
+  it('UA.10 — tickerVariant="brand": ticker uses text-usdc', () => {
+    render(<USDCAmount amount="100.00" tickerVariant="brand" />);
+    expect(screen.getByText('USDC')).toHaveClass('text-usdc');
+  });
+
+  it('UA.11 — tickerVariant does not affect the amount variant', () => {
+    render(<USDCAmount amount="100.00" variant="positive" tickerVariant="brand" />);
+    expect(screen.getByText('100.00')).toHaveClass('text-accent');
+    expect(screen.getByText('USDC')).toHaveClass('text-usdc');
+  });
+});

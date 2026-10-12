@@ -176,7 +176,7 @@ export function WithdrawPage() {
                   <span className="font-mono text-[26px] font-bold leading-none text-foreground">
                     {displayBalance}
                   </span>
-                  <span className="font-mono text-[14px] font-semibold text-usdc">USDC</span>
+                  <span className="font-mono text-[14px] font-semibold text-text-muted">USDC</span>
                 </div>
               </div>
               <button

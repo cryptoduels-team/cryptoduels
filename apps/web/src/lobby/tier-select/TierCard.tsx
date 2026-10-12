@@ -51,7 +51,9 @@ export function TierCard({ tier, isSelected, onClick, disabled = false }: TierCa
         <span className="font-mono text-[22px] font-bold leading-none text-foreground">
           {tier.amount}
         </span>
-        <span className="font-mono text-[11px] font-medium leading-[1.6] text-usdc">USDC</span>
+        <span className="font-mono text-[11px] font-medium leading-[1.6] text-text-muted">
+          USDC
+        </span>
       </div>
 
       {/* Prize pool */}
