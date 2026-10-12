@@ -11,7 +11,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execSync, spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import {
   buildPlan,
@@ -332,11 +332,12 @@ describe('isNoTestsFound', () => {
 describe('check-affected-tests — integration', () => {
   const WORK_DIR = process.cwd();
 
-  function runCli(extraArgs = []) {
+  function runCli(extraArgs = [], input = undefined) {
     const result = spawnSync('node', ['scripts/check-affected-tests.mjs', ...extraArgs], {
       encoding: 'utf8',
       cwd: WORK_DIR,
       timeout: 30_000,
+      ...(input === undefined ? {} : { input }),
     });
     return {
       stdout: result.stdout ?? '',
@@ -344,6 +345,27 @@ describe('check-affected-tests — integration', () => {
       status: result.status ?? -1,
     };
   }
+
+  it('INT.4 — empty stdin (pre-push mode) exits 0 and verifies nothing', () => {
+    // Regression guard for the readSync(0) crash: that call shape threw a
+    // TypeError, node exited non-zero, and pre-push.sh reported a bogus test
+    // failure — blocking every push instead of failing open.
+    const { status, stdout, stderr } = runCli([], '');
+    assert.equal(status, 0, `expected exit 0, got ${status}: ${stderr}`);
+    assert.ok(/nothing to verify/i.test(stdout), `expected "nothing to verify", got: ${stdout}`);
+  });
+
+  it('INT.5 — a real pre-push stdin line does not crash the gate', () => {
+    const head = execSync('git rev-parse HEAD', { cwd: WORK_DIR, encoding: 'utf8' }).trim();
+    const prev = execSync('git rev-parse HEAD~1', { cwd: WORK_DIR, encoding: 'utf8' }).trim();
+    const stdin = `refs/heads/main ${head} refs/heads/main ${prev}\n`;
+    const { status, stdout, stderr } = runCli(['--dry-run'], stdin);
+    assert.equal(status, 0, `expected exit 0, got ${status}: ${stderr}`);
+    assert.ok(
+      stdout.includes('Affected-tests plan') || /nothing to verify/i.test(stdout),
+      `expected a plan or "nothing to verify", got: ${stdout}`,
+    );
+  });
 
   it('INT.1 — dry-run with range HEAD~1..HEAD exits 0', () => {
     const { status, stdout } = runCli(['--dry-run', '--range', 'HEAD~1..HEAD']);

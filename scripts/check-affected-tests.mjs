@@ -11,7 +11,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { readSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
@@ -20,6 +20,20 @@ import process from 'node:process';
 // ---------------------------------------------------------------------------
 
 const WORK_DIR = process.cwd();
+
+/** Read all of stdin as UTF-8. Returns '' when stdin is not piped. */
+function readStdin() {
+  try {
+    // readFileSync(0, 'utf8') drains the descriptor and returns a string on both
+    // POSIX and Windows. The previous call — readSync(0) — was invalid: fs.readSync
+    // REQUIRES a buffer argument, so it threw a TypeError, node exited non-zero, and
+    // the pre-push hook read that as a test failure and blocked every push with a
+    // misleading "fix test failures" message instead of failing open.
+    return readFileSync(0, 'utf8');
+  } catch {
+    return '';
+  }
+}
 
 /** Map a path prefix to a package key. */
 const PACKAGE_MAP = [
@@ -459,8 +473,7 @@ function resolvePlan(args) {
 
   // Pre-push mode (stdin)
   if (files === null) {
-    const stdinBuf = readSync(0);
-    const stdinText = stdinBuf.toString('utf8');
+    const stdinText = readStdin();
     const refs = parsePrePushStdin(stdinText);
 
     if (refs.length === 0) {
