@@ -7,11 +7,13 @@
  * by covering lines 264-268 (the wsLog + return-state-untouched path on
  * malformed payloads).
  *
- * The reducer's `duel:force_cancelled` case rejects payloads that miss
- * `duelId` or carry a `reason` outside {'timeout', 'emergency'}. This
- * matters because the server is the only emitter of this message; a
- * stray test fixture, replay attack, or proxy mangling could otherwise
- * silently wipe the active duel state.
+ * The reducer's `duel:force_cancelled` case rejects a payload that misses
+ * `duelId` (nothing sensible can be cancelled without it); a `reason` outside
+ * {'timeout', 'emergency', 'expired'} is NOT rejected — it degrades to the
+ * dominant 'timeout' label so a rolling deploy (newer worker, older web
+ * bundle) can never strand the player on the duel screen. Both paths emit a
+ * structured log with `duelIdPresent` + `reasonValid` so a malformed payload
+ * is triageable from one line.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -56,21 +58,27 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
     );
   });
 
-  it('IFC.2 — invalid reason ("unknown") logs and returns state untouched', () => {
-    // Invalid reason value — cast through unknown to exercise the guard path.
-    const badPayload: Action = {
+  it('IFC.2 — unknown reason degrades to "timeout" instead of dropping the message', () => {
+    // Rolling-deploy forward compatibility: a NEWER worker may send a reason
+    // token this build does not know. Dropping the message would strand the
+    // player on the duel screen, so the reducer clears the duel and degrades
+    // the label to the dominant 'timeout', logging the unknown token.
+    const msg: Action = {
       type: 'WS_MESSAGE',
       payload: {
         type: 'duel:force_cancelled',
         payload: { duelId: 'd1', reason: 'unknown' as unknown },
       } as unknown,
     } as Action;
-    const next = gameReducer(STATE_WITH_DUEL, badPayload);
+    const next = gameReducer(STATE_WITH_DUEL, msg);
 
-    expect(next).toBe(STATE_WITH_DUEL);
+    expect(next).not.toBe(STATE_WITH_DUEL);
+    expect(next.matchPhase).toBe('idle');
+    expect(next.activeDuelId).toBeNull();
+    expect(next.forceCancelledDuel).toEqual({ duelId: 'd1', reason: 'timeout' });
     expect(wsLog).toHaveBeenCalledWith(
-      'ws:invalid_force_cancelled_payload',
-      expect.objectContaining({ duelIdPresent: true, reasonValid: false }),
+      'ws:unknown_force_cancelled_reason',
+      expect.objectContaining({ duelIdPresent: true, reasonToken: 'unknown' }),
     );
   });
 
