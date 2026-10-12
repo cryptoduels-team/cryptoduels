@@ -202,7 +202,7 @@ export function buildPlan(changed) {
       pkg: 'contracts',
       label: `hardhat test — ${changed.contracts.length} contract file(s) changed`,
       cwd: `${WORK_DIR}/contracts`,
-      command: ['npx', '--no-install', 'hardhat', 'test'],
+      command: ['pnpm', 'exec', 'hardhat', 'test'],
     });
   }
 
@@ -351,7 +351,11 @@ function executeStep(step) {
  * @returns {string[]} argv
  */
 export function fullSuiteCommand(pkg) {
-  if (pkg === 'contracts') return ['npx', '--no-install', 'hardhat', 'test'];
+  // `pnpm exec` rather than `npx`: execFileSync does not go through a shell, and
+  // on Windows `npx` is `npx.cmd` — spawning it raises ENOENT and the gate then
+  // reports a bogus test failure. `pnpm` resolves as a real executable on every
+  // platform and is what the other steps already use.
+  if (pkg === 'contracts') return ['pnpm', 'exec', 'hardhat', 'test'];
   return ['pnpm', 'exec', 'vitest', 'run'];
 }
 

@@ -174,7 +174,29 @@ describe('classifyChangedFiles', () => {
 
 describe('fullSuiteCommand', () => {
   it('contracts → the hardhat suite', () => {
-    assert.deepEqual(fullSuiteCommand('contracts'), ['npx', '--no-install', 'hardhat', 'test']);
+    assert.deepEqual(fullSuiteCommand('contracts'), ['pnpm', 'exec', 'hardhat', 'test']);
+  });
+
+  it('every planned command avoids npx (ENOENT on Windows: npx is npx.cmd)', () => {
+    // Regression guard: the contracts step used `npx --no-install`, which
+    // execFileSync cannot spawn on Windows because there is no shell to resolve
+    // the .cmd shim. The gate then failed instantly with a misleading "FAIL" and
+    // blocked the push. Every command must be spawnable as a real executable.
+    const plan = buildPlan({
+      web: ['apps/web/src/a.ts'],
+      worker: ['apps/worker/src/b.ts'],
+      shared: ['packages/shared/src/c.ts'],
+      contracts: ['contracts/contracts/D.sol'],
+      ignored: [],
+    });
+    assert.ok(plan.length > 0, 'expected a non-empty plan');
+    for (const step of plan) {
+      assert.notEqual(
+        step.command[0],
+        'npx',
+        `step ${step.pkg} must not spawn npx (ENOENT without a shell on Windows)`,
+      );
+    }
   });
 
   it('web / worker / shared → vitest run', () => {
