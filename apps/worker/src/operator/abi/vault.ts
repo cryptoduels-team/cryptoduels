@@ -45,6 +45,13 @@ export const vaultAbi = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'emergencyTimeoutBlocks',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [{ name: '', type: 'address' }],
     name: 'lastActiveDuelId',
     outputs: [{ name: '', type: 'uint256' }],
