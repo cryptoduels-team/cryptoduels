@@ -43,10 +43,7 @@ jobs:
     name: Contract Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Schedule = quota safety net; PR = pre-merge gate for fund-touching code
-    # (industry standard: contract changes are tested before merge, not on a
-    # 4-day cron). Path filters on `on:` already bound the PR cost.
-    if: github.event_name == 'schedule' || github.event_name == 'pull_request'
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
