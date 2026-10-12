@@ -2,8 +2,13 @@
 # CryptoDuels pre-push security chain (versioned, installed by simple-git-hooks).
 #
 # Chain: PATH bootstrap → F3-G7 file-size gate → type-check gate →
-#         DRY new-clones gate → Semgrep security scan → TruffleHog secret scan.
+#         affected-tests gate → DRY new-clones gate → Semgrep security scan
+#         → TruffleHog secret scan.
 #
+# Affected-tests gate exists because the GitHub Free CI quota (2,000 min/mo,
+# exhausted Sep 2026 at 2,236 min) forbids pull_request test triggers.
+# Only a local gate can verify tests before merge at zero Actions cost.
+# See docs/runbooks/ci-runners.md.
 # First-party file. simple-git-hooks writes the wrapper; this is the gate body.
 #
 # ◾ THIRD-PARTY EXTENSION: do not append to .git/hooks/pre-push (regenerated
@@ -72,6 +77,25 @@ if command -v pnpm &>/dev/null; then
   echo "Type-check passed."
 else
   echo "WARNING: pnpm not found on PATH — skipping type-check gate." >&2
+fi
+
+# === Affected-tests gate (fail-hard on test failure, fail-open on tool/remote failure) ===
+# Runs only the tests impacted by what is being pushed. The CI quota (2,000 min/mo,
+# exhausted Sep 2026) forbids pull_request test triggers, so a local gate is the
+# only way to verify tests before merge. Affected tests use vitest --related for
+# granularity (~7-22s vs full suite minutes).
+#
+# Fail-open: when pnpm is missing, origin/main is unavailable (new branch), or
+# the script itself fails to run, the gate emits a WARNING and continues.
+if command -v pnpm &>/dev/null; then
+  echo "Running affected-tests gate…"
+  if ! printf '%s' "$STDIN_BUF" | node scripts/check-affected-tests.mjs; then
+    echo "Affected-tests gate blocked the push. Fix test failures before pushing." >&2
+    exit 1
+  fi
+  echo "Affected-tests gate passed."
+else
+  echo "WARNING: pnpm not found on PATH — skipping affected-tests gate." >&2
 fi
 
 # === DRY new-clones gate (fail-hard on findings, fail-open on tool failure) ===
