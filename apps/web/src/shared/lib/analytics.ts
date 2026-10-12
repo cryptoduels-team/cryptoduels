@@ -19,6 +19,7 @@ export interface GameEventProps {
   duel_mismatch: { duelId: string };
   deposit_confirmed: { amount: number };
   withdraw_confirmed: { amount: number };
+  match_pending_timeout: { tier: number };
 }
 
 export type ValidEvent = keyof GameEventProps;
@@ -29,6 +30,7 @@ const VALID_EVENTS: readonly ValidEvent[] = [
   'duel_mismatch',
   'deposit_confirmed',
   'withdraw_confirmed',
+  'match_pending_timeout',
 ];
 
 /**

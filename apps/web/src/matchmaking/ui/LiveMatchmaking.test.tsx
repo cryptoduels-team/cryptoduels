@@ -41,7 +41,7 @@ const { mockRouter, mockUseWallet, mockSearchParamGet, mockWs } = vi.hoisted(() 
   mockSearchParamGet: vi.fn(),
   mockWs: {
     state: 'connected' as 'connecting' | 'connected' | 'reconnecting',
-    matchPhase: 'searching' as 'searching' | 'matched' | 'resolving' | 'resolved',
+    matchPhase: 'searching' as 'searching' | 'pending' | 'matched' | 'resolving' | 'resolved',
     activeDuelId: null as string | null,
     matchedGameType: null as number | null,
     opponent: null as string | null,
@@ -373,5 +373,91 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     // Skill game → neutral copy, NOT VRF
     expect(screen.getByText('Preparando duelo…')).toBeInTheDocument();
     expect(screen.queryByText('VRF generando resultado on-chain…')).not.toBeInTheDocument();
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────
+// Fix 3: confirming state on pending timeout
+// ──────────────────────────────────────────────────────────────────────
+
+describe('Fix 3 — confirming state on pending timeout', () => {
+  it('LM.confirming — advancing 30s in pending renders confirming copy (not "No se pudo emparejar")', () => {
+    vi.useFakeTimers();
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    // Start in matching phase (pending timeout only fires from pending)
+    mockWs.matchPhase = 'pending';
+    mockWs.activeDuelId = null;
+    mockWs.lastError = null;
+
+    render(<LiveMatchmaking />);
+
+    // Initially shows matching state
+    expect(screen.getByText('Emparejando…')).toBeInTheDocument();
+
+    // Advance 30s — the pending timeout fires → confirms showing confirming UI
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+
+    // Must NOT show the old "No se pudo emparejar" error
+    expect(
+      screen.queryByText('No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'),
+    ).not.toBeInTheDocument();
+    // Must show the honest confirming copy
+    expect(screen.getByText('Duelo encontrado')).toBeInTheDocument();
+    expect(screen.getByText('Confirmando el duelo en la blockchain…')).toBeInTheDocument();
+    expect(
+      screen.getByText('Está tardando más de lo habitual. Puedes cancelar si lo prefieres.'),
+    ).toBeInTheDocument();
+
+    vi.useRealTimers();
+  });
+
+  it('LM.confirming-real-error — a real server error wins over the local sentinel', () => {
+    // Precedence check for `ws.lastError ?? (pendingTimedOut ? SENTINEL : null)`:
+    // a genuine server error must never be masked by the anti-hang sentinel,
+    // otherwise the player would read "confirming" while the server rejected
+    // the request.
+    vi.useFakeTimers();
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'pending';
+    mockWs.activeDuelId = null;
+    mockWs.lastError = WsErrorCode.RATE_LIMITED;
+
+    render(<LiveMatchmaking />);
+
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+
+    // The real error copy is shown; the confirming panel never renders.
+    expect(screen.getByText('Demasiadas peticiones. Espera un momento.')).toBeInTheDocument();
+    expect(screen.queryByText('Duelo encontrado')).not.toBeInTheDocument();
+
+    vi.useRealTimers();
+  });
+
+  it('LM.confirming-cancel — cancelling from confirming sends queue:leave', () => {
+    vi.useFakeTimers();
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'pending';
+    mockWs.activeDuelId = null;
+    mockWs.lastError = null;
+
+    render(<LiveMatchmaking />);
+
+    // Fire the timeout
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+
+    // Click the back-to-lobby button (aria-label: "Cancelar y volver al lobby")
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar y volver al lobby' }));
+
+    expect(mockWs.send).toHaveBeenCalledWith({ type: 'queue:leave' });
+    expect(mockWs.dispatch).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
+    expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
+
+    vi.useRealTimers();
   });
 });

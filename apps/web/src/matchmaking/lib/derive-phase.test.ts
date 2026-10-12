@@ -96,26 +96,75 @@ describe('derivePhase — phase derivation', () => {
     ).toBe('found');
   });
 
-  it('S4.2 — pending-timeout fires normally when activeDuelId is null', () => {
-    // Without match:found (activeDuelId null), pending-timeout is a real error.
+  it('S4.2 — pending-timeout fires normally when activeDuelId is null → confirming', () => {
+    // Without match:found (activeDuelId null), pending-timeout derives to
+    // 'confirming' (not the old 'error' path). The sentinel means the on-chain
+    // confirmation is still pending — not a failure.
     expect(
       derivePhase({
         lastError: PENDING_TIMEOUT_CODE,
         activeDuelId: null,
         matchPhase: 'pending',
       }),
-    ).toBe('error');
+    ).toBe('confirming');
   });
 
-  it('S4.3 — empty-string activeDuelId never renders "found" (ghost duel guard)', () => {
+  it('S4.3 — empty-string activeDuelId never renders "found" (ghost duel guard) → confirming', () => {
     // A degraded match:found payload (empty duel id) must not navigate to a
-    // ghost duel — the truthy guard treats '' like null and the stale error
-    // surfaces instead.
+    // ghost duel — the truthy guard treats '' like null, so the sentinel
+    // derives to 'confirming' instead.
     expect(
       derivePhase({
         lastError: PENDING_TIMEOUT_CODE,
         activeDuelId: '',
         matchPhase: 'matched',
+      }),
+    ).toBe('confirming');
+  });
+
+  // ── confirming phase (Fix 3 — matchmaking feedback hardening) ──────────
+
+  it('DP.11 — PENDING_TIMEOUT_CODE alone → "confirming"', () => {
+    expect(
+      derivePhase({
+        lastError: PENDING_TIMEOUT_CODE,
+        activeDuelId: null,
+        matchPhase: 'pending',
+      }),
+    ).toBe('confirming');
+  });
+
+  it('DP.12 — PENDING_TIMEOUT_CODE with activeDuelId + post-match: "found" wins', () => {
+    // The activeDuelId guard is first in precedence — a real duel exists.
+    expect(
+      derivePhase({
+        lastError: PENDING_TIMEOUT_CODE,
+        activeDuelId: 'duel-42',
+        matchPhase: 'matched',
+      }),
+    ).toBe('found');
+  });
+
+  it('DP.13 — PENDING_TIMEOUT_CODE with searching phase', () => {
+    // Sentinel while still searching (unusual but must not break precedence).
+    expect(
+      derivePhase({
+        lastError: PENDING_TIMEOUT_CODE,
+        activeDuelId: null,
+        matchPhase: 'searching',
+      }),
+    ).toBe('confirming');
+  });
+
+  it('DP.14 — real error + sentinel: real error wins → "error"', () => {
+    // ws.lastError (real server error) takes priority over the sentinel.
+    // This tests the precedence: confirming only fires when lastError is
+    // exactly PENDING_TIMEOUT_CODE, not when it is any other value.
+    expect(
+      derivePhase({
+        lastError: WsErrorCode.INTERNAL_ERROR,
+        activeDuelId: null,
+        matchPhase: 'pending',
       }),
     ).toBe('error');
   });

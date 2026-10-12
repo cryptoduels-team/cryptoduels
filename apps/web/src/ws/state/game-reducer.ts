@@ -165,6 +165,9 @@ export function gameReducer(state: GameState, action: Action): GameState {
         // the idle-window accept path (lastDuelId fresh) skips queue:joined, so
         // clear it here too — keeps `matched` free of any prior `duelResult`.
         duelResult: null,
+        // Hygiene: clear any transient error so a stale `lastError` does not
+        // survive a confirmed match (Fix 5 — matchmaking feedback hardening).
+        lastError: null,
       };
     }
     case 'duel:resolving':

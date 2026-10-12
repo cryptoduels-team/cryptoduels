@@ -20,7 +20,8 @@
  *   - `'pending'` — match found, on-chain duel creation in progress. A re-join
  *     here hits ALREADY_IN_DUEL on the worker and triggers stale-state recovery
  *     that can clear the in-flight saga (fund-integrity hazard). The client's
- *     PENDING_TIMEOUT_MS forces 'error' instead.
+ *     PENDING_TIMEOUT_MS fires after 30 s and derives a 'confirming' phase
+ *     (not 'error') — see derive-phase.ts for the full precedence.
  *   - `'offered'` — bot consent flow. `offerBotMatch` already removed the player
  *     from the queue and armed a silence timer in `pendingOffers` (worker
  *     bot-consent.ts). A naive re-join would re-add the player while that timer

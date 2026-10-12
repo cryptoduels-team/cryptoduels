@@ -203,10 +203,15 @@ export async function GET(): Promise<NextResponse> {
     // reports 'stale'.
     const stale = state === 'hit' ? false : Date.now() - entry.fetchedAt >= TTL_MS;
     return ok(entry.data, stale ? 'stale' : state);
-  } catch {
+  } catch (err) {
     if (before && Date.now() - before.fetchedAt < STALE_GRACE_MS) {
       return ok(before.data, 'stale');
     }
+    // Emit a server-side diagnostic that distinguishes causes while the
+    // HTTP response stays fail-closed (no detail leak — client sees only
+    // { error: 'unavailable' }).
+    const reason = err instanceof Error ? err.message : 'unknown';
+    console.error(JSON.stringify({ action: 'api/activity:unavailable', reason }));
     return unavailable();
   }
 }

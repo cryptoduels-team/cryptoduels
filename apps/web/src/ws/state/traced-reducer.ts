@@ -13,6 +13,15 @@
  * Lifecycle events are low-volume (a handful per match, not per-frame), so the
  * trace is always-on rather than gated behind a debug flag.
  *
+ * BENIGN_IGNORES: a set of `${msg}|${fromPhase}` keys that the reducer
+ * intentionally absorbs without changing state. These are known-good
+ * absorbs (re-delivery, reconnect replay, duplicate acks) that would
+ * otherwise appear as red error traces in F12. Each entry has an inline
+ * comment naming the mechanism that caused it.
+ *
+ * Any ignore NOT listed here stays elevated to `error` — that signal guards
+ * against real state-loss scenarios.
+ *
  * @remarks This is an intentional side effect inside a `useReducer` reducer.
  *   Under React StrictMode (dev only) reducers are double-invoked, so each
  *   transition logs twice locally. Production and Vercel preview builds (where
@@ -42,6 +51,31 @@ const TRACED_MESSAGE_TYPES: ReadonlySet<string> = new Set([
   'error',
 ]);
 
+/** Known-benign absorbs — messages the reducer drops without state change
+ * that are expected in production and must NOT appear as errors in devtools.
+ *
+ * Key format: `${msgType}|${fromPhase}`
+ *
+ * `duel:resolving|pending` — delivery race (instant games). `match:found`
+ * travels via DeliveryManager (ack-gated) while `duel:resolving` arrives via
+ * direct `notifyPlayers`; the direct path can overtake.
+ *
+ * `match:found|matched` — at-least-once redelivery (DeliveryManager retry,
+ * same duelId). The idempotency guard returns the input reference.
+ *
+ * `match:found|resolving`, `match:found|resolved` — reconnect replay of the
+ * queue tail (phase guard returns input reference).
+ *
+ * Any ignore NOT listed here stays elevated to `error` — that signal guards
+ * against real state loss.
+ */
+export const BENIGN_IGNORES: ReadonlySet<string> = new Set([
+  'duel:resolving|pending',
+  'match:found|matched',
+  'match:found|resolving',
+  'match:found|resolved',
+] as const);
+
 export function tracedGameReducer(state: GameState, action: Action): GameState {
   const next = gameReducer(state, action);
 
@@ -59,7 +93,13 @@ export function tracedGameReducer(state: GameState, action: Action): GameState {
       ...(action.payload.type === 'error' ? { code: action.payload.payload.code } : {}),
     };
     if (ignored) {
-      wsLog.error('match:transition', fields);
+      // Benign absorbs log at info (no red icon in F12). Non-benign ignores
+      // stay at error — that signal guards against real state loss.
+      if (BENIGN_IGNORES.has(`${action.payload.type}|${state.matchPhase}`)) {
+        wsLog.info('match:transition', fields);
+      } else {
+        wsLog.error('match:transition', fields);
+      }
     } else {
       wsLog.info('match:transition', fields);
     }

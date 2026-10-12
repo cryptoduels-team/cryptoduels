@@ -200,6 +200,22 @@ describe('WS Game Reducer', () => {
       expect(next.opponent).toBe('0x1111111111111111111111111111111111111111');
       expect(next.matchedGameType).toBe(GameType.DICE);
       expect(next.queuePosition).toBeNull();
+      // Fix 5 — matchmaking feedback hardening: match:found also clears
+      // lastError so a transient error does not survive a confirmed match.
+      expect(next.lastError).toBeNull();
+    });
+
+    it('R.5b -- match:found clears a previously-set lastError', () => {
+      // Simulate: error arrives → lastError set, then match:found clears it.
+      // Without this, derivePhase renders "error" after a confirmed match.
+      let s: GameState = {
+        ...INITIAL_GAME_STATE,
+        matchPhase: 'searching',
+        lastError: WsErrorCode.RATE_LIMITED,
+      };
+      s = gameReducer(s, wsMsg(matchFound({ duelId: '50' }))); // → matched, lastError cleared
+      expect(s.matchPhase).toBe('matched');
+      expect(s.lastError).toBeNull();
     });
 
     it('R.6 -- duel:resolving sets resolving phase', () => {

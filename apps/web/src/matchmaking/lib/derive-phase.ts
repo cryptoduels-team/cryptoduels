@@ -6,16 +6,19 @@
  * limit.
  *
  * Phase precedence (top wins):
- *   1. found   — activeDuelId (truthy) + post-match phase (always wins over stale timeout)
- *   2. error   — any lastError present (only when no live duel id)
- *   3. matching — matchPhase is 'pending', on-chain creation in progress
- *   4. searching — default (searching / idle / null or any other value)
+ *   1. found   — activeDuelId (truthy) + post-match phase (always wins over
+ *                stale timeout)
+ *   2. confirming — sentinel (PENDING_TIMEOUT_CODE): match found, waiting for
+ *                   on-chain confirmation
+ *   3. error   — any real lastError present (server-reported error)
+ *   4. matching — matchPhase is 'pending', on-chain creation in progress
+ *   5. searching — default (searching / idle / null or any other value)
  */
 
 import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import type { MatchPhase } from '@/ws/state/game-state';
 
-export type Phase = 'searching' | 'matching' | 'found' | 'error';
+export type Phase = 'searching' | 'matching' | 'confirming' | 'found' | 'error';
 
 /** Client-only sentinel: the pending-async-creation timed out.
  * Not a WsErrorNumber — it is never sent by the server and only exists
@@ -34,6 +37,7 @@ export function derivePhase({ lastError, activeDuelId, matchPhase }: DerivePhase
   // Truthy guard: an empty or undefined duel id (e.g. a degraded match:found
   // payload) must never render "found" — that would navigate to a ghost duel.
   if (activeDuelId && POST_MATCH_PHASES.includes(matchPhase)) return 'found';
+  if (lastError === PENDING_TIMEOUT_CODE) return 'confirming';
   if (lastError !== null) return 'error';
   if (matchPhase === 'pending') return 'matching';
   return 'searching';

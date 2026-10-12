@@ -199,4 +199,53 @@ describe('GET /api/activity', () => {
     await GET();
     expect(fn.mock.calls[0][0]).toBe('http://127.0.0.1:9000/activityz');
   });
+
+  // ── Fix 6: diagnostic logging on 503 ──────────────────────────────────
+
+  it('absent WORKER_HTTP_URL → 503 body has no extra fields + console.error logged', async () => {
+    const consoleErrSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const GET = await loadRoute(undefined);
+    const res = await GET();
+
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    // No detail leak — only { error: 'unavailable' }
+    expect(body).toEqual({ error: 'unavailable' });
+    // Exactly one key
+    expect(Object.keys(body)).toHaveLength(1);
+
+    // Server-side diagnostic was emitted
+    expect(consoleErrSpy).toHaveBeenCalledWith(expect.stringContaining('api/activity:unavailable'));
+    const callArg = consoleErrSpy.mock.calls[0][0] as string;
+    const parsed = JSON.parse(callArg);
+    expect(parsed.action).toBe('api/activity:unavailable');
+    expect(parsed.reason).toBe('WORKER_HTTP_URL not configured');
+
+    consoleErrSpy.mockRestore();
+  });
+
+  it('upstream error → 503 body has no extra fields + reason logged', async () => {
+    vi.useFakeTimers();
+    const consoleErrSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const GET = await loadRoute('http://127.0.0.1:9000');
+    mockFetch(async () => {
+      throw new Error('upstream 502');
+    });
+
+    const res = await GET();
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body).toEqual({ error: 'unavailable' });
+    expect(Object.keys(body)).toHaveLength(1);
+
+    expect(consoleErrSpy).toHaveBeenCalledWith(expect.stringContaining('api/activity:unavailable'));
+    const callArg = consoleErrSpy.mock.calls[0][0] as string;
+    const parsed = JSON.parse(callArg);
+    expect(parsed.reason).toBe('upstream 502');
+
+    consoleErrSpy.mockRestore();
+    vi.useRealTimers();
+  });
 });

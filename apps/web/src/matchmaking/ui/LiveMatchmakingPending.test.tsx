@@ -4,7 +4,10 @@
  * These tests cover behaviour introduced by the fix for engram #1811:
  *   - matchPhase='pending' must render MatchingState (not frozen SearchingState)
  *   - After PENDING_TIMEOUT_MS in 'pending' without a match:found, the UI must
- *     show an error state with a "Volver al lobby" button
+ *     show the honest "confirming" state (the match DID happen; only the
+ *     on-chain confirmation is still pending) with a "Volver al lobby" button —
+ *     never a false "No se pudo emparejar" error (Fix 3, matchmaking feedback
+ *     hardening).
  *
  * Uses vi.useFakeTimers() for deterministic timeout assertions.
  *
@@ -126,7 +129,7 @@ describe('LiveMatchmaking — pending phase (matchPhase="pending")', () => {
 });
 
 describe('LiveMatchmaking — pending timeout', () => {
-  it('LM.T1 — pending timeout fires after PENDING_TIMEOUT_MS: shows error state with "Volver al lobby"', () => {
+  it('LM.T1 — pending timeout fires after PENDING_TIMEOUT_MS: shows confirming state with "Volver al lobby"', () => {
     vi.useFakeTimers();
     mockWs.matchPhase = 'pending';
 
@@ -135,13 +138,18 @@ describe('LiveMatchmaking — pending timeout', () => {
     // Initially in matching state
     expect(screen.getByRole('heading', { level: 2, name: 'Emparejando…' })).toBeInTheDocument();
 
-    // Advance past the pending timeout (15 seconds)
+    // Advance past the anti-hang timeout (30 seconds)
     act(() => {
-      vi.advanceTimersByTime(15_000);
+      vi.advanceTimersByTime(30_000);
     });
 
-    // Should now show error recovery UI
-    expect(screen.getByRole('button', { name: 'Volver al lobby' })).toBeInTheDocument();
+    // Honest confirming state — the match happened, only the on-chain
+    // confirmation is pending. The false "no match" error must never render.
+    expect(screen.getByRole('heading', { level: 2, name: 'Duelo encontrado' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancelar y volver al lobby' })).toBeInTheDocument();
+    expect(
+      screen.queryByText('No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'),
+    ).not.toBeInTheDocument();
     // The "Emparejando…" heading must be gone
     expect(
       screen.queryByRole('heading', { level: 2, name: 'Emparejando…' }),
@@ -156,7 +164,7 @@ describe('LiveMatchmaking — pending timeout', () => {
 
     // Advance halfway through timeout
     act(() => {
-      vi.advanceTimersByTime(7_000);
+      vi.advanceTimersByTime(15_000);
     });
 
     // Simulate match:found arriving — matchPhase transitions to 'matched'
@@ -168,7 +176,7 @@ describe('LiveMatchmaking — pending timeout', () => {
 
     // Advance well past the original timeout
     act(() => {
-      vi.advanceTimersByTime(15_000);
+      vi.advanceTimersByTime(30_000);
     });
 
     // Should be in found state, not error
@@ -184,10 +192,10 @@ describe('LiveMatchmaking — pending timeout', () => {
     render(<LiveMatchmaking />);
 
     act(() => {
-      vi.advanceTimersByTime(15_000);
+      vi.advanceTimersByTime(30_000);
     });
 
-    const btn = screen.getByRole('button', { name: 'Volver al lobby' });
+    const btn = screen.getByRole('button', { name: 'Cancelar y volver al lobby' });
     fireEvent.click(btn);
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
   });
@@ -199,7 +207,7 @@ describe('LiveMatchmaking — pending timeout', () => {
     const { unmount } = render(<LiveMatchmaking />);
 
     act(() => {
-      vi.advanceTimersByTime(7_000);
+      vi.advanceTimersByTime(15_000);
     });
 
     // Unmount before timeout fires
@@ -207,7 +215,7 @@ describe('LiveMatchmaking — pending timeout', () => {
 
     // Advance past timeout — should not throw or update state
     act(() => {
-      vi.advanceTimersByTime(15_000);
+      vi.advanceTimersByTime(30_000);
     });
 
     // No error: test passes if no exception is thrown

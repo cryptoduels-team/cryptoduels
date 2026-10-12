@@ -15,6 +15,7 @@ import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { derivePhase, PENDING_TIMEOUT_CODE } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
+import { ConfirmingState } from '@/matchmaking/ui/ConfirmingState';
 import { FoundState } from '@/matchmaking/ui/FoundState';
 import { MatchingState } from '@/matchmaking/ui/MatchingState';
 import { MatchmakingHeader } from '@/matchmaking/ui/MatchmakingHeader';
@@ -25,11 +26,17 @@ import { cn } from '@/shared/lib/cn';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
+import { wsLog } from '@/ws/lib/ws-log';
 import { ERROR_DESCRIPTIONS } from '@/ws/state/game-state';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
-/** Max wait in 'matching' phase before error recovery (engram #1811). */
-export const PENDING_TIMEOUT_MS = 15_000;
+/** Max wait in 'matching' phase before anti-hang timeout fires.
+ * The real path is: submit tx → receipt → log → decode → handler →
+ * ack-able delivery by DeliveryManager. 30 s covers the full chain while
+ * keeping the UI responsive; the cancel CTA remains available so this is
+ * only an anti-hang net, not a forced wait.
+ * (Fix 3 — matchmaking feedback hardening: raised from 15 s.) */
+export const PENDING_TIMEOUT_MS = 30_000;
 
 // Shared fade transition for the state panels inside the AnimatePresence below.
 // Each panel keeps its own literal `key` and varies only its children.
@@ -84,17 +91,17 @@ function LiveMatchmakingInner() {
   const playerAddress: `0x${string}` = address ?? '0x0';
 
   // Phase is fully derived from WebSocket state (engram #1731, #1811).
-  // pendingTimedOut flips after PENDING_TIMEOUT_MS in 'matching', forcing 'error'.
+  // A real server error always wins over the local sentinel (Fix 3).
   const [pendingTimedOut, setPendingTimedOut] = useState(false);
 
   const phase = derivePhase({
-    lastError: pendingTimedOut ? PENDING_TIMEOUT_CODE : ws.lastError,
+    lastError: ws.lastError ?? (pendingTimedOut ? PENDING_TIMEOUT_CODE : null),
     activeDuelId: ws.activeDuelId,
     matchPhase: ws.matchPhase,
   });
 
   // Pending timeout: start a one-shot timer while phase='matching'. The timer
-  // fires setPendingTimedOut(true) → re-derive phase as 'error'. The effect
+  // fires setPendingTimedOut(true) → re-derive phase as 'confirming'. The effect
   // dep is ws.matchPhase (not derived phase) so the effect doesn't re-run
   // when pendingTimedOut flips and changes the derived phase.
   // react-doctor-disable-next-line react-doctor/no-cascading-set-state -- single boolean state (pendingTimedOut); the setter runs in mutually-exclusive branches (reset on phase change vs. one-shot timeout), never a cascade. useReducer for one boolean would be over-engineering.
@@ -106,11 +113,14 @@ function LiveMatchmakingInner() {
     }
     const timer = setTimeout(() => {
       setPendingTimedOut(true);
+      // Telemetry: the timer firing is a real event worth measuring.
+      wsLog.info('match:pending_timeout', { matchPhase: ws.matchPhase, tier: tierId });
+      trackEvent('match_pending_timeout', { tier: tierId ?? 0 });
     }, PENDING_TIMEOUT_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [ws.matchPhase]);
+  }, [ws.matchPhase, tierId]);
 
   // Game type is assigned by server for instant games, or pre-selected for skill
   const assignedGameId = ws.matchedGameType ?? preselectedGameId;
@@ -241,6 +251,7 @@ function LiveMatchmakingInner() {
   const opponentAddress = ws.opponent ?? undefined;
   const isFound = phase === 'found';
   const isError = phase === 'error';
+  const isConfirming = phase === 'confirming';
   const isMatching = phase === 'matching';
 
   // Show connection warning when WS is not connected
@@ -292,6 +303,10 @@ function LiveMatchmakingInner() {
                 gameName={assignedGameName}
                 gameId={assignedGameId ?? undefined}
               />
+            </m.div>
+          ) : isConfirming ? (
+            <m.div key="confirming" {...FADE_PROPS}>
+              <ConfirmingState onCancel={handleCancel} />
             </m.div>
           ) : isMatching ? (
             <m.div key="matching" {...FADE_PROPS}>
