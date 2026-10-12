@@ -197,6 +197,40 @@ describe('attemptExpire', () => {
     expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', PLAYER_B, 424242n);
   });
 
+  it('A.6 — getLogs RPC error → no fabricated winner, cleanup still happens', async () => {
+    const duel = makeDuel();
+    mocks.publicClient.writeContract.mockRejectedValue(new Error('DuelNotActive'));
+    mocks.publicClient.readContract.mockResolvedValue([
+      PLAYER_A,
+      PLAYER_B,
+      1_000_000n,
+      0,
+      1,
+      BigInt(DuelStatus.RESOLVED),
+      100n,
+      '0x0000000000000000000000000000000000000000000000000000000000000000',
+    ]);
+    mocks.publicClient.getLogs.mockRejectedValue(new Error('rate limit exceeded'));
+
+    const result = await attemptExpire(
+      {
+        publicClient: mocks.publicClient as never,
+        creator: mockCreator as never,
+        duelState: mocks.duelState as never,
+        matchmaking: mocks.matchmaking as never,
+        sessions: mocks.sessions as never,
+        vaultAddress: VAULT,
+      },
+      duel,
+      '1',
+      Date.now(),
+    );
+
+    expect(result).toBe(true);
+    expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
+    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledTimes(2);
+  });
+
   it('A.5 — RESOLVED on-chain but logs unavailable → no fabricated winner, state untouched', async () => {
     const duel = makeDuel();
     mocks.publicClient.writeContract.mockRejectedValue(new Error('DuelNotActive'));

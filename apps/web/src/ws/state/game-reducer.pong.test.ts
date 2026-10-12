@@ -332,14 +332,27 @@ describe('gameReducer — duel:force_cancelled accepts reason expired', () => {
     expect(next.forceCancelledDuel).toEqual({ duelId: DUEL_ID, reason: 'expired' });
   });
 
-  it('still rejects unknown reason tokens', () => {
+  it('degrades an UNKNOWN reason token to timeout (rolling-deploy forward compat)', () => {
+    // A newer worker may send a reason token this web build does not know.
+    // The player must never be left stuck on the duel screen: fall back to
+    // the dominant timeout label instead of dropping the message.
     const state: GameState = matchedState(DUEL_ID);
     const next = gameReducer(
       state,
       wsMsg({
         type: 'duel:force_cancelled',
-        payload: { duelId: DUEL_ID, reason: 'hacked' as never },
+        payload: { duelId: DUEL_ID, reason: 'future_token' as never },
       }),
+    );
+    expect(next.activeDuelId).toBeNull();
+    expect(next.forceCancelledDuel).toEqual({ duelId: DUEL_ID, reason: 'timeout' });
+  });
+
+  it('still requires a duelId', () => {
+    const state: GameState = matchedState(DUEL_ID);
+    const next = gameReducer(
+      state,
+      wsMsg({ type: 'duel:force_cancelled', payload: { duelId: '', reason: 'timeout' } }),
     );
     // Unchanged — invalid payload absorbed.
     expect(next).toBe(state);

@@ -24,7 +24,6 @@
  * (AGENTS.md 400-line compliance split).
  */
 
-import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import { wsLog } from '@/ws/lib/ws-log';
 import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 
@@ -245,15 +244,25 @@ export function gameReducer(state: GameState, action: Action): GameState {
       };
     case 'duel:force_cancelled': {
       const { duelId, reason } = msg.payload ?? {};
-      const validReason = reason === 'timeout' || reason === 'emergency' || reason === 'expired';
-      if (!duelId || !validReason) {
+      if (!duelId) {
         // Structured log — discrete fields only, no payload spread
         // (project rule: "Never log WS payloads or auth tokens").
-        wsLog('ws:invalid_force_cancelled_payload', {
-          duelIdPresent: Boolean(duelId),
-          reasonValid: validReason,
-        });
+        wsLog('ws:invalid_force_cancelled_payload', { duelIdPresent: false });
         return state;
+      }
+      // Forward compatibility during rolling deploys: a NEWER worker may send
+      // a reason token this build does not know (e.g. 'expired' on an older
+      // web bundle). Dropping the message would leave the player stuck on the
+      // duel screen — degrade to the dominant 'timeout' label instead, and
+      // log the unknown token for observability.
+      const knownReason = reason === 'timeout' || reason === 'emergency' || reason === 'expired';
+      const effectiveReason = knownReason
+        ? (reason as 'timeout' | 'emergency' | 'expired')
+        : 'timeout';
+      if (!knownReason) {
+        wsLog('ws:unknown_force_cancelled_reason', {
+          duelIdPresent: true,
+        });
       }
       return {
         ...state,
@@ -265,7 +274,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         pendingGameStart: null,
         pendingPongGameStart: null,
         pongOpponentDisconnect: null,
-        forceCancelledDuel: { duelId, reason },
+        forceCancelledDuel: { duelId, reason: effectiveReason },
       };
     }
     case 'chess:game_start':

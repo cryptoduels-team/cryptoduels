@@ -56,7 +56,7 @@ metadata:
 | Mainnet Vault | TBD | Pending L2 hardfork |
 | Mainnet GameResolver | TBD | Pending L2 hardfork |
 
-> **Drift check obligatorio**: tras CADA deploy, sincronizar `packages/shared/src/constants/addresses.ts` (campos `vault`, `gameResolver`). El archivo es la fuente única que consume frontend + worker. Ver [Address Drift Sync](#address-drift-sync) abajo. **Estado actual: DRIFT ACTIVO — el archivo tiene `vault: ''` cuando ya hay Vault desplegado en Saigon.**
+> **Drift check obligatorio**: tras CADA deploy, sincronizar `packages/shared/src/constants/addresses.ts` (campos `vault`, `gameResolver`). El archivo es la fuente única que consume frontend + worker. Ver [Address Drift Sync](#address-drift-sync) abajo. **Estado actual: SINCRONIZADO** (saigon.vault = proxy `0xf46e56...`, gameResolver set — verificado 2026-11-26; el tipo usa `Address | undefined` con la política anti-lie de tipado).
 
 ## Deploy Pipeline Overview
 
