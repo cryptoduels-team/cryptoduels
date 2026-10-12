@@ -689,6 +689,52 @@ describe('DuelReaper', () => {
   });
 
   /**
+   * R.I5 — the reveal block hash expired (FallbackBlockhashExpired).
+   *
+   * Regression lock for the CRITICAL native-review finding
+   * R3-reveal-expiry-liveness: `settleFallbackStep` used to return "wait" here
+   * forever, because the announce path was only reachable while
+   * `fallbackRevealAt == 0`. The duel never settled and never re-announced, so a
+   * settlement window that outlived the 256-block hash window left the duel
+   * stranded until the permissionless expiration deadline. The same tick must
+   * re-announce instead of waiting.
+   */
+  it('R.I5 — reveal_expired re-announces instead of waiting forever', async () => {
+    const reaper = createReaper(mocks, {
+      reaperEmergencyTimeoutBlocks: 100,
+      fallbackResolveAfterBlocks: 40,
+    });
+    const staleDuel = makeDuel({ gameType: COIN_FLIP });
+    mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
+
+    const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+    tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+    tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+    tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+    tuple[DUEL_FIELD.GAME_TYPE] = COIN_FLIP;
+    tuple[DUEL_FIELD.TIER] = 1;
+    tuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.ACTIVE);
+    tuple[DUEL_FIELD.CREATED_BLOCK] = 900n;
+    tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+      '0x0000000000000000000000000000000000000000000000000000000000000000';
+    mocks.publicClient.readContract
+      .mockResolvedValueOnce(tuple) // duels()
+      .mockResolvedValueOnce(999n); // fallbackRevealAt = 999 (past, block 1000 now)
+    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+    mocks.creator.executeFallback.mockResolvedValue({ status: 'reveal_expired' });
+    mocks.creator.announceFallback.mockResolvedValue({ status: 'sent', txHash: '0x3333' });
+
+    await reaper.tick();
+
+    // The expired hash makes the announcement unexecutable: arm a fresh target.
+    expect(mocks.creator.executeFallback).toHaveBeenCalledWith(1n);
+    expect(mocks.creator.announceFallback).toHaveBeenCalledWith(1n);
+    // Still never a refund for an instant duel, and no in-memory cancellation.
+    expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+    expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
+  });
+
+  /**
    * R.I4 — instant duel below fallback threshold (fallbackResolveAfterBlocks
    * above blocksElapsed) EVEN when blocksElapsed >= reaperEmergencyTimeoutBlocks:
    * the reaper still never calls emergencyCancel (no refund before settle window).
