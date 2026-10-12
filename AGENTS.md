@@ -199,6 +199,12 @@ Cargados nativamente por Pi (AGENTS.md anidados por zona).
 | `pnpm-lock.yaml`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lock[b]` | Son **generados**: su único escritor legítimo es el package manager. Cambiar dependencias = editar `package.json` / `pnpm-workspace.yaml` y ejecutar `pnpm install`. Un conflicto de merge en el lockfile se resuelve con `pnpm install` + commit, nunca a mano (doc oficial pnpm). |
 | `subgraph/generated/**`, `contracts/artifacts/**`, `.next/**`, `dist/**`, `node_modules/**` | Regenerados por sus herramientas (`graph codegen`, `hardhat compile`, build). No commitear ediciones hechas a mano. |
 
+**Herramientas puntuales**: `pnpm dlx <tool>` en lugar de `npx <tool>`, y `pnpm add` / `pnpm update` /
+`pnpm outdated` en lugar de sus equivalentes de npm. `npm install` en este monorepo ignora
+`pnpm-workspace.yaml` (layout, `nodeLinker`, overrides de seguridad) y deja un `node_modules` que
+ningún gate valida. Un package manager, un runtime: `pnpm env` garantiza Node 24 para todos los
+scripts (ver `README.md` → Requirements).
+
 Enforcement (no es solo conocimiento): `hooks-guard` bloquea `write`/`edit` sobre
 lockfiles y su mutación vía shell (`>`, `sed -i`, `tee`, `cp`/`mv` destino); CI
 valida con `pnpm install --frozen-lockfile`; `.gitattributes` los marca

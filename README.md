@@ -23,6 +23,19 @@ has no observable effect on the executed runtime).
 Previously setup: your machine may still need the equivalent for anything you run OUTSIDE pnpm
 (`node`, `npx`): `fnm install 24 && fnm default 24`.
 
+### Run tools through pnpm, never through npm or npx
+
+- **`pnpm dlx <tool>`** instead of `npx <tool>` — same one-off tool, but executed with the same
+  Node 24 runtime as the scripts.
+- **`pnpm outdated` / `pnpm update` / `pnpm add`** instead of the npm equivalents. `npm install`
+  writes `package-lock.json` and ignores `pnpm-workspace.yaml` (workspace layout, `nodeLinker`,
+  security overrides), leaving a `node_modules` that **no gate in this repo validates**.
+- `node` already resolves to Node 24 because pnpm puts its runtime first on PATH. `npx` and `npm`
+  may still be whatever the machine ships — do not rely on them.
+
+That is the whole rule: one package manager, one runtime. If a command tells you to use `npm`,
+look for the pnpm equivalent first.
+
 ## Quick Start
 
 ```bash
