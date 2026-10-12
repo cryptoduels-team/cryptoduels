@@ -130,6 +130,35 @@ producción".
 - [x] S3 diagnóstico en `api/activity` + `WORKER_HTTP_URL` documentada
 - [x] Rojo preexistente de `duel:force_cancelled` resuelto
 - [x] Suite web 252/252, type-check limpio, biome limpio, 0 clones nuevos
+- [x] Review nativa (lineage `review-0f7c94b147e4844e`): **approved**, autoridad quemada
+
+## Follow-ups registrados (informativos, no bloqueantes)
+
+De la review nativa de `review-reliability` (ninguno abre corrección):
+
+- **R3-benign-mask** (WARNING, `traced-reducer.ts:59-78`): la clave de
+  `BENIGN_IGNORES` es `${msg}|${fromPhase}`, sin el `duelId`. Un ignore no
+  benigno que caiga en la misma clave (p. ej. `match:found` de OTRO duelo
+  absorbido en `matched`) se loggearía como `info`. Añadir el discriminator de
+  identidad a la clave cuando se reabra esta zona.
+- **R3-confirming-search** (SUGGESTION, `derive-phase.ts:37-43`): el sentinel
+  con `matchPhase === 'searching'` deriva a `confirming`, que es una etiqueta
+  imprecisa (no hubo `match:pending`). Hoy es inalcanzable en la práctica
+  (el timer solo arranca en `pending`); acotar cuando se toque.
+- **R3-timer-dep** (SUGGESTION, `LiveMatchmaking.tsx:106-122`): el efecto del
+  timer ahora depende de `tierId` (necesario para la telemetría y para
+  exhaustive-deps). `tierId` es estable, pero un cambio de tier durante el
+  pending reiniciaría la cuenta.
+
+## Qué falta para producción (de esta zona)
+
+1. **La suite web no corre en pre-push** — solo type-check y specs tsc. Ese es
+   el motivo por el que el rojo de `force_cancelled` sobrevivió a un push.
+   Añadir la suite web (o al menos los ficheros afectados) al pre-push o a CI
+   por PR es la mitigación de raíz.
+2. Configurar `WORKER_HTTP_URL` en la web y exponer el puerto del health server
+   del worker para que `/api/activity` deje de devolver 503 (config, no código;
+   ahora el 503 dice la razón en los logs de Vercel).
 
 ## Casos cubiertos (priorizados por riesgo)
 
