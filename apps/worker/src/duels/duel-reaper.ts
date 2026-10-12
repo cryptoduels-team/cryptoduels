@@ -22,13 +22,10 @@ import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js'
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator } from './creator.js';
-import {
-  attemptEmergencyCancel,
-  attemptExpire,
-  attemptResolveFallback,
-} from './duel-reaper-attempts.js';
-import { EMPTY_BYTES32, isSkillGameType, validateReaperConfig } from './duel-reaper-config.js';
-import { clearMatchmaking as _clearMatchmaking, reapDuel as _reapDuel } from './duel-reaper-ops.js';
+import { attemptEmergencyCancel, attemptExpire } from './duel-reaper-attempts.js';
+import { isSkillGameType, validateReaperConfig } from './duel-reaper-config.js';
+import { settleInstantDuel } from './duel-reaper-fallback.js';
+import { clearMatchmaking as _clearMatchmaking } from './duel-reaper-ops.js';
 import { selfHealResolvedDuel } from './self-heal-resolved.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
@@ -227,69 +224,58 @@ export class DuelReaper {
       const currentBlock = await this.publicClient.getBlockNumber();
       const blocksElapsed = currentBlock - createdBlock;
 
-      // Instant games with no VRF hash can never resolve — cancel immediately.
+      // Instant games with no VRF hash can never resolve — settle via
+      // the two-step commit-to-future-block fallback. A matched instant duel
+      // always settles; never refunds.
       if (!isSkillGameType(duel.gameType)) {
-        const vrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH];
-
-        // Instant games with no VRF hash can never resolve — settle via
-        // fallback. A matched instant duel always settles; never refunds.
-        if (vrfHash === EMPTY_BYTES32) {
-          // Stryker disable next-line CallExpression: log line; removal alters no behavior
-          logger.warn('reaper:vrf_game_no_vrf_hash', {
-            action: 'duel:reaper_fallback_resolve',
-            duelId: duelIdStr,
-            gameType: duel.gameType,
-            player1: duel.player1,
-            player2: duel.player2,
-            ageMs,
-          });
-          return await attemptResolveFallback(
-            {
-              creator: this.creator,
-              publicClient: this.publicClient,
-              duelState: this.duelState,
-              matchmaking: this.matchmaking,
-              sessions: this.sessions,
-            },
+        const selfHealDeps = {
+          duelState: this.duelState,
+          sessions: this.sessions,
+          matchmaking: this.matchmaking,
+          publicClient: this.publicClient,
+          vaultAddress: this.config.vaultAddress as `0x${string}`,
+        };
+        // One call owns the whole instant-duel decision (logs included) so the
+        // reaper cannot accidentally refund a duel that is still settling.
+        const outcome = await settleInstantDuel({
+          creator: this.creator,
+          publicClient: this.publicClient,
+          selfHealDeps,
+          duelIdStr,
+          gameType: duel.gameType,
+          createdAt: duel.createdAt,
+          vrfHash: tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string,
+          blocksElapsed,
+          fallbackResolveAfterBlocks: this.config.fallbackResolveAfterBlocks,
+          ageMs,
+          player1: duel.player1,
+          player2: duel.player2,
+        });
+        if (outcome === 'wait') return false;
+        if (outcome === 'resolve') {
+          // Settlement confirmed on-chain: reconcile as a RESOLUTION so players
+          // get duel:resolved with resolutionSource 'fallback', never a cancel.
+          await selfHealResolvedDuel(
+            selfHealDeps,
             duel,
             duelIdStr,
-            now,
+            now - duel.createdAt,
+            createdBlock,
           );
+          return true;
         }
-
-        // VRF callback timeout — instant games with a filled VRF request hash
-        // that never got fulfilled. This is the fast path to break the
-        // "Resolviendo on-chain…" frontend loop (~2 min instead of 10).
-        // Skill games resolve via their own engine, not VRF — only instant
-        // games that depend on the VRF callback get this earlier resolve.
-        if (blocksElapsed >= BigInt(this.config.fallbackResolveAfterBlocks)) {
-          logger.warn('reaper:vrf_callback_timeout', {
-            action: 'duel:reaper_fallback_resolve',
-            duelId: duelIdStr,
-            gameType: duel.gameType,
-            player1: duel.player1,
-            player2: duel.player2,
-            ageMs,
-            blocksElapsed: blocksElapsed.toString(),
-            fallbackBlocks: this.config.fallbackResolveAfterBlocks,
-          });
-          return await attemptResolveFallback(
-            {
-              creator: this.creator,
-              publicClient: this.publicClient,
-              duelState: this.duelState,
-              matchmaking: this.matchmaking,
-              sessions: this.sessions,
-            },
-            duel,
-            duelIdStr,
-            now,
-          );
-        }
+        // 'escalate' — the settle path is structurally unavailable. The only
+        // contract-sanctioned exit left is the permissionless expiration refund
+        // below, and only past its real on-chain deadline.
       }
 
-      // Check if enough blocks have elapsed for on-chain emergency cancel
-      if (blocksElapsed >= BigInt(this.config.reaperEmergencyTimeoutBlocks)) {
+      // Check if enough blocks have elapsed for on-chain emergency cancel.
+      // Skill games only — for an instant duel this refunds, and the escalated
+      // case above logs loudly and waits for the expiration deadline instead.
+      if (
+        isSkillGameType(duel.gameType) &&
+        blocksElapsed >= BigInt(this.config.reaperEmergencyTimeoutBlocks)
+      ) {
         const emergencyResult = await attemptEmergencyCancel(
           {
             creator: this.creator,

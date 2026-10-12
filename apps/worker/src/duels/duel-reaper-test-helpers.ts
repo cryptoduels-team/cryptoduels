@@ -58,7 +58,8 @@ export function makeMocks(): {
   };
   const creator = {
     emergencyCancel: vi.fn(),
-    resolveFallback: vi.fn(),
+    announceFallback: vi.fn(),
+    executeFallback: vi.fn(),
   };
   const matchmaking = {
     clearDuel: vi.fn().mockResolvedValue(undefined),

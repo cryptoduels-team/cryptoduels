@@ -93,13 +93,36 @@ errores de consola reportados (404 de `/docs` y CLS 0.476 "poor").
 ## Estado
 
 - [x] T1 — check de paridad ABI (RED capturado)
-- [ ] T2 — pipeline de fallback de dos pasos
-- [ ] T3 — flujo de decisión del reaper + liveness
-- [ ] T4 — estados de UI veraces + balance
+- [x] T2 — pipeline de fallback de dos pasos (announce → reveal → execute)
+- [ ] T3 — liveness del reaper + paridad de config con el storage del vault
+- [ ] T4 — estados de UI veraces + invalidación de balance
 - [ ] T5 — enlace `/docs` + link-check
 - [ ] T6 — medición y corrección de CLS
 - [ ] T7 — color USDC híbrido + documentación
 - [ ] Verificación de cierre (comandos ejecutados, raw output)
+
+## Decisiones tomadas durante la implementación
+
+1. **Settle-only para duelos de azar**: `emergencyCancel` (que reembolsa) queda
+   reservado a duelos de habilidad; para un duelo de azar el único reembolso posible es
+   `expireDuel` permissionless, y solo pasado el deadline on-chain real
+   (`duelExpirationBlocks`). Motivo: el timeout de emergencia (300 bloques) cae **dentro**
+   de la ventana de reveal del announce (50 bloques), así que permitir emergencyCancel
+   habría reembolsado duelos con settle en vuelo.
+2. **La cadena es el estado**: la fase del fallback se deriva cada tick de
+   `fallbackRevealAt(duelId)` + `getBlockNumber()`. Cero estado nuevo en Redis: un reinicio
+   del worker reanuda sin migración ni TTL.
+3. **Un settle confirmado es una RESOLUCIÓN, no una cancelación**: `executeFallback`
+   confirmado → `selfHealResolvedDuel` → `duel:resolved` con `resolutionSource: 'fallback'`.
+   Se eliminó el mapeo `fallback_resolved → timeout` que producía el mensaje falso de
+   reembolso (raíz de H2).
+4. **`already_handled` no muta estado en memoria**: si el duelo dejó de estar ACTIVE entre
+   la lectura y el tx, el reaper devuelve "wait" y el siguiente tick reconcilia desde la
+   cadena (RESOLVED → notifica el resultado real; CANCELLED/EXPIRED → limpia).
+5. **Gate en CI con dos fuentes**: el job de PR del worker usa la snapshot commiteada
+   (sin compilar); el job de contratos (schedule, con artefacto) verifica además que la
+   snapshot esté fresca. Brecha residual: un cambio de contrato solo se detecta en el job
+   programado (cada 4 días), no en PR — decisión de presupuesto de CI del director.
 
 ## Verificación ejecutada (raw output)
 
@@ -115,34 +138,58 @@ DRIFT: 2 worker ABI item(s) do not exist in the contract:
 EXIT=1
 ```
 
-Segundo drift confirmado como benigno (entrada muerta): `RandomnessFailed` se declara en
+Segundo drift confirmado como benigno (entrada muerta): `RandomnessFailed` se declaraba en
 `vaultAbi` pero el worker usa su propio fragmento del **coordinador VRF**
-(`apps/worker/src/duels/vrf-fulfill-observability.ts:37`), no del vault. Se elimina en T2.
+(`apps/worker/src/duels/vrf-fulfill-observability.ts:37`), no del vault. Eliminado en T2.
 
 ### T1 — `pnpm run test:abi-parity`
 
 ```
-ℹ tests 30
-ℹ pass 29
-ℹ fail 1
-
+ℹ tests 30 · ℹ pass 29 · ℹ fail 1
 ✖ every worker vaultAbi item exists in the committed contract snapshot
   actual:   [ 'event:RandomnessFailed(bytes32,address)', 'function:resolveFallback(uint256)' ]
   expected: []
 ```
 
-El fallo es el lock de regresión H1 (por diseño, se pone en verde en T2).
+El fallo es el lock de regresión H1 (por diseño; verde tras T2).
 
-### T1 — snapshot generado
-
-```
-abi-snapshot: wrote 170 signatures to contracts/abi/vault-abi.signatures.json
-EXIT=0
-```
-
-### T1 — biome + file-size
+### T2 — verificación independiente (`gentle-ai-verify`)
 
 ```
-Checked 2 files in 7ms. No fixes applied.
-check-file-size: EXIT=0  (check-abi-parity.ts = 334 LoC ≤ 400)
+pnpm --filter worker run test:run   → 2873/2877 pass (1 skipped, 0 failures)
+pnpm --filter worker run type-check → clean
+pnpm run check:abi-parity           → OK: every worker ABI item exists in the contract (46 ⊂ 170)
+pnpm run test:abi-parity            → 30/30 pass
 ```
+
+Veredicto del verificador sobre las 5 afirmaciones: C1–C5 verificadas con `path:line`.
+Sin bloqueantes. Observaciones menores: `handleExecute` ante revert reintenta en el
+siguiente tick (idempotente, sin corrupción) y el timeout de receipt asume el envío
+(seguro por idempotencia).
+
+### T2 — suites enfocadas (tras las correcciones del orquestador)
+
+```
+8 test files passed · 109 tests passed
+pnpm exec biome check (archivos tocados) → no fixes applied
+node scripts/check-file-size.mjs <13 archivos> → EXIT=0
+  duel-reaper.ts 355 LoC · duel-reaper-fallback.ts 394 LoC · duel-operator-fallback.ts 329 LoC
+  operator/abi/vault.ts 385 LoC · creator.ts 379 LoC · abi.ts 23 LoC (re-export)
+```
+
+### T2 — correcciones del orquestador sobre el entregable del writer
+
+1. **Violación de la regla de producto (crítica)**: el writer hacía caer los duelos de azar
+   al `emergencyCancel` cuando el settle devolvía "wait" → reembolso con settle en vuelo.
+   Corregido: `emergencyCancel` solo para skill duels; `wait` corta la iteración.
+2. **`already_handled` mutaba el estado en memoria** (`duelState.cancelDuel`) desde una
+   lectura de estado obsoleta → podía silenciar la notificación de un duelo ya resuelto.
+   Corregido: "wait" y reconciliación en el siguiente tick.
+3. **Lectura de `fallbackRevealAt` fallando en silencio** (catch vacío) → ahora log WARN
+   explícito (fail-closed, visible).
+4. **`duel-reaper.ts` en 433 LoC** tras las correcciones (gate F3-G7: 400) → extraída la
+   orquestación a `settleInstantDuel` en el módulo de fallback (355 + 394 LoC).
+5. **7 tests codificaban el reembolso de azar** (fixture `COIN_FLIP` en tests de emergency
+   cancel) → reescritos con fixture skill (`CHESS`) sin debilitar ninguna aserción, más 4
+   tests nuevos de regresión R.I1–R.I4 que fijan la regla settle-only.
+6. **Archivo temporal espurio** (`regression-tests.tmp.txt`) eliminado.

@@ -34,6 +34,13 @@ describe('T5 - vaultAbi contains EmergencyCancelTooEarly and full error set', ()
     'InvalidWinner',
     'NotSkillGame',
     'InvalidReplayHash',
+    // New fallback errors
+    'FallbackTooEarly',
+    'FallbackNotForSkillGames',
+    'AlreadyAnnounced',
+    'FallbackNotAnnounced',
+    'FallbackRevealNotReady',
+    'FallbackBlockhashExpired',
   ] as const;
 
   for (const errorName of REQUIRED_ERRORS) {
@@ -156,5 +163,54 @@ describe('T6 - EmergencyCancelTooEarly decoded from selector 0xb0390e08', () => 
     );
 
     expect(result).toEqual({ status: 'too_early' });
+  });
+});
+
+// ── New fallback functions ──────────────────────────────────────────
+
+describe('New fallback functions in vaultAbi', () => {
+  it('vaultAbi contains announceFallback(uint256)', () => {
+    const item = getAbiItem({
+      abi: vaultAbi as never,
+      name: 'announceFallback' as never,
+    });
+    expect(item).toBeDefined();
+    expect((item as { type: string }).type).toBe('function');
+    const inputs = (item as { inputs: Array<{ type: string }> }).inputs;
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0].type).toBe('uint256');
+  });
+
+  it('vaultAbi contains executeFallback(uint256)', () => {
+    const item = getAbiItem({
+      abi: vaultAbi as never,
+      name: 'executeFallback' as never,
+    });
+    expect(item).toBeDefined();
+    expect((item as { type: string }).type).toBe('function');
+    const inputs = (item as { inputs: Array<{ type: string }> }).inputs;
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0].type).toBe('uint256');
+  });
+
+  it('vaultAbi contains fallbackRevealAt(uint256) view getter', () => {
+    const item = getAbiItem({
+      abi: vaultAbi as never,
+      name: 'fallbackRevealAt' as never,
+    });
+    expect(item).toBeDefined();
+    expect((item as { type: string }).type).toBe('function');
+    const outputs = (item as { outputs: Array<{ type: string }> }).outputs;
+    expect(outputs).toHaveLength(1);
+    expect(outputs[0].type).toBe('uint256');
+  });
+
+  it('vaultAbi does NOT contain removed resolveFallback', () => {
+    const item = getAbiItem({
+      abi: vaultAbi as never,
+      name: 'resolveFallback' as never,
+    });
+    // Should be undefined — the old single-step function was removed
+    expect(item).toBeUndefined();
   });
 });

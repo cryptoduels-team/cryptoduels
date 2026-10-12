@@ -187,11 +187,17 @@ export async function resolveDrawSeed(
 }
 
 // ─── Re-exports — cancel operations live in duel-operator-cancel.ts ──
+// ─── Two-step fallback lives in duel-operator-fallback.ts ───────────
 
 export {
   cancelDuel,
   type EmergencyCancelResult,
   emergencyCancel,
-  type ResolveFallbackResult,
-  resolveFallback,
 } from './duel-operator-cancel.js';
+
+export {
+  type AnnounceFallbackResult,
+  announceFallback,
+  type ExecuteFallbackResult,
+  executeFallback,
+} from './duel-operator-fallback.js';

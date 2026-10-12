@@ -15,13 +15,15 @@ import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
 import {
+  type AnnounceFallbackResult,
+  announceFallback,
   cancelDuel,
   type EmergencyCancelResult,
+  type ExecuteFallbackResult,
   emergencyCancel,
-  type ResolveFallbackResult,
+  executeFallback,
   requestDrawSeed,
   resolveDrawSeed,
-  resolveFallback,
   resolveSkillDuel,
 } from './duel-operator.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
@@ -32,7 +34,7 @@ import {
 } from './vrf-fulfill-observability.js';
 
 export { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';
-export type { EmergencyCancelResult, ResolveFallbackResult };
+export type { AnnounceFallbackResult, EmergencyCancelResult, ExecuteFallbackResult };
 
 /** Check if a game type is a skill game (no VRF needed). */
 const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
@@ -340,8 +342,12 @@ export class DuelCreator {
     return emergencyCancel(this.operatorDeps, duelId);
   }
 
-  async resolveFallback(duelId: bigint): Promise<ResolveFallbackResult> {
-    return resolveFallback(this.operatorDeps, duelId);
+  async announceFallback(duelId: bigint): Promise<AnnounceFallbackResult> {
+    return announceFallback(this.operatorDeps, duelId);
+  }
+
+  async executeFallback(duelId: bigint): Promise<ExecuteFallbackResult> {
+    return executeFallback(this.operatorDeps, duelId);
   }
 
   async cancelDuel(duelId: bigint): Promise<`0x${string}`> {

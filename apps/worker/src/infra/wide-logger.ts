@@ -53,7 +53,9 @@ export interface OperatorTxEvent {
     | 'resolveFallback'
     | 'resolveSkillDuel'
     | 'requestDrawSeed'
-    | 'resolveDrawSeed';
+    | 'resolveDrawSeed'
+    | 'announceFallback'
+    | 'executeFallback';
   readonly nonce: number;
   readonly hash?: string;
   readonly durationMs: number;
