@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
 import { PlayerName } from '@/shared/ui/PlayerName';
 
-type CardVariant = 'resolving' | 'winner' | 'loser';
+type CardVariant = 'resolving' | 'verifying' | 'winner' | 'loser';
 
 interface DuelPlayerCardProps {
   variant: CardVariant;
@@ -116,7 +116,7 @@ export function DuelPlayerCard({
 
   const isLoser = variant === 'loser';
 
-  const isResolving = variant === 'resolving';
+  const isResolving = variant === 'resolving' || variant === 'verifying';
 
   return (
     <article

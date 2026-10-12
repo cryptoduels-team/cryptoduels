@@ -125,6 +125,7 @@ interface DefaultParamsOverrides {
   tierAmount?: string;
   onResolved?: import('vitest').Mock<OnResolvedFn>;
   onTimeout?: () => void;
+  onCancelled?: () => void;
 }
 
 function makeDefaultParams(overrides: DefaultParamsOverrides = {}) {
@@ -141,6 +142,7 @@ function makeDefaultParams(overrides: DefaultParamsOverrides = {}) {
     tierAmount: overrides.tierAmount ?? '5.00',
     onResolved: overrides.onResolved ?? vi.fn<OnResolvedFn>(),
     onTimeout: overrides.onTimeout,
+    onCancelled: overrides.onCancelled,
   };
 }
 
@@ -725,17 +727,19 @@ describe('useDuelOnChainResolver', () => {
   });
 
   /**
-   * POLL-TIMEOUT.3 — onTimeout stops the poll interval.
-   * After calling onTimeout, no more readContract or getContractEvents calls.
+   * POLL-TIMEOUT.3 — onTimeout fires once; after that, polling continues at
+   * slow cadence instead of stopping.
+   *
+   * Updated to reflect the backoff design: the poll never dies, it slows down.
    */
-  it('poll timeout — onTimeout clears the poll interval, no more calls after', async () => {
+  it('poll timeout — onTimeout clears the fast interval and starts slow cadence', async () => {
     vi.useFakeTimers();
     const onResolved = vi.fn<OnResolvedFn>();
     const onTimeout = vi.fn();
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const client = makeMockClient();
-    // Mock readContract to always return ACTIVE — timeout fires before resolution
+    // Always return ACTIVE — timeout fires, then slow cadence keeps reading
     (client.readContract as ReturnType<typeof vi.fn>).mockReturnValue(makeDuelTuple(1));
 
     const params = makeDefaultParams({
@@ -757,7 +761,7 @@ describe('useDuelOnChainResolver', () => {
     // Should NOT have resolved
     expect(onResolved).not.toHaveBeenCalled();
 
-    // Advance past the poll timeout
+    // Advance past the poll timeout (60s) — onTimeout fires
     await act(async () => {
       vi.advanceTimersByTime(120_000);
       await vi.advanceTimersByTimeAsync(0);
@@ -767,14 +771,200 @@ describe('useDuelOnChainResolver', () => {
 
     const callsBeforeTimeout = client.readContract.mock.calls.length;
 
-    // Advance well beyond timeout — polling should be dead
+    // Advance past the slow cadence interval (15s) — reads should continue
     await act(async () => {
-      vi.advanceTimersByTime(60_000);
+      vi.advanceTimersByTime(30_000); // 2 slow ticks
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    // No additional readContract calls after timeout
-    expect(client.readContract.mock.calls.length).toBe(callsBeforeTimeout);
-    expect(client.getContractEvents).not.toHaveBeenCalled();
+    // Slow cadence continues reading — more calls happened
+    expect(client.readContract.mock.calls.length).toBeGreaterThan(callsBeforeTimeout);
+  });
+
+  // ── Backoff tests (DEFECT 1 fixes) ──
+
+  /**
+   * BACKOFF.1 — after the first budget expiry, a later tick still reads the chain.
+   *
+   * The budget is 60s at 3s cadence → ~20 ticks.  After budget, slow cadence
+   * (15s) must continue polling.  If the poll died at budget expiry, this test
+   * would FAIL (no post-budget readContract calls).
+   */
+  it('after budget expiry, a later tick still reads the chain (slow cadence)', async () => {
+    vi.useFakeTimers();
+    const onTimeout = vi.fn();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const client = makeMockClient();
+    (client.readContract as ReturnType<typeof vi.fn>).mockReturnValue(makeDuelTuple(1));
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onTimeout,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Advance past initial delay + budget (60s fast at 3s intervals)
+    await act(async () => {
+      vi.advanceTimersByTime(10_000); // initial delay
+      vi.advanceTimersByTime(70_000); // initial delay + 60s budget = 70s → budget exhausted
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+
+    const callsAfterBudget = client.readContract.mock.calls.length;
+
+    // Advance 30s (two slow ticks at 15s each)
+    await act(async () => {
+      vi.advanceTimersByTime(30_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // MUST have more calls — slow cadence is alive
+    expect(client.readContract.mock.calls.length).toBeGreaterThan(callsAfterBudget);
+  });
+
+  /**
+   * BACKOFF.2 — a terminal state reached AFTER the budget still dispatches
+   * resolution or cancellation.
+   *
+   * This is the invariant that keeps the honest "still verifying" screen from
+   * becoming a dead end: if the poll stopped at budget expiry, a duel that
+   * settles or cancels minutes later would never reach the player.
+   */
+  it('a CANCELLED status after budget still dispatches onCancelled', async () => {
+    vi.useFakeTimers();
+    const onResolved = vi.fn<OnResolvedFn>();
+    const onCancelled = vi.fn();
+    // Flip the on-chain status to CANCELLED from the moment the budget notice
+    // fires: the assertion then cannot depend on how many ticks the backoff
+    // cadence happens to produce, which is what made a call-count-based version
+    // of this test flaky.
+    let cancelled = false;
+    const onTimeout = vi.fn(() => {
+      cancelled = true;
+    });
+
+    const client = makeMockClient();
+    (client.readContract as ReturnType<typeof vi.fn>).mockImplementation(async () =>
+      makeDuelTuple(cancelled ? 3 : 1),
+    );
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onResolved,
+      onCancelled,
+      onTimeout,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    await act(async () => {
+      vi.advanceTimersByTime(10_000);
+      vi.advanceTimersByTime(70_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      vi.advanceTimersByTime(20_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(onCancelled).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * BACKOFF.3 — the timeout notice fires exactly once.
+   *
+   * Even if the component stays mounted for minutes at slow cadence,
+   * `onTimeout` must not fire again.
+   */
+  it('onTimeout fires exactly once even with extended slow-cadence polling', async () => {
+    vi.useFakeTimers();
+    const onTimeout = vi.fn();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const client = makeMockClient();
+    (client.readContract as ReturnType<typeof vi.fn>).mockReturnValue(makeDuelTuple(1));
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onTimeout,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Advance past budget
+    await act(async () => {
+      vi.advanceTimersByTime(10_000); // initial delay
+      vi.advanceTimersByTime(70_000); // budget exhausted
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+
+    // Advance a long time at slow cadence (30 minutes = 120 slow ticks)
+    await act(async () => {
+      vi.advanceTimersByTime(30 * 60 * 1000); // 30 minutes
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    // Still only one
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+  });
+
+  /**
+   * BACKOFF.4 — the slow cadence uses 15s, not 3s.
+   *
+   * During fast cadence the interval fires every 3s.  After budget exhausts
+   * the interval must switch to 15s.  We verify by counting calls in a 20s
+   * window after budget exhaustion — 20/15 = 1 call at slow cadence, but
+   * 20/3 = 6 would fire at fast cadence.
+   */
+  it('slow cadence fires every 15s, not 3s', async () => {
+    vi.useFakeTimers();
+    const onTimeout = vi.fn();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const client = makeMockClient();
+    (client.readContract as ReturnType<typeof vi.fn>).mockReturnValue(makeDuelTuple(1));
+
+    const params = makeDefaultParams({
+      phase: 'resolving',
+      publicClient: client,
+      onTimeout,
+    });
+
+    renderHook(() => useDuelOnChainResolver(params));
+
+    // Advance past initial delay + budget
+    await act(async () => {
+      vi.advanceTimersByTime(10_000); // initial delay
+      vi.advanceTimersByTime(70_000); // budget exhausted
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(onTimeout).toHaveBeenCalledTimes(1);
+
+    const callsBefore = client.readContract.mock.calls.length;
+
+    // Advance exactly 20s in slow cadence — at 15s interval we expect 1 call
+    // (the next tick after budget exhausts), not 6 (fast cadence).
+    await act(async () => {
+      vi.advanceTimersByTime(20_000);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const callsAfter = client.readContract.mock.calls.length;
+    // At 15s cadence: budget exhausts, then slow ticks at t+15s → 1 call in 20s window.
+    // At 3s cadence: we'd see ~6 calls.  We verify it's ≤ 2 (tolerating the budget-exhaust tick).
+    expect(callsAfter - callsBefore).toBeLessThanOrEqual(2);
   });
 });

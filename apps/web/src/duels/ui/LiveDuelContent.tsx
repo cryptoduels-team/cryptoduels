@@ -37,6 +37,7 @@ import { initialLiveDuelState, liveDuelReducer } from '@/duels/ui/live-duel-redu
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
 import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
+import { VerifyingState } from '@/duels/ui/VerifyingState';
 import { getGame, getGameIcon } from '@/games/registry';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
@@ -100,7 +101,7 @@ function LiveDuelContentInner() {
 
   // Release the wake lock on both terminal phases — result and cancelled both
   // end the time-sensitive part of the duel (no reason to keep the screen on).
-  useWakeLock(phase !== 'result' && phase !== 'cancelled');
+  useWakeLock(phase !== 'result' && phase !== 'cancelled' && phase !== 'verifying');
 
   useMountEffect(() => {
     if (gameId === null || tierId === null) {
@@ -137,18 +138,18 @@ function LiveDuelContentInner() {
     },
     // Duel Reaper force-cancelled the duel (VRF never resolved). Reason comes
     // from the WS signal when present; the on-chain poll only knows it's
-    // CANCELLED, so default to 'timeout' — the dominant cause is the reaper
-    // cancelling after the VRF callback exceeded its window ("tiempo de espera
-    // agotado"), which reads better than the rarer "cancelado por seguridad".
+    // CANCELLED. The web's game-reducer tolerates unknown reason tokens from
+    // a rolling deploy (falls back to 'emergency'), so the dispatch stays
+    // compatible even if the worker still sends the old 'timeout'.
     onCancelled: () => {
-      dispatch({ type: 'FORCE_CANCELLED', reason: ws.forceCancelledDuel?.reason ?? 'timeout' });
+      dispatch({ type: 'FORCE_CANCELLED', reason: ws.forceCancelledDuel?.reason ?? 'emergency' });
     },
     // VRF callback never arrived and the on-chain poll exceeded its budget
-    // (RESOLVE_POLL_TIMEOUT_MS). Same exit as onCancelled — the Duel Reaper
-    // will also emergency-cancel within ~2 min. Leaves "Resolviendo…", never
-    // an infinite loop. "tiempo de espera agotado" is the dominant cause.
+    // (RESOLVE_POLL_TIMEOUT_MS). Do NOT jump to cancellation — the real
+    // settlement window on-chain is much longer (up to 350 blocks ≈ 15 min).
+    // Enter the honest pending "verifying" phase instead and keep polling.
     onTimeout: () => {
-      dispatch({ type: 'FORCE_CANCELLED', reason: 'timeout' });
+      dispatch({ type: 'ENTER_VERIFYING' });
     },
     wsForceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
@@ -258,6 +259,16 @@ function LiveDuelContentInner() {
           {phase === 'resolving' && (
             <m.div key="resolving" {...PHASE_PANEL_PROPS}>
               <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />
+            </m.div>
+          )}
+
+          {phase === 'verifying' && (
+            <m.div key="verifying" {...PHASE_PANEL_PROPS}>
+              <VerifyingState
+                playerAddress={address}
+                opponentAddress={opponentAddress}
+                onBackToLobby={() => push('/lobby')}
+              />
             </m.div>
           )}
 

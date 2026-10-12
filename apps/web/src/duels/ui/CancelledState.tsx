@@ -11,10 +11,40 @@ interface CancelledStateProps {
 }
 
 const REASON_LABEL: Record<DuelCancelReason, string> = {
-  timeout: 'Tiempo de espera agotado',
   emergency: 'Cancelado por seguridad',
   expired: 'Duelo expirado',
 };
+
+/**
+ * One sentence per reason, true at the moment it is displayed.
+ *
+ * A cancellation only reaches this screen after the on-chain status reads
+ * CANCELLED, so the escrow is already credited back to the player's in-game
+ * balance (`balances[player]` in the vault) — the same balance the header shows
+ * and that the withdraw screen moves to the wallet. Naming the wallet here would
+ * be wrong, and claiming the refund is still on its way would be wrong too.
+ */
+function reasonExplanation(reason: DuelCancelReason, entryAmount: string) {
+  const amount = (
+    <span className="tabular-nums font-mono font-semibold text-foreground">{entryAmount} USDC</span>
+  );
+  switch (reason) {
+    case 'emergency':
+      return (
+        <>
+          El operador canceló el duelo por seguridad. Tu entrada de {amount} ya está de vuelta en tu
+          saldo de CryptoDuels.
+        </>
+      );
+    case 'expired':
+      return (
+        <>
+          El duelo superó su plazo de expiración on-chain. Tu entrada de {amount} ya está de vuelta
+          en tu saldo de CryptoDuels.
+        </>
+      );
+  }
+}
 
 /**
  * Terminal state shown when a duel is force-cancelled before it resolves (the
@@ -47,11 +77,7 @@ export function CancelledState({
           {REASON_LABEL[reason]}
         </span>
         <p className="font-body text-[15px] leading-relaxed text-text-secondary">
-          No se pudo resolver el duelo a tiempo. Tu entrada de{' '}
-          <span className="tabular-nums font-mono font-semibold text-foreground">
-            {entryAmount} USDC
-          </span>{' '}
-          se reembolsó a tu saldo.
+          {reasonExplanation(reason, entryAmount)}
         </p>
       </div>
 

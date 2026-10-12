@@ -253,7 +253,11 @@ export function gameReducer(state: GameState, action: Action): GameState {
       // branch the declared union is already narrowed to `never`, which would
       // make the diagnostic read below unreachable to the type checker.
       const rawReason: unknown = reason;
-      const reasonValid = reason === 'timeout' || reason === 'emergency' || reason === 'expired';
+      // `timeout` was removed as a productive token — the worker now resolves
+      // fallback correctly. A rolling deploy may still send it from an
+      // outdated worker; the web tolerates unknown tokens (falls back to
+      // 'emergency') so the UI never crashes.
+      const reasonValid = reason === 'emergency' || reason === 'expired';
       if (!duelId) {
         // Structured log — discrete fields only, no payload spread
         // (project rule: "Never log WS payloads or auth tokens").
@@ -261,13 +265,10 @@ export function gameReducer(state: GameState, action: Action): GameState {
         return state;
       }
       // Forward compatibility during rolling deploys: a NEWER worker may send
-      // a reason token this build does not know (e.g. 'expired' on an older
-      // web bundle). Dropping the message would leave the player stuck on the
-      // duel screen — degrade to the dominant 'timeout' label instead, and
-      // log the unknown token for observability.
-      const effectiveReason = reasonValid
-        ? (reason as 'timeout' | 'emergency' | 'expired')
-        : 'timeout';
+      // a reason token this build does not know. Dropping the message would
+      // leave the player stuck on the duel screen — degrade to 'emergency'
+      // and log the unknown token for observability.
+      const effectiveReason = reasonValid ? (reason as 'emergency' | 'expired') : 'emergency';
       if (!reasonValid) {
         wsLog('ws:unknown_force_cancelled_reason', {
           duelIdPresent: true,

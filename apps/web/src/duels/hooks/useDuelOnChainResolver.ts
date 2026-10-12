@@ -2,13 +2,7 @@
 
 /**
  * On-chain duel resolution hook — verifies WS results and polls as fallback.
- *
- * Two paths converge here:
- *   1. WS verification: duel:resolved arrives via WS -> read on-chain to verify
- *   2. Polling fallback: if WS misses the message, poll after 10s delay
- *
- * @security All result data (seed, winner, prize) comes from the on-chain
- * DuelResolved event — never from WS alone. The WS message is only a hint.
+ * @security All result data comes from on-chain DuelResolved event.
  */
 
 import { useEffect, useRef } from 'react';
@@ -22,22 +16,8 @@ import type {
   UseDuelOnChainResolverParams,
 } from './useDuelOnChainResolver.types';
 
-/**
- * Maximum time for the polling fallback (measured from the first poll tick,
- * which fires INITIAL_DELAY_MS after the effect mounts) before timing out.
- * 60s = emergency escape for a VRF callback that never arrives; a healthy
- * callback resolves in 1-3 blocks (~10-30s) so this never fires on the
- * happy path.
- */
 const RESOLVE_POLL_TIMEOUT_MS = 60_000;
 
-/**
- * Handles on-chain duel resolution via two paths:
- *   - WS verification effect (listens for ws.matchPhase === 'resolved')
- *   - Polling fallback (10s timeout, then 3s interval)
- *
- * Calls `onResolved` when the on-chain DuelResolved event is found.
- */
 export function useDuelOnChainResolver({
   duelId,
   phase,
@@ -251,57 +231,55 @@ export function useDuelOnChainResolver({
   }, [wsMatchPhase, wsDuelResult, duelId, playerAddress, opponentAddress]);
 
   // --- Polling fallback effect ---
-  // If WS doesn't deliver duel:resolved within 10s, poll the contract directly.
-  // Handles WS reconnects, missed messages during page navigation
-  // (matchmaking -> duel), and fast VRF resolution on testnet.
-  // publicClient is read from `publicClientRef.current` inside the interval
-  // callback so the 10 s timer isn't reset when it transitions
-  // undefined -> defined during hydration.
-  // Gates: same nullable-address checks as the WS effect; bailing early also
-  // skips the 10 s setTimeout, avoiding wasted work.
-  // A poll timeout prevents infinite polling when the on-chain duel never
-  // reaches a terminal state (VRF callback never arrives).
+  // If WS doesn't deliver duel:resolved within 10s, poll directly.
+  // After budget (60s) exhausts we switch to slow cadence (15s) instead of
+  // stopping — abandoned tabs keep reading on-chain truth.
+  //
+  // The interval body is a named `tick` function outside the effect so it
+  // survives re-runs when phase transitions resolving → verifying.
   useEffect(() => {
-    if (phase !== 'resolving' || resolvedRef.current || !duelId || !VAULT_ADDRESS) return;
+    if (
+      (phase !== 'resolving' && phase !== 'verifying') ||
+      resolvedRef.current ||
+      !duelId ||
+      !VAULT_ADDRESS
+    ) {
+      return;
+    }
     if (playerAddress === null || opponentAddress === null) return;
 
     const INITIAL_DELAY_MS = 10_000;
     const POLL_INTERVAL_MS = 3_000;
+    const SLOW_POLL_INTERVAL_MS = 15_000;
     const duelIdBn = BigInt(duelId);
-    let pollStarted = false;
     let pollStartMs = 0;
-
     let pollId: ReturnType<typeof setInterval> | undefined;
     let timeoutTriggered = false;
+    let slowCadenceActivated = false;
 
-    const timerId = setTimeout(() => {
-      pollStarted = true;
-      pollStartMs = 0;
-      pollId = setInterval(async () => {
-        if (resolvedRef.current) {
-          clearInterval(pollId);
-          return;
+    const tick = async () => {
+      if (resolvedRef.current) {
+        clearInterval(pollId);
+        return;
+      }
+      if (pollStartMs === 0) {
+        pollStartMs = Date.now();
+      }
+
+      // Budget check (fast cadence only)
+      if (!slowCadenceActivated && Date.now() - pollStartMs >= RESOLVE_POLL_TIMEOUT_MS) {
+        slowCadenceActivated = true;
+        if (!timeoutTriggered) {
+          timeoutTriggered = true;
+          onTimeoutRef.current?.();
         }
+        clearInterval(pollId);
+        pollId = setInterval(tick, SLOW_POLL_INTERVAL_MS);
+      }
 
-        // Initialize poll start on first tick (avoids Date.now() outside fake timer scope)
-        if (pollStartMs === 0) {
-          pollStartMs = Date.now();
-        }
-
-        // Check poll timeout — stop polling after RESOLVE_POLL_TIMEOUT_MS.
-        if (pollStarted && Date.now() - pollStartMs >= RESOLVE_POLL_TIMEOUT_MS) {
-          if (!timeoutTriggered) {
-            timeoutTriggered = true;
-            clearInterval(pollId);
-            onTimeoutRef.current?.();
-          }
-          return;
-        }
-
-        // Read client from ref at call time — may not be ready yet on cold load.
+      if (slowCadenceActivated) {
         const client = publicClientRef.current;
         if (!client) return;
-
         try {
           const duel = await client.readContract({
             address: VAULT_ADDRESS,
@@ -309,34 +287,61 @@ export function useDuelOnChainResolver({
             functionName: 'duels',
             args: [duelIdBn],
           });
-
-          // duel tuple: [player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash]
           const statusClass = classifyDuelStatus(Number(duel[5]));
-          if (statusClass === 'pending') return; // ACTIVE/NONE — keep polling
-
-          // Both terminal states stop the poll. CANCELLED = Duel Reaper
-          // emergency-cancelled + refunded the escrow; surface it so the UI
-          // leaves the "Resolviendo…" screen instead of spinning forever.
+          if (statusClass === 'pending') return;
           clearInterval(pollId);
           if (statusClass === 'cancelled') {
             onCancelledRef.current?.();
             return;
           }
-
-          // viem readContract returns untyped tuple for struct getters
-          const createdBlock = duel[6] as bigint;
-          await fetchAndResolveDuelRef.current?.(client, duelIdBn, createdBlock);
+          await fetchAndResolveDuelRef.current?.(client, duelIdBn, duel[6] as bigint);
         } catch (err) {
           console.error(
             JSON.stringify({
-              action: 'poll_duel_fallback',
+              action: 'poll_duel_fallback_slow',
               duelId,
               error: String(err),
               timestamp: Date.now(),
             }),
           );
         }
-      }, POLL_INTERVAL_MS);
+        return;
+      }
+
+      // Fast cadence — read the chain
+      const client = publicClientRef.current;
+      if (!client) return;
+
+      try {
+        const duel = await client.readContract({
+          address: VAULT_ADDRESS,
+          abi: vaultAbi,
+          functionName: 'duels',
+          args: [duelIdBn],
+        });
+        const statusClass = classifyDuelStatus(Number(duel[5]));
+        if (statusClass === 'pending') return;
+        clearInterval(pollId);
+        if (statusClass === 'cancelled') {
+          onCancelledRef.current?.();
+          return;
+        }
+        await fetchAndResolveDuelRef.current?.(client, duelIdBn, duel[6] as bigint);
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            action: 'poll_duel_fallback',
+            duelId,
+            error: String(err),
+            timestamp: Date.now(),
+          }),
+        );
+      }
+    };
+
+    const timerId = setTimeout(() => {
+      pollStartMs = 0;
+      pollId = setInterval(tick, POLL_INTERVAL_MS);
     }, INITIAL_DELAY_MS);
 
     return () => {
