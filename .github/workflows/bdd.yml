@@ -40,10 +40,6 @@ jobs:
     name: BDD (parallel + shard)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [22]
     if: github.event_name == 'schedule'
 
     steps:
@@ -55,10 +51,10 @@ jobs:
       - name: Enable corepack (the packageManager field pins pnpm)
         run: corepack enable
 
-      - name: Setup Node ${{ matrix.node-version }}
+      - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version-file: 'package.json'
           # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
           cache: 'pnpm'
 
@@ -112,7 +108,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: html-node${{ matrix.node-version }}
+          name: html
           path: reports/cucumber-report.html
           retention-days: 14
 
@@ -120,7 +116,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: json-node${{ matrix.node-version }}
+          name: json
           path: reports/cucumber-report.json
           retention-days: 14
 
@@ -128,7 +124,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: junit-node${{ matrix.node-version }}
+          name: junit
           path: reports/cucumber-results.xml
           retention-days: 14
 

@@ -2,6 +2,20 @@
 
 P2P crypto duels on Ronin. Two players enter, one walks away with the pot — verifiable on-chain.
 
+## Requirements
+
+- **Node.js 24.x** — current LTS ("Krypton"), supported until April 2028. `engines.node` in
+  `package.json` is the single source of truth: CI resolves Node from it (`node-version-file`),
+  and Vercel and Railway read the same field. A machine on Node 22 will pass `pnpm install` but
+  is not what ships.
+- **pnpm 12.5.1** — pinned by `packageManager`. Run `corepack enable` once and the exact version
+  is used automatically.
+
+```bash
+corepack enable
+node --version   # must print v24.x
+```
+
 ## Quick Start
 
 ```bash
