@@ -48,6 +48,11 @@ import {
   verifyDeployedBytecodeWithImmutables,
 } from './lib/verify-deployed-bytecode.js';
 
+// jscpd:ignore-start — This file is a FROZEN OPERATIONAL RUNBOOK (deliberately
+// parallel to upgrade-vault-vN-*.ts): each executed upgrade keeps its exact
+// script as the record of what ran on-chain. Shared extraction would rewrite
+// history after the fact.
+
 const PROXY_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 const VRF_COORDINATOR: Address = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
 const IMPL_SLOT: Hex = toHex(BigInt(keccak256(toBytes('eip1967.proxy.implementation'))) - 1n, {
@@ -402,6 +407,8 @@ async function main() {
 function loadArtifact(path: string): LoadedArtifact {
   return JSON.parse(readFileSync(path, 'utf8')) as LoadedArtifact;
 }
+
+// jscpd:ignore-end
 
 main().catch((err) => {
   console.error('\nUPGRADE FAILED:', err);
