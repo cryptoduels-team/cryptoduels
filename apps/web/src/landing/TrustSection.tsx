@@ -71,11 +71,6 @@ const EXPLORER_LINKS = [
     href: 'https://github.com/cryptoduels',
     external: true,
   },
-  {
-    label: 'Documentación',
-    href: '/docs',
-    external: false,
-  },
 ];
 
 export function TrustSection() {

@@ -204,8 +204,14 @@ export function ConnectWalletModal({
                     Términos de servicio
                   </Link>
                 </p>
+                {/* Was `/help/wallet`, a route that never existed — the link 404'd
+                    on the first screen a new player sees. Point at the official
+                    Ronin wallet documentation instead: it is public, canonical
+                    and answers the question the label asks. */}
                 <Link
-                  href="/help/wallet"
+                  href="https://docs.roninchain.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-body text-[12px] text-accent hover:text-accent-hover transition-colors"
                 >
                   <QuestionIcon size={14} weight="light" aria-hidden="true" />
