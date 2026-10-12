@@ -339,10 +339,11 @@ async function handleExecute(deps: FallbackSettleDeps): Promise<SettleResult> {
             action: 'duel:reaper_fallback',
             duelId: duelIdStr,
             txHash: result.txHash,
-            note: 'Execute reverted — next tick will re-announce',
+            note: 'Execute reverted — next tick retries; an expired reveal re-announces',
           });
-          // Revert on execution: next tick will re-announce (revealAt is still set but the duel was
-          // NOT resolved).
+          // A reverted execute leaves `fallbackRevealAt` set and the duel NOT
+          // resolved, so the next tick retries execute. If the hash window has
+          // passed by then, that retry reports reveal_expired and re-announces.
           return { kind: 'wait', log: 'reaper:fallback_execute_reverted' };
         }
       } catch {
@@ -366,26 +367,30 @@ async function handleExecute(deps: FallbackSettleDeps): Promise<SettleResult> {
       return { kind: 'wait', log: 'reaper:fallback_execute_already_handled' };
 
     case 'not_ready':
-      // Either not announced (revealAt == 0) or block <= revealAt.
-      // In this case, the reaper will have already handled announce.
-      // If we somehow get here, it means the announce was missed —
-      // next tick will re-announce.
+      // The contract still sees an announcement that cannot be executed yet
+      // (missing, or its reveal block not reached). The next tick re-reads
+      // fallbackRevealAt, so a reveal that has since passed re-announces.
       logger.debug('reaper:fallback_not_ready', {
         action: 'duel:reaper_fallback',
         duelId: duelIdStr,
-        note: 'Fallback not ready — next tick will re-announce if needed',
+        note: 'Fallback not ready — next tick re-reads the on-chain announcement',
       });
       return { kind: 'wait', log: 'reaper:fallback_not_ready' };
 
     case 'reveal_expired':
-      // blockhash(revealAt) == 0 — window passed.
-      // Next tick will re-announce a fresh target.
-      logger.debug('reaper:fallback_reveal_expired', {
+      // blockhash(revealAt) is gone, so this announcement can never be executed.
+      // Re-announce now instead of waiting: waiting would loop
+      // execute -> expired -> wait forever and strand the duel, because the
+      // announce path is never reached again while revealAt stays non-zero.
+      // The contract only refuses a second announce while the previous window is
+      // still live (AlreadyAnnounced), so this either arms a fresh target or
+      // reports already_announced/too_early and we wait.
+      logger.warn('reaper:fallback_reveal_expired', {
         action: 'duel:reaper_fallback',
         duelId: duelIdStr,
-        note: 'Reveal block hash expired — next tick will re-announce',
+        note: 'Reveal block hash expired — re-announcing a fresh target',
       });
-      return { kind: 'wait', log: 'reaper:fallback_reveal_expired' };
+      return await handleAnnounce(deps);
 
     default: {
       return { kind: 'wait', log: 'reaper:fallback_unexpected_execute_status' };
