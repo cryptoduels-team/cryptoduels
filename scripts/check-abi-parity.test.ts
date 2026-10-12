@@ -1,0 +1,277 @@
+/**
+ * Tests for scripts/check-abi-parity.ts (worker ABI ⇄ vault ABI gate).
+ *
+ * Same pattern as check-file-size.test.mjs: node:test + assert/strict, with the
+ * pure decision layer tested exhaustively and a thin integration check for the
+ * real repository pair.
+ *
+ * Why the pure layer first: the whole point of the gate is to be trustworthy on
+ * a clean checkout where no compiled artifact exists, so the signature/snapshot
+ * logic has to be verifiable without touching the filesystem.
+ *
+ * The last describe block is the regression lock for the defect this gate was
+ * built for (H1): the worker kept calling `resolveFallback`, removed from the
+ * vault in d0f73ea4 (#1461). It reads the real worker ABI and the real committed
+ * snapshot, so it fails until the worker mirrors the contract again.
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, it } from 'node:test';
+import { vaultAbi } from '../apps/worker/src/operator/abi.js';
+import {
+  abiFromSignatures,
+  abiSignatures,
+  buildSnapshot,
+  CONTRACT_NAME,
+  canonicalParamType,
+  canonicalSignature,
+  computeDrift,
+  parseSnapshot,
+  REPO_ROOT,
+  SNAPSHOT_PATH,
+  snapshotVsArtifact,
+} from './check-abi-parity.js';
+
+const ABI = [
+  {
+    type: 'function',
+    name: 'emergencyCancel',
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'event',
+    name: 'EmergencyCancelled',
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: false, name: 'blocksElapsed', type: 'uint256' },
+    ],
+  },
+  { type: 'error', name: 'DuelNotActive', inputs: [{ name: 'duelId', type: 'uint256' }] },
+  { type: 'constructor', inputs: [] },
+  { type: 'receive', stateMutability: 'payable' },
+];
+
+describe('check-abi-parity — canonicalParamType', () => {
+  it('keeps plain types as-is', () => {
+    assert.equal(canonicalParamType({ type: 'uint256' }), 'uint256');
+  });
+
+  it('keeps array suffixes', () => {
+    assert.equal(canonicalParamType({ type: 'address[]' }), 'address[]');
+  });
+
+  it('expands tuples into (a,b) form', () => {
+    assert.equal(
+      canonicalParamType({ type: 'tuple', components: [{ type: 'uint256' }, { type: 'bool' }] }),
+      '(uint256,bool)',
+    );
+  });
+
+  it('expands tuple arrays keeping the suffix', () => {
+    assert.equal(
+      canonicalParamType({ type: 'tuple[]', components: [{ type: 'bytes32' }] }),
+      '(bytes32)[]',
+    );
+  });
+});
+
+describe('check-abi-parity — canonicalSignature', () => {
+  it('signs functions with parameter types only (names are irrelevant)', () => {
+    assert.equal(
+      canonicalSignature({ type: 'function', name: 'cancel', inputs: [{ type: 'uint256' }] }),
+      'function:cancel(uint256)',
+    );
+  });
+
+  it('signs events ignoring indexed flags', () => {
+    assert.equal(canonicalSignature(ABI[1] as never), 'event:EmergencyCancelled(uint256,uint256)');
+  });
+
+  it('signs errors', () => {
+    assert.equal(canonicalSignature(ABI[2] as never), 'error:DuelNotActive(uint256)');
+  });
+
+  it('signs zero-argument items with empty parentheses', () => {
+    assert.equal(
+      canonicalSignature({ type: 'function', name: 'duelCounter' }),
+      'function:duelCounter()',
+    );
+  });
+
+  it('returns null for nameless or signature-less items', () => {
+    for (const item of ABI.slice(3)) {
+      assert.equal(canonicalSignature(item as never), null, `expected null for ${item.type}`);
+    }
+    assert.equal(canonicalSignature({ type: 'function' }), null);
+    assert.equal(canonicalSignature({ type: 'weird', name: 'x' }), null);
+  });
+});
+
+describe('check-abi-parity — abiSignatures', () => {
+  it('de-duplicates and sorts', () => {
+    assert.deepEqual(abiSignatures(ABI as never), [
+      'error:DuelNotActive(uint256)',
+      'event:EmergencyCancelled(uint256,uint256)',
+      'function:emergencyCancel(uint256)',
+    ]);
+  });
+
+  it('tolerates an empty ABI', () => {
+    assert.deepEqual(abiSignatures([]), []);
+  });
+});
+
+describe('check-abi-parity — computeDrift', () => {
+  const contract = ['function:a(uint256)', 'function:b()', 'event:E(uint256)', 'error:X()'];
+
+  it('reports nothing when the worker ABI is a valid subset', () => {
+    const report = computeDrift(
+      [{ type: 'function', name: 'a', inputs: [{ type: 'uint256' }] }],
+      contract,
+    );
+    assert.deepEqual(report.missing, []);
+    assert.equal(report.workerCount, 1);
+    assert.equal(report.contractCount, contract.length);
+  });
+
+  it('flags a worker function the contract does not expose (the removed-function defect)', () => {
+    const report = computeDrift(
+      [{ type: 'function', name: 'resolveFallback', inputs: [{ type: 'uint256' }] }],
+      contract,
+    );
+    assert.deepEqual(report.missing, ['function:resolveFallback(uint256)']);
+  });
+
+  it('flags a worker event the contract does not emit', () => {
+    const report = computeDrift(
+      [
+        {
+          type: 'event',
+          name: 'RandomnessFailed',
+          inputs: [{ type: 'bytes32' }, { type: 'address' }],
+        },
+      ],
+      contract,
+    );
+    assert.deepEqual(report.missing, ['event:RandomnessFailed(bytes32,address)']);
+  });
+
+  it('flags a parameter-type change on an existing name', () => {
+    const report = computeDrift(
+      [{ type: 'function', name: 'a', inputs: [{ type: 'address' }] }],
+      contract,
+    );
+    assert.deepEqual(report.missing, ['function:a(address)']);
+  });
+
+  it('never flags extra contract items (the worker ABI is a subset by design)', () => {
+    const report = computeDrift(
+      [{ type: 'function', name: 'a', inputs: [{ type: 'uint256' }] }],
+      [...contract, 'function:onlyInContract()'],
+    );
+    assert.deepEqual(report.missing, []);
+  });
+});
+
+describe('check-abi-parity — snapshot round-trip', () => {
+  it('buildSnapshot(abiFromSignatures(...)) is byte-stable regardless of input order', () => {
+    const reversed = [...ABI].reverse();
+    assert.deepEqual(
+      buildSnapshot(abiFromSignatures(abiSignatures(ABI as never)) as never).signatures,
+      abiSignatures(reversed as never),
+    );
+  });
+
+  it('labels the snapshot with the contract name and artifact source', () => {
+    const snapshot = buildSnapshot(ABI as never);
+    assert.equal(snapshot.contract, CONTRACT_NAME);
+    assert.match(snapshot.source, /CryptoDuelsVault\.json$/);
+  });
+
+  it('round-trips zero-argument signatures', () => {
+    const signatures = abiSignatures([{ type: 'function', name: 'duelCounter' }]);
+    assert.deepEqual(abiSignatures(abiFromSignatures(signatures) as never), signatures);
+  });
+});
+
+describe('check-abi-parity — parseSnapshot', () => {
+  const valid = JSON.stringify({
+    contract: 'CryptoDuelsVault',
+    source: 'x.json',
+    signatures: ['a()'],
+  });
+
+  it('parses a valid snapshot', () => {
+    assert.deepEqual(parseSnapshot(valid, 'snap.json').signatures, ['a()']);
+  });
+
+  it('rejects invalid JSON with the source label', () => {
+    assert.throws(() => parseSnapshot('{oops', 'snap.json'), /snap\.json is not valid JSON/);
+  });
+
+  it('rejects a payload without a signatures array', () => {
+    assert.throws(() => parseSnapshot('{"contract":"x"}', 'snap.json'), /no "signatures" array/);
+  });
+
+  it('rejects non-string signature entries', () => {
+    assert.throws(() => parseSnapshot('{"signatures":[1]}', 'snap.json'), /non-string signature/);
+  });
+});
+
+describe('check-abi-parity — snapshotVsArtifact', () => {
+  it('reports both directions of divergence', () => {
+    const result = snapshotVsArtifact(['a()', 'b()'], ['a()', 'c()']);
+    assert.deepEqual(result.stale, ['b()']);
+    assert.deepEqual(result.unrecorded, ['c()']);
+  });
+
+  it('reports nothing when both sides agree (order-insensitive)', () => {
+    const result = snapshotVsArtifact(['b()', 'a()'], ['a()', 'b()']);
+    assert.deepEqual(result, { stale: [], unrecorded: [] });
+  });
+});
+
+describe('check-abi-parity — committed snapshot file', () => {
+  const raw = readFileSync(resolve(REPO_ROOT, SNAPSHOT_PATH), 'utf8');
+  const snapshot = parseSnapshot(raw, SNAPSHOT_PATH);
+
+  it('names the vault implementation', () => {
+    assert.equal(snapshot.contract, CONTRACT_NAME);
+  });
+
+  it('covers a plausible vault ABI (guards an accidental empty regeneration)', () => {
+    // The vault exposes 77 functions / 35 events / 58 errors at #1461; the
+    // floor only has to catch a truncated or hand-emptied snapshot.
+    assert.ok(snapshot.signatures.length > 100, `only ${snapshot.signatures.length} signatures`);
+  });
+
+  it('is sorted, so regeneration produces a reviewable diff', () => {
+    assert.deepEqual(snapshot.signatures, [...snapshot.signatures].sort());
+  });
+
+  it('documents the commit-to-future-block fallback pair', () => {
+    // Regression guard: the two-step fallback is the current contract design.
+    assert.ok(snapshot.signatures.includes('function:announceFallback(uint256)'));
+    assert.ok(snapshot.signatures.includes('function:executeFallback(uint256)'));
+    assert.ok(!snapshot.signatures.includes('function:resolveFallback(uint256)'));
+  });
+});
+
+describe('check-abi-parity — real pair (H1 regression lock)', () => {
+  it('every worker vaultAbi item exists in the committed contract snapshot', () => {
+    const snapshot = parseSnapshot(
+      readFileSync(resolve(REPO_ROOT, SNAPSHOT_PATH), 'utf8'),
+      SNAPSHOT_PATH,
+    );
+    const drift = computeDrift(vaultAbi as never, snapshot.signatures);
+    assert.deepEqual(
+      drift.missing,
+      [],
+      `worker vaultAbi declares items the vault does not expose: ${drift.missing.join(', ')}`,
+    );
+  });
+});
