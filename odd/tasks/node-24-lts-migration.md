@@ -71,7 +71,26 @@ real entre entornos. Node 26 no es LTS todavía; Node 22 muere un año antes.
 - [x] `engines` a `24.x` en los 3 package.json
 - [x] Workflows a `node-version-file`
 - [x] `bdd.yml` sin matrix
-- [ ] Verificación con el binario oficial de Node 24
+- [x] Verificación con el binario oficial de Node 24
+
+## Defectos encontrados al verificar (corregidos)
+
+1. **El gate local de tests bloqueaba el push de este mismo commit**: `execFileSync` mataba el
+   proceso del worker al superar su `maxBuffer` por defecto (1 MiB) — el worker emite miles de
+   líneas JSON. Un hijo muerto se leía como test fallido. Subido a 64 MiB y verificado: el gate
+   pasa ahora (45.8 s) donde antes fallaba.
+2. **Cuatro nombres de paso seguían diciendo «Setup Node 22»** mientras el workflow resuelve
+   Node 24 desde `package.json`. Corregidos: una etiqueta que contradice el comportamiento
+   engaña a quien lee los logs.
+3. Los advisories sobre los artefactos de `bdd.yml` **no eran un defecto**: los cuatro shards
+   corren dentro del MISMO job (`for i in 1 2 3 4`), así que los nombres `html`, `json` y
+   `junit` no colisionan.
+
+## Pendiente de decisión
+
+`engine-strict` no está activado, así que `engines: 24.x` es una recomendación que pnpm no hace
+cumplir: la máquina local con Node 22 seguirá compilando. Activarlo convierte la migración en
+efectiva y romperá a propósito cualquier `pnpm install` con Node 22 hasta que se actualice.
 - [x] Documentación — README.md no tiene sección de requisitos (solo menciona "Node.js" en el stack); AGENTS.md no menciona versión de Node en ninguna parte. No se modifica ningún documento.
 
 ## Verificación real (orquestador, binario oficial)
