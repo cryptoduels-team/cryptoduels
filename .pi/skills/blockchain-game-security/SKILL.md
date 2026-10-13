@@ -183,7 +183,7 @@ New options: `maxBufferedChunks`, `maxFragments` introduced in 8.21.0. Default v
 8.21.1 introduced a regression where empty fragments counted toward the limit but the fragment counter
 sometimes failed to reset (fixed in 8.21.2 test fix; backported to 7.x/6.x/5.x as 7.5.13/6.2.6/5.2.7).
 CryptoDuels: already sets `maxPayload: 4*1024`. If not setting `maxBufferedChunks`/`maxFragments` explicitly,
-ensure they are set to prevent fragment-flood DoS. Latest safe version: **ws 8.21.3**.
+ensure they are set to prevent fragment-flood DoS. Latest safe version: **ws 8.21.3** (security minimum) / **8.22.0** (latest, adds `protocols` option for RFC 6455 subprotocol negotiation; fixes `close()` with invalid args). Security minimum unchanged at 8.21.1+.
 Source: https://github.com/websockets/ws/releases
 
 **RULE WS-14 — Validate permessage-deflate client_max_window_bits (ws 8.21.3+)** (BLOCKER)
@@ -192,8 +192,8 @@ Source: https://github.com/websockets/ws/releases
 accepted, allowing attacker-controlled decompression state. When `perMessageDeflate` is needed, always set
 both `clientMaxWindowBits` and verify the WebSocket library version >= 8.21.3.
 CryptoDuels: WS-8 disables perMessageDeflate entirely — this rule is defense-in-depth for any future
-configuration change. Latest safe version: **ws 8.21.3**.
-Source: https://github.com/websockets/ws/commit/e97a20e
+configuration change. Latest safe version: **ws 8.21.3** (security minimum) / **8.22.0** (latest, adds `protocols` option for RFC 6455 subprotocol negotiation; fixes `close()` with invalid args). Security minimum unchanged at 8.21.1+.
+Source: https://github.com/websockets/ws/releases
 
 > Full checklist: [references/ws-security-checklist.md](references/ws-security-checklist.md)
 
@@ -340,23 +340,23 @@ CWE-754 (improper handling of undefined/nullable). Source: https://github.com/co
 Zod 4.4.x+: `z.cuid()` generates CUID v1 which is deprecated (collision risk). Use `z.cuid2()` for CUID v2.
 Source: https://github.com/colinhacks/zod/pull/5880
 
-**RULE RUN-13 — Zod 4.5.0 breaking changes (Aug 2026)** (BLOCKER)
-| Zod 4.5.0 | CWE-754 | Multiple hardening breakings affect CryptoDuels schemas:
+**RULE RUN-13 — Zod 4.6.x breaking changes (Aug 2026)** (BLOCKER)
+| Zod 4.6.x | CWE-754 | Multiple hardening breakings affect CryptoDuels schemas:
 1. **`__proto__` ALWAYS removed** in `z.object()` / `z.record()` parsers — prototype pollution hardened at parse time. Also hardened in JSON Schema conversion (`formatError`/`treeifyError` with own-property writes). No action needed if already using Zod for env validation (RUN-1), but verify no code reads `__proto__` from parsed output.
 2. **`z.iso.datetime()` requires seconds** — formats without seconds (e.g. `2020-01-01T06:15Z`) are now rejected. If any WS message or on-chain timestamp schema uses `z.iso.datetime()`, ensure timestamps include seconds.
 3. **`.min()/.max()/.length()` count Unicode code points** — not UTF-16 code units. Player names with astral characters (emoji, CJK Extension B) now counted correctly. Impacts: name length validation, WS message size guards.
 4. **Stricter string formats** — `z.ipv6()`, `z.ulid()` (first char restricted to 0-7), `z.httpUrl()` (RFC 1035), `z.emoji()` (no backtracking explosion). If any schema uses these, verify inputs still pass.
-CryptoDuels impact: Schema declarations in `packages/shared/` and `apps/worker/src/` env validation. Run full test suite after Zod upgrade to 4.5.x.
-Source: https://github.com/colinhacks/zod/releases/tag/v4.5.0
+CryptoDuels impact: Schema declarations in `packages/shared/` and `apps/worker/src/` env validation. Repo target: Zod `^4.6` (apps/worker, packages/shared). Run full test suite after Zod upgrade to 4.6.x.
+Source: https://github.com/colinhacks/zod/releases/tag/v4.6.0
 
-**RULE RUN-14 — Zod 4.5.0 performance features for WS hot paths** (WARNING)
-| Zod 4.5.0 | Relevant for high-throughput WS message validation:
+**RULE RUN-14 — Zod 4.6.x performance features for WS hot paths** (WARNING)
+| Zod 4.6.x | Relevant for high-throughput WS message validation:
 1. **`z.compile()`** — pre-compiles schemas, 3-9x faster than `.parse()`. Use for WS message schemas validated on every inbound message (matchmaking, duel actions). Compile once at module load.
 2. **`z.validate()`** — fast-path boolean (true/false), up to 16x faster than `.safeParse()` on invalid data. Use as pre-gate before expensive parse: `if (!schema.validate(msg)) return reject;`.
 3. **`.exactPartial()`** — rejects `undefined` in explicitly declared optional fields. Use when WS messages have optional fields that must be present if the key exists.
 4. **9x memory footprint reduction per schema** — relevant when loading many schemas at worker startup.
 CryptoDuels: Apply `z.compile()` to the WS message discriminated union schemas in `packages/shared/`. Apply `z.validate()` as pre-gate in worker message handlers before full parse.
-Source: https://github.com/colinhacks/zod/releases/tag/v4.5.0
+Source: https://github.com/colinhacks/zod/releases/tag/v4.6.0
 
 **RULE RUN-8 — npm v12 install scripts OFF by default** (WARNING)
 npm v12: `postinstall`/`preinstall` hooks blocked by default unless explicitly allowed via `--allow-scripts`.

@@ -30,3 +30,10 @@ rules:
     expect: "non-gating|MUST NOT.*block|MUST NOT.*gate|informs.*never gates"
     description: "Threat model output is advisory — must not block CI, merges, or reviews"
     severity: error
+
+  - id: threat-model/new-surfaces
+    type: pattern
+    target: ".pi/skills/threat-model/SKILL.md"
+    expect: "new.*surface|permissionless|expireDuel|CLI tool|new.*trust"
+    description: "Skill procedure must check for new trust surfaces (CLI tools, contract entrypoints) before walking boundaries"
+    severity: error
