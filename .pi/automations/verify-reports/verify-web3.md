@@ -29,12 +29,20 @@ Falsos positivos descartados: las 3 coincidencias de `MaxUint256` en `apps/web/s
 - [ ] `rns-integration/rns-input-resolution` — NOT_IMPL real. La skill documenta un campo de resolución `.ron`→address con debounce cuyo componente `RnsAddressInput` no existe: `apps/web/src/wallet/ui/RnsAddressInput*` no encontrado. **No se toca código en esta automatización** (verify-skills es read-only). Queda como trabajo futuro con alcance de UI; la skill describe el patrón como objetivo, no como implementado.
 - [x] `rns-integration/aria-label-rns` — falso positivo descartado: `apps/web/src/shared/ui/PlayerName.tsx:39` ya renderiza `<span className="sr-only">{`${rnsName} (${shortAddress})`}</span>`, que cumple el requisito de accesibilidad. No se cambia nada.
 
-## Hallazgos de la revisión nativa (gentle-ai, tier high, 4 lentes)
+## Hallazgos de la revisión nativa (gentle-ai, tier high, 4 lentes, 2 corridas)
 
-La revisión del candidato `8a1ea48f` quedó **approved** con 18 hallazgos, todos `disposition: informational` (ninguno abrió corrección ni reabrió la revisión). Uno era un error factual real y se corrigió en el commit de remediación:
+Primera corrida — candidato `8a1ea48f`, lineage `review-3978c334c8c09ea6`: **approved** con 18 hallazgos, todos `disposition: informational`. Uno era un error factual real y se corrigió en el commit de remediación:
 
 - [x] `usdc-erc20-approval-flows/SKILL.md` §1.3.1 afirmaba que el `latest` de `@sky-mavis/tanto-widget` en el registry era **0.0.6**. Verificado con `pnpm view @sky-mavis/tanto-widget dist-tags` → `{"latest":"0.0.5"}`: 0.0.6 solo existe como release de GitHub y no está publicada en npm. Corregido en el header y en §1.3.1, eliminando también la nota que racionalizaba la contradicción.
-- [ ] Resto de hallazgos (`SUGGESTION`/`WARNING` sobre consistencia de redacción, fecha `since` de viem 2.57.5, newline final en `websocket-client-react/SKILL.md`, encabezado "Migration Complete" de `ronin-waypoint-integration`): no bloqueantes, quedan como trabajo posterior separado; no son motivo para reabrir esta revisión.
+
+Segunda corrida — candidato `6785d421` (rango base→HEAD, mismo scope de 18 archivos), lineage `review-6ad934d92e6f8c51`: **approved** con 20 hallazgos `informational`. La primera captura del lens `review-reliability` fue rechazada en admisión (`evidence_path_out_of_scope`: el revisor citó una ruta fuera del repo congelado); tras STATUS se reofreció ese único slot y quedó admitido. Del lens `reliability` salieron errores factuales de fecha que sí se corrigieron:
+
+- [x] Fecha de publicación de **viem 2.57.5**. Se afirmaba `2026-10-06` (usdc) y `since 2026-10-03` (game-result-verification). Verificado contra `https://registry.npmjs.org/viem` (`time["2.57.5"] = 2026-10-12T20:25:42.952Z`) y `api.github.com` release `viem@2.57.5` (`published_at 2026-10-12T20:18:31Z`): la fecha correcta es **2026-10-12**. Corregida en `usdc-erc20-approval-flows/SKILL.md` (3 sitios), `references/approval-alternatives.md`, `references/rules.yaml` y `game-result-verification/SKILL.md` (3 sitios). Las marcas `Verified: 2026-10-06` / `(verificado 2026-10-06)` que son fecha de verificación del archivo se conservaron, no son la fecha del release.
+- [x] Fila de tabla sin cierre `|` en `rns-integration/references/8-truncation-helper.md:151` y newline final ausente en `websocket-client-react/SKILL.md`.
+- [x] Texto corrupto `Nuero aqui;` en el §introductorio de `usdc-erc20-approval-flows/SKILL.md:54` → redacción correcta.
+- [ ] Sugerencias puramente estilísticas de `readability` (largos de línea, orden de secciones) y drift menor de docs (`websocket-client-react` §circuit breaker, `hook-implementation.md` polling terminal): no bloqueantes, quedan como trabajo posterior separado.
+
+El assessment del tercer cambio devolvió riesgo `medium` con `reviewDue: false` (under budget) y plan de auto-verificación del escritor sin verificador separado: se aplicó ese plan (grep de fechas + gates) en lugar de una tercera captura.
 
 ## Fuera de este run (deuda preexistente detectada al correr los gates)
 
