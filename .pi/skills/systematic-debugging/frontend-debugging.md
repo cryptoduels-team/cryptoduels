@@ -1,6 +1,6 @@
 # Frontend Debugging — CryptoDuels
 
-Stack: Next.js 16 (App Router, RSC), React 19, wagmi 2.x, viem 2.49, Tailwind v4.
+Stack: Next.js 16 (App Router, RSC), React 19, wagmi 2.x, viem 2.56, Tailwind v4.
 
 ## 1. Hydration Mismatch (Next.js 16 + RSC)
 
