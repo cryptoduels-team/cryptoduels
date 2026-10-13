@@ -6,9 +6,90 @@
 
 ---
 
+## 0. Foundry v1.8.5 — Latest Stable (2026-10-05)
+
+Current stable: **v1.8.5** (released 2026-10-05). Full changelog: [v1.8.4...v1.8.5](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5).
+
+### v1.8.5 — BREAKING: `env` / `envOr` Revert on Malformed Values ([#16924](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5))
+
+`env` and `envOr` now **revert** on malformed values instead of silently falling back to defaults.
+
+**Impact on invariant/fuzz profiles:** any profile that reads `FOUNDRY_` env vars via `envOr` will now revert if the value is malformed (empty, non-numeric, etc.).
+
+**Mitigation:** wrap in `try/catch` or ensure env vars are always valid before running invariant campaigns.
+
+### v1.8.5 — Other Changes
+
+- `cast decode-tx --json` structured output ([#17317](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)) — useful for parsing decode results in shell scripts
+- Rust API removals (crate consumers only — no impact on Solidity tests)
+
+---
+
+## 0b. Foundry v1.8.4 — Invariant Failure Replay (2026-10-01)
+
+Full changelog: [v1.8.3...v1.8.4](https://github.com/foundry-rs/foundry/releases/tag/v1.8.4).
+
+### Invariant Failure Replay — Full Persistence ([#16953](https://github.com/foundry-rs/foundry/releases/tag/v1.8.4))
+
+Previously, invariant failures written to the corpus were not fully replayable in CI. Now:
+- Corpus entries from failed invariant runs are preserved
+- CI can deterministically replay the exact failing sequence
+- Combined with `corpus_dir`, enables reproducible CI runs
+
+### Other v1.8.4 Changes
+
+- Prank depth fix ([#16921](https://github.com/foundry-rs/foundry/releases/tag/v1.8.4)) — `startPrank` at various call depths now works correctly
+
+---
+
+## 0a. forge-std v1.17.0 (2026-09-30)
+
+Source: [v1.17.0 release](https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0).
+
+### BREAKING: `Vm.Gas` gains `gasStateUsed` field (requires Foundry >=1.8.3)
+
+If handlers or invariant tests explicitly initialize a `Vm.Gas` struct, the layout changed:
+
+```solidity
+// v1.17.0+ requires all fields including gasStateUsed
+Vm.Gas memory g = Vm.Gas({
+    gasConsumed: 0,
+    gasCovered: 0,
+    gasRefunded: 0,
+    gasStateUsed: 0  // NEW
+});
+```
+
+### StdStorage Improvements (relevant for handler contracts)
+
+- Short strings and `bytes` storage reads now reliable
+- Signed `<256 bits` storage slots handled correctly
+- More robust `sload`/`sstore` targeting — fewer false positives on ghost variables
+
+### New Cheatcodes
+
+- `StdSecp256k1` — elliptic curve key derivation
+- `Vm::slotNumber()` — read block slot number (EIP-7843)
+- `eth_getProof` helper
+- JSON/FFI helpers for structured data parsing
+
+### Chain config-only mode
+
+Some chain configurations are now read-only. Useful for multi-chain invariant simulations.
+
+### Repo pin note
+
+CryptoDuels repo pins forge-std at SHA `bf647bd6` (pre-v1.17.0). To upgrade:
+```bash
+npm pkg set forge-std='github:foundry-rs/forge-std#v1.17.0'
+cd contracts && forge reinit
+```
+
+---
+
 ## 0. Foundry v1.8.3 — Updates from v1.8.1/v1.7.1
 
-Current stable: **v1.8.3** (released 2026-09-15). Full changelog: [v1.8.1...v1.8.3](https://github.com/foundry-rs/foundry/compare/v1.8.1...v1.8.3).
+Previous stable: **v1.8.3** (released 2026-09-15). Superseded by v1.8.5.
 
 ### v1.8.3 — Breaking / High Impact
 
@@ -26,7 +107,7 @@ Current stable: **v1.8.3** (released 2026-09-15). Full changelog: [v1.8.1...v1.8
 
 ### v1.8.1 Features (already documented in v1.7.1 section above)
 
-`--isolate` DEFAULT (#15226), `--symbolic` (#14796), `--mutate` (#13091), `forge fuzz` CLI (#14522), corpus seeding (#15220) — all present in v1.8.3 as documented in §1 below.
+`--isolate` DEFAULT (#15226), `--symbolic` (#14796), `--mutate` (#13091), `forge fuzz` CLI (#14522), corpus seeding (#15220) — all present in v1.8.5 as documented in §0–§0b below.
 
 ### Other v1.8.x Changes (low impact for invariant testing)
 

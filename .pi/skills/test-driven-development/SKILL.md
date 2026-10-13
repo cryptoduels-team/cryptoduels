@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.14 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
+description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.15 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-29 (Biome 2.5.14 latest, Vitest 5.0.2 latest, fast-check 4.10.2 latest, Stryker 10.0.0 stable)
+> Verificado: 2026-10-13 (Biome 2.5.15 latest, Vitest 5.0.4 latest, fast-check 4.10.2 latest, Stryker 10.0.0 stable)
 
 # Test-Driven Development (TDD)
 
@@ -295,7 +295,7 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 
 | Layer | Cuándo | Herramienta |
 |-------|--------|-------------|
-| **1 — Static** | Commit | Biome 2.5.14 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
+| **1 — Static** | Commit | Biome 2.5.15 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
 | **2 — Mutation** | Nightly CI | Stryker 10.0.0 → gate **>80%** en código financiero |
 | **3 — PBT** | Nightly CI | fast-check 4.10.2 → invariantes financieros |
 | **4 — Unit+Integration** | PR CI | Vitest 5.0+ → comportamiento unitario |
@@ -304,9 +304,9 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 
 Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-### Test Linting con Biome 2.5.14
+### Test Linting con Biome 2.5.15
 
-Los tests son código. Deben pasar lint **antes** de pasar tests. Biome 2.5.14 (latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
+Los tests son código. Deben pasar lint **antes** de pasar tests. Biome 2.5.15 (latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
 
 ```bash
 # Lint de tests incluidos (no solo src/)
@@ -328,7 +328,7 @@ pnpm biome check apps/worker/src/**/*.test.ts apps/web/src/**/*.test.tsx apps/we
 | `noUnusedImports` | TypeScript | Limpia imports de mocks/fakers que ya no se usan |
 | `useConsistentArrayType` | TypeScript | Consistencia en tipo de array en test fixtures |
 
-**Performance**: Biome 2.5.14 continúa con las mejoras de test linting rules (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441) + type inference optimization evitando resolucion de miembros no usados [PR#11345](https://github.com/biomejs/biome/pull/11345). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI.
+**Performance**: Biome 2.5.15 continúa con las mejoras de test linting rules (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441) + type inference optimization evitando resolucion de miembros no usados [PR#11345](https://github.com/biomejs/biome/pull/11345). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI.
 
 **Pre-commit gate**: Biome lint DEBE pasar antes de `pnpm vitest run`. Si el linter falla con `--changed --staged`, el test no se ejecuta. Dos razones:
 1. Code review del test (los tests también son producción)
@@ -360,9 +360,9 @@ Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://
 
 | Layer | Runner | Lint | Mocks | Pattern |
 |---|---|---|---|---|
-| Worker | Vitest 5.0+ `pool:forks` | Biome 2.5.14 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
-| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.14 | Solidity mock contracts | `loadFixture()` 3-tier |
-| Frontend | Vitest 5.0+ + jsdom 30.1.0 | Biome 2.5.14 | Almost none (pure functions) | Message builder helpers |
+| Worker | Vitest 5.0+ `pool:forks` | Biome 2.5.15 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
+| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.15 | Solidity mock contracts | `loadFixture()` 3-tier |
+| Frontend | Vitest 5.0+ + jsdom 30.1.0 | Biome 2.5.15 | Almost none (pure functions) | Message builder helpers |
 
 Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
 
@@ -436,14 +436,15 @@ REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 
 Setup, config, CI nightly pattern, Gambit para Solidity: ver `references/mutation-testing.md`.
 
-> Biome 2.5.14 latest — no breaking changes respecto a 2.5.12. Las rules de tests listadas arriba continúan vigentes. [npm: @biomejs/biome@2.5.14](https://registry.npmjs.org/@biomejs/biome/2.5.14)
+> Biome 2.5.15 (2026-09-30) — patch-level, sin breaking. Continúa con las mismas rules de tests listadas arriba. [npm: @biomejs/biome@2.5.15](https://registry.npmjs.org/@biomejs/biome/)
 >
-> Vitest 5.0.2 (2026-09-25) — patch-level, sin breaking. Fixes relevantes:
-> - `detect-async-leaks`: ignora handles de `process.stdio` ([#11333](https://github.com/vitest-dev/vitest/issues/11333))
-> - `expect.toMatchObject` con asymmetric matchers ([#11100](https://github.com/vitest-dev/vitest/issues/11100))
-> - spy stack overflow con `Set.prototype.add` ([#11299](https://github.com/vitest-dev/vitest/issues/11299))
-> - reporter `hanging-process` en ESM ([#11316](https://github.com/vitest-dev/vitest/issues/11316))
-> [github.com/vitest-dev/vitest/releases/tag/v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2)
+> Vitest 5.0.4 (2026-10-12) — patch-level, sin breaking. Últimas mejoras relevantes para TDD:
+> - **`result.status` aislado entre `--repeats` runs** ([#11218](https://github.com/vitest-dev/vitest/issues/11218)): cada iteración del repeat obtiene su propio resultado, crucial para TDD con `--watch` y re-runs automáticos
+> - **`test.fails` no retry si el test pasa** ([#11219](https://github.com/vitest-dev/vitest/issues/11219)): fija false positives en TDD donde se espera un test fallido temporal
+> - **`fsModuleCache` habilitado por defecto**: mejora detección de módulos en suites grandes de tests
+> - Cache keys con scope por project (evita colisiones en setups multi-project)
+> - Fixes adicionales: `detect-async-leaks` ignora `process.stdio` ([#11333](https://github.com/vitest-dev/vitest/issues/11333)), `expect.toMatchObject` con asymmetric matchers ([#11100](https://github.com/vitest-dev/vitest/issues/11100)), spy stack overflow con `Set.prototype.add` ([#11299](https://github.com/vitest-dev/vitest/issues/11299)), reporter `hanging-process` en ESM ([#11316](https://github.com/vitest-dev/vitest/issues/11316))
+> [github.com/vitest-dev/vitest/releases/tag/v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4)
 >
 > fast-check 4.10.2 — delta menor sobre 4.9.0, sin breaking. [npm: fast-check@4.10.2](https://registry.npmjs.org/fast-check/4.10.2)
 

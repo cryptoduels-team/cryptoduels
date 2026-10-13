@@ -1,19 +1,19 @@
 ---
 name: react-component-testing
 description: >-
-  React component testing with Vitest 5.0.2 + RTL for CryptoDuels.
+  React component testing with Vitest 5.0.4 + RTL for CryptoDuels.
   Covers rendering, user interactions, hook testing, TanStack Query mocking,
   async state, accessibility, motion mocking. Vitest 5: test tags,
   mockThrow, aroundEach, test.extend, detect-async-leaks, Playwright trace UI,
   coverage gates, v8, clearMocks, toMatchTextContent, visual regression,
   toContainAnyBy, toContainOneBy, vi.when, delayed mock. jest-dom 7.0.1,
-  jsdom 30.1.1, fakeTimers fix, snapshot obsolete-key reporting. React 19:
+  jsdom 30.1.2, fakeTimers fix, snapshot obsolete-key reporting. React 19:
   form deprecation, FormData fix, RSC perf. Triggers on test component,
   render, screen, userEvent, @testing-library, hook test, QueryClientProvider,
   fireEvent, waitFor, act, getByRole, findByText, renderHook, vi.mock motion,
   DataTable, vitest tags, mockThrow, aroundEach, test.extend,
   detect-async-leaks, --repeats, toMatchScreenshot, Playwright trace,
-  vi.when, toMatchTextContent, toContainAnyBy, toContainOneBy, jsdom 30,
+  vi.when, toMatchTextContent, toContainAnyBy, toContainOneBy, fsModuleCache,
   toMatchObject asymmetric, spy stack overflow, FormEvent, SubmitEvent, RSC.
 scope: frontend
 auto_invoke:
@@ -22,19 +22,25 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-09-22
+> Verificado: 2026-10-13
 
 ## Stack
 
-- Vitest **5.0.2** (stable, 2026-09-25), `@testing-library/react` **16.3.3**, `@testing-library/user-event` **14.6.7**, `@testing-library/jest-dom` **7.0.1**
-- Environment: `jsdom` **30.1.1**, globals enabled. Requires Node **22+** (jsdom 30 / jest-dom 7 hard requirement). CryptoDuels runs on Node 22.23.2 ✅.
-- `@vitest/coverage-v8` **5.0.2** — V8 provider (not istanbuljs).
+- Vitest **5.0.4** (stable, 2026-10-12), `@testing-library/react` **16.3.3**, `@testing-library/user-event` **14.6.8**, `@testing-library/jest-dom` **7.0.1**
+- Environment: `jsdom` **30.1.2**, globals enabled. Requires Node **22+** (jsdom 30 / jest-dom 7 hard requirement). CryptoDuels runs on Node 22.23.2 ✅.
+- `@vitest/coverage-v8` **5.0.4** — V8 provider (not istanbuljs).
 - Tailwind **4.2.4** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
 - Next.js **16.3.x** App Router + RSC (stable actual **16.3.4**). Motion v13 (rebrand of framer-motion, zero React API changes).
 
 > **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ya en Node 22 ✅.
 
+> **jsdom 30.1.2** (latest): Latest jsdom 30.x release. Patch-level — no breaking changes. (fuente: [jsdom 30.1.2 on npm](https://registry.npmjs.org/jsdom)).
+
 > **jsdom 30.1.1** (patch, 2026-09-29): `Request` con `Blob` body en jsdom 28+ compatibility, `DOMException` stack trace fix. Minor patch — no behavior change expected. (fuente: [jsdom 30.1.1 on npm](https://registry.npmjs.org/jsdom/30.1.1)). CryptoDuels installs 30.1.0.
+
+> **Vitest 5.0.4** (2026-10-12, latest stable): Patch release on 5.0.3. New features: **`test.ui.theme`** experimental config, **highlight selector on multi-match** in trace viewer, `--changed` counter, `cache-deps` option, **fit/zoom** in trace viewer, CACHEDIR.TAG generation. Fixes: run fails on git/location filter errors, `fsModuleCache` enabled by default. No breaking changes vs 5.0.3. (fuente: [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4))
+
+> **Vitest 5.0.3** (2026-09-30): Bug-fix only release. Critical fixes for CryptoDuels: **`result.status` isolated between `--repeats` runs** (#11218) — fixes false positives in flaky test detection; **no retry when `test.fails` fails expected** (#11219) — prevents silent test pass masking; cache key generators scoped per project. No breaking changes. (fuente: [v5.0.3 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3))
 
 > **Vitest 5.0.2** (2026-09-25): Patch release on 5.0.1. Bug fixes: `expect.toMatchObject` with asymmetric matchers (#11100), spy stack overflow when spying on `Set.prototype.add` (#11299), reporter `hanging-process` uses entrypoint ESM (#11316), binds `process` when global is overwritten (#11343), jsdom `Request` with `Blob` body in jsdom 28+ (#11295). No breaking changes vs 5.0.1. CryptoDuels installs 5.0.1. (fuente: [v5.0.2 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2))
 
@@ -50,11 +56,11 @@ auto_invoke:
 >
 > | Package | Version actual (repo) | Ultima estable (ecosistema) | Node ≥ requirement | Match? |
 > |---------|---------------|----------------|--------------------|--------|
-> | Vitest | **5.0.1** (apps/web, apps/worker, packages/shared) | **5.0.3** | 22+ | ✅ sin breaking delta |
-> | jsdom | **30.1.0** | **30.1.1** | **22.22.2+** (30.x) | ✅ sin breaking delta |
+> | Vitest | **5.0.1** (apps/web, apps/worker, packages/shared) | **5.0.4** | 22+ | ✅ sin breaking delta |
+> | jsdom | **30.1.0** | **30.1.2** | **22.22.2+** (30.x) | ✅ sin breaking delta |
 > | @testing-library/react | **16.3.3** | **16.3.3** | 18+ | ✅ latest |
 > | @testing-library/jest-dom | **7.0.1** | **7.0.1** | 22+ (7.0+) | ✅ latest |
-> | @testing-library/user-event | **14.6.7** | **14.6.7** | 18+ | ✅ latest |
+> | @testing-library/user-event | **14.6.7** | **14.6.8** | 18+ | ✅ sin breaking delta |
 
 > **@testing-library/react 16.3.3** (2026-08-27): evita el `act()` re-entrant al despachar eventos — reduce los warnings `act(...)` durante `userEvent` dispatch. CryptoDuels actualizado a 16.3.3 (fuente: [RTL v16.3.3 release](https://github.com/testing-library/react-testing-library/releases/tag/v16.3.3), PR [#1468](https://github.com/testing-library/react-testing-library/pull/1468))
 
@@ -80,6 +86,28 @@ auto_invoke:
 | **fakeTimers: force `queueMicrotask`/`nextTick` in `toNotFake`** (PR [#11261](https://github.com/vitest-dev/vitest/issues/11261)) | Bug fix — fake timers no longer hijack native microtasks |
 | **`toMatchAriaSnapshot` return value fixed** (PR [#11208](https://github.com/vitest-dev/vitest/issues/11208)) | Bug fix — matcher now correctly returns boolean |
 | **`deepMerge` prototype handling fixed** (PR [#11215](https://github.com/vitest-dev/vitest/issues/11215)) | Bug fix — prototype pollution avoided in config merging |
+
+### Vitest 5.0.4 — Patch changes vs 5.0.3
+
+| Change | Impact | Source |
+|--------|--------|--------|
+| **`fsModuleCache` enabled by default** | Filesystem module cache now on by default — faster test runs with cached module resolution. No config change needed. | [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) |
+| **`test.ui.theme` experimental** | Experimental config for trace viewer theming. Does not affect test behavior. | [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) |
+| **Highlight selector on multi-match** | Trace viewer now highlights all matched selectors when multiple elements match. Improves debugging of ambiguous queries. | [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) |
+| **`--changed` counter** | Shows count of affected tests when using `--changed`. Useful in CI for understanding test scope. | [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) |
+| **`cache-deps` option** | Experimental option to cache dependencies. | [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) |
+| **Fit/Zoom in trace viewer** | Trace viewer now supports fit-to-screen and zoom controls. | [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) |
+| **Run fails on git/location filter errors** | Fixed: `git` filter with no git repo, or `location` filter with invalid range, now fails the run cleanly instead of hanging. | [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) |
+
+### Vitest 5.0.3 — Patch changes vs 5.0.2
+
+> ⚡ **CRITICAL for CryptoDuels**: These two fixes address flaky test behavior in `--repeats` and `test.fails` scenarios.
+
+| Fix | Impact | Source |
+|-----|--------|--------|
+| **`result.status` isolated between `--repeats` runs** (#11218) | Each repeated run now gets an isolated result status — fixes false positives in flaky test detection when running with `--repeats`. CryptoDuels uses `--repeats` in CI to detect race conditions. | [PR #11218](https://github.com/vitest-dev/vitest/pull/11218) |
+| **No retry when `test.fails` expected fails** (#11219) | When `test.fails` expects a failure but the test actually fails, Vitest no longer retries and masks the failure. Critical: previously a broken `test.fails` assertion could silently pass. | [PR #11219](https://github.com/vitest-dev/vitest/pull/11219) |
+| **Cache key generators scoped per project** | Multi-project setups now get correct cache isolation. Not applicable to single-project CryptoDuels, but protects future monorepo scaling. | [v5.0.3 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3) |
 
 ### Vitest 5.0.0 — Breaking changes (all audited ✅, migrated 2026-09-15)
 

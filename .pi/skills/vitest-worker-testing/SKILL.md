@@ -33,13 +33,17 @@ auto_invoke:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-10-06. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15.
+> Verificado: 2026-10-13. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15.
 >
-> **Versiones (repo):** Vitest **5.0.1** resuelto en pnpm-lock.yaml (`^5.0.1` en package.json); upstream latest **5.0.3** a fecha de verificación 2026-10-06 (2026-09-30, [releases](https://github.com/vitest-dev/vitest/releases) — re-verificar en cada refresh). fast-check **^4.10.1** (lockfile 4.10.1). Migración 4→5 completada en pnpm-lock.yaml y package.json. V8 coverage AST-based. Requiere Vite >= 6.0.
+> **Versiones (repo):** Vitest **5.0.1** resuelto en pnpm-lock.yaml (`^5.0.1` en package.json); upstream latest **5.0.4** (2026-10-12, [releases](https://github.com/vitest-dev/vitest/releases)). fast-check **^4.10.1** (lockfile 4.10.1). Migración 4→5 completada en pnpm-lock.yaml y package.json. V8 coverage AST-based. Requiere Vite >= 6.0.
 >
-> **Fixes notables por release upstream** (5.0.1 ya está incluido en la versión resuelta del repo; 5.0.2/5.0.3 NO activos hasta bump):
+> **Notas upstream:** fast-check latest **4.10.2** (patch sobre repo pin ^4.10.1). ioredis latest **6.0.0** (sin drift con v6 del repo). Stryker core latest **10.0.0** == pin. viem latest **2.57.5** con breaking 2.57.0 — NO se promueve 2.57 en esta skill (fuera de scope; el audit de bump es tarea separada).
+>
+> **Fixes notables por release upstream** (5.0.1 ya está incluido en la versión resuelta del repo; 5.0.2/5.0.3/5.0.4 NO activos hasta bump):
 > - **5.0.1 — ACTIVO en el repo** ([v5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)): UI trace improvements, fakeTimers `queueMicrotask`/`nextTick` fix, trace UI layout (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype fix (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value fix (#11208), deepMerge prototype handling (#11215), deprecated `deps.optimizer.web` warning (#11214), `--allow-threads` CLI flag.
 > - **5.0.2 — NO activo hasta bump** ([v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2)): detect-async-leaks ignora handles de `process.stdio` (#11333), bind `process` si global sobrescrito (#11343), hanging-process reporter usa entrypoint ESM (#11316), reporters manejan `createReport` concurrente (#11278), spy stack overflow con `Set.prototype.add` (#11299), `toMatchObject` con asymmetric matchers (#11100), jsdom Request con Blob body en jsdom 28+ (#11295).
+> - **5.0.3 — NO activo hasta bump** ([v5.0.3](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3), 2026-09-30): `result.status` aislado entre `repeats` runs (#11218) — protege anti-flaky con `--repeats` (útil para heartbeat tests); no retry cuando `test.fails` espera falla (#11219); cache key generators con scope por project.
+> - **5.0.4 — NO activo hasta bump** ([v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4), 2026-10-12): `fsModuleCache` habilitado por defecto (performance cache, safe sin config); `--changed` flag para CI incremental (ideal para pipeline del worker); `--cache-deps` experimental; trace viewer con fit/zoom; UI theme experimental; contadores de tests con `--changed`; `CACHEDIR.TAG` auto-generated.
 >
 > **Vitest 5.0.0 (stable)** ([v5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0)): async assertions must be awaited, `vi.when()`, `clearMocks: true` default, `[reporters]` output to `.vitest/` dir, duration breakdown as percentages, support nested projects, shared Vite server, `parseSpecifications` promoted out of experimental, `clearCache` promoted out of experimental, @sinonjs/fake-timers con Temporal mocking, htmlescape() removed.
 >
@@ -96,6 +100,8 @@ npx vitest run                       # CI: single pass, no watch
 npx vitest --reporter=agent          # AI-friendly output (reduced noise)
 npx vitest run --coverage            # With coverage report
 npx vitest run --allow-threads       # Vitest 5.0.1+ allow Web Workers (if needed)
+npx vitest run --changed=main        # Vitest 5.0.4+: CI incremental — solo tests afectados desde main
+npx vitest run --cache-deps          # Vitest 5.0.4: experimental cache para dependency resolution
 ```
 
 ## 3. viem Mocking — Key Rules
@@ -356,6 +362,24 @@ it('logs incluyen correlationId', async () => {
 ```
 
 **Gotcha conocido (issue #5858 vitest)**: si en lugar de `aroundEach` envuelves `vi.fixture` con `als.run(...)`, el contexto se **pierde** antes de que corra el test body. Workaround: usar `aroundEach`, o `AsyncResource.bind(fn)` para capturar el contexto, o `als.snapshot()` para thenables. Con `pool: 'forks'`, además, el contexto NO se propaga entre archivos (cada fork es un proceso fresh) — útil porque garantiza aislamiento.
+
+### Vitest 5.0.3/5.0.4 — Features relevantes para el worker
+
+#### `--changed` para CI incremental (5.0.4)
+El flag `--changed` ejecuta solo los tests afectados por cambios en archivos del proyecto. Ideal para CI incremental del worker en GitHub Actions:
+
+```bash
+# Solo tests que toquen archivos modificados desde main
+npx vitest run --changed=main
+```
+
+Reduce tiempo de CI para PRs pequeños del worker sin sacrificar cobertura. Combinable con `--reporter=agent` para output limpio.
+
+#### `result.status` aislado entre `repeats` (5.0.3)
+`test.fails` con `--repeats` ya no comparten `result.status` entre runs (#11218). Además, 5.0.3 no retry cuando `test.fails` espera una falla (#11219). Protege tests anti-flaky como heartbeat con `--repeats 3` que verifican timing behavior.
+
+#### `fsModuleCache` por defecto (5.0.4)
+`fsModuleCache` está habilitado por defecto en 5.0.4 — mejora performance de cache de módulos sin necesidad de config explícita. Safe sin cambios de config. `CACHEDIR.TAG` se genera automáticamente en el directorio de cache.
 
 ### Vitest 5.0.2 — Fixes relevantes para el worker
 

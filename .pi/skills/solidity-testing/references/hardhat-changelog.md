@@ -2,6 +2,23 @@
 
 > **Lazy-load**: Solo leer si necesitas detalles históricos de HH ≥3.9. Para trabajo actual, HH 3.17+ es la versión de referencia.
 
+## HH 3.19.0 — Amsterdam Experimental (Oct 2026)
+
+Soporte experimental para hardfork Amsterdam de Ethereum L1.
+- **EIP-7976**: Calldata floor 64 gas/byte — `calldata` más caro
+- **EIP-7981**: Access list +64 gas/byte — access lists más ventajosos
+- **EIP-7997**: CREATE2 factory en genesis
+- **EIP-8024**: DUPN/SWAPN/EXCHANGE opcodes
+- **EIP-8037**: Separación execution gas vs state gas — cambia gas de state creation
+- **NO aplica a Ronin** (OP Stack con fork `isthmus`). Solo afecta si se activa Amsterdam en config de test.
+> [Source](https://hardhat.org/docs/reference/amsterdam-support)
+> [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0)
+
+## HH 3.18.1 — Bugfix (Oct 2026)
+
+- Release de bugfix, sin breaking changes declarados
+> [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.1)
+
 ## HH 3.17.0 — Latest (Sep 2026)
 
 - **`gasEstimationMode` config option** — nuevo default `"noInternalOutOfGas"` que previene resultados engañosos de `eth_estimateGas` cuando llamadas internas se quedan sin gas. [Source](https://github.com/NomicFoundation/hardhat/pull/8501)
@@ -68,7 +85,7 @@ Soporte experimental para hardfork Amsterdam (Ethereum L1).
 - **`mining.interval: 0`** ya no rejected — `0` era válido (desactiva interval mining) y ahora permitido.
   ([PR #8486](https://github.com/NomicFoundation/hardhat/pull/8486))
 
-## HH 3.14.0 — Latest (Aug 2026)
+## HH 3.14.0 (Aug 2026)
 
 > **Breaking**: Gas snapshots ahora usan **BigInt** — `--gas-stats` y `--snapshot` calculan diffs con BigInt, no más overflow en valores grandes.
 > [Source](https://github.com/NomicFoundation/hardhat/pull/8488)

@@ -16,8 +16,12 @@ CLI by Vercel Labs for AI-driven browser control. 100% native Rust daemon + dire
 no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwright).
 ~93% less context than Playwright MCP.
 
-`npm view agent-browser version` → latest is `0.38.1` (2026-09-16).
+`npm view agent-browser version` → latest is `0.39.0` (2026-10-09).
 Changelog: https://github.com/vercel-labs/agent-browser/releases
+
+**0.39.0** — Obscura engine experimental, CLI HTTPS private CA trust, selector-scoped snapshot fix, auto-connect Chrome 144+ wait, daemon SIGTERM responsiveness.
+**0.38.2** — Auth vault duplicate controls fix, chat mode WebMCP priority, Kernel profiles, Chrome stderr freeze, Browser Use Cloud V4, Vercel Sandbox shared memory.
+**0.38.1** — Recording cursor/mouse timing fix (#1869).
 
 ## Instalación (Windows 11 + pnpm)
 
@@ -97,7 +101,7 @@ agent-browser a11y https://cryptoduels.gg --json
 
 # Snapshot (accesibility tree + refs)
 agent-browser snapshot -i              # interactivos solamente (>0.22.0)
-agent-browser snapshot -s "#selector"  # scope a selector CSS
+agent-browser snapshot -s "#selector"  # scope a selector CSS (0.39.0+ fix: shadow root content ya no se pierde, wrappers ignorados no se duplican → https://github.com/vercel-labs/agent-browser/releases/tag/v0.39.0)
 agent-browser snapshot -i -u           # incluye href de links
 agent-browser snapshot -i -c -d 3     # compact, profundidad 3
 
@@ -411,6 +415,39 @@ red, y lanza un test headless. Limpia archivos stale de daemon automáticamente.
 
 > **0.34.0**: `agent-browser doctor` ya no se cuelga en Chrome version detection en Windows — lee la tabla de recursos del ejecutable sin lanzar Chrome. En otras plataformas, el subprocess de version se acota con deadline + kill + reap.
 
+## Obscura Engine (0.39.0+, experimental) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.39.0
+
+Alternativa experimental a Chrome/Chromium. Se lanza y limpia localmente como Chrome,
+con soporte CLI y MCP. Tiene lagunas de accesibilidad y renderizado conocidas.
+
+```bash
+# Lanzar con motor Obscura (en vez de Chrome)
+agent-browser open --engine obscura https://cryptoduels.gg
+# Ver docs: agent-browser docs obscura
+```
+
+**Recomendación CryptoDuels**: Usar Chrome (default) para QA visual y smoke tests.
+Obscura puede servir para pruebas funcionales donde la renderización pixel-perfect
+no es crítica, pero no reemplaza Chrome para verificación visual o a11y audits.
+
+## Private CA Trust for CLI HTTPS (0.39.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.39.0
+
+Certificados CA privados para requests HTTPS desde CLI (read, install, upgrade, doctor).
+Certificate verification **nunca se desactiva**.
+
+```bash
+# CA PEM explícito
+agent-browser read --ca-cert /path/to/ca.pem https://intranet.internal
+
+# Trust store del SO (0.39.0+)
+agent-browser read --use-system-ca https://corp.example.com
+
+# Env var fallback
+SSL_CERT_FILE=/path/to/ca.pem agent-browser read https://intranet.internal
+```
+
+Aplica a `read`, `install`, `upgrade` y `doctor` en TODAS las plataformas.
+
 ## Conectar al navegador real del usuario (MÉTODO VERIFICADO)
 
 Método probado y funcional. **Nota**: 0.25.5 cambió auto-connect para preferir
@@ -471,9 +508,13 @@ agent-browser --auto-connect open https://cryptoduels.gg
 AGENT_BROWSER_AUTO_CONNECT=1 agent-browser snapshot
 ```
 
+**0.39.0**: Ahora espera hasta 30s mientras Chrome 144+ muestra el prompt de
+remote-debugging, evitando prompts repetidos o el error "No running Chrome
+instance found" → https://github.com/vercel-labs/agent-browser/releases/tag/v0.39.0
+
 Solo funciona si Chrome se lanzó con `--remote-debugging-port`. Si Chrome se abrió
 normalmente (doble click), auto-connect no encontrará CDP y fallará.
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/conectar-a-pestanas-reales-del-usuario.md`](references/conectar-a-pestanas-reales-del-usuario.md): Conectar a pestañas reales del usuario, Viewport y Dispositivos, Sesiones y Estado, Diff y Comparación Visual, Variables de Entorno Clave, --pin-tab: Session-to-Tab Binding (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0, Remote Agent Browser (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0, Variables de Stream (0.33.2+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.2, Seguridad (0.24.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.24.0, QA Patterns para CryptoDuels, Playwright como Alternativa (1.63.0) → https://playwright.dev/docs/getting-started-mcp, Anti-Patrones, Mapa de Contenido, Mapa de Decisiones: agent-browser vs Playwright, Referencia de Cambios por Versión.
+El contenido de profundidad de este documento vive en [`references/conectar-a-pestanas-reales-del-usuario.md`](references/conectar-a-pestanas-reales-del-usuario.md): Conectar a pestañas reales del usuario, Viewport y Dispositivos, Sesiones y Estado, Diff y Comparación Visual, Variables de Entorno Clave, --pin-tab: Session-to-Tab Binding (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0, Remote Agent Browser (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0, Variables de Stream (0.33.2+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.2, Seguridad (0.24.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.24.0, QA Patterns para CryptoDuels, Playwright como Alternativa (1.64.0) → https://playwright.dev/docs/getting-started-mcp, Anti-Patrones, Mapa de Contenido, Mapa de Decisiones: agent-browser vs Playwright, Referencia de Cambios por Versión.
