@@ -4,8 +4,8 @@ description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadat
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.10"
-  updated: "2026-10-06"
+  version: "2.11"
+  updated: "2026-10-13"
   stack: "Next.js 16.3.8 (security-hardened), React 19.3.0 (reactCompiler stable), App Router, TanStack Query 5.103.1 (project pin) / 5.104.x (latest), web-vitals 6.2.x, Tailwind CSS 4, GSAP 3.15, PWA (Serwist 9.5+), ARIA 1.3"
 scope: design
 auto_invoke:
@@ -134,12 +134,12 @@ See [references/ai-search-2026.md](references/ai-search-2026.md) for full crawle
 
 Next.js 16.3.5 includes all fixes from 16.3.4 (AVIF RCE via [GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3), Windows RCE via [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/releases/tag/v16.3.3)) plus additional patch-level hardening.
 
-**Next.js 16.3.6 (2026-09-22) — CRITICAL: [GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/releases/tag/v16.3.6) — Remote Code Execution in `next/og` ImageResponse.** An attacker can craft a malicious URL in an Open Graph image dynamic route to execute arbitrary code on the server. **Action for CryptoDuels**: bump `next` to `16.3.7+` immediately if `next/og` is used in any dynamic route (OG images, Twitter cards). If your site uses `generateImageResponse()` or dynamic `og/image.tsx` routes, this is a P0.
+**Next.js 16.3.6 (2026-09-22) — CRITICAL: [GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/releases/tag/v16.3.6) — Remote Code Execution in `next/og` ImageResponse.** An attacker can craft a malicious URL in an Open Graph image dynamic route to execute arbitrary code on the server. **Action for CryptoDuels**: bump `next` to `16.3.8+` immediately if `next/og` is used in any dynamic route (OG images, Twitter cards). If your site uses `generateImageResponse()` or dynamic `og/image.tsx` routes, this is a P0.
 
 - 16.3.7 (2026-09-29): backport bugfix (turbo-tasks-backend strongly consistent read hanging) — [release](https://github.com/vercel/next.js/releases)
-- Both 16.3.6 and 16.3.7 are **patch-level** (no API changes)
+- 16.3.8 (2026-09-30): patches 7 advisories (GHSA-cjq9-62q9-8jv4 high SSRF in image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv). **This is the current project pin.**
 
-**Action for CryptoDuels**: bump `next` to `16.3.7+` in `apps/web/package.json`. Any SEO work touching `next/image` output formats is safe after this bump.
+**Action for CryptoDuels**: bump `next` to `16.3.8+` in `apps/web/package.json`. Any SEO work touching `next/image` output formats is safe after this bump.
 
 ### Next.js 16+ async params in image/icon/sitemap (breaking)
 

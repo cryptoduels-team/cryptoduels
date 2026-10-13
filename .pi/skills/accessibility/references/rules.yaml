@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: accessibility
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# axe_watch: axe-core / @axe-core/playwright 4.13.0 (Aug 2026) — https://github.com/dequelabs/axe-core/releases/tag/v4.13.0
+# axe_watch: axe-core / @axe-core/playwright 4.14.0 (2026-10-05) — https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
 # security: next — RCE GHSA-vcvr-r3jv-pc5j (16.3.6) + 7 advisories 2026-09-30 (16.3.8), upgrade to >=16.3.8
 # motion: 13.4.x — AnimatePresence reentry fix (13.4.4), Suspense replay fix (13.4.3), https://motion.dev/changelog
 
@@ -10,8 +10,8 @@ rules:
   - id: accessibility/axe-core-version
     type: version
     target: "apps/web/package.json"
-    expect: "@axe-core/playwright@^4.13.0"
-    description: "axe_watch — axe-core/@axe-core/playwright 4.13.0 (Aug 2026). Al bump, re-verificar color-contrast en tokens oklch (umbral de luminancia 0.04045 desde axe 4.11.1, https://github.com/dequelabs/axe-core/releases/tag/v4.11.1)"
+    expect: "@axe-core/playwright@^4.14.0"
+    description: "axe_watch — axe-core/@axe-core/playwright 4.14.0 (2026-10-05). Al bump, re-verificar color-contrast en tokens oklch (umbral de luminancia 0.04045 desde axe 4.11.1, https://github.com/dequelabs/axe-core/releases/tag/v4.11.1) + label-content-name-mismatch (nueva en 4.14.0, https://github.com/dequelabs/axe-core/releases/tag/v4.14.0)"
     severity: warn
 
   - id: accessibility/wcag-baseline
@@ -112,5 +112,5 @@ rules:
     type: pattern
     target: "apps/web/e2e/accessibility.spec.ts"
     expect: "wcag2aa"
-    description: "Playwright a11y gate con AxeBuilder (@axe-core/playwright) tags wcag2a/wcag2aa — emulateMedia reducedMotion para escaneos estables. Fuente: https://github.com/dequelabs/axe-core-npm/releases/tag/v4.13.0"
+    description: "Playwright a11y gate con AxeBuilder (@axe-core/playwright) tags wcag2a/wcag2aa — emulateMedia reducedMotion para escaneos estables. Fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0"
     severity: error
