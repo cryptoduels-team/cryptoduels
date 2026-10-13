@@ -216,7 +216,7 @@ Agentation ships with global keyboard shortcuts enabled by default (`enableKeybo
 | `enableKeyboardShortcuts` | `true` | Global shortcuts; self-driving uses mouse clicks only |
 | `portalContainer` | `document.body` | Place toolbar inside a host modal/popover boundary |
 | `useHashLocation` | `false` | Separate notes by URL hash fragment |
-| `webhookUrl` | - | Receive annotation events via HTTP webhook |
+| `webhookUrl` | - | Receive annotation events via HTTP webhook — useful when sending to MCP from an embedded page (e.g., Tanto Widget / Ronin Stash iframe in CryptoDuels) |
 
 ### Enhanced annotation metadata
 
@@ -231,4 +231,6 @@ With MCP connected (toolbar shows "MCP Connected"), annotations auto-send to any
 - **Session 1** (this skill): Watches the page, adds critique annotations in the visible browser
 - **Session 2**: Runs `agentation_watch_annotations` in a loop, receives annotations, edits code to address each one
 
-The user watches Session 1 drive through the page in the browser while Session 2 fixes issues in the codebase — fully autonomous design review and implementation.
+The MCP server runs on a separate port (**4747**) via `npx -y agentation-mcp server`. Configure the browser-side toolbar with `endpoint="http://localhost:4747"` to point to it. The user watches Session 1 drive through the page in the browser while Session 2 fixes issues in the codebase — fully autonomous design review and implementation.
+
+> **Self-driving inside embedded pages** (CryptoDuels): The Tanto Widget / Ronin Stash embeds are same-origin iframes. Agentation 3.1.0+ can pick and annotate elements inside them via the iframe support (same-origin picking, nested frames, open shadow roots). Use `portalContainer` to scope the toolbar to the embed's focus boundary and `enableKeyboardShortcuts={false}` to avoid shortcut conflicts with the host page.

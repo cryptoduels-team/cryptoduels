@@ -1,4 +1,4 @@
-# Reglas verificables — Skill: nextjs16-skills (verificado 2026-09-28)
+# Reglas verificables — Skill: nextjs16-skills (verificado 2026-10-12)
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 
@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "next@^16.3.8"
-    description: "CryptoDuels declara next: ^16.3.8, resuelto 16.3.8 en pnpm-lock.yaml. >=16.3.6 obligatorio por GHSA-vcvr-r3jv-pc5j (RCE en next/og); 16.3.8 patches 7 advisories disclosed 2026-09-30 (GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv)."
+    description: "CryptoDuels declara next: ^16.3.8, resuelto 16.3.8 en pnpm-lock.yaml. >=16.3.6 obligatorio por GHSA-vcvr-r3jv-pc5j (RCE en next/og); 16.3.8 patches 7 advisories disclosed 2026-09-30 (GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv). Drift notado: npm latest 16.4.0 (Oct 07) — repo pin no actualizado, documentado como drift intencional en SKILL.md -> 'Drift de Dependencia'."
     severity: error
 
   - id: nextjs16-skills/version-node

@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-09-07 (ventana 2026-08-17 → 2026-09-07).
+> Verificado: 2026-10-12 (ventana 2026-09-07 → 2026-10-12).
 > CLI: **shadcn@4.21.0** (4.20.0: `migrate cn` command; 4.20.1: preserve comments on migrate; 4.21.0: `cn` package consolidation).
 > React: **@shadcn/react@0.3.1** (0.3.0: Questionnaire primitive; 0.3.1: MessageScroller patch).
 > **@shadcn/helpers@0.2.0** — human-in-the-loop mocking para AI SDK.
@@ -88,6 +88,7 @@ This creates `components.json`:
 - **class-variance-authority** (cva)
 - **clsx** + **tailwind-merge**
 - **`tw-animate-css`** (replaces deprecated `tailwindcss-animate`)
+  - **1.4.0**: prefix via export separado (`tw-animate-css/prefix`). Ver `npx shadcn info` para verificar versión instalada.
 - **`react-aria-components`** — necesario solo si se elige `--base aria`
 
 ## Component Architecture
