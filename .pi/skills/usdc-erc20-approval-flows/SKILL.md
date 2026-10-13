@@ -45,7 +45,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-10-13 (Wagmi v2.x, viem 2.57.x estable — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` + `decodeEventLog` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; dist-tag `latest` de viem = 2.57.5, dist-tag `next` = 3.0.0-next.13, **el proyecto resuelve viem 2.56.7 por `pnpm-lock.yaml` (CI: `--frozen-lockfile`), no por el caret range** — ver §1.5 para breaking changes de 2.57.x y plan de bump; wagmi v3 latest 3.7.7, wagmi v2 latest 2.19.5 con peer `viem: 2.x`; tanto-widget latest 0.0.6, proyecto pin `^0.0.5`). package.json pin: `"viem": "^2.56.7"`, `"wagmi": "^2"`.
+> Verificado: 2026-10-13 (Wagmi v2.x, viem 2.57.x estable — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` + `decodeEventLog` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; dist-tag `latest` de viem = 2.57.5, dist-tag `next` = 3.0.0-next.13, **el proyecto resuelve viem 2.56.7 por `pnpm-lock.yaml` (CI: `--frozen-lockfile`), no por el caret range** — ver §1.5 para breaking changes de 2.57.x y plan de bump; wagmi v3 latest 3.7.7, wagmi v2 latest 2.19.5 con peer `viem: 2.x`; tanto-widget npm latest 0.0.5 (GitHub latest 0.0.6, sin publicacion en npm), proyecto pin `^0.0.5`). package.json pin: `"viem": "^2.56.7"`, `"wagmi": "^2"`.
 >
 > **Breaking: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0 cambio critico: ERC-20 token actions ahora resuelven simbolo desde `Client.tokens[]` array, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). viem 2.56.0 anade breaking SOLO en `viem/tempo` — no afecta approval; ver §1.3.2. viem 2.57.0 ELIMINA entrypoints modulares, cambia `logIndex`/`transactionIndex` de `bigint` a `number` — ver §1.5 detallado. El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes. viem 2.57.5 (latest, 2026-10-06) introduce ningun breaking adicional; el bump de `^2.56.7` a `^2.57.0` es seguro para CryptoDuels (§1.5.4).**
 
@@ -216,8 +216,9 @@ La funcion `prepareRequest` en `viem/actions` fue renombrada a `prepareTransacti
 ## 1.3.1. tanto-widget
 
 **Actual pin:** `^0.0.5` en `apps/web/package.json`.
-**Latest stable:** 0.0.6 ([release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)).
-**Latest on npm:** 0.0.6 — no 0.0.5 como se menciona en el header; el header era correcto al momento de la escritura (0.0.6 se publico el mismo dia), pero el package.json no se bumpo.
+**Latest on npm:** 0.0.5 ([dist-tags](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags)). **0.0.6 existe solo como release de GitHub y no esta publicada en npm**, asi que no es instalable via el registry.
+
+**0.0.6:** solo disponible como release de GitHub ([release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)), no en npm.
 
 **0.0.6 → 0.0.5:** Single patch, backward compatible — no breaking changes for approval flows that use tanto-widget `WalletButton` / `TantoWidget` / `TantoEmbeddedWidget`. No modifica API de tanto-widget, no cambia `useAccount`/`useConnectors` de wagmi.
 
