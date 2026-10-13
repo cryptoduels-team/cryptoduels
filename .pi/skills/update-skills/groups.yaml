@@ -82,6 +82,7 @@ groups:
       - resilience-patterns
       - saga-orchestration
       - ws-protocol
+      - latency-critical-systems
 
   testing:
     description: "Unit, integration, E2E, fuzz, BDD"
@@ -177,3 +178,4 @@ groups:
     description: "Exploracion de codigo y herramientas del agente"
     skills:
       - tgrep-exploration
+      - agent-harness-construction

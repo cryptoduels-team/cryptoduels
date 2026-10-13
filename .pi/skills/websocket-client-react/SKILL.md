@@ -1,6 +1,6 @@
 ---
 name: websocket-client-react
-description: React WebSocket client hook for CryptoDuels — useWebSocket with auto-reconnect (exponential backoff + decorrelated jitter), SIWE authentication flow (post-connect first-message pattern), typed discriminated-union messages from packages/shared, connection state machine (connecting|authenticating|connected|reconnecting|disconnected), message queue for offline state, optimistic updates with correlation IDs, wallet-aware reconnect, WebSocketProvider context, SSR safety, StrictMode double-mount handling, useEffectEvent for stable handlers (React 19.2+), useSyncExternalStore for tearing-safe per-selector subscriptions (React 19), AbortSignal bridge pattern, Page Visibility API integration, circuit breaker for extended outages, multi-tab coordination via BroadcastChannel, React Activity API for tab state preservation without WS teardown.
+description: React WebSocket client hook for CryptoDuels — useWebSocket with auto-reconnect (exponential backoff + decorrelated jitter), SIWE authentication flow (post-connect first-message pattern), typed discriminated-union messages from packages/shared, connection state machine (connecting|authenticating|connected|reconnecting|disconnected), message queue for offline state, optimistic updates with correlation IDs, wallet-aware reconnect, WebSocketProvider context, SSR safety, StrictMode double-mount handling, useEffectEvent for stable handlers (React 19.2+), useSyncExternalStore for tearing-safe per-selector subscriptions (React 19), AbortSignal bridge pattern, Page Visibility API integration, circuit breaker for extended outages, multi-tab coordination via BroadcastChannel (described but not yet implemented), React Activity API for tab state preservation without WS teardown (described but not yet implemented).
 trigger: "cuando trabajes con WebSocket client React, useWebSocket hook, reconexión automática, autenticación SIWE desde frontend, o mensajes tipados WS, o React Activity API para preservar estado de tabs"
 scope: web3
 auto_invoke:
@@ -36,21 +36,22 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-10-06 — React 19.3.0 (useEffectEvent estable, Activity API, useSyncExternalStore tearing-safe en transitions, Performance Tracks, ViewTransition estable, Fragment Refs, `browser()` API, Trusted Types, fix useEffectEvent+forwardRef), ws 8.21.3 (permessage-deflate validation, fragment counter fix; 8.22.0 latest — `protocols` option, fix close args), viem 2.56.7 (2.57.3 en dist-tag `latest`, SÍ incluido en ^2.56.7 por caret; el proyecto resuelve 2.56.7 solo por lockfile — breaking en `viem/tempo` para 2.56.x, zero impacto en `viem/siwe`), zod 4.6.x (`z.compile`/`z.validate` para validación WS — con caveat CSP en producción), wagmi latest (migration path desde 2.x), TanStack Query 5.103.1 (5.104.1 latest, chore only). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-10-13 — React 19.3.0 (última estable, [registry.npmjs.org/react/latest](https://registry.npmjs.org/react/latest); no existe 19.3.1+), Next.js 16.4.0 (última estable, [registry.npmjs.org/next/latest](https://registry.npmjs.org/next/latest); `^16.3.8` lo incluye por caret, sin breaking changes — ver [Next.js 16.4.0 release](https://github.com/vercel/next.js/releases/tag/v16.4.0)), ws 8.22.0 (latest, [registry.npmjs.org/ws/latest](https://registry.npmjs.org/ws/latest); 8.22.0 en `^8.21.3` range — `protocols` option, fix close args, [ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0)), viem 2.56.7 (2.57.5 en dist-tag `latest`, SÍ incluido en ^2.56.7 por caret; el proyecto resuelve 2.56.7 solo por lockfile — breaking en `viem/tempo` para 2.56.x, cero impacto en `viem/siwe`), zod 4.6.7 (latest, [registry.npmjs.org/zod/latest](https://registry.npmjs.org/zod/latest); 4.6.x hardening), wagmi latest (migration path desde 2/x), TanStack Query 5.104.2 (latest, chore only, [TanStack query 5.104.2](https://github.com/TanStack/query/releases)). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## 0. Versions & Last Update
 
-> **Verificado 2026-10-06:** ws 8.21.3 (Node server, `protocols` option y close args fix en 8.22.0 dentro de `^8.21.3` range, [ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0)), React 19.3.0 (hooks: useEffectEvent, useSyncExternalStore, Activity, ViewTransition estable, Fragment Refs, `browser()` API, Trusted Types, [React 19.3.0 CHANGELOG](https://github.com/facebook/react/blob/main/CHANGELOG.md)), viem 2.56.7 (2.57.3 en dist-tag `latest`; el caret `^2.56.7` SÍ incluye 2.57.x — el proyecto resuelve 2.56.7 solo por lockfile + `--frozen-lockfile`; breaking changes 2.57: entrypoints modulares eliminados, `logIndex`/`transactionIndex` bigint→number, [viem 2.57 migration](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)), zod 4.6.x (4.6.5 latest, [zod 4.6.5](https://github.com/colinhacks/zod/releases/tag/v4.6.5); 4.6 introdujo `__proto__` hardening, `Unicode code point counting`, stricter formats), TanStack Query 5.103.1 (5.104.1 latest, chore only, [TanStack query 5.104.1](https://github.com/TanStack/query/releases)).
+> **Verificado 2026-10-13:** ws 8.22.0 (Node server, latest, [ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0); `protocols` option, fix close args), React 19.3.0 (hooks: useEffectEvent, useSyncExternalStore, Activity, ViewTransition estable, Fragment Refs, `browser()` API, Trusted Types, [React 19.3.0 CHANGELOG](https://github.com/facebook/react/blob/main/CHANGELOG.md); no existe 19.3.1+), viem 2.56.7 (2.57.5 en dist-tag `latest`; el caret `^2.56.7` SÍ incluye 2.57.x — el proyecto resuelve 2.56.7 solo por lockfile + `--frozen-lockfile`; breaking changes 2.57: entrypoints modulares eliminados, `logIndex`/`transactionIndex` bigint→number, [viem 2.57 migration](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)), zod 4.6.7 (latest, [zod 4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7); 4.6 introdujo `__proto__` hardening, `Unicode code point counting`, stricter formats), TanStack Query 5.104.2 (latest, chore only, [TanStack query 5.104.2](https://github.com/TanStack/query/releases)), Next.js 16.4.0 (latest, [Next.js 16.4.0 release](https://github.com/vercel/next.js/releases/tag/v16.4.0); no breaking changes for projects on `^16.3.8`).
 
-### Deltas desde verificación previa
+### Deltas desde verificación previa (2026-10-06 → 2026-10-13)
 
 | Package | Antes | Ahora | Breaking? |
 |---------|-------|-------|-----------|
-| ws | 8.21.3 | 8.21.3 (8.22.0 en `^` range) | No — `protocols` option, fix close args ([ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0)) |
-| React | 19.3+ | 19.3.0 estable | No — features nuevas: [ViewTransition estable](https://github.com/facebook/react/blob/main/CHANGELOG.md), Fragment Refs, `browser()` API, Trusted Types |
-| viem | 2.56.7 | 2.56.7 (2.57.3 en dist-tag `latest`; SÍ incluido en caret `^2.56.7`) | Sí dentro de range (caret): modularized entrypoints, `logIndex`/`transactionIndex` bigint→number ([viem 2.57](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)); el proyecto fija 2.56.7 por `pnpm-lock.yaml` + `--frozen-lockfile` |
-| zod | 4.5.4 | 4.6.x (proyecto: `^4.6`) | No — 4.6.x patch-level hardening ([zod 4.6.5](https://github.com/colinhacks/zod/releases/tag/v4.6.5)) |
-| TanStack Query | 5.103.1 | 5.103.1 (5.104.1 chore) | No — chore only ([TanStack query 5.104.1](https://github.com/TanStack/query/releases)) |
+| Next.js | ^16.3.8 | 16.4.0 (latest, [registry.npmjs.org/next/latest](https://registry.npmjs.org/next/latest)) | No — mejoras internas: shared runtime default, CJS tree shaking, cache pipeline refinements ([release notes](https://github.com/vercel/next.js/releases/tag/v16.4.0)) |
+| React | 19.3.0 | 19.3.0 (latest, [registry.npmjs.org/react/latest](https://registry.npmjs.org/react/latest)) | No — no existe 19.3.1+ |
+| ws | 8.21.3 | 8.22.0 (latest, [registry.npmjs.org/ws/latest](https://registry.npmjs.org/ws/latest)) | No — `protocols` option, fix close args ([ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0)) |
+| viem | 2.56.7 | 2.56.7 (2.57.5 en dist-tag `latest`; SÍ incluido en caret `^2.56.7`) | Sí dentro de range (caret): modularized entrypoints, `logIndex`/`transactionIndex` bigint→number ([viem 2.57 migration](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)); el proyecto fija 2.56.7 por `pnpm-lock.yaml` + `--frozen-lockfile` |
+| zod | 4.6.5 | 4.6.7 (latest, [registry.npmjs.org/zod/latest](https://registry.npmjs.org/zod/latest)) | No — patch-level hardening ([zod 4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7)) |
+| TanStack Query | 5.104.1 | 5.104.2 (latest, [registry.npmjs.org/@tanstack/react-query/latest](https://registry.npmjs.org/@tanstack/react-query/latest)) | No — chore only ([release](https://github.com/TanStack/query/releases)) |
 
 ## 1. Connection State Diagram
 
@@ -100,50 +101,53 @@ export type ServerMessage =
 // BigInt JSON serialization → see `money-decimal-handling` skill (bigIntReplacer / bigIntReviver)
 ```
 
-> Inbound validation → `data-validation-patterns` (Zod 4 schemas). Hook trusts shape after boundary parse. Fast paths zod 4.5 (`z.validate` pre-check, `z.compile` + caveat CSP en producción de `apps/web`) → §0 "zod 4.5".
+> Inbound validation → `data-validation-patterns` (Zod 4 schemas). Hook trusts shape after boundary parse. Fast paths zod 4.6 (`z.validate` pre-check, `z.compile` + caveat CSP en producción de `apps/web`) → §0 "zod 4.6.x".
 
 ---
 
 ## 3. useWebSocket Hook — API
 
+The actual implementation lives in `apps/web/src/ws/hooks/useWebSocket.ts` (367 lines):
+
 ```typescript
-import { useEffect, useRef, useCallback, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { useSignMessage } from "wagmi";
-
-export function useWebSocket() {
-  const wsRef = useRef(null);
-  const [state, setState] = useState("disconnected");
-  const queryClient = useQueryClient();
-  const { signMessageAsync } = useSignMessage();
-
-  // Reconnection with exponential backoff
-  const reconnect = useCallback(() => {
-    // ... connect logic with exponential backoff
-  }, []);
-
-  // SIWE authentication on connect
-  const authenticate = useCallback(async () => {
-    const nonceRes = await fetch("/api/ws-nonce");
-    const nonce = await nonceRes.json();
-    const signature = await signMessageAsync({ message: nonce });
-    wsRef.current.send(JSON.stringify({ type: "siwe_auth", payload: signature }));
-  }, [signMessageAsync]);
-
-  return { state, sendMessage, reconnect };
-}
+// apps/web/src/ws/hooks/useWebSocket.ts (imports)
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 ```
 
-- Auto-reconnect: exponential backoff + decorrelated jitter
-- SIWE auth: primer mensaje despues de conectar
-- Message queue para estado offline
+Key implementation details (evidence: `useWebSocket.ts`):
+
+- **State**: uses `useSyncExternalStore` via `useConnectionState()` hook in `connection-store.ts` — NOT `useState` (§4 below). Five states: `connecting | authenticating | connected | reconnecting | disconnected`.
+- **SIWE auth**: post-connect first message (EIP-4361). Fetches nonce → `useSignMessage` signs → sends to server. Resume token persistence via `ws-siwe-auth.ts`.
+- **Auto-reconnect**: exponential backoff with decorrelated jitter (`ws-backoff.ts`), max 10 attempts, circuit breaker (30s open cooldown).
+- **Message queue**: `ws-message-queue.ts` with TTL eviction, flush on reconnect, backpressure cap (64 KB bufferedAmount).
+- **Correlation IDs**: pending request tracking with 10s timeout (`CLIENT_REQUEST_TIMEOUT_MS`). F2 bug fix: resolved requests clear timeout immediately to prevent spurious timeout.
+- **Keepalive**: `useEffectEvent` for ping interval — no re-arm on deps change.
+- **Page Visibility**: `visibilitychange` listener clears backoff timer on tab visible (not a full reconnect, just resumes backoff).
+- **AbortSignal**: `abortRef` bridges lifecycle to `ws.onclose` — prevents spurious reconnects.
+- **Circuit breaker**: `'closed' | 'open' | 'half-open'` states. `half-open` tested on cooldown expiry.
+- **Auth failure policy**: `close-policy.ts` with terminal codes (4004 = anticheat, 4001 = auth failed). MAX_AUTH_FAILURES=3 triggers circuit.
+
+```typescript
+// State machine (useWebSocket.ts connect/close logic):
+//   wallet connect → CONNECTING → nonce → AUTHENTICATING → auth:success → CONNECTED
+//   auth:error → DISCONNECTED (terminal, no retry)
+//   disconnect / close → circuit breaker → RECONNECTING → CONNECTING → ...
+//   maxAttempts met or auth rejected → DISCONNECTED
+```
+
+- GGA rules: origin validation, SIWE auth, rate limiting per connection, compression attack mitigation, Zod validation of all inbound messages → `blockchain-game-security` skill.
+
+---
 
 ## 4. WebSocketProvider
 
 Proveedor de contexto WS con:
 - Auto-reconnect con circuit breaker
 - Message queue para offline
-- BroadcastChannel para multi-tab coordination
+- ~~BroadcastChannel para multi-tab coordination~~ *(not yet implemented — see §9 below)*
+
+---
 
 ## 5. Optimistic Updates with correlationId
 
@@ -180,12 +184,12 @@ After `maxAttempts` consecutive failures, the hook enters circuit-breaker OPEN s
 
 Browsers throttle timers in background tabs, but **WebSockets and WebRTC are EXEMPTED** from this throttling ([MDN — Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)). However, the visibility API is still useful for UX:
 
-- **Background tab**: The WS connection stays alive (browser exemption), but React's `requestAnimationFrame` and some timers may be throttled. The hook's `setTimeout`-based reconnect backoff may be delayed — use the visibility `visibilitychange` event to immediately attempt reconnect when the tab becomes visible again (instead of waiting for a backoff timer).
+- **Background tab**: The WS connection stays alive (browser exemption), but React's `requestAnimationFrame` and some timers may be throttled. The hook's `setTimeout`-based reconnect backoff may be delayed — use the visibility `visibilitychange` event to immediately attempt reconnect when the tab becomes visible again (instead of waiting for a backoff timer). **Evidence**: `useWebSocket.ts:383-384` — `visibilitychange` listener clears backoff timer on `visible`.
 - **Mobile**: Background tabs may have stricter throttling. The `visibilityDelayMs` should be lower on mobile (2s vs 5s desktop) to reconnect faster when the user returns.
 
-**Defaults:** `maxAttempts=10`, `circuitOpenMs=60_000`, `visibilityDelayMs=5_000`. Tuning checklist, interaction matrix, mobile considerations → `references/visibility-circuit.md`.
+**Defaults:** `maxAttempts=10`, `circuitOpenMs=30_000`, `visibilityDelayMs=5_000`. Tuning checklist, interaction matrix, mobile considerations → `references/visibility-circuit.md`.
 
-### React 19.3 `browser()` API
+### React 19.3 `browser()` API *(optional — not in codebase)*
 
 El `browser()` guard de React 19.3 simplifica el check de entorno del cliente sin necesidad de try/catch o `typeof window`:
 
@@ -198,7 +202,7 @@ if (browser()) {
 }
 ```
 
-Útil en `WebSocketProvider` para envolver BroadcastChannel creation sin check manual. Ver [React 19.3 CHANGELOG](https://github.com/facebook/react/blob/main/CHANGELOG.md).
+Potentially useful in `WebSocketProvider` para envolver BroadcastChannel creation sin check manual. **Nota**: esta API no está implementada en el código actual de `apps/web/src/ws/`. Ver [React 19.3 CHANGELOG](https://github.com/facebook/react/blob/main/CHANGELOG.md).
 
 ---
 
@@ -217,12 +221,13 @@ React 19.2 improved `useSyncExternalStore` consistency guarantee: during **Trans
 
 **What this means for CryptoDuels:**
 
-1. **Connection state is now tearing-proof** in transitions. `useSyncExternalStore(subscribe, getSnapshot)` wrapping connection state (connecting/authenticating/connected/reconnecting/disconnected) will NOT cause stale UI during concurrent interactions (e.g., a player clicks "reject duel" while WS is in reconnecting state — React 19.2 ensures they see a consistent snapshot).
+1. **Connection state is now tearing-proof** in transitions. `useSyncExternalStore(subscribe, getSnapshot)` wrapping connection state (connecting/authenticating/connected/reconnecting/disconnected) will NOT cause stale UI during concurrent interactions (e.g., a player clicks "reject duel" while WS is in reconnecting state — React 19.2 ensures they see a consistent snapshot). **Evidence**: `connection-store.ts:75` — `useSyncExternalStore(store.subscribe, store.getSnapshot, disconnectedSnapshot)`.
 
 2. **BroadcastChannel multi-tab state** — The `enabled` flag (leader election output) is read by multiple components. Encapsulating it as `useSyncExternalStore` + `getServerSnapshot: () => false` prevents hydration mismatch and tearing in SSR transitions.
    - `subscribe` → listens for `storage` event on BroadcastChannel, emits on leader change.
    - `getSnapshot` → returns current `enabled` value.
    - `getServerSnapshot` → returns `false` (server has no BroadcastChannel).
+   - **Nota**: BroadcastChannel coordination no está implementado aún. Ver §9.
 
 3. **Page Visibility as external store** — `document.visibilityState` can also be wrapped in `useSyncExternalStore` for tearing-safe reads across components (lobby checks visibility before sending, WS hook checks it before reconnecting). `useSyncExternalStore` reading `document.visibilityState` is a browser API pattern explicitly recommended by React docs ([subscribe to browser API](https://react.dev/reference/react/useSyncExternalStore#subscribing-to-a-browser-api)).
 
@@ -336,7 +341,7 @@ React 19.3.0 hizo `<ViewTransition>` estable (ya no Canary). Funciona con Activi
 - When the component has side effects that should be **fully cleaned** (not just hidden)
 - When memory constraint is critical — Activity keeps DOM nodes alive
 
-
+**Nota**: `Activity` no está implementado en el código actual de `apps/web/src/`. `LiveActivityFeed` es un componente de UI que consume un feed de actividad, no usa `<Activity>` de React. **Patrón recomendado pero no implementado**.
 
 ### React Performance Tracks (dev only)
 

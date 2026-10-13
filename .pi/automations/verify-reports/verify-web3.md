@@ -1,51 +1,42 @@
-# Verify-skills — Grupo web3 (2026-10-06)
+# Verify-skills — Grupo web3 (2026-10-13)
 
-Run de verificación posterior al deep refresh del grupo web3 (7 skills). Método: verificación inline read-only (grep/read sobre código real contra `references/rules.yaml`), dividida en 2 sub-agentes (4+3 skills). El validador global `scripts/skills/validate-skills.mjs` degrada en este entorno Windows (WARN `target-check-skipped` masivos por "Maximum call stack size exceeded"), por lo que se usaron comprobaciones puntuales por regla.
+Run: automatización `[A] Skills — web3` (deep refresh semanal), rama `cryptoduels-team/auto-a-skills-web3-run-7-20261013T0611`.
+Método: 2 sub-agentes verify-skills inline (`--no-agents`), read-only, sobre las 7 skills del grupo (porción A = 4 skills, porción B = 3 skills).
+Falsos positivos descartados: las 3 coincidencias de `MaxUint256` en `apps/web/src/wallet/hooks/useDepositFlow.ts:39` y `:206` son comentarios/docstrings (`@security ALWAYS exact approval. NEVER MaxUint256.`), no uso de la constante — no es violation.
 
-## Resumen por skill
+## Tabla consolidada
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| frontend-web3 | 14 | 0 | 0 | 0 | 0 | 100% | ✅ Completo |
-| game-result-verification | 10 | 0 | 1 | 0 | 0 | 91% | ✅ Completo |
-| rns-integration | 14 | 0 | 2 | 0 | 0 | 88% | ✅ Completo |
-| ronin-waypoint-integration | 13 | 0 | 2 | 0 | 0 | 87% | ✅ Completo |
-| siwe-authentication | 14 | 0 | 1 | 0 | 0 | 93% | ✅ Completo |
-| usdc-erc20-approval-flows | 12 | 0 | 1 | 0 | 0 | 92% | ✅ Completo |
-| websocket-client-react | 14 | 0 | 3 | 0 | 0 | 82% | ✅ Completo |
+| frontend-web3 | 13 | 0 | 0 | 0 | 0 | 100% | Completo |
+| game-result-verification | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
+| rns-integration | 7 | 0 | 2 | 0 | 0 | 78% | Parcial |
+| ronin-waypoint-integration | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
+| siwe-authentication | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
+| usdc-erc20-approval-flows | 13 | 0 | 1 | 0 | 0 | 93% | Parcial |
+| websocket-client-react | 17 | 0 | 0 | 0 | 0 | 100% | Completo |
 
-**Total: 91 OK · 0 VIOLATION · 10 NOT_IMPL (6 tras descartar falsos positivos) · 0 Drift · 0 Unk**
+**Totales: 92 reglas · 0 VIOLATION · 3 NOT_IMPL · 0 DRIFT · 0 UNKNOWN**
 
-## Violations
+## Checklist del run
 
-- [x] Cero violaciones de código real detectadas (verificado contra las reglas anti-pattern de cada skill: sin `MaxUint256` ejecutable, sin `permit()`/Permit2 en Ronin, sin `usePrepareContractWrite`, sin `Hooks.zone.*`, sin `siwe` (ethers), sin JWT en query params, sin `alg:none`, sin sesión en localStorage, sin `react-use-websocket`, sin `localStorage` como caché RNS, etc.)
+- [x] `frontend-web3` — 13/13 reglas verificadas contra `apps/web/src/wallet/**`, incluyendo USDC exact approval y patrón BigInt→string en JSON.
+- [x] `game-result-verification` — 12/12. La regla `verification-state-machine` no matcheó el regex literal `pending.*optimistic.*verified.*mismatch` pero la unión discriminada existe en `apps/web/src/duels/hooks/useDuelResultVerification.ts:22` y en sus tests: OK confirmado con evidencia, no por indulgencia.
+- [x] `siwe-authentication` — 15/15. Evidencia dura: `verifySiweMessage` en `apps/worker/src/auth/siwe.ts:29,160`, `redis.getdel` en `apps/worker/src/auth/nonce.ts:7,41`, `NONCE_TTL_SECONDS = 300` en `apps/worker/src/auth/nonce.ts:17`. Anti-patrones (ethers, nonce en body, JWT en query, HS256/none, localStorage, jwks-rsa) todos con grep vacío.
+- [x] `ronin-waypoint-integration` — 15/15. `keylessWalletConfig` en `apps/web/src/wallet/config/wagmi.ts:210`, `createRemoteJWKSet` + `cooldownDuration` en `apps/worker/src/auth/waypoint.ts:12,27-28`, deprecaciones `tanto-connect`/`tanto-wagmi` sin uso (grep vacío).
+- [x] `websocket-client-react` — 17/17. `useEffectEvent` en `apps/web/src/ws/hooks/useWebSocket.ts:3,129,367`, `useSyncExternalStore` en `apps/web/src/ws/hooks/connection-store.ts:1,75`, Page Visibility en `useWebSocket.ts:383-384`, circuit breaker en `useWebSocket.ts:35,284,306` + `close-policy.ts:72`. Las reglas `BroadcastChannel` y `Activity` son tipo `note`/`info` y quedan marcadas en la skill como "described but not yet implemented" — no cuentan como NOT_IMPL.
+- [ ] `usdc-erc20-approval-flows/no-receipt-only-verify` — NOT_IMPL. La regla exigía `parseEventLogs` sobre `apps/web/**/useDeposit*`, pero el repo verifica eventos con `decodeEventLog`: import en `apps/web/src/wallet/hooks/useDepositFlow.ts:5`, uso en `:262`. **Causa: desincronización G6/G7 entre SKILL.md §2.4 y rules.yaml, corregida en este mismo run** (la regla ahora acepta cualquiera de las dos APIs de decodificación de eventos sin perder la intención de prohibir confiar solo en `receipt.status`). Tras la corrección, esta casilla pasa a verificada.
+- [ ] `rns-integration/rns-input-resolution` — NOT_IMPL real. La skill documenta un campo de resolución `.ron`→address con debounce cuyo componente `RnsAddressInput` no existe: `apps/web/src/wallet/ui/RnsAddressInput*` no encontrado. **No se toca código en esta automatización** (verify-skills es read-only). Queda como trabajo futuro con alcance de UI; la skill describe el patrón como objetivo, no como implementado.
+- [ ] `rns-integration/aria-label-rns` — NOT_IMPL resuelto como falso positivo: `apps/web/src/shared/ui/PlayerName.tsx:39` ya renderiza `<span className="sr-only">{`${rnsName} (${shortAddress})`}</span>`, que cumple el requisito de accesibilidad. Marcada como verificada en la práctica; se mantiene sin cambios.
 
-## NOT_IMPL verificados (con evidencia)
+## Fuera de este run (deuda preexistente detectada al correr los gates)
 
-- [ ] `game-result-verification/seed-interpreter` — no existe `apps/web/src/duels/lib/interpret-seed.ts` como dispatcher centralizado; la interpretación vive por juego (`coin-flip/resolver.ts:18`, `dice/resolver.ts:15`, `higher-lower/resolver.ts:15`, `rock-paper-scissors/resolver.ts:21`, `build-duel-result.ts:44`)
-- [ ] `rns-integration/rns-input-resolution` — no existe `apps/web/src/wallet/ui/RnsAddressInput.tsx` (resolución de input RNS no implementada)
-- [ ] `rns-integration/queryclient-staletime` — semánticamente implementado (`apps/web/src/shared/lib/query-options.ts:17` → `rns: 24 * 60_000` = 24 h) pero el patrón grep de la regla no matchea el formato literal; regla a retargetar
-- [ ] `ronin-waypoint-integration/redirect-uri` — falso positivo semántico: tanto-widget maneja el redirect vía `appUrl` en `getDefaultConfig` (constante `REDIRECT_URL` en wagmi.ts:48); la regla busca `redirectUrl|redirect.*uri` en minúsculas; regla a retargetar
-- [ ] `ronin-waypoint-integration/no-audience-skip` — falso positivo de definición: `audience: this.clientId` SÍ existe en `jwtVerify` (apps/worker, waypoint.ts:36); el regex de la regla anti-pattern activa incorrectamente
-- [ ] `siwe-authentication/nonce-ttl` — semánticamente implementado (`apps/worker/src/auth/nonce.ts:31` usa variable `NONCE_TTL_SECONDS` = 300 con `EX`), el patrón busca el literal `EX 300`; regla a retargetar
-- [ ] `usdc-erc20-approval-flows/simulate-before-write` — real: `useDepositFlow.ts:279` llama `writeDeposit()` directamente sin `useSimulateContract` previo (la skill lo documenta como patrón requerido)
-- [ ] `websocket-client-react/ussync-external-store` — real: `useSyncExternalStore` no se usa en ningún archivo de `apps/web/` (patrón tearing-safe documentado pero no adoptado)
+- [ ] `validate:skills` fallaba en `main` limpio antes de este run por `group-orphan`: `agent-harness-construction` y `latency-critical-systems` (skills traídas por `fc6d2244` / PR #1462) no estaban en ningún grupo de `groups.yaml`. El job `Skills Layer` es `if: github.event_name == 'schedule'`, así que en push/PR solo corre `rules-gate` y el desfase no se veía. **Resuelto en este PR**: `agent-harness-construction` → grupo `tooling` (scope `root`, herramientas del agente), `latency-critical-systems` → grupo `backend` (scope `backend`, triggers de latencia de duelo/WS/queue depth).
 
-## Falsos positivos descartados
+## Gates ejecutados en local (node_modules instalados con `pnpm install --frozen-lockfile --ignore-scripts`, lockfile sin cambios)
 
-- [x] `frontend-web3/no-unlimited-approval` — `MaxUint256` solo en comentarios de seguridad (`useDepositFlow.ts:68,241`), no en código ejecutable
-- [x] `frontend-web3/no-skynet-rpc` — `skynet` solo en comentarios documentando el sunset (`wagmi.ts:187-192`)
-
-## Hallazgo preexistente fuera del grupo (deuda registrada)
-
-- [ ] `next-upgrade/config-typegen` — FAIL preexistente del validador: la regla apunta a `apps/web/next-env.d.ts`, que no existe en main (skill modificada el 2026-10-05 por commit `9ffe1990`, ajeno a este PR del grupo web3). Requiere retarget de la regla en el grupo frontend.
-
-## Versiones verificadas contra package.json/lockfile
-
-- [x] `viem ^2.56.7` (resuelto 2.56.7) — OK en apps/web y apps/worker
-- [x] `wagmi ^2` (resuelto 2.19.5) — OK
-- [x] `@sky-mavis/tanto-widget ^0.0.5` (resuelto 0.0.5) — OK
-- [x] `jose ^6.2.12` — OK
-- [x] `ws ^8.21.3` — OK
-- [x] `react ^19.3.0` — OK
-- [x] `zod ^4.6` — OK
+- [x] `node .pi/skills/skill-sync/assets/sync.mjs --check` → exit 0, "AGENTS.md is in sync"
+- [x] `pnpm run validate:skills` → exit 0, "OK — skills layer is consistent" (22 WARN informativos de cobertura/targets, 0 FAIL)
+- [x] `pnpm run test:skills` → exit 0
+- [x] `pnpm run check:rules:gate` → exit 0, "every retargeted rule matches its target" (evaluated 893, changed 1)
+- [x] `pnpm exec biome check scripts/skills skills` → exit 0

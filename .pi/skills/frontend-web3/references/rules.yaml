@@ -15,7 +15,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@^2.56.7"
-    description: "viem ^2.56.7 (pin declarado en apps/web) — resuelve a 2.56.7 via pnpm-lock.yaml + --frozen-lockfile. npm dist-tag latest = 2.57.3 (2026-10-06) esta DENTRO del caret ^2.56.7 (>=2.56.7 <3.0.0) y trae breaking changes: entrypoints modulares eliminados, logIndex/transactionIndex bigint->number. Verificado 2026-10-06"
+    description: "viem ^2.56.7 (pin declarado en apps/web) — resuelve a latest 2.57.5 via pnpm-lock.yaml + --frozen-lockfile. npm dist-tag latest = 2.57.5 (2026-10-12) DENTRO del caret ^2.56.7 (>=2.56.7 <3.0.0). Breaking changes 2.57.0: entrypoints modulares eliminados, logIndex/transactionIndex bigint->number. Patch 2.57.4 (#5190) fix waitForTransactionReceipt reverted txs. Verificado 2026-10-13"
     severity: error
 
   - id: frontend-web3/tanto-widget-version

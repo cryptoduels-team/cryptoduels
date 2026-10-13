@@ -21,8 +21,8 @@ rules:
   - id: websocket-client-react/zod-version
     type: version
     target: "packages/shared/package.json"
-    expect: "zod@^4.5"
-    description: "zod ^4.5 — z.validate/z.compile en validacion de mensajes WS; z.compile degrada a sin-compilar en apps/web produccion por CSP (sin unsafe-eval)"
+    expect: "zod@^4.6"
+    description: "zod ^4.6 — z.validate/z.compile en validacion de mensajes WS; 4.6+ incluye __proto__ hardening, Unicode code point counting; z.compile degrada a sin-compilar en apps/web produccion por CSP (sin unsafe-eval)"
     severity: warn
 
   # --- Anti-patterns ---

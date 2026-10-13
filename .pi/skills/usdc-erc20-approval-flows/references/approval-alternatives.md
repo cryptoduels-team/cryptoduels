@@ -2,7 +2,7 @@
 
 > Lazy-load: only read this when evaluating alternatives to classic `approve`, designing batch flows, or assessing front-running risks beyond the CryptoDuels base flow.
 
-> Verified: 2026-10-06 (CCIP Bridged USDC on Ronin still has no `permit()`, no EIP-3009, no Permit2 deployment. wagmi 3.x broke `Hooks.zone.useDepositStatus`; viem 2.55.8 removed `portalAddresses`; viem 2.56.0 breaking is scoped entirely to `viem/tempo` — no impact on the CryptoDuels exact-approve flow. dist-tag `latest` de viem = 2.57.3 (2026-10-06); **el proyecto resuelve 2.56.7 solo por pnpm-lock.yaml + CI `--frozen-lockfile`, no por el caret `^2.56.7` que SÍ incluye 2.57.x** — breaking changes en §1.5 de la skill. wagmi v2 latest 2.19.5 with peer `viem: 2.x`, so the wagmi-v3-blocked-on-tanto decision stands). package.json: `"viem": "^2.56.7"`, `"wagmi": "^2"`. All viem imports in codebase use `from "viem"` directly — no `viem/contract`, `viem/abi`, `viem/wallet`, or `viem/public` entrypoints found.
+> Verified: 2026-10-06 (CCIP Bridged USDC on Ronin still has no `permit()`, no EIP-3009, no Permit2 deployment. wagmi 3.x broke `Hooks.zone.useDepositStatus`; viem 2.55.8 removed `portalAddresses`; viem 2.56.0 breaking is scoped entirely to `viem/tempo` — no impact on the CryptoDuels exact-approve flow. dist-tag `latest` de viem = 2.57.5 (2026-10-06); **el proyecto resuelve 2.56.7 solo por pnpm-lock.yaml + CI `--frozen-lockfile`, no por el caret `^2.56.7` que SÍ incluye 2.57.x** — breaking changes en §1.5 de la skill. wagmi v2 latest 2.19.5 with peer `viem: 2.x`, so the wagmi-v3-blocked-on-tanto decision stands). package.json: `"viem": "^2.56.7"`, `"wagmi": "^2"`. All viem imports in codebase use `from "viem"` directly — no `viem/contract`, `viem/abi`, `viem/wallet`, or `viem/public` entrypoints found.
 
 ---
 
@@ -318,7 +318,7 @@ Re-open this skill when ANY of the following happens:
 | CCTP V3 brings native USDC to Ronin | Native FiatToken supports `permit()` + `transferWithAuthorization` — rewrite §1a, §1c |
 | EIP-7702 + ERC-7674 mainstream | Single-tx atomic deposit becomes possible — rewrite `useDepositFlow` |
 | `wagmi/tempo` token hooks reach GA | Replace manual approve+wait choreography with hook abstraction |
-| viem 3.0 reaches `latest` (currently only `3.0.0-next.10` on dist-tag `next` — [source](https://registry.npmjs.org/-/package/viem/dist-tags)) | Audit `parseEventLogs`, `erc20Abi`, and Token Actions against the new major before bumping; `^2.56.7` will NOT auto-pull v3, so this is a deliberate migration, not a drift risk. viem 2.57.0 `logIndex`/`transactionIndex` bigint→number change must be verified against v3 behavior |
+| viem 3.0 reaches `latest` (currently only `3.0.0-next.13` on dist-tag `next` — [source](https://registry.npmjs.org/-/package/viem/dist-tags)) | Audit `parseEventLogs`, `erc20Abi`, and Token Actions against the new major before bumping; `^2.56.7` will NOT auto-pull v3, so this is a deliberate migration, not a drift risk. viem 2.57.0 `logIndex`/`transactionIndex` bigint→number change must be verified against v3 behavior |
 
 ---
 

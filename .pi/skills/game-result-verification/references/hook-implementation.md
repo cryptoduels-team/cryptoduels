@@ -5,7 +5,7 @@ The current production hook lives at `apps/web/src/duels/hooks/useDuelResultVeri
 Load this file only when extending the hook (race conditions, polling fallback, finalized state).
 
 > **State machine**: production is now a discriminated union — `pending | optimistic | verified | finalized | mismatch`
-> with absorbing terminal states. `timeout` lives in `apps/web/src/shared/lib/verification-reducer.ts`.
+> with absorbing terminal states. The `TIMEOUT` state is delegated (not yet implemented).
 > See SKILL.md §2 for the full diagram.
 
 ---
@@ -23,26 +23,26 @@ The production file at `apps/web/src/duels/hooks/useDuelResultVerification.ts` w
 
 ---
 
-## 2. DuelResultVerifier UI Component
+## 2. Result Verifier UI Component
 
-Production lives at `apps/web/src/duels/ui/DuelResultVerifier.tsx`: it renders a `finalized` branch, formats the amount through `PrizeDisplay`, and auto-calls `markOptimistic()` on mount when a `wsWinner` is present while still `pending`.
+The `useDuelResultVerification` hook returns `{ state, markOptimistic }`. Consumer components in `apps/web/src/duels/` render result UI based on `state.kind`: `pending` shows a resolver spinner, `optimistic` shows a game animation, `verified`/`finalized` show the prize with a chain-verified badge, and `mismatch` shows a warning. Prize is displayed only from `state.kind` in `verified`/`finalized`/`mismatch` (never from WS alone). ARIA: use `role="status" aria-live="polite"` for result updates, `role="alert"` for mismatch/timeout. Pattern for auto-`markOptimistic`: call on mount when `wsWinner` is present and state is `pending`.
 
 **What the component guarantees:**
 - Prize amount is displayed only when `state.kind` is `verified`, `finalized`, or `mismatch` — never from WS alone
 - The wrapper uses `role="status" aria-live="polite"` for screen reader announcements
-- Mismatch and timeout states use `role="alert"` for urgent announcement
-- A withdraw CTA is gated on the timeout state with an `onCancelDuel` callback
+- Mismatch state uses `role="alert"` for urgent announcement
+- Timeout CTA uses `onCancelDuel` callback (gated on timeout state)
 
 ---
 
 ## 3. Race Condition: Event Arrives Before WS
 
-The hook handles the inverse ordering (event before WS) via a `pendingChainResultRef` so that cross-validation happens whichever arrives last. When the chain event arrives first, the result is stored in the ref; when WS arrives second, a `useEffect` watching `wsWinner` cross-validates against the pending chain result.
+The `useDuelResultVerification` hook handles WS-first ordering (optimistic → verified). For the inverse order where `DuelResolved` arrives before the WS message, the separate hook `useDuelOnChainResolver` (at `apps/web/src/duels/hooks/useDuelOnChainResolver.ts`) provides a polling fallback that reads the `DuelResolved` event directly via `getContractEvents` — it does not depend on WS delivery.
 
 **What this pattern guarantees:**
-- `pendingChainResultRef.current` holds the latest chain result before WS confirmation
-- `pendingWsWinnerRef.current` holds the latest WS winner before chain confirmation
-- The `useEffect([wsWinner])` cross-validates both directions, so neither ordering produces a stale verdict
+- `useDuelOnChainResolver` polls for the on-chain event independently of WS
+- Both hooks are used in the duel resolution flow (consumer wires both)
+- The on-chain event is the sole truth source — WS is advisory only
 
 ---
 
@@ -51,9 +51,10 @@ The hook handles the inverse ordering (event before WS) via a `pendingChainResul
 `useWatchContractEvent` can silently miss events when combined with other watched hooks (known issue: wagmi#3883). A 10-second fallback polls `getContractEvents` directly on the `DuelResolved` event, scoped to the current `duelId` and `VAULT_ADDRESS`.
 
 **What this pattern guarantees:**
-- The fallback only fires when state is `pending` (i.e., not yet `verified` or `mismatch`)
+- The fallback only fires when state is `optimistic` (i.e., WS result received but chain not yet confirmed)
 - `getContractEvents` uses ABI-typed args for `duelId`, avoiding manual `decodeEventLog`
-- The same event-extraction handler is reused between `onLogs` and the polling fallback to ensure parity
+- The same event-extraction handler (`extractAndVerifyDuelLog`) is reused between `onLogs` and the polling fallback to ensure parity
+- After 10 polling attempts at 4s intervals, the polling stops (no timeout state — the `TIMEOUT` state is delegated)
 
 ---
 
