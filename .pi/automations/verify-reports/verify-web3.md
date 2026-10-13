@@ -55,3 +55,12 @@ El assessment del tercer cambio devolvió riesgo `medium` con `reviewDue: false`
 - [x] `pnpm run test:skills` → exit 0
 - [x] `pnpm run check:rules:gate` → exit 0, "every retargeted rule matches its target" (evaluated 893, changed 1)
 - [x] `pnpm exec biome check scripts/skills skills` → exit 0
+
+### Tercera corrida (candidato `12336fd9`)
+
+Lineage `review-58b45d0ac0b1a1bd`: 4 lentes admitidos en un solo grupo, **approved**, 11 hallazgos todos `informational` (ninguno abrió corrección). Ya no apareció ningún error factual de versión: las fechas y dist-tags quedaron consistentes. Quedan como trabajo posterior puntual, sin reabrir esta revisión:
+
+- [ ] `rns-integration/SKILL.md:296` atribución del breaking 2.57.x y `:312` veredicto de bump en aparente conflicto con §1.5.4 de usdc (decisión de rango `^2.56.7` vs `^2.57.0`).
+- [ ] `game-result-verification/SKILL.md:136` tensión con la nota de deprecación de Waypoint; `references/hook-implementation.md:55` y `:57-62` estado del polling terminal sin aviso explícito.
+- [ ] `usdc-erc20-approval-flows/SKILL.md:193` errata `patrion`; `:190-196` claims de código sin `path:line`.
+- [ ] `frontend-web3/SKILL.md:51-52` deprecación cruzada de TanStack; `references/rules.yaml:71-73` semántica de la regla retargeteada; `hook-implementation.md:8-9` timeout delegado.
