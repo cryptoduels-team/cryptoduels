@@ -124,6 +124,14 @@ jobs:
       - name: Internal link gate
         run: pnpm run check:internal-links
 
+      # The web suite resolves @cryptoduels/shared/* through its exports map
+      # (dist/...), which a clean checkout does not have yet — without this
+      # build the unit gate dies on "Failed to resolve import" (reproduced
+      # locally 2026-10-14: dist aside → same failure, turbo build → green).
+      # Shared builds in ~1.5s, so the fail-fast intent above survives.
+      - name: Build shared (web unit test dependency)
+        run: pnpm turbo build --filter=@cryptoduels/shared
+
       - name: Web unit tests
         run: pnpm --filter web run test:run
 
