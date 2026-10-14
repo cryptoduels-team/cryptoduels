@@ -182,10 +182,10 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 ## 8. Referencias
 
 - Memoria Engram: `architecture/duels-grade-up-p2-2` (esta sesión)
-- Constitución hermana: `docs/WS-SAGA-CONSTITUTION.md` — la saga consume `DuelCreator.createDuel` (frontera saga↔creator)
-- Constitución hermana: `docs/NONCE-QUEUE-CONSTITUTION.md` — la cola que serializa todas las txs del operator
-- Constitución hermana: `docs/SIWE-CONSTITUTION.md` — la auth que precede a saga (mismo patrón estructural de constitución)
-- Constitución hermana: `docs/VAULT-CONSTITUTION.md` — el contrato que valida invariantes on-chain
+- Constitución hermana: `docs/constitutions/WS-SAGA-CONSTITUTION.md` — la saga consume `DuelCreator.createDuel` (frontera saga↔creator)
+- Constitución hermana: `docs/constitutions/NONCE-QUEUE-CONSTITUTION.md` — la cola que serializa todas las txs del operator
+- Constitución hermana: `docs/constitutions/SIWE-CONSTITUTION.md` — la auth que precede a saga (mismo patrón estructural de constitución)
+- Constitución hermana: `docs/constitutions/VAULT-CONSTITUTION.md` — el contrato que valida invariantes on-chain
 - Skill: `.pi/skills/test-driven-development/SKILL.md` — property-based testing
 - Skill: `.pi/skills/defi-security/SKILL.md` — threat model operator wallet (nonce reuse, fee drift)
 - `docs/RONIN.md` — VRF coordinator API (estimateRequestRandomFee + fulfillPending para testnet)

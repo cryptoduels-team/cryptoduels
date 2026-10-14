@@ -38,6 +38,7 @@ export type LiveDuelAction =
   | { type: 'RESOLVED_WITH_ANIMATION'; result: DuelResult; gameResult: GameResult }
   | { type: 'RESOLVED_NO_ANIMATION'; result: DuelResult }
   | { type: 'ANIMATION_COMPLETED' }
+  | { type: 'ENTER_VERIFYING' }
   | { type: 'FORCE_CANCELLED'; reason: DuelCancelReason };
 
 /** Phases past which a force-cancel must be ignored — the on-chain result already won. */
@@ -60,13 +61,25 @@ export function liveDuelReducer(state: LiveDuelState, action: LiveDuelAction): L
       return { ...state, phase: 'result', result: action.result, gameResult: null };
     case 'ANIMATION_COMPLETED':
       return { ...state, phase: 'result' };
+    case 'ENTER_VERIFYING':
+      // Only transition from 'resolving' → 'verifying'.
+      // Once we're in a terminal phase or already verifying, ignore.
+      if (
+        TERMINAL_PHASES.has(state.phase) ||
+        state.phase === 'verifying' ||
+        state.phase === 'cancelled'
+      )
+        return state;
+      return { ...state, phase: 'verifying' };
     case 'FORCE_CANCELLED':
       // The on-chain duel was cancelled (Duel Reaper emergencyCancel, or a
-      // contract-level cancel) and the escrow refunded. Two guards:
+      // contract-level cancel) and the escrow refunded. Guards:
       // 1. Once we've reached `animating`/`result`, the on-chain RESOLVED
       //    already won the race against the cancel — ignore it (the contract
       //    enforces RESOLVED and CANCELLED are mutually exclusive on-chain).
       // 2. Idempotent: a duel already `cancelled` keeps its first reason.
+      // 3. 'verifying' → 'cancelled' IS allowed: the on-chain poll confirmed
+      //    the cancellation, so the honest pending screen must give way.
       if (TERMINAL_PHASES.has(state.phase) || state.phase === 'cancelled') return state;
       return { ...state, phase: 'cancelled', cancelReason: action.reason };
     default:

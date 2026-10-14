@@ -13,7 +13,7 @@
 
 import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYER_A } from '../__tests__/factories/constants.js';
+import { CHESS, PLAYER_A } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import {
   createReaper,
@@ -103,16 +103,15 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
       reaperInstantTimeoutMs: 30_000,
       reaperEmergencyTimeoutBlocks: 100,
     });
-    const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+    const duel = makeDuel({ gameType: CHESS, createdAt: Date.now() - 150_000 });
     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
-    // Provide a non-empty VRF hash so the emergency cancel path is reached
-    // (fallback path checks VRF timeout before emergency timeout).
-    const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 1000n);
+    // CHESS so the emergency cancel path is reached (instant duels always settle via fallback).
+    const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 1000n, CHESS);
     tuple[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
     mocks.publicClient.readContract.mockResolvedValue(tuple);
     // currentBlock - createdBlock = 100 (exactly the threshold)
     mocks.publicClient.getBlockNumber.mockResolvedValue(1100n);
-    mocks.creator.resolveFallback.mockResolvedValue({ status: 'too_early' });
+    mocks.creator.announceFallback.mockResolvedValue({ status: 'already_handled' });
     mocks.creator.emergencyCancel.mockResolvedValue({
       status: 'sent',
       txHash: TX_HASH,

@@ -163,12 +163,14 @@ Los signers de la Safe son el objetivo de mayor valor del stack. **Cada owner de
 Cyfrin proporciona la herramienta `safe-tx-hashes-util` para verificar hashes de transacciones del Safe de forma offline:
 
 ```bash
-# Instalar
-pip install safe-tx-hashes-util
+# Instalar (clon pinneado — el proyecto es un script Bash de GitHub,
+# NO un paquete PyPI; verificar el SHA tras el checkout)
+git clone https://github.com/pcaversaccio/safe-tx-hashes-util.git
+cd safe-tx-hashes-util
+git checkout <SHA-pinneado-verificado>   # fijar commit; re-verificar después de cada checkout
 
 # Verificar que un safe_tx_hash corresponde a la calldata esperada
-safe-tx-hashes-util verify \
-  --safe <SAFE_ADDRESS> \
+./safe_hashes.sh --safe <SAFE_ADDRESS> \
   --tx-hash <SAFE_TX_HASH> \
   --to <TARGET_ADDRESS> \
   --data <CALLDATA> \
@@ -381,7 +383,7 @@ Si un owner está comprometido:
 
 ### 7.3. Protocolo de incidente completo
 
-Ver `docs/runbooks/incident-response.md` para el playbook de respuesta a incidentes completo que incluye:
+Ver `docs/runbooks/README.md` (playbook maestro de respuesta a incidentes) que incluye:
 
 - Clasificación de severidad
 - Escalamiento del equipo
@@ -449,3 +451,10 @@ Después de desplegar y transferir ownership al Safe:
 | Drift hack analysis (Cyfrin) | https://www.cyfrin.io/blog/drift-hack-learnings |
 | Ronin mainnet chainId | 2020 |
 | Ronin Saigon chainId | 202601 |
+
+---
+
+> **Drills**: Última prueba: — (sin tabletop registrado). Cadencia de tabletop:
+> **mensual pre-mainnet**, trimestral post-mainnet (`docs/runbooks/README.md`).
+> Los procedimientos de emergencia de este documento (§7) son SEV1 — ejercitar
+> al menos el flujo de firma con hardware wallet de principio a fin.

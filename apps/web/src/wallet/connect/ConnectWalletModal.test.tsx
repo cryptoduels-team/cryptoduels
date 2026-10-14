@@ -71,8 +71,13 @@ describe('ConnectWalletModal — wallet options', () => {
     renderModal();
     const terms = screen.getByRole('link', { name: 'Términos de servicio' });
     expect(terms).toHaveAttribute('href', '/terms');
+    // Was `/help/wallet`, which 404'd: the first screen a new player sees offered
+    // a link to a page that never existed. It now points at the official Ronin
+    // wallet documentation and must open safely in a new tab.
     const help = screen.getByRole('link', { name: /¿Qué es una billetera\?/ });
-    expect(help).toHaveAttribute('href', '/help/wallet');
+    expect(help).toHaveAttribute('href', 'https://docs.roninchain.com/');
+    expect(help).toHaveAttribute('target', '_blank');
+    expect(help).toHaveAttribute('rel', 'noopener noreferrer');
   });
 });
 

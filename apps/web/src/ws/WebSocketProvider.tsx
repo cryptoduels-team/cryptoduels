@@ -216,6 +216,20 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
       queryClient.invalidateQueries({ queryKey: queryKeys.duels.all });
     }
 
+    // Invalidate Wagmi's readContract query for vault balances on force-cancel
+    // (same as duel:resolved — the refunded player's balance changes).
+    if (msg.type === 'duel:force_cancelled') {
+      queryClient.invalidateQueries({
+        predicate: (query) => {
+          const key = query.queryKey;
+          if (!Array.isArray(key) || key.length < 2) return false;
+          const params = key[1] as Record<string, unknown> | undefined;
+          if (!params || typeof params !== 'object') return false;
+          return params.functionName === 'balances' && params.address === VAULT_ADDRESS;
+        },
+      });
+    }
+
     // Ack every correlationId-bearing message EXCEPT one the reducer deferred
     // (a too-early game_start): withholding its ack lets the worker's
     // DeliveryManager retry until the client is matched and buffers it.

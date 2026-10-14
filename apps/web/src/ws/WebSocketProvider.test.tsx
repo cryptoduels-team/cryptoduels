@@ -321,6 +321,54 @@ describe('WebSocketProvider', () => {
     expect(mockSend).toHaveBeenCalledWith({ type: 'ack', correlationId: 'cid-applied-gs' });
   });
 
+  // ── 10. force_cancelled clears active duel from game state ──────────────
+  // When the server force-cancels a duel, the game-reducer must clear the
+  // active duel and store the force-cancelled info for the banner UI.
+
+  it('10 — duel:force_cancelled clears activeDuel and stores forceCancelledDuel', () => {
+    const { result } = renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+
+    // First reach matched state
+    act(() => {
+      capturedOnMessage?.({
+        type: 'queue:joined',
+        correlationId: 'q10',
+        payload: { tier: 1, position: 1, gameType: 0 },
+      });
+    });
+    act(() => {
+      capturedOnMessage?.({
+        type: 'match:found',
+        correlationId: 'mf10',
+        payload: {
+          duelId: '42',
+          opponent: '0x2222222222222222222222222222222222222222',
+          gameType: 0,
+          entryAmount: '1000000',
+        },
+      });
+    });
+    expect(result.current.activeDuelId).toBe('42');
+
+    // Now force-cancel
+    act(() => {
+      capturedOnMessage?.({
+        type: 'duel:force_cancelled',
+        payload: { duelId: '42', reason: 'emergency' },
+      });
+    });
+
+    expect(result.current.activeDuelId).toBeNull();
+    expect(result.current.opponent).toBeNull();
+    expect(result.current.isOpponentBot).toBe(false);
+    expect(result.current.matchPhase).toBe('idle');
+    expect(result.current.duelResult).toBeNull();
+    expect(result.current.forceCancelledDuel).toEqual({
+      duelId: '42',
+      reason: 'emergency',
+    });
+  });
+
   // ── 9. Play-again race: RESET_MATCH then a too-early game_start in the same
   //       commit window must NOT be acked (regression for the gameStateRef
   //       staleness HIGH — #2444 adversarial finding). ──────────────────────

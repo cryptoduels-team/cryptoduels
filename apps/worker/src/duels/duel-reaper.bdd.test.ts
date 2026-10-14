@@ -17,7 +17,6 @@ const _makeReaper = (overrides?: {
   instantTimeoutMs?: number;
   skillTimeoutMs?: number;
   intervalMs?: number;
-  vrfTimeoutBlocks?: number;
   emergencyTimeoutBlocks?: number;
   duelExpirationBlocks?: number;
 }) => {
@@ -53,7 +52,6 @@ const _makeReaper = (overrides?: {
     reaperIntervalMs: overrides?.intervalMs ?? 1000,
     reaperInstantTimeoutMs: overrides?.instantTimeoutMs ?? 60_000,
     reaperSkillTimeoutMs: overrides?.skillTimeoutMs ?? 120_000,
-    reaperVrfTimeoutBlocks: overrides?.vrfTimeoutBlocks ?? 60,
     reaperEmergencyTimeoutBlocks: overrides?.emergencyTimeoutBlocks ?? 10,
     duelExpirationBlocks: overrides?.duelExpirationBlocks ?? 7200,
     fallbackResolveAfterBlocks: 300,
@@ -93,7 +91,6 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
           reaperIntervalMs: 0,
           reaperInstantTimeoutMs: 60_000,
           reaperSkillTimeoutMs: 120_000,
-          reaperVrfTimeoutBlocks: 60,
           reaperEmergencyTimeoutBlocks: 10,
           duelExpirationBlocks: 7200,
           fallbackResolveAfterBlocks: 300,
@@ -115,7 +112,6 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
           reaperIntervalMs: 1000,
           reaperInstantTimeoutMs: 0,
           reaperSkillTimeoutMs: 120_000,
-          reaperVrfTimeoutBlocks: 60,
           reaperEmergencyTimeoutBlocks: 10,
           duelExpirationBlocks: 7200,
           fallbackResolveAfterBlocks: 300,
@@ -137,7 +133,6 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
           reaperIntervalMs: 1000,
           reaperInstantTimeoutMs: 60_000,
           reaperSkillTimeoutMs: 120_000,
-          reaperVrfTimeoutBlocks: 60,
           reaperEmergencyTimeoutBlocks: 0,
           duelExpirationBlocks: 7200,
           fallbackResolveAfterBlocks: 300,

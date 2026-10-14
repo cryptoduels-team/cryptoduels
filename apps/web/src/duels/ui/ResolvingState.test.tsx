@@ -2,7 +2,7 @@
  * ResolvingState tests — VRF pending screen. Covers:
  *   - heading "Resolviendo…"
  *   - both player cards rendered (stubbed)
- *   - "Resolviendo on-chain…" message + VRF callback note
+ *   - "Resolviendo on-chain…" with realistic time range
  *   - footer verification badge with shield icon
  */
 
@@ -57,10 +57,12 @@ describe('ResolvingState', () => {
     expect(opponent).toHaveAttribute('data-label', 'Oponente');
   });
 
-  it('RS.3 — renders VRF on-chain status with aria-live="polite"', () => {
+  it('RS.3 — renders VRF on-chain status with aria-live="polite" and time range', () => {
     const { container } = render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
     expect(screen.getByText('Resolviendo on-chain…')).toBeInTheDocument();
-    expect(screen.getByText('VRF callback pendiente')).toBeInTheDocument();
+    // Shows realistic waiting range from settlement-expectations
+    expect(screen.getByText(/menos de 15 minutos/)).toBeInTheDocument();
+    expect(screen.getByText(/cadena decide/i)).toBeInTheDocument();
     // aria-live="polite" lives on the wrapper div.
     const status = container.querySelector('[aria-live="polite"]')!;
     expect(status).toHaveAttribute('aria-atomic', 'true');

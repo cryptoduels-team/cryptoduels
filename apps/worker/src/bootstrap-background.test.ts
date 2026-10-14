@@ -133,7 +133,6 @@ function makeDeps(redis: Redis | undefined) {
       reaperInstantTimeoutMs: 300_000,
       reaperSkillTimeoutMs: 600_000,
       reaperEmergencyTimeoutBlocks: 100,
-      reaperVrfTimeoutBlocks: 10,
       duelExpirationBlocks: 7200,
       vaultAddress: '0x0000000000000000000000000000000000000000',
       vrfTimeoutMs: 300_000,

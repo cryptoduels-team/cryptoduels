@@ -15,7 +15,7 @@
 
 import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { CHESS, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import {
   createReaper,
@@ -38,13 +38,16 @@ vi.mock('../logger.js', () => ({
 // ── Shared setup for emergency-cancel scenarios ───────────────────────────────
 
 function setupEmergencyEligibleDuel(mocks: Mocks) {
-  const staleDuel = makeDuel();
+  // CHESS so the emergencyCancel path is reached — instant duels always settle
+  // via fallback (never refund). The emergency cancel path is skill-games only.
+  // createdAt must be > 120s (skill timeout) for CHESS duels.
+  const staleDuel = makeDuel({ gameType: CHESS, createdAt: Date.now() - 150_000 });
   mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
   // Created at block 800, current block 1000 → 200 blocks >= 100 threshold.
   // Use a non-empty VRF hash. blocksElapsed=200 < fallbackResolveAfterBlocks(default 300),
-  // so the VRF timeout gate does NOT trigger resolveFallback. blocksElapsed=200 >= emergencyTimeoutBlocks=100
+  // so the settleFallbackStep is NOT triggered. blocksElapsed=200 >= emergencyTimeoutBlocks=100
   // reaches emergencyCancel.
-  const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 800n);
+  const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 800n, CHESS);
   tuple[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
   mocks.publicClient.readContract.mockResolvedValue(tuple);
   mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);

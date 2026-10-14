@@ -46,7 +46,7 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
               <span className="font-mono text-[22px] font-semibold leading-none text-text-dimmed">
                 {escrowBalance}
               </span>
-              <span className="font-mono text-[14px] font-medium text-usdc/60">USDC</span>
+              <span className="font-mono text-[14px] font-medium text-text-muted">USDC</span>
             </div>
           </div>
         </div>

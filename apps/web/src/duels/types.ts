@@ -4,13 +4,19 @@
 // This file holds frontend-specific duel types (UI state, animation state)
 // that don't belong in the shared package.
 
-export type DuelPhase = 'resolving' | 'animating' | 'result' | 'cancelled';
+export type DuelPhase = 'resolving' | 'verifying' | 'animating' | 'result' | 'cancelled';
 
 /** Why a duel was force-cancelled — mirrors the worker `duel:force_cancelled` payload.
  *  `expired` (ADR-0021): the on-chain expiration deadline passed and anyone
  *  triggered the permissionless refund — semantically distinct from an
- *  operator emergency-cancel. */
-export type DuelCancelReason = 'timeout' | 'emergency' | 'expired';
+ *  operator emergency-cancel.
+ *
+ *  NOTE: A rolling deploy may still deliver `'timeout'` from a not-yet-updated
+ *  worker. The web's game-reducer tolerates unknown tokens (falls back to
+ *  `'emergency'`) so the UI never crashes — but this type no longer produces
+ *  `'timeout'` on purpose.
+ *  */
+export type DuelCancelReason = 'emergency' | 'expired';
 export type DuelOutcome = 'win' | 'lose' | 'draw';
 
 export interface DuelResult {

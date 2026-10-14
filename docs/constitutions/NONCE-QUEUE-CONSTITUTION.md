@@ -145,8 +145,8 @@ Esta constitución se traduce en código por **cuatro vías complementarias**:
 - Memoria Engram: `bugfix/nonce-desync-event-replay` (#597) — regresión histórica
 - Memoria Engram: `pattern/nonce-queue-stryker-80` (#925) — baseline mutation
 - Skill: `.pi/skills/operator-wallet-management/SKILL.md` (visión completa: gas, RBF, balance, key rotation)
-- Constitución hermana: `docs/MATCHMAKING-CONSTITUTION.md` — el matchmaking alimenta la cola de operator
-- Constitución hermana: `docs/PROCESSOR-CONSTITUTION.md` — el processor reacciona a los eventos on-chain de las txs que firma esta cola
+- Constitución hermana: `docs/constitutions/MATCHMAKING-CONSTITUTION.md` — el matchmaking alimenta la cola de operator
+- Constitución hermana: `docs/constitutions/PROCESSOR-CONSTITUTION.md` — el processor reacciona a los eventos on-chain de las txs que firma esta cola
 - Contrato: `contracts/contracts/CryptoDuelsVault.sol` — destinatario final de `createDuel`
 - `docs/SPEC.md` — spec global del producto
 

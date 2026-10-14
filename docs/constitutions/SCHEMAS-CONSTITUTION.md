@@ -164,9 +164,9 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 ## 8. Referencias
 
 - Memoria Engram: `architecture/schemas-grade-up-p2-3` (esta sesión)
-- Constitución hermana: `docs/SIWE-CONSTITUTION.md` — la auth que consume `auth:siwe` schema (mismo patrón estructural)
-- Constitución hermana: `docs/WS-SAGA-CONSTITUTION.md` — la saga que consume `queue:*` schemas
-- Constitución hermana: `docs/DUELS-CONSTITUTION.md` — el lifecycle que recibe `duel:choose` y `chess:*`
+- Constitución hermana: `docs/constitutions/SIWE-CONSTITUTION.md` — la auth que consume `auth:siwe` schema (mismo patrón estructural)
+- Constitución hermana: `docs/constitutions/WS-SAGA-CONSTITUTION.md` — la saga que consume `queue:*` schemas
+- Constitución hermana: `docs/constitutions/DUELS-CONSTITUTION.md` — el lifecycle que recibe `duel:choose` y `chess:*`
 - Skill: `.pi/skills/data-validation-patterns/SKILL.md` — Zod boundary patterns
 - Skill: `.pi/skills/zod-4/SKILL.md` — breaking changes v3→v4
 - Skill: `.pi/skills/message-protocol-design/SKILL.md` — envelope, versioning, anti-patterns

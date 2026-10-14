@@ -6,6 +6,23 @@ Audiencia: guardia + propietario (multisignatura). Este plan de acción es la
 versión coordinada de `vrf-callback-stuck.md` Casos B/C: ejecuta primero esos
 si la causa aún es desconocida.
 
+## Detección
+
+Un incidente sistémico se manifiesta como uno o más de:
+
+1. **Reportes de usuarios**: duelos colgados sin resultado en el canal de estado o disputas (la señal más temprana hoy — no hay alerta automática de cooldown).
+2. **Spike de errores del worker** (Axiom, retención 30 días):
+   ```aplu
+   ['cryptoduels-worker']
+   | where severity_number >= 17
+   | summarize count() by bin_auto(_time)
+   ```
+   Comparar con el baseline de las últimas 24h. En vivo: `railway logs --service worker --tail 1000 | jq -c 'select(.level>=50)'`.
+3. **On-chain**: muchos `DuelCreated` sin `DuelResolved` ni evento de cancelación en la misma ventana de bloques — la misma enumeración que §"Identificación de cohortes", ejecutada como sondeo periódico.
+4. **Drift de invariantes**: `totalEscrow` crece sostenido sin resoluciones (lectura pública del Vault vs histórico).
+
+Regla: **varios duelos afectados por la misma causa → sistémico (SEV1)** aunque la causa aún se desconozca. El radio de impacto se controla primero; la atribución viene después.
+
 ## Control del radio de impacto (hacer primero, decidir después)
 
 1. **Pausar la entrada**: el propietario (multisignatura) llama a `pause()` en
@@ -20,6 +37,19 @@ si la causa aún es desconocida.
 3. **Anunciar**: mensaje en el canal de estado con el rango de duelos
    afectados (ventana de bloques), qué deben hacer los jugadores (cancelar o
    retirar — ambos son auto-gestionados) y la hora del próximo aviso.
+
+   **Plantilla (canal de status):**
+
+   > ⚠️ **Incidente en curso** — duelos afectados: ventana de bloques
+   > `<from>`–`<to>` (`<count>` duelos). Tus fondos están seguros: puedes
+   > retirar (`withdraw`) o cancelar tu duelo (`cancelDuel`) en cualquier
+   > momento — ambas vías funcionan sin permiso de nadie. Próxima
+   > actualización: `<hora UTC>`. Seguimiento: `<enlace>`.
+
+   Sin confirmar causas antes de tenerlas; sin prometernos plazos que no
+   dependan del equipo. Anunciar también el **fin** del incidente tras la
+   verificación — una actualización abandonada destruye confianza más que el
+   incidente mismo.
 
 ## Identificación de cohortes
 
@@ -65,4 +95,5 @@ si la causa aún es desconocida.
   duelos cancelados y las salidas de la verificación de invariantes.
 
 - Última prueba: 2026-08-31 (tabletop — ejercicio completo programado antes de
-  mainnet).
+  mainnet). Cadencia de tabletop: **mensual pre-mainnet**, trimestral
+  post-mainnet (`docs/runbooks/README.md`).

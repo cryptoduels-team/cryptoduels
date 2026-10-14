@@ -13,7 +13,7 @@
 
 import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
+import { CHESS, COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import { DUEL_FIELD } from '../operator/abi.js';
 import {
@@ -113,12 +113,14 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
    */
   it('MK-R-10 — notification undelivered logs warn when only ONE player fails', async () => {
     const reaper = createReaper(mocks);
-    mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ createdAt: Date.now() - 60_000 })]);
-    const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 1000n);
+    mocks.duelState.getActiveDuels.mockReturnValue([
+      makeDuel({ gameType: CHESS, createdAt: Date.now() - 150_000 }),
+    ]);
+    const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 1000n, CHESS);
     tuple[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
     mocks.publicClient.readContract.mockResolvedValue(tuple);
     mocks.publicClient.getBlockNumber.mockResolvedValue(1100n);
-    mocks.creator.resolveFallback.mockResolvedValue({ status: 'too_early' });
+    mocks.creator.announceFallback.mockResolvedValue({ status: 'already_handled' });
     mocks.creator.emergencyCancel.mockResolvedValue({
       status: 'sent',
       txHash: TX_HASH,
@@ -153,15 +155,15 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
    */
   it('MK-R-11 — emergencyCancel too_early returns false, already_handled returns true', async () => {
     const reaper = createReaper(mocks);
-    const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+    const duel = makeDuel({ gameType: CHESS, createdAt: Date.now() - 150_000 });
 
     // First tick: too_early
     mocks.duelState.getActiveDuels.mockReturnValueOnce([duel]);
-    const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 1000n);
+    const tuple = makeOnChainTuple(DuelStatus.ACTIVE, 1000n, CHESS);
     tuple[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
     mocks.publicClient.readContract.mockResolvedValueOnce(tuple);
     mocks.publicClient.getBlockNumber.mockResolvedValue(1100n);
-    mocks.creator.resolveFallback.mockResolvedValueOnce({ status: 'too_early' });
+    mocks.creator.announceFallback.mockResolvedValueOnce({ status: 'already_handled' });
     mocks.creator.emergencyCancel.mockResolvedValueOnce({ status: 'too_early' });
 
     const debugMock = vi.mocked((await import('../logger.js')).logger.debug);
@@ -175,10 +177,10 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
 
     // Second tick: already_handled → reaped=1
     mocks.duelState.getActiveDuels.mockReturnValueOnce([duel]);
-    const tuple2 = makeOnChainTuple(DuelStatus.ACTIVE, 1000n);
+    const tuple2 = makeOnChainTuple(DuelStatus.ACTIVE, 1000n, CHESS);
     tuple2[7] = `0x${'ab'.repeat(32)}` as `0x${string}`; // VRF_REQUEST_HASH
     mocks.publicClient.readContract.mockResolvedValueOnce(tuple2);
-    mocks.creator.resolveFallback.mockResolvedValueOnce({ status: 'already_handled' });
+    mocks.creator.announceFallback.mockResolvedValueOnce({ status: 'already_handled' });
     mocks.creator.emergencyCancel.mockResolvedValueOnce({ status: 'already_handled' });
     debugMock.mockClear();
 
@@ -197,7 +199,7 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
       reaperInstantTimeoutMs: 30_000,
       reaperEmergencyTimeoutBlocks: 100,
     });
-    const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+    const duel = makeDuel();
     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
     // Non-empty vrfHash so the instant game still waits for VRF callback
     const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
@@ -234,7 +236,7 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
    */
   it('MK-R-13 — unexpected on-chain status returns false (no emergency)', async () => {
     const reaper = createReaper(mocks);
-    const duel = makeDuel({ createdAt: Date.now() - 60_000 });
+    const duel = makeDuel({ gameType: CHESS, createdAt: Date.now() - 150_000 });
     mocks.duelState.getActiveDuels.mockReturnValue([duel]);
     // Send PENDING (status=0) — neither RESOLVED, CANCELLED, nor ACTIVE
     mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.PENDING));

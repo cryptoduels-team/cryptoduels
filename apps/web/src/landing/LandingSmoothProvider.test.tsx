@@ -6,7 +6,7 @@
  * - Renders children inside smooth-wrapper/Content divs
  * - Skips smoother under prefers-reduced-motion
  * - smoothTouch: false on all devices
- * - Plugin registration via the config module
+ * - CLS prevention: init deferred to rAF after paint
  */
 
 import { render, screen, waitFor } from '@testing-library/react';
@@ -31,11 +31,6 @@ vi.mock('gsap', () => ({
     registerPlugin: vi.fn(),
     config: vi.fn(),
   },
-}));
-
-vi.mock('@gsap/react', () => ({
-  // Synchronous: useGSAP runs the callback immediately during render.
-  useGSAP: vi.fn((fn: () => void) => fn()),
 }));
 
 vi.mock('gsap/ScrollTrigger', () => ({
@@ -64,6 +59,14 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 });
 
+// Mock requestAnimationFrame so rAF-based init is synchronous in tests.
+const rafMock = vi.fn((cb: () => void) => {
+  cb();
+  return 0;
+});
+vi.stubGlobal('requestAnimationFrame', rafMock);
+vi.stubGlobal('cancelAnimationFrame', vi.fn());
+
 // Non-touch by default
 Object.defineProperty(navigator, 'maxTouchPoints', {
   writable: true,
@@ -81,6 +84,7 @@ describe('LandingSmoothProvider', () => {
     mockScrollSmootherModule.create.mockClear();
     mockInitGsap.mockClear();
     mockInitGsap.mockImplementation(() => Promise.resolve());
+    rafMock.mockClear();
     // Default: plugin chunk resolved (normal repeat-visit path).
     mockGetScrollSmoother.mockReturnValue(mockScrollSmootherModule);
   });
@@ -160,16 +164,8 @@ describe('LandingSmoothProvider', () => {
   });
 
   it('LS.5 — creates the smoother once the late chunk resolves (no permanent skip)', async () => {
-    // Review advisory R3-skipnomount: a single-mount SPA session where the
-    // first useGSAP run raced the chunk must still get smooth scrolling once
-    // initGsap resolves — the late arrival re-runs the effect.
-    //
-    // The mocked plugin is a FUNCTION (like the real ScrollSmoother class):
-    // useState's basicStateReducer treats a function dispatch as a functional
-    // update and CALLS it with the previous state, so dispatching the raw
-    // class crashed production with "Cannot set properties of undefined
-    // (setting 'vars')" (constructor invoked without new). This reproduces
-    // exactly that and pins the wrapped-dispatch fix.
+    // When the plugin chunk resolves late, the retry loop in the init
+    // effect sets the smoother value, which triggers the rAF effect below.
     const fakeSmootherClass = function fakeSmootherCtor() {};
     Object.assign(fakeSmootherClass, {
       create: mockScrollSmootherModule.create,
@@ -193,9 +189,8 @@ describe('LandingSmoothProvider', () => {
   });
 
   it('LS.6 — retries initGsap on failure and smooth scrolling still arrives (user-visible retry)', async () => {
-    // Review advisories R3-retrygap (WARNING) + R3-unmockedretry: a failed
-    // first load must not leave the session permanently smoothless. The
-    // provider retries initGsap (bounded loop) instead of waiting for a
+    // A failed first load must not leave the session permanently smoothless.
+    // The provider retries initGsap (bounded loop) instead of waiting for a
     // remount — the user-visible path, not just the config-level contract.
     mockGetScrollSmoother.mockReturnValue(null);
     mockInitGsap.mockImplementation(() => {

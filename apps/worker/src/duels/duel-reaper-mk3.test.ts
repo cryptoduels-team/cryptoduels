@@ -2,7 +2,7 @@
  * DuelReaper mutation kill tests — Part 3 (MK-R-15 to MK-R-28).
  *
  * Covers the full-run Stryker survivors in duel-reaper.ts:
- *   MK-R-15  reaperVrfTimeoutBlocks validation (guard + throw)
+ *   MK-R-15  fallbackResolveAfterBlocks validation (guard + throw)
  *   MK-R-16  valid config does not trigger config_warn
  *   MK-R-17  start() unrefs the interval (process liveness)
  *   MK-R-18  on-chain duel is queried with the duelId argument
@@ -17,6 +17,10 @@
  *   MK-R-27  reap clears every tracked VRF request
  *   MK-R-28  notification warn fires only for genuinely undelivered players
  */
+// Note: the original MK-R-15 targeted the now-removed reaperVrfTimeoutBlocks
+// guard. The slot was repurposed to validate the still-live
+// fallbackResolveAfterBlocks positive guard so mutation coverage stays where
+// the boundary check lives.
 
 import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -58,10 +62,10 @@ describe('DuelReaper — Mutation kills part 3 (MK-R-15 to MK-R-28)', () => {
     vi.useRealTimers();
   });
 
-  /** MK-R-15 — validateConfig must reject reaperVrfTimeoutBlocks at the 0 boundary. */
-  it('MK-R-15 — reaperVrfTimeoutBlocks === 0 throws at construction (boundary)', () => {
-    expect(() => createReaper(mocks, { reaperVrfTimeoutBlocks: 0 })).toThrow(
-      'reaperVrfTimeoutBlocks must be positive',
+  /** MK-R-15 — validateConfig must reject fallbackResolveAfterBlocks at the 0 boundary. */
+  it('MK-R-15 — fallbackResolveAfterBlocks === 0 throws at construction (boundary)', () => {
+    expect(() => createReaper(mocks, { fallbackResolveAfterBlocks: 0 })).toThrow(
+      'fallbackResolveAfterBlocks must be positive',
     );
   });
 

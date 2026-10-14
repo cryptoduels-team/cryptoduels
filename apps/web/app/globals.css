@@ -3,6 +3,14 @@
 @import "./tokens/base.css";
 @import "./tokens/theme.css";
 
+/* GSAP ScrollSmoother: initial viewport-height baseline.
+   The inline style on the wrapper div is authoritative; this
+   CSS is a safety net.
+   cls fix */
+#smooth-wrapper {
+  min-height: 100vh;
+}
+
 /* View Transitions API — enables navigation transitions on links with
    transitionTypes (Next.js 16.3+). When not supported by the browser,
    this is a harmless no-op. See: https://developer.mozilla.org/en-US/docs/Web/CSS/@view-transition */
@@ -32,7 +40,10 @@
   --sileo-state-success: var(--accent);
   --sileo-state-error: var(--danger);
   --sileo-state-warning: var(--warning);
-  --sileo-state-info: var(--usdc);
+  /* Dedicated info token — independent of the USDC brand colour.
+     Prevents a future brand-colour change from silently repainting
+     informational toasts. */
+  --sileo-state-info: #478ad2;
   --sileo-state-loading: var(--text-muted);
   --sileo-state-action: var(--accent);
   --sileo-width: 360px;

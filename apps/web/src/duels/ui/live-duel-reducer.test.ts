@@ -145,12 +145,11 @@ describe('liveDuelReducer — FORCE_CANCELLED (Duel Reaper / on-chain emergency 
     expect(after.cancelReason).toBe('emergency');
   });
 
-  it('transitions choosing → cancelled (CoinFlip chooser still picking)', () => {
-    // Resolving → cancelled (no more choosing phase, but the test name is preserved)
+  it('transitions resolving → cancelled (CoinFlip chooser still picking)', () => {
     const before = initialLiveDuelState({ gameId: GameType.COIN_FLIP });
-    const after = liveDuelReducer(before, { type: 'FORCE_CANCELLED', reason: 'timeout' });
+    const after = liveDuelReducer(before, { type: 'FORCE_CANCELLED', reason: 'emergency' });
     expect(after.phase).toBe('cancelled');
-    expect(after.cancelReason).toBe('timeout');
+    expect(after.cancelReason).toBe('emergency');
   });
 
   it('IGNORES a force-cancel after the result is shown (on-chain resolution wins the race)', () => {
@@ -169,21 +168,106 @@ describe('liveDuelReducer — FORCE_CANCELLED (Duel Reaper / on-chain emergency 
       result: SAMPLE_DUEL_RESULT,
       gameResult: SAMPLE_GAME_RESULT,
     });
-    const after = liveDuelReducer(animating, { type: 'FORCE_CANCELLED', reason: 'timeout' });
+    const after = liveDuelReducer(animating, { type: 'FORCE_CANCELLED', reason: 'emergency' });
     expect(after.phase).toBe('animating');
   });
 
   it('is idempotent: a second force-cancel keeps the first reason', () => {
     const once = liveDuelReducer(initialLiveDuelState({ gameId: GameType.DICE }), {
       type: 'FORCE_CANCELLED',
-      reason: 'timeout',
+      reason: 'emergency',
     });
-    const twice = liveDuelReducer(once, { type: 'FORCE_CANCELLED', reason: 'emergency' });
+    const twice = liveDuelReducer(once, { type: 'FORCE_CANCELLED', reason: 'expired' });
     expect(twice.phase).toBe('cancelled');
-    expect(twice.cancelReason).toBe('timeout');
+    expect(twice.cancelReason).toBe('emergency');
   });
 
   it('initial state has a null cancelReason', () => {
     expect(initialLiveDuelState({ gameId: GameType.DICE }).cancelReason).toBeNull();
+  });
+});
+
+describe('liveDuelReducer — ENTER_VERIFYING (poll-budget exit, honest pending)', () => {
+  it('transitions resolving → verifying', () => {
+    const before = initialLiveDuelState({ gameId: GameType.DICE });
+    const after = liveDuelReducer(before, { type: 'ENTER_VERIFYING' });
+    expect(after.phase).toBe('verifying');
+    expect(after.result).toBeNull();
+    expect(after.gameResult).toBeNull();
+    expect(after.cancelReason).toBeNull();
+  });
+
+  it('IGNORES ENTER_VERIFYING from an already-verifying state (idempotent)', () => {
+    const verifying: LiveDuelState = {
+      phase: 'verifying',
+      result: null,
+      gameResult: null,
+      cancelReason: null,
+    };
+    const after = liveDuelReducer(verifying, { type: 'ENTER_VERIFYING' });
+    expect(after.phase).toBe('verifying');
+  });
+
+  it('IGNORES ENTER_VERIFYING from a cancelled state (already terminal)', () => {
+    const cancelled: LiveDuelState = {
+      phase: 'cancelled',
+      result: null,
+      gameResult: null,
+      cancelReason: 'emergency',
+    };
+    const after = liveDuelReducer(cancelled, { type: 'ENTER_VERIFYING' });
+    expect(after.phase).toBe('cancelled');
+  });
+
+  it('IGNORES ENTER_VERIFYING from an animating state (animation already won)', () => {
+    const animating: LiveDuelState = {
+      phase: 'animating',
+      result: SAMPLE_DUEL_RESULT,
+      gameResult: SAMPLE_GAME_RESULT,
+      cancelReason: null,
+    };
+    const after = liveDuelReducer(animating, { type: 'ENTER_VERIFYING' });
+    expect(after.phase).toBe('animating');
+  });
+
+  it('IGNORES ENTER_VERIFYING from a result state (result already won)', () => {
+    const resolved = liveDuelReducer(initialLiveDuelState({ gameId: GameType.DICE }), {
+      type: 'RESOLVED_NO_ANIMATION',
+      result: SAMPLE_DUEL_RESULT,
+    });
+    const after = liveDuelReducer(resolved, { type: 'ENTER_VERIFYING' });
+    expect(after.phase).toBe('result');
+  });
+
+  /**
+   * A late on-chain resolution wins over the verifying phase — the player
+   * sees the result, not a stale "verifying" screen.
+   */
+  it('a late on-chain RESOLVED wins over the verifying phase', () => {
+    const verifying = liveDuelReducer(initialLiveDuelState({ gameId: GameType.DICE }), {
+      type: 'ENTER_VERIFYING',
+    });
+    const after = liveDuelReducer(verifying, {
+      type: 'RESOLVED_NO_ANIMATION',
+      result: SAMPLE_DUEL_RESULT,
+    });
+    expect(after.phase).toBe('result');
+    expect(after.result).toEqual(SAMPLE_DUEL_RESULT);
+  });
+
+  /**
+   * A late verified cancellation wins over the verifying phase — the
+   * on-chain poll confirmed the duel was cancelled.
+   */
+  it('a late verified FORCE_CANCELLED wins over the verifying phase', () => {
+    const verifying = liveDuelReducer(initialLiveDuelState({ gameId: GameType.DICE }), {
+      type: 'ENTER_VERIFYING',
+    });
+    const after = liveDuelReducer(verifying, {
+      type: 'FORCE_CANCELLED',
+      reason: 'emergency',
+    });
+    expect(after.phase).toBe('cancelled');
+    expect(after.cancelReason).toBe('emergency');
   });
 });

@@ -50,10 +50,11 @@ export interface OperatorTxEvent {
     | 'cancelDuel'
     | 'emergencyCancel'
     | 'fulfillVrf'
-    | 'resolveFallback'
     | 'resolveSkillDuel'
     | 'requestDrawSeed'
-    | 'resolveDrawSeed';
+    | 'resolveDrawSeed'
+    | 'announceFallback'
+    | 'executeFallback';
   readonly nonce: number;
   readonly hash?: string;
   readonly durationMs: number;

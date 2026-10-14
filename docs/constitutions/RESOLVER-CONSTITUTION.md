@@ -147,7 +147,7 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 
 ## 8. Referencias
 
-- `docs/VAULT-CONSTITUTION.md` — el vault llama al resolver; los invariantes del vault asumen `winner ∈ {1, 2}` (anclado aquí en `INV-Domain`)
+- `docs/constitutions/VAULT-CONSTITUTION.md` — el vault llama al resolver; los invariantes del vault asumen `winner ∈ {1, 2}` (anclado aquí en `INV-Domain`)
 - `docs/SECURITY.md` — modelo de amenazas global; el resolver es la puerta de "winner attribution"
 - Skill: `.pi/skills/contract-invariant-testing/SKILL.md` — los nombres `INV-*` y la metodología de invariantes salen de aquí
 - Skill: `.pi/skills/solidity-ronin/SKILL.md` — análisis cuantitativo del modulo bias para Ronin VRF (`% 2`, `% 6`, `% 100`)

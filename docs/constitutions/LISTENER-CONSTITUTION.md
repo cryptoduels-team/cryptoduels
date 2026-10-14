@@ -172,9 +172,9 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 - Memoria Engram: `architecture/listener-grade-up-p3-1` (esta sesión)
 - Memoria Engram: `bugfix/listener-tryreconnectws-stuck` (issue #231 fix)
 - Memoria Engram: `pattern/listener-stryker-round-2` (mutation testing 80.14%)
-- Constitución hermana: `docs/NONCE-QUEUE-CONSTITUTION.md` — consumidor on-chain (operator txs paralelo al listener)
-- Constitución hermana: `docs/WS-SAGA-CONSTITUTION.md` — la saga que recibe del processor
-- Constitución hermana: `docs/SCHEMAS-CONSTITUTION.md` — mismo patrón estructural (P2.3)
+- Constitución hermana: `docs/constitutions/NONCE-QUEUE-CONSTITUTION.md` — consumidor on-chain (operator txs paralelo al listener)
+- Constitución hermana: `docs/constitutions/WS-SAGA-CONSTITUTION.md` — la saga que recibe del processor
+- Constitución hermana: `docs/constitutions/SCHEMAS-CONSTITUTION.md` — mismo patrón estructural (P2.3)
 - Skill: `.pi/skills/resilience-patterns/SKILL.md` — circuit breaker, retry, backoff
 - Skill: `.pi/skills/test-driven-development/SKILL.md` — property-based testing fundamentals
 - `docs/RONIN.md` — RPC limits (HTTP 100/s, 140k/dia; WS 10/s)

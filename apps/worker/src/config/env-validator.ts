@@ -189,13 +189,13 @@ function buildConfig() {
     reaperSkillTimeoutMs: raw.REAPER_SKILL_TIMEOUT_MS,
     /** Emergency timeout in blocks -- must match contract `emergencyTimeoutBlocks` storage (default: 300 = 10 min @ 2s/block Saigon, admin-tunable via setEmergencyTimeoutBlocks) */
     reaperEmergencyTimeoutBlocks: raw.REAPER_EMERGENCY_TIMEOUT_BLOCKS,
-    /** VRF callback timeout in blocks — instant games with a filled VRF hash that never got fulfilled (default: 20 ≈ 40s @ 2s/block). Saigon callbacks normally land in 1-3 blocks; this is an emergency escape, not the happy path. */
-    reaperVrfTimeoutBlocks: raw.REAPER_VRF_TIMEOUT_BLOCKS,
     /**
      * Fallback resolution timeout in blocks — after this many blocks the
-     * worker calls resolveFallback() to settle the duel on-chain (emits
-     * DuelResolvedByFallback) instead of emergency cancelling (refund). This
-     * applies to both no-VRF-hash games and VRF callback timeouts. Default: 300.
+     * operator performs the two-step announce/executeFallback flow to commit
+     * the result to a future block (emits DuelResolvedByFallback) instead
+     * of emergency cancelling (refund). This applies to both no-VRF-hash
+     * games and VRF callback timeouts. Default: 300.
+     * Must match contract `emergencyTimeoutBlocks` storage for liveness.
      */
     fallbackResolveAfterBlocks: raw.FALLBACK_RESOLVE_AFTER_BLOCKS,
     /**

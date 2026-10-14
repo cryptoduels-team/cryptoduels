@@ -291,7 +291,7 @@ describe('gameReducer — duel:force_cancelled clears pong fields', () => {
     };
     const next = gameReducer(
       state,
-      wsMsg({ type: 'duel:force_cancelled', payload: { duelId: DUEL_ID, reason: 'timeout' } }),
+      wsMsg({ type: 'duel:force_cancelled', payload: { duelId: DUEL_ID, reason: 'emergency' } }),
     );
     expect(next.pendingPongGameStart).toBeNull();
     expect(next.pongOpponentDisconnect).toBeNull();
@@ -332,10 +332,11 @@ describe('gameReducer — duel:force_cancelled accepts reason expired', () => {
     expect(next.forceCancelledDuel).toEqual({ duelId: DUEL_ID, reason: 'expired' });
   });
 
-  it('degrades an UNKNOWN reason token to timeout (rolling-deploy forward compat)', () => {
+  it('degrades an UNKNOWN reason token to "emergency" (rolling-deploy forward compat)', () => {
     // A newer worker may send a reason token this web build does not know.
     // The player must never be left stuck on the duel screen: fall back to
-    // the dominant timeout label instead of dropping the message.
+    // the dominant 'emergency' label instead of dropping the message.
+    // NOTE: 'timeout' was removed as a productive wire token.
     const state: GameState = matchedState(DUEL_ID);
     const next = gameReducer(
       state,
@@ -345,14 +346,14 @@ describe('gameReducer — duel:force_cancelled accepts reason expired', () => {
       }),
     );
     expect(next.activeDuelId).toBeNull();
-    expect(next.forceCancelledDuel).toEqual({ duelId: DUEL_ID, reason: 'timeout' });
+    expect(next.forceCancelledDuel).toEqual({ duelId: DUEL_ID, reason: 'emergency' });
   });
 
   it('still requires a duelId', () => {
     const state: GameState = matchedState(DUEL_ID);
     const next = gameReducer(
       state,
-      wsMsg({ type: 'duel:force_cancelled', payload: { duelId: '', reason: 'timeout' } }),
+      wsMsg({ type: 'duel:force_cancelled', payload: { duelId: '', reason: 'emergency' } }),
     );
     // Unchanged — invalid payload absorbed.
     expect(next).toBe(state);

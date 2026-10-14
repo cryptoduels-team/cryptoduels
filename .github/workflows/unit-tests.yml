@@ -9,6 +9,8 @@ on:
       - 'apps/worker/tests/**'
       - 'apps/worker/scripts/**'
       - 'packages/shared/src/**'
+      - 'contracts/abi/**'
+      - 'scripts/check-abi-parity.*'
       - 'turbo.json'
       - 'pnpm-lock.yaml'
       - 'package.json'
@@ -22,6 +24,8 @@ on:
       - 'apps/worker/tests/**'
       - 'apps/worker/scripts/**'
       - 'packages/shared/src/**'
+      - 'contracts/abi/**'
+      - 'scripts/check-abi-parity.*'
       - 'turbo.json'
       - 'pnpm-lock.yaml'
       - 'package.json'
@@ -77,6 +81,12 @@ jobs:
       # every PR touching worker or shared, not only locally.
       - name: Run unit + golden tests
         run: pnpm turbo run test --filter=worker --filter=@cryptoduels/shared
+
+      # ABI parity gate — worker vaultAbi ⇄ CryptoDuelsVault.
+      # The committed snapshot (contracts/abi/vault-abi.signatures.json) is
+      # the source on PR-time (no compiled artifact available).
+      - name: ABI parity gate
+        run: pnpm run check:abi-parity
 
       - name: Upload failure log
         if: failure()

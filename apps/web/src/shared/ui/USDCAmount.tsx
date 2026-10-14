@@ -4,7 +4,14 @@ interface USDCAmountProps {
   amount: string;
   size?: 'sm' | 'md' | 'lg';
   showSign?: boolean;
+  /** Colour for the numeric value: neutral (foreground), positive (accent), or negative (danger). */
   variant?: 'neutral' | 'positive' | 'negative';
+  /** Colour for the "USDC" ticker label: 'brand' keeps the asset-blue, 'inline' uses app hierarchy.
+   * Default is 'inline' so new consumers opt into the app hierarchy; callers that want
+   * the asset-identity blue pass `tickerVariant="brand"`.
+   * @default 'inline'
+   */
+  tickerVariant?: 'brand' | 'inline';
   className?: string;
 }
 
@@ -41,9 +48,11 @@ export function USDCAmount({
   size = 'md',
   showSign = false,
   variant = 'neutral',
+  tickerVariant = 'inline',
   className,
 }: USDCAmountProps) {
   const prefix = getSignPrefix(showSign, variant);
+  const tickerClass = tickerVariant === 'brand' ? 'text-usdc' : 'text-text-muted';
 
   return (
     <span className={cn('inline-flex items-baseline gap-1 font-mono', className)}>
@@ -51,7 +60,7 @@ export function USDCAmount({
         {prefix}
         {amount}
       </span>
-      <span className={cn(sizeConfig[size].label, 'text-usdc')}>USDC</span>
+      <span className={cn(sizeConfig[size].label, tickerClass)}>USDC</span>
     </span>
   );
 }

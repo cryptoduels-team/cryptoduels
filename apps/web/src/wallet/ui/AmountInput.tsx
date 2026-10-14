@@ -95,7 +95,7 @@ export function AmountInput({
           )}
           aria-label="Monto en USDC"
         />
-        <span className="font-mono text-[16px] font-semibold text-usdc">USDC</span>
+        <span className="font-mono text-[16px] font-semibold text-text-muted">USDC</span>
       </div>
     </div>
   );
