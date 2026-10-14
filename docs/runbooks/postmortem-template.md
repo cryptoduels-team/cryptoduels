@@ -16,6 +16,7 @@ afectado, cómo se resolvió. Sin culpas, sin eufemismos.>
 | Fondos de jugadores bloqueados / perdidos / mal pagados | <monto USDC> |
 | Duelos afectados | <count> |
 | Duración (inicio → completamente mitigado) | <hh:mm> |
+| MTTD (primera señal → detección confirmada) | <hh:mm — o "detección manual, sin alerta"> |
 | Clasificación RGPD (¿vulneración de datos personales?) | <yes → deber de 72h activado en <time> / no> |
 | Clasificación CRA (¿vulnerabilidad explotada activamente?) | <yes → relojes de ENISA iniciados en <time> / no> |
 
@@ -29,7 +30,9 @@ reloj regulatorio comienza en la detección, no en la creación de este document
 | <ts> | <qué se observó — log line, alert, tx> | <enlace a log/hash de tx/PR> |
 
 Incluir: primera alerta, primera acción humana, mitigación aplicada, verificación
-ejecutada, aviso de fin.
+ejecutada, aviso de fin. El par MTTD/MTTR se calcula de esta línea — si la
+detección fue manual (sin alerta), anotarlo explícitamente: es una acción de
+mejora, no una vergüenza.
 
 ## Causa raíz
 

@@ -1,5 +1,15 @@
 # CI exit-code channel — a failing command must fail the step
 
+> **ESTADO (2026-10-12): defecto histórico, entorno migrado.** El runner Windows
+> descrito abajo (`CHRISTIAN-W11`, PowerShell 5.1, shim `pnpm.cmd`) ya no existe:
+> desde 2026-09-28 todo CI corre en GitHub-hosted `ubuntu-latest`, donde el shell
+> por defecto de `run` es bash con `-e` y el canal de exit codes es correcto
+> (política y migración: `ci-runners.md`). El canary de este documento
+> (`contracts-tests.yml`, salida 7) **sigue activo y es permanente** — verificado
+> 2026-10-12. El análisis y las secciones "The fix" / "Known remaining surface"
+> describen el runner Windows retirado; se conservan como registro del defecto y
+> de su lección general (medir el valor que lee cualquier guard de exit code).
+
 **Verified 2026-09-27.** This runbook records a defect that made every `pnpm`
 gate in this repository report success on failure, the measurement that
 identified it, the hypothesis it refuted, and how to re-verify in one command.

@@ -25,6 +25,12 @@ dentro de ~5-10 min. Los bloques de Ronin L2 son de ~2s, por lo que el
    `contracts/AGENTS.md` reglas de gas de Ronin). Un salto de basefee por encima
    del precio de gas financiado estanca el cumplimiento.
 3. Logs del worker: `vrf_request` sin `vrf_fulfill` coincidente tras el retraso.
+   Historial (Axiom, 30 días):
+   ```aplu
+   ['cryptoduels-worker']
+   | where attributes.action in ("vrf_request", "vrf_fulfill")
+   | order by _time desc
+   ```
 
 ## Diagnóstico (ordenado)
 
@@ -77,4 +83,6 @@ Propietario multisignatura para el ajuste de `vrfGasPriceOffset` o `pause()`.
 Postmortem si algún duelo fue cancelado (evento de equidad para el jugador) —
 `postmortem-template.md`.
 
-- Última prueba: 2026-08-31 (tabletop contra duelos de Saigon).
+- Última prueba: 2026-08-31 (tabletop contra duelos de Saigon). Cadencia de
+  tabletop: **mensual pre-mainnet**, trimestral post-mainnet
+  (`docs/runbooks/README.md`).

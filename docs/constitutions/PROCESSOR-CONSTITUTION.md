@@ -192,7 +192,7 @@ Después del round 4, el round 5 añadió 7 tests más sin moverlo del 70,37 %. 
 - Audit log: `apps/worker/src/infra/wide-logger.ts`
 - Tipos de args: `apps/worker/src/events/types.ts`
 - ABI del Vault: `apps/worker/src/operator/abi.ts`
-- Constitución hermana: `docs/MATCHMAKING-CONSTITUTION.md`
+- Constitución hermana: `docs/constitutions/MATCHMAKING-CONSTITUTION.md`
 - Spec global del producto: `docs/SPEC.md`
 
 ## 10. Traceability matrix
@@ -247,7 +247,7 @@ Términos usados en este doc, en orden de aparición conceptual:
 | **`gameType`** | Campo del evento decodificado que identifica el juego (`GameType` en `packages/shared/src/types/duel.ts`: COIN_FLIP 0, DICE 1, HIGHER_LOWER 2, CHESS 3, PONG 4). El handler lo usa para distinguir entre instant duels (VRF) y skill duels (motor de habilidad) y rutar al efecto correcto |
 | **`match:found`** | Mensaje WS crítico que notifica al jugador que su duelo está confirmado on-chain. Se entrega vía `DeliveryManager` con ACK + retry. NUNCA se emite antes de `DuelCreated` (propiedad #4 + cross-doc con `MATCHMAKING-CONSTITUTION.md` §1.7) |
 | **`DuelStateManager`** | Módulo que mantiene el estado in-memory de duelos activos (`addDuel`, `resolveDuel`, `cancelDuel`). Proyección refrescable del estado on-chain |
-| **`MatchmakingQueue`** | La cola de emparejamiento (ver `docs/MATCHMAKING-CONSTITUTION.md`). El processor llama `clearDuel` cuando un duelo termina para liberar a los jugadores |
+| **`MatchmakingQueue`** | La cola de emparejamiento (ver `docs/constitutions/MATCHMAKING-CONSTITUTION.md`). El processor llama `clearDuel` cuando un duelo termina para liberar a los jugadores |
 | **`DeliveryManager`** | Módulo de entrega crítica al cliente WS. `trackCritical(playerId, msg)` reintenta hasta `maxRetries` o ACK del cliente |
 | **`correlationId`** | Identificador único por mensaje crítico. Permite que el cliente confirme el ACK exacto y el DeliveryManager pare el retry |
 | **`bus`** | Event bus interno del worker. Subscribers reaccionan a eventos de dominio (`duel:created`, `duel:resolved`). Inyectable y opcional — si falta, el processor sigue funcionando |

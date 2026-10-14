@@ -157,3 +157,6 @@ completan:
 - Nixpacks docs: `https://nixpacks.com/docs/how-it-works`
 - Stockfish release: `https://github.com/official-stockfish/Stockfish/releases/tag/sf_19`
 - Nixpacks toml: `nixpacks.toml`
+
+- Última prueba: — (sin prueba registrada; el próximo upgrade de versión con
+  `DRY_RUN`/build en rama cuenta como prueba).

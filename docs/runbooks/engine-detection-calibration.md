@@ -225,3 +225,6 @@ es `true`, así que volverá al shadow mode automáticamente.
 - Umbral de flag: `FLAG_THRESHOLD=10`, `RESTRICT_THRESHOLD=20` en `anti-cheat-multigame.ts`
 - Stockfish provisioning: `runbooks/stockfish-provisioning.md`
 - Startup audit: `engine:detection_startup_audit` log line in engine-detection-wiring.ts
+
+- Última prueba: — (sin prueba registrada; tabletop de la salida de shadow mode
+  pendiente — la ejecución real cuenta como prueba).

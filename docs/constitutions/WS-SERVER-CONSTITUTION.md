@@ -196,9 +196,9 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 ## 8. Referencias
 
 - Memoria Engram: `architecture/ws-server-grade-up-p3-3` (esta sesión)
-- Constitución hermana: `docs/WS-SAGA-CONSTITUTION.md` — saga consumidora de DeliveryManager (envía match:found, duel:resolved tracked)
-- Constitución hermana: `docs/LISTENER-CONSTITUTION.md` — fuente upstream de eventos que la saga procesa
-- Constitución hermana: `docs/PROCESSOR-CONSTITUTION.md` — routing de eventos a DeliveryManager
+- Constitución hermana: `docs/constitutions/WS-SAGA-CONSTITUTION.md` — saga consumidora de DeliveryManager (envía match:found, duel:resolved tracked)
+- Constitución hermana: `docs/constitutions/LISTENER-CONSTITUTION.md` — fuente upstream de eventos que la saga procesa
+- Constitución hermana: `docs/constitutions/PROCESSOR-CONSTITUTION.md` — routing de eventos a DeliveryManager
 - Skill: `.pi/skills/ws-protocol/SKILL.md` — patrones de heartbeat, backpressure, RFC 6455
 - Skill: `.pi/skills/resilience-patterns/SKILL.md` — drainingSeconds, graceful shutdown
 - Skill: `.pi/skills/idempotency-patterns/SKILL.md` — correlationId-based dedup

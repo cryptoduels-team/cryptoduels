@@ -178,8 +178,8 @@ Esta constitución se traduce en código por **cinco vías complementarias**:
 ## 8. Referencias
 
 - `docs/SECURITY.md` — invariantes formales numerados + edge cases del contrato
-- `docs/PROCESSOR-CONSTITUTION.md` — el processor reacciona a `DuelResolved`, `Deposited`, `Withdrawn` que el vault emite
-- `docs/MATCHMAKING-CONSTITUTION.md` — el matchmaking es la frontera off-chain → on-chain (queue → saga → vault)
+- `docs/constitutions/PROCESSOR-CONSTITUTION.md` — el processor reacciona a `DuelResolved`, `Deposited`, `Withdrawn` que el vault emite
+- `docs/constitutions/MATCHMAKING-CONSTITUTION.md` — el matchmaking es la frontera off-chain → on-chain (queue → saga → vault)
 - Skill: `.pi/skills/contract-invariant-testing/SKILL.md` — los nombres `INV-*` y la metodología de invariantes salen de aquí
 - Skill: `.pi/skills/uups-proxy-patterns/SKILL.md` — disciplina de storage layout, `__gap`, `_authorizeUpgrade`
 - Skill: `.pi/skills/defi-security/SKILL.md` — modelo de amenazas OWASP SC Top 10 2026
@@ -208,12 +208,12 @@ La constitución del vault **no** cubre los siguientes items, no por pereza sino
 
 | # | Pregunta / propiedad | Por qué fuera de scope del vault | Dónde sí se garantiza |
 |---|---|---|---|
-| MM-1 | Justicia FIFO en el emparejamiento | El vault no empareja. Recibe a A y B ya emparejados | `docs/MATCHMAKING-CONSTITUTION.md` §1.1 + `matchmaking-invariants.property.test.ts::INV-1` |
-| MM-2 | Atomicidad del pop de la cola | Vault es Redis-agnóstico. La queue garantiza pop atómico antes de invocar `createDuel` | `docs/MATCHMAKING-CONSTITUTION.md` §1.2 + `matchmaking-multi-worker.property.test.ts` |
+| MM-1 | Justicia FIFO en el emparejamiento | El vault no empareja. Recibe a A y B ya emparejados | `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1.1 + `matchmaking-invariants.property.test.ts::INV-1` |
+| MM-2 | Atomicidad del pop de la cola | Vault es Redis-agnóstico. La queue garantiza pop atómico antes de invocar `createDuel` | `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1.2 + `matchmaking-multi-worker.property.test.ts` |
 | GR-1 | Cálculo del ganador VRF (¿es realmente aleatorio el resultado?) | El vault llama `gameResolver.resolve(seed)`. La aleatoriedad la garantiza el coordinator VRF (auditoría externa) | Coordinator VRF + `GameResolver.sol` (constitución pendiente — `contracts/resolver` en TDD-ROADMAP) |
 | SK-1 | Validez del replay en duelos skill | El vault confía en `replayHash` que el operator publica. La verificación del replay vive en el motor de skill | `apps/worker/src/chess/*` + futura constitución `chess` |
 | OP-1 | Operator wallet sin RON al firmar `createDuel` | Es estado del operator wallet, no del vault. El vault sólo ve la tx llegando o no | `worker/nonce-queue` skill + `docs/operator-wallet-management/*` (constitución pendiente) |
-| WS-1 | Notificación al cliente tras `DuelResolved` | El vault emite el evento. La notificación al cliente la dispara el processor | `docs/PROCESSOR-CONSTITUTION.md` |
+| WS-1 | Notificación al cliente tras `DuelResolved` | El vault emite el evento. La notificación al cliente la dispara el processor | `docs/constitutions/PROCESSOR-CONSTITUTION.md` |
 | **Sybil** | Mismo humano juega contra sí mismo via dos addresses | **Aceptado por diseño**: cada address paga su entry fee on-chain. El humano gana de un lado, pierde del otro, neto cero menos protocol fee. Sin exploit económico | (sin test — by design. Reflejo del rechazo equivalente en `MATCHMAKING-CONSTITUTION.md` §10) |
 
 > *Estos siete rechazos no son "no testeable" — son "testeable en otro layer" o "no debe testearse, by design". Quien escriba un test del vault para MM-1 está haciéndolo mal.*

@@ -1,5 +1,11 @@
 # WSL 2 en el runner de CI — instalación, endurecimiento y límites
 
+> **ESTADO: RETIRADO (2026-09-28).** WSL y todos los runners self-hosted fueron
+> eliminados; el CI corre en GitHub-hosted `ubuntu-latest` (política vigente en
+> `ci-runners.md`). Este documento se conserva **solo como valor histórico** —
+> no sigue ninguna de sus instrucciones hoy. Si se reconsidera self-hosted,
+> tratar este runbook como borrador a revalidar, no como procedimiento.
+
 ## Por qué
 Dos gates de seguridad de contratos no pueden correr en Windows y la cuenta no
 tiene minutos de runner hosted (todo job histórico con `ubuntu-latest` aparece
