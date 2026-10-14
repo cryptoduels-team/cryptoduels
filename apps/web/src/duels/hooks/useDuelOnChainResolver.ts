@@ -257,6 +257,41 @@ export function useDuelOnChainResolver({
     let timeoutTriggered = false;
     let slowCadenceActivated = false;
 
+    // Single on-chain read path shared by both poll cadences: read the duel,
+    // stop the poll once it left 'pending', route cancelled/resolved, and log
+    // failures under the caller's cadence label.
+    const readDuelAndAdvance = async (
+      action: 'poll_duel_fallback' | 'poll_duel_fallback_slow',
+    ): Promise<void> => {
+      const client = publicClientRef.current;
+      if (!client) return;
+      try {
+        const duel = await client.readContract({
+          address: VAULT_ADDRESS,
+          abi: vaultAbi,
+          functionName: 'duels',
+          args: [duelIdBn],
+        });
+        const statusClass = classifyDuelStatus(Number(duel[5]));
+        if (statusClass === 'pending') return;
+        clearInterval(pollId);
+        if (statusClass === 'cancelled') {
+          onCancelledRef.current?.();
+          return;
+        }
+        await fetchAndResolveDuelRef.current?.(client, duelIdBn, duel[6] as bigint);
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            action,
+            duelId,
+            error: String(err),
+            timestamp: Date.now(),
+          }),
+        );
+      }
+    };
+
     const tick = async () => {
       if (resolvedRef.current) {
         clearInterval(pollId);
@@ -278,65 +313,12 @@ export function useDuelOnChainResolver({
       }
 
       if (slowCadenceActivated) {
-        const client = publicClientRef.current;
-        if (!client) return;
-        try {
-          const duel = await client.readContract({
-            address: VAULT_ADDRESS,
-            abi: vaultAbi,
-            functionName: 'duels',
-            args: [duelIdBn],
-          });
-          const statusClass = classifyDuelStatus(Number(duel[5]));
-          if (statusClass === 'pending') return;
-          clearInterval(pollId);
-          if (statusClass === 'cancelled') {
-            onCancelledRef.current?.();
-            return;
-          }
-          await fetchAndResolveDuelRef.current?.(client, duelIdBn, duel[6] as bigint);
-        } catch (err) {
-          console.error(
-            JSON.stringify({
-              action: 'poll_duel_fallback_slow',
-              duelId,
-              error: String(err),
-              timestamp: Date.now(),
-            }),
-          );
-        }
+        await readDuelAndAdvance('poll_duel_fallback_slow');
         return;
       }
 
       // Fast cadence — read the chain
-      const client = publicClientRef.current;
-      if (!client) return;
-
-      try {
-        const duel = await client.readContract({
-          address: VAULT_ADDRESS,
-          abi: vaultAbi,
-          functionName: 'duels',
-          args: [duelIdBn],
-        });
-        const statusClass = classifyDuelStatus(Number(duel[5]));
-        if (statusClass === 'pending') return;
-        clearInterval(pollId);
-        if (statusClass === 'cancelled') {
-          onCancelledRef.current?.();
-          return;
-        }
-        await fetchAndResolveDuelRef.current?.(client, duelIdBn, duel[6] as bigint);
-      } catch (err) {
-        console.error(
-          JSON.stringify({
-            action: 'poll_duel_fallback',
-            duelId,
-            error: String(err),
-            timestamp: Date.now(),
-          }),
-        );
-      }
+      await readDuelAndAdvance('poll_duel_fallback');
     };
 
     const timerId = setTimeout(() => {
