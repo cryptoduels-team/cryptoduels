@@ -99,7 +99,6 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | Documento | Incidente cubre | Última verificación |
 |---|---|---|
 | [runbooks/README.md](runbooks/README.md) | Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-10-12 |
-| [runbooks/emergency-pause.md](runbooks/emergency-pause.md) | Pausa de emergencia del Vault (SEV1) | 2026-10-05 |
 | [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | Operator wallet caída/agotada | 2026-08-31 |
 | [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | Callback VRF atascado | 2026-08-31 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | Mass cancel / incidente sistémico | 2026-08-31 |

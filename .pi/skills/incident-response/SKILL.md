@@ -71,7 +71,6 @@ with expected output + rollback) · Verification after fix · Escalation · Last
 - **Duel expiration** (`docs/runbooks/duel-expiration.md`): ACTIVE duel that never resolves past `duelExpirationBlocks` (~4h) → permissionless `expireDuel` refund via the ops tool (`--scan` first, `--execute` requires director authorization); manual fallback only after the worker reaper failed. SEV2 per duel / SEV3 when automated.
 - **Engine detection calibration exit** (`docs/runbooks/engine-detection-calibration.md`): leave shadow mode (`ENGINE_CALIBRATION_MODE=false`) only after thresholds are calibrated on real player data → deploy → 48h watch; rollback flips the flag back (default is shadow). SEV3 operational, product-decision gated.
 - **Stockfish provisioning** (`docs/runbooks/stockfish-provisioning.md`): pinned binary + SHA-256 manifest; build fails on hash mismatch, runtime probe degrades detection to OFF without blocking startup. SEV3 infrastructural.
-- **Emergency vault pause** (`docs/runbooks/emergency-pause.md`): exploit active, critical vulnerability, or anomalous worker behavior → deploy admin-pause via multisig (`pause()` blocks deposits + createDuel; withdraw/cancel remain active via CEI pattern) → verify safe paths → investigate root cause → unpause after fix. SEV1 by default, requires Gnosis Safe DEFAULT_ADMIN_ROLE. Last tested 2026-10-05 (tabletop).
 
 ## Postmortems
 

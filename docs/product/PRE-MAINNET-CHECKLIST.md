@@ -56,7 +56,7 @@
 | B12 | Runbook: operator down | **DONE** | `docs/runbooks/operator-wallet-down.md` | Y |
 | B13 | Runbook: VRF stuck > N bloques | **DONE** | `docs/runbooks/vrf-callback-stuck.md` (CANCEL_DELAY 300 bloques, paths de cancel y gas offset) | Y |
 | B14 | Runbook: mass cancel / incidente sistémico | **DONE** | `docs/runbooks/mass-cancel.md` (pause → cohort por block window → unwind idempotente → verificación INV-Accounting) | Y |
-| B15 | Runbook: emergency pause | **DONE** | `docs/runbooks/emergency-pause.md` (2026-10-05) | Y |
+| B15 | Runbook: emergency pause | **REMOVED** | Retirado 2026-10-14 (decisión del director: innecesario por ahora); la capacidad de pausa queda cubierta en `mass-cancel.md` y `SAFE-RUNBOOK.md` | N |
 | B16 | Pause procedure probada en testnet con multisig | **PENDING** | depende de B1 | Y |
 | B17 | Worker desplegado en host de producción (Railway / Fly / equivalente) | **PENDING** | `product/PHASES.md` Fase 5 `[ ]` | Y |
 | B18 | Health-check endpoint del worker monitoreado externamente | **UNKNOWN** | — | Y |

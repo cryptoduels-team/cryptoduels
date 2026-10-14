@@ -55,7 +55,6 @@ decisión explícita del owner, registrada.
 
 | Runbook | Escenario | Severidad | Última prueba |
 |---|---|---|---|
-| [emergency-pause.md](emergency-pause.md) | Exploit activo / vulnerabilidad crítica → pausa del Vault | SEV1 | 2026-10-05 (tabletop) |
 | [mass-cancel.md](mass-cancel.md) | Cancelación masiva / incidente sistémico | SEV1 | 2026-08-31 (tabletop) |
 | [operator-wallet-down.md](operator-wallet-down.md) | Wallet del operador caída/agotada/comprometida | SEV2 (SEV1 si tx de fondos atascada) | 2026-08-31 (tabletop) |
 | [vrf-callback-stuck.md](vrf-callback-stuck.md) | Callback VRF atascado | SEV2 (SEV1 sistémico) | 2026-08-31 (tabletop) |
@@ -97,7 +96,7 @@ decisión explícita del owner, registrada.
 
 Sin práctica, un runbook es una hipótesis. Cadencia comprometida:
 
-- **Fund runbooks** (emergency-pause, mass-cancel, operator-wallet-down, vrf-callback-stuck, SAFE-RUNBOOK): **mensual pre-mainnet**, trimestral post-mainnet. Rotar cuál se ejercita; siempre empezar por su sección de detección (¿la reconoceríamos hoy?).
+- **Fund runbooks** (mass-cancel, operator-wallet-down, vrf-callback-stuck, SAFE-RUNBOOK): **mensual pre-mainnet**, trimestral post-mainnet. Rotar cuál se ejercita; siempre empezar por su sección de detección (¿la reconoceríamos hoy?).
 - **Procedimientos operativos**: al ejecutarlos de verdad cuentan como prueba; si pasan 90 días sin uso real, tabletop.
 - Registrar cada prueba en la línea "Última prueba" del runbook con fecha y tipo (tabletop / real / dry-run).
 
