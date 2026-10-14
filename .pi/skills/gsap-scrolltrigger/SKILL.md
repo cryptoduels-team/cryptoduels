@@ -34,6 +34,8 @@ Current stable: **GSAP 3.15.0** (April 2026). GSAP is fully free for commercial 
 
 **Deprecated (3.15):** `yoyoEase` property removed — use `easeReverse: "power2.in"` on the reversed tween instead. GSAP no longer auto-inverts ease on yoyo.
 
+**New (3.15):** `gsap.utils.easeToLinear()` converts any ease string to a linear ease for simple scroll-driven interpolation. [source](https://gsap.com/docs/v3/gsap/utils/easeToLinear/)
+
 ## Setup
 
 Register once at module level (never inside a component):

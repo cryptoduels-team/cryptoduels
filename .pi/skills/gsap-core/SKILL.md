@@ -14,6 +14,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.0"
+  last_verified: "2026-10-12"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -343,6 +344,9 @@ gsap.to(".box", { x: "*=2" });    // multiply by 2
 ```
 
 `"@gsap/react": "^2.1.2"` has zero direct dependencies and peer-dep on `react >= 17` / `gsap ^3.12.5`. No breaking changes since 2.1.2. Compatible with React 19.2 and Next.js 16.2.
+
+> Last verified against npm registry (gsap 3.15.0 latest) and GitHub tags: 2026-10-12. No breaking changes post-3.15.0. All delta claims confirmed.
+> Sources: https://registry.npmjs.org/-/package/gsap/dist-tags · https://api.github.com/repos/greensock/GSAP/tags · https://webflow.com/blog/gsap-becomes-free
 
 ---
 

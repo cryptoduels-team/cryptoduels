@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-29 — Zod 4.6.5 latest (https://github.com/colinhacks/zod/releases/tag/v4.6.5); lazy error maps cambia comportamiento de error handling (PR #6519), .validate() boolean-only no expone issues (PR #6547). viem 2.57.0 latest (https://github.com/wevm/viem/releases/tag/viem%402.57.0); Delta: parseSiweMessage fix para `resources` truncamiento (SIWE, alto impacto CryptoDuels, PR #5132), waitForTransactionReceipt timeout concurrencia (worker, PR #5142), OP Stack dispute game L2 fix (Ronin, PR #5130), getStorageValues batch (PR #5124). No breaking changes (minor aditivo). Base: viem 2.57.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, Effect-TS CircuitBreaker 4.0.0-rc.115 pin. URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
+> Verificado: 2026-10-13 — Zod 4.6.5 resuelto en lockfile, latest 4.6.7 (https://github.com/colinhacks/zod/releases); lazy error maps cambia comportamiento de error handling (PR #6519), .validate() boolean-only no expone issues (PR #6547). viem 2.56.7 latest resolved (https://github.com/wevm/viem/releases/tag/viem%402.56.7); Delta: parseSiweMessage fix para `resources` truncamiento (SIWE, alto impacto CryptoDuels, PR #5132), waitForTransactionReceipt timeout concurrencia (worker, PR #5142), OP Stack dispute game L2 fix (Ronin, PR #5130), getStorageValues batch (PR #5124). No breaking changes (minor aditivo). Base: viem 2.56.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, Effect-TS CircuitBreaker 4.0.0-rc.115 pin (repo stable; GA 4.0.0 2026-10-01, 4.0.3 2026-10-10). Effect-TS stable GA desde 2026-10-01 (cambios documentados en notas: #8580, #8607, #8619 en 4.0.0; #8719 en 4.0.1): ver https://github.com/Effect-TS/effect/releases/tag/effect%404.0.0 y https://github.com/Effect-TS/effect/releases/tag/effect%404.0.1 — repo pinna 4.0.0-rc.115 (apps/worker/package.json:33); upgrade rc→stable = decision de equipo pendiente. URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
 
 # Error Handling Patterns
 
@@ -220,7 +220,7 @@ Dominio devuelve `Result<T, DuelError>`; el boundary WS convierte a mensaje de r
 
 Zod 4.x introdujo cambios que afectan directamente error handling y validacion de inputs en CryptoDuels.
 
-### Zod 4.6.x: lazy error maps (4.6+) — latest: 4.6.5
+### Zod 4.6.x: lazy error maps (4.6+) — latest: 4.6.5 (https://github.com/colinhacks/zod/releases/tag/v4.6.5)
 
 Error maps en Zod ahora corren de forma lazy: se ejecutan al primer `.read()` de `result.error`, no al `.parse()`/`.safeParse()`. Esto significa que **side-effects en error map no corren si nadie lee el error**, y `.validate()` (boolean-only) NO expone los issues — `safeParse` sigue siendo necesario en fronteras para logging/respuesta de error.
 
@@ -408,7 +408,9 @@ const breaker = new CircuitBreaker();
 const data = await breaker.call(() => externalApi.getData());
 ```
 
-> **Nota CryptoDuels**: el proyecto usa **Effect-TS 4.0.0-rc.115** (RC pin; rc.117 latest RC, patch-level) como production path para resiliencia RPC. Su `CircuitBreaker` + `Schedule` retry con backoff + `Effect.timeout` ya implementan estos patrones en la base de codigo. Usar Effect-TS CircuitBreaker sobre el patron manual cuando se trabaja con RPC calls del worker (Ronin node, VRF oracle). Ver `.pi/skills/resilience-patterns` para el catalogo completo de patrones Effect-TS.
+> **Nota CryptoDuels**: el proyecto usa **Effect-TS** como production path para resiliencia RPC. Su `CircuitBreaker` + `Schedule` retry con backoff + `Effect.timeout` ya implementan estos patrones en la base de codigo. Usar Effect-TS CircuitBreaker sobre el patron manual cuando se trabaja con RPC calls del worker (Ronin node, VRF oracle). Ver `.pi/skills/resilience-patterns` para el catalogo completo de patrones Effect-TS.
+>
+> **Estado version**: `effect@4.0.0` GA publicado 2026-10-01 (https://github.com/Effect-TS/effect/releases/tag/effect%404.0.0), `effect@4.0.3` publicado 2026-10-10 (https://github.com/Effect-TS/effect/releases/tag/effect%404.0.3) — serie estable activa. El repo pinna `4.0.0-rc.115` (apps/worker/package.json:33); upgrade rc→stable = decision de equipo pendiente. La GA introduce cambios documentados en las notas de release (Schema.brand single identifier #8580, Effect.race losers left running when the race ends during startup #8607, Queue batch taker wake loop on partial offers #8619 en 4.0.0; interruption as abandonment en Effect.cached*/Cache #8719 en 4.0.1) que aplican al circuit breaker pattern.
 ```
 
 ### Graceful Degradation

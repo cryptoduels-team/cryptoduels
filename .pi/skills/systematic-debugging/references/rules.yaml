@@ -42,7 +42,7 @@ rules:
     type: pattern
     target: "**/*.test.ts"
     expect: "vitest.*--inspect"
-    description: "For complex bugs, Vitest 5.0.2 supports --inspect-brk for Node Inspector debugging"
+    description: "For complex bugs, Vitest 5 supports --inspect-brk for Node Inspector debugging"
     severity: info
 
   - id: systematic-debugging/stryker-mutation

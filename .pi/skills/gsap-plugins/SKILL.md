@@ -21,7 +21,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.0"
-  last_verified: "2026-09-07"
+  last_verified: "2026-10-12"
   filePattern:
     - "**/gsap*"
     - "**/*plugin*"

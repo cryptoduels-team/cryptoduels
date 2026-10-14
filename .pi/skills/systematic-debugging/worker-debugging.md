@@ -1,6 +1,6 @@
 # Worker Debugging — CryptoDuels
 
-Stack: Node.js 22, Vitest 4.1+, WebSocket (`ws`), Mutex (per-player), Nonce queue.
+Stack: Node.js 24, Vitest 5, WebSocket (`ws`), Mutex (per-player), Nonce queue.
 
 ## 1. Structured Logs with correlationId
 
@@ -128,7 +128,7 @@ try {
 }
 ```
 
-## 6. Deterministic Test Isolation with Vitest 4.1+
+## 6. Deterministic Test Isolation with Vitest 5
 
 Worker tests use `--pool=forks` to ensure each test file runs in its own Node.js
 process. This prevents shared module-level state from leaking between files.
