@@ -18,23 +18,27 @@ Cierra los hallazgos de `.pi/automations/verify-reports/*.md` (10 reports, 2026-
 
 ## Tasks
 
-- [ ] T1 — Re-verificar los ~50 hallazgos contra el código actual (los reports son de hace días y varios ya están implementados). Route: inline. S1,S3.
-- [ ] T2 — Alinear `rules.yaml`/`SKILL.md` de los grupos security, blockchain, games, patterns, testing, frontend, devops con la implementación real (falsos positivos documentados por los propios reports). Route: worker. S1,S3.
-- [ ] T3 — `apps/web`: eliminar `useCallback` manual en `LiveActivityFeed` (React Compiler). Route: inline. S3.
-- [ ] T4 — `apps/web`: `RnsAddressInput` con resolución `.ron`→address, debounce y accesibilidad. Route: worker. S1,S3,S4,S6.
-- [ ] T5 — `apps/web`: paginación keyset (cursor opaco) en historial de duelos. Route: worker. S1,S3,S4,S6.
-- [ ] T6 — `apps/web`: preload del recurso LCP en landing. Route: worker. S1,S3,S4.
-- [ ] T7 — `apps/web`: cliente de rate-limit contra el worker, con degradación fail-open documentada. Route: worker. S1,S10.
-- [ ] T8 — `apps/worker`: gateway interno `/internal/rate-limit` (HMAC, GCRA sobre Redis). Route: worker. S10,S4.
-- [ ] T9 — `apps/worker`: persistencia de saga en Redis + TTL 24h en el flujo create-duel. Route: worker. S1,S3,S4.
-- [ ] T10 — `apps/worker`: serializar el frame de broadcast una sola vez; heartbeat con close code 4008. Route: worker. S1,S3,S4.
-- [ ] T11 — `apps/worker`: recuperación de VRF pendientes vía `readContract` en el path de recovery. Route: worker. S1,S3,S4.
-- [ ] T12 — `apps/worker`: tests con `as any` tipados (deuda de testing). Route: worker. S1,S6.
-- [ ] T13 — Gates: `check:rules:gate`, `validate:skills`, `skill-sync --check`, suites worker/web. Route: inline. S6.
-- [ ] T14 — Revisión nativa del candidato de mayor riesgo. Route: inline. S4,S8.
+- [x] T1 — Re-verificar los hallazgos contra el código actual. Evidencia: matchmaking (GRACE_PERIOD, queue-keys, Lua, pub/sub), `metrics.ts` (prefijo + buckets), `createRedisSagaEngine` y `pLimit` ya existían; `notifyPlayers` ya serializa una vez. Route: inline. S1,S3.
+- [x] T2 — Alinear `rules.yaml`/`SKILL.md` con la implementación real (22 archivos, 20 reglas retargeteadas). Commit `43b03c68`. S1,S3.
+- [x] T3 — Eliminar `useCallback` manual en `LiveActivityFeed` (React Compiler). Commit `62db8540`. S3.
+- [x] T4 — `RnsAddressInput` con debounce 300 ms, cancelación de resolución obsoleta, estados y a11y; constantes RNS unificadas en `shared/lib/rns.ts`. Commit `62db8540`. S1,S3,S4,S6.
+- [x] T5 — Paginación keyset con cursor opaco (base64url), sin duplicados/huecos al insertar en cabeza. Commit `62db8540`. S1,S3,S4,S6.
+- [x] T6 — Preload LCP: **N/A con evidencia** — el LCP del hero es texto (`HeroSection.tsx:31-38`), la fuente ya la precarga `next/font`; no hay imagen que precargar. S3.
+- [x] T7 — Cliente web de rate-limit contra el worker (HMAC, timeout 1 s, fail-open, fallback in-memory). Commit `adb8e573`. S10.
+- [x] T8 — Gateway `/internal/rate-limit`: GCRA atómico en Lua, HMAC-SHA256, cap de body 4 KB, fail-open con métrica, 404 si no hay secreto. Commits `f7b57246`, `c71e3a98`. S10,S4.
+- [x] T9 — Persistencia de saga en Redis con TTL 24 h y persist best-effort (nunca aborta el flujo de fondos). Commit `cc6de8e0`. S1,S3,S4.
+- [x] T10 — Broadcast ya serializaba una vez (verificado); heartbeat con `close(4004)` + terminate forzado a 1 s. Commit `3c1de58b`. S1,S3,S4.
+- [ ] T11 — Recuperación de VRF pendientes vía `readContract` en el path de recovery. **Pendiente** (no ejecutado en esta sesión). S1,S3,S4.
+- [ ] T12 — Tests del worker con `as any` tipados. **Pendiente**. S1,S6.
+- [x] T13 — Gates: `check:rules:gate` (changed 20, stale-changed 0), `validate:skills` OK, `skill-sync --check` OK, `check:env-sync` PASS, worker 2939 tests, web 2245 tests, type-check limpio en ambos. S6.
+- [ ] T14 — Revisión nativa del candidato de mayor riesgo. S4,S8.
+- [ ] T15 — Deuda real restante (fuera de esta sesión): singleflight de caché, capa bridge de eventos, `bigintReplacer` central, cadena `error.cause`, `z.looseObject`, `'use cache'` en landing, k6 + aserción LCP en Lighthouse, test tags de Vitest, `noConsole` en Biome, `parallel` en cucumber, analytics de juego, feed de actividad por evento, split de los 4 archivos >400 líneas, contract tests Zod, factories de test.
 
 ## Log
 
 - **L1** — "Con los PR mergeados, ahora quiero que revises todos los verify-reports de .pi/automations/verify-reports. Allí residen todos los .md de las verificaciones. Quiero que implementes todos los NOT_IMPL, y que resuelvas todos los DRIFT y VIOLATION. Lo único que debes excluir son cuestiones de herramientas externas. Lo que sea aplicable en código, es lo que debes hacer. Contexto: CryptoDuels es una plataforma web3 profesional, un proyecto serio y de largo plazo, el proyecto de mi vida; todo lo que produzcas debe tener calidad de producción, no de prototipo ni demo, y aunque la previsión inicial es suave con pocos jugadores, el proyecto debe estar diseñado para soportar miles y decenas de miles de jugadores activos diarios con miles de concurrentes en picos gracias a un trabajo excepcional de ingeniería, por lo que debes justificar las decisiones de arquitectura bajo esa carga, siempre hablando en términos simples hacia mí. Usa las versiones y prácticas vigentes de cada tecnología (best practices y mejores estándares de 2026 de cualquier área), sin nada deprecado ni legacy, y aplica tanto estándares del gaming clásico como del gaming web3. Tienes acceso a búsqueda web, así que puedes buscar en internet lo que quieras, priorizando siempre la documentación oficial sobre cualquier otra fuente. Antes de responder, haz una autocrítica de tu solución buscando errores, vulnerabilidades y casos límite; incluye tests automatizados para cada feature (unitarios, de integración y E2E/golden tests cuando aplique) con instrucciones para ejecutarlos; lista los casos de uso y casos límite cubiertos, priorizados por riesgo, junto con los que quedan fuera; y cierra indicando las decisiones clave con sus trade-offs, los riesgos de seguridad y qué falta para llegar a producción. Si falta información crítica (stack, cadena, presupuesto), pregunta antes de asumir, y si existen varias alternativas válidas, compáralas brevemente y recomienda una."
 - **L2** — Decisión rate-limit: proxy al worker con Redis propio (S10). Decisión observabilidad: mantener `/metricsz` + contrato de scrape (S11).
-- **L3** — Re-verificación: matchmaking (GRACE_PERIOD, queue-keys, Lua, pub/sub), `metrics.ts` (prefijo + buckets), `createRedisSagaEngine`, `pLimit` (chess queue) ya existen; sus NOT_IMPL son reglas desalineadas o implementaciones parciales, no ausencias.
+- **L3** — Re-verificación: varios NOT_IMPL del worker ya estaban implementados; sus reports eran reglas desalineadas o implementaciones parciales, no ausencias.
+- **L4** — Defectos encontrados al revisar lo entregado y corregidos: el "HMAC" era un hash de prefijo (no HMAC), el GCRA permitía `limit+1` y dejaba `limit−1` cupos tras inactividad, el body se leía sin cap antes de autenticar, el terminate forzado del heartbeat nunca disparaba (guard `OPEN/CONNECTING` en vez de `!= CLOSED`), el persist de saga sí abortaba el flujo, y el test de tolerancia a fallo pasaba por la razón equivocada. Todos con test de regresión.
+- **L5** — Violación real de Sileo: existían DOS wrappers (`notify.ts` y `toast.ts`) con APIs distintas; consolidados en `toast.ts` con política FIFO (descartar el más antiguo, nunca `clear()` de todo el stack).
+- **L6** — Incidente: los primeros cambios de reglas se perdieron del árbol por un comando git destructivo de un worker; rehechos con prohibición explícita y `git status` como prueba.
