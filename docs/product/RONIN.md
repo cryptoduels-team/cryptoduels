@@ -200,16 +200,39 @@ Reglas oficiales de Ronin para contratos de terceros. Fuente: https://docs.ronin
 - Deploy en The Graph Studio
 - Docs: https://docs.roninchain.com/developers/tools/the-graph
 
-### Gas Sponsoring
-- **Es configuración, NO código** — no requiere cambios en el SDK
-- Contactar representante de Ronin con: dirección del contrato, nombres de funciones a sponsorear, fechas
-- Los gas vouchers se aplican automáticamente una vez configurados
-- **Funciones a sponsorear para CryptoDuels**: `deposit()`, `withdraw()`
-- Dos tiers: 1) Local (studio + Ronin co-fund), 2) Global Ronin (usuarios nuevos Waypoint)
-- Fallback si payer wallet < 0.02 RON → usuario paga
-- **Grant**: Hasta $20k — https://www.roninchain.com/waypoint-developers
+### Gas Sponsoring (campaña opcional, no arquitectura)
+
+ADR-0022 fija el modelo: **el jugador paga su gas y la aleatoriedad**. El
+patrocinio no forma parte del camino de pago.
+
+- **Es configuración, NO código** — no requiere cambios en el SDK.
+- Contactar a un representante de Ronin con: dirección del contrato, funciones a
+  sponsorear y fechas.
+- Únicas funciones candidatas: `deposit()` y `withdraw()`. **Nunca** la creación
+  de duelos ni el fee de VRF.
+- Dos tiers: 1) Local (studio + Ronin co-fund), 2) Global Ronin (usuarios nuevos
+  con wallet keyless).
+- Fallback si la payer wallet < 0.02 RON → paga el usuario.
+- Se evalúa como palanca de conversión y se retira sin tocar contratos.
+- **Grant**: hasta $20k — https://www.roninchain.com/waypoint-developers
 - **Request form**: https://forms.gle/a55W99BuUK6Wg37KA
 - **Docs**: https://docs.skymavis.com/mavis/ronin-waypoint/guides/sponsor-gas
+
+### Account abstraction (ADR-0022)
+
+- **Objetivo**: jugar sin firmar cada duelo, con el gas pagado por la cuenta del
+  jugador. Sin paymaster propio y sin flotante de la plataforma.
+- **ERC-4337** es la base. **EIP-7702** se adopta si está activo en mainnet,
+  porque conserva address y saldo del jugador. El fork de Ronin ya implementa
+  7702 (PRs en `ronin-chain/ronin`: `all: implement EIP-7702`, soporte de
+  `SetCode` en txpool, resolución en la EVM, EIP-6780) — falta **confirmar la
+  activación en mainnet** con una transacción tipo `0x04` en Saigon.
+- **Bundler**: Alchemy ofrece Bundler API para Ronin. Alternativa
+  auto-hospedada (Alto/Rundler) si el proveedor se vuelve un punto único de
+  fallo. Confirmar la versión de EntryPoint soportada antes de desplegar.
+- **Session keys**: permisos acotados por duelo, tope diario, tiers permitidos,
+  caducidad y revocación visible en la UI. La clave va en passkey/WebAuthn
+  cuando el proveedor lo permita: una clave en `localStorage` es XSS-robable.
 
 ### Fiat On-Ramp
 - **Package**: `@sky-mavis/waypoint` (sub-import `@sky-mavis/waypoint/deposit`) — mismo package que Waypoint SDK

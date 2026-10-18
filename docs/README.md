@@ -15,16 +15,16 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | Documento | Cubre | Última verificación |
 |---|---|---|
 | [product/SPEC.md](product/SPEC.md) | Índice fino de la documentación del producto | 2026-09-16 |
-| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | High-level, flujo de duelo, componentes, índice de trade-offs | 2026-09-11 |
+| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | High-level, flujo de duelo, componentes, gas/AA, índice de trade-offs | 2026-10-18 |
 | [product/STACK.md](product/STACK.md) | Stack y dependencias por workspace | 2026-08-31 |
-| [product/ECONOMY.md](product/ECONOMY.md) | Tiers, fees, distribución, costes | 2026-08-31 |
+| [product/ECONOMY.md](product/ECONOMY.md) | Tiers, fees, distribución, quién paga qué | 2026-10-18 |
 | [product/GAMES.md](product/GAMES.md) | Juegos VRF + skill, plugin system | 2026-08-31 |
-| [product/RONIN.md](product/RONIN.md) | Ecosistema Ronin (post-L2), SDKs, gas | 2026-08-31 |
+| [product/RONIN.md](product/RONIN.md) | Ecosistema Ronin (post-L2), SDKs, gas, account abstraction | 2026-10-18 |
 | [product/SECURITY.md](product/SECURITY.md) | Invariantes, edge cases, checklist auditoría | 2026-08-31 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | Convenciones de desarrollo | 2026-08-31 |
 | [product/PHASES.md](product/PHASES.md) | Fases de implementación y roadmap | 2026-09-16 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | Estudio de mercado (snapshot histórico 2026-03) | 2026-09-16 |
-| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | Gate de mainnet | 2026-08-31 |
+| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | Gate de mainnet | 2026-10-18 |
 | [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | Checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-01 |
 | [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | Despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-01 |
 
@@ -91,6 +91,12 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [adr/0014-same-tier-matching.md](adr/0014-same-tier-matching.md) | Emparejamiento solo dentro del mismo tier | 2026-10-05 |
 | [adr/0015-no-ties-and-draw-decided.md](adr/0015-no-ties-and-draw-decided.md) | Eliminacion de empates en juegos VRF + SkillDuelDrawDecided | 2026-10-05 |
 | [adr/0016-operator-seed-path-retirement.md](adr/0016-operator-seed-path-retirement.md) | Retiro del path de semilla operatoria (fulfillExternalSeed) | 2026-10-05 |
+| [adr/0017-vrf-cutover-decision-point.md](adr/0017-vrf-cutover-decision-point.md) | Cutover VRF detenido en el punto de decisión | 2026-10-05 |
+| [adr/0018-feature-flags-deterministic-core.md](adr/0018-feature-flags-deterministic-core.md) | Feature flags: núcleo determinista propio, sin infraestructura externa | 2026-10-12 |
+| [adr/0019-logs-as-event-streams.md](adr/0019-logs-as-event-streams.md) | Logs como flujo de eventos: stdout + agregador, nunca carpetas en el repo | 2026-10-12 |
+| [adr/0020-external-skill-upstream-adoption.md](adr/0020-external-skill-upstream-adoption.md) | External skills enter the registry only through the audited upstream gate | 2026-10-12 |
+| [adr/0021-duel-expiration-and-permissionless-refunds.md](adr/0021-duel-expiration-and-permissionless-refunds.md) | Expiración on-chain de duelos y refunds permissionless | 2026-10-12 |
+| [adr/0022-player-funded-gas-and-account-abstraction.md](adr/0022-player-funded-gas-and-account-abstraction.md) | El gas y el VRF los paga el jugador; la plataforma nunca aporta cripto | 2026-10-18 |
 
 ## Runbooks — `docs/runbooks/`
 

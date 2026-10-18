@@ -274,6 +274,11 @@ existen.
   Esa es la promesa que sí se puede defender en el landing.
 - El valor `0,01 RON` de las maquetas es un **placeholder**: recalibrar con
   `eth_feeHistory` post-hardfork L2 antes de publicar cifras.
+- **Estado objetivo (ADR-0022)**: el jugador paga gas y VRF desde su propia
+  cuenta (el RON nunca entra al contrato) y juega con una session key. Cuando la
+  implementación arranque, la copia del master pasa de «2 firmas en total» a
+  «una autorización + tu RON», y el Duel Ticket muestra el coste de aleatoriedad
+  del duelo. Se actualiza **una sola vez**, con el código, no antes.
 - El histórico expone `tx`, `vrfRequestHash`, `blockNumber` y `fee`. El hash de
   VRF ya se emite on-chain (`DuelSeedRequested`), pero el subgraph todavía no lo
   indexa: es trabajo de indexado, no de contrato. Si falta un dato, la fila no

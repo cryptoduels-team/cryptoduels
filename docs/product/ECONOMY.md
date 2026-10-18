@@ -50,29 +50,44 @@ Fee total (ej: 0.40 USDC en tier de 5 USDC)
 - **`feeReceiverOps`** es la única wallet modificable (onlyOwner), por necesidad operacional (cambio de equipo, rotación de cuentas).
 - La compra de RON se haría periódicamente (manual o via DEX en futuras iteraciones)
 
-## Coste Operacional por Duelo
+## Quién paga qué
 
-| Concepto | Coste | Pagado por |
-|----------|-------|------------|
-| VRF request | ~0.02 RON (~$0.08 USD) | Operator wallet |
-| Gas de `createDuel` | ~0.001 RON (~$0.004 USD) | Operator wallet |
-| VRF fee (service + callback gas) | ~0.02 RON (~$0.08 USD) | Contrato (RON balance) |
-| **Total por duelo** | **~$0.10 USD** | **Cubierto por el fee** |
+ADR-0022: la plataforma no aporta cripto en ningún flujo.
 
-Incluso el tier más bajo (1 USDC, fee = 0.10 USDC) cubre los costes operacionales.
+| Concepto | Pagado por | Nota |
+|----------|-----------|------|
+| Gas de `deposit` / `withdraw` | Jugador | Las únicas 2 transacciones de su saldo |
+| Gas de creación del duelo | Jugador que se une al intent | Sin operator en el camino de pago |
+| Fee de VRF (~0.02 RON) | Jugador que se une, vía `msg.value` | El vault no adelanta ni retiene RON |
+| Gas de resolución de skill duel | Quien reclama el resultado | Mecanismo en ADR-0023 |
+| Infraestructura (worker, RPC, hosting, subgraph) | Plataforma | Fuera de la cadena, sin exposición a precio de token |
 
-**Nota sobre VRF**: Ronin VRF NO usa suscripciones. El contrato CryptoDuelsVault paga directamente con `msg.value` al llamar `_requestRandomness()`. El coste incluye: service charge ($0.01 USD en RON) + gas del callback. El oracle refunde gas no usado. El contrato debe mantener un balance de RON para VRF requests — el operator wallet debe recargarlo periódicamente.
+El jugador paga en total: USDC de la entrada (con la comisión ya incluida en
+el reparto del bote) + RON de gas y aleatoriedad. La plataforma ingresa el fee y
+no adelanta nada.
+
+**Invariante**: `CryptoDuelsVault` custodia solo USDC, nunca RON, y jamás gasta
+de su propio saldo. Cualquier función que necesite `msg.value` lo recibe del
+llamante en la misma transacción.
+
+### Estado anterior (superseded por ADR-0022)
+
+Hasta 2026-10-18 el operator creaba los duelos y pagaba el VRF: ~0,10 USD por
+duelo, es decir ~200 USD/día a 2.000 duelos/día, con riesgo de quedarse sin RON.
+Los documentos previos hablaban de un balance de RON en el contrato; el código
+nunca lo tuvo — el operator enviaba `msg.value` directamente.
 
 ### Costes de Deployment (uno solo)
 
 | Concepto | Coste | Nota |
 |----------|-------|------|
 | Deploy contratos (Proxy + Implementation) | **$0** | Ronin Developer Console sponsorea el gas de deployment |
-| Fondeo inicial RON del contrato (para VRF) | ~5-10 RON | Para cubrir VRF requests de los primeros duelos |
+| Fondeo de RON para VRF | **$0** | Lo paga cada jugador en su `joinDuel` (ADR-0022) |
+| Cuenta de bundler (ERC-4337) | Coste operativo | Se paga por userOp enviado, no por gas del jugador |
 
-### Oportunidades de Reducción de Costes
+### Palancas comerciales (opcionales, no arquitectura)
 
-- **Gas Sponsoring**: Ronin ofrece un programa para sponsorear gas de usuarios con Keyless Wallet (Waypoint). Grant de hasta $20k disponible. Podríamos cubrir `deposit()` y `withdraw()` para nuevos usuarios.
+- **Gas Sponsoring de Ronin**: campaña con grant y cupo que cubriría `deposit()` y `withdraw()` para usuarios nuevos. Si se activa, es una mejora de conversión; si no, el jugador paga y la UI lo dice. Nunca se usa para crear duelos ni para el VRF.
 - **Fiat On-Ramp**: Transak/Ramp/MoonPay integrados en Ronin. Los usuarios compran USDC con tarjeta sin salir de la app.
 - **Revenue Share**: Programa de Ronin para revenue sharing por usuarios onboarded.
 
