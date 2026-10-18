@@ -44,14 +44,12 @@ tipo de juego y que el hash no sea cero
    atestación auditable y `replayHash` publicado) pero no puede mover dinero a
    una dirección arbitraria: solo puede liquidar al `player1` o `player2` del
    duelo.
-6. **El árbitro es un rol, no una constante.** La firma se valida contra
-   `OPERATOR_ROLE` mediante AccessControl, así que rotar la clave no exige
-   upgrade ni storage nuevo. Implementado en `settleSkillDuel` (commit
-   `7cc56acf`). Queda como endurecimiento pendiente separar la clave de
-   atestación de la de break-glass en un rol propio (`ATTESTOR_ROLE`), que no
-   necesita storage adicional porque AccessControl ya mantiene el mapping de
-   roles: la clave que firma resultados no debería ser la misma que puede
-   cancelar duelos.
+6. **El árbitro tiene su propio rol.** La firma se valida contra
+   `ATTESTOR_ROLE` mediante AccessControl: rotar la clave no exige upgrade ni
+   storage nuevo, y la clave que firma resultados **no** es la que puede
+   cancelar duelos (`OPERATOR_ROLE`). `initialize` concede ambos al mismo
+   address por comodidad de despliegue; antes de mainnet se concede
+   `ATTESTOR_ROLE` a una clave dedicada y se revoca del operator.
 
 ## Consecuencias
 
