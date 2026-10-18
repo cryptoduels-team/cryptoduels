@@ -43,3 +43,14 @@ completo en `design/HANDOFF-v2.md`.
 (2,0 MB, 23 frames, 30 variables, `version 2.21`). Verificado por parseo JSON y por
 captura de cada frame. Los supuestos de backend (gas patrocinado, ids de VRF y bloque
 en el historial, export CSV) quedan listados como requisitos en el handoff.
+
+**L5** — Commit del entregable: `dffaad98` en `design/v2-redesign`
+(`feat(web): redesign product and landing with Arena & Ledger`). Incluye master,
+handoff y README. `design/cryptoduels.lib.pen` queda sin tocar y sin commitear: no
+forma parte de este cambio.
+
+**L6** — Revisión nativa (RDD on): `assess` devuelve `medium` con
+`nativeRisk: unassessable` porque el árbol tiene un archivo no rastreado
+(`design/cryptoduels.lib.pen`). El plan resultante es verificación del escritor, sin
+verificador independiente y sin `reviewDue`. No se inicia linaje de revisión: el
+cambio es un artefacto de diseño, no comportamiento en runtime.
