@@ -41,7 +41,13 @@ it('ft.1 — saga calls fencingToken.next() before createDuel', async () => {
 
 it('ft.2 — saga logs fencing token in saga:duel:tx_submitted entry', async () => {
   const fs = await import('node:fs');
-  const source = fs.readFileSync(new URL('./create-duel-saga.ts', import.meta.url), 'utf8');
+  // Step definitions moved to create-duel-saga-steps.ts (orchestration file
+  // stays under the 400-line production cap); read both so the assertion is
+  // independent of that file split.
+  const source = [
+    fs.readFileSync(new URL('./create-duel-saga.ts', import.meta.url), 'utf8'),
+    fs.readFileSync(new URL('./create-duel-saga-steps.ts', import.meta.url), 'utf8'),
+  ].join(String.fromCharCode(10));
 
   // Post-fix: the tx_submitted log entry should include the fencing token
   expect(source).toContain('fenceToken');

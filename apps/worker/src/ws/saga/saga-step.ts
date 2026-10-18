@@ -159,6 +159,19 @@ export async function createSagaEngine<T extends SagaContext>(
 
 /**
  * Build a saga engine that persists state to Redis after each step.
+ *
+ * Every write is paired with `EXPIRE 86400` so the record expires in 24 h
+ * even in terminal states — no indefinitely-lived saga keys. TTL is set on
+ * every write via pipeline so the two commands are a single round-trip.
+ *
+ * Persistence is an audit trail — it must never break the funds flow.
+ * Redis write failures are caught and logged, the saga continues.
+ *
+ * @param steps — saga steps to execute
+ * @param context — saga context (must include sagaId)
+ * @param redis — ioredis client used for durable persistence
+ * @param prefix — Redis key prefix (e.g. `cryptoduels:saga:create-duel`)
+ * @returns a promise resolving to the saga context after all steps complete
  */
 export function createRedisSagaEngine<T extends SagaContext>(
   steps: SagaStep<T>[],
@@ -167,10 +180,26 @@ export function createRedisSagaEngine<T extends SagaContext>(
   prefix: string,
 ): Promise<T> {
   return createSagaEngine(steps, context, async (ctx) => {
-    await redis.hset(`${prefix}:${ctx.sagaId}`, {
-      status: ctx.status,
-      currentStep: String(ctx.currentStep),
-      error: ctx.error ?? '',
-    });
+    try {
+      const key = `${prefix}:${ctx.sagaId}`;
+      await redis
+        .pipeline()
+        .hset(key, {
+          status: ctx.status,
+          currentStep: String(ctx.currentStep),
+          error: ctx.error ?? '',
+        })
+        .expire(key, 86_400) // 24 hours — terminal states also expire
+        .exec();
+    } catch (err) {
+      // Persistence failure must NOT abort the saga (funds flow).
+      // Log and continue — the saga state is preserved in memory.
+      logger.error('saga:persist_failed', {
+        sagaId: ctx.sagaId,
+        step: ctx.currentStep,
+        status: ctx.status,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   });
 }
