@@ -24696,7 +24696,7 @@
                                           "id": "I1rkm",
                                           "name": "D",
                                           "fill": "$text-muted",
-                                          "content": "Keyless · sin gas para entrar",
+                                          "content": "Keyless · 2 firmas en total",
                                           "fontFamily": "$font-body",
                                           "fontSize": 11,
                                           "fontWeight": "normal"
@@ -35689,7 +35689,7 @@
                       "id": "FGvCP",
                       "name": "Hint",
                       "fill": "$text-muted",
-                      "content": "Se abrirá tu wallet para firmar. El gas lo paga el patrocinador de Ronin.",
+                      "content": "Se abrirá tu wallet para firmar. El gas de esta firma lo pagas tú.",
                       "textAlign": "center",
                       "fontFamily": "$font-body",
                       "fontSize": 10,
@@ -35830,7 +35830,7 @@
                           "id": "T1q0y",
                           "name": "V",
                           "fill": "$text-primary",
-                          "content": "Patrocinado",
+                          "content": "0,01 RON",
                           "fontFamily": "$font-mono",
                           "fontSize": 11.5,
                           "fontWeight": "normal"
@@ -36098,7 +36098,7 @@
                       "id": "NjcUh",
                       "name": "T",
                       "fill": "$text-muted",
-                      "content": "Gas patrocinado en Ronin",
+                      "content": "Gas de red en Ronin",
                       "fontFamily": "$font-body",
                       "fontSize": 10,
                       "fontWeight": "normal"
@@ -37046,7 +37046,7 @@
                               "id": "RBdBV",
                               "name": "T",
                               "fill": "$win",
-                              "content": "GAS PATROCINADO",
+                              "content": "GAS DE RED",
                               "fontFamily": "$font-mono",
                               "fontSize": 9.5,
                               "fontWeight": "normal",
@@ -37291,7 +37291,7 @@
                           "id": "P7f7A",
                           "name": "V",
                           "fill": "$text-primary",
-                          "content": "Patrocinado",
+                          "content": "0,01 RON",
                           "fontFamily": "$font-mono",
                           "fontSize": 11.5,
                           "fontWeight": "normal"
@@ -37559,7 +37559,7 @@
                       "id": "LgooE",
                       "name": "T",
                       "fill": "$text-muted",
-                      "content": "Gas patrocinado en Ronin",
+                      "content": "Gas de red en Ronin",
                       "fontFamily": "$font-body",
                       "fontSize": 10,
                       "fontWeight": "normal"

@@ -257,10 +257,27 @@ existen.
 
 - El `withdraw` es on-chain e independiente del worker (la copy lo afirma). Ya
   documentado en el modelo de amenazas.
-- El gas patrocinado se muestra como "Patrocinado" en depósito/retiro. Si el
-  patrocinio no está activo, la UI debe mostrar el coste real y el saldo de RON.
-- El histórico expone `tx`, `vrfRequestId`, `blockNumber` y `fee`. Si falta alguno,
-  la fila no debe mostrar un enlace vacío.
+- **El gas lo paga el jugador, y solo dos veces.** El modelo documentado
+  (`docs/product/ECONOMY.md`, patrón de balance/escrow) es: el jugador firma
+  `deposit` y `withdraw`; jugar no requiere transacción porque el operador envía
+  `createDuel` y los fondos ya están en escrow. Por tanto la copy correcta es
+  "2 firmas en total", no "sin gas". Depósito y retiro muestran la fila `Gas de
+  red` en RON y el coste estimado.
+- **El patrocinio existe, pero es una campaña opcional, no el estado por
+  defecto.** `docs/product/RONIN.md` lo describe como configuración (gas
+  vouchers de Ronin para `deposit()` y `withdraw()`, con grant y fallback a pago
+  del usuario si la payer wallet baja de 0,02 RON). Si se activa, la UI puede
+  cambiar la fila a `Patrocinado`; mientras no esté activo, mostrar
+  "Patrocinado" afirma un hecho falso sobre dinero.
+- **Coste de plataforma = infraestructura + gas del operador + fee de VRF**,
+  cubierto por la comisión sobre el bote, nunca cobrado al jugador por jugar.
+  Esa es la promesa que sí se puede defender en el landing.
+- El valor `0,01 RON` de las maquetas es un **placeholder**: recalibrar con
+  `eth_feeHistory` post-hardfork L2 antes de publicar cifras.
+- El histórico expone `tx`, `vrfRequestHash`, `blockNumber` y `fee`. El hash de
+  VRF ya se emite on-chain (`DuelSeedRequested`), pero el subgraph todavía no lo
+  indexa: es trabajo de indexado, no de contrato. Si falta un dato, la fila no
+  debe mostrar un enlace vacío.
 - El endpoint de exportación CSV del historial no existe hoy: queda como
   requisito de producto, no como funcionalidad asumida.
 
