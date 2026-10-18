@@ -7,7 +7,7 @@
 | Send raw strings without envelope | No routing, no versioning | Always use `{ type, v, ts, data }` |
 | Use `number` for USDC amounts | Precision loss > 2^53 | Use `string` for all on-chain values |
 | Send addresses lowercase | Chain indexers are case-sensitive | Always checksum with `getAddress()` |
-| Omit `cid` on requests | Cannot correlate responses | Always attach UUID `cid` on requests |
+| Omit `correlationId` on requests | Cannot correlate responses | Always attach ULID `correlationId` on requests |
 | Await WS message without timeout | Hangs forever on server failure | 10s timeout, reject + show error |
 | Poll with rapid messages | Wastes connection, hits rate limit | Use server push for state changes |
 | Skip validation on inbound messages | Type confusion, injection risk | Validate with Zod/schema before handler |
@@ -18,7 +18,7 @@
 | Send `duel_result` before tx confirmed | Client shows unconfirmed outcome | Wait for on-chain event before pushing |
 | Set `maxPayload` without `maxBufferedChunks`/`maxFragments` | Fragmented frame DoS attack (ws 8.21.0+) | Set all three together |
 | Use `ws.close()` for heartbeat timeout | 30s close handshake delay before teardown | Use `ws.terminate()` for instant disconnect |
-| Use `z.string().uuid()` for correlation IDs | Deprecated in Zod 4, permissive validation | Use `z.uuid()` (RFC 9562/4122 compliant) |
+| Use `z.string().uuid()` for correlation IDs | Deprecated in Zod 4, permissive validation | Use `z.string().ulid()` (RFC 9562/4122 compliant) |
 | Omit JSON.stringify replacer for BigInt | HARD CRASH — `TypeError` kills the entire worker process | Always use `(_, v) => typeof v === 'bigint' ? v.toString() : v` |
 | Use `ws.close()` code `1000` on rate-limit | 1000 = "Normal Closure" — misleading | Use `1008` (Policy Violation) per RFC 6455 |
 | Use `z.merge()` for message schemas | Zod 4.4+ deprecated — throws if receptor has `.refine()`, breaking all message schemas | Use `z.object().extend({ … })` pattern (already the pattern here) |

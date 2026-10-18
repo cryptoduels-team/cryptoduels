@@ -18,11 +18,12 @@ auto_invoke:
 allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
-    - "**/index.ts"
-    - "**/*service*"
-    - "**/*factory*"
+    - "**/bootstrap*.ts"
+    - "**/ws/**/*.ts"
+    - "**/duels/**/*.ts"
+    - "**/events/**/*.ts"
+    - "**/infra/interfaces.ts"
     - "**/types/**"
-    - "**/infra/**"
   priority: 70
 ---
 
@@ -33,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-10-05. Patrones DI sin framework siguen vigentes. TypeScript ~6.0: `strict: true` obligatorio (REQUIRE de GAGA), target ES2023, `ReturnType<typeof createX>` sin fricción en factories anidadas. Decoradores TC39 Stage 3 estables en TS 5.x sin flags — pero `Symbol.metadata` aún no está en Stage 3, por lo que la DI basada en metadatos de tipos en runtime sigue siendo territorio de librerías propietarias (`reflect-metadata`). Vitest 5.0.1+: `vi.fn()` es el pattern principal de mocking en los tests del worker (ver §8 actualizado). `vi.when()` disponible desde Vitest 4.1+ pero no usado en el códigobase todavía. ioredis 6.0.0 con legacy reply mapping por defecto (backward compatible con la API de v5, las interfaces de DI no cambian). jose ^6.2.12 no afecta las interfaces de SIWE auth (verificador inyectado). `ioredis-mock` removido — sin soporte para ioredis v6; los tests usan factories con `vi.fn()` (§8 Pattern B). **Effect 4.0.1**: se usa en 20+ archivos del worker para RPC resilience (circuit breaker, retry, timeout) como API funcional pura (`Effect.gen`, `Effect.retry`, `Effect.Ref`). ADR 0009 decidió explícitamente NO usar Effect Layer/Context como mecanismo de DI — plain functions + WeakMap (ver `effect-circuit-breaker.ts`, `effect-rpc-layer.ts`). Effect no reemplaza el composition root manual; es una librería de efectos colaterales, no un contenedor DI. Awilix sigue siendo la opción de escape recomendada si se supera el umbral de ~15 servicios (ver §10.6). La decisión "no frameworks pesados" sigue firme para CryptoDuels. Effect 4.0.0 → 4.0.1 fue un release de mantenimiento (STABLE → STABLE), sin breaking changes para las APIs usadas; el proyecto pin actual es `4.0.0-rc.115` pero la API funcional descrita es idéntica en las versiones STABLE.
+> Verificado: 2026-10-12. Patrones DI sin framework siguen vigentes. TypeScript ~6.0: `strict: true` obligatorio (REQUIRE de GAGA), target ES2023, `ReturnType<typeof createX>` sin fricción en factories anidadas. Decoradores TC39 Stage 3 estables en TS 5.x sin flags — pero `Symbol.metadata` aún no está en Stage 3, por lo que la DI basada en metadatos de tipos en runtime sigue siendo territorio de librerías propietarias (`reflect-metadata`). Vitest 5.0.1+: `vi.fn()` es el pattern principal de mocking en los tests del worker (ver §8 actualizado). `vi.when()` usado en `__tests__/` para mocking condicional multi-paso (ver §8 actualizado). ioredis 6.0.0 con legacy reply mapping por defecto (backward compatible con la API de v5, las interfaces de DI no cambian). jose ^6.2.12: break de v5 (JWK cache API cambia a `JwksRemote`), pero SIWE verifier solo usa `jwtVerify`/`decodeJwt` — interfaz inyectada intacta. pino ^10.3.1: transport API cambia a `targets` array; el logger se exporta como singleton desde `bootstrap.ts` (ambient infra exempt, §11). xstate ^5.33.2: machine API stabilizada (`.interpret()` → `.start()`); se usa en Pong resolver como estado transicional inyectable, no como contenedor DI. Zod ^4.6: break mayor; interfaces de DI usan `z.string()`/`z.object()` — tests usan `as unknown as` (§8 Pattern B), no cambian las interfaces. Effect 4.0.0-rc.115 pin repo → npm latest 4.0.3 STABLE (~2026-10-01): ADR 0009 sigue vigente — NO usar Effect Layer/Context como DI. APIs funcionales (`Effect.gen`, `Effect.retry`, `Effect.Ref`, `Effect.circuitBreaker`) estables. Effect se usa en ~30 archivos del worker para RPC resilience, no como mecanismo de inyección. viem ^2.56.7 (pin repo, npm latest 2.57.5): clientes inyectados solo usan `readContract`/`writeContract`/`waitForTransactionReceipt` estables. `ioredis-mock` removido — sin soporte para ioredis v6; tests usan factories con `vi.fn()` (§8 Pattern B). Awilix sigue siendo la opción de escape recomendada si se supera el umbral de ~15 servicios (ver §10.6). La decisión "no frameworks pesados" sigue firme para CryptoDuels.
 
 # Dependency Injection — Node.js Worker (No Framework)
 
@@ -84,7 +85,7 @@ Consequences:
 Define what each dependency looks like (interface), then receive it as a constructor argument.
 
 ```typescript
-// types/deps.ts
+// infra/interfaces.ts (or inline in consumer's file)
 export interface IRedisClient {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, mode?: string, duration?: number): Promise<unknown>;
@@ -92,7 +93,7 @@ export interface IRedisClient {
 }
 
 // services/matchmaking-queue.ts
-import type { IRedisClient } from "../types/deps.js";
+import type { IRedisClient } from "../infra/interfaces.js";
 
 export class MatchmakingQueue {
   constructor(private readonly redis: IRedisClient) {}
@@ -148,7 +149,7 @@ export interface ISessionManager {
 The composition root selects between implementations based on config:
 
 ```typescript
-// index.ts — selected by config, not by runtime detection
+// bootstrap.ts — selected by config, not by runtime detection
 const checkpointStore: ICheckpointStore = redis
   ? new RedisCheckpointStore(redis)
   : new InMemoryCheckpointStore();
@@ -156,6 +157,10 @@ const checkpointStore: ICheckpointStore = redis
 const matchmaking: IMatchmakingQueue = redis
   ? new RedisMatchmakingQueue(redis)
   : new MatchmakingQueue();
+
+// New: resume tokens, fencing, pause controller — all conditional or factory-wired
+const resumeTokenStore = redis ? createResumeTokenStore(redis) : undefined;
+const fencingToken = redis ? new FencingToken(redis) : undefined;
 ```
 
 This is the DI pattern in CryptoDuels: not a container, not factories everywhere — but an interface with conditional `new` at the composition root based on infrastructure availability (Redis presence). The interface is the contract; the implementation is transparent to consumers.
@@ -167,7 +172,7 @@ This is the DI pattern in CryptoDuels: not a container, not factories everywhere
 For handlers and stateless services, prefer factory functions over classes. In CryptoDuels, the `logger` shape is `{ info(action, details?), warn(action, details?), error(action, details?), debug(action, details?) }` — a custom JSON logger, not a pino child.
 
 ```typescript
-// types/deps.ts
+// infra/interfaces.ts (or co-located in the consumer's module)
 export interface MatchmakerDeps {
   redis: {
     set(key: string, value: string, ...args: unknown[]): Promise<unknown>;
@@ -214,42 +219,75 @@ export type Matchmaker = ReturnType<typeof createMatchmaker>;
 
 The composition root is the **single file** where every concrete implementation is instantiated and wired. Everything above it uses interfaces; nothing below it leaks into domain code.
 
-In CryptoDuels: `apps/worker/src/index.ts`
+In CryptoDuels: `apps/worker/src/bootstrap.ts` (entry point `index.ts` delegates to it).
 
 ```typescript
-// apps/worker/src/index.ts  ← THE COMPOSITION ROOT (467 lines in reality)
+// apps/worker/src/bootstrap.ts  ← THE COMPOSITION ROOT (~399 lines)
+// apps/worker/src/index.ts  ← thin entry (22 lines), just calls main() from bootstrap.ts
 
-import { config } from './config.js';
-import { createClients } from './operator/clients.js';       // viem public + wallet clients
-import { getRedisClient } from './infra/redis.js';           // ioredis (conditional)
-import { TypedEventBus } from './infra/event-bus.js';       // node:events (typed)
-import { logger } from './logger.js';                       // custom JSON logger
-import { MatchmakingQueue } from './matchmaking/queue.js';  // in-memory impl
-import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js'; // redis impl
-import { RedisCheckpointStore, InMemoryCheckpointStore } from './infra/checkpoint-store.js';
-import { PlayerMutex } from './infra/player-mutex.js';
-import { DuelCreator } from './duels/creator.js';
-import { SessionManager } from './ws/sessions.js';
-import { WsServer } from './ws/server.js';
-import { Heartbeat } from './ws/heartbeat.js';
-import ...
+// ── 1. RPC layer (fail-fast) ────────────────────────────────────────
+const clients = createClients(config);          // publicClient + walletClient + wsPublicClient
+await verifyChainId(clients.publicClient, config.chainId);
+stopVrfAlignmentWatch = await verifyAndWatchVrfCoordinatorAlignment({ ... });
 
-// 1. Build infrastructure (conditional — Redis might not exist)
-const clients = createClients(config); // publicClient + walletClient + wsPublicClient
+// ── 2. Nonce queue (before Redis — volume cap set via setter after) ──
+const nonceQueue = new NonceQueue(clients.publicClient, operatorAddress, undefined, walletClient);
+await nonceQueue.sync();
+
+// ── 3. Redis (conditional — fallback to in-memory on connect failure) ─
 const redisEnabled = config.redisUrl.length > 0;
-const redis = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
-if (redis) await redis.connect();
+let redis = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
+if (redis) { try { await redis.connect(); } catch { redis = null; } }
 
-// 2. Select implementations by config (polymorphic pattern)
-const matchmaking: IMatchmakingQueue = redis
-  ? new RedisMatchmakingQueue(redis)
-  : new MatchmakingQueue();
-
+// ── 4. Infra (polymorphic selection + conditional) ─────────────────
+const fencingToken = redis ? new FencingToken(redis) : undefined;
+const volumeCap = redis ? new VolumeCap(redis) : undefined;
+if (volumeCap) nonceQueue.setVolumeCap(volumeCap);  // setter injection pattern
+const bus = new TypedEventBus();
 const checkpointStore: ICheckpointStore = redis
   ? new RedisCheckpointStore(redis)
   : new InMemoryCheckpointStore();
+const matchmaking: IMatchmakingQueue = redis
+  ? new RedisMatchmakingQueue(redis)
+  : new MatchmakingQueue();
+const resumeTokenStore = redis ? createResumeTokenStore(redis) : undefined;
 
-const playerMutex = redisEnabled ? new PlayerMutex(redis) : null;
+// ── 5. Core services ───────────────────────────────────────────────
+const nonceManager = new NonceManager(redis);  // D2 fail-closed: requires Redis
+const siweVerifier = new SiweVerifier(nonceManager, config);
+const sessions = new SessionManager();
+const duelState = new DuelStateManager();
+const duelCreator = new DuelCreator(
+  clients.walletClient, clients.publicClient,
+  nonceQueue, config,  // positional exception — stable ordered deps
+);
+
+// ── 6. Domain subsystems (factory pattern) ─────────────────────────
+const { chessManager, chessBot, clockTicker, engineDetectionDrain } =
+  bootstrapChess({ config, bus, sessions, redis });
+const pong = createPongBootstrap({ bus, duelCreator, duelState, drawSeedService });
+const { healthServer, pauseController } = bootstrapHealthServer({ ... });
+
+// ── 7. WS server ───────────────────────────────────────────────────
+const wsServer = new WsServer(httpServer, {
+  config, sessions, siweVerifier, matchmaking, duelCreator,
+  duelState, nonceManager, publicClient: clients.publicClient,
+  bus, deliveryManager, playerMutex,
+  chessManager, chessBot, pongManager: pong.manager,
+  pauseController, fencingToken,
+  resumeTokenStore,
+});
+
+// ── 8. Background services (factory) ───────────────────────────────
+const { duelReaper, matchmakingTick, balanceMonitor } =
+  startBackgroundServices({ redis, matchmaking, sessions, duelState, ... });
+
+// ── 9. Shutdown (factory) ──────────────────────────────────────────
+const shutdown = createShutdownHandler({
+  timeoutMs, steps: async () => { /* drain order matters */ },
+});
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+```
 
 // 3. Wire services — inject deps
 const bus = new TypedEventBus();
@@ -277,60 +315,116 @@ const wsServer = new WsServer(healthServer, {
 ## 7. CryptoDuels Dependency Graph
 
 ```
-index.ts (composition root — 467 lines)
-├── Redis (ioredis, conditional)
-│   ├── RedisMatchmakingQueue / MatchmakingQueue (polymorphic)
-│   ├── RedisCheckpointStore / InMemoryCheckpointStore (polymorphic)
-│   ├── PlayerMutex (conditional)
-│   └── FencingToken (conditional)
-├── Viem Clients (createClients())
+bootstrap.ts (composition root — ~399 lines)
+│ index.ts (thin entry — 22 lines, calls bootstrap.main())
+│
+├── RPC layer (createClients())
 │   ├── publicClient
 │   │   ├── EventListener (watches on-chain events)
 │   │   ├── DuelCreator (on-chain tx)
-│   │   ├── DuelReaper (cleanup)
-│   │   └── OperatorBalanceMonitor
-│   ├── walletClient
-│   │   └── DuelCreator (on-chain tx)
-│   └── wsPublicClient
-│       └── EventListener (WebSocket subscription)
+│   │   ├── duelReaper (cleanup)
+│   │   ├── balanceMonitor
+│   │   └── verifyAndWatchVrfCoordinatorAlignment (guard)
+│   ├── wsPublicClient
+│   │   └── EventListener (WebSocket subscription)
+│   └── walletClient
+│       └── DuelCreator (on-chain tx)
+│
+├── NonceQueue (publicClient, operatorAccount, volumeCap via setter)
+│   ├── sync() on boot
+│   ├── recoverStuckTransactions()
+│   └── NonceManager (requires Redis, wraps nonce queue)
+│
+├── Redis (ioredis, conditional — fallback to in-memory)
+│   ├── RedisMatchmakingQueue / MatchmakingQueue (polymorphic)
+│   ├── RedisCheckpointStore / InMemoryCheckpointStore (polymorphic)
+│   ├── PlayerMutex (conditional, SETNX)
+│   ├── FencingToken (conditional)
+│   ├── VolumeCap (armed on NonceQueue via setter)
+│   ├── ResumeTokenStore (conditional)
+│   └── DlqMonitor (conditional)
+│
 ├── TypedEventBus (node:events, domain-events keyed)
 │   ├── CompensationMonitor (listens CompensationEscalation)
 │   ├── ChessResolver (listens ChessGameEnded)
 │   ├── PongResolver (listens PongGameEnded)
 │   ├── EventProcessor (listens DuelCreated, DuelResolved, etc.)
 │   └── StatsBroadcaster (listens MatchmakingUpdated)
-├── WsServer (ws library)
-│   ├── Heartbeat (ping/pong)
-│   ├── SessionManager (ISessionManager)
-│   ├── DeliveryManager (WS message delivery)
-│   └── StatsBroadcaster (queue depth to WS)
-├── Logger (custom JSON, singleton)
-│   └── everything
-├── HealthServer (HTTP health checks)
-└── Config (plain object, injected)
-    ├── DuelCreator
-    ├── SiweVerifier
-    └── many others
+│
+├── Core services (constructed, no factories)
+│   ├── SiweVerifier (nonceManager, config)
+│   ├── SessionManager (in-memory Map, ISessionManager)
+│   ├── DuelStateManager (in-memory Map, D2 fail-closed)
+│   ├── DuelCreator (walletClient, publicClient, nonceQueue, config)
+│   └── DeliveryManager (sessions)
+│
+├── DrawSeedService (shared by chess + pong)
+│   ├── DrawSeedServiceImpl (duelCreator, duelState, publicClient, config)
+│   └── resumePendingDraw() (post-reconcile)
+│
+├── Chess subsystem (bootstrapChess factory)
+│   ├── ChessGameManager (config, bus, sessions, redis)
+│   ├── ChessBot (external process)
+│   ├── ClockTicker
+│   ├── OrphanHandler
+│   ├── EngineAnalysisQueue (anti-cheat)
+│   ├── EngineDetectionDrain
+│   └── ChessResolver (duelCreator, duelState, drawSeedService)
+│
+├── Pong subsystem (createPongBootstrap factory)
+│   ├── PongGameManager (authoritative server-side state)
+│   ├── PongResolver (machine-based resolution via xstate v5)
+│   ├── PongLoop
+│   └── PongHandlers (pong-handlers.ts)
+│
+├── Health & Monitoring
+│   ├── HealthServer (HTTP, health/bootstrap-health.ts)
+│   ├── PauseController (health-driven pause/resume)
+│   ├── duelReaper (background)
+│   ├── matchmakingTick (background)
+│   ├── balanceMonitor (background)
+│   └── startChainIdWatch (drift detection)
+│
+├── WebSocket server
+│   ├── WsServer (httpServer, WsServerDeps)
+│   │   └── HandlerDeps (15+ fields, extends from ws/types.ts)
+│   ├── Heartbeat (sessions)
+│   └── ReauthHandler (sessions)
+│
+├── Logger (custom JSON, singleton from bootstrap.ts)
+│   └── everything (ambient infra, exempt from injection per §11)
+│
+├── Config (plain object, injected everywhere)
+│
+└── Reconciliation (post-boot)
+    ├── reconcileDuelState (duelState, matchmaking, publicClient, config)
+    └── reconcileQueues (matchmaking, redis, publicClient, vaultAddress)
 
 | Service | Key Deps |
 |---|---|
-| `DuelCreator` | walletClient, publicClient, NonceQueue, Config |
+| `DuelCreator` | walletClient, publicClient, NonceQueue, Config (4 positional — factory pattern exception) |
 | `EventListener` | publicClient, wsPublicClient, Config, CheckpointStore |
-| `EventProcessor` | DuelState, Sessions, Matchmaking, EventBus, publicClient |
+| `EventProcessor` | DuelState, Sessions, Matchmaking, EventBus, publicClient, deliveryManager, chessManager, pongManager, redis, vrfUseXstate |
 | `MatchmakingQueue` | (in-memory) — no external deps |
 | `RedisMatchmakingQueue` | Redis client shape |
-| `SessionManager` | (none — in-memory Map) |
-| `WsServer` | HTTP server, WsServerDeps (10+ deps via single object) |
-| `ChessGameManager` | Config, game-end callback |
-| `PongBootstrap` | EventBus, DuelCreator, DuelState |
+| `SessionManager` | (none — in-memory Map, ISessionManager) |
+| `WsServer` | HTTP server, WsServerDps extends HandlerDeps (15+ deps via single object) |
+| `ChessGameManager` | config, bus, sessions, redis |
+| `PongGameManager` | bus, duelCreator, duelState, drawSeedService |
 | `CompensationMonitor` | EventBus |
-| `OperatorBalanceMonitor` | publicClient, operator account address |
-| `DuelReaper` | DuelState, DuelCreator, Matchmaking, Sessions, publicClient, Config |
-| `NonceQueue` | publicClient, operator account address |
-| `PlayerMutex` | Redis client shape |
+| `DuelReaper` | DuelState, DuelCreator, Matchmaking, Sessions, publicClient, Config, pauseController |
+| `NonceQueue` | publicClient, operatorAccount, volumeCap (setter), walletClient |
+| `NonceManager` | Redis (requires Redis — D2 fail-closed) |
 | `DeliveryManager` | Sessions |
+| `PlayerMutex` | Redis client shape |
+| `FencingToken` | Redis client shape |
+| `DrawSeedServiceImpl` | duelCreator, duelState, publicClient, config |
+| `SiweVerifier` | nonceManager, config |
+| `VrfCoordinatorGuard` | publicClient, vaultAddress, testnetVrfAddress, pauseController (onDrift callback) |
+| `VolumeCap` | Redis (armed on NonceQueue via setter) |
+| `PauseController` | (health-driven, cross-cutting) |
 
-Note: Many services depend on the EventBus for loose coupling. The EventBus is the primary cross-cutting dependency — it decouples event producers (EventListener, WsServer message handlers) from consumers (ChessResolver, PongResolver, EventProcessor).
+Note: Many services depend on the EventBus for loose coupling. The EventBus is the primary cross-cutting dependency — it decouples event producers (EventListener, WsServer message handlers) from consumers (ChessResolver, PongResolver, EventProcessor). Factory patterns: `bootstrapChess()`, `createPongBootstrap()`, `createShutdownHandler()`, `startBackgroundServices()` — all wired in bootstrap.ts.
 
 ---
 
@@ -422,7 +516,7 @@ The cast pattern `as unknown as HandlerDeps['redis']` is necessary because viem 
 
 ### Note — `vi.when()` (Vitest 4.1+ / 5.x)
 
-`vi.when(fn)` allows conditional mocking — the mock only resolves when `fn` returns true. Useful for complex multi-step async flows where a mock should only activate after a certain state. Not yet used in the CryptoDuels codebase but available since Vitest 4.1+.
+`vi.when(fn)` allows conditional mocking — the mock only resolves when `fn` returns true. Used in `__tests__/` for complex multi-step async flows where a mock should only activate after a certain state (e.g. mock `watchContractEvent` only after reconnection).
 
 ### Note — `vi.fn(class {...})` (Vitest 4 / 5.x)
 
@@ -444,10 +538,10 @@ Never use more than 3 positional constructor arguments. Use a typed `deps` objec
 
 ```typescript
 // BAD — positional args, order matters, breaks on refactor
-new DuelCreator(walletClient, publicClient, nonceQueue, config); // 4 positional
+new DuelCreator(walletClient, publicClient, nonceQueue, config); // 4 positional (factory pattern exception — fixed deps order)
 
 // GOOD — named deps object, extensible, self-documenting
-// index.ts:
+// bootstrap.ts:
 new WsServer(httpServer, {
   config,
   sessions,
@@ -466,10 +560,13 @@ new WsServer(httpServer, {
   pauseController,
   fencingToken,
   onAuthenticated,
+  resumeTokenStore,
 });
 ```
 
-**Rule:** When a service has 3+ deps, use a deps object (interface is typed, e.g. `WsServerDeps`, `HandlerDeps`, `RecoveryDeps`). The object shape is declared as an `interface` in the consumer's file or co-located module.
+**Rule:** When a service has 3+ deps, use a deps object (interface is typed, e.g. `WsServerDeps extends HandlerDeps`, `HandlerDeps`, `RecoveryDeps`). `HandlerDeps` (ws/types.ts) has 15+ fields; `WsServerDeps` extends it with `nonceManager` and `onAuthenticated`. The object shape is declared as an `interface` in the consumer's file or co-located module.
+
+Note: `DuelCreator` is a documented exception — it uses 4 positional constructor args because its dependencies are stable, ordered, and the constructor rarely changes. All other services use deps objects.
 
 Adding a new dep only touches the interface and the composition root — not the callsites.
 
@@ -478,3 +575,7 @@ Adding a new dep only touches the interface and the composition root — not the
 ## Reference material
 
 El contenido de profundidad de este documento vive en [`references/10-when-not-to-use-di.md`](references/10-when-not-to-use-di.md): 10. When NOT to Use DI, 10.6 When to Graduate to a Container (awilix), 11. Anti-Patterns, 12. AsyncLocalStorage as Injectable Context, 13. Reference Map.
+
+Full DI examples (types, composition root wiring, service deps, tests with injected mocks) in [`references/di-examples.md`](references/di-examples.md).
+
+Rules for `verify-skills` in [`references/rules.yaml`](references/rules.yaml).

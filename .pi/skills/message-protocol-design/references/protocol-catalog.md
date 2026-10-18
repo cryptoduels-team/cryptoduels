@@ -1,6 +1,14 @@
 # Protocol Catalog — Full TypeScript Reference
 
-Complete TypeScript types, factory functions, correlation manager, and message router for the CryptoDuels WebSocket protocol.
+> ⚠️ **LEGACY REFERENCE — `data` field, not `payload`**
+>
+> This catalog documents the original protocol envelope with a `data` field, `ts` timestamp, and `cid` correlation ID. The actual codebase has evolved to use `payload` (not `data`), no `ts` field, and `correlationId` (not `cid`). The canonical Zod schemas are in `packages/shared/src/schemas/ws-messages.ts` (shared) and `apps/worker/src/ws/schemas.ts` (worker).
+>
+> This catalog is preserved for reference only. When implementing new features, always use the Zod schemas as the source of truth.
+>
+> ---
+
+Complete TypeScript types, factory functions, correlation manager, and message router for the CryptoDuels WebSocket protocol (legacy reference).
 
 ---
 

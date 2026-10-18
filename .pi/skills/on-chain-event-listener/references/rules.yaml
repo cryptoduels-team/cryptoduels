@@ -1,6 +1,7 @@
 # Reglas verificables — Skill: on-chain-event-listener
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# viem latest (npm dist-tag): 2.57.5 (2026-10-12). Repo lockfile: 2.56.7.
 
 rules:
   - id: on-chain-event-listener/ws-primary-http-fallback

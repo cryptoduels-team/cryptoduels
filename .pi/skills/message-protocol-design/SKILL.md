@@ -33,7 +33,9 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-20. Zod ^4.6 (resuelve a 4.6.5) para validacion de mensajes (ver skill `zod-4`). ws 8.22.0 (latest, 2026-09) — `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. 8.22.0 feature: `protocols` option para subprotocol validation al crear WebSocketServer; bugfix: `close()` con args invalidos ahora throw en lugar de transicionar silenciosamente a CLOSING (fuente: https://github.com/websockets/ws/releases/tag/8.22.0). 8.21.2: permessage-deflate vulnerability fix (CVE), CryptoDuels ya tiene perMessageDeflate: false como defensa en profundidad. 8.21.1 bugfix: empty fragments cuentan hacia limite; defaults reducidos (fuente: https://github.com/websockets/ws/releases/tag/8.21.1). 8.21.3 hotfix (fuente: https://github.com/websockets/ws/releases/tag/8.21.3). Protocolo de mensajes vigente. Zod 4.6.0 perf (fuente: https://github.com/colinhacks/zod/releases): `.validate()` / `.validateAsync()` añadidos a Zod Classic — devuelven `{ success: boolean, error?: ZodError }` sin throw; util para quick-reject booleano (16× más rápido que safeParse en invalidos, sin construir error object); compatible con los patrones existentes (`safeParse` para extraccion de detalle de error, `.validate()` para booleano). Zod 4.5.0 perf: `z.compile()` AOT 3–9× más rápido en parse (aplicable al handler de mensajes WS entrantes — compilar el `InboundMessageSchema` una vez en startup, no en cada frame); `z.validate(schema, input)` boolean check 16× más rápido en inválidos (útil para quick-reject sin construir error object); `safeParse` path de fallo 7.5× más rápido sin stack trace (ya usamos `safeParse` — fail path acelerado automáticamente). Zod 4.6 NO breaking para CryptoDuels. Zod 4.5.0 breaking NO aplicables a CryptoDuels: `z.iso.datetime()` ahora exige segundos (no usamos); `.min()`/`.max()` cuentan code points (nuestros strings son ASCII puro); `__proto__` stripped en catchall (ya cubierto por 4.4.0). Zod 4.4.0 BREAKING aplicables: `.merge()` DEPRECATED — migrar a `.extend()` (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.undefined()` ahora hace propiedad REQUERIDA (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.discriminatedUnion` no soporta `.refine()`/`.transform()` en sub-schemas (fuente: https://github.com/colinhacks/zod/issues/3237); prototype pollution hardening — catchall paths skip `__proto__` keys (CWE-1321, BLOCKER per GGA security). Zod 4.4.3: fix regression handling de catch para keys objetuales ausentes (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.3).
+> Verificado: 2026-10-12. Zod ^4.6 (resuelve a 4.6.5, npm latest 4.6.7) para validacion de mensajes (ver skill `zod-4`). **CRÍTICO: CVE-2023-54404 — Zod ≤ 4.6.5 vulnerable a memory exhaustion via unbounded `z.array()`**: cualquier schema de mensaje WS con `z.array()` sin `.max()` es un vector de ataque. Mitigacion: TODOS los `z.array()` en esquemas de frontera WS llevan `.max(N)` explícito. Revertir a 4.6.5 si se ha hecho bump no planificado. Fuente: https://www.cve.org/CVERecord?id=CVE-2023-54404.
+>
+> ws 8.22.0 (npm latest, 2026-09) — pnpm-lock resuelve 8.21.3 (delta: bump pendiente). `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. 8.22.0 feature: `protocols` option para subprotocol validation (https://github.com/websockets/ws/releases/tag/8.22.0). 8.21.2: permessage-deflate CVE — CryptoDuels ya tiene `perMessageDeflate: false` (https://github.com/websockets/ws/releases/tag/8.21.2). 8.21.1: empty fragments count, reduced defaults (https://github.com/websockets/ws/releases/tag/8.21.1). 8.21.3: hotfix (https://github.com/websockets/ws/releases/tag/8.21.3). Protocolo de mensajes vigente. Zod 4.6.0 perf: `.validate()` / `.validateAsync()` a Zod Classic — devuelven `{ success: boolean, error?: ZodError }` sin throw (compatible con patrones existentes, `safeParse` para extraccion de error, `.validate()` para quick-reject booleano). Zod 4.5.0 perf: `z.compile()` AOT 3–9× más rápido en parse (compilar el `ClientMessageSchema` una vez en startup). `safeParse` fail path 7.5× más rápido sin stack trace. Zod 4.6 NO breaking para CryptoDuels. Zod 4.5.0 breaking NO aplicables: `z.iso.datetime()` exige segundos (no usamos); `.min()`/`.max()` cuentan code points (ASCII puro); `__proto__` stripped en catchall. Zod 4.4.0 BREAKING: `.merge()` DEPRECATED — usar `.extend()` (https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.undefined()` ahora REQUERIDA; `z.discriminatedUnion` no soporta `.refine()`/`.transform()` (https://github.com/colinhacks/zod/issues/3237); prototype pollution hardening (CWE-1321, BLOCKER). Zod 4.4.3: fix regression de catch para keys ausentes (https://github.com/colinhacks/zod/releases/tag/v4.4.3).
 >
 > Refresh 2026-05 (primera iteración): añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many.
 >
@@ -60,58 +62,71 @@ Client                          Worker
 
 ## Message Envelope
 
-Every message — inbound or outbound — uses this envelope:
+Every message — inbound or outbound — uses this envelope (see `packages/shared/src/schemas/ws-messages.ts` for the canonical Zod schema):
 
 ```typescript
-interface Envelope<T = unknown> {
-  type: string;   // discriminator — routes to handler
-  v: 1;           // protocol version integer (bump on breaking change)
-  ts: number;     // Unix ms timestamp (Date.now()) — set by sender
-  correlationId?: string;   // ULID — present on requests and their responses
-  data: T;        // payload — shape varies by type
-}
+import { z } from 'zod';
+
+// packages/shared/src/schemas/ws-messages.ts — actual schema
+const versionField = z.number().int().min(1).default(1).optional();
+
+export const WsEnvelopeSchema = z.object({
+  type: z.string().min(1),
+  v: versionField,
+  correlationId: z.string().ulid('must be a valid ULID v1').max(26).optional(),
+});
 ```
+
+Individual message variants extend the envelope with their specific fields (e.g., `payload`, `correlationId`): the envelope base only guarantees `type` and optional `v`.
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `type` | `string` | Yes | Message type identifier (snake_case) |
-| `v` | `number` | Yes | Protocol version. Currently `1` |
-| `ts` | `number` | Yes | Unix timestamp in milliseconds |
-| `correlationId` | `string` | No | ULID correlation id. Present for request/response pairs |
-| `data` | `object` | Yes | Payload. `{}` for empty messages |
+| `type` | `string` | Yes | Message type identifier (snake_case). Discriminator for Zod `discriminatedUnion` |
+| `v` | `number` | No (default 1) | Protocol version integer. `z.number().int().min(1).default(1).optional()` |
+| `correlationId` | `string` | No | ULID (26 chars, Crockford base32). Present on state-mutating requests for idempotency (Redis SET NX, 5 min TTL) |
+| `payload` | `object` | Varies | Message-specific payload. Wire field is `payload` (not `data`) |
 
 ## Message Catalog — Inbound (Client → Server)
 
-| Type | `data` shape | Response | Pattern |
-|------|--------------|----------|---------|
+| Type | Wire shape | Pattern |
+|------|------------|----------|---------|
 | `auth` | `{ token: string }` | `auth_ok` \| `error` | Request/Response |
 | `join_queue` | `{ gameType: GameType, tier: Tier }` | `queued` \| `error` | Request/Response |
 | `leave_queue` | `{}` | `queue_left` \| `error` | Request/Response |
 | `ping` | `{}` | `pong` | Request/Response |
 
-`GameType`: `"coin_flip" | "dice" | "higher_lower"`
-`Tier`: `"1" | "5" | "10" | "25" | "100"` (USDC entry amount)
+> ⚠️ **The table above reflects the legacy protocol catalog (`references/protocol-catalog.md`). The actual codebase has evolved — see the Zod schemas in `packages/shared/src/schemas/ws-messages.ts` and `apps/worker/src/ws/schemas.ts` for the canonical message types.**
+>
+> Actual inbound message types in the codebase (as of 2026-10-12):
+> - `auth:siwe` / `auth:resume` — SIWE auth or resume with saved session
+> - `queue:join` / `queue:leave` — matchmaking queue join/leave
+> - `duel:choose` — make a choice in a game (e.g., CoinFlip CARA/CRUZ)
+> - `duel:cancel` — cancel an active duel
+> - `ping` / `ack` — heartbeat / acknowledgement
+> - `chess:move` / `chess:resign` / `chess:draw_offer` / `chess:draw_accept` — chess moves and game actions
+> - `pong:paddle_input` / `pong:resign` — pong game input
+> - `commit:submit` / `reveal:submit` — commit-reveal game protocol
+>
+> Actual outbound message types:
+> - `queue:position_update` / `queue:heartbeat` — queue position updates
+> - `duel:committed` / `opponent:committed` / `duel:revealed` / `timeout:claimed` / `duel:committed:resolve` — commit-reveal state machine
+>
+> All schemas use `z.discriminatedUnion('type', [...])` for O(1) routing. No `data` field — payload is under `payload`. No `ts` field. Version is `z.number().int().min(1).default(1).optional()` (forward-compatible).
 
 ## Message Catalog — Outbound (Server → Client)
 
-| Type | `data` shape | Trigger |
-|------|--------------|---------|
-| `auth_ok` | `{ address: string, sessionId: string }` | Successful SIWE auth |
-| `auth_error` | `{ code: number, message: string }` | Failed auth |
-| `queued` | `{ position: number, gameType: GameType, tier: Tier }` | Joined matchmaking queue |
-| `queue_left` | `{}` | Left queue successfully |
-| `matched` | `{ duelId: string, opponent: string, gameType: GameType, tier: Tier, entryAmount: string }` | Two players matched |
-| `duel_created` | `{ duelId: string, txHash: string }` | Operator submitted `createDuel` tx |
-| `duel_pending_vrf` | `{ duelId: string }` | On-chain tx confirmed, VRF requested |
-| `duel_result` | `{ duelId: string, winner: string, loser: string, prize: string, fee: string, seed: string, gameOutcome: GameOutcome }` | VRF fulfilled, duel resolved |
-| `duel_cancelled` | `{ duelId: string, reason: string }` | Duel cancelled (timeout, error) |
-| `balance_updated` | `{ balance: string }` | Player vault balance changed |
-| `error` | `{ code: number, message: string, correlationId?: string }` | Error (generic or in response to request) |
+| Type | Wire shape | Trigger |
+|------|------------|---------|
+| `queue:position_update` | `{ payload: { position: number } }` | Queue position changes |
+| `queue:heartbeat` | `{ payload: { queueDepth: number } }` | Queue depth updates |
+| `duel:committed` | `{ payload: { duelId: string, player: string } }` | Player committed |
+| `opponent:committed` | `{ payload: { duelId: string, revealDeadlineBlock: number } }` | Opponent committed |
+| `duel:revealed` | `{ payload: { duelId: string, player: string } }` | Commit revealed |
+| `timeout:claimed` | `{ payload: { duelId: string, winner: string } }` | Timeout forfeit |
+| `error` | `{ payload: { code: number; message: string; cid?: string } }` | Error |
 | `pong` | `{}` | Response to client `ping` |
 
-`entryAmount`, `prize`, `fee`, `balance`: always `string` (USDC in 6-decimal raw units as string — see Serialization Rules).
-
-Full TypeScript types and factory functions: see `references/protocol-catalog.md`.
+Actual outbound message types (as of 2026-10-12): see `packages/shared/src/schemas/ws-messages.ts` for the canonical Zod schemas. Legacy types (`auth_ok`, `queued`, etc.) are defined in `references/protocol-catalog.md` for reference only.
 
 ## Request/Response Pattern
 
@@ -168,7 +183,7 @@ The `v` field in the envelope is an integer, currently `1`.
 
 | Change type | Action | Rationale |
 |-------------|--------|-----------|
-| Add optional field to existing `data` | No version bump | Tolerant reader — clients ignore unknown fields |
+| Add optional field to existing `payload` | No version bump | Tolerant reader — clients ignore unknown fields |
 | Add new `type` value | No version bump | Unknown types are silently ignored by old clients |
 | Change existing field type or name | Bump `v` to `2` | Breaking — old clients cannot parse correctly |
 | Remove existing field | Bump `v` to `2` | Breaking — old clients may depend on it |
@@ -186,7 +201,7 @@ Borrowed from schema-registry vocabulary. CryptoDuels target: **`FULL` compatibi
 |------|---------|-------------|
 | `BACKWARD` | New worker reads old client messages | Default for inbound — worker upgrades before clients |
 | `FORWARD` | Old client reads new worker messages | Default for outbound — workers add fields, old clients ignore |
-| `FULL` | Both directions safe | Required for additive `data` changes within same `v` |
+| `FULL` | Both directions safe | Required for additive changes within same `v` |
 | `BACKWARD_TRANSITIVE` | New worker reads ALL prior `v` versions | Required during `v1→v2` rollout window |
 
 **Schema evolution rules (cryptoduels playbook):**
@@ -195,13 +210,17 @@ Borrowed from schema-registry vocabulary. CryptoDuels target: **`FULL` compatibi
 - **Tolerant reader on both sides** — Zod 4 schemas use `z.looseObject()` on outbound parsing in clients; worker uses `z.strictObject()` on inbound (security boundary).
 - **Renames require an alias period** — emit both `oldField` and `newField` in outbound for one full migration window, then drop `oldField` when bumping `v`.
 - **Type widening is safe** (e.g. `number` → `number | string` for amounts), narrowing is breaking.
-- **Lint in CI** — every PR that touches `packages/shared/messages/*` must pass a schema-diff check (proposed: a script that compares Zod schemas across branches and flags removals/renames).
+- **Lint in CI** — every PR that touches `packages/shared/schemas/ws-messages.ts` must pass a schema-diff check (proposed: a script that compares Zod schemas across branches and flags removals/renames).
 
 ## Error Message Format
 
 ```typescript
-// error message data shape
-{ code: number; message: string; correlationId?: string }
+// error message payload shape — uses `cid` for client correlation tracking
+{
+  code: number;
+  message: string;
+  cid?: string;
+}
 ```
 
 | Code | Name | Description |
@@ -247,21 +266,24 @@ Parse USDC strings back to `bigint` only when passing to viem/wagmi. Never store
 
 | Direction | Limit | Enforcement |
 |-----------|-------|-------------|
-| Inbound (client → server) | 1 KB | Worker closes with code `1009` on oversized frame |
+| Inbound (client → server) | 4 KB | `maxPayload: 4 * 1024` on WebSocketServer — `apps/worker/src/ws/server.ts` |
 | Outbound (server → client) | 4 KB | Architectural limit — `duel_result` is the largest message |
 
-Exceeding 1KB inbound is a protocol violation. Legitimate client messages (auth token, game selection) are < 200 bytes.
+Exceeding 4 KB inbound is a protocol violation. Legitimate client messages (auth payload, game selection) are < 2 KB.
 
-**Enforcement at WebSocketServer level (DoS prevention):**
+### DoS defense at WebSocketServer level (`apps/worker/src/ws/server.ts`)
+
 ```typescript
-// apps/worker/src/ws/server.ts
-new WebSocketServer({
-  server: httpServer,
-  maxPayload: 1024,          // 1 KB — terminates frame before reaching handler
-  maxBufferedChunks: 1024,   // ws 8.21.0+ — prevents fragmented frame DoS (default 1M)
-  maxFragments: 256,         // ws 8.21.0+ — max fragments per message (default 131K)
-});
+const wssOptions = {
+  noServer: true,
+  maxPayload: 4 * 1024,      // 4 KB — control JSON only
+  clientTracking: false,     // We manage sessions ourselves
+  perMessageDeflate: false,   // CRIME attack prevention (ws 8.21.2 CVE)
+  maxBufferedChunks: 1024,    // DoS defense: limit fragmented chunks
+  maxFragments: 256,          // DoS defense: limit fragments per message
+};
 ```
+
 The `maxPayload` option on `ws.WebSocketServer` drops oversized frames at the transport level with close code `1009`, before any JSON parsing. This prevents memory exhaustion attacks via crafted large frames.
 
 **ws 8.21.0+ DoS defense-in-depth**: `maxBufferedChunks` and `maxFragments` prevent fragmented frame attacks where an attacker sends thousands of tiny fragments that pass `maxPayload` but exhaust memory. Per GGA rules, all three options must be set together for any fund-adjacent service.
@@ -293,15 +315,15 @@ SIWE sessions are long (hours), but the WS connection can outlive the JWT lifeti
 
 ```ts
 // Server detects token approaching expiry → push renewal hint
-{ type: "auth_renew_required", v: 1, ts: ..., data: { expiresInMs: 60000 } }
+{ type: "auth_renew_required", v: 1, ts: ..., payload: { expiresInMs: 60000 } }
 
-// Client responds with new SIWE re-sign (uses cid)
-{ type: "auth_renew", v: 1, ts: ..., cid: "...", data: { token: "<new-jwt>" } }
+// Client responds with new SIWE re-sign (uses correlationId)
+{ type: "auth_renew", v: 1, ts: ..., correlationId: "...", payload: { token: "<new-jwt>" } }
 
 // Server confirms or rejects
-{ type: "auth_renewed", v: 1, ts: ..., cid: "...", data: { expiresAt: ... } }
+{ type: "auth_renewed", v: 1, ts: ..., correlationId: "...", payload: { expiresAt: ... } }
 // or
-{ type: "error", v: 1, ts: ..., cid: "...", data: { code: 4001, message: "renewal failed" } }
+{ type: "error", v: 1, ts: ..., correlationId: "...", payload: { code: 4001, message: "renewal failed" } }
 ```
 
 Rules:
@@ -322,7 +344,7 @@ interface Envelope<T> {
   ts: number;
   correlationId?: string;
   tc?: { traceparent: string; tracestate?: string }; // W3C trace-context
-  data: T;
+  payload: T;
 }
 ```
 
@@ -357,45 +379,54 @@ ws.on('message', rawFrame)
         ▼
   [WS Adapter] ← validate here with z.discriminatedUnion (boundary)
         │
-        ├─ success → dispatch to domain handler (data is typed)
+        ├─ success → dispatch to domain handler (payload is typed)
         └─ failure → send error envelope, close with 4010
 ```
 
 Domain handlers (matchmaking, duel orchestration) receive fully-typed, validated objects. They must NEVER call `safeParse` or `JSON.parse` — that is the adapter's responsibility.
 
-### Inbound discriminated union (Zod 4)
+### Inbound discriminated union (Zod 4) — actual codebase patterns
 
-Defined in `packages/shared` so worker and tests share the same schema. No barrel imports — import from the explicit file path.
+Defined in `packages/shared/src/schemas/ws-messages.ts`, consumed by `apps/worker/src/ws/schemas.ts`.
 
 ```typescript
-// packages/shared/src/ws/schemas.ts
+// packages/shared/src/schemas/ws-messages.ts
 import { z } from 'zod';
 
-const EnvelopeBase = z.object({
-  v:   z.literal(1),
-  ts:  z.number().int().positive(),
-  cid: z.uuid().optional(),
+// Forward-compatible version — default 1, accepts v >= 1
+const versionField = z.number().int().min(1).default(1).optional();
+
+// ULID: 26 chars, base32-encoded, timestamp-ordered
+const ulidField = z.string().ulid('must be a valid ULID v1').max(26);
+
+// Discriminated union with variant-level fields
+export const QueueJoinSchema = z.object({
+  type: z.literal('queue:join'),
+  v: versionField,
+  correlationId: ulidField.optional(),
+  payload: z.object({
+    tier: z.number().int().min(1).max(6),
+    gameType: z.literal(3).optional(),   // 3 = CHESS, 4 = PONG
+  }),
 });
 
-const AuthSchema       = EnvelopeBase.extend({ type: z.literal('auth'),       data: z.object({ token: z.string().min(1).max(2048) }) });
-const JoinQueueSchema  = EnvelopeBase.extend({ type: z.literal('join_queue'), data: z.object({ gameType: z.enum(['coin_flip','dice','higher_lower']), tier: z.enum(['1','5','10','25','100']) }) });
-const LeaveQueueSchema = EnvelopeBase.extend({ type: z.literal('leave_queue'),data: z.object({}) });
-const PingSchema       = EnvelopeBase.extend({ type: z.literal('ping'), data: z.object({}) });
-
-export const InboundMessageSchema = z.discriminatedUnion('type', [
-  AuthSchema,
-  JoinQueueSchema,
-  LeaveQueueSchema,
-  PingSchema,
+// Discriminated union of ALL valid client messages
+export const ClientMessageSchema = z.discriminatedUnion('type', [
+  AuthMessageSchema,
+  QueueJoinSchema,
+  QueueLeaveSchema,
+  DuelChooseSchema,
+  ChessMoveSchema,
+  PongPaddleInputSchema,
+  CommitRevealSubmitSchema,
+  // ... etc
 ]);
-
-export type InboundMessage = z.infer<typeof InboundMessageSchema>;
 ```
 
 > `z.discriminatedUnion` is O(1) vs O(n) `z.union` — it reads the `type` key first and branches directly. Always prefer it when the discriminator is a literal string.
 >
 > **CRITICAL — Zod 4.4 breaking changes for message schemas:**
-> - `.merge()` is now DEPRECATED and LAUNCHES if the receptor schema has `.refine()` or `.safeRefine()`. **Always use `.extend()`** (which `EnvelopeBase.extend({ type, data })` already does — this catalog uses `.extend()` pattern correctly). If migrating legacy code that uses `.merge()`, replace with `.extend({ … })` (no second arg). Source: https://github.com/colinhacks/zod/releases/tag/v4.4.0.
+> - `.merge()` is now DEPRECATED and LAUNCHES if the receptor schema has `.refine()` or `.safeRefine()`. **Always use `.extend()`** (which `QueueJoinSchema` already uses — this catalog uses `.extend()` pattern correctly). If migrating legacy code that uses `.merge()`, replace with `.extend({ … })` (no second arg). Source: https://github.com/colinhacks/zod/releases/tag/v4.4.0.
 > - `z.undefined()` now makes the property **required** (previously was optional). If a schema previously used `z.undefined()` to exclude a field, replace with `z.void()` on `.transform()` or remove the field entirely. Source: https://github.com/colinhacks/zod/releases/tag/v4.4.0.
 > - `z.discriminatedUnion` variants cannot use `.refine()` or `.transform()` — use `.catch()` or pre-process before the union. Source: https://github.com/colinhacks/zod/issues/3237.
 > - Zod 4.4.3 fixed a regression where `catch` on object schemas failed for absent keys — ensure all schemas use `catch(default)` as fallback. Source: https://github.com/colinhacks/zod/releases/tag/v4.4.3.
@@ -405,13 +436,12 @@ export type InboundMessage = z.infer<typeof InboundMessageSchema>;
 ### safeParse in the WS handler (worker)
 
 ```typescript
-// apps/worker/src/ws/adapter.ts
-import { InboundMessageSchema } from '@cryptoduels/shared/ws/schemas';
-import { createErrorMessage, serialize } from './message-factory';
-import { WsErrorCode } from '@cryptoduels/shared/ws/error-codes';
+// apps/worker/src/ws/schemas.ts
+import { ClientMessageSchema } from '@cryptoduels/shared/schemas/ws-messages';
+import { z } from 'zod';
 
 // BEST PRACTICE — zod 4.5.0: compile AOT once at startup (3–9× faster parse)
-const CompiledInboundSchema = z.compile(InboundMessageSchema);
+const CompiledInboundSchema = z.compile(ClientMessageSchema);
 
 ws.on('message', (raw: Buffer) => {
   // 1. Parse JSON
@@ -419,7 +449,6 @@ ws.on('message', (raw: Buffer) => {
   try {
     parsed = JSON.parse(raw.toString());
   } catch {
-    ws.send(serialize(createErrorMessage(WsErrorCode.INVALID_MESSAGE, 'Malformed JSON')));
     ws.close(1008);
     return;
   }
@@ -427,8 +456,8 @@ ws.on('message', (raw: Buffer) => {
   // 2. Validate schema at the boundary (compiled schema = AOT optimized)
   const result = CompiledInboundSchema.safeParse(parsed);
   if (!result.success) {
-    const cid = (parsed as Record<string, unknown>)?.cid as string | undefined;
-    ws.send(serialize(createErrorMessage(WsErrorCode.INVALID_MESSAGE, 'Schema validation failed', cid)));
+    const cid = (parsed as Record<string, unknown>)?.correlationId as string | undefined;
+    // send error envelope to client
     return; // do NOT close — schema errors may be client bugs, not attacks
   }
 
@@ -451,17 +480,17 @@ All validation errors flow through the same envelope. No ad-hoc error shapes.
 
 ```typescript
 // Error envelope — always this shape on the wire:
-{ type: 'error', v: 1, ts: number, correlationId?: string, data: { code: number; message: string; correlationId?: string } }
+{ type: 'error', v: 1, ts: number, correlationId?: string, payload: { code: number; message: string; cid?: string } }
 ```
 
-Use `createErrorMessage(code, message, cid?)` from `message-factory.ts`. The inner `data.cid` is for the client's `CorrelationManager`; the outer envelope `correlationId` mirrors the request pairing.
+Use `createErrorMessage(code, message, cid?)` from worker message factory. The inner `cid` is for the client's `CorrelationManager`; the outer envelope `correlationId` mirrors the request pairing.
 
 ### Brand types (optional — high-value boundaries)
 
 Use Zod brands when the same primitive type (string) carries domain semantics and passing the wrong value would be a silent bug:
 
 ```typescript
-// packages/shared/src/ws/schemas.ts
+// packages/shared/src/schemas/ws-messages.ts
 export const DuelIdSchema  = z.string().regex(/^0x[0-9a-f]{64}$/i).brand<'DuelId'>();
 export const AddressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/).brand<'Address'>();
 

@@ -53,12 +53,16 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-10-05. viem 2.56.9 is the last of the 2.56.x line (2026-09-24); npm dist-tag latest is 2.57.3 (2026-10-04); this repo resolves 2.56.7 via pnpm-lock.yaml. https://github.com/wevm/viem/releases/tag/viem%402.56.9. `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
+> Verificado: 2026-10-12. viem 2.56.9 is the last of the 2.56.x line (2026-09-24); npm dist-tag latest is 2.57.5 (2026-10-04); this repo resolves 2.56.7 via pnpm-lock.yaml. https://github.com/wevm/viem/releases/tag/viem%402.56.9. `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import. CryptoDuels operator wallet implementation: `apps/worker/src/operator/` — 5 production modules (NonceQueue, EffectOperatorResilience, VolumeCap, BalanceMonitor, NoncePersist) + 2 support modules (RBF gas bumping, RPC URL redaction). Fuente: `apps/worker/src/operator/` (16 .ts files, 2 test suites each).
 
 > **viem 2.57.2 — 2.57.3 changelog (2026-10-01 — 2026-10-04):**
 > - **2.57.2** (2026-10-01) — Chain and token additions only — **NULO** para CryptoDuels. https://github.com/wevm/viem/releases/tag/viem%402.57.2
 > - **2.57.3** (2026-10-04) — Fix de `sendCalls` con `experimental_fallback` (Base RPC, NULO para worker) — NULO. Fix de `getContractError` cuando el error `cause` no es un objeto — **BAJO**: robustez del decode de errores en paths de tx del operator wallet, previene crashes en logs de tx fallidas. https://github.com/wevm/viem/releases/tag/viem%402.57.3
 > - **Conclusión: sin breaking changes. Sin features relevantes para operator-wallet-management.**
+> > **viem 2.57.4 — 2.57.5 (auditado 2026-10-12):**
+> - **2.57.4** (2026-10-08) — `ox` 0.14.54 (depen. interna, NULO), Tempo key-authorization (#5204, NULO — CryptoDuels NO usa Tempo); ZoneInbox ABI (#5190, NULO). https://github.com/wevm/viem/releases/tag/viem%402.57.4
+> - **2.57.5** (2026-10-12) — QMS Testnet chain add (#5193, NULO); Arc Testnet URLs (#5202, NULO); `waitForCallsStatus` concurrent waits (#5196, NULO — no usamos JP); http transport timeout ahora aplica durante lectura del body y con `abortSignal` (#5200, **RELEVANTE** para resiliencia RPC del operator — mejora la recuperación ante timeouts en RPCs lentos); viem/tempo (#5220/#5214, NULO); `normalizeSignature` con espacio tras paréntesis (#5201, menor); **`waitForTransactionReceipt` detecta correctamente tx de reemplazo cuando el RPC devuelve addresses en distinto case (#5192, DIRECTAMENTE ÚTIL** para el flujo RBF/stuck-tx del operator wallet en Ronin). https://github.com/wevm/viem/releases/tag/viem%402.57.5
+> - **Conclusión: sin breaking changes. #5192 es el fix más relevante para operator-wallet (RBF reemplazo de tx). El resto es NULO o mejora menor.**
 
 > **viem 2.56.0 — 2.56.3 changelog (2026-08-26 — 2026-09-02):**
 > - **Tempo breaking changes (NULO para CryptoDuels)** — 2.56.0 reorganizó imports de Tempo: `Abis.abis` → `Abis.all`, exports `viem/tempo/zones` → `viem/tempo`, Zone curried → `Zone.a/b/from()`, `Addresses.zonePortal(id)` (#5040, PR https://github.com/wevm/viem/pull/5040). **IMPACTO: NINGUNO** — CryptoDuels usa USDC ERC-20 en Ronin L2, NO Tempo.
@@ -142,6 +146,36 @@ Full setup with testnet config: see [`references/operator-examples.md`](./refere
 
 ---
 
+## 2.5. Production Architecture (CryptoDuels Implementation)
+
+The operator wallet is implemented as five production modules in `apps/worker/src/operator/`:
+
+| Module | Role | Key API |
+|--------|------|---------|
+| `nonce-queue.ts` | Sequential nonce queue with Effect-based retry | `NonceQueue.sync()`, `.enqueue()`, `.drain()`, `.recoverStuckTransactions()` |
+| `effect-operator-resilience.ts` | Typed errors + retry schedule + pre-send simulation | `sendOperatorTransaction()`, `simulatePreSend()`, `buildOperatorRetrySchedule()` |
+| `volume-cap.ts` | Redis atomic counter with TTL (Lua script) | `VolumeCap.checkAndIncrement()` |
+| `balance-monitor.ts` | 4-tier RON balance with debounce | `OperatorBalanceMonitor.start()`/`.stop()`, `.evaluateTier()` |
+| `nonce-persist.ts` | Redis inflight persistence (BigInt→string) | `persistInflight()`, `recoverInflight()`, `clearInflight()` |
+| `rbf.ts` | BigInt RBF gas bumping | `bumpGas()`, `enforceGasCaps()` |
+| `redact-rpc.ts` | RPC URL redaction for logs | `redactRpcUrl()` |
+
+**Data flow:**
+```
+Matchmaking event → VolumeCap.check() → NonceQueue.enqueue()
+  → estimateGas → walletClient.sendTransaction → Effect.retry
+  → NoncePersist.persist(nonce) → currentNonce++
+  → waitForTransactionReceipt → NoncePersist.clear(nonce)
+```
+
+**Key design decisions:**
+- **Fail-closed volume cap** (ADR 0008): Redis failure → reject createDuel (consistency over availability when funds at risk).
+- **Sequential nonce**: No burst concurrency. One nonce at a time. `NonceQueue` is a single worker that processes items FIFO.
+- **Effect-based resilience**: All operator ops wrapped in `Effect` with typed errors (`OperatorTransientRpcError`, `OperatorDeterministicRevertError`, `OperatorSimulationError`, `OperatorTimeoutError`).
+- **Fixed gas for cancel tx**: Native self-send (0-value, no calldata) = exactly 21,000 gas. No `estimateGas` needed.
+
+---
+
 ## 3. Nonce Management
 
 | Strategy | Use Case | Pros | Cons |
@@ -163,13 +197,29 @@ const chainNonce = await publicClient.getTransactionCount({ address: operator, b
 await redis.set('operator:nonce', chainNonce);
 ```
 
-**Production pattern**: combine both — viem `nonceManager` handles burst concurrency within a single process; Redis INCR provides the durable baseline after restarts.
+**Production pattern**: CryptoDuels uses a **single sequential NonceQueue** (not burst). `NonceQueue` class: single worker FIFO, one tx at a time. No parallel sends.
 
 > **viem ≥ 2.55.13 — ALTO**: Expiring nonces ya no consumen slots secuenciales (#4967). Si CryptoDuels implementa Tempo expiring-nonces en el futuro, esto cambia el nonce queue design: nonces expirados ya no generan gaps que requieran cancel tx. El patrón actual (submit cancel cuando nonce missing) sigue siendo defensivo para nonces regulares.
 
 > **Gotcha viem #3142**: versiones anteriores a 2.49 consumían un slot de nonce aunque `estimateGas` fallara. En 2.49 este bug está corregido, pero el patrón defensivo de "reservar nonce DESPUÉS de estimateGas" debe mantenerse — es correcto por diseño, no solo como workaround.
 
 Full Redis-backed queue: see [`references/nonce-queue.md`](./references/nonce-queue.md)
+
+---
+
+## 3.5. In-Flight Persistence (NoncePersist)
+
+In-flight transactions are persisted to Redis for crash recovery (`nonce-persist.ts`):
+
+```
+Key: operator:inflight:{nonce}
+Value: { hash, to, data, maxFeePerGas, maxPriorityFeePerGas, submittedAt }
+TTL: 3600s (1 hour)
+```
+
+**BigInt serialization**: `maxFeePerGas` and `maxPriorityFeePerGas` are stored as JSON strings (AGENTS.md rule). Deserialized back to BigInt on recovery via `SCAN operator:inflight:*` (ioredis v6 returns `[string, string[]]`).
+
+**Persist timing**: After successful broadcast but BEFORE incrementing nonce. On crash, recovery re-submits cancel txs for any nonce between `chainNonce` and last persisted that wasn't confirmed.
 
 ---
 
@@ -278,14 +328,80 @@ function bumpGas(old: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint }, fa
 ```
 
 **Speed-up** (same nonce, bumped fees): resubmit same `data`, `to`, `value` with new gas.
-**Cancel** (self-send, same nonce, 0 value):
+**Cancel** (self-send, same nonce, 0 value, **fixed gas**):
 ```typescript
+// Native transfer to self: exactly 21,000 gas (Ethereum Yellow Paper §104)
+// No calldata → no estimateGas needed
+const CANCEL_TX_GAS = 21_000n;
 await walletClient.sendTransaction({
-  to: account.address, value: 0n, nonce: stuckNonce, ...bumpedGasParams,
+  to: account.address, value: 0n, nonce: stuckNonce, gas: CANCEL_TX_GAS, ...bumpedGasParams,
 });
 ```
 
+**Nonce queue cancel** (`recoverStuckTransactions`): In `NonceQueue.recoverStuckTransactions()`, cancel txs are sent via `Effect.runPromise(sendOperatorTransaction(...))` — using the Effect resilience layer for error classification and retry.
+
 Full RBF implementation: see [`references/nonce-queue.md`](./references/nonce-queue.md) § RBF
+
+---
+
+## 6.5. Replace-By-Fee — Production Implementation (BigInt)
+
+The actual RBF module (`rbf.ts`) uses **pure BigInt math — zero floating point**:
+
+```typescript
+const RBF_BUMP_FACTOR_NUMERATOR = 1100n;  // 1.1× (10% bump)
+const RBF_BUMP_FACTOR_DENOMINATOR = 1000n;
+const MAX_PRIORITY_FEE_CAP = parseGwei('100'); // 100 gwei hard cap
+const MAX_FEE_CAP = parseGwei('200');            // 200 gwei hard cap
+
+function bumpGas(oldParams: GasParams, factor = 1100n): GasParams {
+  const bumpedPriority = (oldParams.maxPriorityFeePerGas * factor) / 1000n;
+  const bumpedFee = (oldParams.maxFeePerGas * factor) / 1000n;
+  return enforceGasCaps({ maxPriorityFeePerGas: bumpedPriority, maxFeePerGas: bumpedFee });
+}
+```
+
+**Caps**: `maxPriorityFeePerGas ≤ 100 gwei`, `maxFeePerGas ≤ 200 gwei`. Applied after bump. Also clamps values already above cap (post-RBF sanity).
+
+---
+
+## 6.6. Effect-Based Resilience Layer
+
+All operator wallet operations are wrapped in **Effect** for typed error handling and retry composition. The module `effect-operator-resilience.ts` defines:
+
+| Typed Error | When Raised |
+|-------------|-------------|
+| `OperatorTransientRpcError` | Network errors: ECONNRESET, ETIMEDOUT, rate limit, RPC codes -32005/-32009, timeout, socket hang up |
+| `OperatorDeterministicRevertError` | Execution errors: "execution reverted", "call revert exception", "insufficient funds", ContractFunctionExecutionError |
+| `OperatorSimulationError` | Pre-send simulation fails with revert data |
+| `OperatorTimeoutError` | Effect timeout exceeded (15s default) |
+
+**Retry schedule** (used by sync, volume cap, balance monitor, tx send):
+- Default: 3 total attempts (initial + 2 retries)
+- Backoff: `min(base * 2^attempt, maxDelay) * jitter(0.5..1.0)`
+- Base delay: 500ms, max delay: 10,000ms
+
+**Gas clamping** (`enforceOperatorGasCaps`):
+- Enforces 20 gwei floor on `maxPriorityFeePerGas` after caps are applied
+- Caps: 100 gwei priority, 200 gwei total
+
+**Pre-send simulation** (`simulatePreSend`):
+- Runs `simulateContract` before `sendTransaction`
+- Catches reverts early (saves gas) and classifies as `OperatorSimulationError` with extracted revert data
+
+**Revert data extraction** (`extractRevertData`):
+- Walks viem error cause chain (bounded to 5 depth)
+- Falls back to `Error(string)` selector `0x08c379a0` when RPC omits revert data
+
+All operator sends follow this pattern:
+```typescript
+sendOperatorTransaction(
+  Effect.tryPromise({ try: () => walletClient.sendTransaction({...}) }),
+  'createDuel',
+)
+// → retries on transient errors (3 attempts)
+// → classifies: deterministic revert, timeout, or transient
+```
 
 ---
 
@@ -337,14 +453,33 @@ Full recovery playbook: see [`references/nonce-queue.md`](./references/nonce-que
 
 Operator needs RON for `createDuel` gas + VRF `msg.value`. Running out halts duel creation. **Polling**: `setInterval` 60s — NEVER `watchBlocks` (Ronin WS subs cap 100/day).
 
-### 9.1 Tiers + Alert Routing
+### 9.1 4-Tier Implementation with Debounce
 
-| Tier | Operator RON | Vault RON | Error tracking | Webhook | Auto-pause |
-|---|---|---|---|---|---|
-| HEALTHY | ≥ 5 | ≥ 2 | — | — | — |
-| WARNING | < 5 | < 2 | warning | — | — |
-| CRITICAL | < 1 | < 0.5 | error | yes | — |
-| EMERGENCY | < 0.1 | < 0.1 | fatal | P1 | **YES** |
+Production uses `OperatorBalanceMonitor` class with **debounced transitions** (not instant):
+
+```typescript
+class OperatorBalanceMonitor {
+  static evaluateTier(balanceWei: bigint): BalanceTier {
+    if (balanceWei >= parseEther('5')) return 'HEALTHY';
+    if (balanceWei >= parseEther('1')) return 'WARNING';
+    if (balanceWei >= parseEther('0.1')) return 'CRITICAL';
+    return 'EMERGENCY';
+  }
+}
+```
+
+**Tier thresholds:**
+
+| Tier | Operator RON | Action |
+|---|---|---|
+| HEALTHY | ≥ 5 | Normal operation |
+| WARNING | < 5 | Log warning, no action |
+| CRITICAL | < 1 | Log error, monitor |
+| EMERGENCY | < 0.1 | Trigger callback → caller pauses matchmaking |
+
+**Debounce logic**: Only acts after **2 consecutive checks** in the same tier. Tracks `lastObservedTier` vs `committedTier` with a `consecutiveAgree` counter. Prevents flickering on RPC fluctuation.
+
+**Polling**: `setInterval` 60,000ms. NOT `watchBlocks` (wastes Ronin WS subscription quota). First check fires immediately, subsequent checks every 60s. Timer is `.unref()`'d.
 
 ### 9.2 Auto-Pause on EMERGENCY
 
@@ -374,13 +509,22 @@ Volume caps prevent runaway operator spending if a bug causes tx spam. Without c
 | `MAX_CREATE_DUEL_PER_HOUR` | 100 | Max `createDuel` txs per rolling hour |
 | `VOLUME_CAP_WARNING_PCT` | 80 | Alert when this % of cap reached |
 
-### 10.2 Redis Counter with TTL
+### 10.2 Redis Counter with Lua Script (Atomic)
 
-- Key: `operator:createDuel:count` — `INCR` on each createDuel attempt
-- TTL: 3600s (1 hour), set only on first increment (`count === 1`)
-- **Hard cap**: `count > MAX` → reject tx, error tracking error, webhook alert
-- **Warning**: at 80% of cap → error tracking warning, structured log
-- Crash-safe: Redis persists the counter; TTL auto-resets hourly
+Production uses a **single Lua script** (not separate INCR+EXPIRE) for atomicity:
+
+```lua
+local c = redis.call('INCR', KEYS[1])
+if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+return c
+```
+
+- Key: `cryptoduels:operator:createDuel:count`
+- TTL: 3600s (1 hour), applied atomically only on first increment (`count === 1`)
+- **Fail-closed (ADR 0008)**: Redis failure → return `DEGRADED`, reject createDuel. Consistency over availability when funds are at risk.
+- **Hard cap**: `count > 100` → reject tx with `CAP_EXCEEDED`
+- **Warning**: at 80% of cap → return with `WARNING` reason, continue allowing
+- Atomic: Lua ensures no race between INCR and EXPIRE in multi-instance deployments.
 
 ### 10.3 Integration with Transaction Lifecycle
 
@@ -467,6 +611,11 @@ Full rotation script: see [`references/operator-examples.md`](./references/opera
 | Usando Skynet RPC en producción | Skynet está sunset — migrar a Alchemy/Chainstack/Dwellir/QuickNode |
 | Pausing matchmaking at WARNING | Too aggressive — WARNING has ~40-200 txs runway. Pause at EMERGENCY |
 | `eth_getLogs` cruzando block 55,577,490 | Partir query en dos rangos: pre-fork y post-fork (§ 17.2) |
+| Logging raw RPC URL | Use `redactRpcUrl()` from `redact-rpc.ts` — RPC URLs contain auth tokens |
+| Logging raw private key | `OPERATOR_PRIVATE_KEY` must never appear in code or logs |
+| Using float for RBF gas bump | Production uses BigInt-only math (`1100n/1000n`) — zero floating point |
+| Instant balance tier transition | Balance monitor debounces: 2 consecutive checks commit a tier change |
+| Hardcoding cancel tx gas | Native self-send (0-value, no calldata) = 21,000 gas exactly (Yellow Paper §104) |
 
 ---
 

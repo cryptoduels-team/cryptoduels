@@ -5,9 +5,9 @@
 rules:
   - id: dependency-injection-node/composition-root
     type: convention
-    target: "apps/worker/src/index.ts"
+    target: "apps/worker/src/bootstrap.ts"
     expect: "new"
-    description: Composition root MUST exist at apps/worker/src/index.ts — all concrete instantiations happen here only
+    description: Composition root MUST exist at apps/worker/src/bootstrap.ts — all concrete instantiations happen here only. index.ts is a thin 22-line entry point.
     severity: error
 
   - id: dependency-injection-node/constructor-injection
@@ -63,9 +63,9 @@ rules:
 
   - id: dependency-injection-node/no-container-15-services
     type: anti-pattern
-    target: "apps/worker/src/index.ts"
+    target: "apps/worker/src/**/*.ts"
     expect: "Container"
-    description: MUST NOT use a DI container (Inversify, tsyringe) when under ~15 services — manual wiring is simpler and type-safe
+    description: MUST NOT use a DI container (Inversify, tsyringe) when under ~15 services — manual wiring is simpler and type-safe. Affects bootstrap.ts (composition root, ~399 lines) and index.ts (22 lines).
     severity: warn
 
   - id: dependency-injection-node/no-service-locator

@@ -5,9 +5,9 @@
 rules:
   - id: duel-state-recovery/checkpoint-redis-key
     type: pattern
-    target: "apps/worker/src/**/*.ts"
+    target: "apps/worker/src/infra/checkpoint-store.ts"
     expect: "CHECKPOINT_KEY"
-    description: Last processed block checkpoint MUST be persisted in Redis with a defined key pattern
+    description: Last processed block checkpoint MUST be persisted in Redis with a defined key pattern ('worker:lastProcessedBlock') and atomic SET-if-greater via Lua script
     severity: error
 
   - id: duel-state-recovery/chunked-replay
@@ -75,11 +75,25 @@ rules:
 
   - id: duel-state-recovery/safe-block-tag
     type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "safe"
-    description: Recovery toBlock MUST use 'safe' block tag (not 'latest') to avoid inflated gaps from unconfirmed sequencer blocks
-    note: "DECISION: repo uses 'latest - margin' (not 'safe') because Ronin OP Stack 'safe' lags chain head by 5-6 minutes. See listener-recovery-strategy.ts:23-62"
+    target: "apps/worker/src/events/listener-recovery-strategy.ts"
+    expect: "latest.*margin|confirmationMargin"
+    description: Sweep target uses 'latest - margin' (margin=2) for near-real-time block numbers; 'safe' is queried only for lag observability
+    note: "DECISION: repo uses 'latest - margin' (not 'safe') because Ronin OP Stack 'safe' lags chain head by 5-6 minutes. The sweep is idempotent via handleDuelCreated guards."
     severity: info
+
+  - id: duel-state-recovery/bot-recovery-shared-state
+    type: pattern
+    target: "apps/worker/src/matchmaking/bot-recovery-*.ts"
+    expect: "atomic-failure-incr.lua"
+    description: Bot recovery failure counting MUST use Lua EVAL (INCR+EXPIRE atomic) — never read-modify-write in JS
+    severity: error
+
+  - id: duel-state-recovery/bot-recovery-disabled-gate
+    type: pattern
+    target: "apps/worker/src/matchmaking/bot.ts"
+    expect: "isBotDisabledByRecovery"
+    description: Bot matchmaking MUST check isBotDisabledByRecovery() before scheduling — after 3 failures, recovery disables the bot
+    severity: warn
 
   - id: duel-state-recovery/rpc-provider-not-skynet
     type: anti-pattern
