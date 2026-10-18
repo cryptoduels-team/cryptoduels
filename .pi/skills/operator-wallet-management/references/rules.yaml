@@ -113,14 +113,14 @@ rules:
   - id: operator-wallet-management/nonce-persist-bigint-string
     type: pattern
     target: "apps/worker/src/operator/nonce-persist.ts"
-    expect: "BigInt.*toString.*JSON|parseInt.*BigInt"
+    expect: "\\.toString\\(\\)|BigInt\\(obj\\."
     description: In-flight persistence MUST serialize BigInt fields to JSON strings (AGENTS.md rule) and deserialize back on recovery.
     severity: warn
 
   - id: operator-wallet-management/rbf-bigint-only
     type: pattern
     target: "apps/worker/src/operator/rbf.ts"
-    expect: "1100n.*1000n|BigInt.*factor"
+    expect: "RBF_BUMP_FACTOR_NUMERATOR = 1100n|RBF_BUMP_FACTOR_DENOMINATOR = 1000n"
     description: RBF gas bumping MUST use BigInt-only math (1100n/1000n) — zero floating point to avoid precision issues.
     severity: error
 

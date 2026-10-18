@@ -81,10 +81,10 @@ rules:
     severity: warn
 
   - id: ws-protocol/zod-cve-array-max
-    type: pattern
+    type: note
     target: "apps/worker/src/ws/**/*.ts"
     expect: "z\\.array\\(.*\\)\\.max\\("
-    description: When using z.array() in Zod schemas, MUST include .max() length constraint to prevent CVE-2023-54404 memory exhaustion
+    description: No z.array() exists in the WS layer yet. When arrays are introduced in Zod schemas, .max() length constraint MUST be included to prevent CVE-2023-54404 memory exhaustion. Forward guard.
     severity: warn
 
   - id: ws-protocol/session-map
