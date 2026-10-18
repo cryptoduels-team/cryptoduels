@@ -35,7 +35,8 @@
 | A19 | Supply-chain cooldown respetado en último bump (>72 h Tier 1) | DONE | PR #570 + #566 cumplieron cooldowns | N |
 | A20 | Creación de duelo permissionless en dos fases (`createDuelIntent` + `joinDuel`) con escrow atómico y consentimiento por transacción propia | **PENDING** | ADR-0022; hoy `createDuel` es `onlyRole(OPERATOR_ROLE)` (`CryptoDuelsVault.sol:241`) | Y |
 | A21 | Invariante «el vault nunca retiene RON ni gasta de su propio saldo» cubierto por property test | **PENDING** | ADR-0022; test propuesto: `address(vault).balance == 0` | Y |
-| A22 | Skill duels liquidados con atestación del árbitro pre-autorizada al entrar, envío permissionless, expiración solo si no hay resultado | **DECIDIDO (ADR-0024), PENDING implementación** | `docs/adr/0024-skill-duel-pre-authorised-attestation.md`; hoy `resolveSkillDuel` es `onlyRole(OPERATOR_ROLE)` y no verifica el resultado | Y |
+| A22 | Skill duels liquidados con atestación del árbitro pre-autorizada al entrar, envío permissionless, expiración solo si no hay resultado | **IMPLEMENTADO (contrato, commit `7cc56acf`); falta el cliente y el worker** | ADR-0024; `settleSkillDuel` en `CryptoDuelsVaultSkill.sol`; 13 tests en `contracts/test/skill-settlement-attestation.test.ts` | Y |
+| A23 | Separar la clave de atestación de la de break-glass en un rol propio (`ATTESTOR_ROLE`) | **PENDING** | ADR-0024 §6; no requiere storage nuevo (AccessControl ya mapea roles) | Y |
 
 **Acción siguiente:** A1 (auditoría externa) es el blocker más caro. A14/A17 son los siguientes en costo/valor.
 
