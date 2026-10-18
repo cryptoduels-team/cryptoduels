@@ -22,6 +22,9 @@
 | T7 | Copia del rediseño: «2 firmas en total» → «1 autorización + RON» (pendiente de la implementación) | S3, S4 | `design/cryptoduels-master.pen`, `design/HANDOFF-v2.md` |
 | T8 | Spike de Ronin: EntryPoint, bundler y estado real de EIP-7702 | S4 | ADR-0022 §Verificación hecha |
 | T9 | ADR-0023: resolución de skill duels sin operator | S1, S2 | `docs/adr/0023-skill-duel-result-claimed-by-winner.md` |
+| T10 | Contrato: `settleSkillDuel` con atestación EIP-712 y role gate (slice 1) | S1, S2 | commit `7cc56acf`; `contracts/test/skill-settlement-attestation.test.ts` |
+| T11 | Verificación independiente del slice 1 | S1, S2 | `gentle-ai-verify`: PASS, 0 blockers, 1 aviso menor |
+| T12 | Aviso del verificador: aserción explícita de firma malformada (`ECDSAInvalidSignature`) | S2 | pendiente |
 
 ## Log
 
@@ -39,6 +42,10 @@ Pimlico responde para la chain 2020; **EIP-7702 descartado** porque Ronin rechaz
 la codificación final del tipo `0x04` (`rlp: too few elements for types.SetCodeTx`).
 Se implementa 4337 con smart account. ADR-0022 actualizado con la tabla de
 resultados.
+
+**L7** — El director rechaza ADR-0023: nada puede quedar pendiente de la firma del perdedor después de entrar al matchmaking. Se escribe ADR-0024 (atestación pre-autorizada, envío permissionless) y el 0023 queda marcado como superseded.
+
+**L8** — Slice 1 implementado (commit `7cc56acf`). El worker entregó primero una versión que verificaba con doble envoltorio `personal_sign` sobre el digest: habría roto la compatibilidad con `signTypedData` (cliente, worker y session keys). Corregido a EIP-712 puro y blindado con un test negativo. 591 tests verdes, `storage:check` intacto. Verificación independiente: PASS, 0 blockers; queda el aviso de añadir la aserción explícita de firma malformada (T12).
 
 **L6** — ADR-0023 escrito: el ganador reclama con la firma del rival y, si no
 llega, expiración con reembolso íntegro. `resolveSkillDuel` deja de ser del
