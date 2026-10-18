@@ -256,7 +256,7 @@ describe('Heartbeat', () => {
     vi.useRealTimers();
   });
 
-  it('SS.8: tick — terminates ws with isAlive=false, pings ws with isAlive=true', () => {
+  it('SS.8: tick — closes ws with 4004 and pings ws with isAlive=true', () => {
     const deadWs = createMockSocket({ isAlive: false, address: PLAYER_A });
     const aliveWs = createMockSocket({ isAlive: true, address: PLAYER_B });
     sm.register(PLAYER_A, deadWs);
@@ -265,9 +265,12 @@ describe('Heartbeat', () => {
     hb.start();
     vi.advanceTimersByTime(30_000);
 
-    // Dead socket terminated and removed
-    expect(deadWs.terminate).toHaveBeenCalled();
+    // Dead socket gets a 4004 close frame (so the client knows WHY) and is
+    // removed from the session map; forced terminate fires after the 1 s grace.
+    expect(deadWs.close).toHaveBeenCalledWith(4004, 'heartbeat timeout');
     expect(sm.get(PLAYER_A)).toBeUndefined();
+    vi.advanceTimersByTime(1_000);
+    expect(deadWs.terminate).toHaveBeenCalled();
 
     // Alive socket pinged and isAlive set to false
     expect(aliveWs.ping).toHaveBeenCalled();
