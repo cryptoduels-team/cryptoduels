@@ -92,7 +92,7 @@ rules:
     target: ".github/workflows/*.yml"
     expect: "foundry-toolchain.*v1\\.9"
     description: "CI must pin Foundry via the foundry-toolchain action SHA and declare the foundryup version explicitly"
-    note: "Workflow: foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 (# v1.9.1) and version: v1.8.3 — both pinned"
+    note: "Workflow: foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 (# v1.9.1) and version: v1.8.5 — both pinned"
     severity: error
 
   - id: contract-invariant-testing/expectemit-preserve-reverts
@@ -134,7 +134,7 @@ rules:
     type: anti-pattern
     target: "contracts/foundry.toml"
     expect: "remappings"
-    description: "After forge-std upgrades, run 'forge reinit' to ensure submodule consistency (Foundry 1.8.1+)"
+    description: "After forge-std upgrades (e.g. from bf647bd6 to v1.17.0+), run 'forge reinit' to ensure submodule consistency. forge-std v1.17.0 changed Vm.Gas layout and added gasStateUsed, StdStorage, and new cheatcodes."
     severity: info
 
   - id: contract-invariant-testing/isolate-mode

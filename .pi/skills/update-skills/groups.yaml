@@ -74,6 +74,7 @@ groups:
       - dependency-injection-node
       - duel-state-recovery
       - event-driven-architecture
+      - latency-critical-systems
       - matchmaking-engine
       - message-protocol-design
       - on-chain-event-listener
@@ -176,4 +177,5 @@ groups:
   tooling:
     description: "Exploracion de codigo y herramientas del agente"
     skills:
+      - agent-harness-construction
       - tgrep-exploration

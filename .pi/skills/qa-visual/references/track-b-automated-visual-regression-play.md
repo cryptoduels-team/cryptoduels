@@ -228,6 +228,79 @@ test('lobby duels render after match', async ({ page }, testInfo) => {
 
 **When to use**: tests that share mutable state (matchmaking queue, operator nonce, Redis keys). Most visual regression tests do NOT need locks — only those touching live game state.
 
+### testProject.default — default test project (v1.64+)
+
+`testProject.default` defines a project that runs by default when `npx playwright test` is invoked without `--project`. Useful for separating desktop Chrome visual regression from mobile-emulated tests:
+
+```ts
+// playwright.config.ts
+export default defineConfig({
+  projects: [
+    {
+      name: 'desktop-chromium',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: /visual.*\.spec\.ts/,
+    },
+    {
+      name: 'mobile-safari',
+      use: { ...devices['iPhone 14'] },
+      testMatch: /visual-mobile.*\.spec\.ts/,
+    },
+    // desktop-chromium runs by default; mobile is opt-in
+    testProject: { default: 'desktop-chromium' },
+  ],
+});
+```
+
+For CryptoDuels: `desktop-chromium` runs on every CI run; mobile can be triggered with `--project mobile-safari` or gated on specific PR labels.
+
+### WebMCP — programmatic tool interaction (v1.64+)
+
+Playwright 1.64 introduces WebMCP, a model context protocol layer for programmatic browser interaction. This opens new QA possibilities:
+
+```ts
+// Access WebMCP tools from page or frame
+const tools = await page.webmcp().list(); // list available tools
+const result = await page.webmcp().call('inspectElement', {
+  selector: '[data-testid="duel-card"]',
+  properties: ['text', 'styles', 'aria']
+});
+```
+
+**CLI usage**: `npx playwright webmcp-list` (list tools) / `npx playwright webmcp-call <tool> <args>` (execute).
+
+**Opt-out**: use `--no-webmcp` when launching browsers.
+
+**Visual QA use case**: `inspectElement` can retrieve the computed styles, ARIA tree, and text content of any element for programmatic visual assertions without relying on screenshot diffs.
+
+**Cursor persistence**: WebMCP action points persist across navigations within the same test — useful for tracking where the user last interacted and verifying visual state at that location after navigation.
+
+### Video CSS style for highlights (v1.64+)
+
+Playwright 1.64 adds a `style` option to video recording that renders CSS overlays (point/highlight/titles) directly in the video. **`fontSize` is DEPRECATED** — use `style` CSS instead:
+
+```ts
+// Old (deprecated): fontSize in video config
+await page.setVideo({ 
+  mode: 'retain-on-failure', 
+  size: { width: 1280, height: 720 },
+  // fontSize: 14,  // DEPRECATED
+});
+
+// New (v1.64+): style CSS for in-video overlays
+await page.setVideo({
+  mode: 'retain-on-failure',
+  size: { width: 1280, height: 720 },
+  style: `
+    .point { background: red; border-radius: 50%; width: 20px; height: 20px; position: absolute; }
+    .highlight { border: 2px solid red; position: absolute; }
+    .title { background: rgba(0,0,0,0.7); color: white; padding: 4px 8px; position: absolute; }
+  `,
+});
+```
+
+**VP9 codec**: Video recordings now use VP9 instead of VP8 (~30% better compression). Videos retain MP4 container and `.webm` extension. No code change needed — VP9 is the default.
+
 ### locator.visible() (v1.63+)
 
 Visible-only locator replaces the `:visible` CSS pseudo-class. More stable for visual assertions — elements that exist in DOM but are hidden (display:none, opacity:0, off-screen) are excluded:
@@ -280,7 +353,7 @@ Font rendering is OS-level, not specced — the same font renders differently on
 
 1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift.
     ```bash
-    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.63.0-jammy \
+    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.64.0-jammy \
       npx playwright test --update-snapshots
     ```
 
@@ -430,6 +503,10 @@ Issues: {count} ({count} auto-fixed)
 - **Test locks** (v1.63+): named locks are per-worker — they do NOT synchronize across test files in different workers. For cross-worker synchronization, use `test.describe.configure({ mode: 'serial' })` or Redis-based locks in the app itself.
 - **Ubuntu 20.04 dropped** (v1.63): CI must run Ubuntu 22.04+. Docker baselines use `jammy` (22.04) — no action needed if already on modern CI.
 - **`locator.visible()` scope** (v1.63+): visible-only locator checks `visibility` and `display` but NOT opacity=0 or off-screen position. For full "is this actually visible to the user" checks, combine with `toBeVisible()` assertion.
+- **`fontSize` deprecated in video options** (v1.64+): use the new `style` CSS option for in-video overlays (point/highlight/title). The `fontSize` property in video config will be removed in a future release — migrate to CSS `.point`, `.highlight`, `.title` classes in the `style` option.
+- **VP9 codec default** (v1.64+): video recording uses VP9 instead of VP8 for ~30% better compression. Videos still use MP4 container with `.webm` extension. No code change required — VP9 is automatic.
+- **WebMCP** (v1.64+): programmatic browser interaction via MCP protocol. Opt-out with `--no-webmcp`. Action points persist across navigations within the same test. Use `page.webmcp().call()` or CLI `npx playwright webmcp-list/webmcp-call`.
+- **`testProject.default`** (v1.64+): defines a default project for `npx playwright test` without `--project`. Useful for desktop-vs-mobile visual test separation.
 
 ---
 

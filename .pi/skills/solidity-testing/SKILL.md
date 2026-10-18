@@ -46,7 +46,7 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-09-29 — Hardhat **3.18.0** es la última release (2026-09-24: Solidity test profiles, EDR v0.22.0, hardforks pre-Byzantium removidos); **el proyecto instala 3.17.0** (`^3.17.0` en contracts/package.json, resuelto en pnpm-lock.yaml — gas estimation mode default, EDR v0.20.0, crypto deps v2/v3), `hardhat-node-test-runner` **3.1.0**, rocketh **0.21.0** (Node 22+), fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std pin SHA bf647bd6. **Foundry v1.8.3**: Glamsterdam support, nested broadcast nonce fix, dynamic test linking fix, `forge reinit`, gas snapshot compatibility fix, symbolic follow-up improvement, invariant corpus preservation, separated corpus paths for overloaded fuzz tests, symbolic `expectCall`/`expectRevert` alignment. v1.8.3 = v1.8.1 + Glamsterdam work. r1.8.2 no publicado por RUSTSEC-2026-0285. Echidna **v2.3.3**. Medusa **v1.5.1**. Stryker **10.0.0**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
+> Verificado: 2026-10-13 — Hardhat **3.19.0** es la última release (2026-10-08: Amsterdam experimental support — EIP-7976/7981/7997/8024/8037); **el proyecto instala 3.17.0** (`^3.17.0` en contracts/package.json, resuelto en pnpm-lock.yaml — gas estimation mode default, EDR v0.20.0, crypto deps v2/v3), `hardhat-node-test-runner` **3.1.0**, rocketh **0.21.0** (Node 22+), fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std pin SHA bf647bd6 (pre-v1.17.0; delta: gasStateUsed BREAKING). **Foundry v1.8.5**: `envOr` revert (era fallback), `cast decode-tx --json`, `cast interface` ABI impl in proxies. v1.8.5 = v1.8.3 + patch. r1.8.2 no publicado por RUSTSEC-2026-0285. **forge-std v1.17.0**: `Vm.Gas.gasStateUsed` BREAKING (initializers explicitos requieren change). Echidna **v2.3.3**. Medusa **v1.5.1**. Stryker **10.0.0**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
 >> **HH 3.18.0**: Solidity test profiles — test settings varían por entorno (local vs CI); remoción de hardforks pre-Byzantium (chainstart, homestead, dao, tangerineWhistle, spuriousDragon) de valores aceptados de `hardfork`/`hardforkHistory` porque EDR no puede ejecutarlos; EDR v0.22.0 (mejor performance de claves secp256k1); `hardhat-mocha` template ahora con mocha@12. PRs: [#8590](https://github.com/NomicFoundation/hardhat/pull/8590), [#8574](https://github.com/NomicFoundation/hardhat/pull/8574), [#8635](https://github.com/NomicFoundation/hardhat/pull/8635), [#8595](https://github.com/NomicFoundation/hardhat/pull/8595).
 >> **HH 3.14 Breaking**: gas snapshots usan **BigInt** ([#8488](https://github.com/NomicFoundation/hardhat/pull/8488)); counterexamples hex strings ([#8500](https://github.com/NomicFoundation/hardhat/pull/8500)); setUp() stack traces fix ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)); resolver containment ([#8514](https://github.com/NomicFoundation/hardhat/pull/8514)).
 >> **HH 3.13.0**: `--tolerance` drift % ([#8487](https://github.com/NomicFoundation/hardhat/pull/8487)); stack traces → `-vvvvv`+ ([#8454](https://github.com/NomicFoundation/hardhat/pull/8454)).
@@ -185,6 +185,18 @@ Corpus seeding desde calls observados, constant folding, edge coverage sin colis
 
 > [PR #15220](https://github.com/foundry-rs/foundry/pull/15220)
 
+### Patch v1.8.5 — envOr revert + cast decode-tx --json + cast interface
+
+**Foundry v1.8.5** (2026-10-05) introduces:
+- **`envOr` revert on malformed values** — ANTES fallaba a fallback value, AHORA reverte. **Impacto CryptoDuels**: setups de test que lean env vars (`FOUNDRY_*`) con valores malformados ahora CRASH en vez de silenciosamente usar fallback. Si algun test depende de `FOUNDRY_ETH_BEARER` u otras vars que NO esten configuradas en CI, ahora `forge test` fallara.
+  > [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)
+- **`cast decode-tx --json`** — output JSON estructurado en vez de texto plano. Mejora parsing en scripts de test/post-processing.
+  > [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)
+- **`cast interface` emite ABI de implementacion** en proxies verificados — permite generar interfaces para implementación de proxies Transparent/UUPS directamente desde address verificado.
+  > [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)
+
+> [v1.8.5 Release](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)
+
 ### Patch v1.8.3 — Security fix + Glamsterdam + bugfixes
 
 **v1.8.2 fue skipped** (no publicado) por RUSTSEC-2026-0285 en `rustls`. Las binaries parcheadas se distribuyen como v1.8.3.
@@ -214,6 +226,20 @@ Novedades v1.8.3:
 
 > [PR #14615](https://github.com/foundry-rs/foundry/pull/14615)
 
+### forge-std v1.17.0 — Breaking: `gasStateUsed` initializer explicito
+
+forge-std v1.17.0 (2026-09-30) hace **BREAKING** el uso de `Vm.Gas{}` con initializers explicitos.
+
+> **Repo pin**: bf647bd6 (pre-v1.17.0). El SHA actual del repo es ANTERIOR a v1.17.0 — la version de forge-std en el repo NO tiene este breaking. Pero si en el futuro se actualiza el pin a bf647bd6+ o a v1.17.0+:
+
+- `Vm.Gas` ahora requiere el campo `gasStateUsed` de forma explicita si se usan initializers
+- Tests que crean `Vm.Gas` con initializers explicitos deben migrar a la nueva interfaz
+- Se añadio `StdSecp256k1` (nueva biblioteca de criptografia)
+- `StdStorage` mas fiable con deteccion de storage collisions
+- Chains son config-only (no se pueden modificar en runtime)
+
+> [forge-std v1.17.0](https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0)
+
 ### Breaking 6 (OZ 5.7.0): Proxy init mandan + EIP712 fallback removal
 
 OZ Contracts 5.7.0 hace **mandatoria** la initialization durante construcción de proxy. Antes permitía construct sin initialize. También se removió fallback name/version para EIP712 — ambos deben caber en ShortString (≤31 bytes).
@@ -229,7 +255,7 @@ Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más ab
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.18.0** es la última release (2026-09-24, con hardforks pre-Byzantium removidos); el proyecto instala **3.17.0** (gasEstimationMode default "noInternalOutOfGas", EDR v0.20.0, crypto deps @noble v2/v3; BigInt gas snapshots, hex counterexamples, resolver containment) |
+| Framework | Hardhat | **3.19.0** última release (2026-10-08: Amsterdam experimental — EIP-7976/7981/7997/8024/8037); proyecto instala **3.17.0** (gasEstimationMode default "noInternalOutOfGas", EDR v0.20.0, crypto deps @noble v2/v3; BigInt gas snapshots, hex counterexamples, resolver containment) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
 | Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.0** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
@@ -242,11 +268,13 @@ Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más ab
 | Gas Reporter | Built-in (HH3 `--gas-stats`) o `hardhat-gas-reporter` v2.3+ (HH2) | — |
 | Property testing | `fast-check` **4.10.2** | latest; 4.7 features still valid (see below) |
 | Mutation testing | `@stryker-mutator/core` **10.0.0** + Foundry `--mutate` (v1.8.0) | ≥75% en Vault/GameResolver (GGA rules); Foundry `--mutate` para quick feedback. Stryker 10.x: @inquirer/prompts v8, commander v14, execa v9 |
-| Fuzzing (Solidity) | Foundry `forge test` **v1.8.3** | 10k runs default; symbolic (`--symbolic`), mutation (`--mutate`), brutalize (`--brutalize`). v1.8.3: Glamsterdam, nested broadcast nonce fix, `forge reinit`, gas snapshot compatibility fix, invariant corpus preservation, symbolic follow-up improvement. r1.8.2 no publicado por RUSTSEC-2026-0285. |
+| Fuzzing (Solidity) | Foundry `forge test` **v1.8.5** | 10k runs default; symbolic (`--symbolic`), mutation (`--mutate`), brutalize (`--brutalize`). v1.8.3: Glamsterdam, nested broadcast nonce fix, `forge reinit`, gas snapshot compatibility fix, invariant corpus preservation, symbolic follow-up improvement. v1.8.5: `envOr` revert en malformado, `cast decode-tx --json`, `cast interface` ABI impl en proxies. r1.8.2 no publicado por RUSTSEC-2026-0285. |
 | Medusa | **v1.5.1** | Cheatcodes `assertEq`/`assertGte` (paridad forge-std); [Source](https://github.com/crytic/medusa/pull/806) |
 | Language | TypeScript (strict) | 6.0.x (6.0.3 en proyecto) |
 
 > Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.1.0 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
+>> **HH 3.19.0**: Amsterdam experimental — EIP-7976 (calldata floor 64 gas/byte), EIP-7981 (access list +64 gas/byte), EIP-7997 (CREATE2 factory genesis), EIP-8024 (DUPN/SWAPN/EXCHANGE), EIP-8037 (execution gas vs state gas split). Ronin no está en Amsterdam — solo afecta si se activa el hardfork en config de test. Guia: [Amsterdam Support](https://hardhat.org/docs/reference/amsterdam-support). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0)
+>> **HH 3.18.1**: Bugfix release, sin breaking declarado. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.1)
 >> **HH 3.18.0**: Solidity test profiles (test settings por entorno), remoción de hardforks pre-Byzantium, EDR v0.22.0, `hardhat-mocha` con mocha@12. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)
 >> **HH 3.17.0**: `gasEstimationMode` default a `"noInternalOutOfGas"` (evita resultados engañosos eth_estimateGas), EDR v0.20.0, crypto deps update (@noble/hashes 2, @noble/ciphers 2, ethereum-cryptography 3). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
 >> **HH 3.15.0**: compilación de Solidity tests más rápida (config parsing portado a Rust). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)
@@ -573,7 +601,7 @@ npx hardhat test --profile ci
 
 > [PR #8590](https://github.com/NomicFoundation/hardhat/pull/8590) — Solidity test profiles
 
-## Hardhat 3.18.0 — Breaking: Pre-Byzantium Hardforks Removidos
+## Hardhat 3.18.0 → 3.19.0 — Breaking: Pre-Byzantium Hardforks Removidos
 
 Se removieron los hardforks `chainstart`, `homestead`, `dao`, `tangerineWhistle`, `spuriousDragon` de los valores aceptados de `hardfork`/`hardforkHistory` porque EDR no puede ejecutarlos.
 
@@ -585,3 +613,29 @@ Se removieron los hardforks `chainstart`, `homestead`, `dao`, `tangerineWhistle`
 
 - **EDR v0.22.0**: mejor performance de claves secp256k1 (`Wallet(secretKey)`, `Wallet.createRandom`, HD derivation, `computeAddress`). [PR #8595](https://github.com/NomicFoundation/hardhat/pull/8595)
 - **hardhat-mocha template → mocha@12**. [PR #8635](https://github.com/NomicFoundation/hardhat/pull/8635)
+
+> Nota: Estos updates se mantienen en 3.18.1 (bugfix) y 3.19.0 (Amsterdam). No hay regresiones en estas áreas.
+
+## Hardhat 3.19.0 — Amsterdam Experimental Support (2026-10-08)
+
+Hardhat 3.19.0 introduce soporte **EXPERIMENTAL** para el hardfork Amsterdam de Ethereum L1.
+
+### EIPs en Amsterdam
+
+| EIP | Nombre | Impacto en gas tests |
+|-----|--------|---------------------|
+| 7976 | Calldata floor 64 gas/byte | `calldata` más caro — `abi.encode` cambia costo |
+| 7981 | Access list +64 gas/byte | Access lists más ventajosos para storage access |
+| 7997 | CREATE2 factory en genesis | `CREATE2` más barato, deterministic deploy cambios |
+| 8024 | DUPN/SWAPN/EXCHANGE | Nuevos opcodes — assembly affected |
+| 8037 | Execution gas vs state gas split | **MAJOR**: cambia significativamente gas de state creation. Tests de gas snapshot podrian cambiar.
+
+### Impacto CryptoDuels
+
+- **Ronin NO está en Amsterdam** — Ronin es OP Stack con fork `isthmus`. Ningun cambio de gas afecta tests de produccion.
+- Si se activa el hardfork Amsterdam en `hardhat.config.ts` (network config de test), los **gas snapshots cambiaran** porque EIP-8037 separa execution gas de state gas.
+- **No se requiere cambio** en tests de CryptoDuels a menos que se active Amsterdam explicitamente.
+- Para CI: si se activa Amsterdam, usar `CI=true` profile (gas reporting disabled) para evitar drift.
+
+> Guia: [Hardhat Amsterdam Support](https://hardhat.org/docs/reference/amsterdam-support)
+> [HH 3.19.0 Release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0)

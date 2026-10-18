@@ -1,24 +1,24 @@
 ---
 name: playwright-best-practices
-description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright, POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59–v1.63 (AbortSignal, WebP screenshots, isolated retries, waitForFunction, scroll:none, credentials storageState, test locks, locator.visible(), aria traces, Perfetto reporter)."
+description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright, POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59–v1.64 (AbortSignal, WebP screenshots, isolated retries, waitForFunction, scroll:none, credentials storageState, test locks, locator.visible(), aria traces, Perfetto reporter, WebMCP, video style, testProject.default)."
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
   version: "2.6"
-  stack: "Next.js 16.3.0, React 19, pnpm, Vitest (unit), Playwright 1.63.0 (E2E)"
+  stack: "Next.js 16.3.0, React 19, pnpm, Vitest (unit), Playwright 1.64.0 (E2E)"
   related_skills:
     - e2e-testing-patterns
     - qa-visual
     - agent-browser
     - frontend-web3
     - siwe-authentication
-  last_verified: "2026-09-07"
+  last_verified: "2026-10-13"
 scope: frontend
 auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-09-07. Playwright **1.63.0** (ultima estable, 2026-09-04 — https://github.com/microsoft/playwright/releases/tag/v1.63.0). 1.63.0 (Sep 2026): **test locks** (named locks previenen acceso concurrente a recursos compartidos entre workers — ideal para matchmaking queue y operator wallet compartidos), **`locator.visible()`** (reemplaza `:visible` CSS pseudo, locators que solo matchean elementos visibles), **aria y screen snapshots en traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging a11y directo desde traces), **Perfetto reporter** (Trace Event Format para Perfetto UI / `chrome://tracing`), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en lugar de YAML para snapshots), **`page.on("dialogclosed")`** event, **`opfs`** en storage state, **typed API responses** (`request.get<User>("/api/users")` con `.json()` tipado), **`--add-reporter`** CLI option. Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` packages EOL — usar `fixtures.mount()` stories model. 1.62.1 (Jul 2026): aria-snapshot fixes #41985 y #42013. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions, **WebP screenshots**, `Reporter.preprocess()`, `testConfig.retryStrategy: "isolated"`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado, `playwright-cli`, `credentials` en storage state, scroll action option (`"auto"`/`"none"`), `mergeFiles` reporter option, `init-agents --loop`, component testing con stories (`mount()`). Breaking 1.62: Debian 11 no soportado, `@playwright/experimental-ct-react/vue/svelte` REMOVED. agent-browser **0.34.0** (2026-08-11): persistent session-to-tab binding, doctor fixed on Windows. 0.33.0: a11y nativo. 0.32.0: domain allowlists. 1.61 (Jun 2026): WebAuthn passkeys, apiResponse.securityDetails(), video modes, fullConfig.argv. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-10-13. Playwright **1.64.0** (ultima estable, 2026-10-07 — https://github.com/microsoft/playwright/releases/tag/v1.64.0). 1.64.0 (Oct 2026): **video `style`** (CSS in-line para personalizar point/highlight/title en videos — reemplaza `fontSize`, ahora DEPRECATO; util para grabar duel flows en CI con tipografia legible), **`fps` custom** en video config (control de framerate), **WebMCP** (`page.webmcp()` / `frame.webmcp()` — testear tools que la pagina registra via la API experimental WebMCP; Playwright MCP los expone como `webmcp_<tool>`, opt-out `--no-webmcp`; playwright-cli `webmcp-list`/`webmcp-call`); **`testProject.default`** (projects configurados sin ejecutarse por defecto — ideal para projects mobile-vs-desktop sin ejecutar mobile por error), **`video: 'on-first-failure'`** mode (video solo al primer fallo, no en retry), **`--reporter=perfetto`** ya no experimental, **`video: 'on-all-retries'`** y `retain-on-first-failure` ya estables. Todas las opciones de video disponibles en MCP y playwright-cli. 1.63.0 (Sep 2026): **test locks** (named locks previenen acceso concurrente a recursos compartidos entre workers — ideal para matchmaking queue y operator wallet compartidos), **`locator.visible()`** (reemplaza `:visible` CSS pseudo, locators que solo matchean elementos visibles), **aria y screen snapshots en traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging a11y directo desde traces), **Perfetto reporter** (Trace Event Format para Perfetto UI / `chrome://tracing`), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en lugar de YAML para snapshots), **`page.on("dialogclosed")`** event, **`opfs`** en storage state, **typed API responses** (`request.get<User>("/api/users")` con `.json()` tipado), **`--add-reporter`** CLI option. Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` packages EOL — usar `fixtures.mount()` stories model. 1.62.1 (Jul 2026): aria-snapshot fixes #41985 y #42013. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions, **WebP screenshots**, `Reporter.preprocess()`, `testConfig.retryStrategy: "isolated"`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado, `playwright-cli`, `credentials` en storage state, scroll action option (`"auto"`/`"none"`), `mergeFiles` reporter option, `init-agents --loop`, component testing con stories (`mount()`). Breaking 1.62: Debian 11 no soportado, `@playwright/experimental-ct-react/vue/svelte` REMOVED. agent-browser **0.34.0** (2026-08-11): persistent session-to-tab binding, doctor fixed on Windows. 0.33.0: a11y nativo. 0.32.0: domain allowlists. 1.61 (Jun 2026): WebAuthn passkeys, apiResponse.securityDetails(), video modes, fullConfig.argv. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -249,6 +249,10 @@ await page.waitForTimeout(3000)
 // ❌ Auto-scroll antes de clicks en wallet UI — puede interceptar clicks
 // Usar scroll: 'none' para clicks en botones de approve/deposit
 await page.getByRole('button', { name: /aprobar/i }).click({ scroll: 'none' });
+
+// ❌ fontSize DEPRECATO (v1.64) — usar style CSS in-line
+// video: { size: { width: 1280, height: 720 }, fontSize: 12 }  ❌
+// video: { size: { width: 1280, height: 720 }, style: 'font-size: 12px; background: rgba(0,0,0,0.6)' } ✅
 ```
 
 ---
@@ -410,6 +414,20 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
   expect(msg.type).toBe('matchmaking:join');
 });
 ```
+
+---
+
+## Playwright 1.64.0 (Oct 2026) — Features nuevas
+
+| Feature | Uso en CryptoDuels |
+|---------|-------------------|
+| **WebMCP** (`page.webmcp()` / `frame.webmcp()`) | Testear tools que la página registra vía la API experimental WebMCP. Playwright MCP los expone como `webmcp_<tool>`. Opt-out: `--no-webmcp`. playwright-cli: `webmcp-list` / `webmcp-call`. Relevante para integración con agent-browser (Agentation toolbar registra tools via WebMCP — ver [agent-browser](../agent-browser/)). |
+| **Video `style` CSS** (reemplaza `fontSize`) | CSS in-line para personalizar point/highlight/title en videos: `video: { style: 'font-size: 12px; background: rgba(0,0,0,0.6)' }`. `fontSize` ahora DEPRECATO. Ideal para grabar duel flows en CI con tipografía legible. |
+| **Video `fps` custom** | Control de framerate en video config: `video: { fps: 15 }`. Reducir framerate para archivos mas pequeños en CI. |
+| **`testProject.default`** | Proyectos configurados pero sin ejecutarse por defecto. Ideal para setup mobile-vs-desktop: definir project mobile con `{ testMatch: '*.mobile.spec.ts' }` y `{ default: true }` para no ejecutar mobile si no se quiere. |
+| **Video `on-first-failure`** | Nuevo mode: video solo se graba al primer fallo, no en retries. Reduce artefactos en CI sin perder debug capability. |
+
+> **BREAKING note**: `fontSize` en video config es DEPRECATO en 1.64.0 — migrar a `style` CSS. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.64.0
 
 ---
 
