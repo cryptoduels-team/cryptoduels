@@ -19,7 +19,7 @@ metadata:
   filePattern:
     - "docs/security/**"
     - "docs/templates/threat-model.md"
-  updated: "2026-08-30"
+  updated: "2026-10-13"
 ---
 
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
@@ -51,24 +51,35 @@ checklist — it informs, it never gates.
 1. **Inventory assets** using the template table: user USDC balances,
    private keys (custody: user-side only), SIWE identity data (RGPD-relevant),
    duel state, operator hot wallet, reputation.
-2. **Walk the six trust boundaries** of this stack:
+2. **Check for new trust surfaces:** any new CLI tool, operator script, or
+   contract-level permissionless entrypoint that was not present in the
+   previous model. Example: the `expire-duel` CLI (`contracts/scripts/`)
+   adds the operator-wallet-as-fund-moving-channel surface; the
+   `expireDuel()` function on CryptoDuelsVault is NEVER paused and
+   permissionless (any account can trigger a full refund, v11 on Saigon).
+   If a new surface exists, note it as an additional boundary or as an
+   extension of an existing boundary (e.g., worker ↔ Ronin RPC now includes
+   the operator's `expireDuel` path).
+3. **Walk the six trust boundaries** of this stack:
    - browser ↔ Next.js (HTTP/RSC)
    - browser ↔ worker WebSocket (SIWE session)
    - worker ↔ Redis (shared mutable state)
-   - worker ↔ Ronin RPC + operator wallet (fund-moving writes)
-   - user wallet ↔ contracts (approvals, deposits, claims)
+   - worker ↔ Ronin RPC + operator wallet (fund-moving writes; now includes
+     the operator's `expireDuel` CLI path — never paused, permissionless)
+   - user wallet ↔ contracts (approvals, deposits, claims; includes
+     `expireDuel()` — permissionless full refund, NEVER paused, v11)
    - frontend ↔ on-chain events (result verification path)
-3. **Apply STRIDE per boundary.** For each cell ask what already mitigates it
+4. **Apply STRIDE per boundary.** For each cell ask what already mitigates it
    — cite real repo evidence: hooks-bridge guards, origin validation, Zod
    boundary schemas, ADR-0008 fail-closed, exact-approval USDC flows, VRF
    callbacks, structured audit logs. Unmitigated cells become gaps.
-4. **Fund-adjacent deep dives** (reentrancy, oracle/VRF manipulation,
+5. **Fund-adjacent deep dives** (reentrancy, oracle/VRF manipulation,
    griefing, stuck operator nonce): reference `contract-security` and
    `self-security-audit` instead of duplicating their checklists.
-5. **Write the gap table**: gap, severity, owner, target date. Feed
+6. **Write the gap table**: gap, severity, owner, target date. Feed
    reportable-event classification into `docs/runbooks/` via
    incident-response.
-6. **Date the document** in its header; record reviewer sign-off at the bottom.
+7. **Date the document** in its header; record reviewer sign-off at the bottom.
 
 ## Boundaries vs sibling skills
 

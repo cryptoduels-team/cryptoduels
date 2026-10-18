@@ -52,6 +52,20 @@ Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas P
 > **Parche 1.62.1 (2026-07-30)**: fixes de accessibility snapshots relevantes para auditorias a11y — #41985 (nombre de button perdido cuando el texto esta anidado en spans con SVG `aria-hidden`) y #42013 (elementos accionables de tipo image no presentados en el snapshot). Fuente: https://github.com/microsoft/playwright/releases/tag/v1.62.1
 
 
+### v1.64 (Oct 2026) — Features nuevas
+
+| Feature | Uso en CryptoDuels |
+|---------|-------------------|
+| **WebMCP** (`page.webmcp()` / `frame.webmcp()`) | Testear tools que la página registra vía la API experimental WebMCP. Playwright MCP los expone como `webmcp_<tool>`. Opt-out: `--no-webmcp`. playwright-cli: `webmcp-list` / `webmcp-call`. Relevante para integración con agent-browser (Agentation toolbar registra tools via WebMCP — ver [agent-browser](../agent-browser/)). |
+| **Video `style` CSS** (reemplaza `fontSize`) | CSS in-line para personalizar point/highlight/title en videos: `video: { style: 'font-size: 12px; background: rgba(0,0,0,0.6)' }`. `fontSize` ahora DEPRECATO. Ideal para grabar duel flows en CI con tipografía legible. |
+| **Video `fps` custom** | Control de framerate en video config: `video: { fps: 15 }`. Reducir framerate para archivos mas pequeños en CI. |
+| **`testProject.default`** | Proyectos configurados pero sin ejecutarse por defecto. Ideal para setup mobile-vs-desktop: definir project mobile con `{ testMatch: '*.mobile.spec.ts' }` y `{ default: true }` para no ejecutar mobile si no se quiere. |
+| **Video `on-first-failure`** | Nuevo mode: video solo se graba al primer fallo, no en retries. Reduce artefactos en CI sin perder debug capability. |
+
+> **BREAKING note**: `fontSize` en video config es DEPRECATO en 1.64.0 — migrar a `style` CSS. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.64.0
+
+---
+
 ### v1.63 (Sep 2026) — Features nuevas
 
 | Feature | Uso en CryptoDuels |
@@ -87,8 +101,8 @@ Las agent definitions son definitions optimizadas para cada modelo. Después de 
 ---
 
 > [!IMPORTANT]
-> **Windows**: pin a **1.63.0+** (verificar compatibilidad con version de Node).
-> **Verificar version**: `pnpm exec playwright` debe devolver `1.63.0` — coincide con `@playwright/test` version en `package.json`.
+> **Windows**: pin a **1.64.0+** (verificar compatibilidad con version de Node).
+> **Verificar version**: `pnpm exec playwright` debe devolver `1.64.0` — coincide con `@playwright/test` version en `package.json`.
 > **Playwright MCP**: bundleado desde 1.62 — `npx playwright mcp` y `npx playwright cli` disponibles sin instalaciones extra.
 
 ### Synpress / Auth / a11y — ver referencia

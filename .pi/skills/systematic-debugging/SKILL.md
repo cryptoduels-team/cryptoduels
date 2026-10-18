@@ -289,7 +289,7 @@ If systematic investigation reveals issue is truly environmental, timing-depende
 
 ## Tooling: Node Inspector for CryptoDuels
 
-For Vitest 5.0.2 (worker tests, contracts, frontend) when prints/log don't isolate the bug:
+For Vitest 5 (worker tests, contracts, frontend) when prints/log don't isolate the bug:
 
 ```bash
 # Single test file, single worker, breakpoint on first line
@@ -311,11 +311,11 @@ Then open `chrome://inspect` in Chrome (auto-discovers port 9229) or attach VSCo
 
 **Vitest 5 → 4 migration note:** Vitest 5 changed the default for `clearMocks` from `false` to `true` ([changelog](https://github.com/vitest-dev/vitest/releases)). In CryptoDuels, `apps/worker/vitest.config.ts` explicitly sets `clearMocks: false` because production-leak guard tests assert calls made at import time. If debugging tests that break after an upgrade, verify this flag is present.
 
-**Vitest 5.0.2 (2026-09-25):** patch release over 5.0.1. No breaking changes, no new public API. Only internal fixes and dependency bumps.
+**Vitest 5 (pin ^5.0.1):** CryptoDuels pins Vitest at ^5.0.1 (resolved by lockfile in `apps/worker/package.json` and `apps/web/package.json`). No breaking changes in the 5.0.x series.
 
 ## Tooling: Pino Structured Logs (v10)
 
-Pino v10.3.1 latest (dropped Node 18, Node 22+ native TS stripping). `reportCaller` para browser, `@pinojs/redact` como package independiente, threat model added. Child loggers usan proxy pattern con `AsyncLocalStorage` — no más `child()` call overhead.
+Pino v10.3.1 latest (dropped Node 18, Node 22+ native TS stripping; CryptoDuels runs Node 24). `reportCaller` para browser, `@pinojs/redact` como package independiente, threat model added. Child loggers usan proxy pattern con `AsyncLocalStorage` — no más `child()` call overhead.
 
 ```bash
 # Debug Pino log parsing (production logs son JSON)
@@ -323,7 +323,7 @@ pnpm logs | jq '.msg'  # extraer solo mensajes
 pnpm logs | jq 'select(.level == 50)'  # solo errores
 ```
 
-**Gotcha Pino v10**: `child()` con `AsyncLocalStorage` significa que los child loggers heredan contexto de forma asíncrona. Si debuggeas un bug de correlación entre WS messages, verificar que `correlationId` se propaga correctamente via `AsyncLocalStorage` — no via closure variable. Pino 10 con Node 22+ hace TS stripping nativo — si usas `ts-node` o `tsx` para debugging, el source map puede perderse si Pino intercepta el compilador.
+**Gotcha Pino v10**: `child()` con `AsyncLocalStorage` significa que los child loggers heredan contexto de forma asíncrona. Si debuggeas un bug de correlación entre WS messages, verificar que `correlationId` se propaga correctamente via `AsyncLocalStorage` — no via closure variable. Pino 10 con Node 24+ hace TS stripping nativo — si usas `ts-node` o `tsx` para debugging, el source map puede perderse si Pino intercepta el compilador.
 
 ## Tooling: Biome v2.5.14
 
@@ -507,7 +507,7 @@ These techniques are part of systematic debugging and available in this director
 - **`resilience-patterns`** - Circuit breakers, retries, timeouts para bugs de sistemas distribuidos
 - **`observability-sli-slo`** - Logs y metricas para investigar bugs en produccion
 - **`on-chain-event-listener`** - Diagnosticar bugs en callbacks VRF y eventos on-chain
-- **`vitest-worker-testing`** - Vitest 5.0.1 setup, mocking viem/Wagmi para reproducir bugs deterministicamente
+- **`vitest-worker-testing`** - Vitest 5 setup (^5.0.1 pin), mocking viem/Wagmi para reproducir bugs deterministicamente
 
 ## Real-World Impact
 

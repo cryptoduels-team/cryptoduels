@@ -16,7 +16,6 @@ export function defaultConfig() {
     reaperInstantTimeoutMs: 30_000,
     reaperSkillTimeoutMs: 120_000,
     reaperEmergencyTimeoutBlocks: 100,
-    reaperVrfTimeoutBlocks: 60,
     fallbackResolveAfterBlocks: 300,
     duelExpirationBlocks: 7200,
     vaultAddress: VAULT,
@@ -58,7 +57,8 @@ export function makeMocks(): {
   };
   const creator = {
     emergencyCancel: vi.fn(),
-    resolveFallback: vi.fn(),
+    announceFallback: vi.fn(),
+    executeFallback: vi.fn(),
   };
   const matchmaking = {
     clearDuel: vi.fn().mockResolvedValue(undefined),

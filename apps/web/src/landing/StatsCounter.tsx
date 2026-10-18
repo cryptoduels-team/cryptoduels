@@ -60,7 +60,11 @@ export function StatsCounter({ stats }: StatsCounterProps) {
           <dt className="order-2 text-xs text-text-dimmed">{stat.label}</dt>
           <dd className="order-1 font-mono text-[22px] font-bold tracking-[-0.5px] text-accent">
             {stat.prefix}
-            <span data-stat={i}>{stat.value}</span>
+            {/* Reserve space for the largest expected number (2450 = 4 digits)
+                to prevent CLS from width changes during the GSAP animation. */}
+            <span data-stat={i} className="inline-block min-w-[3ch] text-right">
+              {stat.value}
+            </span>
             {stat.suffix}
           </dd>
         </div>

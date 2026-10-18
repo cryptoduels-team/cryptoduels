@@ -157,9 +157,9 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 - Skill: `.pi/skills/saga-orchestration/SKILL.md` (patrones de saga + compensación)
 - Skill: `.pi/skills/resilience-patterns/SKILL.md` (circuit breaker, retry, graceful shutdown)
 - Skill: `.pi/skills/idempotency-patterns/SKILL.md` (la saga depende de que `EventProcessor` sea idempotente)
-- Constitución hermana: `docs/MATCHMAKING-CONSTITUTION.md` — el matchmaking produce los `MatchResult` que la saga consume
-- Constitución hermana: `docs/NONCE-QUEUE-CONSTITUTION.md` — `duelCreator.createDuel` delega en NonceQueue para asignar nonces
-- Constitución hermana: `docs/RESOLVER-CONSTITUTION.md` — el resolver determina ganadores tras `DuelCreated`
+- Constitución hermana: `docs/constitutions/MATCHMAKING-CONSTITUTION.md` — el matchmaking produce los `MatchResult` que la saga consume
+- Constitución hermana: `docs/constitutions/NONCE-QUEUE-CONSTITUTION.md` — `duelCreator.createDuel` delega en NonceQueue para asignar nonces
+- Constitución hermana: `docs/constitutions/RESOLVER-CONSTITUTION.md` — el resolver determina ganadores tras `DuelCreated`
 - Contrato: `contracts/contracts/CryptoDuelsVault.sol::createDuel` — destinatario final
 - `docs/SPEC.md` — spec global del producto
 

@@ -69,7 +69,7 @@ const arbErrorCode = fc.constantFrom(
   WsErrorCode.INVALID_MESSAGE,
   WsErrorCode.RATE_LIMITED,
 );
-const arbForceCancelReason = fc.constantFrom('timeout' as const, 'emergency' as const);
+const arbForceCancelReason = fc.constantFrom('emergency' as const, 'expired' as const);
 
 const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
   fc.tuple(arbGameType, arbTier, arbPosition).map<ServerMessage>(([gt, tier, position]) => ({

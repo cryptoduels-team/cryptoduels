@@ -68,7 +68,7 @@ AI agents (browser agents that interact with websites) are an emerging area. Goo
 | Flipping `robots.index` client-side after wallet detection | Google: `noindex` from JavaScript has undefined behavior ([source](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)) | Emit `robots: { index: false }` statically in `(app)/layout.tsx` server HTML |
 | Duel-flow redirects that hijack the browser back button | "Back button hijacking" is a spam policy — malicious practices ([Google — Spam policies](https://developers.google.com/search/docs/essentials/spam-policies#malicious-practices), 2026-04-13) | Normal navigations + allow-listed redirects; never `history.replaceState` loops to trap the user |
 | AVIF OG/marketing assets while pinned `next` < 16.3.3 | Unauthenticated RCE via Image Optimization, fixed in 16.3.3 ([GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3)) | Bump to 16.3.3+ first |
-| Dynamic OG images (`next/og`) while pinned `next` < 16.3.6 | RCE via next/og ImageResponse ([GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/releases/tag/v16.3.6)) | Bump to 16.3.6+ first (16.3.7 current) |
+| Dynamic OG images (`next/og`) while pinned `next` < 16.3.6 | RCE via next/og ImageResponse ([GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/releases/tag/v16.3.6)) | Bump to 16.3.8+ first |
 
 ---
 
@@ -95,6 +95,7 @@ AI agents (browser agents that interact with websites) are an emerging area. Goo
 - [Next.js 16.3.3 Release Notes](https://github.com/vercel/next.js/releases/tag/v16.3.3) — 2 unauthenticated RCE fixes (GHSA-p293-qw3h-jr36, GHSA-2xp9-vwfh-vxw4), AVIF disabled
 - [Next.js 16.3.6 Release Notes](https://github.com/vercel/next.js/releases/tag/v16.3.6) — next/og RCE fix (GHSA-vcvr-r3jv-pc5j, 2026-09-22)
 - [Next.js 16.3.7 Release Notes](https://github.com/vercel/next.js/releases/tag/v16.3.7) — turbo-tasks-backend bugfix (2026-09-29)
+- [Next.js 16.3.8 Release Notes](https://github.com/vercel/next.js/releases/tag/v16.3.8) — 7 advisories patches (2026-09-30)
 - [Next.js Releases](https://github.com/vercel/next.js/releases) — latest stable releases
 - [Google Search — Preferred sources](https://developers.google.com/search/docs/appearance/preferred-sources) — custom button, Aug 2026
 - [Google Search — Google images (preferred image)](https://developers.google.com/search/docs/appearance/google-images#specify-preferred-image) — ImageObject + og:image selection

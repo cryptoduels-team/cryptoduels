@@ -65,8 +65,8 @@ rules:
   - id: game-result-verification/seed-interpreter
     type: pattern
     target: "apps/web/**/interpret-seed*"
-    expect: "interpretSeed|interpretResult"
-    description: "Dispatcher interpretSeed(seed, gameType, players, choices?) que delega en interpretResult por plugin de juego — mirror del contract resolver"
+    expect: "interpretSeed|interpretResult|getGame|InterpretSeedInput"
+    description: "Dispatcher interpretSeed({ seed, gameType, players }) que delega en getGame(gameType)->interpretResult por plugin de juego — mirror del contract resolver. Returns { ok, result } or { ok: false, reason } — never throws."
     severity: error
 
   - id: game-result-verification/cross-validate-winner

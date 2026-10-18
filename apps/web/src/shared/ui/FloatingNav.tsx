@@ -87,7 +87,7 @@ export function FloatingNav({
         <div className="flex items-center gap-3">
           <div className="flex items-baseline gap-1 rounded-full bg-background-elevated px-3 py-1.5">
             <span className="font-mono text-[13px] font-semibold text-foreground">{balance}</span>
-            <span className="font-mono text-[11px] font-medium text-usdc">USDC</span>
+            <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
           </div>
 
           <div

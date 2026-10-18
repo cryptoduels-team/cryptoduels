@@ -19,7 +19,7 @@ metadata:
   filePattern:
     - "docs/compliance.md"
     - "docs/templates/compliance.md"
-  updated: "2026-08-30"
+  updated: "2026-09-19"
 ---
 
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
@@ -42,7 +42,11 @@ must cite an artifact that exists in this repo or names a real gap.
 - **RGPD: in.** Wallet addresses + session data are personal data when
   linkable to a natural person.
 - **CRA: in.** The web app, worker, and smart contracts are "products with
-  digital elements" placed on the EU market.
+  digital elements" placed on the EU market. CRA Art. 14 vulnerability reporting
+  is ACTIVE since 2026-09-11 (24h early warning / 72h notification / final report
+  ≤14 days via ENISA Single Reporting Platform — SRP). Full CRA application:
+  2027-12-11. Open-source stewards (Art. 24(3)) subject to reporting from 2027-12-11.
+  Source: https://digital-strategy.ec.europa.eu/en/policies/cra-reporting
 - **NIS2: out.** Gaming is not an Annex high-criticality sector; re-assess
   only if the business moves into payments infrastructure or identity
   brokerage (then: new ADR, one extra table).
@@ -65,6 +69,10 @@ must cite an artifact that exists in this repo or names a real gap.
 5. CRA vulnerability handling: cross-check that the disclosure contact in
    `docs/product/SECURITY.md` is current and that SBOM practice (docs/templates/sbom.md)
    has an owner; reportable-event timing links to incident-response runbooks.
+   CRA Art. 14 is ACTIVE since 2026-09-11: 24h early warning / 72h notification /
+   final report ≤14 days via ENISA SRP (Single Reporting Platform); full CRA
+   application: 2027-12-11. Ensure `docs/compliance.md` C5 reflects these deadlines
+   and the SRP channel, not just "ENISA" generically.
 6. Append the review date and reviewer to the verdict table; list open gaps
    with owners.
 

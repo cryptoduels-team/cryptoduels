@@ -14,6 +14,7 @@ on:
     paths:
       - 'contracts/**'
       - 'packages/shared/**'
+      - 'scripts/check-abi-parity.*'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/contracts-tests.yml'
@@ -22,6 +23,7 @@ on:
     paths:
       - 'contracts/**'
       - 'packages/shared/**'
+      - 'scripts/check-abi-parity.*'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/contracts-tests.yml'
@@ -110,6 +112,12 @@ jobs:
         # declares dependsOn: ["^build"], so the dependency is built first. Same
         # mechanism, and the same failure, as the type-check step below.
         run: pnpm exec turbo run test --filter=./contracts
+
+      # ABI parity gate — worker vaultAbi ⇄ CryptoDuelsVault.
+      # The compiled artifact (contracts/artifacts/...) is available after
+      # compile, so this verifies the committed snapshot is fresh.
+      - name: ABI parity gate
+        run: pnpm run check:abi-parity
 
       - name: Storage layout drift gate
         run: pnpm run storage:check

@@ -157,6 +157,24 @@ vi.mock('@/duels/ui/CancelledState', () => ({
   }) => <div data-testid="cancelled-state-stub" data-reason={reason} />,
 }));
 
+vi.mock('@/duels/ui/VerifyingState', () => ({
+  VerifyingState: ({
+    playerAddress,
+    opponentAddress,
+    onBackToLobby,
+  }: {
+    playerAddress: string;
+    opponentAddress: string;
+    onBackToLobby: () => void;
+  }) => (
+    <div data-testid="verifying-state-stub" data-player={playerAddress} data-opp={opponentAddress}>
+      <button type="button" data-testid="verifying-lobby-btn" onClick={onBackToLobby}>
+        Volver al lobby
+      </button>
+    </div>
+  ),
+}));
+
 vi.mock('@/duels/ui/SkillDuelContent', () => ({
   SkillDuelContent: ({ gameId, tierId }: { gameId: number; tierId: number }) => (
     <div data-testid="skill-duel-stub" data-game-id={gameId} data-tier-id={tierId} />
@@ -347,17 +365,29 @@ describe('LiveDuelContent — handlers wiring', () => {
     expect(pushMock).toHaveBeenCalledWith('/matchmaking?game=0&tier=1');
   });
 
-  it('LDC.9 — onTimeout exits "Resolviendo…" → CancelledState (reason timeout)', () => {
+  it('LDC.9 — onTimeout enters "Verifying…" phase (not cancelled)', () => {
     render(<LiveDuelContent />);
     // The on-chain resolver must receive an onTimeout callback (wired in LiveDuelContent).
     expect(typeof resolverConfigRef.current?.onTimeout).toBe('function');
     act(() => {
       resolverConfigRef.current?.onTimeout?.();
     });
-    // Leaves the ResolvingState screen — renders the cancelled screen with the
-    // dominant reason: "tiempo de espera agotado".
-    expect(screen.queryByTestId('resolving-state-stub')).not.toBeInTheDocument();
-    expect(screen.getByTestId('cancelled-state-stub')).toHaveAttribute('data-reason', 'timeout');
+    // Should NOT go to cancelled — enters the honest verifying phase instead.
+    expect(screen.queryByTestId('cancelled-state-stub')).not.toBeInTheDocument();
+    // VerifyingState stub renders a div with testid (mocked to avoid Wagmi hooks).
+    expect(screen.getByTestId('verifying-state-stub')).toBeInTheDocument();
+  });
+
+  it('LDC.10 — VerifyingState renders a working lobby button', async () => {
+    render(<LiveDuelContent />);
+    act(() => {
+      resolverConfigRef.current?.onTimeout?.();
+    });
+    const user = userEvent.setup();
+    const lobbyBtn = screen.getByTestId('verifying-lobby-btn');
+    expect(lobbyBtn).toHaveTextContent(/volver al lobby/i);
+    await user.click(lobbyBtn);
+    expect(pushMock).toHaveBeenCalledWith('/lobby');
   });
 });
 

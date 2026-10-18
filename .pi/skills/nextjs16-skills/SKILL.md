@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-30. Proyecto CryptoDuels usa `next@^16.3.7` (resuelve a 16.3.7). npm latest: **v16.3.8** (2026-09-30). Canary: 16.4.0+ (post-16.3.8 stable).
+> Verificado: 2026-10-12. Proyecto CryptoDuels usa `next@^16.3.8` (repo pin: **16.3.8** — drift de dependencia, ver abajo). npm latest: **v16.4.0** (2026-10-07). Canary: 16.5.0-canary.0-8 en curso (Oct 06–10).
 
 ## Context Economy
 
@@ -26,7 +26,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.3.8** (CryptoDuels: `next@^16.3.7` — resuelve a 16.3.7)
+- Current stable: **v16.4.0** (2026-10-07) [verified](https://github.com/vercel/next.js/releases)
+- CryptoDuels repo pin: `next@^16.3.8` → resuelve a **16.3.8** (drift de dependencia; no se actualiza en este PR). Ver sección Drift abajo.
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -42,6 +43,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - 16.3.5 release: https://github.com/vercel/next.js/releases/tag/v16.3.5
 - 16.3.7 release: https://github.com/vercel/next.js/releases/tag/v16.3.7
 - 16.3.8 release: https://github.com/vercel/next.js/releases/tag/v16.3.8
+- 16.4.0 release: https://github.com/vercel/next.js/releases/tag/v16.4.0
 - MCP docs: https://nextjs.org/docs/app/guides/mcp
 - llms.txt: https://nextjs.org/docs/llms.txt
 
@@ -52,10 +54,10 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 npx @next/codemod@canary upgrade latest
 
 # Manual upgrade (CryptoDuels usa pnpm)
-pnpm add next@^16.3.6 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
+pnpm add next@^16.3.8 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
 
-# New project
-npx create-next-app@latest
+# New project (canary — includes ESLint 10, Tailwind Turbopack loader)
+npx create-next-app@canary
 ```
 
 Codemod covers (high-level): moves Turbopack config, migrates `next lint` → ESLint CLI, migrates `middleware` → `proxy`, removes some `unstable_` prefixes, removes route-level `experimental_ppr`.
@@ -294,9 +296,72 @@ Latest published version (npm dist-tag: latest). Supersede 16.3.7.
 
 ---
 
+### 16.4.0 (Oct 07 2026 — STABLE, npm latest — Actual)
+
+**Security patch + new docs + Turbopack defaults.** Latest stable release.
+> Fuente: https://github.com/vercel/next.js/releases/tag/v16.4.0
+
+#### New Docs & Guides
+
+- **Authentication with Cache Components guide** — nueva guía oficial de auth integrando Cache Components. https://nextjs.org/docs/app/guides/auth
+- **Client-side fetching guide** — nueva guía de fetching desde cliente. https://nextjs.org/docs/app/guides/client-side-fetching
+- **`next analyze` export + Next.js Skills** — `next analyze` ahora soporta export, y se añadieron "skills" en la doc para navegación asistida por IA. https://nextjs.org/docs/app/building-your-application/optimizing/analytics
+
+#### TurboPack & Build
+
+- **Shared runtime por defecto** (canary-gated) — mejora la compartición de chunks entre rutas. https://github.com/vercel/next.js/pull/96606
+- **`serverMinification` experimental expandido** — mayor cobertura de minificación en server-side. https://github.com/vercel/next.js/pull/99838
+
+#### Bug Fixes (16.4.0)
+
+- **Legacy PPR code paths removed** — Cache Components como señal interna de PPR (#96868, #96827). Sin impacto si migraste a `cacheComponents: true`.
+- **Server Actions en rutas dynamic PPR fallback** — arreglado (#96932). Server Actions funcionan correctamente en rutas con fallback dynamic.
+- **Stale data tras navigation con revalidation** — arreglado (#95439). Prevención de stale data en revalidaciones tras navegaciones.
+- **Instant Navigation quick start** — guía simplificada para activar instant navigations.
+
+#### create-next-app (canary)
+
+- **ESLint 10 en proyectos nuevos** — solo en `create-next-app@canary`, NO en stable. No afirmar como feature estable.
+- **Agent feedback block en `AGENTS.md`** (canary #99813) — bloque de feedback de agente generado automáticamente.
+
+#### CryptoDuels Risk Assessment
+
+- **Docs nuevos**: `next analyze` export útil para bundle analysis CI; auth guide no aplica (CryptoDuels usa SIWE + Tanto Widget). Client-side fetching guide útil para futuros hooks de data fetching.
+- **Security**: fixture bump por CVE-2026-94483 en canary (#99838) — verificar alcance antes de afirmar impacto para CryptoDuels. [unverified] — no se ha confirmado advisory oficial.
+- **Legacy PPR removal**: sin impacto si ya se usa `cacheComponents: true` (CryptoDuels ya lo tiene).
+- **Server Actions PPR**: sin impacto (CryptoDuels no usa Server Actions).
+- **Drift de dependencia**: CryptoDuels sigue en `next@^16.3.8`. 16.4.0 es seguro pero no se actualiza en este PR — documentado como drift, no como error.
+
+> **Nota**: 16.4.0 NO incluye cambios breaking para proyectos ya en 16.3.x. Upgrade no-breaking.
+
+---
+
+### Canary 16.5.0 (en curso, Oct 06–10 2026)
+
+v16.5.0-canary.0-8 en desarrollo. Highlights:
+
+- **`SubmitEvent` para form handlers** (#99821) — deprecación de `React.FormEvent` upstream. Señal de dirección para React 19+.
+
+> **CryptoDuels**: No afecta aún. Cuando se publique, migrar `FormEvent` → `SubmitEvent` en form handlers.
+
+---
+
 ### Canary Ahead — Historial pre-stable
 
-> **OBSOLETO**: 16.3.x stable ya publicado (actual: **16.3.8**). Todo el historial de canaries pre-stable pasó a `references/next-16-3.md`.
+> **OBSOLETO**: 16.4.0 stable ya publicado (actual: **16.4.0**). Todo el historial de canaries pre-stable pasó a `references/next-16-3.md`.
+
+## Drift de Dependencia (CryptoDuels)
+
+> **Nota**: El proyecto CryptoDuels pinna `next@^16.3.8` (ver `apps/web/package.json` + lockfile). npm latest es **16.4.0** (Oct 07 2026). Esta discrepancia es **intencional y documentada**, no un error.
+
+| Aspecto | Valor | Nota |
+|---------|-------|------|
+| Repo pin | `next@^16.3.8` | Ver `apps/web/package.json` |
+| Lockfile resolved | 16.3.8 | `pnpm-lock.yaml` |
+| npm latest | **16.4.0** | Oct 07 2026 |
+| Drift | +1 patch | Seguro, no-breaking |
+
+**Acción**: Upgrade a 16.4.0 se recomienda como siguiente PR de mantenimiento (ver `update-skills` script). No es urgente — 16.4.0 no incluye breaking changes para 16.3.x.
 
 ## React 19.2.x Updates
 

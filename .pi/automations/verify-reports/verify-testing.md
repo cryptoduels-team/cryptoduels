@@ -1,88 +1,63 @@
-# Verify-skills — Grupo testing (2026-10-06)
+# Verify-skills — Grupo testing (2026-10-13)
 
-> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
-> **Nota 2026-10-06:** la skill `expect-cli` fue desinstalada del proyecto (enterprise-review v3.2.0); su fila en este reporte corresponde a esta corrida, previa al merge de la desinstalación, y queda como registro histórico.
-- [x] Run completado: 13 skills del grupo `testing` verificadas con verify-skills inline (--no-agents), 3 sub-agentes read-only.
-- [x] La fecha de este run es la declarada en el H1. Este reporte SOBRESCRIBE el anterior en cada run.
+Run automatización `[A] Skills — testing` (deep refresh). 12 skills verificadas en 2 porciones `--no-agents` (verificador A: agent-browser…playwright-best-practices; verificador B: qa-visual…vitest-worker-testing). Falsos positivos descartados contra codigo real. Este reporte es read-only: no se edito codigo.
 
-## Resumen consolidado
-
-Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en código · **NImpl** = patrones/config documentados no implementados aún · **Drift** = config que difiere de la regla · **Unk** = no verificable (QUEDA FUERA de la fórmula de coverage) · **Coverage** = OK / (OK + Viol + NImpl + Drift), redondeado · **Estado** = veredicto por skill.
+## Tabla consolidada
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| agent-browser | 2 | 0 | 2 | 0 | 1 | 50% | Parcial |
-| bdd-gherkin | 11 | 0 | 1 | 0 | 0 | 92% | Completo |
-| contract-invariant-testing | 15 | 0 | 5 | 0 | 0 | 75% | Parcial |
-| e2e-testing-patterns | 11 | 0 | 0 | 1 | 0 | 92% | Completo |
-| expect-cli | 2 | 0 | 6 | 0 | 1 | 25% | Pre-impl |
-| foundry-fuzz-testing | 18 | 0 | 8 | 0 | 0 | 69% | Parcial |
-| playwright-best-practices | 9 | 0 | 0 | 1 | 0 | 90% | Completo |
-| qa-visual | 8 | 0 | 2 | 0 | 0 | 80% | Completo |
-| react-component-testing | 19 | 2 | 1 | 0 | 0 | 86% | Violation! |
-| solidity-testing | 13 | 0 | 4 | 0 | 0 | 76% | Completo |
-| test-driven-development | 8 | 0 | 1 | 0 | 0 | 89% | Completo |
-| testing-patterns | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
-| vitest-worker-testing | 14 | 2 | 2 | 1 | 0 | 74% | Violation! |
-| **Totales** | **140** | **4** | **33** | **3** | **2** | — | **182 reglas** |
+| agent-browser | 5 | 0 | 0 | 0 | 0 | 100% | Completo |
+| bdd-gherkin | 8 | 3* | 1 | 0 | 0 | 62% | Parcial |
+| contract-invariant-testing | 15 | 0 | 5 | 0 | 0 | 71% | Parcial |
+| e2e-testing-patterns | 10 | 0 | 0 | 1 | 0 | 91% | Completo |
+| foundry-fuzz-testing | 12 | 0 | 15 | 0 | 0 | 44% | Parcial (pre-implementacion) |
+| playwright-best-practices | 11 | 0 | 0 | 0 | 0 | 100% | Completo |
+| qa-visual | 7 | 0 | 1 | 0 | 0 | 88% | Parcial |
+| react-component-testing | 12 | 0 | 1 | 2* | 1 | 80% | Parcial |
+| solidity-testing | 8 | 0** | 1 | 0 | 0 | 89% | Parcial |
+| test-driven-development | 3 | 1 | 2 | 0 | 0 | 60% | Parcial |
+| testing-patterns | 5 | 0** | 2 | 0 | 0 | 71% | Parcial |
+| vitest-worker-testing | 13 | 0 | 0 | 0 | 0 | 100% | Completo |
 
-**182 reglas evaluadas** (incluye las 2 Unk; suma de las filas por skill) — 0 violaciones bloqueantes nuevas introducidas por este PR; las violaciones listadas son pre-existentes en el código (no en skills) y se documentan como deuda de verificación.
+\* Ajustado por correlacion: las "violaciones" de bdd-gherkin resultaron ser drift de version de package pin (ver Drift), no contradiccion de codigo.
+\** VIOLATION marcada por el verificador B y DESCARTADA como falso positivo con evidencia (ver abajo).
 
-### Metodología y reproducibilidad
+## VIOLATIONS reales (con evidencia archivo:linea)
 
-- Este resumen NO es salida directa de una sola ejecución del verificador: los conteos provienen de la verificación manual regla-a-regla realizada por 3 sub-agentes read-only (uno por porción de skills), que verificaron cada regla contra el código real con grep/lectura y descartaron falsos positivos (ver "Falsos positivos descartados").
-- Para reproducir: ejecutar `verify-skills --no-agents --group testing` (skill: `.pi/skills/verify-skills/SKILL.md`) y comparar por skill.
-- Las filas de Coverage usan UNICAMENTE la fórmula de la leyenda: `round(100 × OK / (OK + Viol + NImpl + Drift))` (redondeo al entero más cercano, Unk excluido); la fila **Totales** es la suma columna a columna de las filas por skill (182 = 140+4+33+3+2, incluidas las 2 Unk); su celda de Coverage es `—` (no vacía) porque la fórmula no se agrega entre skills, y su última celda no es un Estado sino la etiqueta del total (`182 reglas`).
-- La columna **Estado** sigue los umbrales de verify-skills (0-25% `Pre-impl`, 26-75% `Parcial`, 76-100% `Completo`; ≥1 Violation fuerza `Violation!` — ver `.pi/skills/verify-skills/SKILL.md`, sección "Coverage y Estado"); este reporte la calcula a partir de coverage/Viol por skill, no la inventa.
-
-## VIOLATION (evidencia exacta)
-
-> Nota de alcance: todos los items de esta sección son deuda de CÓDIGO de producción/tests, fuera del alcance skills-layer. No son defectos del contenido de las skills ni de este PR: se documentan aquí como seguimiento verificado (con evidencia archivo:línea) y su remediación pertenece a issues de código, no a este PR.
-
-### react-component-testing
-
-- [ ] `anti-pattern-single-queryclient` (severity: error) — `apps/web/src/ws/WebSocketProvider.test.tsx:62` y `apps/web/src/ws/WebSocketProvider.handle-message.test.tsx:72` crean `new QueryClient` a nivel de módulo compartido entre tests en lugar de por-test. Deuda de tests, no relacionada con este PR de skills.
-- [ ] `anti-pattern-assert-tailwind` (severity: info) — 60+ test files usan `toHaveClass` para aserciones visuales secundarias (p. ej. `apps/web/src/shared/ui/button.test.tsx:41`). Aserciones primarias sí usan `getByRole`. Violación blanda, no bloqueante.
-
-### vitest-worker-testing
-
-- [ ] `viem-mock-factory` (severity: error) — `apps/worker/src/auth/siwe.test.ts:38-43` y `apps/worker/src/auth/siwe.property.test.ts:33-34` usan `vi.mock('viem', ...)` directo en vez de factories (`createMockPublicClient`/`createMockWalletClient` usados correctamente en `creator-vrf-lock.test.ts:48,55`).
-- [ ] `fake-timers-cleanup` (severity: error) — 9 archivos con `vi.useFakeTimers()` sin `vi.useRealTimers()` correspondiente (16 activaciones): `apps/worker/src/games/pong/resolver-resilience.test.ts:86,223,327,358`, `apps/worker/src/games/pong/pong-resolver-tiebreak-randomness.test.ts:80`, `apps/worker/src/chess/clock-ticker.test.ts:32`, `apps/worker/src/chess/game-manager.test.ts:40`, `apps/worker/src/chess/resolver.test.ts:72`, `apps/worker/src/chess/game-manager.branches.test.ts:34`, `apps/worker/src/chess/orphan-handler.test.ts:48`, `apps/worker/src/chess/game-resolution.test.ts:48`, `apps/worker/src/chess/game-manager-clock-validation.test.ts:53,85,117,162,189`.
-
-## NOT_IMPL (verificados contra código real, falsos positivos descartados)
-
-- [ ] agent-browser/screenshot-in-tests — no `toHaveScreenshot`/`screenshot` en `apps/web/**/*.test.{ts,tsx}` (los `.spec.ts` e2e quedan fuera del scope del patrón).
-- [ ] agent-browser/responsive-breakpoints — no cobertura de viewports en tests unitarios web.
-- [ ] bdd-gherkin/config/parallel — `specs/cucumber.json` sin campo `parallel` (documentado en la nota de la regla).
-- [ ] contract-invariant-testing/expectemit-preserve-reverts — sin `expectEmit` en `contracts/test/**/*.sol` (tests en `.test.ts`; invariantes viven en `contracts/foundry/invariant/`).
-- [ ] contract-invariant-testing/expectrevert-evm-errors — ídem.
-- [ ] contract-invariant-testing/slither-version — sin referencia a Slither >= 0.11.6 en `.github/workflows/*.yml` (pre-impl).
-- [ ] contract-invariant-testing/echidna-version — sin referencia a Echidna >= 2.3.3 en CI (pre-impl).
-- [ ] expect-cli: 6 reglas pre-impl (versión, `--ci`, `EXPECT_BASE_URL`, `-y`, token cap, `no-cookies`) — herramienta no instalada aún en el repo.
-- [ ] foundry-fuzz-testing: 8 reglas — `vrf-late-callback-test` (sin patrón lateCallback en `contracts/foundry/**/*.sol`), `err-keyword` (base pre-0.8.35), `expect-and-mock-call` (forge-std 1.16+ no adoptado), `coverage-fuzz-seed`, `cast-events`, `expect-delegate-call` (UUPS tests usan `vm.expectRevert`, ver `ProxiableUUID.t.sol:57`), `ffi-typed-outputs` (FFI tests excluidos vía `skip` en `foundry.toml:18`), `storage-hooks-stable` (feature nightly).
-- [ ] qa-visual/captureBeyondViewport — el contenido vive en `.pi/skills/qa-visual/references/track-b-automated-visual-regression-play.md:418`, fuera del target `**/references/*.md` evaluado por la regla; posible target de regla a corregir en un PR futuro.
-- [ ] qa-visual/axe-core — `@axe-core/playwright` presente en package.json pero no cableado en `playwright.config.ts`.
-- [ ] react-component-testing/test-tags — tags de Vitest 5 no adoptados (pre-impl según nota).
-- [ ] solidity-testing: 4 reglas — `reentrancy-attacker` (`contracts/test/**/ReentrancyAttacker.sol` no existe), `gas-budgets` y `coverage-target` (sin config en `hardhat.config.ts`; coverage vive en scripts de package.json), `invariant-helper` (sin `contracts/test/**/assertions.ts`).
-- [ ] test-driven-development/reverify-red — sin patrón explícito de fase roja TDD en tests.
-- [ ] testing-patterns/contract-testing-zod — sin archivos `*.contract.test.ts` en el repo.
-- [ ] vitest-worker-testing/biome-no-unused — `biome.json:15-16` usa `"warn"` (no `"error"`); adopción documentada como "no yet enforced" en la nota de la regla.
-
-## DRIFT (decisiones documentadas, no bloqueantes)
-
-- [ ] e2e-testing-patterns/trace-on-first-retry — regla espera `on-first-retry`, repo usa `retain-on-failure` (`apps/web/playwright.config.ts:48`). La propia regla lo registra: "DECISION — repo uses retain-on-failure". Severity: warn.
-- [ ] playwright-best-practices/config/trace-viewer — mismo drift, misma decisión documentada. Severity: warn.
-- [ ] vitest-worker-testing/biome-no-unused — severidad `warn` vs `error` esperada (ver NOT_IMPL).
+- [ ] `test-driven-development/as-any-mocks` — severidad error: `apps/worker/src/logger-env.test.ts:45` (`(mockBaseLogger) as any`); `apps/worker/src/logger.test.ts:72` (`(cyclic as any).self`); `apps/worker/src/ws/handlers.test.ts:430,619,734,752,763,787` (`(_loggerMod as any).__wideEventInstance`); `apps/worker/src/ws/saga/create-duel-saga.test.ts:88,396,414,429,434,446,483` (`(_sagaLoggerMod as any).__sagaWideEvent`). — Deuda preexistente del worker, no introducida por este run; fix sugerido: tipar los mock modules.
 
 ## Falsos positivos descartados
 
-- [x] react-component-testing/anti-pattern-fire-event: `fireEvent.change` en `AmountInput.test.tsx:19` está dentro de un comentario JSDoc; el test real usa `userEvent.setup()` (línea 206).
-- [x] qa-visual/no-casino-terminology: todos los hits (`bet/gamble/wager`) están en archivos de test (`.test.ts`) o documentación de tipos; cero hits en UI productiva `.tsx`.
-- [x] test-driven-development/as-any-mocks: los 6 hits (`handlers.test.ts:430,619,734,752,763,787`, `logger.test.ts:72`, `matchmaking-stress.test.ts:143`) son acceso a utilidades internas de test (`__resetWideEvent`, `__wideEventInstance`) e inspección de mocks, no mocks de interfaces de producción.
+- [x] `solidity-testing/loadfixture-pattern` — cero matches reales de `beforeEach.*deploy` en `contracts/test/**/*.ts`; el repo usa `network.create()`/deploy fixtures de hardhat-deploy.
+- [x] `testing-patterns/test-file-400-lines` — el regex coincide con texto descriptivo en espanol, no con codigo.
+- [x] `qa-visual/zero-hex-literals` — matches `bg-[var(--...)` (tokens CSS), cero hex literals reales.
+- [x] `qa-visual/no-casino-terminology` — unico match `label: 'beta'` en DataTable.test.ts:132, cero bet/gamble/wager reales.
+- [x] `react-component-testing/version-*` y demas "drift" listados por B — resultado match ✅ tras comprobacion semver.
+- [x] `bdd-gherkin/version/tsx` — `^4.23.13` satisface `^4.23.9`; no es drift real.
 
-## Notas del run
+## DRIFT version (skill latest vs pin repo) — bump de pin es decision del director
 
-- [x] `node .pi/skills/skill-sync/assets/sync.mjs` → "AGENTS.md is in sync" (126/127 skills procesadas, 1 auto_invoke=false).
-- [x] `pnpm run validate:skills` → 1 fallo pre-existente no relacionado con este grupo: `next-upgrade/config-typegen` apunta a `apps/web/next-env.d.ts` (archivo generado por Next, ausente sin build). Este PR no toca `next-upgrade`.
-- [x] Este run solo modificó `testing-patterns` y `vitest-worker-testing`; las demás 11 skills del grupo quedaron sin cambios (idempotencia: actualizadas en los últimos 7 días y sin deltas nuevos verificados).
-- [x] CORRECCIÓN post-review (2026-10-06, findings R3 del native review del PR #1389): las claims de versión resuelta eran incorrectas. El lockfile resuelve `vitest@5.0.1` (no 5.0.2) y `jsdom@30.1.0` (no 30.1.1); última estable upstream es 5.0.3 (2026-09-30). El score 100/100 de testing-patterns se calculó sobre esa premisa falsa y queda invalidado por esta corrección. Aplicado y verificado por las reviews nativas de los commits siguientes: SKILL.md, references/vitest-v5-config.md (pin + tabla de patches marcados NO activos) y references/rules.yaml (expect `vitest@^5.0.1`, alineado con package.json). Fuentes: [v5.0.3](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3), [v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2), [v5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1) y lockfile local.
+- [ ] `e2e-testing-patterns` + `playwright-best-practices` + `qa-visual`: skill documenta Playwright 1.64.0 (2026-10-07); repo pin `apps/web/package.json: "@playwright/test": "^1.63.0"`. Accion sugerida: `pnpm add -D @playwright/test@^1.64.0 -w apps/web` + regen lockfile via package manager + correr `test:e2e`.
+- [ ] `bdd-gherkin`: skill documenta Cucumber 13.3.0 (2026-10-05); repo pin `@cucumber/cucumber: "^13.2.1"`. Accion sugerida: bump a ^13.3.0 (0 usos de `willBeRetried` en specs/ — deprecacion no bloquea).
+- [ ] `vitest-worker-testing` + `react-component-testing` + `testing-patterns` + `test-driven-development`: skills citan Vitest 5.0.4; repo pin `vitest: "^5.0.1"` (caret resuelve 5.0.4 en reinstall — verificar lockfile con `pnpm why vitest`).
+- [ ] `solidity-testing` + `contract-invariant-testing`: skills citan Hardhat 3.19.0 / Foundry v1.8.5 / forge-std v1.17.0; repo pins `hardhat ^3.17.0`, CI pin foundry v1.8.3 (ahora documentado v1.8.5), `forge-std bf647bd6`. Nota: Amsterdam (EIP-8037) solo afecta si se activa el hardfork en config de test; Ronin no afectado.
+
+## NOT_IMPL (pre-implementacion, con evidencia)
+
+- [ ] `qa-visual/baselines-in-ci` — ningun workflow en `.github/workflows/` ejecuta visual regression con baselines/`update-snapshots`.
+- [ ] `react-component-testing/test-tags` — cero usos de `test.tag(s)` en `apps/web/src/**/*.test.{ts,tsx}`.
+- [ ] `solidity-testing/invariant-helper` — helper real es `assertAccountingInvariant()` (`contracts/test/helpers/assertions.ts:27`); patron `checkInvariant*` no adoptado.
+- [ ] `test-driven-development/reverify-red` — cero verificaciones explicitas de fase RED en tests.
+- [ ] `testing-patterns/aaa-pattern` — cero comentarios `// Arrange|Act|Assert` en tests.
+- [ ] `testing-patterns/contract-testing-zod` — cero archivos `*.contract.test.ts`.
+- [ ] `testing-patterns/factory-pattern` — no existe `**/*factories*/` con convencion `makeEntity()`.
+- [ ] `vitest-worker-testing/no-console-test` — `noConsole` no esta configurado en `biome.json` (regla documentada, no implementada).
+- [ ] `foundry-fuzz-testing` (15 reglas) + `contract-invariant-testing` (5): patrones Foundry 1.8+ aun no adoptados (bound(), assert macros, expectAndMockCall, expectDelegateCall, storage hooks, ffi typed outputs, fuzz-seed en coverage, VRF late/double-callback tests, expectEmit preserve-revert, expectRevert selector). `contracts/foundry/fuzz/` solo contiene `SettleDuelGuards.t.sol`. No es error: la skill pre-documenta capacidades disponibles.
+- [ ] `bdd-gherkin/config/parallel` — `specs/cucumber.json` sin campo `parallel` (NOT_IMPL explcito en la regla).
+
+## Estado general
+
+- [x] Skills con coverage 100%: agent-browser, playwright-best-practices, vitest-worker-testing.
+- [x] `pnpm run validate:skills`: OK (tras asignar `agent-harness-construction`→tooling y `latency-critical-systems`→backend en groups.yaml, deuda huerfana de #1462).
+- [x] `skill-sync --check`: AGENTS.md in sync.
+- [ ] 1 violation real pendiente de fix en codigo (as-any mocks worker) — registrada como deuda, fuera del alcance de este PR (doc-only).

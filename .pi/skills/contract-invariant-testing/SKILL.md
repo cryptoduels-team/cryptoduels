@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-09-29** -- Foundry **v1.8.3** (ultima estable): security patch rustls 0.23.45 (RUSTSEC-2026-0285, v1.8.2 retirado, #16856); gas snapshot accounting actualizada para isolated tests con refunds (`startSnapshotGas`/`stopSnapshotGas` baselines pueden cambiar, #16864); symbolic follow-up mejorado con stateful branch-frontier artifacts (#16614, #16823); invariant corpus preservation fix (#16837); separated corpus paths for overloaded fuzz tests (#16307); symbolic `expectCall`/`expectRevert` alignment con concrete execution (#16579, #16668, #16735). v1.8.1 features mantenidas: `--isolate` DEFAULT (#15226), `--symbolic` (#14796), `--mutate` (#13091), `forge fuzz` (#14522), corpus seeding (#15220). Medusa **v1.5.1**, Echidna v2.3.3, Halmos complementario. forge-std pin en SHA bf647bd6, Slither 0.11.6. Hardhat **3.18.0 latest (2026-09-24, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0); proyecto instala 3.17.0** — test profiles y remocion de hardforks pre-Byzantium. Pin `foundryup --version v1.8.3` en CI.
+> **Verificado: 2026-10-13** -- Foundry **v1.8.5** (latest, 2026-10-05, fuente: https://github.com/foundry-rs/foundry/releases/tag/v1.8.5): **BREAKING** — `env`/`envOr` now revert on malformed values instead of falling back (#16924); affects any invariant/fuzz profile that reads `FOUNDRY_` env vars via `envOr`; `cast decode-tx --json` structured output (#17317); Rust API removals (crate consumers only). **v1.8.4** (2026-10-01, https://github.com/foundry-rs/foundry/releases/tag/v1.8.4): no breaking; full invariant failure replay (#16953) — CI determinism improvement; prank depth fix (#16921). Medusa **v1.5.1**, Echidna v2.3.3, Halmos complementario. forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0): **BREAKING** — `Vm.Gas` gains `gasStateUsed` field (requires Foundry >=1.8.3); new `StdSecp256k1` with elliptic curve + slot-number cheatcodes; `eth_getProof` + JSON/FFI helpers; `StdStorage` more reliable (short strings/bytes, signed <256 bits) — relevant for invariant handler contracts; **repo pin at bf647bd6 is pre-v1.17.0 — see §1d upgrade path**. Slither 0.11.6. Hardhat **3.19.0** (2026-10-08, https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0); proyecto instala 3.17.0 — Amsterdam experimental hardfork (EIP-7976/7981/7997/8024/8037; EIP-8037 separates execution/state gas). Pin `foundryup --version v1.8.5` en CI.
 
 ## Context Economy
 
@@ -124,6 +124,93 @@ Si los tests aun usan `error()` en handlers o invariantes, actualizar a `err()`.
 
 ---
 
+## 3d. Breaking -- `env` / `envOr` Revert on Malformed Values (v1.8.5)
+
+Foundry **v1.8.5** changed `env` and `envOr` to **revert** on malformed values instead of silently falling back to defaults ([#16924](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)). This is a **BREAKING** change for invariant and fuzz profiles that read `FOUNDRY_` environment variables via `envOr`.
+
+```solidity
+// ANTES (v1.8.4 y anteriores) -- silently used default on bad value
+uint256 depth = vm.envUint("FOUNDRY_INVARIANT_DEPTH");
+// or
+uint256 depth = vm.envOr("FOUNDRY_INVARIANT_DEPTH", uint256(100)); // fallback 100
+
+// AHORA (v1.8.5+) -- reverts if FOUNDRY_INVARIANT_DEPTH is not a valid uint256
+// Must wrap in try/catch or ensure env is always valid:
+try vm.envUint("FOUNDRY_INVARIANT_DEPTH") returns (uint256 d) {
+    depth = d;
+} catch {
+    depth = 100; // explicit default
+}
+```
+
+**Impacto para CryptoDuels:** si el CI setea `FOUNDRY_INVARIANT_*` env vars, verificar que los valores sean siempre cadenas decimales validas. Fuzz profiles que usen `vm.envOr("FOUNDRY_FUZZ_SEED", ...)` ahora revertiran si el env var esta vacio o contiene datos no numericos.
+
+> **Nota:** `cast decode-tx --json` (v1.8.5, [#17317](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)) output now structured JSON -- useful for parsing decode results in shell scripts.
+
+---
+
+## 3e. forge-std v1.17.0 -- `gasStateUsed`, StdStorage Fixes, New Cheatcodes
+
+forge-std **v1.17.0** (2026-09-30, fuente: https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0) introduces:
+
+### `gasStateUsed` in `Vm.Gas` -- BREAKING compat change
+
+`Vm.Gas` struct gains a `gasStateUsed` field. If handlers or invariant tests explicitly initialize a `Vm.Gas` struct, the struct layout changed:
+
+```solidity
+// ANTES (pre-v1.17.0)
+Vm.Gas memory g = Vm.Gas({
+    gasConsumed: 0,
+    gasCovered: 0,
+    gasRefunded: 0
+});
+
+// AHORA (v1.17.0+) -- requires Foundry >=1.8.3
+Vm.Gas memory g = Vm.Gas({
+    gasConsumed: 0,
+    gasCovered: 0,
+    gasRefunded: 0,
+    gasStateUsed: 0  // new field
+});
+```
+
+### StdStorage improvements (relevant for handler contracts)
+
+- Short strings and `bytes` storage reads now reliable
+- Signed `<256 bits` storage slots handled correctly
+- More robust `sload`/`sstore` targeting -- fewer false positives on handler ghost variables
+
+### New cheatcodes
+
+- `StdSecp256k1` -- elliptic curve key derivation
+- `Vm::slotNumber()` -- read block slot number (EIP-7843)
+- `eth_getProof` helper
+- JSON/FFI helpers for structured data parsing
+
+### Chain config-only mode
+
+Some chain configurations are now read-only (no write operations). Useful for invariant tests that simulate multi-chain scenarios.
+
+### Repo pin note: bf647bd6 is pre-v1.17.0
+
+El repo CryptoDuels tiene forge-std **pinned al SHA bf647bd6** (en `contracts/package.json`) que es **pre-v1.17.0**. Para obtener estos cambios, actualizar el pin:
+
+```bash
+# Check current forge-std version
+cd contracts && cat package.json | grep forge-std
+# Upgrade path:
+# Option A: Pin to latest tag (simpler, tested)
+npm pkg set forge-std='github:foundry-rs/forge-std#v1.17.0'
+# Option B: Pin to a newer commit after v1.17.0
+git ls-remote --tags https://github.com/foundry-rs/forge-std.git | grep v1.17
+```
+
+Luego correr `forge reinit` para asegurar consistencia de submódulos (recomendado post-upgrade).
+
+**No tocar foundry.toml ni package.json** -- la pin se actualiza en la siguiente tarea de infraestructura. La skill documenta el upgrade path para que el desarrollador sepa que el pin actual no incluye estos cambios.
+
+---
+
 ## 4. Foundry Invariant Testing
 
 Foundry is the primary tool. Install Forge and add a `foundry.toml` to `contracts/`.
@@ -159,6 +246,23 @@ Set `fail_on_revert = true` once handler bounds all inputs. Notes: `assert_all =
 v1.8.3 changed gas accounting for isolated tests with refunds ([#16864](https://github.com/foundry-rs/foundry/pull/16864), [#16442](https://github.com/foundry-rs/foundry/pull/16442), [#16490](https://github.com/foundry-rs/foundry/pull/16490)). If invariant tests use `startSnapshotGas`/`stopSnapshotGas` with refunding calls, **whole-test `forge snapshot` totals may differ from v1.8.1 baselines**. Review differences before regenerating affected baselines.
 
 No change to invariant logic or assertions — only gas measurement numbers differ. Invariant `assertEq()` calls are unaffected.
+
+### Invariant Failure Replay — Full Persistence (v1.8.4)
+
+Foundry **v1.8.4** added full invariant failure replay for persisted failures ([#16953](https://github.com/foundry-rs/foundry/releases/tag/v1.8.4)). Previously, invariant failures that were written to the corpus were not fully replayable in CI. Now:
+
+- Corpus entries from failed invariant runs are preserved
+- CI can deterministically replay the exact failing sequence
+- Combined with `corpus_dir = "cache/invariant-corpus"`, this enables reproducible CI runs
+
+```bash
+# v1.8.4+ — run invariant tests with corpus replay
+forge test --match-path "test/invariant/**" -vv
+# If failure found, it's automatically replayable from corpus
+cd cache/invariant-corpus && ls -la  # should contain failure sequences
+```
+
+This improves CI determinism significantly — invariant failures found in dev can now be reliably reproduced in CI without guessing the fuzz seed.
 
 ### `targetContract` / `targetSelector`
 
@@ -417,17 +521,40 @@ module.exports = {
 
 Hardhat 3.18.0 remueve los hardforks pre-Byzantium (`chainstart`, `homestead`, `dao`, `tangerineWhistle`, `spuriousDragon`) de `hardfork` y `hardforkHistory` porque el motor EDR no puede ejecutarlos. **Solo afecta si la config de Hardhat referencia explicitamente alguno de estos hardforks.** Para CryptoDuels (Ronin L2, post-Byzantium), no es impacto directo, pero si hay redes mock en CI que usan `hardfork: "chainstart"` o similar, se debe actualizar.
 
+### Hardhat 3.19.0 -- Amsterdam Hardfork Experimental (2026-10-08)
+
+Hardhat **3.19.0 latest (2026-10-08, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0)**; proyecto instala **3.17.0**.
+
+#### Amsterdam hardfork (experimental) -- EIP-7976/7981/7997/8024/8037
+
+```js
+// hardhat.config.js (3.19.0+)
+module.exports = {
+  networks: {
+    hardhat: {
+      hardfork: "amsterdam"  // experimental
+    }
+  }
+};
+```
+
+**EIP-8037** separates execution gas from state gas, significantly changing state creation gas costs. The Amsterdam hardfork is experimental — Ronin does NOT use Amsterdam.
+
+**Impacto para CryptoDuels:** si se activa experimentalmente en config de test, los gas estimation y los resultados de `forge snapshot` pueden cambiar significativamente para operaciones de state creation. **No activar en tests que comparten configuración con deploys a Ronin** (Ronin es OP Stack post-Osaka, no Amsterdam).
+
+> **Guía oficial:** https://hardhat.org/docs/reference/amsterdam-support
+
 ### CI determinism -- pin foundryup
 
 Foundry release pipeline inmutable (#14496). Para CI:
 
 ```bash
-foundryup --version v1.8.3   # en el workflow de CI
+foundryup --version v1.8.5   # en el workflow de CI
 ```
 
 Pin la SHA del release para evitar breakage por nightly features. `foundryup` sin `--version` ok para dev-local.
 
-**Security note:** v1.8.2 was pulled due to RUSTSEC-2026-0285 (rustls vulnerability, #16856). Always pin to v1.8.3+.
+**Security note:** v1.8.2 was pulled due to RUSTSEC-2026-0285 (rustls vulnerability, #16856). Always pin to v1.8.3+. **Breaking in v1.8.5:** `env`/`envOr` now revert on malformed values (#16924) — ensure CI env vars are valid.
 
 ### Fuzz seed determinismo en CI
 

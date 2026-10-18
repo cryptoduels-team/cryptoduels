@@ -149,3 +149,7 @@ Para verificar on-chain (manual):
 ## Último update
 
 - 2026-10-12: runbook original (ADR-0021, permissionless refund, worker reaper integration).
+
+- Última prueba: — (sin prueba registrada; tabletop pendiente). Cadencia de
+  tabletop: **mensual pre-mainnet**, trimestral post-mainnet
+  (`docs/runbooks/README.md`).

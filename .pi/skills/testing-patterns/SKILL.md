@@ -11,8 +11,9 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-10-06 (versiones resueltas contra node_modules/pnpm-lock, cada claim con fuente primaria):
-> - Vitest **5.0.1** resuelto (`^5.0.1` en pkg.json); upstream latest **5.0.3** — [releases](https://github.com/vitest-dev/vitest/releases)
+> Verificado: 2026-10-13 (versiones resueltas contra node_modules/pnpm-lock, cada claim con fuente primaria):
+> - Vitest **5.0.1** resuelto (`^5.0.1` en pkg.json); upstream latest **5.0.4** (2026-10-12) — [releases](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4). Patches 5.0.2–5.0.4 NO activos en este repo hasta bump del pin.
+> > 5.0.4 (2026-10-12) — patch, sin breaking: [fsModuleCache default-on](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4), [fail on errors in git/location filter](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4), [--changed counters](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) (experimental), [cache-deps](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) (experimental), [test.ui.theme](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) (experimental), [trace viewer fit/zoom](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4).
 > - Biome **2.5.14** — [releases](https://github.com/biomejs/biome/releases)
 > - fast-check **4.10.1** resuelto (`^4.10.1`) — [releases](https://github.com/dubzzz/fast-check/releases)
 > - Stryker **10.0.0** — [releases](https://github.com/stryker-mutator/stryker-js/releases)

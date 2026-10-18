@@ -113,11 +113,11 @@ describe('WebSocketProvider — handleMessage flow', () => {
 
   it('WP.8b — clearForceCancelled() clears the forceCancelledDuel banner', () => {
     const { result } = renderHook(() => useWsContext(), { wrapper: makeWrapper() });
-    // Reducer only sets banner when reason === 'timeout' | 'emergency'.
+    // Reducer only sets banner when reason is 'emergency' | 'expired'.
     act(() => {
       capturedOnMessage?.({
         type: 'duel:force_cancelled',
-        payload: { duelId: '99', reason: 'timeout' },
+        payload: { duelId: '99', reason: 'emergency' },
       });
     });
     expect(result.current.forceCancelledDuel).not.toBeNull();

@@ -94,19 +94,27 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
 ## Runbooks — `docs/runbooks/`
 
+Índice maestro, severidad, roles y cadencia de drills: [runbooks/README.md](runbooks/README.md).
+
 | Documento | Incidente cubre | Última verificación |
 |---|---|---|
+| [runbooks/README.md](runbooks/README.md) | Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-10-12 |
 | [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | Operator wallet caída/agotada | 2026-08-31 |
 | [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | Callback VRF atascado | 2026-08-31 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | Mass cancel / incidente sistémico | 2026-08-31 |
 | [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | Consent flip de bots | 2026-08-04 |
+| [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | Salida del shadow mode de detección de motores | — (sin prueba) |
+| [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | Provision/upgrade del binary de Stockfish | — (sin prueba) |
+| [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | Dónde viven los logs y cómo consultarlos | — |
+| [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | Envío de logs worker → Axiom (OTLP) | 2026-10-08 |
+| [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | Variables de Railway que van sealed | — |
 | [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-12 |
 | [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | Setup QA Saigon/Railway | 2026-08-24 |
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-16 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-08-31 |
 | [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | Canal de exit codes en CI (gate que no puede fallar) | 2026-09-27 |
-| [runbooks/ci-runners.md](runbooks/ci-runners.md) | Configuracion y mantenimiento de runners CI (self-hosted/GitHub) | 2026-09-28 |
-| [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | Guia de setup WS L en Windows | 2026-09-23 |
+| [runbooks/ci-runners.md](runbooks/ci-runners.md) | Política de runners de CI (schedule-only) | 2026-09-28 |
+| [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | **RETIRO (2026-09-28)** — histórico de WSL/self-hosted | 2026-09-23 |
 
 ## Hooks y tooling
 

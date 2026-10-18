@@ -17,6 +17,14 @@ de matchmaking crecen. Los fondos de los jugadores NUNCA están en riesgo —
 - `apps/worker/src/operator/balance-monitor.ts` clasifica el saldo:
   `HEALTHY ≥ 5 RON` · `WARNING < 5` · `CRITICAL < 1` · `EMERGENCY < 0.1`.
 - Líneas de registro estructuradas con `action: operator_balance` y nivel warn/error.
+  Historial (Axiom, 30 días):
+  ```aplu
+  ['cryptoduels-worker']
+  | where attributes.action == "operator_balance"
+  | where severity_number >= 13   // warn+ (info 9, warn 13, error 17)
+  | order by _time desc
+  ```
+  En vivo: `railway logs --service worker --tail 500 | jq -c 'select(.action=="operator_balance")'`.
 - Secundaria: estancamiento de la cola de nonces (`operator/nonce-queue.ts` — los
   envíos serializados dejan de avanzar), rechazos por volumen-cap (`operator/volume-cap.ts`, 100 tx/h por defecto).
 
@@ -68,4 +76,5 @@ Si el movimiento de fondos es anómalo, esto se convierte en SEV1 y se ejecuta
 `también mass-cancel.md`.
 
 - Última prueba: 2026-08-31 (tabletop — el primer ejercicio en vivo registrado en
-  el checklist grupo E).
+  el checklist grupo E). Cadencia de tabletop: **mensual pre-mainnet**, trimestral
+  post-mainnet (`docs/runbooks/README.md`).

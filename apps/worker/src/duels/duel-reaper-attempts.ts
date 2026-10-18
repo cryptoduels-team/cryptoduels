@@ -1,9 +1,12 @@
 /**
  * DuelReaper attempt methods — extracted from the main class.
  *
- * attemptResolveFallback / attemptEmergencyCancel / attemptExpire orchestrate
- * on-chain calls, receipt waiting, and in-memory cleanup. Pure functions with
- * deps, extracted to keep DuelReaper under 400 lines.
+ * attemptEmergencyCancel / attemptExpire orchestrate on-chain calls,
+ * receipt waiting, and in-memory cleanup. Pure functions with deps,
+ * extracted to keep DuelReaper under 400 lines.
+ *
+ * The old single-step resolveFallback was replaced by the two-step
+ * announce/executeFallback flow in duel-reaper-fallback.ts (commit-to-future-block).
  */
 
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';
@@ -12,7 +15,7 @@ import { parseAbiItem } from 'viem';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
-import type { DuelCreator, EmergencyCancelResult, ResolveFallbackResult } from './creator.js';
+import type { DuelCreator, EmergencyCancelResult } from './creator.js';
 import { reapDuel } from './duel-reaper-ops.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
@@ -24,91 +27,6 @@ export interface ReaperAttemptDeps {
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: ISessionManager;
   readonly vaultAddress?: `0x${string}`;
-}
-
-/**
- * Attempt on-chain fallback resolution for a stale instant duel.
- *
- * A matched instant duel always settles — never refunds. The operator
- * calls resolveFallback() which emits DuelResolvedByFallback, the same
- * prize/winner semantics as VRF resolution but initiated by the worker
- * when the VRF callback is delayed.
- */
-export async function attemptResolveFallback(
-  deps: ReaperAttemptDeps,
-  duel: WorkerDuel,
-  duelIdStr: string,
-  now: number,
-): Promise<boolean> {
-  const ageMs = now - duel.createdAt;
-
-  logger.warn('reaper:resolve_fallback', {
-    action: 'duel:reaper_fallback_resolve',
-    duelId: duelIdStr,
-    player1: duel.player1,
-    player2: duel.player2,
-    ageMs,
-  });
-
-  const result: ResolveFallbackResult = await deps.creator.resolveFallback(duel.duelId);
-
-  if (result.status === 'too_early') {
-    // On-chain fallback minimum age not yet reached — retry next tick
-    // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.debug('reaper:resolve_fallback_too_early', { duelId: duelIdStr });
-    return false;
-  }
-
-  if (result.status === 'already_handled') {
-    // Duel already resolved/cancelled on-chain — self-heal in-memory
-    // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.info('reaper:resolve_fallback_already_handled', {
-      action: 'duel:reaper_self_heal',
-      duelId: duelIdStr,
-    });
-    await reapDuel(
-      deps.duelState,
-      deps.matchmaking,
-      deps.sessions,
-      duel,
-      duelIdStr,
-      'fallback_resolved',
-    );
-    return true;
-  }
-
-  // status === 'sent' — wait for on-chain confirmation before updating in-memory state
-  // Stryker disable next-line CallExpression: log line; removal alters no behavior
-  logger.info('reaper:resolve_fallback_sent', {
-    action: 'duel:reaper_fallback_resolve',
-    duelId: duelIdStr,
-    txHash: result.txHash,
-  });
-  const receipt = await deps.publicClient.waitForTransactionReceipt({
-    hash: result.txHash as `0x${string}`,
-    timeout: 30_000,
-  });
-
-  if (receipt.status !== 'success') {
-    logger.error('reaper:resolve_fallback_reverted', {
-      action: 'duel:reaper_reverted',
-      duelId: duelIdStr,
-      txHash: result.txHash,
-      blockNumber: receipt.blockNumber.toString(),
-    });
-    return false;
-  }
-
-  // NOW safe to update in-memory state
-  await reapDuel(
-    deps.duelState,
-    deps.matchmaking,
-    deps.sessions,
-    duel,
-    duelIdStr,
-    'fallback_resolved',
-  );
-  return true;
 }
 
 /**

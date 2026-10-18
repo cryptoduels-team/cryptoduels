@@ -157,7 +157,7 @@ Esta constitución se traduce en código por **cuatro vías complementarias**:
 - Skill: `.pi/skills/matchmaking-engine/SKILL.md` (implementación táctica)
 - Specs SDD activos: `sdd/matchmaking-tdd-enterprise/spec` (#686), `/design` (#687)
 - Contrato: `contracts/contracts/CryptoDuelsVault.sol` — autoridad final
-- Constitución hermana: `docs/PROCESSOR-CONSTITUTION.md` — el processor traduce los eventos on-chain del contrato a estado del worker (qué pasa después de que `createDuel` confirma)
+- Constitución hermana: `docs/constitutions/PROCESSOR-CONSTITUTION.md` — el processor traduce los eventos on-chain del contrato a estado del worker (qué pasa después de que `createDuel` confirma)
 - `docs/SPEC.md` — spec global del producto
 
 ## 9. Layers del TDD (cómo se construye la spec ejecutable)
@@ -276,7 +276,7 @@ Términos usados en este doc, en orden de aparición conceptual:
 | **`match:found`** | Mensaje WS que notifica a los dos jugadores que su duelo está confirmado. Se envía SÓLO tras `DuelCreated` |
 | **Operator** | Hot wallet del backend que firma `createDuel` (su clave vive en el server, no en el cliente) |
 | **Saga** | Orquestador de un flujo multi-paso con compensación. `create-duel-saga.ts` coordina match → firma → confirmación |
-| **Processor** | Módulo que traduce eventos on-chain a estado del worker + notificaciones (ver `docs/PROCESSOR-CONSTITUTION.md`) |
+| **Processor** | Módulo que traduce eventos on-chain a estado del worker + notificaciones (ver `docs/constitutions/PROCESSOR-CONSTITUTION.md`) |
 | **Reaper** | Proceso periódico que detecta y limpia duelos huérfanos (timeouts, estados zombie) |
 | **VRF** | Verifiable Random Function — servicio Ronin que provee aleatoriedad on-chain auditable para juegos instantáneos |
 | **`ZPOPMIN`** | Comando Redis: extrae atómicamente el miembro con menor score de un sorted set. Base de la propiedad #2 |

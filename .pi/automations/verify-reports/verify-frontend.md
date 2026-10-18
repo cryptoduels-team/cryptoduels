@@ -1,83 +1,80 @@
-# Verify-skills — Grupo frontend (2026-10-05)
+# Verify-skills — Grupo frontend (2026-10-12)
 
-Run de verificación posterior al deep refresh `update-skills --deep --group frontend`
-(PR `chore(skills): update frontend group (deep refresh 2026-10-05)`).
-Ejecutado con verify-skills (`--no-agents`) repartido en 4 sub-agentes read-only
-(23 skills del grupo `frontend` según `groups.yaml`). verify-skills es read-only:
-no modifica código ni skills.
+Run: automatizacion `[A] Skills — frontend` (deep refresh semanal), PR #1469, rama `cryptoduels-team/auto-a-skills-frontend-run-5-20261012T2210`.
+Metodo: 4 sub-agentes verify-skills inline (`--no-agents`), read-only, sobre las 23 skills del grupo.
+Falsos positivos descartados: `revalidateTag` en JSDoc de `apps/web/src/landing/sections.ts:32` (documentacion, no codigo) NO es violation.
 
-## Resumen por skill
+## Tabla consolidada
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| agentation | 2 | 0 | 0 | 1 | 0 | 67% | Parcial |
+| agentation | 3 | 0 | 0 | 1 | 0 | 75% | Parcial |
 | agentation-self-driving | 3 | 0 | 0 | 0 | 0 | 100% | Completo |
-| core-web-vitals | 4 | 0 | 5 | 2 | 2 | 36% | Parcial |
-| gsap-core | 8 | 0 | 3 | 2 | 1 | 62% | Parcial |
-| gsap-performance | 2 | 0 | 7 | 0 | 1 | 22% | Parcial |
-| gsap-plugins | 4 | 0 | 5 | 0 | 1 | 44% | Parcial |
-| gsap-react | 10 | 0 | 3 | 0 | 0 | 71% | Parcial |
-| gsap-scrolltrigger | 9 | 0 | 4 | 0 | 0 | 69% | Parcial |
-| gsap-utils | 1 | 0 | 13 | 0 | 0 | 7% | Pre-impl |
-| next-best-practices | 9 | 1 | 3 | 0 | 0 | 75% | Violation |
-| next-cache-components | 5 | 1 | 4 | 0 | 2 | 62% | Violation |
-| next-upgrade | 10 | 0 | 1 | 0 | 3 | 83% | Completo |
-| nextjs-rate-limiting-protection | 2 | 0 | 6 | 1 | 1 | 18% | Parcial |
-| nextjs16-skills | 6 | 0 | 2 | 1 | 1 | 75% | Parcial |
-| pwa-mobile-optimization | 5 | 0 | 5 | 0 | 0 | 50% | Parcial |
-| react-doctor | 8 | 0 | 3 | 3 | 5 | 61% | Parcial |
-| shadcn-ui | 2 | 0 | 0 | 0 | 0 | 100% | Completo |
-| sileo-toast-notifications | 7 | 0 | 3 | 1 | 3 | 63% | Parcial |
-| tailwind-v4-shadcn | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
-| tanstack-query | 7 | 0 | 3 | 0 | 0 | 70% | Parcial |
-| tanstack-table | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
-| vercel-composition-patterns | 8 | 2 | 1 | 0 | 0 | 73% | Violation |
-| vercel-react-best-practices | 11 | 2 | 1 | 0 | 0 | 79% | Violation |
+| core-web-vitals | 7 | 0 | 2 | 0 | 0 | 78% | Parcial |
+| gsap-core | 13 | 0 | 1 | 0 | 0 | 93% | Completo |
+| gsap-performance | 6 | 0 | 5 | 0 | 0 | 55% | Parcial |
+| gsap-plugins | 9 | 0 | 5 | 0 | 0 | 64% | Parcial |
+| gsap-react | 12 | 0 | 2 | 0 | 0 | 86% | OK |
+| gsap-scrolltrigger | 15 | 0 | 2 | 0 | 0 | 88% | OK |
+| gsap-utils | 12 | 0 | 10 | 0 | 0 | 55% | Pre-impl |
+| next-best-practices | 11 | 0 | 2 | 0 | 0 | 85% | OK |
+| next-cache-components | 6 | 0 | 8 | 0 | 0 | 43% | Pre-impl |
+| next-upgrade | 13 | 0 | 1 | 0 | 0 | 93% | OK |
+| nextjs-rate-limiting-protection | 3 | 0 | 6 | 0 | 0 | 33% | Pre-impl |
+| nextjs16-skills | 5 | 0 | 1 | 0 | 0 | 83% | Parcial |
+| pwa-mobile-optimization | 5 | 0 | 3 | 1 | 0 | 62% | Parcial |
+| react-doctor | 5 | 0 | 3 | 2 | 7 | 42% | Parcial |
+| shadcn-ui | 1 | 0 | 1 | 0 | 0 | 50% | Parcial |
+| sileo-toast-notifications | 7 | 1 | 1 | 0 | 0 | 88% | Violation |
+| tailwind-v4-shadcn | 12 | 0 | 0 | 0 | 0 | 100% | OK |
+| tanstack-query | 8 | 0 | 4 | 0 | 0 | 67% | Parcial |
+| tanstack-table | 13 | 0 | 0 | 0 | 0 | 100% | OK |
+| vercel-composition-patterns | 5 | 1 | 4 | 0 | 0 | 42% | Violation |
+| vercel-react-best-practices | 15 | 0 | 1 | 0 | 0 | 94% | OK |
 
-## VIOLATION (código contradice la skill)
+## VIOLATION (2 confirmadas)
 
-- [ ] `next-best-practices/config-cache-components-off` — `cacheComponents: true` no presente en `apps/web/next.config.mjs` (severidad: error). Acción: habilitar Cache Components o retargetear la regla si la decisión de producto es no usarlo todavía.
-- [ ] `next-cache-components/config-cache-components-off` — mismo hecho que la anterior (regla independiente de otra skill). Acción: idem.
-- [ ] `vercel-react-best-practices/config-cache-components` — mismo hecho (tercera regla sobre el mismo config). Acción: idem.
-- [x] `vercel-composition-patterns/anti-pattern-use-context` — `wallet/context/WalletContext.ts:30,54` usa `useContext(WalletContext)` en lugar de `use()`. Confirmado, pero el propio archivo (líneas 51-54) documenta la decisión como canónica → conflicto decisión-vs-regla, no bug. Acción: decidir si la convención del repo (GGA/AGENTS) prevalece y retargetear la regla.
-- [x] `vercel-composition-patterns/anti-pattern-manual-memo` y `vercel-react-best-practices/anti-pattern-use-memo` — `games/pong/usePongProductionState.ts:112` usa `useCallback` como accessor de ref (sin listeners). Confirmado que la excepción de la regla no aplica; el React Compiler debería cubrirlo. Acción: refactor menor o retarget de la regla para accessors de ref.
+- [ ] `sileo-toast-notifications/pattern-direct-import` (severidad: error) — `apps/web/src/shared/lib/toast.ts:12` importa `sileo` directamente fuera del wrapper `notify`. La skill exige "solo notify". Decidir: renomear/fusionar toast.ts en el wrapper oficial o ampliar la excepcion de la regla.
+- [ ] `vercel-composition-patterns/anti-pattern-manual-memo` — `apps/web/src/landing/LiveActivityFeed.tsx:124` usa `useCallback` sin la excepcion justificada (addEventListener) que contempla la regla; React Compiler hace manual memo redundantes. Eliminar el useCallback o justificarlo en el rules.yaml.
 
-## DRIFT (versión/config desalineada)
+## Drift (4)
 
-- [ ] `agentation/version-up-to-date` — `apps/web/package.json:39` pina `^3.0.1` (instalado 3.0.2), latest 3.1.2. La skill ya documenta 3.1.2; falta bump del paquete (fuera del alcance de este PR de skills; requiere `pnpm update agentation`).
-- [ ] `core-web-vitals/config/cache-components` y `config/partial-prefetching` — no habilitados en `next.config.mjs` (coherente con las violaciones anteriores; misma decisión pendiente).
-- [ ] `react-doctor/config-file` — `react-doctor.config.json` usa la clave `ignore`; la API actual del upstream usa el nuevo nombre del campo. Migrar config cuando se adopte.
-- [ ] `nextjs16-skills/config-headers-redirect` — `skipProxyUrlNormalize` no encontrado en `proxy.ts` ni config (regla probablemente obsoleta tras el rename a proxy.ts). Revisar target de la regla.
+- [ ] `pwa-mobile-optimization`: skill cita Serwist 9.5.13 (npm latest, intencional de este refresh) vs pin `^9.5.12` en `apps/web/package.json:32` — drift de DEPENDENCIA documentado, bump es decision humana.
+- [ ] `react-doctor`: frontmatter `1.0.0-cryptoduels.15` vs referencia interna `.14` en SKILL.md ~linea 140 — inconsistencia introducida por el updater de este run; corregir el texto interno a `.15` en proximo refresh.
+- [ ] `nextjs16-skills` regla version-node espera `20.9+` pero `package.json:6` fijara Node `24.x` — regla desactualizada (Next 16 corre en 24; repo migr6 a Node 24 en `2dcec7a6`).
+- [ ] `agentation`: skill cita 3.1.2 latest vs `^3.0.1`/lock 3.0.2 en `apps/web/package.json` — drift de dependencia conocido (docs del refresh).
 
-## NOT_IMPL (patrón documentado aún sin implementar) — verificados contra código real
+## NOT_IMPL confirmados (informativos, por skill)
 
-- [ ] `core-web-vitals`: preload/priority para LCP, `sizes` en next/image, Suspense fallback dimensionado, React `<Activity>` — sin uso en `apps/web/src/**`.
-- [ ] `gsap-core` / `gsap-scrolltrigger`: `contextSafe`, `gsap.matchMedia()` para reduced-motion (se usa `window.matchMedia` directamente), `once: true`, `scrub` — los gaps reducidos están documentados en `apps/web/src/landing/gsap-config.ts:8-13`.
-- [ ] `gsap-performance`: `gsap.config()`, `force3D`, `autoSleep`, `lagSmoothing`, `ticker.remove`, stagger en producción — marcados NOT_IMPL explícitamente en el propio `gsap-config.ts` (deuda consciente del equipo).
-- [ ] `gsap-plugins`: cleanup de SplitText en return de useGSAP (el `split.revert()` actual está dentro del callback `onSplit` en `HeroReveal.tsx:160`), `Flip`, `ScrambleText`, `Observer`, `easeReverse` — no hay uso en producción.
-- [ ] `gsap-utils`: helpers (`mapRange`, `snap`, `distribute`, etc.) sin uso — skill en estado pre-implementación; se activará con las animaciones VRF seed → rotation.
-- [ ] `tanstack-query`: `queryOptions()` no usado (solo constantes en `shared/lib/query-options.ts`), invalidación de mutaciones vía `onSuccess/onSettled` no usada (deposit usa invalidación por predicado con `setTimeout` para el lag de RPC de Ronin — decisión documentada), `environmentManager` sin uso.
-- [ ] `tanstack-table`: virtualización (`useVirtualizer`) no implementada aunque la dependencia está en package.json.
-- [ ] `nextjs-rate-limiting-protection`: rate limiting actual es in-memory minimal (`shared/lib/rate-limit.ts`, decisión documentada en rules.yaml); Upstash, token bucket por ruta, `bodySizeLimit`, `allowedOrigins` sin implementar.
-- [ ] `pwa-mobile-optimization`: viewport sin `userScalable:false`/`maximumScale:1`, SW sin gate de dev, `tag:` de notificaciones sin uso.
-- [ ] `react-doctor`: `useActionState` sin uso (forms usan patrones alternativos).
-- [ ] `sileo-toast-notifications`: `aria-live` del Toaster no verificable desde fuera (Sileo puede inyectarlo internamente).
+- [ ] core-web-vitals `pattern/preload-lcp`: sin `<link rel=preload>` en `apps/web/app/**` prod.
+- [ ] core-web-vitals `config/partial-prefetching`: clave `partialPrefetching` ausente en `next.config.mjs`.
+- [ ] gsap-core `pattern/context-safe`: handlers dentro de useGSAP sin `contextSafe` explicito (HeroReveal.tsx:94-165).
+- [ ] gsap-performance (5): sin `gsap.config` (force3D/autoSleep/lagSmoothing), sin `ticker.remove`, sin `ticker.fps` en prod.
+- [ ] gsap-plugins (5): sin uso de Flip, ScrambleText, Observer, easeReverse, ScrollTrigger.observe en prod.
+- [ ] gsap-react `pattern-headless-mode`: `useGSAP.headless()` no usado.
+- [ ] gsap-scrolltrigger `pattern-once-entrance`: ScrollReveal.tsx:49,67,86 y StatsCounter.tsx:40 sin `once: true`.
+- [ ] gsap-scrolltrigger `pattern-matchmedia-reduced`: HeroReveal.tsx:96 usa `window.matchMedia()` en vez de `gsap.matchMedia()`.
+- [ ] gsap-utils (10): mapRange/clamp/snap/pipe/random/wrap/selector y VRF-seed→mapRange sin uso real en prod.
+- [ ] next-best-practices `unstable_catchError` y `next/image`: sin uso (landing con SVG/inline icons; prefetch `['wallet','balance']` en wallet/page.tsx:17 es caso esperado).
+- [ ] next-cache-components (8): `cacheTag()`/`cacheLife()`/`updateTag()`/`revalidateTag()` sin uso; sections.ts define `LANDING_CACHE_TAG`/`LANDING_REVALIDATE_TAG` pero ninguna seccion landing usa `'use cache'` — gap real de PPR/Cache Components.
+- [ ] next-upgrade (1): sin hallazgo mayor; cobertura OK.
+- [ ] nextjs-rate-limiting-protection (6): `@upstash/ratelimit` no es dependency; `rate-limit.ts` es in-memory propio; ningun route.ts devuelve 429; `slidingWindow`/`tokenBucket`/`Retry-After` solo en tests (rate-limit.test.ts:23,81). Coverage 33%.
+- [ ] nextjs16-skills (1): regla-node desactualizada (ver Drift).
+- [ ] pwa-mobile-optimization (3): `/offline` no existe (marcado N/A en rules.yaml); `manifest.ts:13` `icons: []` vs docs de icons 192+512; regla SW-disable apunta a `src/sw.ts` pero el disable vive en `layout.tsx:158` (SerwistProvider) — target de regla erroneo, corregir rules.yaml proximo refresh.
+- [ ] react-doctor (3/7 unk): patterns useId/useEffectEvent/useOptimistic/useActionState sin uso en apps/web.
+- [ ] shadcn-ui `icon-library`: `@phosphor-icons/react` sin matches en grep explorado — revisar cobertura del grep antes de afirmar; la dependencia existe en package.json.
+- [ ] tanstack-query (4): `queryOptions()` nunca llamado (comentario en query-options.ts:4); `queryKeys` factory solo usado para invalidation (WebSocketProvider.tsx:212); `environmentManager` ausente; `cacheSignal` sin uso.
+- [ ] vercel-composition-patterns (4): cacheSignal/useActionState sin uso; useEffectEvent SI implementado correctamente en ws/hooks/useWebSocket.ts:129,367 (skill alineada).
+- [ ] vercel-react-best-practices (1): sin hallazgo material.
 
-## Falsos positivos descartados
+## Estado general de claims frescos vs repo
 
-- [x] `revalidateTag('landing')` en `sections.ts:32` es un comentario JSDoc, no una llamada real (regla `next-cache-components/security/ghsa-cache-confusion`).
-- [x] Menciones de `framer-motion` en producción de landing: solo archivos de test (regla `gsap-core/anti-pattern-mix-gsap-framer`).
-- [x] `will-change` en `DiceVisual.tsx`/`CoinVisual.tsx`: comentarios de Framer Motion, no GSAP (regla `gsap-performance/anti-pattern-overuse-will-change`).
-- [x] `@theme` fuera de `globals.css`: vive en `tokens/theme.css` importado por `globals.css` — scope mismatch de la regla `tailwind-v4-shadcn/config/no-tailwind-config`, el proyecto sí usa CSS-first. Acción: ampliar el target de la regla a `apps/web/app/**/*.css`.
+- Pins verificados: `gsap ^3.15.0`, `@gsap/react ^2.1.2`, `next ^16.3.8`, `react 19.3.0`, `tailwindcss 4.2.4` (pinned exacto), `reactCompiler: true` (next.config.mjs:12), `proxy.ts` presente, `turbopack` top-level, sileo `^0.1.5` — todos consistentes con las skills refrescadas.
+- Ningun claim [verified] del refresh contradice el codigo actual, salvo las 2 VIOLATION y 4 Drift arriba.
 
-## Ambigüedades (Unk, requieren juicio humano)
+## Pendientes para el humano
 
-- [ ] `nextjs-rate-limiting-protection/anti-pattern-in-memory-prod`: el rules.yaml exime explícitamente `shared/lib/rate-limit.ts` como defensa en profundidad deliberada; el verificador no puede resolver la contradicción regla-vs-nota.
-- [ ] `nextjs16-skills/anti-pattern-dynamic-ssr-false-server`: `ssr: false` en 12 archivos, todos aparentemente Client Components (uso legítimo); sin trace del render tree completo.
-- [ ] `sileo-toast-notifications/pattern-direct-import`: `from 'sileo'` en wrappers de infraestructura (`shared/lib/notify.ts`, `shared/lib/toast.ts`) y `layout.tsx` — la regla espera aislamiento total tras el wrapper; conflicto arquitectónico documentado.
-
-## Estado del run
-
-- Verificación: completada para las 23 skills del grupo frontend (4 sub-agentes, 0 fallos de sub-agente).
-- Violaciones: 6 reportes sobre 3 hechos distintos (1 config x3 skills, 1 useCallback x2 skills, 1 useContext x1) — ninguna introducida por este refresh; son deudas preexistentes entre skills y código.
-- Los NOT_IMPL en gsap-performance/gsap-plugins están autodocumentados como gaps conscientes en `gsap-config.ts`.
+- [ ] Bumps de dependencia candidatos: next 16.4.0, Serwist 9.5.13, agentation 3.1.2, react-doctor tool 0.9.17 (via `pnpm` — nunca a mano).
+- [ ] Resolver las 2 VIOLATION (sileo direct-import, useCallback manual-memo).
+- [ ] Corregir en proximo refresh: react-doctor .15/.14 interno, target SW-disable en rules.yaml, regla node 20.9→24 en nextjs16-skills.
+- [ ] Issue #1470: group-orphan preexistente en groups.yaml (bloquea el job Skills Layer de CI en main).

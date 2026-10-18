@@ -9,11 +9,15 @@
  *
  * The reducer's `duel:force_cancelled` case rejects a payload that misses
  * `duelId` (nothing sensible can be cancelled without it); a `reason` outside
- * {'timeout', 'emergency', 'expired'} is NOT rejected — it degrades to the
- * dominant 'timeout' label so a rolling deploy (newer worker, older web
- * bundle) can never strand the player on the duel screen. Both paths emit a
+ * {'emergency', 'expired'} is NOT rejected — it degrades to the dominant
+ * 'emergency' label so a rolling deploy (newer worker, older web bundle)
+ * can never strand the player on the duel screen. Both paths emit a
  * structured log with `duelIdPresent` + `reasonValid` so a malformed payload
  * is triageable from one line.
+ *
+ * NOTE: 'timeout' was removed as a productive wire token — the worker
+ * now resolves fallback correctly. The web's game-reducer still tolerates
+ * unknown tokens from a rolling deploy (falls back to 'emergency').
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -47,7 +51,7 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
     // guard path; the reducer must reject it and return state untouched.
     const badPayload: Action = {
       type: 'WS_MESSAGE',
-      payload: { type: 'duel:force_cancelled', payload: { reason: 'timeout' } } as unknown,
+      payload: { type: 'duel:force_cancelled', payload: { reason: 'emergency' } } as unknown,
     } as Action;
     const next = gameReducer(STATE_WITH_DUEL, badPayload);
 
@@ -58,11 +62,12 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
     );
   });
 
-  it('IFC.2 — unknown reason degrades to "timeout" instead of dropping the message', () => {
+  it('IFC.2 — unknown reason degrades to "emergency" instead of dropping the message', () => {
     // Rolling-deploy forward compatibility: a NEWER worker may send a reason
     // token this build does not know. Dropping the message would strand the
     // player on the duel screen, so the reducer clears the duel and degrades
-    // the label to the dominant 'timeout', logging the unknown token.
+    // the label to 'emergency', logging the unknown token.
+    // NOTE: 'timeout' was removed as a productive wire token.
     const msg: Action = {
       type: 'WS_MESSAGE',
       payload: {
@@ -75,7 +80,7 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
     expect(next).not.toBe(STATE_WITH_DUEL);
     expect(next.matchPhase).toBe('idle');
     expect(next.activeDuelId).toBeNull();
-    expect(next.forceCancelledDuel).toEqual({ duelId: 'd1', reason: 'timeout' });
+    expect(next.forceCancelledDuel).toEqual({ duelId: 'd1', reason: 'emergency' });
     expect(wsLog).toHaveBeenCalledWith(
       'ws:unknown_force_cancelled_reason',
       expect.objectContaining({ duelIdPresent: true, reasonToken: 'unknown' }),
@@ -87,7 +92,7 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
       type: 'WS_MESSAGE',
       payload: {
         type: 'duel:force_cancelled',
-        payload: { duelId: '', reason: 'timeout' },
+        payload: { duelId: '', reason: 'emergency' },
       },
     });
 

@@ -17,12 +17,13 @@ import { bootstrapChess } from './chess/bootstrap-chess.js';
 import type { DrawSeedService } from './chess/resolver.js';
 import { ChessResolver } from './chess/resolver.js';
 import { FencingToken } from './concurrency/fencing-token.js';
+import { startRpcGuards } from './config/rpc-guards.js';
+import { verifyAndWatchVaultTimeoutAlignment } from './config/vault-timeout-alignment.js';
 import { config } from './config.js';
 import { DuelCreator } from './duels/creator.js';
 import { DrawSeedServiceImpl } from './duels/draw-seed-service.js';
 import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
-import { verifyAndWatchVrfCoordinatorAlignment } from './duels/vrf-coordinator-guard.js';
 import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
@@ -40,7 +41,7 @@ import { MatchmakingQueue } from './matchmaking/queue.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
 import { CompensationMonitor } from './monitoring/compensation-monitor.js';
-import { createClients, startChainIdWatch, verifyChainId } from './operator/clients.js';
+import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { VolumeCap } from './operator/volume-cap.js';
 import { createShutdownHandler } from './shutdown.js';
@@ -59,32 +60,28 @@ export async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
 
   // ── RPC ───────────────────────────────────────────────────────────
-  const CHAIN_WATCH_INTERVAL_MS = 60_000;
   const clients = createClients(config);
-  let chainWatch: { stop(): void } | undefined;
-  let stopVrfAlignmentWatch: (() => void) | undefined;
-  let blockNumber: bigint;
+  let stopRpcGuards: (() => void) | undefined;
+  let stopVaultTimeoutWatch: (() => void) | undefined;
   try {
-    // Fail-fast: the RPC must serve the configured chain before the operator
-    // signs anything (misconfig otherwise surfaces at the first transaction).
-    await verifyChainId(clients.publicClient, config.chainId);
-    // Fail-fast + hot drift watch: coordinator must match the vault's (mismatch hung every duel).
-    stopVrfAlignmentWatch = await verifyAndWatchVrfCoordinatorAlignment({
+    const guards = await startRpcGuards({
+      config: {
+        chainId: config.chainId,
+        vaultAddress: config.vaultAddress,
+        testnetVrfAddress: config.testnetVrfAddress,
+      },
+      clients: { publicClient: clients.publicClient },
+      pause: (reason) =>
+        pauseController.pause(reason as Parameters<typeof pauseController.pause>[0]),
+    });
+    stopRpcGuards = guards.stopAll;
+
+    stopVaultTimeoutWatch = await verifyAndWatchVaultTimeoutAlignment({
       publicClient: clients.publicClient,
       vaultAddress: config.vaultAddress,
-      testnetVrfAddress: config.testnetVrfAddress || undefined,
-      onDrift: (_onChain) => pauseController.pause('VRF_COORDINATOR_MISMATCH'),
+      operatorAddress: clients.operatorAccount.address,
+      expectedEmergencyTimeoutBlocks: config.reaperEmergencyTimeoutBlocks,
     });
-    // Drift watch: on mismatch the operator pauses (manual resume only — auto-resume is unsafe).
-    chainWatch = startChainIdWatch(clients.publicClient, config.chainId, {
-      intervalMs: CHAIN_WATCH_INTERVAL_MS,
-      onDrift: (actual) => {
-        logger.error('rpc:chain_drift', { expected: config.chainId, actual });
-        pauseController.pause('RPC_CHAIN_MISMATCH');
-      },
-    });
-    blockNumber = await clients.publicClient.getBlockNumber();
-    logger.info('rpc:connected', { blockNumber: blockNumber.toString() });
   } catch (err) {
     logger.error('rpc:connection_failed', {
       error: err instanceof Error ? err.message : String(err),
@@ -354,8 +351,8 @@ export async function main(): Promise<void> {
     timeoutMs: (config.drainingSeconds - 2) * 1000,
     onStart: (signal) => logger.info('worker:shutdown_start', { signal }),
     steps: async () => {
-      chainWatch.stop();
-      stopVrfAlignmentWatch?.();
+      stopRpcGuards?.();
+      stopVaultTimeoutWatch?.();
       healthServer.setState('draining');
       cancelAllBotTimers();
       duelReaper.stop();

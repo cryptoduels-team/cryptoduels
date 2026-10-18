@@ -1,8 +1,10 @@
 /**
- * Operator transaction helpers — fallback resolution, emergency cancel, cancel.
+ * Operator transaction helpers — emergency cancel, cancel.
  *
  * Pure functions that accept dependencies explicitly; DuelCreator composes them.
  * Extracted from the main operator to keep each file under 400 lines.
+ * Two-step fallback (announceFallback + executeFallback) lives in
+ * duel-operator-fallback.ts.
  */
 
 import type { PublicClient, WalletClient } from 'viem';
@@ -24,132 +26,6 @@ interface OperatorDeps {
   nonceQueue: NonceQueue;
   cfg: Config;
   account: WalletClient['account'] & {};
-}
-
-/** Discriminated result from resolveFallback. */
-export type ResolveFallbackResult =
-  | { status: 'sent'; txHash: string }
-  | { status: 'already_handled' }
-  | { status: 'too_early' };
-
-/**
- * Resolve a stale instant duel via the on-chain fallback resolver.
- *
- * Used by the DuelReaper when a VRF callback is delayed beyond the
- * fallback window — the operator calls resolveFallback which emits
- * DuelResolvedByFallback (same prize/winner semantics as VRF resolution).
- *
- * @returns Discriminated result — never throws for expected reverts.
- */
-export async function resolveFallback(
-  deps: OperatorDeps,
-  duelId: bigint,
-): Promise<ResolveFallbackResult> {
-  const { publicClient, walletClient, nonceQueue, cfg, account } = deps;
-  const key = `resolveFallback:${duelId.toString()}`;
-  const startTime = Date.now();
-  const maxAttempts = 3;
-
-  const logFailure = () =>
-    wideLogger.operatorTx({
-      txId: key,
-      action: 'resolveFallback',
-      nonce: -1,
-      hash: '0x',
-      durationMs: Date.now() - startTime,
-      success: false,
-    });
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      const txHash = await nonceQueue.enqueue(key, async (nonce) => {
-        const { request } = await publicClient.simulateContract({
-          address: cfg.vaultAddress,
-          abi: vaultAbi,
-          functionName: 'resolveFallback',
-          args: [duelId],
-          account,
-          nonce,
-        });
-        const hash = await walletClient.writeContract(request);
-        logger.info('duel:resolve_fallback_tx_sent', {
-          action: 'fallback_resolution',
-          txHash: hash,
-          duelId: duelId.toString(),
-          nonce,
-          attempt,
-        });
-        return hash;
-      });
-
-      wideLogger.operatorTx({
-        txId: key,
-        action: 'resolveFallback',
-        nonce: -1,
-        hash: txHash,
-        durationMs: Date.now() - startTime,
-        success: true,
-      });
-      return { status: 'sent', txHash };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-
-      if (message.includes('DuelNotActive')) {
-        logger.info('duel:resolve_fallback_not_active', {
-          action: 'fallback_resolution',
-          duelId: duelId.toString(),
-          note: 'Duel already resolved or cancelled on-chain',
-        });
-        return { status: 'already_handled' };
-      }
-      if (message.includes('FallbackTooEarly')) {
-        logger.info('duel:resolve_fallback_too_early', {
-          action: 'fallback_resolution',
-          duelId: duelId.toString(),
-          note: 'Fallback minimum age not yet reached',
-        });
-        return { status: 'too_early' };
-      }
-
-      const isPermanent = ['AccessControl', 'InsufficientFunds', 'Ownable', 'DuelNotActive'].some(
-        (r) => message.includes(r),
-      );
-      if (isPermanent) {
-        logger.error('duel:resolve_fallback_permanent_revert', {
-          action: 'fallback_resolution',
-          duelId: duelId.toString(),
-          error: message,
-          attempt,
-        });
-        logFailure();
-        throw err;
-      }
-
-      if (attempt < maxAttempts) {
-        const delayMs = 1000 * 2 ** (attempt - 1);
-        logger.warn('duel:resolve_fallback_retry', {
-          action: 'fallback_resolution',
-          duelId: duelId.toString(),
-          attempt,
-          error: message,
-          nextRetryMs: delayMs,
-        });
-        await new Promise((r) => setTimeout(r, delayMs));
-        continue;
-      }
-
-      logger.error('duel:resolve_fallback_failed', {
-        action: 'fallback_resolution',
-        duelId: duelId.toString(),
-        attempts: maxAttempts,
-        error: message,
-      });
-      logFailure();
-      throw err;
-    }
-  }
-
-  throw new Error('resolveFallback: unreachable — retry loop exited without return or throw');
 }
 
 /** Revert reasons that will never succeed on retry — stop immediately. */

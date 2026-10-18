@@ -7,14 +7,14 @@ rules:
     type: version
     target: "apps/worker/package.json|contracts/package.json"
     expect: "fast-check@^4.10.1"
-    description: "Property-based testing usa fast-check 4.10.1+. 4.10.2 latest stable. Incluye entityGraph v2 (graph-based property composition)."
+    description: "Property-based testing usa fast-check 4.10.1+. 4.10.2 latest stable (2026-09-19). Incluye entityGraph v2 (graph-based property composition)."
     severity: warn
 
   - id: test-driven-development/version/stryker
     type: version
     target: "apps/worker/package.json|contracts/package.json"
     expect: "@stryker-mutator/core@^10.0.0"
-    description: "Mutation testing usa Stryker 10.0.0+. Requiere Node.js 22+ (Node 20 removido), Babel v8. Includes empty-expression-mutator, mutant filtering, vitest runner fixes."
+    description: "Mutation testing usa Stryker 10.0.0+ (latest stable, 2026-08-14). Requiere Node.js 22+ (Node 20 removido), Babel v8. Includes empty-expression-mutator, mutant filtering, vitest runner fixes."
     severity: warn
 
   - id: test-driven-development/anti-pattern/code-before-test
@@ -49,7 +49,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "vitest@^5.0.1"
-    description: "Worker usa Vitest 5.0.1+. Multi-project architecture, detect-async-leaks (v5.0.2 fix), Browser Mode estable."
+    description: "Worker usa Vitest 5.0.1+ (latest stable 5.0.4, 2026-10-12). Multi-project architecture, fsModuleCache default, result.status isolation (--repeats, #11218), test.fails fix (#11219), Browser Mode estable."
     severity: warn
 
   - id: test-driven-development/anti-pattern/llm-hallucinated-apis

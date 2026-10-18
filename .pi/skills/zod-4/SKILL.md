@@ -7,13 +7,13 @@ license: Apache-2.0
 metadata:
   author: gentleman-programming
   version: "1.4"
-  lastVerified: "2026-09-22"
+  lastVerified: "2026-10-13"
 scope: shared
 auto_invoke:
   - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
-> Verificado: 2026-09-22. **Zod 4.6.5 stable** (latest, release 2026-09-09, fuente: https://github.com/colinhacks/zod/releases/tag/v4.6.5 ... /v4.6.5) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **4.4.x latest**: `catch()` handling para keys ausentes restaurado (#5937), `z.preprocess` defiere optionality a inner (#5929), `z.looseRecord()` como alternativa a `partialRecord`, tuple defaults materialize output (#5661), empty unions seguras (#5869). **4.6.x (2026-09-09)**: `.validate()` error maps lazy (#6519), `z.properties()` revertido a check-only, standalone eliminado (#6594), `z.withParser()` para CSP (#6575), `z.email()` regex simplificado ~2x más rápido (#6573), `z.base64()` linear sin stack overflow (#6534), `z.emoji()` rechaza componentes sueltos (#6532), `z.base64()` rechaza whitespace (#5888), numeric enum `.options()` sin reverse mapping (#6542), memory retention fix en recursive schemas (#6572).
+> Verificado: 2026-10-13. **Zod 4.6.7 stable** (latest, release 2026-10-12, fuentes: [4.6.6](https://github.com/colinhacks/zod/releases/tag/v4.6.6) · [4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7)) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **4.6.6** (2026-10-11): release security — se reescribió el historial de `main` para eliminar commits maliciosos pushados con credencial comprometida (PR #6620); NUNCA se publicaron a npm, el provenance de npm nombra copia pre-rewrite (#6620). Cambios visibles: docs locales (importar desde `zod/locales` no `z.locales`, tree-shaking note) + release engineering. **4.6.7** (2026-10-12): chore commit sin cambios de API. **4.6.x (2026-09-09)**: `.validate()` error maps lazy (#6519), `z.properties()` revertido a check-only, standalone eliminado (#6594), `z.withParser()` para CSP (#6575), `z.email()` regex simplificado ~2x más rápido (#6573), `z.base64()` linear sin stack overflow (#6534), `z.emoji()` rechaza componentes sueltos (#6532), `z.base64()` rechaza whitespace (#5888), numeric enum `.options()` sin reverse mapping (#6542), memory retention fix en recursive schemas (#6572).
 
 ## Breaking Changes from Zod 3 (resumen)
 
@@ -55,6 +55,7 @@ Codemod oficial: `npx @zod/codemod --transform v3-to-v4 --dry-run ./src` (tambi�
 
 ### Breaking / Corrections
 
+- **Security incident (v4.6.6)** — commits maliciosos pushados a `main` con credencial git comprometida (2026-09-21) fueron revertidos y eliminados del historial en PR #6620; NUNCA se publicaron a npm. Provenance npm de 4.6.6 nombra copia pre-rewrite. Relevante CryptoDuels: siempre verificar provenance de npm en dependencias críticas; para auditoría de supply-chain completa ver `vulnerability-scanner` (fuera de scope de esta skill). Fuente: https://github.com/colinhacks/zod/releases/tag/v4.6.6
 - **`.validate()` error maps son lazy** — se ejecutan al primer `read` de `result.error`, no al `parse` (PR #6519). En CryptoDuels esto significa que si solo haces `const ok = z.validate(schema, data)` y nunca lees `error`, el error map **nunca corre** — no es bug, es intended behavior. Para validación en fronteras donde necesitas error maps ejecutados, seguir usando `safeParse`.
 - **`z.properties()` revertido a check-only** (4.6.3) — ya no modifica el schema en parse-time (PR #6594, #6536). Para usar `z.properties()` como guard (no-modifying), ahora se usa `.check(...z.properties({...}))`. El standalone `z.properties()` fue eliminado en 4.6.3 — si lo usabas, migrar a `.check(...z.properties(...))`.
 - **`z.emoji()` rechaza componentes sueltos** (PR #6532) — antes aceptaba strings con emojis sueltos (sin combinar); ahora rechaza. No afecta a CryptoDuels (no validamos emojis).

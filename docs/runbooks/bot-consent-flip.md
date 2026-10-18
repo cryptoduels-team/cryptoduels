@@ -1,6 +1,6 @@
 # Runbook — Flip `BOT_CONSENT_ENABLED=true` en producción
 
-> **Constitución**: `docs/MATCHMAKING-CONSTITUTION.md` §1.8 (Property #8).
+> **Constitución**: `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1.8 (Property #8).
 > **Chain implementing**: PR #407 (foundation) · #408 (worker) · #409 (frontend) · #410 (hardening).
 
 Property #8 prohíbe emparejar a un humano contra un bot sin consentimiento explícito. La chain ya está mergeada en `main` y dormita detrás del flag `BOT_CONSENT_ENABLED=false` (default prod). Este runbook describe cómo flipear a `true` y validar.
@@ -196,7 +196,7 @@ Tras dos releases estables con `BOT_CONSENT_ENABLED=true`:
 
 1. Eliminar la rama `else { void executeBotMatch(...) }` en `apps/worker/src/matchmaking/bot.ts` dentro de `scheduleBotMatch`. La oferta de consent pasa a ser el único path.
 2. Eliminar `BOT_CONSENT_ENABLED` del config (default behavior).
-3. Actualizar `docs/MATCHMAKING-CONSTITUTION.md` removiendo cualquier nota sobre legacy path.
+3. Actualizar `docs/constitutions/MATCHMAKING-CONSTITUTION.md` removiendo cualquier nota sobre legacy path.
 4. PR con label `chore: remove legacy bot auto-inject path`.
 
 ---
@@ -210,8 +210,10 @@ Tras dos releases estables con `BOT_CONSENT_ENABLED=true`:
 
 ## Referencias
 
-- `docs/MATCHMAKING-CONSTITUTION.md` §1.8 — Property #8
+- `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1.8 — Property #8
 - `apps/worker/src/matchmaking/bot-consent.ts` — state machine
 - `apps/worker/src/matchmaking/bot-consent-wiring.ts` — balance check + race resolution
 - `apps/web/src/matchmaking/ui/BotOfferState.tsx` — UI inline card
 - Engram observations: `sdd/bot-consent-flow/{explore,proposal,spec,design,tasks,decisions,apply-progress,hardening}`
+- Última prueba: — (sin tabletop registrado; la ejecución real del flip
+  cuenta como prueba — verificación de documento 2026-08-04).

@@ -1,4 +1,5 @@
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
+import { normalSettlementRange } from '@/duels/settlement-expectations';
 import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
 
 interface ResolvingStateProps {
@@ -7,6 +8,8 @@ interface ResolvingStateProps {
 }
 
 export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStateProps) {
+  const { min, max } = normalSettlementRange();
+
   return (
     <div className="flex w-full flex-col items-center gap-8">
       {/* Heading */}
@@ -39,7 +42,16 @@ export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStat
         <p className="font-display text-[18px] font-medium text-foreground">
           Resolviendo on-chain…
         </p>
-        <p className="font-body text-[12px] text-text-dimmed">VRF callback pendiente</p>
+        <p className="font-body text-[13px] text-text-dimmed leading-relaxed">
+          Normalmente en{' '}
+          <span className="text-foreground">
+            {min} – {max.toLowerCase()}
+          </span>
+          .
+        </p>
+        <p className="font-body text-[12px] text-text-dimmed">
+          VRF callback pendiente — la cadena decide.
+        </p>
       </div>
 
       {/* Footer verification badge */}

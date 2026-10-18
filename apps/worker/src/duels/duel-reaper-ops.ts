@@ -29,7 +29,7 @@ export async function reapDuel(
   sessions: ISessionManager,
   duel: WorkerDuel,
   duelIdStr: string,
-  reason: 'timeout' | 'emergency' | 'fallback_resolved' | 'expire',
+  reason: 'emergency' | 'expire',
 ): Promise<void> {
   duelState.cancelDuel(duelIdStr);
   clearVrfTracking(duelState, duelIdStr);
@@ -48,14 +48,17 @@ export function notifyPlayers(
   sessions: ISessionManager,
   duel: WorkerDuel,
   duelId: string,
-  reason: 'timeout' | 'emergency' | 'fallback_resolved' | 'expire',
+  reason: 'emergency' | 'expire',
 ): void {
   // Map resolution reason to the WS message's expected values.
-  // 'fallback_resolved' → 'timeout' (both are non-admin cleanup paths).
   // 'expire' → 'expired' (ADR-0021: truthful token, rendered by the web as
   // "Duelo expirado" — never masquerade an expiry as an emergency cancel).
-  const wsReason: 'timeout' | 'emergency' | 'expired' =
-    reason === 'fallback_resolved' ? 'timeout' : reason === 'expire' ? 'expired' : reason;
+  // 'emergency' → 'emergency' (operator emergency cancel).
+  // NOTE: `timeout` was removed as a productive wire token — the worker
+  // now resolves fallback correctly (duel:resolved with resolutionSource:
+  // 'fallback'). The web's game-reducer tolerates unknown tokens from a
+  // rolling deploy (falls back to 'emergency').
+  const wsReason: 'emergency' | 'expired' = reason === 'expire' ? 'expired' : reason;
   const message: ServerMessage = {
     type: 'duel:force_cancelled',
     payload: {

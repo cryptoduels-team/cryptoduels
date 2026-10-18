@@ -62,7 +62,7 @@ function errorMsg(code: string): ServerMessage {
 
 function forceCancelled(
   duelId = '100',
-  reason: 'timeout' | 'emergency' = 'timeout',
+  reason: 'emergency' | 'expired' = 'emergency',
 ): ServerMessage {
   return {
     type: 'duel:force_cancelled',
@@ -171,18 +171,18 @@ describe('WS Game Reducer — edge cases (sync transitions)', () => {
         activeDuelId: '42',
         opponent: '0x1111111111111111111111111111111111111111',
       };
-      const next = gameReducer(prev, wsMsg(forceCancelled('42', 'timeout')));
+      const next = gameReducer(prev, wsMsg(forceCancelled('42')));
 
       expect(next.matchPhase).toBe('idle');
       expect(next.activeDuelId).toBeNull();
       expect(next.opponent).toBeNull();
-      expect(next.forceCancelledDuel).toEqual({ duelId: '42', reason: 'timeout' });
+      expect(next.forceCancelledDuel).toEqual({ duelId: '42', reason: 'emergency' });
     });
 
     it('CLEAR_FORCE_CANCELLED clears the banner', () => {
       const prev: GameState = {
         ...INITIAL_GAME_STATE,
-        forceCancelledDuel: { duelId: '42', reason: 'timeout' },
+        forceCancelledDuel: { duelId: '42', reason: 'emergency' },
       };
       const next = gameReducer(prev, { type: 'CLEAR_FORCE_CANCELLED' });
       expect(next.forceCancelledDuel).toBeNull();

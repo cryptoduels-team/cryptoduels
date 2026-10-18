@@ -74,6 +74,7 @@ groups:
       - dependency-injection-node
       - duel-state-recovery
       - event-driven-architecture
+      - latency-critical-systems
       - matchmaking-engine
       - message-protocol-design
       - on-chain-event-listener
@@ -82,6 +83,7 @@ groups:
       - resilience-patterns
       - saga-orchestration
       - ws-protocol
+      - latency-critical-systems
 
   testing:
     description: "Unit, integration, E2E, fuzz, BDD"
@@ -179,3 +181,4 @@ groups:
     skills:
       - agent-harness-construction
       - tgrep-exploration
+      - agent-harness-construction

@@ -23,7 +23,7 @@ operations (per `AGENTS.md`): `action`, `playerId`, `amount`, `txHash`,
 
 | Process | Destination | Retention |
 |---|---|---|
-| worker (Railway) | stdout → Railway log viewer | short; needs a drain for history |
+| worker (Railway) | stdout → Railway log viewer + **Axiom (OTLP)** | Railway: corto · Axiom: **30 días** |
 | web (Vercel) | stdout → Vercel Runtime Logs | **1 hour** |
 | deploy scripts (`contracts`) | the operator's terminal (single-line JSON) | none |
 
@@ -87,23 +87,19 @@ grep for inside a string field; `jq` matches the **field**.
 Dashboard → Project → **Logs** (Runtime), or `vercel logs`. Retention is 1 hour;
 anything older needs a drain.
 
-## Getting history and alerts (the missing piece)
+## Getting history and alerts (estado)
 
-Railway has **no native log drain** and Vercel keeps 1 hour, so today there is no
-long-term search. To close that gap, forward stdout to an aggregator:
+- **Worker → Axiom: RESUELTO (2026-10-08).** El envío OTLP del worker está en
+  producción y documentado en `log-shipping-axiom.md` — retención 30 días,
+  queries por `attributes.action`. Para historial del worker usar Axiom, no
+  `railway logs` (la retención de Railway es corta).
+- **Web (Vercel): ABIERTO.** Hobby guarda solo 1 hora; los drains de Vercel
+  requieren plan Pro. Si un incidente toca web, capturar logs ya — ver
+  opciones en `log-shipping-axiom.md` §"Web (Vercel)".
 
-| Option | Notes |
-|---|---|
-| **Vector / Fluent Bit sidecar** | Ships stdout to Axiom / Better Stack / Datadog. Vendor-neutral. |
-| **Locomotive** | Railway community forwarder; needs a project-scoped Railway token. |
-| **Vercel Log Drain** | Vercel dashboard → Settings → Log Drains, for the web side. |
-| **Vendor SDK in pino** (`pino-axiom`, `pino-datadog`) | Simplest, but couples the worker to one vendor. |
-
-Recommended next step: pick **one** aggregator (Axiom or Better Stack are the
-simplest) and wire the drain. Until then, treat logs as **short-lived**.
-
-The worker's OTLP shipping to **Axiom** is implemented and documented in
-`docs/runbooks/log-shipping-axiom.md` (additive, off by default).
+Opciones restantes para el lado web (mismas de antes): Vector/Fluent Bit
+sidecar, Vercel Log Drain (Pro), o emitir OTLP desde el server de la web.
+Decisión pendiente del dueño del proyecto.
 
 ## Security rules
 

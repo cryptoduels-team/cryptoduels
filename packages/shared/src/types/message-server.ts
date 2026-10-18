@@ -223,8 +223,15 @@ export type ServerMessage =
         /** Decimal string representation of bigint for JSON-safe wire format */
         readonly duelId: string;
         /** Machine token — mirrors the web `DuelCancelReason`. `expired` (ADR-0021):
-         *  on-chain deadline passed, permissionless refund by any third party. */
-        readonly reason: 'timeout' | 'emergency' | 'expired';
+         *  on-chain deadline passed, permissionless refund by any third party.
+         *
+         *  NOTE: `timeout` was removed as a productive wire token — the worker
+         *  now resolves fallback correctly (duel:resolved with resolutionSource:
+         *  'fallback'). A rolling deploy may still send it from an outdated
+         *  worker; the web's game-reducer tolerates unknown tokens (falls back
+         *  to 'emergency') so the UI never crashes.
+         *  */
+        readonly reason: 'emergency' | 'expired';
       };
     }
   | {
