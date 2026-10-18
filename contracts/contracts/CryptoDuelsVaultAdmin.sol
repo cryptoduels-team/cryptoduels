@@ -125,6 +125,7 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     event DuelSeedRequested(uint256 indexed duelId, bytes32 requestHash);
     event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee, uint256 seed);
     event DuelExpired(uint256 indexed duelId);
+    event DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tier, uint256 amount);
     event DuelExpirationBlocksUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
 
     // ─── Duel Intent Events ─────────────────────────────────────────────

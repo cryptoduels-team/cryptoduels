@@ -4,31 +4,31 @@ pragma solidity 0.8.28;
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {StorageSlot} from "@openzeppelin/contracts/utils/StorageSlot.sol";
-import {CryptoDuelsVaultSkill} from "./CryptoDuelsVaultSkill.sol";
-import {GameResolver} from "./GameResolver.sol";
+import {CryptoDuelsVaultIntents} from "./CryptoDuelsVaultIntents.sol";
 
 /**
  * @title CryptoDuelsVault
  * @author CryptoDuels
  * @notice Custodial vault for P2P duels on Ronin — deposits, escrows, fee claims.
- * @dev UUPS via hardhat-deploy. Inherits CryptoDuelsVaultSkill which provides
- *      VRF resolution, skill-duel resolution, and seed management. Admin/config
- *      surface lives in CryptoDuelsVaultAdmin (transitive parent — owns the full
- *      sequential storage layout, see its STORAGE LAYOUT CONTRACT).
+ * @dev UUPS via hardhat-deploy. Inherits CryptoDuelsVaultIntents which provides
+ *      intent lifecycle (createDuelIntent, joinDuel) and VRF resolution.
+ *      Admin/config surface lives in CryptoDuelsVaultAdmin (transitive parent —
+ *      owns the full sequential storage layout, see its STORAGE LAYOUT CONTRACT).
  *
  *      Invariants: (1) sum(balances)+totalEscrow+sum(accFees)==USDC.balanceOf(this)
  *      (2) inDuel prevents simultaneous duels (3) only VRF coordinator resolves
- *      (4) fee <= configured bps (5) withdraw/cancelDuel/expireDuel work during pause
- *      (6) upgrade timelock: scheduleUpgrade → wait upgradeDelay → executeUpgrade,
- *          blocked when activeDuelCount > 0 (7) expired duels refund without fee.
+ *      (4) fee <= configured bps (5) withdraw/cancelDuel/expireDuel work during
+ *          pause (6) upgrade timelock: scheduleUpgrade → wait upgradeDelay →
+ *          executeUpgrade, blocked when activeDuelCount > 0 (7) expired duels
+ *          refund without fee.
  */
-contract CryptoDuelsVault is CryptoDuelsVaultSkill
+contract CryptoDuelsVault is CryptoDuelsVaultIntents
 {
     using SafeERC20 for IERC20;
     using StorageSlot for bytes32;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
-    constructor(address _vrfCoordinator) CryptoDuelsVaultSkill(_vrfCoordinator) { _disableInitializers(); }
+    constructor(address _vrfCoordinator) CryptoDuelsVaultIntents(_vrfCoordinator) { _disableInitializers(); }
 
     /// @notice One-shot V2 init for existing V1 proxies. Idempotent via `reinitializer(2)`. @dev admin-gated to close front-run window on non-atomic upgrade.
     function reinitializeV2() public reinitializer(2) onlyRole(DEFAULT_ADMIN_ROLE) {
@@ -67,9 +67,6 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
 
     uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
 
-    // ─── Duel Intent Constants ────────────────────────────────────────────
-    uint256 internal constant INTENT_TTL = 60;           // 60 seconds — intent expiration TTL
-    uint8 internal constant MAX_OPEN_INTENTS_PER_PLAYER = 3; // per-player open intent cap
     /// @notice Blocks between `announceFallback` and the target block whose hash
     ///         settles the duel. Short enough to resolve promptly, long enough
     ///         that the target hash is unknowable at announcement time.
@@ -89,12 +86,11 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
     // ─── Events (vault-specific) ────────────────────────────────────
     event Deposited(address indexed player, uint256 amount);
     event Withdrawn(address indexed player, uint256 amount);
-    event DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tier, uint256 amount);
     event DuelCancelled(uint256 indexed duelId);
     event EmergencyCancelled(uint256 indexed duelId, uint256 blocksElapsed);
     event FeesClaimed(address indexed receiver, uint256 amount);
     event RonReceived(address indexed from, uint256 amount);
-    event LateVrfCallback(uint256 indexed duelId, bytes32 indexed reqHash, CryptoDuelsVaultSkill.DuelStatus status);
+    event LateVrfCallback(uint256 indexed duelId, bytes32 indexed reqHash, DuelStatus status);
     /// @notice Emitted when a duel is settled by the system fallback instead of
     ///         the VRF callback. Additive to `DuelResolved` — consumers read the
     ///         existing event for winner/prize and this one for the source label.
@@ -270,140 +266,6 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
         duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash, drawSeed: 0, drawSeedStored: false});
         activeDuelCount++;
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
-    }
-
-    // ─── Duel Intent Functions ───────────────────────────────────────────
-
-    /// @notice Validate that a game type is known to GameResolver. Mirrors the
-    ///         GameResolver whitelist so callers never reach a resolution-time revert.
-    function _validateGameType(uint8 gameType) internal pure {
-        if (
-            gameType != 0 &&  // CoinFlip
-            gameType != 1 &&  // Dice
-            gameType != 2 &&  // HigherLower
-            gameType != 5     // RockPaperScissors
-        ) {
-            revert InvalidGameType(gameType);
-        }
-    }
-
-    /// @notice Create a duel intent — locks the entry amount from the player's
-    ///         internal balance into escrow. The intent is open for `INTENT_TTL`
-    ///         seconds and may be cancelled by the player or expired by anyone.
-    ///         @dev Mirrors `createDuel`'s escrow pattern exactly: balance-=, totalEscrow+=.
-    ///         NOT pausable — refunds must always work even when paused.
-    function createDuelIntent(uint8 gameType, uint8 tierId)
-        external
-        nonReentrant
-        whenNotPaused
-        returns (uint256 intentId)
-    {
-        TierConfig memory tier = tiers[tierId];
-        if (tier.amount == 0) revert InvalidTier(tierId);
-        if (!tier.active) revert TierNotActive(tierId);
-        if (tierId == 0) revert InvalidTier(tierId);
-
-        // Validate game type via GameResolver (InvalidGameType revert propagates).
-        _validateGameType(gameType);
-
-        uint256 amount = tier.amount;
-        //uint96 guard — the struct stores `amount` as uint96; reject values that would truncate.
-        if (amount > uint96(type(uint96).max)) revert AmountTooLarge(amount);
-        if (balances[msg.sender] < amount) revert InsufficientBalance(msg.sender, amount, balances[msg.sender]);
-
-        uint8 openCount = _openIntentCount[msg.sender];
-        if (openCount >= MAX_OPEN_INTENTS_PER_PLAYER) {
-            revert TooManyOpenIntents(openCount, MAX_OPEN_INTENTS_PER_PLAYER);
-        }
-
-        // Mirror createDuel escrow: lock entry from balance, add to totalEscrow.
-        balances[msg.sender] -= amount;
-        totalEscrow += amount;
-
-        // Record the intent.
-        intentId = _nextIntentId++;
-        _duelIntents[intentId] = DuelIntent({
-            player1: msg.sender,
-            amount: uint96(amount),
-            expiresAt: uint64(block.timestamp + INTENT_TTL),
-            tier: tierId,
-            gameType: gameType,
-            open: true
-        });
-        _openIntentCount[msg.sender] = openCount + 1;
-
-        emit DuelIntentCreated(intentId, msg.sender, gameType, tierId, amount, uint64(block.timestamp + INTENT_TTL));
-    }
-
-    /// @notice Cancel a duel intent — refunds the locked amount to the creator.
-    ///         Only the intent owner may call; only while the intent is open.
-    ///         NOT pausable — refunds must always work even when paused.
-    function cancelDuelIntent(uint256 intentId) external nonReentrant {
-        DuelIntent storage intent = _duelIntents[intentId];
-        if (!intent.open) revert IntentNotOpen();
-        if (msg.sender != intent.player1) revert NotIntentOwner();
-
-        uint96 amount = intent.amount;
-        balances[intent.player1] += amount;
-        totalEscrow -= amount;
-        intent.open = false;
-        _openIntentCount[intent.player1]--;
-
-        emit DuelIntentCancelled(intentId);
-    }
-
-    /// @notice Expire an open duel intent after its TTL has elapsed — refunds
-    ///         the locked amount to the creator. Permissionless, anyone may call.
-    ///         NOT pausable — refunds must always work even when paused.
-    function expireDuelIntent(uint256 intentId) external nonReentrant {
-        DuelIntent storage intent = _duelIntents[intentId];
-        if (!intent.open) revert IntentNotOpen();
-        if (block.timestamp < intent.expiresAt) revert IntentNotExpired();
-
-        uint96 amount = intent.amount;
-        balances[intent.player1] += amount;
-        totalEscrow -= amount;
-        intent.open = false;
-        _openIntentCount[intent.player1]--;
-
-        emit DuelIntentExpired(intentId);
-    }
-
-    /// @notice Read back the fields of a DuelIntent. Useful in tests where
-    ///         the struct is not marked `public` (mapping access via viem reads
-    ///         raw 32-byte storage slots with packed fields).
-    function readDuelIntent(uint256 intentId)
-        external
-        view
-        returns (
-            address player,
-            uint256 amount,
-            uint256 expiresAt,
-            uint8 tier,
-            uint8 gameType,
-            bool open
-        )
-    {
-        DuelIntent storage i = _duelIntents[intentId];
-        return (i.player1, i.amount, i.expiresAt, i.tier, i.gameType, i.open);
-    }
-
-    /// @notice Public getter for _openIntentCount (internal mapping not exposed in ABI).
-    function getOpenIntentCount(address player)
-        external
-        view
-        returns (uint8 count)
-    {
-        return _openIntentCount[player];
-    }
-
-    /// @notice Public getter for _nextIntentId (internal variable not exposed in ABI).
-    function getNextIntentId()
-        external
-        view
-        returns (uint256 id)
-    {
-        return _nextIntentId;
     }
 
     // ─── VRF Callback ───────────────────────────────────────────────────
