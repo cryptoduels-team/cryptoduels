@@ -20,6 +20,8 @@
 | T5 | `PRE-MAINNET-CHECKLIST.md`: items nuevos (invariante del vault, consentimiento, bundler, RON en UI) | S1, S2 | `docs/product/PRE-MAINNET-CHECKLIST.md` |
 | T6 | Índice `docs/README.md` con el ADR nuevo y fechas de verificación | — | `docs/README.md` |
 | T7 | Copia del rediseño: «2 firmas en total» → «1 autorización + RON» (pendiente de la implementación) | S3, S4 | `design/cryptoduels-master.pen`, `design/HANDOFF-v2.md` |
+| T8 | Spike de Ronin: EntryPoint, bundler y estado real de EIP-7702 | S4 | ADR-0022 §Verificación hecha |
+| T9 | ADR-0023: resolución de skill duels sin operator | S1, S2 | `docs/adr/0023-skill-duel-result-claimed-by-winner.md` |
 
 ## Log
 
@@ -29,4 +31,16 @@
 
 **L3** — Ajuste aceptado por el director: **el RON no entra al contrato**. Vive en la cuenta del jugador (EOA o smart account). El vault custodia solo USDC. Evita un segundo libro mayor, transferencias nativas en el vault y un honeypot de RON.
 
-**L4** — Cierre documental 2026-10-18: ADR-0022 escrito; ECONOMY, RONIN, ARCHITECTURE y PRE-MAINNET actualizados; índice sincronizado. **No se modificó código ni maquetas** en este cierre: la copia del rediseño (T7) se actualiza una sola vez, cuando arranque la implementación, para no reescribir el mismo texto dos veces.
+**L4** — Cierre documental 2026-10-18: ADR-0022 escrito; ECONOMY, RONIN, ARCHITECTURE y PRE-MAINNET actualizados; índice sincronizado. **No se modificó código ni maquetas** en ese cierre: la copia del rediseño (T7) se actualiza una sola vez, cuando arranque la implementación.
+
+**L5** — Spike del 2026-10-18 (lectura y sondas, sin transacciones de valor):
+EntryPoint v0.6/v0.7/v0.8 desplegados en mainnet y Saigon; el endpoint público de
+Pimlico responde para la chain 2020; **EIP-7702 descartado** porque Ronin rechaza
+la codificación final del tipo `0x04` (`rlp: too few elements for types.SetCodeTx`).
+Se implementa 4337 con smart account. ADR-0022 actualizado con la tabla de
+resultados.
+
+**L6** — ADR-0023 escrito: el ganador reclama con la firma del rival y, si no
+llega, expiración con reembolso íntegro. `resolveSkillDuel` deja de ser del
+operator y deja de confiar en él (hoy no verifica el resultado:
+`CryptoDuelsVaultSkill.sol:178-197`).

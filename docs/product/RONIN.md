@@ -222,14 +222,19 @@ patrocinio no forma parte del camino de pago.
 
 - **Objetivo**: jugar sin firmar cada duelo, con el gas pagado por la cuenta del
   jugador. Sin paymaster propio y sin flotante de la plataforma.
-- **ERC-4337** es la base. **EIP-7702** se adopta si está activo en mainnet,
-  porque conserva address y saldo del jugador. El fork de Ronin ya implementa
-  7702 (PRs en `ronin-chain/ronin`: `all: implement EIP-7702`, soporte de
-  `SetCode` en txpool, resolución en la EVM, EIP-6780) — falta **confirmar la
-  activación en mainnet** con una transacción tipo `0x04` en Saigon.
-- **Bundler**: Alchemy ofrece Bundler API para Ronin. Alternativa
-  auto-hospedada (Alto/Rundler) si el proveedor se vuelve un punto único de
-  fallo. Confirmar la versión de EntryPoint soportada antes de desplegar.
+- **ERC-4337 verificado el 2026-10-18**: EntryPoint **v0.6, v0.7 y v0.8** están
+  desplegados en mainnet (2020) y Saigon (202601) en sus direcciones canónicas.
+  El endpoint público de Pimlico para la chain 2020 responde
+  `eth_supportedEntryPoints` con las tres versiones.
+- **EIP-7702: no usar todavía.** Ronin implementó `SetCodeTx` en su fork, pero
+  rechaza la codificación final de la especificación: una tx tipo `0x04`
+  construida con viem devuelve `rlp: too few elements for types.SetCodeTx` en
+  mainnet y en Saigon. Se adopta 4337 con smart account (dirección propia). El
+  fork también incluye un tipo `SponsoredTx` nativo, que no se adopta porque el
+  modelo es que paga el jugador.
+- **Bundler**: Pimlico público para pruebas; en producción, API key con SLA o
+  instancia auto-hospedada (Alto/Rundler) para no depender de un solo proveedor.
+  EntryPoint objetivo: **v0.8**.
 - **Session keys**: permisos acotados por duelo, tope diario, tiers permitidos,
   caducidad y revocación visible en la UI. La clave va en passkey/WebAuthn
   cuando el proveedor lo permita: una clave en `localStorage` es XSS-robable.

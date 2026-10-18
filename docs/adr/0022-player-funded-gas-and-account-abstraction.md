@@ -116,9 +116,15 @@ Ejecución: `pnpm --filter @cryptoduels/contracts test`,
 `pnpm --filter @cryptoduels/worker test:integration`,
 `pnpm --filter @cryptoduels/web test:e2e:integration:saigon`.
 
-## Pendiente de verificación antes de implementar
+## Verificación hecha (spike del 2026-10-18, sin transacciones de valor)
 
-- Activación de EIP-7702 en Ronin mainnet (el fork lo implementa; se confirma con
-  una transacción tipo `0x04` en Saigon).
-- Bundler elegido y probado (Alchemy ofrece Bundler API para Ronin; alternativa
-  auto-hospedada) y versión de EntryPoint soportada.
+| Incógnita | Resultado medido |
+| --- | --- |
+| EntryPoint desplegado en Ronin | **v0.6, v0.7 y v0.8 desplegados** en mainnet (2020) y Saigon (202601), en sus direcciones canónicas |
+| Bundler disponible | El endpoint público de Pimlico para la chain 2020 responde `eth_supportedEntryPoints` con las tres versiones. Sirve para pruebas; producción necesita API key con SLA |
+| EIP-7702 activo | **Descartado por ahora.** El nodo conoce el tipo `SetCodeTx` (Ronin lo implementó en su fork), pero rechaza la codificación final de la especificación: una tx tipo `0x04` construida con viem devuelve `rlp: too few elements for types.SetCodeTx` en mainnet y Saigon. Las herramientas estándar no producen SetCode válidos contra Ronin hoy |
+| Alternativa nativa de Ronin | El fork incluye un tipo `SponsoredTx` propio. No se adopta: el modelo de ADR-0022 es que paga el jugador |
+
+**Conclusión**: se implementa ERC-4337 con smart account (dirección propia,
+distinta de la EOA) sobre EntryPoint v0.8. EIP-7702 queda como mejora futura si
+Ronin alinea la codificación con la especificación final.

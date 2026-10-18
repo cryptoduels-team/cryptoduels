@@ -35,7 +35,7 @@
 | A19 | Supply-chain cooldown respetado en último bump (>72 h Tier 1) | DONE | PR #570 + #566 cumplieron cooldowns | N |
 | A20 | Creación de duelo permissionless en dos fases (`createDuelIntent` + `joinDuel`) con escrow atómico y consentimiento por transacción propia | **PENDING** | ADR-0022; hoy `createDuel` es `onlyRole(OPERATOR_ROLE)` (`CryptoDuelsVault.sol:241`) | Y |
 | A21 | Invariante «el vault nunca retiene RON ni gasta de su propio saldo» cubierto por property test | **PENDING** | ADR-0022; test propuesto: `address(vault).balance == 0` | Y |
-| A22 | Resolución de skill duels sin operator (reclamo permissionless o firmas + plazo) | **PENDING** | ADR-0023 pendiente; hoy `resolveSkillDuel`/`resolveSkillDraw` son `onlyRole(OPERATOR_ROLE)` | Y |
+| A22 | Resolución de skill duels sin operator: reclamación del ganador con firma del rival y expiración con reembolso | **DECIDIDO (ADR-0023), PENDING implementación** | `docs/adr/0023-skill-duel-result-claimed-by-winner.md`; hoy `resolveSkillDuel` es `onlyRole(OPERATOR_ROLE)` y no verifica el resultado | Y |
 
 **Acción siguiente:** A1 (auditoría externa) es el blocker más caro. A14/A17 son los siguientes en costo/valor.
 
@@ -65,9 +65,9 @@
 | B18 | Health-check endpoint del worker monitoreado externamente | **UNKNOWN** | — | Y |
 | B19 | Frontend desplegado en Vercel producción | **PENDING** | depende de DNS + dominios definitivos | Y |
 | B20 | CI de tests en GitHub Actions activa | **N/A** | Política firme #2248: NO CI con cuotas. Verificación = hooks + slash commands + scripts locales. | N |
-| B21 | Bundler ERC-4337 contratado y probado en Saigon (versión de EntryPoint confirmada) | **PENDING** | ADR-0022; Alchemy ofrece Bundler API para Ronin, alternativa auto-hospedada | Y |
+| B21 | Bundler ERC-4337 elegido y probado en Saigon (EntryPoint v0.8, ya desplegado en Ronin) | **PENDING** | Spike 2026-10-18: endpoint público de Pimlico responde para chain 2020 con v0.6/v0.7/v0.8; falta API key con SLA y prueba de userOp | Y |
 | B22 | Plan B de transacción directa si el bundler cae (jugar sin AA) | **PENDING** | ADR-0022 | Y |
-| B23 | Activación de EIP-7702 en Ronin mainnet confirmada con tx `0x04` en Saigon | **PENDING** | ADR-0022; el fork de Ronin implementa 7702 | N |
+| B23 | EIP-7702 como vía de conservación de address | **DESCARTADO** | Spike 2026-10-18: el nodo conoce `SetCodeTx` pero rechaza la codificación de la especificación final (`rlp: too few elements`) en mainnet y Saigon. Se usa 4337 con smart account | N |
 
 **Acción siguiente:** B1-B5 (multisig + operator custody) son decisiones que el director debe tomar — el agente no decide signers. B17 (worker en Railway) y B19 (frontend en Vercel) son los siguientes en costo/valor.
 
