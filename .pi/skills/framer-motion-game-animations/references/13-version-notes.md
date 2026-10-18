@@ -1,9 +1,24 @@
 # framer-motion-game-animations — reference material
 
+## 14. Version Notes (Latest: 14.1.0 — Oct 2026)
+
+**Latest on npm**: **v14.1.0** (2026-10-09). CryptoDuels: `motion@^13.4.0` (semver blocks v14 bump, but NO breaking changes require migration).
+
+**v14 migration**: MAJOR version bump but NO user-facing breaking changes. Only removal of internal `framer-motion` compatibility shims (13.0–13.4 era) for smaller bundle. Same imports, same APIs. [Migration guide](https://motion.dev/docs/react-upgrade-guide#140).
+
+**v14.1.1**: Unreleased on npm (tagged in repo only). Velocity hand-off fix for hardware springs, cubicBezier 2x faster. Await npm publish.
+
+**Relevant fixes for game animations**:
+- **v14.1.0** — `AnimatePresence` popLayout fixed for cross-window/iframes
+- **v14.1.0** — JS animations don't jump ahead when played after pause at non-1 speed (suspense loop stability)
+- **v14.0.0** — Internal API cleanup, no user-facing changes
+
+Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade Guide](https://motion.dev/docs/react-upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [npm dist-tags](https://registry.npmjs.org/motion)
+
 ## 13. Version Notes
 
-**Latest**: **v13.4.5** (Sep 2026). CryptoDuels: `motion@^13.4.0` (13.4.5 es un train de 5 patches: 13.4.1→13.4.5, todos bugfix/perf, SIN breaking changes).
-**No breaking changes para proyectos sin CSS-in-JS** — solo una breaking change en 13.0 (removes `@emotion/is-prop-valid` optional dep). CryptoDuels usa Tailwind v4 → unaffected.
+**Latest 13.x**: **v13.5.1** (Oct 2026). npm `latest` dist-tag points to 14.1.0, but `motion@13.5.1` is installable via `motion@^13.4.0` semver range. Latest 13.x published = 13.5.1 (patch only). CryptoDuels: `motion@^13.4.0` resolves to latest 13.x = 13.5.1 (or v14 if npm tag shifts). v14 is now the latest major version on npm (14.1.0).
+
 Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade Guide](https://motion.dev/docs/react-upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
 
 ### Motion 13.4.5 — Layout & AnimatePresence Fixes

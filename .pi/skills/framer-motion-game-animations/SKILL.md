@@ -26,9 +26,9 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-10-06 — Motion 13.4.6, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-10-13 — Motion 14.1.0, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
 >
-> **⚠️ VIGILANCE**: `motion@14.0.0` publicado en npm (dist-tag `latest` al 2026-10-06). CryptoDuels lockfile: `motion@^13.4.0`. Migracion de v13 → v14: EVALUAR cuando exista migration guide con fuente primaria verificada. NO aplicar cambios de v14 sin documentacion oficial — no hay breaking changes ni features confirmadas en este entorno. Fuente: [npm registry `motion` dist-tag](https://registry.npmjs.org/motion), verified `pnpm view motion version` = 14.0.0 (2026-10-06).
+> **v14 migration status**: Latest npm = 14.1.0 (2026-10-09). CryptoDuels lockfile: `motion@^13.4.0`. v14 is a major version bump with NO user-facing breaking changes — only removal of internal `framer-motion` compatibility shims (smaller bundle, no API changes). `AnimatePresence` popLayout fix (14.1.0), velocity hand-off for hardware springs (14.1.1, unreleased on npm). Migration guide: [motion.dev/docs/react-upgrade-guide](https://motion.dev/docs/react-upgrade-guide#140). Source: [npm dist-tags](https://registry.npmjs.org/motion), [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md).
 
 ## Context Economy
 
@@ -74,7 +74,7 @@ metadata:
 | `propagate` | Control gesture propagation on nested motion elements |
 | `animate.addEffect()` | Register effects to drive non-DOM subjects (canvas/WebGL) |
 
-**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0` (latest 13.4.6).
+**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0` (latest on npm: 14.1.0; v14 has no breaking changes for game animations).
 
 ```ts
 import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';
@@ -332,6 +332,16 @@ const handleResult = useCallback(async (result: DuelResult) => {
 > **v13.4.1**: Escrituras de variables CSS en SVGs aplican al atributo `style` → dados y monedas SVG renderizan correctamente. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1341)
 >
 > **v13.4.0 (React 19.3)**: `AnimateView` now works natively with React 19.3's `ViewTransition` API. Use for game state transitions (bet panel → result reveal) as an alternative to `AnimatePresence` with `mode="wait"`. CSS-driven, compositor-only, no layout thrash. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1340)
+
+### Motion 14.x — Major Version, No Breaking Changes
+
+> **v14.1.0**: `AnimatePresence` — `popLayout` mode fixed when rendering into another window or iframe. Relevant for cross-window game result overlays or embedded game iframes. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1410)
+>
+> **v14.1.0**: `animate` — JS animations no longer jump ahead when played after a pause at non-1 speed. Ensures suspense loop (coin flip spin) behaves predictably when the main thread is held. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1410)
+>
+> **v14.0.0**: Removal of internal `framer-motion` compatibility shims. No user-facing API changes — same imports, same behavior. Smaller bundle footprint. Migration: drop `@motionone/*` peer-deps if pinned to old versions. Full migration: [react-upgrade-guide § 14.0](https://motion.dev/docs/react-upgrade-guide#140). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1400)
+>
+> **v14.1.1** (unreleased on npm, committed in repo): Velocity hand-off fix for hardware-accelerated springs. `cubicBezier` 2x faster and more accurate. Not actionable until published to npm (latest tag = 14.1.0).
 
 ## 9. AnimatePresence
 
