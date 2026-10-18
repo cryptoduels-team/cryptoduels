@@ -24,7 +24,7 @@ metadata:
     - "**/serena*"
     - "**/codegraph*"
   priority: 80
-  updated: "2026-09-08"
+  updated: "2026-10-13"
   mcp_spec: "2026-07-28"
 
 ---
