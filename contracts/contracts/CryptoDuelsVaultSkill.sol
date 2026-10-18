@@ -25,6 +25,12 @@ abstract contract CryptoDuelsVaultSkill is
     using StorageSlot for bytes32;
 
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
+    /// @notice Attestor role: allowed to submit EIP-712 skill-result attestations.
+    /// @dev Initially granted to `_operator` for deployment convenience.
+    ///      Before mainnet the deployer MUST grant this role to a dedicated
+    ///      attestation key and revoke it from the operator so that the
+    ///      break-glass operator and the attestation key are separate.
+    bytes32 public constant ATTESTOR_ROLE = keccak256("ATTESTOR_ROLE");
 
     // ─── Constants ────────────────────────────────────────────────────
     uint256 internal constant VRF_CALLBACK_GAS_LIMIT = 500_000;
@@ -104,6 +110,7 @@ abstract contract CryptoDuelsVaultSkill is
         __AccessControl_init();
         _grantRole(DEFAULT_ADMIN_ROLE, _owner);
         _grantRole(OPERATOR_ROLE, _operator);
+        _grantRole(ATTESTOR_ROLE, _operator);
         feeReceiverRON = _feeRON;
         feeReceiverTreasury = _feeTreasury;
         feeReceiverOps = _feeOps;
@@ -239,9 +246,9 @@ abstract contract CryptoDuelsVaultSkill is
         // Full EIP-712 digest: keccak256("\x19\x01" || domainSeparator || structHash)
         bytes32 _digest = keccak256(abi.encodePacked("\x19\x01", _domainSeparator, _structHash));
 
-        // Recover signer and verify role.
+        // Recover signer and verify attestation role.
         address _signer = ECDSA.recover(_digest, attestation);
-        if (!hasRole(OPERATOR_ROLE, _signer)) revert InvalidAttestation();
+        if (!hasRole(ATTESTOR_ROLE, _signer)) revert InvalidAttestation();
 
         // Same settlement path as resolveSkillDuel.
         address winnerAddr = winner == 1 ? duel.player1 : duel.player2;

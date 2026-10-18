@@ -10,6 +10,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
+import type { Address, SignMessageParameters, SignTypedDataParameters } from 'viem';
 import { decodeEventLog, keccak256, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { DUEL_FIELD, DuelStatus, GameType, TIER_1 } from './helpers/constants.js';
@@ -42,7 +43,7 @@ const TYPED_TYPES = {
 /** Sign a digest via personal_sign (eth_sign) — the OLD / non-standard approach. */
 async function signPersonalDigest(
   digest: `0x${string}`,
-  wc: { account: `0x${string}`; signMessage?: (args: any) => Promise<`0x${string}`> },
+  wc: { account: Address; signMessage?: (args: SignMessageParameters) => Promise<`0x${string}`> },
 ): Promise<`0x${string}`> {
   if (wc.signMessage) {
     return wc.signMessage({
@@ -53,7 +54,7 @@ async function signPersonalDigest(
   // Fallback: raw eth_sign RPC
   return network.provider.send('eth_sign' as never, [
     wc.account,
-    '0x' + digest.slice(2),
+    `0x${digest.slice(2)}`,
   ]) as Promise<`0x${string}`>;
 }
 
@@ -61,8 +62,8 @@ async function signPersonalDigest(
 async function signEIP712(
   message: { duelId: bigint; winner: number; replayHash: `0x${string}` },
   wc: {
-    account: { address: `0x${string}` };
-    signTypedData?: (args: any) => Promise<`0x${string}`>;
+    account: { address: Address };
+    signTypedData?: (args: SignTypedDataParameters) => Promise<`0x${string}`>;
   },
   verifyingContract: `0x${string}`,
 ): Promise<`0x${string}`> {
@@ -107,10 +108,12 @@ async function setupSkillDuel(
 describe('ADR-0024: Skill Duel Attestation Settlement', () => {
   describe('1. Valid attestation from operator role', () => {
     it('settles with same prize/fee split as resolveSkillDuel and emits SkillDuelResolved with replayHash', async () => {
-      const { vault, testClient, owner, operator, player1, player2, publicClient } =
-        await setupSkillDuel(await deployFixture(), GameType.Dice);
+      const { vault, operator, player1, player2, publicClient } = await setupSkillDuel(
+        await deployFixture(),
+        GameType.Dice,
+      );
 
-      const replayHash: `0x${string}` = '0x' + 'ca'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'ca'.repeat(32)}`;
 
       const signature = await signEIP712(
         { duelId: 1n, winner: 1, replayHash },
@@ -147,10 +150,9 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
   describe('2. Attestation from non-operator address', () => {
     it('reverts with InvalidAttestation', async () => {
-      const { vault, testClient, owner, player1, player2, publicClient, viem } =
-        await setupSkillDuel(await deployFixture(), GameType.Dice);
+      const { vault } = await setupSkillDuel(await deployFixture(), GameType.Dice);
 
-      const replayHash: `0x${string}` = '0x' + 'de'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'de'.repeat(32)}`;
 
       const allClients = await (await network.create()).viem.getWalletClients();
       const signature = await signEIP712(
@@ -168,10 +170,9 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
   describe('3. Tampered winner (signed 1, submitted 2)', () => {
     it('reverts with InvalidAttestation', async () => {
-      const { vault, testClient, owner, operator, player1, player2, publicClient } =
-        await setupSkillDuel(await deployFixture(), GameType.Dice);
+      const { vault, operator } = await setupSkillDuel(await deployFixture(), GameType.Dice);
 
-      const replayHash: `0x${string}` = '0x' + 'fe'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'fe'.repeat(32)}`;
 
       const signature = await signEIP712(
         { duelId: 1n, winner: 1, replayHash },
@@ -187,11 +188,10 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
   describe('4. Tampered replayHash', () => {
     it('reverts with InvalidAttestation', async () => {
-      const { vault, testClient, owner, operator, player1, player2, publicClient } =
-        await setupSkillDuel(await deployFixture(), GameType.Dice);
+      const { vault, operator } = await setupSkillDuel(await deployFixture(), GameType.Dice);
 
-      const signedReplayHash: `0x${string}` = '0x' + 'aa'.repeat(32);
-      const tamperedReplayHash: `0x${string}` = '0x' + 'bb'.repeat(32);
+      const signedReplayHash: `0x${string}` = `0x${'aa'.repeat(32)}`;
+      const tamperedReplayHash: `0x${string}` = `0x${'bb'.repeat(32)}`;
 
       const signature = await signEIP712(
         { duelId: 1n, winner: 1, replayHash: signedReplayHash },
@@ -218,7 +218,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
       );
       await testClient.mine({ blocks: 1 });
 
-      const zeroHash: `0x${string}` = '0x' + '00'.repeat(32);
+      const zeroHash: `0x${string}` = `0x${'00'.repeat(32)}`;
       await assert.rejects(
         vault.write.settleSkillDuel([1n, 1, zeroHash, '0x']),
         /InvalidReplayHash/,
@@ -228,8 +228,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
   describe('6. Non-skill game type', () => {
     it('reverts with NotSkillGame', async () => {
-      const { vault, testClient, owner, operator, player1, player2, publicClient } =
-        await deployFixture();
+      const { vault, testClient, operator, player1, player2, publicClient } = await deployFixture();
 
       await vault.write.deposit([parseUnits('100', 6)], { account: player1.account });
       await vault.write.deposit([parseUnits('100', 6)], { account: player2.account });
@@ -241,7 +240,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
       await publicClient.waitForTransactionReceipt({ hash: createHash });
       await testClient.mine({ blocks: 1 });
 
-      const replayHash: `0x${string}` = '0x' + 'ff'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'ff'.repeat(32)}`;
 
       const signature = await signEIP712(
         { duelId: 1n, winner: 1, replayHash },
@@ -257,10 +256,9 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
   describe('7. Second settlement of the same duel (replay protection)', () => {
     it('reverts on second call', async () => {
-      const { vault, testClient, owner, operator, player1, player2, publicClient } =
-        await setupSkillDuel(await deployFixture(), GameType.Dice);
+      const { vault, operator } = await setupSkillDuel(await deployFixture(), GameType.Dice);
 
-      const replayHash: `0x${string}` = '0x' + '11'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'11'.repeat(32)}`;
 
       const signature = await signEIP712(
         { duelId: 1n, winner: 1, replayHash },
@@ -280,10 +278,9 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
   describe('8. Wrong chainId or wrong verifyingContract in the signed domain', () => {
     it('wrong chainId → reverts with InvalidAttestation', async () => {
-      const { vault, testClient, owner, operator, player1, player2, publicClient } =
-        await setupSkillDuel(await deployFixture(), GameType.Dice);
+      const { vault, operator } = await setupSkillDuel(await deployFixture(), GameType.Dice);
 
-      const replayHash: `0x${string}` = '0x' + '22'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'22'.repeat(32)}`;
 
       // signTypedData with a wrong chainId
       const signature = await operator.signTypedData({
@@ -299,10 +296,9 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
     });
 
     it('wrong verifyingContract → reverts with InvalidAttestation', async () => {
-      const { vault, testClient, owner, operator, player1, player2, publicClient } =
-        await setupSkillDuel(await deployFixture(), GameType.Dice);
+      const { vault, operator } = await setupSkillDuel(await deployFixture(), GameType.Dice);
 
-      const replayHash: `0x${string}` = '0x' + '33'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'33'.repeat(32)}`;
       const fakeContract = '0x000000000000000000000000000000000000dead' as `0x${string}`;
 
       const signature = await operator.signTypedData({
@@ -329,7 +325,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
         [player1.account.address, player2.account.address, 5, TIER_1.id],
         { account: operator.account, value: parseUnits('0', 18) },
       );
-      const replayHash: `0x${string}` = '0x' + '44'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'44'.repeat(32)}`;
 
       // First advance enough blocks and expire the duel explicitly
       await testClient.mine({ blocks: 7200 });
@@ -366,7 +362,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.CANCELLED);
 
-      const replayHash: `0x${string}` = '0x' + '55'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'55'.repeat(32)}`;
       const signature = await signEIP712(
         { duelId: 1n, winner: 1, replayHash },
         operator,
@@ -381,10 +377,12 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
   describe('11. Prize always goes to player1 or player2', () => {
     it('winner=1 → prize to player1 only; winner=2 → prize to player2 only', async () => {
-      const { vault, testClient, owner, operator, player1, player2, publicClient } =
-        await setupSkillDuel(await deployFixture(), GameType.Dice);
+      const { vault, operator, player1, player2 } = await setupSkillDuel(
+        await deployFixture(),
+        GameType.Dice,
+      );
 
-      const replayHash: `0x${string}` = '0x' + '66'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'66'.repeat(32)}`;
       const p1BalBefore = await vault.read.balances([player1.account.address]);
       const p2BalBefore = await vault.read.balances([player2.account.address]);
 
@@ -408,7 +406,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
         { account: operator.account, value: parseUnits('0', 18) },
       );
       const p2BalBefore2 = await vault.read.balances([player2.account.address]);
-      const replayHash2: `0x${string}` = '0x' + '77'.repeat(32);
+      const replayHash2: `0x${string}` = `0x${'77'.repeat(32)}`;
       const signature2 = await signEIP712(
         { duelId: 2n, winner: 2, replayHash: replayHash2 },
         operator,
@@ -430,10 +428,9 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
   describe('12. Format lock: personal_sign must not work', () => {
     it('signature from signMessage (EIP-191 personal hash) reverts with InvalidAttestation', async () => {
-      const { vault, testClient, owner, operator, player1, player2, publicClient } =
-        await setupSkillDuel(await deployFixture(), GameType.Dice);
+      const { vault, operator } = await setupSkillDuel(await deployFixture(), GameType.Dice);
 
-      const replayHash: `0x${string}` = '0x' + 'dd'.repeat(32);
+      const replayHash: `0x${string}` = `0x${'dd'.repeat(32)}`;
 
       // Build the EIP-712 digest manually — this is what the contract computes.
       function hexToBytes(hex: string): Uint8Array {
@@ -459,15 +456,15 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
             ).toString('hex'),
         ),
       );
-      const nameHash = keccak256(hexToBytes('0x' + Buffer.from(DOMAIN_NAME).toString('hex')));
-      const versionHash = keccak256(hexToBytes('0x' + Buffer.from(DOMAIN_VERSION).toString('hex')));
+      const nameHash = keccak256(hexToBytes(`0x${Buffer.from(DOMAIN_NAME).toString('hex')}`));
+      const versionHash = keccak256(hexToBytes(`0x${Buffer.from(DOMAIN_VERSION).toString('hex')}`));
       const packedDomain =
         pack32(domainTypeHash) +
         pack32(nameHash) +
         pack32(versionHash) +
         pack32(CHAIN_ID) +
         pack32(vault.address);
-      const domainSeparator = keccak256(hexToBytes('0x' + packedDomain));
+      const domainSeparator = keccak256(hexToBytes(`0x${packedDomain}`));
 
       const structTypeHash = keccak256(
         hexToBytes(
@@ -478,10 +475,10 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
         ),
       );
       const structHash = keccak256(
-        hexToBytes('0x' + pack32(structTypeHash) + pack32(1n) + pack32(1) + pack32(replayHash)),
+        hexToBytes(`0x${pack32(structTypeHash)}${pack32(1n)}${pack32(1)}${pack32(replayHash)}`),
       );
       const digest = keccak256(
-        hexToBytes('0x1901' + domainSeparator.slice(2) + structHash.slice(2)),
+        hexToBytes(`0x1901${domainSeparator.slice(2)}${structHash.slice(2)}`),
       );
 
       // Sign the digest with personal_sign (eth_sign) — this produces an EIP-191 signature,
@@ -493,6 +490,117 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
       await assert.rejects(
         vault.write.settleSkillDuel([1n, 1, replayHash, personalSig]),
         /InvalidAttestation/,
+      );
+    });
+  });
+
+  // ─── Role separation tests (ATTESTOR_ROLE ≠ OPERATOR_ROLE) ───────────
+
+  describe('13. OPERATOR without ATTESTOR cannot settle', () => {
+    it('reverts with InvalidAttestation when OPERATOR_ROLE but no ATTESTOR_ROLE', async () => {
+      const { vault, testClient, owner, operator } = await setupSkillDuel(
+        await deployFixture(),
+        GameType.Dice,
+      );
+
+      const replayHash: `0x${string}` = `0x${'ab'.repeat(32)}`;
+
+      // Grant OPERATOR_ROLE to the operator, but revoke ATTESTOR_ROLE from it
+      // (operator already has both from initialize, so we revoke ATTESTOR).
+      const operatorRole = keccak256('OPERATOR_ROLE');
+      await vault.write.grantRole([operatorRole, operator.account.address], {
+        account: owner.account,
+      });
+      await testClient.mine({ blocks: 1 });
+
+      const attestorRole = keccak256('ATTESTOR_ROLE');
+      await vault.write.revokeRole([attestorRole, operator.account.address], {
+        account: owner.account,
+      });
+      await testClient.mine({ blocks: 1 });
+
+      const signature = await signEIP712(
+        { duelId: 1n, winner: 1, replayHash },
+        operator,
+        vault.address,
+      );
+      await assert.rejects(
+        vault.write.settleSkillDuel([1n, 1, replayHash, signature]),
+        /InvalidAttestation/,
+      );
+    });
+  });
+
+  describe('14. ATTESTOR without OPERATOR CAN settle', () => {
+    it('settles when only ATTESTOR_ROLE is granted (not OPERATOR_ROLE)', async () => {
+      const { vault, testClient, owner, player1, publicClient } = await setupSkillDuel(
+        await deployFixture(),
+        GameType.Dice,
+      );
+
+      const replayHash: `0x${string}` = `0x${'cd'.repeat(32)}`;
+
+      // Use outsider account — grant ATTESTOR_ROLE only
+      const allClients = await (await network.create()).viem.getWalletClients();
+      const attester = allClients[7];
+
+      const attestorRole = keccak256('ATTESTOR_ROLE');
+      await vault.write.grantRole([attestorRole, attester.account.address], {
+        account: owner.account,
+      });
+      await testClient.mine({ blocks: 1 });
+
+      // Verify operator does NOT have ATTESTOR_ROLE (it still has OPERATOR_ROLE
+      // from initialize, but we only care that attester has ATTESTOR).
+      const signature = await signEIP712(
+        { duelId: 1n, winner: 1, replayHash },
+        attester,
+        vault.address,
+      );
+
+      // Submit as the attester (not the operator)
+      const p1BalBefore = await vault.read.balances([player1.account.address]);
+      const txHash = await vault.write.settleSkillDuel([1n, 1, replayHash, signature], {
+        account: attester.account,
+      });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
+      assert.equal(await vault.read.inDuel([player1.account.address]), false);
+
+      const prize = TIER_1.amount * 2n - (TIER_1.amount * 2n * BigInt(TIER_1.feeBps)) / 10_000n;
+      assert.equal(await vault.read.balances([player1.account.address]), p1BalBefore + prize);
+
+      const skillEvent = receipt.logs.find((log) => {
+        try {
+          const decoded = decodeEventLog({
+            abi: Artifact_CryptoDuelsVault.abi,
+            data: log.data,
+            topics: log.topics,
+          });
+          return decoded.eventName === 'SkillDuelResolved';
+        } catch {
+          return false;
+        }
+      });
+      assert.ok(skillEvent, 'SkillDuelResolved event must be emitted');
+    });
+  });
+
+  // ─── Malformed signature test (T12) ─────────────────────────────────
+
+  describe('15. Malformed signature (65 zero bytes) reverts on ECDSA.recover', () => {
+    it('reverts with ECDSAInvalidSignature for 65 zero bytes', async () => {
+      const { vault } = await setupSkillDuel(await deployFixture(), GameType.Dice);
+
+      const replayHash: `0x${string}` = `0x${'ef'.repeat(32)}`;
+
+      // 65 zero bytes — structurally invalid: r=0, s=0, v=0
+      const badSig: `0x${string}` = `0x${'00'.repeat(65)}`;
+
+      await assert.rejects(
+        vault.write.settleSkillDuel([1n, 1, replayHash, badSig]),
+        /ECDSAInvalidSignature/,
       );
     });
   });
