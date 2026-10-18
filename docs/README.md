@@ -97,7 +97,8 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [adr/0020-external-skill-upstream-adoption.md](adr/0020-external-skill-upstream-adoption.md) | External skills enter the registry only through the audited upstream gate | 2026-10-12 |
 | [adr/0021-duel-expiration-and-permissionless-refunds.md](adr/0021-duel-expiration-and-permissionless-refunds.md) | Expiración on-chain de duelos y refunds permissionless | 2026-10-12 |
 | [adr/0022-player-funded-gas-and-account-abstraction.md](adr/0022-player-funded-gas-and-account-abstraction.md) | El gas y el VRF los paga el jugador; la plataforma nunca aporta cripto | 2026-10-18 |
-| [adr/0023-skill-duel-result-claimed-by-winner.md](adr/0023-skill-duel-result-claimed-by-winner.md) | El resultado de un skill duel lo reclama el ganador con la firma del rival | 2026-10-18 |
+| [adr/0023-skill-duel-result-claimed-by-winner.md](adr/0023-skill-duel-result-claimed-by-winner.md) | El resultado de un skill duel lo reclama el ganador con la firma del rival (superseded por ADR-0024) | 2026-10-18 |
+| [adr/0024-skill-duel-pre-authorised-attestation.md](adr/0024-skill-duel-pre-authorised-attestation.md) | Skill duel liquidado con atestación pre-autorizada, sin firmas tras empezar | 2026-10-18 |
 
 ## Runbooks — `docs/runbooks/`
 

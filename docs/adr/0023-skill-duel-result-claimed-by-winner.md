@@ -1,6 +1,11 @@
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
 # El resultado de un skill duel lo reclama el ganador con la firma del rival
 
+> **SUPERSEDED por [ADR-0024](0024-skill-duel-pre-authorised-attestation.md)** (2026-10-18):
+> dejar el pago a la firma del perdedor incumple la regla de producto de que nada
+> queda pendiente del usuario después de entrar al matchmaking. Este documento se
+> conserva como historia; no se implementa.
+
 En los duelos de habilidad (ajedrez, pong) el resultado deja de ser una
 transacción del operator: lo reclama el ganador aportando la firma del rival. Si
 el rival no firma, el duelo expira y ambos recuperan su entrada.
