@@ -2,6 +2,13 @@
 
 > Verified May 2026 (actualizado 2026-09-01). Sources: Google Search Central, BrightEdge, Pew Research, Anthropic, llmstxt.org, Stackmatix, Seer Interactive, Ahrefs.
 
+## October 2026 updates
+
+- **Google Search Central "What's new"** (2026-10-06): Regular updates page refreshed. See [developers.google.com/search/news](https://developers.google.com/search/news) for the full changelog.
+- **Preferred sources — all languages**: The custom interactive button for AI Overviews and AI Mode is now confirmed available in **all supported languages** (previously noted as English-only in earlier docs). Readers in any locale can prioritize or exclude your site as an AI citation source. Source: [Google — Preferred sources](https://developers.google.com/search/docs/appearance/preferred-sources).
+- **Product structured data — new properties**: `hasAdultConsideration` and other new fields added to Product structured data types for richer product signals in shopping and AI responses. Relevant for platforms selling age-gated or regulated products. **CryptoDuels relevance**: low — we are a gaming platform, not a product catalog. Not applicable to current schema strategy.
+- **Update to Site Reputation Policy** (2026-08-28): Google clarified what counts as a "reputable" source for AI citation selection. Sites with manipulative review practices, review gating, or review seeding face reduced visibility in AI-generated answers. Source: [Google Search Blog](https://developers.google.com/search/blog/2026/08/update-site-reputation-policy). **CryptoDuels relevance**: moderate — we must avoid incentivized reviews in VideoGame schema (`aggregateRating`) and ensure organic review practices. See `review-snippet` guidelines in references.
+
 ## August 2026 updates
 
 - **Google "Optimizing for generative AI search" guide** updated: [developers.google.com/search/docs/fundamentals/ai-optimization-guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide). Key addition: explicit guidance on structuring content for AI-composed answers (definition-first, entity-rich, factually precise). The llms.txt mythbusting note was added to this official page on 2026-06-15 ([updates](https://developers.google.com/search/updates)) — optional/harmless to keep an llms.txt, zero effect on Google Search rankings.

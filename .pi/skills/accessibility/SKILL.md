@@ -4,13 +4,13 @@ description: Audit and improve web accessibility following WCAG 2.2 guidelines f
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.6"
+  version: "2.7"
   stack: Next.js 16.3, React 19.3.0, Tailwind v4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13, Playwright 1.63
-  updated: "2026-10-06"
+  updated: "2026-10-13"
   wcag_baseline: "WCAG 2.2 — REC 12 Dec 2024; ISO/IEC 40500:2025; ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft + Explainer March 2026 (no adoptable yet — final ~2028-2030; WCAG 2 no se deprecara hasta anos despues de WCAG 3)"
   aria_watch: "WAI-ARIA 1.3 Working Draft (4 Jun 2026)"
-  axe_watch: "axe-core / @axe-core/playwright 4.13.0 (Aug 2026) — repo pin ^4.13.0 en apps/web"
+  axe_watch: "axe-core / @axe-core/playwright 4.14.0 (2026-10-05) — repo pin ^4.14.0 en apps/web"
 scope: frontend
 auto_invoke:
   - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
@@ -26,7 +26,8 @@ Target: WCAG 2.2 AA compliance.
 **Standards baseline (2026)**:
 - WCAG 2.2 (REC 12 Dec 2024, errata aplicada) — formalmente **ISO/IEC 40500:2025** (ISO/IEC 40500:2026 esperada late 2026). SC **4.1.1 Parsing fue removida** en 2.2. EN 301 549 aun referencia WCAG 2.1. Source: https://www.w3.org/WAI/standards-guidelines/wcag/
 - ARIA 1.2 (stable) + ARIA 1.3 **Working Draft (4 Jun 2026)** — adopcion selectiva donde AT support existe. Source: https://www.w3.org/TR/wai-aria-1.3/
-- axe-core 4.13.0 (Aug 2026) como version de referencia del toolchain de tests (repo: `@axe-core/playwright ^4.13.0`)
+- WCAG 2.2 REC estable — SC 2.5.8 Target Size eligio 24px como minimo (no 44px); ver [WCAG issue #5402](https://github.com/w3c/wcag/issues/5402). CryptoDuels usa 44px como estandar mobile-first (paw-friendly), que cubre el minimo de 24px.
+- axe-core 4.14.0 (2026-10-05) como version de referencia del toolchain de tests (repo: `@axe-core/playwright ^4.14.0`)
 - NVDA 2025 + JAWS 2025 + VoiceOver iOS 26 / macOS Tahoe 26 como test matrix principal
 - EAA 2025 (EU): deadline June 28 2025 ya pasó — ver sección EAA más abajo
 
@@ -320,7 +321,7 @@ Cambios relevantes del Working Draft:
   uso directo cuando el AT soporte la API.
   Source: https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html
 - **Roles `sectionheader` / `sectionfooter`**: nuevos en 1.3 (semántica de header/footer a nivel
-  de sección). axe-core 4.13.0 ya los reconoce.
+  de sección). axe-core 4.13.0 / 4.14.0 ya los reconoce.
   Source: https://github.com/dequelabs/axe-core/releases/tag/v4.13.0
 - **`aria-hidden="true"` prohibido en el document root**: no ocultar el documento completo a AT.
 - **`aria-errormessage`** → pasa a IDREF list (multi-valued, antes single IDREF).
@@ -358,8 +359,8 @@ Adopción activa:
 | `aria-details` (multiple IDREFs) | Sí — amplio soporte | Enlazar reglas + historial a resultado |
 | `aria-level` (1-6, restringido) | Opcional | Niveles de nested game instructions |
 | `role="mark"` | Opcional | Highlight movimiento ganador |
-| `aria-actions` | No en producción | Ojo: axe-core 4.13.0 **ya lo valida**, así que CI no lo marcará como inválido aunque el AT support siga siendo residual (Safari TP). Fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.13.0 |
-| `ariaNotify` / `ARIANotifyMixin` | No aún | Técnica ARIA27 sufficient sobre el papel; esperar soporte real en AT |
+| `aria-actions` | No en producción | Ojo: axe-core 4.14.0 **ya lo valida**, así que CI no lo marcará como inválido aunque el AT support siga siendo residual (Safari TP). Fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0 |
+| `ariaNotify` / `ARIANotifyMixin` | No aún | Técnica ARIA27 sufficient sobre el papel; esperar soporte real en AT — **axe-core 4.14.0 NO la valida aún**; no esperar en 4.15.x |
 
 Reglas:
 - Nunca reemplazar `aria-describedby` con `aria-description` — usar ambos (aditivo).
@@ -404,6 +405,14 @@ test('landing — WCAG 2.2 AA', async ({ page }) => {
 ```
 
 Source: [Playwright 1.63.0 release](https://github.com/microsoft/playwright/releases/tag/v1.63.0) + repo patterns en `.pi/skills/playwright-best-practices/references/`.
+
+> **Nota (v2.7)**: la regla `label-content-name-mismatch` de axe-core 4.14.0 puede detectar
+> falsos positivos en labels de formularios que combinan iconos Phosphor + texto en es-ES.
+> El checker compara el nombre accesible calculado vs el contenido visual; cuando un
+> `<label>` contiene un icono decorativo con `aria-hidden` dentro de un texto en español,
+> el nombre puede no coincidir exactamente con el contenido visible. Patrón recomendado:
+> usar `aria-label` o `aria-labelledby` explícito en el `<label>` para asegurar
+> coincidencia. Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
 
 > **Nota**: Las features `AbortSignal`, `isolated retries`, `waitForFunction`, `aria traces`, y
 > `scroll:none` están documentadas en detalle en la skill `playwright-best-practices`
@@ -481,7 +490,9 @@ Si un token tiene contraste insuficiente → fix en `globals.css`, nunca valor a
 de CryptoDuels son oklch: el veredicto de `color-contrast` puede cambiar entre versiones de axe
 aunque el CSS no cambie. **Re-verificar CTAs y acentos AA en cada bump de axe** — el gate
 `apps/web/e2e/accessibility.spec.ts` lo detecta.
-Source: https://github.com/dequelabs/axe-core/releases/tag/v4.11.1
+
+axe-core 4.14.0 mejoro aún más `color-contrast`: ahora maneja correctamente `none` y exponentes
+en cadenas de color, reduciendo falsos positivos. Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
 
 No depender solo del color: combinar color + icono + texto:
 ```tsx
@@ -520,6 +531,10 @@ CryptoDuels es mobile-first (PWA) → 44px estándar:
   {/* 44px = min-h-11 en Tailwind (11 × 4px) */}
 </button>
 ```
+
+axe-core 4.14.0 ignora enlaces solapados con el mismo destino en `target-size` — si dos elementos
+se superponen pero ambos navegan al mismo destino, el checker no los reporta como fallidos. Utiles
+para iconos de action overlay en cards de duelo (ej: hover overlay con mismo link). Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
 
 **Dragging alternatives (2.5.7)** — *Minimum, AA* (nuevo WCAG 2.2): cualquier funcionalidad de drag
 tiene una alternativa de un solo puntero (tap/click/arrow keys). Aplica a juegos de cartas, sliders,

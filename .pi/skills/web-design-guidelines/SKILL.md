@@ -16,7 +16,7 @@ metadata:
 last_refresh: 2026-09-29
 ---
 
-> Verificado: 2026-09-29 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD 2026 — watch-only. ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.3.3 — CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Logical props: `start-*`/`end-*` deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.8 (lockfile, spec ^16.3.8); 16.3.6 (22 Sep 2026) — RCE critico en next/og (GHSA-vcvr-r3jv-pc5j) + 16.3.7 bugfix (fuente: https://github.com/vercel/next.js/releases); 16.3.4 (31-08-2026) re-habilita AVIF. framer-motion 13.4.x — AnimateView (13.4.0), Suspense replay (13.4.3), scroll perf (13.4.4). `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Vercel WIG: refresh 18-08-2026 anade guidelines de autoplay, media accesible, video sobre GIF animado y alternativas de gestos; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json).
+> Verificado: 2026-10-13 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD 2026 — watch-only. ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.3.3 — CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Logical props: `start-*`/`end-*` deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.8 (lockfile, spec ^16.3.8); 16.3.6 (22 Sep 2026) — RCE critico en next/og (GHSA-vcvr-r3jv-pc5j) + 16.3.7 bugfix (fuente: https://github.com/vercel/next.js/releases); 16.3.4 (31-08-2026) re-habilita AVIF. framer-motion 13.4.x — AnimateView (13.4.0), Suspense replay (13.4.3), scroll perf (13.4.4). `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Vercel WIG: refresh 18-08-2026 (PR#27-28, commit 51af38ae) anade autoplay/media accesible/video sobre GIF/gestos; 05-10-2026 (PR#29) anade desktop overscroll guideline; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuentes: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0, https://github.com/vercel-labs/web-interface-guidelines/pull/29). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json).
 
 ## Context Economy
 
@@ -391,6 +391,7 @@ Aplicacion CryptoDuels:
 
 ### Anti-patterns WIG (flag these)
 - **`user-scalable=no`** o `maximum-scale=1` — NO permitir.
+- **Desktop overscroll no contenido** — contenedores de scroll interno sin `overscroll-contain` permiten scroll del viewport (WIG PR#29, 2026-10-05).
 - **`onPaste` con `preventDefault`** — NO permitir.
 - **Inline `onClick` navigation** sin `<a>` — usar `<Link>`.
 - **`<div>` o `<span>` con click handlers** — usar `<button>`.
@@ -413,6 +414,23 @@ Cross-ref: ver `core-web-vitals` skill para diagnostico y fixes.
 
 ## Reglas adicionales Q2 2026 (WIG net-new)
 
+### Comillas tipográficas en UI (WIG PR#28, 2026-08-18)
+
+WIG recomienda usar comillas tipográficas (curly/"smart") `"…"` `'…'` en vez de comillas rectas en copy visible al usuario en la UI. Esto aplica a labels, placeholders, tooltips y mensajes de error.
+
+**Impacto en CryptoDuels**: El copy en español debe usar `"…"` para citas directas y `«…»** para citas dentro de citas (convención RAE es-ES). NUNCA `"texto"` o `'texto'` en el DOM visible. (fuente: https://github.com/vercel-labs/web-interface-guidelines/pull/28)
+
+### Desktop overscroll behavior (WIG PR#29, 2026-10-05)
+
+WIG añade guideline de desktop overscroll: en scroll containers, usar `overscroll-contain` para prevenir el overscroll de scroll nativo de desktop que se propaga al body. En mobile, este efecto es menos relevante (el scroll natural es el esperado), pero mantener consistencia.
+
+**Impacto en CryptoDuels**: Listas de duelos, historial, modals con scroll y drawers deben tener `overscroll-contain` para prevenir overscroll visual que se propaga al body (scroll del viewport). Aplicar a contenedores de scroll interno, no al root.
+
+- **No aplicar en root/layout** — el scroll natural del body debe funcionar.
+- **Aplicar a contenedores internos** — `.scroll-container`, modals, drawers, sidebar.
+
+(fuente: https://github.com/vercel-labs/web-interface-guidelines/pull/29)
+
 ### Grid y espaciado (8pt/4pt)
 - Padding y margin SOLO en múltiplos de 4: `p-1(4px) p-2(8px) p-3(12px) p-4(16px) p-6(24px)`.
 - NUNCA valores arbitrarios de espaciado (`p-[13px]`, `mt-[7px]`). Cross-ref: `taste-skill#8pt-grid`.
@@ -420,7 +438,7 @@ Cross-ref: ver `core-web-vitals` skill para diagnostico y fixes.
 ### Tipografía
 - **Tabular numbers** para cifras comparativas (amounts, stats, timers): `font-variant-numeric: tabular-nums` o `font-geist-mono`. Evita el "baile" visual en counters.
 - **`text-wrap: balance`** en headings de 1-3 líneas — evita líneas huérfanas. `text-wrap: pretty` para párrafos.
-- **Comillas tipográficas** — preferir `" "` sobre comillas rectas en copy visible al usuario.
+- **Comillas tipográficas** — preferir `"…"` sobre comillas rectas `"..."` en copy visible al usuario (WIG PR#28, 2026-08-18). En es-ES: usar `«…»` para citas dentro de citas.
 
 ### Rendering y dark mode
 - `color-scheme: dark` en `<html>` para dark themes — alinea scrollbars, inputs nativos y UI del browser. NO solo cambiar colores del body.
