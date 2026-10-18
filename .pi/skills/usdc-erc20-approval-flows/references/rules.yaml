@@ -15,7 +15,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@^2.56.7"
-    description: "viem debe ser ^2.56.7 — parseEventLogs requiere v2.55+. Latest estable en rango: 2.56.x; viem 2.57.0 (2026-09-29) SÍ está incluido en ^2.56.7 (caret >=2.56.7 <3.0.0); el proyecto resuelve 2.56.7 solo por pnpm-lock.yaml + --frozen-lockfile; 2.57.x tiene breaking changes (logIndex→number, entrypoints) — ver §1.5 de la skill. El caret ^2.56.7 protege contra v3."
+    description: "viem debe ser ^2.56.7 — parseEventLogs requiere v2.55+. Latest: 2.57.5 (2026-10-12, https://registry.npmjs.org/viem). ^2.56.7 := >=2.56.7 <3.0.0 incluye 2.57.x; el proyecto resuelve 2.56.7 solo por pnpm-lock.yaml + --frozen-lockfile. Breaking changes de 2.57.x (logIndex→number, entrypoints eliminados) ya están cubiertos por el codebase: imports desde 'viem' (no viem/contract), logIndex ya typed como number en worker fixtures (§1.5.2 evidence). Bump a ^2.57.0 segun §1.5.4 veredicto — seguro para CryptoDuels. ^2.57.0 protege contra v3 igual que ^2.56.7 hoy."
     severity: error
 
   # --- Anti-patterns ---
@@ -69,10 +69,10 @@ rules:
     severity: error
 
   - id: usdc-erc20-approval-flows/no-receipt-only-verify
-    type: anti-pattern
+    type: pattern
     target: "apps/web/**/useDeposit*"
-    expect: "parseEventLogs"
-    description: "No confiar solo en receipt.status — usar parseEventLogs para verificar eventos"
+    expect: "decodeEventLog|parseEventLogs"
+    description: "No confiar solo en receipt.status — verificar eventos on-chain con decodeEventLog o parseEventLogs"
     severity: error
 
   # --- Pattern rules ---

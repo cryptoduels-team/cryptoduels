@@ -34,12 +34,12 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-09-22"
+  updated: "2026-10-13"
 ---
 
 # RNS Integration Skill
 
-> Verified: 2026-09-22 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). **Version drift fix:** npm `@sky-mavis/tanto-widget` `latest` is **0.0.5** (https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags); **0.0.6 exists only as a GitHub release (Feb 6 2026, Saigon chainId `202601` fix PR #72) and is NOT published to npm** (https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6). The project pins `@sky-mavis/tanto-widget: ^0.0.5` (apps/web/package.json), so features exclusive to 0.0.6+ remain unavailable via the npm package (multi-injected provider discovery). Both `TantoEmbeddedWidget` and `useTantoModal` ARE exported from npm 0.0.5. The RNS hooks (useRnsName, useRnsAddress) DO ship in the npm-published 0.0.5 (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). wagmi `^2` (project pin; latest v2 = 2.19.5, unchanged since last verify — https://registry.npmjs.org/package/wagmi), viem `^2.56.7` — **2.57.1 is dist-tag `latest` (2026-09-29); the caret `^2.56.7` SÍ includes 2.57.x, so the project resolves 2.56.7 solely via `pnpm-lock.yaml` + CI `--frozen-lockfile`** (see §7 below). TanStack Query **5.104.0** (chore only, no breaking — https://github.com/TanStack/query/releases/tag/release-2026-09-26-0357). Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[]. Ronin Waypoint deprecated → Ronin Stash (Privy) — deadline extended to Sep 30 2026 (https://x.com/TheRoninRadio/status/2091194686388232668). Wagmi v3 connectors separated as peer deps (BREAKING, see #5214 — https://github.com/wevm/wagmi/pull/5214). RNS frontend guidelines: tier indicators, hover-to-expand truncation, combined display pattern.
+> Verified: 2026-10-13 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). **Version status:** npm `@sky-mavis/tanto-widget` `latest` is **0.0.5** (https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags); **0.0.6 exists only as a GitHub release (Feb 6 2026, Saigon chainId `202601` fix PR #72) and is NOT published to npm** (https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6). The project pins `@sky-mavis/tanto-widget: ^0.0.5` (apps/web/package.json), so features exclusive to 0.0.6+ remain unavailable via the npm package (multi-injected provider discovery). Both `TantoEmbeddedWidget` and `useTantoModal` ARE exported from npm 0.0.5. The RNS hooks (useRnsName, useRnsAddress) DO ship in the npm-published 0.0.5 (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). wagmi `^2` (project pin; latest v2 = 2.19.5 — https://registry.npmjs.org/wagmi), viem `^2.56.7` — **2.57.5 is dist-tag `latest` (v2.57.x chain); the caret `^2.56.7` SÍ includes 2.57.x, so the project resolves 2.56.7 solely via `pnpm-lock.yaml` + CI `--frozen-lockfile`** (see §7 below). TanStack Query **5.104.2** (latest, minor update). Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[]. Ronin Waypoint deprecated → Ronin Stash (Privy) — deadline extended to Sep 30 2026 (https://x.com/TheRoninRadio/status/2091194686388232668). Wagmi v3 connectors separated as peer deps (BREAKING, see #5214 — https://github.com/wevm/wagmi/pull/5214). RNS frontend guidelines: tier indicators, hover-to-expand truncation, combined display pattern.
 
 ## 1. What is RNS
 
@@ -287,11 +287,11 @@ export function PlayerList({ players }: PlayerListProps) {
 
 > **Wagmi multicall gotcha (Nov 2025, issue #4856):** There is a known bug where `useReadContracts` may only include one call in the multicall aggregate even when batching is enabled. If you observe N individual RPC calls instead of one multicall, pin wagmi to a version that has the fix, or verify by checking network requests in DevTools. The `tanto-widget` peer dep requires `wagmi: 2.x` — latest v2 is 2.19.5.
 
-> **Public Resolver address note (Aug 2026):** The project's `RNS_RESOLVER_ADDRESSES` uses `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` for both mainnet and Saigon, which differs from the address documented in Sky Mavis RNS deployments (`0xadb077d236d9e81fb24b96ae9cb8089ab9942d48`). Use the project's address. This discrepancy should be verified against the Ronin node.
+> **Public Resolver address note (Oct 2026):** The project's `RNS_RESOLVER_ADDRESSES` uses `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` for both mainnet and Saigon, which differs from the address documented in Sky Mavis RNS deployments (`0xadb077d236d9e81fb24b96ae9cb8089ab9942d48`). **DISCREPANCY NOT RESOLVED.** Use the project's address in code. To verify: call `eth_call` against the Ronin node for `name(bytes32)` on `0xa4cb3a...` vs `0xadb077...` with `namehash("addr.reverse")` for a known address — the resolver that returns a `.ron` name is the correct one. See §10 of references/ for the full contract table with both addresses.
 
-## 7. viem 2.57.0 — Próximo Bump (Dentro del Range Actual)
+## 7. viem 2.57.x — Breaking Changes (Dentro del Range Actual)
 
-viem **2.57.0** (2026-09-29) introduce breaking changes que impactan cualquier código que dependa de entrypoints modulares o de tipos de receipt/logs. **El proyecto pinnea `viem@^2.56.7`** — el caret `^2.56.7` (= `>=2.56.7 <3.0.0`) **SÍ incluye 2.57.x** (`semver.satisfies("2.57.0", "^2.56.7")` → `true`). El proyecto resuelve **2.56.7** únicamente por `pnpm-lock.yaml` (CI: `--frozen-lockfile`); un `pnpm update` desbloqueado instalaria viem 2.57.1 (`latest`, 2026-09-29). Tratar el bump como una migration controlada.
+viem **2.57.5** (latest, v2.57.x chain) introduce breaking changes que impactan cualquier código que dependa de entrypoints modulares o de tipos de receipt/logs. **El proyecto pinnea `viem@^2.56.7`** — el caret `^2.56.7` (= `>=2.56.7 <3.0.0`) **SÍ incluye 2.57.x** (`semver.satisfies("2.57.5", "^2.56.7")` → `true`). El proyecto resuelve **2.56.7** únicamente por `pnpm-lock.yaml` (CI: `--frozen-lockfile`); un `pnpm update` desbloqueado instalaria viem 2.57.5 (`latest`, v2.57.x chain). Tratar el bump como una migration controlada.
 
 ### Breaking changes documentados
 
@@ -309,7 +309,7 @@ viem **2.57.0** (2026-09-29) introduce breaking changes que impactan cualquier c
 
 ### Decision para el bump
 
-- **NO bump a 2.57.0** mientras `package.json` tenga `viem: ^2.56.7`.
+- **NO bump a 2.57.5** mientras `package.json` tenga `viem: ^2.56.7`.
 - Cuando se haga el bump a `^2.57.x`:
   1. Revisar todos los imports `viem/*` → cambiar a `from 'viem'`
   2. Revisar cualquier uso de `logIndex`/`transactionIndex` → eliminar BigInt ops

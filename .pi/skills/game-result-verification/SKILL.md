@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-10-06 — viem 2.56.7 (dist-tag `latest` = 2.57.3 since 2026-10-03; project pin ^2.56.7; 2.56.x safe — breaking changes scoped to viem/tempo only; `pnpm-lock.yaml` + CI `--frozen-lockfile` pin the project to 2.56.7), wagmi ^2 (project; latest v3 3.7.7), TanStack Query ^5.103.1, @sky-mavis/tanto-widget ^0.0.5 (GitHub latest 0.0.6 since 2026-02-06 — no newer release). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-10-13 — viem 2.56.7 (dist-tag `latest` = 2.57.5 since 2026-10-12; project pin ^2.56.7; 2.56.x safe — breaking changes scoped to viem/tempo only; `pnpm-lock.yaml` + CI `--frozen-lockfile` pin the project to 2.56.7), wagmi ^2 (project; latest v3 3.7.7), TanStack Query ^5.103.1 (latest 5.104.2), @sky-mavis/tanto-widget ^0.0.5 (GitHub latest 0.0.6 since 2026-02-06 — no newer release). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem, v3 migration covered), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → finalized → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -98,13 +98,13 @@ Minimum TypeScript bumped to 5.9.3.
 - **wagmi `waitForTransactionReceipt` reverted tx fix** — fixed a bug where `waitForTransactionReceipt` would stay in pending state for reverted transactions instead of resolving with the correct reverted status ([wagmi fix](https://github.com/wevm/wagmi)). Relevant for the polling fallback: when `getTransactionReceipt` is called before the `DuelResolved` event arrives, a reverted duel-creating tx now correctly resolves instead of hanging the verification flow.
 - **viem v3 is on the horizon:** the npm `next` dist-tag is `3.0.0-next` ([viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)). Do not adopt a v3 major until stable; expect the verification path (`getContractEvents`/watch internals) to be re-verified at that point.
 
-**Project pin:** `viem: ^2.56.7`, `wagmi: ^2` (apps/web/package.json). dist-tag `latest` de viem = **2.57.3** (2026-10-03); the project resolves 2.56.7 via `pnpm-lock.yaml` + CI `--frozen-lockfile`, not by the caret range which includes 2.57.x. Every 2.56.0+ breaking change touches `viem/tempo` only. Wagmi v3 latest is 3.7.7; the project deliberately stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
+**Project pin:** `viem: ^2.56.7`, `wagmi: ^2` (apps/web/package.json). dist-tag `latest` de viem = **2.57.5** (2026-10-12); the project resolves 2.56.7 via `pnpm-lock.yaml` + CI `--frozen-lockfile`, not by the caret range which includes 2.57.x. Every 2.56.0+ breaking change touches `viem/tempo` only. Wagmi v3 latest is 3.7.7; the project deliberately stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
 
 ### viem 2.57.0 — Breaking Changes
 
-viem 2.57.0 was published 2026-09-29 — **inside the project's `^2.56.7` range** (`^2.56.7` = `>=2.56.7 <3.0.0`; `semver.satisfies("2.57.0", "^2.56.7")` → `true`). The project resolves **2.56.7** solely via `pnpm-lock.yaml` (CI: `pnpm install --frozen-lockfile`); a `pnpm update` would pull viem 2.57.3 (`latest`, 2026-10-03). Documented here for the next bump decision, which should be treated as a controlled migration.
+viem 2.57.0 was published 2026-09-29 — **inside the project's `^2.56.7` range** (`^2.56.7` = `>=2.56.7 <3.0.0`; `semver.satisfies("2.57.0", "^2.56.7")` → `true`). The project resolves **2.56.7** solely via `pnpm-lock.yaml` (CI: `pnpm install --frozen-lockfile`); a `pnpm update` would pull viem 2.57.5 (`latest`, 2026-10-12). Documented here for the next bump decision, which should be treated as a controlled migration.
 
-Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402.57.0) · [migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
+Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402.57.0) · [viem@2.57.5 release](https://github.com/wevm/viem/releases/tag/viem%402.57.5) · [migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
 
 **Direct impact on game result verification:**
 
@@ -121,6 +121,8 @@ Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402
 
 **Recommendation for bump**: Wait until project is ready to bump from `^2.56.7` to `^2.57.x` or `2.57.x`. The `logIndex`→`number` change is safe (no overflow risk) but requires code review of every `bigint` comparison on log index fields. Modular import changes are mechanical but affect `references/` files that may use subpath imports.
 
+**Patch from 2.57.0 → 2.57.5**: no additional breaking changes reported between 2.57.0 and 2.57.5 — they are patch releases on top of the 2.57.0 breaking base. The skill's code-level advice remains unchanged.
+
 ### TanStack Query v5.102+ — Imperative Method Deprecation
 
 TanStack Query v5.102 deprecated the old imperative `QueryClient` methods in favor of new typed variants ([query-core CHANGELOG v5.102.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)):
@@ -129,14 +131,14 @@ TanStack Query v5.102 deprecated the old imperative `QueryClient` methods in fav
 |------------------|-------------------|---------------------|
 | `queryClient.fetchQuery()` | `queryClient.query()` | New variant is fully typed with generic params. Use when fetching `DuelResolved` history on `/verify` page |
 | `queryClient.fetchInfiniteQuery()` | `queryClient.infiniteQuery()` | New typed variant for paginated duel history |
-| `queryClient.getQueryData()` | `queryClient.queryData()` | New typed getter |
-| `queryClient.setQueryData()` | `queryClient.setQueryData()` | **Unchanged** — no migration needed |
-| `queryClient.invalidateQueries()` | `queryClient.invalidateQueries()` | **Unchanged** — no migration needed |
-| `queryClient.refetchQueries()` | `queryClient.refetchQueries()` | **Unchanged** — no migration needed |
+
+The following were **not** deprecated in v5.102 (researcher claims unconfirmed): `prefetchQuery`, `prefetchInfiniteQuery`, `ensureQueryData` — they remain stable APIs. No evidence of deprecation in [query-core CHANGELOG v5.102.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md).
 
 **v5.103 query-key filter fix** — fixed partial query-key filter overmatching where `invalidateQueries([key])` would also invalidate `[key, subkey]` queries ([query-core CHANGELOG v5.103.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)). Relevant: `invalidateQueries(['duelHistory', duelId])` no longer accidentally invalidates `['duelHistory', duelId, 'events']` sub-queries.
 
-**Project pin:** `@tanstack/react-query: ^5.103.1` — already at the safe version. The deprecated methods still work but emit runtime warnings in development. New code should prefer `query()` and `infiniteQuery()`. Existing code using `fetchQuery`/`fetchInfiniteQuery` continues to work.
+**v5.104** (latest 5.104.2): minor release — builds with Vite 8, scoped mutation queue fix, cache removal safety. No breaking changes relevant to this skill. [query-core CHANGELOG v5.104.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md).
+
+**Project pin:** `@tanstack/react-query: ^5.103.1` — the project is one minor version behind latest (5.104.2). No breaking changes in v5.104. The deprecated methods still work but emit runtime warnings in development. New code should prefer `query()` and `infiniteQuery()`. Existing code using `fetchQuery`/`fetchInfiniteQuery` continues to work.
 
 ---
 
@@ -218,7 +220,7 @@ the exact algorithm:
 All three resolvers return `isTie: false` (hardcoded in the return object).
 **Do not write tiebreak logic — there is nothing to break.**
 
-**Production wiring:** the shipped dispatcher is `apps/web/src/games/interpret-seed.ts` — `interpretSeed(seed, gameType, players)` delegates to each game plugin's `interpretResult` (`coin-flip/`, `dice/`, `higher-lower/`; plugin structure owned by `add-game` skill). `players: [address, address]` lets resolvers return the real winner address instead of a `1 | 2` index; the seed assigns both values, no player-choice games exist. The per-game math in the table above must stay in parity with `GameResolver.sol` (`@security PARITY: Each delegate MUST produce identical results to GameResolver.sol` in the dispatcher); the dispatcher throws on unknown `gameType`.
+**Production wiring:** the shipped dispatcher is `apps/web/src/duels/lib/interpret-seed.ts` — `interpretSeed({ seed, gameType, players })` delegates to each game plugin's `interpretResult` via `getGame(gameType)` (`coin-flip/`, `dice/`, `higher-lower/`, `rock-paper-scissors/`; plugin structure owned by `add-game` skill). Returns `{ ok: true, result }` or `{ ok: false, reason: 'unknown_game' | 'not_vrf_resolution' }` — never throws. The per-game math in the table above must stay in parity with `GameResolver.sol` (`@security PARITY: Each delegate MUST produce identical results to GameResolver.sol` in the dispatcher). Golden vectors in `interpret-seed.test.ts` pin expected outcomes for fixed seeds (v0=CARA, v1=dice-2vs1, v2=HL-29vs19, v5=RPS-Papel).
 
 ---
 
@@ -297,7 +299,7 @@ Scenario C (WS only): WS arrives, event never comes → timeout after 30s → sh
 Scenario D (no WS): DuelResolved arrives, WS was lost → hook sets verified from chain data
 ```
 
-**Implementation pattern for scenario B** — use `pendingChainResultRef` to store event even if WS hasn't arrived. Full pattern in [references/hook-implementation.md](references/hook-implementation.md) under "Race Condition: Event Arrives Before WS".
+**Implementation pattern for scenario B** — the `useDuelOnChainResolver` hook provides a polling fallback that reads the `DuelResolved` event directly from-chain independent of WS. See [references/hook-implementation.md](references/hook-implementation.md) under "Race Condition: Event Arrives Before WS".
 
 ### 6.1 Manual Polling Fallback (after 10s)
 
