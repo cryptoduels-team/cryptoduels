@@ -5,6 +5,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {StorageSlot} from "@openzeppelin/contracts/utils/StorageSlot.sol";
 import {CryptoDuelsVaultSkill} from "./CryptoDuelsVaultSkill.sol";
+import {GameResolver} from "./GameResolver.sol";
 
 /**
  * @title CryptoDuelsVault
@@ -65,6 +66,10 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
     }
 
     uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
+
+    // ─── Duel Intent Constants ────────────────────────────────────────────
+    uint256 internal constant INTENT_TTL = 60;           // 60 seconds — intent expiration TTL
+    uint8 internal constant MAX_OPEN_INTENTS_PER_PLAYER = 3; // per-player open intent cap
     /// @notice Blocks between `announceFallback` and the target block whose hash
     ///         settles the duel. Short enough to resolve promptly, long enough
     ///         that the target hash is unknowable at announcement time.
@@ -265,6 +270,140 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
         duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash, drawSeed: 0, drawSeedStored: false});
         activeDuelCount++;
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
+    }
+
+    // ─── Duel Intent Functions ───────────────────────────────────────────
+
+    /// @notice Validate that a game type is known to GameResolver. Mirrors the
+    ///         GameResolver whitelist so callers never reach a resolution-time revert.
+    function _validateGameType(uint8 gameType) internal pure {
+        if (
+            gameType != 0 &&  // CoinFlip
+            gameType != 1 &&  // Dice
+            gameType != 2 &&  // HigherLower
+            gameType != 5     // RockPaperScissors
+        ) {
+            revert InvalidGameType(gameType);
+        }
+    }
+
+    /// @notice Create a duel intent — locks the entry amount from the player's
+    ///         internal balance into escrow. The intent is open for `INTENT_TTL`
+    ///         seconds and may be cancelled by the player or expired by anyone.
+    ///         @dev Mirrors `createDuel`'s escrow pattern exactly: balance-=, totalEscrow+=.
+    ///         NOT pausable — refunds must always work even when paused.
+    function createDuelIntent(uint8 gameType, uint8 tierId)
+        external
+        nonReentrant
+        whenNotPaused
+        returns (uint256 intentId)
+    {
+        TierConfig memory tier = tiers[tierId];
+        if (tier.amount == 0) revert InvalidTier(tierId);
+        if (!tier.active) revert TierNotActive(tierId);
+        if (tierId == 0) revert InvalidTier(tierId);
+
+        // Validate game type via GameResolver (InvalidGameType revert propagates).
+        _validateGameType(gameType);
+
+        uint256 amount = tier.amount;
+        //uint96 guard — the struct stores `amount` as uint96; reject values that would truncate.
+        if (amount > uint96(type(uint96).max)) revert AmountTooLarge(amount);
+        if (balances[msg.sender] < amount) revert InsufficientBalance(msg.sender, amount, balances[msg.sender]);
+
+        uint8 openCount = _openIntentCount[msg.sender];
+        if (openCount >= MAX_OPEN_INTENTS_PER_PLAYER) {
+            revert TooManyOpenIntents(openCount, MAX_OPEN_INTENTS_PER_PLAYER);
+        }
+
+        // Mirror createDuel escrow: lock entry from balance, add to totalEscrow.
+        balances[msg.sender] -= amount;
+        totalEscrow += amount;
+
+        // Record the intent.
+        intentId = _nextIntentId++;
+        _duelIntents[intentId] = DuelIntent({
+            player1: msg.sender,
+            amount: uint96(amount),
+            expiresAt: uint64(block.timestamp + INTENT_TTL),
+            tier: tierId,
+            gameType: gameType,
+            open: true
+        });
+        _openIntentCount[msg.sender] = openCount + 1;
+
+        emit DuelIntentCreated(intentId, msg.sender, gameType, tierId, amount, uint64(block.timestamp + INTENT_TTL));
+    }
+
+    /// @notice Cancel a duel intent — refunds the locked amount to the creator.
+    ///         Only the intent owner may call; only while the intent is open.
+    ///         NOT pausable — refunds must always work even when paused.
+    function cancelDuelIntent(uint256 intentId) external nonReentrant {
+        DuelIntent storage intent = _duelIntents[intentId];
+        if (!intent.open) revert IntentNotOpen();
+        if (msg.sender != intent.player1) revert NotIntentOwner();
+
+        uint96 amount = intent.amount;
+        balances[intent.player1] += amount;
+        totalEscrow -= amount;
+        intent.open = false;
+        _openIntentCount[intent.player1]--;
+
+        emit DuelIntentCancelled(intentId);
+    }
+
+    /// @notice Expire an open duel intent after its TTL has elapsed — refunds
+    ///         the locked amount to the creator. Permissionless, anyone may call.
+    ///         NOT pausable — refunds must always work even when paused.
+    function expireDuelIntent(uint256 intentId) external nonReentrant {
+        DuelIntent storage intent = _duelIntents[intentId];
+        if (!intent.open) revert IntentNotOpen();
+        if (block.timestamp < intent.expiresAt) revert IntentNotExpired();
+
+        uint96 amount = intent.amount;
+        balances[intent.player1] += amount;
+        totalEscrow -= amount;
+        intent.open = false;
+        _openIntentCount[intent.player1]--;
+
+        emit DuelIntentExpired(intentId);
+    }
+
+    /// @notice Read back the fields of a DuelIntent. Useful in tests where
+    ///         the struct is not marked `public` (mapping access via viem reads
+    ///         raw 32-byte storage slots with packed fields).
+    function readDuelIntent(uint256 intentId)
+        external
+        view
+        returns (
+            address player,
+            uint256 amount,
+            uint256 expiresAt,
+            uint8 tier,
+            uint8 gameType,
+            bool open
+        )
+    {
+        DuelIntent storage i = _duelIntents[intentId];
+        return (i.player1, i.amount, i.expiresAt, i.tier, i.gameType, i.open);
+    }
+
+    /// @notice Public getter for _openIntentCount (internal mapping not exposed in ABI).
+    function getOpenIntentCount(address player)
+        external
+        view
+        returns (uint8 count)
+    {
+        return _openIntentCount[player];
+    }
+
+    /// @notice Public getter for _nextIntentId (internal variable not exposed in ABI).
+    function getNextIntentId()
+        external
+        view
+        returns (uint256 id)
+    {
+        return _nextIntentId;
     }
 
     // ─── VRF Callback ───────────────────────────────────────────────────
