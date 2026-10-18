@@ -130,6 +130,10 @@ export const envSchema = z.object({
   /** Feature flag: use XState v5 machine for VRF request lifecycle (increment 1, not yet wired). */
   VRF_USE_XSTATE: stripOptionalQuotes.default('false'),
 
+  // Internal rate-limit gateway (HMAC-SHA256 authenticated)
+  /** Secret for HMAC-SHA256 signature verification of `/internal/rate-limit`. Empty = gateway disabled (404). */
+  INTERNAL_RATE_LIMIT_SECRET: stripOptionalQuotes.default(''),
+
   // VRF timeout monitor
   VAULT_DEPLOY_BLOCK: intField(0),
   VRF_TIMEOUT_MS: intField(300000),

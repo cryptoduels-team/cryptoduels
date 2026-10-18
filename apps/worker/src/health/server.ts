@@ -14,8 +14,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
+import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { metrics } from '../infra/metrics.js';
+import { handleRateLimit } from '../infra/rate-limit-gateway.js';
 import { sloStatus } from '../infra/slo.js';
 import { logger } from '../logger.js';
 
@@ -39,6 +41,13 @@ export interface HealthDeps {
    * landing page does not cache a stale empty 200.
    */
   getRecentActivity?: () => Promise<ResolvedDuelActivity[]>;
+  /** Optional Redis instance — used by the internal rate-limit gateway. */
+  redis?: Redis;
+  /**
+   * Optional HMAC secret for the `/internal/rate-limit` gateway.
+   * When empty or undefined the endpoint returns 404 (disabled).
+   */
+  internalRateLimitSecret?: string;
 }
 
 export class HealthServer {
@@ -112,6 +121,9 @@ export class HealthServer {
         break;
       case '/activityz':
         this.handleActivity(res);
+        break;
+      case '/internal/rate-limit':
+        this.handleRateLimitInternal(req, res);
         break;
       default:
         res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -242,6 +254,84 @@ export class HealthServer {
       res.writeHead(503, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: 'unavailable' }));
     }
+  }
+
+  /**
+   * POST /internal/rate-limit — called by apps/web serverless instances.
+   *
+   * HMAC-SHA256 authenticated, GCRA-backed, single-Lua-atomic. Returns
+   * { allowed, remaining, retryAfterMs } on 200, 401 on auth failure, or 404
+   * when the feature is disabled (secret not set).
+   *
+   * Privacy boundary: never logs or stores raw keys, signatures, or secrets.
+   * Only the SHA-256 hash of the key is written to Redis.
+   *
+   * Body is capped at 4 096 bytes to prevent unauthenticated DoS — the body
+   * is read before HMAC verification so any caller can exhaust memory.
+   */
+  private handleRateLimitInternal(req: IncomingMessage, res: ServerResponse): void {
+    if (req.method !== 'POST') {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not found' }));
+      return;
+    }
+
+    const MAX_BODY = 4_096;
+    let body = '';
+    let truncated = false;
+
+    const send413 = () => {
+      res.writeHead(413, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Payload too large' }));
+      // Stop reading from the request — the 'end' handler's `truncated` check
+      // prevents any further processing. Using `pause()` instead of `destroy()`
+      // so the 413 response flushes cleanly to the client.
+      req.pause?.();
+    };
+
+    req.on('data', (chunk: Buffer) => {
+      if (truncated) return;
+      body += chunk.toString();
+      if (body.length > MAX_BODY) {
+        truncated = true;
+        send413();
+      }
+    });
+
+    req.on('error', () => {
+      // Stream error — already responded or being destroyed
+    });
+    req.on('aborted', () => {
+      // Request aborted — already responded or being destroyed
+    });
+
+    req.on('end', async () => {
+      if (truncated) return;
+
+      const headers: Record<string, string> = {};
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (typeof value === 'string') {
+          headers[key] = value;
+        } else if (Array.isArray(value)) {
+          headers[key] = value.join(', ');
+        }
+      }
+
+      try {
+        const result = await handleRateLimit(
+          body,
+          headers,
+          this.deps.redis ?? null,
+          this.deps.internalRateLimitSecret ?? '',
+        );
+
+        res.writeHead(result.status, { 'Content-Type': 'application/json' });
+        res.end(result.body);
+      } catch {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Internal server error' }));
+      }
+    });
   }
 
   /** True only when METRICS_TOKEN is configured and the bearer matches

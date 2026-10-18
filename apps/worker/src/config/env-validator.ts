@@ -158,6 +158,12 @@ function buildConfig() {
      */
     vrfUseXstate: raw.VRF_USE_XSTATE === 'true',
 
+    /**
+     * HMAC-SHA256 secret for `/internal/rate-limit` gateway. Empty = feature
+     * disabled (endpoint returns 404). Never logged or echoed back.
+     */
+    internalRateLimitSecret: raw.INTERNAL_RATE_LIMIT_SECRET,
+
     // --- VRF timeout monitor ---
     /**
      * Block number where the Vault proxy was deployed. Used as the starting

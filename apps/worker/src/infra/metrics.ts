@@ -238,6 +238,9 @@ export const metrics = {
   /** Calibration-mode signal: engine-suspected side collected without scoring. Labels: `side` (white|black), `reason` (bounded codes). Never emits duelId, wallet, or move data. */
   engineCalibrationSignals: new Counter(`${METRIC_PREFIX}engine_calibration_signals_total`),
 
+  /** Rate-limit gateway: requests served during Redis degradation (fail-open). */
+  ratelimitDegraded: new Counter(`${METRIC_PREFIX}ratelimit_degraded_total`),
+
   /** Snapshot all metrics as JSON — served at /metricsz */
   snapshot(): object {
     return {
