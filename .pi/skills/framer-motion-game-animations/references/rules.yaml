@@ -55,9 +55,9 @@ rules:
 
   - id: framer-motion-game-animations/pattern/game-animation-attribute
     type: pattern
-    target: "apps/web/src/**|apps/web/app/**/games/**/*.{tsx,ts}"
+    target: "apps/web/src/games/coin-flip/**|apps/web/src/games/dice/**|apps/web/src/games/higher-lower/**|apps/web/src/games/rock-paper-scissors/**"
     expect: "data-game-animation"
-    description: "Game animation containers deben tener data-game-animation para eximir prefers-reduced-motion"
+    description: "VRF game animation containers (coin-flip, dice, higher-lower, rock-paper-scissors) deben tener data-game-animation para eximir prefers-reduced-motion. Excluye chess y pong (skill games sin 3D, no requieren el atributo)."
     severity: error
 
   - id: framer-motion-game-animations/anti-pattern/reduce-motion-media-query-game

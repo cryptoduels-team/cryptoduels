@@ -8,7 +8,7 @@ rules:
     target: "**/*.ts"
     expect: "400"
     description: "Files must not exceed 400 lines — split by responsibility (800 for test files, see testing-patterns/anti-pattern/test-file-400-lines)"
-    note: "4 source files exceed 400 lines — tracked debt (docs/verify-resolution-2026-09-30.md)"
+    note: "4 source files exceed 400 lines — tracked debt: apps/worker/src/infra/slo.ts (563), duels/state.ts (468), events/processor.ts (423), games/pong/game-manager.ts (403)"
     severity: error
 
   - id: clean-code/no-generic-root-folders

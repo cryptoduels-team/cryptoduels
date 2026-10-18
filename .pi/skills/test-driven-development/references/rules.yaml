@@ -43,6 +43,7 @@ rules:
     target: "**/*.test.ts"
     expect: "verify.*red|watch.*fail"
     description: "TDD requiere verificar que el test FALLA antes de implementar (RED phase). Nunca saltar."
+    note: "Process habit, not an artifact: re-verifying RED phase failure is a workflow discipline that leaves no verifiable trace in committed test files. The rule exists as a reminder to follow TDD discipline, not as a grep checkable pattern."
     severity: warn
 
   - id: test-driven-development/version/vitest

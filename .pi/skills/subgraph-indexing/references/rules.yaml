@@ -83,10 +83,9 @@ rules:
 
   - id: subgraph-indexing/not-for-live-state
     type: config
-    target: "docs/**/*.md|packages/subgraph/**/*.md"
-    expect: "not.*real-time|not.*live|event.*listener.*live|evm-event-listener"
-    description: "Documentation must clarify subgraph is for historical queries only, not live duel state"
-    note: "RESOLVED — docs/product/SUBGRAPH-DEPLOY.md states the subgraph is historical-only"
+    target: "docs/product/SUBGRAPH-DEPLOY.md|subgraph/schema.graphql|subgraph/src/mapping.ts"
+    expect: "[Nn][Oo][Tt].*real-[Tt]ime|[Nn][Oo][Tt].*[Ll]ive|[Ee]vent.*[Ll]istener.*[Ll]ive|[Ee]vm-[Ee]vent-[Ll]istener"
+    description: "Documentation must clarify subgraph is for historical queries only, not live duel state. Target: docs/product/SUBGRAPH-DEPLOY.md (deployment docs), subgraph/schema.graphql and mapping.ts (source). The packages/subgraph/** path does not exist — repo uses top-level subgraph/ directory."
     severity: warn
 
   - id: subgraph-indexing/assemblyscript-null-check

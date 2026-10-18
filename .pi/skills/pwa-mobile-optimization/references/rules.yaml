@@ -33,9 +33,9 @@ rules:
 
   - id: pwa-mobile-optimization/anti-pattern/sw-dev
     type: anti-pattern
-    target: "apps/web/src/sw.ts"
+    target: "apps/web/app/layout.tsx"
     expect: "disable"
-    description: "SW debe deshabilitarse en desarrollo (NODE_ENV === 'development')"
+    description: "SW se deshabilita en desarrollo via SerwistProvider config en layout.tsx (SerwistProvider disable={...})"
     severity: warn
 
   - id: pwa-mobile-optimization/config/offline-page

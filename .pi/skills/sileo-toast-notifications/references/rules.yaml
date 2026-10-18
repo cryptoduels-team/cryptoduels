@@ -32,17 +32,17 @@ rules:
     severity: warn
 
   - id: sileo-toast-notifications/pattern-direct-import
-    type: pattern
-    target: "apps/web/src/shared/lib/notify.ts"
+    type: anti-pattern
+    target: "apps/web/src/components/**|apps/web/src/{landing,games,duels,wallet,history,lobby}/**"
     expect: "from 'sileo'"
-    description: "sileo se importa exclusivamente a través del wrapper notify.ts — los componentes llaman notify(...) y el wrapper aísla la dependencia para poder reemplazarla por Sonner"
+    description: "sileo se importa exclusivamente a través del wrapper toast.ts (apps/web/src/shared/lib/toast.ts) — los componentes llaman toast(...) y el wrapper aísla la dependencia para poder reemplazarla por Sonner. EXEMPTION: toast.ts itself imports sileo (isolation boundary)."
     severity: error
 
   - id: sileo-toast-notifications/pattern-notify-wrapper
     type: pattern
-    target: "apps/web/src/shared/lib/notify.ts"
-    expect: "notify("
-    description: "Notify wrapper en apps/web/src/shared/lib/notify.ts — firma notify(title, opts) con stack cap, abstrae sileo"
+    target: "apps/web/src/shared/lib/toast.ts"
+    expect: "toast."
+    description: "Toast wrapper en apps/web/src/shared/lib/toast.ts — re-exports toast functions with stack cap, abstracts sileo"
     severity: error
 
   - id: sileo-toast-notifications/anti-pattern-toast-only
@@ -89,14 +89,14 @@ rules:
 
   - id: sileo-toast-notifications/config-max-stack
     type: config
-    target: "apps/web/src/shared/lib/notify.ts"
+    target: "apps/web/src/shared/lib/toast.ts"
     expect: "MAX_TOASTS"
-    description: "Notify wrapper debe tener limite de toasts apilados (MAX_TOASTS=3) y FIFO dismiss del mas antiguo"
+    description: "Toast wrapper debe tener limite de toasts apilados (MAX_TOASTS=3) y FIFO dismiss del mas antiguo"
     severity: warn
 
   - id: sileo-toast-notifications/pattern-dismiss-sticky
     type: pattern
-    target: "apps/web/src/shared/lib/notify.ts"
+    target: "apps/web/src/shared/lib/toast.ts"
     expect: "dismiss"
     description: "Toast sticky (WS disconnected) debe ser dismissado al reconectar"
     severity: info
