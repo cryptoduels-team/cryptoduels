@@ -21,6 +21,10 @@ export default defineConfig({
     version: '0.8.28',
     settings: {
       optimizer: { enabled: true, runs: 200 },
+      // viaIR keeps the production optimizer settings while fitting the vault under
+      // the 24576-byte EIP-170 limit (21454 vs 24806 with the legacy pipeline).
+      // Build-time only: no runtime gas cost.
+      viaIR: true,
       // Ronin L2 runtime uses OP Stack fork — solc compiler default is sufficient.
       // No explicit evmVersion needed; bytecode is forward-compatible.
       outputSelection: {

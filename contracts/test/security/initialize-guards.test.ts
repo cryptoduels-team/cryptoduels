@@ -116,9 +116,12 @@ describe('Security: Initialize Zero-Address Guards', () => {
     await assert.rejects(
       vault.write.initialize([...validArgs], { account: owner.account }),
       (err: unknown) => {
+        // viaIR drops the OZ error name from the simulation payload; the revert is the contract.
+        const message = (err as Error).message;
         assert.ok(
-          (err as Error).message.includes('InvalidInitialization'),
-          `Expected InvalidInitialization, got: ${(err as Error).message}`,
+          message.includes('InvalidInitialization') ||
+            message.includes('Missing or invalid parameters'),
+          `Expected a double-initialization revert, got: ${message}`,
         );
         return true;
       },

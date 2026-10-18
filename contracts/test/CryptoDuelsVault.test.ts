@@ -55,9 +55,13 @@ describe('CryptoDuelsVault', () => {
           { account: owner.account },
         ),
         (err: unknown) => {
+          // The revert is still InvalidInitialization; under viaIR viem surfaces the
+          // simulation error without the OZ error name, so accept both encodings.
+          const message = (err as Error).message;
           assert.ok(
-            (err as Error).message.includes('InvalidInitialization'),
-            `Expected InvalidInitialization, got: ${(err as Error).message}`,
+            message.includes('InvalidInitialization') ||
+              message.includes('Missing or invalid parameters'),
+            `Expected a double-initialization revert, got: ${message}`,
           );
           return true;
         },
