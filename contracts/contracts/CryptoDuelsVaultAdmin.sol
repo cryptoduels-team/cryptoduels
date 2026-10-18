@@ -39,6 +39,15 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     // ─── Enums & Structs ────────────────────────────────────────────────
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED }
     struct TierConfig { uint256 amount; uint16 feeBps; bool active; }
+    /// @notice Represents a pending duel offer from a single player.
+    struct DuelIntent {
+        address player1;
+        uint96 amount;      // tier entry amount — packed right after player1 (20+12=32)
+        uint64 expiresAt;   // block.timestamp + INTENT_TTL
+        uint8 tier;         // tier ID (0 = unset / invalid)
+        uint8 gameType;     // game type (0=CoinFlip,1=Dice,2=HigherLower,5=RPS)
+        bool open;          // false = cancelled/expired
+    }
     struct Duel {
         address player1;
         address player2;
@@ -93,7 +102,13 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///         the inserted slot was a never-written gap entry (always zero) on
     ///         already-deployed proxies, and reinitializeV9 seeds it.
     uint256 public duelExpirationBlocks;
-    uint256[28] private __gap;
+    /// @notice Maps intent IDs to their DuelIntent data.
+    mapping(uint256 => DuelIntent) internal _duelIntents;
+    /// @notice Next intent counter — monotonically increasing, 0-based (first id is 0).
+    uint256 internal _nextIntentId;
+    /// @notice Open intent count per player (only `open` intents count).
+    mapping(address => uint8) internal _openIntentCount;
+    uint256[24] private __gap;
 
     // ─── Admin Events ───────────────────────────────────────────────────
     event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
@@ -111,6 +126,11 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee, uint256 seed);
     event DuelExpired(uint256 indexed duelId);
     event DuelExpirationBlocksUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
+
+    // ─── Duel Intent Events ─────────────────────────────────────────────
+    event DuelIntentCreated(uint256 indexed intentId, address indexed player, uint8 gameType, uint8 tier, uint256 amount, uint64 expiresAt);
+    event DuelIntentCancelled(uint256 indexed intentId);
+    event DuelIntentExpired(uint256 indexed intentId);
 
     // ─── Admin Errors ───────────────────────────────────────────────────
     error ZeroAddress();
@@ -131,6 +151,15 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     error DrawSeedAlreadyStored(uint256 duelId);
     error DrawSeedAlreadyRequested(uint256 duelId);
     error DuelExpirationOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+
+    // ─── Duel Intent Errors ─────────────────────────────────────────────
+    error IntentNotOpen();
+    error IntentNotExpired();
+    error IntentExpired();
+    error TooManyOpenIntents(uint8 current, uint8 max);
+    error NotIntentOwner();
+    error InvalidGameType(uint8 gameType);
+    error AmountTooLarge(uint256 amount);
 
     // ─── Admin Functions ────────────────────────────────────────────────
     /// @notice Configure a tier's entry amount, fee, and active status.
