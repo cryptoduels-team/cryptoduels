@@ -9,7 +9,7 @@
 import { headers } from 'next/headers';
 import { webEnv } from '@/config/env.server';
 import {
-  createSlidingWindowLimiter,
+  createDistributedLimiter,
   getClientIp,
   toRateLimitedResponse,
 } from '@/shared/lib/rate-limit';
@@ -17,20 +17,34 @@ import {
 /**
  * Debug endpoint rate-limited: 3 requests per 60s per IP.
  * Prevents abuse of debug info in development.
+ *
+ * Delegates to the worker's GCRA over Redis when the gateway is
+ * configured; otherwise falls back to the in-memory limiter.
  */
-const debugLimiter = createSlidingWindowLimiter(3, 60_000);
+const debugLimiter = createDistributedLimiter({
+  limit: 3,
+  windowMs: 60_000,
+  name: 'debug-env',
+});
 
 export async function GET(): Promise<Response> {
   const headersList = await headers();
   const ip = getClientIp(headersList);
-  const result = debugLimiter.limit(ip);
+  const result = await debugLimiter.limit(`debug-env:${ip}`);
 
   if (!result.success) {
-    const [response, headersInit] = toRateLimitedResponse(result);
-    return Response.json(response.body, {
-      status: 429,
-      headers: headersInit,
-    });
+    const retryAfterSeconds = Math.max(1, Math.ceil(result.retryAfterMs / 1_000));
+    return Response.json(
+      { error: 'Demasiadas peticiones. Espera unos segundos.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(retryAfterSeconds),
+          'X-RateLimit-Limit': '3',
+          'X-RateLimit-Remaining': '0',
+        },
+      },
+    );
   }
 
   const isProd = process.env.NODE_ENV === 'production';

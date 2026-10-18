@@ -14,6 +14,7 @@
 // object runs full parseEnv (process.exit) at import time, which client-side
 // modules cannot use (see apps/web/src/config/env.ts for the full rationale).
 import { webEnvSchema } from '@cryptoduels/shared/env/env-schema';
+import { z } from 'zod';
 
 // z.stringbool() does NOT trim — Vercel injects trailing newlines via `vercel env add`,
 // so 'true\n' would silently parse as false. Trim before validation (C2 fix).
@@ -39,3 +40,15 @@ export function assertMockMode(context: string): void {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Worker gateway env vars — optional, server-side only
+// ---------------------------------------------------------------------------
+
+/** Worker internal rate-limit gateway URL (e.g. http://localhost:9000). */
+const parsedWorkerUrl = z.string().url().optional().safeParse(process.env.WORKER_INTERNAL_URL);
+export const WORKER_INTERNAL_URL = parsedWorkerUrl.success ? parsedWorkerUrl.data : undefined;
+
+/** HMAC secret for the worker rate-limit gateway. */
+const parsedSecret = z.string().optional().safeParse(process.env.INTERNAL_RATE_LIMIT_SECRET);
+export const INTERNAL_RATE_LIMIT_SECRET = parsedSecret.success ? parsedSecret.data : undefined;

@@ -58,7 +58,7 @@ interface RateLimitEntry {
 }
 
 // ---------------------------------------------------------------------------
-// Public API
+// Public API — in-memory sliding-window limiter
 // ---------------------------------------------------------------------------
 
 /**
@@ -182,4 +182,131 @@ export function getClientIp(headers: AnyHeaders, defaultIp = '127.0.0.1'): strin
     return first ? first.trim() : defaultIp;
   }
   return defaultIp;
+}
+
+// ---------------------------------------------------------------------------
+// Distributed rate-limit (worker proxy)
+// ---------------------------------------------------------------------------
+
+/** Result from a distributed rate-limit check. */
+export interface DistributedLimitResult {
+  /** Whether the request is allowed. */
+  success: boolean;
+  /** Remaining requests in the current window. */
+  remaining: number;
+  /** Epoch ms when the caller may retry. */
+  retryAfterMs: number;
+}
+
+/** Warning-throttle map: limiter name → last-warning epoch ms. */
+const warningCooldown = new Map<string, number>();
+
+/**
+ * Create a distributed rate limiter that delegates to the worker's
+ * `/internal/rate-limit` gateway (GCRA over Redis).
+ *
+ * When `WORKER_INTERNAL_URL` or `INTERNAL_RATE_LIMIT_SECRET` is absent,
+ * falls back to the existing in-memory limiter so dev/preview without
+ * a worker is unaffected.
+ *
+ * Network failures, timeouts, or non-200 responses fail OPEN
+ * (`success: true`) so a worker outage never takes user-facing routes down.
+ */
+export function createDistributedLimiter(opts: {
+  limit: number;
+  windowMs: number;
+  /** Stable name used to namespace the Redis key on the worker. */
+  name: string;
+}): { limit(key: string): Promise<DistributedLimitResult> } {
+  // Server-only guard — `node:crypto` is unavailable in the browser.
+  // In jsdom tests `window` exists, but `process.versions.node` is present
+  // only in Node.js, so we allow when we detect a Node runtime.
+  const isNode =
+    typeof process !== 'undefined' && process.versions != null && process.versions.node != null;
+  if (typeof window !== 'undefined' && !isNode) {
+    throw new Error('createDistributedLimiter is server-only');
+  }
+
+  const workerUrl = process.env.WORKER_INTERNAL_URL;
+  const secret = process.env.INTERNAL_RATE_LIMIT_SECRET;
+
+  /**
+   * When either required env var is missing, fall back to the
+   * in-memory limiter so the app works in dev/preview without a worker.
+   */
+  if (!workerUrl || !secret) {
+    const mem = createSlidingWindowLimiter(opts.limit, opts.windowMs);
+    return {
+      limit: async (key: string): Promise<DistributedLimitResult> => {
+        const r = mem.limit(key);
+        return {
+          success: r.success,
+          remaining: r.remaining,
+          retryAfterMs: r.reset - Date.now(),
+        };
+      },
+    };
+  }
+
+  const baseURL = workerUrl.endsWith('/') ? workerUrl.slice(0, -1) : workerUrl;
+
+  /** Cooldown: at most one warning per 30 s per limiter name. */
+  const WARN_INTERVAL_MS = 30_000;
+
+  function throttleWarn(): void {
+    const now = Date.now();
+    const last = warningCooldown.get(opts.name) ?? 0;
+    if (now - last >= WARN_INTERVAL_MS) {
+      warningCooldown.set(opts.name, now);
+      console.warn(`[rate-limit:${opts.name}] worker unreachable — failing open`);
+    }
+  }
+
+  return {
+    limit: async (key: string): Promise<DistributedLimitResult> => {
+      const timestamp = Math.floor(Date.now() / 1_000);
+      const body = JSON.stringify({ key, limit: opts.limit, windowMs: opts.windowMs });
+      const { createHmac } = await import('node:crypto');
+      const signature = createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
+
+      let res: Response;
+      try {
+        res = await fetch(`${baseURL}/internal/rate-limit`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-internal-timestamp': String(timestamp),
+            'x-internal-signature': signature,
+          },
+          body,
+          signal: AbortSignal.timeout(1_000),
+        });
+      } catch {
+        throttleWarn();
+        return { success: true, remaining: opts.limit, retryAfterMs: 0 };
+      }
+
+      if (res.ok) {
+        try {
+          const json = (await res.json()) as {
+            allowed: boolean;
+            remaining: number;
+            retryAfterMs: number;
+          };
+          return {
+            success: json.allowed,
+            remaining: json.remaining,
+            retryAfterMs: json.retryAfterMs,
+          };
+        } catch {
+          throttleWarn();
+          return { success: true, remaining: opts.limit, retryAfterMs: 0 };
+        }
+      }
+
+      // Non-200 → fail open.
+      throttleWarn();
+      return { success: true, remaining: opts.limit, retryAfterMs: 0 };
+    },
+  };
 }
