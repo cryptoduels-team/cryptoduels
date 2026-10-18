@@ -4,6 +4,7 @@ pragma solidity 0.8.28;
 import {VRFConsumer} from "./vendor/VRFConsumer.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {StorageSlot} from "@openzeppelin/contracts/utils/StorageSlot.sol";
 import {CryptoDuelsVaultAdmin} from "./CryptoDuelsVaultAdmin.sol";
 import {IGameResolver} from "./interfaces/IGameResolver.sol";
@@ -27,6 +28,14 @@ abstract contract CryptoDuelsVaultSkill is
 
     // ─── Constants ────────────────────────────────────────────────────
     uint256 internal constant VRF_CALLBACK_GAS_LIMIT = 500_000;
+
+    /// @notice EIP-712 domain separator type hash.
+    bytes32 private constant DOMAIN_TYPE_HASH =
+        keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)");
+
+    /// @notice SkillResult struct type hash used in attestations.
+    bytes32 private constant SKILL_RESULT_TYPE_HASH =
+        keccak256("SkillResult(uint256 duelId,uint8 winner,bytes32 replayHash)");
 
     // ─── Events ─────────────────────────────────────────────────────────
     event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee);
@@ -66,6 +75,8 @@ abstract contract CryptoDuelsVaultSkill is
     error InvalidReplayHash();
     error DuelNotSettleable(CryptoDuelsVaultAdmin.DuelStatus currentStatus);
     error EscrowUnderflow(uint256 pot, uint256 totalEscrow);
+    /// @notice The EIP-712 attestation is invalid (bad signature, missing role, or mismatched domain).
+    error InvalidAttestation();
 
     // ─── Constructor ──────────────────────────────────────────────────
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -184,6 +195,55 @@ abstract contract CryptoDuelsVaultSkill is
         if (winner != 1 && winner != 2) revert InvalidWinner(winner);
         if (replayHash == bytes32(0)) revert InvalidReplayHash();
 
+        address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
+        (uint256 prize, uint256 fee) = _settleDuel(duel, winnerAddr);
+        emit SkillDuelResolved(duelId, winnerAddr, replayHash, duel.gameType, prize, fee);
+        if (fee > 0) _distributeFee(fee);
+        activeDuelCount--;
+    }
+
+    /**
+     * @notice Permissionlessly settle a skill duel via an EIP-712 attestation.
+     *         Anyone can submit — the attestation is verified on-chain and the
+     *         recovered signer MUST hold OPERATOR_ROLE.  The prize/fee split is
+     *         identical to `resolveSkillDuel` so the worker listener stays
+     *         compatible.
+     * @dev Domain: {name:"CryptoDuels", version:"1", chainId, verifyingContract}.
+     *      Struct:  SkillResult(duelId,winner,replayHash).
+     *      Reverts with `InvalidAttestation` if recovery fails, the role is
+     *      missing, or the domain/struct does not match the submitted values.
+     */
+    function settleSkillDuel(
+        uint256 duelId,
+        uint8 winner,
+        bytes32 replayHash,
+        bytes memory attestation
+    ) external nonReentrant {
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
+        if (!isSkillGameType[duel.gameType]) revert NotSkillGame(duelId);
+        if (winner != 1 && winner != 2) revert InvalidWinner(winner);
+        if (replayHash == bytes32(0)) revert InvalidReplayHash();
+
+        // Rebuild the EIP-712 digest using precomputed type hashes.
+        bytes32 _nameHash = keccak256("CryptoDuels");
+        bytes32 _versionHash = keccak256("1");
+        // Domain separator: keccak256(typeHash || nameHash || versionHash || chainId || address)
+        bytes32 _domainSeparator = keccak256(abi.encode(
+            DOMAIN_TYPE_HASH, _nameHash, _versionHash, block.chainid, address(this)
+        ));
+        // Struct hash
+        bytes32 _structHash = keccak256(abi.encode(
+            SKILL_RESULT_TYPE_HASH, duelId, winner, replayHash
+        ));
+        // Full EIP-712 digest: keccak256("\x19\x01" || domainSeparator || structHash)
+        bytes32 _digest = keccak256(abi.encodePacked("\x19\x01", _domainSeparator, _structHash));
+
+        // Recover signer and verify role.
+        address _signer = ECDSA.recover(_digest, attestation);
+        if (!hasRole(OPERATOR_ROLE, _signer)) revert InvalidAttestation();
+
+        // Same settlement path as resolveSkillDuel.
         address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
         (uint256 prize, uint256 fee) = _settleDuel(duel, winnerAddr);
         emit SkillDuelResolved(duelId, winnerAddr, replayHash, duel.gameType, prize, fee);
