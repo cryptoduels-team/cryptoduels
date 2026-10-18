@@ -11,7 +11,7 @@ import {
   type VerifiedResult,
 } from '@/duels/lib/duel-log-verifier';
 import { trackEvent } from '@/shared/lib/analytics';
-import { notify } from '@/shared/lib/notify';
+import { notify } from '@/shared/lib/toast';
 
 /**
  * Discriminated state machine for `useDuelResultVerification`.

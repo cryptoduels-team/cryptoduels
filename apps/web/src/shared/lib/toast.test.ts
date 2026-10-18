@@ -84,15 +84,16 @@ describe('toast — variant helpers proxy sileo', () => {
 });
 
 describe('toast — guardedEmit MAX_TOASTS guard', () => {
-  it('TST.5 — 4th emit at MAX=3 triggers sileo.clear + resets before new emit', async () => {
+  it('TST.5 — 4th emit at MAX=3 dismisses the OLDEST toast, never the whole stack', async () => {
     const toast = await importFreshToast();
     toast.success('a');
     toast.success('b');
     toast.success('c');
+    expect(sileoMock.dismiss).not.toHaveBeenCalled();
+    toast.success('d'); // 4th — evicts 'a' (oldest), keeps b/c visible
+    expect(sileoMock.dismiss).toHaveBeenCalledTimes(1);
+    expect(sileoMock.dismiss).toHaveBeenCalledWith('id-success-a');
     expect(sileoMock.clear).not.toHaveBeenCalled();
-    toast.success('d'); // 4th — should clear + reset, then emit
-    expect(sileoMock.clear).toHaveBeenCalledWith('bottom-right');
-    // After clear, the new emit still fires
     expect(sileoMock.success).toHaveBeenCalledTimes(4);
   });
 
@@ -103,8 +104,9 @@ describe('toast — guardedEmit MAX_TOASTS guard', () => {
     toast.success('c');
     // Advance past 6000ms cleanup window
     vi.advanceTimersByTime(6001);
-    // Now activeIds should be empty; the 4th emit must NOT trigger clear
+    // Now activeIds should be empty; the 4th emit must NOT evict anything
     toast.success('d');
+    expect(sileoMock.dismiss).not.toHaveBeenCalled();
     expect(sileoMock.clear).not.toHaveBeenCalled();
   });
 });
@@ -121,13 +123,14 @@ describe('toast — sticky', () => {
     expect(id).toBe('id-warning-sticky-WS desconectado');
   });
 
-  it('TST.8 — sticky() at MAX triggers clear + reset before emitting', async () => {
+  it('TST.8 — sticky() at MAX evicts the oldest toast before emitting', async () => {
     const toast = await importFreshToast();
     toast.success('a');
     toast.success('b');
     toast.success('c');
     toast.sticky('stuck');
-    expect(sileoMock.clear).toHaveBeenCalledWith('bottom-right');
+    expect(sileoMock.dismiss).toHaveBeenCalledWith('id-success-a');
+    expect(sileoMock.clear).not.toHaveBeenCalled();
     expect(sileoMock.warning).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'stuck', duration: null }),
     );

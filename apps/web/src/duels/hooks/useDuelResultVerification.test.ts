@@ -25,12 +25,12 @@ vi.mock('@/shared/lib/analytics', () => ({
   trackEvent: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/notify', () => ({
+vi.mock('@/shared/lib/toast', () => ({
   notify: vi.fn(),
 }));
 
 import { trackEvent as trackEventImport } from '@/shared/lib/analytics';
-import { notify as notifyImport } from '@/shared/lib/notify';
+import { notify as notifyImport } from '@/shared/lib/toast';
 
 function getTrackEvent() {
   return vi.mocked(trackEventImport);
