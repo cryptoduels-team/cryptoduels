@@ -41,17 +41,16 @@ fine; hand-editing is not.
 
 ## Git policy
 
-Keep these files tracked:
+These files are **ignored** as of 2026-10-18 (`.gitignore`: `*.pen`,
+`design/**/*.png|pdf|svg`, `/design/.atl/`). The design lives outside the
+repository; what the code depends on is the handoff and the tokens.
 
-- They are text, so a design change is reviewable as a diff.
-- They are the only source of truth for the design; nothing else regenerates them.
-
-Rules that follow from that:
-
-- Never commit exported PNG/PDF previews. Export them to a temp directory.
-- A `.pen` merge conflict cannot be resolved line by line. Take one side, re-apply
-  the other side's change in pen.dev, and commit the result.
-- Do not add `design/*.pen` to `.gitignore`.
+- Nothing in `apps/`, `packages/` or `contracts/` may import or read a `.pen`.
+  The design is documentation, not a build input.
+- Exports (PNG/PDF/SVG) are scratch output. Never commit them.
+- Because they are untracked there is no review diff and no restore path: keep a
+  copy outside the repo and share the file itself when a design change matters.
+- `HANDOFF-v2.md` stays tracked: it is the part that a reviewer reads.
 
 ## Desktop app and MCP
 
