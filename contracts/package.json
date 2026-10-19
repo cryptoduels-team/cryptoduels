@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "clean:deploy": "node scripts/clean-deploy-artifacts.mjs",
-    "deploy:saigon": "node --import tsx scripts/preflight-deploy.ts saigon && pnpm run compile && pnpm run clean:deploy && hardhat deploy --network saigon --skip-prompts",
-    "deploy:mainnet": "node --import tsx scripts/preflight-deploy.ts mainnet && pnpm run compile && pnpm run clean:deploy && hardhat deploy --network mainnet --skip-prompts",
+    "deploy:saigon": "node --import tsx scripts/preflight-deploy.ts saigon && pnpm run compile && pnpm run clean:deploy && hardhat deploy --network saigon --skip-prompts --no-compile",
+    "deploy:mainnet": "node --import tsx scripts/preflight-deploy.ts mainnet && pnpm run compile && pnpm run clean:deploy && hardhat deploy --network mainnet --skip-prompts --no-compile",
     "compile": "hardhat compile",
     "test": "hardhat test",
     "type-check": "tsc --noEmit",

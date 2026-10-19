@@ -1,5 +1,6 @@
 import { artifacts, deployScript } from '../rocketh/deploy.js';
 import { assertDeployableBytecode, assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
+import { RONIN_TX_FEES } from './tx-fees.js';
 
 export default deployScript(
   async ({ deploy, namedAccounts, network }) => {
@@ -11,6 +12,7 @@ export default deployScript(
     await deploy('GameResolver', {
       account: deployer,
       artifact: artifacts.GameResolver,
+      ...RONIN_TX_FEES,
     });
   },
   { tags: ['GameResolver'] },

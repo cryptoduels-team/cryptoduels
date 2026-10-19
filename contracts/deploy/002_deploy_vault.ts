@@ -1,6 +1,7 @@
 import { getAddress } from 'viem';
 import { artifacts, deployScript } from '../rocketh/deploy.js';
 import { assertDeployableBytecode, assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
+import { RONIN_TX_FEES } from './tx-fees.js';
 
 /** Known USDC addresses per chain ID. Lowercase to match on-chain canonical form. */
 const USDC: Record<number, string> = {
@@ -79,6 +80,7 @@ export default deployScript(
       {
         account: deployer,
         artifact: artifacts.CryptoDuelsVault,
+        ...RONIN_TX_FEES,
         // `getAddress` runs an EIP-55 checksum and returns the branded
         // `0x${string}` literal type viem 2.51 now requires for constructor args.
         // The regex pre-check above still earns its keep — it fails fast on
