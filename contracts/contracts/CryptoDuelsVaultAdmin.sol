@@ -108,7 +108,11 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     uint256 internal _nextIntentId;
     /// @notice Open intent count per player (only `open` intents count).
     mapping(address => uint8) internal _openIntentCount;
-    uint256[24] private __gap;
+    /// @notice One-way switch: when true, `createDuel` reverts with `OperatorDuelCreationDisabled`.
+    ///        Set by DEFAULT_ADMIN_ROLE to retire the operator's ability to create duels
+    ///        before the player-funded AA layer lands. Deliberately no re-enable function.
+    bool public operatorDuelCreationDisabled;
+    uint256[23] private __gap;
 
     // ─── Admin Events ───────────────────────────────────────────────────
     event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
@@ -127,6 +131,7 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     event DuelExpired(uint256 indexed duelId);
     event DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tier, uint256 amount);
     event DuelExpirationBlocksUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
+    event OperatorDuelCreationDisabled(address indexed admin);
 
     // ─── Duel Intent Events ─────────────────────────────────────────────
     event DuelIntentCreated(uint256 indexed intentId, address indexed player, uint8 gameType, uint8 tier, uint256 amount, uint64 expiresAt);
@@ -152,6 +157,7 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     error DrawSeedAlreadyStored(uint256 duelId);
     error DrawSeedAlreadyRequested(uint256 duelId);
     error DuelExpirationOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+    error OperatorDuelCreationDisabledError();
 
     // ─── Duel Intent Errors ─────────────────────────────────────────────
     error IntentNotOpen();
@@ -244,6 +250,21 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
 
     /// @notice Unpause deposit and createDuel.
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) { _unpause(); }
+
+    /// @notice Permanently disable the operator's ability to create duels.
+    ///        After this call, `createDuel` reverts with `OperatorDuelCreationDisabledError`.
+    ///        Irreversible — no re-enable function exists. Only DEFAULT_ADMIN_ROLE.
+    ///        Idempotent: calling again when already disabled is a no-op (no revert).
+    function disableOperatorDuelCreation() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        operatorDuelCreationDisabled = true;
+        emit OperatorDuelCreationDisabled(msg.sender);
+    }
+
+    /// @notice Read the operator duel-creation switch. Returns `true` when the operator
+    ///         is barred from creating duels (no re-enable function exists).
+    function isOperatorDuelCreationDisabled() external view returns (bool) {
+        return operatorDuelCreationDisabled;
+    }
 
     // ─── Upgrade Timelock ─────────────────────────────────────────────
     /// @notice Schedule a UUPS upgrade. Blocks when active duels exist. Only DEFAULT_ADMIN_ROLE.

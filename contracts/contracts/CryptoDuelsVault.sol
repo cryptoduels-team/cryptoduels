@@ -240,6 +240,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
     // ─── Operator Functions ─────────────────────────────────────────────
     /// @notice Create a duel between two players. Requests VRF for chance games. @security escrow from internal balances, inDuel guard, atomic check.
     function createDuel(address p1, address p2, uint8 gameType, uint8 tierId) external payable onlyRole(OPERATOR_ROLE) whenNotPaused nonReentrant {
+        if (operatorDuelCreationDisabled) revert OperatorDuelCreationDisabledError();
         TierConfig memory tier = tiers[tierId];
         if (tier.amount == 0) revert InvalidTier(tierId);
         if (!tier.active) revert TierNotActive(tierId);

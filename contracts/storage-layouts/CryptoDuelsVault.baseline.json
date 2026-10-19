@@ -217,12 +217,20 @@
       "type": "t_mapping(t_address,t_uint8)"
     },
     {
+      "astId": 7890,
+      "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
+      "label": "operatorDuelCreationDisabled",
+      "offset": 0,
+      "slot": "27",
+      "type": "t_bool"
+    },
+    {
       "astId": 5355,
       "contract": "project/contracts/CryptoDuelsVault.sol:CryptoDuelsVault",
       "label": "__gap",
       "offset": 0,
-      "slot": "27",
-      "type": "t_array(t_uint256)24_storage"
+      "slot": "28",
+      "type": "t_array(t_uint256)23_storage"
     }
   ],
   "types": {
@@ -230,6 +238,12 @@
       "encoding": "inplace",
       "label": "address",
       "numberOfBytes": "20"
+    },
+    "t_array(t_uint256)23_storage": {
+      "base": "t_uint256",
+      "encoding": "inplace",
+      "label": "uint256[23]",
+      "numberOfBytes": "736"
     },
     "t_array(t_uint256)24_storage": {
       "base": "t_uint256",
