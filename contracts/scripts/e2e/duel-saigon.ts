@@ -385,6 +385,12 @@ async function main(): Promise<void> {
 
   if (WITH_EXPIRY) {
     // ── Phase 2: a duel whose callback never arrives must refund at 10 min ──
+    // Phase 1 spent one entry each, so top both balances back up first; the
+    // refund baseline is read after these deposits.
+    for (const player of [playerA, playerB]) {
+      await write(player, usdc, USDC_ABI, 'approve', [vault, DEPOSIT]);
+      await write(player, vault, VAULT_ART.abi, 'deposit', [DEPOSIT]);
+    }
     const aBefore = await readBig(vault, VAULT_ART.abi, 'balances', [playerA.account.address]);
     const bBefore = await readBig(vault, VAULT_ART.abi, 'balances', [playerB.account.address]);
 

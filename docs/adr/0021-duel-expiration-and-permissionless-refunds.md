@@ -72,6 +72,22 @@ pasa de `withdraw()` a cualquier duelo atascado), D4 obtiene el mecanismo
 que le falta (el runbook "VRF caído > 1h" pasa de procedimiento manual a
 propiedad on-chain).
 
+## Política vigente (2026-10-19)
+
+El SLA que ve el jugador es de **10 minutos**: 300 bloques a los 2.000 s/bloque
+medidos en Ronin y Saigon. Antes de esta decisión la ventana era de 7.200 bloques
+(~4 h), heredada del presupuesto de timeout del VRF y no de una promesa al
+jugador.
+
+Consecuencia aceptada: la escalera de fallback (anuncio 300 + revelación 200 =
+~800 bloques) ya no puede completarse antes de la expiración cuando la ventana
+está en el mínimo. Es intencional — un reembolso garantizado vale más que una
+victoria oportunista que depende de que alguien actúe después del matchmaking.
+Un operador que quiera el fallback operativo debe subir la ventana a >= 900.
+
+El mínimo de `setDuelExpirationBlocks` baja de 900 a 300 en el mismo cambio; el
+techo de 30 días no cambia.
+
 ## Consecuencias
 
 - **Positiva**: elimina la clase "duelo colgado por operator ausente" — los

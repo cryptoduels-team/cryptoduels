@@ -57,6 +57,24 @@ The docs estimate ~0.0175 RON. On Saigon after the L2 hardfork that is not enoug
 external dependency, so the product needs a monitored SLA plus the on-chain
 safety net (`duelExpirationBlocks = 300` = 10 minutes → permissionless expiry and refund).
 
+## 3.1 The safety net, proven on the live vault
+
+Duel 1 above never resolved, so it became the first real test of the expiration
+path — the mechanism that protects the player when the oracle goes quiet.
+
+1. `setDuelExpirationBlocks(900)` — `0x1231c0c3bed72d881ecfffe55b9197b518f4ad6971ef48817a9cee93aa76cd5e`
+   (the deployed bytecode predates the 300-block default, so its window was still
+   7,200; the admin brought it down to the old floor).
+2. `expireDuel(1)` called by the **deployer, not a participant** —
+   `0x14756cab29c0a5ac1fc383dce93e6a90dbf101baa1348c6b9b21ea1a72aa617c`.
+
+Read back afterwards: status `EXPIRED`, `totalEscrow` 0, vault RON 0, and both
+players back at exactly 6.000000 USDC — a full refund with no fee. Expiration is
+permissionless and it works.
+
+The window itself is now a product promise, not a timeout budget: **300 blocks =
+10 minutes** at the measured 2.000 s/block (ADR-0021, "Política vigente").
+
 ## 4. The money path, proven deterministically
 
 Because the oracle cannot be relied on for a test run, `contracts/scripts/e2e/duel-saigon.ts`
@@ -94,12 +112,27 @@ node --import tsx scripts/e2e/duel-saigon.ts
 
 The harness never prints a key and aborts when the chain is not Saigon/mainnet.
 
+## 4.1 The 10-minute SLA, measured on chain
+
+`node --import tsx scripts/e2e/duel-saigon.ts --expiry` runs phase 2: a second
+duel is created and the mock coordinator is **never** called, so the duel hangs
+exactly like a doomed VRF request. Nobody acts until the deadline.
+
+- stuck duel 2 created at block **56,561,370**; the contract reported a window of
+  **300 blocks**, so the deadline was **56,561,670**;
+- the script waits, then calls `expireDuel(2)` from the **deployer** — an
+  outsider, not a participant — at block **56,561,670**, exactly the deadline;
+- result: `EXPIRED`, escrow 0, vault RON 0, and both balances restored to their
+  pre-duel values (A 16.200000, B 7.000000) with no fee charged.
+
+So the promise the product makes is the promise the chain enforces: **ten
+minutes, then a full refund, executed by anyone**.
+
 ## 5. Not verified yet
 
 - Resolution through the **real** Ronin oracle (blocked by §3).
 - Skill-duel settlement on chain (`settleSkillDuel` is covered by unit tests only).
 - `withdraw` / `withdrawFees` against a live vault.
-- Duel expiry (`expireDuel`) against a live vault.
 - Fee split across three distinct receivers: on Saigon `FEE_RON_ADDRESS`,
   `FEE_TREASURY_ADDRESS` and `FEE_OPS_ADDRESS` are all the deployer, so the
   harness reports one receiver and does not assert the 20/20/60 split.
