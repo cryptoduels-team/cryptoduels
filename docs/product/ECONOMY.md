@@ -6,7 +6,7 @@
 
 | Tier | Monto | Fee (bps) | Fee % equiv. | Fee por duelo | Bote ganador |
 |------|-------|-----------|:------------:|---------------|-------------|
-| 1 | 1 USDC | 500 bps | 5% | 0.10 USDC | 1.90 USDC |
+| 1 | 1 USDC | 1000 bps | 10% | 0.20 USDC | 1.80 USDC |
 | 2 | 5 USDC | 400 bps | 4% | 0.40 USDC | 9.60 USDC |
 | 3 | 10 USDC | 350 bps | 3.5% | 0.70 USDC | 19.30 USDC |
 | 4 | 25 USDC | 300 bps | 3% | 1.50 USDC | 48.50 USDC |
@@ -77,7 +77,7 @@ del 100 % y es a propósito:
 |---|---|---|
 | Comisión de entrada (misma que un duelo jugado, 8 % del bote) | Reparto 20/20/60 | La comisión se gana al emparejar, no al resolver: un reembolso completo sería una opción gratis sobre el matchmaking |
 | Bounty de reembolso (0,10 USDC por defecto, máximo 0,5) | Quien ejecuta `expireDuel` | Paga el gas del reembolso con margen: **la plataforma no gasta nada**. Si el worker no lo hace, cualquier tercero gana lo mismo haciéndolo |
-| Resto, a partes iguales | Los dos jugadores | Con la tabla canonica y el bounty fijo de 0,10: tier 1 (1 USDC) devuelve **0,90 = 90 %**; tier 2 (5 USDC) devuelve **4,75 = 95 %**; tiers altos llegan al 98 % |
+| Resto, a partes iguales | Los dos jugadores | Con la tabla canonica y el bounty fijo de 0,10: Nano devuelve **0,85 = 85 %** (la comision del 10 % pesa mucho en la entrada mas baja); Micro devuelve **4,75 = 95 %**; y los tiers altos llegan al 98 % |
 
 El bounty nunca puede superar la mitad de lo que queda tras la comisión, así que
 una configuración absurda no puede dejar a los jugadores sin nada. El ejecutor

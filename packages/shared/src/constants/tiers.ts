@@ -6,7 +6,7 @@ export interface TierConfig {
 }
 
 export const TIERS: readonly TierConfig[] = Object.freeze([
-  Object.freeze({ id: 1, name: 'Nano', entryAmount: 1_000000n, feeBps: 500 }),
+  Object.freeze({ id: 1, name: 'Nano', entryAmount: 1_000000n, feeBps: 1_000 }),
   Object.freeze({ id: 2, name: 'Micro', entryAmount: 5_000000n, feeBps: 400 }),
   Object.freeze({ id: 3, name: 'Standard', entryAmount: 10_000000n, feeBps: 350 }),
   Object.freeze({ id: 4, name: 'Pro', entryAmount: 25_000000n, feeBps: 300 }),

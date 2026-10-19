@@ -58,7 +58,7 @@ describe('calculatePrize — example assertions against canonical tiers', () => 
   // against the deployed Vault.
 
   const canonicalTests = [
-    { name: 'Nano', prize: 1_900000n },
+    { name: 'Nano', prize: 1_800000n },
     { name: 'Micro', prize: 9_600000n },
     { name: 'Standard', prize: 19_300000n },
     { name: 'Pro', prize: 48_500000n },

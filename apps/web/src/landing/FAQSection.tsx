@@ -58,7 +58,7 @@ const FAQS: FAQItem[] = [
       <p>
         El costo de entrada se define por el rango de habilidad. Los rangos van desde 1 USDC hasta
         50 USDC por duelo. Sobre el premio acumulado se aplica un fee que decrece con el rango (del
-        5% en Nano al 2% en Champion), usado para recompensar a los jugadores de la comunidad.
+        10% en Nano al 2% en Champion), usado para recompensar a los jugadores de la comunidad.
       </p>
     ),
   },
