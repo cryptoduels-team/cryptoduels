@@ -143,7 +143,7 @@ Latest run (vault `0xdc16bd9698d6e3c8c1176a882722bcd17ce11809`):
 
 - the reaper expired the duel **by itself** at the 300-block deadline — the
   vault reports status `EXPIRED`;
-- both players were refunded **4,550,000 (91 % of their 5.00 entry)** — the
+- both players were refunded **4,550,000 (91 % of the 5.00 entry that vault had configured)** — the
   entry fee is kept and the bounty is deducted, exactly as designed;
 - the keeper was credited the **100,000 (0.10 USDC) bounty** and paid
   **0.00259 RON** of gas: the refund pays for itself and the platform funds

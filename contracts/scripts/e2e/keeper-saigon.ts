@@ -41,6 +41,7 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { DuelReaper } from '../../../apps/worker/src/duels/duel-reaper.js';
+import { TIERS } from '../../../packages/shared/src/constants/tiers.js';
 import {
   assertDeployableBytecode,
   assertDeployableEnvironment,
@@ -75,9 +76,10 @@ const USDC_ABI = [
   },
 ] as const;
 
-const TIER = 1n;
-const AMOUNT = 5_000_000n;
-const DEPOSIT = 6_000_000n;
+const TIER_CONFIG = TIERS[0]; // Nano: 1 USDC a 500 bps — la tabla canonica
+const TIER = BigInt(TIER_CONFIG.id);
+const AMOUNT = TIER_CONFIG.entryAmount;
+const DEPOSIT = AMOUNT + 1_000_000n;
 const JOIN_VALUE = 1_000_000_000_000_000_000n; // 1 RON — see SAIGON-E2E.md
 const FEES = { maxFeePerGas: 150_000_000_000n, maxPriorityFeePerGas: 40_000_000_000n };
 
@@ -236,7 +238,14 @@ async function main(): Promise<void> {
     ).slice(2)}` as Hex,
     3_000_000n,
   );
-  await write(deployer, vault, VAULT_ART.abi, 'setTier', [TIER, AMOUNT, 800, true]);
+  for (const t of TIERS) {
+    await write(deployer, vault, VAULT_ART.abi, 'setTier', [
+      BigInt(t.id),
+      t.entryAmount,
+      t.feeBps,
+      true,
+    ]);
+  }
 
   for (const player of [playerA, playerB]) {
     await write(player, usdc, USDC_ABI, 'approve', [vault, DEPOSIT]);

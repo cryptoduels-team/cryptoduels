@@ -44,6 +44,7 @@ import {
   http,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { TIERS } from '../../../packages/shared/src/constants/tiers.js';
 import {
   assertDeployableBytecode,
   assertDeployableEnvironment,
@@ -79,13 +80,14 @@ const USDC_ABI = [
   },
 ] as const;
 
-const TIER = 1n;
-const AMOUNT = 5_000_000n; // tier 1 = 5 USDC
-const FEE_BPS = 800; // 8 %
+const TIER_CONFIG = TIERS[0]; // Nano: 1 USDC a 500 bps — la tabla canonica
+const TIER = BigInt(TIER_CONFIG.id);
+const AMOUNT = TIER_CONFIG.entryAmount;
+const FEE_BPS = TIER_CONFIG.feeBps;
 const POT = AMOUNT * 2n;
 const EXPECTED_FEE = (POT * BigInt(FEE_BPS)) / 10_000n; // 0.80 USDC
 const EXPECTED_PRIZE = POT - EXPECTED_FEE; // 9.20 USDC
-const DEPOSIT = 6_000_000n; // tier amount + 1 USDC buffer
+const DEPOSIT = AMOUNT + 1_000_000n; // entry + 1 USDC buffer
 const JOIN_VALUE = 1_000_000_000_000_000_000n; // 1 RON — see SAIGON-E2E.md
 const SEED = 0x1234_5678_9abc_def0_1234_5678_9abc_def0n;
 
@@ -259,7 +261,14 @@ async function main(): Promise<void> {
   ).slice(2)}` as Hex;
   const vault = await deployContract('CryptoDuelsVault proxy (initialized)', proxyCode, 3_000_000n);
 
-  await write(deployer, vault, VAULT_ART.abi, 'setTier', [TIER, AMOUNT, FEE_BPS, true]);
+  for (const t of TIERS) {
+    await write(deployer, vault, VAULT_ART.abi, 'setTier', [
+      BigInt(t.id),
+      t.entryAmount,
+      t.feeBps,
+      true,
+    ]);
+  }
   const ronAtStart = await pub.getBalance({ address: vault });
 
   for (const [label, player] of [

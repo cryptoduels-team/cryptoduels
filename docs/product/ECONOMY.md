@@ -77,7 +77,7 @@ del 100 % y es a propósito:
 |---|---|---|
 | Comisión de entrada (misma que un duelo jugado, 8 % del bote) | Reparto 20/20/60 | La comisión se gana al emparejar, no al resolver: un reembolso completo sería una opción gratis sobre el matchmaking |
 | Bounty de reembolso (0,10 USDC por defecto, máximo 0,5) | Quien ejecuta `expireDuel` | Paga el gas del reembolso con margen: **la plataforma no gasta nada**. Si el worker no lo hace, cualquier tercero gana lo mismo haciéndolo |
-| Resto, a partes iguales | Los dos jugadores | En tier 1 son 4,55 USDC de 5,00 = **91 %** (banda objetivo 90-95 %) |
+| Resto, a partes iguales | Los dos jugadores | Con la tabla canonica y el bounty fijo de 0,10: tier 1 (1 USDC) devuelve **0,90 = 90 %**; tier 2 (5 USDC) devuelve **4,75 = 95 %**; tiers altos llegan al 98 % |
 
 El bounty nunca puede superar la mitad de lo que queda tras la comisión, así que
 una configuración absurda no puede dejar a los jugadores sin nada. El ejecutor
