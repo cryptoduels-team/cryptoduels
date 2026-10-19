@@ -100,7 +100,7 @@ Ahora el reembolso descuenta la comisión de entrada ya comprometida y paga un
 **bounty** de 0,10 USDC (máximo 0,5) a quien ejecuta `expireDuel`. El bounty sale
 del bote escrowed, no de la tesorería: el reembolso cubre su propio gas y
 cualquier tercero —o el keeper del worker— cobra lo mismo por hacerlo. En tier 1
-el jugador recupera entre el 85 % (Nano: 0,85 de 1,00, porque su comision esta en el maximo permitido del 10 %) y el 98 % (Champion), segun lo que pese un bounty fijo sobre el bote.
+el jugador recupera entre el 85 % (Nano: 0,85 de 1,00, comision del 10 % — el maximo que permite `MAX_FEE_BPS`) y el 97,45 % (Champion), segun lo que pese un bounty fijo sobre el bote.
 
 El bounty se topa a la mitad de lo que queda tras la comisión, de modo que una
 configuración extrema no puede vaciar el reembolso; y los wei impares van al

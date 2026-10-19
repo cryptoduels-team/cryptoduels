@@ -59,11 +59,11 @@ describe('calculatePrize — example assertions against canonical tiers', () => 
 
   const canonicalTests = [
     { name: 'Nano', prize: 1_800000n },
-    { name: 'Micro', prize: 9_600000n },
-    { name: 'Standard', prize: 19_300000n },
-    { name: 'Pro', prize: 48_500000n },
-    { name: 'Elite', prize: 97_500000n },
-    { name: 'Champion', prize: 196_000000n },
+    { name: 'Micro', prize: 9_400000n },
+    { name: 'Standard', prize: 19_000000n },
+    { name: 'Pro', prize: 48_000000n },
+    { name: 'Elite', prize: 97_000000n },
+    { name: 'Champion', prize: 195_000000n },
   ] as const;
 
   test.each(canonicalTests)('$name tier: prize locks at expected value', ({ name, prize }) => {

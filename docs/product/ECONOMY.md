@@ -7,11 +7,11 @@
 | Tier | Monto | Fee (bps) | Fee % equiv. | Fee por duelo | Bote ganador |
 |------|-------|-----------|:------------:|---------------|-------------|
 | 1 | 1 USDC | 1000 bps | 10% | 0.20 USDC | 1.80 USDC |
-| 2 | 5 USDC | 400 bps | 4% | 0.40 USDC | 9.60 USDC |
-| 3 | 10 USDC | 350 bps | 3.5% | 0.70 USDC | 19.30 USDC |
-| 4 | 25 USDC | 300 bps | 3% | 1.50 USDC | 48.50 USDC |
-| 5 | 50 USDC | 250 bps | 2.5% | 2.50 USDC | 97.50 USDC |
-| 6 | 100 USDC | 200 bps | 2% | 4.00 USDC | 196.00 USDC |
+| 2 | 5 USDC | 600 bps | 6% | 0.60 USDC | 9.40 USDC |
+| 3 | 10 USDC | 500 bps | 5% | 1.00 USDC | 19.00 USDC |
+| 4 | 25 USDC | 400 bps | 4% | 2.00 USDC | 48.00 USDC |
+| 5 | 50 USDC | 300 bps | 3% | 3.00 USDC | 97.00 USDC |
+| 6 | 100 USDC | 250 bps | 2.5% | 5.00 USDC | 195.00 USDC |
 
 ### Fórmula Canónica del Fee
 
@@ -77,7 +77,7 @@ del 100 % y es a propósito:
 |---|---|---|
 | Comisión de entrada (misma que un duelo jugado, 8 % del bote) | Reparto 20/20/60 | La comisión se gana al emparejar, no al resolver: un reembolso completo sería una opción gratis sobre el matchmaking |
 | Bounty de reembolso (0,10 USDC por defecto, máximo 0,5) | Quien ejecuta `expireDuel` | Paga el gas del reembolso con margen: **la plataforma no gasta nada**. Si el worker no lo hace, cualquier tercero gana lo mismo haciéndolo |
-| Resto, a partes iguales | Los dos jugadores | Con la tabla canonica y el bounty fijo de 0,10: Nano devuelve **0,85 = 85 %** (la comision del 10 % pesa mucho en la entrada mas baja); Micro devuelve **4,75 = 95 %**; y los tiers altos llegan al 98 % |
+| Resto, a partes iguales | Los dos jugadores | Con la tabla canonica y el bounty fijo de 0,10: Nano devuelve **0,85 = 85 %**; Micro **4,65 = 93 %**; Standard **9,45 = 94,5 %**; Pro 95,8 %; Elite 96,9 %; Champion 97,45 %. Lo que le queda a la plataforma es la comision menos el bounty: 0,10 / 0,50 / 0,90 / 1,90 / 2,90 / 4,90.
 
 El bounty nunca puede superar la mitad de lo que queda tras la comisión, así que
 una configuración absurda no puede dejar a los jugadores sin nada. El ejecutor

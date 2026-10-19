@@ -80,7 +80,8 @@ const USDC_ABI = [
   },
 ] as const;
 
-const TIER_CONFIG = TIERS[0]; // Nano: 1 USDC a 500 bps — la tabla canonica
+// Tier under test: DUEL_TIER=0 is Nano (default); set 1..5 to prove another tier.
+const TIER_CONFIG = TIERS[Number(process.env.DUEL_TIER ?? 0)];
 const TIER = BigInt(TIER_CONFIG.id);
 const AMOUNT = TIER_CONFIG.entryAmount;
 const FEE_BPS = TIER_CONFIG.feeBps;
