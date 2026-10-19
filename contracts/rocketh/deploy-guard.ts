@@ -158,3 +158,34 @@ export async function assertRecordedVaultIsControllable(args: {
     );
   }
 }
+
+/**
+ * Refuse the implicit upgrade path of the proxy helper.
+ *
+ * WHY: when a record already exists, `deployViaProxy` does not deploy — it
+ * UPGRADES the recorded proxy. That transaction is built inside the helper and
+ * ignores the EIP-1559 fees the deploy script passes for Ronin, so it fails with
+ * `transaction underpriced`, a message that says nothing about upgrades. The
+ * same path is also where the zero-signer bug surfaced, because it needs an
+ * authority the deploy script never applied for.
+ *
+ * A deploy script deploys. Upgrading an existing vault is a deliberate act with
+ * its own preconditions (timelock, review, migration notes), so it must be
+ * requested explicitly rather than inherited from a leftover record.
+ *
+ * @param record the saved `CryptoDuelsVault` deployment, or null for a fresh stack.
+ * @param allowInPlaceUpgrade pass true only when the caller means to upgrade.
+ * @param networkName network used in the remediation message.
+ */
+export function assertNoImplicitUpgrade(args: {
+  readonly record: RecordedDeploymentLike | null | undefined;
+  readonly allowInPlaceUpgrade: boolean;
+  readonly networkName: string;
+}): void {
+  const { record, allowInPlaceUpgrade, networkName } = args;
+  if (!record || allowInPlaceUpgrade) return;
+
+  throw new Error(
+    `[deploy-guard] deployments/${networkName}/CryptoDuelsVault.json already names ${record.address}, so this run would UPGRADE that proxy instead of deploying — a transaction the deploy script cannot configure (it fails as "transaction underpriced"). Upgrading is a deliberate act: run the upgrade script for this release, or delete the CryptoDuelsVault* records for ${networkName} to deploy a fresh stack. Set ALLOW_IN_PLACE_UPGRADE=true only if you really mean to upgrade from here.`,
+  );
+}

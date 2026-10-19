@@ -3,6 +3,7 @@ import { artifacts, deployScript } from '../rocketh/deploy.js';
 import {
   assertDeployableBytecode,
   assertDeployableEnvironment,
+  assertNoImplicitUpgrade,
   assertRecordedVaultIsControllable,
 } from '../rocketh/deploy-guard.js';
 import { RONIN_TX_FEES } from './tx-fees.js';
@@ -76,6 +77,11 @@ export default deployScript(
       recorded = null;
     }
     if (recorded) {
+      assertNoImplicitUpgrade({
+        record: recorded as { address: string },
+        allowInPlaceUpgrade: process.env.ALLOW_IN_PLACE_UPGRADE === 'true',
+        networkName: String(chainId),
+      });
       await assertRecordedVaultIsControllable({
         record: recorded as { address: string },
         deployerAddress: resolveAccount(deployer),

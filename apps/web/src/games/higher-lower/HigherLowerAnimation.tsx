@@ -2,9 +2,10 @@
 
 import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
-import { NumberVisual } from '@/games/higher-lower/NumberVisual';
 import type { GameAnimationProps } from '@/games/types';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { Halo } from './Halo';
+import { NumberCard } from './NumberCard';
 import { StatusText } from './StatusText';
 
 /**
@@ -89,58 +90,19 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
     >
       {/* Two numbers side by side */}
       <div className="relative flex items-center justify-center gap-8 py-12">
-        {/* Pulse ring during suspense */}
+        {/* Decorative layers: pulse while resolving, glow on the winner */}
         <AnimatePresence>
-          {phase === 'suspense' && (
-            <m.div
-              key="pulse-ring"
-              className="absolute rounded-full"
-              style={{
-                width: 300,
-                height: 130,
-                border: '2px solid var(--accent-border-translucent)',
-              }}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: [0.5, 0.15], scale: [1, 1.2] }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 1, repeat: Infinity, ease: 'easeOut' }}
-            />
-          )}
+          {phase === 'suspense' && <Halo key="pulse-ring" mode="ring" width={300} height={130} />}
         </AnimatePresence>
-
-        {/* Winner glow in feedback */}
-        {showFeedback && (
-          <m.div
-            className="absolute rounded-full pointer-events-none"
-            style={{
-              width: 340,
-              height: 150,
-              background:
-                'radial-gradient(ellipse, var(--accent-border-translucent) 0%, transparent 70%)',
-            }}
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1.2 }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
-          />
-        )}
+        {showFeedback && <Halo mode="glow" width={340} height={150} />}
 
         {/* Your number (left) */}
-        <div className="flex flex-col items-center gap-2">
-          <NumberVisual
-            value={myValue}
-            isRevealed={isMyRevealed}
-            comparison={showComparison ? (isPlayerWinner ? 'winner' : 'dimmed') : 'idle'}
-          />
-          <span
-            className="text-sm select-none"
-            style={{
-              fontFamily: 'var(--font-display)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            Tú
-          </span>
-        </div>
+        <NumberCard
+          label="Tú"
+          value={myValue}
+          isRevealed={isMyRevealed}
+          comparison={showComparison ? (isPlayerWinner ? 'winner' : 'dimmed') : 'idle'}
+        />
 
         {/* VS divider */}
         <m.span
@@ -158,22 +120,12 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
         </m.span>
 
         {/* Opponent number (right) */}
-        <div className="flex flex-col items-center gap-2">
-          <NumberVisual
-            value={opponentValue}
-            isRevealed={isOpponentRevealed}
-            comparison={showComparison ? (isPlayerWinner ? 'dimmed' : 'winner') : 'idle'}
-          />
-          <span
-            className="text-sm select-none"
-            style={{
-              fontFamily: 'var(--font-display)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            Oponente
-          </span>
-        </div>
+        <NumberCard
+          label="Oponente"
+          value={opponentValue}
+          isRevealed={isOpponentRevealed}
+          comparison={showComparison ? (isPlayerWinner ? 'dimmed' : 'winner') : 'idle'}
+        />
       </div>
 
       {/* Status text */}

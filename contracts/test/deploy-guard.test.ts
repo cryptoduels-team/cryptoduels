@@ -11,6 +11,7 @@ import { describe, it } from 'node:test';
 import {
   assertDeployableBytecode,
   assertDeployableEnvironment,
+  assertNoImplicitUpgrade,
   assertRecordedVaultIsControllable,
   EIP170_RUNTIME_LIMIT_BYTES,
   RONIN_MAINNET_CHAIN_ID,
@@ -163,6 +164,34 @@ describe('assertRecordedVaultIsControllable', () => {
         assert.match(error.message, new RegExp(deployer));
         return true;
       },
+    );
+  });
+});
+
+describe('assertNoImplicitUpgrade', () => {
+  const record = { address: '0x657bc7d47bc5d1c172cc3c97177165b33d9c5145' };
+
+  it('allows a fresh stack with no record', () => {
+    assert.doesNotThrow(() =>
+      assertNoImplicitUpgrade({ record: null, allowInPlaceUpgrade: false, networkName: '202601' }),
+    );
+  });
+
+  it('refuses to upgrade a recorded proxy by accident', () => {
+    assert.throws(
+      () => assertNoImplicitUpgrade({ record, allowInPlaceUpgrade: false, networkName: '202601' }),
+      (error: Error) => {
+        assert.match(error.message, /would UPGRADE/);
+        assert.match(error.message, /transaction underpriced/);
+        assert.match(error.message, /ALLOW_IN_PLACE_UPGRADE=true/);
+        return true;
+      },
+    );
+  });
+
+  it('allows the upgrade when the caller asks for it', () => {
+    assert.doesNotThrow(() =>
+      assertNoImplicitUpgrade({ record, allowInPlaceUpgrade: true, networkName: '202601' }),
     );
   });
 });

@@ -1,0 +1,39 @@
+/**
+ * Vault ABI fragments shared by every consumer in the monorepo.
+ *
+ * The frontend keeps a deliberately small ABI (bundle size) and the operator
+ * scripts keep their own, which is fine — but the fragments both of them need
+ * were copied byte for byte, so a contract change had two places to forget.
+ * Only the fragments that are genuinely duplicated live here; anything a single
+ * consumer needs stays with that consumer.
+ *
+ * @security This ABI must match the deployed contract. After an upgrade, compare
+ * against the compiled artifact before trusting a read.
+ */
+export const VAULT_READ_FRAGMENTS = [
+  {
+    inputs: [{ internalType: 'address', name: '', type: 'address' }],
+    name: 'balances',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ internalType: 'address', name: '', type: 'address' }],
+    name: 'inDuel',
+    outputs: [{ internalType: 'bool', name: '', type: 'bool' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ internalType: 'uint8', name: '', type: 'uint8' }],
+    name: 'tiers',
+    outputs: [
+      { internalType: 'uint256', name: 'amount', type: 'uint256' },
+      { internalType: 'uint16', name: 'feeBps', type: 'uint16' },
+      { internalType: 'bool', name: 'active', type: 'bool' },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const;

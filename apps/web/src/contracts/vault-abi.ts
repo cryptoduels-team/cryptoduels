@@ -2,8 +2,13 @@
  * Vault contract ABI — only the functions and events used by the frontend.
  * Extracted from CryptoDuelsVault.sol compiled artifact.
  *
+ * The fragments the operator scripts also need come from
+ * `@cryptoduels/shared/constants/vault-abi` instead of being copied twice.
+ *
  * @security This ABI must match the deployed contract. Verify after any upgrade.
  */
+import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
+
 export const vaultAbi = [
   // --- Read functions ---
   {
@@ -22,31 +27,7 @@ export const vaultAbi = [
     stateMutability: 'view',
     type: 'function',
   },
-  {
-    inputs: [{ internalType: 'address', name: '', type: 'address' }],
-    name: 'balances',
-    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [{ internalType: 'address', name: '', type: 'address' }],
-    name: 'inDuel',
-    outputs: [{ internalType: 'bool', name: '', type: 'bool' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [{ internalType: 'uint8', name: '', type: 'uint8' }],
-    name: 'tiers',
-    outputs: [
-      { internalType: 'uint256', name: 'amount', type: 'uint256' },
-      { internalType: 'uint16', name: 'feeBps', type: 'uint16' },
-      { internalType: 'bool', name: 'active', type: 'bool' },
-    ],
-    stateMutability: 'view',
-    type: 'function',
-  },
+  ...VAULT_READ_FRAGMENTS,
   // --- Write functions ---
   {
     inputs: [{ internalType: 'uint256', name: 'amount', type: 'uint256' }],
