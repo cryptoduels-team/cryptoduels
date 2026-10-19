@@ -18,8 +18,8 @@ describe('settlement-expectations', () => {
     expect(FALLBACK_ANNOUNCE_BLOCKS).toBe(350);
   });
 
-  it('DUEL_EXPIRATION_BLOCKS is 7200', () => {
-    expect(DUEL_EXPIRATION_BLOCKS).toBe(7200);
+  it('DUEL_EXPIRATION_BLOCKS is 300 — the 10-minute SLA', () => {
+    expect(DUEL_EXPIRATION_BLOCKS).toBe(300);
   });
 
   it('EMERGENCY_TIMEOUT_MS = 300 blocks × 2000 ms = 600 000', () => {
@@ -30,8 +30,8 @@ describe('settlement-expectations', () => {
     expect(FALLBACK_ANNOUNCE_MS).toBe(700_000);
   });
 
-  it('DUEL_EXPIRATION_MS = 7200 blocks × 2000 ms = 14 400 000', () => {
-    expect(DUEL_EXPIRATION_MS).toBe(14_400_000);
+  it('DUEL_EXPIRATION_MS = 300 blocks × 2000 ms = 600 000', () => {
+    expect(DUEL_EXPIRATION_MS).toBe(600_000);
   });
 
   it('normalSettlementRange returns strings in Spanish', () => {
