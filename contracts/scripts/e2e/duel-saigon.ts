@@ -13,8 +13,8 @@
  *
  * What it proves on a real chain: deposit, intent + join escrow, VRF request,
  * resolution, fee split, winner credit, and the invariant
- * `sum(balances) + totalEscrow + accumulatedFees == USDC.balanceOf(vault)`,
- * with the vault holding ZERO native RON at every checkpoint.
+ * `sum(balances) + fees == USDC.balanceOf(vault)`, with the vault holding ZERO
+ * native RON at every checkpoint.
  *
  * What it does NOT prove: that the Ronin oracle fulfils requests (external
  * dependency, tracked as an operational risk) or skill-duel settlement
@@ -25,7 +25,6 @@
  *   cd contracts
  *   set -a && . ./.env && set +a
  *   set -a && . ../.env.integration.saigon.secrets && set +a
- *   DEPLOYER_PRIVATE_KEY=$DEPLOYER_PRIVATE_KEY \
  *   PLAYER_A_PRIVATE_KEY=$PRIVATE_KEY_PLAYER_A \
  *   PLAYER_B_PRIVATE_KEY=$PRIVATE_KEY_PLAYER_B \
  *   node --import tsx scripts/e2e/duel-saigon.ts
@@ -100,6 +99,52 @@ const RPC = process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com
 const FEES = { maxFeePerGas: 150_000_000_000n, maxPriorityFeePerGas: 40_000_000_000n };
 const pub = createPublicClient({ transport: http(RPC) });
 
+/**
+ * viem's client generics depend on the account it was built with, which makes a
+ * variable holding three different clients unusable in one helper signature.
+ * This narrow structural type is what the script actually calls.
+ */
+interface ScriptWallet {
+  readonly account: { readonly address: Address };
+  sendTransaction(args: {
+    data: Hex;
+    gas: bigint;
+    maxFeePerGas: bigint;
+    maxPriorityFeePerGas: bigint;
+  }): Promise<Hex>;
+  writeContract(args: {
+    address: Address;
+    abi: readonly unknown[];
+    functionName: string;
+    args?: readonly unknown[];
+    value?: bigint;
+    maxFeePerGas: bigint;
+    maxPriorityFeePerGas: bigint;
+  }): Promise<Hex>;
+}
+
+function walletFor(envName: string): ScriptWallet {
+  return createWalletClient({
+    account: privateKeyToAccount(requireEnv(envName) as Hex),
+    transport: http(RPC),
+  }) as unknown as ScriptWallet;
+}
+
+async function readBig(
+  address: Address,
+  abi: readonly unknown[],
+  functionName: string,
+  args: readonly unknown[] = [],
+): Promise<bigint> {
+  const result = await pub.readContract({
+    address,
+    abi: abi as never,
+    functionName: functionName as never,
+    args: args as never,
+  });
+  return BigInt(result as bigint);
+}
+
 let failures = 0;
 function check(
   label: string,
@@ -111,25 +156,16 @@ function check(
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}: ${actual}${ok ? '' : ` (expected ${expected})`}`);
 }
 
-const deployer = createWalletClient({
-  account: privateKeyToAccount(requireEnv('DEPLOYER_PRIVATE_KEY') as Hex),
-  transport: http(RPC),
-});
-const playerA = createWalletClient({
-  account: privateKeyToAccount(requireEnv('PLAYER_A_PRIVATE_KEY') as Hex),
-  transport: http(RPC),
-});
-const playerB = createWalletClient({
-  account: privateKeyToAccount(requireEnv('PLAYER_B_PRIVATE_KEY') as Hex),
-  transport: http(RPC),
-});
+const deployer = walletFor('DEPLOYER_PRIVATE_KEY');
+const playerA = walletFor('PLAYER_A_PRIVATE_KEY');
+const playerB = walletFor('PLAYER_B_PRIVATE_KEY');
 
 async function deployContract(label: string, bytecode: Hex, gas: bigint): Promise<Address> {
   const hash = await deployer.sendTransaction({ data: bytecode, gas, ...FEES });
   const receipt = await pub.waitForTransactionReceipt({ hash });
   const address = receipt.contractAddress;
   if (!address) throw new Error(`${label}: no address in receipt ${hash}`);
-  const code = await pub.getCode({ address });
+  const code = (await pub.getCode({ address })) ?? '0x';
   console.log(
     `\n${label}\n  tx     ${hash}\n  status ${receipt.status} | gas ${receipt.gasUsed} | code ${(code.length - 2) / 2} bytes`,
   );
@@ -139,31 +175,24 @@ async function deployContract(label: string, bytecode: Hex, gas: bigint): Promis
 }
 
 async function write(
-  wallet: typeof deployer,
+  wallet: ScriptWallet,
   address: Address,
   abi: readonly unknown[],
   functionName: string,
   args: readonly unknown[],
   value?: bigint,
 ) {
-  const hash = await wallet.writeContract({
-    address,
-    abi: abi as never,
-    functionName: functionName as never,
-    args: args as never,
-    value,
-    ...FEES,
-  });
+  const hash = await wallet.writeContract({ address, abi, functionName, args, value, ...FEES });
   const receipt = await pub.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') throw new Error(`${functionName} reverted (${hash})`);
   return receipt;
 }
 
 function findEvent(
-  logs: { data: Hex; topics: Hex[] }[],
+  logs: readonly { data: Hex; topics: readonly Hex[] }[],
   abi: readonly unknown[],
   eventName: string,
-) {
+): Record<string, bigint | string> | null {
   for (const log of logs) {
     try {
       const decoded = decodeEventLog({
@@ -171,7 +200,9 @@ function findEvent(
         data: log.data,
         topics: log.topics as never,
       });
-      if (decoded.eventName === eventName) return decoded.args as Record<string, bigint | string>;
+      if (decoded.eventName === eventName) {
+        return decoded.args as unknown as Record<string, bigint | string>;
+      }
     } catch {
       // not this ABI
     }
@@ -229,13 +260,11 @@ async function main(): Promise<void> {
   ] as const) {
     await write(player, usdc, USDC_ABI, 'approve', [vault, DEPOSIT]);
     await write(player, vault, VAULT_ART.abi, 'deposit', [DEPOSIT]);
-    const balance = await pub.readContract({
-      address: vault,
-      abi: VAULT_ART.abi,
-      functionName: 'balances',
-      args: [player.account.address],
-    });
-    check(`player ${label} internal balance after deposit`, balance, DEPOSIT);
+    check(
+      `player ${label} internal balance after deposit`,
+      await readBig(vault, VAULT_ART.abi, 'balances', [player.account.address]),
+      DEPOSIT,
+    );
   }
 
   const intentReceipt = await write(playerA, vault, VAULT_ART.abi, 'createDuelIntent', [0, TIER]);
@@ -258,20 +287,11 @@ async function main(): Promise<void> {
   const duelId = duelCreated.duelId;
   console.log(`duel ${duelId} created (tx ${joinReceipt.transactionHash})`);
 
-  check(
-    'escrow holds both entries',
-    await pub.readContract({ address: vault, abi: VAULT_ART.abi, functionName: 'totalEscrow' }),
-    POT,
-  );
+  check('escrow holds both entries', await readBig(vault, VAULT_ART.abi, 'totalEscrow'), POT);
 
-  const winnerIndex = await pub.readContract({
-    address: resolver,
-    abi: RESOLVER_ART.abi,
-    functionName: 'resolve',
-    args: [0, SEED],
-  });
-  const expectedWinner = winnerIndex === 1 ? playerA.account.address : playerB.account.address;
-  const loser = winnerIndex === 1 ? playerB.account.address : playerA.account.address;
+  const winnerIndex = await readBig(resolver, RESOLVER_ART.abi, 'resolve', [0, SEED]);
+  const expectedWinner = winnerIndex === 1n ? playerA.account.address : playerB.account.address;
+  const loser = winnerIndex === 1n ? playerB.account.address : playerA.account.address;
 
   const fulfillReceipt = await write(deployer, coordinator, MOCK_ART.abi, 'fulfillRandomSeed', [
     vault,
@@ -286,34 +306,22 @@ async function main(): Promise<void> {
   check('prize (DuelResolved event)', resolved.prize, EXPECTED_PRIZE);
   check('fee (DuelResolved event)', resolved.fee, EXPECTED_FEE);
 
-  const duel = await pub.readContract({
+  const duelStatus = await pub.readContract({
     address: vault,
     abi: VAULT_ART.abi,
     functionName: 'duels',
     args: [duelId],
   });
-  check('duel status (2 = RESOLVED)', BigInt(duel[5]), 2n);
+  check('duel status (2 = RESOLVED)', BigInt((duelStatus as readonly unknown[])[5] as bigint), 2n);
 
+  const winnerBalance = await readBig(vault, VAULT_ART.abi, 'balances', [expectedWinner]);
+  const loserBalance = await readBig(vault, VAULT_ART.abi, 'balances', [loser]);
   check(
     'winner credit (deposit - entry + prize)',
-    await pub.readContract({
-      address: vault,
-      abi: VAULT_ART.abi,
-      functionName: 'balances',
-      args: [expectedWinner],
-    }),
+    winnerBalance,
     DEPOSIT - AMOUNT + EXPECTED_PRIZE,
   );
-  check(
-    'loser credit (deposit - entry)',
-    await pub.readContract({
-      address: vault,
-      abi: VAULT_ART.abi,
-      functionName: 'balances',
-      args: [loser],
-    }),
-    DEPOSIT - AMOUNT,
-  );
+  check('loser credit (deposit - entry)', loserBalance, DEPOSIT - AMOUNT);
 
   const feeReceivers = [
     requireEnv('FEE_RON_ADDRESS') as Address,
@@ -321,20 +329,13 @@ async function main(): Promise<void> {
     requireEnv('FEE_OPS_ADDRESS') as Address,
   ];
   // On Saigon all three receivers currently point at the deployer, so the same
-  // mapping slot must be read ONCE. Summing the same address three times is how
-  // this check first reported 3x the real fee (a checking bug, not a vault bug).
+  // mapping slot must be read ONCE. Summing one address three times is how this
+  // check first reported 3x the real fee (a checking bug, not a vault bug).
   const uniqueReceivers = [
     ...new Set(feeReceivers.map((address) => address.toLowerCase())),
   ] as Address[];
   const feeBalances = await Promise.all(
-    uniqueReceivers.map((receiver) =>
-      pub.readContract({
-        address: vault,
-        abi: VAULT_ART.abi,
-        functionName: 'accumulatedFees',
-        args: [receiver],
-      }),
-    ),
+    uniqueReceivers.map((receiver) => readBig(vault, VAULT_ART.abi, 'accumulatedFees', [receiver])),
   );
   const feesTotal = feeBalances.reduce((sum, value) => sum + value, 0n);
   check('accumulated fees (whole fee, once per receiver)', feesTotal, EXPECTED_FEE);
@@ -342,50 +343,30 @@ async function main(): Promise<void> {
     const byAddress = new Map(
       uniqueReceivers.map((address, index) => [address, feeBalances[index]]),
     );
+    const share = (bps: bigint) => (EXPECTED_FEE * bps) / 100n;
     check(
       'fee split: feeRON (20 %)',
-      byAddress.get(feeReceivers[0].toLowerCase())!,
-      (EXPECTED_FEE * 20n) / 100n,
+      byAddress.get(feeReceivers[0].toLowerCase() as Address) ?? 0n,
+      share(20n),
     );
     check(
       'fee split: treasury (20 %)',
-      byAddress.get(feeReceivers[1].toLowerCase())!,
-      (EXPECTED_FEE * 20n) / 100n,
+      byAddress.get(feeReceivers[1].toLowerCase() as Address) ?? 0n,
+      share(20n),
     );
     check(
       'fee split: ops (60 %)',
-      byAddress.get(feeReceivers[2].toLowerCase())!,
-      (EXPECTED_FEE * 60n) / 100n,
+      byAddress.get(feeReceivers[2].toLowerCase() as Address) ?? 0n,
+      share(60n),
     );
   } else {
     console.log(
-      `INFO  the 3 fee receivers are ${uniqueReceivers.length} distinct address(es) on this network — split not asserted`,
+      `INFO  the 3 fee receivers are ${uniqueReceivers.length} distinct address(es) here — split not asserted`,
     );
   }
-  check(
-    'escrow released',
-    await pub.readContract({ address: vault, abi: VAULT_ART.abi, functionName: 'totalEscrow' }),
-    0n,
-  );
+  check('escrow released', await readBig(vault, VAULT_ART.abi, 'totalEscrow'), 0n);
 
-  const usdcHeld = await pub.readContract({
-    address: usdc,
-    abi: USDC_ABI,
-    functionName: 'balanceOf',
-    args: [vault],
-  });
-  const winnerBalance = await pub.readContract({
-    address: vault,
-    abi: VAULT_ART.abi,
-    functionName: 'balances',
-    args: [expectedWinner],
-  });
-  const loserBalance = await pub.readContract({
-    address: vault,
-    abi: VAULT_ART.abi,
-    functionName: 'balances',
-    args: [loser],
-  });
+  const usdcHeld = await readBig(usdc, USDC_ABI, 'balanceOf', [vault]);
   check(
     'invariant: sum(balances) + fees == USDC.balanceOf(vault)',
     winnerBalance + loserBalance + feesTotal,

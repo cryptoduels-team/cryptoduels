@@ -58,8 +58,8 @@ async function settleSkillWithAttestation(
     types: TYPED_TYPES,
     primaryType: 'SkillResult',
     message: {
-      duelId: duelId.toString(),
-      winner: String(winner),
+      duelId,
+      winner,
       replayHash,
     },
   });

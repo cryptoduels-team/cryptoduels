@@ -61,6 +61,8 @@ export default deployScript(
 
     // Call reinitializeV5 on the proxy. The rocketh execute helper resolves the
     // account from namedAccounts[deployer] and wraps in EIP-1559 tx.
+    // @ts-expect-error TS2589 — rocketh infers `execute` generics from the full vault ABI
+    // and the compiler gives up on the depth. Same call site rocketh documents.
     await execute(
       { address: vault.address, abi: artifacts.CryptoDuelsVault.abi },
       {

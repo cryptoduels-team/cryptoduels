@@ -10,8 +10,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
-import type { Address, SignMessageParameters, SignTypedDataParameters } from 'viem';
-import { decodeEventLog, keccak256, parseUnits } from 'viem';
+import type { Address, SignTypedDataParameters } from 'viem';
+import { decodeEventLog, keccak256, parseUnits, toBytes } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { DUEL_FIELD, DuelStatus, GameType, TIER_1 } from './helpers/constants.js';
 import { type DeployFixture, deployFixture } from './helpers/fixtures.js';
@@ -40,22 +40,12 @@ const TYPED_TYPES = {
   ],
 } as const;
 
-/** Sign a digest via personal_sign (eth_sign) — the OLD / non-standard approach. */
+/** Sign a digest via personal_sign (EIP-191) — the OLD / non-standard approach. */
 async function signPersonalDigest(
   digest: `0x${string}`,
-  wc: { account: Address; signMessage?: (args: SignMessageParameters) => Promise<`0x${string}`> },
+  wc: { signMessage: (args: { message: { raw: Uint8Array } }) => Promise<`0x${string}`> },
 ): Promise<`0x${string}`> {
-  if (wc.signMessage) {
-    return wc.signMessage({
-      account: wc.account,
-      message: { raw: Buffer.from(digest.slice(2), 'hex') },
-    });
-  }
-  // Fallback: raw eth_sign RPC
-  return network.provider.send('eth_sign' as never, [
-    wc.account,
-    `0x${digest.slice(2)}`,
-  ]) as Promise<`0x${string}`>;
+  return wc.signMessage({ message: { raw: toBytes(digest) } });
 }
 
 /** Sign a SkillResult attestation with standard EIP-712 via the wallet client. */
@@ -70,16 +60,18 @@ async function signEIP712(
   if (!wc.signTypedData) {
     throw new Error(`signTypedData not available on wallet client ${wc.account.address}`);
   }
+  // viem's TypedData generic rejects the readonly tuple in TYPED_TYPES; the
+  // shape itself is proven at runtime by the contract's ECDSA.recover.
   return wc.signTypedData({
     domain: typedDomain(verifyingContract),
     types: TYPED_TYPES,
     primaryType: 'SkillResult',
     message: {
-      duelId: message.duelId.toString(),
-      winner: String(message.winner),
+      duelId: message.duelId,
+      winner: message.winner,
       replayHash: message.replayHash,
     },
-  });
+  } as never);
 }
 
 // ─── Fixture helpers ──────────────────────────────────────────────────
@@ -287,7 +279,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
         domain: { ...typedDomain(vault.address), chainId: 99999n },
         types: TYPED_TYPES,
         primaryType: 'SkillResult',
-        message: { duelId: '1', winner: '1', replayHash },
+        message: { duelId: 1n, winner: 1, replayHash },
       });
       await assert.rejects(
         vault.write.settleSkillDuel([1n, 1, replayHash, signature]),
@@ -305,7 +297,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
         domain: { ...typedDomain(fakeContract), chainId: BigInt(CHAIN_ID) },
         types: TYPED_TYPES,
         primaryType: 'SkillResult',
-        message: { duelId: '1', winner: '1', replayHash },
+        message: { duelId: 1n, winner: 1, replayHash },
       });
       await assert.rejects(
         vault.write.settleSkillDuel([1n, 1, replayHash, signature]),
@@ -507,13 +499,13 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
 
       // Grant OPERATOR_ROLE to the operator, but revoke ATTESTOR_ROLE from it
       // (operator already has both from initialize, so we revoke ATTESTOR).
-      const operatorRole = keccak256('OPERATOR_ROLE');
+      const operatorRole = keccak256(toBytes('OPERATOR_ROLE'));
       await vault.write.grantRole([operatorRole, operator.account.address], {
         account: owner.account,
       });
       await testClient.mine({ blocks: 1 });
 
-      const attestorRole = keccak256('ATTESTOR_ROLE');
+      const attestorRole = keccak256(toBytes('ATTESTOR_ROLE'));
       await vault.write.revokeRole([attestorRole, operator.account.address], {
         account: owner.account,
       });
@@ -544,7 +536,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
       const allClients = await (await network.create()).viem.getWalletClients();
       const attester = allClients[7];
 
-      const attestorRole = keccak256('ATTESTOR_ROLE');
+      const attestorRole = keccak256(toBytes('ATTESTOR_ROLE'));
       await vault.write.grantRole([attestorRole, attester.account.address], {
         account: owner.account,
       });
