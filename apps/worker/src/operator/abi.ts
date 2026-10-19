@@ -1,8 +1,9 @@
 /**
  * Named indices for the `duels()` return tuple.
  *
- * The on-chain Duel struct (CryptoDuelsVault.sol) has 8 fields in this order:
- *   player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash
+ * The on-chain Duel struct (CryptoDuelsVault.sol) has 10 fields in this order:
+ *   player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash,
+ *   drawSeed, drawSeedStored
  *
  * Using named constants prevents silent breakage when the struct changes.
  */

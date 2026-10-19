@@ -320,7 +320,7 @@ describe('Heartbeat', () => {
     hb.stop();
   });
 
-  it('HB.6: a socket that throws on ping does not stop the loop or the process', () => {
+  it('HB.7: a socket that throws on ping does not stop the loop or the process', () => {
     const broken = createMockWs({ address: '0xBROKEN' });
     broken.ping.mockImplementation(() => {
       throw new Error('WebSocket is not open: readyState 3 (CLOSED)');

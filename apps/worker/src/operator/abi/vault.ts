@@ -92,6 +92,11 @@ export const vaultAbi = [
       { name: 'status', type: 'uint8' },
       { name: 'createdBlock', type: 'uint256' },
       { name: 'vrfRequestHash', type: 'bytes32' },
+      // Declared even though the worker does not read them today: an ABI that
+      // stops short of the struct makes DUEL_FIELD indices 8 and 9 read
+      // undefined instead of failing loudly.
+      { name: 'drawSeed', type: 'uint256' },
+      { name: 'drawSeedStored', type: 'bool' },
     ],
     stateMutability: 'view',
     type: 'function',

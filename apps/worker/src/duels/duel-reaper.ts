@@ -333,14 +333,16 @@ export class DuelReaper {
         if (outcome === 'resolve') {
           // Settlement confirmed on-chain: reconcile as a RESOLUTION so players
           // get duel:resolved with resolutionSource 'fallback', never a cancel.
-          await selfHealResolvedDuel(
+          // The return value is the reconciliation verdict — a retry pending on
+          // the event log is NOT a reaped duel, and counting it as one inflates
+          // the scan_complete stats that operators use to spot trouble.
+          return await selfHealResolvedDuel(
             selfHealDeps,
             duel,
             duelIdStr,
             now - duel.createdAt,
             createdBlock,
           );
-          return true;
         }
         // 'escalate' — the settle path is structurally unavailable. The only
         // contract-sanctioned exit left is the permissionless expiration refund

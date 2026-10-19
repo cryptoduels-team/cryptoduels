@@ -23,12 +23,6 @@ import type { GameResult } from '../types';
 const registry = createDefaultRegistry();
 
 /**
- * Only seed-driven games can be interpreted here. Chess and Pong report their
- * own outcome (no VRF), so passing them would compile and then throw at runtime.
- */
-type InstantGameType = (typeof INSTANT_GAME_TYPES)[number];
-
-/**
  * Renders the revealed values as human-readable strings, given the value of the
  * winner and the value of the loser (in that order).
  */
@@ -42,7 +36,7 @@ export type VrfDisplay = (winnerValue: bigint, loserValue: bigint) => readonly [
  *   dice-like game shows for a 0-based roll.
  */
 export function createVrfResolver(
-  gameType: InstantGameType,
+  gameType: (typeof INSTANT_GAME_TYPES)[number],
   display?: VrfDisplay,
 ): (seed: bigint, players: [string, string]) => GameResult {
   return function interpretResult(seed: bigint, players: [string, string]): GameResult {

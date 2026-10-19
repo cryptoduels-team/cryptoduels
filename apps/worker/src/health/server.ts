@@ -121,10 +121,12 @@ export class HealthServer {
           this.handleSLO(req, res);
           break;
         case '/activityz':
-          this.handleActivity(res);
+          // Awaited: a rejection here must land in the outer catch, not become an
+          // unhandled rejection from a fire-and-forget call.
+          await this.handleActivity(res);
           break;
         case '/internal/rate-limit':
-          this.handleRateLimitInternal(req, res);
+          await this.handleRateLimitInternal(req, res);
           break;
         default:
           res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -138,10 +140,13 @@ export class HealthServer {
         url,
         error: error instanceof Error ? error.message : String(error),
       });
-      if (!res.headersSent) {
+      // headersSent covers "a head went out"; writableEnded covers "the body
+      // finished". Writing after either throws, and a throw from the last catch
+      // becomes an unhandled rejection — which kills the worker.
+      if (!res.headersSent && !res.writableEnded) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ status: 'error' }));
       }
-      res.end(JSON.stringify({ status: 'error' }));
     }
   }
 
@@ -165,7 +170,8 @@ export class HealthServer {
       return;
     }
 
-    // Check RPC connectivity
+    // Check RPC connectivity: reaching it is the signal (the block number is
+    // irrelevant), so any resolution means healthy and any throw means not.
     let rpcOk = false;
     try {
       await this.deps.publicClient.getBlockNumber();
@@ -174,7 +180,9 @@ export class HealthServer {
       rpcOk = false;
     }
 
-    // Check Redis connectivity (optional — only when Redis is configured)
+    // Redis is different: the probe RETURNS the verdict, and a rejection means
+    // unreachable. Folding both into one helper would turn "PING answered no"
+    // into healthy, which is why this block stays explicit.
     let redisOk: boolean | null = null;
     if (this.deps.checkRedis) {
       try {
@@ -258,21 +266,29 @@ export class HealthServer {
       return;
     }
 
+    // Read first, then write: a failing write after a successful read must not
+    // be reported as "the feed is unavailable", which would make the landing
+    // page discard fresh data.
+    let feed: Awaited<ReturnType<NonNullable<HealthDeps['getRecentActivity']>>>;
     try {
-      const feed = await this.deps.getRecentActivity();
-      res.writeHead(200, {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=15',
-        // No Access-Control-Allow-Origin: this endpoint lists wallet addresses and
-        // prize amounts, and `*` lets any site scrape a live profile of every duel
-        // from a visitor's browser. The web app reads it server-side through
-        // /api/activity, which is not a cross-origin request and needs no header.
-      });
-      res.end(JSON.stringify({ timestamp: Date.now(), feed }));
+      feed = await this.deps.getRecentActivity();
     } catch {
-      res.writeHead(503, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'unavailable' }));
+      if (!res.headersSent && !res.writableEnded) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'unavailable' }));
+      }
+      return;
     }
+
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, max-age=15',
+      // No Access-Control-Allow-Origin: this endpoint lists wallet addresses and
+      // prize amounts, and `*` lets any site scrape a live profile of every duel
+      // from a visitor's browser. The web app reads it server-side through
+      // /api/activity, which is not a cross-origin request and needs no header.
+    });
+    res.end(JSON.stringify({ timestamp: Date.now(), feed }));
   }
 
   /**
@@ -347,8 +363,10 @@ export class HealthServer {
         res.writeHead(result.status, { 'Content-Type': 'application/json' });
         res.end(result.body);
       } catch {
-        res.writeHead(500, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Internal server error' }));
+        if (!res.headersSent && !res.writableEnded) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Internal server error' }));
+        }
       }
     });
   }

@@ -175,6 +175,34 @@ describe('DuelReaper', () => {
     expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
   });
 
+  // R.4d: the retry is bounded. After MAX_EVENT_RECOVERY_ATTEMPTS the reaper
+  // stops sweeping logs and clears local state without inventing an outcome, so
+  // a permanently unreadable event cannot cost RPC forever. Nothing exercised
+  // this path before: it is the only exit from the retry loop.
+  it('R.4d — after the retry budget the reaper gives up loudly instead of sweeping forever', async () => {
+    const reaper = createReaper(mocks);
+    mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
+    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+    // No matching event, ever: the DuelResolved log is unreadable.
+    mocks.publicClient.getContractEvents.mockResolvedValue([]);
+
+    for (let tick = 0; tick < 25; tick++) {
+      await reaper.tick();
+    }
+
+    expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
+      'reaper:resolved_event_unrecoverable',
+      expect.objectContaining({ note: expect.stringContaining('reconcile this duel manually') }),
+    );
+    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith(
+      '1',
+      expect.stringMatching(/^0x0+$/),
+      0n,
+    );
+    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
+  });
+
   // R.5: Duel on-chain CANCELLED → self-heal
   it('R.5 — on-chain CANCELLED triggers self-heal cancelDuel + clearDuel', async () => {
     const reaper = createReaper(mocks);
