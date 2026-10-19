@@ -67,6 +67,22 @@ El jugador paga en total: USDC de la entrada (con la comisión ya incluida en
 el reparto del bote) + RON de gas y aleatoriedad. La plataforma ingresa el fee y
 no adelanta nada.
 
+### Reembolso cuando un duelo se queda colgado
+
+Si la aleatoriedad no llega en **10 minutos**, el duelo se cancela y se devuelve
+el dinero **automáticamente**, sin que el jugador haga nada. El reembolso no es
+del 100 % y es a propósito:
+
+| Concepto | Destino | Por qué |
+|---|---|---|
+| Comisión de entrada (misma que un duelo jugado, 8 % del bote) | Reparto 20/20/60 | La comisión se gana al emparejar, no al resolver: un reembolso completo sería una opción gratis sobre el matchmaking |
+| Bounty de reembolso (0,10 USDC por defecto, máximo 0,5) | Quien ejecuta `expireDuel` | Paga el gas del reembolso con margen: **la plataforma no gasta nada**. Si el worker no lo hace, cualquier tercero gana lo mismo haciéndolo |
+| Resto, a partes iguales | Los dos jugadores | En tier 1 son 4,55 USDC de 5,00 = **91 %** (banda objetivo 90-95 %) |
+
+El bounty nunca puede superar la mitad de lo que queda tras la comisión, así que
+una configuración absurda no puede dejar a los jugadores sin nada. El ejecutor
+recibe también los wei impares, para que no quede polvo atrapado.
+
 **Invariante**: `CryptoDuelsVault` custodia solo USDC, nunca RON, y jamás gasta
 de su propio saldo. Cualquier función que necesite `msg.value` lo recibe del
 llamante en la misma transacción.

@@ -88,6 +88,24 @@ Un operador que quiera el fallback operativo debe subir la ventana a >= 900.
 El mínimo de `setDuelExpirationBlocks` baja de 900 a 300 en el mismo cambio; el
 techo de 30 días no cambia.
 
+## Reembolso autofinanciado (2026-10-19)
+
+La expiración original devolvía el 100 % y la plataforma pagaba el gas del
+reembolso. Ninguna de las dos cosas se sostiene: pagar por duelos colgados es un
+coste que crece con el fallo del oráculo, y un reembolso completo convierte el
+matchmaking en una opción gratuita (si el duelo no me conviene, espero 10
+minutos y recupero todo).
+
+Ahora el reembolso descuenta la comisión de entrada ya comprometida y paga un
+**bounty** de 0,10 USDC (máximo 0,5) a quien ejecuta `expireDuel`. El bounty sale
+del bote escrowed, no de la tesorería: el reembolso cubre su propio gas y
+cualquier tercero —o el keeper del worker— cobra lo mismo por hacerlo. En tier 1
+el jugador recupera el 91 % (banda 90-95 %).
+
+El bounty se topa a la mitad de lo que queda tras la comisión, de modo que una
+configuración extrema no puede vaciar el reembolso; y los wei impares van al
+ejecutor para que no quede polvo atrapado.
+
 ## Consecuencias
 
 - **Positiva**: elimina la clase "duelo colgado por operator ausente" — los

@@ -65,6 +65,17 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         if (duelExpirationBlocks == 0) { duelExpirationBlocks = 300; emit DuelExpirationBlocksUpdated(0, 300, msg.sender); }
     }
 
+    /// @notice One-shot V12 init: seeds the refund bounty on a proxy deployed
+    ///         before the bounty existed. Safe by construction: a zero bounty means
+    ///         the refund still works but pays the caller nothing, so nobody is
+    ///         worse off while the admin has not run it.
+    function reinitializeV12() public reinitializer(12) onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (expirationBounty == 0) {
+            expirationBounty = 100_000; // 0.10 USDC
+            emit ExpirationBountyUpdated(0, 100_000, msg.sender);
+        }
+    }
+
     uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
 
     /// @notice Blocks between `announceFallback` and the target block whose hash
@@ -163,7 +174,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         activeDuelCount--;
     }
 
-    /// @notice Expire an ACTIVE duel past its block-time deadline and refund both players. NEVER paused — permissionless, anyone may call. @security CEI pattern, full refund without fee (no resolution occurred), vrfRequestHash survives (mapping cleanup mirrors cancelDuel). Reverts DuelNotActive if status ≠ ACTIVE or duel does not exist.
+    /// @notice Expire an ACTIVE duel past its block-time deadline and refund both players. NEVER paused — permissionless, anyone may call. @security CEI pattern. The refund is NOT full: the entry fee already committed at match time is kept, and a small bounty goes to the caller so the operation is self-funding — the platform never pays for a stuck duel. Reverts DuelNotActive if status ≠ ACTIVE or duel does not exist.
     function expireDuel(uint256 duelId) external nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
@@ -175,17 +186,37 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         if (duelExpirationBlocks == 0) revert DuelExpirationNotSeeded(duelId);
         uint256 requiredBlock = duel.createdBlock + duelExpirationBlocks;
         if (block.number < requiredBlock) revert DuelExpiredTooEarly(duelId, block.number, requiredBlock);
+
         duel.status = DuelStatus.EXPIRED;
-        balances[duel.player1] += duel.amount;
-        balances[duel.player2] += duel.amount;
-        totalEscrow -= duel.amount * 2;
+        uint256 pot = duel.amount * 2;
+        // The entry fee is charged exactly as a played duel would charge it: the
+        // commission is earned at match time, not at settlement, so a refund never
+        // becomes a free option on the matchmaker.
+        uint256 fee = (pot * tiers[duel.tier].feeBps) / 10_000;
+        uint256 bounty = expirationBounty;
+        // Clamp instead of reverting: a misconfigured bounty must never brick the
+        // safety net that protects players' money. The cap is half of what is left
+        // after the fee, so the caller can never take more than the players keep.
+        uint256 maxBounty = (pot - fee) / 2;
+        if (bounty > maxBounty) bounty = maxBounty;
+        uint256 refundable = pot - fee - bounty;
+        uint256 refundEach = refundable / 2;
+        // Odd wei has nowhere else to go: the caller takes it, so no dust is stuck.
+        uint256 callerCredit = bounty + (refundable - refundEach * 2);
+
+        balances[duel.player1] += refundEach;
+        balances[duel.player2] += refundEach;
+        balances[msg.sender] += callerCredit;
+        totalEscrow -= pot;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
+        if (fee > 0) _distributeFee(fee);
         // Mapping must survive: it is the pending-request index and the only way
         // _fulfillRandomSeed can attribute a late callback; deleting it early silences
         // LateVrfCallback and turns that branch into dead code.
         duel.vrfRequestHash = bytes32(0); // struct hygiene (chance duels); skill duels reqHash is already 0
         emit DuelExpired(duelId);
+        emit DuelRefunded(duelId, msg.sender, refundEach, refundEach, fee, callerCredit);
         activeDuelCount--;
     }
 

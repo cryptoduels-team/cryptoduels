@@ -40,6 +40,9 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///      beats an opportunistic win that depends on someone acting. 0 stays
     ///      allowed at any time (expiration disabled).
     uint256 internal constant MIN_DUEL_EXPIRATION_BLOCKS = 300;
+    /// @dev Hard ceiling for the refund bounty: 0.5 USDC. Tier 1 holds a 10 USDC
+    ///      pot, so even the ceiling leaves 95% refundable after the entry fee.
+    uint256 internal constant MAX_EXPIRATION_BOUNTY = 500_000;
 
     // ─── Enums & Structs ────────────────────────────────────────────────
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED }
@@ -117,7 +120,13 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///        Set by DEFAULT_ADMIN_ROLE to retire the operator's ability to create duels
     ///        before the player-funded AA layer lands. Deliberately no re-enable function.
     bool public operatorDuelCreationDisabled;
-    uint256[23] private __gap;
+    /// @notice USDC (6 decimals) paid to whoever calls `expireDuel` after the
+    ///         deadline. The platform never funds stuck duels: this bounty comes
+    ///         out of the escrowed pot and covers the caller's gas with margin.
+    ///         Bounded by MAX_EXPIRATION_BOUNTY so it can never eat a pot.
+    ///         Appended BEFORE the gap with __gap shrunk 28→27 (V12).
+    uint256 public expirationBounty;
+    uint256[22] private __gap;
 
     // ─── Admin Events ───────────────────────────────────────────────────
     event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
@@ -134,6 +143,17 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     event DuelSeedRequested(uint256 indexed duelId, bytes32 requestHash);
     event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee, uint256 seed);
     event DuelExpired(uint256 indexed duelId);
+    /// @notice Emitted on a permissionless refund. The bounty is what makes the
+    ///         refund self-funding: the caller who pays the gas keeps it.
+    event DuelRefunded(
+        uint256 indexed duelId,
+        address indexed caller,
+        uint256 player1Refund,
+        uint256 player2Refund,
+        uint256 feeKept,
+        uint256 bounty
+    );
+    event ExpirationBountyUpdated(uint256 oldBounty, uint256 newBounty, address indexed admin);
     event DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tier, uint256 amount);
     event DuelExpirationBlocksUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
     event OperatorDuelCreationDisabled(address indexed admin);
@@ -162,6 +182,8 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     error DrawSeedAlreadyStored(uint256 duelId);
     error DrawSeedAlreadyRequested(uint256 duelId);
     error DuelExpirationOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+    /// @notice The refund bounty asked for exceeds the hard ceiling.
+    error ExpirationBountyOutOfRange(uint256 bounty, uint256 max);
     error OperatorDuelCreationDisabledError();
 
     // ─── Duel Intent Errors ─────────────────────────────────────────────
@@ -230,6 +252,17 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///     entirely (expireDuel reverts DuelExpirationNotSeeded — the safe pre-seeding
     ///     state); non-zero must be `>= MIN_DUEL_EXPIRATION_BLOCKS` (300 blocks = 10 min,
     ///     the player-facing VRF SLA) and `<= 30 days`. Only DEFAULT_ADMIN_ROLE.
+    /// @notice Tune the refund bounty paid to whoever expires a duel.
+    ///     Bounded to `MAX_EXPIRATION_BOUNTY` (0.5 USDC) so a misconfiguration can
+    ///     never consume a pot; `0` disables the incentive (the refund then relies
+    ///     on altruism, which is not a plan). Only DEFAULT_ADMIN_ROLE.
+    function setExpirationBounty(uint256 newBounty) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newBounty > MAX_EXPIRATION_BOUNTY) revert ExpirationBountyOutOfRange(newBounty, MAX_EXPIRATION_BOUNTY);
+        uint256 old = expirationBounty;
+        expirationBounty = newBounty;
+        emit ExpirationBountyUpdated(old, newBounty, msg.sender);
+    }
+
     function setDuelExpirationBlocks(uint256 newValue) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newValue != 0 && (newValue < MIN_DUEL_EXPIRATION_BLOCKS || newValue > MAX_DUEL_EXPIRATION_BLOCKS))
             revert DuelExpirationOutOfRange(newValue, MIN_DUEL_EXPIRATION_BLOCKS, MAX_DUEL_EXPIRATION_BLOCKS);

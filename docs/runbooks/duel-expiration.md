@@ -9,6 +9,7 @@ ambos jugadores abandonan).
 
 Se aplica cuando un duelo está **ACTIVE** y:
 - Ha pasado `duelExpirationBlocks` (default **300 bloques = 10 min** a 2 s/bloque, el SLA que ve el jugador) desde `createdBlock`.
+- El reembolso es **parcial por diseño**: se queda la comisión de entrada y paga un bounty de 0,10 USDC a quien ejecuta la transacción (cubre su gas). En tier 1 el jugador recupera ~91 %.
 - El worker no pudo resolverlo por ninguna vía (VRF atascado, skill no termina, etc.).
 - El duelo **NO** se resuelve por sí solo en ese plazo.
 
