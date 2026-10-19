@@ -1,0 +1,105 @@
+# Saigon end-to-end: what is actually verified
+
+**Last verified: 2026-10-19** against Saigon (chain id 202601).
+
+This document records only effects observed on chain, each with the transaction
+that produced it. Anything not listed here is not proven yet, and the previous
+version of this file was deleted because it described a run that never happened.
+
+## 1. The vault stack is deployed and initialized
+
+| Contract | Address | Runtime code | tx |
+| --- | --- | --- | --- |
+| `GameResolver` | `0x78fa7878daba19f5a731e7031a8efd1f265114a8` | 654 B | `0x63fce6364e50541b20b7bd68571c4cb29e8b42229d8c45f49989877b3d93ed71` |
+| `CryptoDuelsVault` implementation | `0x282d61d3ab74315f0bbc37c7d1f6f29126ce284b` | 21,739 B | `0x35f46bff7e8fc6f9a28d256e6dd077c549f59c6c0cec592e2c2889de54c93d18` |
+| `CryptoDuelsVault` proxy (ERC1967, initialized) | `0xc1f3f384eb75e1b18e70f9d189e2b14464204e38` | 855 B | `0xd9a48f21f2b531e0fcb02e21f3a3ffe2d77a6a9c8b019d71a17d15b54d12e297` |
+
+Tier 1 = 5 USDC at 8 % and tier 2 = 10 USDC at 5 % are set, and `OPERATOR_ADDRESS`
+holds `OPERATOR_ROLE` (read back from the contract, not assumed).
+
+## 2. Deploy mechanics that cost three failed runs
+
+- **Saigon rejects 21 gwei as underpriced.** The network config now uses 100 gwei
+  (`contracts/hardhat.config.ts`), fixed in `8f2b8c37`.
+- **`hardhat deploy` does not compile first.** `deploy:saigon` now runs
+  `pnpm run compile` before `hardhat deploy`, so the artifact always matches
+  `viaIR: true`. Without that step a stale 25,129-byte artifact reached the chain
+  and failed with `CreateContractSizeLimit`.
+- **`assertDeployableBytecode` (new)** refuses to deploy an artifact over the
+  EIP-170 limit of 24,576 bytes, naming the size and the fix. It sits next to the
+  existing chain guard, so a direct `hardhat deploy --network X` cannot skip it.
+- **Storage of the failure:** the first attempt "succeeded" in its report while
+  every call targeted `0x81f1cea3…`, an address with **no code**. A receipt status
+  of `0x1` proves nothing on its own; every step must also read the code size.
+
+## 3. A real duel through the Ronin VRF: request accepted, no callback
+
+Duel 1 on `0xc1f3…4e38`:
+
+- player A `createDuelIntent(CoinFlip, tier 1)` → `0x63e37837a4b0cb1ffaf448e06c9c4c99d4439ddf6979781cfcf200ab665a9227`
+- player B `joinDuel` with **1 RON** → `0x87e3f9a8d78dc04b01f47ecd69d5f4a6683ab06b7b00d7f4ee7dccc3d59a244e`
+- escrow read back as exactly 10,000,000 (2 × 5 USDC)
+- vault native RON: **0 before and 0 after** — the request fee and the oracle's
+  refund never touch the vault
+- duel status **ACTIVE** 20 minutes later; the coordinator (`0xa60c…d312`) emitted
+  four events in that window and **none of them a fulfilment**
+
+Fee observations that contradict the public documentation:
+
+| Sent as `msg.value` | Result |
+| --- | --- |
+| 0.02 RON | `joinDuel` reverts (`VRFRequestFailed`) |
+| 0.1 RON | `joinDuel` reverts (`VRFRequestFailed`) |
+| 1 RON | accepted, request recorded |
+
+The docs estimate ~0.0175 RON. On Saigon after the L2 hardfork that is not enough.
+**Open question:** whether the Saigon oracle fulfils at all right now. This is an
+external dependency, so the product needs a monitored SLA plus the on-chain
+safety net (`duelExpirationBlocks = 7200` → permissionless expiry and refund).
+
+## 4. The money path, proven deterministically
+
+Because the oracle cannot be relied on for a test run, `contracts/scripts/e2e/duel-saigon.ts`
+deploys `MockVRFCoordinator` — a **test contract, never shipped** — and a fresh
+vault pointed at it, then drives the same storage and the same code through a
+complete duel. Latest run:
+
+```
+PASS  player A internal balance after deposit: 6000000
+PASS  player B internal balance after deposit: 6000000
+PASS  escrow holds both entries: 10000000
+PASS  duel winner (DuelResolved event): 0xaBBE…cf52
+PASS  prize (DuelResolved event): 9200000
+PASS  fee (DuelResolved event): 800000
+PASS  duel status (2 = RESOLVED): 2
+PASS  winner credit (deposit - entry + prize): 10200000
+PASS  loser credit (deposit - entry): 1000000
+PASS  accumulated fees (whole fee, once per receiver): 800000
+PASS  escrow released: 0
+PASS  invariant: sum(balances) + fees == USDC.balanceOf(vault): 12000000
+PASS  vault native RON before the duel: 0
+PASS  vault native RON after settlement: 0
+ALL CHECKS PASSED
+```
+
+Run it with:
+
+```bash
+cd contracts
+set -a && . ./.env && . ../.env.integration.saigon.secrets && set +a
+PLAYER_A_PRIVATE_KEY=$PRIVATE_KEY_PLAYER_A \
+PLAYER_B_PRIVATE_KEY=$PRIVATE_KEY_PLAYER_B \
+node --import tsx scripts/e2e/duel-saigon.ts
+```
+
+The harness never prints a key and aborts when the chain is not Saigon/mainnet.
+
+## 5. Not verified yet
+
+- Resolution through the **real** Ronin oracle (blocked by §3).
+- Skill-duel settlement on chain (`settleSkillDuel` is covered by unit tests only).
+- `withdraw` / `withdrawFees` against a live vault.
+- Duel expiry (`expireDuel`) against a live vault.
+- Fee split across three distinct receivers: on Saigon `FEE_RON_ADDRESS`,
+  `FEE_TREASURY_ADDRESS` and `FEE_OPS_ADDRESS` are all the deployer, so the
+  harness reports one receiver and does not assert the 20/20/60 split.

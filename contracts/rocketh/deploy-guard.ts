@@ -66,3 +66,40 @@ export function assertDeployableEnvironment(
     `[deploy-guard] refusing chain ${chainId}: only Saigon (${SAIGON_CHAIN_ID}) and Ronin mainnet (${RONIN_MAINNET_CHAIN_ID}) are deploy targets.`,
   );
 }
+
+/** EIP-170 hard cap on deployed runtime bytecode, in bytes. */
+export const EIP170_RUNTIME_LIMIT_BYTES = 24_576;
+
+/**
+ * Throw when a contract's RUNTIME bytecode cannot exist on chain.
+ *
+ * WHY: on 2026-10-18 a deploy run failed with the opaque
+ * `ProviderError: EVM error: CreateContractSizeLimit` because the build had
+ * produced a 25,129-byte artifact (compiled without `viaIR`) while the source
+ * itself fits in 21,739 bytes. The chain rejects the deployment AFTER paying
+ * gas estimation, so the failure surfaces as an RPC error with no hint.
+ *
+ * Checking the artifact inside the deploy script cannot be bypassed (same
+ * reasoning as `assertDeployableEnvironment`): a direct
+ * `hardhat deploy --network X` still runs it.
+ *
+ * @param hexBytecode `artifact.deployedBytecode` — the RUNTIME code, not the
+ *   creation code. Creation code is larger and the chain does not cap it.
+ */
+export function assertDeployableBytecode(
+  hexBytecode: string | undefined,
+  contractName: string,
+): void {
+  if (!hexBytecode || hexBytecode === '0x') {
+    throw new Error(
+      `[deploy-guard] ${contractName} has no runtime bytecode in its artifact — the build is stale or the contract never compiled. Run \`pnpm --filter @cryptoduels/contracts compile\` and retry.`,
+    );
+  }
+
+  const sizeBytes = (hexBytecode.length - 2) / 2;
+  if (sizeBytes > EIP170_RUNTIME_LIMIT_BYTES) {
+    throw new Error(
+      `[deploy-guard] ${contractName} runtime bytecode is ${sizeBytes} bytes, over the EIP-170 limit of ${EIP170_RUNTIME_LIMIT_BYTES}. The chain would reject this deployment (CreateContractSizeLimit). A stale artifact is the usual cause: \`viaIR\` is enabled in hardhat.config.ts, so run \`pnpm --filter @cryptoduels/contracts compile --force\` and retry.`,
+    );
+  }
+}
