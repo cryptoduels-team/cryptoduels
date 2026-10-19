@@ -13,7 +13,8 @@ description: >-
   Triggers on mutex, lock, race condition, concurrent, parallel,
   SETNX, Redlock, p-limit, async-mutex, matchmaking, double-join,
   bounded concurrency, atomic, Lua script, pessimistic, optimistic,
-  nonce, vrf, debounce, dedupe, using, Symbol.dispose, Symbol.asyncDispose.
+  nonce, vrf, debounce, dedupe, using, Symbol.dispose, Symbol.asyncDispose,
+  z.validate, hot path, boolean validation, Effect migration, rc.115.
 trigger: "cuando se manejan operaciones concurrentes o se previenen race conditions"
 scope: backend
 auto_invoke:
@@ -46,7 +47,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-28. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v6.0.0 (RESP3 default, `protocol: 2` para wire v5, `replyMapping: "legacy"` default). **p-limit v7.3.3**: `.map()` unhandled rejection fix (v7.3.3), `rejectOnClear` + options object (v7.3.2), detached `.map()` fix (v7.3.1), v7.2.0 `concurrency` opt per-batch + iterables, v7.1.0 `.map()` index param. **ioredis GCRA**: rate limiting nativo. **ioredis-mock**: deprecated (unmaintained since 2023); usar testcontainers para integration tests o vi.mock para unit tests.
+> Verificado: 2026-10-19. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v6.0.0 (RESP3 default, `protocol: 2` para wire v5, `replyMapping: "legacy"` default). **p-limit v7.3.3**: `.map()` unhandled rejection fix (v7.3.3), `rejectOnClear` + options object (v7.3.2), detached `.map()` fix (v7.3.1), v7.2.0 `concurrency` opt per-batch + iterables, v7.1.0 `.map()` index param. **ioredis GCRA**: rate limiting nativo. **ioredis-mock**: deprecated (unmaintained since 2023); usar testcontainers para integration tests o vi.mock para unit tests. **Effect 4.0.5 STABLE** (desde 4.0.3): rc→STABLE migration — `Effect.race` ahora interrumpe losers (beneficial para shutdown drain), `Effect.cached` interruption = abandonment, `Queue.takeN` suspension, fix infinite atom rebuilds (late reads), fix AsyncResult.all failures.
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -251,6 +252,26 @@ txLimit.clearQueue(); // pending tasks reject with AbortError → fast shutdown
 **Claim**: `[verified]` v7.3.2 `limitFunction` queue clearing fix. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.2>
 **Claim**: `[verified]` v7.3.1 detached `.map()` fix. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1>
 
+## 7.5. Effect 4.0 STABLE — Migration Notes (rc.115 → 4.0.5)
+
+Effect-TS 4.0.3 STABLE (latest: 4.0.5) breaks from the rc.115 line. For CryptoDuels worker:
+
+| Change | Impact | Action |
+|---|---|---|
+| `Effect.race` ahora interrumpe losers | ✅ Beneficial — tasks perdedoras (RPC calls, HTTP fetches) se cancelan correctamente en shutdown drain | Ninguna — mejora automática |
+| `Effect.cached` interruption = abandonment | ⚠️ Cached computation no se cancela al abortar el race — si `cached` se usa en un race, el computation perdedor corre a finish | Verificar que `Effect.cached` no se usa en hot-path races que deban cancelarse |
+| `Queue.takeN` suspension behavior | ⚠️ takeN puede suspender hasta n elements — si se espera n resultados inmediatos, cambia semántica | Verificar consumers de queue que esperan cantidad exacta |
+| Fix infinite atom rebuilds (late reads) | ✅ Bug fix crítico — si el worker usa Context con late dependencies, ahora no causa rebuild infinito | Aplicar bump sin riesgo |
+| Fix AsyncResult.all failures | ✅ Bug fix — si se usa `AsyncResult.all`, las fallas se manejan correctamente | Aplicar bump sin riesgo |
+
+**CryptoDuels decision**: bump a 4.0.5 STABLE. El worker no usa `Effect.cached` ni `Queue.takeN` directamente en hot-paths que requieran cancelación semántica. Las mejoras de race interruption son beneficiosas para graceful shutdown. **Riesgo mínimo**: rc→STABLE migration, pero las breaking changes verificadas son NULAS para el worker actual (no se usan las APIs con semántica cambiante).
+
+Source: [Effect-TS changelog](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)
+Source: [race interrupt fix #8607](https://github.com/Effect-TS/effect/pull/8607)
+Source: [optimized Context.pick #8998 (4.0.4)](https://github.com/Effect-TS/effect/pull/8998)
+Source: [fix infinite atom rebuilds #9105 (4.0.5)](https://github.com/Effect-TS/effect/pull/9105)
+Source: [fix AsyncResult.all #9110 (4.0.5)](https://github.com/Effect-TS/effect/pull/9110)
+
 ## 8. Atomic Redis Operations (Lua Scripts)
 
 Redis executes Lua scripts atomically — no other command runs during execution. Use `defineCommand` (preferred over raw `eval`; ioredis caches SHA automatically).
@@ -376,6 +397,8 @@ Implementaciones completas (matchmaking cancelable con sleep cancelable, batch R
 | Balance refresh flooding RPC on accountChanged | Debounce 300ms with `setTimeout` cancel (§17c) |
 | VRF callback arrives twice | Status double-check inside player mutex (§17d) |
 | Batch ops donde fallos parciales son tolerables | `Promise.allSettled` + classify ok/failed (§7) |
+| Boolean hot-path WS validation (sin errores) | `z.validate(schema, data)` 35x más rápido (ver `zod-4`) |
+| Upgrade Effect-TS rc→STABLE sin riesgo | Effect 4.0.5 race interruption beneficiosa, NULAS breaking changes para worker (§7.5) |
 
 ## 15. Anti-Patterns
 
