@@ -32,8 +32,16 @@ import {
   validateReaperConfig,
 } from './duel-reaper-config.js';
 import { settleInstantDuel } from './duel-reaper-fallback.js';
-import { clearMatchmaking as _clearMatchmaking, selfHealExpiredDuel } from './duel-reaper-ops.js';
-import { selfHealResolvedDuel } from './self-heal-resolved.js';
+import {
+  clearMatchmaking as _clearMatchmaking,
+  notifyPlayers,
+  selfHealExpiredDuel,
+} from './duel-reaper-ops.js';
+import {
+  createRecoveryTracker,
+  type RecoveryTracker,
+  selfHealResolvedDuel,
+} from './self-heal-resolved.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
 /**
@@ -44,6 +52,9 @@ import type { DuelStateManager, WorkerDuel } from './state.js';
 const EXPIRATION_FLOOR_BLOCKS = 300n;
 
 export class DuelReaper {
+  /** Resolution-event recovery budget, scoped to this reaper. */
+  private readonly recovery: RecoveryTracker = createRecoveryTracker();
+
   private interval: ReturnType<typeof setInterval> | null = null;
   private checking = false;
 
@@ -247,6 +258,12 @@ export class DuelReaper {
         ageMs,
       });
       this.duelState.cancelDuel(duelIdStr);
+      // Tell the players. The EXPIRED branch routes through selfHealExpiredDuel
+      // for exactly this reason: a duel that ends in the reaper must reach the
+      // client the same way one that ended while we watched. Without this, a
+      // missed DuelCancelled event leaves both clients on a live duel screen
+      // forever.
+      notifyPlayers(this.sessions, duel, duelIdStr, 'emergency');
       await _clearMatchmaking(this.matchmaking, duel.player1, duel.player2, duelIdStr);
       return true;
     }
@@ -296,7 +313,10 @@ export class DuelReaper {
       }
 
       // Early signal that the oracle is degraded: a chance duel whose request is
-      // still unfilled long before the refund deadline.
+      // still unfilled long before the refund deadline. (With the shipped
+      // 300-block window the commit-to-future-block ladder below cannot finish
+      // before expiry, so it is a fallback for a longer window, not the fast
+      // path this comment once claimed.)
       const vrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string;
       if (!isSkillGameType(duel.gameType) && vrfHash !== EMPTY_BYTES32) {
         maybeLogVrfOverdue(duelIdStr, blocksElapsed);
@@ -307,6 +327,7 @@ export class DuelReaper {
       // always settles; never refunds.
       if (!isSkillGameType(duel.gameType)) {
         const selfHealDeps = {
+          recovery: this.recovery,
           duelState: this.duelState,
           sessions: this.sessions,
           matchmaking: this.matchmaking,

@@ -179,7 +179,7 @@ describe('DuelReaper', () => {
   // stops sweeping logs and clears local state without inventing an outcome, so
   // a permanently unreadable event cannot cost RPC forever. Nothing exercised
   // this path before: it is the only exit from the retry loop.
-  it('R.4d — after the retry budget the reaper gives up loudly instead of sweeping forever', async () => {
+  it('R.4d — after the retry budget the reaper stops sweeping and invents nothing', async () => {
     const reaper = createReaper(mocks);
     mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
     mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
@@ -191,16 +191,20 @@ describe('DuelReaper', () => {
       await reaper.tick();
     }
 
+    // The budget is spent: one error naming the duel, and no fabricated outcome.
+    // Writing winner=0x0 would poison local state and let the duplicate guard
+    // drop the real event when it finally arrived, so the duel stays ACTIVE.
     expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
       'reaper:resolved_event_unrecoverable',
-      expect.objectContaining({ note: expect.stringContaining('reconcile this duel manually') }),
+      expect.objectContaining({ note: expect.stringContaining('manual reconciliation') }),
     );
-    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith(
-      '1',
-      expect.stringMatching(/^0x0+$/),
-      0n,
-    );
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
+    expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
+    expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
+
+    // And the sweeps stop: no more log reads once the budget is gone.
+    const sweepsBefore = mocks.publicClient.getContractEvents.mock.calls.length;
+    await reaper.tick();
+    expect(mocks.publicClient.getContractEvents.mock.calls.length).toBe(sweepsBefore);
   });
 
   // R.5: Duel on-chain CANCELLED → self-heal

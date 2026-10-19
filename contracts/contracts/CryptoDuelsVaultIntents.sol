@@ -65,6 +65,11 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
         // Validate game type via GameResolver (InvalidGameType revert propagates).
         _validateGameType(gameType);
 
+        // Invariant (2) applies to the intent path too: a player already in a
+        // duel must not lock a second entry, and the flag must mean one thing
+        // everywhere or the state machine stops being trustworthy.
+        if (inDuel[msg.sender]) revert PlayerInDuel(msg.sender);
+
         uint256 amount = tier.amount;
         // uint96 guard — the struct stores `amount` as uint96; reject values that would truncate.
         if (amount > uint96(type(uint96).max)) revert AmountTooLarge(amount);
@@ -170,9 +175,19 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
         // Increment duel counter.
         duelId = ++duelCounter;
 
-        // Set inDuel for both players.
+        // Both players must be free: the creator could have joined an
+        // operator-created duel while this intent was open.
+        if (inDuel[intent.player1]) revert PlayerInDuel(intent.player1);
+        if (inDuel[msg.sender]) revert PlayerInDuel(msg.sender);
+
+        // Set inDuel for both players, and record which duel owns the flag:
+        // forceClearInDuel reads lastActiveDuelId to know what to release, so a
+        // duel created here that skipped this line could strand a player with no
+        // recovery path.
         inDuel[intent.player1] = true;
         inDuel[msg.sender] = true;
+        lastActiveDuelId[intent.player1] = duelId;
+        lastActiveDuelId[msg.sender] = duelId;
 
         // Record duel — reuse the same duel-id mechanism as createDuel.
         bytes32 reqHash;

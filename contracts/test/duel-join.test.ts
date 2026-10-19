@@ -523,35 +523,37 @@ describe('joinDuel — accounting invariant', () => {
 // ─── 11. Unique duel IDs ──────────────────────────────────────────────
 
 describe('joinDuel — unique duel IDs', () => {
-  it('consecutive joins of different intents return unique duelIds', async () => {
+  it('a player already in a duel cannot open or join a second one', async () => {
     const { vault, player1, player2, owner, publicClient } = await withDepositsFixture();
 
-    // Use skill games (msg.value == 0 for skill games)
+    // Skill games keep msg.value at zero for this fixture.
     await vault.write.setSkillGameType([5, true], { account: owner.account });
 
-    // Intent 1 by player1, joined by player2
+    // Both intents exist first: an open intent does not put anyone in a duel.
     const hash1 = await vault.write.createDuelIntent([5, 1], { account: player1.account });
     const receipt1 = await publicClient.waitForTransactionReceipt({ hash: hash1 });
     const intentId1 = getIntentId(receipt1);
-
-    await vault.write.joinDuel([intentId1], {
-      account: player2.account,
-      value: 0n,
-    });
-
-    // Intent 2 by player1 again, joined by player2
     const hash2 = await vault.write.createDuelIntent([5, 1], { account: player1.account });
     const receipt2 = await publicClient.waitForTransactionReceipt({ hash: hash2 });
     const intentId2 = getIntentId(receipt2);
 
-    await vault.write.joinDuel([intentId2], {
-      account: player2.account,
-      value: 0n,
-    });
+    // Duel 1: player2 joins the first intent.
+    await vault.write.joinDuel([intentId1], { account: player2.account, value: 0n });
 
-    const duelCounterVal = BigInt(await vault.read.duelCounter());
-    // Both duels must have unique IDs (counter must be >= 2)
-    assert.ok(duelCounterVal >= 2n, 'at least 2 duels created');
+    // Joining the second must now revert: both players already have a live
+    // duel. Without this guard a player could be escrowed in two duels at once,
+    // which is exactly what the inDuel flag exists to prevent.
+
+    await assert.rejects(
+      vault.write.joinDuel([intentId2], { account: player2.account, value: 0n }),
+      /PlayerInDuel/,
+    );
+
+    // And a player inside a duel cannot open another one.
+    await assert.rejects(
+      vault.write.createDuelIntent([5, 1], { account: player1.account }),
+      /PlayerInDuel/,
+    );
   });
 });
 

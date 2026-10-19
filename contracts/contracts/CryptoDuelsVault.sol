@@ -290,6 +290,9 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         lastActiveDuelId[p1] = duelId; lastActiveDuelId[p2] = duelId;
         bytes32 reqHash;
         if (isSkillGameType[gameType]) {
+            // Same rule joinDuel enforces: the vault never holds RON, so value
+            // sent for a skill duel has nowhere to go and would strand here.
+            if (msg.value != 0) revert RonNotAcceptedForSkillGames();
             reqHash = bytes32(0); // skill duels request lazily, only if their rules reach a draw path
         } else {
             uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;

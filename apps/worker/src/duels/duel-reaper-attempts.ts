@@ -192,12 +192,18 @@ export async function attemptExpire(
         'reaper: the injected client has no writeContract — a read-only client cannot refund a duel',
       );
     }
-    await writer.writeContract({
+    const hash = await writer.writeContract({
       address: deps.vaultAddress,
       abi: vaultAbi,
       functionName: 'expireDuel',
       args: [duel.duelId],
     });
+
+    // Wait for the receipt before reading status. Without this the next read
+    // sees ACTIVE (our own tx is still pending), the tick returns false, and the
+    // next tick sends a second expireDuel — duplicate gas and a second bounty
+    // race for the same duel.
+    await deps.publicClient.waitForTransactionReceipt({ hash, timeout: 30_000 });
   } catch (err) {
     // The refund is the promise made to the player: a failure here must be
     // visible. The earlier version logged this at debug level, so a broken
