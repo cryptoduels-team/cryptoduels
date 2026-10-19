@@ -85,14 +85,23 @@ export default deployScript(
       await assertRecordedVaultIsControllable({
         record: recorded as { address: string },
         deployerAddress: resolveAccount(deployer),
-        deployerIsAdmin: async () =>
-          (await read(
+        deployerIsAdmin: async () => {
+          const result = await read(
             recorded as never,
             {
               functionName: 'hasRole',
               args: [DEFAULT_ADMIN_ROLE, resolveAccount(deployer)],
             } as never,
-          )) as boolean,
+          );
+          // Assert the shape instead of casting it: a contract that stops
+          // answering booleans must not read as "the deployer is an admin".
+          if (typeof result !== 'boolean') {
+            throw new Error(
+              `[deploy-guard] hasRole on ${(recorded as { address: string }).address} returned ${typeof result}, not a boolean — refusing to treat that as an admin check.`,
+            );
+          }
+          return result;
+        },
         networkName: String(chainId),
       });
     }

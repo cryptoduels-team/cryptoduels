@@ -38,13 +38,6 @@ export async function reapDuel(
 }
 
 /**
- * Send force_cancelled notification to both players.
- *
- * Fire-and-forget notification — no correlationId by design (same pattern as
- * duel:choice_made, match:found). Undelivered messages logged as warning;
- * reconnecting players self-heal via matchmaking state check, not replay.
- */
-/**
  * Reconcile an in-memory duel whose on-chain status is already EXPIRED.
  *
  * Extracted so the state cleanup, the matchmaking cleanup and the client
@@ -63,6 +56,13 @@ export function selfHealExpiredDuel(
   notifyPlayers(deps.sessions, duel, duelIdStr, 'expire');
 }
 
+/**
+ * Send force_cancelled notification to both players.
+ *
+ * Fire-and-forget notification — no correlationId by design (same pattern as
+ * duel:choice_made, match:found). Undelivered messages logged as warning;
+ * reconnecting players self-heal via matchmaking state check, not replay.
+ */
 export function notifyPlayers(
   sessions: ISessionManager,
   duel: WorkerDuel,

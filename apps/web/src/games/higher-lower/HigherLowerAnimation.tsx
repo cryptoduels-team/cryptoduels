@@ -6,7 +6,7 @@ import type { GameAnimationProps } from '@/games/types';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { Halo } from './Halo';
 import { NumberCard } from './NumberCard';
-import { StatusText } from './StatusText';
+import { type HLPhase, PHASES, StatusText } from './StatusText';
 
 /**
  * Higher/Lower duel animation — Framer Motion throughout (no CSS 3D needed).
@@ -16,9 +16,7 @@ import { StatusText } from './StatusText';
  */
 
 export function HigherLowerAnimation({ result, playerAddress, onComplete }: GameAnimationProps) {
-  const [phase, setPhase] = useState<
-    'suspense' | 'reveal-player' | 'reveal-opponent' | 'comparison' | 'feedback'
-  >('suspense');
+  const [phase, setPhase] = useState<HLPhase>('suspense');
 
   const winnerValue = Number(result.winnerDisplay);
   const loserValue = Number(result.loserDisplay);
@@ -60,13 +58,7 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
 
   // --- Phase-derived state ---
 
-  const phaseIndex = [
-    'suspense',
-    'reveal-player',
-    'reveal-opponent',
-    'comparison',
-    'feedback',
-  ].indexOf(phase);
+  const phaseIndex = PHASES.indexOf(phase);
 
   // Player number is revealed after 'reveal-player' starts
   const isMyRevealed = phaseIndex >= 1;

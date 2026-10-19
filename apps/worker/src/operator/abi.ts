@@ -20,4 +20,4 @@ export const DUEL_FIELD = {
 } as const;
 
 // Re-export the full vault ABI for parity gate consumers.
-export { vaultAbi } from './abi/vault.js';
+export { DUEL_RESOLVED_EVENT, vaultAbi } from './abi/vault.js';

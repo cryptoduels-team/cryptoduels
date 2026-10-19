@@ -815,6 +815,11 @@ describe('Duel Expiration (ADR-0021)', () => {
         0n,
         'no bounty is owed when it is disabled',
       );
+
+      // With the bounty disabled the escrow must still leave the vault exactly
+      // once: a split that pays players without releasing escrow would break the
+      // accounting invariant on the cheapest possible configuration.
+      assert.equal(await vault.read.totalEscrow(), 0n, 'escrow fully released');
     });
 
     it('sends the odd wei of an uneven split to the caller', async () => {

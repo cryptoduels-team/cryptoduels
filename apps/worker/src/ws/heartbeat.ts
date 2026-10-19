@@ -58,34 +58,45 @@ export class Heartbeat {
         continue;
       }
 
-      if (!ws.isAlive) {
-        // Send a close frame with the heartbeat timeout code so the client
-        // knows *why* the connection is closing (RFC 6455 §7.4.1).
-        ws.close(CLOSE_CODES.HEARTBEAT_TIMEOUT, 'heartbeat timeout');
-        // Schedule forced termination — safety net for clients that ignore
-        // the close frame. Browsers honouring RFC 6455 §5.5.1 will have
-        // already closed by then.
-        // After ws.close() the socket transitions to CLOSING, so the guard
-        // must be `!== CLOSED` (not just `=== OPEN || CONNECTING`) so
-        // terminate() fires for CLOSING sockets too.
-        // Use .unref() so the timeout cannot hold the process open during
-        // shutdown — the heartbeat timer itself is already unreferred by start().
-        const termTimer = setTimeout(() => {
-          if (ws.readyState !== WebSocket.CLOSED) {
-            ws.terminate();
+      // A socket can close between the state read above and the write below,
+      // and the ws library throws instead of returning false. One dead socket
+      // must not take down the heartbeat timer — and with it every other
+      // connection — so each socket is isolated.
+      try {
+        if (!ws.isAlive) {
+          // Send a close frame with the heartbeat timeout code so the client
+          // knows *why* the connection is closing (RFC 6455 §7.4.1).
+          ws.close(CLOSE_CODES.HEARTBEAT_TIMEOUT, 'heartbeat timeout');
+          // Schedule forced termination — safety net for clients that ignore
+          // the close frame. Browsers honouring RFC 6455 §5.5.1 will have
+          // already closed by then.
+          // After ws.close() the socket transitions to CLOSING, so the guard
+          // must be `!== CLOSED` (not just `=== OPEN || CONNECTING`) so
+          // terminate() fires for CLOSING sockets too.
+          // Use .unref() so the timeout cannot hold the process open during
+          // shutdown — the heartbeat timer itself is already unreferred by start().
+          const termTimer = setTimeout(() => {
+            if (ws.readyState !== WebSocket.CLOSED) {
+              ws.terminate();
+            }
+          }, HEARTBEAT_TERM_DELAY_MS);
+          termTimer.unref?.();
+          if (ws.address) {
+            this.sessions.remove(ws.address);
           }
-        }, HEARTBEAT_TERM_DELAY_MS);
-        termTimer.unref?.();
-        if (ws.address) {
-          this.sessions.remove(ws.address);
+          terminated++;
+          continue;
         }
-        terminated++;
-        continue;
-      }
 
-      ws.isAlive = false;
-      ws.ping();
-      pinged++;
+        ws.isAlive = false;
+        ws.ping();
+        pinged++;
+      } catch (error) {
+        logger.warn('heartbeat:socket_failed', {
+          address: ws.address,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
     }
 
     if (terminated > 0) {

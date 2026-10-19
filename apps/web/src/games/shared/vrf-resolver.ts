@@ -1,4 +1,4 @@
-import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { createDefaultRegistry } from '@cryptoduels/shared/types/game-plugin';
 import type { GameResult } from '../types';
 
@@ -23,6 +23,12 @@ import type { GameResult } from '../types';
 const registry = createDefaultRegistry();
 
 /**
+ * Only seed-driven games can be interpreted here. Chess and Pong report their
+ * own outcome (no VRF), so passing them would compile and then throw at runtime.
+ */
+type InstantGameType = (typeof INSTANT_GAME_TYPES)[number];
+
+/**
  * Renders the revealed values as human-readable strings, given the value of the
  * winner and the value of the loser (in that order).
  */
@@ -31,12 +37,12 @@ export type VrfDisplay = (winnerValue: bigint, loserValue: bigint) => readonly [
 /**
  * Builds an `interpretResult` for one game type.
  *
- * @param gameType registry id of the game (0 coin flip, 1 dice, 2 higher/lower…)
+ * @param gameType registry id of an INSTANT game (0 coin flip, 1 dice, 2 higher/lower, 5 RPS)
  * @param display optional renderer; the default is the 1-based number every
  *   dice-like game shows for a 0-based roll.
  */
 export function createVrfResolver(
-  gameType: GameType,
+  gameType: InstantGameType,
   display?: VrfDisplay,
 ): (seed: bigint, players: [string, string]) => GameResult {
   return function interpretResult(seed: bigint, players: [string, string]): GameResult {

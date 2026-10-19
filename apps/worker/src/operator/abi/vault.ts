@@ -2,6 +2,28 @@
  * Minimal Vault ABI — only the events and functions the worker needs.
  * Extracted from CryptoDuelsVault artifact to avoid importing the full ABI.
  */
+/**
+ * `DuelResolved` as a standalone value.
+ *
+ * The reaper replays this event to reconcile a duel that resolved while nobody
+ * was watching. It used to inline its own `parseAbiItem` copy of the same
+ * signature, so a field added to the event could drift from the ABI the rest of
+ * the worker uses.
+ */
+export const DUEL_RESOLVED_EVENT = {
+  anonymous: false,
+  inputs: [
+    { indexed: true, name: 'duelId', type: 'uint256' },
+    { indexed: true, name: 'winner', type: 'address' },
+    { indexed: false, name: 'seed', type: 'uint256' },
+    { indexed: false, name: 'gameType', type: 'uint8' },
+    { indexed: false, name: 'prize', type: 'uint256' },
+    { indexed: false, name: 'fee', type: 'uint256' },
+  ],
+  name: 'DuelResolved',
+  type: 'event',
+} as const;
+
 export const vaultAbi = [
   // --- Functions ---
   {
@@ -182,19 +204,7 @@ export const vaultAbi = [
     name: 'DuelCreated',
     type: 'event',
   },
-  {
-    anonymous: false,
-    inputs: [
-      { indexed: true, name: 'duelId', type: 'uint256' },
-      { indexed: true, name: 'winner', type: 'address' },
-      { indexed: false, name: 'seed', type: 'uint256' },
-      { indexed: false, name: 'gameType', type: 'uint8' },
-      { indexed: false, name: 'prize', type: 'uint256' },
-      { indexed: false, name: 'fee', type: 'uint256' },
-    ],
-    name: 'DuelResolved',
-    type: 'event',
-  },
+  DUEL_RESOLVED_EVENT,
   {
     anonymous: false,
     inputs: [{ indexed: true, name: 'duelId', type: 'uint256' }],

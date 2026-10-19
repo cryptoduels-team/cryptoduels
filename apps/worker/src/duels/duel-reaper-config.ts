@@ -88,7 +88,7 @@ export function maybeLogRefundOverdue(
 }
 
 /** Set of skill game type IDs for fast lookup. */
-const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
+const SKILL_TYPES_SET: ReadonlySet<number> = new Set(SKILL_GAME_TYPES);
 
 /** @internal — skill game type check extracted from DuelReaper. */
 export function isSkillGameType(gameType: number): boolean {
@@ -124,10 +124,13 @@ export function validateReaperConfig(config: {
   if (duelExpirationBlocks !== undefined && duelExpirationBlocks < 0) {
     throw new Error('duelExpirationBlocks must be >= 0 (0 = disabled)');
   }
+  // Refuse it rather than warn: an interval that outlasts the timeout it is
+  // supposed to catch leaves a duel stuck for a full extra tick, every time.
+  // Every other misconfiguration in this function throws; this one is not
+  // less dangerous than a negative number.
   if (reaperIntervalMs >= reaperInstantTimeoutMs) {
-    logger.warn('reaper:config_warn', {
-      action: 'duel:reaper_config_warn',
-      msg: 'reaperIntervalMs >= reaperInstantTimeoutMs — reaper may not detect instant game timeouts promptly',
-    });
+    throw new Error(
+      `reaperIntervalMs (${reaperIntervalMs}) must be < reaperInstantTimeoutMs (${reaperInstantTimeoutMs}): the reaper would detect timeouts late on every tick`,
+    );
   }
 }

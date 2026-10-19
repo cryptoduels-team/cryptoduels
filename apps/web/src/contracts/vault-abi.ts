@@ -23,6 +23,10 @@ export const vaultAbi = [
       { internalType: 'uint8', name: 'status', type: 'uint8' },
       { internalType: 'uint256', name: 'createdBlock', type: 'uint256' },
       { internalType: 'bytes32', name: 'vrfRequestHash', type: 'bytes32' },
+      // Declared even though the UI does not read them yet: a truncated ABI is
+      // how a later feature silently reads the wrong field.
+      { internalType: 'uint256', name: 'drawSeed', type: 'uint256' },
+      { internalType: 'bool', name: 'drawSeedStored', type: 'bool' },
     ],
     stateMutability: 'view',
     type: 'function',

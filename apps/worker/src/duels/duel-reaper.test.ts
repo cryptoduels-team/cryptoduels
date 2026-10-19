@@ -117,10 +117,9 @@ describe('DuelReaper', () => {
 
     await reaper.tick();
 
-    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', expect.any(String), 0n);
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
-    // No emergency cancel
+    // The event is not readable on this tick, so the reaper must NOT invent a
+    // winner: it retries instead (see R.4c).
+    expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
     expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
   });
 
@@ -161,7 +160,7 @@ describe('DuelReaper', () => {
 
   // R.4c: when the DuelResolved event cannot be found within the bounded sweep,
   // fall back to the zero-winner state heal but DO NOT announce an unverified result.
-  it('R.4c — self-heal without a findable event falls back silently (no notification)', async () => {
+  it('R.4c — without a readable event the reaper keeps the duel ACTIVE and retries instead of inventing a winner', async () => {
     const reaper = createReaper(mocks);
     const staleDuel = makeDuel();
     mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
@@ -171,9 +170,9 @@ describe('DuelReaper', () => {
 
     await reaper.tick();
 
-    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', expect.any(String), 0n);
+    expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
     expect(mocks.sessions.notifyPlayer).not.toHaveBeenCalled();
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
+    expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
   });
 
   // R.5: Duel on-chain CANCELLED → self-heal
@@ -414,7 +413,7 @@ describe('DuelReaper', () => {
   // Additional: skill game uses longer timeout
   it('skill game type (CHESS) uses reaperSkillTimeoutMs, not instant timeout', async () => {
     const reaper = createReaper(mocks, {
-      reaperInstantTimeoutMs: 30_000,
+      reaperInstantTimeoutMs: 45_000,
       reaperSkillTimeoutMs: 120_000,
     });
     // Chess duel created 60s ago — past instant timeout but NOT past skill timeout
@@ -958,19 +957,27 @@ describe('DuelReaper', () => {
       expect(mocks.creator.announceFallback).toHaveBeenCalledWith(1n);
     });
 
-    it('never refunds while the on-chain window is 0 (expiration disabled)', async () => {
-      const reaper = createReaper(mocks, { duelExpirationBlocks: 0 });
+    it('R.EXP.escalate — before the deadline, escalate refunds nothing and never emergencyCancels', async () => {
+      const reaper = createReaper(mocks, { duelExpirationBlocks: 300 });
       mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ gameType: COIN_FLIP })]);
-      mocks.publicClient.readContract
-        .mockResolvedValueOnce(makeOnChainTuple(DuelStatus.ACTIVE, 100n)) // 900 elapsed
-        .mockResolvedValueOnce(0n) // duelExpirationBlocks() — disabled
-        .mockResolvedValueOnce(0n); // fallbackRevealAt
+      // The bridge this pins: "escalate" means settlement is structurally
+      // unavailable. For an instant duel that must NOT become an emergency
+      // cancel, and it must NOT be refunded before the on-chain deadline —
+      // the only sanctioned exit is expireDuel, one block later.
+      const settlePath = await import('./duel-reaper-fallback.js');
+      const settleSpy = vi.spyOn(settlePath, 'settleInstantDuel').mockResolvedValue('escalate');
+      mocks.publicClient.readContract.mockResolvedValueOnce(
+        makeOnChainTuple(DuelStatus.ACTIVE, 701n),
+      ); // 299 elapsed
       mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
-      mocks.creator.announceFallback.mockResolvedValue({ status: 'sent', txHash: '0xannounce' });
 
       await reaper.tick();
 
+      expect(settleSpy).toHaveBeenCalled();
       expect(mocks.publicClient.writeContract).not.toHaveBeenCalled();
+      expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+      expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
+      settleSpy.mockRestore();
     });
   });
 });

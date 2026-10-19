@@ -13,8 +13,23 @@
 import { AnimatePresence, m } from 'motion/react';
 import { spring } from '@/shared/lib/motion';
 
-/** Animation phases — every member is reachable from HigherLowerAnimation. */
-export type HLPhase = 'suspense' | 'reveal-player' | 'reveal-opponent' | 'comparison' | 'feedback';
+/**
+ * Animation phases, in reveal order.
+ *
+ * The order is the contract: the reveal flags in HigherLowerAnimation are
+ * derived from a phase's index here, so adding a phase in the wrong place
+ * changes what players see. One list, typed from itself, so a new phase cannot
+ * exist in the type but be missing from the order.
+ */
+export const PHASES = [
+  'suspense',
+  'reveal-player',
+  'reveal-opponent',
+  'comparison',
+  'feedback',
+] as const;
+
+export type HLPhase = (typeof PHASES)[number];
 
 const slideIn = {
   initial: { opacity: 0, y: 8 },

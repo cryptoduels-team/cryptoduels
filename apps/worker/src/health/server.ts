@@ -106,28 +106,42 @@ export class HealthServer {
   private async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = req.url ?? '/';
 
-    switch (url) {
-      case '/healthz':
-        this.handleLiveness(res);
-        break;
-      case '/readyz':
-        await this.handleReadiness(res);
-        break;
-      case '/metricsz':
-        this.handleMetrics(req, res);
-        break;
-      case '/sloz':
-        this.handleSLO(req, res);
-        break;
-      case '/activityz':
-        this.handleActivity(res);
-        break;
-      case '/internal/rate-limit':
-        this.handleRateLimitInternal(req, res);
-        break;
-      default:
-        res.writeHead(404, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Not found' }));
+    try {
+      switch (url) {
+        case '/healthz':
+          this.handleLiveness(res);
+          break;
+        case '/readyz':
+          await this.handleReadiness(res);
+          break;
+        case '/metricsz':
+          this.handleMetrics(req, res);
+          break;
+        case '/sloz':
+          this.handleSLO(req, res);
+          break;
+        case '/activityz':
+          this.handleActivity(res);
+          break;
+        case '/internal/rate-limit':
+          this.handleRateLimitInternal(req, res);
+          break;
+        default:
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Not found' }));
+      }
+    } catch (error) {
+      // A probe must never take the process down: the stats read below can
+      // reject (Redis or chain hiccup), and an unhandled rejection inside an
+      // HTTP handler has no listener left to catch it.
+      logger.error('health:request_failed', {
+        url,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+      }
+      res.end(JSON.stringify({ status: 'error' }));
     }
   }
 
@@ -182,17 +196,22 @@ export class HealthServer {
     if (redisOk !== null) checks.redis = redisOk;
     if (matchmakingPaused) checks.matchmakingPaused = true;
 
+    // Read the stats BEFORE writing the head. They can reject (Redis or chain
+    // hiccup), and once the status line is on the wire there is no honest way to
+    // report the failure — the probe would describe a state it did not measure.
+    const stats = {
+      online: await this.deps.getOnlineCount(),
+      queued: await this.deps.getQueueDepth(),
+      activeDuels: await this.deps.getActiveDuels(),
+    };
+
     res.writeHead(statusCode, { 'Content-Type': 'application/json' });
     res.end(
       JSON.stringify({
         status,
         checks,
         pauseReason: pauseReason ?? undefined,
-        stats: {
-          online: await this.deps.getOnlineCount(),
-          queued: await this.deps.getQueueDepth(),
-          activeDuels: await this.deps.getActiveDuels(),
-        },
+        stats,
       }),
     );
   }

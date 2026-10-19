@@ -319,4 +319,23 @@ describe('Heartbeat', () => {
 
     hb.stop();
   });
+
+  it('HB.6: a socket that throws on ping does not stop the loop or the process', () => {
+    const broken = createMockWs({ address: '0xBROKEN' });
+    broken.ping.mockImplementation(() => {
+      throw new Error('WebSocket is not open: readyState 3 (CLOSED)');
+    });
+    const healthy = createMockWs({ address: '0xHEALTHY' });
+    const heartbeat = new Heartbeat(createMockSessionManager([broken, healthy]));
+
+    // The whole point: no throw escapes tick(), and the socket after the broken
+    // one is still serviced. Before this guard one dead socket killed the
+    // interval callback, and with it every remaining connection.
+    expect(() => heartbeat.tick()).not.toThrow();
+    expect(healthy.ping).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      'heartbeat:socket_failed',
+      expect.objectContaining({ address: '0xBROKEN' }),
+    );
+  });
 });

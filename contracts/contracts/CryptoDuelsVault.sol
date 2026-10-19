@@ -19,8 +19,9 @@ import {CryptoDuelsVaultIntents} from "./CryptoDuelsVaultIntents.sol";
  *      (2) inDuel prevents simultaneous duels (3) only VRF coordinator resolves
  *      (4) fee <= configured bps (5) withdraw/cancelDuel/expireDuel work during
  *          pause (6) upgrade timelock: scheduleUpgrade → wait upgradeDelay →
- *          executeUpgrade, blocked when activeDuelCount > 0 (7) expired duels
- *          refund without fee.
+ *          executeUpgrade, blocked when activeDuelCount > 0 (7) an expired duel
+ *          refunds the pot minus the entry commission and the keeper bounty —
+ *          never the full entry, because the commission is earned at match time.
  */
 contract CryptoDuelsVault is CryptoDuelsVaultIntents
 {
