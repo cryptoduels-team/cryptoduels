@@ -54,7 +54,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         // reinitializer cannot be replayed on a future upgrade.
     }
 
-    /// @notice One-shot V9 init: seeds `duelExpirationBlocks=7200` (~4h @ 2s) if zero.
+    /// @notice One-shot V9 init: seeds `duelExpirationBlocks=300` (10 min @ 2 s) if zero.
     ///         Version 9 (not 7): proxies upgraded through the V7/V8 series already
     ///         consumed reinitializer(7)/reinitializer(8), which would revert here and
     ///         leave the value unseeded. Failure mode is safe by construction: while
@@ -62,7 +62,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
     ///         disabled, no instant-expiry drain) until the admin seeds it — via this
     ///         init or `setDuelExpirationBlocks`.
     function reinitializeV9() public reinitializer(9) onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (duelExpirationBlocks == 0) { duelExpirationBlocks = 7200; emit DuelExpirationBlocksUpdated(0, 7200, msg.sender); }
+        if (duelExpirationBlocks == 0) { duelExpirationBlocks = 300; emit DuelExpirationBlocksUpdated(0, 300, msg.sender); }
     }
 
     uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF

@@ -6,7 +6,7 @@
  *
  * Contract reference:
  *   expireDuel(uint256 duelId) — permissionless; emits DuelExpired(duelId).
- *   duelExpirationBlocks = 7200 (default); 0 = disabled → reverts
+ *   duelExpirationBlocks = 300 (default, 10 min @ 2 s); 0 = disabled → reverts
  *     DuelExpirationNotSeeded. Floor = 900 blocks (~30 min).
  *
  * Status enum: NONE=0, ACTIVE=1, RESOLVED=2, CANCELLED=3, EXPIRED=4.

@@ -152,7 +152,7 @@ export const envSchema = z.object({
   REAPER_EMERGENCY_TIMEOUT_BLOCKS: intField(300),
   /** Fallback resolution timeout in blocks (default 300). After this threshold the operator performs the two-step announce/executeFallback flow to commit the result to a future block instead of emergency cancelling (refund). */
   FALLBACK_RESOLVE_AFTER_BLOCKS: intField(300),
-  /** ADR-0021: blocks after which an ACTIVE duel may be expired by anyone (permissionless refund). 0 = disabled (actual default — the reaper reads the on-chain `duelExpirationBlocks` value first; this env var is only a fallback when that read fails). Recommended production value: 7200 (~4h @ 2s/block). */
+  /** ADR-0021: blocks after which an ACTIVE duel may be expired by anyone (permissionless refund). 0 = disabled (actual default — the reaper reads the on-chain `duelExpirationBlocks` value first; this env var is only a fallback when that read fails). The contract seeds 300 blocks (10 min at the measured 2 s/block), which is the player-facing VRF SLA; this fallback should mirror it. */
   DUEL_EXPIRATION_BLOCKS: intField(0),
 
   // Chess

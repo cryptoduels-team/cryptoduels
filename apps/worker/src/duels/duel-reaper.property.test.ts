@@ -36,7 +36,7 @@ function defaultConfig() {
     reaperInstantTimeoutMs: INSTANT_TIMEOUT_MS,
     reaperSkillTimeoutMs: SKILL_TIMEOUT_MS,
     reaperEmergencyTimeoutBlocks: BLOCK_THRESHOLD,
-    duelExpirationBlocks: 7200,
+    duelExpirationBlocks: 300,
     fallbackResolveAfterBlocks: 300,
     vaultAddress: VAULT,
   };

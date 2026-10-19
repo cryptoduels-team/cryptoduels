@@ -13,6 +13,18 @@ import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 describe('Duel Expiration (ADR-0021)', () => {
+  // ─── Policy: the player-facing wait is 10 minutes ────────────────────
+  // Ronin and Saigon produce a block every 2.000 s (measured 2026-10-19), so
+  // 300 blocks is the 10-minute SLA the product promises. This test exists so a
+  // silent change of the default cannot pass: every other deadline test derives
+  // its numbers from the contract and would still pass at 7200.
+  describe('default window', () => {
+    it('is 300 blocks — 10 minutes at the measured 2 s block time', async () => {
+      const { vault } = await deployFixture();
+      assert.equal(await vault.read.duelExpirationBlocks(), 300n);
+    });
+  });
+
   // ─── Guards ───────────────────────────────────────────────────────────
 
   describe('expireDuel — guards', () => {
@@ -73,28 +85,9 @@ describe('Duel Expiration (ADR-0021)', () => {
   // ─── Deadline enforcement ─────────────────────────────────────────────
 
   describe('expireDuel — deadline', () => {
-    it('reverts DuelExpiredTooEarly before deadline (50 blocks before)', async () => {
-      const { vault, operator, testClient, owner, player1, player2 } = await withDepositsFixture();
-
-      // Make gameType 5 a skill game
-      await vault.write.setSkillGameType([5, true], { account: owner.account });
-      await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
-        account: operator.account,
-        value: parseUnits('0', 18),
-      });
-
-      // Mine to just before deadline (duelExpirationBlocks - 50)
-      await testClient.mine({ blocks: 7150 }); // 7200 - 50
-      await assert.rejects(vault.write.expireDuel([1n], {}), (err: unknown) => {
-        const msg = (err as Error).message;
-        assert.ok(msg.includes('DuelExpiredTooEarly'), `Expected DuelExpiredTooEarly, got: ${msg}`);
-        return true;
-      });
-    });
-
-    it('succeeds at exact deadline (createdBlock + duelExpirationBlocks)', async () => {
-      const { vault, operator, testClient, owner, player1, player2 } = await withDepositsFixture();
-
+    it('reverts DuelExpiredTooEarly one block before the deadline', async () => {
+      const { vault, operator, testClient, owner, player1, player2, publicClient } =
+        await withDepositsFixture();
       await vault.write.setSkillGameType([5, true], { account: owner.account });
       await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
         account: operator.account,
@@ -102,12 +95,37 @@ describe('Duel Expiration (ADR-0021)', () => {
       });
 
       const duel = await vault.read.duels([1n]);
-      const createdBlock = duel[DUEL_FIELD.createdBlock];
-      const expirationBlocks = await vault.read.duelExpirationBlocks();
-      const deadlineBlock = createdBlock + expirationBlocks;
+      const deadline = duel[DUEL_FIELD.createdBlock] + (await vault.read.duelExpirationBlocks());
+      const current = await publicClient.getBlockNumber();
+      // Boundary class: one block short of the deadline must still be refused.
+      // Every write mines the transaction's own block, so the call below runs at
+      // current + 1: mine to deadline - 2 to have it execute at deadline - 1.
+      await testClient.mine({ blocks: Number(deadline - 2n - current) });
 
-      // Mine to exactly the deadline block
-      await testClient.mine({ blocks: Number(deadlineBlock - createdBlock) });
+      await assert.rejects(vault.write.expireDuel([1n], {}), (err: unknown) => {
+        const msg = (err as Error).message;
+        assert.ok(msg.includes('DuelExpiredTooEarly'), `Expected DuelExpiredTooEarly, got: ${msg}`);
+        return true;
+      });
+    });
+
+    it('succeeds at the exact deadline block', async () => {
+      const { vault, operator, testClient, owner, player1, player2, publicClient } =
+        await withDepositsFixture();
+      await vault.write.setSkillGameType([5, true], { account: owner.account });
+      await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
+        account: operator.account,
+        value: parseUnits('0', 18),
+      });
+
+      const duel = await vault.read.duels([1n]);
+      const deadline = duel[DUEL_FIELD.createdBlock] + (await vault.read.duelExpirationBlocks());
+      // The expire transaction mines its own block: mine to deadline - 1 so it
+      // executes exactly at the deadline.
+      await testClient.mine({
+        blocks: Number(deadline - 1n - (await publicClient.getBlockNumber())),
+      });
+
       await vault.write.expireDuel([1n], {});
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.EXPIRED);
     });
@@ -578,7 +596,7 @@ describe('Duel Expiration (ADR-0021)', () => {
     it('rejects a non-zero window below the fallback liveness floor', async () => {
       const { vault, owner } = await deployFixture();
       await assert.rejects(
-        vault.write.setDuelExpirationBlocks([899n], { account: owner.account }),
+        vault.write.setDuelExpirationBlocks([299n], { account: owner.account }),
         (err: unknown) => {
           const msg = (err as Error).message;
           assert.ok(
@@ -590,15 +608,15 @@ describe('Duel Expiration (ADR-0021)', () => {
       );
       assert.equal(
         await vault.read.duelExpirationBlocks(),
-        7200n,
+        300n,
         'value must be untouched after revert',
       );
     });
 
     it('accepts the exact floor and keeps accepting 0 (disabled) and the max', async () => {
       const { vault, owner } = await deployFixture();
-      await vault.write.setDuelExpirationBlocks([900n], { account: owner.account });
-      assert.equal(await vault.read.duelExpirationBlocks(), 900n);
+      await vault.write.setDuelExpirationBlocks([300n], { account: owner.account });
+      assert.equal(await vault.read.duelExpirationBlocks(), 300n);
       await vault.write.setDuelExpirationBlocks([0n], { account: owner.account });
       assert.equal(await vault.read.duelExpirationBlocks(), 0n);
       await vault.write.setDuelExpirationBlocks([2592000n], { account: owner.account });
@@ -672,9 +690,9 @@ describe('Duel Expiration (ADR-0021)', () => {
       });
 
       await vault.write.setDuelExpirationBlocks([0n], { account: owner.account });
-      await vault.write.setDuelExpirationBlocks([7200n], { account: owner.account });
+      await vault.write.setDuelExpirationBlocks([300n], { account: owner.account });
 
-      await testClient.mine({ blocks: 7200 });
+      await testClient.mine({ blocks: 300 });
       await vault.write.expireDuel([1n], { account: player1.account });
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.EXPIRED);
     });

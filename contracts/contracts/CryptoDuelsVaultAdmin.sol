@@ -27,14 +27,19 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     uint256 internal constant MAX_VRF_FEE_FALLBACK = 1 ether;     // 1 RON ceiling — operational sanity bound
     uint256 public constant MIN_UPGRADE_DELAY = 0; // 0 = testnet
     uint256 public constant MAX_UPGRADE_DELAY = 30 days;
-    uint256 internal constant MAX_DUEL_EXPIRATION_BLOCKS = 30 days; // ceiling — must exceed VRF callback timeout budget (7200 default)
-    /// @dev Floor for a non-zero expiration window: must exceed the chance-duel
-    ///      fallback liveness path (2×FALLBACK_MIN_AGE = 600 to announce for anyone,
-    ///      + FALLBACK_REVEAL_WINDOW = 200 to execute, + 100 margin = 900). Below
-    ///      this, expiration could race ahead of healthy resolution for instant
-    ///      duels — the admin-induced variant of the zero-window drain. 0 stays
+    uint256 internal constant MAX_DUEL_EXPIRATION_BLOCKS = 30 days; // ceiling — far above any sane SLA
+    /// @dev Floor for a non-zero expiration window: 300 blocks = 10 minutes at the
+    ///      measured 2.000 s/block of Ronin and Saigon. This IS the player-facing
+    ///      VRF SLA: a healthy callback lands in seconds, so 10 minutes is ~10x
+    ///      headroom, and anything shorter starts to race a healthy resolution for
+    ///      instant duels (the admin-induced variant of the zero-window drain).
+    ///      Consequence to keep in mind: the commit-to-future-block fallback needs
+    ///      ~800 blocks to complete, so an operator who wants that path operative
+    ///      must raise the window to >= 900. At the 300 floor the fallback cannot
+    ///      finish before expiration — a deliberate trade: a guaranteed refund
+    ///      beats an opportunistic win that depends on someone acting. 0 stays
     ///      allowed at any time (expiration disabled).
-    uint256 internal constant MIN_DUEL_EXPIRATION_BLOCKS = 900;
+    uint256 internal constant MIN_DUEL_EXPIRATION_BLOCKS = 300;
 
     // ─── Enums & Structs ────────────────────────────────────────────────
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED }
@@ -96,7 +101,7 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///         0 = not announced. Appended BEFORE the gap with __gap shrunk
     ///         30→29 in the V8 upgrade (2026-10-11) — slot-compatible.
     mapping(uint256 => uint256) public fallbackRevealAt;
-    /// @notice Duel expiration window (in blocks) — ACTIVE duels past createdBlock + this value may be expired by anyone. Admin-tunable [0, 30 days]; 0 disables expiration (safe pre-seeding state). Defaults to 7200 via reinitializeV9.
+    /// @notice Duel expiration window (in blocks) — ACTIVE duels past createdBlock + this value may be expired by anyone. Admin-tunable [0, 30 days]; 0 disables expiration (safe pre-seeding state). Defaults to 300 (10 min @ 2 s) in initialize and reinitializeV9.
     ///         Appended BEFORE the gap with __gap shrunk 29→28 in the V9 upgrade
     ///         (2026-11-26) — same slot-compatible pattern as fallbackRevealAt (V8):
     ///         the inserted slot was a never-written gap entry (always zero) on
@@ -223,8 +228,8 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
 
     /// @notice Tune the duel expiration window. Bounded: `0` disables expiration
     ///     entirely (expireDuel reverts DuelExpirationNotSeeded — the safe pre-seeding
-    ///     state); non-zero must be `>= MIN_DUEL_EXPIRATION_BLOCKS` (above the chance-
-    ///     duel fallback liveness window) and `<= 30 days`. Only DEFAULT_ADMIN_ROLE.
+    ///     state); non-zero must be `>= MIN_DUEL_EXPIRATION_BLOCKS` (300 blocks = 10 min,
+    ///     the player-facing VRF SLA) and `<= 30 days`. Only DEFAULT_ADMIN_ROLE.
     function setDuelExpirationBlocks(uint256 newValue) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newValue != 0 && (newValue < MIN_DUEL_EXPIRATION_BLOCKS || newValue > MAX_DUEL_EXPIRATION_BLOCKS))
             revert DuelExpirationOutOfRange(newValue, MIN_DUEL_EXPIRATION_BLOCKS, MAX_DUEL_EXPIRATION_BLOCKS);

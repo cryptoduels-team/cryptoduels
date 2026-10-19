@@ -209,7 +209,7 @@ function buildConfig() {
      * (permissionless refund). 0 = disabled — the actual default: the reaper
      * reads the on-chain `duelExpirationBlocks` value first, and this env var
      * is only a fallback when that read fails. Recommended production value:
-     * 7200 (~4h @ 2s/block).
+     * 300 (10 min at the measured 2 s/block), mirroring the contract default.
      */
     duelExpirationBlocks: raw.DUEL_EXPIRATION_BLOCKS,
 

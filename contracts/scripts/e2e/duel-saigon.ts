@@ -89,6 +89,14 @@ const DEPOSIT = 6_000_000n; // tier amount + 1 USDC buffer
 const JOIN_VALUE = 1_000_000_000_000_000_000n; // 1 RON — see SAIGON-E2E.md
 const SEED = 0x1234_5678_9abc_def0_1234_5678_9abc_def0n;
 
+/**
+ * `--expiry` adds the second half of the safety net: a duel whose callback never
+ * arrives must become refundable at the 10-minute deadline. It is opt-in because
+ * it waits ~300 blocks of real Saigon time.
+ */
+const WITH_EXPIRY = process.argv.includes('--expiry');
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`missing env var ${name} (see the RUN block in this file)`);
@@ -374,6 +382,66 @@ async function main(): Promise<void> {
   );
   check('vault native RON before the duel', ronAtStart, 0n);
   check('vault native RON after settlement', await pub.getBalance({ address: vault }), 0n);
+
+  if (WITH_EXPIRY) {
+    // ── Phase 2: a duel whose callback never arrives must refund at 10 min ──
+    const aBefore = await readBig(vault, VAULT_ART.abi, 'balances', [playerA.account.address]);
+    const bBefore = await readBig(vault, VAULT_ART.abi, 'balances', [playerB.account.address]);
+
+    const stuckIntent = await write(playerA, vault, VAULT_ART.abi, 'createDuelIntent', [0, TIER]);
+    const stuckIntentEvent = findEvent(stuckIntent.logs, VAULT_ART.abi, 'DuelIntentCreated');
+    if (!stuckIntentEvent) throw new Error('DuelIntentCreated missing on the stuck duel');
+    const stuckJoin = await write(
+      playerB,
+      vault,
+      VAULT_ART.abi,
+      'joinDuel',
+      [stuckIntentEvent.intentId],
+      JOIN_VALUE,
+    );
+    const stuckDuel = findEvent(stuckJoin.logs, VAULT_ART.abi, 'DuelCreated');
+    if (!stuckDuel) throw new Error('DuelCreated missing on the stuck duel');
+
+    const window = await readBig(vault, VAULT_ART.abi, 'duelExpirationBlocks');
+    const stuckState = await pub.readContract({
+      address: vault,
+      abi: VAULT_ART.abi,
+      functionName: 'duels',
+      args: [stuckDuel.duelId],
+    });
+    const createdBlock = (stuckState as readonly unknown[])[6] as bigint;
+    const deadline = createdBlock + window;
+    console.log(
+      `\nstuck duel ${stuckDuel.duelId} created at block ${createdBlock}; window ${window} blocks → deadline ${deadline}`,
+    );
+    while ((await pub.getBlockNumber()) < deadline - 1n) await sleep(6_000);
+    console.log(`deadline reached (block ${await pub.getBlockNumber()}) — expiring as an outsider`);
+
+    await write(deployer, vault, VAULT_ART.abi, 'expireDuel', [stuckDuel.duelId]);
+    const expired = await pub.readContract({
+      address: vault,
+      abi: VAULT_ART.abi,
+      functionName: 'duels',
+      args: [stuckDuel.duelId],
+    });
+    check(
+      'stuck duel status (4 = EXPIRED)',
+      BigInt((expired as readonly unknown[])[5] as bigint),
+      4n,
+    );
+    check(
+      'player A refunded in full (no fee)',
+      await readBig(vault, VAULT_ART.abi, 'balances', [playerA.account.address]),
+      aBefore,
+    );
+    check(
+      'player B refunded in full (no fee)',
+      await readBig(vault, VAULT_ART.abi, 'balances', [playerB.account.address]),
+      bBefore,
+    );
+    check('escrow released after expiry', await readBig(vault, VAULT_ART.abi, 'totalEscrow'), 0n);
+    check('vault native RON after expiry', await pub.getBalance({ address: vault }), 0n);
+  }
 
   console.log(`\n${failures === 0 ? 'ALL CHECKS PASSED' : `${failures} CHECK(S) FAILED`}`);
   console.log(`vault ${vault} | coordinator ${coordinator} | resolver ${resolver}`);

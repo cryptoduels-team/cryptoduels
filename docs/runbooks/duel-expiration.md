@@ -8,7 +8,7 @@ ambos jugadores abandonan).
 ## ¿Cuándo aplicar
 
 Se aplica cuando un duelo está **ACTIVE** y:
-- Ha pasado `duelExpirationBlocks` (default **7200 bloques ≈ 4 h** a ~2 s/bloque) desde `createdBlock`.
+- Ha pasado `duelExpirationBlocks` (default **300 bloques = 10 min** a 2 s/bloque, el SLA que ve el jugador) desde `createdBlock`.
 - El worker no pudo resolverlo por ninguna vía (VRF atascado, skill no termina, etc.).
 - El duelo **NO** se resuelve por sí solo en ese plazo.
 
@@ -112,7 +112,7 @@ cd contracts && npx tsx scripts/expire-duel.ts --duel <id>
 ## Flujo de decisión
 
 ```
-¿Duelo ACTIVE por > 4h?
+¿Duelo ACTIVE por mas de 10 min (300 bloques)?
 │
 ├─ Sí → `--scan` para ver cuáles son elegibles
 │  │

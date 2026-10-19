@@ -43,7 +43,7 @@ describe('vault-timeout-alignment', () => {
       const deps = makeDeps({ expectedEmergencyTimeoutBlocks: 500 });
       (deps.publicClient.readContract as ReturnType<typeof vi.fn>)
         .mockReturnValueOnce(Promise.resolve(BigInt(500)))
-        .mockReturnValueOnce(Promise.resolve(BigInt(7200)));
+        .mockReturnValueOnce(Promise.resolve(BigInt(300)));
 
       await verifyVaultTimeoutAlignment(deps);
 
@@ -58,7 +58,7 @@ describe('vault-timeout-alignment', () => {
       const readFn = vi
         .fn()
         .mockReturnValueOnce(Promise.resolve(BigInt(500)))
-        .mockReturnValueOnce(Promise.resolve(BigInt(7200)));
+        .mockReturnValueOnce(Promise.resolve(BigInt(300)));
       const deps = makeDeps({ onDrift, publicClient: { readContract: readFn } });
 
       await verifyVaultTimeoutAlignment(deps);
@@ -79,7 +79,7 @@ describe('vault-timeout-alignment', () => {
       const readFn = vi
         .fn()
         .mockReturnValueOnce(Promise.resolve(BigInt(500)))
-        .mockReturnValueOnce(Promise.resolve(BigInt(7200)));
+        .mockReturnValueOnce(Promise.resolve(BigInt(300)));
       const deps = makeDeps({ onDrift, publicClient: { readContract: readFn } });
 
       await expect(verifyVaultTimeoutAlignment(deps)).resolves.toBeUndefined();
@@ -126,7 +126,7 @@ describe('vault-timeout-alignment', () => {
       const readFn = vi
         .fn()
         .mockReturnValueOnce(Promise.resolve(BigInt(500))) // drift: 500 ≠ 300
-        .mockReturnValueOnce(Promise.resolve(BigInt(7200)));
+        .mockReturnValueOnce(Promise.resolve(BigInt(300)));
       const deps = makeDeps({ onDrift, publicClient: { readContract: readFn } });
 
       // Must not throw — transient RPC failure must not block boot.

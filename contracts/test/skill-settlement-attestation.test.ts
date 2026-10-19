@@ -320,7 +320,7 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
       const replayHash: `0x${string}` = `0x${'44'.repeat(32)}`;
 
       // First advance enough blocks and expire the duel explicitly
-      await testClient.mine({ blocks: 7200 });
+      await testClient.mine({ blocks: 300 });
       await vault.write.expireDuel([1n], {});
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.EXPIRED);
 

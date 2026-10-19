@@ -55,7 +55,7 @@ Fee observations that contradict the public documentation:
 The docs estimate ~0.0175 RON. On Saigon after the L2 hardfork that is not enough.
 **Open question:** whether the Saigon oracle fulfils at all right now. This is an
 external dependency, so the product needs a monitored SLA plus the on-chain
-safety net (`duelExpirationBlocks = 7200` → permissionless expiry and refund).
+safety net (`duelExpirationBlocks = 300` = 10 minutes → permissionless expiry and refund).
 
 ## 4. The money path, proven deterministically
 

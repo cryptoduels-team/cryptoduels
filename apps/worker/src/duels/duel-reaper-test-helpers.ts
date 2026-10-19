@@ -17,7 +17,7 @@ export function defaultConfig() {
     reaperSkillTimeoutMs: 120_000,
     reaperEmergencyTimeoutBlocks: 100,
     fallbackResolveAfterBlocks: 300,
-    duelExpirationBlocks: 7200,
+    duelExpirationBlocks: 300,
     vaultAddress: VAULT,
   };
 }
