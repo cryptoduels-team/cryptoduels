@@ -399,7 +399,7 @@ describe('HMAC authentication', () => {
     const body = JSON.stringify({ key: 'test-key', limit: 10, windowMs: 60_000 });
     const { timestamp } = signBody(FIXTURE_SECRET, body);
     // 64 chars but includes 'g' which is not hex
-    const headers = makeHeaders(timestamp, '0123456789abcdef'.repeat(4) + 'g');
+    const headers = makeHeaders(timestamp, `${'0123456789abcdef'.repeat(4)}g`);
 
     const result = await handleRateLimit(body, headers, redis, FIXTURE_SECRET);
     expect(result.status).toBe(401);

@@ -7,30 +7,15 @@
  *
  * @security This ABI must match the deployed contract. Verify after any upgrade.
  */
-import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
+import {
+  VAULT_DUELS_FRAGMENT,
+  VAULT_READ_FRAGMENTS,
+} from '@cryptoduels/shared/constants/vault-abi';
 
 export const vaultAbi = [
   // --- Read functions ---
-  {
-    inputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
-    name: 'duels',
-    outputs: [
-      { internalType: 'address', name: 'player1', type: 'address' },
-      { internalType: 'address', name: 'player2', type: 'address' },
-      { internalType: 'uint256', name: 'amount', type: 'uint256' },
-      { internalType: 'uint8', name: 'gameType', type: 'uint8' },
-      { internalType: 'uint8', name: 'tier', type: 'uint8' },
-      { internalType: 'uint8', name: 'status', type: 'uint8' },
-      { internalType: 'uint256', name: 'createdBlock', type: 'uint256' },
-      { internalType: 'bytes32', name: 'vrfRequestHash', type: 'bytes32' },
-      // Declared even though the UI does not read them yet: a truncated ABI is
-      // how a later feature silently reads the wrong field.
-      { internalType: 'uint256', name: 'drawSeed', type: 'uint256' },
-      { internalType: 'bool', name: 'drawSeedStored', type: 'bool' },
-    ],
-    stateMutability: 'view',
-    type: 'function',
-  },
+  VAULT_DUELS_FRAGMENT,
+
   ...VAULT_READ_FRAGMENTS,
   // --- Write functions ---
   {

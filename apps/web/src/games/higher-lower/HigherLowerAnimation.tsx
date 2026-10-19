@@ -2,8 +2,8 @@
 
 import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
+import { useRevealTimeline } from '@/games/shared/useRevealTimeline';
 import type { GameAnimationProps } from '@/games/types';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { Halo } from './Halo';
 import { NumberCard } from './NumberCard';
 import { type HLPhase, PHASES, StatusText } from './StatusText';
@@ -28,33 +28,9 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
   const myValue = isPlayerWinner ? winnerValue : loserValue;
   const opponentValue = isPlayerWinner ? loserValue : winnerValue;
 
-  // Game animations ALWAYS play — they are core gameplay, not decorative.
-  const forceSkip =
-    typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
-
-  useMountEffect(() => {
-    if (forceSkip) {
-      setPhase('feedback');
-      const t = setTimeout(onComplete, 500);
-      return () => clearTimeout(t);
-    }
-
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    let elapsed = 0;
-
-    const schedule = (fn: () => void, delay: number) => {
-      elapsed += delay;
-      timers.push(setTimeout(fn, elapsed));
-    };
-
-    schedule(() => setPhase('reveal-player'), 2000);
-    schedule(() => setPhase('reveal-opponent'), 1500);
-    schedule(() => setPhase('comparison'), 1500);
-    schedule(() => setPhase('feedback'), 500);
-    schedule(() => onComplete(), 800);
-
-    return () => timers.forEach(clearTimeout);
-  });
+  // Game animations ALWAYS play — they are core gameplay, not decorative. The
+  // timeline itself is shared with every other instant game.
+  useRevealTimeline(setPhase, onComplete);
 
   // --- Phase-derived state ---
 

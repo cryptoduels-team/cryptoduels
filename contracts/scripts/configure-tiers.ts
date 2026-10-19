@@ -10,7 +10,6 @@
 
 import 'dotenv/config';
 import {
-  type Address,
   createPublicClient,
   createWalletClient,
   formatUnits,
@@ -21,6 +20,7 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 import { TIERS as SHARED_TIERS } from '../../packages/shared/src/constants/tiers.js';
 import { saigon } from './lib/saigon.js';
+import { requireVaultAddress } from './lib/vault-address.js';
 
 function isHex(value: string): value is Hex {
   return /^0x[0-9a-fA-F]{64}$/.test(value);
@@ -60,13 +60,6 @@ const vaultAbi = [
 // --- Configuration ---
 // No default on purpose: a baked-in address silently configures whichever
 // vault it names, which is how tiers once landed on a retired deployment.
-function requireVaultAddress(): Address {
-  const value = process.env.VAULT_ADDRESS;
-  if (!value || !/^0x[0-9a-fA-F]{40}$/.test(value)) {
-    throw new Error('missing or invalid VAULT_ADDRESS - point it at the vault you mean');
-  }
-  return value as Address;
-}
 const VAULT_ADDRESS = requireVaultAddress();
 
 // Tiers come from the shared registry, never from a copy: a local table is how

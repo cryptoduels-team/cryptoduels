@@ -9,17 +9,11 @@
  */
 
 import 'dotenv/config';
-import { type Address, createPublicClient, createWalletClient, formatUnits, http } from 'viem';
+import { VAULT_DUELS_FRAGMENT } from '@cryptoduels/shared/constants/vault-abi';
+import { createPublicClient, createWalletClient, formatUnits, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { saigon } from './lib/saigon.js';
-
-function requireVaultAddress(): Address {
-  const value = process.env.VAULT_ADDRESS;
-  if (!value || !/^0x[0-9a-fA-F]{40}$/.test(value)) {
-    throw new Error('missing or invalid VAULT_ADDRESS - point it at the vault you mean');
-  }
-  return value as Address;
-}
+import { requireVaultAddress } from './lib/vault-address.js';
 
 // No default on purpose — a baked-in address cancels duels on the wrong vault.
 const VAULT = requireVaultAddress();
@@ -35,22 +29,8 @@ const abi = [
     stateMutability: 'nonpayable',
     type: 'function',
   },
-  {
-    inputs: [{ name: '', type: 'uint256' }],
-    name: 'duels',
-    outputs: [
-      { name: 'player1', type: 'address' },
-      { name: 'player2', type: 'address' },
-      { name: 'amount', type: 'uint256' },
-      { name: 'gameType', type: 'uint8' },
-      { name: 'tier', type: 'uint8' },
-      { name: 'status', type: 'uint8' },
-      { name: 'createdBlock', type: 'uint256' },
-      { name: 'vrfRequestHash', type: 'bytes32' },
-    ],
-    stateMutability: 'view',
-    type: 'function',
-  },
+  VAULT_DUELS_FRAGMENT,
+
   {
     inputs: [{ name: '', type: 'address' }],
     name: 'inDuel',

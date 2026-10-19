@@ -9,6 +9,7 @@
  */
 
 import 'dotenv/config';
+import { VAULT_DUELS_FRAGMENT } from '@cryptoduels/shared/constants/vault-abi';
 import { type Address, createPublicClient, formatUnits, http } from 'viem';
 import { saigon } from './lib/saigon.js';
 
@@ -36,22 +37,8 @@ const abi = [
     stateMutability: 'view',
     type: 'function',
   },
-  {
-    inputs: [{ name: '', type: 'uint256' }],
-    name: 'duels',
-    outputs: [
-      { name: 'player1', type: 'address' },
-      { name: 'player2', type: 'address' },
-      { name: 'amount', type: 'uint256' },
-      { name: 'gameType', type: 'uint8' },
-      { name: 'tier', type: 'uint8' },
-      { name: 'status', type: 'uint8' },
-      { name: 'createdBlock', type: 'uint256' },
-      { name: 'vrfRequestHash', type: 'bytes32' },
-    ],
-    stateMutability: 'view',
-    type: 'function',
-  },
+  VAULT_DUELS_FRAGMENT,
+
   {
     inputs: [{ name: '', type: 'address' }],
     name: 'inDuel',

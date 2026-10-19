@@ -37,3 +37,29 @@ export const VAULT_READ_FRAGMENTS = [
     type: 'function',
   },
 ] as const;
+
+/**
+ * The `duels(duelId)` view, with every field of the on-chain struct.
+ *
+ * Three consumers had their own copy at different lengths — the worker's ABI
+ * stopped at eight fields while `DUEL_FIELD` indexed ten, so indices 8 and 9
+ * read `undefined`. One definition, one length.
+ */
+export const VAULT_DUELS_FRAGMENT = {
+  inputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+  name: 'duels',
+  outputs: [
+    { internalType: 'address', name: 'player1', type: 'address' },
+    { internalType: 'address', name: 'player2', type: 'address' },
+    { internalType: 'uint256', name: 'amount', type: 'uint256' },
+    { internalType: 'uint8', name: 'gameType', type: 'uint8' },
+    { internalType: 'uint8', name: 'tier', type: 'uint8' },
+    { internalType: 'uint8', name: 'status', type: 'uint8' },
+    { internalType: 'uint256', name: 'createdBlock', type: 'uint256' },
+    { internalType: 'bytes32', name: 'vrfRequestHash', type: 'bytes32' },
+    { internalType: 'uint256', name: 'drawSeed', type: 'uint256' },
+    { internalType: 'bool', name: 'drawSeedStored', type: 'bool' },
+  ],
+  stateMutability: 'view',
+  type: 'function',
+} as const;

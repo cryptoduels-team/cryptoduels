@@ -316,8 +316,18 @@ export class HealthServer {
     let truncated = false;
 
     const send413 = () => {
-      res.writeHead(413, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Payload too large' }));
+      // This runs from a stream callback, outside handleRequest's try block, so a
+      // throw here is uncaught. Guard the write and swallow the disconnect.
+      try {
+        if (!res.headersSent && !res.writableEnded) {
+          res.writeHead(413, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Payload too large' }));
+        }
+      } catch (error) {
+        logger.warn('health:413_write_failed', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
       // Stop reading from the request — the 'end' handler's `truncated` check
       // prevents any further processing. Using `pause()` instead of `destroy()`
       // so the 413 response flushes cleanly to the client.
