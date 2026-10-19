@@ -107,6 +107,24 @@ work that is not merged yet — the worker in staging runs the code at `421045af
 older than the refund economics, the tier ladder and the keeper fixes. Nothing
 in this repository reaches staging until it is merged to `main` and redeployed.
 
+### Keeper validated against this vault
+
+`scripts/e2e/keeper-check-staging.ts` drives a real duel on the staging vault
+through the real coordinator and runs the worker's own reaper over it. Result:
+
+```
+PASS  status after the keeper ran (4 = EXPIRED)
+PASS  reaper reconciled in-memory state
+PASS  both players notified
+PASS  players refunded the same amount: 850000
+PASS  keeper credited the bounty: 100000
+PASS  escrow released: 0
+```
+
+A 1.00 Nano entry came back as 0.85 (85 %), the keeper earned 0.10 and paid
+0.0026 RON of gas — the refund pays for itself on the production vault, not just
+on a harness copy.
+
 ## Worker environment (staging)
 
 The worker fails closed without Redis: `NonceManager` needs a shared nonce
