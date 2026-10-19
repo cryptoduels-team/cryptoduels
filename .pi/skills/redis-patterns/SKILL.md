@@ -198,6 +198,8 @@ const redisSub = new Redis(config)    // subscribe only
 
 > **RESP3 (ioredis v6+):** En RESP3, `redis.mode` se mantiene como `"normal"` y no se bloquea la ejecucion de comandos durante subscription (`SUBSCRIBE`/`unsubscribe` son operaciones async). Sin embargo, Railway 7.x usa RESP2 por defecto — la restriccion aplica. Al migrar a RESP3 (ver §ioredis v6 block arriba), un unico cliente podria subscribirse y ejecutar comandos simultaneamente, simplificando la arquitectura a un solo `Redis`.
 
+> **RESP3 double precision** (ioredis `#2150`): en RESP3 mode, los doubles se decodifican como JavaScript `Number` nativo (antes se retornaban como strings). Si activas `protocol: 3, replyMapping: "resp3"`, ganarás precision sin conversion manual. Solo aplica si migras Railway a Redis 8+ con RESP3 soportado. Source: https://github.com/redis/ioredis/pull/2150
+
 ### Channels
 
 | Channel | Published by | Payload |
@@ -356,6 +358,10 @@ const baseConfig = {
   // ioredis 5.9.1+: commandTimeout es opt-in por defecto.
   // Si necesitas timeout en comandos individuales (ej. slow SCAN), configuralo explicito:
   // commandTimeout: 5000,
+  // ioredis v6+ RESP3: doubles se decodifican como JS Number nativo (#2150).
+  // stringNumbers: true — serializa large integers (USDC base units) en notación
+  // decimal exacta, sin pérdida de precisión por float conversion.
+  // stringNumbers: true,
   retryStrategy(times: number) {
     if (times > 10) return null        // stop retrying after 10 attempts
     return Math.min(times * 100, 2000) // exponential backoff, cap at 2s

@@ -20,7 +20,7 @@ SLOs del worker (confirmacion on-chain Ronin ~3-5s no controlable):
 
 ## 18. ioredis Client — Opciones de Resiliencia (2026)
 
-Base en `references/matchmaking-examples.md` §1. Confirmado en ioredis **v5.11.1** (2026-06-04).
+Base en `references/matchmaking-examples.md` §1. Confirmado en ioredis **v6.0.0** (2026-07-31).
 
 ### Resiliencia
 
@@ -66,7 +66,7 @@ pipe.hexpire(infoKey, 120, 'FIELDS', 3, 'gameType', 'tierUsdc', 'joinedAt');
 
 ### GCRA (Leaky Bucket) para Rate Limiting
 
-Redis 8.4+ y ioredis v5.11.0+ exponen GCRA nativo como alternativa a los Lua scripts de token-bucket:
+Redis 8.4+ y ioredis v5.11.0+ (disponible en v6.0.0) exponen GCRA nativo como alternativa a los Lua scripts de token-bucket:
 
 ```typescript
 // GCRA: 10 requests/min, burst 3 (Leaky Bucket)
@@ -221,9 +221,9 @@ const redis = new Redis({
 - RESP3 PR: <https://github.com/redis/ioredis/issues/2127>
 - LMOVEM PR: <https://github.com/redis/ioredis/pull/2144>
 
-## 22. Observability — TracingChannel (ioredis v5.11.0+)
+## 22. Observability — TracingChannel (ioredis v5.11.0+ / v6.0.0+)
 
-ioredis v5.11.0+ expone **TracingChannel** via Node.js `diagnostics_channel` (ver `redis-patterns` §14). Observabilidad zero-cost: sin subscribers, los channels no emiten eventos (CPU overhead = 0).
+ioredis v5.11.0+ expone **TracingChannel** via Node.js `diagnostics_channel` (disponible en v6.0.0). Observabilidad zero-cost: sin subscribers, los channels no emiten eventos (CPU overhead = 0).
 
 | Canal | Payload |
 |-------|---------|

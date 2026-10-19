@@ -127,7 +127,7 @@ Node.js `EventEmitter` accepts `string` event names and `any[]` args — no comp
 | Node `events` (built-in) | 0 bytes | Type parameters (≥v20)| Full Node.js API  | **Production choice** — wraps in `TypedEventBus` |
 | `eventemitter3`  | ~1 KB   | Generics included  | Full Node.js API  | Alternative for high-throughput (faster `emit` loop) |
 | `mitt`           | ~200 B  | First-class generics | `on/off/emit` only | Good for pure frontend      |
-| `events.on()` (built-in) | 0 bytes | AsyncIterator pull | `for await...of` | Tests / monitors (ver §12 index en `eda-evolution.md`) |
+| `events.on()` (built-in) | 0 bytes | AsyncIterator pull | `for await...of` | Tests / monitors (ver §16 en `eda-evolution.md`) |
 
 **Chosen approach**: Built-in `node:events` wrapped in a `TypedEventBus` class (see `apps/worker/src/infra/event-bus.ts`). The wrapper provides: compile-time event name & payload safety, auto-catch of synchronous subscriber errors, `.catch()` on async subscribers to prevent unhandled rejections, auto-unsubscribe via `on()` returning a cleanup function, `once()` for single-fire subscriptions, `listenerCount()` for diagnostics, `removeAllListeners()` for shutdown, `setMaxListeners(50)` for multiple subscribers per event, and structured error logging (not silently swallowed).
 
@@ -483,7 +483,7 @@ Quick rules without loading the file:
 - **CQRS**: stay lite (single worker, blockchain IS the log). Commands live in `events/commands/`. Revisit on multi-instance or > 100/s duels.
 - **Broker**: stay on `node:events` + TypedEventBus for in-process. Outbox to Redis Streams ONLY for events that must survive a crash.
 
-## 16. Anti-Patterns
+## 17. Anti-Patterns
 
 | Anti-pattern                          | Problem                                             | Fix                                              |
 |---------------------------------------|-----------------------------------------------------|--------------------------------------------------|
@@ -497,7 +497,6 @@ Quick rules without loading the file:
 | Registering handlers multiple times   | Duplicate side effects (double WS messages)         | Register once at startup; guard with flags       |
 | Blocking the event loop in handler    | Delays all subsequent events                        | Use async handlers; offload heavy work           |
 | Not persisting checkpoint block       | Full replay from genesis on every restart           | Save `lastProcessedBlock` to disk after each batch|
-| Emitting during dry-run replay        | Sends stale WS notifications on startup             | Pass `dryRun` flag; suppress bus emissions       |
 | Redis pub/sub without self-filtering  | Duplicate notifications for players on same worker  | Use `instanceId` field; discard own messages     |
 | Silent Redis pub/sub failure          | Multi-worker coordination fails silently            | Track `degraded` flag; fail-closed (§19)         |
 | Blocking congestion alerts            | Alert storms flood logs and WS layer                 | Dedup within 30s window per queue key (§20)      |
