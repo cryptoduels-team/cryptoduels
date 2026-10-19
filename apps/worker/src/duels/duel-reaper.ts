@@ -23,11 +23,25 @@ import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator } from './creator.js';
 import { attemptEmergencyCancel, attemptExpire } from './duel-reaper-attempts.js';
-import { isSkillGameType, validateReaperConfig } from './duel-reaper-config.js';
+import {
+  EMPTY_BYTES32,
+  isSkillGameType,
+  maybeLogRefundOverdue,
+  maybeLogVrfOverdue,
+  readExpirationWindow,
+  validateReaperConfig,
+} from './duel-reaper-config.js';
 import { settleInstantDuel } from './duel-reaper-fallback.js';
 import { clearMatchmaking as _clearMatchmaking } from './duel-reaper-ops.js';
 import { selfHealResolvedDuel } from './self-heal-resolved.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
+
+/**
+ * Mirror of the contract's `MIN_DUEL_EXPIRATION_BLOCKS` (300 blocks = 10 minutes
+ * at the measured 2 s/block). A duel younger than this cannot be refunded under
+ * any legal configuration, so the reaper skips the window read entirely.
+ */
+const EXPIRATION_FLOOR_BLOCKS = 300n;
 
 export class DuelReaper {
   private interval: ReturnType<typeof setInterval> | null = null;
@@ -123,12 +137,17 @@ export class DuelReaper {
       staleCandidates: staleDuels.length,
     });
 
+    // Read the block ONCE per tick: with thousands of concurrent duels a
+    // per-duel getBlockNumber becomes the dominant RPC cost of the reaper.
+    this.windowCache = null;
+    const currentBlock = await this.publicClient.getBlockNumber();
+
     let reaped = 0;
     let errors = 0;
 
     for (const duel of staleDuels) {
       try {
-        const handled = await this.handleStaleDuel(duel, now);
+        const handled = await this.handleStaleDuel(duel, now, currentBlock);
         if (handled) reaped++;
       } catch (err) {
         errors++;
@@ -152,7 +171,34 @@ export class DuelReaper {
    * state mutation. In-memory cleanup only happens AFTER tx receipt confirmation.
    * The 'too_early' path does nothing — duel stays active for retry next tick.
    */
-  private async handleStaleDuel(duel: WorkerDuel, now: number): Promise<boolean> {
+  /**
+   * The on-chain expiration window, cached for the rest of the tick.
+   *
+   * WHY cached: the value only changes when an admin calls
+   * `setDuelExpirationBlocks`, so reading it per duel is pure waste. 0 means
+   * expiration is disabled and the caller must not attempt a refund.
+   */
+  private windowCache: bigint | null = null;
+
+  /**
+   * Window read behind the floor: a duel younger than the on-chain minimum
+   * window cannot be refunded under any configuration, so it costs no RPC call.
+   */
+  private async expirationWindow(): Promise<bigint> {
+    if (this.windowCache !== null) return this.windowCache;
+    this.windowCache = await readExpirationWindow(
+      this.publicClient,
+      this.config.vaultAddress as `0x${string}` | undefined,
+      this.config.duelExpirationBlocks,
+    );
+    return this.windowCache;
+  }
+
+  private async handleStaleDuel(
+    duel: WorkerDuel,
+    now: number,
+    currentBlock: bigint,
+  ): Promise<boolean> {
     const duelIdStr = duel.duelId.toString();
     const ageMs = now - duel.createdAt;
 
@@ -219,9 +265,43 @@ export class DuelReaper {
     }
 
     if (onChainStatus === ON_CHAIN_STATUS.ACTIVE) {
-      // Read current block for soft_timeout_pending log and blocksElapsed calc
-      const currentBlock = await this.publicClient.getBlockNumber();
       const blocksElapsed = currentBlock - createdBlock;
+
+      // ADR-0021 policy: the 10-minute window IS the promise made to the player,
+      // so the permissionless refund outranks every other path. Checked first,
+      // it is what makes the refund automatic: the fallback settle path below
+      // yields with `return false` while it waits for its much longer ladder, so
+      // the previous ordering could keep an instant duel past the deadline
+      // forever — money stuck with no way out except a manual operator call.
+      if (this.config.vaultAddress && blocksElapsed >= EXPIRATION_FLOOR_BLOCKS) {
+        const expirationBlocks = await this.expirationWindow();
+        if (expirationBlocks > 0n && blocksElapsed >= expirationBlocks) {
+          const refunded = await attemptExpire(
+            {
+              creator: this.creator,
+              publicClient: this.publicClient,
+              duelState: this.duelState,
+              matchmaking: this.matchmaking,
+              sessions: this.sessions,
+              vaultAddress: this.config.vaultAddress,
+            },
+            duel,
+            duelIdStr,
+            now,
+          );
+          // The promise is automatic money back. If it cannot be delivered the
+          // player's funds stay locked, which is an incident, not a warning.
+          if (!refunded) maybeLogRefundOverdue(duelIdStr, blocksElapsed, expirationBlocks);
+          return refunded;
+        }
+      }
+
+      // Early signal that the oracle is degraded: a chance duel whose request is
+      // still unfilled long before the refund deadline.
+      const vrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string;
+      if (!isSkillGameType(duel.gameType) && vrfHash !== EMPTY_BYTES32) {
+        maybeLogVrfOverdue(duelIdStr, blocksElapsed);
+      }
 
       // Instant games with no VRF hash can never resolve — settle via
       // the two-step commit-to-future-block fallback. A matched instant duel
@@ -290,42 +370,6 @@ export class DuelReaper {
         );
         if (emergencyResult) return true;
         // Emergency cancel failed or was too early — fall through to expireDuel
-      }
-
-      // ADR-0021: permissionless expireDuel as last resort. When the operator
-      // wallet is unavailable or the emergency cancel itself timed out, anyone
-      // can call expireDuel() on-chain. This guarantees liveness for duels that
-      // would otherwise remain ACTIVE forever.
-      if (this.config.vaultAddress) {
-        // Read the on-chain expiration deadline — 0 means disabled.
-        const expirationBlocks = await this.publicClient
-          .readContract({
-            address: this.config.vaultAddress,
-            abi: vaultAbi,
-            functionName: 'duelExpirationBlocks',
-            args: [],
-          })
-          .catch(() => undefined);
-
-        const deadlineBlocks =
-          typeof expirationBlocks === 'bigint'
-            ? expirationBlocks
-            : BigInt(this.config.duelExpirationBlocks ?? 0);
-        if (deadlineBlocks > 0n && blocksElapsed >= deadlineBlocks) {
-          return await attemptExpire(
-            {
-              creator: this.creator,
-              publicClient: this.publicClient,
-              duelState: this.duelState,
-              matchmaking: this.matchmaking,
-              sessions: this.sessions,
-              vaultAddress: this.config.vaultAddress,
-            },
-            duel,
-            duelIdStr,
-            now,
-          );
-        }
       }
 
       // Soft timeout: not enough blocks yet, keep in active list for retry

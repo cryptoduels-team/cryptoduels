@@ -68,6 +68,10 @@ path — the mechanism that protects the player when the oracle goes quiet.
 2. `expireDuel(1)` called by the **deployer, not a participant** —
    `0x14756cab29c0a5ac1fc383dce93e6a90dbf101baa1348c6b9b21ea1a72aa617c`.
 
+In production nobody calls this by hand: the worker's `DuelReaper` calls `expireDuel`
+as soon as the window elapses (see `apps/worker/src/duels/duel-reaper.ts`). The
+manual call below proves the on-chain path the reaper depends on.
+
 Read back afterwards: status `EXPIRED`, `totalEscrow` 0, vault RON 0, and both
 players back at exactly 6.000000 USDC — a full refund with no fee. Expiration is
 permissionless and it works.

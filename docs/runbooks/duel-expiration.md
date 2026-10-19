@@ -20,9 +20,11 @@ Se aplica cuando un duelo está **ACTIVE** y:
 
 El worker ya **intenta la expiración automáticamente**:
 
-1. **`DuelReaper`**: el reaper periódicamente escanea duelos ACTIVE que llevan
-   mucho tiempo. Para cada uno, intenta `attemptExpire()` (contrato: `expireDuel`)
-   como último recurso, después de que `emergencyCancel` haya fallado.
+1. **`DuelReaper`**: cada 30 s escanea los duelos ACTIVE. Pasado el plazo de
+   10 minutos llama directamente a `expireDuel` — **el reembolso es la primera
+   vía, no el último recurso**, porque es la promesa que el producto hace al
+   jugador. No usa la clave del operator ni `emergencyCancel`: el refund es
+   permissionless y por eso cualquier vigilante puede ejecutarlo también.
 2. **`attemptExpire`** (`apps/worker/src/duels/duel-reaper-attempts.ts`):
    - Llama a `expireDuel(duelId)` on-chain.
    - Verifica el status on-chain: si EXPIRED → `reapDuel()` con motivo `expire`.
@@ -32,6 +34,16 @@ El worker ya **intenta la expiración automáticamente**:
 
 Si el reaper no logró limpiar el duelo, el estado en memoria queda inconsistente:
 **ahí interviene la herramienta operativa**.
+
+## Señales de alerta (logs estructurados)
+
+| Evento | Nivel | Qué significa | Acción |
+|---|---|---|---|
+| `vrf:fulfillment_overdue` | warn | Un duelo con petición de VRF lleva más de ~3,3 minutos sin resolverse (banda única por duelo) | Vigilar latencia del oráculo; el reembolso llegará a los 10 minutos |
+| `reaper:refund_overdue` | **error** | Un duelo pasó el plazo y **sigue ACTIVE** después de intentar el reembolso | Incidente: el pipeline de reembolso está fallando; ejecutar la herramienta operativa |
+
+Ninguna de las dos debe ignorarse: la primera avisa antes de que haya dinero
+retenido, la segunda cuando ya lo hay.
 
 ## Comandos de la herramienta
 

@@ -58,8 +58,9 @@ ADR-0022: la plataforma no aporta cripto en ningún flujo.
 |----------|-----------|------|
 | Gas de `deposit` / `withdraw` | Jugador | Las únicas 2 transacciones de su saldo |
 | Gas de creación del duelo | Jugador que se une al intent | Sin operator en el camino de pago |
-| Fee de VRF (~0.02 RON) | Jugador que se une, vía `msg.value` | El vault no adelanta ni retiene RON |
-| Gas de resolución de skill duel | Quien reclama el resultado | Mecanismo en ADR-0023 |
+| Fee de VRF (>0,1 RON reales; se envían 1 RON y el oráculo devuelve el sobrante) | Jugador que se une, vía `msg.value` | El vault no adelanta ni retiene RON. Medido en Saigon el 2026-10-19: 0,02 y 0,1 RON son rechazados con `VRFRequestFailed` |
+| Gas de resolución de skill duel | Quien reclama el resultado | Mecanismo en ADR-0024 |
+| Gas del reembolso automático a los 10 minutos | Plataforma (keeper del worker) | Una transacción `expireDuel` por duelo colgado; permissionless, así que un tercero puede hacerlo si el keeper falla |
 | Infraestructura (worker, RPC, hosting, subgraph) | Plataforma | Fuera de la cadena, sin exposición a precio de token |
 
 El jugador paga en total: USDC de la entrada (con la comisión ya incluida en
