@@ -74,11 +74,38 @@ ledger and post-deploy steps included).
 
 ## Staging Redis
 
-The worker refuses to start without `REDIS_URL`. The value lives in Railway:
-project `CryptoDuels`, workspace `cryptoduels-team`. The CLI is installed
-(5.62.1) and the project is linked, but this session lacks the agent tooling it
-asks for — `railway setup agent` is the next step before the variable can be
-read without printing it into the terminal.
+The worker refuses to start without `REDIS_URL`. It lives in Railway (project
+`CryptoDuels`, workspace `cryptoduels-team`) and its host is
+`redis.railway.internal`: **private to Railway's network**, so a local worker
+cannot use it. The only valid way to run the worker against staging is to deploy
+it to Railway.
+
+## Railway runtime (verified 2026-10-19)
+
+After correcting the variables, the deployed worker boots fully:
+
+```
+vrf:coordinator_aligned   coordinator=0xA60c…
+rpc:connected             blockNumber=56567387
+nonce:synced              nonce=670
+redis:connected / ready   matchmaking=redis checkpoint=redis mutex=redis
+reaper:started            intervalMs=30000 emergencyBlocks=300
+worker:ready              vault=0xc4e050… botEnabled=true
+```
+
+Two drifts had to be fixed first, and both belong to the failure class this
+project already suffered once:
+
+1. `VAULT_ADDRESS` pointed at `0xf46e56…`, not the canonical vault.
+2. `VRF_ADDRESS` and `TESTNET_VRF_ADDRESS` pointed at `0xEa89…`, which returns
+   **0** from `estimateRequestRandomFee` (the official coordinator returns
+   ~0.205 RON). The worker's coordinator guard caught it and refused to start
+   with `vrf:coordinator_mismatch`, which is exactly what that guard is for.
+
+**Deployment source:** Railway builds `main`. The branch under development holds
+work that is not merged yet — the worker in staging runs the code at `421045af`,
+older than the refund economics, the tier ladder and the keeper fixes. Nothing
+in this repository reaches staging until it is merged to `main` and redeployed.
 
 ## Worker environment (staging)
 
