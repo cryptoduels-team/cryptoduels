@@ -53,7 +53,7 @@ const mockConfig: Config = {
   reaperInstantTimeoutMs: 90_000,
   reaperSkillTimeoutMs: 150_000,
   reaperEmergencyTimeoutBlocks: 300,
-  duelExpirationBlocks: 7200,
+  duelExpirationBlocks: 300,
   fallbackResolveAfterBlocks: 300,
   trustProxy: false,
   trustedProxyCidrs: [],
@@ -78,6 +78,7 @@ const mockConfig: Config = {
   engineCvThreshold: 60,
   engineMinMoves: 8,
   engineCalibrationMode: true,
+  internalRateLimitSecret: 'test',
 } as Config;
 
 describe('EventListener — dry-run', () => {

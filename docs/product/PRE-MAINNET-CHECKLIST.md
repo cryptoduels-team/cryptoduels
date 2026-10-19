@@ -33,6 +33,10 @@
 | A17 | Gas profile post-L2 hardfork re-medido | **PENDING** | `vrfGasPriceOffset` tunable on-chain, default 30 gwei en `initialize`; pendiente `callbackGasLimit` (500 000) | Y |
 | A18 | Dependencias sin CVE high / critical | DONE | `pnpm audit --audit-level=moderate` clean (verificado en cada ship) | Y |
 | A19 | Supply-chain cooldown respetado en último bump (>72 h Tier 1) | DONE | PR #570 + #566 cumplieron cooldowns | N |
+| A20 | Creación de duelo permissionless en dos fases (`createDuelIntent` + `joinDuel`) con escrow atómico y consentimiento por transacción propia | **PENDING** | ADR-0022; switch `disableOperatorDuelCreation()` implementado (`CryptoDuelsVaultAdmin.sol`); el operador puede ser retirado por admin. Falta AA + intent/join. | Y |
+| A21 | Invariante «el vault nunca retiene RON ni gasta de su propio saldo» cubierto por property test | **DONE (local)** | ADR-0022; `contracts/test/invariants/native-and-escrow.test.ts` (10 tests). Pendiente la verificación en cadena: el refund del coordinador VRF real podría dejar polvo | N |
+| A22 | Skill duels liquidados con atestación del árbitro pre-autorizada al entrar, envío permissionless, expiración solo si no hay resultado | **IMPLEMENTADO (contrato, commit `7cc56acf`); falta el cliente y el worker** | ADR-0024; `settleSkillDuel` en `CryptoDuelsVaultSkill.sol`; 13 tests en `contracts/test/skill-settlement-attestation.test.ts` | Y |
+| A23 | Separar la clave de atestación de la de break-glass en un rol propio (`ATTESTOR_ROLE`) | **DONE (contrato + script post-deploy)** | ADR-0024 §6; `ATTESTOR_ROLE` validado en `settleSkillDuel`; post-deploy `separate-attestor-role.ts` hace grant+revoke+verificación. Tests en `test/post-deploy/validate-separate-attestor-role.test.ts`. | N |
 
 **Acción siguiente:** A1 (auditoría externa) es el blocker más caro. A14/A17 son los siguientes en costo/valor.
 
@@ -47,9 +51,9 @@
 | B3 | Threshold del multisig definido (M-of-N) | **UNKNOWN** | falta decisión documentada | Y |
 | B4 | Lista de signers del multisig | **UNKNOWN** | falta decisión documentada | Y |
 | B5 | Operator wallet (EOA) generada y custodia documentada | **UNKNOWN** | el worker tiene operator pero gestión de claves no doc | Y |
-| B6 | Operator wallet con balance RON inicial (estimado pre-launch) | **PENDING** | `product/PHASES.md` Fase 5 `[ ]` | Y |
-| B7 | Auto-refill alerts sobre balance del operator | **PENDING** | mencionado en Fase 4 `[ ]` "operator wallet balance bajo (alertas)" | Y |
-| B8 | Contrato fondeado con RON para VRF requests (mainnet) | **PENDING** | mencionado en Fase 5 `[ ]` | Y |
+| B6 | Operator wallet con RON residual **solo para break-glass** (`emergencyCancel`, upgrades) | **PENDING** | ADR-0022: el operator ya no crea duelos ni paga VRF; el saldo necesario baja a un mínimo operativo | Y |
+| B7 | Alertas de balance del operator **solo para break-glass** (sin alertas de VRF/duelos) | **PENDING** | ADR-0022 | N |
+| B8 | ~~Contrato fondeado con RON para VRF requests~~ **ANULADO**: el VRF lo paga el jugador en `joinDuel`; el vault no retiene RON | N/A | ADR-0022 | N |
 | B9 | Auto-refill alerts sobre balance RON del contrato | **PENDING** | — | Y |
 | B10 | Monitoring activo (Datadog / Grafana / equivalente) | **UNKNOWN** | logs estructurados existen (NONCE-QUEUE, PROCESSOR constitutions); pipeline a producción por verificar | Y |
 | B11 | SLOs definidos (latencia matchmaking, success rate de createDuel, etc.) | **PENDING** | — | Y |
@@ -62,6 +66,9 @@
 | B18 | Health-check endpoint del worker monitoreado externamente | **UNKNOWN** | — | Y |
 | B19 | Frontend desplegado en Vercel producción | **PENDING** | depende de DNS + dominios definitivos | Y |
 | B20 | CI de tests en GitHub Actions activa | **N/A** | Política firme #2248: NO CI con cuotas. Verificación = hooks + slash commands + scripts locales. | N |
+| B21 | Bundler ERC-4337 elegido y probado en Saigon (EntryPoint v0.8, ya desplegado en Ronin) | **PENDING** | Spike 2026-10-18: endpoint público de Pimlico responde para chain 2020 con v0.6/v0.7/v0.8; falta API key con SLA y prueba de userOp | Y |
+| B22 | Plan B de transacción directa si el bundler cae (jugar sin AA) | **PENDING** | ADR-0022 | Y |
+| B23 | EIP-7702 como vía de conservación de address | **DESCARTADO** | Spike 2026-10-18: el nodo conoce `SetCodeTx` pero rechaza la codificación de la especificación final (`rlp: too few elements`) en mainnet y Saigon. Se usa 4337 con smart account | N |
 
 **Acción siguiente:** B1-B5 (multisig + operator custody) son decisiones que el director debe tomar — el agente no decide signers. B17 (worker en Railway) y B19 (frontend en Vercel) son los siguientes en costo/valor.
 
@@ -81,6 +88,8 @@
 | C8 | Soporte / canal de contacto para usuarios | **PENDING** | — | Y |
 | C9 | UI muestra explícitamente la entrada vs el premio (fee transparente) | **UNKNOWN** | engram menciona "fee a 3 wallets" cubierto; visibilidad en UI por verificar | N |
 | C10 | Página `/wallet` operativa (deposit / withdraw / balance) | DONE | engram #466 (USDC balance unified) + sesiones recientes | N (ya hecho) |
+| C11 | UI de RON del jugador: saldo en su cuenta, coste de VRF por duelo y estado «te falta RON» | **PENDING** | ADR-0022 | Y |
+| C12 | Session key con permisos visibles y revocación en un clic | **PENDING** | ADR-0022 | Y |
 
 ---
 

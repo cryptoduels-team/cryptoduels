@@ -62,6 +62,11 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
     mocks.publicClient.readContract
       .mockResolvedValueOnce(makeOnChainTuple(DuelStatus.RESOLVED))
       .mockRejectedValueOnce(new Error('rpc failed for duel 2'));
+    // The resolution event must be readable for the good duel to be reaped.
+    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+    mocks.publicClient.getContractEvents.mockResolvedValue([
+      { args: { winner: PLAYER_A, seed: 1n } },
+    ]);
 
     const loggerMod = await import('../logger.js');
     const debugMock = vi.mocked(loggerMod.logger.debug);
@@ -91,6 +96,10 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
     // makeOnChainTuple already returns a tuple of length CREATED_BLOCK + 1
     // (the exact minimum). Mutation `<` -> `<=` would reject this valid tuple.
     mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
+    // The resolution event must be readable, or the self-heal retries instead of clearing.
+    mocks.publicClient.getContractEvents.mockResolvedValue([
+      { args: { winner: PLAYER_A, seed: 1n } },
+    ]);
 
     const loggerMod = await import('../logger.js');
     const errorMock = vi.mocked(loggerMod.logger.error);
@@ -196,7 +205,7 @@ describe('DuelReaper — Mutation kills part 2 (MK-R-8 to MK-R-14)', () => {
    */
   it('MK-R-12 — soft_timeout_pending path returns false (not reaped)', async () => {
     const reaper = createReaper(mocks, {
-      reaperInstantTimeoutMs: 30_000,
+      reaperInstantTimeoutMs: 45_000,
       reaperEmergencyTimeoutBlocks: 100,
     });
     const duel = makeDuel();

@@ -98,7 +98,10 @@ describe('DuelReaper — Mutation kills part 3 (MK-R-15 to MK-R-28)', () => {
     }) as typeof globalThis.setInterval);
 
     try {
-      const reaper = createReaper(mocks, { reaperIntervalMs: 60_000 });
+      const reaper = createReaper(mocks, {
+        reaperIntervalMs: 60_000,
+        reaperInstantTimeoutMs: 90_000,
+      });
       reaper.start();
       expect(unrefCalls).toBe(1);
       reaper.stop();

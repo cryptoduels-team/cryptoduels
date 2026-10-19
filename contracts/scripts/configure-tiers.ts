@@ -10,7 +10,6 @@
 
 import 'dotenv/config';
 import {
-  type Address,
   createPublicClient,
   createWalletClient,
   formatUnits,
@@ -19,7 +18,9 @@ import {
   parseUnits,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { TIERS as SHARED_TIERS } from '../../packages/shared/src/constants/tiers.js';
 import { saigon } from './lib/saigon.js';
+import { requireVaultAddress } from './lib/vault-address.js';
 
 function isHex(value: string): value is Hex {
   return /^0x[0-9a-fA-F]{64}$/.test(value);
@@ -57,19 +58,18 @@ const vaultAbi = [
 ] as const;
 
 // --- Configuration ---
-const VAULT_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
+// No default on purpose: a baked-in address silently configures whichever
+// vault it names, which is how tiers once landed on a retired deployment.
+const VAULT_ADDRESS = requireVaultAddress();
 
-interface TierSetup {
-  tierId: number;
-  amountUsdc: string;
-  feeBps: number;
-}
-
-const TIERS: TierSetup[] = [
-  { tierId: 1, amountUsdc: '1', feeBps: 500 }, // 1 USDC, 5% fee
-  { tierId: 2, amountUsdc: '5', feeBps: 400 }, // 5 USDC, 4% fee
-  { tierId: 3, amountUsdc: '10', feeBps: 350 }, // 10 USDC, 3.5% fee
-];
+// Tiers come from the shared registry, never from a copy: a local table is how
+// this script once enabled three tiers at 500/400/350 bps while the product had
+// approved a six-tier ladder. What is configured is what ships.
+const TIERS = SHARED_TIERS.map((tier) => ({
+  tierId: tier.id,
+  amountUsdc: formatUnits(tier.entryAmount, 6),
+  feeBps: tier.feeBps,
+}));
 
 async function main(): Promise<void> {
   const rpcUrl = process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';

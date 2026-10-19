@@ -16,14 +16,19 @@
  */
 
 import 'dotenv/config';
+import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
+import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import { type Address, createPublicClient, formatUnits, http, isAddress } from 'viem';
 import { saigon } from './lib/saigon.js';
 
 // --- Known addresses ---
-const VAULT_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
-const GAME_RESOLVER: Address = '0x660fc36b4851ed888ab69beeb6c81e3e436a6a8c';
-const USDC_ADDRESS: Address = '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77';
-const VRF_ADDRESS: Address = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
+// The SSOT is `packages/shared`; hard-coded copies here once drifted two
+// deployments behind and made the health check reassure the wrong vault.
+const VAULT_ADDRESS = (process.env.VAULT_ADDRESS ?? ADDRESSES.saigon.vault) as Address;
+const GAME_RESOLVER = (process.env.GAME_RESOLVER_ADDRESS ??
+  ADDRESSES.saigon.gameResolver) as Address;
+const USDC_ADDRESS = ADDRESSES.saigon.usdc as Address;
+const VRF_ADDRESS = ADDRESSES.saigon.vrf as Address;
 
 // Operator address — env-overridable so a key rotation needs no code change.
 // The literal is the current Saigon default; an invalid override must fail loudly.
@@ -92,17 +97,7 @@ const vaultAbi = [
     stateMutability: 'view',
     type: 'function',
   },
-  {
-    inputs: [{ internalType: 'uint8', name: '', type: 'uint8' }],
-    name: 'tiers',
-    outputs: [
-      { internalType: 'uint256', name: 'amount', type: 'uint256' },
-      { internalType: 'uint16', name: 'feeBps', type: 'uint16' },
-      { internalType: 'bool', name: 'active', type: 'bool' },
-    ],
-    stateMutability: 'view',
-    type: 'function',
-  },
+  ...VAULT_READ_FRAGMENTS,
   {
     inputs: [{ internalType: 'bytes32', name: 'role', type: 'bytes32' }],
     name: 'getRoleAdmin',

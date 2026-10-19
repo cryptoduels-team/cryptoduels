@@ -104,9 +104,9 @@ rules:
   # --- CONFIG rules ---
   - id: landing-page-patterns/cta-secondary-in-nav
     type: config
-    target: "apps/web/src/landing/LandingNav.tsx"
-    expect: "nav"
-    description: "Secondary CTA (connect wallet) goes in nav, not competing in hero"
+    target: "apps/web/src/landing/**/*.{tsx,ts}"
+    expect: "[Nn][Aa][Vv]|StickyFloatingNav|Connect Wallet"
+    description: "Secondary CTA (connect wallet) goes in nav, not competing in hero — case-insensitive match for nav/LandingNav/StickyFloatingNav"
     severity: info
 
   - id: landing-page-patterns/final-cta-after-trust

@@ -8,7 +8,7 @@ describe('CancelledState', () => {
     render(
       <CancelledState
         reason="emergency"
-        entryAmount="5.00"
+        refundedAmount="4.55"
         onPlayAgain={() => {}}
         onBackToLobby={() => {}}
       />,
@@ -18,12 +18,29 @@ describe('CancelledState', () => {
     expect(screen.getByText('Cancelado por seguridad')).toBeInTheDocument();
   });
 
+  it('states the real refund: the entry fee and the refund cost are not returned', () => {
+    render(
+      <CancelledState
+        reason="expired"
+        refundedAmount="4.55"
+        onPlayAgain={() => {}}
+        onBackToLobby={() => {}}
+      />,
+    );
+
+    expect(screen.getByText(/4.55 USDC/)).toBeInTheDocument();
+    // The contract keeps the entry fee and the keeper bounty: never promise the
+    // full entry back on this screen.
+    expect(screen.queryByText(/tu entrada de 4.55/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/se descuentan la comisión de entrada/i)).toBeInTheDocument();
+  });
+
   it('renders and fires Jugar de nuevo button', async () => {
     const onPlayAgain = vi.fn();
     render(
       <CancelledState
         reason="emergency"
-        entryAmount="5.00"
+        refundedAmount="4.55"
         onPlayAgain={onPlayAgain}
         onBackToLobby={() => {}}
       />,
@@ -40,7 +57,7 @@ describe('CancelledState', () => {
     render(
       <CancelledState
         reason="expired"
-        entryAmount="25.00"
+        refundedAmount="25.00"
         onPlayAgain={() => {}}
         onBackToLobby={onBackToLobby}
       />,
@@ -56,7 +73,7 @@ describe('CancelledState', () => {
     render(
       <CancelledState
         reason="emergency"
-        entryAmount="5.00"
+        refundedAmount="4.55"
         onPlayAgain={() => {}}
         onBackToLobby={() => {}}
       />,
@@ -69,20 +86,20 @@ describe('CancelledState', () => {
     render(
       <CancelledState
         reason="expired"
-        entryAmount="10.00"
+        refundedAmount="10.00"
         onPlayAgain={() => {}}
         onBackToLobby={() => {}}
       />,
     );
     expect(screen.getByText(/El duelo superó su plazo de expiración on-chain/)).toBeInTheDocument();
-    expect(screen.getByText(/ya está de vuelta en tu saldo de CryptoDuels/)).toBeInTheDocument();
+    expect(screen.getByText(/ya está en tu saldo de CryptoDuels/)).toBeInTheDocument();
   });
 
   it('does NOT claim a refund is travelling (truthful UI contract)', () => {
     render(
       <CancelledState
         reason="emergency"
-        entryAmount="5.00"
+        refundedAmount="4.55"
         onPlayAgain={() => {}}
         onBackToLobby={() => {}}
       />,
@@ -96,7 +113,7 @@ describe('CancelledState', () => {
     render(
       <CancelledState
         reason="emergency"
-        entryAmount="5.00"
+        refundedAmount="4.55"
         onPlayAgain={() => {}}
         onBackToLobby={() => {}}
       />,
@@ -108,7 +125,7 @@ describe('CancelledState', () => {
     render(
       <CancelledState
         reason="expired"
-        entryAmount="5.00"
+        refundedAmount="4.55"
         onPlayAgain={() => {}}
         onBackToLobby={() => {}}
       />,
@@ -120,7 +137,7 @@ describe('CancelledState', () => {
     render(
       <CancelledState
         reason="emergency"
-        entryAmount="12.50"
+        refundedAmount="12.50"
         onPlayAgain={() => {}}
         onBackToLobby={() => {}}
       />,
@@ -134,7 +151,7 @@ describe('CancelledState', () => {
     render(
       <CancelledState
         reason="emergency"
-        entryAmount="5.00"
+        refundedAmount="4.55"
         onPlayAgain={() => {}}
         onBackToLobby={() => {}}
       />,

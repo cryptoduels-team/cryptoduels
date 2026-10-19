@@ -14,8 +14,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
+import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { metrics } from '../infra/metrics.js';
+import { handleRateLimit } from '../infra/rate-limit-gateway.js';
 import { sloStatus } from '../infra/slo.js';
 import { logger } from '../logger.js';
 
@@ -39,6 +41,13 @@ export interface HealthDeps {
    * landing page does not cache a stale empty 200.
    */
   getRecentActivity?: () => Promise<ResolvedDuelActivity[]>;
+  /** Optional Redis instance — used by the internal rate-limit gateway. */
+  redis?: Redis;
+  /**
+   * Optional HMAC secret for the `/internal/rate-limit` gateway.
+   * When empty or undefined the endpoint returns 404 (disabled).
+   */
+  internalRateLimitSecret?: string;
 }
 
 export class HealthServer {
@@ -97,25 +106,47 @@ export class HealthServer {
   private async handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = req.url ?? '/';
 
-    switch (url) {
-      case '/healthz':
-        this.handleLiveness(res);
-        break;
-      case '/readyz':
-        await this.handleReadiness(res);
-        break;
-      case '/metricsz':
-        this.handleMetrics(req, res);
-        break;
-      case '/sloz':
-        this.handleSLO(req, res);
-        break;
-      case '/activityz':
-        this.handleActivity(res);
-        break;
-      default:
-        res.writeHead(404, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'Not found' }));
+    try {
+      switch (url) {
+        case '/healthz':
+          this.handleLiveness(res);
+          break;
+        case '/readyz':
+          await this.handleReadiness(res);
+          break;
+        case '/metricsz':
+          this.handleMetrics(req, res);
+          break;
+        case '/sloz':
+          this.handleSLO(req, res);
+          break;
+        case '/activityz':
+          // Awaited: a rejection here must land in the outer catch, not become an
+          // unhandled rejection from a fire-and-forget call.
+          await this.handleActivity(res);
+          break;
+        case '/internal/rate-limit':
+          await this.handleRateLimitInternal(req, res);
+          break;
+        default:
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Not found' }));
+      }
+    } catch (error) {
+      // A probe must never take the process down: the stats read below can
+      // reject (Redis or chain hiccup), and an unhandled rejection inside an
+      // HTTP handler has no listener left to catch it.
+      logger.error('health:request_failed', {
+        url,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      // headersSent covers "a head went out"; writableEnded covers "the body
+      // finished". Writing after either throws, and a throw from the last catch
+      // becomes an unhandled rejection — which kills the worker.
+      if (!res.headersSent && !res.writableEnded) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ status: 'error' }));
+      }
     }
   }
 
@@ -139,7 +170,8 @@ export class HealthServer {
       return;
     }
 
-    // Check RPC connectivity
+    // Check RPC connectivity: reaching it is the signal (the block number is
+    // irrelevant), so any resolution means healthy and any throw means not.
     let rpcOk = false;
     try {
       await this.deps.publicClient.getBlockNumber();
@@ -148,7 +180,9 @@ export class HealthServer {
       rpcOk = false;
     }
 
-    // Check Redis connectivity (optional — only when Redis is configured)
+    // Redis is different: the probe RETURNS the verdict, and a rejection means
+    // unreachable. Folding both into one helper would turn "PING answered no"
+    // into healthy, which is why this block stays explicit.
     let redisOk: boolean | null = null;
     if (this.deps.checkRedis) {
       try {
@@ -170,17 +204,22 @@ export class HealthServer {
     if (redisOk !== null) checks.redis = redisOk;
     if (matchmakingPaused) checks.matchmakingPaused = true;
 
+    // Read the stats BEFORE writing the head. They can reject (Redis or chain
+    // hiccup), and once the status line is on the wire there is no honest way to
+    // report the failure — the probe would describe a state it did not measure.
+    const stats = {
+      online: await this.deps.getOnlineCount(),
+      queued: await this.deps.getQueueDepth(),
+      activeDuels: await this.deps.getActiveDuels(),
+    };
+
     res.writeHead(statusCode, { 'Content-Type': 'application/json' });
     res.end(
       JSON.stringify({
         status,
         checks,
         pauseReason: pauseReason ?? undefined,
-        stats: {
-          online: await this.deps.getOnlineCount(),
-          queued: await this.deps.getQueueDepth(),
-          activeDuels: await this.deps.getActiveDuels(),
-        },
+        stats,
       }),
     );
   }
@@ -227,21 +266,119 @@ export class HealthServer {
       return;
     }
 
+    // Read first, then write: a failing write after a successful read must not
+    // be reported as "the feed is unavailable", which would make the landing
+    // page discard fresh data.
+    let feed: Awaited<ReturnType<NonNullable<HealthDeps['getRecentActivity']>>>;
     try {
-      const feed = await this.deps.getRecentActivity();
-      res.writeHead(200, {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=15',
-        // No Access-Control-Allow-Origin: this endpoint lists wallet addresses and
-        // prize amounts, and `*` lets any site scrape a live profile of every duel
-        // from a visitor's browser. The web app reads it server-side through
-        // /api/activity, which is not a cross-origin request and needs no header.
-      });
-      res.end(JSON.stringify({ timestamp: Date.now(), feed }));
+      feed = await this.deps.getRecentActivity();
     } catch {
-      res.writeHead(503, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'unavailable' }));
+      if (!res.headersSent && !res.writableEnded) {
+        res.writeHead(503, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'unavailable' }));
+      }
+      return;
     }
+
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'public, max-age=15',
+      // No Access-Control-Allow-Origin: this endpoint lists wallet addresses and
+      // prize amounts, and `*` lets any site scrape a live profile of every duel
+      // from a visitor's browser. The web app reads it server-side through
+      // /api/activity, which is not a cross-origin request and needs no header.
+    });
+    res.end(JSON.stringify({ timestamp: Date.now(), feed }));
+  }
+
+  /**
+   * POST /internal/rate-limit — called by apps/web serverless instances.
+   *
+   * HMAC-SHA256 authenticated, GCRA-backed, single-Lua-atomic. Returns
+   * { allowed, remaining, retryAfterMs } on 200, 401 on auth failure, or 404
+   * when the feature is disabled (secret not set).
+   *
+   * Privacy boundary: never logs or stores raw keys, signatures, or secrets.
+   * Only the SHA-256 hash of the key is written to Redis.
+   *
+   * Body is capped at 4 096 bytes to prevent unauthenticated DoS — the body
+   * is read before HMAC verification so any caller can exhaust memory.
+   */
+  private handleRateLimitInternal(req: IncomingMessage, res: ServerResponse): void {
+    if (req.method !== 'POST') {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not found' }));
+      return;
+    }
+
+    const MAX_BODY = 4_096;
+    let body = '';
+    let truncated = false;
+
+    const send413 = () => {
+      // This runs from a stream callback, outside handleRequest's try block, so a
+      // throw here is uncaught. Guard the write and swallow the disconnect.
+      try {
+        if (!res.headersSent && !res.writableEnded) {
+          res.writeHead(413, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Payload too large' }));
+        }
+      } catch (error) {
+        logger.warn('health:413_write_failed', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      // Stop reading from the request — the 'end' handler's `truncated` check
+      // prevents any further processing. Using `pause()` instead of `destroy()`
+      // so the 413 response flushes cleanly to the client.
+      req.pause?.();
+    };
+
+    req.on('data', (chunk: Buffer) => {
+      if (truncated) return;
+      body += chunk.toString();
+      if (body.length > MAX_BODY) {
+        truncated = true;
+        send413();
+      }
+    });
+
+    req.on('error', () => {
+      // Stream error — already responded or being destroyed
+    });
+    req.on('aborted', () => {
+      // Request aborted — already responded or being destroyed
+    });
+
+    req.on('end', async () => {
+      if (truncated) return;
+
+      const headers: Record<string, string> = {};
+      for (const [key, value] of Object.entries(req.headers)) {
+        if (typeof value === 'string') {
+          headers[key] = value;
+        } else if (Array.isArray(value)) {
+          headers[key] = value.join(', ');
+        }
+      }
+
+      try {
+        const result = await handleRateLimit(
+          body,
+          headers,
+          this.deps.redis ?? null,
+          this.deps.internalRateLimitSecret ?? '',
+        );
+
+        res.writeHead(result.status, { 'Content-Type': 'application/json' });
+        res.end(result.body);
+      } catch {
+        if (!res.headersSent && !res.writableEnded) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Internal server error' }));
+        }
+      }
+    });
   }
 
   /** True only when METRICS_TOKEN is configured and the bearer matches

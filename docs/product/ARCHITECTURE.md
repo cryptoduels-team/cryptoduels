@@ -70,6 +70,31 @@ Player A                  Worker                  Contract           VRF
    │◄── WS: result ────────│                       │                  │
 ```
 
+## Gas, VRF y account abstraction (estado objetivo — ADR-0022)
+
+**Estado actual (v1, superseded):** el operator envía `createDuel` y paga gas y
+VRF. Coste ~0,10 USD/duelo a cargo de la plataforma.
+
+**Estado objetivo:** el jugador paga todo lo que consume y la plataforma no
+aporta cripto en ningún flujo.
+
+```
+Jugador (smart account, RON propio)
+   │  session key con permisos (tope/duelo, tope diario, tiers, caducidad)
+   ▼
+Bundler (ERC-4337)  ──►  EntryPoint  ──►  CryptoDuelsVault
+                                           ├─ createDuelIntent  (escrow p1)
+                                           ├─ joinDuel          (escrow p2 + msg.value RON → VRF)
+                                           ├─ resolve()         (callback VRF)
+                                           └─ retiro            (firma del jugador)
+```
+
+- El vault custodia **solo USDC**; nunca RON ni gas propio (invariante).
+- `OPERATOR_ROLE` queda para break-glass (`emergencyCancel`) y administración.
+- Sin paymaster: el gas sale de la cuenta del jugador. Detalle y alternativas:
+  [ADR-0022](../adr/0022-player-funded-gas-and-account-abstraction.md).
+- Resolución de skill duels sin operator: **ADR-0023 (pendiente)**.
+
 ## Componentes Clave
 
 | Componente | Rol | Ref |
@@ -81,7 +106,7 @@ Player A                  Worker                  Contract           VRF
 | **EventListener** | Subscripción eventos on-chain | [LISTENER-CONSTITUTION.md](../constitutions/LISTENER-CONSTITUTION.md) |
 | **Processor** | Procesa DuelResolved, actualiza estado | [PROCESSOR-CONSTITUTION.md](../constitutions/PROCESSOR-CONSTITUTION.md) |
 | **NonceQueue** | Cola serializada para operator tx | [NONCE-QUEUE-CONSTITUTION.md](../constitutions/NONCE-QUEUE-CONSTITUTION.md) |
-| **Operator** | Hot wallet, gas EIP-1559, retry | [INFRA-CONSTITUTION.md](../constitutions/INFRA-CONSTITUTION.md) |
+| Operator | Hot wallet, gas EIP-1559, retry · **solo break-glass desde ADR-0022** | [INFRA-CONSTITUTION.md](../constitutions/INFRA-CONSTITUTION.md) |
 | **SIWE Auth** | Autenticación EIP-4361 | [SIWE-CONSTITUTION.md](../constitutions/SIWE-CONSTITUTION.md) |
 | **SessionManager** | Mapa playerId → WebSocket | [WS-SERVER-CONSTITUTION.md](../constitutions/WS-SERVER-CONSTITUTION.md) |
 

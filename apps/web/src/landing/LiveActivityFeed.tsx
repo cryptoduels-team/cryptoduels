@@ -22,7 +22,7 @@
 import { GAME_META } from '@cryptoduels/shared/constants/games';
 import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatUnits } from 'viem';
 import { motionTokens } from '@/shared/lib/motion-tokens';
 
@@ -120,35 +120,42 @@ export function LiveActivityFeed() {
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const visibleRef = useRef(true);
 
-  // Core fetch — memoized so the effect deps are stable.
-  const fetchFeed = useCallback(() => {
-    fetch('/api/activity')
-      .then((res) => {
-        if (!res.ok) throw new Error('unavailable');
-        return res.json() as Promise<FeedData>;
-      })
-      .then((data) => {
-        setError(false);
-        if (data.feed && data.feed.length > 0) {
-          setItems(toItems(data.feed));
-        } else {
-          // Empty feed — component renders nothing (graceful degradation).
-          setItems([]);
-        }
-      })
-      .catch(() => {
-        setError(true);
-      });
-  }, []);
+  // Stable ref: interval reads the ref (latest function) on each tick.
+  // This avoids re-subscribing on every render (no useCallback needed —
+  // React Compiler already memoizes what it can).
+  const fetchFeedRef = useRef(() => {
+    // default no-op; replaced immediately on mount via ref assignment below
+  });
 
   useEffect(() => {
-    // Initial fetch on mount
-    fetchFeed();
+    // Assign the current render's fetch logic to the ref — always latest.
+    fetchFeedRef.current = () => {
+      fetch('/api/activity')
+        .then((res) => {
+          if (!res.ok) throw new Error('unavailable');
+          return res.json() as Promise<FeedData>;
+        })
+        .then((data) => {
+          setError(false);
+          if (data.feed && data.feed.length > 0) {
+            setItems(toItems(data.feed));
+          } else {
+            // Empty feed — component renders nothing (graceful degradation).
+            setItems([]);
+          }
+        })
+        .catch(() => {
+          setError(true);
+        });
+    };
 
-    // Interval: poll every 20 s
+    // Initial fetch on mount
+    fetchFeedRef.current();
+
+    // Interval: poll every 20 s — reads from ref, no effect re-subscribe.
     intervalRef.current = setInterval(() => {
       if (visibleRef.current) {
-        fetchFeed();
+        fetchFeedRef.current();
       }
     }, 20_000);
 
@@ -157,7 +164,7 @@ export function LiveActivityFeed() {
       visibleRef.current = !document.hidden;
       if (visibleRef.current) {
         // Immediate refresh on becoming visible
-        fetchFeed();
+        fetchFeedRef.current();
       }
     };
 
@@ -171,7 +178,7 @@ export function LiveActivityFeed() {
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [fetchFeed]);
+  }, []);
 
   // Error or empty → render NOTHING (graceful degradation, no fake data).
   if (error || items.length === 0) {

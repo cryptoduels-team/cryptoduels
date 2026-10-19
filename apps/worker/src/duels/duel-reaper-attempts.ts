@@ -11,10 +11,9 @@
 
 import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
-import { parseAbiItem } from 'viem';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
+import { DUEL_FIELD, DUEL_RESOLVED_EVENT, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator, EmergencyCancelResult } from './creator.js';
 import { reapDuel } from './duel-reaper-ops.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
@@ -123,9 +122,7 @@ async function resolveWinnerFromLogs(
     const fromBlock = currentBlock > blocksBack ? currentBlock - blocksBack : 0n;
     const logs = await publicClient.getLogs({
       address: vaultAddress,
-      event: parseAbiItem(
-        'event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee)',
-      ),
+      event: DUEL_RESOLVED_EVENT,
       args: { duelId },
       fromBlock,
       toBlock: 'latest',
@@ -178,40 +175,60 @@ export async function attemptExpire(
       logger.warn('reaper:expire_no_vault_address', { duelId: duelIdStr });
       return false;
     }
-    // cast: viem's PublicClient type doesn't include writeContract, but our
-    // production publicClient uses the wallet extension.
-    await (
-      deps.publicClient as unknown as {
-        writeContract: (p: {
-          address: `0x${string}`;
-          abi: readonly unknown[];
-          functionName: string;
-          args: unknown[];
-        }) => Promise<`0x${string}`>;
-      }
-    ).writeContract({
+    // viem splits reads and writes across two client types, and production
+    // passes one wallet client extended with publicActions. Assert the capability
+    // instead of trusting the cast: calling an undefined `writeContract` would
+    // otherwise surface as a TypeError, not as "the refund never happened".
+    const writer = deps.publicClient as unknown as {
+      writeContract?: (p: {
+        address: `0x${string}`;
+        abi: readonly unknown[];
+        functionName: string;
+        args: unknown[];
+      }) => Promise<`0x${string}`>;
+    };
+    if (typeof writer.writeContract !== 'function') {
+      throw new Error(
+        'reaper: the injected client has no writeContract — a read-only client cannot refund a duel',
+      );
+    }
+    const hash = await writer.writeContract({
       address: deps.vaultAddress,
       abi: vaultAbi,
       functionName: 'expireDuel',
       args: [duel.duelId],
     });
-  } catch {
-    // writeContract already logs errors via viem; the reaper handles failures
-    // per-duel. A revert here (e.g. already resolved) means another actor
-    // handled it — fall through to the self-heal path below.
-    logger.debug('reaper:expire_tx_failed', { duelId: duelIdStr });
+
+    // Wait for the receipt before reading status. Without this the next read
+    // sees ACTIVE (our own tx is still pending), the tick returns false, and the
+    // next tick sends a second expireDuel — duplicate gas and a second bounty
+    // race for the same duel.
+    await deps.publicClient.waitForTransactionReceipt({ hash, timeout: 30_000 });
+  } catch (err) {
+    // The refund is the promise made to the player: a failure here must be
+    // visible. The earlier version logged this at debug level, so a broken
+    // keeper looked like an idle one — the duel simply stayed ACTIVE.
+    logger.error('reaper:expire_tx_failed', {
+      action: 'duel:reaper_expire_failed',
+      duelId: duelIdStr,
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
 
   // Check on-chain status — if already expired/resolved/cancelled, self-heal.
-  if (!deps.vaultAddress) return false;
+  const vaultAddress = deps.vaultAddress;
+  if (!vaultAddress) return false;
   const onChainDuel = await deps.publicClient.readContract({
-    address: deps.vaultAddress,
+    address: vaultAddress,
     abi: vaultAbi,
     functionName: 'duels',
     args: [duel.duelId],
   });
-  const tuple = onChainDuel as unknown as number[];
-  const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
+  // viem hands back the decoded struct as a positional tuple. Casting it to
+  // `number[]` lied about every element (addresses, bigints) and would have let
+  // a reordered ABI read the wrong field as the status. Read the one field we
+  // need and convert only that.
+  const onChainStatus = Number((onChainDuel as unknown as readonly unknown[])[DUEL_FIELD.STATUS]);
 
   if (onChainStatus === ON_CHAIN_STATUS.EXPIRED) {
     logger.info('reaper:expire_self_heal', {

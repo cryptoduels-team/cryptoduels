@@ -17,7 +17,11 @@ export function defaultConfig() {
     reaperSkillTimeoutMs: 120_000,
     reaperEmergencyTimeoutBlocks: 100,
     fallbackResolveAfterBlocks: 300,
-    duelExpirationBlocks: 7200,
+    // Fallback scenarios need a window LONGER than the fallback ladder, because
+    // the reaper now refunds at the production 10-minute window (300) before the
+    // ladder can finish. Tests for that priority set duelExpirationBlocks to 300
+    // explicitly; the default fixture models an operator who raised the window.
+    duelExpirationBlocks: 7_200,
     vaultAddress: VAULT,
   };
 }
@@ -52,6 +56,7 @@ export function makeMocks(): {
     getActiveDuels: vi.fn().mockReturnValue([]),
     resolveDuel: vi.fn(),
     cancelDuel: vi.fn(),
+    expireDuel: vi.fn(),
     getVrfRequestsForDuel: vi.fn().mockReturnValue([]),
     clearVrfRequest: vi.fn(),
   };

@@ -133,7 +133,7 @@ function makeDeps(redis: Redis | undefined) {
       reaperInstantTimeoutMs: 300_000,
       reaperSkillTimeoutMs: 600_000,
       reaperEmergencyTimeoutBlocks: 100,
-      duelExpirationBlocks: 7200,
+      duelExpirationBlocks: 300,
       vaultAddress: '0x0000000000000000000000000000000000000000',
       vrfTimeoutMs: 300_000,
     } as unknown as BackgroundServicesDeps['config'],

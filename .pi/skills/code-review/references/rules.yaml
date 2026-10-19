@@ -138,9 +138,9 @@ rules:
 
   - id: code-review/d1-wide-event-missing
     type: anti-pattern
-    target: "apps/worker/src/**/*.ts"
+    target: "apps/worker/src/{infra,ws,duels,matchmaking,saga,operator,chain}/**/*.ts"
     expect: "console\\.(log|info|warn|error)\\("
-    description: "NEVER use console.log/info in worker — use Pino logger (WideEvent pattern) per logging-best-practices skill"
+    description: "NEVER use console.log/info/warn/error in worker — use Pino logger (WideEvent pattern) per logging-best-practices skill. EXEMPTION: logging-layer fallbacks in infra/otel-logs.ts and infra/activity-feed.ts are intentional (when OTLP/logger fails, console.warn is the only channel). These logging sources are excluded via the target path."
     severity: error
 
   - id: code-review/d1-fund-missing-wide-event

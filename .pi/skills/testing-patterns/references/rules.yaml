@@ -15,6 +15,7 @@ rules:
     target: "**/*.test.ts"
     expect: "// Arrange|// Act|// Assert"
     description: "AAA Pattern: cada seccion con comentario explícito. No combinar Act + Assert en una linea."
+    note: "Stylistic convention only — no repo policy mandates this pattern. Cucumber Gherkin scenarios (specs/) use their own structure."
     severity: warn
 
   - id: testing-patterns/anti-pattern/waitfor-timeout

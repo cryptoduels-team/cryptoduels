@@ -18,13 +18,15 @@
 
 import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
-import { type PublicClient, zeroAddress } from 'viem';
+import type { PublicClient } from 'viem';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
 export interface SelfHealDeps {
+  /** Recovery budget/state; defaults to a process-wide tracker. */
+  readonly recovery?: RecoveryTracker;
   readonly duelState: DuelStateManager;
   readonly sessions: ISessionManager;
   readonly matchmaking: IMatchmakingQueue;
@@ -108,9 +110,46 @@ function notifyResolved(
 }
 
 /**
+ * How many ticks a duel may fail event recovery before we give up on it.
+ *
+ * Without a cap a missing event would re-sweep logs every 30 s forever, which is
+ * pure RPC spend; with a cap that is too small, a transient RPC blip would turn
+ * into a fabricated winner. 20 ticks is roughly ten minutes — the same order as
+ * the duel window itself.
+ */
+const MAX_EVENT_RECOVERY_ATTEMPTS = 20;
+
+/** Per-reaper bookkeeping for resolution-event recovery. */
+export interface RecoveryTracker {
+  /** Ticks spent trying to recover one duel's resolution event. */
+  readonly attempts: Map<string, number>;
+  /** Duels whose give-up has already been reported. */
+  readonly gaveUp: Set<string>;
+}
+
+/** A fresh tracker. One per reaper instance, so budgets never leak between them. */
+export function createRecoveryTracker(): RecoveryTracker {
+  return { attempts: new Map(), gaveUp: new Set() };
+}
+
+/** Fallback for callers that do not carry a tracker. */
+const defaultTracker = createRecoveryTracker();
+
+/**
  * Reconcile an in-memory ACTIVE duel whose on-chain status is RESOLVED.
- * Always resolves the local state; notifies players only when the real
- * outcome could be recovered from the event log. Returns true (healed).
+ *
+ * Notifies players with the real outcome recovered from the event log. If the
+ * event cannot be read yet, the duel is left ACTIVE so the next tick retries:
+ * resolving it with a zero address and seed 0 would poison the local state with
+ * a winner that does not exist, and the duplicate guard would then drop the real
+ * event when it did arrive, so the players would never learn the result.
+ *
+ * After MAX_EVENT_RECOVERY_ATTEMPTS the sweeps stop — they cannot succeed and
+ * every tick costs RPC — and the duel stays ACTIVE with one error logged. That
+ * leaves a visible, alertable condition (it counts in activeDuels) instead of a
+ * fabricated record nobody can tell from a real one.
+ *
+ * Returns true only when the local state was reconciled with real data.
  */
 export async function selfHealResolvedDuel(
   deps: SelfHealDeps,
@@ -125,14 +164,48 @@ export async function selfHealResolvedDuel(
     ageMs,
   });
 
+  const recovery = deps.recovery ?? defaultTracker;
+
+  if ((recovery.attempts.get(duelIdStr) ?? 0) >= MAX_EVENT_RECOVERY_ATTEMPTS) {
+    // Budget spent: the log has been unreadable for ~10 minutes. Stop paying for
+    // sweeps that cannot succeed, keep the duel ACTIVE so operators see it, and
+    // say it once.
+    if (!recovery.gaveUp.has(duelIdStr)) {
+      recovery.gaveUp.add(duelIdStr);
+      logger.error('reaper:resolved_event_unrecoverable', {
+        action: 'duel:reaper_self_heal',
+        duelId: duelIdStr,
+        attempts: recovery.attempts.get(duelIdStr),
+        note: 'on-chain RESOLVED but the DuelResolved log never became readable — duel left ACTIVE for manual reconciliation',
+      });
+    }
+    return false;
+  }
+
   const resolved = await fetchResolvedEvent(
     deps.publicClient,
     deps.vaultAddress,
     duel.duelId,
     createdBlock,
   );
-  const winner = resolved?.winner ?? zeroAddress;
-  const seed = resolved?.seed ?? 0n;
+
+  if (!resolved) {
+    const attempts = (recovery.attempts.get(duelIdStr) ?? 0) + 1;
+    recovery.attempts.set(duelIdStr, attempts);
+    logger.warn('reaper:resolved_event_pending', {
+      action: 'duel:reaper_self_heal',
+      duelId: duelIdStr,
+      attempts,
+      maxAttempts: MAX_EVENT_RECOVERY_ATTEMPTS,
+      note: 'on-chain RESOLVED but the DuelResolved log is not readable yet — retrying next tick',
+    });
+    return false;
+  }
+
+  const winner = resolved.winner;
+  const seed = resolved.seed;
+  recovery.attempts.delete(duelIdStr);
+  recovery.gaveUp.delete(duelIdStr);
 
   deps.duelState.resolveDuel(duelIdStr, winner, seed);
   if (resolved) {

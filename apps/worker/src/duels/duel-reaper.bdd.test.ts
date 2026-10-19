@@ -53,7 +53,7 @@ const _makeReaper = (overrides?: {
     reaperInstantTimeoutMs: overrides?.instantTimeoutMs ?? 60_000,
     reaperSkillTimeoutMs: overrides?.skillTimeoutMs ?? 120_000,
     reaperEmergencyTimeoutBlocks: overrides?.emergencyTimeoutBlocks ?? 10,
-    duelExpirationBlocks: overrides?.duelExpirationBlocks ?? 7200,
+    duelExpirationBlocks: overrides?.duelExpirationBlocks ?? 300,
     fallbackResolveAfterBlocks: 300,
     vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
   };
@@ -92,7 +92,7 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
           reaperInstantTimeoutMs: 60_000,
           reaperSkillTimeoutMs: 120_000,
           reaperEmergencyTimeoutBlocks: 10,
-          duelExpirationBlocks: 7200,
+          duelExpirationBlocks: 300,
           fallbackResolveAfterBlocks: 300,
           vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
         }),
@@ -113,7 +113,7 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
           reaperInstantTimeoutMs: 0,
           reaperSkillTimeoutMs: 120_000,
           reaperEmergencyTimeoutBlocks: 10,
-          duelExpirationBlocks: 7200,
+          duelExpirationBlocks: 300,
           fallbackResolveAfterBlocks: 300,
           vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
         }),
@@ -134,7 +134,7 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
           reaperInstantTimeoutMs: 60_000,
           reaperSkillTimeoutMs: 120_000,
           reaperEmergencyTimeoutBlocks: 0,
-          duelExpirationBlocks: 7200,
+          duelExpirationBlocks: 300,
           fallbackResolveAfterBlocks: 300,
           vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
         }),
@@ -170,7 +170,7 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
   it('REAPER-07: tick has per-duel error isolation — one failing duel does not block others', async () => {
     const p1 = '0x0000000000000000000000000000000000000001' as `0x${string}`;
     const p2 = '0x0000000000000000000000000000000000000002' as `0x${string}`;
-    const { reaper, mockDuelState, mockClient } = _makeReaper({ instantTimeoutMs: 100 });
+    const { reaper, mockDuelState, mockClient } = _makeReaper({ instantTimeoutMs: 60_000 });
 
     vi.mocked(mockDuelState.getActiveDuels).mockReturnValue([
       {

@@ -1,8 +1,9 @@
 /**
  * Named indices for the `duels()` return tuple.
  *
- * The on-chain Duel struct (CryptoDuelsVault.sol) has 8 fields in this order:
- *   player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash
+ * The on-chain Duel struct (CryptoDuelsVault.sol) has 10 fields in this order:
+ *   player1, player2, amount, gameType, tier, status, createdBlock, vrfRequestHash,
+ *   drawSeed, drawSeedStored
  *
  * Using named constants prevents silent breakage when the struct changes.
  */
@@ -20,4 +21,4 @@ export const DUEL_FIELD = {
 } as const;
 
 // Re-export the full vault ABI for parity gate consumers.
-export { vaultAbi } from './abi/vault.js';
+export { DUEL_RESOLVED_EVENT, vaultAbi } from './abi/vault.js';

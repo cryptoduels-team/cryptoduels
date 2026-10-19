@@ -1,12 +1,13 @@
 /**
  * Heartbeat unit tests.
  *
- * Covers: start/tick/stop lifecycle, dead client termination, alive client ping,
- * and logging of terminated count.
+ * Covers: start/tick/stop lifecycle, dead client close(4004) + terminate,
+ * alive client ping, and logging of terminated count.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
+import { CLOSE_CODES } from './close-codes.js';
 import { Heartbeat } from './heartbeat.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
@@ -32,6 +33,7 @@ function createMockWs(
     address: overrides.address ?? '0xABC',
     readyState: overrides.readyState ?? WebSocket.OPEN,
     terminate: vi.fn(),
+    close: vi.fn(),
     ping: vi.fn(),
   };
 }
@@ -76,7 +78,7 @@ describe('Heartbeat', () => {
     hb.stop();
   });
 
-  it('tick terminates dead clients and removes them from sessions', async () => {
+  it('HB.1: sends close(4004) on dead client, removes from sessions, and terminates after 1s', async () => {
     const deadWs = createMockWs({ isAlive: false, address: '0xDEAD' });
     const aliveWs = createMockWs({ isAlive: true, address: '0xALIVE' });
     const sessions = createMockSessionManager([deadWs, aliveWs]);
@@ -85,10 +87,127 @@ describe('Heartbeat', () => {
     hb.start();
     await vi.advanceTimersByTimeAsync(30_000);
 
-    expect(deadWs.terminate).toHaveBeenCalledOnce();
+    // Close frame sent first (so client knows WHY it's closing)
+    expect(deadWs.close).toHaveBeenCalledWith(CLOSE_CODES.HEARTBEAT_TIMEOUT, 'heartbeat timeout');
     expect(sessions.remove).toHaveBeenCalledWith('0xDEAD');
     // Alive one just gets pinged
     expect(aliveWs.ping).toHaveBeenCalledOnce();
+
+    // Advance past the terminate delay
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(deadWs.terminate).toHaveBeenCalledOnce();
+
+    hb.stop();
+  });
+
+  it('HB.2: pong keeps alive — no close, no terminate', async () => {
+    const aliveWs = createMockWs({ isAlive: true, address: '0xPING' });
+    const sessions = createMockSessionManager([aliveWs]);
+    const hb = new Heartbeat(sessions);
+
+    hb.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(aliveWs.ping).toHaveBeenCalledOnce();
+    expect(aliveWs.close).not.toHaveBeenCalled();
+    expect(aliveWs.terminate).not.toHaveBeenCalled();
+
+    hb.stop();
+  });
+
+  it('HB.3: stuck socket is terminated after 1s even if close was not processed', async () => {
+    const stuckWs = createMockWs({
+      isAlive: false,
+      address: '0xSTUCK',
+      readyState: WebSocket.OPEN,
+    });
+    const sessions = createMockSessionManager([stuckWs]);
+    const hb = new Heartbeat(sessions);
+
+    hb.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    // Close is sent
+    expect(stuckWs.close).toHaveBeenCalledWith(CLOSE_CODES.HEARTBEAT_TIMEOUT, 'heartbeat timeout');
+    // After 1s, the socket is still OPEN (mock doesn't change state) → terminate
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(stuckWs.terminate).toHaveBeenCalledOnce();
+
+    hb.stop();
+  });
+
+  // ── H5: CLOSING sockets must terminate (Defect 5 fix) ──────────────
+  //
+  // After ws.close(), the socket enters CLOSING state. A peer that never
+  // completes the handshake will remain in CLOSING forever. The old code
+  // only terminated OPEN || CONNECTING, so CLOSING zombies were never
+  // killed. The fix changes the guard to !== CLOSED so terminate() fires
+  // for CLOSING sockets too.
+
+  it('HB.5: CLOSING dead socket gets terminated after 1s', async () => {
+    const closingDeadWs = createMockWs({
+      isAlive: false,
+      address: '0xCLOSING_DEAD',
+      readyState: WebSocket.CLOSING,
+    });
+    const sessions = createMockSessionManager([closingDeadWs]);
+    const hb = new Heartbeat(sessions);
+
+    hb.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    // Close is sent (may no-op on CLOSING, but must be attempted)
+    expect(closingDeadWs.close).toHaveBeenCalledWith(
+      CLOSE_CODES.HEARTBEAT_TIMEOUT,
+      'heartbeat timeout',
+    );
+    expect(sessions.remove).toHaveBeenCalledWith('0xCLOSING_DEAD');
+
+    // After 1s, terminate MUST fire (the fix: !== CLOSED guard)
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(closingDeadWs.terminate).toHaveBeenCalledOnce();
+
+    hb.stop();
+  });
+
+  it('HB.5b: CLOSING alive socket gets pinged (alive check)', async () => {
+    const closingAliveWs = createMockWs({
+      isAlive: true,
+      address: '0xCLOSING_ALIVE',
+      readyState: WebSocket.CLOSING,
+    });
+    const sessions = createMockSessionManager([closingAliveWs]);
+    const hb = new Heartbeat(sessions);
+
+    hb.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    // Alive → just pinged (close/terminate only for !isAlive)
+    expect(closingAliveWs.ping).toHaveBeenCalledOnce();
+    expect(closingAliveWs.isAlive).toBe(false);
+    expect(closingAliveWs.close).not.toHaveBeenCalled();
+    expect(closingAliveWs.terminate).not.toHaveBeenCalled();
+
+    hb.stop();
+  });
+
+  // ── CLOSED skip ─────────────────────────────────────────────────────
+
+  it('HB.4: skips CLOSE/CLOSED sockets — no close, no terminate', async () => {
+    const closedWs = createMockWs({
+      isAlive: false,
+      address: '0xCLOSED',
+      readyState: WebSocket.CLOSED,
+    });
+    const sessions = createMockSessionManager([closedWs]);
+    const hb = new Heartbeat(sessions);
+
+    hb.start();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(closedWs.close).not.toHaveBeenCalled();
+    expect(closedWs.terminate).not.toHaveBeenCalled();
+    expect(closedWs.ping).not.toHaveBeenCalled();
 
     hb.stop();
   });
@@ -132,7 +251,7 @@ describe('Heartbeat', () => {
   // ws:socket_error logs. Counting CLOSING/CLOSED sockets toward the
   // `terminated` metric inflates the gauge and masks real zombie detections.
 
-  it('HB.6: skips ping on CONNECTING socket and does not toggle isAlive', async () => {
+  it('HB.6: pings CONNECTING socket if alive (it is alive)', async () => {
     const connectingWs = createMockWs({
       isAlive: true,
       address: '0xCONN',
@@ -144,36 +263,39 @@ describe('Heartbeat', () => {
     hb.start();
     await vi.advanceTimersByTimeAsync(30_000);
 
-    expect(connectingWs.ping).not.toHaveBeenCalled();
-    expect(connectingWs.isAlive).toBe(true);
+    // CONNECTING is not CLOSED → enters heartbeat → isAlive=true → gets pinged
+    expect(connectingWs.ping).toHaveBeenCalledOnce();
+    expect(connectingWs.isAlive).toBe(false);
 
     hb.stop();
   });
 
-  it('HB.7: skips terminate on already-CLOSING socket and does not double-count', async () => {
-    const closingWs = createMockWs({
+  it('HB.7: CONNECTING dead socket gets close + terminate', async () => {
+    const connectingDeadWs = createMockWs({
       isAlive: false,
-      address: '0xCLOSING',
-      readyState: WebSocket.CLOSING,
+      address: '0xCONN_DEAD',
+      readyState: WebSocket.CONNECTING,
     });
-    const sessions = createMockSessionManager([closingWs]);
+    const sessions = createMockSessionManager([connectingDeadWs]);
     const hb = new Heartbeat(sessions);
 
     hb.start();
     await vi.advanceTimersByTimeAsync(30_000);
 
-    expect(closingWs.terminate).not.toHaveBeenCalled();
-    // Heartbeat must NOT log `terminated` for sockets we did not actually
-    // terminate this tick — that pollutes the zombie-count signal.
-    expect(logger.info).not.toHaveBeenCalledWith(
-      'heartbeat:terminated',
-      expect.objectContaining({ terminated: expect.any(Number) }),
+    // CONNECTING is not CLOSED → enters heartbeat → !isAlive → close + terminate
+    expect(connectingDeadWs.close).toHaveBeenCalledWith(
+      CLOSE_CODES.HEARTBEAT_TIMEOUT,
+      'heartbeat timeout',
     );
+    expect(sessions.remove).toHaveBeenCalledWith('0xCONN_DEAD');
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(connectingDeadWs.terminate).toHaveBeenCalledOnce();
 
     hb.stop();
   });
 
-  it('HB.8: still pings OPEN sockets when mixed with non-OPEN ones', async () => {
+  it('HB.8: still pings OPEN sockets when mixed with non-CLOSED ones', async () => {
     const openWs = createMockWs({
       isAlive: true,
       address: '0xOPEN',
@@ -192,9 +314,28 @@ describe('Heartbeat', () => {
 
     expect(openWs.ping).toHaveBeenCalledOnce();
     expect(openWs.isAlive).toBe(false);
-    expect(connectingWs.ping).not.toHaveBeenCalled();
-    expect(connectingWs.isAlive).toBe(true);
+    expect(connectingWs.ping).toHaveBeenCalledOnce();
+    expect(connectingWs.isAlive).toBe(false);
 
     hb.stop();
+  });
+
+  it('HB.7: a socket that throws on ping does not stop the loop or the process', () => {
+    const broken = createMockWs({ address: '0xBROKEN' });
+    broken.ping.mockImplementation(() => {
+      throw new Error('WebSocket is not open: readyState 3 (CLOSED)');
+    });
+    const healthy = createMockWs({ address: '0xHEALTHY' });
+    const heartbeat = new Heartbeat(createMockSessionManager([broken, healthy]));
+
+    // The whole point: no throw escapes tick(), and the socket after the broken
+    // one is still serviced. Before this guard one dead socket killed the
+    // interval callback, and with it every remaining connection.
+    expect(() => heartbeat.tick()).not.toThrow();
+    expect(healthy.ping).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      'heartbeat:socket_failed',
+      expect.objectContaining({ address: '0xBROKEN' }),
+    );
   });
 });

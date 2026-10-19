@@ -117,10 +117,9 @@ describe('DuelReaper', () => {
 
     await reaper.tick();
 
-    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', expect.any(String), 0n);
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
-    // No emergency cancel
+    // The event is not readable on this tick, so the reaper must NOT invent a
+    // winner: it retries instead (see R.4c).
+    expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
     expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
   });
 
@@ -161,7 +160,7 @@ describe('DuelReaper', () => {
 
   // R.4c: when the DuelResolved event cannot be found within the bounded sweep,
   // fall back to the zero-winner state heal but DO NOT announce an unverified result.
-  it('R.4c — self-heal without a findable event falls back silently (no notification)', async () => {
+  it('R.4c — without a readable event the reaper keeps the duel ACTIVE and retries instead of inventing a winner', async () => {
     const reaper = createReaper(mocks);
     const staleDuel = makeDuel();
     mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
@@ -171,9 +170,41 @@ describe('DuelReaper', () => {
 
     await reaper.tick();
 
-    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', expect.any(String), 0n);
+    expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
     expect(mocks.sessions.notifyPlayer).not.toHaveBeenCalled();
-    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
+    expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
+  });
+
+  // R.4d: the retry is bounded. After MAX_EVENT_RECOVERY_ATTEMPTS the reaper
+  // stops sweeping logs and clears local state without inventing an outcome, so
+  // a permanently unreadable event cannot cost RPC forever. Nothing exercised
+  // this path before: it is the only exit from the retry loop.
+  it('R.4d — after the retry budget the reaper stops sweeping and invents nothing', async () => {
+    const reaper = createReaper(mocks);
+    mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
+    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+    // No matching event, ever: the DuelResolved log is unreadable.
+    mocks.publicClient.getContractEvents.mockResolvedValue([]);
+
+    for (let tick = 0; tick < 25; tick++) {
+      await reaper.tick();
+    }
+
+    // The budget is spent: one error naming the duel, and no fabricated outcome.
+    // Writing winner=0x0 would poison local state and let the duplicate guard
+    // drop the real event when it finally arrived, so the duel stays ACTIVE.
+    expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
+      'reaper:resolved_event_unrecoverable',
+      expect.objectContaining({ note: expect.stringContaining('manual reconciliation') }),
+    );
+    expect(mocks.duelState.resolveDuel).not.toHaveBeenCalled();
+    expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
+
+    // And the sweeps stop: no more log reads once the budget is gone.
+    const sweepsBefore = mocks.publicClient.getContractEvents.mock.calls.length;
+    await reaper.tick();
+    expect(mocks.publicClient.getContractEvents.mock.calls.length).toBe(sweepsBefore);
   });
 
   // R.5: Duel on-chain CANCELLED → self-heal
@@ -414,7 +445,7 @@ describe('DuelReaper', () => {
   // Additional: skill game uses longer timeout
   it('skill game type (CHESS) uses reaperSkillTimeoutMs, not instant timeout', async () => {
     const reaper = createReaper(mocks, {
-      reaperInstantTimeoutMs: 30_000,
+      reaperInstantTimeoutMs: 45_000,
       reaperSkillTimeoutMs: 120_000,
     });
     // Chess duel created 60s ago — past instant timeout but NOT past skill timeout
@@ -774,11 +805,10 @@ describe('DuelReaper', () => {
   // ── ADR-0021: Duel Expiration ─────────────────────────────────────
 
   /**
-   * R.EXP — reaper's attemptExpire is called as last fallback after
-   * emergencyCancel was too_early, and blocks elapsed >= on-chain
-   * duelExpirationBlocks. Verifies the on-chain read and write call.
+   * R.EXP — past the on-chain deadline the reaper refunds through
+   * `expireDuel` directly: no operator transaction, no OPERATOR_ROLE key.
    */
-  it('R.EXP — attemptExpire called after emergencyCancel too_early past deadline', async () => {
+  it('R.EXP — past the deadline the reaper refunds directly, without the operator path', async () => {
     const reaper = createReaper(mocks, {
       reaperEmergencyTimeoutBlocks: 50,
       // duelExpirationBlocks read from contract below
@@ -790,8 +820,8 @@ describe('DuelReaper', () => {
     const staleDuel = makeDuel({ gameType: CHESS, createdAt: Date.now() - 150_000 });
     mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
 
-    // 100 blocks elapsed, emergency threshold = 50 → emergency tried
-    // then on-chain expiration deadline = 50 → 100 >= 50, attemptExpire called
+    // 400 blocks elapsed (>= the 300-block floor the reaper uses to skip the
+    // window read), deadline = 50 → expire is due.
     // Use a CHESS on-chain tuple: isSkillGameType=1 → skip VRF paths
     const chessTuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
     chessTuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
@@ -800,12 +830,11 @@ describe('DuelReaper', () => {
     chessTuple[DUEL_FIELD.GAME_TYPE] = CHESS;
     chessTuple[DUEL_FIELD.TIER] = 1;
     chessTuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.ACTIVE);
-    chessTuple[DUEL_FIELD.CREATED_BLOCK] = 900n;
+    chessTuple[DUEL_FIELD.CREATED_BLOCK] = 600n;
     chessTuple[DUEL_FIELD.VRF_REQUEST_HASH] =
       '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
 
-    // Chain: duels() → getBlockNumber() → [attemptExpire] read contract
-    // Only duels() and duelExpirationBlocks() use readContract.
+    // Chain: duels() → duelExpirationBlocks() (read lazily, once per tick)
     mocks.publicClient.readContract
       .mockResolvedValueOnce(chessTuple) // duels()
       .mockResolvedValueOnce(50n); // duelExpirationBlocks()
@@ -814,11 +843,173 @@ describe('DuelReaper', () => {
 
     await reaper.tick();
 
-    // emergencyCancel tried first (blocksElapsed 100 >= emergency 50)
-    expect(mocks.creator.emergencyCancel).toHaveBeenCalledWith(1n);
+    // The refund outranks the operator path: no emergencyCancel transaction.
+    expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
     // attemptExpire: writeContract expireDuel should be called
     expect(mocks.publicClient.writeContract).toHaveBeenCalledWith(
       expect.objectContaining({ functionName: 'expireDuel' }),
     );
+  });
+
+  /**
+   * Observability: the two signals an operator alerts on. Without them a silent
+   * oracle or a broken refund pipeline stays invisible until a player complains.
+   */
+  /**
+   * Found by running the keeper against real Saigon: the refund transaction
+   * landed, the immediate status read was stale, and the next tick healed the
+   * duel through the EXPIRED branch — which notified nobody. Players must learn
+   * the outcome the same way no matter which path observed it.
+   */
+  describe('EXPIRED self-heal', () => {
+    it('notifies both players when the expiry was observed after the fact', async () => {
+      const reaper = createReaper(mocks, { duelExpirationBlocks: 300 });
+      mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ gameType: COIN_FLIP })]);
+      mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.EXPIRED, 700n));
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+
+      await reaper.tick();
+
+      expect(mocks.duelState.expireDuel).toHaveBeenCalledWith('1');
+      expect(mocks.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
+      expect(mocks.publicClient.writeContract).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('alerts', () => {
+    const tupleWithVrf = (status: DuelStatus, createdBlock: bigint) => {
+      const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+      tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+      tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+      tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+      tuple[DUEL_FIELD.GAME_TYPE] = COIN_FLIP;
+      tuple[DUEL_FIELD.TIER] = 1;
+      tuple[DUEL_FIELD.STATUS] = BigInt(status);
+      tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
+      tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+        '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
+      return tuple;
+    };
+
+    it('logs an ERROR when the refund cannot be delivered past the deadline', async () => {
+      const reaper = createReaper(mocks, { duelExpirationBlocks: 300 });
+      mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ gameType: COIN_FLIP })]);
+      mocks.publicClient.readContract
+        .mockResolvedValueOnce(tupleWithVrf(DuelStatus.ACTIVE, 550n)) // 450 elapsed, deadline 300
+        .mockResolvedValueOnce(300n) // duelExpirationBlocks()
+        .mockResolvedValueOnce(tupleWithVrf(DuelStatus.ACTIVE, 550n)); // still ACTIVE after the tx
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+      mocks.publicClient.writeContract.mockRejectedValue(new Error('execution reverted'));
+
+      await reaper.tick();
+
+      expect(logger.error).toHaveBeenCalledWith(
+        'reaper:refund_overdue',
+        expect.objectContaining({ action: 'duel:refund_overdue', duelId: '1' }),
+      );
+    });
+
+    it('warns when a VRF request is still unfulfilled in the warning band', async () => {
+      const reaper = createReaper(mocks, { duelExpirationBlocks: 300 });
+      mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ gameType: COIN_FLIP })]);
+      mocks.publicClient.readContract
+        .mockResolvedValueOnce(tupleWithVrf(DuelStatus.ACTIVE, 880n)) // 120 elapsed
+        .mockResolvedValueOnce(0n); // fallbackRevealAt
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+      mocks.creator.announceFallback.mockResolvedValue({ status: 'sent', txHash: '0xannounce' });
+
+      await reaper.tick();
+
+      expect(logger.warn).toHaveBeenCalledWith(
+        'vrf:fulfillment_overdue',
+        expect.objectContaining({ action: 'vrf:fulfillment_overdue', duelId: '1' }),
+      );
+    });
+
+    it('stays silent outside the band so one duel cannot flood the logs', async () => {
+      // The logger mock is module-level, so earlier tests' calls are still there.
+      vi.mocked(logger.warn).mockClear();
+      const reaper = createReaper(mocks, { duelExpirationBlocks: 300 });
+      mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ gameType: COIN_FLIP })]);
+      mocks.publicClient.readContract
+        .mockResolvedValueOnce(tupleWithVrf(DuelStatus.ACTIVE, 800n)) // 200 elapsed
+        .mockResolvedValueOnce(0n);
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+      mocks.creator.announceFallback.mockResolvedValue({ status: 'sent', txHash: '0xannounce' });
+
+      await reaper.tick();
+
+      const vrfWarns = (
+        logger.warn as unknown as { mock: { calls: unknown[][] } }
+      ).mock.calls.filter((call) => call[0] === 'vrf:fulfillment_overdue');
+      expect(vrfWarns).toHaveLength(0);
+    });
+  });
+
+  /**
+   * Automatic refund policy (ADR-0021): the 10-minute window is the promise the
+   * product makes to the player. These are the tests that fail if the reaper
+   * goes back to trying the fallback ladder first — that ordering left instant
+   * duels ACTIVE past the deadline with the money stuck.
+   */
+  describe('automatic refund at the deadline', () => {
+    it('refunds an instant duel past the deadline instead of waiting for the fallback', async () => {
+      const reaper = createReaper(mocks, { duelExpirationBlocks: 300 });
+      mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ gameType: COIN_FLIP })]);
+      mocks.publicClient.readContract
+        .mockResolvedValueOnce(makeOnChainTuple(DuelStatus.ACTIVE, 700n)) // duels(): 300 elapsed
+        .mockResolvedValueOnce(300n) // duelExpirationBlocks()
+        .mockResolvedValueOnce(makeOnChainTuple(DuelStatus.EXPIRED, 700n)); // duels() after refund
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+      mocks.publicClient.writeContract.mockResolvedValue('0xexpired');
+
+      await reaper.tick();
+
+      expect(mocks.publicClient.writeContract).toHaveBeenCalledWith(
+        expect.objectContaining({ functionName: 'expireDuel' }),
+      );
+      expect(mocks.creator.announceFallback).not.toHaveBeenCalled();
+      // Reaped in memory AND both players told the duel ended in a refund.
+      expect(mocks.duelState.cancelDuel).toHaveBeenCalledWith('1');
+      expect(mocks.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
+    });
+
+    it('one block before the deadline the fallback path still owns the duel', async () => {
+      const reaper = createReaper(mocks, { duelExpirationBlocks: 300 });
+      mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ gameType: COIN_FLIP })]);
+      mocks.publicClient.readContract
+        .mockResolvedValueOnce(makeOnChainTuple(DuelStatus.ACTIVE, 701n)) // 299 elapsed
+        .mockResolvedValueOnce(0n); // fallbackRevealAt — not announced yet
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+      mocks.creator.announceFallback.mockResolvedValue({ status: 'sent', txHash: '0xannounce' });
+
+      await reaper.tick();
+
+      expect(mocks.publicClient.writeContract).not.toHaveBeenCalled();
+      expect(mocks.creator.announceFallback).toHaveBeenCalledWith(1n);
+    });
+
+    it('R.EXP.escalate — before the deadline, escalate refunds nothing and never emergencyCancels', async () => {
+      const reaper = createReaper(mocks, { duelExpirationBlocks: 300 });
+      mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ gameType: COIN_FLIP })]);
+      // The bridge this pins: "escalate" means settlement is structurally
+      // unavailable. For an instant duel that must NOT become an emergency
+      // cancel, and it must NOT be refunded before the on-chain deadline —
+      // the only sanctioned exit is expireDuel, one block later.
+      const settlePath = await import('./duel-reaper-fallback.js');
+      const settleSpy = vi.spyOn(settlePath, 'settleInstantDuel').mockResolvedValue('escalate');
+      mocks.publicClient.readContract.mockResolvedValueOnce(
+        makeOnChainTuple(DuelStatus.ACTIVE, 701n),
+      ); // 299 elapsed
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+
+      await reaper.tick();
+
+      expect(settleSpy).toHaveBeenCalled();
+      expect(mocks.publicClient.writeContract).not.toHaveBeenCalled();
+      expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+      expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
+      settleSpy.mockRestore();
+    });
   });
 });

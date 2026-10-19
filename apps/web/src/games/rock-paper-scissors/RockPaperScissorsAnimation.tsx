@@ -3,8 +3,8 @@
 import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
 import { RockPaperScissorsVisual } from '@/games/rock-paper-scissors/RockPaperScissorsVisual';
+import { useRevealTimeline } from '@/games/shared/useRevealTimeline';
 import type { GameAnimationProps } from '@/games/types';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { StatusText } from './StatusText';
 
 /**
@@ -37,33 +37,9 @@ export function RockPaperScissorsAnimation({
   // Element index for visual rendering
   const elementIndex = myElement === 'Piedra' ? 0 : myElement === 'Papel' ? 1 : 2;
 
-  // Game animations ALWAYS play — they are core gameplay, not decorative.
-  const forceSkip =
-    typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
-
-  useMountEffect(() => {
-    if (forceSkip) {
-      setPhase('feedback');
-      const t = setTimeout(onComplete, 500);
-      return () => clearTimeout(t);
-    }
-
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    let elapsed = 0;
-
-    const schedule = (fn: () => void, delay: number) => {
-      elapsed += delay;
-      timers.push(setTimeout(fn, elapsed));
-    };
-
-    schedule(() => setPhase('reveal-player'), 2000);
-    schedule(() => setPhase('reveal-opponent'), 1500);
-    schedule(() => setPhase('comparison'), 1500);
-    schedule(() => setPhase('feedback'), 500);
-    schedule(() => onComplete(), 800);
-
-    return () => timers.forEach(clearTimeout);
-  });
+  // Game animations ALWAYS play — they are core gameplay, not decorative. The
+  // timeline itself is shared with every other instant game.
+  useRevealTimeline(setPhase, onComplete);
 
   // --- Phase-derived state ---
 

@@ -13,9 +13,9 @@ rules:
 
   - id: add-game/hardhat-version
     type: version
-    target: "package.json"
-    expect: "hardhat@^3"
-    description: Hardhat 3 required for deploy/swap procedures
+    target: "contracts/package.json"
+    expect: "hardhat.*3\\.17"
+    description: "Hardhat 3 required for deploy/swap procedures. Located in contracts/package.json (workspace @cryptoduels/contracts), not root package.json. Project pin: ^3.17.0"
     severity: error
 
   - id: add-game/evm-version-explicit
@@ -35,9 +35,9 @@ rules:
   # --- PATTERN rules ---
   - id: add-game/game-type-consistency
     type: pattern
-    target: "packages/shared/src/types/duel.ts"
-    expect: "GameType"
-    description: gameType must be consistent across GameType enum, GAME_META, contract, and registry
+    target: "apps/web/src/games/types.ts|packages/shared/src/types/duel.ts|contracts/contracts/GameResolver.sol"
+    expect: "GamePlugin|GameType"
+    description: "gameType must be consistent across GamePlugin discriminated union (apps/web/src/games/types.ts:48-73), GameType enum (packages/shared/src/types/duel.ts:10-20), and GameResolver contract. GamePlugin = VRF | Skill discriminated union — new games must add variants to both the enum and the union."
     severity: error
 
   - id: add-game/parity-test-vrf

@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "clean:deploy": "node scripts/clean-deploy-artifacts.mjs",
-    "deploy:saigon": "node --import tsx scripts/preflight-deploy.ts saigon && pnpm run clean:deploy && hardhat deploy --network saigon --skip-prompts",
-    "deploy:mainnet": "node --import tsx scripts/preflight-deploy.ts mainnet && pnpm run clean:deploy && hardhat deploy --network mainnet --skip-prompts",
+    "deploy:saigon": "node --import tsx scripts/preflight-deploy.ts saigon && pnpm run compile && pnpm run clean:deploy && hardhat deploy --network saigon --skip-prompts --no-compile",
+    "deploy:mainnet": "node --import tsx scripts/preflight-deploy.ts mainnet && pnpm run compile && pnpm run clean:deploy && hardhat deploy --network mainnet --skip-prompts --no-compile",
     "compile": "hardhat compile",
     "test": "hardhat test",
     "type-check": "tsc --noEmit",
@@ -24,7 +24,8 @@
     "post-deploy:transfer-ownership": "hardhat run scripts/post-deploy/transfer-ownership.ts",
     "post-deploy:allowlist-mainnet": "hardhat run scripts/post-deploy/allowlist-mainnet.ts",
     "emergency:pause": "hardhat run scripts/emergency/pause-contracts.ts",
-    "post-deploy:verify": "hardhat run scripts/post-deploy/verify-programmatic.ts"
+    "post-deploy:verify": "hardhat run scripts/post-deploy/verify-programmatic.ts",
+    "test:guard": "node --import tsx --test test/deploy-guard.test.ts"
   },
   "devDependencies": {
     "@cryptoduels/shared": "workspace:*",

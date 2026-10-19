@@ -1,7 +1,7 @@
 /**
  * UUPS upgrade v11 for CryptoDuelsVault on Saigon — duel expiration (ADR-0021).
  *
- * Adds `duelExpirationBlocks` (default 7200 blocks) and the permissionless
+ * Adds `duelExpirationBlocks` (default 300 blocks = 10 min at 2 s/block) and the permissionless
  * `expireDuel()` refund path. Storage layout is slot-compatible with deployed
  * proxies: the new var is appended pre-gap with `__gap` shrunk 29 → 28 (same
  * pattern as the V8 `fallbackRevealAt` insertion — the inserted slot was a
@@ -13,11 +13,11 @@
  *   3. storage:check via contracts/scripts/storage-layout/cli.ts
  *   4. Deploy new impl with encodeDeployData([VRF_COORDINATOR])
  *   5. upgradeToAndCall(newImpl, '0x')
- *   6. reinitializeV9() — seeds duelExpirationBlocks=7200 (initializer version
+ *   6. reinitializeV9() — seeds duelExpirationBlocks=300 (initializer version
  *      9 is free: the live proxy is at version 6; script "v9/v10" labels are
  *      source versions, not initializer versions)
  *   7. Post-verify: implementation slot, bytecode fingerprint (immutables-aware),
- *      preserved storage, duelExpirationBlocks == 7200
+ *      preserved storage, duelExpirationBlocks == 300
  *
  * Usage:
  *   cd contracts && DEPLOYER_PRIVATE_KEY=0x... npx tsx scripts/upgrade-vault-v11-duel-expiration.ts
@@ -63,7 +63,7 @@ const ZERO_ADDRESS: Address = '0x0000000000000000000000000000000000000000';
 const MIN_PRIORITY_FEE = parseGwei('20'); // EIP-1559 floor per contracts/AGENTS.md
 
 /** Value reinitializeV9 seeds — must match the contract's seeding constant. */
-const EXPECTED_EXPIRATION_BLOCKS = 7200n;
+const EXPECTED_EXPIRATION_BLOCKS = 300n; // 10 min at the measured 2 s/block
 
 const UPGRADE_ABI = [
   {
@@ -399,7 +399,7 @@ async function main() {
       `duelExpirationBlocks post-init is ${seeded.toString()} — expected ${EXPECTED_EXPIRATION_BLOCKS.toString()}.`,
     );
   }
-  console.log(`  [OK] duelExpirationBlocks seeded: ${seeded} (~4h @ 2s blocks)`);
+  console.log(`  [OK] duelExpirationBlocks seeded: ${seeded} (10 min at 2 s/block)`);
 
   console.log('\n=== Upgrade v11 complete (ADR-0021 live on Saigon) ===');
 }

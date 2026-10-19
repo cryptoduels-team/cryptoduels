@@ -122,7 +122,7 @@ function buildConfig(overrides: Partial<Config> = {}): Config {
     reaperInstantTimeoutMs: 90_000,
     reaperSkillTimeoutMs: 150_000,
     reaperEmergencyTimeoutBlocks: 300,
-    duelExpirationBlocks: 7200,
+    duelExpirationBlocks: 300,
     trustProxy: false,
     trustedProxyCidrs: [] as readonly string[],
     maxConnectionsPerIp: 3,

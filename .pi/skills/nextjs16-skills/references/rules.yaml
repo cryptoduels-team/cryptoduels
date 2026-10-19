@@ -13,8 +13,8 @@ rules:
   - id: nextjs16-skills/version-node
     type: config
     target: "apps/web/package.json"
-    expect: "20.9"
-    description: "Next.js 16 requiere Node.js 20.9+"
+    expect: "24"
+    description: "CryptoDuels pins Node 24 (Next.js 16 runs on 24; migrated from 20.9+ in 2dcec7a6)"
     severity: error
 
   - id: nextjs16-skills/anti-pattern/middleware-ts

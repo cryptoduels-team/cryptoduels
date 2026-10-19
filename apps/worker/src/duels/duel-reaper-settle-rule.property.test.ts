@@ -40,7 +40,7 @@ vi.mock('../logger.js', () => ({
 const INSTANT_TIMEOUT_MS = 30_000;
 const SKILL_TIMEOUT_MS = 120_000;
 const BLOCK_THRESHOLD = 100;
-const EXPIRATION_BLOCKS = 7200;
+const EXPIRATION_BLOCKS = 300;
 const _TX_HASH = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
 
 function defaultConfig() {

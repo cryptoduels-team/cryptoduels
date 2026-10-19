@@ -20,9 +20,9 @@ rules:
 
   - id: deploy-ronin/fee-addresses-immutable
     type: config
-    target: "contracts/**/*.sol"
-    expect: "feeReceiver.*immutable|immutable.*feeReceiver|initialize.*feeReceiver"
-    description: "feeReceiverRON/feeReceiverTreasury are set once in initialize and never mutated afterwards (OZ Initializable semantics; the Solidity immutable keyword is not used because they are storage vars)"
+    target: "contracts/contracts/CryptoDuelsVaultSkill.sol"
+    expect: "feeReceiverRON.*=.*_fee|feeReceiverTreasury.*=.*_fee"
+    description: "feeReceiverRON/feeReceiverTreasury are initialized once in the initialize function (CryptoDuelsVaultSkill.sol:96-97), not Solidity immutable keyword — storage vars set-once via constructor params"
     severity: error
 
   - id: deploy-ronin/address-drift-sync

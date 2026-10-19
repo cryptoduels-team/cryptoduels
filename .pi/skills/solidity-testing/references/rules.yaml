@@ -77,8 +77,8 @@ rules:
   - id: solidity-testing/invariant-helper
     type: pattern
     target: "contracts/test/**/assertions.ts"
-    expect: "checkInvariant|check.*invariant"
-    description: "Accounting invariant check function must exist in helpers/assertions.ts"
+    expect: "assertAccountingInvariant"
+    description: "Accounting invariant check function must be named assertAccountingInvariant in helpers/assertions.ts (not checkInvariant pattern)"
     severity: error
 
   - id: solidity-testing/fast-check-version

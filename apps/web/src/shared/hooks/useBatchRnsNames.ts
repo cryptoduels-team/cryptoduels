@@ -1,27 +1,9 @@
 'use client';
 
-import { type Address, namehash } from 'viem';
+import { namehash } from 'viem';
 import { useReadContracts } from 'wagmi';
 import { truncateAddress } from '@/shared/lib/format';
-
-// RNS Public Resolver ABI — minimal subset for name() lookup.
-// Inline instead of importing from tanto-widget internals (not re-exported from
-// the main index — see TS2305).
-const RNS_NAME_ABI = [
-  {
-    inputs: [{ internalType: 'bytes32', name: 'node', type: 'bytes32' }],
-    name: 'name',
-    outputs: [{ internalType: 'string', name: '', type: 'string' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-] as const;
-
-// RNS Public Resolver address per chain — same values as @sky-mavis/tanto-widget constants
-const RNS_RESOLVER_ADDRESSES: Record<number, Address> = {
-  2020: '0xa4cb3a487894c9a4b52f9a464067dba5b61c574e', // Ronin Mainnet
-  202601: '0xa4cb3a487894c9a4b52f9a464067dba5b61c574e', // Saigon Testnet
-};
+import { RNS_NAME_ABI, RNS_RESOLVER_ADDRESSES } from '@/shared/lib/rns';
 
 interface UseBatchRnsNamesOptions {
   /** Array of wallet addresses to resolve */

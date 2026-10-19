@@ -17,6 +17,8 @@ export const CLOSE_CODES = {
   SESSION_REPLACED: 4002,
   /** Exceeded message rate limit persistently */
   RATE_LIMITED: 4003,
+  /** Heartbeat timeout — missed pong threshold exceeded */
+  HEARTBEAT_TIMEOUT: 4004,
   /** Persistent malformed messages */
   POLICY_VIOLATION: 4008,
   /** Graceful shutdown in progress */

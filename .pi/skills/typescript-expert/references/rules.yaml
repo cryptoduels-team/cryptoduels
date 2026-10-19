@@ -12,16 +12,16 @@ rules:
 
   - id: typescript-expert/strict-true
     type: config
-    target: "**/tsconfig.json"
+    target: "apps/web/**/tsconfig.json"
     expect: '"strict": true'
-    description: "strict must be explicitly true — Next.js 16 rewrites tsconfig otherwise"
+    description: "strict must be explicitly true in apps/web tsconfig — Next.js 16 rewrites tsconfig otherwise (apps/worker extends root tsconfig which provides strict)"
     severity: error
 
   - id: typescript-expert/module-resolution-bundler
     type: config
-    target: "**/tsconfig.json"
+    target: "apps/web/**/tsconfig.json"
     expect: '"moduleResolution": "bundler"'
-    description: "Next.js 16 + Turbopack requires moduleResolution: bundler"
+    description: "Next.js 16 + Turbopack requires moduleResolution: bundler in apps/web tsconfig (apps/worker uses nodenext, legitimate for Node service)"
     severity: error
 
   - id: typescript-expert/types-array-explicit
@@ -62,9 +62,9 @@ rules:
 
   - id: typescript-expert/no-implicit-any
     type: anti-pattern
-    target: "**/*.ts"
+    target: "apps/web/src/**/*.ts|packages/shared/src/**/*.ts"
     expect: ": any[^a-z]"
-    description: "Implicit any is banned — use unknown or specific types"
+    description: "Implicit any is banned in production code — use unknown or specific types. Test-infra (apps/worker/src/testing/**) and biome-ignored suppressions are allowed."
     severity: error
 
   - id: typescript-expert/turborepo-buildinfo

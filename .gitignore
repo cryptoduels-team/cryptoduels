@@ -171,3 +171,13 @@ contracts/aderyn-results.json
 # Conocimiento de ingenieria inversa y estudio de plataformas, solo local.
 # Anclado a la raiz: no ignorar ningun otro dir rea-intelligence anidado.
 /odd/rea-intelligence/
+
+# Pen design artifacts. Working files, not a source of truth for the code.
+# The handoff and the tokens live in code; keep these out of the repo and
+# share them out of band. Anchored rules on purpose: a bare "*.png" would
+# ignore real assets elsewhere in the monorepo.
+*.pen
+design/**/*.png
+design/**/*.pdf
+design/**/*.svg
+/design/.atl/

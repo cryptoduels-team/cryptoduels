@@ -41,8 +41,8 @@ rules:
   - id: money-decimal-handling/remainder-last
     type: pattern
     target: "**/*.ts"
-    expect: "total.*-.*-.*"
-    description: "Fee distribution must give remainder to last receiver to guarantee sum == total"
+    expect: "remainder|BigInt\\(parts\\)"
+    description: "Fee distribution must give remainder to last receiver to guarantee sum == total (implementation: total % parts gives remainder added to last element)"
     severity: error
 
   - id: money-decimal-handling/no-bigint-number-mix

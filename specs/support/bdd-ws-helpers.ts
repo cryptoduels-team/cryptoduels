@@ -301,7 +301,7 @@ export function buildTestDeps(): HandlerDeps {
       engineMinMoves: 8,
       engineCalibrationMode: true,
       featureFlags: {},
-    } as Config as unknown as Config,
+    } as unknown as Config,
     publicClient: {
       readContract: createMockFn((_args: unknown): unknown => {
         const fn = (

@@ -27,18 +27,35 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     uint256 internal constant MAX_VRF_FEE_FALLBACK = 1 ether;     // 1 RON ceiling — operational sanity bound
     uint256 public constant MIN_UPGRADE_DELAY = 0; // 0 = testnet
     uint256 public constant MAX_UPGRADE_DELAY = 30 days;
-    uint256 internal constant MAX_DUEL_EXPIRATION_BLOCKS = 30 days; // ceiling — must exceed VRF callback timeout budget (7200 default)
-    /// @dev Floor for a non-zero expiration window: must exceed the chance-duel
-    ///      fallback liveness path (2×FALLBACK_MIN_AGE = 600 to announce for anyone,
-    ///      + FALLBACK_REVEAL_WINDOW = 200 to execute, + 100 margin = 900). Below
-    ///      this, expiration could race ahead of healthy resolution for instant
-    ///      duels — the admin-induced variant of the zero-window drain. 0 stays
+    uint256 internal constant MAX_DUEL_EXPIRATION_BLOCKS = 30 days; // ceiling — far above any sane SLA
+    /// @dev Floor for a non-zero expiration window: 300 blocks = 10 minutes at the
+    ///      measured 2.000 s/block of Ronin and Saigon. This IS the player-facing
+    ///      VRF SLA: a healthy callback lands in seconds, so 10 minutes is ~10x
+    ///      headroom, and anything shorter starts to race a healthy resolution for
+    ///      instant duels (the admin-induced variant of the zero-window drain).
+    ///      Consequence to keep in mind: the commit-to-future-block fallback needs
+    ///      ~800 blocks to complete, so an operator who wants that path operative
+    ///      must raise the window to >= 900. At the 300 floor the fallback cannot
+    ///      finish before expiration — a deliberate trade: a guaranteed refund
+    ///      beats an opportunistic win that depends on someone acting. 0 stays
     ///      allowed at any time (expiration disabled).
-    uint256 internal constant MIN_DUEL_EXPIRATION_BLOCKS = 900;
+    uint256 internal constant MIN_DUEL_EXPIRATION_BLOCKS = 300;
+    /// @dev Hard ceiling for the refund bounty: 0.5 USDC. Tier 1 holds a 10 USDC
+    ///      pot, so even the ceiling leaves 95% refundable after the entry fee.
+    uint256 internal constant MAX_EXPIRATION_BOUNTY = 500_000;
 
     // ─── Enums & Structs ────────────────────────────────────────────────
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED }
     struct TierConfig { uint256 amount; uint16 feeBps; bool active; }
+    /// @notice Represents a pending duel offer from a single player.
+    struct DuelIntent {
+        address player1;
+        uint96 amount;      // tier entry amount — packed right after player1 (20+12=32)
+        uint64 expiresAt;   // block.timestamp + INTENT_TTL
+        uint8 tier;         // tier ID (0 = unset / invalid)
+        uint8 gameType;     // game type (0=CoinFlip,1=Dice,2=HigherLower,5=RPS)
+        bool open;          // false = cancelled/expired
+    }
     struct Duel {
         address player1;
         address player2;
@@ -50,6 +67,23 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         bytes32 vrfRequestHash;
         uint256 drawSeed;      // VRF seed, stored for skill duels until the game ends
         bool drawSeedStored;   // true once the callback stored the seed above
+        uint16 feeBpsAtMatch;  // commission the players matched on; 0 = legacy duel
+        // The commission is a term of the match, not a setting. Reading it from
+        // the tier table at settlement let an admin change the rate inside a
+        // duel's lifetime — including inside the ten-minute refund window — and
+        // change what a player already agreed to.
+    }
+
+    /**
+     * The commission this duel was matched on.
+     *
+     * Duels created before feeBpsAtMatch existed carry 0; for those the tier
+     * table is the only answer available. Everything else reads the snapshot, so
+     * a config change cannot rewrite the terms of a live duel.
+     */
+    function _matchedFeeBps(Duel storage duel) internal view returns (uint256) {
+        uint16 snapshot = duel.feeBpsAtMatch;
+        return snapshot == 0 ? tiers[duel.tier].feeBps : snapshot;
     }
 
     // ─── Storage (append-only, order matters for upgrades) ──────────────
@@ -87,13 +121,29 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///         0 = not announced. Appended BEFORE the gap with __gap shrunk
     ///         30→29 in the V8 upgrade (2026-10-11) — slot-compatible.
     mapping(uint256 => uint256) public fallbackRevealAt;
-    /// @notice Duel expiration window (in blocks) — ACTIVE duels past createdBlock + this value may be expired by anyone. Admin-tunable [0, 30 days]; 0 disables expiration (safe pre-seeding state). Defaults to 7200 via reinitializeV9.
+    /// @notice Duel expiration window (in blocks) — ACTIVE duels past createdBlock + this value may be expired by anyone. Admin-tunable [0, 30 days]; 0 disables expiration (safe pre-seeding state). Defaults to 300 (10 min @ 2 s) in initialize and reinitializeV9.
     ///         Appended BEFORE the gap with __gap shrunk 29→28 in the V9 upgrade
     ///         (2026-11-26) — same slot-compatible pattern as fallbackRevealAt (V8):
     ///         the inserted slot was a never-written gap entry (always zero) on
     ///         already-deployed proxies, and reinitializeV9 seeds it.
     uint256 public duelExpirationBlocks;
-    uint256[28] private __gap;
+    /// @notice Maps intent IDs to their DuelIntent data.
+    mapping(uint256 => DuelIntent) internal _duelIntents;
+    /// @notice Next intent counter — monotonically increasing, 0-based (first id is 0).
+    uint256 internal _nextIntentId;
+    /// @notice Open intent count per player (only `open` intents count).
+    mapping(address => uint8) internal _openIntentCount;
+    /// @notice One-way switch: when true, `createDuel` reverts with `OperatorDuelCreationDisabled`.
+    ///        Set by DEFAULT_ADMIN_ROLE to retire the operator's ability to create duels
+    ///        before the player-funded AA layer lands. Deliberately no re-enable function.
+    bool public operatorDuelCreationDisabled;
+    /// @notice USDC (6 decimals) paid to whoever calls `expireDuel` after the
+    ///         deadline. The platform never funds stuck duels: this bounty comes
+    ///         out of the escrowed pot and covers the caller's gas with margin.
+    ///         Bounded by MAX_EXPIRATION_BOUNTY so it can never eat a pot.
+    ///         Appended BEFORE the gap with __gap shrunk 28→27 (V12).
+    uint256 public expirationBounty;
+    uint256[22] private __gap;
 
     // ─── Admin Events ───────────────────────────────────────────────────
     event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
@@ -110,7 +160,25 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     event DuelSeedRequested(uint256 indexed duelId, bytes32 requestHash);
     event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee, uint256 seed);
     event DuelExpired(uint256 indexed duelId);
+    /// @notice Emitted on a permissionless refund. The bounty is what makes the
+    ///         refund self-funding: the caller who pays the gas keeps it.
+    event DuelRefunded(
+        uint256 indexed duelId,
+        address indexed caller,
+        uint256 player1Refund,
+        uint256 player2Refund,
+        uint256 feeKept,
+        uint256 bounty
+    );
+    event ExpirationBountyUpdated(uint256 oldBounty, uint256 newBounty, address indexed admin);
+    event DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tier, uint256 amount);
     event DuelExpirationBlocksUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
+    event OperatorDuelCreationDisabled(address indexed admin);
+
+    // ─── Duel Intent Events ─────────────────────────────────────────────
+    event DuelIntentCreated(uint256 indexed intentId, address indexed player, uint8 gameType, uint8 tier, uint256 amount, uint64 expiresAt);
+    event DuelIntentCancelled(uint256 indexed intentId);
+    event DuelIntentExpired(uint256 indexed intentId);
 
     // ─── Admin Errors ───────────────────────────────────────────────────
     error ZeroAddress();
@@ -131,6 +199,18 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     error DrawSeedAlreadyStored(uint256 duelId);
     error DrawSeedAlreadyRequested(uint256 duelId);
     error DuelExpirationOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+    /// @notice The refund bounty asked for exceeds the hard ceiling.
+    error ExpirationBountyOutOfRange(uint256 bounty, uint256 max);
+    error OperatorDuelCreationDisabledError();
+
+    // ─── Duel Intent Errors ─────────────────────────────────────────────
+    error IntentNotOpen();
+    error IntentNotExpired();
+    error IntentExpired();
+    error TooManyOpenIntents(uint8 current, uint8 max);
+    error NotIntentOwner();
+    error InvalidGameType(uint8 gameType);
+    error AmountTooLarge(uint256 amount);
 
     // ─── Admin Functions ────────────────────────────────────────────────
     /// @notice Configure a tier's entry amount, fee, and active status.
@@ -187,8 +267,19 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
 
     /// @notice Tune the duel expiration window. Bounded: `0` disables expiration
     ///     entirely (expireDuel reverts DuelExpirationNotSeeded — the safe pre-seeding
-    ///     state); non-zero must be `>= MIN_DUEL_EXPIRATION_BLOCKS` (above the chance-
-    ///     duel fallback liveness window) and `<= 30 days`. Only DEFAULT_ADMIN_ROLE.
+    ///     state); non-zero must be `>= MIN_DUEL_EXPIRATION_BLOCKS` (300 blocks = 10 min,
+    ///     the player-facing VRF SLA) and `<= 30 days`. Only DEFAULT_ADMIN_ROLE.
+    /// @notice Tune the refund bounty paid to whoever expires a duel.
+    ///     Bounded to `MAX_EXPIRATION_BOUNTY` (0.5 USDC) so a misconfiguration can
+    ///     never consume a pot; `0` disables the incentive (the refund then relies
+    ///     on altruism, which is not a plan). Only DEFAULT_ADMIN_ROLE.
+    function setExpirationBounty(uint256 newBounty) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newBounty > MAX_EXPIRATION_BOUNTY) revert ExpirationBountyOutOfRange(newBounty, MAX_EXPIRATION_BOUNTY);
+        uint256 old = expirationBounty;
+        expirationBounty = newBounty;
+        emit ExpirationBountyUpdated(old, newBounty, msg.sender);
+    }
+
     function setDuelExpirationBlocks(uint256 newValue) external onlyRole(DEFAULT_ADMIN_ROLE) {
         if (newValue != 0 && (newValue < MIN_DUEL_EXPIRATION_BLOCKS || newValue > MAX_DUEL_EXPIRATION_BLOCKS))
             revert DuelExpirationOutOfRange(newValue, MIN_DUEL_EXPIRATION_BLOCKS, MAX_DUEL_EXPIRATION_BLOCKS);
@@ -214,6 +305,21 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
 
     /// @notice Unpause deposit and createDuel.
     function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) { _unpause(); }
+
+    /// @notice Permanently disable the operator's ability to create duels.
+    ///        After this call, `createDuel` reverts with `OperatorDuelCreationDisabledError`.
+    ///        Irreversible — no re-enable function exists. Only DEFAULT_ADMIN_ROLE.
+    ///        Idempotent: calling again when already disabled is a no-op (no revert).
+    function disableOperatorDuelCreation() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        operatorDuelCreationDisabled = true;
+        emit OperatorDuelCreationDisabled(msg.sender);
+    }
+
+    /// @notice Read the operator duel-creation switch. Returns `true` when the operator
+    ///         is barred from creating duels (no re-enable function exists).
+    function isOperatorDuelCreationDisabled() external view returns (bool) {
+        return operatorDuelCreationDisabled;
+    }
 
     // ─── Upgrade Timelock ─────────────────────────────────────────────
     /// @notice Schedule a UUPS upgrade. Blocks when active duels exist. Only DEFAULT_ADMIN_ROLE.

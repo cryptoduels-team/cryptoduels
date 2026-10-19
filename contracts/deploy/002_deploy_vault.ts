@@ -1,6 +1,15 @@
 import { getAddress } from 'viem';
 import { artifacts, deployScript } from '../rocketh/deploy.js';
-import { assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
+import {
+  assertDeployableBytecode,
+  assertDeployableEnvironment,
+  assertNoImplicitUpgrade,
+  assertRecordedVaultIsControllable,
+} from '../rocketh/deploy-guard.js';
+import { RONIN_TX_FEES } from '../rocketh/tx-fees.js';
+
+/** OpenZeppelin DEFAULT_ADMIN_ROLE is bytes32(0). */
+const DEFAULT_ADMIN_ROLE = '0x0000000000000000000000000000000000000000000000000000000000000000';
 
 /** Known USDC addresses per chain ID. Lowercase to match on-chain canonical form. */
 const USDC: Record<number, string> = {
@@ -42,11 +51,60 @@ function requireEnv(name: string): string {
 }
 
 export default deployScript(
-  async ({ deploy: _deploy, deployViaProxy, namedAccounts, network, get }) => {
+  async ({
+    deploy: _deploy,
+    deployViaProxy,
+    namedAccounts,
+    network,
+    get,
+    read,
+    resolveAccount,
+  }) => {
     assertDeployableEnvironment({ network });
+    assertDeployableBytecode(artifacts.CryptoDuelsVault.deployedBytecode, 'CryptoDuelsVault');
 
     const { deployer } = namedAccounts;
     const chainId = network.chain.id;
+
+    // A saved record means this run would UPGRADE that proxy. That only works
+    // when the vault's owner is the key we sign with; when the ledger is stale
+    // the library instead tries to sign with the zero address and reports a
+    // confusing `UnknownSignerError`. Fail here, with the real instruction.
+    let recorded: Parameters<typeof read>[0] | null = null;
+    try {
+      recorded = get('CryptoDuelsVault');
+    } catch {
+      recorded = null;
+    }
+    if (recorded) {
+      assertNoImplicitUpgrade({
+        record: recorded as { address: string },
+        allowInPlaceUpgrade: process.env.ALLOW_IN_PLACE_UPGRADE === 'true',
+        networkName: String(chainId),
+      });
+      await assertRecordedVaultIsControllable({
+        record: recorded as { address: string },
+        deployerAddress: resolveAccount(deployer),
+        deployerIsAdmin: async () => {
+          const result = await read(
+            recorded as never,
+            {
+              functionName: 'hasRole',
+              args: [DEFAULT_ADMIN_ROLE, resolveAccount(deployer)],
+            } as never,
+          );
+          // Assert the shape instead of casting it: a contract that stops
+          // answering booleans must not read as "the deployer is an admin".
+          if (typeof result !== 'boolean') {
+            throw new Error(
+              `[deploy-guard] hasRole on ${(recorded as { address: string }).address} returned ${typeof result}, not a boolean — refusing to treat that as an admin check.`,
+            );
+          }
+          return result;
+        },
+        networkName: String(chainId),
+      });
+    }
 
     const gameResolver = get('GameResolver');
 
@@ -78,6 +136,7 @@ export default deployScript(
       {
         account: deployer,
         artifact: artifacts.CryptoDuelsVault,
+        ...RONIN_TX_FEES,
         // `getAddress` runs an EIP-55 checksum and returns the branded
         // `0x${string}` literal type viem 2.51 now requires for constructor args.
         // The regex pre-check above still earns its keep — it fails fast on

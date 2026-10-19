@@ -1,0 +1,193 @@
+# Environments
+
+**Policy (2026-10-19):** CryptoDuels operates **entirely on Saigon** during the
+testing and stabilization phase. Mainnet is a separate, later decision that
+requires the stabilization phase to be closed. Nothing in this repository
+deploys to mainnet without `CONFIRM_MAINNET_DEPLOY=true`, which is the guard
+that keeps that promise honest.
+
+## Saigon staging (canonical)
+
+Everything — worker, web, parity gate, runbooks — must point at this stack.
+
+| Contract | Address |
+| --- | --- |
+| `CryptoDuelsVault` (ERC1967 proxy, initialized) | `0xc36fb6069f7104447553415d73b25eb9ffde3cac` |
+| `CryptoDuelsVault` implementation | `0x1abd4dd13652b4ecc45ef56ca8ff8ddd71ec361d` |
+| `GameResolver` | `0xced36bca3fcd83e8ac518726721f22a028a9e8d7` |
+| USDC | `0x067fbff8990c58ab90bae3c97241c5d736053f77` |
+| Ronin VRF coordinator | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` |
+
+Deploy block **56573678** (`VAULT_DEPLOY_BLOCK` in the worker). This stack was
+deployed by `pnpm deploy:saigon` from an empty ledger and carries the fixes from
+the judgment-day review: the `inDuel` guards on the intent path, the
+`lastActiveDuelId` write, the no-RON rule for skill duels, and the commission
+frozen at match time (`feeBpsAtMatch`).
+
+Configuration read back from the chain, not assumed:
+
+- `duelExpirationBlocks` = **300** (10 minutes at 2 s/block);
+- `expirationBounty` = **100000** (0.10 USDC, paid to whoever expires a duel);
+- tiers, matching `packages/shared/src/constants/tiers.ts`:
+
+| Tier | Entry | Fee | Prize |
+| --- | --- | --- | --- |
+| Nano | 1.00 | 10 % | 1.80 |
+| Micro | 5.00 | 6 % | 9.40 |
+| Standard | 10.00 | 5 % | 19.00 |
+| Pro | 25.00 | 4 % | 48.00 |
+| Elite | 50.00 | 3 % | 97.00 |
+| Champion | 100.00 | 2.5 % | 195.00 |
+
+Deployer/owner: `0x257cAd0e46E98c155765060Bed21DF70EbB5D11e`. The three fee
+receivers point at that same address for now; multisig comes later.
+
+### Verify it
+
+```bash
+cd contracts
+NETWORK=saigon VAULT_ADDRESS=0xc36fb6069f7104447553415d73b25eb9ffde3cac \
+  REQUIRE_ALL_SEEDED=1 node --import tsx scripts/check-tier-parity.ts
+```
+
+### Redeploy it
+
+```bash
+cd contracts
+set -a && . ./.env && set +a
+pnpm run deploy:saigon          # resolver + implementation + proxy + initialize
+VAULT_ADDRESS=<proxy> node --import tsx scripts/configure-tiers.ts
+NETWORK=saigon VAULT_ADDRESS=<proxy> REQUIRE_ALL_SEEDED=1 \
+  node --import tsx scripts/check-tier-parity.ts
+```
+
+**Pipeline repaired (2026-10-19).** `pnpm deploy:saigon` now deploys the whole
+stack from an empty ledger. Four defects stood in the way, and the first was
+ours, not the library's:
+
+1. **Stale ledger.** The committed records in `deployments/saigon/` named an old
+   vault (`0xf46e56…`), so rocketh took the *upgrade* path against a proxy this
+   deployer does not administer, read an empty EIP-1967 admin slot (normal for
+   UUPS) and tried to sign with the zero address, reporting
+   `UnknownSignerError: Unknown signer for account 0x000…`. A new guard,
+   `assertRecordedVaultIsControllable`, now refuses that situation up front with
+   the instruction that actually fixes it (5 tests). Records are reconciled by
+   deleting them, never by editing them.
+2. **Dead scripts in the path.** `003_deploy_timelock` deployed a
+   `TimelockController` that was never compiled, and `004_transfer_ownership`
+   called `network.provider`, removed in Hardhat 3. Neither could ever run; both
+   are gone. Governance hardening (Safe + timelock) is deferred by decision and
+   returns with real artifacts and tests when it lands.
+3. **Gas fees.** rocketh built its own client and ignored the network price, so
+   Saigon rejected every transaction as underpriced. The scripts pass explicit
+   EIP-1559 fees (`deploy/tx-fees.ts`) and `deploy:saigon` compiles first, then
+   deploys with `--no-compile` so the viaIR artifact is the one used.
+4. **Hard-coded vault addresses.** `configure-tiers` and `cancel-stuck-duel`
+   carried `0xf46e56…` in source. Both now read `VAULT_ADDRESS` and refuse to run
+   without it: a baked-in address is how tiers once landed on a retired vault.
+   `configure-tiers` also stopped keeping its own tier table and reads
+   `packages/shared/src/constants/tiers.ts`, because the local copy had drifted
+   to three tiers at 500/400/350 bps while the product had approved a six-tier
+   ladder.
+
+The repaired pipeline proved itself by deploying a complete, initialised stack
+with all six tiers: vault `0x657bc7d4…5145`, implementation `0x610e8907…9852`,
+resolver `0x0ed79a51…2c77`, parity OK. That stack is the **proof**, not yet the
+canonical one until the judgment-day contract fixes landed; that cutover is
+done, and staging now runs the stack above.
+
+`scripts/deploy-staging-saigon.ts` has been retired: the workaround existed only
+to get past the defects above.
+
+**Known limit.** Re-running the pipeline over an *existing* record takes the
+upgrade path, which sends its transaction without the fee override and fails with
+`transaction underpriced`. Until that is addressed, redeploying means clearing the
+records for that network (the honest reset) or using `--reset`.
+
+## Staging Redis
+
+The worker refuses to start without `REDIS_URL`. It lives in Railway (project
+`CryptoDuels`, workspace `cryptoduels-team`) and its host is
+`redis.railway.internal`: **private to Railway's network**, so a local worker
+cannot use it. The only valid way to run the worker against staging is to deploy
+it to Railway.
+
+## Railway runtime (verified 2026-10-19)
+
+After correcting the variables, the deployed worker boots fully:
+
+```
+vrf:coordinator_aligned   coordinator=0xA60c…
+rpc:connected             blockNumber=56567387
+nonce:synced              nonce=670
+redis:connected / ready   matchmaking=redis checkpoint=redis mutex=redis
+reaper:started            intervalMs=30000 emergencyBlocks=300
+worker:ready              vault=0xc36fb606… botEnabled=true
+```
+
+Two drifts had to be fixed first, and both belong to the failure class this
+project already suffered once:
+
+1. `VAULT_ADDRESS` pointed at `0xf46e56…`, not the canonical vault.
+2. `VRF_ADDRESS` and `TESTNET_VRF_ADDRESS` pointed at `0xEa89…`, which returns
+   **0** from `estimateRequestRandomFee` (the official coordinator returns
+   ~0.205 RON). The worker's coordinator guard caught it and refused to start
+   with `vrf:coordinator_mismatch`, which is exactly what that guard is for.
+
+**Deployment source:** Railway builds `main`. The branch under development holds
+work that is not merged yet — the worker in staging runs the code at `421045af`,
+older than the refund economics, the tier ladder and the keeper fixes. Nothing
+in this repository reaches staging until it is merged to `main` and redeployed.
+
+### Keeper validated against this vault
+
+`scripts/e2e/keeper-check-staging.ts` drives a real duel on the staging vault
+through the real coordinator and runs the worker's own reaper over it. Result:
+
+```
+PASS  status after the keeper ran (4 = EXPIRED)
+PASS  reaper reconciled in-memory state
+PASS  both players notified
+PASS  players refunded the same amount: 850000
+PASS  keeper credited the bounty: 100000
+PASS  escrow released: 0
+```
+
+A 1.00 Nano entry came back as 0.85 (85 %), the keeper earned 0.10 and paid
+0.0026 RON of gas — the refund pays for itself on the production vault, not just
+on a harness copy.
+
+## Worker environment (staging)
+
+The worker fails closed without Redis: `NonceManager` needs a shared nonce
+queue, and `bootstrap.ts` refuses to start without it (by design — two workers
+sharing an operator wallet with independent nonces would double-spend). Values
+that are safe to commit:
+
+| Variable | Staging value |
+| --- | --- |
+| `NODE_ENV` | `staging` |
+| `CHAIN_ID` | `202601` |
+| `RONIN_RPC_URL` | `https://saigon-testnet.roninchain.com/rpc` |
+| `VAULT_ADDRESS` | `0xc36fb6069f7104447553415d73b25eb9ffde3cac` |
+| `USDC_ADDRESS` | `0x067fbff8990c58ab90bae3c97241c5d736053f77` |
+| `VRF_ADDRESS` | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` |
+
+Never committed, always injected: `OPERATOR_PRIVATE_KEY` and `REDIS_URL`.
+Verified without Redis: the worker connects to Saigon, resolves the operator,
+syncs its nonce and reads the vault; it stops at `NonceManager requires Redis`.
+
+## Retired Saigon vaults
+
+Older testnet vaults from earlier iterations. Do not point anything at them;
+they are kept only so the transaction histories stay interpretable.
+
+| Vault | Why it is retired |
+| --- | --- |
+| `0xc1f3f384eb75e1b18e70f9d189e2b14464204e38` | Pre-bounty code; its duel 1 was expired manually to prove the refund path |
+| `0xdc16bd9698d6e3c8c1176a882722bcd17ce11809` | Keeper validation run; hand-written 5 USDC @ 8 % tiers |
+| `0x9c8c8ea6a2504477da9dbf3a7ef6ceca30d58ad4` | Harness run (Nano at 10 %) |
+| `0xc3934f1737ae4812da14fb1fccd02c52aefbc104` | Harness run (Micro at 6 %) |
+| `0x298060b301d77fa2f984beb0a15f76befbc51626` | Harness run (canonical tiers, before the ladder change) |
+| `0x657bc7d47bc5d1c172cc3c97177165b33d9c5145` | Pipeline proof: first stack deployed end to end; retired by the judgment-day contract fixes |
+| `0xc4e050bbfc3782b6faf8e541f9f81679dd9e775a` | Keeper-validated stack; retired when the commission snapshot landed |

@@ -1,9 +1,9 @@
 /**
- * Tests for ADR-0021: duel expiration with permissionless refunds.
+ * Tests for ADR-0021: duel expiration with a permissionless, self-funding refund.
  *
- * Covers: expireDuel() guards, deadline enforcement, full refund without fee,
- * NEVER-paused property, race vs fallback resolution, late VRF callback after
- * expiry, and the accounting invariant holding post-expiry.
+ * Covers: expireDuel() guards, deadline enforcement, the refund split (entry fee
+ * kept + bounty to the caller), NEVER-paused property, race vs fallback
+ * resolution, late VRF callback after expiry, and the accounting invariant.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -12,7 +12,46 @@ import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVau
 import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
+type FixtureVault = Awaited<ReturnType<typeof withDepositsFixture>>['vault'];
+
+/**
+ * The split a refund must produce, read from the contract so the assertions
+ * follow the configured tier and bounty instead of today's numbers.
+ *
+ * Rule: players get (pot - entryFee - bounty) / 2 each, the caller gets the
+ * bounty plus any odd wei, and the entry fee is distributed 20/20/60.
+ */
+async function expirySplit(vault: FixtureVault, tierId: number, amount: bigint) {
+  // hardhat-viem returns the struct as a positional tuple, not a named object.
+  const tier = await vault.read.tiers([tierId]);
+  const pot = amount * 2n;
+  const fee = (pot * BigInt(tier[1])) / 10_000n;
+  const bounty = await vault.read.expirationBounty();
+  const refundable = pot - fee - bounty;
+  const refundEach = refundable / 2n;
+  return {
+    pot,
+    fee,
+    bounty,
+    refundEach,
+    feeBps: BigInt(tier[1]),
+    keeperCredit: bounty + (refundable % 2n),
+  };
+}
+
 describe('Duel Expiration (ADR-0021)', () => {
+  // ─── Policy: the player-facing wait is 10 minutes ────────────────────
+  // Ronin and Saigon produce a block every 2.000 s (measured 2026-10-19), so
+  // 300 blocks is the 10-minute SLA the product promises. This test exists so a
+  // silent change of the default cannot pass: every other deadline test derives
+  // its numbers from the contract and would still pass at 7200.
+  describe('default window', () => {
+    it('is 300 blocks — 10 minutes at the measured 2 s block time', async () => {
+      const { vault } = await deployFixture();
+      assert.equal(await vault.read.duelExpirationBlocks(), 300n);
+    });
+  });
+
   // ─── Guards ───────────────────────────────────────────────────────────
 
   describe('expireDuel — guards', () => {
@@ -73,28 +112,9 @@ describe('Duel Expiration (ADR-0021)', () => {
   // ─── Deadline enforcement ─────────────────────────────────────────────
 
   describe('expireDuel — deadline', () => {
-    it('reverts DuelExpiredTooEarly before deadline (50 blocks before)', async () => {
-      const { vault, operator, testClient, owner, player1, player2 } = await withDepositsFixture();
-
-      // Make gameType 5 a skill game
-      await vault.write.setSkillGameType([5, true], { account: owner.account });
-      await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
-        account: operator.account,
-        value: parseUnits('0', 18),
-      });
-
-      // Mine to just before deadline (duelExpirationBlocks - 50)
-      await testClient.mine({ blocks: 7150 }); // 7200 - 50
-      await assert.rejects(vault.write.expireDuel([1n], {}), (err: unknown) => {
-        const msg = (err as Error).message;
-        assert.ok(msg.includes('DuelExpiredTooEarly'), `Expected DuelExpiredTooEarly, got: ${msg}`);
-        return true;
-      });
-    });
-
-    it('succeeds at exact deadline (createdBlock + duelExpirationBlocks)', async () => {
-      const { vault, operator, testClient, owner, player1, player2 } = await withDepositsFixture();
-
+    it('reverts DuelExpiredTooEarly one block before the deadline', async () => {
+      const { vault, operator, testClient, owner, player1, player2, publicClient } =
+        await withDepositsFixture();
       await vault.write.setSkillGameType([5, true], { account: owner.account });
       await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
         account: operator.account,
@@ -102,12 +122,37 @@ describe('Duel Expiration (ADR-0021)', () => {
       });
 
       const duel = await vault.read.duels([1n]);
-      const createdBlock = duel[DUEL_FIELD.createdBlock];
-      const expirationBlocks = await vault.read.duelExpirationBlocks();
-      const deadlineBlock = createdBlock + expirationBlocks;
+      const deadline = duel[DUEL_FIELD.createdBlock] + (await vault.read.duelExpirationBlocks());
+      const current = await publicClient.getBlockNumber();
+      // Boundary class: one block short of the deadline must still be refused.
+      // Every write mines the transaction's own block, so the call below runs at
+      // current + 1: mine to deadline - 2 to have it execute at deadline - 1.
+      await testClient.mine({ blocks: Number(deadline - 2n - current) });
 
-      // Mine to exactly the deadline block
-      await testClient.mine({ blocks: Number(deadlineBlock - createdBlock) });
+      await assert.rejects(vault.write.expireDuel([1n], {}), (err: unknown) => {
+        const msg = (err as Error).message;
+        assert.ok(msg.includes('DuelExpiredTooEarly'), `Expected DuelExpiredTooEarly, got: ${msg}`);
+        return true;
+      });
+    });
+
+    it('succeeds at the exact deadline block', async () => {
+      const { vault, operator, testClient, owner, player1, player2, publicClient } =
+        await withDepositsFixture();
+      await vault.write.setSkillGameType([5, true], { account: owner.account });
+      await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
+        account: operator.account,
+        value: parseUnits('0', 18),
+      });
+
+      const duel = await vault.read.duels([1n]);
+      const deadline = duel[DUEL_FIELD.createdBlock] + (await vault.read.duelExpirationBlocks());
+      // The expire transaction mines its own block: mine to deadline - 1 so it
+      // executes exactly at the deadline.
+      await testClient.mine({
+        blocks: Number(deadline - 1n - (await publicClient.getBlockNumber())),
+      });
+
       await vault.write.expireDuel([1n], {});
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.EXPIRED);
     });
@@ -136,8 +181,19 @@ describe('Duel Expiration (ADR-0021)', () => {
 
   describe('expireDuel — permissionless refund', () => {
     it('non-participant can expire a skill duel at/after deadline', async () => {
-      const { vault, operator, testClient, usdc, player1, player2, outsider, owner } =
-        await withDepositsFixture();
+      const {
+        vault,
+        operator,
+        testClient,
+        usdc,
+        player1,
+        player2,
+        outsider,
+        owner,
+        feeRON,
+        feeTreasury,
+        feeOps,
+      } = await withDepositsFixture();
 
       // Make gameType 5 a skill game
       await vault.write.setSkillGameType([5, true], { account: owner.account });
@@ -157,15 +213,30 @@ describe('Duel Expiration (ADR-0021)', () => {
       const escrowBefore = await vault.read.totalEscrow();
       const p1BalBefore = await vault.read.balances([player1.account.address]);
       const p2BalBefore = await vault.read.balances([player2.account.address]);
+      const keeperBefore = await vault.read.balances([outsider.account.address]);
+      const split = await expirySplit(vault, TIER_1.id, TIER_1.amount);
 
       // Expire — called by outsider (non-participant, non-operator)
       await vault.write.expireDuel([1n], { account: outsider.account });
 
-      // Both balances += amount (full refund)
-      const p1BalAfter = await vault.read.balances([player1.account.address]);
-      const p2BalAfter = await vault.read.balances([player2.account.address]);
-      assert.equal(p1BalAfter - p1BalBefore, TIER_1.amount, 'P1 received full refund');
-      assert.equal(p2BalAfter - p2BalBefore, TIER_1.amount, 'P2 received full refund');
+      // Partial refund: the entry fee stays committed and the caller earns the
+      // bounty that pays for its gas.
+      assert.equal(
+        (await vault.read.balances([player1.account.address])) - p1BalBefore,
+        split.refundEach,
+        'P1 refund',
+      );
+      assert.equal(
+        (await vault.read.balances([player2.account.address])) - p2BalBefore,
+        split.refundEach,
+        'P2 refund',
+      );
+      assert.equal(
+        (await vault.read.balances([outsider.account.address])) - keeperBefore,
+        split.keeperCredit,
+        'caller is paid the bounty',
+      );
+      assert.ok(split.refundEach < TIER_1.amount, 'refund must be partial, never a free option');
 
       // Escrow decreases by 2 * amount
       assert.equal(
@@ -180,14 +251,24 @@ describe('Duel Expiration (ADR-0021)', () => {
 
       // DuelExpired event emitted (verified by invariant below)
       const usdcBalance = await usdc.read.balanceOf([vault.address]);
-      // Accounting invariant check
-      assert.ok(
-        p1BalAfter + p2BalAfter + (await vault.read.totalEscrow()) === usdcBalance,
+      const fees =
+        (await vault.read.accumulatedFees([feeRON.account.address])) +
+        (await vault.read.accumulatedFees([feeTreasury.account.address])) +
+        (await vault.read.accumulatedFees([feeOps.account.address]));
+      // Accounting invariant: every cent is either a player balance, the
+      // caller's bounty, still escrowed, or a fee owed.
+      assert.equal(
+        (await vault.read.balances([player1.account.address])) +
+          (await vault.read.balances([player2.account.address])) +
+          (await vault.read.balances([outsider.account.address])) +
+          (await vault.read.totalEscrow()) +
+          fees,
+        usdcBalance,
         'Accounting invariant must hold post-expiry',
       );
     });
 
-    it('refunds are FULL 2x amount with NO fee (accumulatedFees unchanged)', async () => {
+    it('keeps the entry fee and splits it 20/20/60 — a refund is not a free option', async () => {
       const {
         vault,
         operator,
@@ -215,26 +296,28 @@ describe('Duel Expiration (ADR-0021)', () => {
         blocks: Number(createdBlock + expirationBlocks - createdBlock) + 10,
       });
 
+      const split = await expirySplit(vault, TIER_1.id, TIER_1.amount);
       const feeRONBefore = await vault.read.accumulatedFees([feeRON.account.address]);
       const feeTreasuryBefore = await vault.read.accumulatedFees([feeTreasury.account.address]);
       const feeOpsBefore = await vault.read.accumulatedFees([feeOps.account.address]);
 
       await vault.write.expireDuel([1n], { account: outsider.account });
 
+      const expectedRON = (split.fee * 2_000n) / 10_000n;
       assert.equal(
-        await vault.read.accumulatedFees([feeRON.account.address]),
-        feeRONBefore,
-        'feeRON must be unchanged after expiry',
+        (await vault.read.accumulatedFees([feeRON.account.address])) - feeRONBefore,
+        expectedRON,
+        'feeRON gets 20 % of the kept fee',
       );
       assert.equal(
-        await vault.read.accumulatedFees([feeTreasury.account.address]),
-        feeTreasuryBefore,
-        'feeTreasury must be unchanged after expiry',
+        (await vault.read.accumulatedFees([feeTreasury.account.address])) - feeTreasuryBefore,
+        expectedRON,
+        'treasury gets 20 % of the kept fee',
       );
       assert.equal(
-        await vault.read.accumulatedFees([feeOps.account.address]),
-        feeOpsBefore,
-        'feeOps must be unchanged after expiry',
+        (await vault.read.accumulatedFees([feeOps.account.address])) - feeOpsBefore,
+        split.fee - expectedRON * 2n,
+        'ops gets the remainder (60 %), avoiding rounding loss',
       );
     });
 
@@ -331,6 +414,7 @@ describe('Duel Expiration (ADR-0021)', () => {
 
       const p1Bal = await vault.read.balances([player1.account.address]);
       const p2Bal = await vault.read.balances([player2.account.address]);
+      const keeperBal = await vault.read.balances([outsider.account.address]);
       const escrow = await vault.read.totalEscrow();
       const feeRONBal = await vault.read.accumulatedFees([feeRON.account.address]);
       const feeTreasuryBal = await vault.read.accumulatedFees([feeTreasury.account.address]);
@@ -338,9 +422,9 @@ describe('Duel Expiration (ADR-0021)', () => {
       const vaultUsdc = await usdc.read.balanceOf([vault.address]);
 
       assert.equal(
-        p1Bal + p2Bal + escrow + feeRONBal + feeTreasuryBal + feeOpsBal,
+        p1Bal + p2Bal + keeperBal + escrow + feeRONBal + feeTreasuryBal + feeOpsBal,
         vaultUsdc,
-        'Accounting invariant violated after expiry',
+        'Accounting invariant violated after expiry: every cent must be attributable',
       );
     });
   });
@@ -538,15 +622,18 @@ describe('Duel Expiration (ADR-0021)', () => {
       await vault.write.expireDuel([1n], { account: outsider.account });
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.EXPIRED);
 
-      // Both players should now have their refunded balance available
-      // p1 deposited 100, duel cost 5, so balance = 95 + 5 (refund) = 100
-      assert.ok(
-        (await vault.read.balances([player1.account.address])) >= parseUnits('100', 6),
-        'P1 balance must be >= 100 after expiry refund',
+      // Both players hold their deposit minus the entry, plus the partial refund.
+      const split = await expirySplit(vault, TIER_1.id, TIER_1.amount);
+      const expected = parseUnits('100', 6) - TIER_1.amount + split.refundEach;
+      assert.equal(
+        await vault.read.balances([player1.account.address]),
+        expected,
+        'P1 balance after the partial refund',
       );
-      assert.ok(
-        (await vault.read.balances([player2.account.address])) >= parseUnits('100', 6),
-        'P2 balance must be >= 100 after expiry refund',
+      assert.equal(
+        await vault.read.balances([player2.account.address]),
+        expected,
+        'P2 balance after the partial refund',
       );
 
       // Players can withdraw
@@ -558,6 +645,7 @@ describe('Duel Expiration (ADR-0021)', () => {
       // fixture may have fee residue from other fixtures; include it explicitly.
       const p1Bal = await vault.read.balances([player1.account.address]);
       const p2Bal = await vault.read.balances([player2.account.address]);
+      const keeperBal = await vault.read.balances([outsider.account.address]);
       const escrow = await vault.read.totalEscrow();
       const vaultUsdc = await usdc.read.balanceOf([vault.address]);
       const fees =
@@ -565,7 +653,7 @@ describe('Duel Expiration (ADR-0021)', () => {
         (await vault.read.accumulatedFees([feeTreasury.account.address])) +
         (await vault.read.accumulatedFees([feeOps.account.address]));
       assert.equal(
-        p1Bal + p2Bal + escrow + fees,
+        p1Bal + p2Bal + keeperBal + escrow + fees,
         vaultUsdc,
         'Accounting invariant (incl. fees) must hold after expiry + withdraw',
       );
@@ -578,7 +666,7 @@ describe('Duel Expiration (ADR-0021)', () => {
     it('rejects a non-zero window below the fallback liveness floor', async () => {
       const { vault, owner } = await deployFixture();
       await assert.rejects(
-        vault.write.setDuelExpirationBlocks([899n], { account: owner.account }),
+        vault.write.setDuelExpirationBlocks([299n], { account: owner.account }),
         (err: unknown) => {
           const msg = (err as Error).message;
           assert.ok(
@@ -590,15 +678,15 @@ describe('Duel Expiration (ADR-0021)', () => {
       );
       assert.equal(
         await vault.read.duelExpirationBlocks(),
-        7200n,
+        300n,
         'value must be untouched after revert',
       );
     });
 
     it('accepts the exact floor and keeps accepting 0 (disabled) and the max', async () => {
       const { vault, owner } = await deployFixture();
-      await vault.write.setDuelExpirationBlocks([900n], { account: owner.account });
-      assert.equal(await vault.read.duelExpirationBlocks(), 900n);
+      await vault.write.setDuelExpirationBlocks([300n], { account: owner.account });
+      assert.equal(await vault.read.duelExpirationBlocks(), 300n);
       await vault.write.setDuelExpirationBlocks([0n], { account: owner.account });
       assert.equal(await vault.read.duelExpirationBlocks(), 0n);
       await vault.write.setDuelExpirationBlocks([2592000n], { account: owner.account });
@@ -672,11 +760,177 @@ describe('Duel Expiration (ADR-0021)', () => {
       });
 
       await vault.write.setDuelExpirationBlocks([0n], { account: owner.account });
-      await vault.write.setDuelExpirationBlocks([7200n], { account: owner.account });
+      await vault.write.setDuelExpirationBlocks([300n], { account: owner.account });
 
-      await testClient.mine({ blocks: 7200 });
+      await testClient.mine({ blocks: 300 });
       await vault.write.expireDuel([1n], { account: player1.account });
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.EXPIRED);
+    });
+  });
+
+  // ─── Refund economics: the platform never pays ────────────────────────
+
+  describe('refund bounty', () => {
+    /** Build an ACTIVE duel at the given tier and mine past the deadline. */
+    async function duelPastDeadline(tierId = TIER_1.id) {
+      const fixture = await withDepositsFixture();
+      await fixture.vault.write.setSkillGameType([5, true], { account: fixture.owner.account });
+      await fixture.vault.write.createDuel(
+        [fixture.player1.account.address, fixture.player2.account.address, 5, tierId],
+        { account: fixture.operator.account, value: parseUnits('0', 18) },
+      );
+      const window = await fixture.vault.read.duelExpirationBlocks();
+      await fixture.testClient.mine({ blocks: Number(window) + 10 });
+      return fixture;
+    }
+
+    it('rejects a bounty above the hard ceiling and accepts 0 and the ceiling', async () => {
+      const { vault, owner } = await deployFixture();
+      await assert.rejects(
+        vault.write.setExpirationBounty([500_001n], { account: owner.account }),
+        /ExpirationBountyOutOfRange/,
+      );
+      await vault.write.setExpirationBounty([0n], { account: owner.account });
+      assert.equal(await vault.read.expirationBounty(), 0n);
+      await vault.write.setExpirationBounty([500_000n], { account: owner.account });
+      assert.equal(await vault.read.expirationBounty(), 500_000n);
+    });
+
+    it('with a zero bounty the players split everything the fee leaves', async () => {
+      const { vault, owner, player1, player2, outsider } = await duelPastDeadline();
+      await vault.write.setExpirationBounty([0n], { account: owner.account });
+      const split = await expirySplit(vault, TIER_1.id, TIER_1.amount);
+      const p1Before = await vault.read.balances([player1.account.address]);
+      const keeperBefore = await vault.read.balances([outsider.account.address]);
+
+      await vault.write.expireDuel([1n], { account: outsider.account });
+
+      const refundEach = (split.pot - split.fee) / 2n;
+      assert.equal(
+        (await vault.read.balances([player1.account.address])) - p1Before,
+        refundEach,
+        'the whole pot minus the fee is split between the players',
+      );
+      assert.equal(
+        (await vault.read.balances([player2.account.address])) -
+          (parseUnits('100', 6) - TIER_1.amount),
+        refundEach,
+        'both players receive the same amount',
+      );
+      assert.equal(
+        (await vault.read.balances([outsider.account.address])) - keeperBefore,
+        0n,
+        'no bounty is owed when it is disabled',
+      );
+
+      // With the bounty disabled the escrow must still leave the vault exactly
+      // once: a split that pays players without releasing escrow would break the
+      // accounting invariant on the cheapest possible configuration.
+      assert.equal(await vault.read.totalEscrow(), 0n, 'escrow fully released');
+    });
+
+    it('refunds at the commission the players matched on, not the current tier fee', async () => {
+      const { vault, owner, player1, player2, outsider } = await duelPastDeadline();
+      const matched = await expirySplit(vault, TIER_1.id, TIER_1.amount);
+
+      // The admin raises the commission while the duel is inside its refund
+      // window. The players matched at the lower rate, so their refund must not
+      // shrink: the commission is a term of the match, not a setting.
+      await vault.write.setTier([TIER_1.id, TIER_1.amount, Number(matched.feeBps) * 2, true], {
+        account: owner.account,
+      });
+
+      const p1Before = await vault.read.balances([player1.account.address]);
+      const p2Before = await vault.read.balances([player2.account.address]);
+
+      await vault.write.expireDuel([1n], { account: outsider.account });
+
+      const refundEach = (matched.pot - matched.fee - matched.bounty) / 2n;
+      assert.equal(
+        (await vault.read.balances([player1.account.address])) - p1Before,
+        refundEach,
+        'player 1 refunded at the matched commission',
+      );
+      assert.equal(
+        (await vault.read.balances([player2.account.address])) - p2Before,
+        refundEach,
+        'player 2 refunded at the matched commission',
+      );
+    });
+
+    it('sends the odd wei of an uneven split to the caller', async () => {
+      const { vault, owner, outsider } = await duelPastDeadline();
+      // An odd bounty makes (pot - fee - bounty) odd for tier 1.
+      await vault.write.setExpirationBounty([100_001n], { account: owner.account });
+      const split = await expirySplit(vault, TIER_1.id, TIER_1.amount);
+      const keeperBefore = await vault.read.balances([outsider.account.address]);
+
+      await vault.write.expireDuel([1n], { account: outsider.account });
+
+      assert.equal(
+        (await vault.read.balances([outsider.account.address])) - keeperBefore,
+        split.keeperCredit,
+        'caller takes the bounty plus the odd wei, so no dust is stranded',
+      );
+      assert.equal((split.pot - split.fee - split.bounty) % 2n, 1n, 'fixture must be uneven');
+    });
+
+    it('pays the bounty to a player who expires its own duel', async () => {
+      const { vault, player1 } = await duelPastDeadline();
+      const split = await expirySplit(vault, TIER_1.id, TIER_1.amount);
+      const before = await vault.read.balances([player1.account.address]);
+
+      await vault.write.expireDuel([1n], { account: player1.account });
+
+      assert.equal(
+        (await vault.read.balances([player1.account.address])) - before,
+        split.refundEach + split.keeperCredit,
+        'no special case: the caller is paid whatever its address',
+      );
+    });
+
+    it('clamps the bounty so the caller never takes more than the players keep', async () => {
+      const { vault, owner, outsider, operator, testClient, player1, player2 } =
+        await withDepositsFixture();
+      // 0.05 USDC entry → 0.10 pot. The default 0.10 bounty would eat all of it.
+      await vault.write.setTier([9, 50_000n, 800, true], { account: owner.account });
+      await vault.write.setSkillGameType([5, true], { account: owner.account });
+      await vault.write.createDuel([player1.account.address, player2.account.address, 5, 9], {
+        account: operator.account,
+        value: parseUnits('0', 18),
+      });
+      const window = await vault.read.duelExpirationBlocks();
+      await testClient.mine({ blocks: Number(window) + 10 });
+
+      const pot = 100_000n;
+      const fee = (pot * 800n) / 10_000n; // 8_000
+      const clampedBounty = (pot - fee) / 2n; // 46_000
+      const refundEach = (pot - fee - clampedBounty) / 2n; // 23_000
+      const keeperBefore = await vault.read.balances([outsider.account.address]);
+      const p1Before = await vault.read.balances([player1.account.address]);
+
+      await vault.write.expireDuel([1n], { account: outsider.account });
+
+      assert.equal(
+        (await vault.read.balances([outsider.account.address])) - keeperBefore,
+        clampedBounty,
+        'bounty clamped to half of what is left after the fee',
+      );
+      assert.equal(
+        (await vault.read.balances([player1.account.address])) - p1Before,
+        refundEach,
+        'players still get a refund on a tiny tier',
+      );
+    });
+
+    it('keeps the refund inside the promised 90-95 % band for tier 1', async () => {
+      const { vault } = await deployFixture();
+      const split = await expirySplit(vault, TIER_1.id, TIER_1.amount);
+      const ratioBps = (split.refundEach * 10_000n) / TIER_1.amount;
+      assert.ok(
+        ratioBps >= 9_000n && ratioBps <= 9_500n,
+        `refund ratio ${ratioBps}bps must stay within 90-95 % of the entry`,
+      );
     });
   });
 });

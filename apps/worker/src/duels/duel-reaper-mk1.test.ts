@@ -65,10 +65,11 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
     const warnMock = vi.mocked(loggerMod.logger.warn);
     warnMock.mockClear();
 
-    createReaper(mocks, { reaperIntervalMs: 30_000, reaperInstantTimeoutMs: 30_000 });
-
-    const warns = warnMock.mock.calls.filter((c) => c[0] === 'reaper:config_warn');
-    expect(warns.length).toBe(1);
+    // The boundary is now a refusal: an interval that equals the timeout it
+    // must beat delays detection by a whole tick, every tick.
+    expect(() =>
+      createReaper(mocks, { reaperIntervalMs: 30_000, reaperInstantTimeoutMs: 30_000 }),
+    ).toThrow(/must be < reaperInstantTimeoutMs/);
   });
 
   /**
@@ -100,7 +101,7 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
    */
   it('MK-R-4 — emergencyCancel triggered at exact block boundary', async () => {
     const reaper = createReaper(mocks, {
-      reaperInstantTimeoutMs: 30_000,
+      reaperInstantTimeoutMs: 45_000,
       reaperEmergencyTimeoutBlocks: 100,
     });
     const duel = makeDuel({ gameType: CHESS, createdAt: Date.now() - 150_000 });
@@ -138,6 +139,10 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
     // duel created 60s ago — ageMs MUST be ~60000, not ~2*now
     mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ createdAt: now - 60_000 })]);
     mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
+    // The resolution event must be readable, or the self-heal retries instead of clearing.
+    mocks.publicClient.getContractEvents.mockResolvedValue([
+      { args: { winner: PLAYER_A, seed: 1n } },
+    ]);
     vi.setSystemTime(now);
 
     await reaper.tick();
@@ -186,6 +191,10 @@ describe('DuelReaper — Mutation kills part 1 (MK-R-1 to MK-R-7)', () => {
     });
     mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
     mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED));
+    // The resolution event must be readable, or the self-heal retries instead of clearing.
+    mocks.publicClient.getContractEvents.mockResolvedValue([
+      { args: { winner: PLAYER_A, seed: 1n } },
+    ]);
 
     const loggerMod = await import('../logger.js');
     const errorMock = vi.mocked(loggerMod.logger.error);

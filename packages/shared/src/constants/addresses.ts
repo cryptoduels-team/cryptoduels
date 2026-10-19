@@ -41,7 +41,7 @@ export const ADDRESSES = Object.freeze({
     chainId: 202601,
     usdc: '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77',
     vrf: '0xa60c1e07fa030e4b49eb54950adb298ab94dd312',
-    vault: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e',
-    gameResolver: '0x2218dfc1a1b014dbe4ced913c38e837300357ef5',
+    vault: '0xc36fb6069f7104447553415d73b25eb9ffde3cac',
+    gameResolver: '0xced36bca3fcd83e8ac518726721f22a028a9e8d7',
   }),
 } as const);

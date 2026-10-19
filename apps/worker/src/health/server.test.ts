@@ -239,4 +239,20 @@ describe('HealthServer', () => {
       expect(res.body.error).toBe('unavailable');
     });
   });
+
+  it('answers 500 instead of crashing when the stats read rejects', async () => {
+    const deps = createMockDeps(true);
+    deps.getOnlineCount = vi.fn().mockRejectedValue(new Error('redis gone'));
+    server = new HealthServer(deps);
+    await server.listen(0);
+    // A starting server short-circuits /readyz with 503 before it ever reads
+    // stats; the crash risk lives in the ready path.
+    server.setState('ready');
+
+    // The readiness probe awaits three stats reads. Before the guard, a
+    // rejection escaped the handler with no server-wide error listener left,
+    // which takes the whole worker down — from a health check.
+    const { status } = await makeRequest(server, '/readyz');
+    expect(status).toBe(500);
+  });
 });

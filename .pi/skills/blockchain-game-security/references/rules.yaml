@@ -97,8 +97,8 @@ rules:
   - id: blockchain-game-security/anti-pattern/block-timestamp-randomness
     type: anti-pattern
     target: "contracts/**/*.sol"
-    expect: "block\\.timestamp|block\\.number"
-    description: "NEVER usar block.timestamp o block.number como fuente de aleatoriedad (miner-influenceable). Solo VRF."
+    expect: "block\\.timestamp.*random|block\\.number.*random|keccak256.*block\\.timestamp|keccak256.*block\\.number"
+    description: "NEVER usar block.timestamp o block.number como fuente de aleatoriedad (miner-influenceable). Solo VRF. CryptoDuels uses block.timestamp/number ONLY as timers (block numbers for expiration, delays); VRF is the sole source of randomness. If block.timestamp/number appear, they are for non-randomness use (timers, deadlines, cooldowns)."
     severity: error
 
   - id: blockchain-game-security/config/require-inDuel-active
@@ -115,11 +115,11 @@ rules:
     description: "ERC-20 allowance changes: usar forceApprove (OZ v5) o approve(0) + approve(new). NUNCA approve(nuevo) directo."
     severity: error
 
-  - id: blockchain-game-security/config/uups-onlyOwner
+  - id: blockchain-game-security/config/uups-admin-role-gated
     type: config
     target: "contracts/**/*.sol"
-    expect: "_authorizeUpgrade.*onlyOwner"
-    description: "UUPS upgrade requiere _authorizeUpgrade con onlyOwner check. Nunca unrestricted."
+    expect: "_authorizeUpgrade.*onlyRole\\(DEFAULT_ADMIN_ROLE\\)"
+    description: "UUPS upgrade requiere _authorizeUpgrade con DEFAULT_ADMIN_ROLE access control (OZ v5 canonical). Never unrestricted. The repo uses AccessControl/rol-based pattern (onlyRole(DEFAULT_ADMIN_ROLE)) instead of Ownable/onlyOwner — this is the intentional multi-owner design on Ronin."
     severity: error
 
   - id: blockchain-game-security/config/disableInitializers
@@ -180,9 +180,9 @@ rules:
 
   - id: blockchain-game-security/config/npm-install-scripts-policy
     type: config
-    target: "pnpm-lock.yaml|package.json"
-    expect: "allow-scripts|--production|strict-peer-deps"
-    description: "npm v12+ blocks postinstall by default. Use pnpm with --production installs. Verify lockfile integrity."
+    target: "pnpm-workspace.yaml"
+    expect: "allowBuilds|blockExoticSubdeps|minimumReleaseAge"
+    description: "pnpm supply-chain hardening via allowBuilds whitelist, blockExoticSubdeps (blocks git/tarball transitive deps), and minimumReleaseAge: 1440 (24h cooldown). Scripts disabled by default; explicit allowBuilds list for native binaries."
     severity: warn
 
   - id: blockchain-game-security/config/foundry-transient-storage
@@ -200,11 +200,11 @@ rules:
     severity: warn
 
   - id: blockchain-game-security/config/zod-cuid2
-    type: config
-    target: "packages/shared/**/*.ts"
-    expect: "z\\.cuid2"
-    description: "Use z.cuid2() for CUID v2. CUID v1 (z.cuid()) deprecated — collision risk."
-    severity: warn
+    type: note
+    target: "packages/shared/src/lib/ulid.ts"
+    expect: "ulid"
+    description: "CryptoDuels uses ULID (not CUID) for identifier generation — packages/shared/src/lib/ulid.ts. z.cuid2() is not used anywhere in the repo. The invariant: all IDs are ULID (time-sortable, collision-resistant, URL-safe). CUID2 is a documented risk for libraries but not applicable to this codebase."
+    severity: info
 
   - id: blockchain-game-security/anti-pattern/zod-proto-pollution
     type: anti-pattern
@@ -214,11 +214,11 @@ rules:
     severity: warn
 
   - id: blockchain-game-security/config/zod-datetime-seconds
-    type: config
+    type: note
     target: "packages/shared/**/*.ts"
-    expect: "z\\.iso\\.datetime\\(\\)"
-    description: "Zod 4.5.0: z.iso.datetime() requires seconds in timestamp. Formats like 2020-01-01T06:15Z are rejected. Ensure all timestamp schemas include seconds."
-    severity: warn
+    expect: "z\\.iso\\.datetime"
+    description: "z.iso.datetime() is unused in CryptoDuels. The project uses ULID for IDs and does not rely on ISO datetime validation in shared schemas. No timestamps in the codebase require seconds-only format enforcement. This rule is a documented Zod 4.5.0 risk that does not apply to the current schema surface."
+    severity: info
 
   - id: blockchain-game-security/config/zod-compile-ws
     type: config

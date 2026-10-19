@@ -14,6 +14,7 @@
  * The top-level API is unchanged — all existing tests pass without modification.
  */
 
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { Effect } from 'effect';
 import type { Redis } from 'ioredis';
@@ -31,12 +32,25 @@ import {
 import {
   emitDedupRejected,
   errorMsg,
-  generateMatchEventKey,
   removeProcessedSafe,
-  resetProcessedEventKeys,
   runDedupGate,
 } from './create-duel-saga-idempotency.js';
-import { createSagaEngine, type SagaContext, type SagaStep } from './saga-step.js';
+import {
+  createFencingTokenStep,
+  createNotifyPendingStep,
+  createOnReceiptSuccessStep,
+  createSubmitDuelStep,
+  resetDuelCircuitBreaker,
+} from './create-duel-saga-steps.js';
+
+export { resetDuelCircuitBreaker };
+
+import {
+  createRedisSagaEngine,
+  createSagaEngine,
+  type SagaContext,
+  type SagaStep,
+} from './saga-step.js';
 
 // ── On-chain inDuel pre-flight check ─────────────────────────────────
 
@@ -78,23 +92,9 @@ class PlayerAlreadyInDuelError extends Error {
   }
 }
 
-// ── Circuit breaker for createDuel on-chain calls ────────────────────
-
-const duelCircuitBreaker = makeCircuitBreaker({
-  name: 'createDuel',
-  threshold: 3,
-  cooldownMs: 30_000,
-  halfOpenMax: 1,
-});
-
-/** Reset the circuit breaker to CLOSED state. For testing/admin use. */
-export function resetDuelCircuitBreaker(): void {
-  Effect.runSync(duelCircuitBreaker.reset);
-}
-
 // ── Saga context ──────────────────────────────────────────────────────
 
-interface DuelSagaContext extends SagaContext {
+export interface DuelSagaContext extends SagaContext {
   player1: `0x${string}`;
   player2: `0x${string}`;
   gameType: GameType;
@@ -104,109 +104,6 @@ interface DuelSagaContext extends SagaContext {
   eventKey?: string;
   redis?: Redis;
   error?: string;
-}
-
-// ── Saga step definitions ─────────────────────────────────────────────
-
-function createNotifyPendingStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
-  return {
-    name: 'notifyPlayers:match:pending',
-    // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
-    canRollback: false,
-    execute: async (ctx) => {
-      try {
-        deps.sessions.notifyPlayers([ctx.player1, ctx.player2], {
-          type: 'match:pending',
-          payload: { gameType: ctx.gameType, tier: ctx.tierId },
-        });
-      } catch (err) {
-        // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-        // Stryker disable next-line CallExpression: log line; removal alters no behavior
-        logger.warn('saga:notify:pending_failed', {
-          player1: ctx.player1,
-          player2: ctx.player2,
-          error: errorMsg(err),
-        });
-      }
-    },
-  };
-}
-
-function createFencingTokenStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
-  return {
-    name: 'acquireFencingToken',
-    // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
-    canRollback: false,
-    execute: async (ctx) => {
-      if (deps.fencingToken) {
-        ctx.fenceTokenValue = await deps.fencingToken.next(
-          `duel:${ctx.player1.toLowerCase()}:${ctx.player2.toLowerCase()}`,
-        );
-      }
-    },
-  };
-}
-
-function createSubmitDuelStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
-  const VRF_TIMEOUT_MS = deps.config?.vrfTimeoutMs ?? 300_000;
-  return {
-    name: 'submitCreateDuel',
-    // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
-    canRollback: false,
-    execute: async (ctx) => {
-      const txHash = await Effect.runPromise(
-        duelCircuitBreaker.run(
-          Effect.tryPromise({
-            try: () =>
-              withAbortTimeout(
-                deps.duelCreator.createDuel(ctx.player1, ctx.player2, ctx.gameType, ctx.tierId),
-                VRF_TIMEOUT_MS,
-              ),
-            catch: (e) => e,
-          }),
-        ) as Effect.Effect<`0x${string}`, unknown, never>,
-      );
-      ctx.txHash = txHash;
-      logger.info('saga:duel:tx_submitted', {
-        player1: ctx.player1,
-        player2: ctx.player2,
-        gameType: ctx.gameType,
-        tierId: ctx.tierId,
-        fenceToken: ctx.fenceTokenValue?.toString(),
-        txHash,
-      });
-    },
-  };
-}
-
-function createOnReceiptSuccessStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
-  return {
-    name: 'onReceiptSuccess',
-    // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
-    canRollback: false,
-    execute: async (ctx) => {
-      if (ctx.txHash && deps.onReceiptSuccess) {
-        try {
-          await deps.onReceiptSuccess(ctx.txHash);
-        } catch (onErr) {
-          // Log-only catch: a throwing onReceiptSuccess is a seam-contract
-          // violation — production materializeDuelFromReceipt degrades
-          // internally (its own catch keeps EventProcessor as the recovery
-          // path and delivers the match:found fallback itself). Never
-          // compensate here: the receipt is `success`, the duel is live.
-          // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-          // Stryker disable next-line CallExpression: log line; removal alters no behavior
-          logger.error('saga:on_receipt_success:failed', {
-            player1: ctx.player1,
-            player2: ctx.player2,
-            txHash: ctx.txHash,
-            error: errorMsg(onErr),
-            note: 'EventProcessor remains authoritative for the live duel',
-          });
-        }
-      }
-    },
-  };
 }
 
 // ── Receipt-check helper (extracted to create-duel-compensate.ts) ────
@@ -286,11 +183,16 @@ export async function createDuelSaga(
     createOnReceiptSuccessStep(deps),
   ];
 
+  // Durable saga ID — used as the Redis key suffix so a crash can be
+  // resumed or compensated by a reader that scans the key space.
+  const sagaId = generateUlidBranded();
+
   const ctx: DuelSagaContext = {
     // Stryker disable next-line UnaryOperator: equivalent — the engine overwrites currentStep with the loop index before any read
     currentStep: -1,
     status: 'running',
     data: {},
+    sagaId,
     player1,
     player2,
     gameType,
@@ -299,8 +201,14 @@ export async function createDuelSaga(
     redis: deps.redis,
   };
 
+  // Redis-backed persistence with 24 h TTL — a crash leaves a durable
+  // record so a restart reader can resume or compensate.
+  const engine = deps.redis
+    ? createRedisSagaEngine<DuelSagaContext>(steps, ctx, deps.redis, 'cryptoduels:saga:create-duel')
+    : createSagaEngine(steps, ctx);
+
   try {
-    await createSagaEngine(steps, ctx);
+    await engine;
     new WideEvent('saga:duel:create')
       .add('playerId', player1)
       .add('duelId', ctx.txHash?.toString())

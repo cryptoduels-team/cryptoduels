@@ -26,9 +26,9 @@ rules:
 
   - id: gnosis-safe-multisig/initialize-with-safe
     type: pattern
-    target: "contracts/**/*.sol"
-    expect: "initialize.*safeAddress|__Ownable_init.*safeAddress|__Ownable_init\\(owner\\)"
-    description: "Vault initialize should pass Safe address directly — avoid post-deploy transferOwnership. Decision: vault uses AccessControl (\_grantRole(DEFAULT_ADMIN_ROLE, owner)) instead of Ownable — Safe is granted DEFAULT_ADMIN_ROLE operationally; see docs/verify-resolution-2026-09-30.md"
+    target: "contracts/contracts/CryptoDuelsVaultSkill.sol|contracts/scripts/post-deploy/transfer-ownership.ts|contracts/scripts/safe/*.ts"
+    expect: "__AccessControl_init|_grantRole.*DEFAULT_ADMIN_ROLE|transferOwnership|DEFAULT_ADMIN_ROLE"
+    description: "Vault initialize uses AccessControl (\_grantRole(DEFAULT_ADMIN_ROLE, _owner)) not Ownable. Post-deploy, transfer-ownership.ts transfers DEFAULT_ADMIN_ROLE to a Gnosis Safe multisig. The Safe is granted the role operationally after deploy, not passed as a constructor argument. Pattern: AccessControl init → post-deploy role transfer to Safe."
     severity: warn
 
   - id: gnosis-safe-multisig/threshold-minimum
@@ -60,10 +60,10 @@ rules:
     severity: warn
 
   - id: gnosis-safe-multisig/owner-operator-separation
-    type: config
-    target: "packages/**/safe.ts|packages/**/safe-config.ts|docs/**/*.md"
-    expect: "separate|distinct|NOT.*operator|operator.*separate"
-    description: "Safe owners must be strictly separate from operator hot key"
+    type: pattern
+    target: "contracts/contracts/CryptoDuelsVaultSkill.sol|packages/shared/src/constants/safe.ts|contracts/scripts/safe/*.ts"
+    expect: "_owner|_operator|DEFAULT_ADMIN_ROLE|OPERATOR_ROLE|owner.*operator|operator.*owner"
+    description: "Safe owners (_owner, DEFAULT_ADMIN_ROLE) must be strictly separate from operator hot key (_operator, OPERATOR_ROLE). The initialize() function takes both _owner and _operator as distinct parameters; _owner receives DEFAULT_ADMIN_ROLE, _operator receives OPERATOR_ROLE. Verified in CryptoDuelsVaultSkill.sol:55-56."
     severity: error
 
   - id: gnosis-safe-multisig/signing-verification

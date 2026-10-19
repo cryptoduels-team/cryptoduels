@@ -2,10 +2,11 @@
 
 import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
-import { NumberVisual } from '@/games/higher-lower/NumberVisual';
+import { useRevealTimeline } from '@/games/shared/useRevealTimeline';
 import type { GameAnimationProps } from '@/games/types';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { StatusText } from './StatusText';
+import { Halo } from './Halo';
+import { NumberCard } from './NumberCard';
+import { type HLPhase, PHASES, StatusText } from './StatusText';
 
 /**
  * Higher/Lower duel animation — Framer Motion throughout (no CSS 3D needed).
@@ -15,9 +16,7 @@ import { StatusText } from './StatusText';
  */
 
 export function HigherLowerAnimation({ result, playerAddress, onComplete }: GameAnimationProps) {
-  const [phase, setPhase] = useState<
-    'suspense' | 'reveal-player' | 'reveal-opponent' | 'comparison' | 'feedback'
-  >('suspense');
+  const [phase, setPhase] = useState<HLPhase>('suspense');
 
   const winnerValue = Number(result.winnerDisplay);
   const loserValue = Number(result.loserDisplay);
@@ -29,43 +28,13 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
   const myValue = isPlayerWinner ? winnerValue : loserValue;
   const opponentValue = isPlayerWinner ? loserValue : winnerValue;
 
-  // Game animations ALWAYS play — they are core gameplay, not decorative.
-  const forceSkip =
-    typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
-
-  useMountEffect(() => {
-    if (forceSkip) {
-      setPhase('feedback');
-      const t = setTimeout(onComplete, 500);
-      return () => clearTimeout(t);
-    }
-
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    let elapsed = 0;
-
-    const schedule = (fn: () => void, delay: number) => {
-      elapsed += delay;
-      timers.push(setTimeout(fn, elapsed));
-    };
-
-    schedule(() => setPhase('reveal-player'), 2000);
-    schedule(() => setPhase('reveal-opponent'), 1500);
-    schedule(() => setPhase('comparison'), 1500);
-    schedule(() => setPhase('feedback'), 500);
-    schedule(() => onComplete(), 800);
-
-    return () => timers.forEach(clearTimeout);
-  });
+  // Game animations ALWAYS play — they are core gameplay, not decorative. The
+  // timeline itself is shared with every other instant game.
+  useRevealTimeline(setPhase, onComplete);
 
   // --- Phase-derived state ---
 
-  const phaseIndex = [
-    'suspense',
-    'reveal-player',
-    'reveal-opponent',
-    'comparison',
-    'feedback',
-  ].indexOf(phase);
+  const phaseIndex = PHASES.indexOf(phase);
 
   // Player number is revealed after 'reveal-player' starts
   const isMyRevealed = phaseIndex >= 1;
@@ -89,58 +58,19 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
     >
       {/* Two numbers side by side */}
       <div className="relative flex items-center justify-center gap-8 py-12">
-        {/* Pulse ring during suspense */}
+        {/* Decorative layers: pulse while resolving, glow on the winner */}
         <AnimatePresence>
-          {phase === 'suspense' && (
-            <m.div
-              key="pulse-ring"
-              className="absolute rounded-full"
-              style={{
-                width: 300,
-                height: 130,
-                border: '2px solid var(--accent-border-translucent)',
-              }}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: [0.5, 0.15], scale: [1, 1.2] }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 1, repeat: Infinity, ease: 'easeOut' }}
-            />
-          )}
+          {phase === 'suspense' && <Halo key="pulse-ring" mode="ring" width={300} height={130} />}
         </AnimatePresence>
-
-        {/* Winner glow in feedback */}
-        {showFeedback && (
-          <m.div
-            className="absolute rounded-full pointer-events-none"
-            style={{
-              width: 340,
-              height: 150,
-              background:
-                'radial-gradient(ellipse, var(--accent-border-translucent) 0%, transparent 70%)',
-            }}
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1.2 }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
-          />
-        )}
+        {showFeedback && <Halo mode="glow" width={340} height={150} />}
 
         {/* Your number (left) */}
-        <div className="flex flex-col items-center gap-2">
-          <NumberVisual
-            value={myValue}
-            isRevealed={isMyRevealed}
-            comparison={showComparison ? (isPlayerWinner ? 'winner' : 'dimmed') : 'idle'}
-          />
-          <span
-            className="text-sm select-none"
-            style={{
-              fontFamily: 'var(--font-display)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            Tú
-          </span>
-        </div>
+        <NumberCard
+          label="Tú"
+          value={myValue}
+          isRevealed={isMyRevealed}
+          comparison={showComparison ? (isPlayerWinner ? 'winner' : 'dimmed') : 'idle'}
+        />
 
         {/* VS divider */}
         <m.span
@@ -158,22 +88,12 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
         </m.span>
 
         {/* Opponent number (right) */}
-        <div className="flex flex-col items-center gap-2">
-          <NumberVisual
-            value={opponentValue}
-            isRevealed={isOpponentRevealed}
-            comparison={showComparison ? (isPlayerWinner ? 'dimmed' : 'winner') : 'idle'}
-          />
-          <span
-            className="text-sm select-none"
-            style={{
-              fontFamily: 'var(--font-display)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            Oponente
-          </span>
-        </div>
+        <NumberCard
+          label="Oponente"
+          value={opponentValue}
+          isRevealed={isOpponentRevealed}
+          comparison={showComparison ? (isPlayerWinner ? 'dimmed' : 'winner') : 'idle'}
+        />
       </div>
 
       {/* Status text */}

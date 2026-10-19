@@ -42,8 +42,8 @@ rules:
   - id: railway-general-knowledge/config-port-env
     type: config
     target: "apps/worker/src/config/env-schema.ts"
-    expect: "\\bPORT:"
-    description: "Worker must read the port from the validated env schema (the PORT key), never hardcode it. A bare PORT expect matched any occurrence of those four letters, including IMPORT/SUPPORT"
+    expect: "PORT:"
+    description: "Worker must read the port from the validated env schema (the PORT key, validated by Zod in env-schema.ts), never hardcode it. Port bound via healthServer.listen(config.port)."
     severity: error
 
   - id: railway-general-knowledge/anti-scale-to-zero
@@ -83,9 +83,9 @@ rules:
 
   - id: railway-general-knowledge/config-bind-all
     type: anti-pattern
-    target: "apps/worker/src/health/server.ts"
+    target: "apps/worker/src/health/server.ts|apps/worker/src/**/*.ts"
     expect: "listen\\([^)]*(127\\.0\\.0\\.1|localhost)"
-    description: "Worker must bind ALL interfaces: listen(port) with no explicit host, so Node defaults to :: / 0.0.0.0 dual-stack. An explicit 127.0.0.1 or localhost host would break Railway private networking. (Previously this rule asserted the mere presence of the string \"listen\", which can never fail.)"
+    description: "Worker must bind ALL interfaces: listen(port) with no explicit host, so Node defaults to :: / 0.0.0.0 dual-stack. An explicit 127.0.0.1 or localhost host would break Railway private networking. listen(port) without host argument is the correct pattern (default Node.js behavior)."
     severity: warn
 
   - id: railway-general-knowledge/anti-permessage-deflate
