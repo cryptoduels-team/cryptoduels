@@ -34,7 +34,7 @@
 | A18 | Dependencias sin CVE high / critical | DONE | `pnpm audit --audit-level=moderate` clean (verificado en cada ship) | Y |
 | A19 | Supply-chain cooldown respetado en último bump (>72 h Tier 1) | DONE | PR #570 + #566 cumplieron cooldowns | N |
 | A20 | Creación de duelo permissionless en dos fases (`createDuelIntent` + `joinDuel`) con escrow atómico y consentimiento por transacción propia | **PENDING** | ADR-0022; switch `disableOperatorDuelCreation()` implementado (`CryptoDuelsVaultAdmin.sol`); el operador puede ser retirado por admin. Falta AA + intent/join. | Y |
-| A21 | Invariante «el vault nunca retiene RON ni gasta de su propio saldo» cubierto por property test | **PENDING** | ADR-0022; test propuesto: `address(vault).balance == 0` | Y |
+| A21 | Invariante «el vault nunca retiene RON ni gasta de su propio saldo» cubierto por property test | **DONE (local)** | ADR-0022; `contracts/test/invariants/native-and-escrow.test.ts` (10 tests). Pendiente la verificación en cadena: el refund del coordinador VRF real podría dejar polvo | N |
 | A22 | Skill duels liquidados con atestación del árbitro pre-autorizada al entrar, envío permissionless, expiración solo si no hay resultado | **IMPLEMENTADO (contrato, commit `7cc56acf`); falta el cliente y el worker** | ADR-0024; `settleSkillDuel` en `CryptoDuelsVaultSkill.sol`; 13 tests en `contracts/test/skill-settlement-attestation.test.ts` | Y |
 | A23 | Separar la clave de atestación de la de break-glass en un rol propio (`ATTESTOR_ROLE`) | **DONE (contrato + script post-deploy)** | ADR-0024 §6; `ATTESTOR_ROLE` validado en `settleSkillDuel`; post-deploy `separate-attestor-role.ts` hace grant+revoke+verificación. Tests en `test/post-deploy/validate-separate-attestor-role.test.ts`. | N |
 
