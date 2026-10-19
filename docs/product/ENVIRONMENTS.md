@@ -55,11 +55,30 @@ node --import tsx scripts/deploy-staging-saigon.ts
 The script verifies code size at every step, configures all six tiers from the
 shared table, reads them back, and prints the environment block to paste above.
 
-**Known defect:** `pnpm deploy:saigon` (rocketh) cannot deploy the vault right
-now — its deploy-time compile ignores `viaIR` and produces a 25,870-byte
-artifact instead of 22,440, so `assertDeployableBytecode` refuses it. That guard
-is doing its job; the deploy path itself is the thing to fix. Until then the
-script above is the supported route.
+**Pipeline status (2026-10-19).** Two defects in `pnpm deploy:saigon`, in order:
+
+1. *Fixed* — rocketh built its own viem client and ignored the network gas price,
+   so Saigon rejected every transaction as underpriced. The deploy scripts now
+   pass explicit EIP-1559 fees (`deploy/tx-fees.ts`) and the npm script compiles
+   first, then deploys with `--no-compile` so the viaIR artifact is used.
+   GameResolver and the vault implementation deploy.
+2. *Open* — the proxy step inside `@rocketh/proxy` fails right after: it cannot
+   resolve a deployment name for the implementation address and then calls
+   `_execute` with account `0x000…`, raising `UnknownSignerError`. A library
+   resolution bug on our call shape, not a contract problem.
+
+`scripts/deploy-staging-saigon.ts` is a **temporary workaround, not the deploy
+strategy**: it exists so staging can move while defect 2 is fixed, and it must be
+retired once `pnpm deploy:saigon` completes end to end (deployment records,
+ledger and post-deploy steps included).
+
+## Staging Redis
+
+The worker refuses to start without `REDIS_URL`. The value lives in Railway:
+project `CryptoDuels`, workspace `cryptoduels-team`. The CLI is installed
+(5.62.1) and the project is linked, but this session lacks the agent tooling it
+asks for — `railway setup agent` is the next step before the variable can be
+read without printing it into the terminal.
 
 ## Worker environment (staging)
 
