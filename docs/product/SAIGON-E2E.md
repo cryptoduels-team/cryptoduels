@@ -132,6 +132,33 @@ exactly like a doomed VRF request. Nobody acts until the deadline.
 So the promise the product makes is the promise the chain enforces: **ten
 minutes, then a full refund, executed by anyone**.
 
+## 4.2 The keeper, validated against the real oracle
+
+`contracts/scripts/e2e/keeper-saigon.ts` deploys a vault pointed at the **real**
+Ronin coordinator, creates a duel (1 RON, request accepted, no callback — the
+stuck case), and then runs the worker's own `DuelReaper` against Saigon. Nobody
+touches the duel after it is created.
+
+Latest run (vault `0xdc16bd9698d6e3c8c1176a882722bcd17ce11809`):
+
+- the reaper expired the duel **by itself** at the 300-block deadline — the
+  vault reports status `EXPIRED`;
+- both players were refunded **4,550,000 (91 % of their 5.00 entry)** — the
+  entry fee is kept and the bounty is deducted, exactly as designed;
+- the keeper was credited the **100,000 (0.10 USDC) bounty** and paid
+  **0.00259 RON** of gas: the refund pays for itself and the platform funds
+  nothing;
+- escrow back to 0, vault still holding no RON;
+- the early-warning alert fired at block 125 with
+  `vrf:fulfillment_overdue`, before any money was at risk.
+
+Two defects surfaced only because this ran against the real chain:
+
+1. the reaper swallowed a failed `expireDuel` at **debug** level, so a broken
+   keeper looked idle — it now logs `duel:reaper_expire_failed` as an error;
+2. the EXPIRED self-heal branch reconciled state but **told nobody**; it now
+   sends the same `expired` notification as the normal reap path.
+
 ## 5. Not verified yet
 
 - Resolution through the **real** Ronin oracle (blocked by §3).

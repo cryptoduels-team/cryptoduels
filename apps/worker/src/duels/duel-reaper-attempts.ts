@@ -195,11 +195,15 @@ export async function attemptExpire(
       functionName: 'expireDuel',
       args: [duel.duelId],
     });
-  } catch {
-    // writeContract already logs errors via viem; the reaper handles failures
-    // per-duel. A revert here (e.g. already resolved) means another actor
-    // handled it — fall through to the self-heal path below.
-    logger.debug('reaper:expire_tx_failed', { duelId: duelIdStr });
+  } catch (err) {
+    // The refund is the promise made to the player: a failure here must be
+    // visible. The earlier version logged this at debug level, so a broken
+    // keeper looked like an idle one — the duel simply stayed ACTIVE.
+    logger.error('reaper:expire_tx_failed', {
+      action: 'duel:reaper_expire_failed',
+      duelId: duelIdStr,
+      error: err instanceof Error ? err.message : String(err),
+    });
   }
 
   // Check on-chain status — if already expired/resolved/cancelled, self-heal.

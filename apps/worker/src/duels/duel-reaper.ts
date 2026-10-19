@@ -32,7 +32,7 @@ import {
   validateReaperConfig,
 } from './duel-reaper-config.js';
 import { settleInstantDuel } from './duel-reaper-fallback.js';
-import { clearMatchmaking as _clearMatchmaking } from './duel-reaper-ops.js';
+import { clearMatchmaking as _clearMatchmaking, selfHealExpiredDuel } from './duel-reaper-ops.js';
 import { selfHealResolvedDuel } from './self-heal-resolved.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
@@ -252,14 +252,13 @@ export class DuelReaper {
     }
 
     if (onChainStatus === ON_CHAIN_STATUS.EXPIRED) {
-      // Self-healing: DuelExpired event was missed — the on-chain refund
-      // already happened; reconcile in-memory state.
+      // Self-healing: the refund already happened and the event was missed.
       logger.info('reaper:self_heal_expired', {
         action: 'duel:reaper_self_heal',
         duelId: duelIdStr,
         ageMs,
       });
-      this.duelState.expireDuel(duelIdStr);
+      selfHealExpiredDuel({ duelState: this.duelState, sessions: this.sessions }, duel, duelIdStr);
       await _clearMatchmaking(this.matchmaking, duel.player1, duel.player2, duelIdStr);
       return true;
     }

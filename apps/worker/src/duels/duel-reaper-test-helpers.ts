@@ -56,6 +56,7 @@ export function makeMocks(): {
     getActiveDuels: vi.fn().mockReturnValue([]),
     resolveDuel: vi.fn(),
     cancelDuel: vi.fn(),
+    expireDuel: vi.fn(),
     getVrfRequestsForDuel: vi.fn().mockReturnValue([]),
     clearVrfRequest: vi.fn(),
   };

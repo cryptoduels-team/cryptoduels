@@ -824,6 +824,27 @@ describe('DuelReaper', () => {
    * Observability: the two signals an operator alerts on. Without them a silent
    * oracle or a broken refund pipeline stays invisible until a player complains.
    */
+  /**
+   * Found by running the keeper against real Saigon: the refund transaction
+   * landed, the immediate status read was stale, and the next tick healed the
+   * duel through the EXPIRED branch — which notified nobody. Players must learn
+   * the outcome the same way no matter which path observed it.
+   */
+  describe('EXPIRED self-heal', () => {
+    it('notifies both players when the expiry was observed after the fact', async () => {
+      const reaper = createReaper(mocks, { duelExpirationBlocks: 300 });
+      mocks.duelState.getActiveDuels.mockReturnValue([makeDuel({ gameType: COIN_FLIP })]);
+      mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.EXPIRED, 700n));
+      mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+
+      await reaper.tick();
+
+      expect(mocks.duelState.expireDuel).toHaveBeenCalledWith('1');
+      expect(mocks.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
+      expect(mocks.publicClient.writeContract).not.toHaveBeenCalled();
+    });
+  });
+
   describe('alerts', () => {
     const tupleWithVrf = (status: DuelStatus, createdBlock: bigint) => {
       const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);

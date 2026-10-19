@@ -44,6 +44,25 @@ export async function reapDuel(
  * duel:choice_made, match:found). Undelivered messages logged as warning;
  * reconnecting players self-heal via matchmaking state check, not replay.
  */
+/**
+ * Reconcile an in-memory duel whose on-chain status is already EXPIRED.
+ *
+ * Extracted so the state cleanup, the matchmaking cleanup and the client
+ * notification always travel together: the first version of this path informed
+ * nobody, because only the reap path notified. A player must learn the outcome
+ * the same way whether the reaper saw the expiry before or after its own
+ * transaction was mined.
+ */
+export function selfHealExpiredDuel(
+  deps: { duelState: DuelStateManager; sessions: ISessionManager },
+  duel: WorkerDuel,
+  duelIdStr: string,
+): void {
+  deps.duelState.expireDuel(duelIdStr);
+  clearVrfTracking(deps.duelState, duelIdStr);
+  notifyPlayers(deps.sessions, duel, duelIdStr, 'expire');
+}
+
 export function notifyPlayers(
   sessions: ISessionManager,
   duel: WorkerDuel,
