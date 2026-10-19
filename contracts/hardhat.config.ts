@@ -51,7 +51,10 @@ export default defineConfig({
       // (docs.roninchain.com/developers/tools/vrf). Without this, auto gas
       // estimation produces `transaction underpriced` on Saigon endpoints.
       // Hardhat 3 removed the `--gasprice` CLI flag; the value lives here.
-      gasPrice: 21_000_000_000n,
+      // Saigon rejects 21 gwei as underpriced since the L2 hardfork; the node
+      // demands a priority fee well above the 20 gwei floor. 100 gwei is the
+      // value the incident notes converged on. Testnet only.
+      gasPrice: 100_000_000_000n,
     },
     mainnet: {
       type: 'http',
