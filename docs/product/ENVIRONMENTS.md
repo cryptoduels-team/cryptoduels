@@ -61,6 +61,26 @@ artifact instead of 22,440, so `assertDeployableBytecode` refuses it. That guard
 is doing its job; the deploy path itself is the thing to fix. Until then the
 script above is the supported route.
 
+## Worker environment (staging)
+
+The worker fails closed without Redis: `NonceManager` needs a shared nonce
+queue, and `bootstrap.ts` refuses to start without it (by design — two workers
+sharing an operator wallet with independent nonces would double-spend). Values
+that are safe to commit:
+
+| Variable | Staging value |
+| --- | --- |
+| `NODE_ENV` | `staging` |
+| `CHAIN_ID` | `202601` |
+| `RONIN_RPC_URL` | `https://saigon-testnet.roninchain.com/rpc` |
+| `VAULT_ADDRESS` | `0xc4e050bbfc3782b6faf8e541f9f81679dd9e775a` |
+| `USDC_ADDRESS` | `0x067fbff8990c58ab90bae3c97241c5d736053f77` |
+| `VRF_ADDRESS` | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` |
+
+Never committed, always injected: `OPERATOR_PRIVATE_KEY` and `REDIS_URL`.
+Verified without Redis: the worker connects to Saigon, resolves the operator,
+syncs its nonce and reads the vault; it stops at `NonceManager requires Redis`.
+
 ## Retired Saigon vaults
 
 Older testnet vaults from earlier iterations. Do not point anything at them;
