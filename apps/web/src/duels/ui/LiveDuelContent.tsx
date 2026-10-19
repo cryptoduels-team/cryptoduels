@@ -287,7 +287,6 @@ function LiveDuelContentInner() {
             <m.div key="cancelled" {...PHASE_PANEL_PROPS}>
               <CancelledState
                 reason={cancelReason ?? 'emergency'}
-                entryAmount={tier?.amount ?? '0.00'}
                 onPlayAgain={handlePlayAgain}
                 onBackToLobby={() => push('/lobby')}
               />

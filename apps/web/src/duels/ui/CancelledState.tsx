@@ -4,8 +4,14 @@ import type { DuelCancelReason } from '@/duels/types';
 
 interface CancelledStateProps {
   reason: DuelCancelReason;
-  /** Entry amount that was refunded, formatted (e.g. "5.00"). */
-  entryAmount: string;
+  /**
+   * Amount actually credited back to the player, formatted (e.g. "4.55").
+   *
+   * It is NOT the entry amount: an expiry keeps the entry fee and pays the
+   * keeper bounty, so the refund is ~91 % of what the player put in. Showing the
+   * entry here would be a lie the contract contradicts.
+   */
+  refundedAmount?: string;
   onPlayAgain: () => void;
   onBackToLobby: () => void;
 }
@@ -18,29 +24,31 @@ const REASON_LABEL: Record<DuelCancelReason, string> = {
 /**
  * One sentence per reason, true at the moment it is displayed.
  *
- * A cancellation only reaches this screen after the on-chain status reads
- * CANCELLED, so the escrow is already credited back to the player's in-game
- * balance (`balances[player]` in the vault) — the same balance the header shows
- * and that the withdraw screen moves to the wallet. Naming the wallet here would
- * be wrong, and claiming the refund is still on its way would be wrong too.
+ * An expiry refunds only part of the entry: the contract keeps the entry fee and
+ * pays the keeper bounty. When the exact figure is not known here (the frontend
+ * and the chain disagree on tier configuration), the sentence says so instead of
+ * inventing a number — the number is optional for that reason.
  */
-function reasonExplanation(reason: DuelCancelReason, entryAmount: string) {
-  const amount = (
-    <span className="tabular-nums font-mono font-semibold text-foreground">{entryAmount} USDC</span>
-  );
+function reasonExplanation(reason: DuelCancelReason, refundedAmount?: string) {
+  const amount = refundedAmount ? (
+    <span className="tabular-nums font-mono font-semibold text-foreground">
+      {refundedAmount} USDC
+    </span>
+  ) : null;
   switch (reason) {
     case 'emergency':
       return (
         <>
-          El operador canceló el duelo por seguridad. Tu entrada de {amount} ya está de vuelta en tu
-          saldo de CryptoDuels.
+          El operador canceló el duelo por seguridad. El importe{amount ? <> de {amount}</> : null}{' '}
+          ya está de vuelta en tu saldo de CryptoDuels.
         </>
       );
     case 'expired':
       return (
         <>
-          El duelo superó su plazo de expiración on-chain. Tu entrada de {amount} ya está de vuelta
-          en tu saldo de CryptoDuels.
+          El duelo superó su plazo de expiración on-chain y el reembolso
+          {amount ? <> de {amount}</> : null} ya está en tu saldo de CryptoDuels. Es un importe
+          parcial: se descuentan la comisión de entrada y el coste del reembolso.
         </>
       );
   }
@@ -54,7 +62,7 @@ function reasonExplanation(reason: DuelCancelReason, entryAmount: string) {
  */
 export function CancelledState({
   reason,
-  entryAmount,
+  refundedAmount,
   onPlayAgain,
   onBackToLobby,
 }: CancelledStateProps) {
@@ -77,7 +85,7 @@ export function CancelledState({
           {REASON_LABEL[reason]}
         </span>
         <p className="font-body text-[15px] leading-relaxed text-text-secondary">
-          {reasonExplanation(reason, entryAmount)}
+          {reasonExplanation(reason, refundedAmount)}
         </p>
       </div>
 
