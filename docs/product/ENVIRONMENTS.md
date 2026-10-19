@@ -49,28 +49,55 @@ NETWORK=saigon VAULT_ADDRESS=0xc4e050bbfc3782b6faf8e541f9f81679dd9e775a \
 ```bash
 cd contracts
 set -a && . ./.env && set +a
-node --import tsx scripts/deploy-staging-saigon.ts
+pnpm run deploy:saigon          # resolver + implementation + proxy + initialize
+VAULT_ADDRESS=<proxy> node --import tsx scripts/configure-tiers.ts
+NETWORK=saigon VAULT_ADDRESS=<proxy> REQUIRE_ALL_SEEDED=1 \
+  node --import tsx scripts/check-tier-parity.ts
 ```
 
-The script verifies code size at every step, configures all six tiers from the
-shared table, reads them back, and prints the environment block to paste above.
+**Pipeline repaired (2026-10-19).** `pnpm deploy:saigon` now deploys the whole
+stack from an empty ledger. Four defects stood in the way, and the first was
+ours, not the library's:
 
-**Pipeline status (2026-10-19).** Two defects in `pnpm deploy:saigon`, in order:
+1. **Stale ledger.** The committed records in `deployments/saigon/` named an old
+   vault (`0xf46e56…`), so rocketh took the *upgrade* path against a proxy this
+   deployer does not administer, read an empty EIP-1967 admin slot (normal for
+   UUPS) and tried to sign with the zero address, reporting
+   `UnknownSignerError: Unknown signer for account 0x000…`. A new guard,
+   `assertRecordedVaultIsControllable`, now refuses that situation up front with
+   the instruction that actually fixes it (5 tests). Records are reconciled by
+   deleting them, never by editing them.
+2. **Dead scripts in the path.** `003_deploy_timelock` deployed a
+   `TimelockController` that was never compiled, and `004_transfer_ownership`
+   called `network.provider`, removed in Hardhat 3. Neither could ever run; both
+   are gone. Governance hardening (Safe + timelock) is deferred by decision and
+   returns with real artifacts and tests when it lands.
+3. **Gas fees.** rocketh built its own client and ignored the network price, so
+   Saigon rejected every transaction as underpriced. The scripts pass explicit
+   EIP-1559 fees (`deploy/tx-fees.ts`) and `deploy:saigon` compiles first, then
+   deploys with `--no-compile` so the viaIR artifact is the one used.
+4. **Hard-coded vault addresses.** `configure-tiers` and `cancel-stuck-duel`
+   carried `0xf46e56…` in source. Both now read `VAULT_ADDRESS` and refuse to run
+   without it: a baked-in address is how tiers once landed on a retired vault.
+   `configure-tiers` also stopped keeping its own tier table and reads
+   `packages/shared/src/constants/tiers.ts`, because the local copy had drifted
+   to three tiers at 500/400/350 bps while the product had approved a six-tier
+   ladder.
 
-1. *Fixed* — rocketh built its own viem client and ignored the network gas price,
-   so Saigon rejected every transaction as underpriced. The deploy scripts now
-   pass explicit EIP-1559 fees (`deploy/tx-fees.ts`) and the npm script compiles
-   first, then deploys with `--no-compile` so the viaIR artifact is used.
-   GameResolver and the vault implementation deploy.
-2. *Open* — the proxy step inside `@rocketh/proxy` fails right after: it cannot
-   resolve a deployment name for the implementation address and then calls
-   `_execute` with account `0x000…`, raising `UnknownSignerError`. A library
-   resolution bug on our call shape, not a contract problem.
+The repaired pipeline proved itself by deploying a complete, initialised stack
+with all six tiers: vault `0x657bc7d4…5145`, implementation `0x610e8907…9852`,
+resolver `0x0ed79a51…2c77`, parity OK. That stack is the **proof**, not yet the
+canonical one: staging stays on `0xc4e050…` (already validated end to end with
+the keeper) and moves at the next planned cutover, updating the worker and the
+frontend together.
 
-`scripts/deploy-staging-saigon.ts` is a **temporary workaround, not the deploy
-strategy**: it exists so staging can move while defect 2 is fixed, and it must be
-retired once `pnpm deploy:saigon` completes end to end (deployment records,
-ledger and post-deploy steps included).
+`scripts/deploy-staging-saigon.ts` has been retired: the workaround existed only
+to get past the defects above.
+
+**Known limit.** Re-running the pipeline over an *existing* record takes the
+upgrade path, which sends its transaction without the fee override and fails with
+`transaction underpriced`. Until that is addressed, redeploying means clearing the
+records for that network (the honest reset) or using `--reset`.
 
 ## Staging Redis
 

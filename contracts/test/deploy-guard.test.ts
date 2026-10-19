@@ -11,6 +11,7 @@ import { describe, it } from 'node:test';
 import {
   assertDeployableBytecode,
   assertDeployableEnvironment,
+  assertRecordedVaultIsControllable,
   EIP170_RUNTIME_LIMIT_BYTES,
   RONIN_MAINNET_CHAIN_ID,
   SAIGON_CHAIN_ID,
@@ -92,5 +93,76 @@ describe('assertDeployableBytecode', () => {
     for (const empty of ['0x', '', undefined]) {
       assert.throws(() => assertDeployableBytecode(empty, 'GameResolver'), /no runtime bytecode/);
     }
+  });
+});
+
+describe('assertRecordedVaultIsControllable', () => {
+  const deployer = '0x257cad0e46e98c155765060bed21df70ebb5d11e';
+  const record = { address: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e' };
+
+  it('does nothing on a fresh environment with no saved record', async () => {
+    await assertRecordedVaultIsControllable({
+      record: null,
+      deployerAddress: deployer,
+      deployerIsAdmin: () => Promise.reject(new Error('must not be called')),
+      networkName: '202601',
+    });
+  });
+
+  it('accepts a record where the deployer still holds DEFAULT_ADMIN_ROLE', async () => {
+    await assertRecordedVaultIsControllable({
+      record,
+      deployerAddress: deployer,
+      deployerIsAdmin: () => Promise.resolve(true),
+      networkName: '202601',
+    });
+  });
+
+  it('refuses a record where the deployer lost admin, naming the files to delete', async () => {
+    await assert.rejects(
+      assertRecordedVaultIsControllable({
+        record,
+        deployerAddress: deployer,
+        deployerIsAdmin: () => Promise.resolve(false),
+        networkName: '202601',
+      }),
+      (error: Error) => {
+        assert.match(error.message, /DEFAULT_ADMIN_ROLE/);
+        assert.match(error.message, /CryptoDuelsVault.json/);
+        assert.match(error.message, /CryptoDuelsVault_Proxy.json/);
+        return true;
+      },
+    );
+  });
+
+  it('refuses a record whose proxy cannot answer at all', async () => {
+    await assert.rejects(
+      assertRecordedVaultIsControllable({
+        record,
+        deployerAddress: deployer,
+        deployerIsAdmin: () => Promise.reject(new Error('execution reverted')),
+        networkName: '202601',
+      }),
+      (error: Error) => {
+        assert.match(error.message, /not a controllable vault/);
+        assert.match(error.message, /execution reverted/);
+        return true;
+      },
+    );
+  });
+
+  it('names the signing account when it is not the admin', async () => {
+    await assert.rejects(
+      assertRecordedVaultIsControllable({
+        record,
+        deployerAddress: deployer,
+        deployerIsAdmin: () => Promise.resolve(false),
+        networkName: '202601',
+      }),
+      (error: Error) => {
+        assert.match(error.message, new RegExp(deployer));
+        return true;
+      },
+    );
   });
 });

@@ -1,7 +1,14 @@
 import { getAddress } from 'viem';
 import { artifacts, deployScript } from '../rocketh/deploy.js';
-import { assertDeployableBytecode, assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
+import {
+  assertDeployableBytecode,
+  assertDeployableEnvironment,
+  assertRecordedVaultIsControllable,
+} from '../rocketh/deploy-guard.js';
 import { RONIN_TX_FEES } from './tx-fees.js';
+
+/** OpenZeppelin DEFAULT_ADMIN_ROLE is bytes32(0). */
+const DEFAULT_ADMIN_ROLE = '0x0000000000000000000000000000000000000000000000000000000000000000';
 
 /** Known USDC addresses per chain ID. Lowercase to match on-chain canonical form. */
 const USDC: Record<number, string> = {
@@ -43,12 +50,46 @@ function requireEnv(name: string): string {
 }
 
 export default deployScript(
-  async ({ deploy: _deploy, deployViaProxy, namedAccounts, network, get }) => {
+  async ({
+    deploy: _deploy,
+    deployViaProxy,
+    namedAccounts,
+    network,
+    get,
+    read,
+    resolveAccount,
+  }) => {
     assertDeployableEnvironment({ network });
     assertDeployableBytecode(artifacts.CryptoDuelsVault.deployedBytecode, 'CryptoDuelsVault');
 
     const { deployer } = namedAccounts;
     const chainId = network.chain.id;
+
+    // A saved record means this run would UPGRADE that proxy. That only works
+    // when the vault's owner is the key we sign with; when the ledger is stale
+    // the library instead tries to sign with the zero address and reports a
+    // confusing `UnknownSignerError`. Fail here, with the real instruction.
+    let recorded: Parameters<typeof read>[0] | null = null;
+    try {
+      recorded = get('CryptoDuelsVault');
+    } catch {
+      recorded = null;
+    }
+    if (recorded) {
+      await assertRecordedVaultIsControllable({
+        record: recorded as { address: string },
+        deployerAddress: resolveAccount(deployer),
+        deployerIsAdmin: async () =>
+          (await read(
+            recorded as never,
+            {
+              functionName: 'hasRole',
+              args: [DEFAULT_ADMIN_ROLE, resolveAccount(deployer)],
+            } as never,
+          )) as boolean,
+        networkName: String(chainId),
+      });
+    }
 
     const gameResolver = get('GameResolver');
 

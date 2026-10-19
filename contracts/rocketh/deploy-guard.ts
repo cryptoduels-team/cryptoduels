@@ -103,3 +103,58 @@ export function assertDeployableBytecode(
     );
   }
 }
+
+/** The subset of a saved deployment rocketh hands back (`env.getOrNull`). */
+export interface RecordedDeploymentLike {
+  readonly address: string;
+}
+
+/**
+ * Refuse to run the vault deploy when the saved record names a vault this
+ * deployer cannot upgrade.
+ *
+ * WHY: on 2026-10-19 `deploy:saigon` died with `UnknownSignerError: Unknown
+ * signer for account 0x0000…`. The cause was not the network: the committed
+ * records in `deployments/saigon/` still named a vault from an earlier stack
+ * (`0xf46e56…`), so rocketh took the UPGRADE path against a proxy that is not
+ * ours, read an empty EIP-1967 admin slot (normal for UUPS), and tried to sign
+ * with the zero address. The error named a signer instead of the real mistake.
+ *
+ * The mistake is a stale ledger, and the remedy belongs to the operator. This
+ * guard turns the opaque crypto error into that instruction and fails closed.
+ *
+ * The authority checked is DEFAULT_ADMIN_ROLE, because that is what gates
+ * `_authorizeUpgrade` in CryptoDuelsVault — the contract has no `owner()`.
+ *
+ * @param record the saved `CryptoDuelsVault` deployment, or null when there is
+ *   none (a fresh environment — nothing to reconcile).
+ * @param deployerIsAdmin reports whether the signing account holds
+ *   DEFAULT_ADMIN_ROLE on the recorded vault.
+ * @param deployerAddress address of the account the run will sign with, used
+ *   only in the message.
+ * @param networkName network used in the remediation message.
+ */
+export async function assertRecordedVaultIsControllable(args: {
+  readonly record: RecordedDeploymentLike | null | undefined;
+  readonly deployerIsAdmin: (address: string) => Promise<boolean>;
+  readonly deployerAddress: string;
+  readonly networkName: string;
+}): Promise<void> {
+  const { record, deployerIsAdmin, deployerAddress, networkName } = args;
+  if (!record) return;
+
+  let isAdmin: boolean;
+  try {
+    isAdmin = await deployerIsAdmin(record.address);
+  } catch (error) {
+    throw new Error(
+      `[deploy-guard] deployments/${networkName}/CryptoDuelsVault.json names ${record.address}, but its role table could not be read — that address is not a controllable vault. Delete the CryptoDuelsVault* records for ${networkName} and re-run the pipeline. Cause: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  if (!isAdmin) {
+    throw new Error(
+      `[deploy-guard] deployments/${networkName}/CryptoDuelsVault.json names ${record.address}, where ${deployerAddress} does not hold DEFAULT_ADMIN_ROLE: an upgrade would revert, and rocketh would instead try to sign with the zero address. Reconcile the ledger — delete CryptoDuelsVault.json, CryptoDuelsVault_Proxy.json and CryptoDuelsVault_Implementation.json for ${networkName} — then re-run the pipeline.`,
+    );
+  }
+}

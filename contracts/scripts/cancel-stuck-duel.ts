@@ -13,7 +13,16 @@ import { type Address, createPublicClient, createWalletClient, formatUnits, http
 import { privateKeyToAccount } from 'viem/accounts';
 import { saigon } from './lib/saigon.js';
 
-const VAULT: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
+function requireVaultAddress(): Address {
+  const value = process.env.VAULT_ADDRESS;
+  if (!value || !/^0x[0-9a-fA-F]{40}$/.test(value)) {
+    throw new Error('missing or invalid VAULT_ADDRESS - point it at the vault you mean');
+  }
+  return value as Address;
+}
+
+// No default on purpose — a baked-in address cancels duels on the wrong vault.
+const VAULT = requireVaultAddress();
 
 // Duel to cancel — update this if needed
 const DUEL_ID = 31n;
