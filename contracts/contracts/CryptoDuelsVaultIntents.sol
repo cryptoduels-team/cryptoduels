@@ -208,7 +208,8 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
             createdBlock: block.number,
             vrfRequestHash: reqHash,
             drawSeed: 0,
-            drawSeedStored: false
+            drawSeedStored: false,
+            feeBpsAtMatch: tiers[intent.tier].feeBps
         });
         activeDuelCount++;
 

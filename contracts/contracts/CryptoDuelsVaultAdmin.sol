@@ -67,6 +67,23 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         bytes32 vrfRequestHash;
         uint256 drawSeed;      // VRF seed, stored for skill duels until the game ends
         bool drawSeedStored;   // true once the callback stored the seed above
+        uint16 feeBpsAtMatch;  // commission the players matched on; 0 = legacy duel
+        // The commission is a term of the match, not a setting. Reading it from
+        // the tier table at settlement let an admin change the rate inside a
+        // duel's lifetime — including inside the ten-minute refund window — and
+        // change what a player already agreed to.
+    }
+
+    /**
+     * The commission this duel was matched on.
+     *
+     * Duels created before feeBpsAtMatch existed carry 0; for those the tier
+     * table is the only answer available. Everything else reads the snapshot, so
+     * a config change cannot rewrite the terms of a live duel.
+     */
+    function _matchedFeeBps(Duel storage duel) internal view returns (uint256) {
+        uint16 snapshot = duel.feeBpsAtMatch;
+        return snapshot == 0 ? tiers[duel.tier].feeBps : snapshot;
     }
 
     // ─── Storage (append-only, order matters for upgrades) ──────────────

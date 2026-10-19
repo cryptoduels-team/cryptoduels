@@ -29,7 +29,14 @@ async function expirySplit(vault: FixtureVault, tierId: number, amount: bigint) 
   const bounty = await vault.read.expirationBounty();
   const refundable = pot - fee - bounty;
   const refundEach = refundable / 2n;
-  return { pot, fee, bounty, refundEach, keeperCredit: bounty + (refundable % 2n) };
+  return {
+    pot,
+    fee,
+    bounty,
+    refundEach,
+    feeBps: BigInt(tier[1]),
+    keeperCredit: bounty + (refundable % 2n),
+  };
 }
 
 describe('Duel Expiration (ADR-0021)', () => {
@@ -820,6 +827,35 @@ describe('Duel Expiration (ADR-0021)', () => {
       // once: a split that pays players without releasing escrow would break the
       // accounting invariant on the cheapest possible configuration.
       assert.equal(await vault.read.totalEscrow(), 0n, 'escrow fully released');
+    });
+
+    it('refunds at the commission the players matched on, not the current tier fee', async () => {
+      const { vault, owner, player1, player2, outsider } = await duelPastDeadline();
+      const matched = await expirySplit(vault, TIER_1.id, TIER_1.amount);
+
+      // The admin raises the commission while the duel is inside its refund
+      // window. The players matched at the lower rate, so their refund must not
+      // shrink: the commission is a term of the match, not a setting.
+      await vault.write.setTier([TIER_1.id, TIER_1.amount, Number(matched.feeBps) * 2, true], {
+        account: owner.account,
+      });
+
+      const p1Before = await vault.read.balances([player1.account.address]);
+      const p2Before = await vault.read.balances([player2.account.address]);
+
+      await vault.write.expireDuel([1n], { account: outsider.account });
+
+      const refundEach = (matched.pot - matched.fee - matched.bounty) / 2n;
+      assert.equal(
+        (await vault.read.balances([player1.account.address])) - p1Before,
+        refundEach,
+        'player 1 refunded at the matched commission',
+      );
+      assert.equal(
+        (await vault.read.balances([player2.account.address])) - p2Before,
+        refundEach,
+        'player 2 refunded at the matched commission',
+      );
     });
 
     it('sends the odd wei of an uneven split to the caller', async () => {

@@ -163,7 +163,7 @@ abstract contract CryptoDuelsVaultSkill is
         TierConfig memory tier = tiers[duel.tier];
         uint256 pot = duel.amount * 2;
         if (totalEscrow < pot) revert EscrowUnderflow(pot, totalEscrow);
-        fee = (pot * tier.feeBps) / 10_000;
+        fee = (pot * _matchedFeeBps(duel)) / 10_000;
         prize = pot - fee;
         duel.status = DuelStatus.RESOLVED;
         inDuel[duel.player1] = false;

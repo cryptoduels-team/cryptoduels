@@ -193,7 +193,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         // The entry fee is charged exactly as a played duel would charge it: the
         // commission is earned at match time, not at settlement, so a refund never
         // becomes a free option on the matchmaker.
-        uint256 fee = (pot * tiers[duel.tier].feeBps) / 10_000;
+        uint256 fee = (pot * _matchedFeeBps(duel)) / 10_000;
         uint256 bounty = expirationBounty;
         // Clamp instead of reverting: a misconfigured bounty must never brick the
         // safety net that protects players' money. The cap is half of what is left
@@ -299,7 +299,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
             reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
             vrfRequestToDuelId[reqHash] = duelId;
         }
-        duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash, drawSeed: 0, drawSeedStored: false});
+        duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash, drawSeed: 0, drawSeedStored: false, feeBpsAtMatch: tiers[tierId].feeBps});
         activeDuelCount++;
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
     }
