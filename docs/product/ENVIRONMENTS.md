@@ -12,11 +12,17 @@ Everything — worker, web, parity gate, runbooks — must point at this stack.
 
 | Contract | Address |
 | --- | --- |
-| `CryptoDuelsVault` (ERC1967 proxy, initialized) | `0xc4e050bbfc3782b6faf8e541f9f81679dd9e775a` |
-| `CryptoDuelsVault` implementation | `0x8809eae0af4d2e0d8ecdd3ebc1c65e687c36d9c5` |
-| `GameResolver` | `0xdd22c6b07787c4a619d0b9aae02b1b4e79d9daf6` |
+| `CryptoDuelsVault` (ERC1967 proxy, initialized) | `0xc36fb6069f7104447553415d73b25eb9ffde3cac` |
+| `CryptoDuelsVault` implementation | `0x1abd4dd13652b4ecc45ef56ca8ff8ddd71ec361d` |
+| `GameResolver` | `0xced36bca3fcd83e8ac518726721f22a028a9e8d7` |
 | USDC | `0x067fbff8990c58ab90bae3c97241c5d736053f77` |
 | Ronin VRF coordinator | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` |
+
+Deploy block **56573678** (`VAULT_DEPLOY_BLOCK` in the worker). This stack was
+deployed by `pnpm deploy:saigon` from an empty ledger and carries the fixes from
+the judgment-day review: the `inDuel` guards on the intent path, the
+`lastActiveDuelId` write, the no-RON rule for skill duels, and the commission
+frozen at match time (`feeBpsAtMatch`).
 
 Configuration read back from the chain, not assumed:
 
@@ -40,7 +46,7 @@ receivers point at that same address for now; multisig comes later.
 
 ```bash
 cd contracts
-NETWORK=saigon VAULT_ADDRESS=0xc4e050bbfc3782b6faf8e541f9f81679dd9e775a \
+NETWORK=saigon VAULT_ADDRESS=0xc36fb6069f7104447553415d73b25eb9ffde3cac \
   REQUIRE_ALL_SEEDED=1 node --import tsx scripts/check-tier-parity.ts
 ```
 
@@ -87,9 +93,8 @@ ours, not the library's:
 The repaired pipeline proved itself by deploying a complete, initialised stack
 with all six tiers: vault `0x657bc7d4…5145`, implementation `0x610e8907…9852`,
 resolver `0x0ed79a51…2c77`, parity OK. That stack is the **proof**, not yet the
-canonical one: staging stays on `0xc4e050…` (already validated end to end with
-the keeper) and moves at the next planned cutover, updating the worker and the
-frontend together.
+canonical one until the judgment-day contract fixes landed; that cutover is
+done, and staging now runs the stack above.
 
 `scripts/deploy-staging-saigon.ts` has been retired: the workaround existed only
 to get past the defects above.
@@ -117,7 +122,7 @@ rpc:connected             blockNumber=56567387
 nonce:synced              nonce=670
 redis:connected / ready   matchmaking=redis checkpoint=redis mutex=redis
 reaper:started            intervalMs=30000 emergencyBlocks=300
-worker:ready              vault=0xc4e050… botEnabled=true
+worker:ready              vault=0xc36fb606… botEnabled=true
 ```
 
 Two drifts had to be fixed first, and both belong to the failure class this
@@ -164,7 +169,7 @@ that are safe to commit:
 | `NODE_ENV` | `staging` |
 | `CHAIN_ID` | `202601` |
 | `RONIN_RPC_URL` | `https://saigon-testnet.roninchain.com/rpc` |
-| `VAULT_ADDRESS` | `0xc4e050bbfc3782b6faf8e541f9f81679dd9e775a` |
+| `VAULT_ADDRESS` | `0xc36fb6069f7104447553415d73b25eb9ffde3cac` |
 | `USDC_ADDRESS` | `0x067fbff8990c58ab90bae3c97241c5d736053f77` |
 | `VRF_ADDRESS` | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` |
 
@@ -184,3 +189,5 @@ they are kept only so the transaction histories stay interpretable.
 | `0x9c8c8ea6a2504477da9dbf3a7ef6ceca30d58ad4` | Harness run (Nano at 10 %) |
 | `0xc3934f1737ae4812da14fb1fccd02c52aefbc104` | Harness run (Micro at 6 %) |
 | `0x298060b301d77fa2f984beb0a15f76befbc51626` | Harness run (canonical tiers, before the ladder change) |
+| `0x657bc7d47bc5d1c172cc3c97177165b33d9c5145` | Pipeline proof: first stack deployed end to end; retired by the judgment-day contract fixes |
+| `0xc4e050bbfc3782b6faf8e541f9f81679dd9e775a` | Keeper-validated stack; retired when the commission snapshot landed |

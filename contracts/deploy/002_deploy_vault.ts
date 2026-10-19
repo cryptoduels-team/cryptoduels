@@ -6,7 +6,7 @@ import {
   assertNoImplicitUpgrade,
   assertRecordedVaultIsControllable,
 } from '../rocketh/deploy-guard.js';
-import { RONIN_TX_FEES } from './tx-fees.js';
+import { RONIN_TX_FEES } from '../rocketh/tx-fees.js';
 
 /** OpenZeppelin DEFAULT_ADMIN_ROLE is bytes32(0). */
 const DEFAULT_ADMIN_ROLE = '0x0000000000000000000000000000000000000000000000000000000000000000';

@@ -1,6 +1,6 @@
 import { artifacts, deployScript } from '../rocketh/deploy.js';
 import { assertDeployableBytecode, assertDeployableEnvironment } from '../rocketh/deploy-guard.js';
-import { RONIN_TX_FEES } from './tx-fees.js';
+import { RONIN_TX_FEES } from '../rocketh/tx-fees.js';
 
 export default deployScript(
   async ({ deploy, namedAccounts, network }) => {
