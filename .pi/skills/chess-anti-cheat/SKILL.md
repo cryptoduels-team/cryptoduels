@@ -270,7 +270,44 @@ banned: siempre false → NUNCA auto-ban. Siempre → human review primero.
 InMemoryAntiCheatStore: implementada para tests unitarios y bootstrap fallback.
 ```
 
-### Anti-cheat engine detection (Phase 2 — implementado como interface)
+### Engine Detection Wiring (engine-detection-wiring.ts)
+```
+Actual: apps/worker/src/chess/engine-detection-wiring.ts
+- Ponte de eventos: captura moves del juego activo → decide si flagged (post-game obligatorio) o sampled (analisis programado).
+- **Calibration mode** (default: `engineCalibrationMode=true`): detecciones se registran como metrics y logs pero NUNCA actualizan el score del jugador. Privacy-by-design: `_wallet` se acepta como parametro pero NUNCA se emite a metrics ni logs. Solo bounded labels (`side`, `reason codes`).
+- **Sampling policy uniforme**: random draw [0..99] < `samplePercent` por juego. Generador de random inyectable para tests deterministicos.
+- **Privacy-by-design**: `_wallet` nunca se emite a metrics ni logs. Reason strings con numeros medidos no van a Prometheus labels (cardinality anti-pattern) → van al structured log.
+- UCI handshake: stockfish-provisioning.ts valida binary con `uci`/`uciok`. Timeout 2s, output cap 4KB.
+```
+
+### Engine Analysis Queue (engine-analysis-queue.ts)
+```
+Actual: apps/worker/src/chess/engine-analysis-queue.ts
+- Queue con p-limit, priority (flagged vs sampled), drop policy.
+- `flagged` jobs NUNCA se droppean mientras haya otros `flagged` pending.
+- `sampled` jobs se droppean primero bajo back-pressure.
+- En back-pressure extremo: solo se droppea un `flagged` si TODOS los pending son `flagged`.
+- Shutdown drain: flush queue before worker exit.
+- Bot game exclusion: juegos contra chess bot se skippean completamente.
+```
+
+### Engine Metrics (engine-metrics.ts)
+```
+Actual: apps/worker/src/chess/engine-metrics.ts
+- **Dual-signal detection** (stdCPL + CV): `engineSuspected=true` SOLO cuando AMBOS `stdCpl < threshold` Y `cv < threshold` fire. El CV se pone a null cuando acpl=0.
+- **Population std (N, no N-1)**: computeMoveMetrics() usa N para stdCpl (se observa juego completo, no muestra).
+- test de fast-check property-style lo verifica (engine-metrics.test.ts).
+```
+
+### Stockfish Provisioning (stockfish-provisioning.ts)
+```
+Actual: apps/worker/src/chess/stockfish-provisioning.ts
+- CPU variant selector: AVX2/BMI2/SSE41 → universal (auto-detect).
+- UCI handshake verification: `uci`/`uciok` antes de reportarse usable. Timeout 2s, output cap 4KB.
+- Nunca bloquea el worker si falla → fallback a modo degrade.
+```
+
+### Anti-cheat engine detection (Phase 2 — modular refactor)
 ```
 Actual: apps/worker/src/chess/anti-cheat-engine.ts + engine-metrics.ts
 EngineAdapter (interface): analyzePosition(), getVersion(), getNnueHash()
@@ -412,6 +449,23 @@ function hybridSuspicionScore(params: {
 - **`ws-protocol`**: WS message types `chess:*` (`chess-move`, `chess-resign`, `chess-draw_offer`, `chess-draw_accept`, `chess-game_start`, `chess-move_made`, `chess-game_over`, `chess-draw_offered`, `chess-opponent_disconnected`) definidos en `packages/shared/src/types/message.ts`.
 - **`concurrency-patterns`**: `ChessGameManager` usa Map concurrente para juegos activos; `ChessBot` schedule con delays 300-800ms (`config: chessBotDelayMinMs/chessBotDelayMaxMs`).
 - **`saga-orchestration`**: duel creation flow para skill games (chess/pong) — no usa VRF, resolución server-side directa al Vault.
+
+### 2026-10-20 (refresh — refactor modular 4 capas + new features)
+- **Arquitectura modular 4 capas**: el sistema de anti-cheat fue refactorizado a un sistema modular de 4 capas:
+  - `engine-detection-wiring.ts` — puente de eventos + calibration mode (shadow mode) + sampling policy uniforme
+  - `engine-analysis-queue.ts` — queue con priority (flagged/sampled), drop policy, shutdown drain
+  - `stockfish-provisioning.ts` — CPU variant selector + UCI handshake validation
+  - `engine-metrics.ts` — computeMoveMetrics() + evaluateEngineDetection() con stdCPL + CV dual-signal
+- **Calibration mode** — feature operativa: `engineCalibrationMode=true` (default) registra metrics pero NUNCA actualiza score.
+- **Privacy-by-design**: `_wallet` nunca emitido a metrics/logs.
+- **Dual-signal detection** (stdCPL + CV): `engineSuspected=true` SOLO cuando AMBOS signals fire.
+- **Population std (N, no N-1)** para stdCpl.
+- **Priority queue**: `flagged` jobs NUNCA droppeados mientras haya otros `flagged` pending.
+- **Sampling uniforme**: random draw [0..99] < `samplePercent`.
+- **Bot exclusion**: juegos contra chess bot skippeados.
+- **UCI handshake**: binary verificado con `uci`/`uciok`.
+- **Shadow-mode default**: `bootstrap-chess.ts` inicia con `engineCalibrationMode=true`.
+- chess.js 1.4.0 vigente, Stockfish sf_19 vigente. Sin breaking changes en librerías.
 
 ---
 

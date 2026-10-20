@@ -10,7 +10,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 
 | Accion | Skill | Trigger |
 |--------|-------|---------|
-| agregar nuevo juego P2P | `add-game` | cuando agregues un juego nuevo, modifiques GameResolver, o extiendas tipos de... |
+| agregar nuevo juego P2P | `add-game` | cuando agregues un juego nuevo, modifiques GameResolver, GamePluginRegistry, ... |
 | Use agent-browser for browser automation, visual QA, screenshot verification, smoke tests, or responsive testing | `agent-browser` |  |
 | crear o revisar skills, prompts o definiciones de agente | `agent-harness-construction` | agent harness, action space, tool definition, observation format, disenar ski... |
 | Use when relevant: Add Agentation visual feedback toolbar to a Next.js project | `agentation` |  |

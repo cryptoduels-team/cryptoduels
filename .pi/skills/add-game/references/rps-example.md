@@ -1,118 +1,99 @@
-# Rock-Paper-Scissors (gameType placeholder) — Complete Template
+# Rock-Paper-Scissors (gameType 5) — Complete Template
 
+> RPS is FULLY IMPLEMENTED in the codebase as the reference for adding new VRF games.
 > Use this as a copy-paste starting point when adding any new VRF game.
-> RPS is NOT implemented — this is a reference example.
 >
-> **NOTE**: gameType 3 is occupied by Chess. Use the next available ID (5+) when implementing.
+> **Reference**: `GameType.ROCK_PAPER_SCISSORS = 5`, `RockPaperScissorsPlugin`
+> class in `packages/shared/src/types/game-plugin.ts`, `_resolveRockPaperScissors`
+> and `_rpsAssignment` in `contracts/GameResolver.sol`.
 >
-> **RETIRED GAME TYPE**: The product rule is no player-choice games. RPS is included here
-> as an illustration of the VRF + bit-decoding mechanism only. A new game would use a
-> different mechanic (e.g. numeric range, card value, color). The code below works for
-> any game where two players are each assigned a value from the seed and compared.
+> **Architecture**: VRF games use the `GamePlugin` interface (shared) + `GamePluginRegistry`
+> + `GameResolver.sol` on-chain. The key pattern is `_distinctPair` to guarantee
+> different values per player — ties are structurally impossible.
 
 ---
 
 ## 1. Algorithm Design
 
-**Approach:** VRF-instant (single seed resolves both choices). No commit-reveal for MVP.
+**Approach**: VRF-instant (single seed resolves both choices). Uses `_distinctPair`
+to guarantee p1 and p2 always get different values — ties are structurally impossible.
 
-**Choices:** 0 = Rock, 1 = Paper, 2 = Scissors
+**Choices**: 0 = Rock, 1 = Paper, 2 = Scissors
 
-**Seed decomposition:**
-- `p1Choice = seed % 3` (bits 0–7)
-- `p2Choice = (seed >> 8) % 3` (bits 8–15)
-- `tiebreaker = (seed >> 16) % 2` (bits 16+)
+**Seed decomposition** (via `_distinctPair(seed, 3)`):
+- Returns two DISTINCT values from {0, 1, 2}
+- No tie possible
 
-**Outcomes matrix:**
-
-| P1 \ P2 | Rock (0) | Paper (1) | Scissors (2) |
-|----------|----------|-----------|--------------|
-| Rock (0) | TIE | P2 wins | P1 wins |
-| Paper (1) | P1 wins | TIE | P2 wins |
-| Scissors (2) | P2 wins | P1 wins | TIE |
-
-**Win condition:** P1 wins when `(p1 + 1) % 3 == p2`:
-- Rock (0) beats Scissors (2): `(0+1)%3 = 1 != 2` — wait, let's verify:
-  - Rock > Scissors: `(0+2)%3 = 2` — nope
-  - Use direct check: `(p1 == 0 && p2 == 2) || (p1 == 1 && p2 == 0) || (p1 == 2 && p2 == 1)`
-  - Simplified: P1 wins when `(p1 + 1) % 3 == p2`? Let's verify:
-    - p1=0 (Rock), p2=2 (Scissors): `(0+1)%3 = 1 != 2` — NO
-  - Correct formula: **P1 wins when `(p2 + 1) % 3 == p1`**:
-    - p1=0 (Rock), p2=2 (Scissors): `(2+1)%3 = 0 == 0` — YES
-    - p1=1 (Paper), p2=0 (Rock): `(0+1)%3 = 1 == 1` — YES
-    - p1=2 (Scissors), p2=1 (Paper): `(1+1)%3 = 2 == 2` — YES
-
-**Final formula:** P1 wins when `(p2 + 1) % 3 == p1`, else P2 wins.
+**Win condition** (Cyclic mod-3 relation):
+- P1 wins when `(p1 - p2 + 3) % 3 === 1`:
+  - Rock(0) beats Scissors(2): `(0-2+3)%3 = 1` ✅
+  - Scissors(2) beats Paper(1): `(2-1+3)%3 = 1` ✅
+  - Paper(1) beats Rock(0): `(1-0+3)%3 = 1` ✅
 
 ---
 
-## 2. Solidity (`GameResolver.sol` case)
+## 2. Solidity (`GameResolver.sol`)
 
 ```solidity
-else if (gameType == 5) { // ← replace with actual gameType
-    // Rock-Paper-Scissors: 0=Rock, 1=Paper, 2=Scissors
-    uint256 p1 = seed % 3;
-    uint256 p2 = (seed >> 8) % 3;
-    if (p1 == p2) {
-        // Tie → tiebreaker
-        return (seed >> 16) % 2 == 0 ? 1 : 2;
-    }
-    // P1 wins when (p2 + 1) % 3 == p1
-    // Rock(0) > Scissors(2), Paper(1) > Rock(0), Scissors(2) > Paper(1)
-    if ((p2 + 1) % 3 == p1) return 1;
-    return 2;
+// _distinctPair generates two distinct values from [0, options-1]
+// For RPS: options=3, pair space = 3*2 = 6 unique pairs
+
+function _resolveRockPaperScissors(uint256 seed) internal pure returns (uint8) {
+    (uint8 p1, uint8 p2) = _distinctPair(seed, 3);
+    // Cyclic mod-3 relation: p1 wins when (p1 - p2 + 3) % 3 == 1
+    return ((p1 + 3) - p2) % 3 == 1 ? 1 : 2;
+}
+
+function _rpsAssignment(uint256 seed)
+    internal pure returns (uint8 p1Value, uint8 p2Value) {
+    return _distinctPair(seed, 3);
 }
 ```
 
-**Verification:**
-- p1=0 (Rock) vs p2=2 (Scissors): `(2+1)%3=0==0` → returns 1 (P1 wins) ✓
-- p1=1 (Paper) vs p2=0 (Rock): `(0+1)%3=1==1` → returns 1 (P1 wins) ✓
-- p1=2 (Scissors) vs p2=1 (Paper): `(1+1)%3=2==2` → returns 1 (P1 wins) ✓
-- p1=0 (Rock) vs p2=1 (Paper): `(1+1)%3=2!=0` → returns 2 (P2 wins) ✓
-- p1=1 (Paper) vs p2=2 (Scissors): `(2+1)%3=0!=1` → returns 2 (P2 wins) ✓
-- p1=2 (Scissors) vs p2=0 (Rock): `(0+1)%3=1!=2` → returns 2 (P2 wins) ✓
+**Verification** (all 6 possible pairs):
+
+| p1 | p2 | (p1-p2+3)%3 | Winner |
+|----|----|-------------|--------|
+| 0  | 1  | 2           | P2     |
+| 0  | 2  | 1           | P1     |
+| 1  | 0  | 1           | P1     |
+| 1  | 2  | 2           | P2     |
+| 2  | 0  | 2           | P2     |
+| 2  | 1  | 1           | P1     |
 
 ---
 
-## 3. TypeScript (`resolver.ts`)
+## 3. TypeScript (`RockPaperScissorsPlugin` in game-plugin.ts)
 
 ```typescript
-import type { GameResult } from "../types";
+export class RockPaperScissorsPlugin implements GamePlugin {
+  readonly gameType = GameType.ROCK_PAPER_SCISSORS;
 
-const CHOICES = ["Rock", "Paper", "Scissors"] as const;
-
-export function interpretResult(seed: bigint, players: [string, string]): GameResult {
-  const p1 = Number(seed % 3n);
-  const p2 = Number((seed >> 8n) % 3n);
-
-  let p1Wins: boolean;
-  if (p1 === p2) {
-    // Tie → tiebreaker
-    p1Wins = Number((seed >> 16n) % 2n) === 0;
-  } else {
-    // P1 wins when (p2 + 1) % 3 === p1
-    p1Wins = (p2 + 1) % 3 === p1;
+  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): WinnerSide {
+    // Cyclic mod-3 relation: p1 wins when (p1Val - p2Val + 3) % 3 === 1
+    return (p1Value - p2Value + 3n) % 3n === 1n ? 'p1' : 'p2';
   }
 
-  return {
-    winnerId: p1Wins ? players[0] : players[1],
-    loserId: p1Wins ? players[1] : players[0],
-    winnerDisplay: CHOICES[p1Wins ? p1 : p2],
-    loserDisplay: CHOICES[p1Wins ? p2 : p1],
-  };
+  resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
+    return resolveViaPlugin(this, seed, p1, p2);
+  }
+
+  getAssignment(seed: bigint): [bigint, bigint] {
+    return distinctPair(seed, 3n);
+  }
 }
 ```
 
 ---
 
-## 4. Animation (`animation.tsx`)
+## 4. Animation (`<slug>/RpsAnimation.tsx`)
 
 ```tsx
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import type { GameAnimationProps } from "../types";
+import { motion, AnimatePresence } from "motion/react";
+import type { GameAnimationProps } from "@/games/types";
 
 const CHOICE_EMOJI: Record<string, string> = {
   Rock: "✊",
@@ -120,11 +101,11 @@ const CHOICE_EMOJI: Record<string, string> = {
   Scissors: "✌️",
 };
 
-export function RPSAnimation({ result, onComplete }: GameAnimationProps) {
+export function RpsAnimation({ result, playerAddress, onComplete }: GameAnimationProps) {
   const [phase, setPhase] = useState<"shake" | "reveal">("shake");
 
   return (
-    <div className="flex items-center justify-center gap-12">
+    <div className="flex items-center justify-center gap-12" data-game-animation>
       {/* Player 1 hand */}
       <motion.div
         className="text-6xl"
@@ -163,19 +144,24 @@ export function RPSAnimation({ result, onComplete }: GameAnimationProps) {
 
 ---
 
-## 5. Config (`config.ts`)
+## 5. Config (`<slug>/config.ts`)
 
 ```typescript
-import type { GamePlugin } from "../types";
-import { RPSAnimation } from "./animation";
-import { interpretResult } from "./resolver";
+import { GAME_META } from '@cryptoduels/shared/src/constants/games';
+import { GameType } from '@cryptoduels/shared/src/types/duel';
+import { RpsAnimation } from './RpsAnimation';
+import { interpretResult } from './resolver';
+import type { GamePlugin } from '@/games/types';
 
-export const rockPaperScissors: GamePlugin = {
-  id: 3,
-  name: "Rock Paper Scissors",
-  description: "Classic RPS — choose your weapon!",
-  icon: "Sword", // Phosphor icon name (Light variant)
-  Animation: RPSAnimation,
+const meta = GAME_META[GameType.ROCK_PAPER_SCISSORS];
+
+export const rockPaperScissorsPlugin: GamePlugin = {
+  id: meta.id,
+  name: meta.name,
+  description: meta.description,
+  icon: 'HandPeace', // Phosphor icon name
+  resolutionMode: 'vrf',
+  Animation: RpsAnimation,
   interpretResult,
 };
 ```
@@ -186,107 +172,115 @@ export const rockPaperScissors: GamePlugin = {
 
 ```typescript
 // apps/web/src/games/registry.ts
-import { rockPaperScissors } from "./rock-paper-scissors/config";
+import { rockPaperScissorsPlugin } from './rock-paper-scissors/config';
+import { HandPeaceIcon } from '@phosphor-icons/react/dist/ssr';
 
-export const games: Record<number, GamePlugin> = {
-  0: coinFlip,
-  1: dice,
-  2: higherLower,
-  3: rockPaperScissors,
-};
-```
+export const ROCK_PAPER_SCISSORS_GAME_ID = 5 as const;
 
----
+const REGISTRY: Readonly<Record<number, GamePlugin>> = Object.freeze({
+  0: coinFlipPlugin, 1: dicePlugin, 2: higherLowerPlugin,
+  3: chessPlugin, 4: pongPlugin,
+  5: rockPaperScissorsPlugin,
+});
 
-## 7. Known Test Seeds
-
-Using `deriveTestSeed(p1Raw, p2Raw, tiebreaker)`:
-
-```typescript
-function deriveTestSeed(p1Raw: number, p2Raw: number, tiebreaker: 0 | 1 = 0): bigint {
-  return BigInt(p1Raw) | (BigInt(p2Raw) << 8n) | (BigInt(tiebreaker) << 16n);
-}
-```
-
-| Seed | P1 (seed%3) | P2 ((seed>>8)%3) | Scenario | Winner |
-|------|-------------|------------------|----------|--------|
-| `deriveTestSeed(0, 2)` = `0x0200` | Rock (0) | Scissors (2) | P1 wins | 1 |
-| `deriveTestSeed(1, 0)` = `0x0001` | Paper (1) | Rock (0) | P1 wins | 1 |
-| `deriveTestSeed(2, 1)` = `0x0102` | Scissors (2) | Paper (1) | P1 wins | 1 |
-| `deriveTestSeed(1, 2)` = `0x0201` | Paper (1) | Scissors (2) | P2 wins | 2 |
-| `deriveTestSeed(0, 1)` = `0x0100` | Rock (0) | Paper (1) | P2 wins | 2 |
-| `deriveTestSeed(2, 0)` = `0x0002` | Scissors (2) | Rock (0) | P2 wins | 2 |
-| `deriveTestSeed(1, 1, 0)` = `0x00101` | Paper (1) | Paper (1) | Tie → P1 | 1 |
-| `deriveTestSeed(1, 1, 1)` = `0x10101` | Paper (1) | Paper (1) | Tie → P2 | 2 |
-
----
-
-## 8. Parity Test
-
-```typescript
-import { expect } from "chai";
-import { ethers } from "hardhat";
-import { interpretResult } from "../../apps/web/src/games/rock-paper-scissors/resolver";
-
-function deriveTestSeed(p1Raw: number, p2Raw: number, tiebreaker: 0 | 1 = 0): bigint {
-  return BigInt(p1Raw) | (BigInt(p2Raw) << 8n) | (BigInt(tiebreaker) << 16n);
-}
-
-describe("RPS: GameResolver ↔ interpretResult parity", () => {
-  let gameResolver: any;
-  const GAME_TYPE = 3;
-
-  before(async () => {
-    const factory = await ethers.getContractFactory("GameResolver");
-    gameResolver = await factory.deploy();
-  });
-
-  const KNOWN_SEEDS: bigint[] = [
-    deriveTestSeed(0, 2),    // Rock vs Scissors → P1
-    deriveTestSeed(1, 0),    // Paper vs Rock → P1
-    deriveTestSeed(2, 1),    // Scissors vs Paper → P1
-    deriveTestSeed(1, 2),    // Paper vs Scissors → P2
-    deriveTestSeed(0, 1),    // Rock vs Paper → P2
-    deriveTestSeed(2, 0),    // Scissors vs Rock → P2
-    deriveTestSeed(0, 0, 0), // Rock vs Rock → Tie → P1
-    deriveTestSeed(0, 0, 1), // Rock vs Rock → Tie → P2
-  ];
-
-  const PLAYERS: [string, string] = [
-    "0x0000000000000000000000000000000000000001",
-    "0x0000000000000000000000000000000000000002",
-  ];
-
-  KNOWN_SEEDS.forEach((seed) => {
-    it(`seed ${seed} matches on-chain`, async () => {
-      const onChainWinner = await gameResolver.resolve(GAME_TYPE, seed);
-      const frontendResult = interpretResult(seed, PLAYERS);
-      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
-      expect(frontendResult.winnerId).to.equal(expectedWinner);
-    });
-  });
-
-  // Fuzz: 100 random seeds
-  for (let i = 0; i < 100; i++) {
-    const randomSeed = BigInt(ethers.hexlify(ethers.randomBytes(32)));
-    it(`fuzz ${i}`, async () => {
-      const onChainWinner = await gameResolver.resolve(GAME_TYPE, randomSeed);
-      const frontendResult = interpretResult(randomSeed, PLAYERS);
-      const expectedWinner = Number(onChainWinner) === 1 ? PLAYERS[0] : PLAYERS[1];
-      expect(frontendResult.winnerId).to.equal(expectedWinner);
-    });
-  }
+export const GAME_ICONS: Readonly<Record<number, Icon>> = Object.freeze({
+  // ...
+  5: HandPeaceIcon,
 });
 ```
 
 ---
 
-## 9. WS Schema Update
+## 7. Known Test Seeds (distinctPair)
+
+Using `distinctPair(seed, 3)` — 6 unique pairs:
 
 ```typescript
-// Increment max in join_queue validation
-gameType: z.number().int().min(0).max(3) // was .max(2)
+import { distinctPair } from '@cryptoduels/shared/src/types/game-plugin';
+
+const PLAYERS: [string, string] = [
+  '0x0000000000000000000000000000000000000001',
+  '0x0000000000000000000000000000000000000002',
+];
+
+// distinctPair maps seed % 6 onto 6 unique pairs:
+[0n, 1n, 2n, 3n, 4n, 5n].forEach(seed => {
+  const [p1, p2] = distinctPair(seed, 3n);
+  // p1 != p2 always, winner by (p1-p2+3)%3 === 1
+});
 ```
+
+| Seed | p1 | p2 | (p1-p2+3)%3 | Winner |
+|------|----|----|-------------|--------|
+| 0    | 0  | 1  | 2           | P2     |
+| 1    | 0  | 2  | 1           | P1     |
+| 2    | 1  | 0  | 1           | P1     |
+| 3    | 1  | 2  | 2           | P2     |
+| 4    | 2  | 0  | 2           | P2     |
+| 5    | 2  | 1  | 1           | P1     |
+
+---
+
+## 8. Parity Test Template
+
+```typescript
+import { expect } from 'chai';
+import { ethers } from 'hardhat';
+import { createDefaultRegistry, GameType } from '@cryptoduels/shared/src/types/game-plugin';
+
+describe('RockPaperScissors: GameResolver ↔ GamePluginRegistry parity', () => {
+  let resolver: any;
+  const registry = createDefaultRegistry();
+  const GAME_TYPE = GameType.ROCK_PAPER_SCISSORS;
+  const PLAYERS: [string, string] = [
+    '0x0000000000000000000000000000000000000001',
+    '0x0000000000000000000000000000000000000002',
+  ];
+
+  before(async () => {
+    resolver = await (await ethers.getContractFactory('GameResolver')).deploy();
+  });
+
+  // Known seeds covering all 6 pairs
+  const KNOWN_SEEDS = [0n, 1n, 2n, 3n, 4n, 5n];
+
+  KNOWN_SEEDS.forEach(seed => {
+    it(`seed ${seed} matches`, async () => {
+      const onChain = Number(await resolver.resolve(GAME_TYPE, seed));
+      const tsResult = registry.resolve(seed, PLAYERS[0], PLAYERS[1]);
+      const expected = onChain === 1 ? PLAYERS[0] : PLAYERS[1];
+      expect(tsResult).to.equal(expected);
+    });
+  });
+
+  // Fuzz: 100 random seeds
+  for (let i = 0; i < 100; i++) {
+    const s = BigInt(ethers.hexlify(ethers.randomBytes(32)));
+    it(`fuzz ${i}`, async () => {
+      const onChain = Number(await resolver.resolve(GAME_TYPE, s));
+      const tsResult = registry.resolve(s, PLAYERS[0], PLAYERS[1]);
+      const expected = onChain === 1 ? PLAYERS[0] : PLAYERS[1];
+      expect(tsResult).to.equal(expected);
+    });
+  }
+
+  // Distinct pair invariants
+  it('getAssignment returns distinct values', async () => {
+    for (let i = 0; i < 100; i++) {
+      const seed = BigInt(ethers.hexlify(ethers.randomBytes(32)));
+      const [p1, p2] = registry.getAssignment(GAME_TYPE, seed);
+      expect(p1).to.not.equal(p2);
+    }
+  });
+});
+```
+
+---
+
+## 9. WS Schema
+
+RPS is an instant game — players do NOT preselect it. The worker picks RPS randomly from
+`INSTANT_GAME_TYPES` at pair time. No schema changes needed.
 
 ---
 
@@ -295,10 +289,10 @@ gameType: z.number().int().min(0).max(3) // was .max(2)
 Add to `docs/product/GAMES.md` under the games list:
 
 ```markdown
-### Rock-Paper-Scissors (gameType 3)
+### Piedra, papel o tijera (gameType 5)
 
-- **Choices:** Rock (0), Paper (1), Scissors (2)
-- **Win condition:** Rock > Scissors, Scissors > Paper, Paper > Rock
-- **Tiebreaker:** `(seed >> 16) % 2` → 0=P1, 1=P2
-- **Seed bits:** P1 choice = bits 0-7, P2 choice = bits 8-15, tiebreaker = bits 16+
+- **Asignación**: El sistema asigna piedra, papel o tijera (distinto para cada jugador)
+- **Regla**: La piedra gana a la tijera, la tijera al papel, el papel a la piedra
+- **Sin empates**: `_distinctPair` garantiza valores distintos por jugador
+- **Seed bits**: Asignación via distinct pair bijection
 ```
