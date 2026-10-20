@@ -37,6 +37,48 @@ if ! printf '%s' "$STDIN_BUF" | node scripts/check-file-size.mjs; then
   exit 1
 fi
 
+# === Skills-layer gate (fail-closed on findings, fail-open when pnpm absent) ===
+# Runs validate:skills, test:skills, biome check scripts/skills skills and
+# check-rules:gate only when the push touches a skills-layer path.  Mirrors
+# the path filter of .github/workflows/skills.yml so local and CI agree on
+# when the gate fires.  Cheap (~5 s); blocks first so CI never sees a broken
+# skills layer.
+#
+# Conditional: only when the stdin includes a ref line whose diff against the
+# remote target changes a skills-layer path (defined by SKILLS_LAYER_PATTERNS
+# in scripts/hooks/skills-gate-lib.sh).  New branches (remote sha all-zeros)
+# diff against origin/main; if origin/main is unavailable the gate still
+# runs — the operation is cheap and fail-safe.
+if command -v pnpm &>/dev/null; then
+  # shellcheck source=./skills-gate-lib.sh
+  . "$(dirname "$0")/skills-gate-lib.sh"
+  if printf '%s' "$STDIN_BUF" | push_touches_skills_layer; then
+    # Determine baseline: remote sha for updates, origin/main for new branches.
+    _SKILLS_BASELINE=""
+    while IFS=' ' read -r _LR LOCAL_SHA _RR REMOTE_SHA; do
+      [ -z "$LOCAL_SHA" ] && continue
+      [ "$LOCAL_SHA" = "0000000000000000000000000000000000000000" ] && continue
+      [ "$REMOTE_SHA" = "0000000000000000000000000000000000000000" ] && {
+        _SKILLS_BASELINE=$(git rev-parse --verify --quiet origin/main 2>/dev/null || echo "HEAD")
+        break
+      }
+      if [ -n "$REMOTE_SHA" ] && [ "$REMOTE_SHA" != "0000000000000000000000000000000000000000" ]; then
+        _SKILLS_BASELINE="$REMOTE_SHA"
+        break
+      fi
+    done <<< "$STDIN_BUF"
+    [ -z "$_SKILLS_BASELINE" ] && _SKILLS_BASELINE="HEAD"
+    if ! skills_layer_gate "$_SKILLS_BASELINE"; then
+      echo "Skills-layer gate blocked the push." >&2
+      exit 1
+    fi
+  else
+    echo "Skills-layer gate skipped: push does not touch the skills layer."
+  fi
+else
+  echo "WARNING: pnpm not found on PATH — skipping skills-layer gate."
+fi
+
 # === Type-check gate (fail-hard) ===
 # Catches type regressions before they reach the remote.
 #
