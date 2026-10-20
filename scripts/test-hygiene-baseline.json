@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-20T22:50:46.168Z",
+  "generatedAt": "2026-10-20T23:05:12.430Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -704,7 +704,6 @@
     },
     "apps/worker/src/events/listener-strict.test.ts": {
       "call-only-assertions": 1,
-      "forbidden-mock": 1,
       "test-too-long": 1
     },
     "apps/worker/src/events/listener.property.test.ts": {
@@ -847,10 +846,6 @@
     "apps/worker/src/infra/resilient-rpc.test.ts": {
       "test-too-long-critical": 1
     },
-    "apps/worker/src/infra/wide-logger.test.ts": {
-      "call-only-assertions": 7,
-      "forbidden-mock": 1
-    },
     "apps/worker/src/logger.test.ts": {
       "call-only-assertions": 4
     },
@@ -969,8 +964,7 @@
       "forbidden-mock": 2
     },
     "apps/worker/src/operator/nonce-queue.resilience.test.ts": {
-      "call-only-assertions": 3,
-      "forbidden-mock": 1
+      "call-only-assertions": 1
     },
     "apps/worker/src/operator/nonce-queue.test.ts": {
       "call-only-assertions": 2,
@@ -1115,8 +1109,7 @@
       "forbidden-mock": 1
     },
     "apps/worker/src/ws/saga/dlq.test.ts": {
-      "call-only-assertions": 6,
-      "forbidden-mock": 1
+      "call-only-assertions": 2
     },
     "apps/worker/src/ws/saga/fencing-token-wiring-integration.test.ts": {
       "call-only-assertions": 2

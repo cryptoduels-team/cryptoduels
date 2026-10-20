@@ -8,19 +8,16 @@
 
 import type { Log, PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../__tests__/factories/wide-event-capture.js';
 
 // ── Mock state ───────────────────────────────────────────────────────
 
 const calls: Array<Record<string, unknown>> = [];
 
-const loggerMock = {
-  info: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-  debug: vi.fn(),
-};
-
-vi.mock('../logger.js', () => ({ logger: loggerMock }));
+let capture: WideEventCapture;
 
 // ── Mock PublicClient factory ────────────────────────────────────────
 
@@ -40,13 +37,11 @@ function createMockClient(blockNumber: bigint): PublicClient {
 
 beforeEach(() => {
   calls.length = 0;
-  loggerMock.info.mockReset();
-  loggerMock.warn.mockReset();
-  loggerMock.error.mockReset();
-  loggerMock.debug.mockReset();
+  capture = captureWideEvents();
 });
 
 afterEach(() => {
+  capture.stop();
   vi.clearAllMocks();
   vi.useRealTimers();
   delete process.env.RONIN_MAX_BLOCK_RANGE_PRE_L2;
@@ -151,10 +146,9 @@ describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
     await vi.advanceTimersByTimeAsync(130_000);
 
     expect(exitSpy).not.toHaveBeenCalled();
-    expect(loggerMock.error).toHaveBeenCalledWith(
-      'events:replay_failed_continue_polling',
+    expect(capture.fields('error', 'events:replay_failed_continue_polling')).toEqual([
       expect.objectContaining({ error: expect.any(String) }),
-    );
+    ]);
 
     listener.stop();
     expect(vi.getTimerCount()).toBe(0);
