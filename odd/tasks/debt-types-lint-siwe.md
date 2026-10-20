@@ -70,9 +70,9 @@ usuario), y los tests de nivel de tipo rotos que nunca se ejecutaron.
   (worker fixture untouched).
 
 ## Pendientes
-- **contracts — TS2322 / TS18046 en commit-reveal-resolver.test.ts**: 29 errores (24x `bigint` no assignable to `number`, 5x `phase is of type unknown`) se resolvieron con dos cambios:
-  1. `testClient.increaseTime/mine` usan `bigint` literal (`300n`, `5n`, etc.) pero el cliente de test de viem espera `number`. Se castearon a `as number`.
-  2. `cr.read.getPhase` retorna `unknown` por inferencia de tupla de viem. Se castearon los returns al tipo `Phase`.
+- **contracts — TS2322 / TS18046 en commit-reveal-resolver.test.ts**: 29 errores (24× `bigint` no assignable to `number`, 5× `phase is of type unknown`) se resolvieron con dos cambios:
+  1. `deployFixtures` usaba `await viem.deployContract('CommitRevealResolver', ...)` que retornaba un tipo widened de Hardhat (`NetworkViem`), perdiendo la narrowing `as const` del `CR_ABI` y haciendo que viem inferiera `number`/`unknown`. Se reemplazó por `viem.deployContract(...).address` + `getContract({ abi: CR_ABI, address: crAddress, client: { ... } })`, preservando el literal ABI.
+  2. Se definió `type Phase` local para castear el return tuple de `getPhase` (viem infería `unknown` para el tuple on-chain).
   El gate `type-check.yml` ya no excluye `contracts/` — ahora cubre todos los workspaces.
 - **Limitación de zod `.brand()`**: Los tipos brandeados por zod no preservan las
   template literals (e.g. `Address` es `string & $brand<"Address">`, no

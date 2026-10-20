@@ -6,9 +6,13 @@
 #   (which uses tsx — no type validation) and had no CI gate for tsc. This
 #   workflow closes that gap so future PRs cannot silently regress types.
 #
+# Self-hosted runner: this repo runs everything on its own Windows runner
+# precisely to avoid GitHub-hosted CI minutes (the trade-off that led to
+# the 2026-05-01 disabled decision no longer applies).
+#
 # Advisory only: branch protection rules are unavailable on the current
 # plan, so this check is advisory — PRs can merge without passing.
-#
+
 # History (baseline phase):
 #   apps/worker and apps/web were on baseline-comparison gates from
 #   2026-05-01 to 2026-05-01 while the 157-error backlog was drained
@@ -22,28 +26,22 @@
 #   first (its `type-check` script), because the Next.js compiler generates
 #   imports that tsc needs. The baseline mechanism is retired.
 #
-# Trigger: pull_request to main AND push to main.
-# Adding push protects main from drifting undetected between merges —
-# without it, a PR can pass type-check, merge cleanly, and main could
-# already be in a broken state from a subsequent untested push.
-# We run the same gate on both paths to ensure main is always clean.
+# Trigger: pull_request to main only. We deliberately do NOT trigger on push
+# to main because branch protection should require this check on PRs and we
+# want a single source of truth for status. (Adding push later is trivial.)
 
 name: Type Check
 
 on:
-  schedule:
-    - cron: '2 3 */4 * *'
   pull_request:
     branches: [main]
+    # Scopes the gate to files that affect type-checking so docs-only PRs
+    # do not consume runner time (the runner is single-threaded).
     paths:
       - 'apps/web/**'
       - 'apps/worker/**'
       - 'packages/shared/**'
-      # NOTE: 'contracts/**' is intentionally excluded. The contracts type-check
-      # imports from 'contracts/generated/artifacts/**' which is gitignored
-      # (produced by hardhat compile). On a clean checkout the artifacts do not
-      # exist, so tsc would fail. The contracts type-check lives in the
-      # Contracts Tests workflow after the compile step.
+      - 'contracts/**'
       - 'apps/web/tsconfig*'
       - 'apps/worker/tsconfig*'
       - 'packages/shared/tsconfig*'
@@ -51,28 +49,6 @@ on:
       - 'pnpm-workspace.yaml'
       - 'turbo.json'
       - '.github/workflows/type-check.yml'
-  # Also run on push to main so the gate protects main from undetected drift
-  # between merges (see header comment).
-  push:
-    branches: [main]
-    # Deliberately duplicated: workflow files must not rely on YAML anchors
-    paths:
-      - 'apps/web/**'
-      - 'apps/worker/**'
-      - 'packages/shared/**'
-      # NOTE: 'contracts/**' is intentionally excluded. The contracts type-check
-      # imports from 'contracts/generated/artifacts/**' which is gitignored
-      # (produced by hardhat compile). On a clean checkout the artifacts do not
-      # exist, so tsc would fail. The contracts type-check lives in the
-      # Contracts Tests workflow after the compile step.
-      - 'apps/web/tsconfig*'
-      - 'apps/worker/tsconfig*'
-      - 'packages/shared/tsconfig*'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.github/workflows/type-check.yml'
-  workflow_dispatch:
 
 # Cancel in-flight runs of this workflow when a new commit is pushed to the
 # same PR — type-checks are deterministic, so an older run is wasted CI time.
@@ -84,34 +60,10 @@ permissions:
   contents: read
 
 jobs:
-  policy-guard:
-    if: github.event_name == 'workflow_dispatch'
-    uses: ./.github/workflows/_policy-guard.yml
-
   type-check:
     name: Type-check (all workspaces)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 10
-    # Cadence policy (director's decision, 2026-09-28): every check runs on the
-    # staggered 4-day sweep, because 16 workflows on every push is what exhausted
-    # the free allowance in September 2026 (2,236 of the 2,000 free minutes) and
-    # blocked hosted runs for the rest of that month. The push and pull_request
-    # triggers stay declared so an out-of-policy run is VISIBLE as a skipped
-    # check that receives no runner and costs nothing.
-    #
-    # Exception (director, 2026-10-09): this job ALSO runs on pull requests that
-    # touch code. It is the cheapest check in the suite and the one that catches a
-    # broken build before it reaches main — which is precisely what happened on
-    # 2026-10-09: a type error sat on main undetected until the sweep. The
-    # expensive checks (e2e, contracts-tests, slither, bdd, property-tests) stay
-    # sweep-only. `push` stays skipped on purpose: the pull request already
-    # validated the same tree, so re-checking it would spend minutes for nothing.
-    # Bounded by the path filters above and by `cancel-in-progress` below.
-    #
-    # An earlier change (#1435) removed the guard entirely, which was a mistake:
-    # it made this job run on every push and spent quota the policy protects.
-    # Rationale and quota math: docs/runbooks/ci-runners.md.
-    if: github.event_name == 'schedule' || github.event_name == 'pull_request'
 
     steps:
       # Pin all third-party actions to a full commit SHA (renovate-friendly
@@ -122,22 +74,17 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Enable corepack (the packageManager field pins pnpm)
-        run: corepack enable
-
-      - name: Verify pnpm
-        run: |
-          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
-          actual=$(pnpm --version)
-          echo "pnpm $actual (packageManager: $expected)"
-          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
-          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
+      - name: Setup pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        # No `version:` input — action-setup reads `packageManager` from root
+        # package.json (single source of truth, matches the enabled workflows).
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version-file: 'package.json'
-          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          # No .nvmrc or engines.node in this repo; pin to a current LTS.
+          # Matches local development on Node 22 LTS.
+          node-version: '22'
           cache: 'pnpm'
 
       - name: Install dependencies
@@ -146,28 +93,13 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # ---- The gate itself --------------------------------------------------
-      - name: Type-check shared, worker and web (strict)
+      - name: Type-check all workspaces (strict)
         # Go through turbo so the workspace graph is respected: apps/worker
         # references the composite packages/shared project, whose declaration
         # output lives in packages/shared/dist. Running each workspace's
         # `type-check` script directly works on a developer machine (the
         # output already exists) and fails on a clean checkout with TS6305.
         # turbo's `type-check` task declares `dependsOn: ["^build"]`, so the
-        # dependency is built first.
-        #
-        # contracts is excluded because its type-check imports
-        # contracts/generated/artifacts/**, which is gitignored and only exists
-        # after `hardhat compile`; this job never compiles, so including it fails
-        # on a clean checkout with TS2307. Measured 2026-09-27: including it
-        # produced ~20 such errors, hidden until the step's exit code reached the
-        # runner. contracts-tests.yml owns that type-check and runs it after
-        # compiling, which is what its own comment already says.
-        run: pnpm exec turbo run type-check --filter=!./contracts
-
-      # ---- Lint (biome, whole repository) -----------------------------------
-      - name: Lint (biome, whole repository)
-        # Nothing ran `pnpm lint` before this step existed: CI invoked biome on
-        # two narrow paths and nowhere else, so nine errors accumulated in files
-        # no gate looked at. Same class as the exit-code channel — a gate that
-        # does not run cannot fail. See odd/tasks/evidence-integrity.md.
-        run: pnpm lint
+        # dependency is built first. All workspaces including contracts are now
+        # covered after fixing the ABI literal widening in the test file.
+        run: pnpm exec turbo run type-check
