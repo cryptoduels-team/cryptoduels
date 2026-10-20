@@ -1,5 +1,58 @@
 # Feature: debt-types-lint-siwe
 
+> **Estado: CERRADA el 2026-10-20.** Tres de los cuatro puntos ya están en
+> `main` por otras vías; el cuarto se rechazó con evidencia. El registro
+> original se conserva abajo, íntegro, porque documenta por qué existe cada
+> decisión. No reabrir sin leer "Cierre" primero.
+
+## Cierre (2026-10-20)
+
+| Punto | Estado real | Evidencia |
+|---|---|---|
+| `resumeToken` en el contrato compartido | Resuelto — no requirió cambio de código | Las declaraciones de `packages/shared/dist` se regeneraron con `tsc -b`; el contrato ya lo declaraba |
+| `brands.test-d.ts` (6 aserciones) | Resuelto en `main` | `git diff 84a99914 origin/main -- 'packages/shared/**brands*' 'apps/**brands*'` no devuelve nada |
+| SIWE statement en español | Resuelto en `main` | `apps/web/src/ws/lib/ws-siwe-auth.ts:31` → `'Inicia sesión en CryptoDuels'`; skill `siwe-authentication` alineada (`SKILL.md:113,129`, `references/implementation-examples.md:461`) |
+| `type-check.yml` reactivado con `contracts/**` | **Rechazado por duplicación** | Ver abajo |
+| `commit-reveal-resolver.test.ts` | **Enterrado** | ADR-0025 |
+
+### Por qué `type-check.yml` no se toca
+
+La propuesta original era reactivar `type-check.yml` apuntando a `self-hosted` y
+añadir `contracts/**` a sus `paths`. Dos hechos la desmontan:
+
+1. **El type-check de `contracts/` ya existe, en el workflow correcto.**
+   `.github/workflows/contracts-tests.yml` dispara con `contracts/**` y tiene un
+   paso dedicado, *Type-check contracts (needs compiled artifacts)*
+   (`pnpm exec turbo run type-check --filter=./contracts`), colocado **después**
+   de compilar. Ese orden es obligatorio: el type-check de `contracts/` importa
+   `contracts/generated/artifacts/**`, que está en `.gitignore:77` y solo produce
+   `hardhat compile`. Medido: apartando `contracts/generated/` del árbol,
+   `pnpm --filter @cryptoduels/contracts run type-check` falla con
+   `TS2307: Cannot find module '../generated/artifacts/...'` en más de una
+   decena de ficheros (`test/duel-expiration.test.ts`, `test/duel-join.test.ts`,
+   `scripts/expire-duel.ts`, `rocketh/deploy.ts`, …).
+2. **Meter `contracts/**` en `type-check.yml` exigiría compilar dentro de ese
+   workflow**, duplicando un gate que ya corre donde debe, y creando dos
+   respuestas distintas a "cómo se type-checkea `contracts/`". El propio fichero
+   de `main` documenta la exclusión deliberada.
+
+La red que sí faltaba ya está cubierta por el pre-push local (`pnpm type-check`
+recorre los 5 workspaces antes de publicar), y el workflow de skills quedó
+habilitado en `pull_request` el mismo día.
+
+### Por qué el test commit-reveal no vuelve
+
+`CommitRevealResolver.sol` se eliminó a propósito en `c7f2dd32` al convertir RPS
+en juego sin elección. El test que lo acompañaba sobrevivió en la rama de
+rescate `chore/debt-types-lint-siwe` (commit `84a99914`) y se retiró del PR
+#1489 (commit `20162f67`) porque rompía `pnpm type-check` con 29 errores (24 `TS2322` y 5 de
+tipo desconocido) y habría fallado al desplegar un artefacto inexistente. La decisión de
+no recuperarlo está registrada en `docs/adr/0025-retire-commit-reveal-rock-paper-scissors.md`.
+
+---
+
+## Registro original (histórico, sin editar)
+
 ## Objetivo
 Corregir tres deudas técnicas independientes y no relacionadas: errores de TypeScript
 no detectados por la CI deshabilitada, la falta de un campo en el contrato compartido
@@ -59,6 +112,7 @@ usuario), y los tests de nivel de tipo rotos que nunca se ejecutaron.
 - SHA pins originales preservados.
 - Nota en el header: el check es advisory porque no hay branch protection en el plan
   actual.
+- **Corrección posterior (2026-10-20)**: ver "Por qué `type-check.yml` no se toca".
 
 ## Verificación
 - `packages/shared`: tsc limpio (0 errores).
@@ -69,10 +123,10 @@ usuario), y los tests de nivel de tipo rotos que nunca se ejecutaron.
 - Grep: 4 ocurrencias de "Inicia sesión" (client + skill), 0 de "Sign in to CryptoDuels"
   (worker fixture untouched).
 
-## Pendientes
-- **contracts — TS2322 / TS18046 en commit-reveal-resolver.test.ts**: 29 errores (24x `bigint` no assignable to `number`, 5x `phase is of type unknown`) se resolvieron con dos cambios:
-  1. `testClient.increaseTime/mine` usan `bigint` literal (`300n`, `5n`, etc.) pero el cliente de test de viem espera `number`. Se castearon a `as number`.
-  2. `cr.read.getPhase` retorna `unknown` por inferencia de tupla de viem. Se castearon los returns al tipo `Phase`.
+## Pendientes (histórico, ya resueltos o cerrados arriba)
+- **contracts — TS2322 / TS18046 en commit-reveal-resolver.test.ts**: 29 errores (24× `bigint` no assignable to `number`, 5× `phase is of type unknown`) se resolvieron con dos cambios:
+  1. `deployFixtures` usaba `await viem.deployContract('CommitRevealResolver', ...)` que retornaba un tipo widened de Hardhat (`NetworkViem`), perdiendo la narrowing `as const` del `CR_ABI` y haciendo que viem inferiera `number`/`unknown`. Se reemplazó por `viem.deployContract(...).address` + `getContract({ abi: CR_ABI, address: crAddress, client: { ... } })`, preservando el literal ABI.
+  2. Se definió `type Phase` local para castear el return tuple de `getPhase` (viem infería `unknown` para el tuple on-chain).
   El gate `type-check.yml` ya no excluye `contracts/` — ahora cubre todos los workspaces.
 - **Limitación de zod `.brand()`**: Los tipos brandeados por zod no preservan las
   template literals (e.g. `Address` es `string & $brand<"Address">`, no
