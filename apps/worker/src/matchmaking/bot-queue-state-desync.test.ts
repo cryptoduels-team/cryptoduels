@@ -34,8 +34,10 @@ import {
   PLAYER_1,
   TIER_1,
 } from '../__tests__/factories/constants.js';
-
-import { logger } from '../logger.js';
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../__tests__/factories/wide-event-capture.js';
 import type { BotDeps } from './bot.js';
 import {
   cancelAllBotTimers,
@@ -44,42 +46,13 @@ import {
   scheduleBotMatch,
 } from './bot.js';
 
-vi.mock('../logger.js', () => ({
-  WideEvent: class WideEvent {
-    private fields: Record<string, unknown> = {};
-    constructor(private readonly action: string) {}
-    add(key: string, value: unknown) {
-      this.fields[key] = value;
-      return this;
-    }
-    emit(_level: string) {
-      /* no-op mock */
-    }
-    debug() {
-      this.emit('debug');
-    }
-    info() {
-      this.emit('info');
-    }
-    warn() {
-      this.emit('warn');
-    }
-    error() {
-      this.emit('error');
-    }
-  },
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
+let capture: WideEventCapture;
 
 describe('bot queue state desync recovery', () => {
   let deps: BotDeps;
 
   beforeEach(() => {
+    capture = captureWideEvents();
     vi.useFakeTimers();
     deps = makeBotDeps();
     resetBotRetryCounters();
@@ -88,6 +61,7 @@ describe('bot queue state desync recovery', () => {
   });
 
   afterEach(() => {
+    capture.stop();
     cancelAllBotTimers();
     vi.useRealTimers();
     vi.clearAllMocks();
@@ -107,8 +81,7 @@ describe('bot queue state desync recovery', () => {
     await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
 
     expect(tryMatchSpy).toHaveBeenCalledWith(TIER_1, COIN_FLIP);
-    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
-      'bot:queue_state_desync',
+    expect(capture.fields('warn', 'bot:queue_state_desync')).toContainEqual(
       expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
     );
     expect(removePlayerSpy).toHaveBeenCalledWith(BOT);
@@ -122,8 +95,7 @@ describe('bot queue state desync recovery', () => {
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
 
-    expect(vi.mocked(logger.info)).toHaveBeenCalledWith(
-      'bot:match_found',
+    expect(capture.fields('info', 'bot:match_found')).toContainEqual(
       expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
     );
     expect(vi.mocked(deps.duelCreator.createDuel)).toHaveBeenCalledOnce();
@@ -143,18 +115,15 @@ describe('bot queue state desync recovery', () => {
     // Run enough virtual time for several desync recovery cycles (5s each).
     await vi.advanceTimersByTimeAsync((BOT_DELAY + 100) * 5);
 
-    expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
-      'bot:queue_state_desync_exhausted',
+    expect(capture.fields('error', 'bot:queue_state_desync_exhausted')).toContainEqual(
       expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
     );
     // After exhaustion, the loop stops — no further `bot:queue_state_desync`
-    // warns fire on subsequent ticks.
-    vi.mocked(logger.warn).mockClear();
+    // warns fire on subsequent ticks. Reset first: the buffer still holds the
+    // warns from the recovery attempts above.
+    capture.reset();
     await vi.advanceTimersByTimeAsync((BOT_DELAY + 100) * 3);
-    expect(vi.mocked(logger.warn)).not.toHaveBeenCalledWith(
-      'bot:queue_state_desync',
-      expect.anything(),
-    );
+    expect(capture.fields('warn', 'bot:queue_state_desync')).toHaveLength(0);
   });
 
   it('BD.2 — bot is in queue for a different (tier, gameType): logs stale + removes bot + falls through', async () => {
@@ -169,8 +138,7 @@ describe('bot queue state desync recovery', () => {
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
 
-    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
-      'bot:stale_player_key_different_queue',
+    expect(capture.fields('warn', 'bot:stale_player_key_different_queue')).toContainEqual(
       expect.objectContaining({
         tierId: TIER_1,
         gameType: COIN_FLIP,
@@ -182,9 +150,6 @@ describe('bot queue state desync recovery', () => {
     // The bot must NOT enter the silent `bot:already_in_queue_trying_match`
     // dead-end when the stored queue is different — the recovery path must
     // run instead.
-    expect(vi.mocked(logger.info)).not.toHaveBeenCalledWith(
-      'bot:already_in_queue_trying_match',
-      expect.anything(),
-    );
+    expect(capture.fields('info', 'bot:already_in_queue_trying_match')).toHaveLength(0);
   });
 });
