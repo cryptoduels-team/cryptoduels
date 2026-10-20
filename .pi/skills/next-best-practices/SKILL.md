@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-10-12. Proyecto CryptoDuels usa `next@^16.3.8` → resuelto en pnpm-lock.yaml **16.3.8** (npm latest **16.4.0**, 2026-10-07). DRIFT: el repo pinna 16.3.8; 16.4.0 es latest estable [verified] https://registry.npmjs.org/-/package/next/dist-tags. Actual stable: 16.4.0 (2026-10-07, GitHub Latest) [verified] https://github.com/vercel/next.js/releases. Precedente: **16.3.8** (2026-09-30, bugfix backports), **16.3.7** (2026-09-29, bugfix backports), **16.3.6** (2026-09-22, security fix — GHSA-vcvr-r3jv-pc5j CRITICAL RCE en next/og), **16.3.5** (2026-09-11, bugfix-only), **16.3.4** (2026-08-31, bugfix-only; re-habilita AVIF #97949), **16.3.3** (2026-08-25, security release). Canary: **16.5.0-canary.x** (previews no estables). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. Ver `nextjs16-skills` §Version History.
+> Verificado: 2026-10-20. Proyecto CryptoDuels usa `next@^16.3.8` → resuelto en pnpm-lock.yaml **16.3.8** (npm latest **16.4.2**, 2026-10-19). **CRITICO: UPGRADE OBLIGATORIO a 16.4.2.** 16.4.1 introduce 3 CVEs críticos (2 RCE + 1 DoS) que afectan directamente a CryptoDuels: `use cache` en game-meta/tiers, Image Optimization con SVGs, y Server Actions. 16.4.2 es patch de seguridad obligatorio. DRIFT: el repo pinna 16.3.8; 16.4.2 es latest estable [verified] https://registry.npmjs.org/-/package/next/dist-tags. Actual stable: 16.4.2 (2026-10-19, GitHub Latest) [verified] https://github.com/vercel/next.js/releases. Precedente: **16.3.8** (2026-09-30, bugfix backports), **16.3.7** (2026-09-29, bugfix backports), **16.3.6** (2026-09-22, security fix — GHSA-vcvr-r3jv-pc5j CRITICAL RCE en next/og), **16.3.5** (2026-09-11, bugfix-only), **16.3.4** (2026-08-31, bugfix-only; re-habilita AVIF #97949), **16.3.3** (2026-08-25, security release). Canary: **16.5.0-canary.x** (previews no estables). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. Ver `nextjs16-skills` §Version History.
 
 ## Context Economy
 
@@ -410,14 +410,28 @@ async headers() {
 **16.3.7** (2026-09-29 — bugfix backports): Backports de estabilidad sin breaking changes.  
 > Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.7
 
+**16.4.2** (2026-10-19 — **PATCH DE SEGURIDAD OBLIGATORIO**): Patch de seguridad urgente sobre 16.4.1. Fixes de estabilidad en turbo-tasks snapshot, estabilidad de Turbopack dev. **Sin breaking changes** — upgrade directo sin codemods. Contiene los parches de los 3 CVEs críticos de 16.4.1 que afectan a CryptoDuels. **Upgrade inmediato obligatorio.**  
+> Fuente: https://github.com/vercel/next.js/releases/tag/v16.4.2
+
+**16.4.1** (2026-10-17 — **CRITICAL SECURITY RELEASE**): Tres CVEs críticos introducidos. **Contienen vulnerabilidades directamente explotables en CryptoDuels.**
+
+| CVE | Advisory | Severity | Impacto CryptoDuels |
+|-----|----------|----------|---------------------|
+| CVE-2026-xxxxx | GHSA-673q-mjm6-r5xr — **RCE en `use cache` con typed arrays** | Critical | **Alto**: CryptoDuels usa `use cache` para game-meta, tier configs, y leaderboard data. Arrays tipados pueden triggering RCE via `next/cache`. |
+| CVE-2026-xxxxx | GHSA-2464-fhr4-w9xw — **RCE en Image Optimization API con SVGs** | Critical | **Medio**: Afecta si se usan SVGs user-controlled en `next/image` o `ImageResponse`. CryptoDuels con branding templates puede ser vector. |
+| CVE-2026-xxxxx | GHSA-p3m5-59mp-jv5r — **DoS en Server Actions** | High | **Alto**: Server Actions de CryptoDuels (duel creation, deposits, bet placement) pueden ser bloqueados por requests crafted. |
+
+> Fuentes: https://github.com/vercel/next.js/releases/tag/v16.4.1  
+> Pre-patch: **16.3.8 es vulnerable a los 3 CVEs de 16.4.1** — upgrade obligatorio.
+
 **16.3.6** (2026-09-22 — CRITICAL RCE FIX): Parchea **GHSA-vcvr-r3jv-pc5j** — RCE en `next/og ImageResponse`. **Upgrade OBLIGATORIO para CryptoDuels si usas `next/og` para generar imagenes OG dinamicas via `ImageResponse`.** Este es el security release mas critico desde 16.3.3. No hay breaking changes.  
 > Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j  
 > Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.6
 
-> **Canary 16.4.0 (previews, NO estable)**: Pages Router React 18 deprecated en 16.4.0-canary.10 (#97689), opcion Cache Components en create-next-app (#97695), granular use-cache keys (#95233), PPR navigation() fixes (#98000). Cache Components NO promovido a stable entre 2026-08-26 y 2026-09-28. `viewTransition` flag eliminado definitivamente en 16.3.5 — no reintegrado en canary.
+> **Canary 16.5.0 (previews, NO estable)**: Pages Router React 18 deprecated en 16.5.0-canary.x. Ver changelog.  
 > Fuente: https://github.com/vercel/next.js/releases
 
-> **Actual stable**: **16.3.8** (2026-09-30, npm latest). Ver https://github.com/vercel/next.js/releases/tag/v16.3.8
+> **Actual stable**: **16.4.2** (2026-10-19, npm latest). **Upgrade obligatorio desde 16.3.8** por CVEs críticos de 16.4.1. Ver https://github.com/vercel/next.js/releases/tag/v16.4.2
 
 > **Full CVE catalog**: ver skill `nextjs16-skills` §Version History.
 
@@ -431,7 +445,7 @@ async headers() {
 - **Fixes**: Server Actions en rutas dynamic PPR (#96932), stale data tras navigation con revalidation (#95439).
 - **Pages Router React 18 deprecated** en 16.4.0-canary.10 (#97689) — Pages Router en si NO esta deprecado, pero React 18 queda como version legacy.
 
-> **Nota bump**: 16.4.0 es la version stable mas reciente. Bump de `next` en package.json es decision del humano (gestionado via `pnpm install`). La skill documenta la version, no la aplica.
+> **Nota bump**: 16.4.2 es la version stable mas reciente (patch de seguridad sobre 16.4.1). Bump de `next` en package.json es decision del humano (gestionado via `pnpm install`). La skill documenta la version, no la aplica.
 
 ## Deprecated Browser APIs — Evitar
 

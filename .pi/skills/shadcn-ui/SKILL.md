@@ -18,10 +18,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-10-12 (ventana 2026-09-07 → 2026-10-12).
-> CLI: **shadcn@4.21.0** (4.20.0: `migrate cn` command; 4.20.1: preserve comments on migrate; 4.21.0: `cn` package consolidation).
+> Verificado: 2026-10-20 (ventana 2026-09-07 → 2026-10-20).
+> CLI: **shadcn@4.22.1** (4.22.0: Zod 4 breaking; 4.21.x: see below; 4.21.0: `cn` package consolidation).
 > React: **@shadcn/react@0.3.1** (0.3.0: Questionnaire primitive; 0.3.1: MessageScroller patch).
 > **@shadcn/helpers@0.2.0** — human-in-the-loop mocking para AI SDK.
+> **@shadcn/registry@0.2.0** — nuevo paquete independiente (`@shadcn/registry`).
 
 ## Component Installation
 
@@ -429,6 +430,45 @@ Fuente: [release 4.20.1](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404
   - **CryptoDuels:** Ver "Decisión pendiente en CryptoDuels" arriba en la sección `cn()` Utility.
 
 Fuente: [release 4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0), [#11758](https://github.com/shadcn-ui/ui/pull/11758)
+
+### shadcn@4.21.5 (2026-09-??) — Patch
+
+- **#12189**: `ts-morph` eliminado completamente del CLI. Se removía como dependencia ya no necesaria. Menor bundle size, menos dependencias transitivas.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.5), [#12189](https://github.com/shadcn-ui/ui/pull/12189)
+
+### shadcn@4.21.4 (2026-09-??) — Patch
+
+- **#12142**: `cosmiconfig` reemplazado por alternativa más ligera para configuración del CLI. Mejora de dependencias.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.4), [#12142](https://github.com/shadcn-ui/ui/pull/12142)
+
+### shadcn@4.21.3 (2026-09-??) — Patch
+
+- **#12148**: Fix Windows `ERR_REQUIRE_CYCLE_MODULE`. Previene crash en Windows cuando el CLI detecta módulos circulares.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.3), [#12148](https://github.com/shadcn-ui/ui/pull/12148)
+
+### @shadcn/registry@0.2.0 — Nuevo paquete independiente
+
+- Nuevo paquete `@shadcn/registry` desacoplado del CLI principal. Permite consultar registries programáticamente sin instalar el CLI completo.
+- **CryptoDuels nota:** Bajo impacto — no se importa `@shadcn/registry` directamente en el proyecto. Útil si en el futuro se necesitan consultas de registry desde scripts o CI.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.1), [#12141](https://github.com/shadcn-ui/ui/pull/12141)
+
+### shadcn@4.22.0 (2026-10-??) — BREAKING (Zod 4)
+
+- **shadcn/schema** y **@shadcn/registry/schema** ahora exportan **Zod 4** schemas. Breaking: Zod 3 → Zod 4 API changes (`z.string().uuid()` → `z.uuid()`, `z.string().email()` → `z.email()`, etc.).
+- **Impacto CryptoDuels:** Bajo. No se importa `shadcn/schema` ni `@shadcn/registry` directamente en el proyecto.
+- **Mitigacion:** Si en el futuro se usa `@shadcn/registry` programáticamente, usar los tipos exportados del paquete y actualizar importaciones de Zod 3 → Zod 4.
+
+Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.22.0)
+
+### shadcn@4.22.1 (2026-10-??) — Patch
+
+- Post-4.22.0 patch. Upgrade seguro desde 4.22.0+.
+
+Fuente: [npm registry](https://registry.npmjs.org/shadcn)
 
 ## Novedades 2026
 

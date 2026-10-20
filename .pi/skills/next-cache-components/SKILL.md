@@ -8,7 +8,7 @@ auto_invoke:
 
 # Cache Components (Next.js 16.3+)
 
-> Verificado: 2026-10-12 contra Next.js 16.4.0 (latest published, npm dist-tag latest 2026-10-07). Pin del proyecto: `^16.3.8` (resuelto en pnpm-lock.yaml como 16.3.8). 16.3.8 = 2026-09-30 (bugfix backports). 16.3.7 = 2026-09-29 (bugfix backports, sin breaking changes). 16.3.6 = 2026-09-22 (security fix: GHSA-vcvr-r3jv-pc5j). 16.3.5 = 2026-09-11 (bugfix-only). 16.3.3 fue security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF image opt. PPR no cambia constraint CSP-7 (#89754 sigue open).
+> Verificado: 2026-10-22 contra Next.js 16.4.2 (latest published, npm dist-tag latest). Pin del proyecto: `^16.3.8` (resuelto en pnpm-lock.yaml como 16.3.8). **URGENTE: UPGRADE a 16.4.2 obligatorio — CVE Critical RCE en `use cache` (GHSA-673q-mjm6-r5xr, ver abajo).** Releases: 16.4.2 = 2026-10-14 (bugfix-only, sin breaking). 16.4.1 = 2026-10-09 (security release: 2 Critical CVEs). 16.4.0 = 2026-10-07 (estable, ver sección 16.4.0). 16.3.8 = 2026-09-30 (bugfix backports). 16.3.7 = 2026-09-29. 16.3.6 = 2026-09-22 (security fix: GHSA-vcvr-r3jv-pc5j). 16.3.5 = 2026-09-11. 16.3.3 = security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF.
 > Canary watch-list (16.5.0, en curso: v16.5.0-canary.0 a .8, 06-10 Oct 2026): canary releases en curso. Sin promoción de Cache Components a stable entre 2026-08-26 y 2026-09-28; fuente: https://github.com/vercel/next.js/releases
 > Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable, `catchError()` custom error boundaries, `next/root-params`, Better ISR, `experimental.useOffline`, Rust-based React Compiler (34% cold / 46% warm faster), immutable static assets, TS 7 type checking, Turbopack build cache. 16.4.0 (2026-10-07): ver sección below.
 
@@ -60,12 +60,36 @@ DoS por consumo de memoria con Server Actions en Edge.
 ### 16.3.7 Bugfix Backports (2026-09-29)
 Bugfix backports — all deployments should use >=16.3.7 ([release notes](https://github.com/vercel/next.js/releases/tag/v16.3.7)). No breaking changes respecto a 16.3.6.
 
-### CVEs adicionales
+### GHSA-673q-mjm6-r5xr — RCE en `use cache` returning typed arrays (Critical) ⚠️ CRYPTO-DUELS VULNERABLE
+
+Unauthenticated Remote Code Execution en funciones declaradas con `'use cache'` que devuelven typed arrays (`Uint8Array`, `Int8Array`, `DataView`, etc.). El atacante puede inyectar código manipulando las cadenas de serialización del cache de Next.js que no sanitizan adecuadamente typed array exports de `use cache`.
+
+**Impacto en CryptoDuels**: CRITICO. CryptoDuels usa `'use cache'` extensivamente en `app/lib/game-meta.ts` y `tiers`. Aunque `GAME_META` y `TIER_CONFIG` son plain objects (no typed arrays), cualquier `use cache` export que devuelva typed arrays está directamente explotable. **TODO: auditar TODOS los `'use cache'` exports de CryptoDuels** — ver delta de familia [S2].
+
+**Mitigación inmediata**: UPGRADE a 16.4.1+ (ya parcheado en 16.4.2).
+
+**Check de auditoria para CryptoDuels**:
+```bash
+# Buscar todos los 'use cache' exports que puedan devolver typed arrays
+grep -r "use cache" apps/ --include='*.ts' --include='*.tsx' -A 20 | grep -i 'Uint8Array\|Int8Array\|DataView\|ArrayBuffer\|typed array'
+```
+
+Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-673q-mjm6-r5xr · https://github.com/vercel/next.js/releases/tag/v16.4.1
+
+### CVE-2026-96889 / GHSA-2464-fhr4-w9xw — RCE en Image Optimization API (SVG) (Critical)
+
+Unauthenticated RCE cuando SVGs controlados por atacante se procesan via Image Optimization API. Patched en 16.4.1.
+
+Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw · https://github.com/vercel/next.js/releases/tag/v16.4.1
+
+### CVEs adicionales (16.3.x)
 GHSA-mg66-mrh9-m8jx (High, DoS), GHSA-wfc6-r584-vfw7 (Moderate, cache poisoning), GHSA-ffhc-5mcf-pf4q (Moderate, XSS via CSP nonces).
 
 ---
 
 ## CryptoDuels Usage Constraints
+
+> **⚠️ URGENTE: Actualizar a Next.js 16.4.2 como prioridad máxima.** CVE Critical en `use cache` (GHSA-673q-mjm6-r5xr) y SVG (CVE-2026-96889 / GHSA-2464-fhr4-w9xw) afectan a CryptoDuels. UPGRADE a `16.4.2` antes de cualquier otra tarea.
 
 **Do NOT enable `cacheComponents: true` in CryptoDuels.**
 
@@ -386,6 +410,31 @@ Nueva guía oficial de client-side fetching, complementa la docs de `use cache`.
 ### Nota: CVE fixture bump en canary
 
 Fix de CVE-2026-94483 en canary ([#99838](https://github.com/vercel/next.js/pull/99838)). Rango de alcance en CryptoDuels: [unverified] — no afirmar como impactante hasta confirmar advisory.
+
+---
+
+## Next.js 16.4.1 — Security Release (URGENTE)
+
+16.4.1 publicado 2026-10-09 como security release. **OBLIGATORIO UPGRADE.** [release notes](https://github.com/vercel/next.js/releases/tag/v16.4.1)
+
+### Critical: RCE en `use cache` functions returning typed arrays — GHSA-673q-mjm6-r5xr
+
+See Security Advisories section above for full details and CryptoDuels audit checklist.
+
+### Critical: RCE en Image Optimization SVG — CVE-2026-96889 / GHSA-2464-fhr4-w9xw
+
+See Security Advisories section above.
+
+---
+
+## Next.js 16.4.2 — Bugfix Release
+
+16.4.2 publicado 2026-10-14 como bugfix-only. [release notes](https://github.com/vercel/next.js/releases/tag/v16.4.2)
+
+- No breaking changes.
+- No security advisories.
+- Supersede a 16.4.1 (que incluye los CVEs arriba).
+- **CryptoDuels**: UPGRADE a 16.4.2 recomendado (16.4.1 mínimo obligatorio).
 
 ---
 

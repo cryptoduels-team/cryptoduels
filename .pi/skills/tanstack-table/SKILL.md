@@ -1,9 +1,9 @@
 ---
 name: tanstack-table
-description: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination. Triggers on useTable, createColumnHelper, columnDef, DataTable, manualPagination, manualSorting, tableFeatures, useVirtualizer, tanstack table, data table, column definitions, row model, header groups, DuelTable, TransactionTable, LeaderboardTable, LobbyPlayerList, table sorting, table filtering, table pagination, table virtualization.
+description: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination, tree-shaking (9.2.8+). Triggers on useTable, createColumnHelper, columnDef, DataTable, manualPagination, manualSorting, tableFeatures, useVirtualizer, tanstack table, data table, column definitions, row model, header groups, DuelTable, TransactionTable, LeaderboardTable, LobbyPlayerList, table sorting, table filtering, table pagination, table virtualization.
 scope: frontend
 auto_invoke:
-  - "Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination"
+  - "Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination, tree-shaking (9.2.8+)"
 ---
 
 # TanStack Table v9 — CryptoDuels Integration
@@ -15,11 +15,11 @@ pnpm add @tanstack/react-table
 npx shadcn@latest add table  # HTML shell only — no logic
 ```
 
-v9.2.4 stable. `useReactTable` (v8) is gone — `useTable` is the v9 API.
+v9.3.1 stable. `useReactTable` (v8) is gone — `useTable` is the v9 API.
 
 > **TanStack Intent (v9+):** `npx @tanstack/intent@latest install` — provee skills versionadas para AI coding agents (Claude Code, Cursor, Copilot). Misma versión que `@tanstack/react-table` instalado.
 
-> **Verificado 2026-08-31:** @tanstack/react-table 9.2.4 (latest stable, release 2026-08-28; 9.2.3 en 2026-08-26). Pin en `apps/web/package.json`: `^9.0.0`. Upgrade 9.1.2→9.2.4 patch-safe — solo entradas *Patch* entre ambas versiones, ninguna minor/breaking; toda la guía de API v9 de esta skill sigue vigente. Fuentes: [react-table@9.2.4 release](https://github.com/TanStack/table/releases/tag/%40tanstack%2Freact-table%409.2.4) · [table-core CHANGELOG](https://raw.githubusercontent.com/TanStack/table/main/packages/table-core/CHANGELOG.md).
+> **Verificado 2026-10-20:** @tanstack/react-table 9.3.1 (latest stable). Pin en `apps/web/package.json`: `^9.0.0`. Upgrade 9.2.4→9.3.1 patch-safe — solo entradas *Patch* entre ambas versiones (tree-shaking improvements + .d.ts fix); toda la guía de API v9 de esta skill sigue vigente. Fuentes: [table-core CHANGELOG](https://raw.githubusercontent.com/TanStack/table/main/packages/table-core/CHANGELOG.md).
 
 ## Features Pattern (BREAKING — v9 core)
 
@@ -73,6 +73,12 @@ const features = tableFeatures({
 
 - **9.2.3:** hierarchical filtered `flatRows` are now parent-first in both filtering modes; grouped and downstream worker `flatRows` emit parent-first preorder; filter metadata is preserved on cloned rows; nested data round-trips correctly through worker-backed row models ([#6568](https://github.com/TanStack/table/pull/6568), [#6576](https://github.com/TanStack/table/pull/6576)). Relevant when rendering tree/grouped tables from `getFlatRowModel()` order.
 - **9.2.4:** stale worker results can no longer crash the table — missing core rows are skipped when rebuilding a worker row-model payload ([#6561](https://github.com/TanStack/table/pull/6561)). Only matters if CryptoDuels adopts worker-backed row models; current server-side `manual*` tables are unaffected.
+
+### Tree-Shaking Improvements (9.2.8 + 9.3.1)
+
+- **9.2.8** ([#6623](https://github.com/TanStack/table/pull/6623)): importing one built-in `filterFn_*`, `sortFn_*`, or `aggregationFn_*` now bundles only that function instead of its whole module. Core row model, header building, and filtered/sorted/grouped row models no longer import code from features a table doesn't register — minimal table is ~0.6 kB (brotli) smaller. Added `table.autoResetSorting()`. Devtools Features panel now shows measured minified+brotli sizes.
+- **9.3.1** ([#6626](https://github.com/TanStack/table/pull/6626)): core no longer bundles column ordering, column pinning, or row expanding code used for leaf/header/display order — minimal table ~0.27 kB (brotli) smaller. Features no longer bundle code from other features a table doesn't register (column sizing/ordering/cell selection without pinning/visibility, pinning without visibility, row pinning without expanding, paginated model without expanding, faceted unique/min/max without global filtering). Memoized row/column/header/cell APIs allocate less (no unnecessary `onAfterUpdate` wrapper). Devtools sizes regenerated.
+- **9.2.6** ([#6611](https://github.com/TanStack/table/pull/6611)): Intent skills refactored into smaller entry points. If using `npx @tanstack/intent@latest install`, replace retired feature/composition IDs with their owning entry points.
 
 ## Column Definitions
 
@@ -363,4 +369,4 @@ Compose: page component owns all state, resets `pageIndex: 0` on sort/filter cha
 | Virtualización sin `contain: 'strict'` | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` |
 | `ref` callback sin `data-index` | Siempre `data-index={vRow.index}` |
 
-> Verificado 2026-08-31 — @tanstack/react-table 9.2.4 (latest stable; 9.1.2→9.2.4 patch-safe, patch-only changelog entries: parent-first hierarchical/grouped `flatRows` + filter-metadata preservation + nested-data round-trip in 9.2.3 #6568 #6576, stale worker row-model crash fix in 9.2.4 #6561), @tanstack/react-virtual ^3.14.10 (virtual-core 3.17.8: multi-lane perf, iOS gesture fix), v9 React Compiler compatible natively (built on TanStack Store), useReactTable → useTable (hook rename), features pattern mandatory (tableFeatures), sortingFn → sortFn (column def), left/right → start/end (pinning), columnSizing/columnResizing split, TanStack Intent `npx @tanstack/intent@latest install` for AI coding agents (v9+).
+> Verificado 2026-10-20 — @tanstack/react-table 9.3.1 (latest stable; 9.2.4→9.3.1 patch-safe, tree-shaking improvements across 9.2.8 #6623 #6626 + .d.ts TS2883 fix #6620 + Intent skills refactor 9.2.6 #6611; parent-first hierarchical/grouped `flatRows` + filter-metadata preservation + nested-data round-trip in 9.2.3 #6568 #6576, stale worker row-model crash fix in 9.2.4 #6561), @tanstack/react-virtual ^3.14.10 (virtual-core 3.17.8: multi-lane perf, iOS gesture fix), v9 React Compiler compatible natively (built on TanStack Store), useReactTable → useTable (hook rename), features pattern mandatory (tableFeatures), sortingFn → sortFn (column def), left/right → start/end (pinning), columnSizing/columnResizing split, TanStack Intent `npx @tanstack/intent@latest install` for AI coding agents (v9+).

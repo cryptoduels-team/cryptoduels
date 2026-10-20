@@ -102,10 +102,10 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | Use when relevant: Teaches the AI to design like a high-end agency | `high-end-visual-design` |  |
 | inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme in... |
 | Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination | `tanstack-query` |  |
-| Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
+| Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination, tree-shaking (9.2.8+) | `tanstack-table` |  |
 | Use when relevant: Senior UI/UX Engineer | `design-taste-frontend` |  |
 | Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
-| Use when relevant: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.8 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
+| Use when relevant: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.2 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
 | revisar UI/UX | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
 
 ### Shared (scope: shared)
