@@ -995,17 +995,100 @@ test('skills-gate-lib.sh — push_touches_skills_layer: empty stdin returns 1', 
   assert.match(`${r.stdout ?? ''}${r.stderr ?? ''}`, /RC=1/);
 });
 
-test('skills-gate-lib.sh — push_touches_skills_layer: new branch with skills path returns 0', () => {
-  // Use the real repo state: diff origin/main against HEAD — if HEAD
-  // introduces a skills-layer change compared to origin/main, the gate
-  // must return 0.
-  // We verify the function exists and the path works by reading the lib
-  // and confirming it uses git diff for new-branch detection.
-  const content = readFileSync(`${ROOT}/scripts/hooks/skills-gate-lib.sh`, 'utf8');
-  assert.ok(
-    content.includes('diff --name-only') && content.includes('origin/main'),
-    'push_touches_skills_layer must use git diff --name-only against origin/main for new branches',
-  );
+/* Build a throwaway git repo with an `origin/main` ref so the new-branch
+ * branch of push_touches_skills_layer can be exercised against real git state
+ * instead of reading the source and hoping. `files` are added in a second
+ * commit, which is what a push would publish. */
+function makeProbeRepo(files) {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-gate-probe-'));
+  const git = (...args) =>
+    spawnSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  git('init', '-q');
+  git('config', 'user.email', 'probe@example.com');
+  git('config', 'user.name', 'probe');
+  git('config', 'commit.gpgsign', 'false');
+  fs.writeFileSync(path.join(dir, 'README.md'), 'base\n');
+  git('add', '.');
+  git('commit', '-qm', 'base');
+  const base = git('rev-parse', 'HEAD').stdout.trim();
+  git('update-ref', 'refs/remotes/origin/main', base);
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, content);
+  }
+  git('add', '.');
+  git('commit', '-qm', 'change');
+  const head = git('rev-parse', 'HEAD').stdout.trim();
+  return { dir, base, head, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
+
+/* Run push_touches_skills_layer against `repo` with a pre-push stdin line.
+ * `withTrailingNewline: false` reproduces the real hook, where the buffer comes
+ * from `$(cat)` and therefore has no trailing newline. */
+function runTouches(repo, remoteSha, { withTrailingNewline = true } = {}) {
+  const line = `refs/heads/probe ${repo.head} refs/heads/probe ${remoteSha}`;
+  // Windows ROOT arrives with backslashes; bash would eat them.
+  const repoRootPosix = ROOT.replace(/\\/g, '/');
+  const feed = withTrailingNewline ? "printf '%s\\n'" : "printf '%s'";
+  const script =
+    `source ${repoRootPosix}/scripts/hooks/skills-gate-lib.sh; ` +
+    `${feed} "$LINE" | push_touches_skills_layer; echo "RC=$?"`;
+  const r = spawnSync('bash', ['-c', script], {
+    encoding: 'utf8',
+    cwd: repo.dir,
+    env: { ...process.env, LINE: line },
+  });
+  return `${r.stdout ?? ''}${r.stderr ?? ''}`;
+}
+
+test('skills-gate-lib.sh — push_touches_skills_layer: new branch with a skills path returns 0', () => {
+  const repo = makeProbeRepo({ '.pi/skills/probe/SKILL.md': '# probe\n' });
+  try {
+    assert.match(
+      runTouches(repo, '0000000000000000000000000000000000000000'),
+      /RC=0/,
+      'a new branch that adds a skills-layer path must run the gate',
+    );
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test('skills-gate-lib.sh — push_touches_skills_layer: new branch without skills paths returns 1', () => {
+  const repo = makeProbeRepo({ 'apps/web/probe.ts': 'export const x = 1;\n' });
+  try {
+    assert.match(
+      runTouches(repo, '0000000000000000000000000000000000000000'),
+      /RC=1/,
+      'a new branch that only touches unrelated paths must skip the gate',
+    );
+  } finally {
+    repo.cleanup();
+  }
+});
+
+/* Regression: the hook feeds this function from `$(cat)`, and command
+ * substitution strips the trailing newline. `read` then returns 1 at EOF even
+ * though it assigned the fields, so a `while read` without the `|| [ -n ... ]`
+ * guard drops the only ref line and the gate never runs — which is exactly what
+ * happened on the first real push of this change. */
+test('skills-gate-lib.sh — push_touches_skills_layer: works without a trailing newline', () => {
+  const repo = makeProbeRepo({ '.pi/skills/probe/SKILL.md': '# probe\n' });
+  try {
+    assert.match(
+      runTouches(repo, '0000000000000000000000000000000000000000', {
+        withTrailingNewline: false,
+      }),
+      /RC=0/,
+      'the gate must read a ref line that has no trailing newline (the real hook shape)',
+    );
+  } finally {
+    repo.cleanup();
+  }
 });
 
 /* ------------------------------------------------------------------ */

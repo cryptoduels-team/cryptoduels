@@ -66,7 +66,12 @@ push_touches_skills_layer() {
   local line local_ref local_sha remote_ref remote_sha
   local has_data=0
 
-  while IFS=' ' read -r local_ref local_sha remote_ref remote_sha; do
+  # `read` returns 1 at EOF without a trailing newline even though it assigned
+  # the fields. The hook feeds this function from `$(cat)`, and command
+  # substitution strips the trailing newline, so without the `|| [ -n ... ]`
+  # guard the single ref line of a normal push would be discarded and the gate
+  # would never run. Regression-tested in hooks.test.mjs.
+  while IFS=' ' read -r local_ref local_sha remote_ref remote_sha || [ -n "$local_ref" ]; do
     has_data=1
     [ -z "$local_sha" ] && continue
 

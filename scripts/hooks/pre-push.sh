@@ -52,7 +52,7 @@ fi
 if command -v pnpm &>/dev/null; then
   # shellcheck source=./skills-gate-lib.sh
   . "$(dirname "$0")/skills-gate-lib.sh"
-  if printf '%s' "$STDIN_BUF" | push_touches_skills_layer; then
+  if printf '%s\n' "$STDIN_BUF" | push_touches_skills_layer; then
     # Determine baseline: remote sha for updates, origin/main for new branches.
     _SKILLS_BASELINE=""
     while IFS=' ' read -r _LR LOCAL_SHA _RR REMOTE_SHA; do
