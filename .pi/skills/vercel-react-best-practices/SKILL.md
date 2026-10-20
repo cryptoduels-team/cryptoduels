@@ -1,21 +1,21 @@
 ---
 name: vercel-react-best-practices
-description: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.8 basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion 13, GSAP).
+description: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.2 basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion 13, GSAP).
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.10.0"
-  updated: "2026-10-05"
+  version: "2.11.0"
+  updated: "2026-10-21"
   stack:
-    react: "19.3.0"
-    nextjs: "16.3.8"
+    react: "19.3.1"
+    nextjs: "16.4.2"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
     tailwind: "4.2.4"
     ui: "shadcn/ui"
     animations: "Framer Motion 13 (game UI) + GSAP 3.15 (landing/scroll)"
 scope: frontend
 auto_invoke:
-  - "Use when relevant: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.8 basada en las directrices de Vercel Engineering"
+  - "Use when relevant: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.2 basada en las directrices de Vercel Engineering"
 ---
 
 # Vercel React Best Practices (CryptoDuels)
@@ -24,8 +24,8 @@ Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por
 
 ## Stack de CryptoDuels
 
-- **React 19.3.0** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
-- **Next.js 16.3.8** App Router — Server Components por defecto, `'use client'` solo cuando necesario
+- **React 19.3.1** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
+- **Next.js 16.4.2** App Router — Server Components por defecto, `'use client'` solo cuando necesario
 - **Tailwind CSS v4.2.4** (pinned, sin `^`) + **shadcn/ui** customizado
 - **Framer Motion 13.4.0** para game UI (coin flip, dice, reveals)
 - **GSAP 3.15** para landing page y scroll animations (useGSAP hook)
@@ -241,12 +241,18 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 
 ## Notas de version
 
-### Next.js 16.3.8 (Oct 2026) — Ultima version estable
+### Next.js 16.4.2 (Oct 2026) — Ultima version estable
 
-- Actualizacion menor — mismo modelo `cacheComponents` PPR, no breaking changes vs 16.3.x
+- Actualizacion menor — mismo modelo `cacheComponents` PPR, no breaking changes vs 16.4.x
+- Incluye todos los fixes de seguridad de 16.4.1 (ver CVEs abajo)
 - `viewTransition` flag eliminado de `next.config.mjs` (commit 82844866)
 
-### React 19.3.0 (Sep 2026) — Ultima version estable
+### React 19.3.1 (Oct 2026) — Ultima version estable
+
+- Patch release — mismo modelo `cacheComponents` PPR, no breaking changes vs 19.3.0
+- Incluye todos los fixes de 19.3.0
+
+### React 19.3.0 (Sep 2026)
 
 - **RSC decoding performance improvement** — [PR #37087](https://github.com/facebook/react/pull/37087): 3.5x speedup en deserializacion de RSC payload. Flushes de Suspense mas rapidos. Batched Suspense boundaries for SSR — React agrupa reveals para revelar mas contenido junto. Performance tracking integrado en Chrome DevTools (panel "React") con Performance Tracks para scheduler, components, y render phases. **CryptoDuels**: beneficia los Server Components en App Router — RSC stream parsing mas rapido, mejor TTFB en SSR. No breaking.
 - `useId` prefix cambiado de `:r:` → `_r_` (19.2+) — breaking si tienes tests que dependen del prefix
@@ -266,6 +272,14 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 - Purity, refs, set-state-in-effect, preserve-manual-memoization, component-hook-factories rules en `eslint-plugin-react-hooks@7.1.1`
 - "use no memo" como escape hatch para excluir un componente del compiler temporalmente
 - 7.1.x: validacion mejorada en `refs` y `set-state-in-effect` (detecta mas patrones problematicos), `component-hook-factories` re-agregada tras remocion accidental en 7.1.0
+
+### Next.js 16.4.x
+
+- **Cached Navigations** (16.2): cachea estatico+dinamico por separado en navegaciones — require `cacheComponents`
+- **`experimental.prefetchInlining`** (16.2): bundlea segment data en una sola response (menos requests, costa duplicar layouts compartidos — evaluar trade-off)
+- Turbopack es bundler por defecto — `next dev` ~400% mas rapido vs 16.1, ~50% mejor renderizado
+- PPR con `use cache`, `cacheLife`, `cacheTag` — Suspense obligatorio alrededor de contenido dinamico
+- **16.4.1**: critical security fixes (ver CVEs abajo)
 
 ### Next.js 16.3.x
 
@@ -302,16 +316,16 @@ Usar para servir shell estatico desde CDN mientras contenido dinamico se resume 
 **CVE-2025-55182 "React2Shell" — RCE critico (CVSS 10.0)**
 - Deserealizacion insegura en el protocolo Flight de React Server Components
 - Afecta React 19.0.0–19.2.0. Fix en **19.0.1 / 19.1.2 / 19.2.1**
-- CryptoDuels usa **React 19.3.0** — protegido
+- CryptoDuels usa **React 19.3.1** — protegido
 - Explotacion activa documentada (diciembre 2025): tunnelers, backdoors, crypto miners
 
 **CVE-2025-55184 / CVE-2025-67779 — DoS Server Functions (CVSS 7.5)**
 - HTTP requests crafteados a Server Functions causan infinite loop → CPU exhaustion
-- Fix en **19.2.4+** (cryptoDuels protegido con 19.3.0)
+- Fix en **19.2.4+** (cryptoDuels protegido con 19.3.1)
 
 **CVE-2025-55183 — Source Code Exposure (CVSS 5.3)**
 - Server Functions con stringified arguments exponen codigo fuente
-- Fix en **19.2.4+** (cryptoDuels protegido con 19.3.0)
+- Fix en **19.2.4+** (cryptoDuels protegido con 19.3.1)
 
 **CVE-2026-23864 — DoS Server Functions (CVSS 7.5, Jan 2026)**
 - DoS adicional en Server Functions, mitigado en **19.2.4+**
@@ -322,10 +336,29 @@ Usar para servir shell estatico desde CDN mientras contenido dinamico se resume 
 - Afecta Next.js App Router con Server Functions expuestos
 - Mitigacion: upgrade a Next.js 16.2.6+ (protegido) + WAF rules (Cloudflare Managed Ruleset activo por defecto)
 
+**CVE-2026-96889 — RCE via Image Optimization SVG (Oct 2026)** — [GHSA-2464-fhr4-w9xw](https://github.com/vercel/next.js/security/advisories/GHSA-2464-fhr4-w9xw)
+- Unauthenticated Remote Code Execution in Image Optimization API when SVG files are used
+- Severity: **high**
+- Afecta Next.js 16.0.0 → 16.4.0
+- Fix en **16.4.1** (CryptoDuels protegido con 16.4.2)
+
+**GHSA-673q-mjm6-r5xr — RCE in `use cache` typed arrays (Oct 2026)**
+- Unauthenticated Remote Code Execution in `use cache` functions returning typed arrays
+- Severity: **high**
+- Afecta Next.js 16.0.0 → 16.4.0
+- Fix en **16.4.1** (CryptoDuels protegido con 16.4.2)
+
+**GHSA-p3m5-59mp-jv5r — DoS via Server Actions (Oct 2026)**
+- Denial of Service in App Router using Server Actions
+- Severity: **high**
+- Afecta Next.js 16.0.0 → 16.4.0
+- Fix en **16.4.1** (CryptoDuels protegido con 16.4.2)
+
 ## Version history
 
 | Fecha | Version | Cambio | Fuentes |
 |-------|---------|--------|---------|
+| 2026-10-21 | 2.11.0 | React 19.3.0 → 19.3.1, Next.js 16.3.8 → 16.4.2, CVE notes 16.4.1 | [pnpm-lock.yaml](pnpm-lock.yaml), [apps/web/package.json](apps/web/package.json) |
 | 2026-10-05 | 2.10.1 | Next.js 16.3.5 → 16.3.8, Framer Motion 12 → 13.4.0 | [pnpm-lock.yaml](pnpm-lock.yaml), [apps/web/package.json](apps/web/package.json) |
 | 2026-09-21 | 2.10.0 | Metadata sync, View Transitions eliminado | — |
 

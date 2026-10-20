@@ -9,13 +9,13 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
-> Verificado: 2026-10-12 — Next.js 16.4.0 estable (latest npm), proyecto pinna a 16.3.8 — 16.4.0 es siguiente upgrade candidato
+> Verificado: 2026-10-22 — Next.js 16.4.2 (latest npm), proyecto pinna a 16.3.8 — 16.4.2 es security patch OBLIGATORIO (CVEs: GHSA-673q-mjm6-r5xr, GHSA-2464-fhr4-w9xw, GHSA-p3m5-59mp-jv5r)
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.3.8 (App Router) — proyecto pinna a `^16.3.8`; 16.4.0 es la ultima stable (07 Oct 2026)
+- **Next.js actual**: 16.3.8 (App Router) — proyecto pinna a `^16.3.8`; 16.4.2 es la ultima stable (security patch). 16.4.1 es security release OBLIGATORIO (3 CVEs: 2 Critical RCE + 1 High DoS)
 - **React**: 19.3.0 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
 - **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
 - **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
@@ -31,8 +31,11 @@ Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias o
 
 | Componente | Version actual | Ultima estable | Canary |
 |---|---|---|---|
-| Next.js | 16.3.8 | 16.4.0 (07 Oct 2026) | 16.5.0-canary |
+| Next.js | 16.3.8 | 16.4.2 (security patch) | 16.5.0-canary.19 |
 | React | 19.3.0 | 19.3.0 | — |
+| 16.4.0 | — | estable general | — |
+| 16.4.1 | — | security REQUIRED | — |
+| 16.4.2 | — | security patch | — |
 
 | tailwindcss | 4.2.4 | 4.2.4 | — |
 
@@ -310,7 +313,7 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **`experimental.turbopack` no tiene efecto en 16.2+** — si existe en `next.config.mjs`, moverlo a top-level `turbopack`
 - **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero
 - **Version minima de seguridad: 16.2.6** — 12 CVEs parcheados (mayo 2026), incluyendo SSRF critico (CVE-2026-44578) y middleware bypass. NO usar versiones anteriores de 16.x
-- **Version actual obligatoria: 16.3.8** — security and stability patch (setiembre 2026). Incluye todos los CVEs de 16.2.6 + 16.3.x patches. GGA rule: `>=16.3.8` en todos los deploys. **Siguiente upgrade candidato: 16.4.0** — ver cambios arriba
+- **Version actual obligatoria: 16.4.2** — security patch (octubre 2026). Incluye todos los CVEs de 16.2.6 + 16.3.x patches + 16.4.1 CVEs (GHSA-673q-mjm6-r5xr Critical RCE `use cache`+typed arrays, GHSA-2464-fhr4-w9xw Critical RCE Image SVGs, GHSA-p3m5-59mp-jv5r High DoS Server Actions). GGA rule: `>=16.4.2` en todos los deploys. **16.4.1 OBLIGATORIO si se salta 16.4.2** (NUNCA hacerlo). **Siguiente upgrade candidato: 16.5.x** — ver canary.
 - **webpack key en next.config.mjs** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next build --webpack` pero la migracion larga plazo es eliminarlo
 - **Scroll behavior** — Next.js 16 ya no override scroll-behavior. Si necesitas scroll instant en navigation, agregar `data-scroll-behavior="smooth"` a `<html>`
 - **Parallel routes** — todos los slots requieren `default.js`. Builds fallan si no existe
@@ -335,7 +338,7 @@ Mayo 2026: 12 vulnerabilidades parcheadas en 16.2.6. Versiones anteriores de 16.
 
 > **CryptoDuels actual**: pinna a `^16.3.8` — incluye todos los CVEs de 16.2.6 + 16.3.x estable + 16.3.8 patch (7 advisories 2026-09-30).
 
-> **GGA rule**: All deployments MUST use >=16.3.8 (security-hardening-app)
+> **GGA rule**: All deployments MUST use >=16.4.2 (security-hardening-app)
 
 ## Caracteristicas estabilizadas en 16.3 stable (16.3.8)
 
@@ -362,7 +365,27 @@ Mayo 2026: 12 vulnerabilidades parcheadas en 16.2.6. Versiones anteriores de 16.
 
 ## 16.4.0 — Cambios relevantes (07 Oct 2026) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.0
 
-16.4.0 es la version stable mas reciente. El proyecto CryptoDuels permanece en 16.3.8 hasta que se autorice la actualizacion.
+**SUPERSEDED por 16.4.2**. 16.4.0 era la version stable mas reciente; ya existen 16.4.1 (security REQUIRED) y 16.4.2 (security patch). El proyecto CryptoDuels permanece en 16.3.8 hasta que se autorice la actualizacion a >=16.4.2.
+
+### 16.4.1 — Security Release OBLIGATORIO https://github.com/vercel/next.js/releases/tag/v16.4.1
+
+Patch de seguridad critico. NUNCA ejecutar sin este patch. Todas las instalaciones DEBEN pinnar `>=16.4.1`.
+
+| CVE | Severidad | Descripcion |
+|-----|-----------|-------------|
+| GHSA-673q-mjm6-r5xr | Critical | RCE via `use cache` + typed arrays |
+| GHSA-2464-fhr4-w9xw | Critical | RCE via Image Optimization SVGs |
+| GHSA-p3m5-59mp-jv5r | High | DoS en Server Actions |
+
+**Accion**: pin `next@^16.4.1` minimo. Si se esta en 16.4.0, upgrade inmediato a 16.4.2 (que incluye estos CVEs + mas).
+
+### 16.4.2 — Security Patch https://github.com/vercel/next.js/releases/tag/v16.4.2
+
+Patch de seguridad sobre 16.4.1. Incluye los CVEs de 16.4.1 + correcciones adicionales. **Version minima para CryptoDuels: `>=16.4.2`**.
+
+### 16.4.0 — Cambios relevantes (07 Oct 2026)
+
+16.4.0 era la version stable mas reciente antes de 16.4.1/16.4.2. Cambios que sobreviven a la version final:
 
 **Cambios relevantes para CryptoDuels:**
 
