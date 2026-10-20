@@ -51,6 +51,27 @@ rules:
     description: "N/A: Cancelacion via notifications/cancelled en stdio (SEP-2575). CryptoDuels usa clientes MCP, no implementa servidores."
     severity: info
 
+  - id: mcp-security/MCP-S7
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "server.initiated.*requests"
+    description: "N/A: Server-initiated requests eliminadas, reemplazadas por MRTR (Working Draft). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-S8
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "elicit.*ation.*feature"
+    description: "N/A: Elicitation como única client feature activa (Working Draft). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-S9
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "ttlMs.*cacheScope"
+    description: "N/A: ttlMs y cacheScope en resultados (Working Draft). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
   # Transporte y Deprecaciones
   - id: mcp-security/MCP-T1
     type: n/a
@@ -165,6 +186,34 @@ rules:
     description: "N/A: Mix-Up Attack mitigation (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
     severity: info
 
+  - id: mcp-security/MCP-A9
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "Protected.*Resource.*Metadata.*PRM"
+    description: "N/A: OAuth 2.1 — Protected Resource Metadata (RFC 9728) (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A10
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "resource.*parameter.*RFC.8707"
+    description: "N/A: OAuth 2.1 — Resource Parameter (RFC 8707) (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A11
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "iss.*validation.*RFC.9207"
+    description: "N/A: OAuth 2.1 — Issuer Validation (RFC 9207) (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-A12
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "CIMD.*DCR.*RFC.7591"
+    description: "N/A: OAuth 2.1 — CIMD reemplaza DCR (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
   # State Handle Security
   - id: mcp-security/MCP-H1
     type: n/a
@@ -236,6 +285,64 @@ rules:
     target: ".pi/**/*.json"
     expect: "transport.*restrictions.*local"
     description: "N/A: Transport restrictions para local servers (WARNING). CryptoDuels no instala MCP servers localmente."
+    severity: info
+
+  # Attack Vectors Specific to MCP
+  - id: mcp-security/MCP-V1
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "SSRF.*OAuth.*metadata.*discovery"
+    description: "N/A: SSRF via OAuth metadata discovery (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-V2
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "state.*handle.*hijacking"
+    description: "N/A: State handle hijacking (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-V3
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "confused.*deputy.*proxy"
+    description: "N/A: Confused deputy problem in proxy (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  - id: mcp-security/MCP-V4
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "mix-up.*attack.*issuer"
+    description: "N/A: Mix-up attacks (BLOCKER). CryptoDuels usa clientes MCP, no implementa servidores."
+    severity: info
+
+  # Operational Security
+  - id: mcp-security/MCP-O1
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "Deadbugz.*campaign"
+    description: "N/A: Deadbugz campaign monitoring — 23 PRs with malicious MCP servers (WARNING)."
+    severity: info
+
+  - id: mcp-security/MCP-O2
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "tool.*metadata.*changes.*approval"
+    description: "N/A: Monitorear tool metadata changes after approval (WARNING)."
+    severity: info
+
+  - id: mcp-security/MCP-O3
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "per-client.*consent.*proxy"
+    description: "N/A: Per-client consent obligatorio en proxy scenarios (BLOCKER)."
+    severity: info
+
+  - id: mcp-security/MCP-O4
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "SDK.*v1.*v2.*migration"
+    description: "N/A: SDK v1 → v2 migration — v1.x support until 2025-11-25 (BLOCKER)."
     severity: info
 
   # Crypto Integration

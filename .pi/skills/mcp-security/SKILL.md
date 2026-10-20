@@ -3,12 +3,14 @@
 name: mcp-security
 description: >-
   Seguridad del Protocolo Model Context Protocol (MCP) para CryptoDuels.
-  Cobertura: protocolo stateless (SEP-2575), transporte, OAuth, tokens,
+  Cobertura: protocolo stateless (SEP-2575), transporte, OAuth 2.1,
   state handles, SSRF, URL validation, consentimiento local (SEP-1024),
-  ciclo de vida de features (SEP-2596), y deprecaciones (SEP-2577).
+  ciclo de vida de features (SEP-2596), MRTR, CIMD, Elicitation,
+  estadísticas de seguridad y CVEs 2026, y deprecaciones (SEP-2577).
   Triggers: MCP, stateless, server/discover, OAuth, SSRF, stdio,
   consent, state handle, token passthrough, deprecation, SEP-2575,
-  SEP-1024, SEP-2596, SEP-2577, security best practices.
+  SEP-1024, SEP-2596, SEP-2577, security best practices, MRTR, CIMD,
+  OAuth 2.1, resource parameter, iss validation, Deadbugz, CVE.
 trigger: "cuando se integra, configura o audita servidores/clientes MCP"
 scope: shared
 auto_invoke:
@@ -24,8 +26,8 @@ metadata:
     - "**/serena*"
     - "**/codegraph*"
   priority: 80
-  updated: "2026-10-13"
-  mcp_spec: "2026-07-28"
+  updated: "2026-10-20"
+  mcp_spec: "2026-09-26"
 
 ---
 
@@ -37,6 +39,40 @@ metadata:
 ---
 
 ## 1. Protocolo Stateless (SEP-2575)
+
+### MRTR (Multi Round-Trip Requests)
+
+**RULE MCP-S7 — Server-initiated requests eliminadas (BLOCKER)**
+| SEP-2575 + MRTR | Working Draft |
+Server-initiated requests ya no son soportadas en el spec actual.
+Han sido reemplazadas por MRTR (Multi Round-Trip Requests), que permite
+al server solicitar recursos adicionales de manera controlada y stateless.
+- No implementar endpoints de server-initiated
+- Usar MRTR pattern para requests con dependencias multi-paso
+- Cada round-trip debe ser autónomo y autocontenido
+Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
+
+### Elicitation como única client feature activa
+
+**RULE MCP-S8 — Elicitation como única client feature (INFO)**
+| Working Draft |
+Elicitation es ahora la única client feature activa. Todas las demás
+features client-side han sido removidas o movidas a extensiones.
+Verificar que el client solo declare Elicitation como capability
+adicional a las básicas.
+Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
+
+### ttlMs y cacheScope en respuestas
+
+**RULE MCP-S9 — ttlMs y cacheScope en resultados (INFO)**
+| Working Draft |
+Campos `ttlMs` (Time To Live in milliseconds) y `cacheScope` son nuevos
+en los resultados de resources/list, resources/read, tools/list, prompts/list.
+- `ttlMs`: indica cuánto tiempo el cliente puede cachear el resultado
+- `cacheScope`: define si el resultado es `server` (solo ese servidor)
+  o `global` (compartible entre clientes)
+- Clientes DEBEN respetar `ttlMs` al cachear respuestas
+Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
 
 **RULE MCP-S1 — Sin handshake `initialize` (BLOCKER)**
 | SEP-2575 | Final |
@@ -211,7 +247,50 @@ Source: https://modelcontextprotocol.io/specification/draft/basic/authorization/
 
 ---
 
-## 4. State Handle Security
+## 4. OAuth 2.1 Authentication (CryptoDuels)
+
+**RULE MCP-A9 — Protected Resource Metadata (PRM) — RFC 9728 (BLOCKER)**
+| OAuth 2.1 + RFC 9728 | Working Draft |
+OAuth 2.1 requiere que los servers remotos implementen PRM para discovery
+de capacidades de protección de recursos. El PRM se accede via el header
+`Resource-Metadata-Description` o la URL del resource itself.
+- Implementar PRM fetching y caching con respeto a `ttlMs`
+- Validar que el servidor tenga `authorization_details_types_supported`
+  para scopes de tipo `mcp`
+- Usar PRM metadata para derivar endpoints de token y resource server
+Source: https://www.ietf.org/rfc/rfc9728.txt
+
+**RULE MCP-A10 — Resource Parameter (RFC 8707) (BLOCKER)**
+| OAuth 2.1 + RFC 8707 | Working Draft |
+El resource parameter permite al client especificar el recurso objetivo
+en la request de autorización y token.
+- Incluir `resource` parameter en request de autorización (RFC 8707)
+- Validar que el token devuelto corresponde al recurso solicitado
+- Usar `authorization_details` para scopes con resource binding
+Source: https://www.ietf.org/rfc/rfc8707.txt
+
+**RULE MCP-A11 — Iss Validation (RFC 9207) (BLOCKER)**
+| OAuth 2.1 + RFC 9207 | Working Draft |
+El issuer del token de acceso debe ser validado contra el expected issuer
+del authorization server. Esto previene mix-up attacks.
+- Validar `iss` claim en tokens contra el issuer esperado
+- Soportar `iss` en `authorization_response` (RFC 9207 Section 3.3)
+- Comparar contra metadata del authorization server (no confiar en el client)
+Source: https://www.ietf.org/rfc/rfc9207.txt
+
+**RULE MCP-A12 — CIMD reemplaza DCR (RFC 7591) (WARNING)**
+| OAuth 2.1 + CIMD | Working Draft |
+Dynamic Client Registration (DCR, RFC 7591) está deprecated en OAuth 2.1.
+Reemplazado por CIMD (Client ID Metadata Documents) que proporciona
+metadata estática pre-registrada de clients.
+- NO implementar DCR registration endpoints
+- Usar CIMD para pre-registrar client metadata
+- CIMD: client metadata se distribuye via HTTPS endpoint fijo
+Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
+
+---
+
+## 5. State Handle Security
 
 **RULE MCP-H1 — State Handle Hijacking prevention (BLOCKER)**
 | Security Best Practices |
@@ -233,7 +312,7 @@ Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/secur
 
 ---
 
-## 5. Input Validation y SSRF
+## 6. Input Validation y SSRF
 
 **RULE MCP-I1 — SSRF Prevention (BLOCKER)**
 | Security Best Practices |
@@ -269,7 +348,7 @@ Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/secur
 
 ---
 
-## 6. Local Server Security (SEP-1024)
+## 7. Local Server Security (SEP-1024)
 
 **RULE MCP-L1 — Consentimiento explícito obligatorio (BLOCKER)**
 | SEP-1024 | Final |
@@ -319,15 +398,15 @@ Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/secur
 
 ---
 
-## 7. CryptoDuels Integration
+## 8. CryptoDuels Integration
 
 CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
 
 | Server | Propósito | Riesgo | Reglas aplicables |
 |--------|-----------|--------|-------------------|
-| `codegraph` | Graph analysis, impact review | Bajo (local, no network) | MCP-S1..6, MCP-H1..2 |
-| `engram` | Persistent memory | Bajo (local SQLite) | MCP-S1..6, MCP-H1..2 |
-| `railway` | Cloud deployment | Alto (RPC credentials) | MCP-S1..6, MCP-A1..8, MCP-I1..3 |
+| `codegraph` | Graph analysis, impact review | Bajo (local, no network) | MCP-S1..9, MCP-H1..2 |
+| `engram` | Persistent memory | Bajo (local SQLite) | MCP-S1..9, MCP-H1..2 |
+| `railway` | Cloud deployment | Alto (RPC credentials) | MCP-S1..9, MCP-A1..12, MCP-I1..3 |
 
 ### Reglas específicas por server:
 
@@ -350,6 +429,8 @@ CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
 - MCP-A2: Audience validation — tokens solo válidos para railway.mcp.server
 - MCP-A7: PKCE — si Railway usa OAuth flows, verificar PKCE support
 - MCP-A3: URL validation — bloquear esquemas peligrosos
+- MCP-A9: PRM — si Railway implementa OAuth 2.1 con PRM, fetch y validar
+- MCP-A10: Resource parameter — incluir `resource` en requests de autorización
 
 ### Checklist de integración CryptoDuels:
 
@@ -369,10 +450,126 @@ CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
 | 12 | Scope minimization en OAuth scopes solicitados | railway |
 | 13 | Mix-Up Attack mitigation con Authorization Response Validation | railway |
 | 14 | Per-client consent storage para proxy scenarios | railway (si actúa como proxy) |
+| 15 | PRM fetching y caching con `ttlMs` | railway (OAuth 2.1) |
+| 16 | Resource parameter en authorization requests | railway (OAuth 2.1) |
+| 17 | Issuer validation en tokens de acceso | railway (OAuth 2.1) |
+| 18 | No DCR registration — usar CIMD pre-registrado | railway (OAuth 2.1) |
 
 ---
 
-## 8. Ciclo de Vida de Features (SEP-2596)
+## 9. MCP Security Statistics & CVEs (2026)
+
+### Industria MCP — Estadísticas de vulnerabilidad
+
+| Statística | Valor | Fuente |
+|------------|-------|--------|
+| Path traversal en implementaciones MCP | 82% | Bonfy blog, 24 sept 2026 |
+| Command injection vulnerable | 43% | Bonfy blog, id. |
+| Servidores vulnerables a SSRF | 36.7% (+7,000 servers) | Bonfy blog, id. |
+| Servidores usando OAuth | 8.5% | Bonfy blog, id. |
+
+Source: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk
+
+### CVEs verificados (2026)
+
+| CVE | Descripción | Impacto | Fuente |
+|-----|-------------|---------|--------|
+| CVE-2026-73498 | Path traversal en Confluence MCP tool | Alto — filesystem access | Bonfy blog |
+| CVE-2026-59726 | RufRoot MCP bridge — agents to rogue admins | Crítico — escalación de privilegios | Noma Security |
+| CVE-2026-27826 | Redirección de requests a servidor controlado | Alto — SSRF / data exfil | Pluto Security, 16 sept 2026 |
+
+Sources:
+- CVE-2026-73498: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk
+- CVE-2026-59726: https://noma.security/noma-labs/rufroot-the-mcp-bridge-vulnerability-that-turns-agents-into-rogue-admins-cve-2026-59726
+- CVE-2026-27826: https://pluto.security/blog/mcp-servers-exploited-enterprise-risk/
+
+---
+
+## 10. Attack Vectors Specific to MCP
+
+**RULE MCP-V1 — SSRF via OAuth metadata discovery (BLOCKER)**
+| Security Best Practices |
+OAuth metadata discovery endpoints (resource_metadata, authorization_servers,
+token_endpoint) son vectores de SSRF si no se validan las URLs de destino.
+- Validar cada URL antes de hacer request (MCP-I1, MCP-I2)
+- Usar allowlist de domains conocidos (RFC 9728)
+- Prevenir redirects que apunten a IPs privadas o metadata endpoints
+Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md
+
+**RULE MCP-V2 — State handle hijacking (BLOCKER)**
+| Security Best Practices |
+MCP es stateless — no hay sessions a nivel de protocolo.
+Un attacker que adivine o replique un state handle puede:
+- Acceder al contexto del usuario autenticado
+- Ejecutar requests como el usuario legítimo
+- Robar data sensible del server
+Prevención: binds de handle con user_id verificado (MCP-H1),
+handles con secure random, y expiración (MCP-H2).
+Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md
+
+**RULE MCP-V3 — Confused deputy problem in proxy (BLOCKER)**
+| Security Best Practices |
+Cuando un MCP proxy usa un client ID estático con un third-party auth server:
+- El auth server no distingue entre proxies legítimos
+- Un attacker puede impersonar el proxy client ID
+- Resulta en acceso no autorizado a recursos protegidos
+Prevención: per-client consent storage (MCP-A4, MCP-A5).
+Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md
+
+**RULE MCP-V4 — Mix-up attacks (BLOCKER)**
+| Authorization Security |
+Un attacker controla el auth server y responde a requests de
+diferentes clients con tokens de otros clients.
+- Bind response al auth server original (MCP-A8, RFC 9207)
+- Validar `iss` claim del issuer del token (MCP-A11)
+- Usar `iss` parameter en authorization_response
+Source: https://modelcontextprotocol.io/specification/draft/basic/authorization/security-considerations.md
+
+---
+
+## 11. Operational Security
+
+**RULE MCP-O1 — Deadbugz campaign monitoring (WARNING)**
+| Threat Intelligence |
+Sept 2026: Campaña Deadbugz — 23 PRs con MCP servers maliciosos en repos públicos.
+- Monitorear PRs que añadan `mcp*` filePatterns o dependencias MCP nuevas
+- Revisar los servers MCP que se integran (código fuente, comportamiento de red)
+- Validar que los servers no envíen data a endpoints externos no autorizados
+- Auditar dependencias de los MCP servers contra known malicious packages
+Source: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk
+
+**RULE MCP-O2 — Monitorear tool metadata changes after approval (WARNING)**
+| Security Best Practices |
+Los tools de MCP servers pueden cambiar metadata (description, parameters, schema)
+después de ser aprobados. Un attacker puede:
+- Modificar la descripción del tool para engañar al developer
+- Cambiar parámetros para introducir comandos peligrosos
+- Añadir properties que expongan sensitive data
+- Monitorear diff de tool metadata en actualizaciones de MCP servers
+- Re-aprobar tools que cambien su metadata significativa
+Source: https://blog.bonfy.ai/mcp-security-statistics-2026-what-the-vulnerability-data-reveals-about-ai-agent-risk
+
+**RULE MCP-O3 — Per-client consent obligatorio en proxy scenarios (BLOCKER)**
+| Security Best Practices |
+En entornos multi-tenant o proxy:
+- Cada client DEBE tener su propio consent granular
+- No compartir consent entre clients independientes
+- Registrar timestamp, IP, user_agent de cada consentimiento
+- Permitir revocación de consent con validación del requestor
+Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md
+
+**RULE MCP-O4 — SDK v1 → v2 migration (BLOCKER)**
+| SDK Migration |
+El MCP SDK v1.x ya no recibe updates — soporte hasta 2025-11-25.
+Migrar a SDK v2 para recibir security updates y nuevas features.
+- Verificar que todas las implementaciones MCP usen SDK v2+
+- No confiar en SDK v1.x en producción — sin security patches
+- Actualizar dependencias de MCP SDK en package.json/pnpm-lock
+Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
+
+---
+
+## 12. Ciclo de Vida de Features (SEP-2596)
 
 **RULE MCP-F1 — Feature lifecycle: Active → Deprecated → Removed (WARNING)**
 | SEP-2596 | Final |

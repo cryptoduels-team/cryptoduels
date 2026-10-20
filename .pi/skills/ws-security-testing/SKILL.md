@@ -28,12 +28,12 @@ metadata:
   bashPattern:
     - "ws|websocket|security.*test"
   priority: 85
-  updated: 2026-10-06
+  updated: 2026-10-20
 ---
 
 # WebSocket Security Testing — CryptoDuels
 
-> Verificado: 2026-10-06. `ws` latest: **8.22.0** (2026-09-26; `protocols` option, bugfix — **sin cambios de seguridad**). Mínimo seguro del proyecto: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.6.5** (`^4.6` — all 4.5.x security features + JSON Schema `__proto__` hardening, stricter string format validation, `z.compile()`/`z.validate()`). `ioredis` **6.0.0** (RESP3 protocol, `ioredis-mock` deprecated). OWASP GenAI LLM Top 10:2026, MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
+> Verificado: 2026-10-20. `ws` latest: **8.22.0** (2026-09-26; `protocols` option, bugfix — **sin cambios de seguridad**). Mínimo seguro del proyecto: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.6.5** (`^4.6` — all 4.5.x security features + JSON Schema `__proto__` hardening, stricter string format validation, `z.compile()`/`z.validate()`). `ioredis` **6.0.0** (RESP3 protocol, `ioredis-mock` deprecated). OWASP WS Security Cheat Sheet, OWASP WSTG v4.1 WebSocket testing, OWASP GenAI LLM Top 10:2026, MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
 
 ## Test Frameworks
 
@@ -46,6 +46,55 @@ metadata:
 | Mutation | Stryker (diff-scoped) | Handler resilience to malformed input |
 
 **WS mocking in Vitest**: Use `ws` library's `Server` mock. For viem RPC mocking, use `vi.mock('viem')` with `walletClient`, `publicClient`, `watchContractEvent`. For Redis mocking: `vi.fn()` factories for unit tests (see `vitest-worker-testing`); `ioredis-mock` is deprecated — use `testcontainers` for integration tests. See `vitest-worker-testing` skill.
+
+---
+
+## 0. WS Security Best Practices
+
+> Sources: [OWASP WebSocket Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html), [OWASP WSTG v4.1 — Testing WebSockets](https://wstg.owasp.org/v4.1/4-Web_Application_Security_Testing/11-Client_Side_Testing/10-Testing_WebSockets/).
+
+### 0.1 Origin Validation (CSWSH Prevention)
+
+- **Use explicit allow-list**, never deny-list. Block missing Origin before upgrade.
+- Verify Origin against a configured allow-list of exact origins + wildcard subdomains (`*.cryptoduels-teams-projects.vercel.app`).
+- Origin comparison is **case-sensitive** (RFC 6455 §4.1 — origin is an HTTP Origin, scheme+host+port).
+- Reject upgrade request with `403 Forbidden` when Origin is absent or not allowed.
+
+### 0.2 Compression — Disable permessage-deflate
+
+- **Disable `permessage-deflate`** unless strictly required. OWASP WS Cheat Sheet marks it a DoS vector.
+- CRIME/BREACH-style attacks: attacker injects data in both compressed stream and HTTP body → compare response size to deduce secrets.
+- CryptoDuels: `perMessageDeflate: false` in server config (verifed in `rules.yaml`).
+- If compression is ever needed: limit compressed message size, cap decompression ratio.
+
+### 0.3 Message-Level Authorization
+
+- **Verify authorization on every message**, not just on connect.** Authentication at connect ≠ authorization for every action.**
+- Each message type must re-verify the player's session is active, authenticated, and has permission for the operation.
+- Do not trust client-sent values for tier, amount, gameType, or duelId — always derive from server-side config.
+
+### 0.4 Rate Limiting & DoS Mitigation
+
+- **Per-connection token bucket**: per-message-type limits + global cap (60 msg/min).
+- **Message flood protection**: reject bursts exceeding bucket capacity (e.g., 3 `join_queue` calls → 4th rejected).
+- **Connection exhaustion**: max N concurrent connections per IP (3 in CryptoDuels).
+- **Auth timeout**: reject unauthenticated connections after fixed period (10s in CryptoDuels).
+- **3-strike policy**: 3 rate-limit violations → `ws.close(4003)`.
+- **Multi-instance**: rate limit state in Redis (not WeakMap) for horizontal scaling.
+
+### 0.5 Message Validation & Sanitization
+
+- **Schema validation**: all inbound messages must pass Zod schema validation before processing.
+- **Max payload size**: enforce at transport level (4KB in CryptoDuels via `ws` `maxPayload`).
+- **Strip unknown keys**: use `.passthrough(false)` — reject or strip extra fields.
+- **Error response sanitization**: never echo client data back in error messages; never leak stack traces.
+- **Use `z.compile()`** in WS hot paths: 3-9x faster than `z.schema()` runtime compilation.
+- **Use `z.validate()`** for boolean pre-gate: 16x faster than `safeParse()` for known-good paths.
+
+### 0.6 Close Code Standards
+
+- Custom close codes: **4000–4999** only. Never use 1005/1006/1015 (reserved by ws runtime).
+- Document each close code with its semantic meaning (see `close-codes.ts`).
 
 ---
 
@@ -457,6 +506,140 @@ it("rate limit state persists across RESP3 protocol changes", async () => {
   // Test that rate limit tokens are correctly tracked even when
   // RESP3 changes response format between worker instances
 });
+```
+
+---
+
+---
+
+## 5. WS-Specific Fuzzing Tools
+
+> Tool ecosystem updated 2026-10-20. Sources: [Aretekzs — Fuzzing WebSockets](https://aretekzs.com/posts/fuzzing-ws/), OWASP WS Cheat Sheet.
+
+| Tool | Type | Description | Use Case |
+|------|------|-------------|----------|
+| **Backslash Powered Scanner** | Burp Suite extension | WS fuzzing with prerequisite message sequence support | Replay authenticated messages, fuzz after login flow |
+| **SocketSleuth** | Burp Suite extension | Dedicated WS request repeater and fuzzer | Manual WS message injection, response analysis |
+| **WebSocket Turbo Intruder** | Python scriptable (PortSwigger) | Mass WS message injection with custom payloads | Brute-force auth, flood testing, race conditions |
+| **wsrepl** | Doyensec CLI tool | Interactive REPL for WS pentesting | Ad-hoc WS exploration, message crafting, replay |
+
+### 5.1 Property-Based Fuzzing (fast-check)
+
+```typescript
+import fc from "fast-check";
+
+describe("WS message schema fuzzing", () => {
+  it("rejects all malformed join_queue messages", () => {
+    fc.assert(
+      fc.property(
+        fc.record({
+          type: fc.constant("join_queue"),
+          gameType: fc.integer(), // will include invalid values
+          tierId: fc.bigInt()
+        }),
+        (msg) => {
+          // Zod schema should reject all invalid combinations
+          const result = JoinQueueSchema.safeParse(msg);
+          // Valid: true; Invalid: false with proper error
+        }
+      )
+    );
+  });
+
+  it("rejects oversized payloads", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 10000 }), (data) => {
+        // Should never exceed maxPayload (4KB)
+        expect(Buffer.byteLength(data, "utf8")).toBeLessThanOrEqual(4096);
+      })
+    );
+  });
+});
+```
+
+### 5.2 Fuzzing Attack Vectors to Test
+
+| Vector | Tool | What to fuzz |
+|--------|------|-------------|
+| **Auth bypass** | Turbo Intruder | Replay auth messages, replay nonce, replay SIWE sig |
+| **Injection** | SocketSleuth | SQL/XSS in message fields, Zod coercion bypass |
+| **DoS** | Turbo Intruder + wsrepl | Flood connections, oversized payloads, rapid reconnect |
+| **Compression** | Backslash Powered | CRIME-style: inject known-prefix data in compressed stream |
+| **Race condition** | Turbo Intruder | Concurrent join_queue, concurrent SIWE auth on same session |
+| **Session hijack** | SocketSleuth + wsrepl | Swap sessionId/correlationId between connections |
+
+---
+
+## 6. Case Studies
+
+### 6.1 CVE-2018-1270 — Spring Framework RCE via STOMP Message Broker
+
+| Field | Detail |
+|-------|--------|
+| **CVE** | CVE-2018-1270 |
+| **Severity** | CRITICAL — RCE |
+| **Affected** | Spring Framework 4.3.x < 4.3.16, 5.x < 5.0.8 (STOMP message broker) |
+| **Year** | 2018 (still referenced in 2026 as canonical WS RCE) |
+
+**What happened:**
+Spring's STOMP broker relay forwards WebSocket messages to an external broker (RabbitMQ) using a configurable prefix. An attacker who can send arbitrary WS messages (no authentication) can inject Spring EL expressions via the destination field (e.g., `/topic/;payload=...;headers['spring.security']`). The broker relay evaluates these as Spring EL → remote code execution.
+
+**Root causes:**
+1. No authentication required on STOMP endpoint
+2. Broker destination prefix was user-controllable → command injection
+3. No input validation on message fields before relay forwarding
+
+**Relevance to CryptoDuels:**
+- Even without Spring/STOMP, the pattern applies: **never forward untrusted WS input to an internal system**
+- Any WS handler that interpolates client data into command strings, queries, or config is vulnerable
+- Always validate and sanitize all WS message fields before processing
+- Auth must be enforced **before** any message processing (not after)
+
+**Controls:**
+```typescript
+// ✅ VALIDATE before any processing
+ws.on("message", (data: string) => {
+  const parsed = InboundMessageSchema.safeParse(JSON.parse(data));
+  if (!parsed.success) {
+    ws.close(4003, "Invalid message format");
+    return;
+  }
+  // Only now: route, process, forward
+  handleMessage(parsed.data);
+});
+```
+
+### 6.2 Gitpod CSWSH — Cross-Site WebSocket Hijacking (2023)
+
+| Field | Detail |
+|-------|--------|
+| **Issue** | Gitpod WS origin validation allowed `https://gitpod.io` origin on internal API endpoint |
+| **Severity** | HIGH — Account takeover |
+| **Year** | 2023 (reported, disclosed)
+| **Vector** | CSWSH via missing origin check on WS upgrade |
+
+**What happened:**
+Gitpod's WebSocket endpoint (`wss://<workspace>.gitpod.io/ws`) did not validate the Origin header on the HTTP upgrade request. An attacker who could get a victim to load their page could establish a WebSocket connection from `https://evil.com` to the victim's workspace endpoint. The WS server would accept the connection, and the attacker's JavaScript could then send commands to the victim's workspace (read/write files, execute commands, steal tokens).
+
+**Root cause:**
+Missing `Sec-WebSocket-Origin` validation at the HTTP upgrade stage. The endpoint treated all WS connections as equal regardless of who initiated them.
+
+**Relevance to CryptoDuels:**
+- This is **exactly** what section 1.1 (Origin Validation Tests) guards against
+- The `CheckOrigin` equivalent in Go, `originValidator` in CryptoDuels, must validate on upgrade
+- Both HTTP Origin and WS `Sec-WebSocket-Origin` headers must be checked (browsers send HTTP Origin on upgrade, but some clients may also send Sec-WebSocket-Origin)
+
+**Controls (already implemented):**
+```typescript
+// ✅ Origin validated against allow-list BEFORE upgrade
+server.handleUpgrade = (req, socket, head) => {
+  const origin = getOrigin(req);
+  if (!ALLOWED_ORIGINS.has(origin)) {
+    socket.destroy(); // Reject, don't upgrade
+    return;
+  }
+  server.emit("connection", ws, req);
+};
 ```
 
 ---

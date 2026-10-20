@@ -31,6 +31,12 @@ Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipe
 > se verificarán cuando OWASP publique las páginas individuales de la edición 2026.
 > Mapeo RAG y severidades son vigentes independientemente del identificador del riesgo.
 >
+> **Reordenamiento 2026** (fuente: [Imperva analysis, 23 sept 2026](https://www.imperva.com/blog/owasp-llm-top-10-2026-what-changed/)):
+> LLM01 y LLM02 sin cambios; LLM06 ↑3 a #3; LLM10 ↑4 a #6; LLM09 ↑2 a #7; LLM05 ↓5 a #10.
+>
+> **Renombrado**: LLM07 System Prompt Leakage → LLM07 Hidden Context Exposure
+> (cubre todo el contexto oculto, no solo system prompts).
+>
 > **Companion**: OWASP Agent Control Standard (ACS), publicado 2026-09-01.
 > https://genai.owasp.org/resource/agent-control-standard-acs/
 > Aplicable a agentes que ejecutan acciones vía MCP/RAG en CryptoDuels.
@@ -43,7 +49,7 @@ Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipe
 | 4 | LLM04:2025 Data/Model Poisoning | Poisoned chunks in vector store → context poisoning | CRITICAL |
 | 5 | LLM05:2025 Improper Output Handling | LLM output injected into WS/contract calls | HIGH |
 | 6 | LLM06:2025 Excessive Agency | Agent executing unauthorized on-chain ops via RAG output | CRITICAL |
-| 7 | LLM07:2025 System Prompt Leakage | Prompt leak via vector store query | HIGH |
+| 7 | LLM07:2025 Hidden Context Exposure | Hidden context (system prompts, tool defs, memory, engram data) leaked via retrieval | HIGH |
 | 8 | LLM08:2025 Vector/Embedding Weaknesses | Embedding inversion, cross-context leaks, federation conflicts | HIGH |
 | 9 | LLM09:2025 Misinformation | Hallucinated contract addresses or game rules from retrieval | HIGH |
 | 10 | LLM10:2025 Unbounded Consumption | Token overflow via oversized retrieved context | MEDIUM |
@@ -126,9 +132,44 @@ Fuentes:
 
 ## Prompt Injection Defense
 
+### Defense-in-Depth 2026
+
+**G13: Strip Unicode Tag chars (U+E0000–U+E007F)**
+- Extraer deterministicamente todos los chars Unicode Tag (U+E0000 a U+E007F) del input
+- Previenen hidden commands ocultos en texto que el LLM ignoraría visualmente
+- Fuente: [Zylos research, 2026-04-12 — Indirect Prompt Injection Defenses](https://zylos.ai/research/2026-04-12-indirect-prompt-injection-defenses-agents-untrusted-content/)
+
+**G14: Disable auto-render de imágenes externas**
+- Deshabilitar renderizado automático de imágenes desde URLs externas en el output del LLM
+- Previene exfiltration vía tracked image loads (beacon, pixel, analytics)
+- Fuente: [Zylos research, 2026-04-12 — Indirect Prompt Injection Defenses](https://zylos.ai/research/2026-04-12-indirect-prompt-injection-defenses-agents-untrusted-content/)
+
+**G15: Egress allowlisting**
+- Bloquear outbound network requests del agente excepto a dominios allowlistados
+- Previene exfiltration post-injection: attacker no puede exfiltrar datos a su server
+- Fuente: [Zylos research, 2026-04-12 — Indirect Prompt Injection Defenses](https://zylos.ai/research/2026-04-12-indirect-prompt-injection-defenses-agents-untrusted-content/)
+
+**G16: Dual-LLM / Quarantined-LLM pattern**
+- Usar dos LLMs: uno para interpretación (trusted) y otro para generación (quarantined)
+- El LLM quarantined procesa el contenido externo sin acceso a herramientas
+- Solo el LLM trusted ejecuta acciones basadas en la interpretación
+- Fuente: [Zylos research, 2026-04-12 — Indirect Prompt Injection Defenses](https://zylos.ai/research/2026-04-12-indirect-prompt-injection-defenses-agents-untrusted-content/)
+
+**G17: Tool call guardrails**
+- Las definiciones de herramientas son ahora parte del ataque vector
+- Validar que cada tool call cumpla con allowed schemas, parameter bounds, y purpose
+- Nunca confiar en tool names/descriptions generadas dinámicamente por RAG
+- Fuente: [Zylos research, 2026-04-12 — Indirect Prompt Injection Defenses](https://zylos.ai/research/2026-04-12-indirect-prompt-injection-defenses-agents-untrusted-content/)
+
+**G18: Meta Rule of Two**
+- Un agente no debería tener simultáneamente las tres propiedades:
+  (a) acceso a datos sensibles, (b) capacidad de ejecutar acciones, (c) poder modificar su propio prompt
+- Si el agente tiene dos, aplicar control adicional; si tiene tres, prohibir
+- Fuente: [Zylos research, 2026-04-12 — Indirect Prompt Injection Defenses](https://zylos.ai/research/2026-04-12-indirect-prompt-injection-defenses-agents-untrusted-content/)
+
 ### System Prompt Protection
 
-**G13: Nunca incluir secrets en system prompt**
+**G19: Nunca incluir secrets en system prompt**
 - API keys, private keys, connection strings deben externalizarse
 - El system prompt NO es un control de seguridad
 - Fuente: [OWASP LLM07:2025 — Separate Sensitive Data from System Prompts](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/)
@@ -157,18 +198,18 @@ Fuentes:
 
 ### Output Validation
 
-**G18: Zero-trust en LLM output**
+**G19: Zero-trust en LLM output**
 - Tratar output del LLM como input de usuario no confiable
 - Sanitizar antes de pasar a funciones backend (shell, DB, HTTP)
 - Fuente: [OWASP LLM05:2025 — Improper Output Handling](https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/)
 
-**G19: Context-aware output encoding**
+**G20: Context-aware output encoding**
 - HTML encoding para web content
 - SQL parameterized queries para DB operations
 - CSP headers para mitigar XSS de LLM output
 - Fuente: [OWASP LLM05:2025 — Prevention and Mitigation Strategies](https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/)
 
-**G20: CSP nonce-based para contenido generado por LLM**
+**G21: CSP nonce-based para contenido generado por LLM**
 - CryptoDuels ya usa nonce-based CSP en proxy.ts — extender a contenido LLM-generated
 - Nunca usar `unsafe-inline` para contenido LLM
 - Fuente: [OWASP LLM05:2025 — Content Security Policies](https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/)
@@ -177,38 +218,38 @@ Fuentes:
 
 ### PII Handling
 
-**G21: Detectar y redactar PII antes de embedding**
+**G22: Detectar y redactar PII antes de embedding**
 - Regex + NLP para identificar: names, emails, phone numbers, addresses
 - Redactar PII con tokenization antes de ingestar al vector store
 - Fuente: [OWASP LLM02:2025 — Sensitive Information Disclosure](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/)
 
-**G22: No embeddingar datos on-chain sensibles**
+**G23: No embeddingar datos on-chain sensibles**
 - Private keys, seed phrases, SIWE message raw nunca en embeddings
 - On-chain addresses son public — OK para embedding, pero no para PII linked
 - Fuente: [OWASP LLM02:2025 — PII in LLM context](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/)
 
 ### Sensitive Data Classification
 
-**G23: Classificar datos del codebase**
+**G24: Classificar datos del codebase**
 - `.env`, private keys, operator wallet configs → restricted
 - Contract ABI, game rules → public/internal
 - Vector store queries deben filtrar por class
 - Fuente: [OWASP LLM02:2025 — Classification](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/)
 
-**G24: No exponer system prompt ni reglas internas**
+**G25: No exponer system prompt ni reglas internas**
 - El system prompt puede revelar: DB type, rate limits, role structures
 - Revelar guardrails permite attacker adaptar sus ataques
 - Fuente: [OWASP LLM07:2025 — Exposure of Internal Rules](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/)
 
 ### Access Control
 
-**G25: Permission-aware retrieval**
+**G26: Permission-aware retrieval**
 - Cada query vectorial debe incluir `userRoles` del requester
 - El vector store filtra chunks donde `allowedRoles` no incluye `userRoles`
 - Implementar al nivel del vector DB, no post-retrieval
 - Fuente: [OWASP LLM08:2025 — Permission and Access Control](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/)
 
-**G26: Least privilege para MCP tools**
+**G27: Least privilege para MCP tools**
 - Cada MCP server tool debe tener scope mínimo
 - Incremental scope elevation (scope minimization)
 - Fuente: [MCP Security Best Practices — Scope Minimization](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
@@ -217,30 +258,30 @@ Fuentes:
 
 ### DoS Prevention
 
-**G27: Rate limiting de LLM calls**
+**G28: Rate limiting de LLM calls**
 - Límite de tokens generados por segundo por tenant
 - Detección de prompt stuffing: queries con >maxTokens de input
 - Fuente: [OWASP LLM10:2025 — Unbounded Consumption](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/)
 
-**G28: Token budget por query**
+**G29: Token budget por query**
 - Limitar maxTokens de output por llamada al LLM
 - Truncar context retrieval si excede maxContextTokens
 - Fuente: [OWASP LLM10:2025 — Unbounded Consumption](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/)
 
 ### Output Validation
 
-**G29: Verificar output del LLM antes de execution**
+**G30: Verificar output del LLM antes de execution**
 - Validar que outputs que afectan on-chain ops sean verificados
 - Nunca ejecutar LLM output directamente como código o transacción
 - Fuente: [OWASP LLM05:2025 — Improper Output Handling](https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/)
 
-**G30: Human-in-the-loop para acciones de alto riesgo**
+**G31: Human-in-the-loop para acciones de alto riesgo**
 - Requirir aprobación humana para: contract upgrades, fund transfers, ownership changes
 - Fuente: [OWASP LLM01:2025 — Require Human Approval](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
 
 ### Supply Chain
 
-**G31: Verificar supply chain de modelos y dependencias**
+**G32: Verificar supply chain de modelos y dependencias**
 - Hash verificado de modelos de embedding vs. known good
 - Dependencias de vector DB verificadas (SBOM)
 - Fuente: [OWASP LLM03:2025 — Supply Chain](https://genai.owasp.org/llmrisk/llm032025-supply-chain/)
@@ -253,9 +294,9 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 - **Función**: Local CLI + harness tool (npm @colbymchenry/codegraph) que construye un grafo indexado con búsqueda semántica sobre el codebase. La indexación deriva un SQLite local en `.codegraph/`.
 - **Riesgo**: Semantic search puede retornar código sensible (keys, internals)
 - **Mitigación**:
-  - G25: Filtrar por permission-aware (solo chunks del repo del requester)
+  - G26: Filtrar por permission-aware (solo chunks del repo del requester)
   - G8: Log every graph query con requester identity
-  - G30: Nunca ejecutar código del graph directamente
+  - G31: Nunca ejecutar código del graph directamente
 
 ### engram
 - **Función**: Persistent memory con FTS5 + semantic search
@@ -263,59 +304,59 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 - **Mitigación**:
   - G3: Validar fuente de datos antes de ingestar
   - G9: Anti-poisoning: verificar integridad de observaciones
-  - G25: Permission-aware: solo requester accede a sus propias memorias
-  - G26: Least privilege: scope de queries limitado a proyecto del requester
+  - G26: Permission-aware: solo requester accede a sus propias memorias
+  - G27: Least privilege: scope de queries limitado a proyecto del requester
 
 ### Security Best Practices MCP (aplicable a todos los servers)
 
-**G32: State Handle Hijacking**
+**G33: State Handle Hijacking**
 - Nunca tratar poseción de state handle como autenticación
 - Generar handles no-determinísticos con secure RNG
 - Bind handles server-side: `<user_id>:<handle>`
 - Fuente: [MCP Security — State Handle Hijacking](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
-**G33: Token Passthrough**
+**G34: Token Passthrough**
 - Nunca aceptar tokens no emitidos para el MCP server
 - Validar audience claim según RFC9068
 - Fuente: [MCP Security — Token Passthrough](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
-**G34: SSRF Prevention**
+**G35: SSRF Prevention**
 - Bloquear private IP ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16)
 - Requerir HTTPS para OAuth URLs en producción
 - Validar redirect targets
 - Fuente: [MCP Security — SSRF](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
-**G35: OAuth URL Validation**
+**G36: OAuth URL Validation**
 - Solo permitir `http://` y `https://` (http solo para loopback dev)
 - Rechazar `javascript:`, `data:`, `file:`, `vbscript:`
 - No usar shell execution para abrir URLs
 - Fuente: [MCP Security — OAuth URL Validation](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
-**G36: stdio Transport Security**
+**G37: stdio Transport Security**
 - Sandboxing/containerización para procesos spawned
 - Restringir filesystem access para MCP servers spawned
 - Log every stdio transport usage
 - Fuente: [MCP Security — stdio Transport Security](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
-**G37: Confused Deputy Problem**
+**G38: Confused Deputy Problem**
 - Per-client consent storage antes de cada third-party auth flow
 - Consent UI con CSRF protection y frame-ancestors CSP
 - Redirect URI exact string matching
 - OAuth state parameter: single-use, short expiry, server-side storage
 - Fuente: [MCP Security — Confused Deputy](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
-**G38: Mix-Up Attacks**
+**G39: Mix-Up Attacks**
 - Bind authorization response al authorization server original
 - Validar `iss` claim en authorization response
 - Fuente: [MCP Security — Mix-Up Attacks](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
-**G39: Scope Minimization**
+**G40: Scope Minimization**
 - Minimal initial scope set (solo low-risk discovery/read)
 - Incremental scope elevation via WWW-Authenticate challenges
 - No wildcard scopes (`*`, `all`, `full-access`)
 - Fuente: [MCP Security — Scope Minimization](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
-**G40: Local MCP Server Compromise**
+**G46: Local MCP Server Compromise**
 - Pre-configuration consent: mostrar comando exacto sin truncar
 - Sandbox MCP servers con filesystem/network restrictions
 - No ejecutar MCP servers de fuentes no verificadas
@@ -326,22 +367,22 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 El spec MCP `2026-07-28` rompe backward compatibility con SEP-2575. CryptoDuels corre
 sobre este spec (code-review-graph y engram). Impacto en seguridad:
 
-**G40a: `initialize` RPC eliminado → sin handshake de autenticación inicial**
+**G46a: `initialize` RPC eliminado → sin handshake de autenticación inicial**
 - Ya no existe `initialize` → el servidor no valida credenciales del cliente en
   connect-time
 - Todo auth debe ocurrir per-request via `_meta`
-- Implicacion: G33 (token passthrough) es ahora CRITICO — sin token válido en
+- Implicacion: G34 (token passthrough) es ahora CRITICO — sin token válido en
   cada request, cualquier cliente puede hacer llamadas
 - Fuente: [SEP-2575: Stateless MCP](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2575-stateless-mcp.md)
 
-**G40b: `_meta` obligatorio en cada request → auth/trace context por request**
+**G46b: `_meta` obligatorio en cada request → auth/trace context por request**
 - Cada request MCP debe llevar `_meta` con `clientId`, `traceId`, `Authorization`
 - El servidor NO puede asumir contexto de la session (no hay session)
 - CryptoDuels: validar `clientId` contra SIWE session, verificar `Authorization`
   header en cada call antes de ejecutar tool
 - Fuente: [SEP-2575: Stateless MCP — `_meta` requirements](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2575-stateless-mcp.md)
 
-**G40c: `server/discover` obligatorio → verificar capacidades del servidor**
+**G46c: `server/discover` obligatorio → verificar capacidades del servidor**
 - Antes de usar un tool, el cliente OBLIGAatoriamente debe hacer `server/discover`
   para verificar que el servidor soporta la feature requerida
 - Implicacion: previene usar un tool que un servidor no fue diseñado para soportar
@@ -354,15 +395,70 @@ sobre este spec (code-review-graph y engram). Impacto en seguridad:
 
 | Server | Impacto SEP-2575 | Mitigacion requerida |
 |--------|-----------------|----------------------|
-| code-review-graph | Semantic search sin auth previa | G33: validar token en `_meta` por cada query |
-| engram | Memory read/write sin session | G33: validar token, G25: permission-aware por `_meta.clientId` |
-| Cualquier MCP client | Discover obligatorio | G39: scope minimization + discover antes de cada tool call |
+| code-review-graph | Semantic search sin auth previa | G34: validar token en `_meta` por cada query |
+| engram | Memory read/write sin session | G34: validar token, G26: permission-aware por `_meta.clientId` |
+| Cualquier MCP client | Discover obligatorio | G40: scope minimization + discover antes de cada tool call |
 
-G41-G46, con mitigacion y fuentes, viven en [`references/agent-surface.md`](references/agent-surface.md).
+Las reglas G41-G52 (MCP Tasks, AI Skills, Engram, codegraph) con mitigacion y fuentes
+viven en [`references/agent-surface.md`](references/agent-surface.md). G46-G52:
+G46: Local MCP Server Compromise, G46a-c: SEP-2575 stateless, G47-48: MCP Tasks auth/rate-limit,
+G49: MCP Tasks input validation, G50: AI Skills integrity, G51: Engram memory poisoning,
+G52: codegraph RAG controls. [`references/agent-surface.md`](references/agent-surface.md).
+
+## Attack Vectors 2026
+
+Nuevos vectores de ataque identificados tras la publicación del OWASP GenAI LLM Top 10:2026
+y la investigación de seguridad agéntica en 2026. Adaptados a CryptoDuels.
+
+### EchoLeak (CVE-2025-32711)
+- **CVSS**: 9.3 (Critical)
+- **Descripción**: Data exfiltration zero-click. Attacker injects content via RAG vector
+  chunks that causes the LLM to emit encoded data in its output without any explicit
+  trigger. The model itself becomes the exfiltration channel.
+- **CryptoDuels impacto**: Un poisoned engram memory o vector chunk could leak operator
+  wallet nonces, SIWE session tokens, o contract internals via LLM output that gets
+  broadcast on WS to any connected client.
+- **Defensa**: G13 (Unicode Tag strip), G16 (Dual-LLM pattern), output sanitization.
+- **Fuente**: [Zylos research, 2026-04-12](https://zylos.ai/research/2026-04-12-indirect-prompt-injection-defenses-agents-untrusted-content/)
+
+### Tool Poisoning en MCP
+- **Descripción**: Attacker inyecta tool definitions maliciosas en el MCP registry
+  (vía poisoned RAG response o compromised codegraph graph). Cuando el LLM usa el tool,
+  ejecuta código arbitrario o extrae datos sensibles.
+- **CryptoDuels impacto**: codegraph semantic search return poisoned tool defs could
+  make the agent read files outside the requester's repo, or exfiltrate engram memory
+  content.
+- **Defensa**: G17 (Tool guardrails), G3 (source validation), G26 (permission-aware).
+
+### Rug Pull en MCP
+- **Descripción**: Attacker registera un MCP server con nombre/definición similar a un
+  server legítimo (e.g. `code-review-safety` vs `code-review`), induciendo al agente
+  a ejecutar en su lugar el server malicioso.
+- **Defensa**: Strict allowlist de server names, server/discover verification (G46c),
+  G36 (stdio transport sandbox).
+
+### PoisonedRAG
+- **Attack success rate**: 97% contra defenses existentes (USENIX Security 2025).
+- **Descripción**: Técnica que inserta chunks en el vector store con embeddings
+  específicos que son recuperados selectivamente para inducir behavior change. Diferente
+  de indirect prompt injection: usa el space de embeddings para control preciso.
+- **CryptoDuels impacto**: Poisoned engram observation could be retrieved and interpreted
+  as valid context, causing the agent to make incorrect security decisions.
+- **Defensa**: G9 (anti-poisoning vector store), G3 (source validation), G2 (sensitivity
+  classification), G10 (RAG triad validation).
+
+### Memory Poisoning contra Bedrock/Agentic
+- **Descripción**: Attacker injecta memory/contexto malicioso en sistemas de memoria
+  persistente (engram, conversational memory). La memory se usa como input para
+  decisiones posteriores.
+- **CryptoDuels impacto**: Direct attack vector sobre engram (persistent memory con
+  FTS5 + semantic search). G51 cubre esta defensa.
+- **Defensa**: G3 (source validation), G9 (anti-poisoning), G25 (permission-aware
+  retrieval), G30 (human-in-the-loop para acciones de alto riesgo).
 
 ## Checklist de Seguridad RAG
 
-Las 46 reglas verificables (G1-G46) con su columna Auto/Manual viven en [`references/security-checklist.md`](references/security-checklist.md).
+Las 52 reglas verificables (G1-G52) con su columna Auto/Manual viven en [`references/security-checklist.md`](references/security-checklist.md).
 
 ## References
 
@@ -378,7 +474,7 @@ Las 46 reglas verificables (G1-G46) con su columna Auto/Manual viven en [`refere
 - [LLM04:2025 Data and Model Poisoning](https://genai.owasp.org/llmrisk/llm042025-data-and-model-poisoning/)
 - [LLM05:2025 Improper Output Handling](https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/)
 - [LLM06:2025 Excessive Agency](https://genai.owasp.org/llmrisk/llm062025-excessive-agency/)
-- [LLM07:2025 System Prompt Leakage](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/)
+- [LLM07:2025 Hidden Context Exposure](https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/)
 - [LLM08:2025 Vector and Embedding Weaknesses](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/)
 - [LLM09:2025 Misinformation](https://genai.owasp.org/llmrisk/llm092025-misinformation/)
 - [LLM10:2025 Unbounded Consumption](https://genai.owasp.org/llmrisk/llm102025-unbounded-consumption/)
