@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-10-06. Tailwind v4.2.4 pinned (proyecto actual). React 19.3.0 estable (latest). Next.js 16.3.8 (proyecto) — latest stable 16.3.8 (see security note below). TanStack Query ^5.103.1 — latest 5.104.0 (minor, no breaking). tailwind-merge 3.7.0 (lockfile; project uses via clsx + tailwind-merge, NOT the cn package yet). shadcn/ui v4+ con Base UI/React Aria primitives. shadcn `cn` package migration available ([shadcn@4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [shadcn@4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) — project still uses clsx + tailwind-merge (see migration note below). framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.5 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.5)). GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). motion 13.4.x stable (proyecto; npm latest 14.0.0 — https://registry.npmjs.org/motion/latest): AnimateView, scroll optimizations, ScrollTimeline JS callbacks removed, AnimatePresence reentry fix — see delta below. Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
+> Verificado: 2026-10-20. Tailwind v4.2.4 pinned (proyecto actual). React 19.3.0 estable (latest). Next.js 16.3.8 (proyecto) — 16.4.2 LTS available ([release](https://github.com/vercel/next.js/releases/tag/v16.4.2); upgrade CLI `npx next@canary upgrade --agent=latest` ([docs](https://nextjs.org/docs/app/guides/upgrading/version-16))). TanStack Query ^5.103.1 — latest 5.104.0 (minor, no breaking). tailwind-merge 3.7.0 (lockfile; project uses via clsx + tailwind-merge, NOT the cn package yet). shadcn/ui v4+ con Base UI/React Aria primitives. shadcn `cn` package migration available ([shadcn@4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [shadcn@4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) — project still uses clsx + tailwind-merge (see migration note below). shadcn@4.22.1 introduces Zod 4 breaking ([release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.22.1)) — see delta below. framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.5 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.5)). GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). motion 13.4.x stable (proyecto); npm latest 14.4.0 — https://registry.npmjs.org/motion/latest: animateLayout, drag gesture, stagger options, 14.x removed internal APIs — see delta below. Tailwind 4.3.3 latest: achromatic OKLCH fix ([release](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3)); project pinned at 4.2.4. Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
 
 # Redesign Skill
 
@@ -138,19 +138,20 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0)) introduces `npx shadcn migrate cn` — replaces `clsx` + `tailwind-merge` with the `cn` package for Tailwind v4. shadcn@4.21.0 (2026-09-04, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) generates `export { cn } from "cn"` in lib/utils. CryptoDuels currently uses `clsx` ^2.1.0 + `tailwind-merge` ^3.6.0 in `apps/web/`. This migration is optional and should be evaluated during a redesign surface if it reduces bundle size or simplifies the utility chain. Not a blocker — the current setup works fine with Tailwind 4.2.4.
 
-### Package Delta (2026-10-06 refresh)
+### Package Delta (2026-10-20 refresh)
 
 | Package | Project pin | Latest stable | Delta | Relevant for CryptoDuels |
 |---------|-------------|---------------|-------|--------------------------|
-| `motion` (framer-motion) | — (resolved via workspace) | 13.4.x | 13.4.0→13.4.x stable | See breaking changes note below |
-| `next` | 16.3.8 | 16.3.8 | current | Security: GHSA-cjq9-62q9-8jv4 + 6 advisories patched |
+| `motion` (framer-motion) | — (resolved via workspace) | 14.4.0 | **major** 13.4.x→14.4.0 | New: animateLayout, drag gesture, stagger options. Breaking: removed internal APIs. See delta below. |
+| `next` | 16.3.8 | 16.4.2 LTS | minor patch+LTS | 16.4.2 LTS released. Upgrade CLI: `npx next@canary upgrade --agent=latest` ([docs](https://nextjs.org/docs/app/guides/upgrading/version-16)). Not a blocker — 16.3.8 still stable. |
 | `@tanstack/react-query` | ^5.103.1 | 5.104.0 | 5.103.1→5.104.0 | Minor bump, no breaking |
-| `tailwindcss` | 4.2.4 | 4.3.3 | pinned, not latest | v4.2.4 stable, v4.3.x utilities may differ |
+| `tailwindcss` | 4.2.4 | 4.3.3 | pinned, not latest | v4.2.4 stable; v4.3.3 has achromatic OKLCH fix ([release](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3)). Not a blocker — project pinned intentionally. |
 | `tailwind-merge` | 3.7.0 | 3.7.0 | current | Lockfile matches latest |
 | `react` | ^19.3.0 | 19.3.0 | same | Stable |
 | `gsap` | ^3.15.0 | 3.15.0 | same | Stable |
 | `@phosphor-icons/react` | 2.1.10 | 2.1.10 | same | Stable |
-| `shadcn/ui` | 4.21.0 | 4.21.0 | same | Stable |
+| `shadcn/ui` | 4.21.0 | 4.22.1 | minor + breaking | Zod 4 breaking ([release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.22.1)). See migration note below. |
+| `zod` | — | 4.x | — | zod 4 is the major version that shadcn 4.22.1 now requires — see migration note below. |
 
 **Motion 13.4.x — Breaking/Notable changes**:
 - **13.4.4**: scroll 44% smaller, useScroll 33% smaller, scroll callbacks 50% faster. **ScrollTimeline support removed for JS callbacks** (previously experimental, no migration needed if not already using it). [Source: https://motion.dev/changelog]
@@ -161,6 +162,22 @@ shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/ta
 - **13.4.0**: **`AnimateView`** — View Transitions for React 19.3 on React's ViewTransition API. This is a new component bridging CSS View Transitions to React 19.3's transition API. Relevant for page transitions in redesign. [Source: https://motion.dev/changelog]
 
 For CryptoDuels game animations (CoinFlip, Dice, HigherLower), the AnimatePresence fix and spring fixes are the most relevant. `AnimateView` may be useful for landing page → game page transitions.
+
+**Motion 14.x → 14.4.0 (latest, not yet adopted by project)**:
+- **Breaking**: **internal APIs removed** — code that reaches into private/motion internals will break. Public API surface stable. [Source: https://motion.dev/changelog]
+- **`animateLayout`** — New component for animating layout changes (mount, unmount, reorder) with spring physics. Equivalent of CSS `view-transition` + layout animations without manual layout measurement. Relevant for: shadcn dropdown reflows, dialog open/close, collapsible sections. [Source: https://motion.dev/changelog]
+- **`drag` gesture API** — New unified gesture API for drag interactions. Replaces/extends legacy `drag` prop. [Source: https://motion.dev/changelog]
+- **Stagger options** — Enhanced stagger configuration with direction control, from/offset support. [Source: https://motion.dev/changelog]
+
+> **Adoption decision for CryptoDuels**: Motion 14.x breaking changes (internal API removal) mean a dependency audit is needed before upgrade. The project does not import from motion internals, so the risk is low. `animateLayout` is a candidate for the next redesign pass (shadcn dropdown/dialog animations). `drag` and stagger are not currently needed. Defer upgrade to a dedicated motion migration PR — do not block redesign work on this.
+
+**shadcn/ui 4.22.1 — Zod 4 breaking**:
+- **Breaking**: Zod 4 is now required. Zod 4 has API changes from Zod 3 (the version the project may still have). If the project uses Zod directly with shadcn form schemas, verify `z.string().email()`, `z.coerce`, `ZodError`, and `safeParse` still work. Zod 4 is stricter on some validations ([release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.22.1)).
+- **Action for CryptoDuels**: audit any Zod usage in shadcn form schemas. The project currently uses Zod 3.x via `packages/shared/` — a future Zod 4 migration (likely driven by a separate task) will make this non-blocking.
+
+**Tailwind 4.3.3 — Achromatic OKLCH fix**:
+- v4.3.3 includes a fix for achromatic OKLCH colors (black/white/gray rendering). [Source: https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3]
+- **Action for CryptoDuels**: not a blocker — the project is pinned at 4.2.4 which works correctly. The OKLCH fix only matters if using OKLCH color space directly. Defer to next Tailwind upgrade PR.
 
 ### Motion Debt
 

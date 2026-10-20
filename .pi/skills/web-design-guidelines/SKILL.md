@@ -16,7 +16,7 @@ metadata:
 last_refresh: 2026-09-29
 ---
 
-> Verificado: 2026-10-13 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD 2026 — watch-only. ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.3.3 — CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Logical props: `start-*`/`end-*` deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.8 (lockfile, spec ^16.3.8); 16.3.6 (22 Sep 2026) — RCE critico en next/og (GHSA-vcvr-r3jv-pc5j) + 16.3.7 bugfix (fuente: https://github.com/vercel/next.js/releases); 16.3.4 (31-08-2026) re-habilita AVIF. framer-motion 13.4.x — AnimateView (13.4.0), Suspense replay (13.4.3), scroll perf (13.4.4). `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Vercel WIG: refresh 18-08-2026 (PR#27-28, commit 51af38ae) anade autoplay/media accesible/video sobre GIF/gestos; 05-10-2026 (PR#29) anade desktop overscroll guideline; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuentes: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0, https://github.com/vercel-labs/web-interface-guidelines/pull/29). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json).
+> Verificado: 2026-10-21 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD sept 2026 — modelo de conformance: **Reporting Tiers (Tier 1-6) con tags** (Physical harm, Risk, Barrier, Friction) — ya no usa Bronze/Silver/Gold (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/). ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.3.3 — CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Logical props: `start-*`/`end-*` deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.8 (lockfile, spec ^16.3.8); 16.4.2 LTS latest — 16.3.x end-of-line; 16.3.6 (22 Sep 2026) — RCE critico en next/og (GHSA-vcvr-r3jv-pc5j) + 16.3.7 bugfix (fuente: https://github.com/vercel/next.js/releases/tag/v16.4.2); 16.3.4 (31-08-2026) re-habilita AVIF. Motion 14.4.0 latest — drag gesture vanilla JS, stagger from:"edges"/"random", animateLayout moved to core (fuente: https://motion.dev/changelog). `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Next.js 16 upgrade CLI: `npx next@canary upgrade --agent=latest` (migracion asistida por IA). Vercel WIG: refresh 18-08-2026 (PR#27-28, commit 51af38ae) anade autoplay/media accesible/video sobre GIF/gestos; 05-10-2026 (PR#29) anade desktop overscroll guideline; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuentes: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0, https://github.com/vercel-labs/web-interface-guidelines/pull/29). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json). shadcn 4.22.1: fix --all and component picker; 4.22.0: Zod 4 export breaking.
 
 ## Context Economy
 
@@ -45,7 +45,7 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **Tailwind CSS** | 4.3.3 (migration planning) | Stable | CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Deprecated: start-/end- → `inset-s-*` / `inset-e-*`. Utilities 4.3+ documentadas para migration planning. (fuente: https://github.com/tailwindlabs/tailwindcss) |
 | **Next.js** | 16.x (App Router, PPR) — proyecto resuelve 16.3.8 (lockfile, spec `^16.3.8`); ultimo estable 16.3.8 (30 Sep 2026; parchea 7 advisories incl. GHSA-cjq9-62q9-8jv4 SSRF image optimizer) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. 16.3.6 (22 Sep): RCE critico en next/og (GHSA-vcvr-r3jv-pc5j) — bump obligatorio. 16.3.7: bugfix turbo-tasks-backend (superseded by 16.3.8). 16.3.4 re-habilita AVIF. (fuente: https://github.com/vercel/next.js/releases) |
 | **shadcn/ui** | v4 — upstream default Base UI; CryptoDuels permanece en Radix (`radix-ui ^1.6.7`) | Stable | Ver seccion "shadcn v4 — upstream default Base UI (CryptoDuels: Radix)" abajo. |
-| **motion (framer-motion)** | proyecto 13.4.x (lockfile 13.4.0) — npm latest 14.0.0 (2026-10-02) | Stable | Ver seccion "framer-motion 13.4.x — delta" arriba. AnimateView (View Transitions), Suspense replay, scroll perf. (fuente: https://motion.dev/changelog) |
+| **motion (framer-motion)** | proyecto 13.4.x (lockfile 13.4.0) — npm latest 14.4.0 (2026-10-18) | Stable | Ver seccion "framer-motion 14.x — delta" abajo. Major: internal APIs removed (14.0.0), drag gesture JS (14.4), stagger edges/random (14.3). (fuente: https://motion.dev/changelog) |
 | **GSAP** | 3.15.0 (latest) | Stable | `easeReverse` reemplaza `yoyoEase` (deprecated 3.0, eliminado 3.15). Ver seccion "GSAP 3.15.0" abajo. (fuente: https://registry.npmjs.org/gsap/latest) |
 | **@phosphor-icons/react** | 2.1.10 (latest) | Stable | Suffix `Icon` obligatorio desde v2.1.8+. Ver seccion "Phosphor Icons v2.1.8+" abajo. (fuente: https://registry.npmjs.org/@phosphor-icons/react/latest) |
 | **React** | 19.3.0 (latest) | Stable | React 19.3 con Compiler activo. `form` deprecation, RSC perf improvements. (fuente: https://registry.npmjs.org/react/latest) |
@@ -116,9 +116,26 @@ v16.3.6 corrige **GHSA-vcvr-r3jv-pc5j**: RCE (Remote Code Execution) a traves de
 
 v16.3.7 es un backport de bugfix para turbo-tasks-backend. No tiene impacto en UI review. (fuente: https://github.com/vercel/next.js/releases)
 
-### framer-motion 13.4.x — delta (2026-09)
+### framer-motion 14.x — delta (2026-10)
 
-`motion` es el rebrand de `framer-motion` (v13.x+). El proyecto usa `motion/react` via `framer-motion` en dev. Latest npm: **14.0.0** (2026-10-02; el proyecto permanece en la línea 13.4.x). (fuente: https://registry.npmjs.org/motion/latest) Delta relevante:
+`motion` es el rebrand de `framer-motion` (v13.x+). El proyecto usa `motion/react` via `framer-motion` en dev. Latest npm: **14.4.0** (2026-10-18; el proyecto permanece en la línea 13.4.x). (fuente: https://motion.dev/changelog)
+
+Major changes en 14.x:
+- **14.0.0 breaking**: removed internal APIs for framer-motion 13.0-13.4 compat
+- **14.1.0**: animateLayout moved from Motion UI to core motion; Motion+ 4.0.0 Gallery
+- **14.3.0**: stagger from:"edges"|"random", scaleZ support
+- **14.4.0**: drag gesture vanilla JS API, animateLayout for vanilla JS
+
+```tsx
+// Motion 14: stagger con edges (para bento grid reveals)
+gsap.to(items, { opacity: 1, stagger: { from: "edges", amount: 0.5 } });
+
+// Motion 14: drag gesture en vanilla JS
+drag(el, { direction: "x", constraints: { min: 0, max: 100 } });
+
+// Motion 14: animateLayout para transiciones de layout sin React
+animateLayout(container, { duration: 0.3 });
+```
 
 | Version | Fecha | Cambio | Impacto CryptoDuels |
 |---------|-------|--------|---------------------|
@@ -126,6 +143,12 @@ v16.3.7 es un backport de bugfix para turbo-tasks-backend. No tiene impacto en U
 | 13.4.2 | 23 Sep 2026 | Nombres de easing no reconocidos ya no lanzan error (silenciados) | Si algun game animation usa un easing custom mal escrito, ahora no alerta — verificar en `gsap-core`/`framer-motion-game-animations` |
 | 13.4.3 | 24 Sep 2026 | `<motion />` replaya animaciones cuando Suspense revela contenido memoizado | Si hay animaciones que no disparan al ser desbloqueadas tras Suspense boundary, este fix aplica. Verificar en game result animations (coin flip/dice/HL) tras Suspense/React Compiler. (fuente: https://motion.dev/changelog) |
 | 13.4.4 | 25 Sep 2026 | **Scroll 44% mas pequeno** (useScroll), callbacks 50% mas rapidos; **eliminado ScrollTimeline support para JS callbacks**; fix AnimatePresence children no se pegan durante reentry | Si landing usa scroll animations con GSAP ScrollTrigger, verificar que no haya interferencia. Fix de reentry en AnimatePresence es relevante para game result transitions. (fuente: https://motion.dev/changelog) |
+| 14.0.0 | 2 Oct 2026 | Breaking: removed internal APIs restored in 13.5.1 for framer-motion compat | Pinning interno no necesario; project 13.4.x ok por ahora |
+| 14.1.0 | 9 Oct 2026 | animateLayout moved to core; Motion+ 4.0.0 Gallery | animateLayout para vanilla JS layout animations; no aplica a CryptoDuels (React-only) |
+| 14.3.0 | 15 Oct 2026 | stagger from:"edges"|"random", scaleZ support | stagger edges para bento-grid reveals en landing; scaleZ para 3D transitions |
+| 14.4.0 | 18 Oct 2026 | drag gesture vanilla JS API | Podria usarse para drag-and-drop en lobby; no aplica a game animations |
+| Motion+ 4.0.0 | 9 Oct 2026 | Gallery; animateLayout moved to motion core; improved tree shaking | Gallery no aplica (CryptoDuels es gaming P2P); tree shaking mejorado |
+| Motion UI 4.0.0 | 9 Oct 2026 | Gallery; improved tree shaking; requiere motion@^14.1.0 | No aplica a CryptoDuels |
 
 ## shadcn v4 — upstream default Base UI (CryptoDuels: Radix, 2026-09)
 

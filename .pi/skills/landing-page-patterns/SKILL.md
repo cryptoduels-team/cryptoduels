@@ -13,14 +13,13 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Landing Page Patterns
 
-Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.3.x (latest 16.3.8 — see security notes below), React 19.3, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion (package `motion`) — solo se usa in-app, NUNCA en la landing. TanStack Query 5.104.x para data fetching server-side (cross-ref `tanstack-query` en sections con datos dinamicos). web-vitals 6.2.2.
+Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.4.x LTS (latest 16.4.2; project pinned `next@^16.3.8` — no breaking changes, upgrade at convenience), React 19.3, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion (package `motion`) — solo se usa in-app, NUNCA en la landing. TanStack Query 5.104.x para data fetching server-side (cross-ref `tanstack-query` en sections con datos dinamicos). web-vitals 6.2.2.
 
 ## Security Notes (2026-09-22+)
 
-**Next.js 16.3.6 (2026-09-22): GHSA-vcvr-r3jv-pc5j — Remote Code Execution via `next/og` ImageResponse.**
-If the landing uses `next/og` for OG image generation or dynamic image responses, ensure `next` is >= `16.3.6` (latest: 16.3.8 — 7 security advisories patched 2026-09-30). This is a critical RCE — untrusted input to ImageResponse headers/executable payloads. See [next.js releases](https://github.com/vercel/next.js/releases/tag/v16.3.6).
+**Next.js 16.3.6 → 16.4.2 (LTS):** GHSA-vcvr-r3jv-pc5j — Remote Code Execution via `next/og` ImageResponse (patched in 16.3.6). Latest 16.4.2 LTS acumula 7+ advisories (2026-09-30). Upgrade path: `npx next@canary upgrade --agent=latest` for AI-assisted migration ([Next.js 16 guide](https://nextjs.org/docs/app/guides/upgrading/version-16)). Project pinned `next@^16.3.8` — no breaking changes, upgrade at convenience. See [next.js releases](https://github.com/vercel/next.js/releases/tag/v16.3.6) y [16.4.2](https://github.com/vercel/next.js/releases/tag/v16.4.2).
 
-**web-vitals 6.2.2 (2026-09-14):** Fixes pending LoAF (Long Animation Frames) entries that could cause memory leaks. Update from 6.2.1. See [web-vitals v6.2.2](https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.2).
+**web-vitals 6.2.2 (2026-09-14):** Fixes pending LoAF (Long Animation Frames) entries that could cause memory leaks. Note: project uses `next/web-vitals` (bundled with Next.js), not standalone `web-vitals` npm (which moved to 24.x). Standalone 6.2.2 was the last 6.x patch. See [web-vitals v6.2.2](https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.2).
 
 ## Page Structure -- Above the Fold
 

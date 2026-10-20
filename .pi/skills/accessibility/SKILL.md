@@ -24,7 +24,7 @@ v4, Radix primitives for complex widgets), motion 13 (formerly Framer Motion), a
 Target: WCAG 2.2 AA compliance.
 
 **Standards baseline (2026)**:
-- WCAG 2.2 (REC 12 Dec 2024, errata aplicada) — formalmente **ISO/IEC 40500:2025** (ISO/IEC 40500:2026 esperada late 2026). SC **4.1.1 Parsing fue removida** en 2.2. EN 301 549 aun referencia WCAG 2.1. Source: https://www.w3.org/WAI/standards-guidelines/wcag/
+- WCAG 2.2 (REC 12 Dec 2024, errata aplicada) — formalmente **ISO/IEC 40500:2025** (ISO/IEC 40500:2026 esperada late 2026). SC **4.1.1 Parsing fue removida** en 2.2. EN 301 549:2026 ahora referencia **directamente WCAG 2.2** (antes decia "en proceso de actualización a WCAG 2.2; hoy referencia WCAG 2.1"). Source: https://www.w3.org/WAI/standards-guidelines/wcag/
 - ARIA 1.2 (stable) + ARIA 1.3 **Working Draft (4 Jun 2026)** — adopcion selectiva donde AT support existe. Source: https://www.w3.org/TR/wai-aria-1.3/
 - WCAG 2.2 REC estable — SC 2.5.8 Target Size eligio 24px como minimo (no 44px); ver [WCAG issue #5402](https://github.com/w3c/wcag/issues/5402). CryptoDuels usa 44px como estandar mobile-first (paw-friendly), que cubre el minimo de 24px.
 - axe-core 4.14.0 (2026-10-05) como version de referencia del toolchain de tests (repo: `@axe-core/playwright ^4.14.0`)
@@ -42,7 +42,7 @@ en la UE. **Deadline June 28 2025 ya pasó** — enforcement se intensifica en 2
 
 | Aspecto | Detalle |
 |---------|---------|
-| Estándar técnico | EN 301 549 (en proceso de actualización a WCAG 2.2; hoy referencia WCAG 2.1 AA) |
+| Estándar técnico | EN 301 549:2026 — ahora referencia **directamente WCAG 2.2** (antes decia "en proceso de actualización a WCAG 2.2; hoy referencia WCAG 2.1 AA") |
 | Target práctico | WCAG 2.2 AA (cubre la dirección de EN 301 549) |
 | Aplica a | Empresas privadas que vendan a consumidores en la UE, incluidas no-UE |
 | Exención microempresa | < 10 empleados **Y** < €2M facturación anual — CryptoDuels puede calificar |
@@ -57,9 +57,10 @@ incluso si la app técnicamente es accesible.
 
 El Working Draft + Explainer de marzo 2026 (timeline abril 2026) renombró "outcomes" →
 "requirements" (174 ítems) y "Foundational" → "Core Requirements". El modelo de conformidad
-cambia a Bronze/Silver/Gold (Bronze ≈ WCAG 2.2 AA). **No adoptable aún** — ningún regulador lo
+cambió: ya no usa Bronze/Silver/Gold, sino **Reporting Tiers (Tier 1-6)** con tags
+(Physical harm, Risk, Barrier, Friction). **No adoptable aún** — ningún regulador lo
 exige, y WCAG 2 no será deprecado hasta años después de la publicación de WCAG 3. Todo lo que se
-haga en WCAG 2.2 AA rollforward automáticamente a Bronze.
+haga en WCAG 2.2 AA rollforward automáticamente.
 Source: https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/
 
 > **Nota (corregido en v2.5)**: no existe ningún "WCAG 2.3 Working Draft" —
