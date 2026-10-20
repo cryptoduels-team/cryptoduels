@@ -1,6 +1,19 @@
 # Hardhat Changelog — Versiones Anteriores
 
-> **Lazy-load**: Solo leer si necesitas detalles históricos de HH ≥3.9. Para trabajo actual, HH 3.17+ es la versión de referencia.
+> **Lazy-load**: Solo leer si necesitas detalles históricos de HH ≥3.9. Para trabajo actual, HH 3.20+ es la versión de referencia.
+
+## HH 3.20.0 — Breaking: gas cheatcode rename (Oct 2026)
+
+- **Breaking**: `lastCallGas()`/`snapshotGasLastCall()` → `lastFrameGas()`/`snapshotGasLastFrame()`. Gas tracking por CREATE/CREATE2 operations. [Source](https://github.com/NomicFoundation/hardhat/pull/8710)
+- **Breaking**: `@nomicfoundation/hardhat-utils@5.0.0` removed `readJsonFileAsStream`, `writeJsonFileAsStream`, `getFileTrueCase`. [Source](https://github.com/NomicFoundation/hardhat/pull/8693)
+- **Breaking**: Config vars containing `$`, `$&`, `$`` or `$'` no longer altered when resolved — fixes HD account passphrase issues. [Source](https://github.com/NomicFoundation/hardhat/pull/8705)
+- **EDR v0.23.0** upgrade.
+- **New**: `lastFrameGas`/`snapshotGasLastFrame` cheatcodes for CREATE/CREATE2 gas tracking. [Source](https://github.com/NomicFoundation/hardhat/pull/8710)
+- **New**: hardhat node JSON-RPC CORS headers fixed. [Source](https://github.com/NomicFoundation/hardhat/pull/8697)
+- **New**: Precompile call traces included in JSON-RPC call traces. [Source](https://github.com/NomicFoundation/hardhat/pull/8710)
+- **New**: Compilation performance via JSON.parse/stringify. [Source](https://github.com/NomicFoundation/hardhat/pull/8565)
+- **Fix**: Race condition in solc downloader (spawn EACCES on Windows). [Source](https://github.com/NomicFoundation/hardhat/pull/8572)
+> [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0)
 
 ## HH 3.19.0 — Amsterdam Experimental (Oct 2026)
 
@@ -19,7 +32,7 @@ Soporte experimental para hardfork Amsterdam de Ethereum L1.
 - Release de bugfix, sin breaking changes declarados
 > [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.1)
 
-## HH 3.17.0 — Latest (Sep 2026)
+## HH 3.17.0 (Sep 2026)
 
 - **`gasEstimationMode` config option** — nuevo default `"noInternalOutOfGas"` que previene resultados engañosos de `eth_estimateGas` cuando llamadas internas se quedan sin gas. [Source](https://github.com/NomicFoundation/hardhat/pull/8501)
 - **EDR v0.20.0** upgrade. [Source](https://github.com/NomicFoundation/hardhat/pull/8594)

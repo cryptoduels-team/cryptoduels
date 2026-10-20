@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "vitest@^5.0.1"
-    description: "CryptoDuels usa Vitest ^5.0.1 (stable, ultima 5.0.4) con pool: forks, coverage v8. Patch: toMatchObject asymmetric, spy stack overflow, ESM reporter, process bind, jsdom Blob Request, fsModuleCache default, result.status --repeats isolation, test.fails fix."
+    description: "CryptoDuels usa Vitest ^5.0.1 (stable, ultima 5.0.5) con pool: forks, coverage v8. Patch: toMatchObject asymmetric, spy stack overflow, ESM reporter, process bind, jsdom Blob Request, fsModuleCache default, result.status --repeats isolation, test.fails fix, api token fs.deny, --changed quoted filenames, async leak, hook cleanup, mock release, abort cancel, pagehide."
     severity: error
 
   - id: react-component-testing/version-testing-library

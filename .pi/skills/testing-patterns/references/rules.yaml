@@ -7,7 +7,7 @@ rules:
     type: version
     target: package.json
     expect: "vitest@^5.0.1"
-    description: "CryptoDuels usa Vitest ^5.0.1 (resuelto a 5.0.1 en pnpm-lock.yaml; última estable upstream 5.0.4, 2026-10-12). Patches upstream no activos hasta bump: detect-async-leaks stdio (#11333), toMatchObject asymmetric (#11100), spy stack overflow Set (#11299), ESM reporter hanging (#11316), concurrent reporter race (#11278), jsdom Request Blob (#11295), fsModuleCache default-on, git/location filter fail-fast. Breaking changes v4→v5: clearMocks default true, vi.when() stable, --repeats CLI. Config migration en references/vitest-v5-config.md. Fuentes: https://github.com/vitest-dev/vitest/releases/tag/v5.0.1 y https://github.com/vitest-dev/vitest/releases"
+    description: "CryptoDuels usa Vitest ^5.0.1 (resuelto a 5.0.1 en pnpm-lock.yaml; última estable upstream 5.0.5, 2026-10-15). Patches upstream no activos hasta bump: detect-async-leaks stdio (#11333), toMatchObject asymmetric (#11100), spy stack overflow Set (#11299), ESM reporter hanging (#11316), concurrent reporter race (#11278), jsdom Request Blob (#11295), fsModuleCache default-on, git/location filter fail-fast, hook cleanup fixes, mock release fixes, async leak detector improvements. Breaking changes v4→v5: clearMocks default true, vi.when() stable, --repeats CLI. Config migration en references/vitest-v5-config.md. Fuentes: https://github.com/vitest-dev/vitest/releases/tag/v5.0.1 y https://github.com/vitest-dev/vitest/releases"
     severity: warn
 
   - id: testing-patterns/pattern/aaa-pattern

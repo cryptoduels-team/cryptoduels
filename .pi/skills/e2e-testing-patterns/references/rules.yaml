@@ -7,7 +7,7 @@ rules:
     type: version
     target: package.json
     expect: "@playwright/test@^1.64.0"
-    description: "CryptoDuels usa @playwright/test ^1.64.0 (verificado 2026-10-13). Ultima estable v1.64.0."
+    description: "CryptoDuels usa @playwright/test ^1.64.0 (verificado 2026-10-14). Ultima estable v1.64.1."
     severity: error
 
   - id: e2e-testing-patterns/anti-pattern/wait-for-timeout

@@ -8,13 +8,15 @@ description: >-
   Hardhat 3 native Solidity tests interop, VRF mock for testing, forge-std (SHA bf647bd6)
   cheatcodes, cast events subcommand, expectDelegateCall cheatcode, typed FFI outputs,
   symbolic fuzzing improvements (v1.8.3), forge-lint defaults (v1.8.3),
-  Hardhat 3.17.0 `noInternalOutOfGas` gas mode, Hardhat 3.18.0 Solidity test profiles (#8590).
-trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall, gasStateUsed, getSlotNumber, rollSlot, symbolic fuzzing, noInternalOutOfGas, hardhat solidity test profile"
-verified: 2026-09-29
+  Hardhat 3.17.0 `noInternalOutOfGas` gas mode, Hardhat 3.18.0 Solidity test profiles (#8590),
+  Hardhat 3.20.0 `lastFrameGas`/`snapshotGasLastFrame` cheatcodes (replacing deprecated
+  `lastCallGas`/`snapshotGasLastCall`), EDR v0.23.0, expanded Amsterdam hardfork.
+trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall, gasStateUsed, getSlotNumber, rollSlot, symbolic fuzzing, noInternalOutOfGas, hardhat solidity test profile, lastFrameGas, snapshotGasLastFrame, lastCallGas deprecated"
+verified: 2026-10-20
 foundry_version: "1.8.3"
 foundryup_version: "v1.8.3"
 forge_std_version: "bf647bd6 (2026-08-20 nightly)"
-hardhat_version: "3.17.0 / 3.18.0 latest"
+hardhat_version: "3.20.0 latest"
 scope: contracts
 auto_invoke:
   - "Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge"
@@ -22,7 +24,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-09-22** — Foundry **v1.8.3** (stable): security patch rustls 0.23.45 (RUSTSEC-2026-0285, v1.8.2 retirado, #16856); gas snapshot accounting actualizada para isolated tests con refunds (`startSnapshotGas`/`stopSnapshotGas` baselines pueden cambiar, #16864); symbolic follow-up mejorado con stateful branch-frontier artifacts (#16614, #16823); invariant corpus preservation fix (#16837); separated corpus paths for overloaded fuzz tests (#16307); symbolic `expectCall`/`expectRevert` alignment con concrete execution (#16579, #16668, #16735). Glamsterdam (EIP-8037 state-gas, EIP-7843 slot numbers): `gasStateUsed`, `getSlotNumber`, `rollSlot`. v1.8.3 = v1.8.1 + Glamsterdam work. Breaking: **gas snapshot totals pueden cambiar** por updated execution gas accounting. forge-std pin SHA bf647bd6: cheatcodes actualizados, stdJson key syntax, `error`→`err`, `expectAndMockCall`, `console.table`, `currentFilePath()`. Hardhat 3.17.0: gas estimation mode `noInternalOutOfGas`, improved Ethers test performance, cryptography deps update. Storage hooks estabilizados, `expectDelegateCall`, `forge generate` removed.
+> **Verificado: 2026-10-20** — Foundry **v1.8.3** (stable): security patch rustls 0.23.45 (RUSTSEC-2026-0285, v1.8.2 retirado, #16856); gas snapshot accounting actualizada para isolated tests con refunds (`startSnapshotGas`/`stopSnapshotGas` baselines pueden cambiar, #16864); symbolic follow-up mejorado con stateful branch-frontier artifacts (#16614, #16823); invariant corpus preservation fix (#16837); separated corpus paths for overloaded fuzz tests (#16307); symbolic `expectCall`/`expectRevert` alignment con concrete execution (#16579, #16668, #16735). Glamsterdam (EIP-8037 state-gas, EIP-7843 slot numbers): `gasStateUsed`, `getSlotNumber`, `rollSlot`. v1.8.3 = v1.8.1 + Glamsterdam work. Breaking: **gas snapshot totals pueden cambiar** por updated execution gas accounting. forge-std pin SHA bf647bd6: cheatcodes actualizados, stdJson key syntax, `error`→`err`, `expectAndMockCall`, `console.table`, `currentFilePath()`. Hardhat 3.17.0: gas estimation mode `noInternalOutOfGas`, improved Ethers test performance, cryptography deps update. Hardhat 3.20.0: `lastCallGas`/`snapshotGasLastCall` **deprecated** → `lastFrameGas`/`snapshotGasLastFrame` (#8710); EDR v0.23.0; expanded Amsterdam hardfork (EIP-2780, EIP-8246, default gas limit lowered); `@nomicfoundation/hardhat-utils@5.0.0` removed deprecated JSON/stream utils (#8693). Storage hooks estabilizados, `expectDelegateCall`, `forge generate` removed.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz), `vitest-worker-testing` cubre tests del worker.
@@ -108,7 +110,7 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 ## Hardhat 3.18.0 — Delta verificado 2026-09-29
 
 > **Source**: [Hardhat 3.18.0 release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0) (2026-09-24)
-> Proyecto instala 3.17.0; latest estable = 3.18.0.
+> Proyecto instala 3.17.0; latest estable = 3.20.0.
 
 | Área | Novedad (fuente) | Impacto en CryptoDuels |
 |------|-----------------|------------------------|
@@ -116,6 +118,20 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | **Breaking** | **Hardforks pre-Byzantium removidos** (#8574) | `hardfork` y `hardforkHistory` ya no soportan Byzantium ni anteriores. **CryptoDuels**: no afecta (Ronin post-Byzantium). Si tenías config apuntando a hardforks muy antiguos, falla en 3.18.0. |
 | **Dep** | **EDR v0.22.0** (#8635) | EVM Developer Tools upgrade. Incluye mejoras de rendimiento y correcciones internas. Transparente para tests existentes. |
 | **Dep** | **mocha@12** (#8624) | Dependencia de testing JS actualizada a mocha 12. Breaking: algunos plugins de mocha pueden necesitar update. **CryptoDuels**: los tests JS (bdd, e2e, type-check) pueden necesitar verificación tras upgrade. |
+
+## Hardhat 3.20.0 — Delta verificado 2026-10-20
+
+> **Source**: [Hardhat 3.20.0 release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0) (2026-10-15, 233 commits since v1.8.4)
+> Proyecto instala 3.17.0; latest estable = 3.20.0.
+
+| Área | Novedad (fuente) | Impacto en CryptoDuels |
+|------|-----------------|------------------------|
+| **Breaking** | **`lastCallGas` / `snapshotGasLastCall` deprecated → `lastFrameGas` / `snapshotGasLastFrame`** (#8710) | Nuevos cheatcodes de gas por CREATE/CREATE2 frame. `lastCallGas` y `snapshotGasLastCall` se mantienen pero deprecated. **CryptoDuels**: si tenías tests que miden gas de deploy de mocks (MockVRFCoordinator, MockERC20) o creación de contratos, migra a `lastFrameGas` para tracking por-frame. Útil para comparar gas de `createDuel` vs `cancelDuel` en UUPS. |
+| **Breaking** | **EDR v0.23.0** (#8710) | EVM Developer Tools upgrade interno. Breaking: cambios internos en la EVM. Tests que dependen de comportamiento exacto de gas o state podrían ver diff. Transparente en la mayoría de casos. |
+| **Breaking** | **Amsterdam hardfork expanded** (#8710) | Nuevos EIPs: EIP-2780 (data availability sampling), EIP-8246 (P2P gossip varint encoding). Default gas limit lowered. **CryptoDuels**: no afecta tests actuales (Ronin usa Cancun/Osaka), pero si configurabas `hardfork: "amsterdam"` en HH3, verificar que los gas estimations coinciden con los nuevos límites. |
+| **Breaking** | **`@nomicfoundation/hardhat-utils@5.0.0` removed** (#8693) | Se removieron `readJsonFileAsStream`, `writeJsonFileAsStream`, `getFileTrueCase`. **CryptoDuels**: no afecta (no usamos hardhat-utils directamente). Si tenías tests que importaban estas funciones, migrar a fs/prom. |
+| **Feature** | **Precompile call traces included in JSON-RPC** (#8710) | `precompile` call traces ahora incluidos en JSON-RPC call traces. Solidity stack traces after precompile calls fixed. **CryptoDuels**: mejora debugging de tests que involucran precompiles (e.g., EC recover en SIWE verify). |
+| **Feature** | **Symbolic fuzzing improvements** (#8710) | Mejoras al symbolic fuzzing engine. **CryptoDuels**: invariant tests de Vault/GameResolver pueden beneficiar de mejor coverage symbolic. |
 
 ## Hardhat 3.17.0 — Delta verificado 2026-09-22
 

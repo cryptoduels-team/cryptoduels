@@ -1,7 +1,7 @@
 # Vitest V5 Config Reference (pin: `vitest@^5.0.1` → resuelto 5.0.1 en lockfile)
 
 > Detalle completo: skill `vitest`. Aqui solo lo que afecta a la configuracion del runner para los patrones descritos en `SKILL.md`.
-> Versión instalada: **5.0.1** (`^5.0.1` en package.json, resuelto a 5.0.1 en pnpm-lock.yaml). Última estable upstream: **5.0.4** (2026-10-12, [releases](https://github.com/vitest-dev/vitest/releases)) — los patches 5.0.2–5.0.4 NO están activos en este repo hasta bump del pin.
+> Versión instalada: **5.0.1** (`^5.0.1` en package.json, resuelto a 5.0.1 en pnpm-lock.yaml). Última estable upstream: **5.0.5** (2026-10-15, [releases](https://github.com/vitest-dev/vitest/releases)) — los patches 5.0.2–5.0.5 NO están activos en este repo hasta bump del pin.
 
 ## V5 Breaking Changes (stable)
 
@@ -83,7 +83,7 @@ export default defineWorkspace([
 ### Patches upstream 5.0.2–5.0.4 — NO activos en este repo
 
 > El lockfile resuelve `vitest@5.0.1`: estos fixes NO están activos en CryptoDuels hoy.
-> Se listan porque aplican en cuanto se haga bump del pin a `^5.0.2`/`^5.0.3`/`^5.0.4`.
+> Se listan porque aplican en cuanto se haga bump del pin a `^5.0.2`/`^5.0.3`/`^5.0.4`/`^5.0.5`.
 > Fuentes: [v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2) · [v5.0.3](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3) · [v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4)
 > Los fixes y sus issues están verificados en los enlaces de cada fila; la columna de relevancia para CryptoDuels es análisis propio de esta skill (inferencia del contexto del repo), no una afirmación de las fuentes.
 
@@ -101,6 +101,10 @@ export default defineWorkspace([
 | 5.0.4 | `cache-deps` (experimental) | [v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) | Deps pre-cachées entre runs; interesante si hay many small test projects |
 | 5.0.4 | `test.ui.theme` (experimental) | [v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) | No afecta a CI ni tests, solo al dev UI |
 | 5.0.4 | Trace viewer fit/zoom | [v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) | UX improvement para Playwright traces, no funcional |
+| 5.0.5 | Hook cleanup fixes | [v5.0.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) | Fix de leaks en mocks y hooks — relevant para tests con `test.extend` y fixtures del worker |
+| 5.0.5 | Mock release fixes | [v5.0.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) | Mejora release de mocks entre suites — reduce memory leaks en CI largo |
+| 5.0.5 | Async leak detector improvements | [v5.0.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) | Más detecciones fiables de async leaks — útil para tests de WS y saga |
+
 
 ### Patches 5.0.2 y 5.0.3 (previos)
 

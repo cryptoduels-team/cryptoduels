@@ -46,7 +46,7 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-10-13 — Hardhat **3.19.0** es la última release (2026-10-08: Amsterdam experimental support — EIP-7976/7981/7997/8024/8037); **el proyecto instala 3.17.0** (`^3.17.0` en contracts/package.json, resuelto en pnpm-lock.yaml — gas estimation mode default, EDR v0.20.0, crypto deps v2/v3), `hardhat-node-test-runner` **3.1.0**, rocketh **0.21.0** (Node 22+), fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std pin SHA bf647bd6 (pre-v1.17.0; delta: gasStateUsed BREAKING). **Foundry v1.8.5**: `envOr` revert (era fallback), `cast decode-tx --json`, `cast interface` ABI impl in proxies. v1.8.5 = v1.8.3 + patch. r1.8.2 no publicado por RUSTSEC-2026-0285. **forge-std v1.17.0**: `Vm.Gas.gasStateUsed` BREAKING (initializers explicitos requieren change). Echidna **v2.3.3**. Medusa **v1.5.1**. Stryker **10.0.0**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
+> Verificado: 2026-10-20 — Hardhat **3.20.0** es la última release (2026-10-15: breaking gas cheatcode rename lastCallGas→lastFrameGas, EDR v0.23.0, hardhat-utils@5.0.0); **el proyecto instala 3.17.0** (`^3.17.0` en contracts/package.json, resuelto en pnpm-lock.yaml — gas estimation mode default, EDR v0.20.0, crypto deps @noble v2/v3), `hardhat-node-test-runner` **3.1.1**, rocketh **0.21.0** (Node 22+), fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std pin SHA bf647bd6 (pre-v1.17.0; delta: gasStateUsed BREAKING). **Foundry v1.8.5**: `envOr` revert (era fallback), `cast decode-tx --json`, `cast interface` ABI impl in proxies. v1.8.5 = v1.8.3 + patch. r1.8.2 no publicado por RUSTSEC-2026-0285. **forge-std v1.17.0**: `Vm.Gas.gasStateUsed` BREAKING (initializers explicitos requieren change). Echidna **v2.3.3**. Medusa **v1.5.1**. Stryker **10.0.0**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
 >> **HH 3.18.0**: Solidity test profiles — test settings varían por entorno (local vs CI); remoción de hardforks pre-Byzantium (chainstart, homestead, dao, tangerineWhistle, spuriousDragon) de valores aceptados de `hardfork`/`hardforkHistory` porque EDR no puede ejecutarlos; EDR v0.22.0 (mejor performance de claves secp256k1); `hardhat-mocha` template ahora con mocha@12. PRs: [#8590](https://github.com/NomicFoundation/hardhat/pull/8590), [#8574](https://github.com/NomicFoundation/hardhat/pull/8574), [#8635](https://github.com/NomicFoundation/hardhat/pull/8635), [#8595](https://github.com/NomicFoundation/hardhat/pull/8595).
 >> **HH 3.14 Breaking**: gas snapshots usan **BigInt** ([#8488](https://github.com/NomicFoundation/hardhat/pull/8488)); counterexamples hex strings ([#8500](https://github.com/NomicFoundation/hardhat/pull/8500)); setUp() stack traces fix ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)); resolver containment ([#8514](https://github.com/NomicFoundation/hardhat/pull/8514)).
 >> **HH 3.13.0**: `--tolerance` drift % ([#8487](https://github.com/NomicFoundation/hardhat/pull/8487)); stack traces → `-vvvvv`+ ([#8454](https://github.com/NomicFoundation/hardhat/pull/8454)).
@@ -255,10 +255,10 @@ Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más ab
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.19.0** última release (2026-10-08: Amsterdam experimental — EIP-7976/7981/7997/8024/8037); proyecto instala **3.17.0** (gasEstimationMode default "noInternalOutOfGas", EDR v0.20.0, crypto deps @noble v2/v3; BigInt gas snapshots, hex counterexamples, resolver containment) |
+| Framework | Hardhat | **3.20.0** última release (2026-10-15: breaking gas cheatcode rename lastCallGas→lastFrameGas, EDR v0.23.0, hardhat-utils@5.0.0); proyecto instala **3.17.0** (gasEstimationMode default "noInternalOutOfGas", EDR v0.20.0, crypto deps @noble v2/v3; BigInt gas snapshots, hex counterexamples, resolver containment) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
-| Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.0** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
+| Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.1** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
 | Deploy (HH3) | `hardhat-deploy` ^2.0.26 + `rocketh` **0.21.0** | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles`. ⚠️ rocketh 0.21.0 requiere **Node 22+** |
 | Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` **3.1.3** | Incluye `anyValue` predicate |
 | Forge Std | **bf647bd6** (commit SHA) | Vm cheatcode updates (#872,#883); stdJson key syntax fix; NatSpec for StdUtils/StdAssertions |
@@ -272,7 +272,7 @@ Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más ab
 | Medusa | **v1.5.1** | Cheatcodes `assertEq`/`assertGte` (paridad forge-std); [Source](https://github.com/crytic/medusa/pull/806) |
 | Language | TypeScript (strict) | 6.0.x (6.0.3 en proyecto) |
 
-> Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.1.0 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
+> Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.1.1 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
 >> **HH 3.19.0**: Amsterdam experimental — EIP-7976 (calldata floor 64 gas/byte), EIP-7981 (access list +64 gas/byte), EIP-7997 (CREATE2 factory genesis), EIP-8024 (DUPN/SWAPN/EXCHANGE), EIP-8037 (execution gas vs state gas split). Ronin no está en Amsterdam — solo afecta si se activa el hardfork en config de test. Guia: [Amsterdam Support](https://hardhat.org/docs/reference/amsterdam-support). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0)
 >> **HH 3.18.1**: Bugfix release, sin breaking declarado. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.1)
 >> **HH 3.18.0**: Solidity test profiles (test settings por entorno), remoción de hardforks pre-Byzantium, EDR v0.22.0, `hardhat-mocha` con mocha@12. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)
@@ -639,3 +639,83 @@ Hardhat 3.19.0 introduce soporte **EXPERIMENTAL** para el hardfork Amsterdam de 
 
 > Guia: [Hardhat Amsterdam Support](https://hardhat.org/docs/reference/amsterdam-support)
 > [HH 3.19.0 Release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0)
+## Hardhat 3.20.0 — Breaking Changes y Nuevas Features (2026-10-15)
+
+> **BREAKING**: `lastCallGas`/ `snapshotGasLastCall` renamed → `lastFrameGas`/`snapshotGasLastFrame`.
+> **EDR v0.23.0**, **hardhat-utils@5.0.0** removes deprecated functions.
+> **Config vars with $** no longer altered — fixes HD account passphrase issues.
+
+### Breaking 10: Gas cheatcodes renamed lastCallGas → lastFrameGas
+
+HH 3.20.0 renombra los cheatcodes de gas tracking:
+
+| HH 3.19.0 | HH 3.20.0 | Propósito |
+|-----------|-----------|-----------|
+| `lastCallGas()` | `lastFrameGas()` | Gas de la frame actual (CREATE/CREATE2 o call) |
+| `snapshotGasLastCall()` | `snapshotGasLastFrame()` | Snapshot del gas antes de la operation |
+
+**Impacto CryptoDuels**: si los tests o mocks usan `lastCallGas` o `snapshotGasLastCall`, deben migrar a los nuevos nombres. Para CryptoDuels, los gas snapshots en HH3 usan `--gas-stats` / `--snapshot` (BigInt), no los cheatcodes — **no debería afectar tests actuales**. Pero verificar mocks de gas que usen el cheatcode.
+
+> [PR #8710](https://github.com/NomicFoundation/hardhat/pull/8710) — lastFrameGas/snapshotGasLastFrame cheatcodes
+
+### Breaking 11: hardhat-utils@5.0.0 — funciones removidas
+
+HH 3.20.0 remueve `readJsonFileAsStream`, `writeJsonFileAsStream`, `getFileTrueCase` del paquete `@nomicfoundation/hardhat-utils`.
+
+**Impacto CryptoDuels**: no se usan directamente en tests. Si algún script de deploy o fixture los usa, migrar a fs.readFileSync/writeSync o viem utilities.
+
+> [PR #8693](https://github.com/NomicFoundation/hardhat/pull/8693)
+
+### Breaking 12: Config vars con $ ya no se alteran
+
+HH 3.20.0 fix: config values containing $, $&, $`` or '$' no longer altered when resolved. Esto corrige problemas con HD account passphrases que contenían $.
+
+**Impacto CryptoDuels**: si las passphrases de las cuentas HD en `hardhat.config.ts` contenían $, ahora se resuelven correctamente. Tests que dependían del behavior anterior pueden necesitar ajuste.
+
+> [PR #8705](https://github.com/NomicFoundation/hardhat/pull/8705)
+
+### Breaking 13: Solc downloader race condition fix
+
+HH 3.20.0 fija race condition en solc downloader que causaba `spawn ... EACCES` en Windows.
+
+**Impacto CryptoDuels**: en Windows, `npx hardhat compile` ya no falla intermitentemente por permisos de descarga de solc.
+
+> [PR #8572](https://github.com/NomicFoundation/hardhat/pull/8572)
+
+### New 1: lastFrameGas / snapshotGasLastFrame
+
+HH 3.20.0 introduce tracking de gas por CREATE/CREATE2 operations a través de `lastFrameGas()` y `snapshotGasLastFrame()`. Útil para tests que miden gas de deployment.
+
+**CryptoDuels**: no se usa actualmente. Pero si se quieren tests de gas para `createDuel` (CREATE2), este cheatcode proporciona métricas más precisas.
+
+> [PR #8710](https://github.com/NomicFoundation/hardhat/pull/8710)
+
+### New 2: JSON-RPC CORS headers fix
+
+HH 3.20.0 fija el envío de CORS headers en `hardhat node`. Permite calls cross-origin al nodo de test desde frontends en otros puertos.
+
+**Impacto CryptoDuels**: no se aplica (solo afecta `hardhat node` dev server).
+
+> [PR #8697](https://github.com/NomicFoundation/hardhat/pull/8697)
+
+### New 3: Precompile call traces
+
+HH 3.20.0 incluye precompile call traces en JSON-RPC call traces. Los precompiles (ECrecover, sha256, ripemd160, etc.) ahora aparecen en los traces.
+
+**Impacto CryptoDuels**: útil para debugging de tests que usan precompiles (e.g. `ecrecover` en EIP712). Los traces ahora son más completos.
+
+> [PR #8710](https://github.com/NomicFoundation/hardhat/pull/8710)
+
+### New 4: Compilation performance via JSON.parse/stringify
+
+HH 3.20.0 mejora performance de compilación usando `JSON.parse`/`stringify` para serialización de config. Compilación más rápida.
+
+**Impacto CryptoDuels**: `npx hardhat compile` será ligeramente más rápido, especialmente en CI con compilaciones frecuentes.
+
+> [PR #8565](https://github.com/NomicFoundation/hardhat/pull/8565)
+
+### EDR v0.23.0
+
+HH 3.20.0 actualiza EDR (Ethereum Debug Runtime) a v0.23.0. Mejoras internas de performance y compatibilidad. No hay breaking changes declarados.
+
+> [HH 3.20.0 Release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0)

@@ -6,6 +6,39 @@
 
 ---
 
+## 0. Hardhat 3.20.0 — Gas Tracking Breaking + EDR v0.23.0 (2026-10-15)
+
+Current stable: **3.20.0** (released 2026-10-15). Source: [3.19.0...3.20.0](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0).
+
+### **BREAKING**: `lastCallGas` / `snapshotGasLastCall` → `lastFrameGas` / `snapshotGasLastFrame` (#8710)
+
+Two gas cheatcodes were renamed/renamed. The old names still work as aliases for now but are deprecated.
+
+```javascript
+// EDR v0.23.0+ API (new names)
+lastFrameGas()           // gas consumed by the most recent CREATE/CREATE2 frame
+snapshotGasLastFrame(label)
+
+// Deprecated aliases (3.20.0+ still works, warn, will be removed)
+lastCallGas()            // deprecated — use lastFrameGas()
+snapshotGasLastCall(label) // deprecated — use snapshotGasLastFrame()
+```
+
+**CryptoDuels invariant impact:**
+- Tests using gas snapshots via the old API will continue working but emit deprecation warnings
+- Gas tracking is now per CREATE/CREATE2 frame, not just top-level call — more accurate for nested contract creation
+- If `forge snapshot` totals change (>5% delta) after upgrade, verify the new frame-level accounting
+
+### EDR upgraded to v0.23.0
+
+The embedded EDR engine is upgraded to v0.23.0. API compatible with prior versions but may include subtle gas/trace/state-diff behavioral changes. Pin to a known version if CI gas baselines drift.
+
+### Amsterdam expanded: EIP-2780, EIP-8246
+
+3.20.0 adds EIP-2780 (BEACON root handling) and EIP-8246 (new blockhash opcode) to the Amsterdam experimental hardfork. **Experimental only** — Ronin does NOT use Amsterdam. Do NOT activate `hardfork: "amsterdam"` in test configs that share deployment settings with Ronin.
+
+---
+
 ## 0. Foundry v1.8.5 — Latest Stable (2026-10-05)
 
 Current stable: **v1.8.5** (released 2026-10-05). Full changelog: [v1.8.4...v1.8.5](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5).
@@ -263,3 +296,6 @@ OpenZeppelin v5.6.0+ added `SafeERC20.tryGetDecimals()` as a safe pattern to get
 | Solidity fuzzer benchmark (devdacian/Cyfrin) — Medusa 8/8 | https://github.com/devdacian/solidity-fuzzing-comparison |
 | Fast-check ^4.8.0 (property-based for worker/JS layer) | `.pi/skills/vitest-worker-testing` |
 | Foundry fuzzing metrics JSON output format | https://getfoundry.sh/forge/advanced-testing/invariant-testing |
+| **Hardhat 3.20.0 release** | https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0 |
+| **Hardhat 3.20.0: lastFrameGas breaking (#8710)** | https://github.com/NomicFoundation/hardhat/pull/8710 |
+| **Hardhat Amsterdam support guide** | https://hardhat.org/docs/reference/amsterdam-support |
