@@ -48,9 +48,7 @@ jobs:
   # A retargeted rule that still matches nothing ships silently: the schema
   # validator is happy, CI is green, and the next verify-skills run keeps
   # reporting the same stale DRIFT the retarget claimed to fix. This job gates
-  # only that invariant, so it is cheap enough to run before a merge — unlike
-  # `skills-layer` below, which is schedule-only (every saved minute counts
-  # against the 2,000-min free quota).
+  # only that invariant, so it runs on every skills PR before a merge.
   rules-gate:
     name: Rules match their targets
     runs-on: ubuntu-latest
@@ -83,11 +81,22 @@ jobs:
       - name: Every retargeted rule matches its target
         run: pnpm run check:rules:gate
 
+  # Runs on every event this workflow is triggered for (pull_request and push to
+  # main filtered by `paths:`, the 4-day cron, and workflow_dispatch).
+  #
+  # Until 2026-10-20 this job was `if: github.event_name == 'schedule'` to protect
+  # the 2,000-min monthly quota. That trade-off cost more than it saved: PR #1488
+  # shipped an unparsable YAML frontmatter block to main with every PR check
+  # green, because `validate:skills` never ran on the PR, and an unparsable
+  # SKILL.md is dropped silently by the loader (issue fixed in #1497). The
+  # `paths:` filter above already keeps this job off non-skills PRs, so the real
+  # cost is one ~2-min run per skills PR. Defence in depth now has two layers:
+  # the pre-push hook (free, local, blocks first) and this job (authoritative,
+  # catches pushes made without hooks installed).
   skills-layer:
     name: Skills Layer
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout

@@ -155,7 +155,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 | Hook | Chain |
 |------|-------|
 | pre-commit | PATH bootstrap → collect_staged → Biome staged → audit-allowlist expiry → supply-chain freshness → .only/.skip/.todo → storage-drift → Solhint/Aderyn → GGA → TruffleHog |
-| pre-push | PATH bootstrap → F3-G7 file-size gate → type-check → affected-tests gate → DRY new-clones (jscpd) → Semgrep → TruffleHog (pushed range) |
+| pre-push | PATH bootstrap → F3-G7 file-size gate → skills-layer gate → type-check → affected-tests gate → DRY new-clones (jscpd) → Semgrep → TruffleHog (pushed range) |
 | commit-msg | PATH bootstrap → commitlint |
 | post-merge | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron |
 | post-checkout | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron en branch checkout (flag=1) |
@@ -179,11 +179,13 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 
 1. **PATH bootstrap** — `scripts/hooks/path-bootstrap.sh`.
 2. **F3-G7 file-size gate** — `scripts/check-file-size.mjs`. Differential: solo bloquea cuando el push mueve un archivo a través del threshold de 400 LoC. Pre-existing violators permanecen silenciosos (fail-hard).
-3. **Type-check gate** — `pnpm type-check`. Bloquea regressiones de tipo antes del push. Si `pnpm` no está en PATH → skip + warn.
-4. **Affected-tests gate** — `scripts/check-affected-tests.mjs`. Ejecuta solo los tests afectados por lo que se empuja (vitest --related para web/worker/shared; hardhat test para contracts). Fail-open: `pnpm` ausente, `origin/main` no disponible (new branch), o el script no corre → warning + continue; bloquea solo en fallo real de tests. El gate existe porque la cuota de CI (2,000 min/mes, agotada sep 2026 a 2,236 min) prohíbe triggers de pull_request para tests. Ver `docs/runbooks/ci-runners.md`.
-5. **DRY new-clones gate** — `pnpm test:dry:gate` (`jscpd --baseline-from-ref origin/main --fail-on-new-clones`). Solo bloquea clones NUEVOS vs origin/main; los ~110 clones legacy quedan tolerados (2026-10-04). Stateless: sin archivo de baseline que mantener. Fail-open: `pnpm` ausente u `origin/main` inaccesible (shallow/fresh clone) → warn + continue; y como jscpd sale 1 tanto por gate disparado como por config ilegible (docs oficiales, exit codes), la decisión lee el output: bloquea solo con marcadores `[NEW]`; salida no-cero sin `[NEW]` = fallo de herramienta → warn + continue. En CI replica `dry-gate.yml` (cadencia */4, cuota Free).
-6. **Semgrep security scan** — `semgrep scan` con `p/security-audit` + `p/smart-contracts` sobre `*.ts`, `*.tsx`, `*.sol` (excluye `node_modules`, `.next`, `dist`). Crashed Semgrep → warn + continue. Semgrep findings → set `SEMGREP_BLOCK=1` (deferred block, evaluated after TruffleHog).
-7. **TruffleHog pushed range scan** — lee stdin (protocolo pre-push: `<local ref> <local sha> <remote ref> <remote sha>`). New branch (all-zeros remote sha) → full history scan. `rev-list --count` → `--since-commit=<remote_sha>` + `--max-depth=<N>` bounded scan (trufflehog recorre los **descendientes** del base, así que la base es la cabeza remota: empezar en el tip del push escanearía **cero** commits). `rev-list` failure → warn + full history scan. Empty stdin → full history scan. Single exclude file: `.trufflehogignore`.
+3. **Skills-layer gate** — `scripts/hooks/skills-gate-lib.sh` (`skills_layer_gate` + `push_touches_skills_layer`). Solo corre cuando el push toca una ruta de la capa de skills (`.pi/skills/`, `scripts/skills/`, `skills/`, `AGENTS.md`, `package.json`, `pnpm-lock.yaml`, `biome.json`, `.github/workflows/skills.yml` — idéntico al `paths:` del CI `skills.yml`). Cuando aplica, corre cuatro pasos en secuencia y se detiene en el primer fallo: (1) `pnpm run validate:skills` — schema/frontmatter; (2) `pnpm run test:skills` — tests de la capa; (3) `pnpm exec biome check scripts/skills skills` — linter del tooling; (4) `node scripts/skills/check-rules.mjs --baseline-from-ref <ref> --require-baseline` — reglas retargeteadas. Fail-closed: cualquier validador que falle → bloquea. Fail-open: si `pnpm` no está en PATH → WARNING y continúa (política consistente con los otros gates del hook). Baseline: remote sha para updates, `origin/main` para new branches; si `origin/main` no es resoluble → usa `HEAD` (gate barato, fail-safe). Condicional: si el push no toca rutas de skills, skip inmediato sin coste. Coste cuando aplica: 18,5 s medidos (2026-10-20).
+
+4. **Type-check gate** — `pnpm type-check`. Bloquea regressiones de tipo antes del push. Si `pnpm` no está en PATH → skip + warn.
+5. **Affected-tests gate** — `scripts/check-affected-tests.mjs`. Ejecuta solo los tests afectados por lo que se empuja (vitest --related para web/worker/shared; hardhat test para contracts). Fail-open: `pnpm` ausente, `origin/main` no disponible (new branch), o el script no corre → warning + continue; bloquea solo en fallo real de tests. El gate existe porque la cuota de CI (2,000 min/mes, agotada sep 2026 a 2,236 min) prohíbe triggers de pull_request para tests. Ver `docs/runbooks/ci-runners.md`.
+6. **DRY new-clones gate** — `pnpm test:dry:gate` (`jscpd --baseline-from-ref origin/main --fail-on-new-clones`). Solo bloquea clones NUEVOS vs origin/main; los ~110 clones legacy quedan tolerados (2026-10-04). Stateless: sin archivo de baseline que mantener. Fail-open: `pnpm` ausente u `origin/main` inaccesible (shallow/fresh clone) → warn + continue; y como jscpd sale 1 tanto por gate disparado como por config ilegible (docs oficiales, exit codes), la decisión lee el output: bloquea solo con marcadores `[NEW]`; salida no-cero sin `[NEW]` = fallo de herramienta → warn + continue. En CI replica `dry-gate.yml` (cadencia */4, cuota Free).
+7. **Semgrep security scan** — `semgrep scan` con `p/security-audit` + `p/smart-contracts` sobre `*.ts`, `*.tsx`, `*.sol` (excluye `node_modules`, `.next`, `dist`). Crashed Semgrep → warn + continue. Semgrep findings → set `SEMGREP_BLOCK=1` (deferred block, evaluated after TruffleHog).
+8. **TruffleHog pushed range scan** — lee stdin (protocolo pre-push: `<local ref> <local sha> <remote ref> <remote sha>`). New branch (all-zeros remote sha) → full history scan. `rev-list --count` → `--since-commit=<remote_sha>` + `--max-depth=<N>` bounded scan (trufflehog recorre los **descendientes** del base, así que la base es la cabeza remota: empezar en el tip del push escanearía **cero** commits). `rev-list` failure → warn + full history scan. Empty stdin → full history scan. Single exclude file: `.trufflehogignore`.
 
 **commit-msg** (`scripts/hooks/commit-msg.sh`):
 
@@ -226,6 +228,12 @@ Nuevo hook (T3). Solo en branch checkout (`flag=1`). Detecta cambios en `pnpm-lo
 | commitlint missing | commitlint no instalado | Warn + pass |
 | F3-G7 | `check-file-size.mjs` falla | **Block** |
 | Type-check failure | `pnpm type-check` falla | **Block** |
+| Skills-layer gate (pnpm missing) | `pnpm` no está en PATH | Skip + warn — no bloquea |
+| Skills-layer gate (validation failure) | `validate:skills` encuentra errores | **Block** — frontmatter/rules.yaml inválidos |
+| Skills-layer gate (test failure) | `test:skills` falla | **Block** |
+| Skills-layer gate (biome failure) | `biome check` encuentra errores | **Block** |
+| Skills-layer gate (rules gate failure) | `check-rules:gate` no encuentra matches | **Block** — regla retargeteada sin targets válidos |
+| Skills-layer gate (origin/main missing) | `origin/main` no es resoluble (new branch) | Usa `HEAD` — el gate corre igual, fail-safe |
 | Affected-tests gate (pnpm missing) | `pnpm` no está en PATH | Skip + warn — no bloquea |
 | Affected-tests gate (no refs/unknown) | stdin empty, origin/main unavailable, or git diff fails | Skip + warn — fail-open |
 | Affected-tests gate (test failure) | vitest or hardhat test fails | **Block** |
@@ -241,6 +249,8 @@ Nuevo hook (T3). Solo en branch checkout (`flag=1`). Detecta cambios en `pnpm-lo
 | `biome check --staged` (nothing staged) | 0.20 s |
 | `pnpm lint` (árbol actual) | 0.59 s, 0 errors, 16 warnings → seguro como staged gate |
 | `pnpm type-check` (turbo, warm) | ~15 s (5 tasks, FULL TURBO) |
+| Skills-layer gate (combined: validate + test + biome + check-rules) | 18.5 s medido 2026-10-20 (898 reglas evaluadas; 4 arranques de pnpm incluidos) |
+| Skills-layer gate (conditional skip) | <0.01 s (sin rutas de skills en el push) |
 | TruffleHog filesystem worktree | 8.5 s |
 | TruffleHog full history git | 12.3 s |
 | TruffleHog bounded `--max-depth=10` scan | 5.6 s (≈5 s startup fijo) |

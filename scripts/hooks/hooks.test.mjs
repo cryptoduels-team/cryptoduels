@@ -803,3 +803,330 @@ test('pre-push.sh — --since-commit starts at the remote head so the pushed ran
     'starting the scan at the push tip leaves the newly pushed commits unscanned (silent fail-open)',
   );
 });
+
+// ------------------------------------------------------------------ //
+//  34a — skills-gate-lib.sh sources cleanly (regression: JSDoc bug)   //
+//                                                                      //
+//  JSDoc-style /* */ blocks were accidentally left in a previous       //
+//  draft.  Bash has no block comments: /* on its own line runs as      //
+//  a command that tries to glob, producing an error that              //
+//  bash -n silently misses (it is syntactically valid shell).         //
+//  This test is the regression guard for exactly that bug.            //
+// ------------------------------------------------------------------ //
+
+test('skills-gate-lib.sh — sources cleanly without runtime error', () => {
+  const r = spawnSync('bash', ['-c', 'source scripts/hooks/skills-gate-lib.sh; echo sourced-ok'], {
+    encoding: 'utf8',
+    cwd: ROOT,
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  assert.ok(
+    r.status === 0,
+    `skills-gate-lib.sh must source without error; stderr: ${r.stderr ?? ''}; stdout: ${r.stdout ?? ''}`,
+  );
+  assert.ok(
+    (r.stdout ?? '').includes('sourced-ok'),
+    'source must reach the trailing echo (no runtime error before it)',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  34 — skills-layer gate: wiring in pre-push.sh                      */
+/*                                                                    */
+/*  The gate must sit between the file-size gate and the type-check    */
+/*  gate (cheap condition before expensive checks).                   */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — skills-layer gate wiring (source, path filter, position)', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+
+  // Must source the skills gate library.
+  assert.ok(
+    content.includes('skills-gate-lib.sh'),
+    'pre-push.sh must source scripts/hooks/skills-gate-lib.sh',
+  );
+
+  // Must call push_touches_skills_layer.
+  assert.ok(
+    content.includes('push_touches_skills_layer'),
+    'pre-push.sh must call push_touches_skills_layer to decide whether to run the gate',
+  );
+
+  // Must call skills_layer_gate.
+  assert.ok(
+    content.includes('skills_layer_gate'),
+    'pre-push.sh must call skills_layer_gate to run validators',
+  );
+
+  // Must have the "blocked" message that triggers exit 1.
+  assert.ok(
+    content.includes('Skills-layer gate blocked the push'),
+    'pre-push.sh must print "Skills-layer gate blocked the push" on failure',
+  );
+
+  // Must have the "skipped" message for the negative path.
+  assert.ok(
+    content.includes('Skills-layer gate skipped') ||
+      content.includes('does not touch the skills layer'),
+    'pre-push.sh must print a skip message when the push does not touch skills-layer paths',
+  );
+
+  // Structural: must come after file-size and before type-check.
+  const fileSizeIdx = content.indexOf('check-file-size.mjs');
+  const skillsIdx = content.indexOf('skills-gate-lib.sh');
+  const typeCheckIdx = content.indexOf('pnpm type-check');
+  assert.ok(
+    fileSizeIdx > -1 && skillsIdx > fileSizeIdx && typeCheckIdx > skillsIdx,
+    'skills-layer gate must be placed between file-size gate and type-check gate',
+  );
+
+  // Must check pnpm availability before running the gate.
+  // indexOf for pnpm hits line 52 (first occurrence). lastIndexOf for the
+  // source statement hits line 54 (last occurrence), skipping the comment.
+  assert.ok(
+    content.includes('command -v pnpm') &&
+      content.indexOf('command -v pnpm') < content.lastIndexOf('skills-gate-lib.sh'),
+    'pre-push.sh must guard on pnpm presence before running the skills-layer gate',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  34b — skills-gate-lib.sh: skills_paths_touched behavioral tests    */
+/*                                                                    */
+/*  Must correctly identify paths that do and do not match the CI    */
+/*  path filter.                                                     */
+/* ------------------------------------------------------------------ */
+
+test('skills-gate-lib.sh — skills_paths_touched: positive matches', () => {
+  const positivePaths = [
+    '.pi/skills/foo/SKILL.md',
+    'scripts/skills/validate-skills.mjs',
+    'AGENTS.md',
+    'package.json',
+    'pnpm-lock.yaml',
+    'biome.json',
+    '.github/workflows/skills.yml',
+    'skills/bar/README.md',
+  ];
+  const stdin = positivePaths.join('\n');
+  const r = spawnSync(
+    'bash',
+    [
+      '-c',
+      `source scripts/hooks/skills-gate-lib.sh; skills_paths_touched <<< "${stdin.replace(/"/g, '\\"')}"; echo "RC=$?"`,
+    ],
+    {
+      encoding: 'utf8',
+      cwd: ROOT,
+    },
+  );
+  assert.match(
+    `${r.stdout ?? ''}${r.stderr ?? ''}`,
+    /RC=0/,
+    'skills_paths_touched must return 0 when stdin contains a matching path',
+  );
+});
+
+test('skills-gate-lib.sh — skills_paths_touched: negative matches', () => {
+  const negativePaths = [
+    'apps/web/x.ts',
+    'docs/product/ECONOMY.md',
+    'contracts/contracts/Vault.sol',
+    'README.md',
+    '.github/workflows/ci.yml',
+    'packages/shared/types.ts',
+  ];
+  const stdin = negativePaths.join('\n');
+  const r = spawnSync(
+    'bash',
+    [
+      '-c',
+      `source scripts/hooks/skills-gate-lib.sh; skills_paths_touched <<< "${stdin.replace(/"/g, '\\"')}"; echo "RC=$?"`,
+    ],
+    {
+      encoding: 'utf8',
+      cwd: ROOT,
+    },
+  );
+  assert.match(
+    `${r.stdout ?? ''}${r.stderr ?? ''}`,
+    /RC=1/,
+    'skills_paths_touched must return 1 when stdin contains no matching paths',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  34c — skills-gate-lib.sh: push_touches_skills_layer behavioral     */
+/*       tests                                                         */
+/* ------------------------------------------------------------------ */
+
+test('skills-gate-lib.sh — push_touches_skills_layer: skips deletions', () => {
+  // A deletion line (all-zeros local sha) must be skipped, returning 1
+  // even if the remote sha is valid.
+  const r = spawnSync(
+    'bash',
+    [
+      '-c',
+      'source scripts/hooks/skills-gate-lib.sh; echo "refs/heads/main 0000000000000000000000000000000000000000 refs/heads/main abc123" | push_touches_skills_layer; echo "RC=$?"',
+    ],
+    {
+      encoding: 'utf8',
+      cwd: ROOT,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
+  const output = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  assert.match(output, /RC=1/);
+});
+
+test('skills-gate-lib.sh — push_touches_skills_layer: empty stdin returns 1', () => {
+  const r = spawnSync(
+    'bash',
+    [
+      '-c',
+      'source scripts/hooks/skills-gate-lib.sh; echo -n "" | push_touches_skills_layer; echo "RC=$?"',
+    ],
+    {
+      encoding: 'utf8',
+      cwd: ROOT,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    },
+  );
+  assert.match(`${r.stdout ?? ''}${r.stderr ?? ''}`, /RC=1/);
+});
+
+/* Build a throwaway git repo with an `origin/main` ref so the new-branch
+ * branch of push_touches_skills_layer can be exercised against real git state
+ * instead of reading the source and hoping. `files` are added in a second
+ * commit, which is what a push would publish. */
+function makeProbeRepo(files) {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-gate-probe-'));
+  const git = (...args) =>
+    spawnSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  git('init', '-q');
+  git('config', 'user.email', 'probe@example.com');
+  git('config', 'user.name', 'probe');
+  git('config', 'commit.gpgsign', 'false');
+  fs.writeFileSync(path.join(dir, 'README.md'), 'base\n');
+  git('add', '.');
+  git('commit', '-qm', 'base');
+  const base = git('rev-parse', 'HEAD').stdout.trim();
+  git('update-ref', 'refs/remotes/origin/main', base);
+  for (const [rel, content] of Object.entries(files)) {
+    const abs = path.join(dir, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, content);
+  }
+  git('add', '.');
+  git('commit', '-qm', 'change');
+  const head = git('rev-parse', 'HEAD').stdout.trim();
+  return { dir, base, head, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
+
+/* Run push_touches_skills_layer against `repo` with a pre-push stdin line.
+ * `withTrailingNewline: false` reproduces the real hook, where the buffer comes
+ * from `$(cat)` and therefore has no trailing newline. */
+function runTouches(repo, remoteSha, { withTrailingNewline = true } = {}) {
+  const line = `refs/heads/probe ${repo.head} refs/heads/probe ${remoteSha}`;
+  // Windows ROOT arrives with backslashes; bash would eat them.
+  const repoRootPosix = ROOT.replace(/\\/g, '/');
+  const feed = withTrailingNewline ? "printf '%s\\n'" : "printf '%s'";
+  const script =
+    `source ${repoRootPosix}/scripts/hooks/skills-gate-lib.sh; ` +
+    `${feed} "$LINE" | push_touches_skills_layer; echo "RC=$?"`;
+  const r = spawnSync('bash', ['-c', script], {
+    encoding: 'utf8',
+    cwd: repo.dir,
+    env: { ...process.env, LINE: line },
+  });
+  return `${r.stdout ?? ''}${r.stderr ?? ''}`;
+}
+
+test('skills-gate-lib.sh — push_touches_skills_layer: new branch with a skills path returns 0', () => {
+  const repo = makeProbeRepo({ '.pi/skills/probe/SKILL.md': '# probe\n' });
+  try {
+    assert.match(
+      runTouches(repo, '0000000000000000000000000000000000000000'),
+      /RC=0/,
+      'a new branch that adds a skills-layer path must run the gate',
+    );
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test('skills-gate-lib.sh — push_touches_skills_layer: new branch without skills paths returns 1', () => {
+  const repo = makeProbeRepo({ 'apps/web/probe.ts': 'export const x = 1;\n' });
+  try {
+    assert.match(
+      runTouches(repo, '0000000000000000000000000000000000000000'),
+      /RC=1/,
+      'a new branch that only touches unrelated paths must skip the gate',
+    );
+  } finally {
+    repo.cleanup();
+  }
+});
+
+/* Regression: the hook feeds this function from `$(cat)`, and command
+ * substitution strips the trailing newline. `read` then returns 1 at EOF even
+ * though it assigned the fields, so a `while read` without the `|| [ -n ... ]`
+ * guard drops the only ref line and the gate never runs — which is exactly what
+ * happened on the first real push of this change. */
+test('skills-gate-lib.sh — push_touches_skills_layer: works without a trailing newline', () => {
+  const repo = makeProbeRepo({ '.pi/skills/probe/SKILL.md': '# probe\n' });
+  try {
+    assert.match(
+      runTouches(repo, '0000000000000000000000000000000000000000', {
+        withTrailingNewline: false,
+      }),
+      /RC=0/,
+      'the gate must read a ref line that has no trailing newline (the real hook shape)',
+    );
+  } finally {
+    repo.cleanup();
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/*  34d — pre-push.sh: skills-layer gate blocks on failure             */
+/*                                                                    */
+/*  The gate must exit 1 when the validator fails (simulated via      */
+/*  pre-push.sh reading the lib and calling skills_layer_gate).        */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — skills-layer gate: exits 1 on skills_layer_gate failure', () => {
+  // The real skills_layer_gate calls pnpm; we cannot mock it in-process,
+  // so we verify the wiring: that the hook sources the lib, calls the
+  // gate function, and exits 1 when it returns non-zero.
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  // Must source the lib.
+  assert.ok(content.includes('skills-gate-lib.sh'), 'pre-push.sh must source skills-gate-lib.sh');
+  // Must call skills_layer_gate and check its return code.
+  assert.ok(
+    content.includes('skills_layer_gate') && content.includes('exit 1'),
+    'pre-push.sh must call skills_layer_gate and exit 1 on failure',
+  );
+
+  // Inside the skills-layer gate block there must be no bare `exit 0`: it
+  // would short-circuit the rest of the chain (type-check, affected tests,
+  // Semgrep, TruffleHog). Fail-open for a missing pnpm is handled by the
+  // outer `if command -v pnpm`, never by an exit inside the block.
+  const lines = content.split('\n');
+  const start = lines.findIndex((l) => l.includes('# === Skills-layer gate'));
+  assert.notEqual(start, -1, 'pre-push.sh must carry the skills-layer gate block header');
+  const end = lines.findIndex(
+    (l, i) => i > start && (l.includes('# === Type-check') || l.includes('# === Affected-tests')),
+  );
+  assert.notEqual(end, -1, 'the skills-layer block must be followed by another gate');
+  const block = lines.slice(start, end);
+  for (const line of block) {
+    assert.ok(
+      !/^\s*exit\s+0\b/.test(line),
+      `skills-layer gate block must not exit 0: ${line.trim()}`,
+    );
+  }
+});
