@@ -91,7 +91,7 @@ jobs:
           node-version-file: 'package.json'
 
       # ---- The gate itself --------------------------------------------------
-      - name: Unit tests for the gate (self-check first: a broken gate is worse than none)
+      - name: Unit tests for the gate (a broken gate is worse than none)
         run: node --test scripts/check-test-hygiene.test.mjs
 
       - name: Fail on any growth against the committed baseline
