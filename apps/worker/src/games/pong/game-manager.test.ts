@@ -184,7 +184,7 @@ describe('Task 2 — Bot integration', () => {
    * Round 4 Task 8 — convergence: asserts the paddle moves >40 units (not just
    * one tick's 10-unit twitch) and then settles near the committed target.
    */
-  function runBotPaddleMoveTest(botSlot: 1 | 2, startPaddle: 'p1Y' | 'p2Y') {
+  function checkBotPaddleMove(botSlot: 1 | 2, startPaddle: 'p1Y' | 'p2Y') {
     vi.useFakeTimers();
     try {
       const manager = makeManager();
@@ -271,11 +271,11 @@ describe('Task 2 — Bot integration', () => {
   }
 
   it('PGM.7 — bot as p2 (slot 2) paddle moves when ball travels toward it', () => {
-    runBotPaddleMoveTest(2, 'p2Y');
+    checkBotPaddleMove(2, 'p2Y');
   });
 
   it('PGM.7b — bot as p1 (slot 1) paddle moves when ball travels toward it', () => {
-    runBotPaddleMoveTest(1, 'p1Y');
+    checkBotPaddleMove(1, 'p1Y');
   });
 
   it('PGM.8 — feedBotInput logs pong:bot_input with duelId, slot, sequenceNumber, delta', () => {

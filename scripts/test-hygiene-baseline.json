@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-20T23:18:16.130Z",
+  "generatedAt": "2026-10-20T23:26:48.230Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -25,14 +25,8 @@
     "apps/web/e2e-integration/09-skill-duel.integration.spec.ts": {
       "no-assertion": 2
     },
-    "apps/web/e2e/error.spec.ts": {
-      "no-assertion": 6
-    },
     "apps/web/e2e/fixtures-demo.spec.ts": {
       "test-too-long": 1
-    },
-    "apps/web/e2e/landing.spec.ts": {
-      "no-assertion": 1
     },
     "apps/web/e2e/lobby.spec.ts": {
       "no-assertion": 3
@@ -41,7 +35,6 @@
       "no-assertion": 2
     },
     "apps/web/e2e/pong-duel.spec.ts": {
-      "no-assertion": 1,
       "test-too-long-critical": 1
     },
     "apps/web/e2e/wallet.spec.ts": {
@@ -303,9 +296,6 @@
       "call-only-assertions": 1,
       "forbidden-mock": 1
     },
-    "apps/web/src/practice/__tests__/no-forbidden-imports.test.ts": {
-      "no-assertion": 1
-    },
     "apps/web/src/practice/hooks/usePracticeMachine.test.ts": {
       "forbidden-mock": 1
     },
@@ -328,8 +318,7 @@
       "forbidden-mock": 1
     },
     "apps/web/src/shared/hooks/useWakeLock.test.ts": {
-      "call-only-assertions": 2,
-      "no-assertion": 1
+      "call-only-assertions": 2
     },
     "apps/web/src/shared/lib/analytics.test.ts": {
       "call-only-assertions": 4
@@ -431,7 +420,7 @@
       "forbidden-mock": 4
     },
     "apps/web/src/wallet/lib/amount-validator.property.test.ts": {
-      "test-too-long": 2
+      "test-too-long": 1
     },
     "apps/web/src/wallet/lib/error-logger.test.ts": {
       "call-only-assertions": 8
@@ -550,7 +539,6 @@
     },
     "apps/worker/src/chess/engine-analysis-queue.test.ts": {
       "forbidden-mock": 2,
-      "no-assertion": 1,
       "test-too-long": 1
     },
     "apps/worker/src/chess/engine-analysis.test.ts": {
@@ -656,9 +644,6 @@
       "call-only-assertions": 10,
       "test-too-long": 1
     },
-    "apps/worker/src/duels/duel-reaper.bdd.test.ts": {
-      "no-assertion": 1
-    },
     "apps/worker/src/duels/duel-reaper.property.test.ts": {
       "call-only-assertions": 8,
       "test-too-long": 1
@@ -675,9 +660,6 @@
     "apps/worker/src/duels/reconcile.test.ts": {
       "call-only-assertions": 7,
       "forbidden-mock": 1
-    },
-    "apps/worker/src/duels/state.test.ts": {
-      "no-assertion": 1
     },
     "apps/worker/src/duels/vrf-fulfill-observability.test.ts": {
       "call-only-assertions": 4,
@@ -767,7 +749,6 @@
     },
     "apps/worker/src/games/pong/game-manager.test.ts": {
       "forbidden-mock": 1,
-      "no-assertion": 2,
       "test-too-long": 2
     },
     "apps/worker/src/games/pong/integration.test.ts": {
@@ -815,9 +796,6 @@
     "apps/worker/src/infra/effect-logger.test.ts": {
       "call-only-assertions": 6
     },
-    "apps/worker/src/infra/effect-rpc-layer.test.ts": {
-      "test-too-long": 1
-    },
     "apps/worker/src/infra/event-bus.test.ts": {
       "call-only-assertions": 3
     },
@@ -838,9 +816,6 @@
     "apps/worker/src/infra/redis.test.ts": {
       "call-only-assertions": 6,
       "forbidden-mock": 2
-    },
-    "apps/worker/src/infra/resilient-rpc.test.ts": {
-      "test-too-long-critical": 1
     },
     "apps/worker/src/logger.test.ts": {
       "call-only-assertions": 4
@@ -901,9 +876,6 @@
     "apps/worker/src/matchmaking/matchmaking-invariants-isolation.property.test.ts": {
       "test-too-long": 1
     },
-    "apps/worker/src/matchmaking/matchmaking-model.property.test.ts": {
-      "no-assertion": 1
-    },
     "apps/worker/src/matchmaking/matchmaking-multi-worker.property.test.ts": {
       "test-too-long": 1
     },
@@ -959,8 +931,7 @@
       "call-only-assertions": 1
     },
     "apps/worker/src/operator/nonce-queue.test.ts": {
-      "call-only-assertions": 2,
-      "no-assertion": 1
+      "call-only-assertions": 2
     },
     "apps/worker/src/operator/volume-cap.resilience.test.ts": {
       "call-only-assertions": 2
@@ -1157,11 +1128,7 @@
       "call-only-assertions": 5
     },
     "contracts/test/CryptoDuelsVault.test.ts": {
-      "no-assertion": 6,
       "test-too-long": 1
-    },
-    "contracts/test/deploy-guard.test.ts": {
-      "no-assertion": 2
     },
     "contracts/test/duel-expiration-lib.test.ts": {
       "test-too-long": 1
@@ -1181,7 +1148,6 @@
       "test-too-long-critical": 2
     },
     "contracts/test/emergency-cancel.test.ts": {
-      "no-assertion": 1,
       "test-too-long": 1
     },
     "contracts/test/game-parity.test.ts": {
@@ -1197,9 +1163,6 @@
       "test-too-long": 1,
       "test-too-long-critical": 2
     },
-    "contracts/test/invariants/resolver.property.test.ts": {
-      "no-assertion": 5
-    },
     "contracts/test/invariants/vault.property.test.ts": {
       "test-too-long": 2,
       "test-too-long-critical": 1
@@ -1209,9 +1172,6 @@
     },
     "contracts/test/operator-path-retirement.test.ts": {
       "test-too-long": 1
-    },
-    "contracts/test/security/initialize-guards.test.ts": {
-      "no-assertion": 7
     },
     "contracts/test/security/overflow-fees.test.ts": {
       "test-too-long": 3
@@ -1229,7 +1189,6 @@
       "test-too-long": 1
     },
     "contracts/test/skill-games.test.ts": {
-      "no-assertion": 7,
       "test-too-long": 1
     },
     "contracts/test/skill-settlement-attestation.test.ts": {
@@ -1238,29 +1197,8 @@
     "contracts/test/vrf-fulfillment.test.ts": {
       "test-too-long": 3
     },
-    "packages/shared/src/constants/games.test.ts": {
-      "no-assertion": 1
-    },
     "packages/shared/src/env/env-schema.test.ts": {
       "call-only-assertions": 1
-    },
-    "packages/shared/src/games/pong/physics.property.test.ts": {
-      "no-assertion": 3
-    },
-    "packages/shared/src/games/pong/rng.property.test.ts": {
-      "no-assertion": 1
-    },
-    "packages/shared/src/games/pong/rng.test.ts": {
-      "no-assertion": 2
-    },
-    "packages/shared/src/lib/ulid.test.ts": {
-      "test-too-long": 2
-    },
-    "packages/shared/src/types/brands.test.ts": {
-      "no-assertion": 2
-    },
-    "packages/shared/src/types/result.test.ts": {
-      "no-assertion": 2
     },
     "scripts/check-affected-tests.test.mjs": {
       "no-assertion": 1

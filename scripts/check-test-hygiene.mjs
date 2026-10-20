@@ -117,13 +117,27 @@ const CALL_ONLY_MATCHER_RE = /^toHaveBeen/;
  * (`expect(x).toBe(y)`), chai over Hardhat (`expect(x).to.be.revertedWithCustomError`)
  * and node:assert (`assert.equal(a, b)`). A block that shows none of them cannot
  * fail, which is worse than no test (T12).
+ *
+ * Assertion *helpers* are counted too, under one naming convention:
+ * `expect*`, `assert*`, `check*`, `ensure*`, `verify*` — so `checkInvariant(...)`
+ * and `expectZeroAddressRevert(...)` count, because they are the money suite's
+ * real assertions and flagging them taught people to ignore the gate. The
+ * convention is normative (docs/testing/TESTING-GUIDELINES.md T12): a helper that
+ * asserts must be named like it, or the gate cannot see it.
  */
 export function findAssertions(body) {
   const matchers = [];
-  for (const m of body.matchAll(/\.(to[A-Za-z]+)\s*\(/g)) matchers.push(m[1]);
+  // Type arguments are allowed between the matcher and the call:
+  // expectTypeOf<T>().toEqualTypeOf<U>() is the assertion that pins a brand.
+  for (const m of body.matchAll(/\.(to[A-Za-z]+)(?:\s*<[^<>]*>)?\s*\(/g)) matchers.push(m[1]);
   for (const m of body.matchAll(/\.to\.(?:be\.)?([A-Za-z][A-Za-z0-9_]*)/g)) matchers.push(m[1]);
   const assertCalls = (body.match(/\bassert\.[A-Za-z]+\s*\(/g) ?? []).length;
-  return { matchers, assertCalls };
+  const helpers = [
+    ...body.matchAll(/\b(expect|assert|check|ensure|verify)[A-Z][A-Za-z0-9_]*\s*\(/g),
+  ];
+  // fast-check asserts the property itself: fc.assert(fc.property(...)).
+  const propertyAsserts = [...body.matchAll(/\bfc\.(?:async)?[Aa]ssert\s*\(/g)];
+  return { matchers, assertCalls, helperCalls: helpers.length + propertyAsserts.length };
 }
 
 /* ------------------------------------------------------------------ parsing */
@@ -268,7 +282,10 @@ export function findTestBlocks(rawSrc) {
   for (let i = 0; i < clean.length; i++) {
     depth[i + 1] = depth[i] + (clean[i] === '{' ? 1 : clean[i] === '}' ? -1 : 0);
   }
-  const re = /\b(it|test)(\.(each|skip|todo|only|concurrent|fails|sequential))*\s*\(/g;
+  // The negative lookbehind excludes member calls: `pattern.test(line)` is a
+  // regex call, not a test block. Without it, every `.test(...)` in a helper is
+  // reported as an assertion-less test.
+  const re = /(?<!\.)\b(it|test)(\.(each|skip|todo|only|concurrent|fails|sequential))*\s*\(/g;
   const blocks = [];
   for (const m of clean.matchAll(re)) {
     // The body brace is the first one after `=>`; falling back to the first brace
@@ -291,8 +308,15 @@ export function findTestBlocks(rawSrc) {
     const startLine = at(m.index);
     const endLine = at(close);
     const body = rawSrc.slice(m.index, close + 1);
-    const { matchers, assertCalls } = findAssertions(body);
-    blocks.push({ startLine, endLine, lines: endLine - startLine + 1, matchers, assertCalls });
+    const { matchers, assertCalls, helperCalls } = findAssertions(body);
+    blocks.push({
+      startLine,
+      endLine,
+      lines: endLine - startLine + 1,
+      matchers,
+      assertCalls,
+      helperCalls,
+    });
   }
   return blocks;
 }
@@ -337,7 +361,7 @@ export function analyzeSource(rawSrc) {
         detail: `${block.lines} lines (target 30-${MAX_TEST_LINES})`,
       });
     }
-    if (block.matchers.length === 0 && block.assertCalls === 0) {
+    if (block.matchers.length === 0 && block.assertCalls === 0 && block.helperCalls === 0) {
       violations.push({
         rule: 'no-assertion',
         line: block.startLine,

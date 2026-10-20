@@ -202,7 +202,14 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
 
   it('REAPER-08: reaper auto-transition works via start/stop', () => {
     const { reaper } = _makeReaper();
+    const internal = reaper as unknown as { interval: unknown };
+
     reaper.start();
+    // start() installs the interval: without it the reaper never auto-transitions.
+    expect(internal.interval).not.toBeNull();
+
     reaper.stop();
+    // stop() clears it: a leaked interval would keep ticking after shutdown.
+    expect(internal.interval).toBeNull();
   });
 });

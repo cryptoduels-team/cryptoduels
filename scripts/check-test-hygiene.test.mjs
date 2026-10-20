@@ -160,6 +160,46 @@ describe('analyzeSource', () => {
     );
   });
 
+  it('accepts a type-level assertion with generic arguments', () => {
+    const src = [
+      "it('brands are distinct', () => {",
+      '  expectTypeOf<DuelId>().not.toEqualTypeOf<Address>();',
+      '});',
+    ].join('\n');
+    assert.deepEqual(analyzeSource(src), []);
+  });
+
+  it('accepts a fast-check property assertion', () => {
+    const src = [
+      "it('holds for every seed', () => {",
+      '  fc.assert(fc.property(fc.integer(), (seed) => winner(seed) > 0));',
+      '});',
+    ].join('\n');
+    assert.deepEqual(analyzeSource(src), []);
+  });
+
+  it('accepts an assertion helper named under the convention', () => {
+    const src = [
+      "it('reverts on zero address', async () => {",
+      "  await expectZeroAddressRevert(0, '_owner');",
+      '});',
+    ].join('\n');
+    assert.deepEqual(analyzeSource(src), []);
+  });
+
+  it('still flags a helper-shaped call whose name is outside the convention', () => {
+    const src = [
+      "it('moves the bot paddle', () => {",
+      "  runBotPaddleMoveTest(2, 'p2Y');",
+      '});',
+    ].join('\n');
+    const v = analyzeSource(src);
+    assert.equal(
+      v.some((x) => x.rule === 'no-assertion'),
+      true,
+    );
+  });
+
   it('flags a test with no assertion at all', () => {
     const src = ["it('does nothing', async () => {", '  await save(id);', '});'].join('\n');
     const v = analyzeSource(src);

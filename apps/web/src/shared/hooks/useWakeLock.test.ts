@@ -77,14 +77,14 @@ describe('useWakeLock', () => {
       configurable: true,
     });
 
-    // Should not throw
-    const { unmount } = renderHook(() => useWakeLock(true));
+    // Should not throw and must leave the page untouched: no acquire attempt, no
+    // leaked sentinel. "Does not crash" is only a contract if it is asserted.
+    expect(() => renderHook(() => useWakeLock(true))).not.toThrow();
 
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
-    unmount();
-    // No assertion needed — just verifying no crash
+    expect(navigator.wakeLock).toBeUndefined();
   });
 });
