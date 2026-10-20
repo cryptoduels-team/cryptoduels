@@ -26,6 +26,14 @@ export default defineConfig({
     css: false,
     env: {
       NEXT_PUBLIC_MOCK_MODE: 'true',
+      // The deployment configuration the suite runs against. Without it every test
+      // ran with empty addresses and only passed because a `vi.mock` supplied
+      // them — which meant a real config regression failed no test at all. Values
+      // are the canonical Saigon entry from @cryptoduels/shared/constants/addresses
+      // (the same pair .env.example ships).
+      NEXT_PUBLIC_CHAIN_ID: '202601',
+      NEXT_PUBLIC_USDC_ADDRESS: '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77',
+      NEXT_PUBLIC_VAULT_ADDRESS: '0xc36fb6069f7104447553415d73b25eb9ffde3cac',
     },
     /**
      * Coverage thresholds — GATE-A enforced.

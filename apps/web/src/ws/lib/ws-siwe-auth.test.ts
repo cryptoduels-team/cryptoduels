@@ -9,10 +9,6 @@ vi.mock('viem/siwe', () => ({
   createSiweMessage: vi.fn(() => 'siwe-message-text'),
 }));
 
-vi.mock('@/contracts/addresses', () => ({
-  CHAIN_ID: 202601,
-}));
-
 // Mock WebSocket — satisfies the WebSocket interface surface used by ws-siwe-auth.
 // Cast via `as unknown as WebSocket` at the boundary to satisfy type-checking
 // without pulling in full WebSocket polyfills.

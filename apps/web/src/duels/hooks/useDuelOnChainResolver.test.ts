@@ -13,10 +13,6 @@ type VrfGamePlugin = Extract<GamePlugin, { resolutionMode: 'vrf' }>;
 
 // --- Mocks ---
 
-vi.mock('@/contracts/addresses', () => ({
-  VAULT_ADDRESS: '0x1234567890123456789012345678901234567890' as `0x${string}`,
-}));
-
 vi.mock('@/contracts/vault-abi', async () => {
   const actual =
     await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');

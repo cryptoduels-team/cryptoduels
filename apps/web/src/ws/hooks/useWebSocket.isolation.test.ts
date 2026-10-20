@@ -20,10 +20,6 @@ vi.mock('viem/siwe', () => ({
   createSiweMessage: vi.fn(() => 'prepared-siwe-message'),
 }));
 
-vi.mock('@/contracts/addresses', () => ({
-  CHAIN_ID: 2020,
-}));
-
 class MockWebSocket {
   static OPEN = 1;
   static CONNECTING = 0;

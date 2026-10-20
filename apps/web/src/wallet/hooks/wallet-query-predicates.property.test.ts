@@ -15,13 +15,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const VAULT_ADDR = '0x1234567890123456789012345678901234567890' as `0x${string}`;
 const USDC_ADDR = '0x2222222222222222222222222222222222222222' as `0x${string}`;
 
-vi.mock('@/contracts/addresses', () => ({
-  VAULT_ADDRESS: VAULT_ADDR,
-  USDC_ADDRESS: USDC_ADDR,
-  USDC_DECIMALS: 6,
-  CHAIN_ID: 2020,
-}));
-
 vi.mock('@/contracts/vault-abi', () => ({
   vaultAbi: [],
 }));

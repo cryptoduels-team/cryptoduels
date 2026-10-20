@@ -30,10 +30,6 @@ vi.mock('@/ws/hooks/useWebSocket', () => ({
   },
 }));
 
-vi.mock('@/contracts/addresses', () => ({
-  VAULT_ADDRESS: '0x0000000000000000000000000000000000000000',
-}));
-
 vi.mock('@/shared/lib/query-keys', () => ({
   queryKeys: {
     duels: { all: ['duels'] },

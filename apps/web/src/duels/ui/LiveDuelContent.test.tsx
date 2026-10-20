@@ -74,8 +74,6 @@ vi.mock('@cryptoduels/shared/types/duel', () => ({
   GameType: { COIN_FLIP: 0, DICE: 1, HIGHER_LOWER: 2, CHESS: 3, PONG: 4 },
 }));
 
-vi.mock('@/contracts/addresses', () => ({ CHAIN_ID: 2021 }));
-
 vi.mock('@/wallet/context/WalletContext', () => ({
   useWallet: () => ({ address: walletAddressRef.current, balance: '50.00' }),
 }));

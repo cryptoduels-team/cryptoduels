@@ -1,13 +1,16 @@
 import { act, renderHook } from '@testing-library/react';
 import { encodeEventTopics, type Hash, numberToHex, pad } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
 
-const MOCK_VAULT = '0x1234567890123456789012345678901234567890' as const;
+// The hook writes to the vault configured for this deployment; a placeholder here
+// would let a wrong VAULT_ADDRESS ship without failing a test.
+const MOCK_VAULT = VAULT_ADDRESS;
 const MOCK_ADDRESS = '0xABCDabcdABCDabcdABCDabcdABCDabcdABCDabcd' as `0x${string}`;
 const MOCK_TX_HASH = '0x00000000000000000000000000000000000000000000000000000000deadbeef' as Hash;
 
@@ -31,12 +34,6 @@ vi.mock('@/contracts/vault-abi', async () => {
     await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
   return actual;
 });
-
-vi.mock('@/contracts/addresses', () => ({
-  VAULT_ADDRESS: '0x1234567890123456789012345678901234567890' as `0x${string}`,
-  USDC_DECIMALS: 6,
-  CHAIN_ID: 2020,
-}));
 
 vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
   isPlayerBalanceQuery: vi.fn((queryKey: readonly unknown[], playerAddress: string) => {
@@ -195,7 +192,7 @@ describe('useWithdrawFlow', () => {
       abi: vaultAbi,
       functionName: 'withdraw',
       args: [withdrawAmount],
-      chainId: 2020,
+      chainId: CHAIN_ID,
     });
 
     // Verify waitForTransactionReceipt was called
