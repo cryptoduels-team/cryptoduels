@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-10-06. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.104.1 — 5.104.0→5.104.1 patch release; Vite 8 build infra, sin cambios funcionales para CryptoDuels; métodos imperativos `queryClient.query()`/`infiniteQuery()`, queryOptions return types mejorados, structural sharing fix para plain objects con `constructor`). viem 2.56.7 (repo pin) → latest 2.57.0 — `createClientResolver` (lazy cache typed clients across chains), `waitForTransactionReceipt` concurrent timeout fix, viem/tempo Relay handler, add Kortana chain; core APIs intact, no breaking. Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps. Fuente latest: [npm dist-tags](https://registry.npmjs.org/-/package/@tanstack/react-query/dist-tags).
+> Verificado: 2026-10-20. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). ioredis v6.1.0-beta.1 (2026-10-12) — Smart Client Handoffs (SCH): atravesar maintenance planificada de Redis sin interrumpir servicio; RESP3 integer decode fixes (#2164): decodificación exacta hasta MAX_SAFE_INTEGER (crítico para USDC base units con `stringNumbers: true`). Stable latest sigue siendo v6.0.0 — no migrar a beta en prod. TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.104.1 — 5.104.0→5.104.1 patch release; Vite 8 build infra, sin cambios funcionales para CryptoDuels; métodos imperativos `queryClient.query()`/`infiniteQuery()`, queryOptions return types mejorados, structural sharing fix para plain objects con `constructor`). viem 2.56.7 (repo pin) → latest 2.57.0 — `createClientResolver` (lazy cache typed clients across chains), `waitForTransactionReceipt` concurrent timeout fix, viem/tempo Relay handler, add Kortana chain; core APIs intact, no breaking. Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps. Redis 8.10.2: CVE #15673 (ACL bypass en transacciones, bajo impacto Railway sin ACLs), CVE #15722 (Cluster bus auth, sin impacto actual). Fuente latest: [npm dist-tags](https://registry.npmjs.org/-/package/@tanstack/react-query/dist-tags).
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -508,6 +508,50 @@ if (current > maxRequests) {
   throw new Error("Rate limit exceeded");
 }
 ```
+
+---
+
+## 10.5. ioredis v6.1.0-beta.1 — Smart Client Handoffs (SCH) + RESP3 Fixes
+
+> **Estado**: beta (2026-10-12). Stable latest sigue siendo v6.0.0 (2026-07-31). **No migrar a beta en prod** — documentar para planificación futura.
+
+**Smart Client Handoffs (SCH)** — [ioredis #SCH](https://github.com/redis/ioredis/releases/tag/v6.1.0-beta.1):
+
+SCH permite al cliente ioredis atravesar maintenance planificada de Redis (failover, upgrade, reconfiguración) sin interrumpir servicio. El cliente recibe una notificación del servidor, re-conecta automáticamente al nuevo endpoint, y re-hydrates el estado (subscriptions, pub/sub, CSC) sin pérdida de mensajes ni timeouts visibles.
+
+**Impacto para CryptoDuels**: si Railway implementa maintenance planificada en el Redis provisioned (failover, upgrade de versión), ioredis v6.1.0+ SCH maneja esto transparentemente — sin `ECONNRESET` en el worker, sin pérdida de duels activos, sin manual reconnect.
+
+```typescript
+// v6.1.0+ SCH — transparente, sin config extra:
+// El cliente se reconecta automáticamente durante maintenance planificada
+const redis = new Redis({
+  host: process.env.REDIS_HOST,
+  port: Number(process.env.REDIS_PORT ?? 6379),
+  password: process.env.REDIS_PASSWORD,
+  // SCH se activa automáticamente en v6.1.0+ con RESP3
+  protocol: 3,
+});
+```
+
+**RESP3 integer decode fix** — [PR #2164](https://github.com/redis/ioredis/pull/2164):
+
+ioredis v6.1.0-beta.1 corrige la decodificación de enteros RESP3 para ser exacta hasta `MAX_SAFE_INTEGER` (2^53 - 1). Critico para CryptoDuels: `stringNumbers: true` con balance USDC en base units (wei) puede alcanzar valores cercanos a MAX_SAFE_INTEGER. Sin este fix, valores grandes se truncaban.
+
+```
+Antes (v6.0.0):  9007199254740991n → 9007199254740990  (pérdida de precisión)
+Después (v6.1b): 9007199254740991n → 9007199254740991  (exacto)
+```
+
+---
+
+## 10.6. Redis 8.10.2 — CVEs (bajo impacto para CryptoDuels)
+
+| CVE | Descripción | Impacto CryptoDuels | Mitigación |
+|---|---|---|---|
+| **#15673** | ACL permissions bypass en transacciones | **Bajo** — Railway no expone ACLs a usuarios, solo el admin del provisioned Redis tiene ACL |
+| **#15722** | Cluster bus protocol sin auth propio | **Sin impacto** — CryptoDuels no usa Redis Cluster (single-node en Railway) |
+
+Fuente: [Redis 8.10.2 release](https://github.com/redis/redis/releases/tag/8.10.2)
 
 ---
 
