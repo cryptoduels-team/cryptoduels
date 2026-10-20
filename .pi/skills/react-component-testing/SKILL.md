@@ -1,7 +1,7 @@
 ---
 name: react-component-testing
 description: >-
-  React component testing with Vitest 5.0.4 + RTL for CryptoDuels.
+  React component testing with Vitest 5.0.5 + RTL for CryptoDuels.
   Covers rendering, user interactions, hook testing, TanStack Query mocking,
   async state, accessibility, motion mocking. Vitest 5: test tags,
   mockThrow, aroundEach, test.extend, detect-async-leaks, Playwright trace UI,
@@ -22,11 +22,11 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-10-13
+> Verificado: 2026-10-20
 
 ## Stack
 
-- Vitest **5.0.4** (stable, 2026-10-12), `@testing-library/react` **16.3.3**, `@testing-library/user-event` **14.6.8**, `@testing-library/jest-dom` **7.0.1**
+- Vitest **5.0.5** (stable, 2026-10-15), `@testing-library/react` **16.3.3**, `@testing-library/user-event` **14.6.8**, `@testing-library/jest-dom` **7.0.1**
 - Environment: `jsdom` **30.1.2**, globals enabled. Requires Node **22+** (jsdom 30 / jest-dom 7 hard requirement). CryptoDuels runs on Node 22.23.2 ✅.
 - `@vitest/coverage-v8` **5.0.4** — V8 provider (not istanbuljs).
 - Tailwind **4.2.4** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
@@ -34,17 +34,19 @@ auto_invoke:
 
 > **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ya en Node 22 ✅.
 
-> **jsdom 30.1.2** (latest): Latest jsdom 30.x release. Patch-level — no breaking changes. (fuente: [jsdom 30.1.2 on npm](https://registry.npmjs.org/jsdom)).
+> **jsdom 30.1.2** (latest, 2026-09-30): Latest jsdom 30.x release. Patch-level — no breaking changes. (fuente: [jsdom 30.1.2 on npm](https://registry.npmjs.org/jsdom)).
 
 > **jsdom 30.1.1** (patch, 2026-09-29): `Request` con `Blob` body en jsdom 28+ compatibility, `DOMException` stack trace fix. Minor patch — no behavior change expected. (fuente: [jsdom 30.1.1 on npm](https://registry.npmjs.org/jsdom/30.1.1)). CryptoDuels installs 30.1.0.
 
-> **Vitest 5.0.4** (2026-10-12, latest stable): Patch release on 5.0.3. New features: **`test.ui.theme`** experimental config, **highlight selector on multi-match** in trace viewer, `--changed` counter, `cache-deps` option, **fit/zoom** in trace viewer, CACHEDIR.TAG generation. Fixes: run fails on git/location filter errors, `fsModuleCache` enabled by default. No breaking changes vs 5.0.3. (fuente: [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4))
+> **Vitest 5.0.5** (2026-10-15, latest stable): Patch release on 5.0.4. Fixes: **keep vite default fs.deny with api token file** — prevents false-positive denial of API token files in test runner file access; **handle quoted file names in --changed** (#11395) — fixes `--changed` with filenames containing spaces/quotes; **skip builtin loading in async leak detector** — faster leak detection for tests with WS/timer code; **run hook cleanups when a later hook fails** (#11366) — critical for `aroundEach`/`aroundAll` cleanup guarantees; **release mocks of finished test files** (#11367) — prevents memory leaks in long test suites; **abort all running tests on cancel** (#11368) — instant shutdown on Ctrl+C instead of hanging; **browser: ignore synthetic pagehide events** (#11370) — prevents spurious navigation triggers in browser tests. No breaking changes vs 5.0.4. (fuente: [v5.0.5 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5))
+
+> **Vitest 5.0.4** (2026-10-12, superseded by 5.0.5): Patch release on 5.0.3. New features: **`test.ui.theme`** experimental config, **highlight selector on multi-match** in trace viewer, `--changed` counter, `cache-deps` option, **fit/zoom** in trace viewer, CACHEDIR.TAG generation. Fixes: run fails on git/location filter errors, `fsModuleCache` enabled by default. No breaking changes vs 5.0.3. (fuente: [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4))
 
 > **Vitest 5.0.3** (2026-09-30): Bug-fix only release. Critical fixes for CryptoDuels: **`result.status` isolated between `--repeats` runs** (#11218) — fixes false positives in flaky test detection; **no retry when `test.fails` fails expected** (#11219) — prevents silent test pass masking; cache key generators scoped per project. No breaking changes. (fuente: [v5.0.3 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3))
 
-> **Vitest 5.0.2** (2026-09-25): Patch release on 5.0.1. Bug fixes: `expect.toMatchObject` with asymmetric matchers (#11100), spy stack overflow when spying on `Set.prototype.add` (#11299), reporter `hanging-process` uses entrypoint ESM (#11316), binds `process` when global is overwritten (#11343), jsdom `Request` with `Blob` body in jsdom 28+ (#11295). No breaking changes vs 5.0.1. CryptoDuels installs 5.0.1. (fuente: [v5.0.2 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2))
+> **Vitest 5.0.2** (2026-09-25, superseded by 5.0.5): Patch release on 5.0.1. Bug fixes: `expect.toMatchObject` with asymmetric matchers (#11100), spy stack overflow when spying on `Set.prototype.add` (#11299), reporter `hanging-process` uses entrypoint ESM (#11316), binds `process` when global is overwritten (#11343), jsdom `Request` with `Blob` body in jsdom 28+ (#11295). No breaking changes vs 5.0.1. (fuente: [v5.0.2 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2))
 
-> **Vitest 5.0.1** (2026-09-15): Patch release on 5.0.0. Bug fixes: UI trace view (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype recursion (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value (#11208), fakeTimers queueMicrotask/nextTick (#11261), deepMerge prototype handling (#11215), Deprecated `deps.optimizer.web` warning (#11214). (fuente: [v5.0.1 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1))
+> **Vitest 5.0.1** (2026-09-15, superseded by 5.0.5): Patch release on 5.0.0. Bug fixes: UI trace view (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype recursion (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value (#11208), fakeTimers queueMicrotask/nextTick (#11261), deepMerge prototype handling (#11215), Deprecated `deps.optimizer.web` warning (#11214). (fuente: [v5.0.1 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1))
 
 ### React & Next.js
 
@@ -56,7 +58,7 @@ auto_invoke:
 >
 > | Package | Version actual (repo) | Ultima estable (ecosistema) | Node ≥ requirement | Match? |
 > |---------|---------------|----------------|--------------------|--------|
-> | Vitest | **5.0.1** (apps/web, apps/worker, packages/shared) | **5.0.4** | 22+ | ✅ sin breaking delta |
+> | Vitest | **5.0.1** (apps/web, apps/worker, packages/shared) | **5.0.5** | 22+ | ✅ sin breaking delta |
 > | jsdom | **30.1.0** | **30.1.2** | **22.22.2+** (30.x) | ✅ sin breaking delta |
 > | @testing-library/react | **16.3.3** | **16.3.3** | 18+ | ✅ latest |
 > | @testing-library/jest-dom | **7.0.1** | **7.0.1** | 22+ (7.0+) | ✅ latest |
@@ -86,6 +88,18 @@ auto_invoke:
 | **fakeTimers: force `queueMicrotask`/`nextTick` in `toNotFake`** (PR [#11261](https://github.com/vitest-dev/vitest/issues/11261)) | Bug fix — fake timers no longer hijack native microtasks |
 | **`toMatchAriaSnapshot` return value fixed** (PR [#11208](https://github.com/vitest-dev/vitest/issues/11208)) | Bug fix — matcher now correctly returns boolean |
 | **`deepMerge` prototype handling fixed** (PR [#11215](https://github.com/vitest-dev/vitest/issues/11215)) | Bug fix — prototype pollution avoided in config merging |
+
+### Vitest 5.0.5 — Patch changes vs 5.0.4
+
+| Change | Impact | Source |
+|--------|--------|--------|
+| **Keep vite default fs.deny with api token file** | Vitest's default `fs.deny` list now preserves `api_token` files — prevents false-positive denial in test runner file access. CryptoDuels API token mocks now work without config override. | [v5.0.5 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) |
+| **Handle quoted file names in --changed** (#11395) | `vitest run --changed` now correctly handles filenames with spaces or quotes. Useful for CI workflows that reference test files. | [v5.0.5 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) |
+| **Skip builtin loading in async leak detector** | The async leak detector (`--detect-async-leaks`) skips Node.js builtin modules — faster detection for tests with WS/timer code. | [v5.0.5 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) |
+| **Run hook cleanups when a later hook fails** (#11366) | `afterEach`/`aroundEach` cleanup hooks now run even when a later test hook fails — critical for resource cleanup (DB connections, temp files). | [v5.0.5 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) |
+| **Release mocks of finished test files** (#11367) | Mock state is released when a test file finishes — prevents memory leaks in long test suites (CI runs with many test files). | [v5.0.5 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) |
+| **Abort all running tests on cancel** (#11368) | Ctrl+C now immediately aborts all running tests instead of waiting — faster interactive dev experience. | [v5.0.5 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) |
+| **Browser: ignore synthetic pagehide events** (#11370) | Browser tests no longer trigger on synthetic `pagehide` events — prevents false navigation in Puppeteer/Playwright browser tests. | [v5.0.5 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5) |
 
 ### Vitest 5.0.4 — Patch changes vs 5.0.3
 
@@ -129,7 +143,7 @@ All 5.0.0 breaking changes audited and handled during migration (commit db098455
 14. **Coverage provider switched to `@vitest/coverage-v8`** — ✅ adopted
 15. **Async assertions NOT awaited now FAIL** — audited ✅
 
-> **`clearMocks: false`**: Vitest 5 defaults `clearMocks` to `true`, which also clears module-load mock calls (production-leak guard tests assert calls made at import time). CryptoDuels explicitly sets `clearMocks: false` to preserve import-time assertions. See [PR #10613](https://github.com/vitest-dev/vitest/pull/10613) for the default change.
+> **`clearMocks: false`**: Vitest 5 defaults `clearMocks` to `true`, which also clears module-load mock calls (production-leak guard tests assert calls made at import time). CryptoDuels explicitly sets `clearMocks: false` to preserve import-time assertions. See [PR #10613](https://github.com/vitest-dev/vitest/pull/10613) for the default change. 5.0.5: no changes to this behavior.
 
 ### React 19 updates
 

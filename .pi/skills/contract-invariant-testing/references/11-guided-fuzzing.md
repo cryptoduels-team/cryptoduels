@@ -286,6 +286,11 @@ OpenZeppelin v5.6.0+ anhadio `SafeERC20.tryGetDecimals()` para obtener decimals 
 | **copyStorage/setArbitraryStorage unsafe** | https://github.com/foundry-rs/foundry/pull/13882 |
 | **Osaka hardfork default (#13112)** | https://github.com/foundry-rs/foundry/pull/13112 |
 | **Echidna v2.3.3 release** | https://github.com/crytic/echidna/releases/tag/v2.3.3 |
+| **Medusa v1.5.0: corpus clean + parallel replay (#774)** | https://github.com/crytic/medusa/releases/tag/v1.5.0 |
+| **Slither 0.11.6: msg-value-in-nonpayable (#3014)** | https://github.com/crytic/slither/releases/tag/0.11.6 |
+| **Hardhat 3.20.0 release** | https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0 |
+| **Hardhat 3.20.0: lastFrameGas breaking (#8710)** | https://github.com/NomicFoundation/hardhat/pull/8710 |
+| **Hardhat Amsterdam support guide** | https://hardhat.org/docs/reference/amsterdam-support |
 | **Echidna v2.3.3: excludeViewPure (#1552)** | https://github.com/crytic/echidna/pull/1552 |
 | **Medusa v1.5.1: assert* cheatcodes (#806)** | https://github.com/crytic/medusa/pull/806 |
 | **Medusa v1.5.1: memory leak fixes (#812)** | https://github.com/crytic/medusa/pull/812 |

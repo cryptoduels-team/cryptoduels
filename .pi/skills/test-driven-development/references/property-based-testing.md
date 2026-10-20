@@ -1,7 +1,7 @@
 # Property-Based Testing con fast-check
 
-> Verificado: 2026-09-29 (fast-check 4.10.2 — latest on npm, delta menor sobre 4.9)
-> Stack CryptoDuels: Vitest 5.0.1 (resuelto en pnpm-lock.yaml; última estable npm 5.0.3) + `@fast-check/vitest`
+> Verificado: 2026-10-21 (fast-check 4.10.2 — latest on npm; `@fast-check/vitest` 0.5.0 — Vitest 5 compatible)
+> Stack CryptoDuels: Vitest 5.0.1+ (resuelto en pnpm-lock.yaml; última estable npm 5.0.5) + `@fast-check/vitest` 0.5.0
 
 ## Overview
 
@@ -19,13 +19,13 @@ REFACTOR: Property tests sobreviven al refactor si los invariantes se mantienen
 
 | Pkg | Versión actual | Cambios relevantes |
 |---|---|---|
-| `fast-check` | **4.10.1** (resuelto; última estable npm 4.10.2) | Delta menor sobre 4.9.0 — sin breaking changes documentados |
+| `fast-check` | **4.10.2** (resuelto; última estable npm 4.10.2) | Delta menor sobre 4.9.0 — sin breaking changes documentados |
 | `fast-check` | **4.9.0** (2026-07-08) | `entityGraph` shrinkable, `chainUntil` arbitrary, `stringMatching` equiprobable fix, performance en `fc.integer`/`record`/`dictionary`/`webPath`/`webUrl`/`stringMatching` |
 | `fast-check` | **4.8.0** (2026-05-11) | `chainUntil` — arbitrary para chaining iterativo en loops |
 | `fast-check` | **4.7.0** (2026-04-18) | Unicode property escapes en `stringMatching`, `fc.json()` reversible |
 | `fast-check` | **4.6.0** (2026-03-08) | `stringMatching` `maxLength` support, `Random::next(n)` deprecated |
 | `fast-check` | **4.0.0** (2025-03) | Major: dates incluyen invalid por defecto; objects pueden no tener prototype; smarter defaults |
-| `@fast-check/vitest` | **0.4.1+** | Compat con fast-check 4.x, `test.each` support |
+| `@fast-check/vitest` | **0.5.0** | Vitest 5 compatible, `test.each` support, plugin API |
 | Node mínimo | **22** | (Stryker 10 requiere Node 22+, fast-check compatible) |
 
 ### Breaking changes 3.x → 4.x relevantes

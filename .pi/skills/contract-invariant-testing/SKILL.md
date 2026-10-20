@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-10-13** -- Foundry **v1.8.5** (latest, 2026-10-05, fuente: https://github.com/foundry-rs/foundry/releases/tag/v1.8.5): **BREAKING** — `env`/`envOr` now revert on malformed values instead of falling back (#16924); affects any invariant/fuzz profile that reads `FOUNDRY_` env vars via `envOr`; `cast decode-tx --json` structured output (#17317); Rust API removals (crate consumers only). **v1.8.4** (2026-10-01, https://github.com/foundry-rs/foundry/releases/tag/v1.8.4): no breaking; full invariant failure replay (#16953) — CI determinism improvement; prank depth fix (#16921). Medusa **v1.5.1**, Echidna v2.3.3, Halmos complementario. forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0): **BREAKING** — `Vm.Gas` gains `gasStateUsed` field (requires Foundry >=1.8.3); new `StdSecp256k1` with elliptic curve + slot-number cheatcodes; `eth_getProof` + JSON/FFI helpers; `StdStorage` more reliable (short strings/bytes, signed <256 bits) — relevant for invariant handler contracts; **repo pin at bf647bd6 is pre-v1.17.0 — see §1d upgrade path**. Slither 0.11.6. Hardhat **3.19.0** (2026-10-08, https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0); proyecto instala 3.17.0 — Amsterdam experimental hardfork (EIP-7976/7981/7997/8024/8037; EIP-8037 separates execution/state gas). Pin `foundryup --version v1.8.5` en CI.
+> **Verificado: 2026-10-20** -- Foundry **v1.8.5** (latest, 2026-10-05, fuente: https://github.com/foundry-rs/foundry/releases/tag/v1.8.5): **BREAKING** — `env`/`envOr` now revert on malformed values instead of falling back (#16924); affects any invariant/fuzz profile that reads `FOUNDRY_` env vars via `envOr`; `cast decode-tx --json` structured output (#17317); Rust API removals (crate consumers only). **v1.8.4** (2026-10-01, https://github.com/foundry-rs/foundry/releases/tag/v1.8.4): no breaking; full invariant failure replay (#16953) — CI determinism improvement; prank depth fix (#16921). Medusa **v1.5.1**, Echidna v2.3.3, Halmos complementario. forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0): **BREAKING** — `Vm.Gas` gains `gasStateUsed` field (requires Foundry >=1.8.3); new `StdSecp256k1` with elliptic curve + slot-number cheatcodes; `eth_getProof` + JSON/FFI helpers; `StdStorage` more reliable (short strings/bytes, signed <256 bits) — relevant for invariant handler contracts; **repo pin at bf647bd6 is pre-v1.17.0 — see §1d upgrade path**. Slither 0.11.6. Hardhat **3.20.0** (latest, 2026-10-15, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0); proyecto instala 3.17.0 — **BREAKING**: `lastCallGas`/`snapshotGasLastCall` deprecated → `lastFrameGas`/`snapshotGasLastFrame` (gas tracking per CREATE/CREATE2 frame, #8710); EDR upgraded to **v0.23.0**; Amsterdam expanded (EIP-2780, EIP-8246). Pin `foundryup --version v1.8.5` en CI.
 
 ## Context Economy
 
@@ -543,6 +543,63 @@ module.exports = {
 **Impacto para CryptoDuels:** si se activa experimentalmente en config de test, los gas estimation y los resultados de `forge snapshot` pueden cambiar significativamente para operaciones de state creation. **No activar en tests que comparten configuración con deploys a Ronin** (Ronin es OP Stack post-Osaka, no Amsterdam).
 
 > **Guía oficial:** https://hardhat.org/docs/reference/amsterdam-support
+
+### Hardhat 3.20.0 — Gas Tracking Break + EDR v0.23.0 (2026-10-15)
+
+Hardhat **3.20.0 latest** (2026-10-15, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0); proyecto instala **3.17.0**.
+
+#### **BREAKING**: `lastCallGas` / `snapshotGasLastCall` → `lastFrameGas` / `snapshotGasLastFrame` (#8710)
+
+Two gas cheatcodes were renamed/renamed in EDR. The old names still work as aliases for now but are deprecated and will be removed in a future Hardhat version. The new names track gas **per CREATE/CREATE2 frame** (not just the top-level call), which is more accurate for nested contract creation:
+
+```
+// ANTES (3.19.0 y anteriores — ahora deprecated alias)
+lastCallGas()           // gas consumed by the most recent call
+snapshotGasLastCall(label)
+
+// AHORA (3.20.0+ — recommended)
+lastFrameGas()          // gas consumed by the most recent CREATE/CREATE2 frame
+snapshotGasLastFrame(label)
+```
+
+**Impacto para CryptoDuels:**
+- Si los tests de gas (ej. `forge snapshot`, `snapshotGasLastCall`) usan las funciones deprecated, seguiran funcionando pero emitiran warning
+- Para invariant tests que miden gas de creacion de contratos (ej. crear handler, factory patterns), usar `lastFrameGas` / `snapshotGasLastFrame` para mayor precision
+- Los resultados numericos pueden variar ligeramente — los frames capturan gas de todas las operaciones CREATE internas, no solo el call mas reciente
+
+**Ejemplo de migracion:**
+
+```solidity
+// ANTES (deprecated en 3.20.0)
+uint256 before = snapshotGasLastCall("handler deploy");
+handler = new VaultHandler(vault, usdc);
+uint256 after = snapshotGasLastCall("handler deploy");
+assertGt(after - before, 0, "handler must consume gas");
+
+// AHORA (3.20.0+ — recommended)
+uint256 before = snapshotGasLastFrame("handler deploy");
+handler = new VaultHandler(vault, usdc);
+uint256 after = snapshotGasLastFrame("handler deploy");
+assertGt(after - before, 0, "handler must consume gas");
+```
+
+#### EDR upgraded to v0.23.0
+
+The embedded EDR (Ethereum Development Runtime) engine was upgraded to v0.23.0. No direct impact on invariant tests — the API surface is compatible. However, EDR upgrades may include subtle behavioral changes in gas estimation, trace output, or state diff reporting. If CI invariant tests show unexpected gas changes (>5% delta), pin to a known EDR version.
+
+#### Amsterdam expanded: EIP-2780, EIP-8246
+
+3.20.0 adds EIP-2780 (EIP-4788 BEACON root handling) and EIP-8246 (new opcode for blockhash retrieval) to the Amsterdam experimental hardfork. These are **experimental only** — Ronin does NOT use Amsterdam.
+
+**Impacto para CryptoDuels:** NO activar `hardfork: "amsterdam"` en tests que comparten config con deploys a Ronin (Ronin es OP Stack post-Osaka, no Amsterdam).
+
+#### EIP-8037 (already in 3.19.0, retained for completeness)
+
+EIP-8037 separates execution gas from state gas. Significantly changes state creation gas costs. If experimental Amsterdam is enabled in test config, `forge snapshot` totals may differ substantially for state creation operations.
+
+> **Guia oficial:** https://hardhat.org/docs/reference/amsterdam-support
+
+---
 
 ### CI determinism -- pin foundryup
 

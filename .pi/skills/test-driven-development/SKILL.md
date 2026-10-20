@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-10-13 (Biome 2.5.15 latest, Vitest 5.0.4 latest, fast-check 4.10.2 latest, Stryker 10.0.0 stable)
+> Verificado: 2026-10-21 (Biome 2.5.15 latest, Vitest 5.0.5 latest, fast-check 4.10.2 latest, Stryker 10.0.0 stable)
 
 # Test-Driven Development (TDD)
 
@@ -400,7 +400,7 @@ GREEN+: Property test — confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-**Stack actual**: `@stryker-mutator/core` **10.0.0** (2026-08-14, latest stable), `@fast-check/vitest` **0.4.1+**. **BREAKING** (Stryker 10): requiere Node.js 22+ (Node 20 removido [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002)), Babel major bumped a v8 [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104). Vitest runner improvements: noisy warnings eliminadas [PR#6098](https://github.com/stryker-mutator/stryker-js/pull/6098). Mutant filtering experimental [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010), `empty-expression-mutator` nuevo [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012). Experimental TypeScript@7 support [PR#6099](https://github.com/stryker-mutator/stryker-js/pull/6099). `fast-check` **4.10.2** (repo: `^4.10.1`, latest on npm: 4.10.2 — delta menor sobre 4.9.0, sin breaking).
+**Stack actual**: `@stryker-mutator/core` **10.0.0** (2026-08-13, latest stable), `@fast-check/vitest` **0.5.0** (Vitest 5 compatible). `fast-check` **4.10.2** (latest, repo: `^4.10.1` — patch update, no breaking). Stryker 10 BREAKING: Node 22+ [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002), Babel v8 [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104). Vitest runner: noisy warnings gone [PR#6098](https://github.com/stryker-mutator/stryker-js/pull/6098), mutant filtering experimental [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010), `empty-expression-mutator` new [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012), TypeScript@7 experimental [PR#6099](https://github.com/stryker-mutator/stryker-js/pull/6099).
 
 ## Stryker 10.0.0 changelog
 
@@ -438,13 +438,8 @@ Setup, config, CI nightly pattern, Gambit para Solidity: ver `references/mutatio
 
 > Biome 2.5.15 (2026-09-30) — patch-level, sin breaking. Continúa con las mismas rules de tests listadas arriba. [npm: @biomejs/biome@2.5.15](https://registry.npmjs.org/@biomejs/biome/)
 >
-> Vitest 5.0.4 (2026-10-12) — patch-level, sin breaking. Últimas mejoras relevantes para TDD:
-> - **`result.status` aislado entre `--repeats` runs** ([#11218](https://github.com/vitest-dev/vitest/issues/11218)): cada iteración del repeat obtiene su propio resultado, crucial para TDD con `--watch` y re-runs automáticos
-> - **`test.fails` no retry si el test pasa** ([#11219](https://github.com/vitest-dev/vitest/issues/11219)): fija false positives en TDD donde se espera un test fallido temporal
-> - **`fsModuleCache` habilitado por defecto**: mejora detección de módulos en suites grandes de tests
-> - Cache keys con scope por project (evita colisiones en setups multi-project)
-> - Fixes adicionales: `detect-async-leaks` ignora `process.stdio` ([#11333](https://github.com/vitest-dev/vitest/issues/11333)), `expect.toMatchObject` con asymmetric matchers ([#11100](https://github.com/vitest-dev/vitest/issues/11100)), spy stack overflow con `Set.prototype.add` ([#11299](https://github.com/vitest-dev/vitest/issues/11299)), reporter `hanging-process` en ESM ([#11316](https://github.com/vitest-dev/vitest/issues/11316))
-> [github.com/vitest-dev/vitest/releases/tag/v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4)
+> Vitest 5.0.5 (2026-10-15) — patch-level, sin breaking. [npm: vitest@5.0.5](https://registry.npmjs.org/vitest/5.0.5) · [github: vitest-dev/vitest@v5.0.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5)
+>> Los mismos fixes de 5.0.4 se conservan en 5.0.5 (result.status isolation, test.fails no-retry, fsModuleCache, async-leaks, asymmetric matchers, spy stack overflow, hanging-process reporter).
 >
 > fast-check 4.10.2 — delta menor sobre 4.9.0, sin breaking. [npm: fast-check@4.10.2](https://registry.npmjs.org/fast-check/4.10.2)
 

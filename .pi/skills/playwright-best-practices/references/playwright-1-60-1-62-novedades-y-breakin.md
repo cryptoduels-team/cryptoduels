@@ -64,6 +64,14 @@ Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas P
 
 > **BREAKING note**: `fontSize` en video config es DEPRECATO en 1.64.0 — migrar a `style` CSS. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.64.0
 
+### v1.64.1 (Oct 2026) — Bugfixes
+
+1.64.1 (2026-10-14): sin breaking changes, sin nuevas features — solo bugfixes y mejoras menores. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.64.1).
+
+### v1.65 (alpha — experimental)
+
+1.65.0-alpha disponible (2026-10-20). Version experimental — NO usar en produccion ni en tests de produccion. Ver [releases](https://github.com/microsoft/playwright/releases) para lista completa de versiones.
+
 ---
 
 ### v1.63 (Sep 2026) — Features nuevas
@@ -101,8 +109,8 @@ Las agent definitions son definitions optimizadas para cada modelo. Después de 
 ---
 
 > [!IMPORTANT]
-> **Windows**: pin a **1.64.0+** (verificar compatibilidad con version de Node).
-> **Verificar version**: `pnpm exec playwright` debe devolver `1.64.0` — coincide con `@playwright/test` version en `package.json`.
+> **Windows**: pin a **1.64.1+** (verificar compatibilidad con version de Node).
+> **Verificar version**: `pnpm exec playwright` debe devolver `1.64.1` — coincide con `@playwright/test` version en `package.json`.
 > **Playwright MCP**: bundleado desde 1.62 — `npx playwright mcp` y `npx playwright cli` disponibles sin instalaciones extra.
 
 ### Synpress / Auth / a11y — ver referencia

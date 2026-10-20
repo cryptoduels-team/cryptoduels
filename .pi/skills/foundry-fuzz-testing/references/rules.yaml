@@ -99,7 +99,7 @@ rules:
     target: ".github/workflows/**/*.yml"
     expect: "foundry-toolchain@[0-9a-f]{40}|version:\\s*v1\\.8\\.3"
     description: "CI must pin Foundry to an immutable release (40-char foundry-toolchain SHA) and pin the installed foundryup version"
-    note: "Workflow lines: foundry-toolchain@908c540… (# v1.9.1) and version: v1.8.3"
+    note: "Workflow lines: foundry-toolchain@908c540… (# v1.9.1) and version: v1.8.3. Hardhat 3.20.0 latest."
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert
@@ -136,6 +136,13 @@ rules:
     expect: "--fuzz-seed.*coverage|coverage.*--fuzz-seed"
     description: "Foundry v1.7.1+: forge coverage requires --fuzz-seed for reproducible coverage in CI"
     severity: info
+
+  - id: foundry-fuzz-testing/last-frame-gas
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "lastFrameGas|snapshotGasLastFrame|startSnapshotGas|stopSnapshotGas"
+    description: "Foundry 3.20.0+: lastCallGas/snapshotGasLastCall deprecated. Prefer lastFrameGas/snapshotGasLastFrame for per-frame gas tracking. startSnapshotGas/stopSnapshotGas still work."
+    severity: warn
 
   - id: foundry-fuzz-testing/expect-emit-preserve-revert
     type: pattern

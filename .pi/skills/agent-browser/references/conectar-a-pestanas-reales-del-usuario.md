@@ -284,10 +284,10 @@ agent-browser a11y https://cryptoduels.gg --iframes
 agent-browser a11y https://cryptoduels.gg --json > a11y-report.json
 ```
 
-## Playwright como Alternativa (1.63.0) → https://playwright.dev/docs/getting-started-mcp
-→ https://github.com/microsoft/playwright/releases/tag/v1.63.0
+## Playwright como Alternativa (1.64.1) → https://playwright.dev/docs/getting-started-mcp
+→ https://github.com/microsoft/playwright/releases/tag/v1.64.1
 
-Playwright 1.63.0 embute MCP server y `playwright-cli` como CLI nativa para coding agents.
+Playwright 1.64.1 (latest stable, 2026-10-14) embute MCP server y `playwright-cli` como CLI nativa para coding agents. Project pin del repo: `1.63.0` (fuera de fecha, +2 minor releases).
 
 ```bash
 # Playwright MCP (bundles con Playwright 1.62.0+)
@@ -313,6 +313,11 @@ playwright-cli install --skills           # instalar skills para Claude Code / C
 # locator.visible() (1.63.0) — reemplaza :visible CSS pseudo-class → https://playwright.dev/docs/api/class-locator#locator-visible
 # ariaSnapshotJSON() (1.63.0) — snapshot aria como JSON en vez de YAML → https://playwright.dev/docs/api/class-locator#locator-aria-snapshot-json
 # Perfetto reporter (1.63.0) — trace timeline para Perfetto UI → https://playwright.dev/docs/test-reporters#perfetto-reporter
+# --shuffle (1.64.0) — ejecutar tests en orden aleatorio para detectar flakiness dependiente del orden → https://github.com/microsoft/playwright/releases/tag/v1.64.0
+# testProject.default (1.64.0) — mantener un project en config sin ejecutarlo por defecto → https://github.com/microsoft/playwright/releases/tag/v1.64.0
+# Better videos (1.64.0) — fps option, style option para decorations, VP9 encoding (mejor calidad, menor CPU) → https://github.com/microsoft/playwright/releases/tag/v1.64.0
+# fontSize option deprecated in video style → use --style instead (1.64.0) → https://github.com/microsoft/playwright/releases/tag/v1.64.0
+# WebMCP API: page.webmcp y frame.webmcp — acceso a herramientas registradas por la página (1.64.0) → https://github.com/microsoft/playwright/releases/tag/v1.64.0
 ```
 
 ## Anti-Patrones

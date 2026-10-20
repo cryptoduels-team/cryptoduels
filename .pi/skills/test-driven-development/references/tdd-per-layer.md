@@ -1,7 +1,7 @@
 # TDD por Layer en CryptoDuels
 
-> Verificado: 2026-09-22
-> Stack: Hardhat 3 + node:test (contracts), Vitest 5.0.1 (resuelto en pnpm-lock.yaml; última estable npm 5.0.3) (worker + frontend), Biome 2.5.14 (lint)
+> Verificado: 2026-10-21
+> Stack: Hardhat 3 + node:test (contracts), Vitest 5.0.1+ (resuelto en pnpm-lock.yaml; última estable npm 5.0.5) (worker + frontend), Biome 2.5.15 (lint)
 
 ## Overview
 
