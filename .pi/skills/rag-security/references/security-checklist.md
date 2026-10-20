@@ -1,6 +1,6 @@
-# RAG Security — Checklist verificable (G1-G46)
+# RAG Security — Checklist verificable (G1-G52)
 
-Extraido de `SKILL.md` (2026-09-22). La columna `Auto` marca las reglas que un script puede
+Extraido de `SKILL.md` (2026-10-20). La columna `Auto` marca las reglas que un script puede
 verificar; las de `Manual` requieren revision humana.
 
 
@@ -18,40 +18,46 @@ verificar; las de `Manual` requieren revision humana.
 | G10 | RAG Triad validation | ✅ | | |
 | G11 | Segregar contenido externo | ✅ | | |
 | G12 | Rate limiting queries vectoriales | ✅ | | |
-| G13 | No incluir secrets en system prompt | ✅ | | |
-| G14 | Guardrails externos al LLM | ✅ | | |
-| G15 | No delegar security controls al LLM | ✅ | | |
-| G16 | Constrain model behavior | ✅ | | |
-| G17 | Validar output format | ✅ | | |
-| G18 | Zero-trust en LLM output | ✅ | | |
-| G19 | Context-aware output encoding | ✅ | | |
-| G20 | CSP nonce-based para LLM content | ✅ | | |
-| G21 | Detectar y redactar PII | ✅ | | |
-| G22 | No embeddingar datos on-chain sensibles | ✅ | | |
-| G23 | Classificar datos del codebase | ✅ | | |
-| G24 | No exponer system prompt | ✅ | | |
-| G25 | Permission-aware retrieval | ✅ | | |
-| G26 | Least privilege MCP tools | ✅ | | |
-| G27 | Rate limiting LLM calls | ✅ | | |
-| G28 | Token budget por query | ✅ | | |
-| G29 | Verificar output antes de execution | ✅ | | |
-| G30 | Human-in-the-loop high-risk | ✅ | | |
-| G31 | Verificar supply chain modelos | ✅ | | |
-| G32 | State Handle security | ✅ | | |
-| G33 | Token Passthrough prevention | ✅ | | |
-| G34 | SSRF Prevention | ✅ | | |
-| G35 | OAuth URL Validation | ✅ | | |
-| G36 | stdio Transport Security | ✅ | | |
-| G37 | Confused Deputy prevention | ✅ | | |
-| G38 | Mix-Up Attack prevention | ✅ | | |
-| G39 | Scope Minimization | ✅ | | |
-| G40 | Local MCP Server Compromise | ✅ | | |
-| G40a | initialize eliminado (stateless) | ✅ | | |
-| G40b | _meta obligatorio per-request | ✅ | | |
-| G40c | server/discover obligatorio | ✅ | | |
-| G41 | MCP Tasks polling auth | ✅ | | |
-| G42 | MCP Tasks cancel rate limit | ✅ | | |
-| G43 | MCP Tasks input validation | ✅ | | |
-| G44 | AI Skills integrity verification | ✅ | | |
-| G45 | Engram memory poisoning defense | ✅ | | |
-| G46 | codegraph RAG controls | ✅ | | |
+| G13 | Strip Unicode Tag chars | ✅ | | |
+| G14 | Disable auto-render imágenes | ✅ | | |
+| G15 | Egress allowlisting | ✅ | | |
+| G16 | Dual-LLM / Quarantined-LLM | ✅ | | |
+| G17 | Tool call guardrails | ✅ | | |
+| G18 | Meta Rule of Two | ✅ | | |
+| G19 | No incluir secrets en system prompt | ✅ | | |
+| G20 | Guardrails externos al LLM | ✅ | | |
+| G21 | No delegar security controls al LLM | ✅ | | |
+| G22 | Constrain model behavior | ✅ | | |
+| G23 | Validar output format | ✅ | | |
+| G24 | Zero-trust en LLM output | ✅ | | |
+| G25 | Context-aware output encoding | ✅ | | |
+| G26 | CSP nonce-based para LLM content | ✅ | | |
+| G27 | Detectar y redactar PII | ✅ | | |
+| G28 | No embeddingar datos on-chain sensibles | ✅ | | |
+| G29 | Classificar datos del codebase | ✅ | | |
+| G30 | No exponer system prompt | ✅ | | |
+| G31 | Permission-aware retrieval | ✅ | | |
+| G32 | Least privilege MCP tools | ✅ | | |
+| G33 | Rate limiting LLM calls | ✅ | | |
+| G34 | Token budget por query | ✅ | | |
+| G35 | Verificar output antes de execution | ✅ | | |
+| G36 | Human-in-the-loop high-risk | ✅ | | |
+| G37 | Verificar supply chain modelos | ✅ | | |
+| G38 | State Handle security | ✅ | | |
+| G39 | Token Passthrough prevention | ✅ | | |
+| G40 | SSRF Prevention | ✅ | | |
+| G41 | OAuth URL Validation | ✅ | | |
+| G42 | stdio Transport Security | ✅ | | |
+| G43 | Confused Deputy prevention | ✅ | | |
+| G44 | Mix-Up Attack prevention | ✅ | | |
+| G45 | Scope Minimization | ✅ | | |
+| G46 | Local MCP Server Compromise | ✅ | | |
+| G46a | initialize eliminado (stateless) | ✅ | | |
+| G46b | _meta obligatorio per-request | ✅ | | |
+| G46c | server/discover obligatorio | ✅ | | |
+| G47 | MCP Tasks polling auth | ✅ | | |
+| G48 | MCP Tasks cancel rate limit | ✅ | | |
+| G49 | MCP Tasks input validation | ✅ | | |
+| G50 | AI Skills integrity verification | ✅ | | |
+| G51 | Engram memory poisoning defense | ✅ | | |
+| G52 | codegraph RAG controls | ✅ | | |
