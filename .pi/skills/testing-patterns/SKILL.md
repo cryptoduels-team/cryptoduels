@@ -23,6 +23,16 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Testing Patterns
 
+## Norma vinculante (anti-slop)
+
+La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la operativa es `.pi/skills/writing-tests/SKILL.md`; esta skill no las contradice. Principio: *ejercitar el nivel más alto que puede observar el comportamiento, con la mínima cantidad de mocks posible* — se sustituye el borde del sistema (socket, HTTP, EIP-1193, `fs`, reloj), nunca un módulo propio ni el storage.
+
+- Un mock es una herramienta de frontera, **no una estrategia de testing**. El tier por defecto no es "unitario con mocks": sale de la tabla §4 de la guía.
+- Prohibido: `vi.mock` de nuestro propio código, de Redis/`viem`/`wagmi`, del logger, y `ioredis-mock` (deprecado upstream).
+- Prohibido el change detector: una aserción que rompe ante un refactor legal (`expect(spy).toHaveBeenCalled*` como única aserción). Se aserta el efecto observable.
+- Un test por clase de equivalencia, cuerpo de 30-45 líneas, DAMP (datos inline) en vez de DRY.
+- Gate: `pnpm test:hygiene` (ratchet contra `scripts/test-hygiene-baseline.json`).
+
 ## 1. Testing Pyramid (clasico) y Testing Trophy (alternativa frontend)
 
 ### Pyramid (Cohn, 2009)
@@ -142,15 +152,19 @@ it('resolves a duel and transfers prize to winner', async () => {
 
 ## 6. Mocking Principles
 
-### When to Mock
+### When to Mock (solo frontera)
 
-| Mock | Don't Mock |
+Se mockea el **borde del sistema**, nunca el medio. Ver `docs/testing/TESTING-GUIDELINES.md` §5.
+
+| Sí (borde) | No (medio) |
 |------|------------|
-| External APIs | The code under test |
-| Database (unit tests) | Simple dependencies |
-| Time/random | Pure functions |
-| Network | In-memory stores |
-| Auth session | DB in integration |
+| APIs externas / HTTP | El código bajo prueba |
+| Reloj, aleatoriedad, `randomUUID` | Redis, DB, colas (usar el real) |
+| Red (undici `MockAgent`, MSW) | Módulos propios (`@/...`, rutas relativas) |
+| Wallet EIP-1193 en el navegador | `viem`, `wagmi`, `ioredis`, el logger |
+| Router de framework (`next/navigation`) | Stores en memoria que finge el storage |
+
+Un mock en el medio es una mentira que compila: el test queda verde mientras el producto se rompe.
 
 ### Mock Types
 

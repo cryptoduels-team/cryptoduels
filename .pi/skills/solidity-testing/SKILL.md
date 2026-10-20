@@ -46,6 +46,16 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
+## Norma vinculante (anti-slop)
+
+La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la operativa es `.pi/skills/writing-tests/SKILL.md`; esta skill no las contradice. Principio: *ejercitar el nivel más alto que puede observar el comportamiento, con la mínima cantidad de mocks posible*.
+
+- **La EVM no se mockea.** Los tests de contrato corren sobre la red real de Hardhat/Foundry.
+- Preferir un **fixture de despliegue real** antes que un mock de contrato. `MockERC20`/`MockVRFCoordinator` valen para lógica pura y casos imposibles de provocar; en money paths (escrow, payout, fee, tiers) se despliega el contrato real y se aserta el estado.
+- Se asertan efectos observables: balances, eventos, storage público, `revertedWithCustomError`. No se asertan llamadas internas ni detalles de implementación.
+- Los caminos de dinero se fijan además con invariantes (contabilidad, `inDuel`, exactitud del fee, idempotencia de VRF), no solo con casos.
+- Gate: `pnpm test:hygiene` (aplica a los tests en `.ts`; los `.t.sol` de Foundry siguen sus propias reglas).
+
 > Verificado: 2026-10-20 — Hardhat **3.20.0** es la última release (2026-10-15: breaking gas cheatcode rename lastCallGas→lastFrameGas, EDR v0.23.0, hardhat-utils@5.0.0); **el proyecto instala 3.17.0** (`^3.17.0` en contracts/package.json, resuelto en pnpm-lock.yaml — gas estimation mode default, EDR v0.20.0, crypto deps @noble v2/v3), `hardhat-node-test-runner` **3.1.1**, rocketh **0.21.0** (Node 22+), fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std pin SHA bf647bd6 (pre-v1.17.0; delta: gasStateUsed BREAKING). **Foundry v1.8.5**: `envOr` revert (era fallback), `cast decode-tx --json`, `cast interface` ABI impl in proxies. v1.8.5 = v1.8.3 + patch. r1.8.2 no publicado por RUSTSEC-2026-0285. **forge-std v1.17.0**: `Vm.Gas.gasStateUsed` BREAKING (initializers explicitos requieren change). Echidna **v2.3.3**. Medusa **v1.5.1**. Stryker **10.0.0**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
 >> **HH 3.18.0**: Solidity test profiles — test settings varían por entorno (local vs CI); remoción de hardforks pre-Byzantium (chainstart, homestead, dao, tangerineWhistle, spuriousDragon) de valores aceptados de `hardfork`/`hardforkHistory` porque EDR no puede ejecutarlos; EDR v0.22.0 (mejor performance de claves secp256k1); `hardhat-mocha` template ahora con mocha@12. PRs: [#8590](https://github.com/NomicFoundation/hardhat/pull/8590), [#8574](https://github.com/NomicFoundation/hardhat/pull/8574), [#8635](https://github.com/NomicFoundation/hardhat/pull/8635), [#8595](https://github.com/NomicFoundation/hardhat/pull/8595).
 >> **HH 3.14 Breaking**: gas snapshots usan **BigInt** ([#8488](https://github.com/NomicFoundation/hardhat/pull/8488)); counterexamples hex strings ([#8500](https://github.com/NomicFoundation/hardhat/pull/8500)); setUp() stack traces fix ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)); resolver containment ([#8514](https://github.com/NomicFoundation/hardhat/pull/8514)).
