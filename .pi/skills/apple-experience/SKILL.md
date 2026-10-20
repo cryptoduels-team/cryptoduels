@@ -20,7 +20,7 @@ metadata:
     - Apple Human Interface Guidelines — Design Principles page (added WWDC26)
     - Apple Developer — Liquid Glass Technology Overview (WWDC26 refinements)
     - Motion 14.4.0 latest (npm latest 14.4.0; proyecto en Motion 13.x) — drag gesture vanilla JS §14.4, stagger from:"edges"/"random" + grid §14.3, animateLayout moved to core §14.1/plus4, scaleZ §14.3, hardware-accelerated independent transforms (x,y,scaleX) §14.2, AnimateView (React 19.3 + ViewTransition), isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat, scroll performance, CSS variable SVG writes
-    - Motion 14.0.0 BREAKING: removed internal APIs restored in 13.5.1 for framer-motion compat 13.0–13.4; pinning internal framer-motion/motion-dom/motion-utils deps (fuente: changelog 2026-10-02)
+    - 'Motion 14.0.0 BREAKING: removed internal APIs restored in 13.5.1 for framer-motion compat 13.0–13.4; pinning internal framer-motion/motion-dom/motion-utils deps (fuente: changelog 2026-10-02)'
     - Tailwind CSS v4.2.4 — achromatic oklch color model, @theme inline, CSS-first config
     - Tailwind CSS v4.3.3 — CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* utilities, oklch achromatic hue-preserving fixes
     - VisionOS 27 session 287 — Spatial Preview, Web Environments in Safari 27
@@ -34,12 +34,12 @@ metadata:
     - Motion UI 4.0.0 (2026-10-09) — Gallery component, requires motion@^14.1.0, improved tree shaking
     - Motion UI 0.0.2 (2026-08-13) — Toast stack (spring compartido escalado), shadcn registry @motion/*
     - Next.js Link transitionTypes (desde v16.2.0) + React ViewTransition — transiciones de ruta nativas
-    - Next.js v16.4.2 LTS (latest stable); v16.3.x end-of-line (fuente: GitHub releases)
-    - Next.js v16.5.0 canary — Partial Prefetching, Cached Navigation (fuente: v16.5.0-canary.19)
+    - 'Next.js v16.4.2 LTS (latest stable); v16.3.x end-of-line (fuente: GitHub releases)'
+    - 'Next.js v16.5.0 canary — Partial Prefetching, Cached Navigation (fuente: v16.5.0-canary.19)'
     - Next.js v16.3.6 (2026-09-22) — security fix GHSA-vcvr-r3jv-pc5j RCE en next/og ImageResponse
     - Next.js v16.3.4 (2026-08-31) — AVIF re-habilitado en Image Optimization (#97949)
-    - shadcn/ui v4.22.1 (latest) — fix --all y component picker (fuente: GitHub releases)
-    - shadcn/ui v4.22.0 — Zod 4 export breaking (fuente: GitHub releases)
+    - 'shadcn/ui v4.22.1 (latest) — fix --all y component picker (fuente: GitHub releases)'
+    - 'shadcn/ui v4.22.0 — Zod 4 export breaking (fuente: GitHub releases)'
     - shadcn/ui v4.21.0 (2026-09-04) — migración del paquete `cn` (antes dev de `@radix-ui/react-slot`, ahora paquete independiente)
     - "@phosphor-icons/react v2.1.10 — exports sin sufijo Icon deprecados"
     - Tailwind CSS v4.3.3 — logical props start-/end-* deprecated → inset-s-*/inset-e-*
