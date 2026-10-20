@@ -93,6 +93,15 @@ El bounty nunca puede superar la mitad de lo que queda tras la comisión, así q
 una configuración absurda no puede dejar a los jugadores sin nada. El ejecutor
 recibe también los wei impares, para que no quede polvo atrapado.
 
+**Verificado en cadena (2026-10-20, Saigon)**: duelo tier 1 de 1 USDC creado en
+el bloque 56 627 817 y expirado a los 310 bloques por una cuenta ajena, sin
+participación del worker. La cadena pagó **0,85 USDC a cada jugador (85 %) y
+0,10 USDC al ejecutor**, con `totalEscrow` bajando exactamente el bote de
+2 USDC. Transacción:
+[`0x0075829a…cb7e0`](https://explorer.saigon.roninchain.com/tx/0x0075829a9cc743d24ed09a783f4ffd31bf68675f2b2d5e60960f35de212cb7e0).
+El crédito queda en el saldo interno del jugador (patrón *pull*): retirarlo es
+un `withdraw()` aparte, cubierto por su propio test.
+
 **Invariante**: `CryptoDuelsVault` custodia solo USDC, nunca RON, y jamás gasta
 de su propio saldo. Cualquier función que necesite `msg.value` lo recibe del
 llamante en la misma transacción.

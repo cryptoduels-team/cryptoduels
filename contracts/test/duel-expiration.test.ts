@@ -933,4 +933,56 @@ describe('Duel Expiration (ADR-0021)', () => {
       );
     });
   });
+
+  // ─── The published figure (docs/product/ECONOMY.md) ──────────────────
+  // ECONOMY.md tells players they get 85 % back at tier 1. The fixture's
+  // tier 1 is 5 USDC with a 400 bps rake, which is NOT the production
+  // configuration, so that claim was previously untested. This case runs the
+  // real production numbers through the real contract path.
+  describe('expireDuel — the documented 85 % refund (production configuration)', () => {
+    it('refunds exactly 85 % of a 1 USDC entry with feeBps 1000 and a 0.10 USDC bounty', async () => {
+      const { vault, operator, testClient, player1, player2, outsider, owner } =
+        await withDepositsFixture();
+
+      // Production configuration: tier 1 = 1 USDC, rake 10 % of the pot,
+      // bounty 0.10 USDC paid to whoever expires the duel.
+      await vault.write.setTier([TIER_1.id, 1_000_000n, 1000, true], { account: owner.account });
+      await vault.write.setExpirationBounty([100_000n], { account: owner.account });
+      await vault.write.setSkillGameType([5, true], { account: owner.account });
+      await vault.write.createDuel([player1.account.address, player2.account.address, 5, 1], {
+        account: operator.account,
+        value: parseUnits('0', 18),
+      });
+
+      const expirationBlocks = await vault.read.duelExpirationBlocks();
+      await testClient.mine({ blocks: Number(expirationBlocks) + 10 });
+
+      const p1Before = await vault.read.balances([player1.account.address]);
+      const p2Before = await vault.read.balances([player2.account.address]);
+      const keeperBefore = await vault.read.balances([outsider.account.address]);
+      const escrowBefore = await vault.read.totalEscrow();
+
+      await vault.write.expireDuel([1n], { account: outsider.account });
+
+      const p1 = (await vault.read.balances([player1.account.address])) - p1Before;
+      const p2 = (await vault.read.balances([player2.account.address])) - p2Before;
+      const keeper = (await vault.read.balances([outsider.account.address])) - keeperBefore;
+
+      // pot 2 000 000 − fee 200 000 − bounty 100 000 = 1 700 000 → 850 000 each.
+      assert.equal(p1, 850_000n, 'player 1 gets 85 % of the 1 USDC entry');
+      assert.equal(p2, 850_000n, 'player 2 gets 85 % of the 1 USDC entry');
+      assert.equal(keeper, 100_000n, 'the caller earns exactly the 0.10 USDC bounty');
+      assert.equal(
+        (p1 * 10_000n) / 1_000_000n,
+        8_500n,
+        'ECONOMY.md publishes 85 % at tier 1; this pins the published figure',
+      );
+      assert.ok(p1 < 1_000_000n, 'a refund is never full: the rake is earned at match time');
+      assert.equal(
+        escrowBefore - (await vault.read.totalEscrow()),
+        2_000_000n,
+        'escrow drops by exactly the 2 USDC pot',
+      );
+    });
+  });
 });
