@@ -2,7 +2,7 @@
 
 > Codigo extendido y patrones avanzados. Cargar SOLO cuando estes implementando matchmaking concreto. Para overview y reglas, ver `../SKILL.md`.
 
-> Verificado: 2026-07-11. ioredis v5.11.1, Redis 8.6.
+> Verificado: 2026-10-20. ioredis v6.0.0 (2026-07-31). RESP3 by default, `protocol: 2` para RESP2 legacy. `replyMapping: "legacy"` (default) mantiene shapes v5/RESP2. `replyMapping: "resp3"` retorna RESP3 shapes. Redis 8.10.2 (2026-09-17).
 
 ---
 
@@ -16,11 +16,22 @@ export const redis = new Redis({
   port: Number(process.env.REDIS_PORT) || 6379,
   password: process.env.REDIS_PASSWORD,
 
-  // 2026 best practices
+  // 2026 best practices (ioredis v6.0.0+)
   commandTimeout: 3000,        // alineado con caching-strategies hermana
   maxRetriesPerRequest: 3,
   enableReadyCheck: true,
   lazyConnect: false,
+
+  // RESP3 by default en v6 — usar protocol: 2 para RESP2 legacy
+  // replyMapping: "legacy" (default) → shapes v5/RESP2
+  // replyMapping: "resp3" → maps como objetos, doubles como numbers
+  // protocol: 3, replyMapping: "resp3",  // descomentar si necesitas RESP3 shapes
+
+  // stringNumbers: true — serializar large integers en notacion decimal (#2136)
+  stringNumbers: true,
+
+  // scaleReads: 'replicas' — auto-routing de lecturas a replicas en Cluster/Replication (ioredis v5.9+)
+  // scaleReads: 'replicas',
 
   // Reconnect strategy
   retryStrategy: (times) => {
@@ -437,7 +448,72 @@ const BOT_ADDRESS = process.env.BOT_OPERATOR_ADDRESS as string;
 
 ---
 
-## 11. Sources & Further Reading
+## 11. Zod 4.6.x — .compile() + .validate() para HOT PATH
+
+Matchmaking WS message validation es un hot path — cada join/leave/ping pasa por validacion Zod. Zod 4.6.x optimiza esto con `compile()` (AOT) y `.validate()` (35x mas rapido que `.safeParse().success`).
+
+```typescript
+import { z } from 'zod';
+
+// Schema normal (define una vez)
+const QueueMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('queue:join'),
+    payload: z.object({
+      gameType: z.enum(['coinflip', 'dice', 'higherLower']),
+      tierUsdc: z.coerce.bigint(),
+    }),
+    timestamp: z.coerce.number(),
+    correlationId: z.string().uuid(),
+  }),
+  z.object({
+    type: z.literal('queue:leave'),
+    correlationId: z.string().uuid(),
+  }),
+  z.object({
+    type: z.literal('queue:bot_response'),
+    payload: z.object({
+      accepted: z.boolean(),
+    }),
+    correlationId: z.string().uuid(),
+  }),
+]);
+
+// AOT compile — hacer UNA vez al iniciar el worker
+const compiledQueueMessage = QueueMessageSchema.compile();
+
+// Hot path — .validate() 35x mas rapido
+function handleQueueMessage(raw: unknown): void {
+  try {
+    const msg = compiledQueueMessage.validate(raw);
+    switch (msg.type) {
+      case 'queue:join':
+        processJoinQueue(msg.payload.gameType, msg.payload.tierUsdc);
+        break;
+      case 'queue:leave':
+        leaveQueue();
+        break;
+      case 'queue:bot_response':
+        handleBotResponse(msg.payload.accepted);
+        break;
+    }
+  } catch (err) {
+    logger.warn({ err, raw }, 'Invalid queue message — rejected');
+  }
+}
+
+// Para validaciones ad-hoc (error reporting), usar safeParse normal:
+const result = QueueMessageSchema.safeParse(raw);
+if (!result.success) {
+  logger.info({ issues: result.error.issues }, 'Message rejected');
+}
+```
+
+**Verificado**: 2026-10-20. `.validate()` 35x faster than `.safeParse().success` on compiled schemas. `.compile()` AOT compilation precompila discriminated unions. Fuente: <https://github.com/colinhacks/zod/blob/main/packages/docs/content/blog/zod-4-6.mdx> + <https://github.com/colinhacks/zod/releases/tag/v4.5.0>
+
+---
+
+## 12. Sources & Further Reading
 
 - [Redis sorted sets docs](https://redis.io/docs/latest/develop/data-types/sorted-sets/) — official reference
 - [ZRANGE command (replaces ZRANGEBYSCORE since 6.2)](https://redis.io/docs/latest/commands/zrange/)

@@ -14,7 +14,18 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Latency Critical Systems
 
-> Verificado: 2026-10-03 — Adapted from ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
+> Verificado: 2026-10-19 — Adapted from ECC v2.2.3 (`pi/core`, MIT, upstream `affaan-m/ECC` @ c05b2d6).
+
+> Critical latency fixes (viem 2.57.5, Effect-TS 4.0 rc.115→STABLE path):
+> viem http transport now respects timeout during body read via `AbortSignal`
+> (`Effect.timeout` + RPC hot paths break correctly); WebSocket subscription leak
+> fixed (prevents accumulation across reconnects); `waitForTransactionReceipt`
+> concurrent calls no longer inherit first call's options. Effect-TS `race()`
+> losers interrupted, making timeout cancel in-flight work predictably.
+> [viem #5200](https://github.com/wevm/viem/pull/5200)
+> [viem #5213](https://github.com/wevm/viem/pull/5213)
+> [viem #5142](https://github.com/wevm/viem/pull/5142)
+> [Effect-TS #8607](https://github.com/Effect-TS/effect/pull/8607)
 
 Use this skill when the user cares about realtime behavior, hot paths, streaming
 freshness, or execution speed. Engineering-focused: it does not authorize live
@@ -89,6 +100,27 @@ accounting invariants, operator tx success rate, and kill-switch behavior
 - Do not run live orders, destructive migrations, or customer-impacting deploys
   without an explicit approval gate (`deployment-strategies`).
 - Keep secrets and private payloads out of logs and benchmark artifacts.
+
+## Critical Latency Fixes (2026-10-19)
+
+The following upstream changes directly impact CryptoDuels hot-path latency
+and must be accounted for in latency audits and optimization decisions.
+
+### viem 2.57.5
+
+| Fix | Latency impact | Where it matters |
+|-----|---------------|------------------|
+| HTTP transport timeout via `AbortSignal` | RPC calls in-flight are now cancelled on timeout instead of lingering until body read completes. | `Effect.timeout` with RPC in `resilience-patterns`; `operator-wallet-management` gas estimation; `on-chain-event-listener` polling fallback. |
+| WebSocket subscription leak fixed | No more accumulated stale subscriptions after reconnects → lower RPC payload and faster responses on reconnect. | `on-chain-event-listener` (`watchContractEvent`); multi-episode reconnect in duels. |
+| `waitForTransactionReceipt` concurrent calls no longer inherit first call's options | Batch reads of multiple tx receipts no longer share stale config. | `saga-orchestration` step verification; `game-result-verification` hook. |
+
+### Effect-TS 4.0 rc.115→STABLE path
+
+| Change | Latency impact | Where it matters |
+|--------|---------------|------------------|
+| `race()` losers interrupted | Timeout() now cancels in-flight work immediately instead of leaking fibers. | `resilience-patterns` (`CircuitBreaker`, `Schedule` retry); shutdown latency during Railway `drainingSeconds=30`. |
+
+**Action**: After upgrading to viem 2.57.x (when approved via `evaluate-dependency`), re-run latency readbacks from the Verification section to confirm the p95/p99 improvement. For the Effect-TS race fix, verify that shutdown logs show `interrupted` on timeout losers.
 
 ## Anti-Patterns
 

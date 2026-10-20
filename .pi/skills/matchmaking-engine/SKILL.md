@@ -386,6 +386,51 @@ async function blockingMatchTick(keys: string[]): Promise<void> {
 
 **Trade-off**: Pro — no idle polling, immediate response, 90% fewer Redis ops. Con — holds a connection during wait (need connection pool). **MVP**: keep `setInterval` for simplicity; add BZMPOP when <10ms latency is needed.
 
+### Zod 4.6.x HOT PATH — `.compile()` + `.validate()` (2026-10)
+
+Matchmaking WS message validation es un **hot path** (cada join/leave/ping pasa por validacion Zod). Zod 4.6.x introduce dos optimizaciones criticas:
+
+| Feature | Ventaja | Cuando |  |
+|---|---|---|---|---|
+| `.compile()` | AOT: compila schema a estructura de validacion interna sin overhead de interpretacion por llamada | Schemas de mensaje que se ejecutan > 1000 veces/seg |  |
+| `.validate()` | 35x mas rapido que `.safeParse().success` en schemas compilados — retorna valor directo o throwz | Hot path de matchmaking tick, no web handler donde error detallado importa mas |  |
+
+```typescript
+import { z } from 'zod';
+
+// 1. Define schema normal (una vez)
+const JoinQueueSchema = z.object({
+  type: z.literal('queue:join'),
+  payload: z.object({
+    gameType: z.enum(['coinflip', 'dice', 'higherLower']),
+    tierUsdc: z.coerce.bigint(),
+  }),
+  timestamp: z.coerce.number(),
+  correlationId: z.string().uuid(),
+});
+
+// 2. AOT compile — hacer UNA vez al iniciar el worker
+const compiledJoin = JoinQueueSchema.compile();
+
+// 3. Hot path — .validate() 35x mas rapido que .safeParse().success
+function handleJoinQueue(raw: unknown): void {
+  try {
+    // .validate() retorna el value directamente (no { success: boolean, ... })
+    const msg = compiledJoin.validate(raw);
+    processJoinQueue(msg.payload);
+  } catch (err) {
+    logger.warn({ err, raw }, 'Invalid queue:join message — rejected');
+    // NO loggear el error completo en produccion — solo metadata
+  }
+}
+```
+
+**Regla**: siempre `.compile()` schemas de mensaje que se ejecutan > 1000 veces/seg. Para validaciones ad-hoc (error reporting, logs) usar `.safeParse()` normal.
+
+Ver `references/matchmaking-examples.md` §4 para ejemplos de schemas compilados multi-tipo.
+
+> **Verificado**: 2026-10-20. `.validate()` 35x faster on compiled schemas vs `.safeParse().success`. `.compile()` AOT compilation precompila discriminated unions. Fuente: <https://github.com/colinhacks/zod/blob/main/packages/docs/content/blog/zod-4-6.mdx> + <https://github.com/colinhacks/zod/releases/tag/v4.5.0>
+
 ## 11. Monitoring & Observability
 
 ```typescript
@@ -495,4 +540,4 @@ Ver `references/matchmaking-examples.md` §11 para implementación completa de `
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/17-latency-budget.md`](references/17-latency-budget.md): 17. Latency Budget, 18. ioredis Client — Opciones de Resiliencia (2026), 19. ioredis — GCRA y Sharded Pub/Sub (2026), 20. Cross-References, 21. ioredis v6 — RESP3 y Breaking Changes (2026-07-31), 22. Observability — TracingChannel (ioredis v5.11.0+), 24. Cross-Worker Pub/Sub, SLO Congestion y Fail-Closed (2026-08-06).
+El contenido de profundidad de este documento vive en [`references/17-latency-budget.md`](references/17-latency-budget.md): 17. Latency Budget, 18. ioredis Client — Opciones de Resiliencia (2026), 19. ioredis — GCRA y Sharded Pub/Sub (2026), 20. Cross-References, 21. ioredis v6 — RESP3 y Breaking Changes (2026-07-31), 22. Observability — TracingChannel (ioredis v6.0.0+), 23. Zod 4.6.x HOT PATH — .compile() + .validate(), 24. Cross-Worker Pub/Sub, SLO Congestion y Fail-Closed (2026-08-06).
