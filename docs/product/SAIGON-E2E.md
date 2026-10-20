@@ -53,6 +53,9 @@ Fee observations that contradict the public documentation:
 | 1 RON | accepted, request recorded |
 
 The docs estimate ~0.0175 RON. On Saigon after the L2 hardfork that is not enough.
+**Medido el 2026-10-20:** el fee real es **0,2043 RON** (service charge de $0,01 →
+0,1702 RON + 0,0341 de gas de callback a 31 gwei), 10× la estimación. Desglose en
+`ECONOMY.md` → «Coste marginal por duelo».
 **Open question:** whether the Saigon oracle fulfils at all right now. This is an
 external dependency, so the product needs a monitored SLA plus the on-chain
 safety net (`duelExpirationBlocks = 300` = 10 minutes → permissionless expiry and refund).

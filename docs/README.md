@@ -15,11 +15,11 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | Documento | Cubre | Última verificación |
 |---|---|---|
 | [product/SPEC.md](product/SPEC.md) | Índice fino de la documentación del producto | 2026-09-16 |
-| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | High-level, flujo de duelo, componentes, gas/AA, índice de trade-offs | 2026-10-18 |
+| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | High-level, flujo de duelo, componentes, gas/AA, índice de trade-offs | 2026-10-20 |
 | [product/STACK.md](product/STACK.md) | Stack y dependencias por workspace | 2026-08-31 |
-| [product/ECONOMY.md](product/ECONOMY.md) | Tiers, fees, distribución, quién paga qué | 2026-10-18 |
+| [product/ECONOMY.md](product/ECONOMY.md) | Tiers, escalera de fees, reparto, quién paga qué, coste marginal medido | 2026-10-20 |
 | [product/GAMES.md](product/GAMES.md) | Juegos VRF + skill, plugin system | 2026-08-31 |
-| [product/RONIN.md](product/RONIN.md) | Ecosistema Ronin (post-L2), SDKs, gas, account abstraction | 2026-10-18 |
+| [product/RONIN.md](product/RONIN.md) | Ecosistema Ronin (post-L2), SDKs, gas, account abstraction | 2026-10-20 |
 | [product/SECURITY.md](product/SECURITY.md) | Invariantes, edge cases, checklist auditoría | 2026-08-31 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | Convenciones de desarrollo | 2026-08-31 |
 | [product/PHASES.md](product/PHASES.md) | Fases de implementación y roadmap | 2026-09-16 |
@@ -96,7 +96,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [adr/0019-logs-as-event-streams.md](adr/0019-logs-as-event-streams.md) | Logs como flujo de eventos: stdout + agregador, nunca carpetas en el repo | 2026-10-12 |
 | [adr/0020-external-skill-upstream-adoption.md](adr/0020-external-skill-upstream-adoption.md) | External skills enter the registry only through the audited upstream gate | 2026-10-12 |
 | [adr/0021-duel-expiration-and-permissionless-refunds.md](adr/0021-duel-expiration-and-permissionless-refunds.md) | Expiración on-chain de duelos y refunds permissionless | 2026-10-12 |
-| [adr/0022-player-funded-gas-and-account-abstraction.md](adr/0022-player-funded-gas-and-account-abstraction.md) | El gas y el VRF los paga el jugador; la plataforma nunca aporta cripto | 2026-10-18 |
+| [adr/0022-player-funded-gas-and-account-abstraction.md](adr/0022-player-funded-gas-and-account-abstraction.md) | El gas y el VRF los paga el jugador; la plataforma nunca aporta cripto (errata de coste 2026-10-20) | 2026-10-20 |
 | [adr/0023-skill-duel-result-claimed-by-winner.md](adr/0023-skill-duel-result-claimed-by-winner.md) | El resultado de un skill duel lo reclama el ganador con la firma del rival (superseded por ADR-0024) | 2026-10-18 |
 | [adr/0024-skill-duel-pre-authorised-attestation.md](adr/0024-skill-duel-pre-authorised-attestation.md) | Skill duel liquidado con atestación pre-autorizada, sin firmas tras empezar | 2026-10-18 |
 
@@ -116,7 +116,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | Dónde viven los logs y cómo consultarlos | — |
 | [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | Envío de logs worker → Axiom (OTLP) | 2026-10-08 |
 | [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | Variables de Railway que van sealed | — |
-| [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-12 |
+| [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-20 |
 | [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | Setup QA Saigon/Railway | 2026-08-24 |
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-16 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-08-31 |

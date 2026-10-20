@@ -1,6 +1,6 @@
 # CryptoDuels — Referencia del Ecosistema Ronin
 
-> Currency: verified against codebase 2026-08-31 (gas model, VRF offset, addresses y secciones post-hardfork).
+> Currency: verified against codebase and chain 2026-10-20 (gas model, coste real de VRF re-medido, offset, addresses y secciones post-hardfork).
 
 ## Chain Data (2026)
 
@@ -21,14 +21,15 @@
 ### VRF (Verifiable Random Function)
 - **Coordinator Mainnet**: `0x16a62a921e7fec5bf867ff5c805b662db757b778`
 - **Coordinator Testnet**: `0xa60c1e07fa030e4b49eb54950adb298ab94dd312`
-- **Coste**: ~0.02 RON por request (~$0.08 USD)
+- **Coste real (medido 2026-10-20)**: **0,2043 RON por request** con `gasPrice = basefee + offset(30 gwei)` = 31 gwei. Equivale a **~$0,0118 con RON a $0,0579**. Desglose: service charge **0,1702 RON** (fijo de $0,01 convertido por el oráculo) + gas de callback **0,0341 RON** (1,1 M gas × 31 gwei). El service charge domina el fee: 83 % del total.
+- **No fiarse de las cifras históricas de este documento**: decía «~0,02 RON (~$0,08)», que era solo gas del modelo pre-hardfork (22 gwei) y convertía a ~$4,00/RON. Ambas cosas eran falsas a la vez; ver la errata en [ECONOMY.md](ECONOMY.md#coste-marginal-por-duelo-medido-2026-10-20).
 - **Callback**: El VRF Coordinator llama `rawFulfillRandomSeed(bytes32 reqHash, uint256 randomSeed)` en el contrato. Internamente, `VRFConsumer` base contract routea a `_fulfillRandomSeed(bytes32 reqHash, uint256 randomSeed)` que es la función **internal override** que debemos implementar.
 - **Request**: Llamar `_requestRandomness(msg.value, callbackGasLimit, gasPriceToFulfill, sender)` — retorna `bytes32 reqHash`
-- **Coste detallado**: `estimate_random_fee = service_charge ($0.01 USD en RON) + fulfillment_gas_fee (gasPrice × (callbackGas + 500_000))`
+- **Coste detallado**: `estimate_random_fee = service_charge ($0.01 USD en RON) + fulfillment_gas_fee (gasPrice × (callbackGas + 500_000))`. Verificado contra el coordinador: el fee es lineal en `gasPrice` con pendiente 1,1 M gas y término constante de $0,01. `estimateRequestRandomFee(callbackGasLimit, gasPrice)` lo devuelve sin enviar transacción.
 - **Gas recomendado (PRE-hardfork, INVÁLIDO)**: `callbackGasLimit = 500_000`, `gasPrice = basefee * 2 + 20 GWEI` — esta fórmula asumía floor 20 gwei sobre base_fee, eliminado en el hardfork L2 2026-05-12. RECALIBRAR antes de mainnet usando el modelo OP Stack: `priority_fee` mínimo 20 gwei + `base_fee` dinámico desde 1 gwei.
 - **Ejemplo PRE-hardfork (22 GWEI total) ~0.0175 RON**: post-hardfork el coste base es mucho menor (base_fee ~1 gwei), pero el priority_fee mínimo de 20 gwei domina. Re-medir con `eth_feeHistory` antes de fijar.
-- **Pre-requisito**: El contrato consumidor debe tener RON suficiente para pagar el fee. No es una suscripción externa — el RON se envía con `msg.value` en la request.
-- **Refund**: El oracle refunde el gas no usado después del callback.
+- **Quién paga**: quien llama a `_requestRandomness` envía el fee con `msg.value` en la misma transacción. **El contrato consumidor no necesita balance de RON** — bajo ADR-0022 el vault nunca retiene RON y el `msg.value` lo pone el jugador que se une.
+- **Refund**: el coordinador devuelve el sobrante del `msg.value` al llamante. **Sin verificar en cadena** (checklist A21): no hay todavía evidencia de cuánto devuelve ni de si queda polvo; no presupuestar con el sobrante de vuelta.
 - **GitHub**: https://github.com/ronin-chain/ronin-random-beacon
 - **Docs**: https://docs.roninchain.com/developers/tools/vrf
 
@@ -212,7 +213,7 @@ patrocinio no forma parte del camino de pago.
   de duelos ni el fee de VRF.
 - Dos tiers: 1) Local (studio + Ronin co-fund), 2) Global Ronin (usuarios nuevos
   con wallet keyless).
-- Fallback si la payer wallet < 0.02 RON → paga el usuario.
+- Fallback si la payer wallet < **0,25 RON** → paga el usuario. (El fee de VRF medido es 0,2043 RON más el gas de la transacción; el umbral antiguo de 0,02 RON cubría el 9 % del fee real.)
 - Se evalúa como palanca de conversión y se retira sin tocar contratos.
 - **Grant**: hasta $20k — https://www.roninchain.com/waypoint-developers
 - **Request form**: https://forms.gle/a55W99BuUK6Wg37KA
@@ -305,7 +306,7 @@ Ronin migró a OP Stack L2 con éxito. Estado confirmado:
   - `priority_fee` mínimo 20 gwei (es el componente que sustituye al antiguo "floor 20 gwei sobre base_fee")
   - `base_fee` dinámico desde 1 gwei
   - Componente L1 data fee añadido por tx (típicamente bajo en stable blob market)
-  - Costes pre-hardfork ($0.10/duelo) pueden variar — re-medir con `eth_feeHistory`
+  - Costes de la era pre-hardfork ($0.10/duelo) citados en documentos antiguos **no son válidos**: medido el 2026-10-20, 0,2190 RON ≈ $0,0127 por duelo de azar
 - **Block time**: ~2s (era ~3s; ~1.5× más rápido — el target 100-200ms era marketing de la propuesta OP Stack) → `query.refetchInterval >= 2000ms` recomendado en frontend para no saturar al RPC
 - **`eth_getLogs` split point**: bloques `< 55,577,490` (mainnet) o `< 45,528,550` (Saigon) son pre-hardfork. Queries no pueden abarcar pre/post — usar 2 batches si se necesita historial completo
 - **EVM version**: cambió a `osaka` (solc 0.8.31+). Solc 0.8.35 (abr 2026) trae `erc7201` builtin

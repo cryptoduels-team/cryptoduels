@@ -1,6 +1,7 @@
 # CryptoDuels — Modelo Económico
 
-> Currency: verified against codebase 2026-08-31.
+> Currency: verified against codebase and chain 2026-10-20 (tiers, escalera de fees,
+> reparto, quién paga qué y coste marginal medido en Saigon).
 
 ## Tiers de Entrada (USDC)
 
@@ -52,20 +53,29 @@ Fee total (ej: 0.40 USDC en tier de 5 USDC)
 
 ## Quién paga qué
 
-ADR-0022: la plataforma no aporta cripto en ningún flujo.
+ADR-0022 fija el modelo: la plataforma no aporta cripto en ningún flujo. La tabla
+describe el **modelo objetivo** y marca por fila si ya está implementado.
+`createDuelIntent` y `joinDuel` existen en
+`contracts/contracts/CryptoDuelsVaultIntents.sol`, pero **nada en `apps/` ni en
+`packages/` las llama**: el worker sigue creando duelos con `createDuel`, que es
+`onlyRole(OPERATOR_ROLE)` y paga el operator (`apps/worker/src/duels/creator.ts`,
+`value: vrfFee`). Ver `PRE-MAINNET-CHECKLIST.md` A20.
 
-| Concepto | Pagado por | Nota |
-|----------|-----------|------|
-| Gas de `deposit` / `withdraw` | Jugador | Las únicas 2 transacciones de su saldo |
-| Gas de creación del duelo | Jugador que se une al intent | Sin operator en el camino de pago |
-| Fee de VRF (>0,1 RON reales; se envían 1 RON y el oráculo devuelve el sobrante) | Jugador que se une, vía `msg.value` | El vault no adelanta ni retiene RON. Medido en Saigon el 2026-10-19: 0,02 y 0,1 RON son rechazados con `VRFRequestFailed` |
-| Gas de resolución de skill duel | Quien reclama el resultado | Mecanismo en ADR-0024 |
-| Gas del reembolso automático a los 10 minutos | Plataforma (keeper del worker) | Una transacción `expireDuel` por duelo colgado; permissionless, así que un tercero puede hacerlo si el keeper falla |
+| Concepto | Pagado por | Estado |
+|----------|-----------|--------|
+| Gas de `deposit` / `withdraw` | Jugador | **Implementado** (siempre fue así) |
+| Gas de creación del duelo | Jugador que se une al intent | **Objetivo**: hoy lo paga el operator en `createDuel` |
+| Fee de VRF (**0,2043 RON medido**, desglose en «Coste marginal por duelo») | Jugador que se une, vía `msg.value` | **Objetivo**: hoy lo paga el operator. El vault no adelanta ni retiene RON |
+| Gas de resolución de skill duel | Quien reclama el resultado | **Objetivo**: hoy lo paga el operator. Mecanismo en ADR-0024 |
+| Gas del reembolso automático a los 10 minutos | Quien ejecuta `expireDuel` (keeper del worker) | **Implementado**, y se autofinancia con el bounty: la plataforma no gasta RON. Permissionless: si el keeper falla, cualquier tercero cobra lo mismo |
 | Infraestructura (worker, RPC, hosting, subgraph) | Plataforma | Fuera de la cadena, sin exposición a precio de token |
 
-El jugador paga en total: USDC de la entrada (con la comisión ya incluida en
-el reparto del bote) + RON de gas y aleatoriedad. La plataforma ingresa el fee y
-no adelanta nada.
+En el modelo objetivo el jugador paga en total: USDC de la entrada (con la
+comisión ya incluida en el reparto del bote) + RON de gas y aleatoriedad, y la
+plataforma ingresa el fee sin adelantar nada. **Hoy, en el camino que corre, la
+plataforma sí adelanta**: el operator envía `msg.value` en `createDuel` y
+recupera ese RON con el fee en USDC, así que asume el precio de RON entre la
+transacción y el cobro.
 
 ### Reembolso cuando un duelo se queda colgado
 
@@ -75,9 +85,9 @@ del 100 % y es a propósito:
 
 | Concepto | Destino | Por qué |
 |---|---|---|
-| Comisión de entrada (misma que un duelo jugado, 8 % del bote) | Reparto 20/20/60 | La comisión se gana al emparejar, no al resolver: un reembolso completo sería una opción gratis sobre el matchmaking |
+| Comisión de entrada (la del duelo jugado según la escalera: 10 % del bote en Nano, 6 % Micro, 5 % Standard, 4 % Pro, 3 % Elite, 2,5 % Champion) | Reparto 20/20/60 | La comisión se gana al emparejar, no al resolver: un reembolso completo sería una opción gratis sobre el matchmaking |
 | Bounty de reembolso (0,10 USDC por defecto, máximo 0,5) | Quien ejecuta `expireDuel` | Paga el gas del reembolso con margen: **la plataforma no gasta nada**. Si el worker no lo hace, cualquier tercero gana lo mismo haciéndolo |
-| Resto, a partes iguales | Los dos jugadores | Con la tabla canonica y el bounty fijo de 0,10: Nano devuelve **0,85 = 85 %**; Micro **4,65 = 93 %**; Standard **9,45 = 94,5 %**; Pro 95,8 %; Elite 96,9 %; Champion 97,45 %. Lo que le queda a la plataforma es la comision menos el bounty: 0,10 / 0,50 / 0,90 / 1,90 / 2,90 / 4,90.
+| Resto, a partes iguales | Los dos jugadores | Con la tabla canonica y el bounty fijo de 0,10: Nano devuelve **0,85 = 85 %**; Micro **4,65 = 93 %**; Standard **9,45 = 94,5 %**; Pro 95,8 %; Elite 96,9 %; Champion 97,45 %. Lo que le queda a la plataforma es la comision menos el bounty: 0,10 / 0,50 / 0,90 / 1,90 / 2,90 / 4,90. |
 
 El bounty nunca puede superar la mitad de lo que queda tras la comisión, así que
 una configuración absurda no puede dejar a los jugadores sin nada. El ejecutor
@@ -87,19 +97,58 @@ recibe también los wei impares, para que no quede polvo atrapado.
 de su propio saldo. Cualquier función que necesite `msg.value` lo recibe del
 llamante en la misma transacción.
 
+### Coste marginal por duelo (medido 2026-10-20)
+
+Ninguna cifra de esta tabla es una estimación: el fee se leyó del coordinador con
+`estimateRequestRandomFee(500_000, 31 gwei)` en Saigon y en mainnet, y el gas de
+un recibo real.
+
+| Concepto | RON | USD a RON $0,0579 | Origen |
+|---|---|---|---|
+| Service charge del VRF (fijo en USD: $0,01, convertido a RON por el oráculo) | 0,1702 | $0,0099 | término constante de `estimateRequestRandomFee` |
+| Gas de callback del VRF (1,1 M gas × 31 gwei) | 0,0341 | $0,0020 | término lineal del mismo fee |
+| **Fee de VRF total** | **0,2043** | **$0,0118** | medido en Saigon y en mainnet |
+| Gas de `createDuel` (473.906 gas × 31 gwei) | 0,0147 | $0,0009 | `gasUsed` de un recibo on-chain (bloque 56.567.466) |
+| **Total por duelo de azar** | **0,2190** | **$0,0127** | |
+
+El `gasPriceToFulfill` es `block.basefee + vrfGasPriceOffset()` (offset 30 gwei
+por defecto), así que solo la fila de gas del VRF se mueve con el offset; el
+service charge no. La fila de `createDuel` es una cota: el cuerpo actual añade
+una escritura de `feeBpsAtMatch`, del orden de 20 k gas (~0,0006 RON). Los skill
+duels no pagan VRF en el camino normal, solo si hay empate.
+
+Equivalencias: a 2.000 duelos/día son **438 RON/día ≈ $25/día ≈ $760/mes**. Al
+máximo de RON de los últimos 12 meses ($0,3839, 21-oct-2025) el mismo consumo
+sería ~$168/día; al mínimo ($0,0455, 29-jul-2026) ~$20/día.
+
 ### Estado anterior (superseded por ADR-0022)
 
-Hasta 2026-10-18 el operator creaba los duelos y pagaba el VRF: ~0,10 USD por
-duelo, es decir ~200 USD/día a 2.000 duelos/día, con riesgo de quedarse sin RON.
-Los documentos previos hablaban de un balance de RON en el contrato; el código
-nunca lo tuvo — el operator enviaba `msg.value` directamente.
+Hasta 2026-10-18 el operator creaba los duelos y pagaba el VRF. Los documentos
+de entonces hablaban de un balance de RON en el contrato; el código nunca lo
+tuvo — el operator enviaba `msg.value` directamente.
+
+> **Errata (2026-10-20).** Esta sección decía antes «~0,02 RON por request
+> (~$0,08 USD)» y «~0,10 USD por duelo, ~200 USD/día a 2.000 duelos/día». Los
+> tres números eran falsos a la vez, por dos errores independientes:
+>
+> 1. **0,02 RON era solo el gas del modelo pre-hardfork** (22 gwei × 1 M gas) y
+>    omitía el service charge, que hoy domina el fee: 0,1702 de 0,2043 RON.
+> 2. **$0,08 implicaba un RON a $4,00** (0,08 ÷ 0,02). RON tocó su máximo
+>    histórico en $4,45 (25-mar-2024) y en los últimos 12 meses no pasó de
+>    $0,3839. Lo desfasado era la conversión, no el coste.
+>
+> Efecto neto: el coste real es **~8× más barato en dólares** que lo documentado
+> ($0,0127 frente a $0,10) y **~10× más caro en RON** (0,219 frente a 0,02).
+> La decisión de ADR-0022 no dependía de la magnitud —depende de que el modo de
+> fallo silencioso y el honeypot de RON del operator desaparecen— pero la cifra
+> usada para justificarla estaba inflada 8×.
 
 ### Costes de Deployment (uno solo)
 
 | Concepto | Coste | Nota |
 |----------|-------|------|
 | Deploy contratos (Proxy + Implementation) | **$0** | Ronin Developer Console sponsorea el gas de deployment |
-| Fondeo de RON para VRF | **$0** | Lo paga cada jugador en su `joinDuel` (ADR-0022) |
+| Fondeo de RON para VRF | **$0** (objetivo) | ADR-0022: lo paga cada jugador en su `joinDuel`. **Hoy el operator envía `msg.value` en `createDuel`** (~0,22 RON por duelo), así que su wallet necesita saldo hasta que A20 cierre |
 | Cuenta de bundler (ERC-4337) | Coste operativo | Se paga por userOp enviado, no por gas del jugador |
 
 ### Palancas comerciales (opcionales, no arquitectura)
@@ -119,7 +168,10 @@ nunca lo tuvo — el operator enviaba `msg.value` directamente.
                            escrow[duelId] = 0
 4. Retirar (1 tx)       → balance[jugador] -= amount → USDC vuelve a wallet
 
-* El jugador no firma tx para jugar. El operator wallet envía createDuel().
+* Estado v1 (el que corre): el jugador no firma tx para jugar porque el operator
+  wallet envía `createDuel()`. Bajo ADR-0022 el paso 2 se parte en dos
+  transacciones del propio jugador (`createDuelIntent` + `joinDuel`), firmadas
+  con session key.
 ```
 
 **Nota**: Los fondos se bloquean en escrow al momento de `createDuel()`, NO en la resolución. El perdedor no necesita una deducción adicional — sus fondos ya fueron movidos a escrow. La resolución solo acredita al ganador y distribuye el fee.
