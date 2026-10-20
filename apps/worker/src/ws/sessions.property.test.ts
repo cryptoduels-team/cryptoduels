@@ -11,10 +11,6 @@ import { CLOSE_CODES } from './close-codes.js';
 import { SessionManager } from './sessions.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
 // Mirror of the threshold constant in `sessions.ts`. Drift breaks INV-NotifyBackpressureSafety.
 const BACKPRESSURE_THRESHOLD = 64 * 1024;
 

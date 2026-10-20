@@ -20,15 +20,6 @@ import {
   VAULT,
 } from './listener-mutation-coverage-test-helpers.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 describe('EventListener mutation coverage', () => {
   beforeEach(() => {
     vi.useFakeTimers();

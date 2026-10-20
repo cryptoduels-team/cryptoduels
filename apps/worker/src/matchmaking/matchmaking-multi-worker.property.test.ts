@@ -36,14 +36,6 @@ import { createMockRedis } from '../testing/mock-redis-store.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 
 // Silence test logs
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
 
 const arbAddr = fc.stringMatching(/^[0-9a-f]{40}$/).map((hex) => `0x${hex}` as `0x${string}`);
 

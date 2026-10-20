@@ -11,15 +11,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 // Import inside test functions to avoid import-time side effects
 
 const _MAX_QUEUE_SIZE = 100;

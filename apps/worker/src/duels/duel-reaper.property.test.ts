@@ -13,16 +13,6 @@ import { DUEL_FIELD } from '../operator/abi.js';
 import { DuelReaper } from './duel-reaper.js';
 import type { WorkerDuel } from './state.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 // ─── Constants ─────────────────────────────────────────────────────────
 
 const _TX_HASH = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';

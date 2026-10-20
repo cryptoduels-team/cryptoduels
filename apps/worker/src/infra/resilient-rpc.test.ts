@@ -14,15 +14,6 @@ import { getCircuitState, RpcCircuitOpenError, wrapWithResilience } from './effe
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
 /** Shorthand for a minimal RPC request arg (avoids complex overload signatures) */
 type RpcRequest = Parameters<PublicClient['request']>[0];
 

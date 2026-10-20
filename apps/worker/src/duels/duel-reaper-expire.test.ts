@@ -44,16 +44,6 @@ function makeExpireMocks(): Mocks & { publicClient: Record<string, ReturnType<ty
   return mocks;
 }
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 describe('attemptExpire', () => {
   let mocks: ReturnType<typeof makeExpireMocks>;
   const VAULT = '0x1111111111111111111111111111111111111111' as `0x${string}`;

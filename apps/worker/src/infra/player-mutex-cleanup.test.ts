@@ -16,13 +16,6 @@ import { PlayerMutex } from './player-mutex.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('../../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 // ── Helpers ────────────────────────────────────────────────────────────
 
 function makeMockRedis() {

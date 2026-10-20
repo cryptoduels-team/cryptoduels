@@ -17,15 +17,6 @@ import {
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
 type RpcRequest = Parameters<PublicClient['request']>[0];
 
 // ── Helpers ────────────────────────────────────────────────────────────

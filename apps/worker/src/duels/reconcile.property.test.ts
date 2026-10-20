@@ -18,10 +18,6 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 import { WorkerDuelStatus } from './state.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
-
 // Dynamic import: vi.mock hoisting requires this for './reconcile.js' to
 // see the mocked logger. Same pattern as `reconcile.test.ts`.
 const { reconcileDuelState } = await import('./reconcile.js');

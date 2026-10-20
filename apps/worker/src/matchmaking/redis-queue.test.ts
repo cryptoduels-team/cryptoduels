@@ -11,16 +11,6 @@ import { createMockRedis } from '../testing/mock-redis-store.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 import { addrAAA, addrBBB, addrCCC, addrDDD, addrNone } from './test-addresses.js';
 
-// Stub the logger to silence output during tests
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 describe('RedisMatchmakingQueue', () => {
   let redis: Redis;
   let queue: RedisMatchmakingQueue;

@@ -14,14 +14,6 @@ import { MatchmakingQueue } from './queue.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 
 // Stub loggers — both implementations call logger.*
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
 
 // ── Constants ───────────────────────────────────────────────────────────
 const ADDR_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;

@@ -23,19 +23,8 @@
 const RUN_LOAD = process.env.RUN_LOAD === 'true';
 const describeIfLoad = RUN_LOAD ? describe : describe.skip;
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('../../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 import { PONG_MAX_CONCURRENT_GAMES } from '@cryptoduels/shared/games/pong/constants';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PongGameManager, QueueFullError } from './game-manager.js';
 import {
   captureHeap,

@@ -20,16 +20,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { ChessGameManager } from './game-manager.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 const TIME_LIMIT = 60_000; // 60 seconds — easy arithmetic
 const MAX_CONCURRENT = 10;
 

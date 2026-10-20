@@ -18,10 +18,6 @@ import { RetryExhaustedError, withEffectRetry } from '../../infra/effect-retry.j
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('../../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
-
 // ── Helpers ────────────────────────────────────────────────────────────
 
 function runPromise<A, E>(effect: Effect.Effect<A, E>): Promise<A> {

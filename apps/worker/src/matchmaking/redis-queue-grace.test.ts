@@ -12,15 +12,6 @@ import { createMockRedis } from '../testing/mock-redis-store.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 import { addrAAA, addrBBB } from './test-addresses.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 // Player addresses (same pattern as redis-queue.test.ts)
 const PLAYER_A = addrAAA as `0x${string}`;
 const PLAYER_B = addrBBB as `0x${string}`;

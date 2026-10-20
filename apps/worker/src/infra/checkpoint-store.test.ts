@@ -8,10 +8,6 @@ import { RedisCheckpointStore } from './checkpoint-store.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
-}));
-
 function createMockRedis() {
   return {
     get: vi.fn(),

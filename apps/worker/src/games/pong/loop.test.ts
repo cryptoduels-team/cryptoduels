@@ -14,10 +14,6 @@
 import { FIXED_DT_NS } from '@cryptoduels/shared/games/pong/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
 import { PongGameManager } from './game-manager.js';
 import { PongLoop } from './loop.js';
 

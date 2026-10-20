@@ -20,14 +20,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // We need to mock logger and process.exit before the field-validators module
 // is loaded (they call process.exit on invalid input).
-vi.mock('../logger.js', () => ({
-  logger: {
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
 
 describe('field-validators', () => {
   // We import fresh module instances on each test so that env vars are re-read.

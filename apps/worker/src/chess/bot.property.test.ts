@@ -14,10 +14,6 @@ import { BOT, PLAYER_A } from '../__tests__/factories/constants.js';
 import { ChessBot } from './bot.js';
 import type { ChessGameManager } from './game-manager.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
 const DUEL_ID = 1n;
