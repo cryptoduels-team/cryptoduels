@@ -22,6 +22,28 @@ la plataforma**, con dos riesgos estructurales: exposición al precio de RON y u
 modo de fallo silencioso — si la wallet del operator se queda sin RON, los duelos
 dejan de resolverse y el jugador ve «esperando aleatoriedad» indefinidamente.
 
+> **Errata (2026-10-20) — las cifras de arriba están mal; la decisión no cambia.**
+> Se conservan porque son el registro de lo que se decidió, pero no deben citarse.
+> Medido en cadena el 2026-10-20 (`estimateRequestRandomFee(500_000, 31 gwei)` y
+> un recibo real de `createDuel`): el coste por duelo de azar es **0,2190 RON**
+> (0,2043 de VRF + 0,0147 de gas de creación), es decir **$0,0127** con RON a
+> $0,0579 — no $0,10. A 2.000 duelos/día son ~438 RON/día ≈ **$25/día ≈ $760/mes**,
+> no $200/día. Los errores eran dos y se componían: el «0,02 RON» era solo gas del
+> modelo pre-hardfork y omitía el service charge del VRF (fijo en $0,01, hoy
+> 0,1702 RON); y el «$0,08» implicaba un RON a $4,00, precio que no existe desde
+> 2024 (máximo histórico $4,45 el 25-mar-2024; máximo de los últimos 12 meses
+> $0,3839). Detalle y desglose en `docs/product/ECONOMY.md` → «Coste marginal por
+> duelo».
+>
+> Qué sobrevive de la magnitud: los riesgos estructurales siguen intactos y son
+> los que sostienen la decisión. Qué cambia: a $0,0127/duelo el ahorro ya no es
+> el argumento (es pequeño en dólares); **el argumento es que desaparecen el
+> honeypot de RON, el modo de fallo silencioso y la creación de duelos en nombre
+> de terceros**. También queda pendiente de implementación (checklist A20): el
+> camino jugador-paga existe en el contrato (`CryptoDuelsVaultIntents.sol`) pero
+> nada en `apps/` ni en `packages/` lo llama todavía; el worker usa `createDuel`,
+> que es `onlyRole(OPERATOR_ROLE)` y paga el operator.
+
 El modelo declarado por el director es el contrario: la plataforma pone la idea,
 la mesa, los juegos y las reglas; **el jugador paga todo lo que consume**. No es
 solo economía: cada wallet con cripto de la plataforma es un honeypot y una

@@ -72,11 +72,19 @@ Player A                  Worker                  Contract           VRF
 
 ## Gas, VRF y account abstraction (estado objetivo — ADR-0022)
 
-**Estado actual (v1, superseded):** el operator envía `createDuel` y paga gas y
-VRF. Coste ~0,10 USD/duelo a cargo de la plataforma.
+**Estado actual (v1, todavía en producción):** el operator envía `createDuel` y
+paga gas y VRF. Coste medido el 2026-10-20: **0,2190 RON por duelo de azar**
+(0,2043 de VRF + 0,0147 de gas), es decir **~$0,0127** con RON a $0,0579.
+Las cifras anteriores de este documento (~0,10 USD/duelo) estaban mal en dos
+ejes: el service charge del VRF faltaba y la conversión a dólares asumía un RON
+a $4,00. Desglose y errata: `ECONOMY.md` → «Coste marginal por duelo» y
+[ADR-0022](../adr/0022-player-funded-gas-and-account-abstraction.md).
 
 **Estado objetivo:** el jugador paga todo lo que consume y la plataforma no
-aporta cripto en ningún flujo.
+aporta cripto en ningún flujo. `createDuelIntent` y `joinDuel` ya existen en
+`contracts/contracts/CryptoDuelsVaultIntents.sol`, pero **ningún cliente de
+`apps/` ni de `packages/` los llama todavía** (checklist A20): falta AA +
+cableado de las dos fases.
 
 ```
 Jugador (smart account, RON propio)
@@ -116,7 +124,7 @@ Bundler (ERC-4337)  ──►  EntryPoint  ──►  CryptoDuelsVault
 |---|---|---|
 | Matchmaking | Off-chain (Redis) | Sin gas por join/leave |
 | Fondos | On-chain (Vault) | Custodia transparente, trustless |
-| Randomness | VRF Ronin | Verificable, ~$0.08 |
+| Randomness | VRF Ronin | Verificable, ~0,2043 RON/duelo (medido 2026-10-20) |
 | Resolución | On-chain (GameResolver) | Determinista, auditable |
 | Comunicación | WebSocket | Real-time para matchmaking |
 | Upgrades | UUPS Proxy | Sin migrar fondos |
