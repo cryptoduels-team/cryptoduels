@@ -45,7 +45,7 @@ Normative interpretation adopted (from the article, verbatim where it matters):
 | T5d | S6,S11 | parent (inline) | `integration-tests.yml`: real-Redis wire tier (redis:8.8-alpine pinned by digest), TCP preflight, and `scripts/assert-wire-tier-ran.mjs` refusing a skipped run; 11 unit tests; actionlint clean | `93acd9a8` |
 | T6 | S1,S3,S6 | worker subagent (bounded) | Slice B — retire the 1,483-line hand-written Redis fake (29 importers) in favour of the existing real-Redis `*.wire.test.ts` tier | pending |
 | T7 | S1,S3,S6 | worker subagent (bounded) | Slice C — raise money-path worker tests from unit+mocks to wire-level integration (deposit, withdraw, duel create/resolve, fee split, nonce queue, idempotency) | pending |
-| T8 | S1,S3,S5 | worker subagent (bounded) | Slice D — web: replace module mocks of our own source with a real provider tree / MSW boundary; keep wallet mocks only as EIP-1193 transport fakes | pending |
+| T8 | S1,S3,S5 | parent (inline), partial | Slice D: test env now carries the canonical Saigon config (one seam) and the 20 `@/contracts/addresses` mocks are gone. 6 tests rebound to the configured constants; one of them was pinning the deprecated chain id 2021. Web suite 2246 tests green. Remaining: 18 `@/shared/lib/env` mocks (need per-file `stubEnv` + `resetModules`) and the wallet/WS provider mocks | `4d65cb0a` |er-file stubEnv + resetModules) and wallet/WS provider mocks | `4d65cb0a` |
 | T9 | S1,S3 | worker subagent (bounded) | Slice E — contracts: remove remaining contract-level mocks where a real deployment fixture is cheaper, and pin accounting invariants | pending |
 | T10 | S1,S6,S12 | parent | KPI report (`--report`): mock ratio, storage mocks, tests > 45 lines, integration share, per zone | pending |
 
