@@ -35,16 +35,16 @@ rules:
   # --- PATTERN rules ---
   - id: add-game/game-type-consistency
     type: pattern
-    target: "apps/web/src/games/types.ts|packages/shared/src/types/duel.ts|contracts/contracts/GameResolver.sol"
-    expect: "GamePlugin|GameType"
-    description: "gameType must be consistent across GamePlugin discriminated union (apps/web/src/games/types.ts:48-73), GameType enum (packages/shared/src/types/duel.ts:10-20), and GameResolver contract. GamePlugin = VRF | Skill discriminated union — new games must add variants to both the enum and the union."
+    target: "apps/web/src/games/types.ts|packages/shared/src/types/duel.ts|contracts/contracts/GameResolver.sol|packages/shared/src/types/game-plugin.ts"
+    expect: "GamePlugin|GameType|GamePluginRegistry"
+    description: "gameType must be consistent across: (1) GamePlugin discriminated union (apps/web/src/games/types.ts), (2) GameType enum (packages/shared/src/types/duel.ts), (3) GamePluginRegistry (packages/shared/src/types/game-plugin.ts), (4) GameResolver.sol contract. VRF games use GamePlugin interface with winnerFromAssignment/resolve/getAssignment; skill games use resolutionMode:'skill' in the GamePlugin union. New games must add to ALL layers."
     severity: error
 
   - id: add-game/parity-test-vrf
     type: pattern
-    target: "contracts/test/game-parity.test.ts"
-    expect: "seed"
-    description: VRF games must include parity test (Solidity ↔ TypeScript identical winners over 100+ seeds)
+    target: "contracts/test/game-parity.test.ts|packages/shared/src/types/game-plugin.ts"
+    expect: "seed|resolve|getAssignment"
+    description: "VRF games must pass parity: GameResolver.sol resolve()/getAssignment() must match GamePlugin.resolve()/getAssignment() and GamePluginRegistry for all seeds. Parity test covers known seeds + 100 fuzz seeds."
     severity: error
 
   - id: add-game/p2p-only
@@ -76,11 +76,11 @@ rules:
     description: Number() on raw seed causes precision loss >2^53 — must use BigInt suffix n
     severity: error
 
-  - id: add-game/no-tiebreaker-bits-0-15
+  - id: add-game-no-distinct-pair
     type: anti-pattern
-    target: "contracts/contracts/GameResolver.sol"
-    expect: "tiebreak"
-    description: Tiebreaker bits must be 16+ exclusively — bits 0-15 cause player value correlation
+    target: "contracts/contracts/GameResolver.sol|packages/shared/src/types/game-plugin.ts"
+    expect: "_distinctPair|distinctPair"
+    description: "VRF games MUST use _distinctPair/distinctPair to guarantee different values per player — ties are structurally impossible. Using modular arithmetic with tiebreaker bits (old pattern) should be abandoned for new games."
     severity: error
 
   - id: add-game/set-game-resolver-with-active-duels
@@ -104,6 +104,13 @@ rules:
     description: VRF event must be RandomnessFulfilled (not RandomSeedFulfilled — PR #401)
     severity: error
 
+  - id: add-game-skill-draw-no-refund
+    type: anti-pattern
+    target: "contracts/contracts/CryptoDuelsVaultSkill.sol"
+    expect: "resolveSkillDraw"
+    description: "resolveSkillDraw does NOT do full refund — it resolves with a winner using on-chain VRF seed + replayHash (keccak256(seed, replayHash) % 2 + 1). Prize and fee are distributed. Old docs claiming 'full refund' are incorrect."
+    severity: error
+
   # --- CONFIG rules ---
   - id: add-game/gameid-sequential
     type: config
@@ -116,7 +123,28 @@ rules:
     type: config
     target: "packages/shared/src/types/duel.ts"
     expect: "INSTANT_GAME_TYPES"
-    description: Instant VRF games go to INSTANT_GAME_TYPES (unified queue), skill games to SKILL_GAME_TYPES (dedicated)
+    description: "Instant VRF games go to INSTANT_GAME_TYPES (unified queue, worker picks random at pair time), skill games go to SKILL_GAME_TYPES (dedicated queue, player can preselect via SKILL_GAME_TYPE Zod literal in QueueJoinSchema)."
+    severity: error
+
+  - id: add-game/skill-game-type-literal
+    type: config
+    target: "packages/shared/src/schemas/ws-messages.ts"
+    expect: "SKILL_GAME_TYPE"
+    description: "SKILL_GAME_TYPE is a Zod 4 z.literal(SKILL_GAME_TYPES) union (3|4) used in QueueJoinSchema gameType field — instant games omit gameType entirely (unified queue). New skill games add to SKILL_GAME_TYPES in duel.ts."
+    severity: error
+
+  - id: add-game/vrf-plugin-model
+    type: config
+    target: "packages/shared/src/types/game-plugin.ts"
+    expect: "GamePluginRegistry|GamePlugin"
+    description: "VRF games are resolved via GamePluginRegistry (single registry), not per-game _resolveXxx in a separate contract resolver — though GameResolver.sol still exists for on-chain resolution. New VRF games must add: (1) GameType enum value, (2) GAME_META entry, (3) INSTANT_GAME_TYPES entry, (4) GamePlugin class, (5) registry.register(), (6) GameResolver.sol case, (7) frontend plugin."
+    severity: error
+
+  - id: add-game/distinct-pair-pattern
+    type: pattern
+    target: "contracts/contracts/GameResolver.sol|packages/shared/src/types/game-plugin.ts"
+    expect: "_distinctPair|distinctPair"
+    description: "VRF games use _distinctPair (contract) / distinctPair (TS) to guarantee each player gets a DIFFERENT value — ties are structurally impossible. New VRF games should use distinctPair unless a game genuinely needs ties with a tiebreaker."
     severity: error
 
   - id: add-game-phosphor-ssr-import

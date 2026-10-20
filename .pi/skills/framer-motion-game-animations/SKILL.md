@@ -26,9 +26,9 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-10-13 — Motion 14.1.0, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-10-20 — Motion 14.4.0, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
 >
-> **v14 migration status**: Latest npm = 14.1.0 (2026-10-09). CryptoDuels lockfile: `motion@^13.4.0`. v14 is a major version bump with NO user-facing breaking changes — only removal of internal `framer-motion` compatibility shims (smaller bundle, no API changes). `AnimatePresence` popLayout fix (14.1.0), velocity hand-off for hardware springs (14.1.1, unreleased on npm). Migration guide: [motion.dev/docs/react-upgrade-guide](https://motion.dev/docs/react-upgrade-guide#140). Source: [npm dist-tags](https://registry.npmjs.org/motion), [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md).
+> **v14 migration status**: Latest npm = 14.4.0 (2026-10-18). CryptoDuels lockfile: `motion@^13.4.0`. v14 is a major version bump with NO user-facing breaking changes — only removal of internal `framer-motion` compatibility shims (smaller bundle, no API changes). Recent additions: hardware acceleration for independent transforms (x, y, scaleX, scaleY) in v14.2.0, `scaleZ` support (v14.3.0), `stagger()` accepts `from: "edges" | "random"` (v14.3.0), `cubicBezier` 2x faster (v14.3.1), `drag` gesture for JS API (v14.4.0). Migration guide: [motion.dev/docs/react-upgrade-guide](https://motion.dev/docs/react-upgrade-guide#140). Source: [npm dist-tags](https://registry.npmjs.org/motion), [CHANGELOG](https://raw.githubusercontent.com/motiondivision/motion/main/CHANGELOG.md).
 
 ## Context Economy
 
@@ -74,7 +74,7 @@ metadata:
 | `propagate` | Control gesture propagation on nested motion elements |
 | `animate.addEffect()` | Register effects to drive non-DOM subjects (canvas/WebGL) |
 
-**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0` (latest on npm: 14.1.0; v14 has no breaking changes for game animations).
+**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0` (latest on npm: 14.4.0; v14 has no breaking changes for game animations).
 
 ```ts
 import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';
