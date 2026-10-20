@@ -138,10 +138,10 @@ rules:
     severity: info
 
   - id: foundry-fuzz-testing/last-frame-gas
-    type: pattern
-    target: "contracts/test/**/*.sol"
-    expect: "lastFrameGas|snapshotGasLastFrame|startSnapshotGas|stopSnapshotGas"
-    description: "Foundry 3.20.0+: lastCallGas/snapshotGasLastCall deprecated. Prefer lastFrameGas/snapshotGasLastFrame for per-frame gas tracking. startSnapshotGas/stopSnapshotGas still work."
+    type: anti-pattern
+    target: "contracts/foundry/**/*.t.sol|contracts/test/**/*.sol|contracts/test/**/*.ts"
+    expect: "lastCallGas|snapshotGasLastCall"
+    description: "Hardhat 3.20.0 (#8710) deprecates lastCallGas/snapshotGasLastCall in favor of lastFrameGas/snapshotGasLastFrame (which also records CREATE/CREATE2 frames); Foundry docs also deprecate lastCallGas. Do not write new tests with the deprecated cheatcodes — startSnapshotGas/stopSnapshotGas remain valid."
     severity: warn
 
   - id: foundry-fuzz-testing/expect-emit-preserve-revert
