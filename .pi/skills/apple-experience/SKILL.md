@@ -1,6 +1,6 @@
 ---
 name: apple-experience-design
-description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (material system + transparency slider), WWDC26 7 design principles, spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 (5 domains, Assistive Access, Voice Control), native route transitions (Next transitionTypes / ViewTransition), GSAP 3.15 easeReverse, AnimateView (React 19.3 + ViewTransition), and Phosphor *Icon convention.
+description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (material system + transparency slider), WWDC26 7 design principles, spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 (5 domains, Assistive Access, Voice Control), native route transitions (Next transitionTypes / ViewTransition), GSAP 3.15 easeReverse, AnimateView (React 19.3 + ViewTransition), Motion 14.x (drag JS, stagger edges/random, animateLayout core, scaleZ, hardware-accelerated independent transforms), and Phosphor *Icon convention.
 trigger: "cuando diseñes UI premium, animaciones con física o spring, micro-interacciones satisfactorias, o componentes que necesiten sentirse satisfactorios al usar"
 scope: frontend
 auto_invoke:
@@ -13,14 +13,14 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 2.5.0
+  version: 2.6.0
   sources:
     - WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
     - WWDC26 session 102 "Platforms State of the Union" — Liquid Glass refinements, iOS 27
     - Apple Human Interface Guidelines — Design Principles page (added WWDC26)
     - Apple Developer — Liquid Glass Technology Overview (WWDC26 refinements)
-    - Motion 13.4.x docs (npm latest 14.0.0; proyecto en 13.4.x) — AnimateView (React 19.3 + ViewTransition), isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat, scroll performance, CSS variable SVG writes
-    - Motion v12.43.0 — hardware-accelerated backgroundColor + SVG
+    - Motion 14.4.0 latest (npm latest 14.4.0; proyecto en Motion 13.x) — drag gesture vanilla JS §14.4, stagger from:"edges"/"random" + grid §14.3, animateLayout moved to core §14.1/plus4, scaleZ §14.3, hardware-accelerated independent transforms (x,y,scaleX) §14.2, AnimateView (React 19.3 + ViewTransition), isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat, scroll performance, CSS variable SVG writes
+    - Motion 14.0.0 BREAKING: removed internal APIs restored in 13.5.1 for framer-motion compat 13.0–13.4; pinning internal framer-motion/motion-dom/motion-utils deps (fuente: changelog 2026-10-02)
     - Tailwind CSS v4.2.4 — achromatic oklch color model, @theme inline, CSS-first config
     - Tailwind CSS v4.3.3 — CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* utilities, oklch achromatic hue-preserving fixes
     - VisionOS 27 session 287 — Spatial Preview, Web Environments in Safari 27
@@ -30,18 +30,22 @@ metadata:
     - Apple Accessibility 2026 — 5 domains (Vision, Speech, Mobility, Cognitive, Hearing), Assistive Access, enhanced Voice Control
     - GSAP 3.15.0 (2026-04-13) — easeReverse (adaptive directional easing), yoyoEase deprecated
     - Motion+ 2.12.0 (2026-06-09) — curtains / useCurtains reveal transitions (paid motion-plus package)
+    - Motion+ 4.0.0 (2026-10-09) — Gallery component, requires motion@^14.1.0, animateLayout moved from Motion+ to motion core
+    - Motion UI 4.0.0 (2026-10-09) — Gallery component, requires motion@^14.1.0, improved tree shaking
     - Motion UI 0.0.2 (2026-08-13) — Toast stack (spring compartido escalado), shadcn registry @motion/*
     - Next.js Link transitionTypes (desde v16.2.0) + React ViewTransition — transiciones de ruta nativas
+    - Next.js v16.4.2 LTS (latest stable); v16.3.x end-of-line (fuente: GitHub releases)
+    - Next.js v16.5.0 canary — Partial Prefetching, Cached Navigation (fuente: v16.5.0-canary.19)
+    - Next.js v16.3.6 (2026-09-22) — security fix GHSA-vcvr-r3jv-pc5j RCE en next/og ImageResponse
+    - Next.js v16.3.4 (2026-08-31) — AVIF re-habilitado en Image Optimization (#97949)
+    - shadcn/ui v4.22.1 (latest) — fix --all y component picker (fuente: GitHub releases)
+    - shadcn/ui v4.22.0 — Zod 4 export breaking (fuente: GitHub releases)
+    - shadcn/ui v4.21.0 (2026-09-04) — migración del paquete `cn` (antes dev de `@radix-ui/react-slot`, ahora paquete independiente)
     - "@phosphor-icons/react v2.1.10 — exports sin sufijo Icon deprecados"
     - Tailwind CSS v4.3.3 — logical props start-/end-* deprecated → inset-s-*/inset-e-*
-    - Next.js v16.3.6 (2026-09-22) — security fix GHSA-vcvr-r3jv-pc5j RCE en next/og ImageResponse
-    - Next.js v16.3.8 (2026-09-30) — latest; parchea 7 advisories (incl. GHSA-cjq9-62q9-8jv4 SSRF image optimizer — relevante: landing usa next/image AVIF)
-    - Next.js v16.3.7 (2026-09-29)
-    - Next.js v16.3.4 (2026-08-31) — AVIF re-habilitado en Image Optimization (#97949)
-    - shadcn/ui v4.21.0 (2026-09-04) — migración del paquete `cn` (antes dev de `@radix-ui/react-slot`, ahora paquete independiente)
 ---
 
-> Verificado: 2026-10-07 (v2.5.0: shadcn 4.21.0 `cn` migration §0.5; Next 16.3.7→16.3.8 §1.11. Score frescura pre-merge 24/100 — delta aplicado)
+> Verificado: 2026-10-18 (v2.6.0: Motion 14.4.0 (drag JS, stagger edges/random, animateLayout core, scaleZ, hardware-accelerated independent transforms), Next 16.4.2 LTS + 16.5.0 canary (Partial Prefetching, Cached Navigation), shadcn 4.22.x (Zod 4 breaking, fix --all), Motion UI 4.0.0 (Gallery), Motion+ 4.0.0, Motion 14.0.0 breaking API removals. Score frescura pre-merge 25/100 — merge aplicado.)
 
 ## Context Economy
 
@@ -225,7 +229,9 @@ For landing-page scrolltellings and game-list reveals. In-game UI: stick to `use
 
 **Next.js security**: v16.3.6 (2026-09-22) incluye un fix crítico de RCE en `next/og ImageResponse` (GHSA-vcvr-r3jv-pc5j). Actualizar inmediatamente si se usa `ImageResponse` para generar imágenes OG. Fuente: [Next.js v16.3.6 release](https://github.com/vercel/next.js/releases/tag/v16.3.6).
 
-Latest: Next.js 16.3.8 (2026-09-30). Fuente: [Next.js releases](https://github.com/vercel/next.js/releases).
+Latest: Next.js 16.4.2 LTS (stable). v16.3.x is end-of-line. Fuente: [Next.js releases](https://github.com/vercel/next.js/releases/tag/v16.4.2).
+
+**Next.js 16.5.0 canary** introduces Partial Prefetching and Cached Navigation. Fuente: [v16.5.0-canary.19](https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.19).
 
 ### 1.12 motion.create() — React 19 Component Wrapper (v13.x)
 
@@ -284,6 +290,31 @@ Fuente: [Next.js `<Link>` API reference](https://nextjs.org/docs/app/api-referen
 `curtains` / `useCurtains` en **Motion+** (paquete de pago `motion-plus`): transiciones coreografiadas de revelado y cobertura. Fuente: [Motion changelog](https://motion.dev/changelog).
 
 **CryptoDuels application**: encaja con el reveal de resultado de duelo (Act 2, cobertura → revelado) y el despliegue de la ficha de juego en el lobby. **No es dependencia actual del proyecto**: antes de usarlo pasar por `evaluate-dependency` (licencia de pago contra la política de admisión de deps del repo). En motion gratuito, el equivalente aproximado es `AnimatePresence` con capas de máscara; no comprar una licencia para un solo reveal.
+
+### 1.18 Motion 14.x — Breaking & New Features (npm latest 14.4.0)
+
+Motion 14 is a major release with breaking changes and significant new features.
+
+**Breaking (v14.0.0, 2026-10-02):**
+Removed internal APIs restored in 13.5.1 for framer-motion 13.0–13.4 compatibility. Future removed internal APIs won't cause cross-compatibility issues since pinning internal `framer-motion`, `motion-dom` and `motion-utils` dependencies.
+
+**CryptoDuels application**: si el proyecto migra de `motion@13.x` a `14.x`, verificar que no dependa de APIs internas expuestas en 13.5.1 para compatibilidad con framer-motion. El paquete ya usa `motion/react` (no `framer-motion`), así que **no debería haber impacto directo**. La migración es segura.
+
+**New features:**
+
+| Feature | Version | Description | CryptoDuels application |
+|---------|---------|-------------|------------------------|
+| **drag (JS API)** | 14.4.0 | Drag gesture added to JavaScript API (no React wrapper needed) | Útil si se necesita drag nativo sin Motion React — no aplica actualmente |
+| **stagger from:"edges"/"random"/"grid"** | 14.3.0 | New stagger positioning options | Animaciones de lista de jugadores en lobby o historial de duelos con stagger desde bordes o aleatorio |
+| **animateLayout (core)** | 14.1.0 / plus4.0.0 | Layout animations moved from Motion+ to motion core | Reorder de tarjetas de juego sin paquete pago; `animateLayout` ahora nativo |
+| **scaleZ** | 14.3.0 | 3D scale on Z axis | Profundidad en modales o celebraciones de resultado |
+| **hardware-accelerated independent transforms** | 14.2.0 | x, y, scaleX, etc. hardware-accelerated independently | Mejor rendimiento en animaciones independientes — ganar en mobile gaming |
+
+**Motion+ 4.0.0 (2026-10-09):** Requires `motion@^14.1.0`. Added Gallery component. `animateLayout` moved from Motion+ to motion core.
+
+**Motion UI 4.0.0 (2026-10-09):** Requires `motion@^14.1.0`. Added Gallery component. Improved tree shaking.
+
+Fuente: [Motion changelog](https://motion.dev/changelog)
 
 ---
 
