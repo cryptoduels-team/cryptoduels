@@ -1,0 +1,1393 @@
+{
+  "version": 1,
+  "generatedAt": "2026-10-20T22:24:18.317Z",
+  "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
+  "counts": {
+    "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
+      "test-too-long-critical": 1
+    },
+    "apps/web/e2e-integration/04-full-duel.integration.spec.ts": {
+      "test-too-long": 1
+    },
+    "apps/web/e2e-integration/04-lifecycle-invariant.integration.spec.ts": {
+      "test-too-long-critical": 2
+    },
+    "apps/web/e2e-integration/05-withdraw.integration.spec.ts": {
+      "test-too-long": 1
+    },
+    "apps/web/e2e-integration/07-result-stitch.integration.spec.ts": {
+      "test-too-long-critical": 1
+    },
+    "apps/web/e2e-integration/08-play-again.integration.spec.ts": {
+      "no-assertion": 1,
+      "test-too-long-critical": 1
+    },
+    "apps/web/e2e-integration/09-skill-duel.integration.spec.ts": {
+      "no-assertion": 2
+    },
+    "apps/web/e2e/error.spec.ts": {
+      "no-assertion": 6
+    },
+    "apps/web/e2e/fixtures-demo.spec.ts": {
+      "test-too-long": 1
+    },
+    "apps/web/e2e/landing.spec.ts": {
+      "no-assertion": 1
+    },
+    "apps/web/e2e/lobby.spec.ts": {
+      "no-assertion": 3
+    },
+    "apps/web/e2e/matchmaking.spec.ts": {
+      "no-assertion": 2
+    },
+    "apps/web/e2e/pong-duel.spec.ts": {
+      "no-assertion": 1,
+      "test-too-long-critical": 1
+    },
+    "apps/web/e2e/wallet.spec.ts": {
+      "no-assertion": 2
+    },
+    "apps/web/src/config/flags.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/duels/hooks/useDuelOnChainResolver.force-cancel.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/web/src/duels/hooks/useDuelOnChainResolver.test.ts": {
+      "call-only-assertions": 12,
+      "forbidden-mock": 3,
+      "test-too-long": 1
+    },
+    "apps/web/src/duels/hooks/useDuelResultVerification.test.ts": {
+      "call-only-assertions": 5,
+      "forbidden-mock": 5
+    },
+    "apps/web/src/duels/hooks/useMockDuelMachine.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/duels/lib/duel-log-verifier.property.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/web/src/duels/ui/DuelContent.redirect.test.tsx": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 5
+    },
+    "apps/web/src/duels/ui/DuelContent.test.tsx": {
+      "forbidden-mock": 13
+    },
+    "apps/web/src/duels/ui/DuelPlayerCard.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/duels/ui/LiveDuelContent.test.tsx": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 18
+    },
+    "apps/web/src/duels/ui/ResolvingState.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/duels/ui/ResultState.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/duels/ui/SkillDuelContent.test.tsx": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 11
+    },
+    "apps/web/src/duels/ui/VerifyingState.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/duels/ui/verify-page.test.tsx": {
+      "forbidden-mock": 3
+    },
+    "apps/web/src/games/chess/ChessBoard.branches.test.tsx": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/chess/ChessBoard.test.tsx": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/chess/ChessBot.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/chess/ChessControls.test.tsx": {
+      "call-only-assertions": 3
+    },
+    "apps/web/src/games/chess/ChessGame.handlers.test.tsx": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 9
+    },
+    "apps/web/src/games/chess/ChessGame.test.tsx": {
+      "forbidden-mock": 9
+    },
+    "apps/web/src/games/chess/MockChessBot.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/chess/useChessActions.test.ts": {
+      "call-only-assertions": 7,
+      "forbidden-mock": 2
+    },
+    "apps/web/src/games/chess/useChessBot.test.ts": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 2
+    },
+    "apps/web/src/games/chess/useChessTimer.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/chess/useChessWebSocket.test.ts": {
+      "call-only-assertions": 7,
+      "forbidden-mock": 3
+    },
+    "apps/web/src/games/coin-flip/CoinFlipAnimation.test.tsx": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/dice/DiceAnimation.test.tsx": {
+      "forbidden-mock": 3
+    },
+    "apps/web/src/games/dice/DiceField.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/dice/useDicePhaseSequence.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/web/src/games/higher-lower/HigherLowerAnimation.test.tsx": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/higher-lower/NumberVisual.test.tsx": {
+      "forbidden-mock": 2
+    },
+    "apps/web/src/games/pong/MockPongBot.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/pong/PongBot.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/pong/PongDisconnectBanner.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/games/pong/PongForfeitButton.test.tsx": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/games/pong/PongGame.test.tsx": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 6,
+      "test-too-long": 1
+    },
+    "apps/web/src/games/pong/usePongGameLoop.test.tsx": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 2
+    },
+    "apps/web/src/games/pong/usePongProductionState.reconcile.integration.test.tsx": {
+      "forbidden-mock": 3,
+      "test-too-long": 4,
+      "test-too-long-critical": 1
+    },
+    "apps/web/src/games/pong/usePongProductionState.test.tsx": {
+      "call-only-assertions": 11,
+      "forbidden-mock": 4,
+      "test-too-long": 4
+    },
+    "apps/web/src/games/rock-paper-scissors/RockPaperScissorsAnimation.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/history/lib/cursor-pagination.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/web/src/history/lib/history-query.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/history/ui/FilterBar.test.tsx": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/history/ui/HistoryContent.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/history/ui/Pagination.test.tsx": {
+      "call-only-assertions": 2
+    },
+    "apps/web/src/landing/Footer.test.tsx": {
+      "forbidden-mock": 2
+    },
+    "apps/web/src/landing/HeroReveal.test.tsx": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 1,
+      "test-too-long": 2
+    },
+    "apps/web/src/landing/LandingNav.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/landing/LandingSmoothProvider.test.tsx": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/landing/ScrollReveal.test.tsx": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/landing/StatsCounter.test.tsx": {
+      "call-only-assertions": 2
+    },
+    "apps/web/src/landing/gsap-config.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/web/src/landing/gsap-patterns.test.tsx": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/landing/stagger-orchestration.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/lobby/data/mock-lobby.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/lobby/hooks/useActiveTiers.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 3
+    },
+    "apps/web/src/lobby/tier-select/TierCard.test.tsx": {
+      "call-only-assertions": 2
+    },
+    "apps/web/src/lobby/tier-select/TierGrid.test.tsx": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/lobby/ui/LobbyContent.test.tsx": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 3
+    },
+    "apps/web/src/lobby/ui/SearchButton.test.tsx": {
+      "call-only-assertions": 2
+    },
+    "apps/web/src/lobby/ui/StatsBar.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/matchmaking/data/mock-matchmaking.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/matchmaking/hooks/__tests__/useCountdown.property.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/matchmaking/hooks/__tests__/useCountdown.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/web/src/matchmaking/hooks/__tests__/useElapsedTimer.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/matchmaking/hooks/useCountdown.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/web/src/matchmaking/ui/LiveMatchmaking.test.tsx": {
+      "call-only-assertions": 8,
+      "forbidden-mock": 4
+    },
+    "apps/web/src/matchmaking/ui/LiveMatchmakingPending.test.tsx": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 4
+    },
+    "apps/web/src/matchmaking/ui/LiveMatchmakingReconnect.test.tsx": {
+      "forbidden-mock": 3
+    },
+    "apps/web/src/matchmaking/ui/MatchmakingContent.test.tsx": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 5
+    },
+    "apps/web/src/matchmaking/ui/MatchmakingHeader.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/matchmaking/ui/PlayerVsPlayer.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/matchmaking/ui/SearchingState.test.tsx": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/practice/__tests__/no-forbidden-imports.test.ts": {
+      "no-assertion": 1
+    },
+    "apps/web/src/practice/hooks/usePracticeMachine.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/practice/ui/PracticeChessGame.test.tsx": {
+      "forbidden-mock": 5
+    },
+    "apps/web/src/practice/ui/PracticeContent.test.tsx": {
+      "forbidden-mock": 5
+    },
+    "apps/web/src/practice/ui/PracticePage.test.tsx": {
+      "forbidden-mock": 5
+    },
+    "apps/web/src/practice/ui/PracticePongGame.test.tsx": {
+      "forbidden-mock": 5
+    },
+    "apps/web/src/practice/ui/PracticeResultState.test.tsx": {
+      "call-only-assertions": 2
+    },
+    "apps/web/src/shared/hooks/useBatchRnsNames.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/shared/hooks/useWakeLock.test.ts": {
+      "call-only-assertions": 2,
+      "no-assertion": 1
+    },
+    "apps/web/src/shared/lib/analytics.test.ts": {
+      "call-only-assertions": 4
+    },
+    "apps/web/src/shared/lib/smooth-scroll.test.ts": {
+      "call-only-assertions": 2
+    },
+    "apps/web/src/shared/lib/toast.test.ts": {
+      "call-only-assertions": 9
+    },
+    "apps/web/src/shared/lib/trusted-types.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/shared/lib/validate-params.property.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/web/src/shared/ui/AppShell.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/shared/ui/CommandPalette.test.tsx": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/shared/ui/FloatingNav.test.tsx": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/shared/ui/RouteError.test.tsx": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/shared/ui/StickyFloatingNav.test.tsx": {
+      "forbidden-mock": 3
+    },
+    "apps/web/src/shared/ui/StickyFloatingNav.walletless.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/shared/ui/WebVitals.test.tsx": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/shared/ui/button.test.tsx": {
+      "call-only-assertions": 2
+    },
+    "apps/web/src/shared/ui/table.test.tsx": {
+      "test-too-long": 2
+    },
+    "apps/web/src/wallet/WalletShell.test.tsx": {
+      "forbidden-mock": 3
+    },
+    "apps/web/src/wallet/balance/WalletOverview.test.tsx": {
+      "forbidden-mock": 4
+    },
+    "apps/web/src/wallet/config/wagmi.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/wallet/connect/ConnectWalletModal.test.tsx": {
+      "call-only-assertions": 2,
+      "test-too-long": 1
+    },
+    "apps/web/src/wallet/connect/WalletOption.test.tsx": {
+      "call-only-assertions": 3
+    },
+    "apps/web/src/wallet/context/MockWalletProvider.test.tsx": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/wallet/context/MockWalletShellInner.test.tsx": {
+      "forbidden-mock": 2
+    },
+    "apps/web/src/wallet/data/mock-transactions.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/wallet/deposit/DepositPage.test.tsx": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 2
+    },
+    "apps/web/src/wallet/hooks/useDepositFlow-advanced.test.ts": {
+      "forbidden-mock": 4,
+      "test-too-long": 2
+    },
+    "apps/web/src/wallet/hooks/useDepositFlow-state.test.ts": {
+      "forbidden-mock": 4,
+      "test-too-long-critical": 1
+    },
+    "apps/web/src/wallet/hooks/useDepositFlow.test.ts": {
+      "forbidden-mock": 6
+    },
+    "apps/web/src/wallet/hooks/usePlayerBalance.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 4
+    },
+    "apps/web/src/wallet/hooks/useRnsNameForAddress.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/wallet/hooks/useWithdrawFlow.test.ts": {
+      "forbidden-mock": 6,
+      "test-too-long": 1
+    },
+    "apps/web/src/wallet/hooks/wallet-query-predicates.property.test.ts": {
+      "forbidden-mock": 4
+    },
+    "apps/web/src/wallet/lib/amount-validator.property.test.ts": {
+      "test-too-long": 2
+    },
+    "apps/web/src/wallet/lib/error-logger.test.ts": {
+      "call-only-assertions": 8
+    },
+    "apps/web/src/wallet/lib/invalidate-contract.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 1
+    },
+    "apps/web/src/wallet/lib/wallet-error-parsers.property.test.ts": {
+      "test-too-long": 1,
+      "test-too-long-critical": 1
+    },
+    "apps/web/src/wallet/providers/IntegrationWalletBridge.test.tsx": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 2
+    },
+    "apps/web/src/wallet/providers/Web3Provider.test.tsx": {
+      "forbidden-mock": 6
+    },
+    "apps/web/src/wallet/providers/Web3WalletBridge.test.tsx": {
+      "call-only-assertions": 6,
+      "forbidden-mock": 3
+    },
+    "apps/web/src/wallet/ui/AmountInput.test.tsx": {
+      "call-only-assertions": 5
+    },
+    "apps/web/src/wallet/ui/QuickAmountPills.test.tsx": {
+      "call-only-assertions": 1
+    },
+    "apps/web/src/wallet/ui/RnsAddressInput.test.tsx": {
+      "forbidden-mock": 2
+    },
+    "apps/web/src/wallet/withdraw/WithdrawPage.flows.test.tsx": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 6
+    },
+    "apps/web/src/wallet/withdraw/WithdrawPage.test.tsx": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 6
+    },
+    "apps/web/src/ws/WebSocketProvider.handle-message.test.tsx": {
+      "call-only-assertions": 12,
+      "forbidden-mock": 5,
+      "test-too-long": 1
+    },
+    "apps/web/src/ws/WebSocketProvider.test.tsx": {
+      "call-only-assertions": 7,
+      "forbidden-mock": 4,
+      "test-too-long": 1
+    },
+    "apps/web/src/ws/WsShell.test.tsx": {
+      "forbidden-mock": 2
+    },
+    "apps/web/src/ws/__tests__/reducer.invalid-payload.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/web/src/ws/__tests__/reducer.property.test.ts": {
+      "test-too-long": 1,
+      "test-too-long-critical": 1
+    },
+    "apps/web/src/ws/hooks/connection-store.test.ts": {
+      "call-only-assertions": 6
+    },
+    "apps/web/src/ws/hooks/useWebSocket.ack-pending.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 4
+    },
+    "apps/web/src/ws/hooks/useWebSocket.error-paths.test.ts": {
+      "call-only-assertions": 9,
+      "forbidden-mock": 4,
+      "test-too-long": 2
+    },
+    "apps/web/src/ws/hooks/useWebSocket.isolation.test.ts": {
+      "forbidden-mock": 3
+    },
+    "apps/web/src/ws/hooks/useWebSocket.resolved-correlation.test.ts": {
+      "forbidden-mock": 4,
+      "test-too-long": 1
+    },
+    "apps/web/src/ws/hooks/useWebSocket.test.ts": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 3
+    },
+    "apps/web/src/ws/lib/ws-siwe-auth.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/web/src/ws/state/traced-reducer.test.ts": {
+      "call-only-assertions": 11,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/auth/bdd-auth-siwe-connection.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/auth/siwe.property.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 3
+    },
+    "apps/worker/src/auth/siwe.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 3
+    },
+    "apps/worker/src/auth/waypoint.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/bootstrap-background.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/chess/bot.property.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/chess/bot.test.ts": {
+      "call-only-assertions": 9,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/clock-ticker.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/engine-analysis-queue.test.ts": {
+      "forbidden-mock": 2,
+      "no-assertion": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/chess/engine-analysis.test.ts": {
+      "test-too-long": 4,
+      "test-too-long-critical": 2
+    },
+    "apps/worker/src/chess/engine-detection-wiring.test.ts": {
+      "call-only-assertions": 10,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/chess/game-manager-clock-validation.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/game-manager.branches.test.ts": {
+      "call-only-assertions": 5,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/game-manager.property.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/game-manager.test.ts": {
+      "call-only-assertions": 5,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/game-resolution.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/orphan-handler.property.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/orphan-handler.test.ts": {
+      "call-only-assertions": 8,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/resolver.property.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/resolver.test.ts": {
+      "call-only-assertions": 12,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/chess/stockfish-process.test.ts": {
+      "call-only-assertions": 2
+    },
+    "apps/worker/src/concurrency/fencing-token-wiring.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/config.branches.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/config/env-validator.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/config/rpc-guards.test.ts": {
+      "call-only-assertions": 6,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/config/vault-timeout-alignment.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/duels/abi-emergency-cancel.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/worker/src/duels/creator-advanced.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 2,
+      "test-too-long": 1
+    },
+    "apps/worker/src/duels/creator-vrf-auto-fulfill.test.ts": {
+      "test-too-long": 2
+    },
+    "apps/worker/src/duels/creator-vrf-dedupe.test.ts": {
+      "call-only-assertions": 2
+    },
+    "apps/worker/src/duels/creator-vrf-fee.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/duels/creator-vrf-lock.test.ts": {
+      "call-only-assertions": 1,
+      "test-too-long": 2
+    },
+    "apps/worker/src/duels/creator.property.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/duels/creator.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/duels/duel-operator-fallback.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/duels/duel-reaper-expire.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/duels/duel-reaper-mk1.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/duels/duel-reaper-mk2.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/duels/duel-reaper-mk3.test.ts": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/duels/duel-reaper-receipt-status.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/duels/duel-reaper-settle-rule.property.test.ts": {
+      "call-only-assertions": 10,
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/duels/duel-reaper.bdd.test.ts": {
+      "no-assertion": 1
+    },
+    "apps/worker/src/duels/duel-reaper.property.test.ts": {
+      "call-only-assertions": 8,
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/duels/duel-reaper.test.ts": {
+      "call-only-assertions": 30,
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/duels/reconcile.integration.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/duels/reconcile.property.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 1,
+      "test-too-long": 2
+    },
+    "apps/worker/src/duels/reconcile.test.ts": {
+      "call-only-assertions": 7,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/duels/state.test.ts": {
+      "no-assertion": 1
+    },
+    "apps/worker/src/duels/vrf-fulfill-observability.test.ts": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/events/commands/duel-created-idempotent.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/worker/src/events/commands/resolved-vrf-double-check.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/events/commands/resolved-vrf-parity.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/events/listener-dryrun.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/worker/src/events/listener-mutation-coverage-round2.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/events/listener-mutation-coverage-round3.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/events/listener-mutation-coverage.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/events/listener-safe-block-tag.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/events/listener-strict.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/events/listener.property.test.ts": {
+      "test-too-long": 2
+    },
+    "apps/worker/src/events/listener.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/events/pong-handlers.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/events/processor-mutation-bus.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/events/processor-mutation-coverage.test.ts": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 2,
+      "test-too-long": 1
+    },
+    "apps/worker/src/events/processor-mutation-fallbacks.test.ts": {
+      "forbidden-mock": 2,
+      "test-too-long": 1
+    },
+    "apps/worker/src/events/processor-mutation-handlers.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/events/processor-mutation-logger.test.ts": {
+      "forbidden-mock": 2,
+      "test-too-long": 1
+    },
+    "apps/worker/src/events/processor-mutation-round2-extras.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/events/processor-mutation-round5.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/events/processor-mutation-skill-init.test.ts": {
+      "forbidden-mock": 2,
+      "test-too-long": 2
+    },
+    "apps/worker/src/events/processor-mutation-winner.test.ts": {
+      "forbidden-mock": 2,
+      "test-too-long": 1
+    },
+    "apps/worker/src/events/processor-pong.test.ts": {
+      "call-only-assertions": 2
+    },
+    "apps/worker/src/events/processor.test.ts": {
+      "call-only-assertions": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/events/removal-flag.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/events/vrf-double-check.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/games/pong/anticheat.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/games/pong/bootstrap.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/games/pong/bot.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/games/pong/game-manager.test.ts": {
+      "forbidden-mock": 1,
+      "no-assertion": 2,
+      "test-too-long": 2
+    },
+    "apps/worker/src/games/pong/integration.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/games/pong/load.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/games/pong/loop.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/games/pong/pong-resolver-tiebreak-randomness.test.ts": {
+      "call-only-assertions": 5,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/games/pong/resolver-recovery.test.ts": {
+      "call-only-assertions": 6,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/games/pong/resolver-resilience.test.ts": {
+      "call-only-assertions": 11,
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/games/pong/resolver.integration.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/games/pong/resolver.test.ts": {
+      "call-only-assertions": 6,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/games/pong/step.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/infra/activity-feed-processor.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/infra/activity-feed.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/infra/bulkhead.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/worker/src/infra/checkpoint-store.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/infra/effect-logger.test.ts": {
+      "call-only-assertions": 6
+    },
+    "apps/worker/src/infra/effect-rpc-layer.mutation-hardening.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/infra/effect-rpc-layer.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/infra/event-bus.test.ts": {
+      "call-only-assertions": 5,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/infra/player-mutex-cleanup.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/infra/player-mutex.property.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/infra/player-mutex.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/infra/pubsub.test.ts": {
+      "call-only-assertions": 6
+    },
+    "apps/worker/src/infra/redis-blocking-timeout.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/infra/redis-pubsub.test.ts": {
+      "call-only-assertions": 10,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/infra/redis.test.ts": {
+      "call-only-assertions": 6,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/infra/resilient-rpc.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long-critical": 1
+    },
+    "apps/worker/src/infra/wide-logger.test.ts": {
+      "call-only-assertions": 7,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/logger.test.ts": {
+      "call-only-assertions": 4
+    },
+    "apps/worker/src/matchmaking/bot-compensation.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/worker/src/matchmaking/bot-edge-cases.test.ts": {
+      "call-only-assertions": 3,
+      "test-too-long": 1
+    },
+    "apps/worker/src/matchmaking/bot-onreceipt-success.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/bot-queue-depth.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/bot-queue-state-desync.test.ts": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/bot-recovery-e2e.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/bot-recovery-guards.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/bot-recovery-shared.test.ts": {
+      "forbidden-mock": 4
+    },
+    "apps/worker/src/matchmaking/bot-recovery-state.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/matchmaking/bot-recovery-timeouts.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 2
+    },
+    "apps/worker/src/matchmaking/bot-recovery-unit.test.ts": {
+      "forbidden-mock": 4,
+      "test-too-long": 1
+    },
+    "apps/worker/src/matchmaking/bot-retry-limits.test.ts": {
+      "test-too-long": 2
+    },
+    "apps/worker/src/matchmaking/bot-saga.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/matchmaking/bot.test.ts": {
+      "call-only-assertions": 11
+    },
+    "apps/worker/src/matchmaking/expire-stale-wiring.test.ts": {
+      "call-only-assertions": 2
+    },
+    "apps/worker/src/matchmaking/matchmaking-adversarial-2.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/matchmaking/matchmaking-adversarial.test.ts": {
+      "call-only-assertions": 8
+    },
+    "apps/worker/src/matchmaking/matchmaking-integration-1.test.ts": {
+      "call-only-assertions": 8
+    },
+    "apps/worker/src/matchmaking/matchmaking-integration-2.test.ts": {
+      "call-only-assertions": 4
+    },
+    "apps/worker/src/matchmaking/matchmaking-invariants-isolation.property.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/worker/src/matchmaking/matchmaking-model.property.test.ts": {
+      "no-assertion": 1
+    },
+    "apps/worker/src/matchmaking/matchmaking-multi-worker.property.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/matchmaking/matchmaking-stress.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/pause-controller.test.ts": {
+      "call-only-assertions": 2
+    },
+    "apps/worker/src/matchmaking/pubsub.test.ts": {
+      "call-only-assertions": 6
+    },
+    "apps/worker/src/matchmaking/queue-equivalence.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/matchmaking/queue-limits.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/queue-reconcile.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/matchmaking/queue-timeout.test.ts": {
+      "call-only-assertions": 11,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/redis-queue-grace.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/redis-queue-mutation-coverage.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/redis-queue.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/matchmaking/tick.test.ts": {
+      "call-only-assertions": 6
+    },
+    "apps/worker/src/monitoring/compensation-monitor.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/operator/balance-monitor.mutation-hardening.test.ts": {
+      "call-only-assertions": 11
+    },
+    "apps/worker/src/operator/balance-monitor.resilience.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/operator/balance-monitor.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/worker/src/operator/chain-id-watch.test.ts": {
+      "call-only-assertions": 4
+    },
+    "apps/worker/src/operator/effect-operator-resilience.property.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/worker/src/operator/nonce-persist.test.ts": {
+      "call-only-assertions": 2
+    },
+    "apps/worker/src/operator/nonce-queue-mutation-coverage.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/operator/nonce-queue.property.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/operator/nonce-queue.regressions.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/operator/nonce-queue.resilience.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/operator/nonce-queue.test.ts": {
+      "call-only-assertions": 2,
+      "no-assertion": 1
+    },
+    "apps/worker/src/operator/volume-cap.resilience.test.ts": {
+      "call-only-assertions": 2
+    },
+    "apps/worker/src/shutdown.test.ts": {
+      "call-only-assertions": 5
+    },
+    "apps/worker/src/ws/client-request-timeout.test.ts": {
+      "forbidden-mock": 15
+    },
+    "apps/worker/src/ws/commands/chess-commands-validation.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/commands/chess-commands.test.ts": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/commands/choose.test.ts": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/ws/commands/join-queue-bot-wiring.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/commands/join-queue-recovery-rebuild.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/worker/src/ws/commands/join-queue.test.ts": {
+      "call-only-assertions": 4
+    },
+    "apps/worker/src/ws/commands/leave-queue.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/ws/commands/pong-commands.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/commands/s7-balance-timeout.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/worker/src/ws/dedup.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/ws/delivery-manager.property.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/delivery-manager.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/handlers-address-rejected.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/handlers-checksum.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/ws/handlers-error-context.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/handlers-getaddress.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 3
+    },
+    "apps/worker/src/ws/handlers-rate-limit-bypass.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 10
+    },
+    "apps/worker/src/ws/handlers.echo.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/ws/handlers.test.ts": {
+      "call-only-assertions": 12,
+      "forbidden-mock": 9
+    },
+    "apps/worker/src/ws/heartbeat.property.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/ws/heartbeat.test.ts": {
+      "call-only-assertions": 8,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/message-serializer-wiring.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/ws/rate-limiter.test.ts": {
+      "test-too-long": 1
+    },
+    "apps/worker/src/ws/reauth.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/worker/src/ws/request-id-registry.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/ws/resume-tokens.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-compensate-fulfill-pending-vrf.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/ws/saga/create-duel-compensate-mutation.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/ws/saga/create-duel-compensate-requeue-timeout.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/worker/src/ws/saga/create-duel-saga-idempotency.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-saga-irreversible.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/ws/saga/create-duel-saga-mutation-kills.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/worker/src/ws/saga/create-duel-saga-onchain-induel.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/worker/src/ws/saga/create-duel-saga-onreceipt-success.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-saga-receipt-check.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-saga-timeout.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-saga-txhash-attached.test.ts": {
+      "call-only-assertions": 4,
+      "test-too-long": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-saga.effect-cb.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-saga.persistence.test.ts": {
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-saga.property.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-saga.resilience.property.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/saga/create-duel-saga.test.ts": {
+      "call-only-assertions": 4,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/saga/dlq.test.ts": {
+      "call-only-assertions": 6,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/saga/fencing-token-wiring-integration.test.ts": {
+      "call-only-assertions": 2
+    },
+    "apps/worker/src/ws/saga/idempotency-key-redis.test.ts": {
+      "call-only-assertions": 7
+    },
+    "apps/worker/src/ws/saga/idempotency-key.test.ts": {
+      "call-only-assertions": 8
+    },
+    "apps/worker/src/ws/saga/match-found-after-receipt.test.ts": {
+      "call-only-assertions": 1
+    },
+    "apps/worker/src/ws/saga/materialize-duel-from-receipt.effect-retry.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 1
+    },
+    "apps/worker/src/ws/saga/materialize-onreceipt-retry.test.ts": {
+      "call-only-assertions": 8,
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/ws/saga/receipt-check.branches.test.ts": {
+      "forbidden-mock": 2
+    },
+    "apps/worker/src/ws/saga/saga-circuit-breaker.test.ts": {
+      "call-only-assertions": 3
+    },
+    "apps/worker/src/ws/server-coverage.test.ts": {
+      "forbidden-mock": 3
+    },
+    "apps/worker/src/ws/server-disconnect.test.ts": {
+      "call-only-assertions": 9,
+      "forbidden-mock": 3
+    },
+    "apps/worker/src/ws/server-ip-cap-postauth.test.ts": {
+      "forbidden-mock": 3
+    },
+    "apps/worker/src/ws/server-mutation-coverage.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 2,
+      "test-too-long": 1
+    },
+    "apps/worker/src/ws/server-session.test.ts": {
+      "forbidden-mock": 3
+    },
+    "apps/worker/src/ws/server-trust-proxy.test.ts": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 3
+    },
+    "apps/worker/src/ws/sessions.property.test.ts": {
+      "forbidden-mock": 1,
+      "test-too-long": 2
+    },
+    "apps/worker/src/ws/sessions.test.ts": {
+      "call-only-assertions": 3,
+      "forbidden-mock": 1
+    },
+    "apps/worker/src/ws/stats-broadcaster.test.ts": {
+      "call-only-assertions": 5,
+      "forbidden-mock": 1
+    },
+    "contracts/test/CryptoDuelsVault.test.ts": {
+      "no-assertion": 6,
+      "test-too-long": 1
+    },
+    "contracts/test/deploy-guard.test.ts": {
+      "no-assertion": 2
+    },
+    "contracts/test/duel-expiration-lib.test.ts": {
+      "test-too-long": 1
+    },
+    "contracts/test/duel-expiration.test.ts": {
+      "test-too-long": 3,
+      "test-too-long-critical": 1
+    },
+    "contracts/test/duel-intents.test.ts": {
+      "test-too-long": 2
+    },
+    "contracts/test/duel-join.test.ts": {
+      "test-too-long": 1,
+      "test-too-long-critical": 1
+    },
+    "contracts/test/e2e-duel-flow.test.ts": {
+      "test-too-long-critical": 2
+    },
+    "contracts/test/emergency-cancel.test.ts": {
+      "no-assertion": 1,
+      "test-too-long": 1
+    },
+    "contracts/test/game-parity.test.ts": {
+      "test-too-long": 1
+    },
+    "contracts/test/helpers/duel-field.sentinel.test.ts": {
+      "test-too-long": 1
+    },
+    "contracts/test/invariants/multi-tier-escrow.test.ts": {
+      "test-too-long": 3
+    },
+    "contracts/test/invariants/native-and-escrow.test.ts": {
+      "test-too-long": 1,
+      "test-too-long-critical": 2
+    },
+    "contracts/test/invariants/resolver.property.test.ts": {
+      "no-assertion": 5
+    },
+    "contracts/test/invariants/vault.property.test.ts": {
+      "test-too-long": 2,
+      "test-too-long-critical": 1
+    },
+    "contracts/test/invariants/vrf-idempotency.test.ts": {
+      "test-too-long": 1
+    },
+    "contracts/test/operator-path-retirement.test.ts": {
+      "test-too-long": 1
+    },
+    "contracts/test/security/initialize-guards.test.ts": {
+      "no-assertion": 7
+    },
+    "contracts/test/security/overflow-fees.test.ts": {
+      "test-too-long": 3
+    },
+    "contracts/test/security/self-match.test.ts": {
+      "test-too-long": 1
+    },
+    "contracts/test/security/upgrade-timelock.test.ts": {
+      "test-too-long": 1
+    },
+    "contracts/test/security/vrf-callback-safety.test.ts": {
+      "test-too-long": 1
+    },
+    "contracts/test/security/vrf-request-safety.test.ts": {
+      "test-too-long": 1
+    },
+    "contracts/test/skill-games.test.ts": {
+      "no-assertion": 7,
+      "test-too-long": 1
+    },
+    "contracts/test/skill-settlement-attestation.test.ts": {
+      "test-too-long": 3
+    },
+    "contracts/test/vrf-fulfillment.test.ts": {
+      "test-too-long": 3
+    },
+    "packages/shared/src/constants/games.test.ts": {
+      "no-assertion": 1
+    },
+    "packages/shared/src/env/env-schema.test.ts": {
+      "call-only-assertions": 1
+    },
+    "packages/shared/src/games/pong/physics.property.test.ts": {
+      "no-assertion": 3
+    },
+    "packages/shared/src/games/pong/rng.property.test.ts": {
+      "no-assertion": 1
+    },
+    "packages/shared/src/games/pong/rng.test.ts": {
+      "no-assertion": 2
+    },
+    "packages/shared/src/lib/ulid.test.ts": {
+      "test-too-long": 2
+    },
+    "packages/shared/src/types/brands.test.ts": {
+      "no-assertion": 2
+    },
+    "packages/shared/src/types/result.test.ts": {
+      "no-assertion": 2
+    },
+    "scripts/check-affected-tests.test.mjs": {
+      "no-assertion": 1
+    },
+    "scripts/hooks/hooks.test.mjs": {
+      "test-too-long": 3
+    },
+    "subgraph/tests/duel-lifecycle.test.ts": {
+      "test-too-long": 2
+    }
+  }
+}

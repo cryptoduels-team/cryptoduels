@@ -1,0 +1,54 @@
+# Test quality program — anti AI-slop testing
+
+Status: in progress. Owner: parent session. Branch: `test/anti-slop-testing-program`.
+Source of the methodology: https://www.primo.la/blog/como-evitamos-que-el-ai-slop-arruine-nuestros-tests (2026-08-21).
+
+## Specs
+
+- **S1** — "Hay que aplicar esta metodología a todos nuestros tests".
+- **S2** — "integrar esa filosofía en nuestras skills de tests".
+- **S3** — "Probablemente, esto implique modificar muchos tests que ya tenemos, pero si procede es lo que hay".
+- **S4** — "Sigue también las skills de crear skills que tenemos".
+- **S5** — "todo lo que produzcas debe tener calidad de producción, no de prototipo ni demo".
+- **S6** — "el proyecto debe estar diseñado para soportar miles y decenas de miles de jugadores activos diarios con miles de concurrentes en picos".
+- **S7** — "debes justificar las decisiones de arquitectura bajo esa carga, siempre hablando en términos simples hacia mí".
+- **S8** — "Usa las versiones y prácticas vigentes de cada tecnología (best practices y mejores estándares de 2026 de cualquier área), sin nada deprecado ni legacy".
+- **S9** — "aplica tanto estándares del gaming clásico como del gaming web3".
+- **S10** — "Antes de responder, haz una autocrítica de tu solución buscando errores, vulnerabilidades y casos límite".
+- **S11** — "incluye tests automatizados para cada feature (unitarios, de integración y E2E/golden tests cuando aplique) con instrucciones para ejecutarlos".
+- **S12** — "lista los casos de uso y casos límite cubiertos, priorizados por riesgo, junto con los que quedan fuera".
+- **S13** — "cierra indicando las decisiones clave con sus trade-offs, los riesgos de seguridad y qué falta para llegar a producción".
+- **S14** — "Si falta información crítica (stack, cadena, presupuesto), pregunta antes de asumir".
+
+Normative interpretation adopted (from the article, verbatim where it matters):
+- "Los tests deberían estar ejercitados desde el nivel más alto y con la mínima cantidad de mocks que sea posible".
+- "Nunca mockear el storage: o usás una DB de verdad, o reescribís la función para que sea pura".
+- "Los tests deberían ser cortos. Apuntar a 30-45 líneas".
+- "Change detector tests considered harmful".
+- "Los tests deberían ser DAMP y no DRY".
+- "Usar table driven tests solo cuando el cuerpo del test es exactamente igual y solo varía el input y el output".
+- "Particionar el universo de inputs en clases de equivalencia... Un test por clase".
+- "Filtrar: Buscar razones para no escribir cada test... para los que sobreviven, nombrar la edición del código que los haría fallar... romper el código a mano para ver que falla".
+
+## Tasks
+
+| ID | Specs | Route | Outcome | Commit |
+|---|---|---|---|---|
+| T1 | S1,S5,S7,S8 | parent (inline) | `docs/testing/TESTING-GUIDELINES.md` — normative rule set T1–T12, zone decision matrix, seam taxonomy, measured baseline of this repo | this slice |
+| T2 | S2,S4 | parent (inline) | `.pi/skills/writing-tests/` meta-skill (SKILL.md + references/rules.yaml + examples) valid under `pnpm test:skills` | this slice |
+| T3 | S1,S5 | parent (inline) | `scripts/check-test-hygiene.mjs` + baseline ratchet + `node --test` unit tests + `pnpm test:hygiene` + CI job | this slice |
+| T4 | S2 | parent | Propagate the standard into `testing-patterns`, `vitest-worker-testing`, `react-component-testing`, `solidity-testing`, `test-driven-development`, `playwright-best-practices`; fix the guidance that contradicts T3/T4 (mocks allowed by default) | pending |
+| T5 | S1,S3 | worker subagent (bounded) | Slice A — remove the logger-only mock from the 68 worker test files that mock nothing else (68/287 = 24% of mock files) | pending |
+| T6 | S1,S3,S6 | worker subagent (bounded) | Slice B — retire the 1,483-line hand-written Redis fake (29 importers) in favour of the existing real-Redis `*.wire.test.ts` tier | pending |
+| T7 | S1,S3,S6 | worker subagent (bounded) | Slice C — raise money-path worker tests from unit+mocks to wire-level integration (deposit, withdraw, duel create/resolve, fee split, nonce queue, idempotency) | pending |
+| T8 | S1,S3,S5 | worker subagent (bounded) | Slice D — web: replace module mocks of our own source with a real provider tree / MSW boundary; keep wallet mocks only as EIP-1193 transport fakes | pending |
+| T9 | S1,S3 | worker subagent (bounded) | Slice E — contracts: remove remaining contract-level mocks where a real deployment fixture is cheaper, and pin accounting invariants | pending |
+| T10 | S1,S6,S12 | parent | KPI report (`--report`): mock ratio, storage mocks, tests > 45 lines, integration share, per zone | pending |
+
+## Log
+
+- **L1** (user, verbatim): "Lee esto: "https://www.primo.la/blog/como-evitamos-que-el-ai-slop-arruine-nuestros-tests". Hay que aplicar esta metodología a todos nuestros tests, e integrar esa filosofía en nuestras skills de tests. Probablemente, esto implique modificar muchos tests que ya tenemos, pero si procede es lo que hay. Todo en pro de tener algo mejor para el proyecto. Sigue también las skills de crear skills que tenemos. Contexto: CryptoDuels es una plataforma web3 profesional, un proyecto serio y de largo plazo, el proyecto de mi vida; todo lo que produzcas debe tener calidad de producción, no de prototipo ni demo, y aunque la previsión inicial es suave con pocos jugadores, el proyecto debe estar diseñado para soportar miles y decenas de miles de jugadores activos diarios con miles de concurrentes en picos gracias a un trabajo expecional de ingeniería, por lo que debes justificar las decisiones de arquitectura bajo esa carga, siempre hablando en términos simples hacia mí. Usa las versiones y prácticas vigentes de cada tecnología (best practices y mejores estándares de 2026 de cualquier área), sin nada deprecado ni legacy, y aplica tanto estándares del gaming clásico como del gaming web3. Tienes acceso a búsqueda web, así que puedes buscar en internet lo que quieras, priorizando siempre la documentación oficial sobre cualquier otra fuente. Antes de responder, haz una autocrítica de tu solución buscando errores, vulnerabilidades y casos límite; incluye tests automatizados para cada feature (unitarios, de integración y E2E/golden tests cuando aplique) con instrucciones para ejecutarlos; lista los casos de uso y casos límite cubiertos, priorizados por riesgo, junto con los que quedan fuera; y cierra indicando las decisiones clave con sus trade-offs, los riesgos de seguridad y qué falta para llegar a producción. Si falta información crítica (stack, cadena, presupuesto), pregunta antes de asumir, y si existen varias alternativas válidas, compáralas brevemente y recomienda una."
+- **L2** (measurement, evidence): 739 test files (web 310, worker 321, shared 36, contracts 69, subgraph 3); ~144.5k lines of test code; 596 `vi.mock` calls across 287 files (38.8% of files); top mocked modules: worker `logger` 152, `@/shared/lib/env` 26, `wagmi` 23, `@/contracts/addresses` 20, `next/navigation` 17; hand-written Redis fake `apps/worker/tests/bdd-mock-redis*.ts` + `apps/worker/src/testing/mock-redis-store.ts` = 1,483 lines with 29 importers (16 test files); 68 worker test files mock the logger and nothing else.
+- **L3** (decision): the stack is TypeScript + React 19/Next 16, Node worker + Redis, Solidity + Hardhat on Ronin. Primo's Go/Postgres rules are translated as: "never mock storage" → never fake Redis/chain/DB semantics; stub only at the transport boundary (TCP/HTTP/EIP-1193), never at our own module boundary.
+- **L4** (decision): adoption through a ratchet, not a big bang. A deterministic gate with a committed baseline fails on any new violation while the 739 existing files are migrated by risk-ordered slices. Rationale: a prose-only standard does not survive contact with agents (the article's own lesson: "the code is the prompt").
+- **L5** (decision): production code may gain seams (injectable logger/clock/id-generator/Redis client) when a test needs them, but each seam is its own reviewable commit with the test that justifies it.

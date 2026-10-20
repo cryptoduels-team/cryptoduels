@@ -146,6 +146,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | verificar antes de commit | `verification-before-completion` | cuando vayas a afirmar que el trabajo esta completo, ANTES de commit o PR |
 | analizar vulnerabilidades OWASP | `vulnerability-scanner` | cuando analices vulnerabilidades, OWASP, supply chain security, SBOM, SLSA, S... |
 | write a new ADR | `write-adr` | cuando escribas o registres un ADR en docs/adr/ |
+| escribir un test nuevo | `writing-tests` | cuando escribas o refactorices tests, elijas el tipo/tier de test, o revises ... |
 | Trigger: When using Zod for validation - breaking changes from v3 | `zod-4` |  |
 
 ### Other (web3)
