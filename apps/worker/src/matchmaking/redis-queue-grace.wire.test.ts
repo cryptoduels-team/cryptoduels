@@ -8,9 +8,11 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMockRedis } from '../testing/mock-redis-store.js';
+import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 import { addrAAA, addrBBB } from './test-addresses.js';
+
+const available = await probeWireRedis();
 
 // Player addresses (same pattern as redis-queue.test.ts)
 const PLAYER_A = addrAAA as `0x${string}`;
@@ -22,13 +24,14 @@ const TIER_2 = 2;
 const COIN_FLIP = 0;
 const DICE = 1;
 
-describe('RedisMatchmakingQueue — grace period', () => {
+describe.skipIf(!available)('RedisMatchmakingQueue — grace period (wire)', () => {
+  const wire = useWireRedis();
   let redis: Redis;
   let queue: RedisMatchmakingQueue;
 
   beforeEach(async () => {
     vi.useFakeTimers();
-    redis = createMockRedis() as unknown as Redis;
+    redis = wire();
     // flushdb clears both the native and Lua-eval data stores in mock-redis-store.
     // queue.clear() (scan+del) only clears the native store; mock-redis-store's
     // atomic commands share an in-process store across instances, so
@@ -39,7 +42,6 @@ describe('RedisMatchmakingQueue — grace period', () => {
 
   afterEach(() => {
     vi.useRealTimers();
-    redis.disconnect();
   });
 
   it('C2.1: removePlayer(disconnect=true) saves grace entry with TTL', async () => {

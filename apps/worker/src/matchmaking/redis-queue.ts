@@ -51,6 +51,7 @@ import {
   DUEL_KEY,
   DUEL_KEY_PREFIX,
   GRACE_KEY,
+  GRACE_PERIOD_SECONDS,
   INDUEL_KEY,
   PLAYER_KEY,
   PLAYER_KEY_PREFIX,
@@ -188,6 +189,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       String(tierId),
       queueGameSuffix(gameType),
       String(joinedAt),
+      String(GRACE_PERIOD_SECONDS),
     );
 
     logger.debug('mm:player_removed', { address: addr, removed });

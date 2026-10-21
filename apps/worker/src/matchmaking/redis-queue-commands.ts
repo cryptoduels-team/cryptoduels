@@ -63,6 +63,7 @@ export interface RedisWithMatchmakingCommands extends Redis {
     tierId: string,
     gameType: string,
     joinedAt: string,
+    graceTtl: string,
   ): Promise<number>;
 }
 

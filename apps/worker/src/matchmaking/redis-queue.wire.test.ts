@@ -7,22 +7,21 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMockRedis } from '../testing/mock-redis-store.js';
+import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 import { addrAAA, addrBBB, addrCCC, addrDDD, addrNone } from './test-addresses.js';
 
-describe('RedisMatchmakingQueue', () => {
+const available = await probeWireRedis();
+
+describe.skipIf(!available)('RedisMatchmakingQueue (wire)', () => {
+  const wire = useWireRedis();
   let redis: Redis;
   let queue: RedisMatchmakingQueue;
 
   beforeEach(async () => {
-    redis = createMockRedis() as unknown as Redis;
+    redis = wire();
     queue = new RedisMatchmakingQueue(redis);
     await queue.clear();
-  });
-
-  afterEach(() => {
-    redis.disconnect();
   });
 
   describe('addPlayer', () => {
@@ -271,30 +270,19 @@ describe('RedisMatchmakingQueue', () => {
   // ── M4: Redis SCAN pagination ──────────────────────────────────────
 
   describe('M4: Redis SCAN pagination', () => {
-    it('M4.1 — getTotalWaiting with multiple scan pages (non-zero cursor first, then zero)', async () => {
-      // Add players to create queue keys
-      await queue.addPlayer(addrAAA, 1, 0);
-      await queue.addPlayer(addrBBB, 2, 0);
+    it('M4.1 — getTotalWaiting walks every SCAN page instead of the first', async () => {
+      // SCAN returns roughly COUNT keys per call, so a bucket is only correct if
+      // the cursor is followed to the end. Create more queue keys than one page
+      // (COUNT is 100) and give each a member: a single-page reader reports
+      // ~100 here instead of the full total.
+      const KEYS_TO_CROSS_ONE_PAGE = 120;
+      const pipeline = redis.pipeline();
+      for (let tierId = 1; tierId <= KEYS_TO_CROSS_ONE_PAGE; tierId++) {
+        pipeline.zadd(`cryptoduels:mm:queue:${tierId}:0`, tierId, addrAAA);
+      }
+      await pipeline.exec();
 
-      // Override scan to simulate pagination: first call returns non-zero cursor,
-      // second call returns '0' (end of scan)
-      const _originalScan = redis.scan.bind(redis);
-      let callCount = 0;
-      vi.spyOn(redis, 'scan').mockImplementation(async (..._args: unknown[]) => {
-        callCount++;
-        if (callCount === 1) {
-          // Return one key and a non-zero cursor
-          return ['42', ['cryptoduels:mm:queue:1:0']];
-        }
-        // Second call: return remaining key and cursor '0'
-        return ['0', ['cryptoduels:mm:queue:2:0']];
-      });
-
-      const total = await queue.getTotalWaiting();
-      expect(total).toBe(2);
-      // scan is called 3 times: initial cursor '0' → paginated cursor '42' → final cursor '0'
-      // (the mock's default scan returns all keys in one batch, but the spy forces pagination)
-      expect(redis.scan).toHaveBeenCalledTimes(3);
+      expect(await queue.getTotalWaiting()).toBe(KEYS_TO_CROSS_ONE_PAGE);
     });
 
     it('M4.2 — getTotalWaiting sums zcards across all pages', async () => {

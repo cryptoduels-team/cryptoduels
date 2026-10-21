@@ -32,8 +32,10 @@ import fc from 'fast-check';
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MatchResult } from '../infra/interfaces.js';
-import { createMockRedis } from '../testing/mock-redis-store.js';
+import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+
+const available = await probeWireRedis();
 
 // Silence test logs
 
@@ -49,7 +51,8 @@ const arbUniqueAddrs = (min: number, max: number) =>
     selector: (a) => a.toLowerCase(),
   });
 
-describe('INV-Q7 — Multi-worker atomic pair (Redis-backed)', () => {
+describe.skipIf(!available)('INV-Q7 — Multi-worker atomic pair (Redis-backed) (wire)', () => {
+  const wire = useWireRedis();
   let redis: Redis;
   let workerA: RedisMatchmakingQueue;
   let workerB: RedisMatchmakingQueue;
@@ -57,14 +60,10 @@ describe('INV-Q7 — Multi-worker atomic pair (Redis-backed)', () => {
   beforeEach(async () => {
     // Single Redis backend shared by two "worker" instances —
     // simulates two Railway replicas hitting the same Redis.
-    redis = createMockRedis() as unknown as Redis;
+    redis = wire();
     workerA = new RedisMatchmakingQueue(redis);
     workerB = new RedisMatchmakingQueue(redis);
     await workerA.clear();
-  });
-
-  afterEach(() => {
-    redis.disconnect();
   });
 
   it('alternating sequential tryMatch across workers produces non-overlapping pairs', async () => {
@@ -76,7 +75,7 @@ describe('INV-Q7 — Multi-worker atomic pair (Redis-backed)', () => {
         async (addresses, gameType, tierId) => {
           // Fresh backend per run + explicit clear — mock-redis-store leaks
           // state between instances unless flushed.
-          const r = createMockRedis() as unknown as Redis;
+          const r = wire();
           const wA = new RedisMatchmakingQueue(r);
           const wB = new RedisMatchmakingQueue(r);
           await wA.clear();
@@ -119,7 +118,7 @@ describe('INV-Q7 — Multi-worker atomic pair (Redis-backed)', () => {
             // Total players matched == 2 × matches
             expect(seen.size).toBe(2 * matches.length);
           } finally {
-            r.disconnect();
+            await r.flushdb(); // the harness owns this client; never close it here
           }
         },
       ),

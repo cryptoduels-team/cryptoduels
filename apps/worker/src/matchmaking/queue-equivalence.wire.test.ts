@@ -9,9 +9,11 @@
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
-import { createMockRedis } from '../testing/mock-redis-store.js';
+import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { MatchmakingQueue } from './queue.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+
+const available = await probeWireRedis();
 
 // Stub loggers — both implementations call logger.*
 
@@ -22,20 +24,17 @@ const ADDR_C = '0xcccccccccccccccccccccccccccccccccccccccc' as const;
 const TIER = 1;
 const GAME_TYPE = 0; // CoinFlip
 
-describe('Queue equivalence: in-memory vs Redis', () => {
+describe.skipIf(!available)('Queue equivalence: in-memory vs Redis (wire)', () => {
+  const wire = useWireRedis();
   let memQueue: IMatchmakingQueue;
   let redisQueue: IMatchmakingQueue;
   let redis: Redis;
 
   beforeEach(async () => {
     memQueue = new MatchmakingQueue();
-    redis = createMockRedis() as unknown as Redis;
+    redis = wire();
     redisQueue = new RedisMatchmakingQueue(redis);
     await redisQueue.clear();
-  });
-
-  afterEach(() => {
-    redis.disconnect();
   });
 
   // ── E1. addPlayer returns same success result ─────────────────────────

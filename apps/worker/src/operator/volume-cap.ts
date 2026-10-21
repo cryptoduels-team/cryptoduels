@@ -34,6 +34,32 @@ export interface VolumeCapConfig {
   readonly warningPct: number;
 }
 
+export type VolumeDecision =
+  | { allowed: true; count: number; reason?: undefined }
+  | { allowed: true; count: number; reason: 'WARNING' }
+  | { allowed: false; count: number; reason: 'CAP_EXCEEDED' };
+
+/**
+ * The whole policy, as a pure function of the counter.
+ *
+ * Split out from the Redis round trip so the boundaries (cap, warning
+ * threshold) are testable without a datastore and the wire test only has to
+ * prove the counter and TTL behave. `checkAndIncrement` is this function plus
+ * one atomic INCR.
+ */
+export function evaluateVolume(count: number, config: VolumeCapConfig): VolumeDecision {
+  if (count > config.maxPerHour) {
+    return { allowed: false, count, reason: 'CAP_EXCEEDED' };
+  }
+
+  const warningThreshold = Math.floor((config.maxPerHour * config.warningPct) / 100);
+  if (count >= warningThreshold) {
+    return { allowed: true, count, reason: 'WARNING' };
+  }
+
+  return { allowed: true, count };
+}
+
 export class VolumeCap {
   private readonly maxPerHour: number;
   private readonly warningPct: number;
@@ -74,18 +100,22 @@ export class VolumeCap {
       return { allowed: false, count: 0, reason: 'DEGRADED' };
     }
 
-    if (count > this.maxPerHour) {
+    const decision = evaluateVolume(count, {
+      maxPerHour: this.maxPerHour,
+      warningPct: this.warningPct,
+    });
+
+    if (!decision.allowed) {
       logger.error('volume_cap:exceeded', { count, max: this.maxPerHour });
-      return { allowed: false, count, reason: 'CAP_EXCEEDED' };
+    } else if (decision.reason === 'WARNING') {
+      logger.warn('volume_cap:warning', {
+        count,
+        max: this.maxPerHour,
+        warningThreshold: Math.floor((this.maxPerHour * this.warningPct) / 100),
+      });
     }
 
-    const warningThreshold = Math.floor((this.maxPerHour * this.warningPct) / 100);
-    if (count >= warningThreshold) {
-      logger.warn('volume_cap:warning', { count, max: this.maxPerHour, warningThreshold });
-      return { allowed: true, count, reason: 'WARNING' };
-    }
-
-    return { allowed: true, count };
+    return decision;
   }
 
   /** Get current count without incrementing. */
