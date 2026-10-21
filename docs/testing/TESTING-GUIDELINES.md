@@ -25,7 +25,7 @@ Measured state of this repository when these guidelines were adopted (2026-10-21
 | `vi.mock` calls | 596 |
 | Most-mocked module | worker `logger` (152 calls) — a module with no behaviour worth faking |
 | Hand-written Redis fake | 1,483 lines across 12 files, imported by 29 modules (16 test files) |
-| Real-Redis test tier | exists (`apps/worker/src/**/*.wire.test.ts`) but **no CI job runs it** |
+| Real-Redis test tier | `apps/worker/src/**/*.wire.test.ts` — CI job `.github/workflows/integration-tests.yml`, local Memurai (see §5.1) |
 
 That table is the baseline. No rule below asks for a rewrite of everything at once: the gate is a **ratchet**, so
 the number can only go down (§9).
@@ -198,6 +198,32 @@ Rules of thumb that resolve ties:
 The pattern behind the table: **replace the edge of the system, keep the middle real.** Anything you cannot
 replace at the edge is telling you the production code lacks a seam — add it (T1 corollary), it is the same change
 that makes the worker testable against a real Redis and a real chain.
+
+## 5.1 Running the wire tier locally
+
+The wire tier is the only place where Redis behaviour is real: Lua atomicity, `ZPOPMIN` ordering, `EXPIRE`
+semantics, pub/sub fan-out. It needs a Redis on the machine, disposable and local.
+
+**Not Railway production.** The worker's instance lives behind `redis.railway.internal`, a private name that
+does not resolve outside Railway; reaching it from a laptop means publishing a TCP proxy to the production
+datastore, and a wire test that calls `clear()` there is an incident, not a test.
+
+**Local: Memurai, started on demand.** Windows-native Redis 8.2 build, no Docker, no Windows service.
+
+```bash
+node scripts/dev/redis-local.mjs start     # alias: pnpm wire:redis start
+pnpm --filter worker test:integration      # runs every *.wire.test.ts
+node scripts/dev/redis-local.mjs stop
+```
+
+Config lives with the binaries (`%MEMURAI_HOME%\memurai-local.conf`, default `Y:\DEV\Memurai`): loopback
+only, `save ""`, no append-only file. Nothing worth persisting, nothing reachable from the network.
+
+**Version divergence, stated up front:** Memurai reports Redis API 8.2 while CI runs `redis:8.8-alpine`, and
+Production runs whatever version the managed instance reports. A wire test must use commands present in the
+oldest of the three (today 8.2). A test that needs a newer command gets an explicit version guard, never a
+silent pass. If a wire suite skips itself, CI already fails (`scripts/assert-wire-tier-ran.mjs`) — a wire
+tier that does not run is worse than none.
 
 ## 6. What good looks like
 

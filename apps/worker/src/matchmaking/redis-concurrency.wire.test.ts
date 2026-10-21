@@ -237,7 +237,7 @@ describeIfRedis(
       // TTL must be set (positive integer of seconds remaining).
       // -1 means no TTL (key persists forever — the bug we're fixing).
       // -2 means key doesn't exist.
-      const ttl = await redis.ttl(`cryptoduels:cryptoduels:mm:player:${addr}`);
+      const ttl = await redis.ttl(`cryptoduels:mm:player:${addr}`);
       expect(ttl).toBeGreaterThan(60); // at least 1 minute of safety margin
       expect(ttl).toBeLessThanOrEqual(900); // not unreasonably long (15 min cap)
     });
@@ -251,8 +251,8 @@ describeIfRedis(
       await queue.addPlayer(addrA, 1, 0);
       await queue.addPlayer(addrB, 1, 0);
 
-      const ttlA = await redis.ttl(`cryptoduels:cryptoduels:mm:player:${addrA}`);
-      const ttlB = await redis.ttl(`cryptoduels:cryptoduels:mm:player:${addrB}`);
+      const ttlA = await redis.ttl(`cryptoduels:mm:player:${addrA}`);
+      const ttlB = await redis.ttl(`cryptoduels:mm:player:${addrB}`);
 
       // Both players get fresh TTLs (within a few seconds of each other)
       expect(Math.abs(ttlA - ttlB)).toBeLessThan(5);
