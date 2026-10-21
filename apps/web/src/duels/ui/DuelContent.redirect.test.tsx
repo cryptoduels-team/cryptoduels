@@ -23,11 +23,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => ({ get: () => null }), // invalid params → null
 }));
 
-vi.mock('@/shared/lib/env', () => ({
-  IS_MOCK_MODE: true,
-  assertMockMode: () => undefined,
-}));
-
 vi.mock('@/wallet/context/WalletContext', () => ({
   useWallet: () => ({ address: undefined, balance: '0.00' }),
 }));

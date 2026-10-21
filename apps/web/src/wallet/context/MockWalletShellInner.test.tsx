@@ -40,11 +40,6 @@ const { mockAssertModeRef, capturedModalProps } = vi.hoisted(() => {
   };
 });
 
-vi.mock('@/shared/lib/env', () => ({
-  assertMockMode: mockAssertModeRef.current,
-  IS_MOCK_MODE: true,
-}));
-
 vi.mock('@/wallet/connect/ConnectWalletModal', () => ({
   ConnectWalletModal: ({
     open,
@@ -75,9 +70,21 @@ function testWrapper({ children }: { children: ReactNode }) {
 }
 
 describe('MockWalletShellInner — production-leak guard regression', () => {
-  it('MWSI.1 — assertMockMode("MockWalletShellInner") is invoked at module load', () => {
-    const callArgs = mockAssertModeRef.current.mock.calls.map((c) => c[0]);
-    expect(callArgs).toContain('MockWalletShellInner');
+  it('MWSI.1 — importing outside mock mode throws the SECURITY guard', async () => {
+    // The guard keeps fake wallet state out of production. Proving a spy was
+    // called only proved the call existed; this proves the import fails.
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
+    vi.resetModules();
+
+    // The message that matters is the refusal itself: outside mock mode the module
+    // graph cannot load fake state. Which fixture in the chain fires first is an
+    // implementation detail of the import order.
+    await expect(import('@/wallet/context/MockWalletShellInner')).rejects.toThrow(
+      /\[SECURITY\] Mock code executed outside mock mode: \S+/,
+    );
+
+    vi.unstubAllEnvs();
+    vi.resetModules();
   });
 });
 
