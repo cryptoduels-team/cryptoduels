@@ -69,18 +69,21 @@ export async function persistInflight(
  */
 export async function recoverInflight(redis: Redis): Promise<Map<number, InflightEntry>> {
   const entries = new Map<number, InflightEntry>();
-  let cursor: number | string = 0; // ioredis v6 scan() returns [string, string[]] — always string after first call
+  // ioredis returns the cursor as a string, and '0' means "iteration finished".
+  // The loop used to continue while the cursor was a string — which is always —
+  // so against a real server it scanned forever and startup recovery never
+  // returned. A worker restarting after a crash would hang instead of recovering
+  // in-flight operator transactions.
+  let cursor = '0';
 
   do {
-    const result: [string, string[]] = await redis.scan(
-      typeof cursor === 'string' ? Number(cursor) : cursor,
+    const [nextCursor, keys]: [string, string[]] = await redis.scan(
+      cursor,
       'MATCH',
       `${KEY_PREFIX}*`,
       'COUNT',
       100,
     );
-    const nextCursor = result[0];
-    const keys = result[1];
 
     for (const key of keys) {
       const nonce = parseInt(key.replace(KEY_PREFIX, ''), 10);
@@ -91,7 +94,7 @@ export async function recoverInflight(redis: Redis): Promise<Map<number, Infligh
     }
 
     cursor = nextCursor;
-  } while (typeof cursor === 'string');
+  } while (cursor !== '0');
 
   return entries;
 }
