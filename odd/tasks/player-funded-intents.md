@@ -52,8 +52,8 @@
 
 | ID | Tarea | Specs | Ruta | Commit |
 |---|---|---|---|---|
-| T1 | Añadir los selectores de intent al ABI compartido y al del worker, con paridad verificada | S1, S2 | inline | — |
-| T2 | Verificar en el worker que el camino de creación del jugador existe y que su camino viejo queda detrás del interruptor | S1, S7 | worker | — |
+| T1 | Añadir los selectores de intent al ABI compartido y al del worker, con paridad verificada | S1, S2 | inline | hecho — `VAULT_INTENT_*_FRAGMENTS` + gate de paridad extendido |
+| T2 | Verificar en el worker que el camino de creación del jugador existe y que su camino viejo queda detrás del interruptor | S1, S7 | worker | verificado — `contracts/test/` ya cubre `OperatorDuelCreationDisabledError` (S3 del gate) |
 | T3 | UI: el jugador crea el duelo firmando su propia transacción (USDC + VRF visibles antes de firmar) | S1, S6 | frontend | — |
 | T4 | UI: unirse a un intent abierto, con su propia fee | S2, S4 | frontend | — |
 | T5 | Salidas de emergencia en UI: cancelar mi intent, expirar uno ajeno | S3 | frontend | — |

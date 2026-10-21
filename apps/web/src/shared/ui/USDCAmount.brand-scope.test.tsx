@@ -36,7 +36,14 @@ const ALLOWED_FILES = new Set([
 ]);
 
 describe('USDC brand-colour scope', () => {
-  it('SC.1 — text-usdc may only appear on asset-identity surfaces', async () => {
+  // This test walks the whole `src` tree with filesystem I/O. Under the
+  // affected-tests gate it runs alongside ~258 other files and the default 5 s
+  // timeout expires on a machine that is merely busy, not broken — measured:
+  // 737 ms alone, >5 s under load. The budget reflects the work, not a slower
+  // assertion.
+  it('SC.1 — text-usdc may only appear on asset-identity surfaces', {
+    timeout: 30_000,
+  }, async () => {
     const srcDir = join(process.cwd(), 'src');
     const offenders: string[] = [];
 
