@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-20T23:49:16.866Z",
+  "generatedAt": "2026-10-21T23:04:02.222Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -196,9 +196,6 @@
     "apps/web/src/history/ui/FilterBar.test.tsx": {
       "call-only-assertions": 1
     },
-    "apps/web/src/history/ui/HistoryContent.test.tsx": {
-      "forbidden-mock": 1
-    },
     "apps/web/src/history/ui/Pagination.test.tsx": {
       "call-only-assertions": 2
     },
@@ -233,9 +230,6 @@
     "apps/web/src/landing/stagger-orchestration.test.tsx": {
       "forbidden-mock": 1
     },
-    "apps/web/src/lobby/data/mock-lobby.test.ts": {
-      "forbidden-mock": 1
-    },
     "apps/web/src/lobby/hooks/useActiveTiers.test.ts": {
       "call-only-assertions": 1,
       "forbidden-mock": 2
@@ -254,9 +248,6 @@
       "call-only-assertions": 2
     },
     "apps/web/src/lobby/ui/StatsBar.test.tsx": {
-      "forbidden-mock": 1
-    },
-    "apps/web/src/matchmaking/data/mock-matchmaking.test.ts": {
       "forbidden-mock": 1
     },
     "apps/web/src/matchmaking/hooks/__tests__/useCountdown.property.test.ts": {
@@ -385,10 +376,6 @@
     "apps/web/src/wallet/context/MockWalletShellInner.test.tsx": {
       "forbidden-mock": 2
     },
-    "apps/web/src/wallet/data/mock-transactions.test.ts": {
-      "call-only-assertions": 1,
-      "forbidden-mock": 1
-    },
     "apps/web/src/wallet/deposit/DepositPage.test.tsx": {
       "call-only-assertions": 2,
       "forbidden-mock": 2
@@ -511,7 +498,7 @@
       "call-only-assertions": 11,
       "forbidden-mock": 1
     },
-    "apps/worker/src/auth/bdd-auth-siwe-connection.test.ts": {
+    "apps/worker/src/auth/bdd-auth-siwe-connection.wire.test.ts": {
       "forbidden-mock": 2
     },
     "apps/worker/src/auth/siwe.property.test.ts": {
@@ -876,7 +863,7 @@
     "apps/worker/src/matchmaking/matchmaking-invariants-isolation.property.test.ts": {
       "test-too-long": 1
     },
-    "apps/worker/src/matchmaking/matchmaking-multi-worker.property.test.ts": {
+    "apps/worker/src/matchmaking/matchmaking-multi-worker.property.wire.test.ts": {
       "test-too-long": 1
     },
     "apps/worker/src/matchmaking/matchmaking-stress.test.ts": {
@@ -888,17 +875,11 @@
     "apps/worker/src/matchmaking/pubsub.test.ts": {
       "call-only-assertions": 6
     },
-    "apps/worker/src/matchmaking/queue-equivalence.test.ts": {
+    "apps/worker/src/matchmaking/queue-equivalence.wire.test.ts": {
       "test-too-long": 1
-    },
-    "apps/worker/src/matchmaking/queue-reconcile.test.ts": {
-      "forbidden-mock": 2
     },
     "apps/worker/src/matchmaking/queue-timeout.test.ts": {
       "call-only-assertions": 11
-    },
-    "apps/worker/src/matchmaking/redis-queue-mutation-coverage.test.ts": {
-      "forbidden-mock": 1
     },
     "apps/worker/src/matchmaking/tick.test.ts": {
       "call-only-assertions": 6
@@ -921,9 +902,6 @@
     "apps/worker/src/operator/effect-operator-resilience.property.test.ts": {
       "test-too-long": 1
     },
-    "apps/worker/src/operator/nonce-persist.test.ts": {
-      "call-only-assertions": 2
-    },
     "apps/worker/src/operator/nonce-queue-mutation-coverage.test.ts": {
       "forbidden-mock": 2
     },
@@ -931,9 +909,6 @@
       "call-only-assertions": 1
     },
     "apps/worker/src/operator/nonce-queue.test.ts": {
-      "call-only-assertions": 2
-    },
-    "apps/worker/src/operator/volume-cap.resilience.test.ts": {
       "call-only-assertions": 2
     },
     "apps/worker/src/shutdown.test.ts": {
@@ -967,9 +942,6 @@
     },
     "apps/worker/src/ws/commands/s7-balance-timeout.test.ts": {
       "test-too-long": 1
-    },
-    "apps/worker/src/ws/dedup.test.ts": {
-      "call-only-assertions": 1
     },
     "apps/worker/src/ws/delivery-manager.property.test.ts": {
       "forbidden-mock": 1
@@ -1073,8 +1045,8 @@
     "apps/worker/src/ws/saga/fencing-token-wiring-integration.test.ts": {
       "call-only-assertions": 2
     },
-    "apps/worker/src/ws/saga/idempotency-key-redis.test.ts": {
-      "call-only-assertions": 7
+    "apps/worker/src/ws/saga/idempotency-key-redis.wire.test.ts": {
+      "call-only-assertions": 2
     },
     "apps/worker/src/ws/saga/idempotency-key.test.ts": {
       "call-only-assertions": 8
