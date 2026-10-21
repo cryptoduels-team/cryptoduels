@@ -3,20 +3,25 @@
  * Same pattern as mock-lobby (PR #351 ML.1-ML.2).
  */
 
-import { describe, expect, it, vi } from 'vitest';
-
-const { mockAssertMockMode } = vi.hoisted(() => ({ mockAssertMockMode: vi.fn() }));
-vi.mock('@/shared/lib/env', () => ({
-  assertMockMode: mockAssertMockMode,
-  IS_MOCK_MODE: true,
-}));
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MOCK_QUEUE_COUNT } from '@/matchmaking/data/mock-matchmaking';
 
-describe('mock-matchmaking — production-leak guard regression', () => {
-  it('MM.1 — assertMockMode("mock-matchmaking") invoked at module load', () => {
-    const callArgs = mockAssertMockMode.mock.calls.map((c) => c[0]);
-    expect(callArgs).toContain('mock-matchmaking');
+describe('mock-matchmaking — production-leak guard', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('MM.1 — importing with mock mode off throws the SECURITY guard', async () => {
+    // The guard's job is to stop fake rows reaching production. Proving the spy
+    // was called only proved the call existed; this proves the import fails.
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
+    vi.resetModules();
+
+    await expect(import('@/matchmaking/data/mock-matchmaking')).rejects.toThrow(
+      /Mock code executed outside mock mode: (mock-matchmaking|mock-duel)/,
+    );
   });
 });
 
