@@ -328,14 +328,16 @@ describe('redactDeep — idempotent across calls', () => {
     expect(out.self).toBe('[Circular]');
   });
 
-  it('still reports a shared reference inside a single traversal as circular', () => {
-    // Two keys pointing at the same object is a DAG, not a cycle, but the guard
-    // is what stops infinite recursion; the payload stays readable either way.
+  it('renders a shared reference twice instead of mislabelling it circular', () => {
+    // Two keys pointing at the same object is a DAG, not a cycle: the payload is
+    // finite and must be rendered. Only a node that is its own ancestor is a
+    // cycle, and that is what the guard now keys on.
     const shared = { nested: { a: 1 } };
 
     const out = redactDeep({ left: shared, right: shared }) as Record<string, unknown>;
 
     expect(out.left).toEqual({ nested: { a: 1 } });
+    expect(out.right).toEqual({ nested: { a: 1 } });
   });
 
   it('redacts a repeated sensitive field on every call, not just the first', () => {

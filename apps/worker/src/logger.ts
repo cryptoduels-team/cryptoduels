@@ -327,9 +327,9 @@ function logAt(
 ): void {
   // Redaction and the log call are both inside the guard: this runs on WS
   // handlers, saga steps and the operator loop, so nothing here may throw into a
-  // caller that is moving funds. A redaction failure falls back to the raw
-  // payload rather than losing the line — a malformed object (a proxy with a
-  // throwing trap, a getter that throws) must not silence the event.
+  // caller that is moving funds. A malformed payload (a proxy with a throwing
+  // trap, a getter that throws) must not silence the event either — but it must
+  // not leak it unredacted, so the fallback is a marker, not the raw object.
   let safe: Record<string, unknown> | undefined;
   try {
     // redactDeep is typed as unknown→unknown (it walks arbitrary JSON), so the

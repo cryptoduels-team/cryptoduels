@@ -40,24 +40,6 @@ export function isSensitiveKey(key: string): boolean {
   return false;
 }
 
-// A Set, not a WeakSet: a traversal must be able to empty it wholesale, and
-// WeakSet has no clear(). It is empty between calls, so nothing is retained —
-// the only reason it lives at module scope is to avoid allocating one per log.
-const _seenCycleGuard = new Set<object>();
-
-/**
- * Depth of the traversal currently in progress. 0 means the guard is free.
- *
- * The guard is module-level because allocating a Set per log call is waste, and
- * it is emptied per traversal so redaction stays idempotent. That only holds if
- * one traversal owns it — but `redactValue` reads properties, and a getter is
- * arbitrary code: one that logs re-enters `redactDeep` at depth 0 mid-walk. With
- * a plain boolean, the inner call's cleanup would clear the guard the outer walk
- * still relies on and a cyclic payload would then recurse until the stack blew
- * up. Counting the depth makes the outermost call the only owner.
- */
-let _traversalDepth = 0;
-
 /**
  * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
  * BigInt values are stringified with an `n` suffix ("123n") so JSON
@@ -67,47 +49,41 @@ let _traversalDepth = 0;
  * Functions and symbols are kept as-is.
  * Depth cap: 8 (inclusive of the root call).
  *
- * Cycle guard: a module-level Set, scoped to ONE traversal. The outermost call
- * empties it on the way out, so redactDeep is idempotent — logging the same
- * object twice must produce the same fields twice. Before the clear, the second
- * traversal of an object it had already seen returned "[Circular]" instead of the
- * payload, which silently corrupted every repeat log of a shared reference (and
- * any observer reading those bytes).
+ * Cycle detection walks the ANCESTOR PATH, not a module-level visited set. That
+ * matters for three reasons:
+ *
+ *  - a real cycle (a node that is its own ancestor) is still reported as
+ *    "[Circular]", which is the only case that can recurse forever;
+ *  - a shared reference — the same object under two sibling keys — is rendered
+ *    twice instead of being mislabelled circular, because it is not a cycle;
+ *  - there is no cross-call state at all, so redaction is trivially idempotent
+ *    (logging the same object twice yields the same fields twice) and a getter
+ *    that logs cannot corrupt an outer traversal by re-entering it.
+ *
+ * The previous module-level guard failed all three: it was never cleared, so a
+ * repeat log reported "[Circular]" for everything already seen.
  */
-export function redactDeep(value: unknown, _depth: number = 0): unknown {
-  if (_depth !== 0) return redactValue(value, _depth);
-
-  // A re-entrant depth-0 call (a getter that logs) must reuse the guard the
-  // outer traversal is still using, not clear it.
-  const ownsGuard = _traversalDepth === 0;
-  _traversalDepth += 1;
-  try {
-    return redactValue(value, _depth);
-  } finally {
-    _traversalDepth -= 1;
-    // Only the call that started the traversal releases the guard, and only
-    // after the walk finished or aborted — so a malformed payload leaves nothing
-    // behind for the next log of that object to trip over.
-    if (ownsGuard) _seenCycleGuard.clear();
-  }
+export function redactDeep(value: unknown): unknown {
+  return redactValue(value, 0, []);
 }
 
-function redactValue(value: unknown, _depth: number): unknown {
+function redactValue(value: unknown, depth: number, ancestors: readonly object[]): unknown {
   const MAX_DEPTH = 8;
-  if (_depth >= MAX_DEPTH) return value;
+  if (depth >= MAX_DEPTH) return value;
 
   if (value === null || value === undefined) return value;
   if (typeof value === 'bigint') return `${value}n`;
   if (typeof value !== 'object') return value;
 
   const ref = value as object;
-  if (_seenCycleGuard.has(ref)) return '[Circular]';
-  _seenCycleGuard.add(ref);
+  if (ancestors.includes(ref)) return '[Circular]';
 
   if (value instanceof Date) return new Date(value.getTime());
 
+  const path = [...ancestors, ref];
+
   if (Array.isArray(value)) {
-    return value.map((item) => redactValue(item, _depth + 1));
+    return value.map((item) => redactValue(item, depth + 1, path));
   }
 
   const clone: Record<string, unknown> = {};
@@ -115,7 +91,7 @@ function redactValue(value: unknown, _depth: number): unknown {
     if (isSensitiveKey(key)) {
       clone[key] = '[REDACTED]';
     } else {
-      clone[key] = redactDeep((value as Record<string, unknown>)[key], _depth + 1);
+      clone[key] = redactValue((value as Record<string, unknown>)[key], depth + 1, path);
     }
   }
   return clone;
