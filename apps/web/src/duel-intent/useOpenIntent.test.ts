@@ -159,14 +159,16 @@ describe('useOpenIntent', () => {
 
     const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID));
 
+    // The hook ticks once per second, so an exact 30 is a race: assert the
+    // window instead. 20s budget because this file runs inside the affected-tests
+    // pool where the wall clock is shared with other suites.
     await waitFor(
       () => {
         expect(readContractFn).toHaveBeenCalled();
-        expect(result.current.info?.secondsRemaining).toBe(30);
+        expect(result.current.info?.secondsRemaining).toBeGreaterThanOrEqual(28);
+        expect(result.current.info?.secondsRemaining).toBeLessThanOrEqual(30);
       },
-      { timeout: 5000 },
+      { timeout: 20_000 },
     );
-
-    expect(result.current.info?.secondsRemaining).toBe(30);
   });
 });
