@@ -147,6 +147,26 @@ export const VAULT_INTENT_WRITE_FRAGMENTS = [
   },
 ] as const;
 
+/**
+ * Emitted when a player opens an intent. This is the ONLY way a client learns
+ * the new `intentId`: a transaction does not return the values of its call, so
+ * without this event the UI cannot address, poll or cancel the intent it just
+ * created. `DuelIntentConsumed` covers the other half (a join).
+ */
+export const VAULT_INTENT_CREATED_EVENT_FRAGMENT = {
+  anonymous: false,
+  inputs: [
+    { indexed: true, internalType: 'uint256', name: 'intentId', type: 'uint256' },
+    { indexed: true, internalType: 'address', name: 'player', type: 'address' },
+    { indexed: false, internalType: 'uint8', name: 'gameType', type: 'uint8' },
+    { indexed: false, internalType: 'uint8', name: 'tier', type: 'uint8' },
+    { indexed: false, internalType: 'uint256', name: 'amount', type: 'uint256' },
+    { indexed: false, internalType: 'uint64', name: 'expiresAt', type: 'uint64' },
+  ],
+  name: 'DuelIntentCreated',
+  type: 'event',
+} as const;
+
 /** Emitted when a join consumes an intent; the frontend uses it to follow the duel. */
 export const VAULT_INTENT_EVENT_FRAGMENT = {
   anonymous: false,

@@ -72,3 +72,13 @@
   `deploy/**/*.ts` y `scripts/**/*.ts` (76 ficheros en el type-check), y un
   error de tipo introducido a propósito en `contracts/deploy/002_deploy_vault.ts`
   se detecta (`error TS2322`). No hay cambio pendiente en `type-check.yml`.
+- **L3** (2026-10-21, orquestador): T7 queda **desbloqueado sin tocar
+  contratos**. El `TestnetVRFCoordinator` de Saigon es, por diseño, de
+  cumplimiento diferido: `fulfillPending()` es `onlyOwner` y procesa en lotes
+  (`MAX_BATCH`), así que un duelo de azar creado por intent espera hasta
+  expirar. Los juegos de habilidad (gameType 3 chess, 4 pong) **no pagan VRF**
+  (`RonNotAcceptedForSkillGames`), de modo que la retirada del camino del
+  operador puede validarse de punta a punta en staging con ajedrez, sin
+  depender de ningún callback. Prueba de azar en Saigon: requiere que el owner
+  del coordinador ejecute `fulfillPending()`, que es una limitación del
+  entorno de test, no del producto.
