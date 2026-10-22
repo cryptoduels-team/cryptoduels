@@ -239,8 +239,13 @@ describeIfRedis(
       // -1 means no TTL (key persists forever — the bug we're fixing).
       // -2 means key doesn't exist.
       const ttl = await redis.ttl(PLAYER_KEY(addr));
-      expect(ttl).toBeGreaterThan(60); // at least 1 minute of safety margin
-      expect(ttl).toBeLessThanOrEqual(900); // not unreasonably long (15 min cap)
+      // The expected value is written out rather than read from the constant: a
+      // test that compares the constant against itself would pass with any value
+      // in it, which defeats the purpose. Changing the policy has to cost a
+      // deliberate edit here.
+      const EXPECTED_TTL_SECONDS = 600; // PLAYER_KEY_TTL_SECONDS + 0..3s jitter
+      expect(ttl).toBeGreaterThan(EXPECTED_TTL_SECONDS - 5);
+      expect(ttl).toBeLessThanOrEqual(EXPECTED_TTL_SECONDS + 3);
     });
 
     it('addPlayer TTL is fresh on each successful add (no stale carryover)', async () => {
