@@ -66,7 +66,7 @@ describe('handleJoinQueue', () => {
 
   // ── G4.2: Match found on join ───────────────────────────────────────
 
-  it('G4.2 — 2nd player joins → tryMatch finds pair → createDuelSaga called', async () => {
+  it('G4.2 — 2nd player joins → pairing proposes the commit and never signs', async () => {
     const queue = new MatchmakingQueue();
     const deps = makeDeps({ matchmaking: queue });
 
@@ -78,15 +78,19 @@ describe('handleJoinQueue', () => {
     const wsB = makeWs(PLAYER_B);
     await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
-    // Both players should be matched and duelCreator called
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER_A, PLAYER_B, CHESS, TIER_1);
+    // ADR-0026: the pairing no longer signs for the players.
+    expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
 
-    // match:pending should have been sent via sessions.notifyPlayers
-    expect(deps.sessions.notifyPlayers).toHaveBeenCalledWith(
-      [PLAYER_A, PLAYER_B],
-      expect.objectContaining({ type: 'match:pending' }),
+    // Each player is told which side of the commitment is theirs.
+    const notifyPlayer = vi.mocked(deps.sessions.notifyPlayer);
+    const commits = notifyPlayer.mock.calls
+      .map(([, payload]) => payload)
+      .filter((payload) => payload.type === 'match:commit_required');
+    expect(commits).toHaveLength(2);
+    const roles = commits.map((c) =>
+      c.type === 'match:commit_required' ? c.payload.role : undefined,
     );
+    expect(roles.sort()).toEqual(['creator', 'joiner']);
   });
 
   // ── G4.3: Invalid tier ──────────────────────────────────────────────
@@ -145,19 +149,20 @@ describe('handleJoinQueue', () => {
     const wsB = makeWs(PLAYER_B);
     await handleJoinQueue(wsB, { tier: TIER_1 }, deps);
 
-    // Pair must be created on the second join (G4.2 pattern).
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-    const [p1, p2, resolvedGameType, tier] =
-      vi.mocked(deps.duelCreator.createDuel).mock.calls[0] ?? [];
-    expect([p1, p2].sort()).toEqual([PLAYER_A, PLAYER_B].sort());
-    expect(INSTANT_GAME_TYPES).toContain(resolvedGameType);
-    expect(tier).toBe(TIER_1);
-
-    // Both players must receive match:pending notifying them of the same pair.
-    expect(deps.sessions.notifyPlayers).toHaveBeenCalledWith(
-      [PLAYER_A, PLAYER_B],
-      expect.objectContaining({ type: 'match:pending' }),
+    // ADR-0026: no operator call. The concrete game resolved at pair time must
+    // reach both players in the commit proposal, or they would sign for different
+    // games.
+    expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+    const commits = vi
+      .mocked(deps.sessions.notifyPlayer)
+      .mock.calls.map(([, payload]) => payload)
+      .filter((payload) => payload.type === 'match:commit_required');
+    expect(commits).toHaveLength(2);
+    const gameTypes = commits.map((c) =>
+      c.type === 'match:commit_required' ? c.payload.gameType : undefined,
     );
+    expect(new Set(gameTypes).size).toBe(1);
+    expect(INSTANT_GAME_TYPES).toContain(gameTypes[0]);
   });
 
   // ── G4.6: ALREADY_IN_QUEUE auto-leave ───────────────────────────────
@@ -298,31 +303,29 @@ describe('handleJoinQueue', () => {
 
   // ── G4.10: Match found but createDuelSaga fails ─────────────────────
 
-  it('G4.10 — match found but createDuel fails → compensation re-queues both', async () => {
+  it('G4.10 — pairing never calls createDuel, so there is nothing to compensate', async () => {
     const queue = new MatchmakingQueue();
     const deps = makeDeps({ matchmaking: queue });
     vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
 
-    // Player A joins
     const wsA = makeWs(PLAYER_A);
     await handleJoinQueue(wsA, { tier: TIER_1, gameType: CHESS }, deps);
 
-    // Player B joins — triggers match — but createDuel fails
     const wsB = makeWs(PLAYER_B);
     await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
-    // After compensation, both should be re-queued (not stuck in duel)
-    expect(await queue.isInDuel(PLAYER_A)).toBe(false);
-    expect(await queue.isInDuel(PLAYER_B)).toBe(false);
-
-    // Both should be back in queue
-    expect(await queue.isInQueue(PLAYER_A)).toBe(true);
-    expect(await queue.isInQueue(PLAYER_B)).toBe(true);
+    // The pairing does not sign, so a failing operator cannot strand anyone: the
+    // operator is never called and both players hold a proposal instead.
+    expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+    expect(await queue.isInQueue(PLAYER_A)).toBe(false);
+    expect(await queue.isInQueue(PLAYER_B)).toBe(false);
+    // They are matched (proposal written), not queued and not in a duel.
+    expect(await queue.isInDuel(PLAYER_A)).toBe(true);
   });
 
   // ── G4.10b: Match + saga failure should notify BOTH with duel:cancelled ──
 
-  it('G4.10b — match found + createDuel fails → duel:cancelled sent to both players', async () => {
+  it('G4.10b — no operator transaction means no duel:cancelled path in the pairing', async () => {
     const queue = new MatchmakingQueue();
     const deps = makeDeps({ matchmaking: queue });
     vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('gas estimation failed'));
@@ -333,12 +336,12 @@ describe('handleJoinQueue', () => {
     const wsB = makeWs(PLAYER_B);
     await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
-    // Both players should receive duel:cancelled via notifyPlayers
+    // duel:cancelled exists for the operator saga, which the pairing no longer
+    // runs. If it fired here it would mean the old path is still wired.
     const cancelledCall = vi
       .mocked(deps.sessions.notifyPlayers)
       .mock.calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
-    expect(cancelledCall).toBeDefined();
-    expect(cancelledCall![0]).toEqual([PLAYER_A, PLAYER_B]);
+    expect(cancelledCall).toBeUndefined();
   });
 
   // ── G4.12: MatchmakingUpdated event includes correct queueDepth ─────

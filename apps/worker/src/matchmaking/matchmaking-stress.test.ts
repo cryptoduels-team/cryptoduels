@@ -417,7 +417,8 @@ describe('S10: Max queue wait timeout', () => {
 
     // Both matched immediately
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);
-    expect(deps.duelCreator.createDuel).toHaveBeenCalled();
+    // ADR-0026: the pairing proposes instead of signing, so no operator call.
+    expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
 
     // Advance past timeout — no timeout message
     await vi.advanceTimersByTimeAsync(70_000);

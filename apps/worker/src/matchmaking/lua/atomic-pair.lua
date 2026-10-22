@@ -22,6 +22,8 @@
 -- ARGV[4] = duelKey prefix (e.g., "mm:duel:")
 -- ARGV[5] = pendingKey prefix (e.g., "mm:pending:") — the commit proposal
 -- ARGV[6] = pending TTL in ms
+-- ARGV[7] = pending sweep sorted set key (e.g., "mm:pending:sweep")
+-- ARGV[8] = now in ms (the sweep score base)
 --
 -- Returns: [addr1, score1, addr2, score2] or empty array.
 --
@@ -39,6 +41,8 @@ local playerPfx  = ARGV[3]
 local duelPfx    = ARGV[4]
 local pendingPfx = ARGV[5]
 local pendingTtl = tonumber(ARGV[6])
+local sweepKey   = ARGV[7]
+local nowMs      = tonumber(ARGV[8])
 
 local pair = redis.call('ZPOPMIN', queueKey, 2)
 
@@ -67,5 +71,12 @@ redis.call('HSET', pendingPfx .. addr1, 'partner', addr2, 'tierId', tierId, 'gam
 redis.call('PEXPIRE', pendingPfx .. addr1, pendingTtl)
 redis.call('HSET', pendingPfx .. addr2, 'partner', addr1, 'tierId', tierId, 'gameType', gameType, 'role', 'joiner', 'roleSince', pair[4])
 redis.call('PEXPIRE', pendingPfx .. addr2, pendingTtl)
+
+-- Sweep index: the TTL alone would erase the proposal and leave the player
+-- marked in-duel with no duel. This entry survives exactly as long as the
+-- proposal and lets a sweeper undo the pairing in one pass, restoring the FIFO
+-- position stored as roleSince.
+local expiresAt = nowMs + pendingTtl
+redis.call('ZADD', sweepKey, expiresAt, addr1 .. ':' .. addr2 .. ':' .. tierId .. ':' .. gameType .. ':' .. pair[2] .. ':' .. pair[4])
 
 return pair

@@ -10,7 +10,7 @@ import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories
 
 // ── ek.1 — join-queue passes eventKey to createDuelSaga ────────────────
 
-it('ek.1 — join-queue passes eventKey to createDuelSaga', async () => {
+it('ek.1 — join-queue no longer starts the operator saga at all', async () => {
   // After wiring: join-queue.ts line 222 should call createDuelSaga(match, gt, tier, deps, { eventKey: ... })
   // The current code does NOT pass a 5th argument (options).
   //
@@ -21,8 +21,11 @@ it('ek.1 — join-queue passes eventKey to createDuelSaga', async () => {
     fs.readFileSync(new URL('../commands/join-queue.ts', import.meta.url), 'utf8'),
   );
 
-  // Post-fix: should contain 'eventKey' in the createDuelSaga call
-  expect(joinQueueSource.includes('eventKey')).toBe(true);
+  // ADR-0026: the pairing stops at the commit proposal. The saga still exists for
+  // the bot path, but the human pairing must not reach it, or the operator would
+  // sign again for players who are supposed to sign for themselves.
+  expect(joinQueueSource.includes('createDuelSaga(')).toBe(false);
+  expect(joinQueueSource.includes('proposeCommit(')).toBe(true);
 });
 
 // ── ek.2 — bot passes eventKey to createDuelSaga ───────────────────────

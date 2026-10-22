@@ -19,9 +19,9 @@ import { vaultAbi } from '../../operator/abi.js';
 import type { HandlerDeps } from '../handlers.js';
 import { sendError, sendMessage } from '../handlers.js';
 import { buildSagaDeps } from '../saga/build-saga-deps.js';
-import { createDuelSaga, generateMatchEventKey } from '../saga/create-duel-saga.js';
 import type { AuthenticatedWebSocket } from '../types.js';
 import { pushPositionToPlayer, pushPositionUpdatesToQueue } from './position-updates.js';
+import { proposeCommit } from './propose-commit.js';
 
 /**
  * Valid skill-game values for queue:join — the only games a player may pick.
@@ -355,14 +355,12 @@ async function doJoinQueue(
     cancelBotMatch(tierId, gameType);
     cancelQueueTimeout(matched.player1);
     cancelQueueTimeout(matched.player2);
-    const sagaDeps = buildSagaDeps({ ws, deps, sharedDeps });
-    const eventKey = generateMatchEventKey(
-      matched.player1,
-      matched.player2,
-      matched.gameType,
-      tierId,
-    );
-    await createDuelSaga(matched, matched.gameType, tierId, sagaDeps, { eventKey });
+    // ADR-0026: the pairing no longer signs. Each player is told which side of
+    // the commitment is theirs and signs it themselves; match:found still comes
+    // only from a confirmed DuelCreated via the processor (property #7).
+    proposeCommit(matched, {
+      notifyPlayer: (address, message) => deps.sessions.notifyPlayer(address, message),
+    });
 
     // Push position updates to all remaining players in the queue.
     pushPositionUpdatesToQueue(tierId, gameType, deps);
