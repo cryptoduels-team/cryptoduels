@@ -7,10 +7,15 @@
  * got to sign did not ask to wait again, and property #1 says the queue order is
  * the position they had.
  */
+
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
 import type { ExpiredProposal } from './pending-sweep.js';
 import { clearProposalState, sweepExpiredProposals } from './pending-sweep.js';
+
+/** How often the worker looks for abandoned pairings. */
+export const PENDING_SWEEP_INTERVAL_MS = 5_000;
 
 export interface SweeperOptions {
   readonly redis: Redis;
@@ -18,7 +23,7 @@ export interface SweeperOptions {
   readonly requeueAtScore: (args: {
     address: `0x${string}`;
     tierId: number;
-    gameType: number;
+    gameType: GameType;
     score: number;
   }) => Promise<void>;
   readonly now?: () => number;
@@ -34,13 +39,13 @@ export function createPendingMatchSweeper({ redis, requeueAtScore, now }: Sweepe
         await requeueAtScore({
           address: proposal.player1,
           tierId: proposal.tierId,
-          gameType: proposal.gameType,
+          gameType: proposal.gameType as GameType,
           score: proposal.score1,
         });
         await requeueAtScore({
           address: proposal.player2,
           tierId: proposal.tierId,
-          gameType: proposal.gameType,
+          gameType: proposal.gameType as GameType,
           score: proposal.score2,
         });
       },
