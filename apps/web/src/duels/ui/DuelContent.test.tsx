@@ -67,10 +67,6 @@ vi.mock('next/dynamic', () => ({
   default: () => () => <div data-testid="live-duel-content-stub" />,
 }));
 
-vi.mock('@/wallet/context/WalletContext', () => ({
-  useWallet: () => ({ address: '0xwalletffffffffffffffffffffffffffffffffff', balance: '50.00' }),
-}));
-
 vi.mock('@/shared/hooks/useWakeLock', () => ({
   useWakeLock: vi.fn(),
 }));
@@ -167,7 +163,26 @@ vi.mock('@/shared/ui/ErrorBoundary', () => ({
   ),
 }));
 
+import type { ReactNode } from 'react';
 import { DuelContent } from '@/duels/ui/DuelContent';
+import { makeWalletValue } from '@/test/wallet-context';
+import { WalletContext } from '@/wallet/context/WalletContext';
+
+// The value is computed on every render, so suites that mutate a ref between
+// renders see the change.
+function WalletWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WalletContext.Provider
+      value={makeWalletValue({
+        address: '0xwalletffffffffffffffffffffffffffffffffff',
+        balance: '50.00',
+      })}
+    >
+      {children}
+    </WalletContext.Provider>
+  );
+}
+
 import type { GamePlugin } from '@/games/types';
 
 function buildVrfPlugin(): GamePlugin {
@@ -232,7 +247,7 @@ describe('DuelContent — IS_MOCK_MODE branch', () => {
     vi.resetModules();
 
     const { DuelContent: LiveContent } = await import('@/duels/ui/DuelContent');
-    render(<LiveContent />);
+    render(<LiveContent />, { wrapper: WalletWrapper });
 
     expect(screen.getByTestId('live-duel-content-stub')).toBeInTheDocument();
     expect(screen.queryByTestId('duel-nav-stub')).not.toBeInTheDocument();
@@ -242,7 +257,7 @@ describe('DuelContent — IS_MOCK_MODE branch', () => {
 describe('DuelContent — game routing (skill vs vrf)', () => {
   it('DUC.2 — gamePlugin.resolutionMode="skill" renders SkillDuelContent (no MockVrfDuel)', () => {
     gamePluginRef.current = buildSkillPlugin();
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('skill-duel-stub')).toBeInTheDocument();
     expect(screen.getByTestId('skill-duel-stub')).toHaveAttribute('data-game-id', '0');
     expect(screen.getByTestId('skill-duel-stub')).toHaveAttribute('data-tier-id', '1');
@@ -250,7 +265,7 @@ describe('DuelContent — game routing (skill vs vrf)', () => {
   });
 
   it('DUC.3 — gamePlugin.resolutionMode="vrf" renders MockVrfDuel (DuelNav + ContextPill)', () => {
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('duel-nav-stub')).toBeInTheDocument();
     expect(screen.getByTestId('context-pill-stub')).toBeInTheDocument();
     expect(screen.queryByTestId('skill-duel-stub')).not.toBeInTheDocument();
@@ -260,7 +275,7 @@ describe('DuelContent — game routing (skill vs vrf)', () => {
 describe('DuelContent — phase rendering branches', () => {
   it('DUC.4 — phase="resolving" renders ResolvingState (result hidden)', () => {
     machineRef.current.phase = 'resolving';
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('resolving-state-stub')).toBeInTheDocument();
     expect(screen.queryByTestId('result-state-stub')).not.toBeInTheDocument();
   });
@@ -277,7 +292,7 @@ describe('DuelContent — phase rendering branches', () => {
       txHash: null,
     };
     const user = userEvent.setup();
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     const resultBtn = screen.getByTestId('result-state-stub');
     expect(resultBtn).toBeInTheDocument();
     await user.click(resultBtn);
@@ -293,7 +308,7 @@ describe('DuelContent — phase rendering branches', () => {
       loserDisplay: 'CRUZ',
       isTie: false,
     };
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('error-boundary-stub')).toBeInTheDocument();
     expect(screen.getByTestId('game-animation-stub')).toHaveAttribute('data-winner', '0xwinner');
   });
@@ -302,7 +317,7 @@ describe('DuelContent — phase rendering branches', () => {
 describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
   it('DUC.7 — phase !== "result" sets DuelNav hideBalance=true', () => {
     machineRef.current.phase = 'resolving';
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });
 
@@ -317,7 +332,7 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
       opponentResult: 'CRUZ',
       txHash: null,
     };
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'false');
   });
 
@@ -332,7 +347,7 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
       opponentResult: 'CRUZ',
       txHash: null,
     };
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     const pill = screen.getByTestId('context-pill-stub');
     expect(pill).toHaveAttribute('data-outcome', 'win');
     expect(pill).toHaveAttribute('data-prize', '1.94');
@@ -341,7 +356,7 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
 
   it('DUC.10 — gamePlugin falsy → DuelContextPill receives default name "Coin Flip"', () => {
     gamePluginRef.current = null;
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('context-pill-stub')).toHaveAttribute('data-game-name', 'Coin Flip');
   });
 });

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-22T15:35:50.752Z",
+  "generatedAt": "2026-10-22T15:48:58.184Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -66,14 +66,14 @@
       "forbidden-mock": 4
     },
     "apps/web/src/duels/ui/DuelContent.test.tsx": {
-      "forbidden-mock": 12
+      "forbidden-mock": 11
     },
     "apps/web/src/duels/ui/DuelPlayerCard.test.tsx": {
       "forbidden-mock": 1
     },
     "apps/web/src/duels/ui/LiveDuelContent.test.tsx": {
       "call-only-assertions": 1,
-      "forbidden-mock": 17
+      "forbidden-mock": 16
     },
     "apps/web/src/duels/ui/ResolvingState.test.tsx": {
       "forbidden-mock": 1
@@ -239,7 +239,7 @@
     },
     "apps/web/src/lobby/ui/LobbyContent.test.tsx": {
       "call-only-assertions": 4,
-      "forbidden-mock": 2
+      "forbidden-mock": 1
     },
     "apps/web/src/lobby/ui/SearchButton.test.tsx": {
       "call-only-assertions": 2
