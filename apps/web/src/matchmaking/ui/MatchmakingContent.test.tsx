@@ -78,6 +78,12 @@ async function loadMatchmakingContent(mockMode: boolean) {
 }
 
 beforeEach(async () => {
+  // Load with real timers: a previous test may have left fake ones installed, and
+  // the dynamic import inside the loader would then never resolve.
+  vi.useRealTimers();
+  // Reloading a module graph is the expensive part of this suite. Under the
+  // full-suite fork pool it can exceed the 10s default, so the budget is stated
+  // here rather than left to luck.
   await loadMatchmakingContent(true);
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
@@ -89,7 +95,7 @@ beforeEach(async () => {
   });
   mockSearchParamGet.mockReturnValue(null);
   vi.useFakeTimers({ shouldAdvanceTime: false });
-});
+}, 20_000);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -98,7 +104,7 @@ afterEach(() => {
 });
 
 describe('MatchmakingContent — tierId validation', () => {
-  it('MMC.1 — tierId=null (no ?tier param): useMountEffect calls replace("/lobby"), DOM returns null', () => {
+  it('MMC.1 — tierId=null (no ?tier param): useMountEffect calls replace("/lobby"), DOM returns null', async () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? null : null));
     render(<MatchmakingContentInner />);
     // useMountEffect fires synchronously after mount; replace is invoked
