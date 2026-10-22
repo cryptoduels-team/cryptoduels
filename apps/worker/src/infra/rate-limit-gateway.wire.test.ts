@@ -129,7 +129,7 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
     const hashedKey = createHash('sha256').update(testKey).digest('hex');
     const limit = 5;
     const windowMs = 60_000;
-    const period = windowMs / limit;
+    const period = gcraPeriodMs(limit, windowMs);
 
     await redis.eval(
       GCRA_LUA,
@@ -159,7 +159,7 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
     const key = `wire-gcra:sequential:${randomUUID()}`;
     const limit = 5;
     const windowMs = 60_000;
-    const period = windowMs / limit;
+    const period = gcraPeriodMs(limit, windowMs);
     const now = Date.now();
 
     let allowedCount = 0;
@@ -192,7 +192,7 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
     const key = `wire-gcra:refill:${randomUUID()}`;
     const limit = 3;
     const windowMs = 60_000;
-    const period = windowMs / limit;
+    const period = gcraPeriodMs(limit, windowMs);
     const now = Date.now();
 
     // Exhaust bucket

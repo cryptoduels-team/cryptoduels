@@ -1,5 +1,5 @@
 /**
- * Mutation coverage tests for RedisMatchmakingQueue (mock-redis-store backed).
+ * Mutation coverage tests for RedisMatchmakingQueue (real Redis, wire tier).
  *
  * Targets surviving mutations from the Stryker baseline:
  * parseGraceData type guards, grace period reconnect paths, errorCode
@@ -363,13 +363,13 @@ describe.skipIf(!available)('RedisMatchmakingQueue mutation coverage (wire)', ()
     /**
      * MK-RQ-20 — L428 EqualityOperator (`keys.length > 0`).
      * Multi-page SCAN scenario: many queue keys forcing multiple cursor
-     * iterations. mock-redis-store SCAN returns batches; with 50+ queue keys
-     * we exercise the multi-iteration loop.
+     * iterations. A real server returns keys in batches (COUNT 100), so 50+
+     * queue keys exercise the multi-iteration loop.
      */
     it('aggregates correctly when many queues exist (multi-page SCAN)', async () => {
       // Create players across many distinct queues (different tier/game)
-      // mock-redis-store SCAN returns fixed batches; with ~30 queues we
-      // typically hit at least 2 cursor iterations.
+      // SCAN returns batches bounded by COUNT; with ~30 queue keys the loop
+      // typically runs more than one iteration.
       const addresses = Array.from(
         { length: 30 },
         (_, i) => `0x${i.toString(16).padStart(40, '0')}` as `0x${string}`,

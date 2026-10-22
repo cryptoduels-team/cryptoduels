@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-21T23:17:05.355Z",
+  "generatedAt": "2026-10-22T13:00:56.429Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -874,6 +874,9 @@
     },
     "apps/worker/src/matchmaking/queue-timeout.test.ts": {
       "call-only-assertions": 11
+    },
+    "apps/worker/src/matchmaking/redis-queue.wire.test.ts": {
+      "test-too-long": 1
     },
     "apps/worker/src/matchmaking/tick.test.ts": {
       "call-only-assertions": 6

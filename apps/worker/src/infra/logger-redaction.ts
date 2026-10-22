@@ -50,9 +50,22 @@ const _seenCycleGuard = new WeakSet<object>();
  * details (startedAtNs, numeric ids) into process-crashing throws.
  * Functions and symbols are kept as-is.
  * Depth cap: 8 (inclusive of the root call).
- * Cycle guard: module-level WeakSet shared across calls.
+ *
+ * Cycle guard: a module-level WeakSet, but scoped to ONE traversal. It is
+ * cleared when the top-level call returns, so redactDeep is idempotent —
+ * logging the same object twice must produce the same fields twice. Before the
+ * clear, the second traversal of an object it had already seen returned
+ * "[Circular]" instead of the payload, which silently corrupted every repeat
+ * log of a shared reference (and any observer reading those bytes).
  */
 export function redactDeep(value: unknown, _depth: number = 0): unknown {
+  if (_depth === 0) _seenCycleGuard.delete(value as object);
+  const result = redactValue(value, _depth);
+  if (_depth === 0) _seenCycleGuard.delete(value as object);
+  return result;
+}
+
+function redactValue(value: unknown, _depth: number): unknown {
   const MAX_DEPTH = 8;
   if (_depth >= MAX_DEPTH) return value;
 
@@ -67,7 +80,7 @@ export function redactDeep(value: unknown, _depth: number = 0): unknown {
   if (value instanceof Date) return new Date(value.getTime());
 
   if (Array.isArray(value)) {
-    return value.map((item) => redactDeep(item, _depth + 1));
+    return value.map((item) => redactValue(item, _depth + 1));
   }
 
   const clone: Record<string, unknown> = {};

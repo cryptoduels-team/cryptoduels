@@ -324,9 +324,14 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   }
 
   async clear(): Promise<void> {
-    // Delete all matchmaking keys (including grace keys)
+    // Delete all matchmaking keys (including grace keys).
+    //
+    // Batched through a pipeline: a full queue is thousands of keys, and one
+    // DEL per key is one round trip per key. This runs at startup and on
+    // shutdown, where the latency is paid by every deploy.
     let cursor = '0';
-    // Stryker disable ConditionalExpression: equivalent — the mock store answers SCAN in a single page; multi-page cursor is exercised by the wire suite
+    // Stryker disable ConditionalExpression: equivalent — multi-page cursor is
+    // exercised by the wire suite against a real server.
     do {
       const [nextCursor, keys] = await this.redis.scan(
         cursor,
@@ -336,7 +341,11 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
         100,
       );
       cursor = nextCursor;
-      for (const key of keys) await this.redis.del(key);
+      if (keys.length > 0) {
+        const pipeline = this.redis.pipeline();
+        for (const key of keys) pipeline.del(key);
+        await pipeline.exec();
+      }
     } while (cursor !== '0');
     // Stryker restore ConditionalExpression
   }

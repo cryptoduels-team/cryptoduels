@@ -11,12 +11,11 @@
  *   non-atomic two-call equivalent (ZRANGE + ZREM + SADD) — concurrent ticks
  *   would each see the same head pair before either removed it.
  *
- * CAVEAT — mock-redis-store concurrency limitation: the mock does NOT execute
- * Lua atomically under Promise.all(); concurrent EVAL calls interleave and
- * produce impossible counterexamples (e.g., 3 matches from 5 players). Real
- * Redis guarantees Lua atomicity per the spec. Therefore this suite uses
- * SEQUENTIAL cross-worker patterns — each worker awaits its previous call
- * before the next — which validates:
+ * SCOPE — this suite uses SEQUENTIAL cross-worker patterns: each worker awaits
+ * its previous call before issuing the next. It validates cross-instance state
+ * coherence, not Lua atomicity under simultaneous EVAL calls. Concurrent
+ * atomicity is covered separately by redis-concurrency.wire.test.ts, which
+ * fires parallel calls at a real server. This suite is about:
  *   1. State coherence between two queue instances on the same backend
  *   2. Cross-worker clearDuel pair release (pair invariant survives instance
  *      switch)
@@ -73,8 +72,8 @@ describe.skipIf(!available)('INV-Q7 — Multi-worker atomic pair (Redis-backed) 
         arbGameType,
         arbTierId,
         async (addresses, gameType, tierId) => {
-          // Fresh backend per run + explicit clear — mock-redis-store leaks
-          // state between instances unless flushed.
+          // Fresh backend per run: the harness flushes DB 15 between tests, and
+          // clear() removes the mm:* keys this run writes.
           const r = wire();
           const wA = new RedisMatchmakingQueue(r);
           const wB = new RedisMatchmakingQueue(r);

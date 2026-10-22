@@ -99,3 +99,43 @@ describe.skipIf(!available)('nonce persistence (wire)', () => {
     expect(await redis.exists('operator:inflight:43')).toBe(1);
   });
 });
+
+// ── SCAN termination (regression guard) ──────────────────────────────
+// The loop used to continue while the cursor was a string, which ioredis always
+// returns — so recovery never finished and a restarted worker hung instead of
+// finding its in-flight transactions. Recovering a set that spans several SCAN
+// pages is what proves the loop advances to '0' and stops.
+
+describe.skipIf(!available)('recoverInflight — SCAN termination (wire)', () => {
+  const wire = useWireRedis();
+
+  it('recovers a set spanning multiple SCAN pages without looping forever', async () => {
+    const redis = wire();
+
+    // COUNT is 100 in the implementation, so 250 entries guarantee >1 page.
+    const COUNT = 250;
+    const pipeline = redis.pipeline();
+    for (let nonce = 0; nonce < COUNT; nonce++) {
+      pipeline.set(
+        `operator:inflight:${nonce}`,
+        JSON.stringify({
+          hash: `0x${nonce.toString(16).padStart(4, '0')}`,
+          to: '0xreceiver',
+          data: '0xdata',
+          maxFeePerGas: '50000000000',
+          maxPriorityFeePerGas: '20000000000',
+          submittedAt: 1_700_000_000_000,
+        }),
+        'EX',
+        TTL_SECONDS,
+      );
+    }
+    await pipeline.exec();
+
+    const recovered = await recoverInflight(redis);
+
+    expect(recovered.size).toBe(COUNT);
+    expect(recovered.get(0)).toBeDefined();
+    expect(recovered.get(COUNT - 1)).toBeDefined();
+  }, 15_000);
+});

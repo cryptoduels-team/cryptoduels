@@ -1,8 +1,8 @@
 /**
- * RedisMatchmakingQueue tests — mirrors queue.test.ts but backed by mock-redis-store.
+ * RedisMatchmakingQueue tests — against a real Redis (wire tier).
  *
- * Uses real Lua scripts (ATOMIC_ADD_PLAYER_LUA + atomic-pair.lua) via
- * createMockRedis atomic command implementations.
+ * Exercises the real Lua scripts (ATOMIC_ADD_PLAYER_LUA + atomic-pair.lua) as
+ * the server executes them, including their atomicity and TTL behaviour.
  */
 
 import type { Redis } from 'ioredis';
@@ -165,6 +165,10 @@ describe.skipIf(!available)('RedisMatchmakingQueue (wire)', () => {
       // Both marked in-duel by the Lua.
       expect(await redis.sismember('cryptoduels:mm:induel', addrAAA)).toBe(1);
       expect(await redis.sismember('cryptoduels:mm:induel', addrBBB)).toBe(1);
+      // The spy must have stayed unused: if tryMatch ever reaches for a separate
+      // pipeline again, the four operations stop being atomic and this invariant
+      // is no longer guaranteed by the Lua.
+      expect(pipelineSpy).not.toHaveBeenCalled();
       // PLAYER_KEYs cleaned — the atomicity invariant the refactor enforces.
       expect(await redis.exists('cryptoduels:mm:player:' + addrAAA)).toBe(0);
       expect(await redis.exists('cryptoduels:mm:player:' + addrBBB)).toBe(0);
@@ -364,11 +368,8 @@ describe.skipIf(!available)('RedisMatchmakingQueue (wire)', () => {
   // Without these, production (which runs on Redis) still has the pair
   // invariant bug that the earlier PR was supposed to fix.
   //
-  // LIMITATION: mock-redis-store executes Lua commands via internal
-  // atomicAddPlayer/atomicPair/atomicClearDuel implementations, which
-  // covers most semantics but is not identical to real Redis. The
-  // atomic `clearDuel` Lua script is still best validated end-to-end
-  // against a real Redis (see follow-up for testcontainers).
+  // These run against a real server, so the atomic `clearDuel` Lua script is
+  // validated by the same execution path production uses.
   // ══════════════════════════════════════════════════════════════════════
 
   describe('pair invariant + address normalization', () => {

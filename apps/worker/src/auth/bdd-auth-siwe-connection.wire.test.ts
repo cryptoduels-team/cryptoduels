@@ -1,7 +1,7 @@
 /**
  * BDD Auth SIWE Connection — Real code tests (NOT mock-based).
  *
- * These tests exercise the REAL NonceManager (mock-redis-store) + SiweVerifier
+ * These tests exercise the REAL NonceManager (real Redis) + SiweVerifier
  * (mocked viem/siwe + Config). They are NOT BDD step definitions — they
  * verify the actual verification path.
  *
@@ -120,7 +120,7 @@ describe.skipIf(!available)('NonceManager (real code, real Redis) (wire)', () =>
     const nonce = await manager.generate();
     await manager.consume(nonce); // consume once
 
-    // mock-redis-store: simulated "TTL expired" via direct del
+    // Simulate "TTL expired" by deleting the key, as the window closing would
     await redis.del(`siwe:nonce:${nonce}`);
 
     const consumed = await manager.consume(nonce);

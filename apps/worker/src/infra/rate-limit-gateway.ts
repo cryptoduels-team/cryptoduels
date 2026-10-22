@@ -160,7 +160,7 @@ export const GCRA_LUA = `
 local key = KEYS[1]
 local now = tonumber(ARGV[1])
 local limit = tonumber(ARGV[2])
-local period = tonumber(ARGV[3])  -- windowMs / limit, in ms
+local period = tonumber(ARGV[3])  -- gcraPeriodMs(): ceil(windowMs/limit), in ms
 local theta = tonumber(ARGV[4])   -- windowMs
 
 local last_t = tonumber(redis.call('HGET', key, 't'))

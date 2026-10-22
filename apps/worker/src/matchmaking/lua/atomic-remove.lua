@@ -14,9 +14,9 @@
 -- KEYS[2] = player hash key (e.g., "mm:player:0x...")
 -- KEYS[3] = grace key (e.g., "mm:grace:0x...")
 -- ARGV[1] = address
--- ARGV[2] = tierId
--- ARGV[3] = gameType ("instant" for instant games, numeric string otherwise)
--- ARGV[4] = joinedAt timestamp
+-- ARGV[2] = disconnect flag ("1" = save grace period, "0" = voluntary leave)
+-- ARGV[3] = tierId
+-- ARGV[4] = gameType ("instant" for instant games, numeric string otherwise)
 -- ARGV[5] = joinedAt timestamp
 -- ARGV[6] = grace TTL in seconds (GRACE_PERIOD_SECONDS)
 --

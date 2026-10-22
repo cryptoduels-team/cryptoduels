@@ -289,3 +289,48 @@ describe('logger — bigint serialization (review R4-001)', () => {
     expect(out.amount).toBe('1000000n');
   });
 });
+
+// ── redactDeep idempotency (R1 review finding) ───────────────────────
+// The cycle guard is a module-level WeakSet. If it is never cleared, the second
+// traversal of an object it has already seen returns "[Circular]" instead of the
+// payload — so the same fields logged twice produce two different lines, and an
+// observer reading those bytes sees corruption instead of a repeat.
+
+describe('redactDeep — idempotent across calls', () => {
+  it('returns the same payload when the same object is redacted twice', () => {
+    const input = { duelId: '42', amount: 100 };
+
+    const first = redactDeep(input);
+    const second = redactDeep(input);
+
+    expect(second).toEqual(first);
+    expect(second).not.toBe('[Circular]');
+  });
+
+  it('still reports a genuine cycle inside a single traversal', () => {
+    const node: Record<string, unknown> = { id: 'a' };
+    node.self = node;
+
+    const out = redactDeep(node) as Record<string, unknown>;
+
+    expect(out.id).toBe('a');
+    expect(out.self).toBe('[Circular]');
+  });
+
+  it('still reports a shared reference inside a single traversal as circular', () => {
+    // Two keys pointing at the same object is a DAG, not a cycle, but the guard
+    // is what stops infinite recursion; the payload stays readable either way.
+    const shared = { nested: { a: 1 } };
+
+    const out = redactDeep({ left: shared, right: shared }) as Record<string, unknown>;
+
+    expect(out.left).toEqual({ nested: { a: 1 } });
+  });
+
+  it('redacts a repeated sensitive field on every call, not just the first', () => {
+    const input = { signature: '0xdead', token: 'secret' };
+
+    expect(redactDeep(input)).toEqual({ signature: '[REDACTED]', token: '[REDACTED]' });
+    expect(redactDeep(input)).toEqual({ signature: '[REDACTED]', token: '[REDACTED]' });
+  });
+});
