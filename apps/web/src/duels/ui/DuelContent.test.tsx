@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
   machineRef,
-  isMockModeRef,
   gamePluginRef,
   tierRef,
   pushMock,
@@ -47,7 +46,6 @@ const {
       handleAnimationComplete: vi.fn(),
     },
   },
-  isMockModeRef: { value: true },
   gamePluginRef: { current: null as unknown as GamePlugin | null },
   tierRef: { current: null as unknown as { id: string; amount: string; prizePool: string } | null },
   pushMock: vi.fn(),
@@ -67,13 +65,6 @@ vi.mock('next/navigation', () => ({
 // returning a stub that signals which component would have been mounted in prod.
 vi.mock('next/dynamic', () => ({
   default: () => () => <div data-testid="live-duel-content-stub" />,
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return isMockModeRef.value;
-  },
-  assertMockMode: () => undefined,
 }));
 
 vi.mock('@/wallet/context/WalletContext', () => ({
@@ -210,7 +201,6 @@ function buildSkillPlugin(): GamePlugin {
 }
 
 beforeEach(() => {
-  isMockModeRef.value = true;
   machineRef.current = {
     phase: 'choosing',
     result: null,
@@ -230,12 +220,20 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
+  vi.resetModules();
 });
 
 describe('DuelContent — IS_MOCK_MODE branch', () => {
-  it('DUC.1 — IS_MOCK_MODE=false renders LiveDuelContent dynamic stub (no MockDuelContent)', () => {
-    isMockModeRef.value = false;
-    render(<DuelContent />);
+  it('DUC.1 — IS_MOCK_MODE=false renders LiveDuelContent dynamic stub (no MockDuelContent)', async () => {
+    // Mock mode is a module-level constant, so selecting the live branch means
+    // stubbing the env and loading a fresh copy of the module.
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
+    vi.resetModules();
+
+    const { DuelContent: LiveContent } = await import('@/duels/ui/DuelContent');
+    render(<LiveContent />);
+
     expect(screen.getByTestId('live-duel-content-stub')).toBeInTheDocument();
     expect(screen.queryByTestId('duel-nav-stub')).not.toBeInTheDocument();
   });

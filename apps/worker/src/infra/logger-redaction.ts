@@ -46,6 +46,19 @@ export function isSensitiveKey(key: string): boolean {
 const _seenCycleGuard = new Set<object>();
 
 /**
+ * Depth of the traversal currently in progress. 0 means the guard is free.
+ *
+ * The guard is module-level because allocating a Set per log call is waste, and
+ * it is emptied per traversal so redaction stays idempotent. That only holds if
+ * one traversal owns it — but `redactValue` reads properties, and a getter is
+ * arbitrary code: one that logs re-enters `redactDeep` at depth 0 mid-walk. With
+ * a plain boolean, the inner call's cleanup would clear the guard the outer walk
+ * still relies on and a cyclic payload would then recurse until the stack blew
+ * up. Counting the depth makes the outermost call the only owner.
+ */
+let _traversalDepth = 0;
+
+/**
  * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
  * BigInt values are stringified with an `n` suffix ("123n") so JSON
  * serialization never throws at the call site — review finding R4-001 caught
@@ -54,28 +67,28 @@ const _seenCycleGuard = new Set<object>();
  * Functions and symbols are kept as-is.
  * Depth cap: 8 (inclusive of the root call).
  *
- * Cycle guard: a module-level WeakSet, but scoped to ONE traversal. It is
- * cleared when the top-level call returns, so redactDeep is idempotent —
- * logging the same object twice must produce the same fields twice. Before the
- * clear, the second traversal of an object it had already seen returned
- * "[Circular]" instead of the payload, which silently corrupted every repeat
- * log of a shared reference (and any observer reading those bytes).
+ * Cycle guard: a module-level Set, scoped to ONE traversal. The outermost call
+ * empties it on the way out, so redactDeep is idempotent — logging the same
+ * object twice must produce the same fields twice. Before the clear, the second
+ * traversal of an object it had already seen returned "[Circular]" instead of the
+ * payload, which silently corrupted every repeat log of a shared reference (and
+ * any observer reading those bytes).
  */
 export function redactDeep(value: unknown, _depth: number = 0): unknown {
   if (_depth !== 0) return redactValue(value, _depth);
 
-  // The guard is module-level, so a traversal must leave it exactly as it found
-  // it — including when a malformed payload (a throwing getter, a broken proxy
-  // trap) aborts the walk half-way, and including every NESTED object the walk
-  // registered. Deleting only the root is not enough: the second traversal would
-  // find the children still in the set and report them as "[Circular]".
-  //
-  // Clearing the whole set is safe because redactDeep has no await: a single
-  // synchronous traversal owns the guard for its entire duration.
+  // A re-entrant depth-0 call (a getter that logs) must reuse the guard the
+  // outer traversal is still using, not clear it.
+  const ownsGuard = _traversalDepth === 0;
+  _traversalDepth += 1;
   try {
     return redactValue(value, _depth);
   } finally {
-    _seenCycleGuard.clear();
+    _traversalDepth -= 1;
+    // Only the call that started the traversal releases the guard, and only
+    // after the walk finished or aborted — so a malformed payload leaves nothing
+    // behind for the next log of that object to trip over.
+    if (ownsGuard) _seenCycleGuard.clear();
   }
 }
 

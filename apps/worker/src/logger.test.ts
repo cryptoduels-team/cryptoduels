@@ -362,6 +362,28 @@ describe('logger — a payload it cannot redact does not break the caller', () =
     expect(() => logger.info('test:hostile', hostile)).not.toThrow();
   });
 
+  it('never ships the raw payload when redaction fails', () => {
+    // Falling back to the raw details would put password/privateKey in clear text
+    // on the OTLP transport and every observer. Losing the fields is the cheap
+    // side of that trade.
+    const capture = captureWideEvents();
+    try {
+      const hostile = {
+        password: 'super-secret',
+        get boom(): string {
+          throw new Error('getter exploded');
+        },
+      };
+
+      logger.info('test:hostile_leak', hostile);
+
+      const [record] = capture.fields('info', 'test:hostile_leak');
+      expect(record).toEqual({ redactionFailed: true });
+      expect(JSON.stringify(record)).not.toContain('super-secret');
+    } finally {
+      capture.stop();
+    }
+  });
   it('still emits the line when redaction fails', () => {
     const capture = captureWideEvents();
     try {
@@ -391,5 +413,39 @@ describe('logger — a payload it cannot redact does not break the caller', () =
     // The guard must not have retained `plain` from an unrelated call either.
     expect(redactDeep(plain)).toEqual({ duelId: '42' });
     expect(redactDeep(plain)).toEqual({ duelId: '42' });
+  });
+});
+
+// ── re-entrancy (judgment-day finding) ───────────────────────────────
+// A getter is arbitrary code: one that logs re-enters redactDeep at depth 0 in
+// the middle of the outer walk. The inner call must not clear the guard the
+// outer traversal is still relying on, or a cyclic payload recurses until the
+// stack blows up.
+
+describe('redactDeep — re-entrant call does not release the outer guard', () => {
+  it('reads each property once when a getter logs mid-traversal', () => {
+    // A getter is arbitrary code: one that logs re-enters redactDeep at depth 0
+    // while the outer walk is running. If that inner call clears the guard, the
+    // outer walk forgets which objects it already visited and re-traverses the
+    // cycle — bounded only by the depth cap, and unbounded for a wide payload.
+    // Counting the reads is what makes the regression visible: one per property
+    // when the outermost call owns the guard, eight when it does not.
+    let reads = 0;
+    const cyclic: Record<string, unknown> = { id: 'a' };
+    Object.defineProperty(cyclic, 'noisy', {
+      enumerable: true,
+      get() {
+        reads++;
+        logger.info('test:reentrant_probe', { probe: true });
+        return 'value';
+      },
+    });
+    cyclic.self = cyclic;
+
+    const out = redactDeep(cyclic) as Record<string, unknown>;
+
+    expect(reads).toBe(1);
+    expect(out.id).toBe('a');
+    expect(out.self).toBe('[Circular]');
   });
 });

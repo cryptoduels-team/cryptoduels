@@ -336,7 +336,12 @@ function logAt(
     // boundary narrows it once, here, instead of at every call site.
     safe = details ? (redactDeep(details) as Record<string, unknown>) : undefined;
   } catch (err) {
-    safe = details;
+    // NEVER fall back to the raw payload: `details` can hold `password`,
+    // `privateKey` or `authorization`, and the fallback would ship them in clear
+    // to pino, the OTLP endpoint and every observer. Losing the fields is the
+    // cheap side of that trade — the action, the level and the ambient context
+    // still identify the event, and the warning names the cause.
+    safe = { redactionFailed: true };
     warnOtlpFailure(err);
   }
   if (hasWideEventObservers()) {

@@ -16,6 +16,7 @@ import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+import { GRACE_PERIOD_SECONDS } from './redis-queue-keys.js';
 
 const available = await probeWireRedis();
 
@@ -236,8 +237,10 @@ describe.skipIf(!available)('RedisMatchmakingQueue mutation coverage (wire)', ()
 
       // Grace key must exist with TTL (not -1, not -2)
       const ttl = await redis.ttl(`cryptoduels:mm:grace:${ADDR_A.toLowerCase()}`);
-      expect(ttl).toBeGreaterThan(0);
-      expect(ttl).toBeLessThanOrEqual(60); // GRACE_PERIOD_SECONDS = 60
+      // Bounded by the real constant, not a loose 60: a wrong TTL is what makes a
+      // disconnected player lose their FIFO position too early (or hold it too long).
+      expect(ttl).toBeGreaterThan(GRACE_PERIOD_SECONDS - 5);
+      expect(ttl).toBeLessThanOrEqual(GRACE_PERIOD_SECONDS);
     });
 
     /**
@@ -496,8 +499,17 @@ describe.skipIf(!available)('RedisMatchmakingQueue mutation coverage (wire)', ()
       clearLogs();
       await q.addPlayer(ADDR_A, 1, undefined);
       expect(await q.removePlayer(ADDR_A, true)).toBe(true);
-      // Grace period saved inside the atomic Lua script (no separate pipeline),
-      // but the functional contract is the same: disconnect=true -> position restored.
+
+      // The payload itself must carry an explicit JSON null. Lua's cjson omits a
+      // nil field, and parseGraceData accepts only a number or an explicit null —
+      // so encoding `nil` instead of `cjson.null` silently drops the grace record
+      // and the player loses their position.
+      const raw = await redis.get(`cryptoduels:mm:grace:${ADDR_A}`);
+      expect(raw).not.toBeNull();
+      const grace = JSON.parse(raw!) as { gameType: unknown; tierId: number };
+      expect(grace.gameType).toBeNull();
+      expect(grace.tierId).toBe(1);
+
       const rejoin = await q.addPlayer(ADDR_A, 1, undefined);
       expect(rejoin.success).toBe(true);
       const restored = logs('info', 'mm:grace_restored');

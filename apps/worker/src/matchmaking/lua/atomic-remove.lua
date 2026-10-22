@@ -20,11 +20,18 @@
 -- ARGV[5] = joinedAt timestamp
 -- ARGV[6] = grace TTL in seconds (GRACE_PERIOD_SECONDS)
 --
--- The ARGV order here mirrors the TypeScript call exactly. It used to differ
--- from it, and the mismatch made grace silently dead in production: the script
--- read the timestamp as the disconnect flag, so a disconnecting player never got
--- a grace window and lost their FIFO position. A hand-written fake implemented
--- the TypeScript order, so no test could see it; the wire tier did.
+-- The ARGV order here mirrors the TypeScript call exactly. It used to differ in
+-- two ways at once, and both killed the grace window in production:
+--
+--   1. the script read six ARGV slots while the caller passed five, so
+--      `graceTtl = tonumber(ARGV[6])` was nil and SETEX errored on every
+--      disconnect;
+--   2. every slot after ARGV[1] was shifted, so `disconnect = tonumber(ARGV[5])`
+--      read the joinedAt timestamp and could never equal 1.
+--
+-- A disconnecting player therefore never got a grace window and lost their FIFO
+-- position. A hand-written fake implemented the TypeScript order, so no test
+-- could see it; the wire tier did.
 --
 -- Returns: number of keys deleted/modified (1-2 for non-disconnect; 2-3 for
 -- disconnect). The grace key is only SET on disconnect=true — on disconnect=false
