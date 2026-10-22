@@ -426,9 +426,20 @@ function logAt(
   action: string,
   details?: Record<string, unknown>,
 ): void {
-  // redactDeep is typed as unknown→unknown (it walks arbitrary JSON), so the
-  // boundary narrows it once, here, instead of at every call site.
-  const safe = details ? (redactDeep(details) as Record<string, unknown>) : undefined;
+  // Redaction and the log call are both inside the guard: this runs on WS
+  // handlers, saga steps and the operator loop, so nothing here may throw into a
+  // caller that is moving funds. A redaction failure falls back to the raw
+  // payload rather than losing the line — a malformed object (a proxy with a
+  // throwing trap, a getter that throws) must not silence the event.
+  let safe: Record<string, unknown> | undefined;
+  try {
+    // redactDeep is typed as unknown→unknown (it walks arbitrary JSON), so the
+    // boundary narrows it once, here, instead of at every call site.
+    safe = details ? (redactDeep(details) as Record<string, unknown>) : undefined;
+  } catch (err) {
+    safe = details;
+    warnOtlpFailure(err);
+  }
   if (wideEventObservers.size > 0) {
     const record: WideEventRecord = {
       level,

@@ -211,6 +211,45 @@ describe.skipIf(!available)('RedisMatchmakingQueue (wire)', () => {
       expect(await queue.getTotalWaiting()).toBe(0);
       expect(await queue.getTotalInDuel()).toBe(0);
     });
+
+    it('clears more keys than one SCAN page holds', async () => {
+      // COUNT is 100: a full queue spans several pages, and a single-page clear
+      // would leave the rest behind while reporting success.
+      const pipeline = redis.pipeline();
+      for (let tierId = 1; tierId <= 120; tierId++) {
+        pipeline.zadd(`cryptoduels:mm:queue:${tierId}:0`, tierId, addrAAA);
+      }
+      await pipeline.exec();
+
+      await queue.clear();
+
+      expect(await redis.keys('cryptoduels:mm:*')).toHaveLength(0);
+    });
+
+    it('raises when a DEL fails instead of leaving stale keys silently', async () => {
+      await queue.addPlayer(addrAAA, 1, 0);
+
+      // A per-command failure inside exec() resolves as [err, result]; if the
+      // caller swallows it, the key survives and the queue looks empty.
+      const failing = new Proxy(redis, {
+        get: (target, prop, receiver) =>
+          prop === 'pipeline'
+            ? () => {
+                const p = target.pipeline();
+                const realDel = p.del.bind(p);
+                p.del = ((...args: unknown[]) => {
+                  realDel(...(args as [string]));
+                  return p;
+                }) as typeof p.del;
+                p.exec = (async () => [[new Error('DEL failed'), null]]) as typeof p.exec;
+                return p;
+              }
+            : Reflect.get(target, prop, receiver),
+      });
+      const queueWithFailingPipeline = new RedisMatchmakingQueue(failing);
+
+      await expect(queueWithFailingPipeline.clear()).rejects.toThrow('DEL failed');
+    });
   });
 
   describe('getPlayerQueueInfo', () => {

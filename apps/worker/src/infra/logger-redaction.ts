@@ -40,7 +40,10 @@ export function isSensitiveKey(key: string): boolean {
   return false;
 }
 
-const _seenCycleGuard = new WeakSet<object>();
+// A Set, not a WeakSet: a traversal must be able to empty it wholesale, and
+// WeakSet has no clear(). It is empty between calls, so nothing is retained —
+// the only reason it lives at module scope is to avoid allocating one per log.
+const _seenCycleGuard = new Set<object>();
 
 /**
  * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
@@ -59,10 +62,21 @@ const _seenCycleGuard = new WeakSet<object>();
  * log of a shared reference (and any observer reading those bytes).
  */
 export function redactDeep(value: unknown, _depth: number = 0): unknown {
-  if (_depth === 0) _seenCycleGuard.delete(value as object);
-  const result = redactValue(value, _depth);
-  if (_depth === 0) _seenCycleGuard.delete(value as object);
-  return result;
+  if (_depth !== 0) return redactValue(value, _depth);
+
+  // The guard is module-level, so a traversal must leave it exactly as it found
+  // it — including when a malformed payload (a throwing getter, a broken proxy
+  // trap) aborts the walk half-way, and including every NESTED object the walk
+  // registered. Deleting only the root is not enough: the second traversal would
+  // find the children still in the set and report them as "[Circular]".
+  //
+  // Clearing the whole set is safe because redactDeep has no await: a single
+  // synchronous traversal owns the guard for its entire duration.
+  try {
+    return redactValue(value, _depth);
+  } finally {
+    _seenCycleGuard.clear();
+  }
 }
 
 function redactValue(value: unknown, _depth: number): unknown {

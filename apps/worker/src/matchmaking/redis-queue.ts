@@ -329,6 +329,11 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     // Batched through a pipeline: a full queue is thousands of keys, and one
     // DEL per key is one round trip per key. This runs at startup and on
     // shutdown, where the latency is paid by every deploy.
+    //
+    // A per-command failure is raised, not dropped. ioredis resolves exec() with
+    // `[err, result]` pairs, so a rejected DEL would otherwise leave the key in
+    // place while the caller believes the queue is empty — the exact stale-state
+    // class of bug this file exists to prevent.
     let cursor = '0';
     // Stryker disable ConditionalExpression: equivalent — multi-page cursor is
     // exercised by the wire suite against a real server.
@@ -344,7 +349,9 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       if (keys.length > 0) {
         const pipeline = this.redis.pipeline();
         for (const key of keys) pipeline.del(key);
-        await pipeline.exec();
+        const results = await pipeline.exec();
+        const failure = results?.find(([err]) => err);
+        if (failure?.[0]) throw failure[0];
       }
     } while (cursor !== '0');
     // Stryker restore ConditionalExpression

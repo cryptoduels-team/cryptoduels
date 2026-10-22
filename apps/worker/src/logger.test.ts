@@ -11,6 +11,7 @@
 import pino from 'pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import { captureWideEvents } from './__tests__/factories/wide-event-capture.js';
 import { logger, redactDeep, WideEvent, type WideEventFields } from './logger.js';
 
 // ── redactDeep unit tests (compound key matching) ──────────────────
@@ -307,6 +308,16 @@ describe('redactDeep — idempotent across calls', () => {
     expect(second).not.toBe('[Circular]');
   });
 
+  it('does not leak NESTED objects into the guard between calls', () => {
+    // Deleting only the root leaves the children registered, so the second log of
+    // the same payload reports its nested objects as [Circular].
+    const shared = { nested: { a: 1 } };
+    const outer = { left: shared };
+
+    expect(redactDeep(outer)).toEqual({ left: { nested: { a: 1 } } });
+    expect(redactDeep(outer)).toEqual({ left: { nested: { a: 1 } } });
+    expect(redactDeep(shared)).toEqual({ nested: { a: 1 } });
+  });
   it('still reports a genuine cycle inside a single traversal', () => {
     const node: Record<string, unknown> = { id: 'a' };
     node.self = node;
@@ -332,5 +343,53 @@ describe('redactDeep — idempotent across calls', () => {
 
     expect(redactDeep(input)).toEqual({ signature: '[REDACTED]', token: '[REDACTED]' });
     expect(redactDeep(input)).toEqual({ signature: '[REDACTED]', token: '[REDACTED]' });
+  });
+});
+
+// ── logAt resilience (R2 review finding) ─────────────────────────────
+// logAt runs on WS handlers, saga steps and the operator loop. A payload it
+// cannot redact must degrade to the raw details, never throw into a caller that
+// is moving funds.
+
+describe('logger — a payload it cannot redact does not break the caller', () => {
+  it('does not throw when details contain an object whose getter throws', () => {
+    const hostile = {
+      get boom(): string {
+        throw new Error('getter exploded');
+      },
+    };
+
+    expect(() => logger.info('test:hostile', hostile)).not.toThrow();
+  });
+
+  it('still emits the line when redaction fails', () => {
+    const capture = captureWideEvents();
+    try {
+      const hostile = {
+        get boom(): string {
+          throw new Error('getter exploded');
+        },
+      };
+
+      logger.info('test:hostile_emit', hostile);
+
+      expect(capture.fields('info', 'test:hostile_emit')).toHaveLength(1);
+    } finally {
+      capture.stop();
+    }
+  });
+
+  it('leaves the cycle guard clean after a failed traversal', () => {
+    const hostile = {
+      get boom(): string {
+        throw new Error('getter exploded');
+      },
+    };
+    const plain = { duelId: '42' };
+
+    expect(() => logger.info('test:hostile_guard', hostile)).not.toThrow();
+    // The guard must not have retained `plain` from an unrelated call either.
+    expect(redactDeep(plain)).toEqual({ duelId: '42' });
+    expect(redactDeep(plain)).toEqual({ duelId: '42' });
   });
 });
