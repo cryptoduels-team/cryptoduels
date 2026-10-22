@@ -29,21 +29,10 @@ vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
   ),
 }));
 
-const { mockEnv, mockRouter, mockUseWallet, mockSearchParamGet, mockAssertMockMode } = vi.hoisted(
-  () => ({
-    mockEnv: { IS_MOCK_MODE: true },
-    mockRouter: { push: vi.fn(), replace: vi.fn() },
-    mockUseWallet: vi.fn(),
-    mockSearchParamGet: vi.fn(),
-    mockAssertMockMode: vi.fn(),
-  }),
-);
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return mockEnv.IS_MOCK_MODE;
-  },
-  assertMockMode: mockAssertMockMode,
+const { mockRouter, mockUseWallet, mockSearchParamGet } = vi.hoisted(() => ({
+  mockRouter: { push: vi.fn(), replace: vi.fn() },
+  mockUseWallet: vi.fn(),
+  mockSearchParamGet: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -76,10 +65,20 @@ vi.mock('@/matchmaking/lib/build-duel-url', () => ({
   generateRandomKeyHex: vi.fn(() => 'abcd1234'),
 }));
 
-import { MatchmakingContentInner } from '@/matchmaking/ui/MatchmakingContentInner';
+import type { MatchmakingContentInner as InnerType } from '@/matchmaking/ui/MatchmakingContentInner';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
 
-beforeEach(() => {
-  mockEnv.IS_MOCK_MODE = true;
+let MatchmakingContentInner: typeof InnerType;
+
+/** The component bound to the real IS_MOCK_MODE branch for the given env. */
+async function loadMatchmakingContent(mockMode: boolean) {
+  ({ MatchmakingContentInner } = await importWithMockMode<{
+    MatchmakingContentInner: typeof InnerType;
+  }>('@/matchmaking/ui/MatchmakingContentInner', mockMode));
+}
+
+beforeEach(async () => {
+  await loadMatchmakingContent(true);
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
   mockUseWallet.mockReturnValue({
@@ -95,6 +94,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
+  resetMockMode();
 });
 
 describe('MatchmakingContent — tierId validation', () => {
@@ -216,8 +216,8 @@ describe('MatchmakingContent — found phase countdown', () => {
 });
 
 describe('MatchmakingContent — IS_MOCK_MODE=false (live mode)', () => {
-  it('MMC.9 — IS_MOCK_MODE=false: LiveMatchmakingContent (dynamic stub) rendered', () => {
-    mockEnv.IS_MOCK_MODE = false;
+  it('MMC.9 — IS_MOCK_MODE=false: LiveMatchmakingContent (dynamic stub) rendered', async () => {
+    await loadMatchmakingContent(false);
     mockSearchParamGet.mockReturnValue('1');
     render(<MatchmakingContentInner />);
     expect(screen.getByTestId('live-mm-stub')).toHaveTextContent('Live mode');
