@@ -30,6 +30,7 @@ import {
   computeDrift,
   parseSnapshot,
   REPO_ROOT,
+  SHARED_ABI_FRAGMENTS,
   SNAPSHOT_PATH,
   snapshotVsArtifact,
 } from './check-abi-parity.js';
@@ -272,6 +273,32 @@ describe('check-abi-parity — real pair (H1 regression lock)', () => {
       drift.missing,
       [],
       `worker vaultAbi declares items the vault does not expose: ${drift.missing.join(', ')}`,
+    );
+  });
+
+  // The shared fragments had no gate at all until A20: the frontend and the
+  // worker both read them, so a renamed intent function or a dropped `payable`
+  // would only surface as a revert in the player's wallet.
+  it('every shared ABI fragment exists in the committed contract snapshot', () => {
+    const snapshot = parseSnapshot(
+      readFileSync(resolve(REPO_ROOT, SNAPSHOT_PATH), 'utf8'),
+      SNAPSHOT_PATH,
+    );
+    const drift = computeDrift(SHARED_ABI_FRAGMENTS as never, snapshot.signatures);
+    assert.deepEqual(
+      drift.missing,
+      [],
+      `shared vault-abi fragments declare items the vault does not expose: ${drift.missing.join(', ')}`,
+    );
+    // Non-vacuity: the intent surface must actually be present, or this test
+    // would pass on an empty fragment list.
+    assert.ok(
+      snapshot.signatures.includes('function:createDuelIntent(uint8,uint8)'),
+      'the snapshot must contain createDuelIntent — regenerate it if the contract changed',
+    );
+    assert.ok(
+      snapshot.signatures.includes('function:joinDuel(uint256)'),
+      'the snapshot must contain joinDuel',
     );
   });
 });

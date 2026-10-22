@@ -35,6 +35,26 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { vaultAbi } from '../apps/worker/src/operator/abi.js';
+import {
+  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
+  VAULT_INTENT_EVENT_FRAGMENT,
+  VAULT_INTENT_READ_FRAGMENTS,
+  VAULT_INTENT_WRITE_FRAGMENTS,
+} from '../packages/shared/src/constants/vault-abi.js';
+
+/**
+ * The shared package publishes ABI fragments that the frontend and the worker
+ * both consume. Nothing compared them against the contract before, so a renamed
+ * intent function or a changed `payable` would have shipped as a runtime revert
+ * in the player's face. Same gate, second subject.
+ */
+export const SHARED_ABI_FRAGMENTS: readonly AbiItemLike[] = [
+  ...VAULT_INTENT_READ_FRAGMENTS,
+  ...VAULT_INTENT_WRITE_FRAGMENTS,
+  VAULT_INTENT_EVENT_FRAGMENT,
+  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
+];
+export const SHARED_ABI_PATH = 'packages/shared/src/constants/vault-abi.ts';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ARTIFACT_PATH =
@@ -262,6 +282,10 @@ function main(): number {
   }
 
   const drift = computeDrift(vaultAbi, artifactSignatures ?? snapshot?.signatures ?? []);
+  const sharedDrift = computeDrift(
+    SHARED_ABI_FRAGMENTS,
+    artifactSignatures ?? snapshot?.signatures ?? [],
+  );
   const usedArtifact = artifactSignatures !== null;
   const sourceLabel = usedArtifact ? ARTIFACT_PATH : `${SNAPSHOT_PATH} (snapshot)`;
 
@@ -277,17 +301,29 @@ function main(): number {
 
   if (asJson) {
     process.stdout.write(
-      `${JSON.stringify({ source: sourceLabel, drift, freshness, clean: drift.missing.length === 0 && !snapshotStale }, null, 2)}\n`,
+      `${JSON.stringify({ source: sourceLabel, drift, sharedDrift, freshness, clean: drift.missing.length === 0 && sharedDrift.missing.length === 0 && !snapshotStale }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(
       [
         `ABI parity gate — worker vaultAbi ⇄ ${CONTRACT_NAME}`,
         `Source: ${sourceLabel}`,
-        `Worker signatures: ${drift.workerCount} · Contract signatures: ${drift.contractCount}`,
+        `Worker signatures: ${drift.workerCount} · Shared fragments: ${sharedDrift.workerCount} · Contract signatures: ${drift.contractCount}`,
         '',
       ].join('\n'),
     );
+    if (sharedDrift.missing.length > 0) {
+      process.stderr.write(
+        [
+          `DRIFT: ${sharedDrift.missing.length} shared ABI fragment(s) do not exist in the contract:`,
+          ...sharedDrift.missing.map((signature) => `  - ${signature}`),
+          '',
+          `The frontend or the worker would call or decode something the vault does not expose.`,
+          `Fix ${SHARED_ABI_PATH} to mirror the contract (a changed \`payable\` also counts).`,
+          '',
+        ].join('\n'),
+      );
+    }
     if (drift.missing.length > 0) {
       process.stderr.write(
         [
@@ -313,12 +349,14 @@ function main(): number {
         ].join('\n'),
       );
     }
-    if (drift.missing.length === 0 && !snapshotStale) {
-      process.stdout.write('OK: every worker ABI item exists in the contract.\n');
+    if (drift.missing.length === 0 && sharedDrift.missing.length === 0 && !snapshotStale) {
+      process.stdout.write(
+        'OK: every worker ABI item and every shared ABI fragment exist in the contract.\n',
+      );
     }
   }
 
-  if (drift.missing.length > 0 || snapshotStale) return 1;
+  if (drift.missing.length > 0 || sharedDrift.missing.length > 0 || snapshotStale) return 1;
   return 0;
 }
 

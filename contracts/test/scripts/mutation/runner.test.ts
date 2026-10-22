@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { generateMutants } from '../../../scripts/mutation/gambit-cli.js';
@@ -47,7 +49,6 @@ const SKIP_REASON = GAMBIT_AVAILABLE
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 const GAMBIT_OUTPUT_DIR = 'gambit_out';
 const GAMBIT_CONFIG = path.join(PROJECT_ROOT, 'gambit-config-fixture.json');
-const SANDBOX_DIR = path.join(PROJECT_ROOT, '.tmp-mutation-tests');
 
 describe('L1 generateMutants (gambit-cli)', () => {
   it('G1 — parses Gambit output into typed Mutant[] with operator + content', {
@@ -94,16 +95,24 @@ describe('L1 generateMutants (gambit-cli)', () => {
 });
 
 describe('L2 runMutationCampaign (mutation-runner)', () => {
-  const sandboxFile = path.join(SANDBOX_DIR, 'Sample.txt');
+  // A fixed sandbox path made these tests fail whenever anything else in the
+  // same checkout was executing (the affected-tests gate, a parallel run, a
+  // leftover file): the runner reads `git status` on the mutant target and sees
+  // a dirty tree, so it refuses with WORKING_TREE_DIRTY instead of the result
+  // under test. A per-run temp directory removes the shared state entirely.
+  const sandboxFile = path.join(
+    mkdtempSync(path.join(tmpdir(), 'mutation-sandbox-')),
+    'Sample.txt',
+  );
   const ORIGINAL = 'ORIGINAL_CONTENT_LINE_1\nORIGINAL_CONTENT_LINE_2\n';
 
   before(async () => {
-    await mkdir(SANDBOX_DIR, { recursive: true });
+    await mkdir(path.dirname(sandboxFile), { recursive: true });
     await writeFile(sandboxFile, ORIGINAL, 'utf8');
   });
 
   after(async () => {
-    await rm(SANDBOX_DIR, { recursive: true, force: true });
+    await rm(path.dirname(sandboxFile), { recursive: true, force: true });
   });
 
   function syntheticMutant(id: string, mutated: string, operator = 'TestOp'): Mutant {

@@ -63,3 +63,118 @@ export const VAULT_DUELS_FRAGMENT = {
   stateMutability: 'view',
   type: 'function',
 } as const;
+
+/**
+ * Duel-intent surface (ADR-0022): the player-funded creation path.
+ *
+ * Both the frontend (a player creates or joins with their own signature) and
+ * the worker (reads open intents for matchmaking and expiry) need these, so
+ * they live here instead of being copied into two hand-maintained ABIs — the
+ * failure mode this module already fixed once for `balances`/`duels`.
+ *
+ * Amounts are `uint96`/`uint64` on chain because the struct packs them; the
+ * ABI declares the packed widths, not `uint256`, or viem decodes the wrong
+ * offsets.
+ */
+export const VAULT_INTENT_READ_FRAGMENTS = [
+  {
+    inputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
+    name: 'readDuelIntent',
+    outputs: [
+      { internalType: 'address', name: 'player', type: 'address' },
+      { internalType: 'uint256', name: 'amount', type: 'uint256' },
+      { internalType: 'uint256', name: 'expiresAt', type: 'uint256' },
+      { internalType: 'uint8', name: 'tier', type: 'uint8' },
+      { internalType: 'uint8', name: 'gameType', type: 'uint8' },
+      { internalType: 'bool', name: 'open', type: 'bool' },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ internalType: 'address', name: 'player', type: 'address' }],
+    name: 'getOpenIntentCount',
+    outputs: [{ internalType: 'uint8', name: 'count', type: 'uint8' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'getNextIntentId',
+    outputs: [{ internalType: 'uint256', name: 'id', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const;
+
+/**
+ * Intent write surface. `createDuelIntent` and `joinDuel` are `payable` because
+ * the player pays the VRF fee in `msg.value`; sending RON on a skill game is
+ * rejected on chain (`RonNotAcceptedForSkillGames`), so the frontend must not
+ * attach value there.
+ */
+export const VAULT_INTENT_WRITE_FRAGMENTS = [
+  {
+    inputs: [
+      { internalType: 'uint8', name: 'gameType', type: 'uint8' },
+      { internalType: 'uint8', name: 'tierId', type: 'uint8' },
+    ],
+    name: 'createDuelIntent',
+    outputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
+    inputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
+    name: 'joinDuel',
+    outputs: [{ internalType: 'uint256', name: 'duelId', type: 'uint256' }],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
+    inputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
+    name: 'cancelDuelIntent',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
+    name: 'expireDuelIntent',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+] as const;
+
+/**
+ * Emitted when a player opens an intent. This is the ONLY way a client learns
+ * the new `intentId`: a transaction does not return the values of its call, so
+ * without this event the UI cannot address, poll or cancel the intent it just
+ * created. `DuelIntentConsumed` covers the other half (a join).
+ */
+export const VAULT_INTENT_CREATED_EVENT_FRAGMENT = {
+  anonymous: false,
+  inputs: [
+    { indexed: true, internalType: 'uint256', name: 'intentId', type: 'uint256' },
+    { indexed: true, internalType: 'address', name: 'player', type: 'address' },
+    { indexed: false, internalType: 'uint8', name: 'gameType', type: 'uint8' },
+    { indexed: false, internalType: 'uint8', name: 'tier', type: 'uint8' },
+    { indexed: false, internalType: 'uint256', name: 'amount', type: 'uint256' },
+    { indexed: false, internalType: 'uint64', name: 'expiresAt', type: 'uint64' },
+  ],
+  name: 'DuelIntentCreated',
+  type: 'event',
+} as const;
+
+/** Emitted when a join consumes an intent; the frontend uses it to follow the duel. */
+export const VAULT_INTENT_EVENT_FRAGMENT = {
+  anonymous: false,
+  inputs: [
+    { indexed: true, internalType: 'uint256', name: 'intentId', type: 'uint256' },
+    { indexed: true, internalType: 'uint256', name: 'duelId', type: 'uint256' },
+    { indexed: true, internalType: 'address', name: 'joiner', type: 'address' },
+  ],
+  name: 'DuelIntentConsumed',
+  type: 'event',
+} as const;
