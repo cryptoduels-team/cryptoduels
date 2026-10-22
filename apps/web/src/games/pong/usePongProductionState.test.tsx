@@ -12,6 +12,31 @@
 
 import { PADDLE_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
 import { act, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { makeWsValue } from '@/test/ws-context';
+import { WsContext } from '@/ws/WebSocketProvider';
+
+// The suite used to fake useWsContext. The getter form re-reads the mutable refs
+// on every render, which is exactly what the old getter mock did.
+// A real getter, not a snapshot: the tests change mockWsStateRef.value and then
+// invoke a callback that reads ws.state, without re-rendering. A per-render
+// snapshot would freeze the old value and the guard would not fire.
+function WsWrapper({ children }: { children: ReactNode }) {
+  const base = makeWsValue({
+    subscribe: mockSubscribe,
+    send: mockSend,
+    dispatch: mockDispatch,
+    pendingPongGameStart: mockPendingPongGameStart,
+  });
+  const value = {
+    ...base,
+    get state() {
+      return mockWsStateRef.value;
+    },
+  };
+  return <WsContext.Provider value={value}>{children}</WsContext.Provider>;
+}
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WsMessageListener } from '@/ws/WebSocketProvider';
 
@@ -38,18 +63,6 @@ const mockWsStateRef = {
     | 'reconnecting'
     | 'disconnected',
 };
-
-vi.mock('@/ws/WebSocketProvider', () => ({
-  useWsContext: vi.fn(() => ({
-    subscribe: mockSubscribe,
-    send: mockSend,
-    dispatch: mockDispatch,
-    get state() {
-      return mockWsStateRef.value;
-    },
-    pendingPongGameStart: mockPendingPongGameStart,
-  })),
-}));
 
 // Reconcile spy — verify it's called with correct arguments
 const mockReconcile = vi.fn((state, snapshot, mySide) => {
@@ -247,16 +260,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    const { unmount } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    const { unmount } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
@@ -271,16 +286,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -297,16 +314,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'second',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'second',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -330,16 +349,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -361,16 +382,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -390,16 +413,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -420,16 +445,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    const { unmount } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    const { unmount } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     // Trigger rAF by simulating game start
@@ -458,16 +485,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     // Predictor must be initialised from the buffered payload (not from the WS subscribe path)
@@ -483,16 +512,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'expected-duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'expected-duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     // Spoofed/stale frame for a different duel — must NOT init predictor.
@@ -511,16 +542,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     // First frame — init.
@@ -542,16 +575,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     // Init predictor.
@@ -575,16 +610,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -607,16 +644,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -640,16 +679,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     expect(mockWsStateRef.value).toBe('connected');
@@ -665,16 +706,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: null };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -701,16 +744,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: makeCanvasStub() };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -731,16 +776,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: makeCanvasStub() };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -784,16 +831,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: makeCanvasStub() };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -827,16 +876,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: makeCanvasStub() };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -875,16 +926,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: makeCanvasStub() };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     // R2 review: single loop already at mount (enabled=false, draw-only).
@@ -911,16 +964,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: makeCanvasStub() };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -942,16 +997,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: makeCanvasStub() };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -999,16 +1056,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: makeCanvasStub() };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-        keysDownRef: { current: new Set<string>() },
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+          keysDownRef: { current: new Set<string>() },
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -1050,16 +1109,18 @@ describe('usePongProductionState', () => {
     const keysDownRef = { current: new Set<string>() };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -1086,16 +1147,18 @@ describe('usePongProductionState', () => {
     const keysDownRef = { current: new Set<string>(['s']) };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -1121,16 +1184,18 @@ describe('usePongProductionState', () => {
     const keysDownRef = { current: new Set<string>(['arrowup', 'arrowdown']) };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -1154,16 +1219,18 @@ describe('usePongProductionState', () => {
     const keysDownRef = { current: new Set<string>(['arrowdown']) };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -1198,16 +1265,18 @@ describe('usePongProductionState', () => {
     const keysDownRef = { current: new Set<string>(['arrowdown']) };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {
@@ -1263,16 +1332,18 @@ describe('usePongProductionState', () => {
     const canvasRef = { current: makeCanvasStub() };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef: { current: new Set<string>() },
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef: { current: new Set<string>() },
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     act(() => {

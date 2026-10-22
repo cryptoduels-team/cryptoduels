@@ -2,6 +2,12 @@ import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+import { loadWsWrapper } from '@/test/ws-context';
+import type { WsContextValue } from '@/ws/WebSocketProvider';
+
+// The suite used to fake useWsContext; it now provides the real context. It is
+// rebuilt in beforeEach because importWithMockMode resets the module registry.
+let WsWrapper: Awaited<ReturnType<typeof loadWsWrapper>>;
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -15,14 +21,6 @@ const mockSubscribe = vi.fn((cb: (msg: unknown) => void) => {
     mockSubscribeCallback = null;
   };
 });
-
-vi.mock('@/ws/WebSocketProvider', () => ({
-  useWsContext: vi.fn(() => ({
-    send: mockSend,
-    subscribe: mockSubscribe,
-    state: 'connected' as const,
-  })),
-}));
 
 vi.mock('@/games/chess/resolver', () => ({
   mapChessResult: vi.fn((winner: string | null, loser: string, reason: string) => ({
@@ -75,6 +73,16 @@ describe('useChessWebSocket', () => {
     ({ useChessWebSocket: useLiveHook } = await importWithMockMode<{
       useChessWebSocket: typeof useChessWebSocket;
     }>('@/games/chess/useChessWebSocket', false));
+    // importWithMockMode reset the registry, so the provider has to come from the
+    // same graph the hook will import.
+    WsWrapper = await loadWsWrapper(
+      () =>
+        ({
+          send: mockSend,
+          subscribe: mockSubscribe,
+          state: 'connected',
+        }) as Partial<WsContextValue>,
+    );
   });
 
   afterEach(() => {
@@ -87,7 +95,16 @@ describe('useChessWebSocket', () => {
     const { useChessWebSocket: useMockModeHook } = await importWithMockMode<{
       useChessWebSocket: typeof useChessWebSocket;
     }>('@/games/chess/useChessWebSocket', true);
-    const { result } = renderHook(() => useMockModeHook(opts));
+    // This test reloads the module, which invalidates the wrapper from beforeEach.
+    const MockWrapper = await loadWsWrapper(
+      () =>
+        ({
+          send: mockSend,
+          subscribe: mockSubscribe,
+          state: 'connected',
+        }) as Partial<WsContextValue>,
+    );
+    const { result } = renderHook(() => useMockModeHook(opts), { wrapper: MockWrapper });
 
     expect(result.current.isWsReady).toBe(false);
     // Stubs should not throw
@@ -104,7 +121,7 @@ describe('useChessWebSocket', () => {
 
   it('production: subscribes to messages on mount', () => {
     const opts = defaultOptions();
-    renderHook(() => useLiveHook(opts));
+    renderHook(() => useLiveHook(opts), { wrapper: WsWrapper });
 
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
     expect(typeof mockSubscribeCallback).toBe('function');
@@ -112,7 +129,7 @@ describe('useChessWebSocket', () => {
 
   it('chess:move_made -> calls onMoveMade with correct args', () => {
     const opts = defaultOptions();
-    renderHook(() => useLiveHook(opts));
+    renderHook(() => useLiveHook(opts), { wrapper: WsWrapper });
 
     act(() => {
       mockSubscribeCallback!({
@@ -137,7 +154,7 @@ describe('useChessWebSocket', () => {
 
   it('chess:move_made with wrong duelId -> ignored', () => {
     const opts = defaultOptions();
-    renderHook(() => useLiveHook(opts));
+    renderHook(() => useLiveHook(opts), { wrapper: WsWrapper });
 
     act(() => {
       mockSubscribeCallback!({
@@ -157,7 +174,7 @@ describe('useChessWebSocket', () => {
 
   it('chess:game_over -> calls onGameOver with mapped result', () => {
     const opts = defaultOptions();
-    renderHook(() => useLiveHook(opts));
+    renderHook(() => useLiveHook(opts), { wrapper: WsWrapper });
 
     act(() => {
       mockSubscribeCallback!({
@@ -181,7 +198,7 @@ describe('useChessWebSocket', () => {
 
   it('chess:draw_offered -> calls onDrawOffered', () => {
     const opts = defaultOptions();
-    renderHook(() => useLiveHook(opts));
+    renderHook(() => useLiveHook(opts), { wrapper: WsWrapper });
 
     act(() => {
       mockSubscribeCallback!({
@@ -195,7 +212,7 @@ describe('useChessWebSocket', () => {
 
   it('error ILLEGAL_MOVE -> calls onIllegalMoveRejected', () => {
     const opts = defaultOptions();
-    renderHook(() => useLiveHook(opts));
+    renderHook(() => useLiveHook(opts), { wrapper: WsWrapper });
 
     act(() => {
       mockSubscribeCallback!({
@@ -209,7 +226,7 @@ describe('useChessWebSocket', () => {
 
   it('sendMove/sendResign/sendDrawOffer/sendDrawAccept send correct messages', () => {
     const opts = defaultOptions();
-    const { result } = renderHook(() => useLiveHook(opts));
+    const { result } = renderHook(() => useLiveHook(opts), { wrapper: WsWrapper });
 
     result.current.sendMove('d2d4', 'fen-after-d4');
     expect(mockSend).toHaveBeenCalledWith({
@@ -238,7 +255,7 @@ describe('useChessWebSocket', () => {
 
   it('ignores messages when gameOver=true', () => {
     const opts = defaultOptions({ gameOver: true });
-    renderHook(() => useLiveHook(opts));
+    renderHook(() => useLiveHook(opts), { wrapper: WsWrapper });
 
     act(() => {
       mockSubscribeCallback!({

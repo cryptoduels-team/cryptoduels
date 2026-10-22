@@ -50,12 +50,31 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => ({ get: mockSearchParamGet }),
 }));
 
-vi.mock('@/ws/WebSocketProvider', () => ({
-  useWsContext: () => mockWs,
-}));
-
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { makeWsValue } from '@/test/ws-context';
+import type { WsContextValue } from '@/ws/WebSocketProvider';
+import { WsContext } from '@/ws/WebSocketProvider';
+
+// The suite mutates mockWs between renders, so the provider re-reads it every
+// render instead of capturing it once.
+function WsWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WsContext.Provider value={makeWsValue(mockWs as Partial<WsContextValue>)}>
+      {children}
+    </WsContext.Provider>
+  );
+}
+
+// Pages need both contexts; nesting keeps each provider independent.
+function CombinedWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WalletWrapper>
+      <WsWrapper>{children}</WsWrapper>
+    </WalletWrapper>
+  );
+}
+
 import { makeWalletValue } from '@/test/wallet-context';
 import type { WalletContextValue } from '@/wallet/context/WalletContext';
 import { WalletContext } from '@/wallet/context/WalletContext';
@@ -98,12 +117,12 @@ afterEach(() => {
 
 describe('LiveMatchmaking — reconnect re-join', () => {
   it('LM.RC1 — first connect sends queue:join exactly once', () => {
-    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
   });
 
   it('LM.RC2 — reconnect while searching re-sends queue:join', () => {
-    const { rerender } = render(<LiveMatchmaking />, { wrapper: WalletWrapper });
+    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
 
     // Socket drops then reconnects: connected → reconnecting → connected.
@@ -121,7 +140,7 @@ describe('LiveMatchmaking — reconnect re-join', () => {
   });
 
   it('LM.RC3 — reconnect during pending does NOT re-send queue:join', () => {
-    const { rerender } = render(<LiveMatchmaking />, { wrapper: WalletWrapper });
+    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
 
     // Match found mid-flight (pending), then the socket flaps.
@@ -140,7 +159,7 @@ describe('LiveMatchmaking — reconnect re-join', () => {
   });
 
   it('LM.RC5 — repeated drop+reconnect while searching re-sends each time', () => {
-    const { rerender } = render(<LiveMatchmaking />, { wrapper: WalletWrapper });
+    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
 
     for (let i = 0; i < 2; i++) {
@@ -159,7 +178,7 @@ describe('LiveMatchmaking — reconnect re-join', () => {
   });
 
   it('LM.RC4 — matchPhase change without a drop does NOT re-send queue:join', () => {
-    const { rerender } = render(<LiveMatchmaking />, { wrapper: WalletWrapper });
+    const { rerender } = render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(queueJoinCalls()).toHaveLength(1);
 
     // Server progresses search → offered → searching without any socket drop.

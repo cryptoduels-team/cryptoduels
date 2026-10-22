@@ -17,25 +17,39 @@
 import { PADDLE_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
 import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 import { act, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { makeWsValue } from '@/test/ws-context';
+import { WsContext } from '@/ws/WebSocketProvider';
+
+// The suite used to fake useWsContext. The supplied value keeps the same
+// subscribe contract: it captures the listener so the test can deliver messages.
+const subscribe = (listener: WsMessageListener) => {
+  capturedListener = listener;
+  return () => {
+    capturedListener = null;
+  };
+};
+
+function WsWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WsContext.Provider
+      value={makeWsValue({
+        subscribe,
+        send: mockSend,
+        dispatch: () => {},
+        state: 'connected',
+        pendingPongGameStart: null,
+      })}
+    >
+      {children}
+    </WsContext.Provider>
+  );
+}
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WsMessageListener } from '@/ws/WebSocketProvider';
 
 const mockSend = vi.fn();
-
-vi.mock('@/ws/WebSocketProvider', () => ({
-  useWsContext: vi.fn(() => ({
-    subscribe: vi.fn((listener: WsMessageListener) => {
-      capturedListener = listener;
-      return () => {
-        capturedListener = null;
-      };
-    }),
-    send: mockSend,
-    dispatch: vi.fn(),
-    state: 'connected',
-    pendingPongGameStart: null,
-  })),
-}));
 
 vi.mock('@/games/shared/canvas-tokens', () => ({
   getCanvasTokens: vi.fn(() => ({
@@ -175,16 +189,18 @@ describe('production reconcile continuity (integration, real predictor)', () => 
     const keysDownRef = { current: new Set<string>() };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     const nowSpy = vi.spyOn(performance, 'now');
@@ -245,16 +261,18 @@ describe('production reconcile continuity (integration, real predictor)', () => 
     const keysDownRef = { current: new Set<string>() };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     const nowSpy = vi.spyOn(performance, 'now');
@@ -303,16 +321,18 @@ describe('production reconcile continuity (integration, real predictor)', () => 
     const keysDownRef = { current: new Set<string>(['arrowdown']) };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     const nowSpy = vi.spyOn(performance, 'now');
@@ -385,16 +405,18 @@ describe('production reconcile continuity (integration, real predictor)', () => 
     const keysDownRef = { current: new Set<string>(['arrowdown']) };
     const onGameOver = vi.fn();
 
-    renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     const nowSpy = vi.spyOn(performance, 'now');
@@ -458,16 +480,18 @@ describe('production reconcile continuity (integration, real predictor)', () => 
     const keysDownRef = { current: new Set<string>(['arrowdown']) };
     const onGameOver = vi.fn();
 
-    const { result } = renderHook(() =>
-      usePongProductionState({
-        canvasRef,
-        keysDownRef,
-        duelId: 'duel-1',
-        playerAddress: '0xplayer' as `0x${string}`,
-        opponentAddress: '0xopponent' as `0x${string}`,
-        playerSide: 'first',
-        onGameOver,
-      }),
+    const { result } = renderHook(
+      () =>
+        usePongProductionState({
+          canvasRef,
+          keysDownRef,
+          duelId: 'duel-1',
+          playerAddress: '0xplayer' as `0x${string}`,
+          opponentAddress: '0xopponent' as `0x${string}`,
+          playerSide: 'first',
+          onGameOver,
+        }),
+      { wrapper: WsWrapper },
     );
 
     const nowSpy = vi.spyOn(performance, 'now');

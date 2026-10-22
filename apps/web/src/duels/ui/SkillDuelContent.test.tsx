@@ -107,14 +107,12 @@ vi.mock('@/shared/ui/ErrorBoundary', () => ({
   ),
 }));
 
-vi.mock('@/ws/WebSocketProvider', () => ({
-  useWsContext: () => wsContextRef.current,
-}));
-
 import type { ReactNode } from 'react';
 import type { SkillDuelContent as SkillDuelContentType } from '@/duels/ui/SkillDuelContent';
 import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
 import { makeWalletValue } from '@/test/wallet-context';
+import { makeWsValue } from '@/test/ws-context';
+import type { WsContextValue } from '@/ws/WebSocketProvider';
 
 interface LoadedVariant {
   SkillDuelContent: typeof SkillDuelContentType;
@@ -135,11 +133,16 @@ async function loadVariant(mockMode: boolean): Promise<LoadedVariant> {
     mockMode,
   );
   const { WalletContext } = await import('@/wallet/context/WalletContext');
+  const { WsContext } = await import('@/ws/WebSocketProvider');
+  // Both contexts are read on every render: the suite mutates the refs between
+  // renders and expects the component to see the change.
   const Wrapper = ({ children }: { children: ReactNode }) => (
     <WalletContext.Provider
       value={makeWalletValue({ address: walletAddressRef.current, balance: '50.00' })}
     >
-      {children}
+      <WsContext.Provider value={makeWsValue(wsContextRef.current as Partial<WsContextValue>)}>
+        {children}
+      </WsContext.Provider>
     </WalletContext.Provider>
   );
   return { SkillDuelContent: mod.SkillDuelContent, Wrapper };
