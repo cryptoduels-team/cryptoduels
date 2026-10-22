@@ -7,10 +7,13 @@
  * enumerates. The index in `matchmaking/intent-index.ts` is the only place that
  * can, and this module is the only thing that feeds it.
  */
+
+import type { ServerMessage } from '@cryptoduels/shared/types/message-server';
 import type { Redis } from 'ioredis';
 import type { Log } from 'viem';
 import { logger } from '../logger.js';
 import { indexIntent, removeIntentById } from '../matchmaking/intent-index.js';
+import { notifyJoinReadyFromEvent } from '../ws/commands/notify-join-ready.js';
 
 export const INTENT_EVENT_NAMES = [
   'DuelIntentCreated',
@@ -60,5 +63,26 @@ export async function trackIntentEvent(
     await removeIntentById(redis, intentId);
   } catch (err) {
     logger.warn('intent-index: update failed', { err, eventName, intentId: intentId.toString() });
+  }
+}
+
+/**
+ * The four intent events, in one place.
+ *
+ * `DuelIntentCreated` carries an extra duty: it is the only proof that the
+ * creator's intent is mined, so it also wakes the opponent (ADR-0026). Keeping
+ * the two together here means the rule cannot be half-applied from the switch.
+ */
+export async function handleIntentEvent(
+  redis: Redis | undefined,
+  sessions: { notifyPlayer: (a: `0x${string}`, m: ServerMessage) => boolean },
+  eventName: string,
+  args: Record<string, unknown>,
+  log: Log,
+): Promise<void> {
+  if (!isIntentEvent(eventName)) return;
+  await trackIntentEvent(redis, eventName, args, log);
+  if (eventName === 'DuelIntentCreated') {
+    await notifyJoinReadyFromEvent(redis, sessions, args, log.removed === true);
   }
 }

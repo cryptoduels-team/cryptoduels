@@ -13,7 +13,6 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { indexIntent, removeIntentById } from '../matchmaking/intent-index.js';
 import { vaultAbi } from '../operator/abi.js';
-import { notifyJoinReadyFromEvent } from '../ws/commands/notify-join-ready.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { handleDepositedEvent, handleWithdrawnEvent } from './balance-handlers.js';
@@ -32,8 +31,9 @@ import {
   applySkillResolved,
   type TerminationDeps,
 } from './duel-termination.js';
-import { isIntentEvent, trackIntentEvent } from './intent-tracking.js';
+import { handleIntentEvent } from './intent-tracking.js';
 import { startPongDuel } from './pong-handlers.js';
+import { ProcessedEvents } from './processed-events.js';
 import { verifyReceiptBatch } from './receipt-verifier.js';
 import type {
   DepositedArgs,
@@ -57,10 +57,10 @@ function toGameType(raw: number | bigint): GameType {
   return n as GameType;
 }
 /** Dedup set bound: past this, oldest keys are evicted (halved) — see processLog. */
-export const MAX_PROCESSED_EVENTS = 10_000;
+
 export class EventProcessor {
   /** Set of processed event keys (txHash:logIndex) for deduplication */
-  private readonly processedEvents = new Set<string>();
+  private readonly processed = new ProcessedEvents();
 
   /**
    * DuelIds whose seed-stored no-bus error was already logged (spam guard).
@@ -125,8 +125,7 @@ export class EventProcessor {
         // duelId (`addDuel` overwrites the same key, `resolveDuel` checks
         // status, `cancelDuel` likewise) — replaying the event after partial
         // failure produces the same end state, not a duplicate write.
-        const eventKey = `${log.transactionHash}:${log.logIndex}`;
-        this.processedEvents.delete(eventKey);
+        this.processed.release(log.transactionHash ?? '', log.logIndex ?? 0, log.removed === true);
         logger.error('events:process_log_failed', {
           txHash: log.transactionHash,
           logIndex: log.logIndex,
@@ -137,18 +136,10 @@ export class EventProcessor {
   }
 
   private async processLog(log: Log): Promise<void> {
-    // Deduplication: skip already-processed events
-    const eventKey = `${log.transactionHash}:${log.logIndex}`;
-    if (this.processedEvents.has(eventKey)) return;
-    this.processedEvents.add(eventKey);
-
-    // Cleanup dedup set if too large
-    if (this.processedEvents.size > MAX_PROCESSED_EVENTS) {
-      const entries = Array.from(this.processedEvents);
-      const evictCount = entries.length - MAX_PROCESSED_EVENTS / 2;
-      for (const stale of entries.slice(0, evictCount)) {
-        this.processedEvents.delete(stale);
-      }
+    // Claim the log first: decode and handling are the expensive parts, and a
+    // duplicate delivery is common during a reorg.
+    if (!this.processed.claim(log.transactionHash ?? '', log.logIndex ?? 0, log.removed === true)) {
+      return;
     }
 
     let decoded: { eventName: string; args: unknown };
@@ -187,17 +178,10 @@ export class EventProcessor {
         handleDepositedEvent(args as unknown as DepositedArgs, log, { bus: this.bus });
         break;
       case 'DuelIntentCreated':
-        if (isIntentEvent(decoded.eventName)) {
-          await trackIntentEvent(this.redis, decoded.eventName, args, log);
-          await notifyJoinReadyFromEvent(this.redis, this.sessions, args, log.removed === true);
-        }
-        break;
       case 'DuelIntentConsumed':
       case 'DuelIntentCancelled':
       case 'DuelIntentExpired':
-        if (isIntentEvent(decoded.eventName)) {
-          await trackIntentEvent(this.redis, decoded.eventName, args, log);
-        }
+        await handleIntentEvent(this.redis, this.sessions, decoded.eventName, args, log);
         break;
       case 'Withdrawn':
         handleWithdrawnEvent(args as unknown as WithdrawnArgs, log, { bus: this.bus });
@@ -398,3 +382,5 @@ export class EventProcessor {
     });
   }
 }
+
+export { MAX_PROCESSED_EVENTS } from './processed-events.js';
