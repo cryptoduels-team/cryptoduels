@@ -48,8 +48,10 @@ export function decodeProposalKey(member: string): ExpiredProposal | null {
     string,
     string,
   ];
-  const encoded = [player1, player2];
-  if (!encoded.every((a) => /^0x[0-9a-fA-F]{40}$/.test(a))) return null;
+  // Mixed case is accepted: addresses reach this module exactly as the pairing
+  // script wrote them, and rewriting the case here would make the decoded value
+  // differ from the key the player is known by.
+  if (![player1, player2].every((a) => /^0x[0-9a-fA-F]{40}$/.test(a))) return null;
   return {
     player1: player1 as `0x${string}`,
     player2: player2 as `0x${string}`,

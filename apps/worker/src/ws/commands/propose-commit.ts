@@ -55,6 +55,9 @@ function notifyOne(
   } catch (err) {
     // A player who cannot be told still has a proposal in Redis that will expire.
     // Failing here would abort the pairing for the other player too.
-    logger.warn('pairing:commit_notify_failed', { address, role, err });
+    // Countable on purpose: this player will never learn about the pairing, and
+    // the proposal will expire in their name. Without a distinct log line that
+    // looks like a normal abandoned pair and nobody chases it.
+    logger.error('pairing:commit_notify_failed', { address, role, opponent, err });
   }
 }

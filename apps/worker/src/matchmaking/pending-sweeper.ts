@@ -11,11 +11,16 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
+import { PENDING_MATCH_TTL_MS } from './pending-match.js';
 import type { ExpiredProposal } from './pending-sweep.js';
 import { clearProposalState, sweepExpiredProposals } from './pending-sweep.js';
 
-/** How often the worker looks for abandoned pairings. */
-export const PENDING_SWEEP_INTERVAL_MS = 5_000;
+/**
+ * How often the worker looks for abandoned pairings. Derived from the proposal
+ * TTL so the two cannot drift: a third of the window means a proposal is swept
+ * within a few seconds of expiring, without polling every tick.
+ */
+export const PENDING_SWEEP_INTERVAL_MS = Math.max(1_000, Math.floor(PENDING_MATCH_TTL_MS / 3));
 
 export interface SweeperOptions {
   readonly redis: Redis;

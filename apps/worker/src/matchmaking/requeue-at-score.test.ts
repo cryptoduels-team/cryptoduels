@@ -8,46 +8,26 @@ function createRedis(inDuel = false) {
   const zsets = new Map<string, Map<string, number>>();
   const hashes = new Map<string, Record<string, string>>();
   const deleted: string[] = [];
+  const expiries: Array<{ key: string; ttl: number }> = [];
 
   const redis = {
-    async sismember() {
-      return inDuel ? 1 : 0;
-    },
-    pipeline() {
-      const ops: Array<() => void> = [];
-      const api = {
-        zadd(key: string, score: number, member: string) {
-          ops.push(() => {
-            const set = zsets.get(key) ?? new Map<string, number>();
-            set.set(member, score);
-            zsets.set(key, set);
-          });
-          return api;
-        },
-        hset(key: string, values: Record<string, string>) {
-          ops.push(() => hashes.set(key, { ...values }));
-          return api;
-        },
-        expire() {
-          return api;
-        },
-        del(key: string) {
-          ops.push(() => {
-            deleted.push(key);
-            hashes.delete(key);
-          });
-          return api;
-        },
-        async exec() {
-          for (const op of ops) op();
-          return [];
-        },
-      };
-      return api;
+    async eval(_lua: string, _numKeys: number, ...args: string[]) {
+      const [induelKey, queueKey, playerKey, duelKey, address, score, tierId, gameType, ttl] =
+        args as [string, string, string, string, string, string, string, string, string];
+      if (inDuel) return 0;
+      void induelKey;
+      const set = zsets.get(queueKey) ?? new Map<string, number>();
+      set.set(address, Number(score));
+      zsets.set(queueKey, set);
+      hashes.set(playerKey, { tierId, gameType, joinedAt: score });
+      expiries.push({ key: playerKey, ttl: Number(ttl) });
+      deleted.push(duelKey);
+      hashes.delete(duelKey);
+      return 1;
     },
   };
 
-  return { redis: redis as unknown as Redis, zsets, hashes, deleted };
+  return { redis: redis as unknown as Redis, zsets, hashes, deleted, expiries };
 }
 
 const args = {
