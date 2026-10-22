@@ -46,8 +46,8 @@ Normative interpretation adopted (from the article, verbatim where it matters):
 | T6 | S1,S3,S6 | parent (inline) | Slice B — the 1,483-line Redis fake is gone (5 modules, 849 lines, 16 suites) and every consumer runs on the wire tier; it exposed three production defects the fake could never show | `3162c63e` |
 | T7 | S1,S3,S6 | parent (inline) | Slice C — nonce-persist, checkpoint-store, idempotency-key-redis and dedup moved to the wire tier; found that startup recovery after a crash never terminated | `d83b2202` |
 | T8 | S1,S3,S5 | parent (inline) | Slice D done: the canonical Saigon config in `vitest.config.mts` retired the 20 `@/contracts/addresses` mocks, and the 17 `@/shared/lib/env` mocks are gone behind one `importWithMockMode` seam. Removing them exposed three suites using `MockWalletProvider` (mock-mode only, guarded by `assertMockMode`) to test the live branch — the mock had been silencing a security guard | `4d65cb0a` + `7efe57ce` |
-| T9 | S1,S3 | parent (inline) | Slice E — contracts: remove remaining contract-level mocks where a real deployment fixture is cheaper, and pin accounting invariants | pending |
-| T10 | S1,S6,S12 | parent | KPI report (`--report`): mock ratio, storage mocks, tests > 45 lines, integration share, per zone | pending |
+| T9 | S1,S3 | parent (inline) | Slice E — zero contract-level mocks remain in any zone: the 7 `vault-abi` mocks are gone (3 were `importActual` no-ops that changed nothing). Deployment fixtures were not needed: no test mocks a contract module any more | `40806f0a` |
+| T10 | S1,S6,S12 | parent | KPI report (`--report`) with a measured before/after against `origin/main`; the gate is the definitive check, the report is the evidence | this slice |
 
 ## Log
 
@@ -73,3 +73,24 @@ Normative interpretation adopted (from the article, verbatim where it matters):
 - **L21** (method, repeated): three times this session a mechanical rewrite removed something a test depended on (`queue.clear()` in a test body) or compared against the wrong thing. Every time the suite caught it, never the script's own report. The lesson is not "write better scripts" but "the check must be behavioural and the run must be complete". The first two are configuration, not behaviour: mocking them means a changed address or a changed env contract fails no test at all. That is the next verifiable unit (jsdom runs locally; no Redis needed).
 - **L22** (Slice D part 3, commit `7efe57ce`): the last six `@/shared/lib/env` mocks are gone behind one shared seam (`apps/web/src/test/mock-mode.ts`, 4 tests of its own), so no web test mocks the env module any more. Two things came out of it. First, three suites set `IS_MOCK_MODE=false` while wrapping the component in `MockWalletProvider` — a mock-mode-only module whose `mock-transactions` import calls `assertMockMode()` at module scope — and they only worked because the env mock replaced `assertMockMode` with a no-op: the "live mode" tests were asserting a branch the production guard refuses to enter, so they now supply `WalletContext` directly. Second, two suites were reloading a module graph per test and blew past the 5s default under the fork pool; they load once in `beforeAll`, because a slow test that fails only in a full run reads as a flake. Every conversion was checked by forcing the loader to lie about the mode and confirming exactly the mock-mode tests fail.
 - **L23** (incident, tooling): the pre-push DRY gate failed on four "new clones" that were my own throwaway `.tmp-*.cjs` conversion scripts. jscpd scans the working tree, not the commit, so scratch files left beside the code can block a push. The scripts are deleted; the lesson is to keep one-off migration scripts out of the repo root or remove them before pushing.
+- **L24** (measurement, program close): the before/after below is measured, not estimated — `origin/main` (at `0c0f6651`) checked out into a temporary worktree and scanned with the same gate this branch ships.
+
+  | KPI | origin/main | this branch | Δ |
+  |---|---|---|---|
+  | test files scanned | 754 | 760 | +6 |
+  | files with forbidden mocks | 249 (33.0%) | 174 (22.9%) | **−75 files, −10.1pp** |
+  | wire/e2e files | 47 | 64 | **+17** |
+  | forbidden-mock | 532 | 393 | **−139** |
+  | no-assertion | 10 | 0 | **−10** |
+  | call-only-assertions | 742 | 713 | −29 |
+  | test-too-long | 130 | 132 | +2 |
+  | test-too-long-critical | 18 | 18 | = |
+  | total violations | 1432 | 1256 | **−176** |
+  | wire tests executed | 11 | 179 | **+168** |
+  | property tests executed (web) | 0 | 68 | **+68** |
+
+  Two deltas deserve their own line. `test-too-long` +2 and `test-too-long-critical` = 18 are net: adding a provider line to an existing test pushed one over the critical threshold, which was caught and fixed by extracting the loop driver (commit `e53d843e`) rather than by accepting it. The forbidden-mock count went from 532 to 393 *and* the file count fell by 75, which matters more than the raw number: the mocks that disappeared were concentrated in files that mocked everything.
+
+- **L25** (debt registered, not hidden): merging `origin/main` brought five commits with new tests written before this gate existed. They add 9 `forbidden-mock` findings (in `useCreateDuelIntent.test.ts`, `useOpenIntent.test.ts`, `PlayerDuelPanel.test.tsx`) that are not this branch's to fix — rewriting another PR's tests here would conflict with it. The baseline was regenerated to record the merged reality, so the ratchet still fails on any *further* growth, and the debt is named here rather than absorbed silently. Fixing them is the next unit for whoever owns that code.
+
+- **L26** (incident, merge): after merging main, 15 web tests failed with `VAULT_INTENT_READ_FRAGMENTS is not iterable`. The source was correct; `packages/shared/dist` was stale, and `@cryptoduels/shared/constants/*` resolves through `dist`. Rebuilding the package fixed it. Lesson: a merge that adds exports to a package with a build step needs that package rebuilt before the suite means anything — the failure looks like a code bug and is a stale artifact.
