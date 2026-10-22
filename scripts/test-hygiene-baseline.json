@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-22T14:28:28.342Z",
+  "generatedAt": "2026-10-22T14:33:39.000Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -167,7 +167,7 @@
     },
     "apps/web/src/games/pong/PongGame.test.tsx": {
       "call-only-assertions": 1,
-      "forbidden-mock": 6,
+      "forbidden-mock": 5,
       "test-too-long": 1
     },
     "apps/web/src/games/pong/usePongGameLoop.test.tsx": {
