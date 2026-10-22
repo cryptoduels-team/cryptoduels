@@ -13,7 +13,6 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { indexIntent, removeIntentById } from '../matchmaking/intent-index.js';
 import { vaultAbi } from '../operator/abi.js';
-import { notifyJoinReadyFromEvent } from '../ws/commands/notify-join-ready.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { handleDepositedEvent, handleWithdrawnEvent } from './balance-handlers.js';
@@ -32,7 +31,7 @@ import {
   applySkillResolved,
   type TerminationDeps,
 } from './duel-termination.js';
-import { isIntentEvent, trackIntentEvent } from './intent-tracking.js';
+import { handleIntentEvent } from './intent-tracking.js';
 import { startPongDuel } from './pong-handlers.js';
 import { ProcessedEvents } from './processed-events.js';
 import { verifyReceiptBatch } from './receipt-verifier.js';
@@ -179,17 +178,10 @@ export class EventProcessor {
         handleDepositedEvent(args as unknown as DepositedArgs, log, { bus: this.bus });
         break;
       case 'DuelIntentCreated':
-        if (isIntentEvent(decoded.eventName)) {
-          await trackIntentEvent(this.redis, decoded.eventName, args, log);
-          await notifyJoinReadyFromEvent(this.redis, this.sessions, args, log.removed === true);
-        }
-        break;
       case 'DuelIntentConsumed':
       case 'DuelIntentCancelled':
       case 'DuelIntentExpired':
-        if (isIntentEvent(decoded.eventName)) {
-          await trackIntentEvent(this.redis, decoded.eventName, args, log);
-        }
+        await handleIntentEvent(this.redis, this.sessions, decoded.eventName, args, log);
         break;
       case 'Withdrawn':
         handleWithdrawnEvent(args as unknown as WithdrawnArgs, log, { bus: this.bus });
