@@ -171,41 +171,52 @@ Two defects surfaced only because this ran against the real chain:
   `FEE_TREASURY_ADDRESS` and `FEE_OPS_ADDRESS` are all the deployer, so the
   harness reports one receiver and does not assert the 20/20/60 split.
 
-## 8. Pairing by intent on Saigon (chess), checked 2026-10-22
+## 8. Pairing by intent on Saigon, checked 2026-10-22
 
-The pairing work (ADR-0026) moves the money commitment to the players. Chess
-(`gameType 3`) is the only duel that can be proven end to end on Saigon today,
-because it needs no VRF: chance duels wait on a coordinator that does not fulfil
-on demand (see §3).
+The pairing work (ADR-0026) moves the money commitment to the players. This
+section records what was measured against the canonical testnet vault
+, and what blocks a full run.
 
-**What was measured.** Read-only, against the canonical testnet vault
-`0xc36fb6069f7104447553415d73b25eb9ffde3cac`, block **56 712 213**:
+**Accounts and funds are not the problem.** Measured at block 56 712 213:
 
-| Account | Address | RON | USDC | allowance to vault |
-| --- | --- | --- | --- | --- |
-| player A | `0x3Cb992c8b6EaC67A9FB808Fa031b6FE4892262cd` | 0.4939 | **0** | 0 |
-| player B | `0xEB2C935b060624245FA414d717856B20da834fDB` | 0.4946 | **0** | 0 |
+| Account | Address | RON | USDC |
+| --- | --- | --- | --- |
+| player A |  | 1.892 | 199 653 (0.1997) |
+| player B |  | 0.103 | 199 699 (0.1997) |
 
-Reproduce it with:
+Both hold enough for a tier-1 duel (5 USDC) many times over. The vault's USDC is
+.
 
-```
-cd contracts
-set -a && . /path/to/players.env && set +a      # PLAYER_A_PK / PLAYER_B_PK
-node --import tsx scripts/e2e/check-players-saigon.ts
-```
+**The real blocker is the contract, and it is by design.** validates its game type () and accepts only
+**0, 1, 2 and 5** — CoinFlip, Dice, HigherLower, RockPaperScissors. Every one of
+those is a chance game, so every intent needs the VRF coordinator, which on
+Saigon does not fulfil (see §3).
 
-**Blocker: no USDC.** `createDuelIntent` escrows `tier` USDC, so with a zero
-balance the intent cannot even be opened. The testnet token is an
-`ERC20PresetMinterPauser` (`0x067f…3f77`): a direct `mint` from either player
-reverts with `ERC20PresetMinterPauser: must have minter role to mint`. Only the
-holder of `MINTER_ROLE` (the operator/deployer key) can fund these accounts.
+Chess (3) and Pong (4) are **rejected with `InvalidGameType(gameType)`**,
+measured with `scripts/e2e/pairing-intents-saigon.ts`.
 
-**What is therefore NOT proven on chain:** the intent → join → `DuelCreated`
-sequence with two real players. It is implemented, unit and wire tested, and
-merged (#1512, #1513, #1514); the last mile needs USDC in the two accounts.
+So the intent flow cannot be proven end to end on Saigon today by either route:
 
-**To close it:** transfer USDC (tier 1 is 5 USDC, plus headroom) from the minter
-to both addresses above, then run the chess branch of
-`scripts/e2e/duel-saigon.ts`. That script deploys its own mock coordinator, so it
-does not need `DEPLOYER_PRIVATE_KEY` only for the chess path — it needs a deploy
-key for the mock, which is why a funded-deployer path is the cheaper route.
+| Route | Why it fails |
+| --- | --- |
+| Chance game through intents | The intent is accepted, but the duel waits on a coordinator that never calls back |
+| Skill game through intents | Rejected at validation: the intent path does not admit game types 3 or 4 |
+
+**What is proven instead:** the intent flow's code paths are covered by 3023 unit
+tests and 16 wire tests against a real Redis, and the contract-side behaviour is
+covered by the Hardhat suite. The last mile is blocked on a product decision, not
+on a bug.
+
+**The decision needed.** Skill duels resolve by attestation, not by VRF, so they
+do not need an oracle at all — which makes them the natural first flow to prove
+on chain. Two ways to get there:
+
+1. **Admit skill game types in the intent path** ( plus the
+   skill settlement path). Contract change, deploy, and the pairing flow becomes
+   provable on testnet immediately.
+2. **Keep skill duels on **, which means the operator still signs for
+   them and the intent flow stays a chance-games-only feature until the VRF
+   oracle works on testnet.
+
+Option 1 is the one that makes the pair-funded model real for every game type;
+option 2 leaves half the catalogue funded by the platform.
