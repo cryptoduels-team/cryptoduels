@@ -18,10 +18,6 @@ vi.mock('wagmi', () => ({
   useReadContracts: (...args: unknown[]) => mockUseReadContracts(...args),
 }));
 
-vi.mock('@/contracts/vault-abi', () => ({
-  vaultAbi: [],
-}));
-
 // Must import AFTER mocks
 const { useActiveTiers } = await import('./useActiveTiers');
 

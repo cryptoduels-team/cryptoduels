@@ -29,12 +29,6 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: vi.fn(),
 }));
 
-vi.mock('@/contracts/vault-abi', async () => {
-  const actual =
-    await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
-  return actual;
-});
-
 vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
   isPlayerBalanceQuery: vi.fn((queryKey: readonly unknown[], playerAddress: string) => {
     const params = queryKey[1] as Record<string, unknown> | undefined;

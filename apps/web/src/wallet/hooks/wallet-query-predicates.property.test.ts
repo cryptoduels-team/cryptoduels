@@ -12,12 +12,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ─── Module mocks ─────────────────────────────────────────────────────
 
-const VAULT_ADDR = '0x1234567890123456789012345678901234567890' as `0x${string}`;
-const USDC_ADDR = '0x2222222222222222222222222222222222222222' as `0x${string}`;
-
-vi.mock('@/contracts/vault-abi', () => ({
-  vaultAbi: [],
-}));
+// The predicates compare against the addresses configured for this deployment, so
+// these must be the same constants. Hardcoded placeholders would let a real config
+// change pass unnoticed — which is exactly what happened: this suite was excluded
+// from every run and kept a stale pair.
+const {
+  VAULT_ADDRESS: VAULT_ADDR,
+  USDC_ADDRESS: USDC_ADDR,
+  CHAIN_ID,
+} = await import('@/contracts/addresses');
 
 vi.mock('wagmi', () => ({
   useReadContract: vi.fn(),
@@ -52,11 +55,11 @@ function arbitraryGarbageQueryKey() {
     //     params shape with `readContract`. The predicate must reject these.
     fc.constant([
       'simulateContract',
-      { address: VAULT_ADDR, functionName: 'balances', args: [PLAYER], chainId: 2020 },
+      { address: VAULT_ADDR, functionName: 'balances', args: [PLAYER], chainId: CHAIN_ID },
     ]),
     fc.constant([
       'readContracts',
-      { address: VAULT_ADDR, functionName: 'balances', args: [PLAYER], chainId: 2020 },
+      { address: VAULT_ADDR, functionName: 'balances', args: [PLAYER], chainId: CHAIN_ID },
     ]),
     // (2) Length < 2 (only scope, no params).
     fc.constant(['readContract']),
@@ -70,12 +73,15 @@ function arbitraryGarbageQueryKey() {
     fc.tuple(fc.constant('readContract'), fc.integer()),
     fc.tuple(fc.constant('readContract'), fc.boolean()),
     // (6) Params has no functionName.
-    fc.constant(['readContract', { address: VAULT_ADDR, args: [PLAYER], chainId: 2020 }]),
+    fc.constant(['readContract', { address: VAULT_ADDR, args: [PLAYER], chainId: CHAIN_ID }]),
     // (7) Params has no args.
-    fc.constant(['readContract', { functionName: 'balances', chainId: 2020 }]),
+    fc.constant(['readContract', { functionName: 'balances', chainId: CHAIN_ID }]),
     // (8) Params.args is not an array.
-    fc.constant(['readContract', { functionName: 'balances', args: 'not-array', chainId: 2020 }]),
-    fc.constant(['readContract', { functionName: 'balances', args: null, chainId: 2020 }]),
+    fc.constant([
+      'readContract',
+      { functionName: 'balances', args: 'not-array', chainId: CHAIN_ID },
+    ]),
+    fc.constant(['readContract', { functionName: 'balances', args: null, chainId: CHAIN_ID }]),
   );
 }
 
@@ -133,7 +139,10 @@ describe('WalletQueryPredicates · property-based invariants', () => {
         // Eje 3: args[0] puede ser PLAYER o OTHER (con OTHER ≠ PLAYER por construcción).
         fc.oneof(fc.constant(PLAYER), fc.constant(OTHER)),
         (functionName, address, argFirst) => {
-          const qk = ['readContract', { address, functionName, args: [argFirst], chainId: 2020 }];
+          const qk = [
+            'readContract',
+            { address, functionName, args: [argFirst], chainId: CHAIN_ID },
+          ];
 
           // Sanity: VAULT_ADDR está realmente definido (rules out vacuous pass donde
           // el mock se rompió y comparamos undefined === undefined).
@@ -178,7 +187,7 @@ describe('WalletQueryPredicates · property-based invariants', () => {
               address: USDC_ADDR,
               functionName: 'allowance',
               args: [otherOwner, VAULT_ADDR],
-              chainId: 2020,
+              chainId: CHAIN_ID,
             },
           ];
 
@@ -229,7 +238,7 @@ describe('WalletQueryPredicates · property-based invariants', () => {
               address: contractAddr,
               functionName: 'allowance',
               args: [PLAYER, spender],
-              chainId: 2020,
+              chainId: CHAIN_ID,
             },
           ];
 

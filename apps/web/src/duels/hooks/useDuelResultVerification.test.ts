@@ -13,10 +13,6 @@ vi.mock('wagmi', () => ({
   useAccount: vi.fn(),
 }));
 
-vi.mock('@/contracts/vault-abi', () =>
-  vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi'),
-);
-
 vi.mock('@/shared/lib/analytics', () => ({
   trackEvent: vi.fn(),
 }));

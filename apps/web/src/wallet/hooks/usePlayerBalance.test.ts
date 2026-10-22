@@ -32,10 +32,6 @@ vi.mock('viem', () => ({
 
 let mockVaultAddress: string | undefined = '0x1234567890123456789012345678901234567890';
 
-vi.mock('@/contracts/vault-abi', () => ({
-  vaultAbi: [],
-}));
-
 // Must import AFTER mocks are declared. The predicates compare against the
 // address configured for this deployment, so the tests use the same constants:
 // a hardcoded placeholder would let a real config change pass unnoticed.

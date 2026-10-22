@@ -16,8 +16,6 @@ vi.mock('wagmi', () => ({
   usePublicClient: () => null,
 }));
 
-vi.mock('@/contracts/vault-abi', () => ({ vaultAbi: [] }));
-
 // ── Tests ──────────────────────────────────────────────────────────────────
 describe('/verify page', () => {
   it('shows error when duel not found', () => {

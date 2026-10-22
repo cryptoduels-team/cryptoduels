@@ -13,12 +13,6 @@ type VrfGamePlugin = Extract<GamePlugin, { resolutionMode: 'vrf' }>;
 
 // --- Mocks ---
 
-vi.mock('@/contracts/vault-abi', async () => {
-  const actual =
-    await vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi');
-  return actual;
-});
-
 vi.mock('@/duels/lib/prize-calculator', () => ({
   calculateDuelPrize: vi.fn(),
 }));
