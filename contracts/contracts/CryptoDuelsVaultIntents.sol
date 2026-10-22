@@ -33,9 +33,15 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
     event DuelIntentConsumed(uint256 indexed intentId, uint256 indexed duelId, address indexed joiner);
 
     // ─── Intent Functions ─────────────────────────────────────────────
-    /// @notice Validate that a game type is known to GameResolver. Mirrors the
-    ///         GameResolver whitelist so callers never reach a resolution-time revert.
-    function _validateGameType(uint8 gameType) internal pure {
+    /// @notice Validate that a game type can be played through the intent path.
+    /// @dev Chance games are whitelisted here because the resolver must know
+    ///      them. Skill games are read from the admin configuration instead of
+    ///      being hardcoded: the vault cannot enumerate which skill games exist
+    ///      without duplicating `setSkillGameType`, and a second copy of that
+    ///      list is exactly how a game ends up accepted by one path and rejected
+    ///      by another. Fail-closed: an unconfigured skill game is still refused.
+    function _validateGameType(uint8 gameType) internal view {
+        if (isSkillGameType[gameType]) return;
         if (
             gameType != 0 &&  // CoinFlip
             gameType != 1 &&  // Dice
