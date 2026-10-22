@@ -20,7 +20,6 @@ import {
 } from './matchmaking/pending-sweeper.js';
 import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { PLAYER_KEY_TTL_SECONDS } from './matchmaking/redis-queue-keys.js';
-import { requeueAtScore } from './matchmaking/requeue-at-score.js';
 import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import type { SessionManager } from './ws/sessions.js';
@@ -73,15 +72,7 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
 
     const sweepPending = createPendingMatchSweeper({
       redis: deps.redis as Redis,
-      requeueAtScore: async ({ address, tierId, gameType, score }) => {
-        await requeueAtScore(deps.redis as Redis, {
-          address,
-          tierId,
-          gameType,
-          score,
-          playerKeyTtlSeconds: PLAYER_KEY_TTL_SECONDS,
-        });
-      },
+      playerKeyTtlSeconds: PLAYER_KEY_TTL_SECONDS,
     });
 
     // Pending-match sweeper: the pairing marks both players in-duel and writes a

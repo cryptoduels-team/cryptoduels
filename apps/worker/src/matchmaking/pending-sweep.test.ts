@@ -1,7 +1,6 @@
 import type { Redis } from 'ioredis';
 import { describe, expect, it } from 'vitest';
 import {
-  clearProposalState,
   decodeProposalKey,
   encodeProposalKey,
   PENDING_SWEEP_KEY,
@@ -168,17 +167,5 @@ describe('pending sweep — the way back from a pairing nobody signed', () => {
 
     expect(attempted).toBe(2);
     expect(count).toBe(1);
-  });
-
-  it('clears the proposal and the in-duel marks, so the player is free to queue again', async () => {
-    const { redis, hashes, sets } = createRedis();
-    hashes.set(`cryptoduels:mm:pending:${A}`, { partner: B });
-    hashes.set(`cryptoduels:mm:duel:${A}`, { partner: B });
-    sets.set('cryptoduels:mm:induel', new Set([A, B]));
-
-    await clearProposalState(redis, proposal());
-
-    expect(hashes.size).toBe(0);
-    expect([...(sets.get('cryptoduels:mm:induel') ?? [])]).toEqual([]);
   });
 });

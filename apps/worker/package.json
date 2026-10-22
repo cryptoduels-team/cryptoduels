@@ -24,7 +24,8 @@
     "type-check": "tsc --noEmit",
     "lint": "biome check .",
     "capture:golden": "tsx scripts/capture-golden-events.ts",
-    "test:golden": "vitest run tests/golden"
+    "test:golden": "vitest run tests/golden",
+    "test:wire": "vitest run --config vitest.wire.config.ts"
   },
   "dependencies": {
     "@cryptoduels/shared": "workspace:*",
