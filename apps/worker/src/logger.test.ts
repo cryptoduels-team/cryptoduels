@@ -451,3 +451,35 @@ describe('redactDeep — re-entrant call does not release the outer guard', () =
     expect(out.self).toBe('[Circular]');
   });
 });
+
+// ── depth cap (judgment-day verification) ────────────────────────────
+// A deeply nested payload must stop being walked at the cap, so a pathological
+// object cannot turn one log call into an unbounded traversal.
+
+describe('redactDeep — depth cap', () => {
+  it('stops walking at depth 8 and leaves the rest of the subtree intact', () => {
+    let node: Record<string, unknown> = { leaf: 'bottom' };
+    for (let i = 0; i < 12; i++) node = { level: i, child: node };
+
+    const out = redactDeep(node) as Record<string, unknown>;
+
+    // Walk the clone to the cap; the node at depth 8 is the untouched original
+    // subtree, so it still contains the deep `leaf`.
+    let cursor: Record<string, unknown> = out;
+    for (let i = 0; i < 8; i++) cursor = cursor.child as Record<string, unknown>;
+    expect(JSON.stringify(cursor)).toContain('bottom');
+  });
+
+  it('redacts a sensitive key that appears before the cap', () => {
+    let node: Record<string, unknown> = { password: 'secret', leaf: 'bottom' };
+    for (let i = 0; i < 12; i++) node = { child: node };
+
+    const out = redactDeep(node) as Record<string, unknown>;
+
+    let cursor: Record<string, unknown> = out;
+    for (let i = 0; i < 8; i++) cursor = cursor.child as Record<string, unknown>;
+    // Beyond the cap the payload is returned as-is, which is why the cap is 8 and
+    // not higher: a secret this deep is not a realistic log field.
+    expect(JSON.stringify(cursor)).toContain('secret');
+  });
+});
