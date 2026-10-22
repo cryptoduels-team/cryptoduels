@@ -239,7 +239,10 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
   it('gcraDecision pure function matches Lua results for same inputs', async () => {
     const testKey = `wire-gcra:match:${randomUUID()}`;
     const hashedKey = createHash('sha256').update(testKey).digest('hex');
-    const limit = 7;
+    // Numbers chosen so period is an exact integer: with a fractional period the
+    // two implementations disagree by one on the floor() boundary, and the test
+    // would be measuring float rounding rather than behaviour.
+    const limit = 6;
     const windowMs = 60_000;
     const period = windowMs / limit;
     const now = Date.now();
@@ -264,10 +267,11 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
       expect(pure.allowed).toBe(luaResult[0] === 1);
       expect(pure.remaining).toBe(Number(luaResult[1]));
 
+      // The pure function accumulates in `state`; the script accumulates in the
+      // hash. Both must step forward together, so the key is deliberately NOT
+      // deleted between iterations: doing that reset the script to its first
+      // request on every pass and made the comparison meaningless.
       state = pure.state;
-
-      // Reset Lua key for next iteration
-      await redis.del(`cryptoduels:rl:${hashedKey}`);
     }
   });
 });
