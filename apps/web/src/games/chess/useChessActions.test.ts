@@ -41,20 +41,12 @@ function findStructuredLog(
   return null;
 }
 
-const { analyzeTimingAnomalySpy, isMockModeRef } = vi.hoisted(() => ({
+const { analyzeTimingAnomalySpy } = vi.hoisted(() => ({
   analyzeTimingAnomalySpy: vi.fn(),
-  isMockModeRef: { value: false },
 }));
 
 vi.mock('@/games/chess/anticheat', () => ({
   analyzeTimingAnomaly: analyzeTimingAnomalySpy,
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return isMockModeRef.value;
-  },
-  assertMockMode: () => {},
 }));
 
 import {
@@ -64,7 +56,13 @@ import {
   initialChessGameState,
 } from '@/games/chess/chess-game-reducer';
 
-import { useChessActions } from '@/games/chess/useChessActions';
+import type { useChessActions as UseChessActions } from '@/games/chess/useChessActions';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+
+// IS_MOCK_MODE is a module-level constant, so the hook exists in two forms and
+// setupHook picks the one the test asked for. Both are loaded once per test.
+let useMockModeHook: typeof UseChessActions;
+let useLiveHook: typeof UseChessActions;
 
 interface HookSetup {
   isPlayerTurn?: boolean;
@@ -74,8 +72,7 @@ interface HookSetup {
 }
 
 function setupHook(opts: HookSetup = {}) {
-  isMockModeRef.value = opts.isMockMode ?? false;
-
+  const useChessActions = opts.isMockMode ? useMockModeHook : useLiveHook;
   // Mutable handles populated inside the hook.
   let captured: ReturnType<typeof useChessActions> | null = null;
   let stateOut: ChessGameState = initialChessGameState;
@@ -159,13 +156,19 @@ function setupHook(opts: HookSetup = {}) {
   };
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   analyzeTimingAnomalySpy.mockReturnValue({ suspicious: false, cv: 0, playerMoveCount: 0 });
+  ({ useChessActions: useMockModeHook } = await importWithMockMode<{
+    useChessActions: typeof UseChessActions;
+  }>('@/games/chess/useChessActions', true));
+  ({ useChessActions: useLiveHook } = await importWithMockMode<{
+    useChessActions: typeof UseChessActions;
+  }>('@/games/chess/useChessActions', false));
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-  isMockModeRef.value = false;
+  resetMockMode();
 });
 
 describe('useChessActions — endGame', () => {

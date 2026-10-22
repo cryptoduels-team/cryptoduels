@@ -14,43 +14,30 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const {
-  wsHandlersRef,
-  timerHandlersRef,
-  botHandlersRef,
-  actionsSpy,
-  isMockModeRef,
-  capturedActions,
-} = vi.hoisted(() => ({
-  wsHandlersRef: {
-    current: null as null | {
-      onMoveMade: (move: string, fen: string, w: number, b: number) => void;
-      onGameOver: (result: unknown, reason: string) => void;
-      onDrawOffered: (by: string) => void;
-      onIllegalMoveRejected: () => void;
+const { wsHandlersRef, timerHandlersRef, botHandlersRef, actionsSpy, capturedActions } = vi.hoisted(
+  () => ({
+    wsHandlersRef: {
+      current: null as null | {
+        onMoveMade: (move: string, fen: string, w: number, b: number) => void;
+        onGameOver: (result: unknown, reason: string) => void;
+        onDrawOffered: (by: string) => void;
+        onIllegalMoveRejected: () => void;
+      },
     },
-  },
-  timerHandlersRef: { current: null as null | { onTimeout: (winner: string) => void } },
-  botHandlersRef: { current: null as null | { onMoveApplied: (...args: unknown[]) => void } },
-  actionsSpy: vi.fn(),
-  isMockModeRef: { value: true },
-  capturedActions: {
-    handlePieceDrop: vi.fn(),
-    handleResign: vi.fn(),
-    handleDrawOffer: vi.fn(),
-    handleDrawAccept: vi.fn(),
-    endGame: vi.fn(),
-    endGameFromServer: vi.fn(),
-    checkGameState: vi.fn(),
-  },
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return isMockModeRef.value;
-  },
-  assertMockMode: () => {},
-}));
+    timerHandlersRef: { current: null as null | { onTimeout: (winner: string) => void } },
+    botHandlersRef: { current: null as null | { onMoveApplied: (...args: unknown[]) => void } },
+    actionsSpy: vi.fn(),
+    capturedActions: {
+      handlePieceDrop: vi.fn(),
+      handleResign: vi.fn(),
+      handleDrawOffer: vi.fn(),
+      handleDrawAccept: vi.fn(),
+      endGame: vi.fn(),
+      endGameFromServer: vi.fn(),
+      checkGameState: vi.fn(),
+    },
+  }),
+);
 
 vi.mock('@/games/chess/useChessWebSocket', () => ({
   useChessWebSocket: (config: typeof wsHandlersRef.current) => {
@@ -104,7 +91,18 @@ vi.mock('@/games/chess/ClockRow', () => ({
   ClockRow: ({ label }: { label: string }) => <div data-testid={`clock-row-${label}`} />,
 }));
 
-import { ChessGame } from '@/games/chess/ChessGame';
+import type { ChessGame as ChessGameType } from '@/games/chess/ChessGame';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+
+let ChessGame: typeof ChessGameType;
+
+/** The component bound to the real IS_MOCK_MODE branch for the given env. */
+async function loadChessGame(mockMode: boolean) {
+  ({ ChessGame } = await importWithMockMode<{ ChessGame: typeof ChessGameType }>(
+    '@/games/chess/ChessGame',
+    mockMode,
+  ));
+}
 
 const baseProps = {
   duelId: 'duel-1',
@@ -113,18 +111,19 @@ const baseProps = {
   onGameOver: vi.fn(),
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   wsHandlersRef.current = null;
+  await loadChessGame(true);
   timerHandlersRef.current = null;
   botHandlersRef.current = null;
   actionsSpy.mockClear();
   capturedActions.endGame.mockReset();
   capturedActions.endGameFromServer.mockReset();
-  isMockModeRef.value = true;
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  resetMockMode();
 });
 
 function findStructuredLog(spy: ReturnType<typeof vi.spyOn>, action: string) {
@@ -235,7 +234,6 @@ describe('ChessGame — WS onIllegalMoveRejected handler', () => {
 
 describe('ChessGame — useChessTimer onTimeout', () => {
   it('CG.16 — mock mode: onTimeout invokes actions.endGame(winner, "timeout")', () => {
-    isMockModeRef.value = true;
     render(<ChessGame {...baseProps} playerSide="first" />);
     act(() => {
       timerHandlersRef.current?.onTimeout('white');
@@ -244,7 +242,6 @@ describe('ChessGame — useChessTimer onTimeout', () => {
   });
 
   it('CG.17 — mock mode: onTimeout("") → draw via actions.endGame("", "draw")', () => {
-    isMockModeRef.value = true;
     render(<ChessGame {...baseProps} playerSide="first" />);
     act(() => {
       timerHandlersRef.current?.onTimeout('');
@@ -252,8 +249,8 @@ describe('ChessGame — useChessTimer onTimeout', () => {
     expect(capturedActions.endGame).toHaveBeenCalledWith('', 'draw');
   });
 
-  it('CG.18 — production mode: onTimeout logs chess:client_clock_zero, NO endGame', () => {
-    isMockModeRef.value = false;
+  it('CG.18 — production mode: onTimeout logs chess:client_clock_zero, NO endGame', async () => {
+    await loadChessGame(false);
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<ChessGame {...baseProps} playerSide="first" />);
     act(() => {

@@ -16,18 +16,16 @@
  */
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks ===
 
-const { mockRouter, mockUseWallet, mockSearchParamGet, mockAssertMockMode, mockUseActiveTiers } =
-  vi.hoisted(() => ({
-    mockRouter: { push: vi.fn() },
-    mockUseWallet: vi.fn(),
-    mockSearchParamGet: vi.fn(),
-    mockAssertMockMode: vi.fn(),
-    mockUseActiveTiers: vi.fn(),
-  }));
+const { mockRouter, mockUseWallet, mockSearchParamGet, mockUseActiveTiers } = vi.hoisted(() => ({
+  mockRouter: { push: vi.fn() },
+  mockUseWallet: vi.fn(),
+  mockSearchParamGet: vi.fn(),
+  mockUseActiveTiers: vi.fn(),
+}));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,

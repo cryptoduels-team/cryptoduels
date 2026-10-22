@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-22T14:13:16.489Z",
+  "generatedAt": "2026-10-22T14:28:28.342Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -108,10 +108,10 @@
     },
     "apps/web/src/games/chess/ChessGame.handlers.test.tsx": {
       "call-only-assertions": 3,
-      "forbidden-mock": 9
+      "forbidden-mock": 8
     },
     "apps/web/src/games/chess/ChessGame.test.tsx": {
-      "forbidden-mock": 9
+      "forbidden-mock": 8
     },
     "apps/web/src/games/chess/MockChessBot.test.ts": {
       "call-only-assertions": 1,
@@ -119,11 +119,11 @@
     },
     "apps/web/src/games/chess/useChessActions.test.ts": {
       "call-only-assertions": 7,
-      "forbidden-mock": 2
+      "forbidden-mock": 1
     },
     "apps/web/src/games/chess/useChessBot.test.ts": {
       "call-only-assertions": 4,
-      "forbidden-mock": 2
+      "forbidden-mock": 1
     },
     "apps/web/src/games/chess/useChessTimer.test.ts": {
       "call-only-assertions": 2,
@@ -131,7 +131,7 @@
     },
     "apps/web/src/games/chess/useChessWebSocket.test.ts": {
       "call-only-assertions": 7,
-      "forbidden-mock": 3
+      "forbidden-mock": 2
     },
     "apps/web/src/games/coin-flip/CoinFlipAnimation.test.tsx": {
       "call-only-assertions": 2,
