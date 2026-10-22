@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-22T14:03:36.233Z",
+  "generatedAt": "2026-10-22T14:10:07.656Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -243,9 +243,6 @@
     },
     "apps/web/src/lobby/ui/SearchButton.test.tsx": {
       "call-only-assertions": 2
-    },
-    "apps/web/src/lobby/ui/StatsBar.test.tsx": {
-      "forbidden-mock": 1
     },
     "apps/web/src/matchmaking/hooks/__tests__/useCountdown.property.test.ts": {
       "call-only-assertions": 1
