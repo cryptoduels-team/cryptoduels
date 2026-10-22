@@ -170,3 +170,42 @@ Two defects surfaced only because this ran against the real chain:
 - Fee split across three distinct receivers: on Saigon `FEE_RON_ADDRESS`,
   `FEE_TREASURY_ADDRESS` and `FEE_OPS_ADDRESS` are all the deployer, so the
   harness reports one receiver and does not assert the 20/20/60 split.
+
+## 8. Pairing by intent on Saigon (chess), checked 2026-10-22
+
+The pairing work (ADR-0026) moves the money commitment to the players. Chess
+(`gameType 3`) is the only duel that can be proven end to end on Saigon today,
+because it needs no VRF: chance duels wait on a coordinator that does not fulfil
+on demand (see §3).
+
+**What was measured.** Read-only, against the canonical testnet vault
+`0xc36fb6069f7104447553415d73b25eb9ffde3cac`, block **56 712 213**:
+
+| Account | Address | RON | USDC | allowance to vault |
+| --- | --- | --- | --- | --- |
+| player A | `0x3Cb992c8b6EaC67A9FB808Fa031b6FE4892262cd` | 0.4939 | **0** | 0 |
+| player B | `0xEB2C935b060624245FA414d717856B20da834fDB` | 0.4946 | **0** | 0 |
+
+Reproduce it with:
+
+```
+cd contracts
+set -a && . /path/to/players.env && set +a      # PLAYER_A_PK / PLAYER_B_PK
+node --import tsx scripts/e2e/check-players-saigon.ts
+```
+
+**Blocker: no USDC.** `createDuelIntent` escrows `tier` USDC, so with a zero
+balance the intent cannot even be opened. The testnet token is an
+`ERC20PresetMinterPauser` (`0x067f…3f77`): a direct `mint` from either player
+reverts with `ERC20PresetMinterPauser: must have minter role to mint`. Only the
+holder of `MINTER_ROLE` (the operator/deployer key) can fund these accounts.
+
+**What is therefore NOT proven on chain:** the intent → join → `DuelCreated`
+sequence with two real players. It is implemented, unit and wire tested, and
+merged (#1512, #1513, #1514); the last mile needs USDC in the two accounts.
+
+**To close it:** transfer USDC (tier 1 is 5 USDC, plus headroom) from the minter
+to both addresses above, then run the chess branch of
+`scripts/e2e/duel-saigon.ts`. That script deploys its own mock coordinator, so it
+does not need `DEPLOYER_PRIVATE_KEY` only for the chess path — it needs a deploy
+key for the mock, which is why a funded-deployer path is the cheaper route.
