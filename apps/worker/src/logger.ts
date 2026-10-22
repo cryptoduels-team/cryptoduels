@@ -36,12 +36,10 @@
  *   independently for unit coverage (slow-redact only does exact path match).
  */
 
-import { appendFileSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
 import { getEnvContext } from '@cryptoduels/shared/lib/env-context';
 import pino from 'pino';
 import { currentContextFields } from './infra/async-context.js';
+import { resolveLogFilePath } from './infra/log-file-path.js';
 import { redactDeep } from './infra/logger-redaction.js';
 import {
   createOtlpFailureReporter,
@@ -50,6 +48,11 @@ import {
   normalizeOtlpEndpointEnv,
   resolveOtlpLogsConfig,
 } from './infra/otel-logs.js';
+import {
+  hasWideEventObservers,
+  notifyWideEventObservers,
+  type WideEventRecord,
+} from './infra/wide-event-observer.js';
 
 export { redactDeep } from './infra/logger-redaction.js';
 
@@ -89,68 +92,6 @@ const LOG_LEVEL = (process.env.WORKER_LOG_LEVEL?.toLowerCase() ?? 'info') as
   | 'error'
   | 'debug'
   | 'off';
-
-const PATH_SEP = process.platform === 'win32' ? '\\' : '/';
-
-function isInsideRoot(target: string, root: string): boolean {
-  if (target === root) return true;
-  const rootWithSep = root.endsWith(PATH_SEP) ? root : root + PATH_SEP;
-  return target.startsWith(rootWithSep);
-}
-
-/**
- * Resolve and validate `WORKER_LOG_FILE`. Returns the absolute path if the
- * env is set, resolves inside an allowed root (cwd or tmpdir), AND a probe
- * write succeeds. Returns undefined otherwise (with a one-time warn).
- */
-function resolveLogFilePath(): string | undefined {
-  const raw = process.env.WORKER_LOG_FILE?.trim();
-  if (!raw) return undefined;
-
-  const resolved = resolve(raw);
-  const cwd = resolve(process.cwd());
-  const tmp = resolve(tmpdir());
-
-  if (!isInsideRoot(resolved, cwd) && !isInsideRoot(resolved, tmp)) {
-    console.warn(
-      JSON.stringify({
-        action: 'logger:worker_log_file_rejected',
-        level: 'warn',
-        timestamp: new Date().toISOString(),
-        reason: 'path_outside_safe_roots',
-      }),
-    );
-    return undefined;
-  }
-
-  try {
-    const stats = statSync(resolved, { throwIfNoEntry: false });
-    if (stats?.isDirectory()) {
-      console.warn(
-        JSON.stringify({
-          action: 'logger:worker_log_file_probe_failed',
-          level: 'warn',
-          timestamp: new Date().toISOString(),
-          reason: 'path_is_directory',
-        }),
-      );
-      return undefined;
-    }
-    appendFileSync(resolved, '', 'utf8');
-  } catch (err) {
-    console.warn(
-      JSON.stringify({
-        action: 'logger:worker_log_file_probe_failed',
-        level: 'warn',
-        timestamp: new Date().toISOString(),
-        error: err instanceof Error ? err.message : String(err),
-      }),
-    );
-    return undefined;
-  }
-
-  return resolved;
-}
 
 // ── Environment context (read-once, frozen) ────────────────────────
 
@@ -307,54 +248,12 @@ export class WideEvent {
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 
-/**
- * One wide event as it is about to be serialized.
- *
- * `fields` is the **post-redaction** payload, so an observer sees the same bytes
- * production ships; `context` is the ambient env + request scope that pino binds
- * to the child logger (playerId, correlationId, duelId, command).
- */
-export interface WideEventRecord {
-  readonly level: LogLevel;
-  readonly action: string;
-  readonly fields: Record<string, unknown> | undefined;
-  readonly context: Record<string, unknown>;
-}
-
-export type WideEventObserver = (record: WideEventRecord) => void;
-
-/**
- * In-process observers. Empty in production, which is what makes this seam free:
- * the only cost on the hot path is one `Set.size` read per log call.
- *
- * Why it exists: a test that proves a log line is a contract ("emits warn with
- * `reaper:refund_overflow` and the duelId") cannot be written by mocking the
- * logger — the mock asserts the call it was told to expect, not the line the
- * worker emits. Observing the real record proves the action, the level, the
- * post-redaction fields and the ambient context, and it survives refactors that
- * change how the logger is reached.
- *
- * Hot path (WS handlers, saga steps, operator loop): observers are notified
- * BEFORE the level filter (`WORKER_LOG_LEVEL=off` must not hide an event from an
- * observer) and a throwing observer is swallowed — a logging seam can never break
- * a path that moves funds.
- */
-const wideEventObservers = new Set<WideEventObserver>();
-
-/**
- * Attach an in-process observer and get the detach function back.
- *
- * ```ts
- * const stop = observeWideEvents((event) => events.push(event));
- * try { resolveDuel(...); } finally { stop(); }
- * ```
- */
-export function observeWideEvents(observer: WideEventObserver): () => void {
-  wideEventObservers.add(observer);
-  return () => {
-    wideEventObservers.delete(observer);
-  };
-}
+// Re-exported so callers keep importing the seam from the logger boundary.
+export {
+  observeWideEvents,
+  type WideEventObserver,
+  type WideEventRecord,
+} from './infra/wide-event-observer.js';
 
 /**
  * Structured fields for a wide event (canonical log line).
@@ -440,20 +339,13 @@ function logAt(
     safe = details;
     warnOtlpFailure(err);
   }
-  if (wideEventObservers.size > 0) {
-    const record: WideEventRecord = {
+  if (hasWideEventObservers()) {
+    notifyWideEventObservers({
       level,
       action,
       fields: safe,
       context: { ...envCtx, ...currentContextFields() },
-    };
-    for (const observe of wideEventObservers) {
-      try {
-        observe(record);
-      } catch {
-        // An observer is diagnostic tooling; it must never break the caller.
-      }
-    }
+    } satisfies WideEventRecord);
   }
   if (LOG_LEVEL === 'off') return;
   try {
