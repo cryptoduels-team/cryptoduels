@@ -38,8 +38,8 @@ th{background:#f3f4f6;font-weight:600}
   <div class="flow-step"><span class="num">1</span><div class="text"><span class="actor-label actor-player">Player</span> Envía <code>queue:join</code> por WS (gameType + tier). Worker valida: balance suficiente, no está ya en cola, no en otro duelo activo (<code>inDuel</code> check)</div></div>
   <div class="flow-step"><span class="num">2</span><div class="text"><span class="actor-label actor-worker">Worker</span> <code>ZADD queue:{gameType}:{tier} {joinedAt} {playerAddress}</code> — Sorted Set ordenado por timestamp (FIFO)</div></div>
   <div class="flow-step"><span class="num">3</span><div class="text"><span class="actor-label actor-worker">Worker</span> Matchmaking loop: <code>ZPOPMIN</code> de la cola (atómico). Si hay 2+ jugadores → par extraído</div></div>
-  <div class="flow-step"><span class="num">4</span><div class="text"><span class="actor-label actor-worker">Worker</span> Ejecuta <code>CreateDuelSaga</code>: operador firma <code>createDuel(A, B, gameType, tier)</code></div></div>
-  <div class="flow-step"><span class="num">5</span><div class="text"><span class="actor-label actor-chain">Chain</span> Vault confirma <code>createDuel()</code> → emite <code>DuelCreated</code></div></div>
+  <div class="flow-step"><span class="num">4</span><div class="text"><span class="actor-label actor-worker">Worker</span> Designa creador al jugador más antiguo y avisa a ambos: el creador firma <code>createDuelIntent</code> (bloquea su escrow), el otro firma <code>joinDuel</code> (bloquea el suyo). Sin operador (ADR-0026)</div></div>
+  <div class="flow-step"><span class="num">5</span><div class="text"><span class="actor-label actor-chain">Chain</span> Vault confirma <code>joinDuel()</code> → emite <code>DuelCreated</code> + <code>DuelIntentConsumed</code></div></div>
   <div class="flow-step"><span class="num">6</span><div class="text"><span class="actor-label actor-worker">Worker</span> Processor capta <code>DuelCreated</code> → envía <code>match:found</code> a ambos jugadores por WS (<strong>solo tras confirmación on-chain</strong>, propiedad #7 del matchmaking)</div></div>
 </div>
 

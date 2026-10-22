@@ -39,7 +39,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-09-16 (partial) |
 | [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-09-16 (partial) |
 | [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-09-16 (partial) |
-| [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking | 2026-09-16 (partial) |
+| [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-10-21 |
 | [constitutions/NONCE-QUEUE-CONSTITUTION.md](constitutions/NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-09-16 (partial) |
 | [constitutions/WS-SAGA-CONSTITUTION.md](constitutions/WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-09-16 |
 | [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-09-17 |
@@ -101,6 +101,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [adr/0023-skill-duel-result-claimed-by-winner.md](adr/0023-skill-duel-result-claimed-by-winner.md) | El resultado de un skill duel lo reclama el ganador con la firma del rival (superseded por ADR-0024) | 2026-10-18 |
 | [adr/0024-skill-duel-pre-authorised-attestation.md](adr/0024-skill-duel-pre-authorised-attestation.md) | Skill duel liquidado con atestación pre-autorizada, sin firmas tras empezar | 2026-10-18 |
 | [adr/0025-retire-commit-reveal-rock-paper-scissors.md](adr/0025-retire-commit-reveal-rock-paper-scissors.md) | Rock-paper-scissors se queda sin commit-reveal: un solo camino de liquidación (VRF) | 2026-10-20 |
+| [adr/0026-matchmaking-off-chain-commit-on-chain.md](adr/0026-matchmaking-off-chain-commit-on-chain.md) | La cola de matchmaking se queda off-chain y el compromiso de dinero pasa a ser una transacción por jugador | 2026-10-21 |
 
 ## Runbooks — `docs/runbooks/`
 

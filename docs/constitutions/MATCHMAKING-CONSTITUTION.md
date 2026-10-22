@@ -1,8 +1,8 @@
 # Matchmaking — Constitución del dominio
 
-> **Status**: Active · **Versión**: 2.0 · **Última actualización**: 2026-05-03 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 3.0 · **Última actualización**: 2026-10-21 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del módulo de emparejamiento.
-> **Currency**: verified 2026-10-05. ✅ INV-Consent fix: body matched reality (no it.todo markers, only comment heading in matchmaking-invariants-isolation.property.test.ts:28). All SUTs exist. ❌ Traceability to test files not checked.
+> **Currency**: verified 2026-10-21 against the codebase. v3.0 records the shift from an operator-signed `createDuel` to two player-signed transactions (ADR-0022, ADR-0026): §2 phases [3]-[5], §3 layers, §13 operator row and §14 glossary updated; §13 rows are annotated as superseded, never deleted. The eight properties of §1 are unchanged — in particular #1 (strict FIFO) and #7 (on-chain `DuelCreated` is canonical), both of which the player-signed flow preserves.
 > **Naturaleza**: invariantes permanentes del módulo de emparejamiento.
 > **Currency**: partially verified 2026-09-16. ✅ All SUTs exist at stated paths: queue.ts, bot.ts, redis-queue.ts, Lua scripts (atomic-pair.lua), all test files referenced in §9/§11. Redis sorted set + Lua atomicity structure verified. ❌ Corrected: §11.A INV-Consent path (matchmaking-invariants.property.test.ts → matchmaking-invariants-isolation.property.test.ts). Removed claim of 4 it.todo markers (only comment heading exists). All property test traceability not checked.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
@@ -33,45 +33,65 @@ El matchmaking es el **árbitro neutral** que coordina dos jugadores que quieren
 
 ## 2. Flujo conceptual en 5 fases
 
+> **v3.0 (2026-10-21)**: las fases [3]-[5] describen el flujo vigente tras ADR-0022/ADR-0026.
+> El operador ya no firma: firman los dos jugadores. La cola (fases [1]-[2]) **no cambia**:
+> sigue siendo Redis, FIFO estricto, y nunca contiene un `intentId` porque el intent aún no existe.
+
 ```
 [1] ENCOLAR              jugador pide entrar; sistema valida (balance,
-                         no en otro duelo, no en otra cola); ZADD con timestamp
+                         no en otro duelo, no en otra cola); ZADD con timestamp.
+                         SIN TRANSACCIÓN: no hay gas por esperar.
 
 [2] EMPAREJAR            bucle constante busca parejas compatibles
                          (mismo gameType + mismo tier); pop atómico de los dos
 
-[3] EJECUTAR ON-CHAIN    operator firma `createDuel(A, B, amount, ...)`
-                         y envía la tx al contrato
+[3] COMPROMETER ON-CHAIN el jugador que lleva más tiempo esperando crea el intent
+                         (`createDuelIntent`: bloquea SU escrow); el otro se une
+                         (`joinDuel`: bloquea el suyo). Cada uno paga su gas y su VRF.
 
-[4] CONFIRMAR            al minarse, el contrato emite `DuelCreated`
+[4] CONFIRMAR            al minarse el join, el contrato emite `DuelCreated`
                          → ahí (y solo ahí) los dos jugadores reciben
                            "estás en duelo"
 
-[5] RECUPERAR (si falla) antes de [4]: re-encolar ambos
-                         después de [4]: manda el contrato (cancelDuel,
-                           emergency, etc.)
+[5] RECUPERAR (si falla) antes de [4]: el intent expira (TTL 60 s) y el escrow
+                         vuelve íntegro a quien lo puso; ambos vuelven a la cola,
+                         el creador al frente. Después de [4]: manda el contrato
+                           (cancelDuel, expireDuel, emergency, etc.)
 ```
 
 **La frontera entre [3] y [4] es el momento crítico del sistema.**
 Antes, todo es revertible en Redis. Después, manda blockchain.
+
+**Por qué la cola no va on-chain (ADR-0026)**: el contrato expone
+`getOpenIntentCount(address)` y `readDuelIntent(intentId)`, pero **no enumera**.
+No existe forma de preguntar "dame todos los intents abiertos". Un cliente que
+buscara rival leyendo la cadena tendría que escanear cada `DuelIntentCreated`, lo
+que a miles de concurrentes es inviable. La cadena guarda el dinero; la cola
+guarda la intención.
 
 ### Diagrama de capas
 
 ```mermaid
 flowchart LR
     Client[Cliente WS] -->|queue:join| Queue[MatchmakingQueue<br/>queue.ts]
-    Queue -->|tryMatch atomic| Saga[CreateDuelSaga<br/>create-duel-saga.ts]
-    Saga -->|signs createDuel| Operator[Operator Wallet<br/>nonce-queue.ts]
-    Operator -->|tx Ronin| Contract[CryptoDuelsVault<br/>on-chain]
-    Contract -->|emit DuelCreated| Listener[Event Listener<br/>listener.ts]
+    Queue -->|pair FIFO atómico| Pairer[Pairer<br/>designa creador = más antiguo]
+    Pairer -->|match:pending| Client
+    Client -->|createDuelIntent| Vault[CryptoDuelsVault<br/>on-chain]
+    Client -->|joinDuel| Vault
+    Vault -->|emit DuelCreated| Listener[Event Listener<br/>listener.ts]
     Listener --> Processor[Event Processor<br/>processor.ts]
     Processor -->|match:found| Client
     Processor -->|clearDuel on resolved| Queue
     Reaper[DuelReaper<br/>duel-reaper.ts] -.->|cleanup orphans| Queue
-    Reaper -.->|emergencyCancel| Contract
+    Reaper -.->|expireDuel| Vault
 ```
 
-**Lectura rápida**: cliente entra por la izquierda, viaja por queue → saga → operator → contrato. La verdad final emerge del contrato (DuelCreated) y rebota hacia el cliente vía processor. El reaper limpia estados zombie. El queue **no envía notificaciones directamente** — eso es responsabilidad del processor sobre eventos on-chain (clave de la propiedad #7).
+**Lectura rápida**: el cliente entra por la izquierda y viaja por queue → pairing →
+su propia transacción → contrato. La verdad final emerge del contrato
+(`DuelCreated`) y rebota hacia el cliente vía processor. El queue **no envía
+notificaciones de match confirmado** — eso es responsabilidad del processor sobre
+eventos on-chain (clave de la propiedad #7); solo emite `match:pending`, que es
+una propuesta, no una confirmación. El reaper limpia estados zombie.
 
 ## 3. Defensa en profundidad
 

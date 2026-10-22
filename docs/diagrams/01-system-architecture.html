@@ -81,7 +81,7 @@
   │                │◄── DuelResolved ────────│               │
   │◄── WS: result ─│                        │               │</pre>
 
-<p><strong>La historia en una frase:</strong> El jugador deposita USDC, espera en una cola de Redis, el operator firma <code>createDuel()</code> on-chain, VRF genera un seed aleatorio en ~6s, el GameResolver determina el ganador de forma determinista, y el resultado se notifica en tiempo real por WebSocket.</p>
+<p><strong>La historia en una frase:</strong> El jugador deposita USDC, espera en una cola de Redis, cada jugador firma su propio compromiso on-chain (<code>createDuelIntent</code> / <code>joinDuel</code>), VRF genera un seed aleatorio en ~6s, el GameResolver determina el ganador de forma determinista, y el resultado se notifica en tiempo real por WebSocket.</p>
 
 <footer>
   <div class="footer-nav">
