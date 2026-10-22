@@ -42,9 +42,9 @@ import { useOpenIntent } from '../../duel-intent/useOpenIntent';
 import { PlayerDuelPanel } from './PlayerDuelPanel';
 
 // Cast mocks to bypass strict type checking on vi.fn() argument inference.
-const _mockedUseAccount = vi.mocked(useAccount) as any;
-const mockedUseOpenIntent = vi.mocked(useOpenIntent) as any;
-const mockedUseCancelIntent = vi.mocked(useCancelIntent) as any;
+const _mockedUseAccount = vi.mocked(useAccount);
+const mockedUseOpenIntent = vi.mocked(useOpenIntent);
+const mockedUseCancelIntent = vi.mocked(useCancelIntent);
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 

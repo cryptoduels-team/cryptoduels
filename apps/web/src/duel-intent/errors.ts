@@ -35,6 +35,15 @@ export const INVALID_TIER = 'InvalidTier';
 /** `IntentNotOpen` — the intent was already cancelled or expired. */
 export const INTENT_NOT_OPEN = 'IntentNotOpen';
 
+/** `CannotJoinOwnIntent` — a player tries to join their own intent. */
+export const CANNOT_JOIN_OWN_INTENT = 'CannotJoinOwnIntent';
+
+/** `IntentExpired` — the intent's TTL has passed. */
+export const INTENT_EXPIRED = 'IntentExpired';
+
+/** `RonNotAcceptedForSkillGames` — RON sent on a skill game. */
+export const RON_NOT_ACCEPTED_FOR_SKILL_GAMES = 'RonNotAcceptedForSkillGames';
+
 // ── Error message map ──────────────────────────────────────────────────────
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -47,6 +56,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   [TIER_NOT_ACTIVE]: 'Este nivel está desactivado ahora mismo.',
   [INVALID_TIER]: 'Nivel no válido. Elige otro.',
   [INTENT_NOT_OPEN]: 'Este intent ya no está abierto.',
+  [CANNOT_JOIN_OWN_INTENT]: 'No puedes unirte a tu propio intent.',
+  [INTENT_EXPIRED]: 'Este intent ya expiró.',
+  [RON_NOT_ACCEPTED_FOR_SKILL_GAMES]:
+    'Los juegos de habilidad no aceptan RON. Intenta de nuevo sin RON.',
 };
 
 /**

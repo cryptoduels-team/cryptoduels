@@ -57,6 +57,12 @@ vi.mock('@/lobby/hooks/useActiveTiers', () => ({
   useActiveTiers: (...args: unknown[]) => mockUseActiveTiers(...args),
 }));
 
+vi.mock('wagmi', () => ({
+  usePublicClient: () => null,
+  useAccount: () => ({ address: null, isConnected: false }),
+  useWriteContract: () => ({}),
+}));
+
 import { LobbyContentBody } from '@/lobby/ui/LobbyContentInner';
 
 beforeEach(() => {
