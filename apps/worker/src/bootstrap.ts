@@ -312,17 +312,19 @@ export async function main(): Promise<void> {
   const statsBroadcaster = new StatsBroadcaster(matchmaking, sessions, bus);
   statsBroadcaster.start();
 
-  const { duelReaper, matchmakingTick, balanceMonitor } = startBackgroundServices({
-    redis,
-    matchmaking,
-    sessions,
-    duelState,
-    duelCreator,
-    publicClient: clients.publicClient,
-    operatorAddress: clients.operatorAccount.address,
-    pauseController,
-    config,
-  });
+  const { duelReaper, matchmakingTick, balanceMonitor, stopPendingSweep } = startBackgroundServices(
+    {
+      redis,
+      matchmaking,
+      sessions,
+      duelState,
+      duelCreator,
+      publicClient: clients.publicClient,
+      operatorAddress: clients.operatorAccount.address,
+      pauseController,
+      config,
+    },
+  );
 
   // ── Ready ─────────────────────────────────────────────────────────
   healthServer.setState('ready');
@@ -357,6 +359,7 @@ export async function main(): Promise<void> {
       cancelAllBotTimers();
       duelReaper.stop();
       matchmakingTick?.stop();
+      stopPendingSweep();
       balanceMonitor.stop();
       pauseController.resume('OPERATOR_BALANCE_EMERGENCY');
       await shutdownPongBootstrap(pong);

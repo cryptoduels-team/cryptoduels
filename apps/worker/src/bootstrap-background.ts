@@ -12,8 +12,15 @@ import type { DuelCreator } from './duels/creator.js';
 import { DuelReaper } from './duels/duel-reaper.js';
 import type { DuelStateManager } from './duels/state.js';
 import type { IMatchmakingQueue } from './infra/interfaces.js';
+import { logger } from './logger.js';
 import type { MatchmakingPauseController } from './matchmaking/pause-controller.js';
+import {
+  createPendingMatchSweeper,
+  PENDING_SWEEP_INTERVAL_MS,
+} from './matchmaking/pending-sweeper.js';
 import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
+import { PLAYER_KEY_TTL_SECONDS } from './matchmaking/redis-queue-keys.js';
+import { requeueAtScore } from './matchmaking/requeue-at-score.js';
 import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import type { SessionManager } from './ws/sessions.js';
@@ -21,6 +28,8 @@ import type { SessionManager } from './ws/sessions.js';
 export interface BackgroundServiceHandles {
   duelReaper: DuelReaper;
   matchmakingTick: { start(): void; stop(): void } | null;
+  /** Stops the abandoned-pairing sweeper; safe to call when it never started. */
+  stopPendingSweep: () => void;
   balanceMonitor: OperatorBalanceMonitor;
 }
 
@@ -40,6 +49,7 @@ export interface BackgroundServicesDeps {
 export function startBackgroundServices(deps: BackgroundServicesDeps): BackgroundServiceHandles {
   // Matchmaking tick (heartbeat + position push) — Redis mode only.
   let matchmakingTick: { start(): void; stop(): void } | null = null;
+  let pendingSweepInterval: ReturnType<typeof setInterval> | null = null;
   if (deps.redis) {
     const allGames: number[] = [...INSTANT_GAME_TYPES, ...SKILL_GAME_TYPES];
     const tickQueues: TickQueue[] = TIERS.flatMap((tier) =>
@@ -60,6 +70,30 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
       sessions: deps.sessions,
     });
     matchmakingTick.start();
+
+    const sweepPending = createPendingMatchSweeper({
+      redis: deps.redis as Redis,
+      requeueAtScore: async ({ address, tierId, gameType, score }) => {
+        await requeueAtScore(deps.redis as Redis, {
+          address,
+          tierId,
+          gameType,
+          score,
+          playerKeyTtlSeconds: PLAYER_KEY_TTL_SECONDS,
+        });
+      },
+    });
+
+    // Pending-match sweeper: the pairing marks both players in-duel and writes a
+    // proposal. If nobody signs it, this is the only way back to the queue. It
+    // runs on the same interval budget as the tick because it is the same loop's
+    // responsibility.
+    pendingSweepInterval = setInterval(() => {
+      void sweepPending().catch((err: unknown) => {
+        logger.error('pairing:sweep_interval_failed', { err });
+      });
+    }, PENDING_SWEEP_INTERVAL_MS);
+    pendingSweepInterval.unref?.();
   }
 
   const duelReaper = new DuelReaper(
@@ -82,5 +116,12 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
   );
   balanceMonitor.start();
 
-  return { duelReaper, matchmakingTick, balanceMonitor };
+  const stopPendingSweep = (): void => {
+    if (pendingSweepInterval !== null) {
+      clearInterval(pendingSweepInterval);
+      pendingSweepInterval = null;
+    }
+  };
+
+  return { duelReaper, matchmakingTick, balanceMonitor, stopPendingSweep };
 }

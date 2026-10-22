@@ -42,6 +42,7 @@ import {
   queueGameSuffix,
 } from './instant-game-picker.js';
 import { PENDING_KEY_PREFIX, PENDING_MATCH_TTL_MS } from './pending-match.js';
+import { PENDING_SWEEP_KEY } from './pending-sweep.js';
 import { expireStaleQueueEntries } from './queue-timeout.js';
 import {
   ensureCommandsRegistered,
@@ -232,6 +233,8 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       DUEL_KEY_PREFIX,
       PENDING_KEY_PREFIX,
       String(PENDING_MATCH_TTL_MS),
+      PENDING_SWEEP_KEY,
+      String(Date.now()),
     );
 
     if (!result || result.length < 4) return null;

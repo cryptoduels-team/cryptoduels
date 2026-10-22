@@ -54,6 +54,8 @@ export interface RedisWithMatchmakingCommands extends Redis {
     duelKeyPrefix: string,
     pendingKeyPrefix: string,
     pendingTtlMs: string,
+    sweepKey: string,
+    nowMs: string,
   ): Promise<string[]>;
   atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
   atomicRemovePlayer(

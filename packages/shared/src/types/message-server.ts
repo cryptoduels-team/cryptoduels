@@ -90,6 +90,38 @@ export type ServerMessage =
       };
     }
   | {
+      /**
+       * The queue paired you and this is your side of the commitment, sent before
+       * any transaction exists (ADR-0026). NOT a duel: `creator` opens the intent,
+       * `joiner` waits for `match:join_ready` with the intent id. Painting "you are
+       * in a duel" on this message would break property #7 — only a confirmed
+       * on-chain DuelCreated may claim that, and that is `match:found`.
+       */
+      readonly type: 'match:commit_required';
+      readonly payload: {
+        readonly role: 'creator' | 'joiner';
+        readonly opponent: `0x${string}`;
+        readonly gameType: GameType;
+        readonly tier: number;
+        /** How long the pair has to sign, so the client can show a real countdown. */
+        readonly expiresInMs: number;
+      };
+    }
+  | {
+      /**
+       * The creator's intent exists on-chain and you can now join it. Only sent to
+       * the `joiner` role, and only after `DuelIntentCreated` confirmed.
+       */
+      readonly type: 'match:join_ready';
+      readonly payload: {
+        /** Decimal string: the intent id to pass to `joinDuel`. */
+        readonly intentId: string;
+        readonly opponent: `0x${string}`;
+        readonly gameType: GameType;
+        readonly tier: number;
+      };
+    }
+  | {
       readonly type: 'match:found';
       /** Client must respond with { type: 'ack', correlationId }. Server retries up to 3x at 5s intervals. */
       readonly correlationId: string;
