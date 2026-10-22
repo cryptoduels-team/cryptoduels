@@ -6,26 +6,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockEnv, mockAssertMockMode } = vi.hoisted(() => ({
-  mockEnv: { IS_MOCK_MODE: true },
-  mockAssertMockMode: vi.fn(),
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return mockEnv.IS_MOCK_MODE;
-  },
-  assertMockMode: mockAssertMockMode,
-}));
-
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
-
-beforeEach(() => {
-  mockEnv.IS_MOCK_MODE = true;
-});
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
 
 afterEach(() => {
   vi.clearAllMocks();
+  resetMockMode();
 });
 
 describe('SearchingState — render contract', () => {
@@ -54,8 +40,10 @@ describe('SearchingState — render contract', () => {
   });
 
   it('SS.4 — IS_MOCK_MODE=true: queue count loads via dynamic import + renders', async () => {
-    mockEnv.IS_MOCK_MODE = true;
-    render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+    const { SearchingState: MockSearching } = await importWithMockMode<{
+      SearchingState: typeof SearchingState;
+    }>('@/matchmaking/ui/SearchingState', true);
+    render(<MockSearching elapsedMs={0} onCancel={() => {}} />);
     // Timeout extended to 5000ms (Vitest default testTimeout) because the
     // default 1000ms waitFor budget is insufficient under fork-pool contention
     // for JIT transform + dynamic import resolution + render + effects. See
@@ -69,8 +57,10 @@ describe('SearchingState — render contract', () => {
   });
 
   it('SS.5 — IS_MOCK_MODE=false: useEffect early-returns, queue count NOT rendered', async () => {
-    mockEnv.IS_MOCK_MODE = false;
-    render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+    const { SearchingState: LiveSearching } = await importWithMockMode<{
+      SearchingState: typeof SearchingState;
+    }>('@/matchmaking/ui/SearchingState', false);
+    render(<LiveSearching elapsedMs={0} onCancel={() => {}} />);
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByText(/Jugadores en cola:/)).not.toBeInTheDocument();
   });

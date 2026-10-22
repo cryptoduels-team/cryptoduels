@@ -20,28 +20,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks ===
 
-const {
-  mockEnv,
-  mockRouter,
-  mockUseWallet,
-  mockSearchParamGet,
-  mockAssertMockMode,
-  mockUseActiveTiers,
-} = vi.hoisted(() => ({
-  mockEnv: { IS_MOCK_MODE: true },
-  mockRouter: { push: vi.fn() },
-  mockUseWallet: vi.fn(),
-  mockSearchParamGet: vi.fn(),
-  mockAssertMockMode: vi.fn(),
-  mockUseActiveTiers: vi.fn(),
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return mockEnv.IS_MOCK_MODE;
-  },
-  assertMockMode: mockAssertMockMode,
-}));
+const { mockRouter, mockUseWallet, mockSearchParamGet, mockAssertMockMode, mockUseActiveTiers } =
+  vi.hoisted(() => ({
+    mockRouter: { push: vi.fn() },
+    mockUseWallet: vi.fn(),
+    mockSearchParamGet: vi.fn(),
+    mockAssertMockMode: vi.fn(),
+    mockUseActiveTiers: vi.fn(),
+  }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
@@ -58,9 +44,9 @@ vi.mock('@/lobby/hooks/useActiveTiers', () => ({
 }));
 
 import { LobbyContentBody } from '@/lobby/ui/LobbyContentInner';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
 
 beforeEach(() => {
-  mockEnv.IS_MOCK_MODE = true;
   mockRouter.push.mockReset();
   mockUseWallet.mockReturnValue({
     isConnected: false,
@@ -79,6 +65,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  resetMockMode();
 });
 
 // === Pure helper: resolveTierParam (via integration assertion) ===
@@ -285,8 +272,10 @@ describe('LobbyContent — handleSearch routing', () => {
 
 describe('LobbyContent — IS_MOCK_MODE gate (mockStats lazy load)', () => {
   it('LC.17 — IS_MOCK_MODE=true: online indicators rendered after mock-lobby module resolves', async () => {
-    mockEnv.IS_MOCK_MODE = true;
-    render(<LobbyContentBody />);
+    const { LobbyContentBody: MockLobby } = await importWithMockMode<{
+      LobbyContentBody: typeof LobbyContentBody;
+    }>('@/lobby/ui/LobbyContentInner', true);
+    render(<MockLobby />);
     // mockStats is loaded via dynamic import in useEffect; wait for the indicator section.
     // Timeout extended to 5000ms (Vitest default testTimeout) because the
     // default 1000ms waitFor budget is insufficient under fork-pool contention
@@ -302,8 +291,10 @@ describe('LobbyContent — IS_MOCK_MODE gate (mockStats lazy load)', () => {
   });
 
   it('LC.18 — IS_MOCK_MODE=false: useEffect early-returns, online indicators NOT rendered', async () => {
-    mockEnv.IS_MOCK_MODE = false;
-    render(<LobbyContentBody />);
+    const { LobbyContentBody: LiveLobby } = await importWithMockMode<{
+      LobbyContentBody: typeof LobbyContentBody;
+    }>('@/lobby/ui/LobbyContentInner', false);
+    render(<LiveLobby />);
     // Give the microtask queue a tick to confirm the dynamic import did NOT fire.
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('status', { name: 'Estado del lobby' })).not.toBeInTheDocument();
