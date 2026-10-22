@@ -13,59 +13,45 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const {
-  pushMock,
-  isMockModeRef,
-  walletAddressRef,
-  cryptoRandomByteMock,
-  wsContextRef,
-  gameOverHandlerRef,
-} = vi.hoisted(() => ({
-  pushMock: vi.fn(),
-  isMockModeRef: { value: true },
-  walletAddressRef: {
-    current: '0xplayer000000000000000000000000000000000a' as `0x${string}` | null,
-  },
-  cryptoRandomByteMock: vi.fn(() => 0), // even → 'first' (white) by default
-  wsContextRef: {
-    current: {
-      pendingGameStart: null as null | {
-        duelId: string;
-        color: 'white' | 'black';
-        opponentAddress: `0x${string}`;
-      },
-      pendingPongGameStart: null as null | {
-        duelId: string;
-        side: 'left' | 'right';
-        opponentAddress: `0x${string}`;
-      },
-      dispatch: vi.fn(),
-      send: vi.fn(),
-      subscribe: vi.fn(() => () => {}),
+const { pushMock, walletAddressRef, cryptoRandomByteMock, wsContextRef, gameOverHandlerRef } =
+  vi.hoisted(() => ({
+    pushMock: vi.fn(),
+    walletAddressRef: {
+      current: '0xplayer000000000000000000000000000000000a' as `0x${string}` | null,
     },
-  },
-  gameOverHandlerRef: {
-    current: null as unknown as
-      | ((result: {
-          winnerId: string;
-          loserId: string;
-          winnerDisplay: string;
-          loserDisplay: string;
-          isTie: boolean;
-        }) => void)
-      | null,
-  },
-}));
+    cryptoRandomByteMock: vi.fn(() => 0), // even → 'first' (white) by default
+    wsContextRef: {
+      current: {
+        pendingGameStart: null as null | {
+          duelId: string;
+          color: 'white' | 'black';
+          opponentAddress: `0x${string}`;
+        },
+        pendingPongGameStart: null as null | {
+          duelId: string;
+          side: 'left' | 'right';
+          opponentAddress: `0x${string}`;
+        },
+        dispatch: vi.fn(),
+        send: vi.fn(),
+        subscribe: vi.fn(() => () => {}),
+      },
+    },
+    gameOverHandlerRef: {
+      current: null as unknown as
+        | ((result: {
+            winnerId: string;
+            loserId: string;
+            winnerDisplay: string;
+            loserDisplay: string;
+            isTie: boolean;
+          }) => void)
+        | null,
+    },
+  }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return isMockModeRef.value;
-  },
-  assertMockMode: () => undefined,
 }));
 
 vi.mock('@/wallet/context/WalletContext', () => ({
@@ -129,7 +115,13 @@ vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: () => wsContextRef.current,
 }));
 
-import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
+import type { SkillDuelContent as SkillDuelContentType } from '@/duels/ui/SkillDuelContent';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+
+// IS_MOCK_MODE is a module-level constant, so the component exists in two forms.
+// Each test renders the one matching the mode it used to assign to the mock.
+let SkillDuelContentMock: typeof SkillDuelContentType;
+let SkillDuelContentLive: typeof SkillDuelContentType;
 
 const ChessGameStub = ({
   onGameOver,
@@ -160,7 +152,7 @@ const gamePlugin = {
   icon: 'GameController',
   resolutionMode: 'skill' as const,
   GameComponent: ChessGameStub,
-} satisfies Parameters<typeof SkillDuelContent>[0]['gamePlugin'];
+} satisfies Parameters<typeof SkillDuelContentType>[0]['gamePlugin'];
 
 const baseProps = {
   gamePlugin,
@@ -168,8 +160,13 @@ const baseProps = {
   tierId: 1,
 };
 
-beforeEach(() => {
-  isMockModeRef.value = true;
+beforeEach(async () => {
+  ({ SkillDuelContent: SkillDuelContentMock } = await importWithMockMode<{
+    SkillDuelContent: typeof SkillDuelContentType;
+  }>('@/duels/ui/SkillDuelContent', true));
+  ({ SkillDuelContent: SkillDuelContentLive } = await importWithMockMode<{
+    SkillDuelContent: typeof SkillDuelContentType;
+  }>('@/duels/ui/SkillDuelContent', false));
   walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
   cryptoRandomByteMock.mockReset();
   cryptoRandomByteMock.mockReturnValue(0);
@@ -186,6 +183,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  resetMockMode();
 });
 
 function findStructuredLog(spy: ReturnType<typeof vi.spyOn>, action: string) {
@@ -202,16 +200,15 @@ function findStructuredLog(spy: ReturnType<typeof vi.spyOn>, action: string) {
 
 describe('SkillDuelContent — MOCK mode bootstrap', () => {
   it('SDC.1 — MOCK mode renders ChessGame immediately at phase=playing', () => {
-    isMockModeRef.value = true;
     cryptoRandomByteMock.mockReturnValue(0); // even → 'first' (white)
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContentMock {...baseProps} />);
     const stub = screen.getByTestId('chess-game-stub');
     expect(stub).toHaveAttribute('data-side', 'first');
     expect(stub).toHaveAttribute('data-duel-id', 'mock-4-1');
   });
 
   it('SDC.2 — handleGameOver(winnerId=player) maps to outcome=win in ResultState', () => {
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContentMock {...baseProps} />);
     act(() => {
       gameOverHandlerRef.current!({
         winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
@@ -225,7 +222,7 @@ describe('SkillDuelContent — MOCK mode bootstrap', () => {
   });
 
   it('SDC.4 — handleGameOver(winnerId != player) maps to outcome=lose', () => {
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContentMock {...baseProps} />);
     act(() => {
       gameOverHandlerRef.current!({
         winnerId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
@@ -241,16 +238,14 @@ describe('SkillDuelContent — MOCK mode bootstrap', () => {
 
 describe('SkillDuelContent — Production mode + sentinel guard', () => {
   it('SDC.5 — PROD mode + wallet address null renders sentinel placeholder (waiting phase)', () => {
-    isMockModeRef.value = false;
     walletAddressRef.current = null;
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContentLive {...baseProps} />);
     // phase=waiting → ChessGame NOT rendered; status text present
     expect(screen.queryByTestId('chess-game-stub')).not.toBeInTheDocument();
     expect(screen.getByText(/Esperando al oponente/i)).toBeInTheDocument();
   });
 
   it('SDC.6 — PROD mode (chess) + sentinel address: handleGameOver logs sentinel_outcome_skipped, NO dispatch', () => {
-    isMockModeRef.value = false;
     walletAddressRef.current = null; // → PROD_ADDRESS_SENTINEL
     // Pre-seed pendingGameStart so the component (chess gameId=3) transitions to playing on mount.
     wsContextRef.current = {
@@ -265,7 +260,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
       subscribe: vi.fn(() => () => {}),
     };
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    render(<SkillDuelContent {...baseProps} gameId={3} />);
+    render(<SkillDuelContentLive {...baseProps} gameId={3} />);
     // Now in playing phase — invoke handleGameOver
     act(() => {
       gameOverHandlerRef.current!({
@@ -284,7 +279,6 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
   });
 
   it('SDC.7 — PROD mode (chess) + pendingGameStart preset → consumed on mount + CLEAR_PENDING dispatched', () => {
-    isMockModeRef.value = false;
     walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
     const dispatchSpy = vi.fn();
     wsContextRef.current = {
@@ -298,14 +292,13 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
       send: vi.fn(),
       subscribe: vi.fn(() => () => {}),
     };
-    render(<SkillDuelContent {...baseProps} gameId={3} />);
+    render(<SkillDuelContentLive {...baseProps} gameId={3} />);
     expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-side', 'second');
     expect(screen.getByTestId('chess-game-stub')).toHaveAttribute('data-duel-id', 'duel-buffered');
     expect(dispatchSpy).toHaveBeenCalledWith({ type: 'CLEAR_PENDING_GAME_START' });
   });
 
   it('SDC.8 — PROD mode (chess, gameId=3) waiting phase: ChessGameStartListener subscribes to WS', () => {
-    isMockModeRef.value = false;
     walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
     const subscribeSpy = vi.fn(() => () => {});
     wsContextRef.current = {
@@ -315,12 +308,11 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
       send: vi.fn(),
       subscribe: subscribeSpy,
     };
-    render(<SkillDuelContent {...baseProps} gameId={3} />);
+    render(<SkillDuelContentLive {...baseProps} gameId={3} />);
     expect(subscribeSpy).toHaveBeenCalled();
   });
 
   it('SDC.12 — PROD mode (pong, gameId=4) + pendingPongGameStart preset → transitions to playing, pendingPong NOT cleared', () => {
-    isMockModeRef.value = false;
     walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
     const dispatchSpy = vi.fn();
     wsContextRef.current = {
@@ -334,7 +326,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
       send: vi.fn(),
       subscribe: vi.fn(() => () => {}),
     };
-    render(<SkillDuelContent {...baseProps} gameId={4} />);
+    render(<SkillDuelContentLive {...baseProps} gameId={4} />);
     // Component should transition to playing — chess-game-stub is our GameComponent stub
     expect(screen.getByTestId('chess-game-stub')).toHaveAttribute(
       'data-duel-id',
@@ -347,7 +339,6 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
   });
 
   it('SDC.13 — PROD mode (pong, gameId=4) waiting phase: PongGameStartListener subscribes to WS', () => {
-    isMockModeRef.value = false;
     walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
     const subscribeSpy = vi.fn(() => () => {});
     wsContextRef.current = {
@@ -357,7 +348,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
       send: vi.fn(),
       subscribe: subscribeSpy,
     };
-    render(<SkillDuelContent {...baseProps} gameId={4} />);
+    render(<SkillDuelContentLive {...baseProps} gameId={4} />);
     expect(subscribeSpy).toHaveBeenCalled();
   });
 
@@ -366,7 +357,6 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
   // message's duelId against the expected wsDuelId prop and ignore mismatches.
 
   it('SDC.14 — PongGameStartListener IGNORES pong:game_start with mismatched duelId', () => {
-    isMockModeRef.value = false;
     walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
     let capturedListener: ((msg: unknown) => void) | null = null;
     // Cast: the shared wsContext mock types subscribe as `() => () => void`
@@ -383,7 +373,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
       send: vi.fn(),
       subscribe: subscribeSpy,
     };
-    render(<SkillDuelContent {...baseProps} gameId={4} wsDuelId="expected-duel-1" />);
+    render(<SkillDuelContentLive {...baseProps} gameId={4} wsDuelId="expected-duel-1" />);
 
     // Spoofed/stale frame for a different duel — must NOT transition phase.
     act(() => {
@@ -403,7 +393,6 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
   });
 
   it('SDC.15 — ChessGameStartListener IGNORES chess:game_start with mismatched duelId', () => {
-    isMockModeRef.value = false;
     walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
     let capturedListener: ((msg: unknown) => void) | null = null;
     // Cast: the shared wsContext mock types subscribe as `() => () => void`
@@ -420,7 +409,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
       send: vi.fn(),
       subscribe: subscribeSpy,
     };
-    render(<SkillDuelContent {...baseProps} gameId={3} wsDuelId="expected-duel-1" />);
+    render(<SkillDuelContentLive {...baseProps} gameId={3} wsDuelId="expected-duel-1" />);
 
     act(() => {
       capturedListener?.({
@@ -438,7 +427,6 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
   });
 
   it('SDC.16 — PongGameStartListener transitions phase when duelId matches', () => {
-    isMockModeRef.value = false;
     walletAddressRef.current = '0xplayer000000000000000000000000000000000a';
     let capturedListener: ((msg: unknown) => void) | null = null;
     // Cast: the shared wsContext mock types subscribe as `() => () => void`
@@ -455,7 +443,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
       send: vi.fn(),
       subscribe: subscribeSpy,
     };
-    render(<SkillDuelContent {...baseProps} gameId={4} wsDuelId="expected-duel-1" />);
+    render(<SkillDuelContentLive {...baseProps} gameId={4} wsDuelId="expected-duel-1" />);
 
     act(() => {
       capturedListener?.({
@@ -485,7 +473,7 @@ describe('SkillDuelContent — handlePlayAgain wiring', () => {
       send: sendSpy,
       subscribe: vi.fn(() => () => {}),
     };
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContentMock {...baseProps} />);
     // Drive to result phase via handleGameOver
     act(() => {
       gameOverHandlerRef.current!({
@@ -505,12 +493,12 @@ describe('SkillDuelContent — handlePlayAgain wiring', () => {
 
 describe('SkillDuelContent — DuelNav + DuelContextPill wiring', () => {
   it('SDC.10 — phase=playing sets DuelNav hideBalance=true', () => {
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContentMock {...baseProps} />);
     expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });
 
   it('SDC.11 — DuelContextPill receives phase=result + outcome when result is ready', () => {
-    render(<SkillDuelContent {...baseProps} />);
+    render(<SkillDuelContentMock {...baseProps} />);
     act(() => {
       gameOverHandlerRef.current!({
         winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
