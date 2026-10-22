@@ -29,19 +29,27 @@ import { DUEL_KEY, INDUEL_KEY, PLAYER_KEY, QUEUE_KEY } from './redis-queue-keys.
  * Returns the number of players re-queued (0, 1 or 2).
  */
 export const REQUEUE_PAIR_LUA = `
-local requeued = 0
-local function restore(addr, score, queueKey, playerKey, duelKey, pendingKey)
-  if redis.call('SISMEMBER', KEYS[1], addr) == 1 then return 0 end
+local function restore(addr, score, other, queueKey, playerKey, duelKey, pendingKey)
+  -- Being in the in-duel set is normal here: the pairing script put both players
+  -- there, so refusing on membership alone would mean never restoring anyone.
+  -- What matters is WHO they are in a duel with. A different partner is a real
+  -- duel that this stale proposal has no business touching.
+  local partner = redis.call('HGET', duelKey, 'partner')
+  if partner and partner ~= other then return 0 end
   redis.call('ZADD', queueKey, score, addr)
   redis.call('HSET', playerKey, 'tierId', ARGV[5], 'gameType', ARGV[6], 'joinedAt', score)
   redis.call('EXPIRE', playerKey, ARGV[7])
   redis.call('DEL', duelKey)
   redis.call('DEL', pendingKey)
+  -- Only ever for a player this script restored: the in-duel mark belongs to this
+  -- pairing, and clearing it for anyone else would tell the system that a player
+  -- in a real duel is free.
+  redis.call('SREM', KEYS[1], addr)
   return 1
 end
-requeued = requeued + restore(ARGV[1], ARGV[2], KEYS[2], KEYS[3], KEYS[6], KEYS[8])
-requeued = requeued + restore(ARGV[3], ARGV[4], KEYS[4], KEYS[5], KEYS[7], KEYS[9])
-redis.call('SREM', KEYS[1], ARGV[1], ARGV[3])
+local requeued = 0
+requeued = requeued + restore(ARGV[1], ARGV[2], ARGV[3], KEYS[2], KEYS[3], KEYS[6], KEYS[8])
+requeued = requeued + restore(ARGV[3], ARGV[4], ARGV[1], KEYS[4], KEYS[5], KEYS[7], KEYS[9])
 return requeued
 `;
 

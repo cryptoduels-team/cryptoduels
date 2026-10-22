@@ -6,12 +6,17 @@ import { REQUEUE_PAIR_LUA, requeuePair } from './requeue-pair.js';
 const A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' as const;
 const B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' as const;
 
-function createRedis(inDuel: string[] = []) {
+function createRedis(duelPartners: Record<string, string> = {}) {
   const zsets = new Map<string, Map<string, number>>();
   const hashes = new Map<string, Record<string, string>>();
-  const sets = new Map<string, Set<string>>([['cryptoduels:mm:induel', new Set(inDuel)]]);
+  const sets = new Map<string, Set<string>>([
+    ['cryptoduels:mm:induel', new Set(Object.keys(duelPartners))],
+  ]);
   const deleted: string[] = [];
   let evalCalls = 0;
+  for (const [addr, partner] of Object.entries(duelPartners)) {
+    hashes.set(`cryptoduels:mm:duel:${addr}`, { partner });
+  }
 
   const redis = {
     async eval(_lua: string, _numKeys: number, ...args: string[]) {
@@ -19,22 +24,27 @@ function createRedis(inDuel: string[] = []) {
       const [induelKey, q1, _p1h, q2, _p2h, d1, d2, pend1, pend2, a1, s1, a2, s2] =
         args as string[];
       const inDuel = sets.get(induelKey as string) ?? new Set<string>();
+      const duelPartners: Record<string, string> = {};
+      for (const [k, v] of hashes) {
+        const p = v.partner;
+        if (p !== undefined) duelPartners[k.replace('cryptoduels:mm:duel:', '')] = p;
+      }
       let n = 0;
-      for (const [addr, score, queueKey, duelKey, pendingKey] of [
-        [a1, s1, q1, d1, pend1],
-        [a2, s2, q2, d2, pend2],
+      for (const [addr, score, queueKey, duelKey, pendingKey, other] of [
+        [a1, s1, q1, d1, pend1, a2],
+        [a2, s2, q2, d2, pend2, a1],
       ] as const) {
-        if (inDuel.has(addr as string)) continue;
+        const currentPartner = duelPartners[addr as string];
+        if (currentPartner !== undefined && currentPartner !== other) continue;
         const set = zsets.get(queueKey as string) ?? new Map<string, number>();
         set.set(addr as string, Number(score));
         zsets.set(queueKey as string, set);
         deleted.push(duelKey as string, pendingKey as string);
         hashes.delete(duelKey as string);
         hashes.delete(pendingKey as string);
+        inDuel.delete(addr as string);
         n += 1;
       }
-      inDuel.delete(a1 as string);
-      inDuel.delete(a2 as string);
       return n;
     },
   };
@@ -87,8 +97,8 @@ describe('requeuePair — the pair comes back as a pair', () => {
     expect(queue?.get(B)).toBe(2_000);
   });
 
-  it('skips a player who is genuinely in another duel but still restores the other', async () => {
-    const { redis, zsets } = createRedis([A]);
+  it('skips a player whose duel partner is someone else, and still restores the other', async () => {
+    const { redis, zsets } = createRedis({ [A]: '0xCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC' });
 
     const restored = await requeuePair(redis, {
       player1: A,
