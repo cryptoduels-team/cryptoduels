@@ -16,8 +16,7 @@
  */
 import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
-import { PENDING_KEY_PREFIX } from './pending-match.js';
-import { DUEL_KEY_PREFIX, INDUEL_KEY, PREFIX } from './redis-queue-keys.js';
+import { PREFIX } from './redis-queue-keys.js';
 
 export const PENDING_SWEEP_KEY = `${PREFIX}:pending:sweep`;
 
@@ -107,16 +106,4 @@ export async function sweepExpiredProposals(deps: SweepDeps): Promise<number> {
     }
   }
   return undone;
-}
-
-/** Clears every trace of the proposal for both players of an abandoned pair. */
-export async function clearProposalState(redis: Redis, proposal: ExpiredProposal): Promise<void> {
-  const pipeline = redis.pipeline();
-  pipeline.del(
-    `${PENDING_KEY_PREFIX}${proposal.player1}`,
-    `${PENDING_KEY_PREFIX}${proposal.player2}`,
-  );
-  pipeline.srem(INDUEL_KEY, proposal.player1, proposal.player2);
-  pipeline.del(`${DUEL_KEY_PREFIX}${proposal.player1}`, `${DUEL_KEY_PREFIX}${proposal.player2}`);
-  await pipeline.exec();
 }

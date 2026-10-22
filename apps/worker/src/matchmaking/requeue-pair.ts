@@ -11,8 +11,9 @@
  * back on error, but every command here is unconditional, so the only way out is
  * "all of it ran".
  *
- * A player genuinely in another duel is skipped, not failed: `SISMEMBER` is checked
- * per player so a stale proposal can never drag somebody out of a real match.
+ * A player genuinely in another duel is skipped, not failed: the partner recorded
+ * in the duel hash is compared against the proposal partner, so a stale proposal
+ * can never drag somebody out of a real match.
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
