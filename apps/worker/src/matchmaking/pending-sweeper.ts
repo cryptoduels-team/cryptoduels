@@ -35,19 +35,35 @@ export function createPendingMatchSweeper({ redis, requeueAtScore, now }: Sweepe
       redis,
       now,
       requeueAtOriginalPosition: async (proposal: ExpiredProposal) => {
+        // Both players must come back even if one fails: clearing the proposal
+        // removes their in-duel marks, so a player left un-queued here would be
+        // neither in a duel nor in a queue — the exact limbo this sweep prevents.
+        // The two attempts are therefore independent and both are awaited.
+        const results = await Promise.allSettled([
+          requeueAtScore({
+            address: proposal.player1,
+            tierId: proposal.tierId,
+            gameType: proposal.gameType as GameType,
+            score: proposal.score1,
+          }),
+          requeueAtScore({
+            address: proposal.player2,
+            tierId: proposal.tierId,
+            gameType: proposal.gameType as GameType,
+            score: proposal.score2,
+          }),
+        ]);
         await clearProposalState(redis, proposal);
-        await requeueAtScore({
-          address: proposal.player1,
-          tierId: proposal.tierId,
-          gameType: proposal.gameType as GameType,
-          score: proposal.score1,
-        });
-        await requeueAtScore({
-          address: proposal.player2,
-          tierId: proposal.tierId,
-          gameType: proposal.gameType as GameType,
-          score: proposal.score2,
-        });
+
+        const failed = results.filter((r) => r.status === 'rejected');
+        if (failed.length > 0) {
+          logger.error('pairing:sweep_requeue_failed', {
+            proposal: `${proposal.player1}:${proposal.player2}`,
+            failures: failed.length,
+          });
+          // Rethrow so the entry is not silently counted as undone.
+          throw new Error('requeue failed for at least one player');
+        }
       },
     });
 

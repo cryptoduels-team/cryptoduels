@@ -79,6 +79,10 @@ export function createLuaCommands(store: MockRedisStore) {
       gameType: string,
       playerKeyPrefix: string,
       duelKeyPrefix: string,
+      pendingKeyPrefix?: string,
+      pendingTtlMs?: string,
+      sweepKey?: string,
+      nowMs?: string,
     ): Promise<string[]> => {
       const zset = store.sortedSets.get(queueKey);
       if (!zset || zset.size < 2) return [];
@@ -101,6 +105,32 @@ export function createLuaCommands(store: MockRedisStore) {
         duelHash.set('partner', addr === addr1 ? addr2 : addr1);
         duelHash.set('tierId', tierId);
         duelHash.set('gameType', gameType);
+      }
+      // The real script writes the commit proposal and its sweep entry in the same
+      // atomic step. The mock mirrors that, or the tests would pass with the
+      // production script broken — which is exactly what the ARGV mismatch did.
+      if (pendingKeyPrefix !== undefined) {
+        for (const [addr, partner, score] of [
+          [addr1, addr2, score1],
+          [addr2, addr1, score2],
+        ] as const) {
+          const pendingKey = `${pendingKeyPrefix}${addr}`;
+          store.hashes.set(
+            pendingKey,
+            new Map([
+              ['partner', partner],
+              ['tierId', tierId],
+              ['gameType', gameType],
+              ['role', addr === addr1 ? 'creator' : 'joiner'],
+              ['roleSince', String(score)],
+            ]),
+          );
+        }
+        if (sweepKey !== undefined && nowMs !== undefined && pendingTtlMs !== undefined) {
+          const member = [addr1, addr2, tierId, gameType, score1, score2].join(':');
+          if (!store.sortedSets.has(sweepKey)) store.sortedSets.set(sweepKey, new Map());
+          store.sortedSets.get(sweepKey)?.set(member, Number(nowMs) + Number(pendingTtlMs));
+        }
       }
       return [addr1, String(score1), addr2, String(score2)];
     },
