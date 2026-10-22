@@ -101,7 +101,7 @@ jobs:
       # service above; the files skip cleanly if it is missing, so a broken
       # script fails here instead of hiding in a directory nobody runs.
       - name: Run wire-level Redis tests
-        run: pnpm --filter @cryptoduels/worker test:wire
+        run: pnpm --filter worker test:wire
         env:
           REDIS_URL: redis://localhost:6379
 
