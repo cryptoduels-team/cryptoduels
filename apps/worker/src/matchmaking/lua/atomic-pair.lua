@@ -20,6 +20,8 @@
 -- ARGV[2] = gameType (stringified — "instant" sentinel for undefined, else numeric string)
 -- ARGV[3] = playerKey prefix (e.g., "mm:player:")
 -- ARGV[4] = duelKey prefix (e.g., "mm:duel:")
+-- ARGV[5] = pendingKey prefix (e.g., "mm:pending:") — the commit proposal
+-- ARGV[6] = pending TTL in ms
 --
 -- Returns: [addr1, score1, addr2, score2] or empty array.
 --
@@ -35,6 +37,8 @@ local tierId     = ARGV[1]
 local gameType   = ARGV[2]
 local playerPfx  = ARGV[3]
 local duelPfx    = ARGV[4]
+local pendingPfx = ARGV[5]
+local pendingTtl = tonumber(ARGV[6])
 
 local pair = redis.call('ZPOPMIN', queueKey, 2)
 
@@ -53,5 +57,15 @@ redis.call('DEL', playerPfx .. addr1)
 redis.call('DEL', playerPfx .. addr2)
 redis.call('HSET', duelPfx .. addr1, 'partner', addr2, 'tierId', tierId, 'gameType', gameType)
 redis.call('HSET', duelPfx .. addr2, 'partner', addr1, 'tierId', tierId, 'gameType', gameType)
+
+-- Commit proposal, written in the same atomic step as the extraction. A player
+-- can therefore never be popped from the queue without a proposal, and can
+-- never hold two: the pop already guarantees they left exactly one queue.
+-- ZPOPMIN returns the lowest scores first, so addr1 waited longer: that
+-- ordering is the FIFO tiebreak and it is free here.
+redis.call('HSET', pendingPfx .. addr1, 'partner', addr2, 'tierId', tierId, 'gameType', gameType, 'role', 'creator', 'roleSince', pair[2])
+redis.call('PEXPIRE', pendingPfx .. addr1, pendingTtl)
+redis.call('HSET', pendingPfx .. addr2, 'partner', addr1, 'tierId', tierId, 'gameType', gameType, 'role', 'joiner', 'roleSince', pair[4])
+redis.call('PEXPIRE', pendingPfx .. addr2, pendingTtl)
 
 return pair

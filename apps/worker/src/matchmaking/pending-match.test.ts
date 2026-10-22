@@ -1,0 +1,143 @@
+import type { Redis } from 'ioredis';
+import { describe, expect, it } from 'vitest';
+import {
+  clearPendingMatch,
+  PENDING_MATCH_TTL_MS,
+  pendingMatchKey,
+  readPendingMatch,
+} from './pending-match.js';
+
+function createRedis() {
+  const hashes = new Map<string, Record<string, string>>();
+  const deleted: string[] = [];
+
+  const redis = {
+    async hgetall(key: string) {
+      return hashes.get(key) ?? {};
+    },
+    async del(...keys: string[]) {
+      for (const key of keys) {
+        deleted.push(key);
+        hashes.delete(key);
+      }
+      return keys.length;
+    },
+  };
+
+  return { redis: redis as unknown as Redis, hashes, deleted };
+}
+
+const A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' as const;
+const B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' as const;
+const C = '0xCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC' as const;
+
+function propose(
+  hashes: Map<string, Record<string, string>>,
+  address: string,
+  partner: string,
+  role: 'creator' | 'joiner',
+  roleSince = '1700000000000',
+) {
+  hashes.set(pendingMatchKey(address), {
+    partner,
+    gameType: '0',
+    tierId: '1',
+    role,
+    roleSince,
+  });
+}
+
+describe('pending match — reading', () => {
+  it('returns null when the player has no proposal', async () => {
+    const { redis } = createRedis();
+    expect(await readPendingMatch(redis, A)).toBeNull();
+  });
+
+  it('reads the role the pairing script assigned', async () => {
+    const { redis, hashes } = createRedis();
+    propose(hashes, A, B, 'creator');
+    propose(hashes, B, A, 'joiner');
+
+    const mine = await readPendingMatch(redis, A);
+    const theirs = await readPendingMatch(redis, B);
+
+    expect(mine?.role).toBe('creator');
+    expect(theirs?.role).toBe('joiner');
+  });
+
+  it('preserves the queue score, which is the FIFO position to restore on timeout', async () => {
+    const { redis, hashes } = createRedis();
+    propose(hashes, A, B, 'creator', '1700000000123');
+
+    expect((await readPendingMatch(redis, A))?.roleSince).toBe(1_700_000_000_123n);
+  });
+
+  it('is case-insensitive on the address key, because addresses arrive in any case', async () => {
+    const { redis, hashes } = createRedis();
+    propose(hashes, A.toLowerCase(), B, 'creator');
+
+    expect(await readPendingMatch(redis, A)).not.toBeNull();
+  });
+
+  it('treats a hash without a partner as no proposal: a torn write must not look like a match', async () => {
+    const { redis, hashes } = createRedis();
+    hashes.set(pendingMatchKey(A), { role: 'creator' });
+
+    expect(await readPendingMatch(redis, A)).toBeNull();
+  });
+
+  it('defaults an unknown role to joiner instead of inventing a creator', async () => {
+    const { redis, hashes } = createRedis();
+    hashes.set(pendingMatchKey(A), { partner: B, gameType: '0', tierId: '1', role: 'nonsense' });
+
+    expect((await readPendingMatch(redis, A))?.role).toBe('joiner');
+  });
+});
+
+describe('pending match — clearing', () => {
+  it('removes both sides of the proposal', async () => {
+    const { redis, hashes } = createRedis();
+    propose(hashes, A, B, 'creator');
+    propose(hashes, B, A, 'joiner');
+
+    await clearPendingMatch(redis, A, B);
+
+    expect(await readPendingMatch(redis, A)).toBeNull();
+    expect(await readPendingMatch(redis, B)).toBeNull();
+  });
+
+  it('does nothing when there is no proposal', async () => {
+    const { redis, deleted } = createRedis();
+    await clearPendingMatch(redis, A, B);
+
+    expect(deleted).toEqual([]);
+  });
+
+  it('refuses to clear a proposal that belongs to a different partner', async () => {
+    // The pair timed out, the player was re-paired, and the late cleanup from the
+    // old pair must not erase the new proposal: that would strand the new partner.
+    const { redis, hashes } = createRedis();
+    propose(hashes, A, C, 'creator');
+
+    await clearPendingMatch(redis, A, B);
+
+    expect((await readPendingMatch(redis, A))?.partner).toBe(C);
+  });
+
+  it('clears unconditionally when no partner is given, for shutdown cleanup', async () => {
+    const { redis, hashes } = createRedis();
+    propose(hashes, A, C, 'creator');
+
+    await clearPendingMatch(redis, A);
+
+    expect(await readPendingMatch(redis, A)).toBeNull();
+  });
+});
+
+describe('pending match — timing', () => {
+  it('expires before the intent TTL the contract enforces', () => {
+    // 60s is the contract's INTENT_TTL. The creator spends that window waiting for
+    // the joiner, so the proposal must give up first and leave the joiner room.
+    expect(PENDING_MATCH_TTL_MS).toBeLessThan(60_000);
+  });
+});
