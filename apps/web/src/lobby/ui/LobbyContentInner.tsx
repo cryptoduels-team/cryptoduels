@@ -12,6 +12,7 @@ import { m } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useOptimistic, useState, useTransition } from 'react';
+import { DuelIntentSection } from '@/duel-intent/ui/DuelIntentSection';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { useActiveTiers } from '@/lobby/hooks/useActiveTiers';
@@ -298,6 +299,9 @@ function LobbyContentInner() {
             onClick={handleSearch}
             label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
           />
+
+          {/* Duel intent — create or join */}
+          <DuelIntentSection />
 
           {/* Secondary CTA — practice mode */}
           <Link

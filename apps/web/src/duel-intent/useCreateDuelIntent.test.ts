@@ -297,6 +297,6 @@ describe('useCreateDuelIntent', () => {
     });
 
     expect(result.current.step).toBe('failed');
-    expect(result.current.error).toContain('Wallet not connected');
+    expect(result.current.error).toContain('Wallet no conectada');
   });
 });

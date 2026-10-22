@@ -26,6 +26,13 @@ export const VAULT_READ_FRAGMENTS = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'vrfFeeFallback',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [{ internalType: 'uint8', name: '', type: 'uint8' }],
     name: 'tiers',
     outputs: [
@@ -164,6 +171,24 @@ export const VAULT_INTENT_CREATED_EVENT_FRAGMENT = {
     { indexed: false, internalType: 'uint64', name: 'expiresAt', type: 'uint64' },
   ],
   name: 'DuelIntentCreated',
+  type: 'event',
+} as const;
+
+/**
+ * Emitted when a duel is created (via createDuel, createDuelIntent, or joinDuel).
+ * The frontend uses it to know the duelId after a join tx confirms.
+ */
+export const VAULT_DUEL_CREATED_FRAGMENT = {
+  anonymous: false,
+  inputs: [
+    { indexed: true, internalType: 'uint256', name: 'duelId', type: 'uint256' },
+    { indexed: true, internalType: 'address', name: 'player1', type: 'address' },
+    { indexed: true, internalType: 'address', name: 'player2', type: 'address' },
+    { internalType: 'uint8', name: 'gameType', type: 'uint8' },
+    { internalType: 'uint8', name: 'tier', type: 'uint8' },
+    { internalType: 'uint256', name: 'amount', type: 'uint256' },
+  ],
+  name: 'DuelCreated',
   type: 'event',
 } as const;
 

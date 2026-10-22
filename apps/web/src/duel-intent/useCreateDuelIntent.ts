@@ -114,7 +114,7 @@ export function useCreateDuelIntent() {
 
       if (!address || !VAULT_ADDRESS || !publicClient) {
         dispatch({ type: 'RESET' });
-        dispatch({ type: 'SET_FAILED', error: 'Wallet not connected or RPC unavailable.' });
+        dispatch({ type: 'SET_FAILED', error: 'Wallet no conectada o RPC no disponible.' });
         inFlightRef.current = false;
         return;
       }
@@ -168,7 +168,7 @@ export function useCreateDuelIntent() {
           // Event not found in receipt — could be ABI mismatch.
           dispatch({
             type: 'SET_FAILED',
-            error: 'Could not parse intent from transaction. Please try again.',
+            error: 'No se pudo leer el intent de la transacción. Inténtalo de nuevo.',
           });
           return;
         }
