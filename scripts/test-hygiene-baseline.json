@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-22T16:21:40.829Z",
+  "generatedAt": "2026-10-22T16:37:58.700Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -10,7 +10,7 @@
       "test-too-long": 1
     },
     "apps/web/e2e-integration/04-lifecycle-invariant.integration.spec.ts": {
-      "test-too-long-critical": 2
+      "test-too-long-critical": 1
     },
     "apps/web/e2e-integration/05-withdraw.integration.spec.ts": {
       "test-too-long": 1
@@ -19,26 +19,13 @@
       "test-too-long-critical": 1
     },
     "apps/web/e2e-integration/08-play-again.integration.spec.ts": {
-      "no-assertion": 1,
       "test-too-long-critical": 1
-    },
-    "apps/web/e2e-integration/09-skill-duel.integration.spec.ts": {
-      "no-assertion": 2
     },
     "apps/web/e2e/fixtures-demo.spec.ts": {
       "test-too-long": 1
     },
-    "apps/web/e2e/lobby.spec.ts": {
-      "no-assertion": 3
-    },
-    "apps/web/e2e/matchmaking.spec.ts": {
-      "no-assertion": 2
-    },
     "apps/web/e2e/pong-duel.spec.ts": {
       "test-too-long-critical": 1
-    },
-    "apps/web/e2e/wallet.spec.ts": {
-      "no-assertion": 2
     },
     "apps/web/src/config/flags.test.ts": {
       "forbidden-mock": 1
@@ -1167,9 +1154,6 @@
     },
     "packages/shared/src/env/env-schema.test.ts": {
       "call-only-assertions": 1
-    },
-    "scripts/check-affected-tests.test.mjs": {
-      "no-assertion": 1
     },
     "scripts/hooks/hooks.test.mjs": {
       "test-too-long": 3

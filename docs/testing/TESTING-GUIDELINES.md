@@ -149,10 +149,14 @@ left in `main` (already gated by `scripts/check-skip-todo-markers.mjs`), and `ca
 
 How the gate recognises an assertion: a vitest/jest matcher (including type-level ones such as
 `expectTypeOf<T>().toEqualTypeOf<U>()`), a chai matcher over Hardhat, `assert.*` from `node:assert`, `fc.assert(...)`
-for properties, or a call to an **assertion helper under the naming convention** `expect*`, `assert*`, `check*`,
-`ensure*`, `verify*` (`checkInvariant(...)`, `expectZeroAddressRevert(...)`). The convention is part of the rule: a
-helper that asserts must be named like it, or the gate cannot see it — and a helper that is *not* an assertion must
-not be named like one. `"Does not crash"` is not an assertion; assert the effect that makes crashing impossible.
+for properties, a **Playwright wait that rejects on timeout** (`page.waitForURL`, `waitForResponse`,
+`waitForFunction`, `waitForSelector`, `waitForLoadState`, `waitForEvent`), or a call to an **assertion helper
+under the naming convention** `expect*`, `assert*`, `check*`, `ensure*`, `verify*` (`checkInvariant(...)`,
+`expectZeroAddressRevert(...)`). The convention is part of the rule: a helper that asserts must be named like
+it, or the gate cannot see it — and a helper that is *not* an assertion must not be named like one. This
+applies to flow helpers too: `verifySkillDuelForfeitFlow(...)` drives the UI and asserts the on-chain outcome,
+so it is named `verify*`; a helper that only drives keeps a `run*`/`open*` name and earns no credit.
+`"Does not crash"` is not an assertion; assert the effect that makes crashing impossible.
 
 ## 4. Tier decision matrix
 

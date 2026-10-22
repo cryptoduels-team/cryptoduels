@@ -137,7 +137,18 @@ export function findAssertions(body) {
   ];
   // fast-check asserts the property itself: fc.assert(fc.property(...)).
   const propertyAsserts = [...body.matchAll(/\bfc\.(?:async)?[Aa]ssert\s*\(/g)];
-  return { matchers, assertCalls, helperCalls: helpers.length + propertyAsserts.length };
+  // Playwright's wait family REJECTS when the condition is not met, so a test whose
+  // only statement is one of these can fail. Reading them as "no assertion" was the
+  // gate crying wolf on seven e2e specs. The list is the Playwright API surface, not
+  // a wildcard, so a local `waitForDuel()` helper stays uncredited.
+  const playwrightWaits = [
+    ...body.matchAll(/\b\w+\.waitFor(?:URL|Response|Function|Selector|LoadState|Event)\s*\(/g),
+  ];
+  return {
+    matchers,
+    assertCalls,
+    helperCalls: helpers.length + propertyAsserts.length + playwrightWaits.length,
+  };
 }
 
 /* ------------------------------------------------------------------ parsing */
@@ -288,10 +299,34 @@ export function findTestBlocks(rawSrc) {
   const re = /(?<!\.)\b(it|test)(\.(each|skip|todo|only|concurrent|fails|sequential))*\s*\(/g;
   const blocks = [];
   for (const m of clean.matchAll(re)) {
+    const after = m.index + m[0].length;
+
+    // Does this call carry its own function argument? `test.skip(condition, reason)`
+    // and `it.todo('name')` are DECLARATIONS with no body: searching forward for the
+    // next `=>` used to latch onto a sibling `test.step` and report that step's
+    // contents as the skipped test's, flagging a test that was never going to run.
+    // `it.each([...])('name', fn)` is the exception: its body lives in a SECOND call,
+    // after the table's own argument list closes.
+    let paren = 0;
+    let callEnd = -1;
+    for (let i = after - 1; i < clean.length; i++) {
+      if (clean[i] === '(') paren++;
+      else if (clean[i] === ')') {
+        paren--;
+        if (paren === 0) {
+          callEnd = i;
+          break;
+        }
+      }
+    }
+    const ownArgs = callEnd === -1 ? '' : clean.slice(after, callEnd);
+    const carriesFunction = /=>|\bfunction\b/.test(ownArgs);
+    const isTable = /\.each\s*\($/.test(m[0]);
+    if (!carriesFunction && !isTable) continue;
+
     // The body brace is the first one after `=>`; falling back to the first brace
     // after the call keeps `function () {` bodies working. `it.each([{...}])('x',
     // () => {` would otherwise be read as the array literal.
-    const after = m.index + m[0].length;
     const arrow = clean.indexOf('=>', after);
     let open = arrow === -1 ? clean.indexOf('{', after) : clean.indexOf('{', arrow);
     if (open === -1) open = clean.indexOf('{', after);

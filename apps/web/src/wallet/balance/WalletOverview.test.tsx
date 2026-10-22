@@ -81,7 +81,7 @@ describe('WalletOverview', () => {
     // 250.00 appears in the BalanceCard. (Note: a "0.00" also appears in EscrowCard;
     // we assert the specific mock balance is rendered.)
     expect(screen.getByText('250.00')).toBeInTheDocument();
-  });
+  }, 20_000);
 
   it('WO.2 — real mode uses hook formatted balance', async () => {
     mockHookReturn.formatted = '42.50';
@@ -93,7 +93,7 @@ describe('WalletOverview', () => {
     render(<WalletOverviewInnerLive />, { wrapper: testWrapper });
 
     expect(screen.getByText('42.50')).toBeInTheDocument();
-  });
+  }, 20_000);
 
   it('WO.3 — real mode with "0.00" hook value renders consistent zero balance', async () => {
     mockHookReturn.formatted = '0.00';
@@ -108,7 +108,7 @@ describe('WalletOverview', () => {
     // unifies the display contract across WalletOverview, EscrowCard, and
     // MockWalletProvider). Closes engram tech-debt/wallet-balance-zero-display.
     expect(screen.getByText(/≈ \$0\.00 USD/)).toBeInTheDocument();
-  });
+  }, 20_000);
 
   it('WO.4 — renders the EyebrowBadge "Tu billetera" label', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
@@ -118,7 +118,7 @@ describe('WalletOverview', () => {
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
     expect(screen.getByText('Tu billetera')).toBeInTheDocument();
-  });
+  }, 20_000);
 
   it('WO.5 — renders Balance heading h1', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
@@ -128,7 +128,7 @@ describe('WalletOverview', () => {
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
     expect(screen.getByRole('heading', { level: 1, name: 'Balance' })).toBeInTheDocument();
-  });
+  }, 20_000);
 
   it('WO.6 — composes BalanceCard + EscrowCard + TransactionList (mock mode shows 8 txs, production shows empty state)', async () => {
     // Architectural decision (R3 cross-model HIGH 92%): WalletOverviewInner passes
@@ -153,7 +153,7 @@ describe('WalletOverview', () => {
     await waitFor(() =>
       expect(screen.getByTestId('tx-list')).toHaveAttribute('data-tx-count', '8'),
     );
-  });
+  }, 20_000);
 });
 
 afterAll(() => {

@@ -187,6 +187,58 @@ describe('analyzeSource', () => {
     assert.deepEqual(analyzeSource(src), []);
   });
 
+  it('accepts a Playwright wait that rejects on timeout', () => {
+    // waitForURL/waitForResponse/waitForFunction reject when the condition is not
+    // met: a test whose only statement is one of them CAN fail. Reading them as
+    // "no assertion" was the gate crying wolf on seven e2e specs.
+    for (const wait of [
+      "await page.waitForURL('**/duel');",
+      "await page.waitForResponse('**/api/duel');",
+      'await page.waitForFunction(() => window.ready === true);',
+      "await page.waitForSelector('[data-testid=board]');",
+      "await page.waitForLoadState('networkidle');",
+      "await page.waitForEvent('download');",
+    ]) {
+      const src = ["test('navigates', async ({ page }) => {", `  ${wait}`, '});'].join('\n');
+      assert.deepEqual(analyzeSource(src), [], `expected no finding for: ${wait}`);
+    }
+  });
+
+  it('does not read a skipped declaration as a test body', () => {
+    // `test.skip(condition, reason)` has no body. The parser used to latch onto
+    // the next `=>` in the file — a sibling `test.step` — and report that step's
+    // contents as the skipped test's, producing a no-assertion finding at the
+    // `test.skip` line for a test that does assert further down.
+    const src = [
+      "test('skipped one', async ({ page }) => {",
+      '  test.skip(',
+      '    true,',
+      "    'BLOCKED-BY: upstream',",
+      '  );',
+      "  await test.step('Pre-fund', async () => {",
+      '    await deposit();',
+      '  });',
+      "  await expect(page.getByText('listo')).toBeVisible();",
+      '});',
+    ].join('\n');
+    assert.deepEqual(analyzeSource(src), []);
+  });
+
+  it('still flags a genuinely empty test', () => {
+    // The counterpart to the two exemptions above: a body that only comments out
+    // its assertions must keep failing.
+    const src = [
+      "it('INT.2 — exits 0', () => {",
+      '  // cannot simulate an empty pipe here, so this is skipped',
+      '});',
+    ].join('\n');
+    const v = analyzeSource(src);
+    assert.equal(
+      v.some((x) => x.rule === 'no-assertion'),
+      true,
+    );
+  });
+
   it('still flags a helper-shaped call whose name is outside the convention', () => {
     const src = [
       "it('moves the bot paddle', () => {",
