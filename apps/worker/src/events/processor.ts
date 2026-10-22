@@ -1,6 +1,7 @@
 /** Routes on-chain vault events to their domain handlers, deduplicated by txHash+logIndex. */
 
 import { DuelStatus, GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message-server';
 import type { Redis } from 'ioredis';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
@@ -12,6 +13,7 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { indexIntent, removeIntentById } from '../matchmaking/intent-index.js';
 import { vaultAbi } from '../operator/abi.js';
+import { notifyJoinReadyFromEvent } from '../ws/commands/notify-join-ready.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { handleDepositedEvent, handleWithdrawnEvent } from './balance-handlers.js';
@@ -185,6 +187,11 @@ export class EventProcessor {
         handleDepositedEvent(args as unknown as DepositedArgs, log, { bus: this.bus });
         break;
       case 'DuelIntentCreated':
+        if (isIntentEvent(decoded.eventName)) {
+          await trackIntentEvent(this.redis, decoded.eventName, args, log);
+          await notifyJoinReadyFromEvent(this.redis, this.sessions, args, log.removed === true);
+        }
+        break;
       case 'DuelIntentConsumed':
       case 'DuelIntentCancelled':
       case 'DuelIntentExpired':
@@ -350,6 +357,7 @@ export class EventProcessor {
     };
   }
 
+  /** Session notifier for the join-ready notice, built once per call. */
   private async handleSkillDuelResolved(args: SkillDuelResolvedArgs, log: Log): Promise<void> {
     await applySkillResolved(args, log, this.commandDeps());
   }
