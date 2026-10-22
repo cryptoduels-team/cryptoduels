@@ -36,6 +36,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { vaultAbi } from '../apps/worker/src/operator/abi.js';
 import {
+  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
   VAULT_INTENT_EVENT_FRAGMENT,
   VAULT_INTENT_READ_FRAGMENTS,
   VAULT_INTENT_WRITE_FRAGMENTS,
@@ -51,6 +52,7 @@ export const SHARED_ABI_FRAGMENTS: readonly AbiItemLike[] = [
   ...VAULT_INTENT_READ_FRAGMENTS,
   ...VAULT_INTENT_WRITE_FRAGMENTS,
   VAULT_INTENT_EVENT_FRAGMENT,
+  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
 ];
 export const SHARED_ABI_PATH = 'packages/shared/src/constants/vault-abi.ts';
 
