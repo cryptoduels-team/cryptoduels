@@ -54,3 +54,25 @@ export interface SkillDuelDrawDecidedArgs {
   readonly fee: bigint;
   readonly seed: bigint;
 }
+
+/** `DuelIntentCreated` — a player opened an intent and locked their escrow. */
+export interface DuelIntentCreatedArgs {
+  readonly intentId: bigint;
+  readonly player: `0x${string}`;
+  readonly gameType: number;
+  readonly tier: number;
+  readonly amount: bigint;
+  readonly expiresAt: bigint;
+}
+
+/** `DuelIntentConsumed` — a join satisfied the intent and a duel exists. */
+export interface DuelIntentConsumedArgs {
+  readonly intentId: bigint;
+  readonly duelId: bigint;
+  readonly joiner: `0x${string}`;
+}
+
+/** `DuelIntentCancelled` / `DuelIntentExpired` — escrow returned to the creator. */
+export interface DuelIntentTerminatedArgs {
+  readonly intentId: bigint;
+}

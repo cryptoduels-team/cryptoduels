@@ -1,8 +1,4 @@
-/**
- * Event processor — routes on-chain events (DuelCreated, DuelResolved,
- * DuelCancelled, DuelExpired, Deposited, Withdrawn, SkillDuelResolved,
- * SkillDuelDrawDecided) to domain handlers using txHash+logIndex deduplication.
- */
+/** Routes on-chain vault events to their domain handlers, deduplicated by txHash+logIndex. */
 
 import { DuelStatus, GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
@@ -14,6 +10,7 @@ import type { GameEndContext, PongGameManager } from '../games/pong/game-manager
 import type { DomainEvents, TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
+import { indexIntent, removeIntentById } from '../matchmaking/intent-index.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
@@ -26,9 +23,16 @@ import { handleDuelResolved } from './commands/resolved.js';
 import type { DuelResolvedByFallbackArgs } from './commands/resolved-fallback.js';
 import { handleDuelResolvedByFallback } from './commands/resolved-fallback.js';
 import { emitResolvedDuelActivity } from './duel-resolved-feed.js';
+import {
+  applyDuelCancelled,
+  applyDuelExpired,
+  applySkillDraw,
+  applySkillResolved,
+  type TerminationDeps,
+} from './duel-termination.js';
+import { isIntentEvent, trackIntentEvent } from './intent-tracking.js';
 import { startPongDuel } from './pong-handlers.js';
 import { verifyReceiptBatch } from './receipt-verifier.js';
-import { handleSkillDuelDrawDecidedEvent, handleSkillDuelResolvedEvent } from './skill-handlers.js';
 import type {
   DepositedArgs,
   DuelCancelledArgs,
@@ -180,6 +184,14 @@ export class EventProcessor {
       case 'Deposited':
         handleDepositedEvent(args as unknown as DepositedArgs, log, { bus: this.bus });
         break;
+      case 'DuelIntentCreated':
+      case 'DuelIntentConsumed':
+      case 'DuelIntentCancelled':
+      case 'DuelIntentExpired':
+        if (isIntentEvent(decoded.eventName)) {
+          await trackIntentEvent(this.redis, decoded.eventName, args, log);
+        }
+        break;
       case 'Withdrawn':
         handleWithdrawnEvent(args as unknown as WithdrawnArgs, log, { bus: this.bus });
         break;
@@ -218,8 +230,7 @@ export class EventProcessor {
     }
   }
 
-  // @security Processes on-chain DuelCreated event. Entry amounts escrowed
-  // in Vault contract. Registers duel in local state and tracks VRF request.
+  // @security DuelCreated: escrow landed on-chain; register locally and track VRF.
   private async handleDuelCreated(args: DuelCreatedArgs, log: Log): Promise<void> {
     // Validate BEFORE any state mutation: an invalid gameType throws here,
     // the dedup key is released by processLogs, and the event retries —
@@ -229,7 +240,6 @@ export class EventProcessor {
       args,
       {
         txHash: log.transactionHash ?? '',
-        // Stryker disable next-line LogicalOperator: equivalent — ctx.logIndex is declared by the command context but never read downstream, so the ?? fallback is unobservable
         logIndex: log.logIndex ?? 0,
       },
       {
@@ -277,8 +287,7 @@ export class EventProcessor {
     }
   }
 
-  // @security Processes on-chain DuelResolved event. Prize distribution happened on-chain.
-  // Updates local state to match verified on-chain result.
+  // @security DuelResolved: prize paid on-chain; mirror the verified result.
   private async handleDuelResolved(args: DuelResolvedArgs, log: Log): Promise<void> {
     // Activity feed: capture participants BEFORE the command finalizes and
     // removes the duel from state — after it, getDuel() would be undefined
@@ -289,7 +298,6 @@ export class EventProcessor {
       args,
       {
         txHash: log.transactionHash ?? '',
-        // Stryker disable next-line LogicalOperator: equivalent — ctx.logIndex is declared by the command context but never read downstream, so the ?? fallback is unobservable
         logIndex: log.logIndex ?? 0,
         blockNumber: log.blockNumber ?? undefined,
         blockTimestamp: log.blockTimestamp ?? undefined,
@@ -319,50 +327,19 @@ export class EventProcessor {
     }
   }
 
-  // @security Processes on-chain DuelCancelled event. Escrowed funds returned
-  // to players by Vault contract. Clears local duel/matchmaking state.
+  // @security DuelCancelled: escrow refunded on-chain; clear local state.
   private async handleDuelCancelled(args: DuelCancelledArgs, log: Log): Promise<void> {
-    await handleDuelCancelled(
-      args,
-      {
-        txHash: log.transactionHash ?? '',
-        // Stryker disable next-line LogicalOperator: equivalent — ctx.logIndex is declared by the command context but never read downstream, so the ?? fallback is unobservable
-        logIndex: log.logIndex ?? 0,
-      },
-      {
-        duelState: this.duelState,
-        sessions: this.sessions,
-        matchmaking: this.matchmaking,
-        bus: this.bus,
-        deliveryManager: this.deliveryManager,
-      },
-    );
+    await applyDuelCancelled(args, log, this.commandDeps());
   }
 
-  // @security Processes on-chain DuelExpired event. Permissionless refund
-  // (ADR-0021). Clears local duel/matchmaking state.
+  // @security DuelExpired: permissionless refund (ADR-0021); clear local state.
   private async handleDuelExpired(args: DuelExpiredArgs, log: Log): Promise<void> {
-    await handleDuelExpired(
-      args,
-      {
-        txHash: log.transactionHash ?? '',
-        // Stryker disable next-line LogicalOperator: equivalent — ctx.logIndex is declared by the command context but never read downstream, so the ?? fallback is unobservable
-        logIndex: log.logIndex ?? 0,
-      },
-      {
-        duelState: this.duelState,
-        sessions: this.sessions,
-        matchmaking: this.matchmaking,
-        bus: this.bus,
-        deliveryManager: this.deliveryManager,
-      },
-    );
+    await applyDuelExpired(args, log, this.commandDeps());
   }
 
   // @security Processes on-chain SkillDuelResolved event. Prize distributed on-chain.
-  private async handleSkillDuelResolved(args: SkillDuelResolvedArgs, log: Log): Promise<void> {
-    const gameType = toGameType(args.gameType);
-    await handleSkillDuelResolvedEvent(args, log, gameType, {
+  private commandDeps() {
+    return {
       duelState: this.duelState,
       sessions: this.sessions,
       matchmaking: this.matchmaking,
@@ -370,26 +347,18 @@ export class EventProcessor {
       deliveryManager: this.deliveryManager,
       pongGameManager: this.pongGameManager,
       pongEndedGames: this.pongEndedGames,
-    });
+    };
   }
 
-  // @security Processes on-chain SkillDuelDrawDecided event. Prize paid on-chain
-  // with a VRF-decided winner. gameType is self-describing in the event args
-  // so the handler works even when the worker has no local state for the duel.
+  private async handleSkillDuelResolved(args: SkillDuelResolvedArgs, log: Log): Promise<void> {
+    await applySkillResolved(args, log, this.commandDeps());
+  }
+
   private async handleSkillDuelDrawDecided(
     args: SkillDuelDrawDecidedArgs,
     log: Log,
   ): Promise<void> {
-    const gameType = toGameType(args.gameType);
-    await handleSkillDuelDrawDecidedEvent(args, log, gameType, {
-      duelState: this.duelState,
-      sessions: this.sessions,
-      matchmaking: this.matchmaking,
-      bus: this.bus,
-      deliveryManager: this.deliveryManager,
-      pongGameManager: this.pongGameManager,
-      pongEndedGames: this.pongEndedGames,
-    });
+    await applySkillDraw(args, log, this.commandDeps());
   }
 
   /**
