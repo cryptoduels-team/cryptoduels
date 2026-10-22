@@ -34,9 +34,8 @@ vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
   ),
 }));
 
-const { mockRouter, mockUseWallet, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
+const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
   mockRouter: { push: vi.fn(), replace: vi.fn() },
-  mockUseWallet: vi.fn(),
   mockSearchParamGet: vi.fn(),
   mockWs: {
     state: 'connected' as 'connecting' | 'connected' | 'reconnecting',
@@ -57,11 +56,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => ({ get: mockSearchParamGet }),
 }));
 
-vi.mock('@/wallet/context/WalletContext', async (orig) => {
-  const real = (await orig()) as Record<string, unknown>;
-  return { ...real, useWallet: mockUseWallet };
-});
-
 vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: () => mockWs,
 }));
@@ -71,12 +65,23 @@ vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
   return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234abcd1234') };
 });
 
+import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { makeWalletValue } from '@/test/wallet-context';
+import type { WalletContextValue } from '@/wallet/context/WalletContext';
+import { WalletContext } from '@/wallet/context/WalletContext';
+
+let walletValue: WalletContextValue = makeWalletValue();
+
+function WalletWrapper({ children }: { children: ReactNode }) {
+  return <WalletContext.Provider value={walletValue}>{children}</WalletContext.Provider>;
+}
 
 beforeEach(() => {
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
-  mockUseWallet.mockReturnValue({
+  // The wallet value the provider carries; fixed for the whole file.
+  walletValue = makeWalletValue({
     address: '0xabc1234567890abcdef1234567890abcdef12345',
     balance: '100.00',
     isConnected: true,
@@ -102,13 +107,13 @@ afterEach(() => {
 describe('LiveMatchmaking — pending phase (matchPhase="pending")', () => {
   it('LM.P1 — ws.matchPhase="pending": shows "Emparejando…" heading', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(screen.getByRole('heading', { level: 2, name: 'Emparejando…' })).toBeInTheDocument();
   });
 
   it('LM.P2 — ws.matchPhase="pending": does NOT show frozen "Buscando oponente…" heading', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(
       screen.queryByRole('heading', { level: 2, name: 'Buscando oponente…' }),
     ).not.toBeInTheDocument();
@@ -116,13 +121,13 @@ describe('LiveMatchmaking — pending phase (matchPhase="pending")', () => {
 
   it('LM.P3 — ws.matchPhase="pending": shows subtitle text about preparing duel', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(screen.getByText('Oponente encontrado, preparando duelo…')).toBeInTheDocument();
   });
 
   it('LM.P4 — ws.matchPhase="pending": cancel button navigates to /lobby', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar y volver al lobby' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
   });
@@ -133,7 +138,7 @@ describe('LiveMatchmaking — pending timeout', () => {
     vi.useFakeTimers();
     mockWs.matchPhase = 'pending';
 
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     // Initially in matching state
     expect(screen.getByRole('heading', { level: 2, name: 'Emparejando…' })).toBeInTheDocument();
@@ -160,7 +165,7 @@ describe('LiveMatchmaking — pending timeout', () => {
     vi.useFakeTimers();
     mockWs.matchPhase = 'pending';
 
-    const { rerender } = render(<LiveMatchmaking />);
+    const { rerender } = render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     // Advance halfway through timeout
     act(() => {
@@ -189,7 +194,7 @@ describe('LiveMatchmaking — pending timeout', () => {
     vi.useFakeTimers();
     mockWs.matchPhase = 'pending';
 
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     act(() => {
       vi.advanceTimersByTime(30_000);
@@ -204,7 +209,7 @@ describe('LiveMatchmaking — pending timeout', () => {
     vi.useFakeTimers();
     mockWs.matchPhase = 'pending';
 
-    const { unmount } = render(<LiveMatchmaking />);
+    const { unmount } = render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     act(() => {
       vi.advanceTimersByTime(15_000);
@@ -226,7 +231,7 @@ describe('LiveMatchmaking — pending timeout', () => {
 describe('LiveMatchmaking — hideBalance during matching phase', () => {
   it('LM.H1 — ws.matchPhase="pending" (phase="matching"): nav shows "En juego…" (hideBalance=true)', () => {
     mockWs.matchPhase = 'pending';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     // hideBalance=true renders "En juego…" and hides the balance amount
     expect(screen.getByText('En juego…')).toBeInTheDocument();
     expect(screen.queryByText('100.00')).not.toBeInTheDocument();
@@ -234,7 +239,7 @@ describe('LiveMatchmaking — hideBalance during matching phase', () => {
 
   it('LM.H2 — ws.matchPhase="searching" (phase="searching"): nav shows "En juego…" (hideBalance=true)', () => {
     mockWs.matchPhase = 'searching';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(screen.getByText('En juego…')).toBeInTheDocument();
     expect(screen.queryByText('100.00')).not.toBeInTheDocument();
   });
@@ -244,7 +249,7 @@ describe('LiveMatchmaking — hideBalance during matching phase', () => {
     mockWs.activeDuelId = 'duel-abc';
     mockWs.matchedGameType = 0;
     mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(screen.getByText('En juego…')).toBeInTheDocument();
     expect(screen.queryByText('100.00')).not.toBeInTheDocument();
   });

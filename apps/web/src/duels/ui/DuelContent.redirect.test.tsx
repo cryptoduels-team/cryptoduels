@@ -23,10 +23,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => ({ get: () => null }), // invalid params → null
 }));
 
-vi.mock('@/wallet/context/WalletContext', () => ({
-  useWallet: () => ({ address: undefined, balance: '0.00' }),
-}));
-
 vi.mock('@/shared/hooks/useWakeLock', () => ({
   useWakeLock: () => undefined,
 }));
@@ -41,7 +37,20 @@ vi.mock('@/matchmaking/data/matchmaking-data', () => ({
   MOCK_TIERS: [],
 }));
 
+import type { ReactNode } from 'react';
 import { DuelContent } from '@/duels/ui/DuelContent';
+import { makeWalletValue } from '@/test/wallet-context';
+import { WalletContext } from '@/wallet/context/WalletContext';
+
+// The suite's fake returned an undefined address: a wallet that is present but not
+// connected. Providing the real context keeps the component on its production path.
+function WalletWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WalletContext.Provider value={makeWalletValue({ address: null })}>
+      {children}
+    </WalletContext.Provider>
+  );
+}
 
 describe('DuelContent — redirect on invalid params', () => {
   afterEach(() => {
@@ -50,13 +59,13 @@ describe('DuelContent — redirect on invalid params', () => {
   });
 
   it('invokes router.replace exactly once on mount when params are invalid', () => {
-    render(<DuelContent />);
+    render(<DuelContent />, { wrapper: WalletWrapper });
     expect(replaceMock).toHaveBeenCalledTimes(1);
     expect(replaceMock).toHaveBeenCalledWith('/lobby');
   });
 
   it('does not duplicate router.replace across re-renders (no render-time side effects)', () => {
-    const { rerender } = render(<DuelContent />);
+    const { rerender } = render(<DuelContent />, { wrapper: WalletWrapper });
     expect(replaceMock).toHaveBeenCalledTimes(1);
 
     rerender(<DuelContent />);

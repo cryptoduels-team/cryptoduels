@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-22T15:48:58.184Z",
+  "generatedAt": "2026-10-22T15:54:29.701Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -63,7 +63,7 @@
     },
     "apps/web/src/duels/ui/DuelContent.redirect.test.tsx": {
       "call-only-assertions": 2,
-      "forbidden-mock": 4
+      "forbidden-mock": 3
     },
     "apps/web/src/duels/ui/DuelContent.test.tsx": {
       "forbidden-mock": 11
@@ -258,18 +258,18 @@
     },
     "apps/web/src/matchmaking/ui/LiveMatchmaking.test.tsx": {
       "call-only-assertions": 8,
-      "forbidden-mock": 4
+      "forbidden-mock": 3
     },
     "apps/web/src/matchmaking/ui/LiveMatchmakingPending.test.tsx": {
       "call-only-assertions": 2,
-      "forbidden-mock": 4
+      "forbidden-mock": 3
     },
     "apps/web/src/matchmaking/ui/LiveMatchmakingReconnect.test.tsx": {
-      "forbidden-mock": 3
+      "forbidden-mock": 2
     },
     "apps/web/src/matchmaking/ui/MatchmakingContent.test.tsx": {
       "call-only-assertions": 2,
-      "forbidden-mock": 4
+      "forbidden-mock": 3
     },
     "apps/web/src/matchmaking/ui/MatchmakingHeader.test.tsx": {
       "forbidden-mock": 1
@@ -333,7 +333,7 @@
       "call-only-assertions": 1
     },
     "apps/web/src/shared/ui/StickyFloatingNav.test.tsx": {
-      "forbidden-mock": 3
+      "forbidden-mock": 2
     },
     "apps/web/src/shared/ui/StickyFloatingNav.walletless.test.tsx": {
       "forbidden-mock": 1
@@ -346,6 +346,9 @@
     },
     "apps/web/src/shared/ui/table.test.tsx": {
       "test-too-long": 2
+    },
+    "apps/web/src/test/wallet-context.test.tsx": {
+      "call-only-assertions": 1
     },
     "apps/web/src/wallet/WalletShell.test.tsx": {
       "forbidden-mock": 2

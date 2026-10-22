@@ -35,9 +35,8 @@ vi.mock('@/shared/hooks/useBatchRnsNames', () => ({
   ),
 }));
 
-const { mockRouter, mockUseWallet, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
+const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
   mockRouter: { push: vi.fn(), replace: vi.fn() },
-  mockUseWallet: vi.fn(),
   mockSearchParamGet: vi.fn(),
   mockWs: {
     state: 'connected' as 'connecting' | 'connected' | 'reconnecting',
@@ -57,11 +56,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => ({ get: mockSearchParamGet }),
 }));
 
-vi.mock('@/wallet/context/WalletContext', async (orig) => {
-  const real = (await orig()) as Record<string, unknown>;
-  return { ...real, useWallet: mockUseWallet };
-});
-
 vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: () => mockWs,
 }));
@@ -72,12 +66,23 @@ vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
   return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234abcd1234') };
 });
 
+import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
+import { makeWalletValue } from '@/test/wallet-context';
+import type { WalletContextValue } from '@/wallet/context/WalletContext';
+import { WalletContext } from '@/wallet/context/WalletContext';
+
+let walletValue: WalletContextValue = makeWalletValue();
+
+function WalletWrapper({ children }: { children: ReactNode }) {
+  return <WalletContext.Provider value={walletValue}>{children}</WalletContext.Provider>;
+}
 
 beforeEach(() => {
   mockRouter.push.mockReset();
   mockRouter.replace.mockReset();
-  mockUseWallet.mockReturnValue({
+  // The wallet value the provider carries; fixed for the whole file.
+  walletValue = makeWalletValue({
     address: '0xabc1234567890abcdef1234567890abcdef12345',
     balance: '100.00',
     isConnected: true,
@@ -103,7 +108,7 @@ afterEach(() => {
 describe('LiveMatchmaking — tierId validation', () => {
   it('LM.1 — tierId=null: replace("/lobby") + DOM returns null', () => {
     mockSearchParamGet.mockReturnValue(null);
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
     expect(
       screen.queryByRole('navigation', { name: 'Navegación matchmaking' }),
@@ -114,13 +119,13 @@ describe('LiveMatchmaking — tierId validation', () => {
 describe('LiveMatchmaking — address guard', () => {
   it('LM.2 — !address: "Conecta tu billetera" screen + "Volver al lobby" button → /lobby', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    mockUseWallet.mockReturnValue({
+    walletValue = makeWalletValue({
       address: undefined,
       balance: '0.00',
       isConnected: false,
       isConnecting: false,
     });
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(screen.getByText('Conecta tu billetera para jugar')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Volver al lobby' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
@@ -131,14 +136,14 @@ describe('LiveMatchmaking — WS connection state', () => {
   it('LM.3 — ws.state="connecting": "Conectando al servidor…" warning rendered', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connecting';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(screen.getByText('Conectando al servidor…')).toBeInTheDocument();
   });
 
   it('LM.4 — ws.state="connected": no "Conectando al servidor…" warning', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(screen.queryByText('Conectando al servidor…')).not.toBeInTheDocument();
   });
 });
@@ -147,7 +152,7 @@ describe('LiveMatchmaking — queue:join send', () => {
   it('LM.5 — connected + tier=1 + no game: sends queue:join with tier only', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(mockWs.send).toHaveBeenCalledWith({
       type: 'queue:join',
       payload: { tier: 1 },
@@ -161,7 +166,7 @@ describe('LiveMatchmaking — queue:join send', () => {
       return null;
     });
     mockWs.state = 'connected';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(mockWs.send).toHaveBeenCalledWith({
       type: 'queue:join',
       payload: { tier: 1, gameType: 3 },
@@ -172,7 +177,7 @@ describe('LiveMatchmaking — queue:join send', () => {
 describe('LiveMatchmaking — phase derivation', () => {
   it('LM.7 — default: phase=searching → SearchingState rendered', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(
       screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
     ).toBeInTheDocument();
@@ -184,7 +189,7 @@ describe('LiveMatchmaking — phase derivation', () => {
     mockWs.activeDuelId = 'duel-123';
     mockWs.matchedGameType = 0; // COIN_FLIP
     mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(
       screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
     ).toBeInTheDocument();
@@ -193,7 +198,7 @@ describe('LiveMatchmaking — phase derivation', () => {
   it('LM.9 — ws.lastError="QUEUE_FULL": phase=error → human-readable error message + "Volver al lobby"', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.lastError = WsErrorCode.QUEUE_FULL;
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(
       screen.getByText('La cola está llena. Intenta de nuevo en unos segundos.'),
     ).toBeInTheDocument();
@@ -203,7 +208,7 @@ describe('LiveMatchmaking — phase derivation', () => {
   it('LM.10 — ws.lastError set BUT unknown error code: fallback generic message', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.lastError = 9999 as WsErrorNumber;
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     expect(
       screen.getByText('No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'),
     ).toBeInTheDocument();
@@ -212,7 +217,7 @@ describe('LiveMatchmaking — phase derivation', () => {
   it('LM.11 — error path: "Volver al lobby" button click → push("/lobby")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.lastError = WsErrorCode.INTERNAL_ERROR;
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Volver al lobby' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
   });
@@ -221,7 +226,7 @@ describe('LiveMatchmaking — phase derivation', () => {
 describe('LiveMatchmaking — handleCancel during searching', () => {
   it('LM.12 — cancel button: dispatch RESET_MATCH + send queue:leave + push("/lobby")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
     expect(mockWs.dispatch).toHaveBeenCalledWith({ type: 'RESET_MATCH' });
     expect(mockWs.send).toHaveBeenCalledWith({ type: 'queue:leave' });
@@ -233,7 +238,7 @@ describe('LiveMatchmaking — unmount cleanup', () => {
   it('LM.13 — unmount with joinedRef=true: sends queue:leave + dispatches RESET_MATCH', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.state = 'connected';
-    const { unmount } = render(<LiveMatchmaking />);
+    const { unmount } = render(<LiveMatchmaking />, { wrapper: WalletWrapper });
     // queue:join was sent on mount (joinedRef=true)
     expect(mockWs.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'queue:join' }));
     mockWs.send.mockReset();
@@ -261,7 +266,7 @@ describe('Wave 6: duel_created analytics', () => {
     mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
 
     // Capture the countdown onComplete by spying on push (countdown fires push after completing)
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     // CountDown is ~3 seconds; advance to completion
     act(() => {
@@ -283,7 +288,7 @@ describe('Wave 6: duel_created analytics', () => {
     mockWs.matchedGameType = 4; // PONG (skill game)
     mockWs.opponent = '0xEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE';
 
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     act(() => {
       vi.advanceTimersByTime(3_500);
@@ -311,7 +316,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     mockWs.opponent = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
     mockWs.isOpponentBot = true;
 
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     // After consent removal, 'offered' phase is gone — the UI should NOT
     // render the BotOfferState. The player should see the found state (matching
@@ -332,7 +337,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     mockWs.opponent = '0xCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
     mockWs.isOpponentBot = true;
 
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     expect(screen.queryAllByText('Sin oponente humano disponible')).toHaveLength(0);
     expect(screen.queryByText('Aceptar oponente bot')).not.toBeInTheDocument();
@@ -348,7 +353,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     mockWs.opponent = '0xDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD';
     mockWs.isOpponentBot = false;
 
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     // FoundState heading should appear
     expect(
@@ -365,7 +370,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     mockWs.activeDuelId = 'duel-ping';
     mockWs.matchedGameType = 4; // PONG (skill game)
     mockWs.opponent = '0xEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE';
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     expect(
       screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
@@ -389,7 +394,7 @@ describe('Fix 3 — confirming state on pending timeout', () => {
     mockWs.activeDuelId = null;
     mockWs.lastError = null;
 
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     // Initially shows matching state
     expect(screen.getByText('Emparejando…')).toBeInTheDocument();
@@ -424,7 +429,7 @@ describe('Fix 3 — confirming state on pending timeout', () => {
     mockWs.activeDuelId = null;
     mockWs.lastError = WsErrorCode.RATE_LIMITED;
 
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     act(() => {
       vi.advanceTimersByTime(30_000);
@@ -444,7 +449,7 @@ describe('Fix 3 — confirming state on pending timeout', () => {
     mockWs.activeDuelId = null;
     mockWs.lastError = null;
 
-    render(<LiveMatchmaking />);
+    render(<LiveMatchmaking />, { wrapper: WalletWrapper });
 
     // Fire the timeout
     act(() => {

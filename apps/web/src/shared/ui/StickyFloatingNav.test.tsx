@@ -8,13 +8,8 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockUseWallet, capturedProps } = vi.hoisted(() => ({
-  mockUseWallet: vi.fn(),
+const { capturedProps } = vi.hoisted(() => ({
   capturedProps: { value: null as unknown },
-}));
-
-vi.mock('@/wallet/context/WalletContext', () => ({
-  useWalletOptional: mockUseWallet,
 }));
 
 vi.mock('@/shared/hooks/useRoutePrefetch', () => ({
@@ -30,10 +25,27 @@ vi.mock('@/shared/ui/FloatingNav', () => ({
   },
 }));
 
+import type { ReactNode } from 'react';
 import { StickyFloatingNav } from '@/shared/ui/StickyFloatingNav';
+import { makeWalletValue } from '@/test/wallet-context';
+import type { WalletContextValue } from '@/wallet/context/WalletContext';
+import { WalletContext } from '@/wallet/context/WalletContext';
+
+// The suite used to fake useWalletOptional; it now supplies the real context, so
+// the component runs its production path and useWalletOptional resolves it.
+let walletOverrides: Partial<WalletContextValue> = {};
+
+function WalletWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WalletContext.Provider value={makeWalletValue(walletOverrides)}>
+      {children}
+    </WalletContext.Provider>
+  );
+}
 
 beforeEach(() => {
   capturedProps.value = null;
+  walletOverrides = {};
 });
 
 afterEach(() => {
@@ -42,14 +54,14 @@ afterEach(() => {
 
 describe('StickyFloatingNav — disconnected state', () => {
   it('SFN.1 — isConnected=false: variant="public", balance/address undefined', () => {
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: false,
       address: null,
       balance: '0.00',
       openConnectModal: vi.fn(),
       disconnect: vi.fn(),
-    });
-    render(<StickyFloatingNav />);
+    };
+    render(<StickyFloatingNav />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('floating-nav-stub')).toBeInTheDocument();
     const props = capturedProps.value as Record<string, unknown>;
     expect(props.variant).toBe('public');
@@ -60,14 +72,14 @@ describe('StickyFloatingNav — disconnected state', () => {
 
   it('SFN.2 — disconnected: onConnectClick wired to openConnectModal', () => {
     const openConnectModal = vi.fn();
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: false,
       address: null,
       balance: '0.00',
       openConnectModal,
       disconnect: vi.fn(),
-    });
-    render(<StickyFloatingNav />);
+    };
+    render(<StickyFloatingNav />, { wrapper: WalletWrapper });
     const props = capturedProps.value as Record<string, unknown>;
     expect(props.onConnectClick).toBe(openConnectModal);
   });
@@ -76,14 +88,14 @@ describe('StickyFloatingNav — disconnected state', () => {
 describe('StickyFloatingNav — connected state', () => {
   it('SFN.3 — isConnected=true with address: variant="authenticated" + props passed', () => {
     const disconnect = vi.fn();
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       address: '0xabc1234567890abcdef1234567890abcdef12345',
       balance: '100.00',
       openConnectModal: vi.fn(),
       disconnect,
-    });
-    render(<StickyFloatingNav />);
+    };
+    render(<StickyFloatingNav />, { wrapper: WalletWrapper });
     const props = capturedProps.value as Record<string, unknown>;
     expect(props.variant).toBe('authenticated');
     expect(props.balance).toBe('100.00');
@@ -92,14 +104,14 @@ describe('StickyFloatingNav — connected state', () => {
   });
 
   it('SFN.4 — isConnected=true but address null: address coerced to undefined', () => {
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       address: null,
       balance: '100.00',
       openConnectModal: vi.fn(),
       disconnect: vi.fn(),
-    });
-    render(<StickyFloatingNav />);
+    };
+    render(<StickyFloatingNav />, { wrapper: WalletWrapper });
     const props = capturedProps.value as Record<string, unknown>;
     // The `?? undefined` nullish-coalescing branch — exercised when address is null.
     expect(props.address).toBeUndefined();
