@@ -71,14 +71,17 @@ function makeUniqueKeyedLog(i: number): Log {
   } as Log;
 }
 
-// White-box introspection matches repo test convention (bdd-helpers, handler-deps).
-// If EventProcessor renames the internal field, these tests fail loudly here.
-function dedupSetOf(processor: EventProcessor): Set<string> {
-  const set = (processor as unknown as { processedEvents?: Set<string> }).processedEvents;
-  if (!(set instanceof Set)) {
-    throw new Error('EventProcessor internal shape changed — update dedupSetOf');
-  }
-  return set;
+// The dedup rule lives in ProcessedEvents now; read it through the field that
+// holds it rather than the removed Set.
+function dedupOf(processor: EventProcessor) {
+  const state = (
+    processor as unknown as {
+      processed?: { has(tx: string, i: number, r: boolean): boolean; size: number };
+    }
+  ).processed;
+  if (state === undefined)
+    throw new Error('EventProcessor internal shape changed — update dedupOf');
+  return state;
 }
 
 describe('EventProcessor dedup eviction', () => {
@@ -90,10 +93,9 @@ describe('EventProcessor dedup eviction', () => {
     );
     await processor.processLogs([first, ...rest]);
 
-    const set = dedupSetOf(processor);
-    const firstKey = `${first.transactionHash}:0`;
-    // Insertion-order eviction: the oldest key (the first event) is gone.
-    expect(set.has(firstKey)).toBe(false);
+    const set = dedupOf(processor);
+    // Insertion-order eviction: the oldest claim (the first event) is gone.
+    expect(set.has(first.transactionHash ?? '', 0, false)).toBe(false);
     // Pin the eviction arithmetic exactly: 10_006 unique keys cross the
     // threshold at insert 10_001 (evict 5_001 → 5_000), then 5 inserts grow
     // the set back to 5_005 = MAX/2 + 5.

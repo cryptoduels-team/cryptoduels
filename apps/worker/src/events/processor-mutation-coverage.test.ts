@@ -49,6 +49,15 @@ import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { EventProcessor, MAX_PROCESSED_EVENTS } from './processor.js';
 
+// The dedup rule lives in ProcessedEvents now; read it through the field that
+// holds it rather than the removed Set.
+const dedupOf = (processor: EventProcessor) =>
+  (
+    processor as unknown as {
+      processed: { has(tx: string, i: number, r: boolean): boolean; size: number };
+    }
+  ).processed;
+
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
   '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
@@ -227,9 +236,9 @@ describe('EventProcessor mutation coverage', () => {
         'events:process_log_failed',
         expect.objectContaining({ logIndex: 5 }),
       );
-      const set = (ctx.processor as unknown as { processedEvents: Set<string> }).processedEvents;
-      expect(set.has(`${TX_HASH}:5`)).toBe(false);
-      expect(set.has(`${TX_HASH}:0`)).toBe(true);
+      // The failed delivery was released for retry; the successful one keeps its claim.
+      expect(dedupOf(ctx.processor).has(TX_HASH, 5, false)).toBe(false);
+      expect(dedupOf(ctx.processor).has(TX_HASH, 0, false)).toBe(true);
     });
   });
 
@@ -364,9 +373,6 @@ describe('EventProcessor mutation coverage', () => {
   });
 
   // ─── Stryker campaign round: processor.ts survivors (62.96% baseline) ───
-
-  const dedupSetOf = (processor: EventProcessor) =>
-    (processor as unknown as { processedEvents: Set<string> }).processedEvents;
 
   function duelArgs(duelId: bigint, gameType: number) {
     return {
@@ -586,7 +592,7 @@ describe('EventProcessor mutation coverage', () => {
         .mocked(logger.warn)
         .mock.calls.filter((c) => c[0] === 'events:decode_failed');
       expect(decodeWarns).toHaveLength(1);
-      expect(dedupSetOf(ctx.processor).has(`${TX_HASH}:7`)).toBe(true);
+      expect(dedupOf(ctx.processor).has(TX_HASH, 7, false)).toBe(true);
     });
   });
 
@@ -607,13 +613,13 @@ describe('EventProcessor mutation coverage', () => {
         Array.from({ length: count }, (_, i) => ({ ...corrupted, logIndex: from + i }));
 
       await ctx.processor.processLogs(batch(0, 6_000));
-      expect(dedupSetOf(ctx.processor).size).toBe(6_000);
+      expect(dedupOf(ctx.processor).size).toBe(6_000);
 
       await ctx.processor.processLogs(batch(6_000, 4_000));
-      expect(dedupSetOf(ctx.processor).size).toBe(MAX_PROCESSED_EVENTS);
+      expect(dedupOf(ctx.processor).size).toBe(MAX_PROCESSED_EVENTS);
 
       await ctx.processor.processLogs(batch(MAX_PROCESSED_EVENTS, 1));
-      expect(dedupSetOf(ctx.processor).size).toBe(5_000);
+      expect(dedupOf(ctx.processor).size).toBe(5_000);
     }, 60_000);
   });
 
