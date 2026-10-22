@@ -6,6 +6,10 @@
  * captured by the pairing script), not at the back of the queue: a player who never
  * got to sign did not ask to wait again, and property #1 says the queue order is
  * the position they had.
+ *
+ * Both halves are restored by one script, so the pair comes back as a pair. The
+ * earlier version restored them one at a time and a crash in between left the
+ * second player waiting for its proposal to expire.
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
@@ -13,7 +17,9 @@ import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
 import { PENDING_MATCH_TTL_MS } from './pending-match.js';
 import type { ExpiredProposal } from './pending-sweep.js';
-import { clearProposalState, sweepExpiredProposals } from './pending-sweep.js';
+import { sweepExpiredProposals } from './pending-sweep.js';
+import { PLAYER_KEY_TTL_SECONDS } from './redis-queue-keys.js';
+import { requeuePair } from './requeue-pair.js';
 
 /**
  * How often the worker looks for abandoned pairings. Derived from the proposal
@@ -24,50 +30,58 @@ export const PENDING_SWEEP_INTERVAL_MS = Math.max(1_000, Math.floor(PENDING_MATC
 
 export interface SweeperOptions {
   readonly redis: Redis;
-  /** Puts a single player back with an explicit score instead of "now". */
-  readonly requeueAtScore: (args: {
-    address: `0x${string}`;
+  /**
+   * Restores both players at their original scores and clears the proposal.
+   * Defaults to the atomic Lua implementation; injectable so the sweeper's own
+   * logic can be tested without a Redis server.
+   */
+  readonly requeuePair?: (args: {
+    player1: `0x${string}`;
+    score1: number;
+    player2: `0x${string}`;
+    score2: number;
     tierId: number;
     gameType: GameType;
-    score: number;
-  }) => Promise<void>;
+  }) => Promise<number>;
+  readonly playerKeyTtlSeconds?: number;
   readonly now?: () => number;
 }
 
-export function createPendingMatchSweeper({ redis, requeueAtScore, now }: SweeperOptions) {
+export function createPendingMatchSweeper({
+  redis,
+  requeuePair: restore,
+  playerKeyTtlSeconds = PLAYER_KEY_TTL_SECONDS,
+  now,
+}: SweeperOptions) {
+  const restorePair: (args: {
+    player1: `0x${string}`;
+    score1: number;
+    player2: `0x${string}`;
+    score2: number;
+    tierId: number;
+    gameType: GameType;
+  }) => Promise<number> =
+    restore ?? ((args) => requeuePair(redis, { ...args, playerKeyTtlSeconds }));
   return async (): Promise<number> => {
     const undone = await sweepExpiredProposals({
       redis,
       now,
       requeueAtOriginalPosition: async (proposal: ExpiredProposal) => {
-        // Both players must come back even if one fails: clearing the proposal
-        // removes their in-duel marks, so a player left un-queued here would be
-        // neither in a duel nor in a queue — the exact limbo this sweep prevents.
-        // The two attempts are therefore independent and both are awaited.
-        const results = await Promise.allSettled([
-          requeueAtScore({
-            address: proposal.player1,
-            tierId: proposal.tierId,
-            gameType: proposal.gameType as GameType,
-            score: proposal.score1,
-          }),
-          requeueAtScore({
-            address: proposal.player2,
-            tierId: proposal.tierId,
-            gameType: proposal.gameType as GameType,
-            score: proposal.score2,
-          }),
-        ]);
-        await clearProposalState(redis, proposal);
+        const restored = await restorePair({
+          player1: proposal.player1,
+          score1: proposal.score1,
+          player2: proposal.player2,
+          score2: proposal.score2,
+          tierId: proposal.tierId,
+          gameType: proposal.gameType as GameType,
+        });
 
-        const failed = results.filter((r) => r.status === 'rejected');
-        if (failed.length > 0) {
-          logger.error('pairing:sweep_requeue_failed', {
+        // 0 means both players were genuinely somewhere else. That is not a
+        // failure, but it is worth seeing: it means a proposal outlived its pair.
+        if (restored === 0) {
+          logger.warn('pairing:sweep_skipped_both', {
             proposal: `${proposal.player1}:${proposal.player2}`,
-            failures: failed.length,
           });
-          // Rethrow so the entry is not silently counted as undone.
-          throw new Error('requeue failed for at least one player');
         }
       },
     });
