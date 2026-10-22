@@ -169,3 +169,66 @@ describe('notifyJoinReadyFromEvent — the processor-facing wrapper', () => {
     expect(spy.sent).toEqual([]);
   });
 });
+
+describe('notifyJoinReadyFromEvent — the path production actually runs', () => {
+  const CREATOR = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' as const;
+  const JOINER = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' as const;
+
+  function wired() {
+    const sent: Array<{ address: string; message: ServerMessage }> = [];
+    const redis = {
+      async hgetall(key: string) {
+        if (key.includes(CREATOR.toLowerCase())) {
+          return { partner: JOINER, gameType: '0', tierId: '2', role: 'creator', roleSince: '7' };
+        }
+        return {};
+      },
+      async set() {
+        return 'OK';
+      },
+    };
+    const sessions = {
+      notifyPlayer: (address: `0x${string}`, message: ServerMessage) => {
+        sent.push({ address, message });
+        return true;
+      },
+    };
+    return { redis: redis as unknown as Redis, sessions, sent };
+  }
+
+  // The event declares `uint8 tier` (CryptoDuelsVaultAdmin.sol:179), not `tierId`.
+  // This test pins that reading, because reading the wrong field yields NaN and
+  // nothing else fails: the wire format tolerates it and the client would show a
+  // broken countdown.
+  const eventArgs = {
+    intentId: 99n,
+    player: CREATOR,
+    gameType: 0,
+    tier: 2,
+    amount: 1_000_000n,
+    expiresAt: 1_800_000_000n,
+  };
+
+  it('delivers the notice from a real event argument shape', async () => {
+    const { redis, sessions, sent } = wired();
+
+    await notifyJoinReadyFromEvent(redis, sessions, eventArgs, false);
+
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.address).toBe(JOINER);
+    expect(sent[0]?.message.type).toBe('match:join_ready');
+  });
+
+  it('carries a numeric tier, never NaN, and a string intent id for the wire', async () => {
+    const { redis, sessions, sent } = wired();
+
+    await notifyJoinReadyFromEvent(redis, sessions, eventArgs, false);
+
+    const first = sent[0] as { message: { payload: Record<string, unknown> } };
+    const payload = first.message.payload;
+    expect(payload.tier).toBe(2);
+    expect(Number.isNaN(payload.tier)).toBe(false);
+    expect(payload.intentId).toBe('99');
+    expect(payload.opponent).toBe(CREATOR);
+  });
+});
