@@ -40,12 +40,15 @@ El vault es el **único custodio** de los USDC del sistema. Recibe depósitos, e
                      credita `actualReceived = after - before` (USDC fee-on-transfer safe);
                      emite `Deposited`
 
-[2] ESCROW           operator firma `createDuel(A, B, gameType, tier)`;
-                     el vault resta `entry` de `balances[A]` y `balances[B]`,
-                     suma `2*entry` a `duels[id].escrow`,
-                     marca `inDuel[A] = inDuel[B] = true`;
-                     pide VRF si `gameType` es de azar, si no espera `resolveSkillDuel`;
-                     emite `DuelCreated`
+[2] ESCROW           v3.0: el jugador que lleva más tiempo en cola firma
+                     `createDuelIntent` (bloquea su `entry`); el segundo firma
+                     `joinDuel` (bloquea la suya). El vault resta de `balances`
+                     de cada uno, suma a `duels[id].escrow`, marca
+                     `inDuel[A] = inDuel[B] = true`, pide VRF si el juego es de
+                     azar y emite `DuelCreated` + `DuelIntentConsumed`.
+                     *(Legacy, tras el interruptor `operatorDuelCreationDisabled`:
+                     el operator firmaba `createDuel(A, B, gameType, tier)`.
+                     Ver ADR-0022 y ADR-0026.)*
 
 [3] RESOLVE          azar: VRF coordinator invoca `_fulfillRandomSeed`;
                      skill: operator invoca `resolveSkillDuel(id, winner, replayHash)`;

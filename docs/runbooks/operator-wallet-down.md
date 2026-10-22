@@ -7,10 +7,15 @@ resultado esperado.
 
 ## Impacto
 
-El wallet del operador firma `createDuel()` y cancelaciones (con roles). Sin gas
-RON no hay: nuevos duelos, solicitudes VRF pendientes sin financiar, las colas
-de matchmaking crecen. Los fondos de los jugadores NUNCA están en riesgo —
-`withdraw()` y `cancelDuel()` son del lado del jugador y nunca se pausan.
+El wallet del operador firma las operaciones de mantenimiento del backend
+(resolución de skill duels, cancelaciones operativas, reembolsos de VRF) y, en el
+camino legacy todavía reversible, `createDuel()`. **Desde ADR-0022/ADR-0026 los
+duelos nuevos no dependen de él**: cada jugador firma su propio compromiso
+(`createDuelIntent` / `joinDuel`) y paga su gas. Sin gas RON, el impacto es:
+sin resolución de skill duels, sin cancelaciones operativas, y el camino legacy
+deshabilitado; el matchmaking por intents sigue funcionando. Los fondos de los
+jugadores NUNCA están en riesgo — `withdraw()`, `cancelDuel()` y
+`expireDuelIntent()` son del lado del jugador y nunca se pausan.
 
 ## Detección
 
