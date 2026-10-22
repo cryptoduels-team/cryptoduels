@@ -52,6 +52,8 @@ export interface RedisWithMatchmakingCommands extends Redis {
     gameType: string,
     playerKeyPrefix: string,
     duelKeyPrefix: string,
+    pendingKeyPrefix: string,
+    pendingTtlMs: string,
   ): Promise<string[]>;
   atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
   atomicRemovePlayer(
