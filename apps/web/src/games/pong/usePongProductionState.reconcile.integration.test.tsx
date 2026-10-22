@@ -110,6 +110,39 @@ function driveFrame(now: number): void {
   entry[1](now);
 }
 
+/**
+ * Drive the render loop for `durationMs`, streaming server snapshots at 30 Hz, and
+ * return the paddle Y of every rendered frame.
+ *
+ * Extracted from the IT-R.3 test body: the loop is plumbing (advance the clock,
+ * deliver a snapshot when one is due, drive one frame, record what was drawn), and
+ * keeping it inline pushed that test past the 80-line budget for a single
+ * behaviour. The test now reads as assertions over the recorded positions.
+ */
+async function driveAndRecord(
+  nowSpy: { mockReturnValue: (v: number) => unknown },
+  startMs: number,
+  durationMs: number,
+): Promise<number[]> {
+  let tick = 1;
+  let nextSnapshotAt = 0;
+  const drawn: number[] = [];
+  for (let elapsed = 0; elapsed <= durationMs; elapsed += 16) {
+    const now = startMs + elapsed;
+    nowSpy.mockReturnValue(now);
+    if (elapsed >= nextSnapshotAt) {
+      const snap = makeServerSnapshot(tick++, elapsed);
+      act(() => {
+        capturedListener?.({ type: 'pong:state_snapshot', payload: snap });
+      });
+      nextSnapshotAt += 33;
+    }
+    driveFrame(now);
+    drawn.push((await lastDrawnState())?.p1Y ?? -1);
+  }
+  return drawn;
+}
+
 /** Server-side view: how many paddle_input messages have arrived so far.
  *  Used as the snapshot's ack — under TCP the server acks everything it
  *  receives by the next 30 Hz snapshot. */
@@ -336,8 +369,7 @@ describe('production reconcile continuity (integration, real predictor)', () => 
     );
 
     const nowSpy = vi.spyOn(performance, 'now');
-    let now = 3000;
-    nowSpy.mockReturnValue(now);
+    nowSpy.mockReturnValue(3000);
 
     act(() => {
       capturedListener?.(makeGameStartMsg('left'));
@@ -345,22 +377,7 @@ describe('production reconcile continuity (integration, real predictor)', () => 
 
     // Player holds arrowdown from t=0; the keyboard glide accumulates the
     // target while snapshots stream in (server glides toward the dispatches).
-    let tick = 1;
-    let nextSnapshotAt = 0;
-    const drawn: number[] = [];
-    for (let elapsed = 0; elapsed <= 1500; elapsed += 16) {
-      now = 3000 + elapsed;
-      nowSpy.mockReturnValue(now);
-      if (elapsed >= nextSnapshotAt) {
-        const snap = makeServerSnapshot(tick++, elapsed);
-        act(() => {
-          capturedListener?.({ type: 'pong:state_snapshot', payload: snap });
-        });
-        nextSnapshotAt += 33;
-      }
-      driveFrame(now);
-      drawn.push((await lastDrawnState())?.p1Y ?? -1);
-    }
+    const drawn = await driveAndRecord(nowSpy, 3000, 1500);
 
     nowSpy.mockRestore();
 

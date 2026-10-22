@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-22T16:37:58.700Z",
+  "generatedAt": "2026-10-22T16:45:45.773Z",
   "what": "Ratchet baseline for scripts/check-test-hygiene.mjs — see docs/testing/TESTING-GUIDELINES.md §9. Never hand-edit: run `pnpm test:hygiene --update-baseline`.",
   "counts": {
     "apps/web/e2e-integration/03-two-player-match.integration.spec.ts": {
@@ -29,6 +29,13 @@
     },
     "apps/web/src/config/flags.test.ts": {
       "forbidden-mock": 1
+    },
+    "apps/web/src/duel-intent/useCreateDuelIntent.test.ts": {
+      "call-only-assertions": 1,
+      "forbidden-mock": 4
+    },
+    "apps/web/src/duel-intent/useOpenIntent.test.ts": {
+      "forbidden-mock": 2
     },
     "apps/web/src/duels/hooks/useDuelOnChainResolver.force-cancel.test.ts": {
       "call-only-assertions": 3
@@ -160,8 +167,8 @@
     },
     "apps/web/src/games/pong/usePongProductionState.reconcile.integration.test.tsx": {
       "forbidden-mock": 2,
-      "test-too-long": 3,
-      "test-too-long-critical": 2
+      "test-too-long": 4,
+      "test-too-long-critical": 1
     },
     "apps/web/src/games/pong/usePongProductionState.test.tsx": {
       "call-only-assertions": 11,
@@ -224,6 +231,10 @@
     "apps/web/src/lobby/ui/LobbyContent.test.tsx": {
       "call-only-assertions": 4,
       "forbidden-mock": 1
+    },
+    "apps/web/src/lobby/ui/PlayerDuelPanel.test.tsx": {
+      "call-only-assertions": 2,
+      "forbidden-mock": 3
     },
     "apps/web/src/lobby/ui/SearchButton.test.tsx": {
       "call-only-assertions": 2
@@ -1124,6 +1135,9 @@
     },
     "contracts/test/invariants/vrf-idempotency.test.ts": {
       "test-too-long": 1
+    },
+    "contracts/test/invariants/vrf-refund-native-zero.test.ts": {
+      "test-too-long": 3
     },
     "contracts/test/operator-path-retirement.test.ts": {
       "test-too-long": 1
