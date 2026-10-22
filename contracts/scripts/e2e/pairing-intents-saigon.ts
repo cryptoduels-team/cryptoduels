@@ -88,7 +88,7 @@ function findEvent(logs: Log[], name: string): Record<string, unknown> | null {
         abi: vaultArt.abi as never,
         data: log.data,
         topics: log.topics,
-      }) as { eventName: string; args: Record<string, unknown> };
+      }) as unknown as { eventName: string; args: Record<string, unknown> };
       if (decoded.eventName === name) return decoded.args;
     } catch {
       // Not one of ours.
