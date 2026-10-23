@@ -12,7 +12,7 @@ Everything — worker, web, parity gate, runbooks — must point at this stack.
 
 | Contract | Address |
 | --- | --- |
-| `CryptoDuelsVault` (ERC1967 proxy, initialized) | `0xc36fb6069f7104447553415d73b25eb9ffde3cac` |
+| `CryptoDuelsVault` (ERC1967 proxy, initialized) | `0x7779d43095d3eee830b77aee9914e340d4253f20` |
 | `CryptoDuelsVault` implementation | `0x1abd4dd13652b4ecc45ef56ca8ff8ddd71ec361d` |
 | `GameResolver` | `0xced36bca3fcd83e8ac518726721f22a028a9e8d7` |
 | USDC | `0x067fbff8990c58ab90bae3c97241c5d736053f77` |
@@ -46,7 +46,7 @@ receivers point at that same address for now; multisig comes later.
 
 ```bash
 cd contracts
-NETWORK=saigon VAULT_ADDRESS=0xc36fb6069f7104447553415d73b25eb9ffde3cac \
+NETWORK=saigon VAULT_ADDRESS=0x7779d43095d3eee830b77aee9914e340d4253f20 \
   REQUIRE_ALL_SEEDED=1 node --import tsx scripts/check-tier-parity.ts
 ```
 
@@ -60,6 +60,23 @@ VAULT_ADDRESS=<proxy> node --import tsx scripts/configure-tiers.ts
 NETWORK=saigon VAULT_ADDRESS=<proxy> REQUIRE_ALL_SEEDED=1 \
   node --import tsx scripts/check-tier-parity.ts
 ```
+
+### What this vault adds (deployed 2026-10-22)
+
+Proxy `0x7779d43095d3eee830b77aee9914e340d4253f20`, implementation
+`0x5c136410c1e529177921319b55062ddf1fd70385`. It is the first stack carrying the
+frozen skill classification: `duels()` returns twelve fields, the twelfth being
+`skillAtMatch` (0 = legacy, 1 = chance, 2 = skill).
+
+Verified on chain after the deploy: `setSkillGameType(3, true)` in
+tx `0x37e864eb3980d2d2178419017442b785437d3b6aeeea299c8b3131d56292f2f6`, then a chess
+duel created through the intent path (tx `0x5b86b9aa59f86c7f932b0132cb3cfd5ca66e2519b7088f32139d80cf2535154d`
+intent, `0xd1678882335795d58f2732cd318e3d02126c8b270b78d8f0782dd3b43d99323a` join)
+with `skillAtMatch = 2` and the vault holding zero native RON.
+
+Pong (4) is left as a **chance** game here, on purpose: that is the divergence the
+worker used to guess wrong about. The worker now asks this contract instead of its own
+list, so the two agree by construction.
 
 ### Configure the skill game types before enabling traffic
 
@@ -201,7 +218,7 @@ that are safe to commit:
 | `NODE_ENV` | `staging` |
 | `CHAIN_ID` | `202601` |
 | `RONIN_RPC_URL` | `https://saigon-testnet.roninchain.com/rpc` |
-| `VAULT_ADDRESS` | `0xc36fb6069f7104447553415d73b25eb9ffde3cac` |
+| `VAULT_ADDRESS` | `0x7779d43095d3eee830b77aee9914e340d4253f20` |
 | `USDC_ADDRESS` | `0x067fbff8990c58ab90bae3c97241c5d736053f77` |
 | `VRF_ADDRESS` | `0xa60c1e07fa030e4b49eb54950adb298ab94dd312` |
 
