@@ -55,6 +55,7 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         uint8 tier;         // tier ID (0 = unset / invalid)
         uint8 gameType;     // game type (0=CoinFlip,1=Dice,2=HigherLower,5=RPS)
         bool open;          // false = cancelled/expired
+        uint8 skillAtCreation; // 0 = legacy (read the mapping), 1 = chance, 2 = skill
     }
     struct Duel {
         address player1;
@@ -68,10 +69,17 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         uint256 drawSeed;      // VRF seed, stored for skill duels until the game ends
         bool drawSeedStored;   // true once the callback stored the seed above
         uint16 feeBpsAtMatch;  // commission the players matched on; 0 = legacy duel
+        uint8 skillAtMatch;    // 0 = legacy duel, 1 = chance, 2 = skill
         // The commission is a term of the match, not a setting. Reading it from
         // the tier table at settlement let an admin change the rate inside a
         // duel's lifetime — including inside the ten-minute refund window — and
         // change what a player already agreed to.
+        //
+        // The same reasoning applies to the skill/chance classification, and it
+        // was learned the same way. Whether a duel is skill decides if it needs an
+        // oracle and who may cancel it; reading that from a mapping the admin can
+        // flip left twelve call sites changing the terms of a live duel, and a
+        // flipped skill duel with no resolution path left.
     }
 
     /**
@@ -84,6 +92,36 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     function _matchedFeeBps(Duel storage duel) internal view returns (uint256) {
         uint16 snapshot = duel.feeBpsAtMatch;
         return snapshot == 0 ? tiers[duel.tier].feeBps : snapshot;
+    }
+
+    /** The classification constants, so call sites never compare raw numbers. */
+    uint8 internal constant SKILL_UNSET = 0;
+    uint8 internal constant SKILL_CHANCE = 1;
+    uint8 internal constant SKILL_TRUE = 2;
+
+    /** Snapshot of `isSkillGameType[gameType]`, for writing into a new duel or intent. */
+    function _skillSnapshot(uint8 gameType) internal view returns (uint8) {
+        return isSkillGameType[gameType] ? SKILL_TRUE : SKILL_CHANCE;
+    }
+
+    /**
+     * Whether this duel is a skill duel, decided when it was created.
+     *
+     * Duels created before skillAtMatch existed carry 0; for those the mapping is
+     * the only answer available. Everything else reads the snapshot, so flipping
+     * the configuration cannot take a live duel's resolution path away.
+     */
+    function _isSkillDuel(Duel storage duel) internal view returns (bool) {
+        uint8 snapshot = duel.skillAtMatch;
+        if (snapshot == SKILL_UNSET) return isSkillGameType[duel.gameType];
+        return snapshot == SKILL_TRUE;
+    }
+
+    /** Same rule for an intent, whose classification is frozen when it is opened. */
+    function _isSkillIntent(DuelIntent storage intent) internal view returns (bool) {
+        uint8 snapshot = intent.skillAtCreation;
+        if (snapshot == SKILL_UNSET) return isSkillGameType[intent.gameType];
+        return snapshot == SKILL_TRUE;
     }
 
     // ─── Storage (append-only, order matters for upgrades) ──────────────

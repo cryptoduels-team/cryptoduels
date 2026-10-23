@@ -98,7 +98,8 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
             expiresAt: uint64(block.timestamp + INTENT_TTL),
             tier: tierId,
             gameType: gameType,
-            open: true
+            open: true,
+            skillAtCreation: _skillSnapshot(gameType)
         });
         _openIntentCount[msg.sender] = openCount + 1;
 
@@ -164,7 +165,11 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
         // Expiration guard: open but TTL-passed intents cannot be joined.
         if (block.timestamp >= intent.expiresAt) revert IntentExpired();
 
-        if (isSkillGameType[intent.gameType]) {
+        // The classification was frozen when the intent was opened. Re-reading the
+        // mapping here let an admin flip it inside the 60 s window and charge the
+        // joiner a real VRF fee for a duel the resolver would then refuse.
+        bool skill = _isSkillIntent(intent);
+        if (skill) {
             if (msg.value > 0) revert RonNotAcceptedForSkillGames();
         } else {
             if (msg.value == 0) revert VrfFeeRequired();
@@ -197,7 +202,7 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
 
         // Record duel — reuse the same duel-id mechanism as createDuel.
         bytes32 reqHash;
-        if (isSkillGameType[intent.gameType]) {
+        if (skill) {
             reqHash = bytes32(0); // skill duels request lazily
         } else {
             uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
@@ -215,7 +220,8 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
             vrfRequestHash: reqHash,
             drawSeed: 0,
             drawSeedStored: false,
-            feeBpsAtMatch: tiers[intent.tier].feeBps
+            feeBpsAtMatch: tiers[intent.tier].feeBps,
+            skillAtMatch: skill == true ? SKILL_TRUE : SKILL_CHANCE
         });
         activeDuelCount++;
 
