@@ -126,7 +126,9 @@ describe('DuelReaper — Mutation kills part 3 (MK-R-15 to MK-R-28)', () => {
   /** MK-R-19 — a tuple with EXACTLY CREATED_BLOCK + 1 entries is valid (kills `<=`). */
   it('MK-R-19 — tuple of exact minimum length is accepted (boundary)', async () => {
     const reaper = createReaper(mocks);
-    const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1); // no VRF slot → stays at min length
+    // The minimum is the deepest field the reaper reads, VRF_REQUEST_HASH, not the
+    // first one. A shorter tuple would hand `undefined` to the overdue-VRF check.
+    const tuple: unknown[] = new Array(DUEL_FIELD.VRF_REQUEST_HASH + 1);
     tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
     tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
     tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
@@ -152,7 +154,8 @@ describe('DuelReaper — Mutation kills part 3 (MK-R-15 to MK-R-28)', () => {
   /** MK-R-20 — a tuple one field below the minimum must be rejected (kills `- 1` bound). */
   it('MK-R-20 — tuple one field below minimum length is rejected', async () => {
     const reaper = createReaper(mocks);
-    const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK); // length 6 < required 7
+    // One field below the guard's own bound, whatever that bound is today.
+    const tuple: unknown[] = new Array(DUEL_FIELD.VRF_REQUEST_HASH); // length 7 < required 8
     tuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.CANCELLED);
     mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
     mocks.publicClient.readContract.mockResolvedValue(tuple);
@@ -165,6 +168,36 @@ describe('DuelReaper — Mutation kills part 3 (MK-R-15 to MK-R-28)', () => {
     const payload = duelErrors[0][1] as { error?: string } | undefined;
     expect(payload?.error).toMatch(/Unexpected duel tuple shape/);
     expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
+  });
+
+  /**
+   * MK-R-21 — a tuple deep enough for the first fields but too shallow for the VRF
+   * hash must still be rejected.
+   *
+   * This is the case the guard was missing: at CREATED_BLOCK + 1 a seven-element
+   * tuple passed, then `tuple[VRF_REQUEST_HASH]` read `undefined` and the overdue-VRF
+   * comparison ran against garbage. Reverting the bound to the old value fails here.
+   */
+  it('MK-R-21 — tuple deep enough for status but not for the VRF hash is rejected', async () => {
+    const reaper = createReaper(mocks);
+    const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1); // length 7: has STATUS, lacks hash
+    tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+    tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+    tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+    tuple[DUEL_FIELD.GAME_TYPE] = COIN_FLIP;
+    tuple[DUEL_FIELD.TIER] = 1;
+    tuple[DUEL_FIELD.STATUS] = BigInt(DuelStatus.ACTIVE);
+    tuple[DUEL_FIELD.CREATED_BLOCK] = 800n;
+    mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
+    mocks.publicClient.readContract.mockResolvedValue(tuple);
+    errorMock.mockClear();
+
+    await reaper.tick();
+
+    const duelErrors = errorMock.mock.calls.filter((c) => c[0] === 'reaper:duel_error');
+    expect(duelErrors.length).toBe(1);
+    const payload = duelErrors[0][1] as { error?: string } | undefined;
+    expect(payload?.error).toMatch(/Unexpected duel tuple shape/);
   });
 
   /** MK-R-21 — a null tuple must surface the shape error text, not a TypeError (kills `?.` removal). */

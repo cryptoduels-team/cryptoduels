@@ -222,7 +222,11 @@ export class DuelReaper {
     });
 
     const tuple = onChainDuel as readonly unknown[]; // viem readContract returns untyped tuple
-    if (!Array.isArray(tuple) || tuple.length < DUEL_FIELD.CREATED_BLOCK + 1) {
+    // Guard the deepest field this function reads, not the first one it reads.
+    // CREATED_BLOCK + 1 accepted a seven-element tuple while the struct has twelve,
+    // so a fragment that had drifted shorter would have slipped through and handed
+    // us `undefined` where a hash was expected.
+    if (!Array.isArray(tuple) || tuple.length < DUEL_FIELD.VRF_REQUEST_HASH + 1) {
       throw new Error(
         `Unexpected duel tuple shape for duelId=${duelIdStr}, length=${(tuple as unknown[])?.length}`,
       );

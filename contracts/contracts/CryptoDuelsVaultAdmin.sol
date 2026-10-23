@@ -77,10 +77,11 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         //
         // The same reasoning applies to the skill/chance classification, and it
         // was learned the same way. Whether a duel is skill decides if it needs an
-        // oracle and who may cancel it; reading that from a mapping the admin can
-        // flip left eleven reads of it, nine of them deciding something mid-duel,
-        // so a flip could change the terms of a live duel or leave a skill duel
-        // with no resolution path at all.
+        // oracle and who may cancel it. Before this field existed, eleven places
+        // read that mapping and nine of them decided something mid-duel, so a flip
+        // could change the terms of a live duel or leave a skill duel with no
+        // resolution path at all. Past tense on purpose: what remains today is one
+        // read at creation and the legacy fallback below.
     }
 
     /**
