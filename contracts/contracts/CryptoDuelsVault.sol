@@ -140,7 +140,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
         if (msg.sender != duel.player1 && msg.sender != duel.player2) revert NotDuelParticipant(duelId, msg.sender);
-        if (!isSkillGameType[duel.gameType]) revert PlayerCancelUnavailable(duelId);
+        if (!_isSkillDuel(duel)) revert PlayerCancelUnavailable(duelId);
         uint256 requiredBlock = duel.createdBlock + CANCEL_DELAY;
         if (block.number <= requiredBlock) revert CancelTooEarly(duelId, block.number, requiredBlock);
         duel.status = DuelStatus.CANCELLED;
@@ -232,7 +232,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
     function announceFallback(uint256 duelId) external nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
-        if (isSkillGameType[duel.gameType]) revert FallbackNotForSkillGames(duelId);
+        if (_isSkillDuel(duel)) revert FallbackNotForSkillGames(duelId);
         uint256 requiredBlock = duel.createdBlock + FALLBACK_MIN_AGE;
         if (block.number < requiredBlock) revert FallbackTooEarly(duelId, block.number, requiredBlock);
         if (!hasRole(OPERATOR_ROLE, msg.sender)) {
@@ -294,7 +294,10 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         uint256 duelId = ++duelCounter;
         lastActiveDuelId[p1] = duelId; lastActiveDuelId[p2] = duelId;
         bytes32 reqHash;
-        if (isSkillGameType[gameType]) {
+        // Frozen once, here, and read from the duel afterwards. Whether a duel needs
+        // an oracle is a term of the match, not a setting.
+        uint8 skill = _skillSnapshot(gameType);
+        if (skill == SKILL_TRUE) {
             // Same rule joinDuel enforces: the vault never holds RON, so value
             // sent for a skill duel has nowhere to go and would strand here.
             if (msg.value != 0) revert RonNotAcceptedForSkillGames();
@@ -304,7 +307,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
             reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
             vrfRequestToDuelId[reqHash] = duelId;
         }
-        duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash, drawSeed: 0, drawSeedStored: false, feeBpsAtMatch: tiers[tierId].feeBps});
+        duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash, drawSeed: 0, drawSeedStored: false, feeBpsAtMatch: tiers[tierId].feeBps, skillAtMatch: skill});
         activeDuelCount++;
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
     }
@@ -321,7 +324,7 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
             }
             return;
         }
-        if (isSkillGameType[duel.gameType]) {
+        if (_isSkillDuel(duel)) {
             if (duel.drawSeedStored) {
                 // Late/duplicate VRF callback - first stored seed wins;
                 // the replayed request proves nothing new.

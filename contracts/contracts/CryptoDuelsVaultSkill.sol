@@ -199,7 +199,7 @@ abstract contract CryptoDuelsVaultSkill is
     ) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
-        if (!isSkillGameType[duel.gameType]) revert NotSkillGame(duelId);
+        if (!_isSkillDuel(duel)) revert NotSkillGame(duelId);
         if (winner != 1 && winner != 2) revert InvalidWinner(winner);
         if (replayHash == bytes32(0)) revert InvalidReplayHash();
 
@@ -229,7 +229,7 @@ abstract contract CryptoDuelsVaultSkill is
     ) external nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
-        if (!isSkillGameType[duel.gameType]) revert NotSkillGame(duelId);
+        if (!_isSkillDuel(duel)) revert NotSkillGame(duelId);
         if (winner != 1 && winner != 2) revert InvalidWinner(winner);
         if (replayHash == bytes32(0)) revert InvalidReplayHash();
 
@@ -270,7 +270,7 @@ abstract contract CryptoDuelsVaultSkill is
     function resolveSkillDraw(uint256 duelId, bytes32 replayHash) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
-        if (!isSkillGameType[duel.gameType]) revert NotSkillGame(duelId);
+        if (!_isSkillDuel(duel)) revert NotSkillGame(duelId);
         if (replayHash == bytes32(0)) revert InvalidReplayHash();
         if (!duel.drawSeedStored) revert DrawSeedNotAvailable(duelId);
 
@@ -295,7 +295,7 @@ abstract contract CryptoDuelsVaultSkill is
     function requestDuelSeed(uint256 duelId) external payable onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
-        if (!isSkillGameType[duel.gameType]) revert NotSkillGame(duelId);
+        if (!_isSkillDuel(duel)) revert NotSkillGame(duelId);
         if (duel.drawSeedStored) revert DrawSeedAlreadyStored(duelId);
         if (duel.vrfRequestHash != bytes32(0)) revert DrawSeedAlreadyRequested(duelId);
 
