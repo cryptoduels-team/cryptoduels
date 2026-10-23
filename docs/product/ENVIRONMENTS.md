@@ -61,6 +61,38 @@ NETWORK=saigon VAULT_ADDRESS=<proxy> REQUIRE_ALL_SEEDED=1 \
   node --import tsx scripts/check-tier-parity.ts
 ```
 
+### Configure the skill game types before enabling traffic
+
+A fresh vault ships with `isSkillGameType` **empty**, and that is deliberate: the
+vault cannot guess which games resolve by attestation. Until the mapping is set,
+`_validateGameType` rejects chess (3) and pong (4) with `InvalidGameType`, on both
+the intent path and the operator path.
+
+```bash
+# One call per skill game type, signed by DEFAULT_ADMIN_ROLE.
+# chess = 3, pong = 4
+cast send <proxy> "setSkillGameType(uint8,bool)" 3 true --rpc-url $SAIGON_RPC_URL --private-key $ADMIN_KEY
+cast send <proxy> "setSkillGameType(uint8,bool)" 4 true --rpc-url $SAIGON_RPC_URL --private-key $ADMIN_KEY
+
+# Read back — do not assume the transaction succeeded because it mined.
+cast call <proxy> "isSkillGameType(uint8)" 3 --rpc-url $SAIGON_RPC_URL   # 0x…01
+cast call <proxy> "isSkillGameType(uint8)" 4 --rpc-url $SAIGON_RPC_URL   # 0x…01
+```
+
+**Order matters.** Upgrade or deploy, then configure, then start the worker. A
+worker started against an unconfigured vault fails every skill `createDuel` with
+`InvalidGameType` — fail-closed, so no funds move, but the matchmaking loop looks
+broken while it is only unconfigured.
+
+**Do not flip this mapping while duels of that type are in flight.** Twelve sites
+read `isSkillGameType[duel.gameType]` during a duel's life, including every skill
+resolution path and `cancelDuel`. Reclassifying a game type with an ACTIVE duel
+leaves that duel with no exit except `emergencyCancel` (operator) or `expireDuel`
+(after the expiration window, which keeps the entry fee). Treat it as a
+deployment-time setting, not a runtime dial. Freezing the flag on the duel itself,
+the way `feeBpsAtMatch` already freezes the commission, is tracked as its own
+change.
+
 **Pipeline repaired (2026-10-19).** `pnpm deploy:saigon` now deploys the whole
 stack from an empty ledger. Four defects stood in the way, and the first was
 ours, not the library's:
