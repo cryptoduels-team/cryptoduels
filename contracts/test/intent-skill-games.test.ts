@@ -70,10 +70,15 @@ async function readDuel(vault: Vault, duelId: bigint) {
 describe('Intent path — skill games', () => {
   it('a configured skill game opens an intent', async () => {
     const { vault, player1 } = await skillFixture();
+    const escrowBefore = await vault.read.totalEscrow();
 
-    await assert.doesNotReject(
-      vault.write.createDuelIntent([CHESS, TIER_1.id], { account: player1.account }),
-    );
+    const intentId = await openSkillIntent(vault, player1);
+
+    // A call that does not revert proves nothing on its own: assert the intent
+    // exists and the money moved, or this test would also pass on a no-op.
+    const intent = await vault.read.readDuelIntent([intentId]);
+    assert.equal(intent[5], true, 'the intent is open');
+    assert.equal(await vault.read.totalEscrow(), escrowBefore + TIER_1.amount);
   });
 
   it('the intent is open and escrows one tier from the creator', async () => {
@@ -115,7 +120,7 @@ describe('Intent path — skill games', () => {
     const { vault, player1, player2 } = await skillFixture();
 
     const intentId = await openSkillIntent(vault, player1);
-    await assert.doesNotReject(vault.write.joinDuel([intentId], { account: player2.account }));
+    await vault.write.joinDuel([intentId], { account: player2.account });
 
     const duel = await readDuel(vault, 1n);
     assert.equal(duel.player1.toLowerCase(), player1.account.address.toLowerCase());
@@ -217,5 +222,55 @@ describe('Intent path — skill games', () => {
       ),
       /InvalidGameType/,
     );
+  });
+
+  it('the operator path still accepts a configured skill game, with no VRF request', async () => {
+    // The guard must reject only what is unplayable. Proving the rejection without
+    // proving the acceptance would leave the operator unable to create skill duels.
+    const { vault, operator, player1, player2 } = await skillFixture();
+
+    await vault.write.createDuel(
+      [player1.account.address, player2.account.address, CHESS, TIER_1.id],
+      { account: operator.account, value: 0n },
+    );
+
+    const duel = await readDuel(vault, 1n);
+    assert.equal(duel.gameType, CHESS, 'gameType preserved');
+    assert.equal(duel.vrfRequestHash, ZERO_HASH, 'a skill duel requests no randomness');
+  });
+
+  it('the operator path refuses RON for a skill game, since the vault never holds it', async () => {
+    const { vault, operator, player1, player2 } = await skillFixture();
+
+    await expectRevert(
+      vault.write.createDuel([player1.account.address, player2.account.address, CHESS, TIER_1.id], {
+        account: operator.account,
+        value: 1n,
+      }),
+      /RonNotAcceptedForSkillGames/,
+    );
+  });
+
+  it('cancelling a skill intent returns the escrow and frees the cap slot', async () => {
+    // The per-player cap is a money gate: an intent that cannot be cancelled
+    // without giving the slot back would let a player lock themselves out.
+    const { vault, player1 } = await skillFixture();
+    const escrowBefore = await vault.read.totalEscrow();
+    const balanceBefore = await vault.read.balances([player1.account.address]);
+
+    const intentId = await openSkillIntent(vault, player1);
+    await vault.write.cancelDuelIntent([intentId], { account: player1.account });
+
+    assert.equal(await vault.read.totalEscrow(), escrowBefore, 'escrow returned');
+    assert.equal(
+      await vault.read.balances([player1.account.address]),
+      balanceBefore,
+      'balance restored',
+    );
+
+    // The slot must be reusable: three fresh intents still fit under the cap.
+    for (let i = 0; i < MAX_OPEN_INTENTS; i += 1) {
+      await openSkillIntent(vault, player1);
+    }
   });
 });
