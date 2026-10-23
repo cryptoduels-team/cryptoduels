@@ -6,6 +6,7 @@ import { InfoIcon } from '@phosphor-icons/react';
 import { formatUnits } from 'viem';
 import { useAccount } from 'wagmi';
 import { cn } from '@/shared/lib/cn';
+import { isSkillGameFromSnapshot } from '../skill-classification';
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -22,6 +23,11 @@ export interface JoinIntentInfo {
   gameType: number;
   /** Whether the intent is still open. */
   open: boolean;
+  /**
+   * Frozen skill/chance classification: 0 = not recorded (legacy), 1 = chance,
+   * 2 = skill. Missing on intents created before the field existed.
+   */
+  skillAtCreation?: number;
 }
 
 interface JoinIntentPanelProps {
@@ -41,8 +47,8 @@ interface JoinIntentPanelProps {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-function isSkillGame(gameType: number): boolean {
-  return gameType === 3 || gameType === 4; // CHESS, PONG
+function isSkillGame(skillAtCreation: number, gameType: number): boolean {
+  return isSkillGameFromSnapshot(skillAtCreation, gameType);
 }
 
 function formatUsdc(amount: bigint): string {
@@ -74,7 +80,7 @@ export function JoinIntentPanel({
   onJoin,
 }: JoinIntentPanelProps) {
   const { address } = useAccount();
-  const skillGame = isSkillGame(intent.gameType);
+  const skillGame = isSkillGame(intent.skillAtCreation ?? 0, intent.gameType);
   const gameLabel = GAME_META[intent.gameType as GameType]?.name ?? 'Juego';
   const vrfFeeRon = formatUnits(vrfFee, 18);
 

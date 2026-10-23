@@ -120,6 +120,13 @@ export class SkillGameTypeCache {
    * is one; otherwise the local list. A missing answer must not stall the reaper,
    * which exists precisely for the case where something is already stuck.
    */
+  /** The cached answer, or undefined when it is absent or stale. Never awaits. */
+  peek(gameType: number): boolean | undefined {
+    const cached = this.entries.get(gameType);
+    if (cached === undefined) return undefined;
+    return this.now() - cached.readAt < this.ttlMs ? cached.value : undefined;
+  }
+
   async resolve(gameType: number): Promise<SkillClassification> {
     const cached = this.entries.get(gameType);
     if (cached !== undefined && this.now() - cached.readAt < this.ttlMs) {
@@ -127,7 +134,14 @@ export class SkillGameTypeCache {
     }
 
     try {
-      const value = await this.source.isSkillGameType(gameType);
+      const value: unknown = await this.source.isSkillGameType(gameType);
+      // A source that answers with something other than a boolean is not answering.
+      // The chain returns a bool here, so anything else means a mock, a mis-decoded
+      // ABI, or a future contract change — and in all three cases guessing `truthy`
+      // would silently pick the skill branch for every game.
+      if (typeof value !== 'boolean') {
+        throw new TypeError(`isSkillGameType returned ${typeof value}, expected boolean`);
+      }
       this.entries.set(gameType, { value, readAt: this.now() });
       return { isSkill: value, source: 'mapping' };
     } catch {
@@ -135,4 +149,20 @@ export class SkillGameTypeCache {
       return { isSkill: this.fallback(gameType), source: 'fallback' };
     }
   }
+}
+
+/**
+ * What the cache already knows about a game type, without awaiting.
+ *
+ * The reaper resolves one classification per game type before deciding a timeout, and
+ * an unconditional `await` there hands control back to the caller mid-tick: a test
+ * that inspects the in-flight state sees nothing yet, and a tick that could have been
+ * synchronous pays a suspension for a value it already had. Returning the known value
+ * synchronously keeps the fast path fast.
+ */
+export function peekSkillGameType(
+  cache: Pick<SkillGameTypeCache, 'resolve'> & { peek?: (gameType: number) => boolean | undefined },
+  gameType: number,
+): boolean | undefined {
+  return cache.peek?.(gameType);
 }

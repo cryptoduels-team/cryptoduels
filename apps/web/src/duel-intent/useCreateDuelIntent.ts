@@ -6,6 +6,7 @@ import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { parseIntentError } from './errors';
 import type { IntentStep } from './machine';
+import { isSkillGameFromSnapshot } from './skill-classification';
 import { VAULT_INTENT_ABI, VAULT_INTENT_CREATED_EVENT_FRAGMENT } from './vault-abi';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -120,7 +121,9 @@ export function useCreateDuelIntent() {
       }
 
       // Determine the value: skill games send 0n, chance games send vrfFee.
-      const isSkillGame = gameType === 3 || gameType === 4; // CHESS, PONG
+      // The intent does not exist yet, so there is nothing frozen to read: this is
+      // the one place the local list is still the only answer available client side.
+      const isSkillGame = isSkillGameFromSnapshot(0, gameType);
       const value = isSkillGame ? 0n : vrfFee;
 
       try {

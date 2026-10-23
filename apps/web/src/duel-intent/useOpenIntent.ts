@@ -14,6 +14,12 @@ export interface OpenIntentInfo {
   tier: number;
   /** The game type. */
   gameType: number;
+  /**
+   * Frozen skill/chance classification: 0 = not recorded, 1 = chance, 2 = skill.
+   * 0 only happens for intents created before the field existed, and the caller falls
+   * back to the local list in that case.
+   */
+  skillAtCreation?: number;
   /** Entry amount (USDC, in units). */
   amount: bigint;
   /** Expiration timestamp (block.timestamp at creation + 60s). */
@@ -66,14 +72,8 @@ export function useOpenIntent(intentId: bigint | undefined) {
       });
 
       // readContract infers [address, bigint, bigint, number, number, boolean]
-      const [player, amount, expiresAt, tier, gameType, open] = result as unknown as [
-        `0x${string}`,
-        bigint,
-        bigint,
-        number,
-        number,
-        boolean,
-      ];
+      const [player, amount, expiresAt, tier, gameType, open, skillAtCreation] =
+        result as unknown as [`0x${string}`, bigint, bigint, number, number, boolean, number];
 
       if (player.toLowerCase() !== address.toLowerCase()) {
         // This intent belongs to someone else — ignore.
@@ -88,6 +88,7 @@ export function useOpenIntent(intentId: bigint | undefined) {
         intentId,
         tier,
         gameType,
+        skillAtCreation: typeof skillAtCreation === 'number' ? skillAtCreation : 0,
         amount,
         expiresAt,
         secondsRemaining: Math.max(secondsRemaining, 0),
