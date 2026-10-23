@@ -78,8 +78,9 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         // The same reasoning applies to the skill/chance classification, and it
         // was learned the same way. Whether a duel is skill decides if it needs an
         // oracle and who may cancel it; reading that from a mapping the admin can
-        // flip left twelve call sites changing the terms of a live duel, and a
-        // flipped skill duel with no resolution path left.
+        // flip left eleven reads of it, nine of them deciding something mid-duel,
+        // so a flip could change the terms of a live duel or leave a skill duel
+        // with no resolution path at all.
     }
 
     /**
@@ -94,14 +95,21 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         return snapshot == 0 ? tiers[duel.tier].feeBps : snapshot;
     }
 
-    /** The classification constants, so call sites never compare raw numbers. */
     uint8 internal constant SKILL_UNSET = 0;
     uint8 internal constant SKILL_CHANCE = 1;
     uint8 internal constant SKILL_TRUE = 2;
 
-    /** Snapshot of `isSkillGameType[gameType]`, for writing into a new duel or intent. */
     function _skillSnapshot(uint8 gameType) internal view returns (uint8) {
         return isSkillGameType[gameType] ? SKILL_TRUE : SKILL_CHANCE;
+    }
+
+    /**
+     * Whether a frozen classification means "skill", falling back to the live
+     * mapping only for the legacy sentinel.
+     */
+    function _isSkillClassification(uint8 snapshot, uint8 gameType) internal view returns (bool) {
+        if (snapshot == SKILL_UNSET) return isSkillGameType[gameType];
+        return snapshot == SKILL_TRUE;
     }
 
     /**
@@ -112,16 +120,12 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
      * the configuration cannot take a live duel's resolution path away.
      */
     function _isSkillDuel(Duel storage duel) internal view returns (bool) {
-        uint8 snapshot = duel.skillAtMatch;
-        if (snapshot == SKILL_UNSET) return isSkillGameType[duel.gameType];
-        return snapshot == SKILL_TRUE;
+        return _isSkillClassification(duel.skillAtMatch, duel.gameType);
     }
 
     /** Same rule for an intent, whose classification is frozen when it is opened. */
     function _isSkillIntent(DuelIntent storage intent) internal view returns (bool) {
-        uint8 snapshot = intent.skillAtCreation;
-        if (snapshot == SKILL_UNSET) return isSkillGameType[intent.gameType];
-        return snapshot == SKILL_TRUE;
+        return _isSkillClassification(intent.skillAtCreation, intent.gameType);
     }
 
     // ─── Storage (append-only, order matters for upgrades) ──────────────

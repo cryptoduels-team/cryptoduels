@@ -1,21 +1,25 @@
 /**
  * The skill/chance classification is a term of the match, not a setting.
  *
- * Twelve call sites used to read `isSkillGameType[gameType]` live, so an admin
- * flipping that mapping inside a duel's life could take away every exit: skill
- * resolution reverts NotSkillGame, cancelDuel reverts PlayerCancelUnavailable, and
- * the fallback reverts because the resolver does not know the game type. Both blind
- * judges of the judgment day found this independently (JD-001, JD-002).
+ * Eleven reads of `isSkillGameType[gameType]` used to happen around a duel, nine of
+ * them deciding something mid-duel. An admin flipping that mapping inside a duel's
+ * life could take away every exit: skill resolution reverts NotSkillGame,
+ * cancelDuel reverts PlayerCancelUnavailable, and the fallback reverts because the
+ * resolver does not know the game type. Both blind judges of the judgment day found
+ * this independently (JD-001, JD-002).
  *
  * The fix freezes the classification when the duel is created, the same way
  * feeBpsAtMatch already freezes the commission. These tests prove the flip is now
  * harmless in both directions.
  *
- * Not covered: duels written before the freeze (snapshot 0). Creating one requires
- * writing storage directly, which would make the test assert the test's own
- * storage maths rather than the contract's behaviour; the fallback is reviewed by
- * reading `_isSkillDuel`, and no deployed duel predates this field on any chain we
- * control.
+ * NOT covered: the legacy fallback, where a duel with snapshot 0 reads the mapping.
+ * A duel deployed before this field does exist — duel 1 on the Saigon vault
+ * `0x9889…af14`, chess, created 2026-10-22 — so the fallback is live, not
+ * theoretical. It resolves correctly today because chess is still configured as a
+ * skill game; what it does not do is survive a flip, which is the residual risk the
+ * field removes for every duel created from now on. Creating such a duel in a test
+ * would mean writing storage by hand, which asserts the test's own arithmetic
+ * rather than the contract's, so it is verified by reading `_isSkillDuel` instead.
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -108,6 +112,26 @@ describe('Skill classification is frozen at creation', () => {
 
     const duel = await duelOf(vault, 1n);
     assert.equal(duel.status, 3, 'CANCELLED');
+  });
+
+  it('the operator cannot announce a fallback on a frozen skill duel after the flip', async () => {
+    // announceFallback guards with the snapshot too. Without the freeze, flipping the
+    // mapping would let the fallback path be announced for a skill duel, and the
+    // resolver would then revert because it does not know the game type.
+    const { vault, owner, operator, player1, player2 } = await skillFixture();
+
+    const intentId = await openIntent(vault, player1);
+    await vault.write.joinDuel([intentId], { account: player2.account });
+    await vault.write.setSkillGameType([CHESS, false], { account: owner.account });
+
+    await assert.rejects(
+      vault.write.announceFallback([1n], { account: operator.account }),
+      (err: unknown) => {
+        assert.match((err as Error).message, /FallbackNotForSkillGames/);
+        return true;
+      },
+      'a frozen skill duel must never take the chance fallback path',
+    );
   });
 
   it('the operator path freezes the classification it was created with', async () => {

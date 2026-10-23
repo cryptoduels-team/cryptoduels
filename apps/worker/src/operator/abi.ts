@@ -18,6 +18,8 @@ export const DUEL_FIELD = {
   VRF_REQUEST_HASH: 7,
   DRAW_SEED: 8,
   DRAW_SEED_STORED: 9,
+  FEE_BPS_AT_MATCH: 10,
+  SKILL_AT_MATCH: 11,
 } as const;
 
 // Re-export the full vault ABI for parity gate consumers.

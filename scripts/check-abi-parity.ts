@@ -36,6 +36,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { vaultAbi } from '../apps/worker/src/operator/abi.js';
 import {
+  VAULT_DUELS_FRAGMENT,
   VAULT_INTENT_CREATED_EVENT_FRAGMENT,
   VAULT_INTENT_EVENT_FRAGMENT,
   VAULT_INTENT_READ_FRAGMENTS,
@@ -49,6 +50,11 @@ import {
  * in the player's face. Same gate, second subject.
  */
 export const SHARED_ABI_FRAGMENTS: readonly AbiItemLike[] = [
+  // `duels` was never compared here, which is how its output list fell two fields
+  // behind the struct without anyone noticing. Comparing signatures would not have
+  // caught that on its own — the signature is `duels(uint256)` either way — but it
+  // does stop the worse case, a renamed function or a changed mutability.
+  VAULT_DUELS_FRAGMENT,
   ...VAULT_INTENT_READ_FRAGMENTS,
   ...VAULT_INTENT_WRITE_FRAGMENTS,
   VAULT_INTENT_EVENT_FRAGMENT,

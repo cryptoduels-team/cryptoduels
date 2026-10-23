@@ -221,7 +221,7 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
             drawSeed: 0,
             drawSeedStored: false,
             feeBpsAtMatch: tiers[intent.tier].feeBps,
-            skillAtMatch: skill == true ? SKILL_TRUE : SKILL_CHANCE
+            skillAtMatch: skill ? SKILL_TRUE : SKILL_CHANCE
         });
         activeDuelCount++;
 
@@ -246,11 +246,12 @@ abstract contract CryptoDuelsVaultIntents is CryptoDuelsVaultSkill
             uint256 expiresAt,
             uint8 tier,
             uint8 gameType,
-            bool open
+            bool open,
+            uint8 skillAtCreation
         )
     {
         DuelIntent storage i = _duelIntents[intentId];
-        return (i.player1, i.amount, i.expiresAt, i.tier, i.gameType, i.open);
+        return (i.player1, i.amount, i.expiresAt, i.tier, i.gameType, i.open, i.skillAtCreation);
     }
 
     /// @notice Public getter for _openIntentCount (internal mapping not exposed in ABI).
