@@ -161,6 +161,32 @@ The worker refuses to start without `REDIS_URL`. It lives in Railway (project
 cannot use it. The only valid way to run the worker against staging is to deploy
 it to Railway.
 
+## The orphan keeper is a long-running service, not a cron
+
+Two Railway services run the same image repository: `worker` and `keeper`. The
+keeper expires duels the worker never observed, with its own key so it never
+competes with the worker for a nonce.
+
+It runs as a **service**, not as a Railway cron, and the reason is latency against
+a promise. The cron floor is five minutes and Railway does not commit to the
+minute, so a stranded duel could wait ten. A long-running service sweeps every
+sixty seconds. The cost difference is about $1.60 a month, and the keeper earns
+that back in expiration bounties the first time it closes a duel.
+
+Two things about the image that are easy to get wrong:
+
+- It has its own `Dockerfile.keeper` because Railpack builds the monorepo and then
+  failed to start this process. The service sets `dockerfilePath`; the image
+  declares its own `CMD`.
+- The platform `startCommand` **overrides** the image `CMD`, and setting it to
+  `null` over the API does not clear it — it keeps the previous value. If the
+  service ever behaves as though it is running old code, read
+  `serviceInstance` and look at `startCommand` before redeploying.
+
+The keeper process must not `unref` its timer: with no server beside it, that timer
+is the only thing keeping Node alive. That distinction is pinned by tests K-13 and
+K-14 in `orphan-duel-keeper.test.ts`.
+
 ## Railway runtime (verified 2026-10-19)
 
 After correcting the variables, the deployed worker boots fully:
