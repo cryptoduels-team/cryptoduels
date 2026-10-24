@@ -34,7 +34,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { vaultAbi } from '../apps/worker/src/operator/abi.js';
+import { DUEL_FIELD, DUEL_FIELD_NAMES, vaultAbi } from '../apps/worker/src/operator/abi.js';
 import {
   VAULT_DUELS_FRAGMENT,
   VAULT_INTENT_CREATED_EVENT_FRAGMENT,
@@ -154,6 +154,37 @@ export function computeDrift(
   };
 }
 
+/**
+ * Does the worker's positional view of `duels()` still match the contract?
+ *
+ * The ABI signature cannot answer this: `duels()` returns a tuple of types, and two
+ * `uint256` fields swap places without changing it. The names do, and Solidity emits
+ * them in the artifact. So the only way to know that `DUEL_FIELD.AMOUNT` still means
+ * "amount" is to read the name at that index.
+ *
+ * Returns one message per mismatched field, naming where the value actually lives
+ * now — a shifted struct is a debugging session otherwise.
+ */
+export function duelFieldDrift(
+  duelOutputs: readonly { readonly name?: string }[] | undefined,
+): readonly string[] {
+  if (!duelOutputs) return ['duels() outputs are missing from the artifact'];
+  const problems: string[] = [];
+  for (const key of Object.keys(DUEL_FIELD) as (keyof typeof DUEL_FIELD)[]) {
+    const index = DUEL_FIELD[key];
+    const expected = DUEL_FIELD_NAMES[key];
+    const actual = duelOutputs[index]?.name;
+    if (actual !== expected) {
+      const where = duelOutputs.findIndex((o) => o.name === expected);
+      problems.push(
+        `DUEL_FIELD.${key} is ${index} but the contract calls that "${actual ?? '(absent)'}"` +
+          (where === -1 ? ' and has no field named that' : ` — "${expected}" now sits at ${where}`),
+      );
+    }
+  }
+  return problems;
+}
+
 /** Build the snapshot payload from an ABI. Pure. */
 export function buildSnapshot(abi: readonly AbiItemLike[]): VaultAbiSnapshot {
   return {
@@ -207,6 +238,19 @@ export function snapshotVsArtifact(
 // ──────────────────────────────────────────────────────────────────
 // I/O
 // ──────────────────────────────────────────────────────────────────
+
+/** `duels()` outputs from the artifact, or null when it has not been compiled. */
+function readDuelOutputs(): readonly { readonly name?: string }[] | null {
+  const absolute = resolve(REPO_ROOT, ARTIFACT_PATH);
+  if (!existsSync(absolute)) return null;
+  try {
+    const artifact = JSON.parse(readFileSync(absolute, 'utf8')) as { abi?: AbiItemLike[] };
+    const duels = (artifact.abi ?? []).find((x) => x.type === 'function' && x.name === 'duels');
+    return duels?.outputs ?? null;
+  } catch {
+    return null;
+  }
+}
 
 interface LoadedSources {
   readonly artifactSignatures: string[] | null;
@@ -304,6 +348,10 @@ function main(): number {
 
   const asJson = argv.includes('--json');
   const { artifactSignatures, snapshot } = loadSources();
+  // Only the artifact carries output names. With no artifact we say so instead of
+  // reporting a clean positional check we did not perform.
+  const duelOutputs = readDuelOutputs();
+  const fieldDrift = duelOutputs === null ? null : duelFieldDrift(duelOutputs);
 
   if (artifactSignatures === null && snapshot === null) {
     process.stderr.write(`check-abi-parity: ${MISSING_SOURCE_HINT}\n`);
@@ -330,7 +378,7 @@ function main(): number {
 
   if (asJson) {
     process.stdout.write(
-      `${JSON.stringify({ source: sourceLabel, drift, sharedDrift, freshness, clean: drift.missing.length === 0 && sharedDrift.missing.length === 0 && !snapshotStale }, null, 2)}\n`,
+      `${JSON.stringify({ source: sourceLabel, drift, sharedDrift, freshness, fieldDrift, clean: drift.missing.length === 0 && sharedDrift.missing.length === 0 && !snapshotStale && (fieldDrift === null || fieldDrift.length === 0) }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(
@@ -341,6 +389,21 @@ function main(): number {
         '',
       ].join('\n'),
     );
+    if (fieldDrift !== null && fieldDrift.length > 0) {
+      process.stderr.write(
+        [
+          `DRIFT: ${fieldDrift.length} duels() field(s) no longer sit where the worker reads them:`,
+          ...fieldDrift.map((line) => `  - ${line}`),
+          '',
+          'The worker reads this struct by index. Update DUEL_FIELD (and any consumer)',
+          'or the field it now points at will be read as something else, silently.',
+          '',
+        ].join('\n'),
+      );
+    } else if (fieldDrift === null) {
+      process.stdout.write('duels() field order: not checked (artifact not compiled)\n');
+    }
+
     if (sharedDrift.missing.length > 0) {
       process.stderr.write(
         [

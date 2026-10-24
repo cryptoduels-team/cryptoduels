@@ -28,6 +28,7 @@ import {
   canonicalParamType,
   canonicalSignature,
   computeDrift,
+  duelFieldDrift,
   parseSnapshot,
   REPO_ROOT,
   SHARED_ABI_FRAGMENTS,
@@ -328,6 +329,57 @@ describe('check-abi-parity — committed snapshot file', () => {
     assert.ok(has('function:announceFallback(uint256)'));
     assert.ok(has('function:executeFallback(uint256)'));
     assert.ok(!has('function:resolveFallback(uint256)'));
+  });
+});
+
+describe('check-abi-parity — duels() field order (the positional contract)', () => {
+  // The signature cannot see this: duels() returns a tuple of types, and two
+  // uint256 fields swap places without changing it. The worker reads by index, so
+  // the names are the only place the ordering is written down.
+
+  const goodOutputs = [
+    { name: 'player1', type: 'address' },
+    { name: 'player2', type: 'address' },
+    { name: 'amount', type: 'uint256' },
+    { name: 'gameType', type: 'uint8' },
+    { name: 'tier', type: 'uint8' },
+    { name: 'status', type: 'uint8' },
+    { name: 'createdBlock', type: 'uint256' },
+    { name: 'vrfRequestHash', type: 'bytes32' },
+    { name: 'drawSeed', type: 'uint256' },
+    { name: 'drawSeedStored', type: 'bool' },
+    { name: 'feeBpsAtMatch', type: 'uint16' },
+    { name: 'skillAtMatch', type: 'uint8' },
+  ];
+
+  it('accepts the order the worker expects', () => {
+    assert.deepEqual(duelFieldDrift(goodOutputs), []);
+  });
+
+  it('flags two same-typed fields that swapped places', () => {
+    // The dangerous one: decodes without error and hands back the wrong number.
+    const swapped = [...goodOutputs];
+    [swapped[2], swapped[8]] = [swapped[8], swapped[2]]; // amount <-> drawSeed
+    const problems = duelFieldDrift(swapped);
+    assert.ok(problems.length > 0, 'a swap must be reported');
+    assert.ok(
+      problems.some((p) => p.includes('AMOUNT')),
+      `expected the AMOUNT field to be named: ${problems.join(' | ')}`,
+    );
+    // And it should say where the expected field moved to, not just that it broke.
+    assert.ok(problems.some((p) => p.includes('now sits at 8')));
+  });
+
+  it('flags a struct that grew, when the new field lands in the middle', () => {
+    const grown = [...goodOutputs];
+    grown.splice(3, 0, { name: 'inserted', type: 'uint256' });
+    const problems = duelFieldDrift(grown);
+    assert.ok(problems.length > 0);
+    assert.ok(problems.some((p) => p.includes('GAME_TYPE')));
+  });
+
+  it('flags a missing artifact rather than claiming success', () => {
+    assert.deepEqual(duelFieldDrift(undefined), ['duels() outputs are missing from the artifact']);
   });
 });
 
