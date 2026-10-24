@@ -23,6 +23,22 @@ describe('buildConnectSrcExtra', () => {
     expect(extra).toContain('http://localhost:*');
   });
 
+  it('CSP-1b — integration mode allows a remote worker when one is configured', () => {
+    // The Saigon E2E can drive the UI against the deployed worker. Without this the
+    // socket is blocked by the policy, and the failure looks like the worker being
+    // down rather than like a CSP rejection.
+    const remote = 'wss://worker-production-93ca.up.railway.app';
+    const extra = buildConnectSrcExtra(true, true, remote);
+    expect(extra).toContain(remote);
+    // The local allowances stay: the harness still talks to its wallet bridges.
+    expect(extra).toContain('http://localhost:*');
+  });
+
+  it('CSP-1c — a local worker adds nothing, so the default policy is unchanged', () => {
+    const extra = buildConnectSrcExtra(true, true, 'ws://localhost:8080');
+    expect(extra).not.toContain('ws://localhost:8080');
+  });
+
   it('CSP-2 — dev mode allows the Saigon RPC origin + localhost', () => {
     const extra = buildConnectSrcExtra(false, false, WS);
     expect(extra).toContain(SAIGON_RPC_ORIGIN);

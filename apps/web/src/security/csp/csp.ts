@@ -46,5 +46,13 @@ export function buildConnectSrcExtra(
   // HTTPS in the Saigon E2E variant — same origin production already trusts.
   // Without it the deposit UI froze on "Confirmando aprobación…" (the reads
   // were CSP-blocked while writes via the localhost bridge succeeded).
-  return `ws://localhost:* http://localhost:* wss://localhost:* ${SAIGON_RPC_ORIGIN}`;
+  //
+  // A remote worker is added when one is configured. The E2E harness can point the
+  // UI at the deployed worker instead of a local one, and without this the socket
+  // is blocked by the policy rather than by the network — a failure that looks
+  // like the worker being down. Only a non-local wsUrl is appended, so the default
+  // policy is unchanged, and the integration mode itself is still gated by
+  // ALLOW_INTEGRATION_MODE=1 on the server.
+  const remoteWorker = /^wss?:\/\/(?!localhost|127\.0\.0\.1)/.test(wsUrl) ? ` ${wsUrl}` : '';
+  return `ws://localhost:* http://localhost:* wss://localhost:* ${SAIGON_RPC_ORIGIN}${remoteWorker}`;
 }
