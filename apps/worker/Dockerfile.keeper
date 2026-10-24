@@ -15,15 +15,13 @@ FROM node:22-alpine AS build
 RUN corepack enable
 WORKDIR /app
 
-# Copy the workspace manifests first so a dependency change invalidates the layer
-# but a source-only change does not.
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
-COPY apps/worker/package.json apps/worker/package.json
-COPY packages/shared/package.json packages/shared/package.json
+# Copy the whole workspace before installing. The layered version (manifests first,
+# then sources) is faster on rebuilds, but `--frozen-lockfile` compares the lockfile
+# against every manifest the workspace declares — copying three of them made pnpm
+# fail on the ones it could not see. Correctness first; this image is rebuilt rarely.
+COPY . .
 
 RUN pnpm install --frozen-lockfile --ignore-scripts
-
-COPY . .
 RUN pnpm turbo build --filter worker
 
 FROM node:22-alpine
