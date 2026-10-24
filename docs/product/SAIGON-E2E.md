@@ -165,9 +165,8 @@ Two defects surfaced only because this ran against the real chain:
 ## 5. Not verified yet
 
 - Resolution through the **real** Ronin oracle (blocked by §3).
-- **Skill-duel settlement on chain**: the duel is created and carries the frozen
-  classification (§6), but `settleSkillDuel` — the winner attesting the result —
-  has only been exercised by unit tests, never against a live vault.
+- ~~Skill-duel settlement on chain~~ — verified in §7: a chess duel between a player
+  and the bot settled on chain and emptied the escrow.
 - `withdraw` / `withdrawFees` against a live vault.
 - Fee split across three distinct receivers: on Saigon `FEE_RON_ADDRESS`,
   `FEE_TREASURY_ADDRESS` and `FEE_OPS_ADDRESS` are all the deployer, so the
@@ -258,3 +257,51 @@ for gas and nothing else.
    vault — needs somebody else to call `expireDuel`. The contract allows anyone
    to do it, but in production nobody is scheduled to. Until a keeper runs on a
    schedule, that money waits for a human.
+
+## 7. The keeper, and a skill duel that closed itself (2026-10-24)
+
+### A skill duel was settled on chain
+
+The duel created by the E2E in §6 did not stay open. The bot played it and the
+duel was resolved on chain:
+
+```
+duel 2
+  gameType        3 (chess)
+  status          2 (RESOLVED)
+  feeBpsAtMatch   1000 (10 %)
+  skillAtMatch    2 (skill, frozen at match time)
+  totalEscrow     0 — the money left escrow
+```
+
+That closes the item §5 used to list as unverified: settlement of a skill duel is
+no longer a unit test only. A real chess game between a real player and the bot
+produced `resolveSkillDuel` against a live vault, and the escrow emptied.
+
+### The keeper that expires what the reaper cannot see
+
+The reaper works from the duels whose events the worker observed. A duel created
+while the worker was down, or before it pointed at this vault, is invisible to it
+— which is how duel 1 came to sit ACTIVE for 27 330 blocks with ten USDC inside.
+
+`OrphanDuelKeeper` sweeps the chain instead: read `duelCounter`, walk the most
+recent 25, and expire the ones past the window that the reaper does not own. It
+runs inside the worker on purpose — expiring needs the operator wallet, the Redis
+nonce queue and the RPC circuit breaker, and a second process would race this one
+for nonces.
+
+Running in production:
+
+```
+keeper:orphan:started      intervalMs=60000 scanWindow=25 hasLock=true
+keeper:orphan:scan_complete scanned=2 expired=0 skipped=2 errors=0
+```
+
+Both duels on the vault were already closed, so the correct outcome was to skip
+both — and it says so with counters instead of staying silent, which is the
+difference between a quiet keeper and a dead one.
+
+**Its honest limit.** If the worker is down, so is the keeper. It covers duels the
+worker never saw *while it was up*; it does not cover "the worker has been down for
+a day". That needs a process outside the worker, and it stays on the open list
+rather than being dressed up as done.
