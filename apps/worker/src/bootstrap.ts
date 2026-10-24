@@ -312,8 +312,8 @@ export async function main(): Promise<void> {
   const statsBroadcaster = new StatsBroadcaster(matchmaking, sessions, bus);
   statsBroadcaster.start();
 
-  const { duelReaper, matchmakingTick, balanceMonitor, stopPendingSweep } = startBackgroundServices(
-    {
+  const { duelReaper, orphanKeeper, matchmakingTick, balanceMonitor, stopPendingSweep } =
+    startBackgroundServices({
       redis,
       matchmaking,
       sessions,
@@ -323,8 +323,7 @@ export async function main(): Promise<void> {
       operatorAddress: clients.operatorAccount.address,
       pauseController,
       config,
-    },
-  );
+    });
 
   // ── Ready ─────────────────────────────────────────────────────────
   healthServer.setState('ready');
@@ -358,6 +357,7 @@ export async function main(): Promise<void> {
       healthServer.setState('draining');
       cancelAllBotTimers();
       duelReaper.stop();
+      orphanKeeper?.stop();
       matchmakingTick?.stop();
       stopPendingSweep();
       balanceMonitor.stop();

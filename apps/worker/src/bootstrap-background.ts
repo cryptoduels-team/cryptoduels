@@ -10,6 +10,7 @@ import type { Redis } from 'ioredis';
 import type { Config } from './config.js';
 import type { DuelCreator } from './duels/creator.js';
 import { DuelReaper } from './duels/duel-reaper.js';
+import { OrphanDuelKeeper } from './duels/orphan-duel-keeper.js';
 import type { DuelStateManager } from './duels/state.js';
 import type { IMatchmakingQueue } from './infra/interfaces.js';
 import { logger } from './logger.js';
@@ -26,6 +27,8 @@ import type { SessionManager } from './ws/sessions.js';
 
 export interface BackgroundServiceHandles {
   duelReaper: DuelReaper;
+  /** Expires duels the reaper never observed; null when disabled. */
+  orphanKeeper: OrphanDuelKeeper | null;
   matchmakingTick: { start(): void; stop(): void } | null;
   /** Stops the abandoned-pairing sweeper; safe to call when it never started. */
   stopPendingSweep: () => void;
@@ -97,6 +100,29 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
   );
   duelReaper.start();
 
+  // The reaper only sees duels whose events this worker observed. This sweeps the
+  // chain for the ones it did not — a duel created while the worker was down, or
+  // before it pointed at this vault — so a player's money is not left waiting for
+  // a human. It shares the operator wallet and the nonce queue, which is why it
+  // runs here rather than as a separate service.
+  const orphanKeeper = deps.config.orphanKeeperEnabled
+    ? new OrphanDuelKeeper({
+        publicClient: deps.publicClient,
+        duelState: deps.duelState,
+        redis: deps.redis ?? null,
+        attempt: {
+          creator: deps.duelCreator,
+          publicClient: deps.publicClient,
+          duelState: deps.duelState,
+          matchmaking: deps.matchmaking,
+          sessions: deps.sessions,
+          vaultAddress: deps.config.vaultAddress,
+        },
+        config: deps.config,
+      })
+    : null;
+  orphanKeeper?.start();
+
   const balanceMonitor = new OperatorBalanceMonitor(
     deps.publicClient,
     deps.operatorAddress,
@@ -114,5 +140,5 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
     }
   };
 
-  return { duelReaper, matchmakingTick, balanceMonitor, stopPendingSweep };
+  return { duelReaper, orphanKeeper, matchmakingTick, balanceMonitor, stopPendingSweep };
 }

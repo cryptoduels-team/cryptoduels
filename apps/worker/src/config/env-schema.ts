@@ -155,6 +155,14 @@ export const envSchema = z.object({
   /** ADR-0021: blocks after which an ACTIVE duel may be expired by anyone (permissionless refund). 0 = disabled (actual default — the reaper reads the on-chain `duelExpirationBlocks` value first; this env var is only a fallback when that read fails). The contract seeds 300 blocks (10 min at the measured 2 s/block), which is the player-facing VRF SLA; this fallback should mirror it. */
   DUEL_EXPIRATION_BLOCKS: intField(0),
 
+  // Orphan duel keeper — expires duels the reaper never observed
+  /** On by default: without it, a duel created while the worker was down waits for a human. */
+  ORPHAN_KEEPER_ENABLED: stripOptionalQuotes.default('true'),
+  /** Its own cadence, slower than the reaper: expiry is not urgent (the window is 10 min). */
+  ORPHAN_KEEPER_INTERVAL_MS: intField(60_000),
+  /** How many recent duels to inspect per cycle. Each one is an RPC read. */
+  ORPHAN_KEEPER_SCAN_WINDOW: intField(25),
+
   // Chess
   TRUST_PROXY: stripOptionalQuotes.default('false'),
   TRUSTED_PROXY_CIDRS: stripOptionalQuotes.default(''),

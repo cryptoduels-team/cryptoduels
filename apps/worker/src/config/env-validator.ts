@@ -213,6 +213,12 @@ function buildConfig() {
      */
     duelExpirationBlocks: raw.DUEL_EXPIRATION_BLOCKS,
 
+    // --- Orphan duel keeper ---
+    /** Expire duels this worker never saw. Off only to stop a keeper during an incident. */
+    orphanKeeperEnabled: raw.ORPHAN_KEEPER_ENABLED === 'true',
+    orphanKeeperIntervalMs: raw.ORPHAN_KEEPER_INTERVAL_MS,
+    orphanKeeperScanWindow: raw.ORPHAN_KEEPER_SCAN_WINDOW,
+
     // --- Chess game configuration ---
     /** When true, reads X-Forwarded-For from upstream proxies for IP-based
      * rate limiting — only if the immediate TCP peer is in TRUSTED_PROXY_CIDRS.

@@ -79,7 +79,7 @@ const mockConfig: Config = {
   engineMinMoves: 8,
   engineCalibrationMode: true,
   internalRateLimitSecret: 'test',
-} as Config;
+} as unknown as Config;
 
 describe('EventListener — dry-run', () => {
   // ── D1: Dry-run does not write Redis ────────────────────────────────
