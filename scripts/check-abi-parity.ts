@@ -80,6 +80,12 @@ export interface AbiItemLike {
   readonly type?: string;
   readonly name?: string;
   readonly inputs?: readonly AbiParamLike[];
+  /**
+   * Return types. Part of the parity contract for consumers that read a struct
+   * positionally — which the worker does, by index. Before this existed, adding or
+   * reordering a getter's outputs left the signature untouched and the gate silent.
+   */
+  readonly outputs?: readonly AbiParamLike[];
 }
 
 /** Committed signature snapshot — the fail-closed source of truth on a clean tree. */
@@ -115,7 +121,13 @@ export function canonicalSignature(item: AbiItemLike): string | null {
   const kind = item.type;
   if (!kind || !SIGNATURE_KINDS.has(kind) || !item.name) return null;
   const args = (item.inputs ?? []).map(canonicalParamType).join(',');
-  return `${kind}:${item.name}(${args})`;
+  const base = `${kind}:${item.name}(${args})`;
+  // Only functions have a return shape worth pinning. A consumer that calls a
+  // getter and reads field 11 by position is broken by a 12th field appearing just
+  // as surely as by the 11th changing type, and the input signature cannot tell.
+  if (kind !== 'function') return base;
+  const returns = (item.outputs ?? []).map(canonicalParamType).join(',');
+  return `${base}->(${returns})`;
 }
 
 /** Sorted, de-duplicated canonical signatures of an ABI. */
@@ -264,13 +276,24 @@ function writeSnapshot(): number {
  */
 export function abiFromSignatures(signatures: readonly string[]): AbiItemLike[] {
   return signatures.map((signature) => {
-    const match = /^(function|event|error):([^()]+)\((.*)\)$/.exec(signature);
+    // Split the return shape off first. The input list is parenthesised and may
+    // contain tuple types, so one regex over the whole string is a trap.
+    const arrow = signature.indexOf('->(');
+    const callPart = arrow === -1 ? signature : signature.slice(0, arrow);
+    const returnPart = arrow === -1 ? null : signature.slice(arrow + 3, -1);
+
+    const match = /^(function|event|error):([^()]+)\((.*)\)$/.exec(callPart);
     if (match === null) throw new Error(`abi-snapshot: unparsable signature "${signature}"`);
     const [, kind, name, args] = match;
+
+    const split = (raw: string | null): { type: string }[] =>
+      raw === null || raw === '' ? [] : raw.split(',').map((type) => ({ type }));
+
     return {
       type: kind,
       name,
-      inputs: args === '' ? [] : args.split(',').map((type) => ({ type })),
+      inputs: split(args),
+      ...(returnPart === null ? {} : { outputs: split(returnPart) }),
     };
   });
 }

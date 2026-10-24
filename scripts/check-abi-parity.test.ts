@@ -84,7 +84,52 @@ describe('check-abi-parity — canonicalSignature', () => {
   it('signs functions with parameter types only (names are irrelevant)', () => {
     assert.equal(
       canonicalSignature({ type: 'function', name: 'cancel', inputs: [{ type: 'uint256' }] }),
-      'function:cancel(uint256)',
+      'function:cancel(uint256)->()',
+    );
+  });
+
+  it('includes the return shape so a getter that grows a field is visible', () => {
+    // The hole this closed: the worker reads `duels()` by index, so an extra
+    // output breaks it exactly as a changed parameter would, and the input
+    // signature alone could not tell.
+    const eleven = canonicalSignature({
+      type: 'function',
+      name: 'duels',
+      inputs: [{ type: 'uint256' }],
+      outputs: [{ type: 'address' }, { type: 'uint256' }],
+    });
+    const twelve = canonicalSignature({
+      type: 'function',
+      name: 'duels',
+      inputs: [{ type: 'uint256' }],
+      outputs: [{ type: 'address' }, { type: 'uint256' }, { type: 'uint8' }],
+    });
+    assert.notEqual(eleven, twelve);
+    assert.equal(twelve, 'function:duels(uint256)->(address,uint256,uint8)');
+  });
+
+  it('reports a reordered return shape as drift, not as noise', () => {
+    // Two same-typed fields swapped decode without error and hand back the wrong
+    // value. This is the case worth catching over all others.
+    const a = canonicalSignature({
+      type: 'function',
+      name: 'duels',
+      outputs: [{ type: 'uint256' }, { type: 'address' }],
+    });
+    const b = canonicalSignature({
+      type: 'function',
+      name: 'duels',
+      outputs: [{ type: 'address' }, { type: 'uint256' }],
+    });
+    assert.notEqual(a, b);
+  });
+
+  it('leaves events and errors on their inputs alone', () => {
+    // An event's payload is its inputs; appending an empty return arrow would add
+    // noise and no safety.
+    assert.equal(
+      canonicalSignature({ type: 'event', name: 'Deposited', inputs: [{ type: 'address' }] }),
+      'event:Deposited(address)',
     );
   });
 
@@ -99,7 +144,18 @@ describe('check-abi-parity — canonicalSignature', () => {
   it('signs zero-argument items with empty parentheses', () => {
     assert.equal(
       canonicalSignature({ type: 'function', name: 'duelCounter' }),
-      'function:duelCounter()',
+      'function:duelCounter()->()',
+    );
+  });
+
+  it('signs a zero-argument getter with its return shape', () => {
+    assert.equal(
+      canonicalSignature({
+        type: 'function',
+        name: 'duelCounter',
+        outputs: [{ type: 'uint256' }],
+      }),
+      'function:duelCounter()->(uint256)',
     );
   });
 
@@ -117,7 +173,7 @@ describe('check-abi-parity — abiSignatures', () => {
     assert.deepEqual(abiSignatures(ABI as never), [
       'error:DuelNotActive(uint256)',
       'event:EmergencyCancelled(uint256,uint256)',
-      'function:emergencyCancel(uint256)',
+      'function:emergencyCancel(uint256)->()',
     ]);
   });
 
@@ -127,11 +183,16 @@ describe('check-abi-parity — abiSignatures', () => {
 });
 
 describe('check-abi-parity — computeDrift', () => {
-  const contract = ['function:a(uint256)', 'function:b()', 'event:E(uint256)', 'error:X()'];
+  const contract = [
+    'function:a(uint256)->(bool)',
+    'function:b()->()',
+    'event:E(uint256)',
+    'error:X()',
+  ];
 
   it('reports nothing when the worker ABI is a valid subset', () => {
     const report = computeDrift(
-      [{ type: 'function', name: 'a', inputs: [{ type: 'uint256' }] }],
+      [{ type: 'function', name: 'a', inputs: [{ type: 'uint256' }], outputs: [{ type: 'bool' }] }],
       contract,
     );
     assert.deepEqual(report.missing, []);
@@ -141,10 +202,17 @@ describe('check-abi-parity — computeDrift', () => {
 
   it('flags a worker function the contract does not expose (the removed-function defect)', () => {
     const report = computeDrift(
-      [{ type: 'function', name: 'resolveFallback', inputs: [{ type: 'uint256' }] }],
+      [
+        {
+          type: 'function',
+          name: 'resolveFallback',
+          inputs: [{ type: 'uint256' }],
+          outputs: [],
+        },
+      ],
       contract,
     );
-    assert.deepEqual(report.missing, ['function:resolveFallback(uint256)']);
+    assert.deepEqual(report.missing, ['function:resolveFallback(uint256)->()']);
   });
 
   it('flags a worker event the contract does not emit', () => {
@@ -163,16 +231,16 @@ describe('check-abi-parity — computeDrift', () => {
 
   it('flags a parameter-type change on an existing name', () => {
     const report = computeDrift(
-      [{ type: 'function', name: 'a', inputs: [{ type: 'address' }] }],
+      [{ type: 'function', name: 'a', inputs: [{ type: 'address' }], outputs: [{ type: 'bool' }] }],
       contract,
     );
-    assert.deepEqual(report.missing, ['function:a(address)']);
+    assert.deepEqual(report.missing, ['function:a(address)->(bool)']);
   });
 
   it('never flags extra contract items (the worker ABI is a subset by design)', () => {
     const report = computeDrift(
-      [{ type: 'function', name: 'a', inputs: [{ type: 'uint256' }] }],
-      [...contract, 'function:onlyInContract()'],
+      [{ type: 'function', name: 'a', inputs: [{ type: 'uint256' }], outputs: [{ type: 'bool' }] }],
+      [...contract, 'function:onlyInContract()->()'],
     );
     assert.deepEqual(report.missing, []);
   });
@@ -256,9 +324,10 @@ describe('check-abi-parity — committed snapshot file', () => {
 
   it('documents the commit-to-future-block fallback pair', () => {
     // Regression guard: the two-step fallback is the current contract design.
-    assert.ok(snapshot.signatures.includes('function:announceFallback(uint256)'));
-    assert.ok(snapshot.signatures.includes('function:executeFallback(uint256)'));
-    assert.ok(!snapshot.signatures.includes('function:resolveFallback(uint256)'));
+    const has = (prefix: string) => snapshot.signatures.some((s: string) => s.startsWith(prefix));
+    assert.ok(has('function:announceFallback(uint256)'));
+    assert.ok(has('function:executeFallback(uint256)'));
+    assert.ok(!has('function:resolveFallback(uint256)'));
   });
 });
 
@@ -293,11 +362,13 @@ describe('check-abi-parity — real pair (H1 regression lock)', () => {
     // Non-vacuity: the intent surface must actually be present, or this test
     // would pass on an empty fragment list.
     assert.ok(
-      snapshot.signatures.includes('function:createDuelIntent(uint8,uint8)'),
+      snapshot.signatures.some((s: string) =>
+        s.startsWith('function:createDuelIntent(uint8,uint8)'),
+      ),
       'the snapshot must contain createDuelIntent — regenerate it if the contract changed',
     );
     assert.ok(
-      snapshot.signatures.includes('function:joinDuel(uint256)'),
+      snapshot.signatures.some((s: string) => s.startsWith('function:joinDuel(uint256)')),
       'the snapshot must contain joinDuel',
     );
   });
