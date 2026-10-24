@@ -165,8 +165,96 @@ Two defects surfaced only because this ran against the real chain:
 ## 5. Not verified yet
 
 - Resolution through the **real** Ronin oracle (blocked by §3).
-- Skill-duel settlement on chain (`settleSkillDuel` is covered by unit tests only).
+- **Skill-duel settlement on chain**: the duel is created and carries the frozen
+  classification (§6), but `settleSkillDuel` — the winner attesting the result —
+  has only been exercised by unit tests, never against a live vault.
 - `withdraw` / `withdrawFees` against a live vault.
 - Fee split across three distinct receivers: on Saigon `FEE_RON_ADDRESS`,
   `FEE_TREASURY_ADDRESS` and `FEE_OPS_ADDRESS` are all the deployer, so the
   harness reports one receiver and does not assert the 20/20/60 split.
+- A duel the worker never saw expiring on its own: the reaper works from the
+  duels it observed, so a duel created while the worker was down waits for
+  someone to call `expireDuel`. The call is permissionless, but nobody is
+  scheduled to make it (§6).
+
+
+## 6. The deployed stack, verified end to end (2026-10-24)
+
+Everything below was measured against the running system, not a fixture.
+
+### The stack
+
+| Piece | Value |
+|---|---|
+| Vault proxy | `0x7779d43095d3eee830b77aee9914e340d4253f20` |
+| Implementation | `0x5c136410c1e529177921319b55062ddf1fd70385` |
+| Worker (Railway) | `https://worker-production-93ca.up.railway.app` |
+| Web (Vercel) | `https://cryptoduels.vercel.app` |
+| Bot | `0x16D925123bB3eCf5fC07E32A9A33C304895609e9` |
+
+The worker and the web both point at the same vault, and `duels()` returns
+twelve fields — the frozen `skillAtMatch` is on chain.
+
+### The full loop, against the deployed worker
+
+`contracts/scripts/e2e/worker-flow-saigon.ts` opens a WebSocket to the running
+worker, answers its SIWE challenge with a real signature, joins the queue, and
+waits for the bot:
+
+```
+[e2e] nonce recibido, firmando SIWE
+[e2e] autenticado — 0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52
+[e2e] en cola — tier=1 gameType=3 (ajedrez)
+[e2e] duelo encontrado — duelId=2 rival=0x16d925123bb3ecf5fc07e32a9a33c304895609e9
+
+  duel en cadena
+    id            2
+    tipo          3 (3 = ajedrez)
+    tier          1
+    importe       1 USDC por lado
+    comision      1000 bps (10%) congelada al emparejar
+    estado        1 (1 = ACTIVE)
+    VRF solicitado no (es de habilidad)
+    skillAtMatch  2 (2 = skill, congelado)
+```
+
+The commission is `1000 bps` because tier 1 is the 10 % entry, and it was
+**frozen at pairing time** — the same contract as `feeBpsAtMatch`. A duel of
+skill asked for no randomness, and it carries the classification the contract
+froze: `skillAtMatch = 2`.
+
+### The permissionless refund, measured
+
+Duel 1 was left over from a contract-level test and expired through the path
+ADR-0021 describes: **any third party** may call `expireDuel` and be paid.
+
+```
+antes → totalEscrow 10 USDC | balance A 15 USDC | activeDuelCount 1
+expireDuel tx 0x39ebafc6… | status: success
+después → totalEscrow 0 USDC
+  balance A 19.75 USDC
+  balance B 19.75 USDC
+  activeDuelCount 0
+```
+
+Each player received **4.75 USDC** of the 5.00 entry: the 10 % commission
+(0.40 on a 10.00 pot) and the 0.10 USDC expiration bounty are both kept, so a
+refund never becomes a free option on the matchmaker. The caller was credited the
+bounty. The caller had no role in the vault — a fresh key, funded with 0.3 RON
+for gas and nothing else.
+
+### Two production defects this run exposed
+
+1. **The `inDuel` set was never reconciled against the chain.** It is only ever
+   added to when a pair is made and removed from when a duel ends, so any entry
+   that outlived its duel was permanent: the address could not queue again and
+   the bot refused to play (`bot:stale_induel_retries_exhausted`). The
+   reconciliation only looked at addresses sitting in a queue, which is why an
+   empty queue hid it. Fixed in `a3625d39`; on the next boot the worker logged
+   `reconcile:mm:induel_stale_cleared` twice and the bot matched immediately.
+2. **A duel the worker never saw is never expired by the worker.** The reaper
+   works from its in-memory list, which is populated by the events it observes.
+   A duel created while the worker was down — or before it pointed at this
+   vault — needs somebody else to call `expireDuel`. The contract allows anyone
+   to do it, but in production nobody is scheduled to. Until a keeper runs on a
+   schedule, that money waits for a human.
