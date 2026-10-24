@@ -305,3 +305,64 @@ difference between a quiet keeper and a dead one.
 worker never saw *while it was up*; it does not cover "the worker has been down for
 a day". That needs a process outside the worker, and it stays on the open list
 rather than being dressed up as done.
+
+## 8. The keeper rescuing a duel nobody else could (2026-10-24)
+
+Section 7 described the keeper running and skipping the duels it found already
+closed. That proved it starts and decides; it did not prove it can rescue. This
+section is the rescue, forced by making the only condition that produces one.
+
+### How the orphan was made
+
+The worker was stopped (`railway down --service worker`, because the API rejects
+`numReplicas: 0`). With the worker down, a duel was created through the intent path
+with two real accounts:
+
+```
+duel 5   chess · tier 1 · 1 USDC per side · ACTIVE · skillAtMatch 2
+created at block 56799314, with nothing else running that could see it
+```
+
+That is the case the keeper exists for: a duel whose creation the worker never
+observed, so it is not in the worker's duel list and its reaper will never touch it.
+
+### What happened, from the keeper's own log
+
+```
+keeper:orphan:scan_complete  scanned=5 expired=0 skipped=5 errors=0     (repeated)
+keeper:expired               duelId="5"  tx="0x480ff613ec5600a1d109bae99d3597d388728e7cb16293e74c7a39394624e8b9"
+keeper:orphan:scan_complete  scanned=5 expired=1 skipped=4 errors=0
+```
+
+It watched the duel tick past the window — 303 blocks against the 300 the contract
+requires — and expired it on the first cycle after it became legal. No human, no
+manual call.
+
+### Read back from the chain
+
+```
+duel 5 status            4 (EXPIRED)
+totalEscrow              0 USDC
+activeDuelCount          0
+inDuel(A) / inDuel(B)    false / false
+keeper account balance   0.1 USDC   ← the expiration bounty
+```
+
+The two players were refunded, both were released from the duel, and the keeper's
+own account collected exactly the 0.10 USDC bounty — the mechanism that makes the
+safety net pay for itself.
+
+### The bug this cost, and why it was invisible
+
+The keeper started and exited immediately the first time it ran on its own:
+container up, no logs, zero memory. It looked like a crash and was not one. The
+cause was `this.interval.unref()` in the keeper: that tells Node the timer is not a
+reason to stay alive. Inside the worker the WebSocket server holds the process open,
+so it is right there. Standalone there is no server, so the only thing that could
+have kept the process running had been told not to.
+
+Railway's own documentation says it plainly — a deployment that is not a
+long-running service *"will be run once then exit"*. It was behaving correctly; our
+process was leaving. The timer is now configurable, with two tests that pin both
+modes (K-13, K-14), because the same line is correct in one context and fatal in the
+other and nothing distinguished them.
