@@ -1013,3 +1013,63 @@ describe('DuelReaper', () => {
     });
   });
 });
+
+describe('DuelReaper — the frozen classification wins over the configuration', () => {
+  // The reaper answers "skill or chance" from the duel itself. These two cases are the
+  // point of freezing it: a duel is judged by what it was created as, not by what the
+  // mapping says today. They assert a positive observation each, because asserting
+  // only that something was not called also passes when the code never reaches the
+  // branch at all.
+  let mocks: Mocks;
+  beforeEach(() => {
+    mocks = makeMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  /** The tuple for the duel, then a zero revealAt for the fallback step. */
+  function mockDuelThenNoAnnouncement(tuple: unknown[]) {
+    mocks.publicClient.readContract.mockResolvedValueOnce(tuple).mockResolvedValue(0n);
+  }
+
+  it('RL-1 — a duel frozen as skill takes the skill exit and never the VRF fallback, even when the game type says chance', async () => {
+    const reaper = createReaper(mocks);
+    const now = Date.now();
+    // COIN_FLIP is chance everywhere else; only the snapshot says skill.
+    const duel = makeDuel({ duelId: 1n, gameType: COIN_FLIP, createdAt: now - 60_000 });
+    mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+
+    const tuple = makeOnChainTuple(DuelStatus.ACTIVE);
+    tuple[DUEL_FIELD.SKILL_AT_MATCH] = 2; // frozen as skill
+    mockDuelThenNoAnnouncement(tuple);
+
+    vi.setSystemTime(now);
+    await reaper.tick();
+
+    // Positive: only a skill duel reaches the emergency-cancel exit.
+    expect(mocks.creator.emergencyCancel).toHaveBeenCalledWith(1n);
+    // And it must not be settled by randomness it was not created for.
+    expect(mocks.creator.announceFallback).not.toHaveBeenCalled();
+  });
+
+  it('RL-2 — a duel frozen as chance takes the VRF fallback, even when the game type says skill', async () => {
+    const reaper = createReaper(mocks);
+    const now = Date.now();
+    // CHESS is skill everywhere else; only the snapshot says chance. Old enough to be
+    // stale under the skill timeout, which is the longer of the two.
+    const duel = makeDuel({ duelId: 2n, gameType: CHESS, createdAt: now - 3_600_000 });
+    mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+
+    const tuple = makeOnChainTuple(DuelStatus.ACTIVE);
+    tuple[DUEL_FIELD.SKILL_AT_MATCH] = 1; // frozen as chance
+    mockDuelThenNoAnnouncement(tuple);
+
+    vi.setSystemTime(now);
+    await reaper.tick();
+
+    expect(mocks.creator.announceFallback).toHaveBeenCalled();
+  });
+});

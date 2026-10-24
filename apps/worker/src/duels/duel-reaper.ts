@@ -37,12 +37,18 @@ import {
   notifyPlayers,
   selfHealExpiredDuel,
 } from './duel-reaper-ops.js';
+import { handleStaleDuel } from './duel-reaper-stale.js';
 import {
   createRecoveryTracker,
   type RecoveryTracker,
   selfHealResolvedDuel,
 } from './self-heal-resolved.js';
-import { peekSkillGameType, type SkillGameTypeCache } from './skill-classification.js';
+import {
+  classifyFromSnapshot,
+  peekSkillGameType,
+  SKILL_SNAPSHOT_UNSET,
+  type SkillGameTypeCache,
+} from './skill-classification.js';
 import { SKILL_GAME_TYPE_ABI } from './skill-game-type-abi.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
@@ -192,7 +198,12 @@ export class DuelReaper {
 
     for (const duel of staleDuels) {
       try {
-        const handled = await this.handleStaleDuel(duel, now, currentBlock);
+        const handled = await this.handleStaleDuel(
+          duel,
+          now,
+          currentBlock,
+          skillByGameType.get(duel.gameType),
+        );
         if (handled) reaped++;
       } catch (err) {
         errors++;
@@ -243,222 +254,26 @@ export class DuelReaper {
     duel: WorkerDuel,
     now: number,
     currentBlock: bigint,
+    // The chain answer already resolved for this game type in tickInternal. Passing
+    // it in keeps one lookup per type instead of one per duel.
+    chainMapping: boolean | undefined,
   ): Promise<boolean> {
-    const duelIdStr = duel.duelId.toString();
-    const ageMs = now - duel.createdAt;
-
-    // Read on-chain status to determine correct action
-    const onChainDuel = await this.publicClient.readContract({
-      address: this.config.vaultAddress as `0x${string}`, // viem requires hex-prefixed type
-      abi: vaultAbi,
-      functionName: 'duels',
-      args: [duel.duelId],
-    });
-
-    const tuple = onChainDuel as readonly unknown[]; // viem readContract returns untyped tuple
-    // Guard the deepest field this function reads, not the first one it reads.
-    // CREATED_BLOCK + 1 accepted a seven-element tuple while the struct has twelve,
-    // so a fragment that had drifted shorter would have slipped through and handed
-    // us `undefined` where a hash was expected.
-    if (!Array.isArray(tuple) || tuple.length < DUEL_FIELD.VRF_REQUEST_HASH + 1) {
-      throw new Error(
-        `Unexpected duel tuple shape for duelId=${duelIdStr}, length=${(tuple as unknown[])?.length}`,
-      );
-    }
-    const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
-    // The classification frozen on the duel, not the current configuration. A duel
-    // created before the field existed carries 0 and falls back to the local list,
-    // which is the same answer this reaper used before the freeze existed.
-    const skillSnapshot = tuple[DUEL_FIELD.SKILL_AT_MATCH] as number | undefined;
-    // Absent (a shorter ABI) and 0 both mean legacy: fall back to the local list
-    // exactly as this reaper did before the freeze existed.
-    const onChainIsSkill =
-      skillSnapshot === 2 ||
-      ((skillSnapshot === undefined || skillSnapshot === 0) && isSkillGameType(duel.gameType));
-    const createdBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint; // viem tuple field is bigint
-
-    if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
-      // Self-healing: DuelResolved event was missed. Reconcile with the REAL
-      // outcome (fetched from the event log) and notify players — a zero-winner
-      // heal here poisons the state and drops the later real event.
-      return await selfHealResolvedDuel(
-        {
-          duelState: this.duelState,
-          sessions: this.sessions,
-          matchmaking: this.matchmaking,
-          publicClient: this.publicClient,
-          vaultAddress: this.config.vaultAddress as `0x${string}`, // viem requires hex-prefixed type
-        },
-        duel,
-        duelIdStr,
-        ageMs,
-        createdBlock,
-      );
-    }
-
-    if (onChainStatus === ON_CHAIN_STATUS.CANCELLED) {
-      // Self-healing: DuelCancelled event was missed
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.info('reaper:self_heal_cancelled', {
-        action: 'duel:reaper_self_heal',
-        duelId: duelIdStr,
-        ageMs,
-      });
-      this.duelState.cancelDuel(duelIdStr);
-      // Tell the players. The EXPIRED branch routes through selfHealExpiredDuel
-      // for exactly this reason: a duel that ends in the reaper must reach the
-      // client the same way one that ended while we watched. Without this, a
-      // missed DuelCancelled event leaves both clients on a live duel screen
-      // forever.
-      notifyPlayers(this.sessions, duel, duelIdStr, 'emergency');
-      await _clearMatchmaking(this.matchmaking, duel.player1, duel.player2, duelIdStr);
-      return true;
-    }
-
-    if (onChainStatus === ON_CHAIN_STATUS.EXPIRED) {
-      // Self-healing: the refund already happened and the event was missed.
-      logger.info('reaper:self_heal_expired', {
-        action: 'duel:reaper_self_heal',
-        duelId: duelIdStr,
-        ageMs,
-      });
-      selfHealExpiredDuel({ duelState: this.duelState, sessions: this.sessions }, duel, duelIdStr);
-      await _clearMatchmaking(this.matchmaking, duel.player1, duel.player2, duelIdStr);
-      return true;
-    }
-
-    if (onChainStatus === ON_CHAIN_STATUS.ACTIVE) {
-      const blocksElapsed = currentBlock - createdBlock;
-
-      // ADR-0021 policy: the 10-minute window IS the promise made to the player,
-      // so the permissionless refund outranks every other path. Checked first,
-      // it is what makes the refund automatic: the fallback settle path below
-      // yields with `return false` while it waits for its much longer ladder, so
-      // the previous ordering could keep an instant duel past the deadline
-      // forever — money stuck with no way out except a manual operator call.
-      if (this.config.vaultAddress && blocksElapsed >= EXPIRATION_FLOOR_BLOCKS) {
-        const expirationBlocks = await this.expirationWindow();
-        if (expirationBlocks > 0n && blocksElapsed >= expirationBlocks) {
-          const refunded = await attemptExpire(
-            {
-              creator: this.creator,
-              publicClient: this.publicClient,
-              duelState: this.duelState,
-              matchmaking: this.matchmaking,
-              sessions: this.sessions,
-              vaultAddress: this.config.vaultAddress,
-            },
-            duel,
-            duelIdStr,
-            now,
-          );
-          // The promise is automatic money back. If it cannot be delivered the
-          // player's funds stay locked, which is an incident, not a warning.
-          if (!refunded) maybeLogRefundOverdue(duelIdStr, blocksElapsed, expirationBlocks);
-          return refunded;
-        }
-      }
-
-      // Early signal that the oracle is degraded: a chance duel whose request is
-      // still unfilled long before the refund deadline. (With the shipped
-      // 300-block window the commit-to-future-block ladder below cannot finish
-      // before expiry, so it is a fallback for a longer window, not the fast
-      // path this comment once claimed.)
-      const vrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string;
-      if (!onChainIsSkill && vrfHash !== EMPTY_BYTES32) {
-        maybeLogVrfOverdue(duelIdStr, blocksElapsed);
-      }
-
-      // Instant games with no VRF hash can never resolve — settle via
-      // the two-step commit-to-future-block fallback. A matched instant duel
-      // always settles; never refunds.
-      if (!onChainIsSkill) {
-        const selfHealDeps = {
-          recovery: this.recovery,
-          duelState: this.duelState,
-          sessions: this.sessions,
-          matchmaking: this.matchmaking,
-          publicClient: this.publicClient,
-          vaultAddress: this.config.vaultAddress as `0x${string}`,
-        };
-        // One call owns the whole instant-duel decision (logs included) so the
-        // reaper cannot accidentally refund a duel that is still settling.
-        const outcome = await settleInstantDuel({
-          creator: this.creator,
-          publicClient: this.publicClient,
-          selfHealDeps,
-          duelIdStr,
-          gameType: duel.gameType,
-          createdAt: duel.createdAt,
-          vrfHash: tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string,
-          blocksElapsed,
-          fallbackResolveAfterBlocks: this.config.fallbackResolveAfterBlocks,
-          ageMs,
-          player1: duel.player1,
-          player2: duel.player2,
-        });
-        if (outcome === 'wait') return false;
-        if (outcome === 'resolve') {
-          // Settlement confirmed on-chain: reconcile as a RESOLUTION so players
-          // get duel:resolved with resolutionSource 'fallback', never a cancel.
-          // The return value is the reconciliation verdict — a retry pending on
-          // the event log is NOT a reaped duel, and counting it as one inflates
-          // the scan_complete stats that operators use to spot trouble.
-          return await selfHealResolvedDuel(
-            selfHealDeps,
-            duel,
-            duelIdStr,
-            now - duel.createdAt,
-            createdBlock,
-          );
-        }
-        // 'escalate' — the settle path is structurally unavailable. The only
-        // contract-sanctioned exit left is the permissionless expiration refund
-        // below, and only past its real on-chain deadline.
-      }
-
-      // Check if enough blocks have elapsed for on-chain emergency cancel.
-      // Skill games only — for an instant duel this refunds, and the escalated
-      // case above logs loudly and waits for the expiration deadline instead.
-      if (onChainIsSkill && blocksElapsed >= BigInt(this.config.reaperEmergencyTimeoutBlocks)) {
-        const emergencyResult = await attemptEmergencyCancel(
-          {
-            creator: this.creator,
-            publicClient: this.publicClient,
-            duelState: this.duelState,
-            matchmaking: this.matchmaking,
-            sessions: this.sessions,
-            vaultAddress: this.config.vaultAddress,
-          },
-          duel,
-          duelIdStr,
-          now,
-        );
-        if (emergencyResult) return true;
-        // Emergency cancel failed or was too early — fall through to expireDuel
-      }
-
-      // Soft timeout: not enough blocks yet, keep in active list for retry
-      logger.warn('reaper:soft_timeout_pending', {
-        action: 'duel:reaper_pending',
-        duelId: duelIdStr,
-        player1: duel.player1,
-        player2: duel.player2,
-        ageMs,
-        blocksElapsed: blocksElapsed.toString(),
-        blocksNeeded: this.config.reaperEmergencyTimeoutBlocks,
-        msg: 'Duel stale but emergency cancel not yet eligible, will retry',
-      });
-      // Do NOT cancel in-memory, do NOT notify players — duel stays active for next tick
-      return false;
-    }
-
-    // PENDING or unknown status — skip
-    logger.error('reaper:unexpected_status', {
-      action: 'duel:reaper_error',
-      duelId: duelIdStr,
-      rawStatus: onChainStatus,
-    });
-    return false;
+    // The decision chain lives in its own module; this class stays a scheduler.
+    return handleStaleDuel(
+      {
+        creator: this.creator,
+        publicClient: this.publicClient,
+        duelState: this.duelState,
+        matchmaking: this.matchmaking,
+        sessions: this.sessions,
+        recovery: this.recovery,
+        config: this.config,
+        expirationWindow: () => this.expirationWindow(),
+      },
+      duel,
+      now,
+      currentBlock,
+      chainMapping,
+    );
   }
 }
