@@ -29,6 +29,7 @@ import {
   cmdSet,
   cmdSetEx,
   cmdSismember,
+  cmdSmembers,
   cmdSrem,
   cmdTtl,
   cmdZadd,
@@ -78,6 +79,7 @@ export interface MockRedis {
   zrevrank: ReturnType<typeof vi.fn>;
   sadd: ReturnType<typeof vi.fn>;
   srem: ReturnType<typeof vi.fn>;
+  smembers: ReturnType<typeof vi.fn>;
   sismember: ReturnType<typeof vi.fn>;
   scard: ReturnType<typeof vi.fn>;
   scan: ReturnType<typeof vi.fn>;
@@ -191,6 +193,8 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
   const srem = vi.fn(
     async (key: string, ...members: string[]): Promise<number> => cmdSrem(store, key, ...members),
   );
+  const smembers = vi.fn(async (key: string): Promise<string[]> => cmdSmembers(store, key));
+
   const sismember = vi.fn(
     async (key: string, member: string): Promise<number> => cmdSismember(store, key, member),
   );
@@ -259,6 +263,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     zrevrank,
     sadd,
     srem,
+    smembers,
     sismember,
     scard,
     scan,

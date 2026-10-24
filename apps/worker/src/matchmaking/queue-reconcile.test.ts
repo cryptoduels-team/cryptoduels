@@ -227,4 +227,58 @@ describe('reconcileQueues (PR7)', () => {
       expect(result.scanned).toBe(0);
     });
   });
+
+  describe('reconcileQueues — the inDuel set is reconciled against the chain', () => {
+    // The set is only ever added to (a pair is made) and removed from (a duel
+    // ends). Anything left in it is a promise the worker cannot keep: the address
+    // cannot queue again, and the bot refuses to play. It used to be skipped
+    // whenever the queue was empty, which is exactly when it hurts most.
+
+    it('RC-1 — removes an address the chain says is not in a duel', async () => {
+      const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
+      // The chain says "not in a duel" for every address.
+      readContractSpy.mockResolvedValue(false);
+      await redis.sadd('cryptoduels:mm:induel', addrAAA);
+
+      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
+
+      expect(await redis.sismember('cryptoduels:mm:induel', addrAAA)).toBe(0);
+      expect(result.mismatches).toBeGreaterThanOrEqual(0);
+    });
+
+    it('RC-2 — keeps an address the chain says IS in a duel', async () => {
+      const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
+      readContractSpy.mockResolvedValue(true);
+      await redis.sadd('cryptoduels:mm:induel', addrAAA);
+
+      await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
+
+      expect(await redis.sismember('cryptoduels:mm:induel', addrAAA)).toBe(1);
+    });
+
+    it('RC-3 — reconciles the set even when the queue is empty', async () => {
+      // The regression: with no queued address the function returned early and
+      // never looked at the set, so a stale entry survived forever.
+      const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
+      readContractSpy.mockResolvedValue(false);
+      await redis.sadd('cryptoduels:mm:induel', addrBBB);
+
+      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
+
+      expect(await redis.sismember('cryptoduels:mm:induel', addrBBB)).toBe(0);
+      expect(readContractSpy).toHaveBeenCalled();
+    });
+
+    it('RC-4 — an RPC failure skips the address instead of clearing it', async () => {
+      // Clearing on a failed read would free a player who is genuinely in a duel,
+      // and two players in one duel is how money gets lost.
+      const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
+      readContractSpy.mockRejectedValue(new Error('rpc down'));
+      await redis.sadd('cryptoduels:mm:induel', addrCCC);
+
+      await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
+
+      expect(await redis.sismember('cryptoduels:mm:induel', addrCCC)).toBe(1);
+    });
+  });
 });

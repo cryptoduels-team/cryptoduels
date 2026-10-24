@@ -250,6 +250,11 @@ export function cmdSrem(store: MockRedisStore, key: string, ...members: string[]
   return count;
 }
 
+export function cmdSmembers(store: MockRedisStore, key: string): string[] {
+  const set = store.sets.get(key);
+  return set ? [...set] : [];
+}
+
 export function cmdSismember(store: MockRedisStore, key: string, member: string): number {
   return store.sets.get(key)?.has(member) ? 1 : 0;
 }
