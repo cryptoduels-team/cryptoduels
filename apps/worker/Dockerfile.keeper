@@ -1,0 +1,44 @@
+# Keeper image.
+#
+# Why this exists instead of letting Railpack detect the project: Railpack builds
+# the monorepo correctly but does not start this process. The file is there
+# (`apps/worker/dist/keeper-main.js exists=true` from /app) and the container exits
+# without a single log line, so the guesswork lives in the runtime stage, not in our
+# code. A Dockerfile replaces the guess with an instruction.
+#
+# Two stages on purpose: the build pulls the whole monorepo and runs turbo, while the
+# runtime carries only the worker's bundled output. This process needs no WebSocket,
+# no matchmaking and no Redis client setup from the other entry point — every
+# dependency it does not have is one that cannot fail at 3 a.m.
+
+FROM node:22-alpine AS build
+RUN corepack enable
+WORKDIR /app
+
+# Copy the workspace manifests first so a dependency change invalidates the layer
+# but a source-only change does not.
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/worker/package.json apps/worker/package.json
+COPY packages/shared/package.json packages/shared/package.json
+
+RUN pnpm install --frozen-lockfile --ignore-scripts
+
+COPY . .
+RUN pnpm turbo build --filter worker
+
+FROM node:22-alpine
+RUN corepack enable
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+# node_modules comes along as a whole: pnpm's layout is a tree of symlinks into
+# .pnpm, so copying individual packages breaks every link.
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/apps/worker/node_modules ./apps/worker/node_modules
+COPY --from=build /app/apps/worker/dist ./apps/worker/dist
+COPY --from=build /app/apps/worker/package.json ./apps/worker/package.json
+
+# The keeper is a long-lived process, not a server: it exposes no port, so nothing
+# needs to be published. Railway keeps it alive and restarts it on failure.
+CMD ["node", "apps/worker/dist/keeper-main.js"]
