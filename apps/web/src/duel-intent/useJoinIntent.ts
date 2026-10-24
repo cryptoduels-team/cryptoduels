@@ -6,6 +6,7 @@ import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { parseIntentError } from './errors';
 import type { IntentStep } from './machine';
+import { isSkillGameFromSnapshot } from './skill-classification';
 import { VAULT_DUEL_CREATED_FRAGMENT, VAULT_INTENT_ABI } from './vault-abi';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -114,6 +115,8 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
       tier: number;
       gameType: number;
       open: boolean;
+      /** Frozen classification from the intent: 0 = legacy, 1 = chance, 2 = skill. */
+      skillAtCreation?: number;
     }) => {
       if (inFlightRef.current) return;
       inFlightRef.current = true;
@@ -156,7 +159,7 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
       }
 
       // Determine the value: skill games send 0n, chance games send vrfFee.
-      const isSkillGame = intent.gameType === 3 || intent.gameType === 4; // CHESS, PONG
+      const isSkillGame = isSkillGameFromSnapshot(intent.skillAtCreation ?? 0, intent.gameType);
       const value = isSkillGame ? 0n : vrfFee;
 
       try {

@@ -26,6 +26,8 @@ import {
   resolveDrawSeed,
   resolveSkillDuel,
 } from './duel-operator.js';
+import { SkillGameTypeCache } from './skill-classification.js';
+import { SKILL_GAME_TYPE_ABI } from './skill-game-type-abi.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
 import {
   VrfFulfillRevertedError,
@@ -62,7 +64,33 @@ export class DuelCreator {
     private readonly publicClient: PublicClient,
     private readonly nonceQueue: NonceQueue,
     private readonly cfg: Config,
-  ) {}
+    skillTypes?: Pick<SkillGameTypeCache, 'resolve'>,
+  ) {
+    // Built in the body: field initialisers run before the constructor's parameter
+    // properties exist, so `this.publicClient` would still be undefined.
+    //
+    // With nothing injected the creator keeps its previous behaviour, the local list
+    // with no chain call, so existing fixtures are unaffected. The bootstrap injects
+    // the chain-backed cache; that is what makes the worker agree with the contract.
+    this.skillTypes =
+      skillTypes ??
+      new SkillGameTypeCache(
+        {
+          isSkillGameType: async (gameType) => isSkillGame(gameType as GameType),
+        },
+        5 * 60_000,
+        Date.now,
+        (gameType) => isSkillGame(gameType as GameType),
+      );
+  }
+
+  /** Skill or chance for a game type the creator is about to open a duel for. */
+  private readonly skillTypes: Pick<SkillGameTypeCache, 'resolve'>;
+
+  /** Resolve one game type, recording nothing: callers log the decision themselves. */
+  private async skillDuel(gameType: GameType): Promise<boolean> {
+    return (await this.skillTypes.resolve(gameType)).isSkill;
+  }
 
   /** Operator account — throws if walletClient has no account configured. */
   private get account() {
@@ -104,7 +132,7 @@ export class DuelCreator {
   ): Promise<`0x${string}`> {
     // Skill games skip VRF entirely — no lock, no fee, no fulfillPending.
     // The contract sets vrfRequestHash = bytes32(0) for skill game types.
-    if (isSkillGame(gameType)) {
+    if (await this.skillDuel(gameType)) {
       return this.createDuelInternal(player1, player2, gameType, tierId);
     }
 
@@ -136,7 +164,9 @@ export class DuelCreator {
     const startTime = Date.now();
 
     // Skill games skip VRF — no fee needed (contract skips VRF request)
-    const vrfFee = isSkillGame(gameType) ? 0n : await estimateVrfFee(this.publicClient, this.cfg);
+    const vrfFee = (await this.skillDuel(gameType))
+      ? 0n
+      : await estimateVrfFee(this.publicClient, this.cfg);
 
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('duel:creating', {
@@ -190,7 +220,11 @@ export class DuelCreator {
     // On testnet, the VRF coordinator stores pending requests instead of
     // fulfilling synchronously (to avoid reentrancy with nonReentrant on createDuel).
     // We must call fulfillPending() in a separate tx to trigger the VRF callback.
-    if (this.cfg.testnetVrfAddress && this.cfg.vrfAutoFulfillQa && !isSkillGame(gameType)) {
+    if (
+      this.cfg.testnetVrfAddress &&
+      this.cfg.vrfAutoFulfillQa &&
+      !(await this.skillDuel(gameType))
+    ) {
       try {
         await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
         // Wait for block propagation — fulfillPending needs the pending request visible.

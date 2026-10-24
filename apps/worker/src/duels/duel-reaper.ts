@@ -42,6 +42,8 @@ import {
   type RecoveryTracker,
   selfHealResolvedDuel,
 } from './self-heal-resolved.js';
+import { peekSkillGameType, type SkillGameTypeCache } from './skill-classification.js';
+import { SKILL_GAME_TYPE_ABI } from './skill-game-type-abi.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
 /**
@@ -76,9 +78,30 @@ export class DuelReaper {
       // Optional: the reaper prefers the on-chain duelExpirationBlocks value;
       // this env fallback (0 = disabled) may be omitted by fixtures/tests.
       Pick<Partial<Config>, 'duelExpirationBlocks'>,
+    skillTypes?: Pick<SkillGameTypeCache, 'resolve' | 'peek'>,
   ) {
     validateReaperConfig(this.config);
+    // Built in the body, not as a field initialiser: with `useDefineForClassFields`
+    // the initialisers run before the constructor's parameter properties are
+    // assigned, so `this.publicClient` would still be undefined here.
+    //
+    // When nothing is injected the reaper keeps its previous behaviour — the local
+    // list, no chain call — so a reaper built without a source still works and the
+    // existing fixtures do not have to know about this. The bootstrap injects the
+    // chain-backed cache.
+    this.skillTypes = skillTypes ?? {
+      // Answered from the local list, synchronously. `peek` is what the tick reads
+      // first, so a reaper with no injected source never suspends mid-tick — the
+      // behaviour every existing fixture was written against.
+      peek: (gameType: number) => isSkillGameType(gameType),
+      resolve: async (gameType: number) => ({
+        isSkill: isSkillGameType(gameType),
+        source: 'fallback' as const,
+      }),
+    };
   }
+
+  private readonly skillTypes: Pick<SkillGameTypeCache, 'resolve' | 'peek'>;
 
   /** Start the periodic reaper scan. Idempotent. */
   start(): void {
@@ -131,11 +154,22 @@ export class DuelReaper {
     // Stryker disable next-line ConditionalExpression: equivalent — falling through an empty active list returns below via the stale-duels guard with no side effects
     if (activeDuels.length === 0) return;
 
+    // The timeout is chosen before the duel is read, so the frozen value is not
+    // available yet. Resolve one classification per distinct game type instead of
+    // one per duel: at thousands of concurrent duels the difference is a handful of
+    // calls versus thousands on every tick.
+    const skillByGameType = new Map<number, boolean>();
+    for (const gameType of new Set(activeDuels.map((d) => d.gameType))) {
+      const known = peekSkillGameType(this.skillTypes, gameType);
+      skillByGameType.set(gameType, known ?? (await this.skillTypes.resolve(gameType)).isSkill);
+    }
+
     const now = Date.now();
     const staleDuels = activeDuels.filter((d) => {
-      const timeout = isSkillGameType(d.gameType)
-        ? this.config.reaperSkillTimeoutMs
-        : this.config.reaperInstantTimeoutMs;
+      const timeout =
+        skillByGameType.get(d.gameType) === true
+          ? this.config.reaperSkillTimeoutMs
+          : this.config.reaperInstantTimeoutMs;
       return now - d.createdAt >= timeout;
     });
 
@@ -232,6 +266,15 @@ export class DuelReaper {
       );
     }
     const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
+    // The classification frozen on the duel, not the current configuration. A duel
+    // created before the field existed carries 0 and falls back to the local list,
+    // which is the same answer this reaper used before the freeze existed.
+    const skillSnapshot = tuple[DUEL_FIELD.SKILL_AT_MATCH] as number | undefined;
+    // Absent (a shorter ABI) and 0 both mean legacy: fall back to the local list
+    // exactly as this reaper did before the freeze existed.
+    const onChainIsSkill =
+      skillSnapshot === 2 ||
+      ((skillSnapshot === undefined || skillSnapshot === 0) && isSkillGameType(duel.gameType));
     const createdBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint; // viem tuple field is bigint
 
     if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
@@ -322,14 +365,14 @@ export class DuelReaper {
       // before expiry, so it is a fallback for a longer window, not the fast
       // path this comment once claimed.)
       const vrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string;
-      if (!isSkillGameType(duel.gameType) && vrfHash !== EMPTY_BYTES32) {
+      if (!onChainIsSkill && vrfHash !== EMPTY_BYTES32) {
         maybeLogVrfOverdue(duelIdStr, blocksElapsed);
       }
 
       // Instant games with no VRF hash can never resolve — settle via
       // the two-step commit-to-future-block fallback. A matched instant duel
       // always settles; never refunds.
-      if (!isSkillGameType(duel.gameType)) {
+      if (!onChainIsSkill) {
         const selfHealDeps = {
           recovery: this.recovery,
           duelState: this.duelState,
@@ -377,10 +420,7 @@ export class DuelReaper {
       // Check if enough blocks have elapsed for on-chain emergency cancel.
       // Skill games only — for an instant duel this refunds, and the escalated
       // case above logs loudly and waits for the expiration deadline instead.
-      if (
-        isSkillGameType(duel.gameType) &&
-        blocksElapsed >= BigInt(this.config.reaperEmergencyTimeoutBlocks)
-      ) {
+      if (onChainIsSkill && blocksElapsed >= BigInt(this.config.reaperEmergencyTimeoutBlocks)) {
         const emergencyResult = await attemptEmergencyCancel(
           {
             creator: this.creator,

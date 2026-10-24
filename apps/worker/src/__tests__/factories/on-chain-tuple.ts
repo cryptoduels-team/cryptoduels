@@ -24,7 +24,8 @@ export function makeOnChainTuple(status: number, createdBlock = 800n, gameType =
   tuple[DUEL_FIELD.DRAW_SEED] = 0n;
   tuple[DUEL_FIELD.DRAW_SEED_STORED] = false;
   tuple[DUEL_FIELD.FEE_BPS_AT_MATCH] = 400;
-  // 1 = chance, mirroring the contract's encoding for a duel created as chance.
-  tuple[DUEL_FIELD.SKILL_AT_MATCH] = 1;
+  // 0 = not recorded, so the reaper falls back to the local list exactly as it did
+  // before the freeze. A test that wants a frozen value passes one explicitly.
+  tuple[DUEL_FIELD.SKILL_AT_MATCH] = 0;
   return tuple;
 }
