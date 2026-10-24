@@ -53,7 +53,11 @@ export function getRedisClient(config: RedisConfig): Redis {
   });
 
   client.on('error', (err) => {
-    logger.error('redis:error', { message: err.message });
+    // The message is redacted upstream when it carries the connection URL, which is
+    // exactly when you need it most. Code and name survive redaction and are enough
+    // to tell an auth failure (WRONGPASS/NOAUTH) from a network one (ECONNRESET).
+    const e = err as NodeJS.ErrnoException;
+    logger.error('redis:error', { message: err.message, code: e.code ?? null, name: err.name });
   });
 
   client.on('connect', () => {
