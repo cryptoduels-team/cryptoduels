@@ -122,6 +122,9 @@ async function main(): Promise<void> {
       orphanKeeperIntervalMs: Number(process.env.ORPHAN_KEEPER_INTERVAL_MS ?? 60_000),
       orphanKeeperScanWindow: Number(process.env.ORPHAN_KEEPER_SCAN_WINDOW ?? 25),
       duelExpirationBlocks: Number(process.env.DUEL_EXPIRATION_BLOCKS ?? 0) || undefined,
+      // There is no server in this process: the timer is the only thing keeping
+      // Node alive. Without this the container starts and exits silently.
+      unrefTimer: false,
     },
   });
 

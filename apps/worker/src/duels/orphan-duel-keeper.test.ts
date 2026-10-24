@@ -45,6 +45,7 @@ function build(opts: {
   hasDuel?: (id: bigint) => boolean;
   redis?: { set: ReturnType<typeof vi.fn>; del: ReturnType<typeof vi.fn> } | null;
   scanWindow?: number;
+  unrefTimer?: boolean;
 }): Harness {
   const readContract = vi.fn(
     async ({ functionName, args }: { functionName: string; args: readonly unknown[] }) => {
@@ -70,6 +71,7 @@ function build(opts: {
     vaultAddress: VAULT,
     orphanKeeperIntervalMs: 60_000,
     orphanKeeperScanWindow: opts.scanWindow ?? 5,
+    ...(opts.unrefTimer === undefined ? {} : { unrefTimer: opts.unrefTimer }),
   };
 
   const keeper = new OrphanDuelKeeper({
@@ -272,5 +274,38 @@ describe('fixtures used by the keeper tests', () => {
     expect(tuple.length).toBe(DUEL_FIELD.SKILL_AT_MATCH + 1);
     expect(tuple[DUEL_FIELD.PLAYER1]).toBe(PLAYER_A);
     expect(tuple[DUEL_FIELD.PLAYER2]).toBe(PLAYER_B);
+  });
+
+  it('K-13 asks the timer NOT to keep the process alive by default (worker case)', () => {
+    // Inside the worker the WebSocket server holds the process open, so the sweep
+    // must not become a reason a deploy cannot shut down.
+    const h = build({ counter: 0n, duels: new Map() });
+    const unref = vi.fn();
+    const setIntervalSpy = vi
+      .spyOn(globalThis, 'setInterval')
+      .mockReturnValue({ unref, ref: vi.fn() } as never);
+
+    h.keeper.start();
+    h.keeper.stop();
+
+    expect(unref).toHaveBeenCalled();
+    setIntervalSpy.mockRestore();
+  });
+
+  it('K-14 keeps the process alive when told to (standalone case)', () => {
+    // The bug this pins: standalone, an unref'd timer is not a reason for Node to
+    // stay alive, so the container started, logged nothing and exited — which looks
+    // exactly like a crash and cost hours to find.
+    const unref = vi.fn();
+    const setIntervalSpy = vi
+      .spyOn(globalThis, 'setInterval')
+      .mockReturnValue({ unref, ref: vi.fn() } as never);
+
+    const h = build({ counter: 0n, duels: new Map(), unrefTimer: false });
+    h.keeper.start();
+    h.keeper.stop();
+
+    expect(unref).not.toHaveBeenCalled();
+    setIntervalSpy.mockRestore();
   });
 });

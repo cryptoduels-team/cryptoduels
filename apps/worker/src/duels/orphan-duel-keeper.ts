@@ -56,6 +56,11 @@ export interface OrphanKeeperConfig {
   readonly orphanKeeperScanWindow: number;
   /** Env fallback only; the on-chain value wins when it is readable. */
   readonly duelExpirationBlocks?: number;
+  /**
+   * Default true: the timer does not keep the process alive, which is what a
+   * worker wants. Set false when the keeper IS the process.
+   */
+  readonly unrefTimer?: boolean;
 }
 
 /** Tally for one cycle. Operators read this to tell "quiet" from "broken". */
@@ -128,12 +133,25 @@ export class OrphanDuelKeeper {
   start(): void {
     if (this.interval) return;
     this.interval = setInterval(() => void this.tick(), this.deps.config.orphanKeeperIntervalMs);
-    // Never keep the process alive for a sweep nobody is waiting on.
-    this.interval.unref();
+    // Whether this timer counts as a reason to keep the process alive is not a
+    // detail, it decides whether the process survives at all.
+    //
+    // Inside the worker: unref it. The WebSocket server is already holding the
+    // process open, and a timer nobody waits on should never be the reason a
+    // deploy does not shut down.
+    //
+    // Standalone: do NOT unref. A keeper with no server beside it has nothing else
+    // keeping Node alive, so an unref'd timer lets the process exit the instant it
+    // starts — the container came up, logged nothing and died, which took a while
+    // to diagnose because it looks exactly like a crash.
+    if (this.deps.config.unrefTimer !== false) {
+      this.interval.unref();
+    }
     logger.info('keeper:orphan:started', {
       intervalMs: this.deps.config.orphanKeeperIntervalMs,
       scanWindow: this.deps.config.orphanKeeperScanWindow,
       hasLock: this.deps.redis !== null,
+      keepsProcessAlive: this.deps.config.unrefTimer === false,
     });
   }
 
