@@ -30,7 +30,6 @@ import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
-import { attemptExpire, type ReaperAttemptDeps } from './duel-reaper-attempts.js';
 import { readExpirationWindow } from './duel-reaper-config.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
@@ -41,7 +40,13 @@ export interface OrphanKeeperDeps {
   readonly duelState: Pick<DuelStateManager, 'hasDuel'>;
   /** Null means single-instance: the lock degrades to nothing, which is valid. */
   readonly redis: Pick<Redis, 'set' | 'del'> | null;
-  readonly attempt: ReaperAttemptDeps;
+  /**
+   * How to expire one duel. The keeper decides which duels; the caller owns the
+   * transaction, because that is what differs between running inside the worker
+   * (which also has to clean up its in-memory state) and running as its own small
+   * service with its own key (which only talks to the chain).
+   */
+  readonly expire: (duel: WorkerDuel) => Promise<boolean>;
   readonly config: OrphanKeeperConfig;
 }
 
@@ -279,7 +284,7 @@ export class OrphanDuelKeeper {
 
     try {
       const duel = toWorkerDuel(duelId, tuple, blocksElapsed, now);
-      const refunded = await attemptExpire(this.deps.attempt, duel, duelId.toString(), now);
+      const refunded = await this.deps.expire(duel);
       return refunded ? 'expired' : 'skipped';
     } finally {
       // Always release: a crash between claim and release must not park the duel

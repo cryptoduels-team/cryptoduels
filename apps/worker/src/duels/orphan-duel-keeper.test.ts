@@ -12,17 +12,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
 import { DUEL_FIELD } from '../operator/abi.js';
-import type { ReaperAttemptDeps } from './duel-reaper-attempts.js';
 import { OrphanDuelKeeper, type OrphanKeeperConfig } from './orphan-duel-keeper.js';
 
-// `attemptExpire` owns the operator transaction, the receipt and the failure
-// logging; here we only care whether the keeper decided to call it.
-const attemptExpire =
-  vi.fn<(deps: unknown, duel: unknown, id: string, now: number) => Promise<boolean>>();
-vi.mock('./duel-reaper-attempts.js', () => ({
-  attemptExpire: (deps: unknown, duel: unknown, id: string, now: number) =>
-    attemptExpire(deps, duel, id, now),
-}));
+// The keeper decides which duel to expire; how to expire it is injected, so here it
+// is a spy and nothing else. What these tests assert is whether the keeper asked.
+const expire = vi.fn<(duel: unknown) => Promise<boolean>>();
 
 vi.mock('../logger.js', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -82,7 +76,7 @@ function build(opts: {
     publicClient: { readContract, getBlockNumber } as never,
     duelState: { hasDuel } as never,
     redis: redis as never,
-    attempt: {} as ReaperAttemptDeps,
+    expire,
     config,
   });
 
@@ -97,8 +91,8 @@ function staleDuel(): readonly unknown[] {
 
 describe('OrphanDuelKeeper', () => {
   beforeEach(() => {
-    attemptExpire.mockReset();
-    attemptExpire.mockResolvedValue(true);
+    expire.mockReset();
+    expire.mockResolvedValue(true);
   });
 
   it('K-1 expires an ACTIVE duel past the window', async () => {
@@ -106,7 +100,7 @@ describe('OrphanDuelKeeper', () => {
 
     const result = await h.keeper.sweep();
 
-    expect(attemptExpire).toHaveBeenCalledTimes(1);
+    expect(expire).toHaveBeenCalledTimes(1);
     expect(result.expired).toBe(1);
     expect(result.scanned).toBe(1);
   });
@@ -118,7 +112,7 @@ describe('OrphanDuelKeeper', () => {
 
     const result = await h.keeper.sweep();
 
-    expect(attemptExpire).not.toHaveBeenCalled();
+    expect(expire).not.toHaveBeenCalled();
     // Positive evidence that the sweep actually inspected it.
     expect(result.scanned).toBe(1);
     expect(result.skipped).toBe(1);
@@ -133,7 +127,7 @@ describe('OrphanDuelKeeper', () => {
 
     const result = await h.keeper.sweep();
 
-    expect(attemptExpire).not.toHaveBeenCalled();
+    expect(expire).not.toHaveBeenCalled();
     expect(result.skipped).toBe(1);
     expect(h.hasDuel).toHaveBeenCalledWith(1n);
   });
@@ -148,7 +142,7 @@ describe('OrphanDuelKeeper', () => {
 
     const result = await h.keeper.sweep();
 
-    expect(attemptExpire).not.toHaveBeenCalled();
+    expect(expire).not.toHaveBeenCalled();
     expect(result.skipped).toBe(3);
   });
 
@@ -162,14 +156,14 @@ describe('OrphanDuelKeeper', () => {
 
     const result = await h.keeper.sweep();
 
-    expect(attemptExpire).not.toHaveBeenCalled();
+    expect(expire).not.toHaveBeenCalled();
     expect(result.skipped).toBe(1);
     expect(set).toHaveBeenCalledWith('cryptoduels:keeper:orphan:1', '1', 'EX', 300, 'NX');
   });
 
   it('K-6 treats a DuelNotActive revert as benign, not as an error', async () => {
     // Another actor closed it between our read and our write.
-    attemptExpire.mockRejectedValue(
+    expire.mockRejectedValue(
       new Error('The contract function "expireDuel" reverted.\nError: DuelNotActive(uint256)'),
     );
     const h = build({ counter: 1n, duels: new Map([[1n, staleDuel()]]) });
@@ -182,7 +176,7 @@ describe('OrphanDuelKeeper', () => {
   });
 
   it('K-7 one failing duel does not stop the ones after it', async () => {
-    attemptExpire.mockRejectedValueOnce(new Error('rpc exploded')).mockResolvedValueOnce(true);
+    expire.mockRejectedValueOnce(new Error('rpc exploded')).mockResolvedValueOnce(true);
     const duels = new Map<bigint, readonly unknown[]>([
       [1n, staleDuel()],
       [2n, staleDuel()],
@@ -206,7 +200,7 @@ describe('OrphanDuelKeeper', () => {
 
     const result = await h.keeper.sweep();
 
-    expect(attemptExpire).not.toHaveBeenCalled();
+    expect(expire).not.toHaveBeenCalled();
     expect(result.errors).toBe(1);
   });
 
@@ -227,7 +221,7 @@ describe('OrphanDuelKeeper', () => {
   it('K-9b releases the lock even when the attempt throws', async () => {
     const del = vi.fn(async () => 1);
     const set = vi.fn(async () => 'OK');
-    attemptExpire.mockRejectedValue(new Error('rpc exploded'));
+    expire.mockRejectedValue(new Error('rpc exploded'));
     const h = build({
       counter: 1n,
       duels: new Map([[1n, staleDuel()]]),
@@ -252,7 +246,7 @@ describe('OrphanDuelKeeper', () => {
     const result = await h.keeper.sweep();
 
     expect(result.expired).toBe(1);
-    expect(attemptExpire).toHaveBeenCalledTimes(1);
+    expect(expire).toHaveBeenCalledTimes(1);
   });
 
   it('K-11 does not throw out of tick when the sweep fails', async () => {

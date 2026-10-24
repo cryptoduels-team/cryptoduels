@@ -10,6 +10,7 @@ import type { Redis } from 'ioredis';
 import type { Config } from './config.js';
 import type { DuelCreator } from './duels/creator.js';
 import { DuelReaper } from './duels/duel-reaper.js';
+import { attemptExpire } from './duels/duel-reaper-attempts.js';
 import { OrphanDuelKeeper } from './duels/orphan-duel-keeper.js';
 import type { DuelStateManager } from './duels/state.js';
 import type { IMatchmakingQueue } from './infra/interfaces.js';
@@ -110,14 +111,22 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
         publicClient: deps.publicClient,
         duelState: deps.duelState,
         redis: deps.redis ?? null,
-        attempt: {
-          creator: deps.duelCreator,
-          publicClient: deps.publicClient,
-          duelState: deps.duelState,
-          matchmaking: deps.matchmaking,
-          sessions: deps.sessions,
-          vaultAddress: deps.config.vaultAddress,
-        },
+        // Inside the worker the reaper's own path is reused, so the in-memory
+        // duel state is cleaned up the same way it is everywhere else.
+        expire: (duel) =>
+          attemptExpire(
+            {
+              creator: deps.duelCreator,
+              publicClient: deps.publicClient,
+              duelState: deps.duelState,
+              matchmaking: deps.matchmaking,
+              sessions: deps.sessions,
+              vaultAddress: deps.config.vaultAddress,
+            },
+            duel,
+            duel.duelId.toString(),
+            Date.now(),
+          ),
         config: deps.config,
       })
     : null;
