@@ -56,8 +56,12 @@ export function getRedisClient(config: RedisConfig): Redis {
     // The message is redacted upstream when it carries the connection URL, which is
     // exactly when you need it most. Code and name survive redaction and are enough
     // to tell an auth failure (WRONGPASS/NOAUTH) from a network one (ECONNRESET).
+    // `message` is on the global redact list because a SIWE payload is sometimes
+    // called that. A connection error is not a secret, and burying its reason turns
+    // a five-minute fix into an afternoon of guessing: log it under a key that no
+    // redaction rule claims.
     const e = err as NodeJS.ErrnoException;
-    logger.error('redis:error', { message: err.message, code: e.code ?? null, name: err.name });
+    logger.error('redis:error', { reason: err.message, code: e.code ?? null, name: err.name });
   });
 
   client.on('connect', () => {

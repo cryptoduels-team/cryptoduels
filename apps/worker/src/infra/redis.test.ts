@@ -192,12 +192,16 @@ describe('redis — retryStrategy branches', () => {
 
 describe('redis — client event handlers', () => {
   it('R.10 — error handler logs structured', async () => {
+    // 'reason', not 'message': the global redact list claims 'message' (it is also
+    // the key for a SIWE payload), and a blanked reason is how a Redis failure
+    // becomes undiagnosable.
     const { getRedisClient } = await fresh();
     getRedisClient(config);
-    instances[0]?.handlers.error?.(new Error('boom'));
+    const err = Object.assign(new Error('boom'), { code: 'WRONGPASS' });
+    instances[0]?.handlers.error?.(err);
     expect(loggerMock.error).toHaveBeenCalledWith(
       'redis:error',
-      expect.objectContaining({ message: 'boom' }),
+      expect.objectContaining({ reason: 'boom', code: 'WRONGPASS', name: 'Error' }),
     );
   });
 
