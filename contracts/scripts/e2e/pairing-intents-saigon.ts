@@ -40,13 +40,21 @@ import {
   parseUnits,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { TIERS } from '../../../packages/shared/src/constants/tiers.js';
 
 const RPC = process.env.SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
 const USDC = (process.env.USDC_ADDRESS ?? '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77') as Address;
-const TIER = 1;
 const CHESS = 3;
 const DEPOSIT = parseUnits('20', 6);
-const TIER_AMOUNT = parseUnits('5', 6);
+// Read from the shared table rather than a local constant. This script used to
+// hardcode 5 USDC at 4 %, so every run silently rewrote the live vault's tier 1 —
+// the product's 1 USDC at 10 % — and left it that way. An E2E that changes the
+// configuration it is testing is not measuring the configuration.
+const TIER = 1;
+const SHARED_TIER = TIERS.find((x) => x.id === 1);
+if (!SHARED_TIER) throw new Error('tier 1 missing from the shared table');
+const TIER_AMOUNT = SHARED_TIER.entryAmount;
+const TIER_FEE_BPS = SHARED_TIER.feeBps;
 const ZERO_HASH = `0x${'0'.repeat(64)}` as const;
 
 const vaultArt = JSON.parse(
@@ -120,14 +128,29 @@ async function main(): Promise<void> {
   if (ronBefore !== 0n) throw new Error('vault holds native RON before the run');
 
   // ── Configure the stack this run needs ────────────────────────────────
-  const setTierTx = await admin.write({
+  let setTierTx: `0x${string}` | undefined;
+  const currentTier = (await publicClient.readContract({
     address: VAULT,
     abi: vaultArt.abi,
-    functionName: 'setTier',
-    args: [TIER, TIER_AMOUNT, 400, true],
-  });
-  await publicClient.waitForTransactionReceipt({ hash: setTierTx });
-  console.log(`tier ${TIER} = ${formatUnits(TIER_AMOUNT, 6)} USDC at 4 % (tx ${setTierTx})`);
+    functionName: 'tiers',
+    args: [TIER],
+  })) as readonly [bigint, number, boolean];
+  if (currentTier[0] === TIER_AMOUNT && Number(currentTier[1]) === TIER_FEE_BPS && currentTier[2]) {
+    console.log(
+      `tier ${TIER} already matches the shared table (${formatUnits(TIER_AMOUNT, 6)} USDC, ${TIER_FEE_BPS} bps) — not touching it`,
+    );
+  } else {
+    setTierTx = await admin.write({
+      address: VAULT,
+      abi: vaultArt.abi,
+      functionName: 'setTier',
+      args: [TIER, TIER_AMOUNT, TIER_FEE_BPS, true],
+    });
+    await publicClient.waitForTransactionReceipt({ hash: setTierTx });
+    console.log(
+      `tier ${TIER} set to ${formatUnits(TIER_AMOUNT, 6)} USDC at ${TIER_FEE_BPS / 100} % (tx ${setTierTx})`,
+    );
+  }
 
   const setSkillTx = await admin.write({
     address: VAULT,
@@ -235,7 +258,7 @@ async function main(): Promise<void> {
 
   const endBlock = await publicClient.getBlockNumber();
   console.log(`\nDONE. blocks ${startBlock}..${endBlock}`);
-  console.log(`  setTier    tx ${setTierTx}`);
+  console.log(`  setTier    ${setTierTx ?? 'skipped — tier already matched the shared table'}`);
   console.log(`  setSkill   tx ${setSkillTx}`);
   console.log(`  intent     tx ${intentTx}`);
   console.log(`  join       tx ${joinTx}`);
