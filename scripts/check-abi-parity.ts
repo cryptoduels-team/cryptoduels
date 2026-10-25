@@ -441,14 +441,27 @@ function main(): number {
         ].join('\n'),
       );
     }
-    if (drift.missing.length === 0 && sharedDrift.missing.length === 0 && !snapshotStale) {
+    const positionalClean = fieldDrift === null || fieldDrift.length === 0;
+    if (
+      drift.missing.length === 0 &&
+      sharedDrift.missing.length === 0 &&
+      !snapshotStale &&
+      positionalClean
+    ) {
       process.stdout.write(
         'OK: every worker ABI item and every shared ABI fragment exist in the contract.\n',
       );
     }
   }
 
-  if (drift.missing.length > 0 || sharedDrift.missing.length > 0 || snapshotStale) return 1;
+  if (
+    drift.missing.length > 0 ||
+    sharedDrift.missing.length > 0 ||
+    snapshotStale ||
+    (fieldDrift !== null && fieldDrift.length > 0)
+  ) {
+    return 1;
+  }
   return 0;
 }
 
