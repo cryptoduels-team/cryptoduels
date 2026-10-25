@@ -1,5 +1,10 @@
 # CryptoDuels — Modelo Económico
 
+> **Status: normative** · Versión **1.0** · Aprobado 2026-10-25 · Owner: director de producto
+>
+> Este documento es la **única fuente de verdad** de tiers, comisión, reparto y reembolso. Ningún
+> otro documento repite estos números: se enlaza aquí.
+>
 > Currency: verified against codebase and chain 2026-10-20 (tiers, escalera de fees,
 > reparto, quién paga qué y coste marginal medido en Saigon).
 
@@ -21,11 +26,15 @@ pot = 2 × entryAmount                          // pot total del duelo
 fee = pot × feeBps / 10000                      // fee en USDC (6 decimals)
 prize = pot - fee                               // lo que recibe el ganador
 
-Ejemplo Tier 2 (5 USDC, 400 bps):
+Ejemplo Tier 2 (5 USDC, 600 bps):
   pot   = 2 × 5_000000 = 10_000000             // 10 USDC (6 decimals)
-  fee   = 10_000000 × 400 / 10000 = 400000     // 0.40 USDC
-  prize = 10_000000 - 400000 = 9_600000         // 9.60 USDC
+  fee   = 10_000000 × 600 / 10000 = 600000     // 0.60 USDC
+  prize = 10_000000 - 600000 = 9_400000         // 9.40 USDC
 ```
+
+> **Errata corregida (2026-10-25).** Este ejemplo decía «Tier 2 (5 USDC, **400 bps**)» y calculaba
+> 0,40 USDC de comisión y 9,60 de premio, contradiciendo la tabla de tiers de este mismo documento
+> (Micro = 600 bps). La tabla es la correcta; el ejemplo describía la economía de otro tier.
 
 **IMPORTANTE**: El fee se calcula sobre el **pot total** (2 × entry), NO sobre el entry individual. En Solidity se usa **basis points** (bps) para evitar decimales: `350 bps = 3.5%`.
 
@@ -34,10 +43,10 @@ Ejemplo Tier 2 (5 USDC, 400 bps):
 ## Distribución del Fee
 
 ```
-Fee total (ej: 0.40 USDC en tier de 5 USDC)
-├── 20% → Compra de RON (gobernanza Ronin)     = 0.08 USDC
-├── 20% → Treasury del proyecto                 = 0.08 USDC
-└── 60% → Operaciones y developers              = 0.24 USDC
+Fee total (ej: 0.60 USDC en tier de 5 USDC)   // Tier 2 = 600 bps, ver tabla canónica
+├── 20% → Compra de RON (gobernanza Ronin)     = 0.12 USDC
+├── 20% → Treasury del proyecto                 = 0.12 USDC
+└── 60% → Operaciones y developers              = 0.36 USDC
 ```
 
 | Destino | % del Fee | Propósito | Wallet |
@@ -49,6 +58,15 @@ Fee total (ej: 0.40 USDC en tier de 5 USDC)
 - El fee se cobra en USDC directamente en el contrato
 - **`feeReceiverRON`** y **`feeReceiverTreasury`** son **INMUTABLES** — se fijan en `initialize()` y no pueden ser modificadas por nadie, ni siquiera el owner. Esto garantiza al usuario que los fondos destinados a RON y Treasury no pueden ser redirigidos.
 - **`feeReceiverOps`** es la única wallet modificable (onlyOwner), por necesidad operacional (cambio de equipo, rotación de cuentas).
+
+> **Consecuencia normativa (2026-10-25).** Si los receptores inmutables se inicializan con una
+> wallet temporal, **no existe forma de corregirlo sin desplegar un vault nuevo**: no hay función de
+> cambio, y un upgrade no puede saltarse `immutable`/`initialize()` sin reescribir el almacenamiento.
+> Por tanto: un vault cuyo `feeReceiverRON` o `feeReceiverTreasury` apunte a una wallet provisional
+> **se considera mal desplegado y no se usa en producción**. El despliegue de mainnet exige que esas
+> dos wallets sean las definitivas (multisig de tesorería) **antes** de llamar a `initialize()`.
+> En Saigon, mientras ambas apunten al EOA del deployer, ese vault es de staging y no es candidato a
+> mainnet. Ver `ENVIRONMENTS.md` y `PRE-MAINNET-CHECKLIST.md` B1.
 - La compra de RON se haría periódicamente (manual o via DEX en futuras iteraciones)
 
 ## Quién paga qué

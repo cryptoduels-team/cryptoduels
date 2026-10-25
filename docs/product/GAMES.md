@@ -1,10 +1,27 @@
 # CryptoDuels — Juegos
 
-> Currency: verified 2026-10-05. ✅ Registry: 4 VRF games (CoinFlip 0, Dice 1, HigherLower 2, RPS 5) + 2 skill games (Chess 3, Pong 4) per `INSTANT_GAME_TYPES` + `SKILL_GAME_TYPES` in packages/shared/src/types/duel.ts. RPS added to main table. Pong netcode PRs #1371/#1374/#1376 documented. Ties removed from VRF games description.
+> **Status: normative** para reglas de juego y catálogo · Versión **1.0** · 2026-10-25
+>
+> El catálogo con columna `Estado` y las reglas de resolución viven en
+> [`SPEC.md`](SPEC.md) §5. Este documento las desarrolla: fórmulas, animaciones, plugins y
+> anti-cheat. Si hay discrepancia, gana `SPEC.md`.
+>
+> Currency: verified 2026-10-05. Registry: 4 juegos de azar (CoinFlip 0, Dice 1, HigherLower 2,
+> RPS 5) + 2 de habilidad (Chess 3, Pong 4) per `INSTANT_GAME_TYPES` + `SKILL_GAME_TYPES` in
+> packages/shared/src/types/duel.ts.
 
-## Juegos del MVP (Instantáneos)
+## Catálogo y estado
 
-Los juegos del MVP son de resultado inmediato. El VRF genera un `uint256` aleatorio (hash keccak256, uniforme en 256 bits) y el contrato resuelve el ganador determinísticamente.
+El catálogo normativo —ID, familia, cola, resolución y **estado** (`activo` / `especificado` /
+`histórico`)— vive en [`SPEC.md`](SPEC.md) §5. Aquí se desarrolla cada juego.
+
+Hoy hay **seis juegos activos**: cuatro de azar y dos de habilidad. No confundir «MVP» con «solo
+juegos instantáneos»: los juegos de habilidad también forman parte del MVP.
+
+## Juegos de azar (instantáneos)
+
+Los juegos de azar tienen resultado inmediato. El VRF genera un `uint256` aleatorio (hash keccak256,
+uniforme en 256 bits) y el contrato resuelve el ganador determinísticamente.
 
 **Nota sobre modulo bias**: `seed % 6` y `seed % 100` sobre un uint256 tienen un bias despreciable (~10^-77). Para un rango N donde N no es potencia de 2, el bias es `(2^256 mod N) / 2^256`, que es insignificante para N pequeños.
 
@@ -16,20 +33,24 @@ Los juegos del MVP son de resultado inmediato. El VRF genera un `uint256` aleato
 
 CryptoDuels distingue dos categorías según cómo se determina el resultado:
 
-| Categoria | Determinación | Cola | Ejemplos |
+| Categoria | Determinación | Cola | Juegos |
 |-----------|---------------|------|----------|
-| **VRF Games** | Azar puro — seed VRF on-chain | Única compartida | CoinFlip, Dice, HigherLower, RPS |
-| **Skill Games** | Habilidad del jugador — worker verifica jugada | Cola por juego | Chess, Pong |
+| **Juegos de azar** | Semilla VRF on-chain | Única compartida | CoinFlip, Dice, HigherLower, RPS |
+| **Juegos de habilidad** | Habilidad del jugador — worker verifica la partida | Cola por juego | Chess, Pong |
 
-**VRF Games**: El jugador NO elige el juego. Una cola única maximiza la velocidad de emparejamiento y añade sorpresa.
+**Juegos de azar**: el jugador NO elige el juego. Una cola única maximiza la velocidad de
+emparejamiento y añade sorpresa.
 
-**Skill Games**: El juego SÍ importa — cada uno requiere habilidades diferentes. Colas separadas por tipo de juego.
+**Juegos de habilidad**: el juego SÍ importa — cada uno requiere habilidades diferentes. Colas
+separadas por tipo de juego.
 
 ---
 
-## VRF Games
+## Juegos de azar
 
-Los cuatro juegos instantáneos comparten una **única cola de emparejamiento**. El jugador elige un tier (cuota de entrada) y se une a la cola. Al emparejarse, el servidor asigna aleatoriamente uno de los cuatro juegos.
+Los cuatro juegos de azar comparten una **única cola de emparejamiento**. El jugador elige un tier
+(cuota de entrada) y se une a la cola. Al emparejarse, el servidor asigna aleatoriamente uno de los
+cuatro juegos — **una sola vez por pareja**, no por jugador.
 
 **Flujo**: Lobby → elige tier → cola única → match → juego aleatorio → VRF resuelve → ganador
 
@@ -40,7 +61,7 @@ Los cuatro juegos instantáneos comparten una **única cola de emparejamiento**.
 | Aspecto | Detalle |
 |---------|---------|
 | **Game Type** | `0` |
-| **Resolución** | `seed >> 8 % 2` → holder wins (el que tiene la cara de la moneda). `distinctPair` garantiza que p1 y p2 tienen valores distintos. |
+| **Resolución** | `(seed >> 8) % 2` → holder wins (el que tiene la cara de la moneda). `distinctPair` garantiza que p1 y p2 tienen valores distintos. |
 | **Duración** | ~8s (6s VRF + 2s animación) |
 | **Animación** | Moneda 3D girando con Framer Motion |
 
@@ -55,9 +76,21 @@ Lógica frontend (display):
   yourSide = (you == winner) ? result : (result == "HEADS" ? "TAILS" : "HEADS")
 ```
 
-### Fase de elección (v2)
+> **Aviso de precedencia (corregido 2026-10-25).** La tabla decía `seed >> 8 % 2`, que en Solidity
+> se evalúa como `seed >> (8 % 2)` = `seed >> 0` = `seed`, porque `%` tiene mayor precedencia que
+> `>>`. Eso hacía que el «portador» fuese siempre `seed % 2` y que ambos jugadores viesen el mismo
+> lado. La forma correcta es `(seed >> 8) % 2`, que es la que aparece en el bloque de código y la
+> que debe implementar el resolver.
 
-Tras el emparejamiento, uno de los dos jugadores (elegido 50/50 aleatoriamente por el servidor) tiene 10 segundos para elegir Cara o Cruz:
+### Fase de elección (v2) — `[PENDIENTE]`, NO vigente
+
+> **Estado: especificado, no aprobado.** Esta fase no forma parte del MVP y **no** debe
+> implementarse sin un ADR que la apruebe. Razón: añade un `setChoice()` on-chain, es decir **una
+> transacción más por duelo**, y el modelo de costes de `ECONOMY.md` está medido sobre el flujo sin
+> ella. Aprobarla cambia el coste marginal por duelo y la máquina de estados de `SPEC.md` §6.
+
+Bajo esta propuesta, tras el emparejamiento uno de los dos jugadores (elegido 50/50 por el
+servidor) tendría 10 segundos para elegir Cara o Cruz:
 
 1. `match:found` — ambos jugadores notificados
 2. `duel:choice_required` — servidor elige al azar quien decide
@@ -114,7 +147,7 @@ Lógica frontend (display):
 
 ---
 
-### 4. Piedra/Papel/Tijera (Rock Paper Scissors)
+### 4. Piedra/Papel/Tijera (Rock Paper Scissors) — gameType 5
 
 | Aspecto | Detalle |
 |---------|---------|
@@ -135,13 +168,13 @@ Paper(1) > Rock(0):     (1 - 0 + 3) % 3 = 1 → P1 gana
 
 ---
 
-## Skill Games
+## Juegos de habilidad
 
 Los juegos de habilidad tienen colas separadas porque el jugador elige el juego antes de entrar a la cola. El resultado lo determina el worker tras verificar el replay de acciones, no un seed VRF.
 
 ---
 
-### 4. Ajedrez (Chess)
+### 5. Ajedrez (Chess) — gameType 3
 
 | Aspecto | Detalle |
 |---------|---------|
@@ -171,7 +204,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 
 ---
 
-### 5. Pong
+### 6. Pong — gameType 4
 
 | Aspecto | Detalle |
 |---------|---------|

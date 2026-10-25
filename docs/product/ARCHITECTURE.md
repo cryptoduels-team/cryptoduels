@@ -16,8 +16,7 @@
 │  ├─ VRF request            ├─ Dice                               │
 │  ├─ resolveSkillDuel       ├─ HigherLower                        │
 │  └─ fee collection           └─ Rock-Paper-Scissors (gameType 5)  │
-│  ├─ fee collection                                                │
-│  └─ cancelDuel                                                    │
+│  ├─ cancelDuel                                                    │
 ├──────────────────────────────────────────────────────────────────┤
 │  WORKER (Node.js)                                                │
 │                                                                  │
@@ -101,7 +100,7 @@ Bundler (ERC-4337)  ──►  EntryPoint  ──►  CryptoDuelsVault
 - `OPERATOR_ROLE` queda para break-glass (`emergencyCancel`) y administración.
 - Sin paymaster: el gas sale de la cuenta del jugador. Detalle y alternativas:
   [ADR-0022](../adr/0022-player-funded-gas-and-account-abstraction.md).
-- Resolución de skill duels sin operator: **ADR-0023 (pendiente)**.
+- Resolución de skill duels sin operator: **ADR-0024** (ADR-0023 fue superseded). El contrato ya implementa `settleSkillDuel` con atestación pre-autorizada; falta el cliente y el worker (checklist A22).
 
 ## Componentes Clave
 
@@ -150,7 +149,7 @@ Once de las diecisiete constituciones cierran sus decisiones con la tabla `| Dec
 - Backend **NO** puede mover fondos ni alterar resultados de **juegos VRF** (resolution 100% on-chain)
 - En **skill games** (Chess, Pong) el worker sí determina el resultado — pagado on-chain y auditable vía `replayHash`; flujo disputable post-MVP (SECURITY.md)
 - Backend **PUEDE** emparejar y notificar via WS
-- Si el backend cae: duelos activos se resuelven por VRF independientemente
+- Si el backend cae: los duelos de azar activos se resuelven igualmente (VRF + resolver on-chain). Los duelos de habilidad NO: el worker es la fuente del resultado y la partida espera a que vuelva o expira.
 - Jugadores siempre pueden retirar directamente del contrato
 
 ## Docs Relacionadas

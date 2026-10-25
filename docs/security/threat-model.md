@@ -14,10 +14,12 @@ Andamiaje derivado de alfred-dev v0.7.0 (MIT) — ver docs/NOTICE-alfred-dev.md.
 | Identidad SIWE (dirección, sesión; JWT de login social Waypoint) | datos personales (RGPD) | `apps/worker/src/auth/`, claves de sesión Redis | C·I |
 | Estado del duelo | corrección del juego | memoria del worker + colas de Redis | I·A |
 | Billetera caliente del operador | gas para resoluciones | `apps/worker/src/operator/` signer | C·I·A |
-| Integridad del VRF | justicia comprobable | `GameResolver` + coordinador Chainlink VRF | I |
+| Integridad del VRF | justicia comprobable | `GameResolver` + coordinador VRF nativo de Ronin | I |
 | Reputación de la plataforma | confianza del usuario | todo | I·A |
 
 ## Límites de confianza y STRIDE
+
+> **Corrección (2026-10-25).** Este documento atribuía el VRF a Chainlink. CryptoDuels usa el VRF nativo de Ronin (`0x16a6…b778` mainnet, `0xa60c…d312` Saigon). Chainlink aparece solo en Ronin como CCIP (puente de USDC) y price feeds, no como proveedor de aleatoriedad.
 
 ### B1 · Navegador ↔ Next.js (HTTP, cargas útiles RSC)
 

@@ -9,7 +9,7 @@
 - [x] UUPS Proxy pattern + `initialize()` + balance re-check atómico
 - [x] Tests unitarios exhaustivos + invariants property tests (`contracts/test/invariants/`)
 - [x] Deploy en Saigon testnet (Proxy + Implementation + initialize)
-- [ ] Fondear contrato con RON para VRF requests en Saigon testnet
+- [x] ANULADO por ADR-0022: el VRF lo paga el jugador en `joinDuel`; el vault nunca retiene RON. Ya no es una tarea.
 - [ ] Configurar Gnosis Safe como owner del contrato
 - [ ] Verificación Sourcify
 
@@ -29,14 +29,17 @@
 - [x] Reconstrucción de duelos en vuelo al arrancar — `apps/worker/src/duels/reconcile.ts`
 - [x] Chess game manager + bot + orphan handler — `apps/worker/src/chess/`
 - [x] Saga orchestration — `apps/worker/src/ws/saga/`
-- [x] SIWE auth (nonce, verify, Waypoint JWT) — `apps/worker/src/auth/`
+- [x] SIWE auth (nonce, verify) — `apps/worker/src/auth/`
+  - [ ] Retirar `auth/waypoint.ts`: Waypoint venció el 2026-10-16 y su JWKS ya no existe (ADR-0027)
 - [x] Validaciones (firma SIWE, balance on-chain, duplicados)
 - [x] Conexión con contrato en testnet
 
 ## Fase 3: Frontend
-- [x] Setup Next.js 16.2 (App Router) — `apps/web/`
+- [x] Setup Next.js 16 App Router — `apps/web/` (versión instalada ^16.3.8; esta línea decía «16.2», obsoleto)
 - [x] Wagmi/viem providers + QueryClient setup — `apps/web/src/contracts/`
 - [x] Ronin Wallet connection (Tanto Widget) — `apps/web/src/wallet/connect/`
+  - [ ] WalletConnect/Reown para móvil — requisito del MVP (ADR-0027: solo wallets de firma propia)
+  - [ ] Keyless (Privy directo) — **post-MVP**, no bloquea el lanzamiento (ADR-0027)
 - [x] Landing page (Hero, Games, HowItWorks, Stats, CTA, Footer) — `apps/web/src/landing/`
 - [x] Deposit/Withdraw UI (exact approval por cada deposit) — `apps/web/src/wallet/`
 - [x] Lobby (selección de juego y tier) — `apps/web/src/lobby/`
@@ -78,11 +81,11 @@
 - [ ] Deploy worker en Railway
 - [ ] Configurar wallets de fee (RON, Treasury, Ops)
 - [ ] Fondear operator wallet con RON
-- [ ] Fondear contrato con RON para VRF requests en mainnet
+- [x] ANULADO por ADR-0022: el vault no retiene RON en mainnet.
 - [ ] Establecer TVL cap inicial (10,000 USDC) durante soft launch
 - [ ] Soft launch con tiers bajos (1-5 USDC)
 - [ ] Monitoreo de operator wallet balance
-- [ ] Monitoreo de RON balance del contrato (para VRF requests)
+- [ ] Monitoreo del RON del jugador y del bundler (ADR-0022), no del contrato.
 
 ---
 

@@ -25,8 +25,8 @@
 | A9 | Property test adicional `multi-tier-escrow.test.ts` | DONE | mismo path | N |
 | A10 | Mutation testing `CryptoDuelsVault.sol` ≥ 95 % kill rate | DONE (100 %) | `contracts/mutation-report-vault.md` (2026-05-16) | Y |
 | A11 | Mutation testing `GameResolver.sol` ≥ 95 % kill rate | DONE (100 %) | `contracts/mutation-report-resolver.md` (2026-05-12) | Y |
-| A12 | Slither sin findings high / critical | **DONE** | `pnpm security:slither` manual + pre-push hook (Semgrep p/smart-contracts). NO en CI (política #2248: sin cuotas). | Y |
-| A13 | Aderyn sin findings high / critical | **DONE** | 4 custom detectors en el fork local de aderyn (resuelto vía `ADERYN_BIN`/PATH) + pre-commit hook automático. `pnpm security:aderyn`. | N |
+| A12 | Slither sin findings high / critical | **DONE** | `pnpm security:slither` + hook local. **En CI desde 2026-10-25 (PR #1533)**: corre en PRs que toquen contratos y fuerza el framework Foundry. Medido localmente: `Verdict: pass — no HIGH`, 46 contratos, 100 detectores. La fila anterior decía «NO en CI (política #2248)», que era falso: el job existía pero un `if: event_name == schedule` lo limitaba al cron, donde llevaba rojo desde el 2026-10-25 con `FileNotFoundError: forge`. | Y |
+| A13 | Aderyn sin findings high / critical | **BLOCKED (upstream)** | 4 custom detectors en el fork local + hook de pre-commit. **No corre en CI ni en el cron**: `@cyfrin/aderyn 0.6.8` (última publicada) aborta con `Fatal compiler bug! content not found` (exit 101) al ingerir los ASTs de este proyecto. La fila anterior decía `DONE`, que era falso. Condición de salida: activar en PRs cuando exista una versión > 0.6.8 que produzca reporte localmente. Mientras tanto Slither (A12) es el único analizador estático que corre de verdad. | N |
 | A14 | Mainnet deploy script probado contra fork de mainnet | **PENDING** | `contracts/deploy/002_deploy_vault.ts` funciona en Saigon, NO probado en fork mainnet | Y |
 | A15 | Storage layout baseline canonicalizado y commiteado | DONE | PR #573 (`eeb0a9f`); `contracts/storage-layouts/*.baseline.json` | Y |
 | A16 | Sentinel de storage layout en pre-push | **DONE** | `pnpm storage:check` en pre-commit hook (check-storage-on-dep-bump.mjs) | Y |
@@ -65,7 +65,7 @@
 | B17 | Worker desplegado en host de producción (Railway / Fly / equivalente) | **PENDING** | `product/PHASES.md` Fase 5 `[ ]` | Y |
 | B18 | Health-check endpoint del worker monitoreado externamente | **UNKNOWN** | — | Y |
 | B19 | Frontend desplegado en Vercel producción | **PENDING** | depende de DNS + dominios definitivos | Y |
-| B20 | CI de tests en GitHub Actions activa | **N/A** | Política firme #2248: NO CI con cuotas. Verificación = hooks + slash commands + scripts locales. | N |
+| B20 | CI de tests en GitHub Actions activa | **DONE** | 21 workflows en `.github/workflows/`; 16 usan `pnpm install --frozen-lockfile`. Verificado 2026-10-25. La fila anterior (`**N/A**` / `política #2248: NO CI con cuotas`) estaba obsoleta. | N |
 | B21 | Bundler ERC-4337 elegido y probado en Saigon (EntryPoint v0.8, ya desplegado en Ronin) | **PENDING** | Spike 2026-10-18: endpoint público de Pimlico responde para chain 2020 con v0.6/v0.7/v0.8; falta API key con SLA y prueba de userOp | Y |
 | B22 | Plan B de transacción directa si el bundler cae (jugar sin AA) | **PENDING** | ADR-0022 | Y |
 | B23 | EIP-7702 como vía de conservación de address | **DESCARTADO** | Spike 2026-10-18: el nodo conoce `SetCodeTx` pero rechaza la codificación de la especificación final (`rlp: too few elements`) en mainnet y Saigon. Se usa 4337 con smart account | N |
@@ -122,17 +122,25 @@
 
 ## Resumen ejecutivo
 
-**Items totales:** 62 (A: 19, B: 20, C: 10, D: 7, E: 6).
+**Items totales:** 71 (A: 23, B: 23, C: 12, D: 7, E: 6).
 
 | Status | Conteo | Notas |
 |---|---|---|
-| DONE | 20 | Todos los invariantes property-tested + mutation testing 100 % + storage layout canonical + A12/A13/A16 via hooks + runbooks B12-B14/E6 |
-| PENDING | 24 | Trabajo identificado, ejecutable |
-| UNKNOWN | 12 | Requieren auditoría dedicada o decisión del director |
-| BLOCKED | 0 | Nada bloqueado por dependencia técnica externa hoy |
-| N/A | 1 | B20 (CI gestionado) — política firme #2248: sin cuotas |
+| Status | Conteo | Notas |
+|---|---|---|
+| DONE | 25 | Todos los invariantes property-tested + mutation testing 100 % + storage layout canonical + A12/A16 via hooks + runbooks B12-B14/E6 + B20 (CI GH Actions) |
+| PENDING | 32 | Trabajo identificado, ejecutable. Incluye A22: contrato de skill duels implementado, faltan cliente y worker |
+| UNKNOWN | 10 | Requieren auditoría dedicada o decisión del director |
+| BLOCKED | 1 | A13 (Aderyn): la última versión publicada, 0.6.8, aborta con `Fatal compiler bug!` sobre este código. No depende de nosotros |
+| N/A | 3 | B8 (fondeo VRF del contrato, anulado por ADR-0022), B15 (runbook de pause retirado), B23 (EIP-7702 descartado) |
 
-**Blockers para mainnet:** 40 items marcados `Y`. **No blockers:** 22 items marcados `N`.
+**Blockers para mainnet:** 49 items marcados `Y` más C5 (condicional a la jurisdicción de C4) = 50. **No blockers:** 21 items marcados `N`.
+
+> **Vocabulario (corregido 2026-10-25).** La tabla anterior usaba cinco estados fuera del vocabulario
+declarado en el encabezado de este documento (`DONE` / `PENDING` / `BLOCKED` / `UNKNOWN`):
+`IMPLEMENTADO`, `REMOVED`, `DESCARTADO` y dos usos ad hoc de `N/A`. Se pliegan al vocabulario
+canónico: `IMPLEMENTADO` → `PENDING` (el contrato está, el cliente y el worker no), y `REMOVED` /
+`DESCARTADO` → `N/A`. Los 71 items suman: 26 + 32 + 10 + 0 + 3.
 
 **Prioridad sugerida** (de mayor valor / menor costo a mayor costo):
 
@@ -143,6 +151,10 @@
 5. **A1** — Auditoría externa. Costo más alto, esencial.
 
 ## Items fuera de scope de este documento
+
+> Conteo recalculado 2026-10-25 desde las filas del documento. El resumen anterior (62 items, A:19/B:20/C:10/D:7/E:6) estaba desactualizado: el documento ya contiene A1-A23 y B1-B23.
+
+> **Corregido 2026-10-25:** B20 pasa de N/A a DONE. El repositorio sí tiene CI: 21 workflows en `.github/workflows/`. La fila citaba una política de «sin CI con cuotas» que ya no describe el repositorio.
 
 - Refresh de `product/PHASES.md` (roadmap de implementación, ortogonal al gate de mainnet).
 - Calendario o fecha objetivo de launch (decisión del director).
