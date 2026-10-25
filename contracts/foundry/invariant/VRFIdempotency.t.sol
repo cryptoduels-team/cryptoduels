@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
@@ -73,7 +73,7 @@ contract VRFIdempotencyTest is VaultInvariantBase {
     function invariant_vrfResolvesToResolved() public view {
         uint256 totalDuels = vault.duelCounter();
         for (uint256 i = 1; i <= totalDuels; i++) {
-            (, , , , , CryptoDuelsVaultAdmin.DuelStatus status, , bytes32 vrfRequestHash, , ) = vault.duels(i);
+            (, , , , , CryptoDuelsVaultAdmin.DuelStatus status, , bytes32 vrfRequestHash, , , , ) = vault.duels(i);
             if (vrfRequestHash != bytes32(0)) {
                 bool isResolved = status == CryptoDuelsVaultAdmin.DuelStatus.RESOLVED ||
                                   status == CryptoDuelsVaultAdmin.DuelStatus.CANCELLED;

@@ -18,15 +18,20 @@ export default defineConfig({
     destinations: [{ mode: 'javascript', folder: generatedFolder }],
   },
   solidity: {
-    version: '0.8.28',
+    version: '0.8.38',
     settings: {
       optimizer: { enabled: true, runs: 200 },
       // viaIR keeps the production optimizer settings while fitting the vault under
       // the 24576-byte EIP-170 limit (21454 vs 24806 with the legacy pipeline).
       // Build-time only: no runtime gas cost.
       viaIR: true,
-      // Ronin L2 runtime uses OP Stack fork — solc compiler default is sufficient.
-      // No explicit evmVersion needed; bytecode is forward-compatible.
+      // Ronin L2 runs at least Prague: block headers carry requestsHash (EIP-7685),
+      // blobGasUsed/excessBlobGas/parentBeaconBlockRoot (Cancun, EIP-4844) and
+      // withdrawalsRoot (Shanghai). Verified against Saigon block 56,833,230 on
+      // 2026-10-25. Osaka is NOT pinned: it adds no block field, so it cannot be
+      // proven from headers, and targeting a fork above the chain produces
+      // bytecode that can fail at runtime. See ADR-0028.
+      evmVersion: 'prague',
       outputSelection: {
         '*': {
           '*': ['storageLayout', 'abi', 'evm.bytecode', 'evm.deployedBytecode', 'metadata'],
