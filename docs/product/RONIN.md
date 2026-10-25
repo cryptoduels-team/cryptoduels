@@ -12,11 +12,26 @@
 | **Explorer** | `https://app.roninchain.com` | `https://saigon-app.roninchain.com` / `https://saigon-explorer.roninchain.com` |
 | **Gas (post-L2 hardfork 2026-05-12)** | EIP-1559 OP Stack: `priority_fee` floor 20 gwei + `base_fee` dinámica (starts 1 gwei). NO hardcodear — usar `provider.getFeeData()` | Mismo modelo |
 | **Consensus** | DPoS (22 validators: 12 governing + 10 rotating) | DPoS |
-| **EVM** | OP Stack (osaka EVM version en solc 0.8.31+) | OP Stack |
+| **EVM** | OP Stack · EVM target `prague` (medido, ver abajo) | OP Stack |
 | **Bloques** | ~2s post-L2 (era ~3s pre-hardfork) | ~2s |
 | **Finalidad** | ~6 segundos | ~6 segundos |
 
-> **Discrepancia abierta (2026-10-25).** Este documento afirma EVM `osaka` (requiere solc 0.8.31+), pero `contracts/hardhat.config.ts` compila con solc 0.8.28 y declara que no hace falta fijar `evmVersion`. Una de las dos afirmaciones es falsa y afecta al bytecode de mainnet. Decisión pendiente del director: subir solc a 0.8.31+ o documentar por qué 0.8.28 es suficiente en Ronin. No cerrar esta nota sin evidencia.
+> **Resuelto (2026-10-25) — la discrepancia era real y el arreglo cambió el compilador.**
+> Este documento afirmaba EVM `osaka` mientras `hardhat.config.ts` compilaba con solc 0.8.28 sin fijar
+> `evmVersion`. Ambos datos eran incompatibles: **solc 0.8.28 rechaza `--evm-version osaka`** (verificado
+> ejecutando el binario), así que `foundry.toml`, que declaraba justo ese par (`solc 0.8.28` + `osaka`),
+> no podía compilar.
+>
+> Medición sobre Saigon, bloque **56.833.230**, vía `eth_getBlockByNumber`: las cabeceras llevan
+> `requestsHash` (EIP-7685, **Prague**), además de los campos de Cancun (`blobGasUsed`, `excessBlobGas`,
+> `parentBeaconBlockRoot`) y `withdrawalsRoot` (Shanghai). Es decir: **la cadena ejecuta al menos Prague**.
+> `osaka` **no se puede demostrar** desde las cabeceras porque no añade ningún campo de bloque nuevo;
+> lo único que lo delataría es el opcode `CLZ` (EIP-7939).
+>
+> Decisión (ADR-0028): solc **0.8.38** y `evmVersion: "prague"` explícito en Hardhat y Foundry. El salto
+> de versión no fue por el EVM sino por **SOL-2026-7**, un bug de optimizador que afecta a 0.8.19–0.8.37
+> y se corrige en 0.8.38; este proyecto lo cumplía todo (`viaIR` + optimizador). Ver
+> [ADR-0028](../adr/0028-solc-0.8.38-and-prague-evm.md).
 
 ## Contratos Clave
 
@@ -328,7 +343,7 @@ Ronin migró a OP Stack L2 con éxito. Estado confirmado:
   - Costes de la era pre-hardfork ($0.10/duelo) citados en documentos antiguos **no son válidos**: medido el 2026-10-20, 0,2190 RON ≈ $0,0127 por duelo de azar
 - **Block time**: ~2s (era ~3s; ~1.5× más rápido — el target 100-200ms era marketing de la propuesta OP Stack) → `query.refetchInterval >= 2000ms` recomendado en frontend para no saturar al RPC
 - **`eth_getLogs` split point**: bloques `< 55,577,490` (mainnet) o `< 45,528,550` (Saigon) son pre-hardfork. Queries no pueden abarcar pre/post — usar 2 batches si se necesita historial completo
-- **EVM version**: cambió a `osaka` (solc 0.8.31+). Solc 0.8.35 (abr 2026) trae `erc7201` builtin
+- **EVM version**: target `prague` desde 2026-10-25 (medido en cabeceras: `requestsHash` presente). `osaka` no está demostrado y no se fija. Solc **0.8.38** (corrige SOL-2026-7; 0.8.19–0.8.37 afectadas)
 - **CREATE2 standard factory `0x4e59b...`** ya disponible (blacklist levantado)
 - **Skynet RPC** SUNSET confirmado — migrar a third-party (Alchemy/Chainstack/dRPC) o RPC público de Ronin
 - **OP Stack predeploys disponibles**: `GasPriceOracle`, `L1Block`

@@ -7,7 +7,7 @@
 | Capa | Tecnologia | Version | Proposito |
 |------|------------|---------|-----------|
 | **Blockchain** | Ronin (EVM, chain ID 2020) | — | Red principal |
-| **Smart Contracts** | Solidity 0.8.28 + Hardhat | ^3.16.0 | Logica on-chain |
+| **Smart Contracts** | Solidity 0.8.38 (EVM target `prague`) + Hardhat | ^3.16.0 | Logica on-chain. Bump desde 0.8.28 el 2026-10-25 por SOL-2026-7 y para fijar el EVM medido — ver ADR-0028 |
 | **Upgradeable** | OpenZeppelin UUPS Proxy | — | Contratos actualizables |
 | **VRF** | Ronin VRF nativo | — | Aleatoriedad verificable |
 | **USDC** | CCIP Bridged (`0x0b70...8adc`) | — | Moneda de juego |

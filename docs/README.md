@@ -16,6 +16,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 |---|---|---|
 | [product/VISION.md](product/VISION.md) | **NORMATIVO** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-25 |
 | [product/SPEC.md](product/SPEC.md) | **NORMATIVO** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-10-25 |
+| [product/CAPACITY.md](product/CAPACITY.md) | **NORMATIVO** — qué aguanta el sistema hoy, medido: topes reales del worker, qué se rompe primero, camino a miles de concurrentes | 2026-10-25 |
 | [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | High-level, flujo de duelo, componentes, gas/AA, índice de trade-offs | 2026-10-20 |
 | [product/STACK.md](product/STACK.md) | Stack y dependencias por workspace | 2026-08-31 |
 | [product/ECONOMY.md](product/ECONOMY.md) | **NORMATIVO** — tiers, escalera de fees, reparto, quién paga qué, reembolso, coste marginal medido | 2026-10-25 |
@@ -116,6 +117,7 @@ la que crea ese documento. No se enlaza antes para que este índice no tenga enl
 | [adr/0025-retire-commit-reveal-rock-paper-scissors.md](adr/0025-retire-commit-reveal-rock-paper-scissors.md) | Rock-paper-scissors se queda sin commit-reveal: un solo camino de liquidación (VRF) | 2026-10-20 |
 | [adr/0026-matchmaking-off-chain-commit-on-chain.md](adr/0026-matchmaking-off-chain-commit-on-chain.md) | La cola de matchmaking se queda off-chain y el compromiso de dinero pasa a ser una transacción por jugador | 2026-10-21 |
 | [adr/0027-player-wallet-signing-only-mvp.md](adr/0027-player-wallet-signing-only-mvp.md) | Wallets: solo firma propia en el MVP; Waypoint retirado (venció 2026-10-16); keyless vuelve post-MVP con Privy | 2026-10-25 |
+| [adr/0028-solc-0.8.38-and-prague-evm.md](adr/0028-solc-0.8.38-and-prague-evm.md) | Compilador: solc 0.8.38 por SOL-2026-7 y EVM target `prague` medido en cabeceras; `osaka` no demostrado | 2026-10-25 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -127,6 +129,7 @@ la que crea ese documento. No se enlaza antes para que este índice no tenga enl
 | [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | Operator wallet caída/agotada | 2026-08-31 |
 | [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | Callback VRF atascado | 2026-08-31 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | Mass cancel / incidente sistémico | 2026-08-31 |
+| [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-25 |
 | [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | Consent flip de bots | 2026-08-04 |
 | [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | Salida del shadow mode de detección de motores | — (sin prueba) |
 | [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | Provision/upgrade del binary de Stockfish | — (sin prueba) |
