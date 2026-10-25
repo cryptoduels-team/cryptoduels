@@ -61,3 +61,11 @@
 **L14 — Las dos rebanadas no son independientes.** Aplicada la rebanada de docs sobre main, queda **un** enlace roto: `docs/README.md -> testing/TESTING-GUIDELINES.md`, porque ese documento pertenece a la rebanada de tests/anti-slop y no existe en main. Es una **dependencia de orden**, no un defecto: la rebanada de documentación se integra después de la de tests, o bien esa fila del índice se mueve con ella. Registrado para no descubrirlo en el PR.
 
 **L15 — Artefacto ajeno detectado.** `apps/worker/wire-report.json` (69 KB, reporte de 179 tests del 2026-10-22) está untracked y en esta rama está ignorado por `.gitignore:118`, pero **en main no**. No es mío: no se borra ni se commitea. Se deja como está.
+
+**L16 — Rebanadas separadas y publicadas (2026-10-25).** El trabajo ajeno **ya tenía PR**: #1506 `test(tooling): adopt anti-slop testing and delete the Redis fake`, abierto, y la copia local era idéntica a la remota (0/0 de diferencia). No había nada que pushear: ya estaba arriba. Lo que sí faltaba era que esta rama dejara de arrastrarlo.
+
+- Nueva rama `docs/product-baseline-v1-clean` creada **desde main** (no desde la rama de tests), con los commits de documentación recogidos por cherry-pick. Resultado: **5 commits, 18 archivos, +886/−139, cero archivos de código**.
+- `docs/product-baseline-v1` (la original, sobre la rama de tests) queda como referencia local; su contenido ya está en la limpia.
+- PR **#1529** abierto contra main: `MERGEABLE`.
+- Al rebasar aparecieron dos problemas que solo existen al integrar: (a) la colisión de ADR ya conocida, resuelta a 0027; (b) el enlace a `testing/TESTING-GUIDELINES.md`, que crea #1506 y no existe en main — la fila se retira del índice con nota fechada que nombra #1506, para que el índice no tenga enlaces muertos en ningún orden de integración.
+- Estado de #1506: **`CONFLICTING`** contra main (212 archivos, +8545/−5439). No es de esta rebanada, pero condiciona el orden: si #1506 se cierra sin mergear, la fila de TESTING-GUIDELINES no se añade nunca.
