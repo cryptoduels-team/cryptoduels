@@ -1,6 +1,6 @@
 # CryptoDuels — Especificación normativa
 
-> **Status: normative** · Versión **1.0** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · Versión **1.1** · Aprobado 2026-10-25 · Owner: director de producto
 >
 > Este documento es el **contrato del producto**. Define alcance, dinero, juegos, estados y modelo
 > de confianza. Todo lo demás lo desarrolla o lo implementa; nada lo contradice.
@@ -32,7 +32,7 @@ Visión, no-objetivos y criterios de lanzamiento: [`VISION.md`](VISION.md).
 - Expiración con reembolso permissionless si la resolución no llega.
 - Historial de duelos y verificación del resultado contra la cadena.
 
-**Excluido del MVP** (ver `VISION.md` §5): torneos, token propio, apuestas de terceros, KYC,
+**Excluido del MVP** (ver `VISION.md` §6): torneos, token propio, apuestas de terceros, KYC,
 custodia fiat, juegos de casino.
 
 ## 3. Glosario normativo
@@ -179,6 +179,32 @@ Reglas de familia:
 **Regla de diseño obligatoria:** si un juego puede resolverse con la semilla, **debe** resolverse
 on-chain. Mover ese cálculo al backend es un anti-patrón de seguridad prohibido.
 
+**Regla de duración (normativa, `VISION.md` §7.2):** toda partida dura **60–90 segundos como
+máximo**, en todos los juegos, incluidos Pong y Ajedrez. No hay excepciones por juego: un duelo
+que no puede resolverse en 90 segundos no entra en el catálogo. Para los juegos de habilidad esto
+implica reloj corto, y la ventana de resolución del contrato debe dimensionarse contra ese techo,
+no contra la duración de una partida de ajedrez convencional.
+
+**Estado de cumplimiento de esta regla (medido 2026-10-25):**
+
+| Juego | Tope actual | ¿Cumple 90 s? |
+|---|---|---|
+| Pong | `GAME_DURATION_MS = 60_000` (`packages/shared/src/games/pong/physics.ts:53`) | Sí |
+| Ajedrez | `CHESS_TIME_LIMIT_MS = 60_000` (`apps/worker/src/config/env-schema.ts:169`) | Sí, con una reserva |
+| Ajedrez + desconexión | reloj 60 s **más** `CHESS_DISCONNECT_GRACE_MS = 60_000` (`env-schema.ts:173`) | **No: hasta 120 s** |
+
+La última fila es una brecha abierta, no un detalle: si un jugador se desconecta, el reloj y la
+gracia de desconexión se suman y el duelo puede durar el doble del techo normativo. Corregirla
+exige decidir si la gracia consume el reloj (preferible) o si el techo de 90 s admite una
+excepción explícita para desconexiones. Mientras no se decida, la regla de duración está
+**parcialmente implementada**, y así debe declararse.
+
+**Regla de imparcialidad (`VISION.md` §4.1):** la comisión es idéntica gane quien gane, de modo que
+la plataforma no tiene incentivo económico sobre el resultado. En los juegos de habilidad la
+plataforma **arbitra** (registra la partida y aplica las reglas); no juega. Mientras el replay no
+sea verificable por el jugador, el resultado de un juego de habilidad es **arbitrado, no
+demostrado**, y así debe presentarse en la interfaz y en la documentación. Ver §7.
+
 Reglas detalladas, animaciones y sistema de plugins: [`GAMES.md`](GAMES.md).
 
 ## 6. Máquina de estados del duelo
@@ -245,7 +271,7 @@ Detalle: [`constitutions/MATCHMAKING-CONSTITUTION.md`](../constitutions/MATCHMAK
 | Idempotencia | Un callback o evento duplicado no puede mover dinero dos veces |
 | Contabilidad | `sum(balances) + sum(escrows) + sum(comisiones acumuladas) == balance USDC del contrato`, tras toda operación |
 | Unicidad | Un jugador no puede estar en dos duelos a la vez |
-| Escala de diseño | Decenas de miles de DAU y miles de concurrentes en pico (ver `VISION.md` §9) |
+| Escala de diseño | Decenas de miles de DAU y miles de concurrentes en pico (ver `VISION.md` §10) |
 | Escala de despliegue MVP | Una instancia de worker con límites medidos y publicados |
 
 Invariantes formales: [`SECURITY.md`](SECURITY.md) §Invariantes.
@@ -276,3 +302,4 @@ Un hecho vive en **un** documento. Si dos documentos discrepan, gana el de esta 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa. Sustituye el índice monolítico anterior. Fija alcance, dinero, catálogo, máquina de estados y modelo de confianza. |
+| 1.1 | 2026-10-25 | Añade dos reglas que la visión v2.0 hace normativas: duración máxima de partida 60–90 s para todos los juegos (§5), con su estado real de cumplimiento medido, y la regla de imparcialidad por simetría de comisión (§5, §7). Corrige las referencias a `VISION.md` que la renumeración desplazó. |
