@@ -51,7 +51,23 @@ echo ""
 rm -f "$report"
 
 slither_status=0
+# Force the Foundry framework. crytic-compile auto-detects both Foundry and
+# Hardhat and prefers Foundry, but `forge` was never installed on the runner, so
+# the 2026-10-25 cron run died with `FileNotFoundError: 'forge'` and analysed
+# nothing while PRs skipped the job entirely.
+#
+# Hardhat was tried and does not work: Slither 0.11.6 (latest) ships
+# crytic-compile's `process_hardhat_v3_filename`, which rewrites
+# `project/contracts/...` -> `contracts/...` but has no rule for
+# `project/test/...`. Hardhat 3 prefixes every source with the project name, so
+# the sources under contracts/test/ keep the bogus `project/` prefix and
+# crytic-compile raises `InvalidCompilation: Unknown file: project/test/...`.
+# Reproduced locally on 2026-10-25; no newer slither exists to fix it.
+#
+# Foundry analyses the same sources without that prefix problem and produced a
+# full run locally: 46 contracts, 100 detectors, report written.
 slither . \
+  --compile-force-framework foundry \
   --exclude-dependencies \
   --filter-paths "node_modules|test|foundry" \
   --fail-high \

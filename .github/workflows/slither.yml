@@ -63,7 +63,17 @@ jobs:
     name: Slither (0.11.6)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.event_name == 'schedule'
+    # Runs on every event this workflow triggers for: pull_request and push to
+    # main (both filtered by `paths:` to contracts changes), the 4-day cron, and
+    # workflow_dispatch.
+    #
+    # Until 2026-10-25 this was `if: github.event_name == 'schedule'` to protect
+    # the 2,000-min monthly quota. That made the gate invisible exactly when it
+    # mattered: PR #1531 changed 37 contract files, including the compiler and
+    # the EVM target of the vault that holds player USDC, and every contract
+    # check reported `skipping`. The `paths:` filter above already keeps this job
+    # off non-contract PRs, so the real cost is one run per contract PR.
+    # Same lesson, and the same fix, as skills.yml on 2026-10-20.
 
     steps:
       - name: Checkout
@@ -94,6 +104,16 @@ jobs:
         # checkout alone is not enough: without this step crytic-compile cannot
         # build the AST and the gate reports "no analysis" and fails closed.
         run: pnpm install --frozen-lockfile
+
+      - name: Install Foundry
+        # Slither analyses through Foundry (see scripts/security-slither-wsl.sh
+        # for why Hardhat is not usable here). Without `forge` on PATH,
+        # crytic-compile died with `FileNotFoundError: 'forge'` on every run and
+        # the gate never analysed anything. Same pinned version as
+        # contracts-tests.yml so both gates compile identically.
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.8.3
 
       - name: Install Slither 0.11.6
         # Nothing used to install the analyser: the gate only ran
