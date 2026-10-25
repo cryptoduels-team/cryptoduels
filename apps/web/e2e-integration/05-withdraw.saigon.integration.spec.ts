@@ -31,14 +31,19 @@ import {
   withdrawAsPlayerSaigon,
 } from './fixtures/saigon-actions';
 import { expect, saigonTest } from './fixtures/saigon-players';
+import { SAIGON_DEPOSIT_PER_PLAYER, SAIGON_TIER } from './fixtures/saigon-tier';
 
-// Tier 1 config (see contracts/scripts/configure-tiers.ts): 1 USDC entry, 5% fee.
-const TIER_AMOUNT = parseUnits('1', 6);
-const TIER_FEE_BPS = 500;
+// Tier 1 comes from the shared product table via the fixture, not from a number
+// written here. The comment above this line used to say "1 USDC entry, 5% fee", and
+// the vault charges 10% (tier 1 measured on chain: feeBps 1000). A spec that repeats
+// a price is asserting against a second truth; the guard in
+// src/test/e2e-tier-constants.test.ts is what keeps this honest.
+const TIER_AMOUNT = SAIGON_TIER.amount;
+const TIER_FEE_BPS = SAIGON_TIER.feeBps;
 const GAME_COINFLIP = 0;
-const TIER_ID = 1;
+const TIER_ID = SAIGON_TIER.id;
 
-const DEPOSIT_PER_PLAYER = parseUnits('20', 6); // 20 USDC each
+const DEPOSIT_PER_PLAYER = SAIGON_DEPOSIT_PER_PLAYER;
 const PARTIAL_WITHDRAW = parseUnits('5', 6); // 5 USDC partial
 
 saigonTest.describe('F2-P0 Saigon RED-5 · withdraw lifecycle', () => {

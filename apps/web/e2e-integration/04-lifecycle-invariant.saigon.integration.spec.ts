@@ -17,16 +17,18 @@
  *   orchestrates the on-chain state.
  */
 
-import { type Address, parseUnits } from 'viem';
+import { type Address } from 'viem';
+import { SAIGON_TIER } from './fixtures/saigon-tier';
 import { getSaigonUsdcBalance, getSaigonVaultBalance } from './fixtures/chain-helpers.saigon';
 import { assertInvariantPreservedSince, captureInvariantSnapshot } from './fixtures/saigon-actions';
 import { expect, saigonUITest } from './fixtures/saigon-players-ui';
 import { connectWalletUI } from './fixtures/wallet-mock';
 
-// Tier 1 config (contracts/scripts/configure-tiers.ts): 1 USDC entry, 5% fee.
-// Mirrors the chain-only spec 04-full-duel.saigon so the delta math matches.
-const TIER_AMOUNT = parseUnits('1', 6);
-const TIER_FEE_BPS = 500n;
+// Tier 1 is read from the product table through the shared fixture. This file used to
+// state "1 USDC entry, 5% fee" while the deployed vault charges tier 1 at 10 %: the
+// delta assertions were comparing the chain against a fee nobody charges any more.
+const TIER_AMOUNT = SAIGON_TIER.amount;
+const TIER_FEE_BPS = BigInt(SAIGON_TIER.feeBps);
 
 saigonUITest.describe('F2-P0 Saigon RED-4 · lifecycle invariant + withdraw (UI)', () => {
   // BLOCKED-BY: wagmi v2 + wallet-mock handshake bug (same as siblings).

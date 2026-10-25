@@ -39,14 +39,19 @@ import {
   depositAsPlayerSaigon,
 } from './fixtures/saigon-actions';
 import { expect, saigonTest } from './fixtures/saigon-players';
+import { SAIGON_DEPOSIT_PER_PLAYER, SAIGON_TIER } from './fixtures/saigon-tier';
 
-// Tier 1 config (see contracts/scripts/configure-tiers.ts): 1 USDC entry, 5% fee.
-const TIER_AMOUNT = parseUnits('1', 6);
-const TIER_FEE_BPS = 500;
+// Tier 1 is read from the product table via the fixture. Until now this line said
+// "1 USDC entry, 5% fee" and the assertions below compared the vault's real fee
+// against 500 bps — while the smooth ladder charges tier 1 at 10 % (measured on chain:
+// feeBps 1000). Every duel that resolved would have failed this spec for the wrong
+// reason: the test was asserting a price the contract no longer uses.
+const TIER_AMOUNT = SAIGON_TIER.amount;
+const TIER_FEE_BPS = SAIGON_TIER.feeBps;
 const GAME_COINFLIP = 0;
-const TIER_ID = 1;
+const TIER_ID = SAIGON_TIER.id;
 
-const DEPOSIT_PER_PLAYER = parseUnits('20', 6); // 20 USDC each
+const DEPOSIT_PER_PLAYER = SAIGON_DEPOSIT_PER_PLAYER;
 
 saigonTest.describe('F2-P0 Saigon RED-4 · full duel lifecycle (real VRF)', () => {
   // Spec timeout covers:
@@ -101,10 +106,12 @@ saigonTest.describe('F2-P0 Saigon RED-4 · full duel lifecycle (real VRF)', () =
       const resolved = await waitForDuelResolvedSaigon(duelId, createdBlock);
       assertWinnerLegitimate(resolved.winner, playerA.address, playerB.address);
 
-      // 4. Verify prize math is outcome-independent: pot = 2 * tier, fee = 5% of pot.
-      const pot = TIER_AMOUNT * 2n;
-      const expectedFee = (pot * BigInt(TIER_FEE_BPS)) / 10_000n;
-      const expectedPrize = pot - expectedFee;
+      // 4. Prize math is outcome-independent: pot = 2 × entry, fee = pot × tier.feeBps.
+      // Both numbers come from the shared table, so this asserts against the same
+      // configuration the vault was deployed with.
+      const pot = SAIGON_TIER.pot;
+      const expectedFee = SAIGON_TIER.expectedFee;
+      const expectedPrize = SAIGON_TIER.expectedPrize;
       expect(resolved.fee).toBe(expectedFee);
       expect(resolved.prize).toBe(expectedPrize);
 
