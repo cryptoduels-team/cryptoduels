@@ -59,7 +59,9 @@ jobs:
     name: actionlint (1.7.12)
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: github.event_name == 'schedule'
+    # Enabled on PRs 2026-10-25, in the same change that fixed it: SC2181 in
+    # bdd-mutation.yml made it red on every cron. Trigger is filtered by paths:
+    # to .github/workflows/**, so it only runs on workflow changes.
 
     env:
       ACTIONLINT_VERSION: 1.7.12

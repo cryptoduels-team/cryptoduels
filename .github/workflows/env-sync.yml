@@ -45,7 +45,9 @@ jobs:
     name: Env Sync Check
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.event_name == 'schedule'
+    # Enabled on PRs 2026-10-25, in the same change that fixed it: it had been
+    # failing on eight undocumented variables. Trigger is filtered by paths: to
+    # the env.example files and the source dirs, so it only runs when relevant.
 
     steps:
       - name: Checkout

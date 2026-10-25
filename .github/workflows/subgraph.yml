@@ -43,7 +43,8 @@ jobs:
     name: Subgraph CI
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.event_name == 'schedule'
+    # Enabled on PRs 2026-10-25: passes on the cron (~1.6 min measured), and the
+    # trigger is filtered by paths: to subgraph/** and the manifests.
 
     steps:
       - name: Checkout
@@ -94,7 +95,6 @@ jobs:
     name: Subgraph test (Linux, matchstick)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
