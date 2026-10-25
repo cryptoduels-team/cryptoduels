@@ -366,3 +366,113 @@ long-running service *"will be run once then exit"*. It was behaving correctly; 
 process was leaving. The timer is now configurable, with two tests that pin both
 modes (K-13, K-14), because the same line is correct in one context and fatal in the
 other and nothing distinguished them.
+
+## 9. The RPC that refuses ranges, and the test numbers that had gone stale (2026-10-25)
+
+Measured with a bisection against both Saigon endpoints this project uses:
+
+| Range requested (`fromBlock`..`toBlock`, inclusive) | Answer |
+| --- | --- |
+| 199 blocks of span (200 blocks inclusive) | accepted |
+| 200 blocks of span (201 inclusive) | `-32602 Invalid params` |
+| 500, 2000, 5000 | refused |
+
+The provider documents this as ordinary practice rather than a fault: Chainstack's
+`eth_getLogs` guidance (modified 2026-09-27) states ranges are capped, that some chains
+enforce a hard client-level limit and return an error past it, and that the answer is
+pagination; Blockmachine documents over-range requests refused with `-32602` before
+routing; the Geth/BSC lineage Ronin is forked from implements a range limit that
+returns that same code. So `-32602` on a log query means *your range is too wide*, and
+it reads like a library bug — viem was retrying a request the endpoint would never
+accept.
+
+**Who was broken.** The worker's `block-sweeper.ts` already chunked correctly
+(`end = current + chunkSize - 1n`, `CHUNK_SIZE = 200`): read before "fixing" it, and it
+was fine. The frontend was not: `useDuelResultVerification` polled a 2,000-block
+lookback — exactly the fallback that exists for the moment a WS notification was missed,
+so every poll was refused — and `useDuelOnChainResolver` scanned
+`createdBlock..latest`, meaning any duel older than ~200 blocks could never verify.
+`fetchContractEventsChunks` in `@cryptoduels/shared/lib/rpc-log-range` is now the one
+implementation, used by the browser, the harness and (as the pattern) the worker, because
+the constraint belongs to the provider and not to any one app.
+
+**Cost, measured.** Polling a live duel used to be 12 requests per poll (120 per
+verification). The duel's own resolvable window is now read from the contract
+(`duels(id)[6]` plus `duelExpirationBlocks()`), which is where the answer can possibly
+be: 2 requests per poll, 20 per verification, and one poll covers a duel's whole
+lifetime. When the window cannot be read the fallback deliberately scans wide rather
+than narrow: losing the event that decides a prize costs more than the requests.
+
+**A design error of mine, caught by tests before it shipped.** The first version kept a
+cursor that only walked backwards, declaring the window exhausted after one pass — so a
+duel resolving late fell outside every range it would ever ask for again. That is the
+normal case for a real VRF callback. Removed; SW-7 pins it.
+
+## 10. The harness and the specs were asserting numbers nobody uses (2026-10-25)
+
+Two defects found while chasing what looked like an application failure.
+
+**The wait loops were the widest offenders.** `waitForDuelResolvedSaigon` polled
+`createdBlock .. 'latest'`, and a VRF callback can legally land 300 blocks after
+creation: the harness could never see a slow resolution, and a refused range is
+indistinguishable from "the event never happened", so the next investigation would have
+started with the contract. `grep "toBlock: 'latest'"` across `e2e-integration` is now
+empty. Worth recording honestly: my first pass fixed `waitForDuelResolved` in
+`chain-actions.ts`, which the *non*-Saigon specs use. The failing call was
+`duel-actions.saigon.ts`. I reported the migration complete on the strength of the wrong
+file and the next run failed identically.
+
+**The specs pinned a fee the vault no longer charges.** Three Saigon specs declared
+`TIER_FEE_BPS = 500` (5 %) with a comment saying so. Measured on chain the same day:
+tier 1 is 1 USDC at **1000 bps**, matching `packages/shared/src/constants/tiers.ts`. The
+prize assertions were comparing the contract against a stale number and would have
+failed on any duel that resolved. `fixtures/saigon-tier.ts` now derives entry, fee, pot,
+expected fee and expected prize from `TIERS`.
+
+Why that survived: `apps/web/e2e-integration/` is excluded from biome and sits outside
+this workspace's test include — nothing looks at those files. The guard is
+`src/test/e2e-tier-constants.test.ts`, inside the include CI runs, and it forbids
+literal money in a Saigon spec. Proof it bites: with one spec still hardcoded it named
+exactly that file, and went green when it was converted.
+
+## 11. The browser E2E cannot point at the deployed worker (2026-10-25)
+
+`06-pong-duel` — the spec that actually drives the UI — got as far as both players
+connecting, then failed waiting for `¡oponente encontrado!`. The deployed worker's log
+says why: `auth:failed reason="verification_failed"`.
+
+The cause is correct behaviour. The worker's SIWE domain allowlist defaults to
+`cryptoduels.gg,*.vercel.app`; a local dev server signs `localhost:3000`, so
+`domainValid` is false. The harness sets `SIWE_DOMAINS=localhost:3000` for the worker it
+starts itself (that fix is recorded as `saigon-e2e/matchmaking-siwe-domains`), which is
+why this path works locally and cannot work against the deployed service. Adding
+`localhost:3000` to the deployed worker to make a test pass was considered and rejected:
+it weakens the production configuration to satisfy a harness.
+
+Consequence and status: the browser E2E must run against the harness's local worker.
+Doing that revealed the local worker never reaches `/healthz` inside the harness's 60 s
+budget, so the run aborts at setup. That is the open item, not a product defect.
+
+## 12. Duel 9: the refund path fired as designed, the oracle did not answer (2026-10-25)
+
+Duel 9 (coin flip, tier 1, 1 USDC per side, created at block 56828577) never received a
+VRF callback. The harness waited 540 s and reported it unresolved; the worker's own
+`vrf:fulfillment_overdue` lines tracked it to block ~128. In the block where the duel
+expired, the vault emitted `FeesAccumulated`, `DuelExpired` and `DuelRefunded`, and
+`duels(9).status` is 4 (EXPIRED). The player's money went back the way ADR-0021 says it
+should, without anyone's help — that part is now proven on a third duel.
+
+Not proven: why the callback never came. The coordinator emitted events in the creation
+block, so a request went out; the strongest hypothesis is that the VRF subscription
+still lists the old vault as its consumer and the new proxy was never added. That is the
+next thing to check, and until it does, **chance games on `0x7779…3f20` resolve into the
+refund path rather than into a result**. Skill games are unaffected — chess and pong
+close by the winner's claim, which was verified separately.
+
+**A provider behaviour worth knowing**, found in the same investigation: asking the
+public Saigon RPC for logs with a `topics: [DuelResolved topic0]` filter over a 20,000
+block window returned 34 logs that did not match that topic0 — decoding gave
+`DuelExpired`, `DuelRefunded` and `FeesAccumulated` instead. A topic filter on this
+endpoint is not something to trust. Validate the topic0 locally (viem's `parseEventLogs`
+does) before drawing any conclusion from a log query; my first reading of "34 duel
+resolutions on a 9-duel vault" was this, and it was wrong.
