@@ -1,6 +1,12 @@
 # CryptoDuels — Domain Context
 
-P2P skill games platform on Ronin blockchain. Players duel with USDC entry fees, results determined by VRF (random) or player skill (chess).
+> **Status: normative** para terminología · Versión **1.0** · 2026-10-25
+>
+> Glosario de dominio. La definición canónica de producto está en [`docs/product/SPEC.md`](docs/product/SPEC.md)
+> §3; si hay discrepancia, gana el SPEC.
+
+P2P platform on Ronin. Players duel with USDC entry fees; results come from a VRF seed (chance
+games) or from player skill (chess, pong).
 
 ## Language
 
@@ -33,8 +39,10 @@ _Avoid_: Timeout persistence across disconnect, countdown continuation
 ### Infrastructure
 
 **Operator**:
-A hot wallet that executes on-chain transactions (createDuel, resolveDuel) on behalf of players.
-_Avoid_: Backend wallet, relayer, bot wallet
+A hot wallet with `OPERATOR_ROLE`. Since ADR-0022 it is **not** in the normal duel path: it exists
+for break-glass (`emergencyCancel`), administration, and as a fallback while player-funded gas is
+rolled out. In mainnet it never creates duels nor pays VRF.
+_Avoid_: Backend wallet, relayer, bot wallet, "the wallet that creates duels"
 
 **VRF**:
 Verifiable Random Function — an on-chain oracle that produces unbiasable random seeds for game outcomes.
@@ -43,11 +51,11 @@ _Avoid_: Random number generator, RNG, oracle (too vague)
 ### Game Types
 
 **Skill Game**:
-A game where the outcome depends on player decisions (e.g., chess). Currently: Chess.
+A game where the outcome depends on player decisions. Currently: Chess and Pong, both active.
 _Avoid_: Strategy game, brain game
 
 **VRF Game**:
-A game where the outcome is determined by a random seed (e.g., CoinFlip, Dice, HigherLower).
+A game where the outcome is determined by a random seed (e.g., CoinFlip, Dice, HigherLower, RPS).
 _Avoid_: Chance game, random game
 
 ### Architecture
@@ -70,8 +78,11 @@ Editor-guard system (RETIRED with the OpenCode uninstall on 2026-09-09): a plugi
 **Pair Invariant**:
 A matched player pair must both be released from `inDuel` when either disconnects. Partner reference in the duel map enables atomic pair release. Never leave an orphaned half-pair.
 
-**Cross-Tier Matching**:
-When no same-tier pair exists, matching falls back to tier+1 and tier-1. Returns `{ crossTier: true }` when adjacent-tier players are paired.
+**Same-Tier Matching** (reemplaza a «Cross-Tier Matching»):
+Las colas son estrictamente por `(gameType, tierId)`. **No** existe fallback a tier±1: se retiró del
+código y del producto por equidad competitiva (ADR-0014). El campo `crossTier` ya no existe en
+ningún tipo. Si alguien documenta o implementa cruce de tiers, está contradiciendo el baseline.
+_Avoid_: Cross-tier, adjacent tier, tier fallback, tier+1
 
 ### Matchmaking — Multi-Worker
 

@@ -1,37 +1,278 @@
-# CryptoDuels — Especificación del Proyecto
+# CryptoDuels — Especificación normativa
 
-> Currency: verified against codebase 2026-09-16
-
-CryptoDuels es una plataforma de duelos P2P en Ronin L2 (OP Stack). Los jugadores depositan USDC, se emparejan mediante matchmaking respaldado por Redis, compiten en juegos instantáneos (CoinFlip, Dice, Higher/Lower) resueltos mediante Ronin VRF, y juegos de habilidad (Chess, Pong) resueltos por el worker. El ganador se lleva 2× entrada − fee. La plataforma es un intermediario, no una casa.
-
-### Recorrido del Jugador (Flujo de Duelo)
-
-1. Conexión de billetera (Ronin / Waypoint keyless) → autenticación SIWE en WS
-2. Depósito USDC → saldo registrado on-chain (fideicomiso Vault)
-3. Selección de juego + nivel → unión a la cola de matchmaking
-4. Contrincante emparejado → `createDuel()` tx firmada por la billetera del operador
-5. Petición VRF → callback ~6s → `resolve()` on-chain → ganador acreditado
-6. Retiro en cualquier momento (independiente del backend)
-
-## Índice
-
-| Documento | Contenido |
-|-----------|-----------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Diagrama de alto nivel, flujo de duelos, componentes, decisiones |
-| [STACK.md](STACK.md) | Stack tecnológico, dependencias, estructura monorepo, versiones |
-| [ECONOMY.md](ECONOMY.md) | Niveles, tarifas, distribuciones, proyecciones de costos |
-| [GAMES.md](GAMES.md) | Tipos de juego, lógica de resolución, sistema de plugins, anti-cheat |
-| [SECURITY.md](SECURITY.md) | Modelo de amenazas, invariantes, checklist de auditoría |
-| [CONVENTIONS.md](CONVENTIONS.md) | Estándares y convenciones de codificación |
-| [RONIN.md](RONIN.md) | Ecosistema Ronin, RPC, Gas, SDKs, subvenciones |
-| [PHASES.md](PHASES.md) | Fases de implementación, hoja de ruta, checklist |
-| [PRE-MAINNET-CHECKLIST.md](PRE-MAINNET-CHECKLIST.md) | Checklist de despliegue pre-mainnet |
-| [security/threat-model.md](../security/threat-model.md) | Modelo de amenazas STRIDE |
-| [compliance.md](../compliance.md) | Cumplimiento regulatorio (RGPD + CRA) |
-| [dependencies.md](../dependencies.md) | Inventario y admisión de dependencias |
-| [README.md](../README.md) | Descripción del proyecto, inicio rápido |
-| [diagrams/README.html](../diagrams/README.html) | Diagramas de flujo (nuevo en este PR) |
+> **Status: normative** · Versión **1.0** · Aprobado 2026-10-25 · Owner: director de producto
+>
+> Este documento es el **contrato del producto**. Define alcance, dinero, juegos, estados y modelo
+> de confianza. Todo lo demás lo desarrolla o lo implementa; nada lo contradice.
+>
+> Cambiar una regla de aquí exige ADR nuevo + bump de versión. No se edita el pasado.
 
 ---
 
-*Este índice reemplaza al anterior SPEC.md monolítico con una descripción concisa e índice de enlaces. Todo el contenido profundo reside en los documentos enlazados.*
+## 1. Qué es CryptoDuels
+
+Una plataforma P2P de duelos con USDC sobre Ronin. Dos jugadores con la misma entrada compiten en
+un juego; el ganador recibe el bote menos la comisión. Los fondos viven en un contrato; el
+resultado de los juegos de azar lo produce un oráculo y lo calcula el contrato.
+
+La plataforma es **intermediaria, no casa**: no apuesta, no cubre pérdidas, no paga premios de su
+bolsillo, y no aporta cripto en ningún flujo de mainnet.
+
+Visión, no-objetivos y criterios de lanzamiento: [`VISION.md`](VISION.md).
+
+## 2. Alcance del MVP
+
+**Incluido:**
+
+- Depósito y retiro de USDC sin depender del backend.
+- Emparejamiento por juego y tier, en cola.
+- Seis juegos: cuatro de azar (CoinFlip, Dice, Higher/Lower, Piedra-Papel-Tijera) y dos de
+  habilidad (Ajedrez, Pong).
+- Comisión sobre el bote, repartida a tres receptores.
+- Expiración con reembolso permissionless si la resolución no llega.
+- Historial de duelos y verificación del resultado contra la cadena.
+
+**Excluido del MVP** (ver `VISION.md` §5): torneos, token propio, apuestas de terceros, KYC,
+custodia fiat, juegos de casino.
+
+## 3. Glosario normativo
+
+Términos canónicos. Usar estos; los de la columna derecha están prohibidos en documentación y UI.
+
+| Término | Definición | No usar |
+|---|---|---|
+| **Duelo** | Competición P2P entre dos jugadores con la misma entrada y un ganador | match, partida, ronda |
+| **Tier** | Nivel de entrada en USDC que fija el tamaño del bote | nivel, stake, apuesta |
+| **Bote** (`pot`) | `2 × entrada`, el total en escrow durante el duelo | pozo, jackpot |
+| **Comisión** (`fee`) | Porcentaje del bote que retiene la plataforma, en bps sobre el bote | rake, corte, comisión de casa |
+| **Premio** (`prize`) | `bote − comisión`; lo que recibe el ganador | ganancia, payout |
+| **Emparejamiento** | Proceso de unir dos jugadores del mismo juego y tier | pairing, matching |
+| **Escrow** | USDC bloqueado on-chain durante un duelo activo | depósito retenido |
+| **Expiración** | Cierre de un duelo sin resultado tras el plazo, con reembolso parcial | cancelación automática |
+| **Bounty** | Importe fijo en USDC que cobra quien ejecuta la expiración | recompensa, propina |
+| **Atestación** | Firma pre-autorizada que permite liquidar un duelo de habilidad | oráculo de resultado |
+| **VRF** | Función aleatoria verificable que produce la semilla del juego | RNG, oráculo (vago) |
+| **Semilla** (`seed`) | `uint256` producido por el VRF; única fuente de azar | random, número aleatorio |
+| **Juego de azar** | Resultado determinado por la semilla, calculado on-chain | juego VRF, chance game |
+| **Juego de habilidad** | Resultado determinado por las acciones de los jugadores | skill game (en UI) |
+| **Modo práctica** | Partida contra un bot que no mueve dinero | partida gratis |
+
+## 4. Modelo de dinero
+
+### 4.1 Tiers y comisión
+
+Tabla **canónica**. Ningún otro documento puede repetir estos números; se enlaza aquí.
+
+| Tier | Nombre | Entrada (USDC) | Comisión (bps) | Comisión | Bote | Premio |
+|---|---|---|---|---|---|---|
+| 1 | Nano | 1 | 1000 | 0,20 | 2 | 1,80 |
+| 2 | Micro | 5 | 600 | 0,60 | 10 | 9,40 |
+| 3 | Standard | 10 | 500 | 1,00 | 20 | 19,00 |
+| 4 | Pro | 25 | 400 | 2,00 | 50 | 48,00 |
+| 5 | Elite | 50 | 300 | 3,00 | 100 | 97,00 |
+| 6 | Champion | 100 | 250 | 5,00 | 200 | 195,00 |
+
+Fórmula canónica:
+
+```
+bote     = 2 × entrada
+comisión = floor(bote × bps / 10000)     // división entera, USDC 6 decimales
+premio   = bote − comisión                // absorbe el redondeo, sin fugas
+```
+
+La comisión se calcula **sobre el bote**, nunca sobre la entrada individual.
+
+### 4.2 Reparto de la comisión
+
+| Receptor | % | Mutabilidad |
+|---|---|---|
+| Compra de RON (gobernanza de red) | 20 % | **Inmutable** tras `initialize()` |
+| Tesorería del proyecto | 20 % | **Inmutable** tras `initialize()` |
+| Operaciones y desarrollo | 60 % | Modificable por el admin |
+
+Los dos receptores inmutables son una garantía verificable para el jugador. Consecuencia
+normativa: **deben configurarse con las wallets definitivas antes de inicializar**. Un vault cuyo
+receptor inmutable apunta a una wallet temporal se considera mal desplegado y no se usa en
+producción.
+
+### 4.3 Ciclo del dinero
+
+```
+1. Depósito       wallet → balance interno del jugador
+2. Duelo creado   balance[p1] −= entrada, balance[p2] −= entrada, escrow += bote
+3. Resolución     escrow −= bote, premio → balance[ganador], comisión → reparto
+4. Retiro         balance −= importe, wallet recibe USDC
+```
+
+Reglas:
+
+- El escrow se toma **al crear el duelo**, no al resolver.
+- El contrato usa **patrón pull** para la comisión: se acumula por receptor y se reclama.
+- El contrato **custodia solo USDC**. Nunca retiene RON ni gasta de su propio saldo.
+- El retiro **nunca** se pausa.
+
+### 4.4 Expiración y reembolso
+
+Si no hay resolución tras `duelExpirationBlocks`, cualquier cuenta puede ejecutar `expireDuel`.
+
+| Concepto | Destino |
+|---|---|
+| Comisión del tier | Reparto 20/20/60 (se gana al emparejar, no al resolver) |
+| Bounty (0,10 USDC por defecto, máx. 0,5) | Quien ejecuta la expiración |
+| Resto, a partes iguales | Los dos jugadores |
+
+| Tier | Devolución por jugador | % de su entrada |
+|---|---|---|
+| Nano | 0,85 | 85,0 % |
+| Micro | 4,65 | 93,0 % |
+| Standard | 9,45 | 94,5 % |
+| Pro | 23,95 | 95,8 % |
+| Elite | 48,45 | 96,9 % |
+| Champion | 97,45 | 97,45 % |
+
+Restricciones normativas:
+
+- El bounty **nunca** puede superar la mitad de lo que queda tras la comisión.
+- El ejecutor recibe también los wei impares, para que no quede polvo atrapado.
+- La expiración es **permissionless**: si el keeper del worker falla, cualquier tercero cobra lo
+  mismo.
+- Un duelo **no** se reembolsa íntegro. Retener la comisión es deliberado: un reembolso completo
+  sería una opción gratuita sobre el emparejamiento.
+
+### 4.5 Quién paga qué
+
+| Concepto | Pagador | Estado en mainnet |
+|---|---|---|
+| Gas de depósito y retiro | Jugador | Requisito |
+| Gas de creación del duelo | Jugador que se une | Requisito (ADR-0022) |
+| Fee del VRF | Jugador que se une | Requisito (ADR-0022) |
+| Gas de liquidación de duelo de habilidad | Quien reclama | Requisito (ADR-0024) |
+| Gas de la expiración | Quien ejecuta, cubierto por el bounty | Requisito |
+| Infraestructura (worker, RPC, hosting, indexador) | Plataforma | Fuera de cadena |
+
+**Invariante de negocio:** en mainnet la plataforma no aporta cripto en ningún flujo. El operator
+existe solo para break-glass y administración.
+
+## 5. Catálogo de juegos
+
+Columna `Estado` es normativa: `activo` = jugable con dinero, `especificado` = reglas aprobadas sin
+implementar, `histórico` = retirado.
+
+| ID | Juego | Familia | Cola | Resolución | Estado |
+|---|---|---|---|---|---|
+| 0 | Cara o Cruz | azar | única | `(seed >> 8) % 2` elige portador; `seed % 2` la cara | activo |
+| 1 | Dados | azar | única | `distinctPair(seed, 6)`; mayor gana | activo |
+| 2 | Higher/Lower | azar | única | `distinctPair(seed, 100)`; mayor gana | activo |
+| 3 | Ajedrez | habilidad | por juego | Worker + atestación, `replayHash` on-chain | activo |
+| 4 | Pong | habilidad | por juego | Worker autoritativo, `replayHash` on-chain | activo |
+| 5 | Piedra-Papel-Tijera | azar | única | `distinctPair(seed, 3)`; cíclico mod-3 | activo |
+
+Reglas de familia:
+
+- **Juegos de azar**: el jugador **no** elige el juego. Una cola única por tier maximiza velocidad
+  y añade sorpresa. El juego se decide **una vez por pareja**, no por jugador.
+- **Juegos de habilidad**: el juego sí importa. Cola separada por juego y tier.
+- **Sin empates** en juegos de azar: `distinctPair` garantiza valores distintos.
+- En juegos de habilidad, un empate se registra como `RESOLVED` con resultado `draw`; no existe un
+  estado de duelo adicional.
+
+**Regla de diseño obligatoria:** si un juego puede resolverse con la semilla, **debe** resolverse
+on-chain. Mover ese cálculo al backend es un anti-patrón de seguridad prohibido.
+
+Reglas detalladas, animaciones y sistema de plugins: [`GAMES.md`](GAMES.md).
+
+## 6. Máquina de estados del duelo
+
+Enum on-chain canónico: `NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED`.
+
+| Estado | Cómo se llega | Efecto sobre el dinero | Quién puede provocarlo |
+|---|---|---|---|
+| `NONE` | Estado inicial; el duelo no existe | Nada | — |
+| `ACTIVE` | Duelo creado y ambos lados en escrow | Escrow = bote; ambos jugadores marcados `inDuel` | Quien crea el duelo (ADR-0022: el segundo jugador) |
+| `RESOLVED` | Callback VRF válido, o liquidación de habilidad con atestación | Premio al ganador, comisión al reparto, escrow a 0 | Contrato, en respuesta al oráculo o a la liquidación |
+| `CANCELLED` | Cancelación por timeout o emergencia administrativa | Devolución **íntegra** a ambos balances | Jugador del duelo, o admin en emergencia |
+| `EXPIRED` | `expireDuel` tras `duelExpirationBlocks` | Comisión retenida + bounty + resto a partes iguales | **Cualquiera** (permissionless) |
+
+Reglas de transición:
+
+- `ACTIVE` es el único estado desde el que se puede resolver, cancelar o expirar.
+- Un callback VRF sobre un duelo que ya no está `ACTIVE` es **no-op silencioso**: ni revierte el
+  estado, ni paga dos veces.
+- Un duelo en `RESOLVED`, `CANCELLED` o `EXPIRED` es terminal.
+- `inDuel` se libera en toda transición de salida de `ACTIVE`.
+- La cancelación administrativa de emergencia devuelve el 100 %; la expiración, no. Son mecanismos
+  distintos con economías distintas.
+
+## 7. Modelo de confianza
+
+| Dimensión | Confianza | Quién decide | Verificable por el jugador |
+|---|---|---|---|
+| Custodia de fondos | Trustless | El contrato | Sí, leyendo el contrato |
+| Resultado de juegos de azar | Trustless | El contrato, a partir de la semilla del oráculo | Sí, en el evento `DuelResolved` |
+| Resultado de juegos de habilidad | **Trusted, auditable** | El worker, con `replayHash` on-chain | Parcial: hash registrado, replay no público en MVP |
+| Emparejamiento | Trusted | El worker | No |
+| Notificaciones en tiempo real | Trusted, no autoritativo | El worker | Se corrige contra la cadena |
+| Comisión y reparto | Trustless | El contrato | Sí |
+
+Consecuencias normativas:
+
+- **El backend es un facilitador optimista.** Si miente o falla, lo peor que ocurre es que no se
+  crean duelos o no llegan notificaciones. Nunca puede robar fondos ni alterar un resultado de azar.
+- **El frontend verifica contra la cadena.** El WebSocket acelera; el evento on-chain es la verdad.
+- En juegos de habilidad el worker **sí** determina el resultado. Por eso se liquidan con atestación
+  pre-autorizada y `replayHash`, y por eso el flujo de disputa es deuda declarada, no un olvido.
+
+Modelo de amenazas y edge cases: [`SECURITY.md`](SECURITY.md), [`security/threat-model.md`](../security/threat-model.md).
+
+## 8. Emparejamiento
+
+- Colas **estrictamente por juego y tier**. No hay emparejamiento entre tiers distintos.
+- Razón: equidad competitiva. Dos jugadores que compiten por el mismo bote deben arriesgar lo mismo
+  y pagar la misma comisión.
+- Emparejar entre tiers distintos reduciría el tiempo de espera y **se rechaza** por esa razón.
+  Decisión registrada en [ADR-0014](../adr/0014-same-tier-matching.md).
+- Si no hay pareja, el jugador espera o sale de la cola. No se degrada a un tier vecino.
+- La desconexión no expulsa inmediatamente: hay un periodo de gracia que preserva la posición FIFO.
+
+Detalle: [`constitutions/MATCHMAKING-CONSTITUTION.md`](../constitutions/MATCHMAKING-CONSTITUTION.md).
+
+## 9. Requisitos no funcionales
+
+| Requisito | Enunciado |
+|---|---|
+| Retiro | Debe funcionar con el worker apagado, la plataforma pausada o en incidente |
+| Fuente de verdad | El evento on-chain. La notificación es solo latencia |
+| Idempotencia | Un callback o evento duplicado no puede mover dinero dos veces |
+| Contabilidad | `sum(balances) + sum(escrows) + sum(comisiones acumuladas) == balance USDC del contrato`, tras toda operación |
+| Unicidad | Un jugador no puede estar en dos duelos a la vez |
+| Escala de diseño | Decenas de miles de DAU y miles de concurrentes en pico (ver `VISION.md` §9) |
+| Escala de despliegue MVP | Una instancia de worker con límites medidos y publicados |
+
+Invariantes formales: [`SECURITY.md`](SECURITY.md) §Invariantes.
+
+## 10. Mapa de fuentes de verdad
+
+Un hecho vive en **un** documento. Si dos documentos discrepan, gana el de esta tabla.
+
+| Hecho | Documento dueño |
+|---|---|
+| Qué es el producto, no-objetivos, criterios de lanzamiento | `VISION.md` |
+| Alcance, glosario, dinero, catálogo, estados, confianza | **este documento** |
+| Tiers, comisión, reparto, reembolso, coste por duelo | `ECONOMY.md` |
+| Reglas de juego, animaciones, plugins | `GAMES.md` |
+| Invariantes, edge cases, checklist de auditoría | `SECURITY.md` |
+| Stack, versiones, dependencias | `STACK.md` |
+| Componentes, flujo, decisiones técnicas | `ARCHITECTURE.md` |
+| Direcciones, configuración y estado de cada red | `ENVIRONMENTS.md` |
+| Estado de implementación y roadmap | `PHASES.md` |
+| Gate de mainnet | `PRE-MAINNET-CHECKLIST.md` |
+| Convenciones de código y UI | `CONVENTIONS.md` |
+| Ecosistema Ronin (RPC, gas, VRF, SDKs) | `RONIN.md` |
+| Decisiones con alternativas descartadas | `docs/adr/` |
+| Invariantes por módulo | `docs/constitutions/` |
+
+## 11. Registro de cambios
+
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 1.0 | 2026-10-25 | Primera versión normativa. Sustituye el índice monolítico anterior. Fija alcance, dinero, catálogo, máquina de estados y modelo de confianza. |

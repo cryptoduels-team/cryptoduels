@@ -1,16 +1,25 @@
 # CryptoDuels — Seguridad y Edge Cases
 
-> Currency: verified against codebase 2026-08-31 (RBAC roles, rate limits, emergency timeout, skill-game set).
+> **Status: normative** para invariantes y edge cases · Versión **1.0** · 2026-10-25
+>
+> La definición de producto (alcance, dinero, catálogo, estados) está en [`SPEC.md`](SPEC.md).
+> Aquí viven los invariantes formales y el comportamiento en casos límite. Si hay discrepancia
+> sobre una regla de producto, gana el SPEC.
+>
+> Currency: verified against codebase 2026-08-31 (RBAC roles, rate limits, emergency timeout,
+> skill-game set), revisado 2026-10-25 contra `SPEC.md` v1.0.
 
 ## Smart Contract Security
 
 ### Protecciones
 - **ReentrancyGuard**: En `withdraw()` y resolución de duelos (OpenZeppelin)
 - **SafeERC20**: Para todas las interacciones con USDC
-- **AccessControl (roles)**: `OPERATOR_ROLE` firma `createDuel()`/`emergencyCancel()`; `DEFAULT_ADMIN_ROLE` (Gnosis Safe multisig) gobierna config y pausas
+- **AccessControl (roles)**: `OPERATOR_ROLE` firma `createDuel()`/`emergencyCancel()`; `DEFAULT_ADMIN_ROLE` gobierna config y pausas (en mainnet, Gnosis Safe; hoy en Saigon, EOA)
+  - **Estado real (2026-10-25):** en Saigon el owner **todavía es el EOA del deployer**, no un Safe. Tratarlo como Safe es un error de lectura: ver `PRE-MAINNET-CHECKLIST.md` B1-B4 y `ENVIRONMENTS.md`. El Safe es requisito de mainnet, no estado actual.
+  - **Desde ADR-0022**, `OPERATOR_ROLE` no participa en el camino normal del duelo: queda para break-glass y administración. El rol que liquida duelos de habilidad es `ATTESTOR_ROLE` (ADR-0024).
 - **Fee wallets inmutables**: `feeReceiverRON` y `feeReceiverTreasury` se fijan en `initialize()` y no pueden ser modificadas. Solo `feeReceiverOps` es modificable por owner. Esto es una garantía on-chain verificable para los usuarios.
 - **UUPS Proxy**: Upgradeable, pero solo el owner puede autorizar upgrades
-- **Owner = Gnosis Safe**: Multisig para máxima seguridad en operaciones admin
+- **Owner = Gnosis Safe**: objetivo de mainnet. Hoy es un EOA (ver arriba); el paso a multisig es el ítem B1 del checklist y es **blocker**.
 
 ### Invariantes del Contrato
 1. **`INV-Accounting`** — `sum(balances[]) + sum(activeEscrows[]) + sum(accumulatedFees[]) == USDC.balanceOf(contract)` siempre, después de toda operación. El contrato usa **pull pattern** para los fees: se acumulan en `accumulatedFees[receiver]` y se reclaman vía `claimFees(receiver)`. Cualquier remainder por redondeo (del fee o del split de fees) se acredita explícitamente al ganador o a `feeOps`, sin fugas — por eso la suma cuadra.
@@ -23,13 +32,25 @@
 
 ## Edge Cases
 
-### VRF no responde
-- **Trigger**: VRF oracle no envía callback en `CANCEL_DELAY` bloques (300 bloques @ ~2s = ~10 minutos en Ronin L2)
-- **Solución**: `cancelDuel(duelId)` disponible para cualquier jugador del duelo
-- **Access control**: `require(msg.sender == duel.player1 || msg.sender == duel.player2)`
-- **Condición**: `require(block.number > duel.createdBlock + CANCEL_DELAY)`
-- **Guard**: `require(duel.status == DuelStatus.ACTIVE)` — previene doble cancelación
-- **Resultado**: Fondos vuelven a los balances de ambos jugadores, `inDuel[p1] = false`, `inDuel[p2] = false`
+### VRF no responde — dos mecanismos distintos
+
+Hay **dos** salidas, con economías distintas. No confundirlas.
+
+**(a) Cancelación por jugador — reembolso íntegro**
+- **Trigger**: el oráculo no envía callback en `CANCEL_DELAY` bloques (300 bloques @ ~2s ≈ 10 min en Ronin L2)
+- **Función**: `cancelDuel(duelId)`
+- **Quién**: solo `duel.player1` o `duel.player2`
+- **Condición**: `block.number > duel.createdBlock + CANCEL_DELAY` y `duel.status == ACTIVE`
+- **Resultado**: estado `CANCELLED`; **el bote completo vuelve a los balances** de ambos jugadores (sin comisión, sin bounty); `inDuel[p1] = inDuel[p2] = false`
+
+**(b) Expiración permissionless — reembolso parcial**
+- **Trigger**: `duelExpirationBlocks` vencidos sin resolución
+- **Función**: `expireDuel(duelId)`
+- **Quién**: **cualquier cuenta** (keeper del worker o un tercero)
+- **Resultado**: estado `EXPIRED`; se retiene la comisión del tier, se paga el bounty al ejecutor y el resto se reparte a partes iguales
+- **Por qué no es íntegro**: la comisión se gana al emparejar; devolverla entera convertiría la expiración en una opción gratuita sobre el matchmaking. Tabla de devoluciones en [`ECONOMY.md`](ECONOMY.md) §«Reembolso cuando un duelo se queda colgado»
+
+> **Errata corregida (2026-10-25).** Este documento decía que ante un VRF que no responde «los fondos vuelven a los balances de ambos jugadores», sin distinguir los dos caminos. Eso es cierto para `cancelDuel` (CANCELLED) y **falso** para `expireDuel` (EXPIRED), que retiene comisión y bounty. La versión anterior contradecía a `ECONOMY.md` y a la evidencia en cadena del 2026-10-20.
 
 ### VRF callback tardío (después de cancelación)
 - **Escenario**: Jugador cancela tras timeout, pero VRF callback llega tarde
@@ -38,7 +59,8 @@
 
 ### Backend se cae
 - **Impacto**: No se pueden crear nuevos duelos (matchmaking offline)
-- **Duelos activos**: Se resuelven normalmente (VRF es independiente del backend)
+- **Duelos de azar activos**: Se resuelven normalmente — el VRF y el resolver son on-chain, independientes del backend
+- **Duelos de habilidad activos**: **NO** se resuelven solos. El worker es la fuente del resultado; si cae, la partida queda en pausa hasta que el worker vuelva o el duelo expire. Esto es inherente al modelo `trusted, auditable` de `SPEC.md` §7 y no un defecto.
 - **Fondos**: Los jugadores siempre pueden retirar on-chain (`withdraw()`)
 - **Recuperación**: Al reiniciar, las colas se vacían. Jugadores re-join automáticamente.
 
@@ -49,8 +71,9 @@
 - **Re-entrada**: El jugador puede volver a unirse a la cola
 
 ### Operator wallet sin RON (gas)
-- **Impacto**: No se pueden enviar transacciones `createDuel()`
-- **Prevención**: Monitoreo de balance con alertas. Ver [Operator Wallet Security](#operator-wallet-security)
+- **Estado v1**: no se pueden enviar transacciones `createDuel()`; el juego se detiene.
+- **Estado objetivo (ADR-0022)**: el operator no crea duelos, así que quedarse sin RON solo afecta a break-glass. La partida no depende de su saldo.
+- **Prevención**: monitoreo de balance con alertas. Ver [Operator Wallet Security](#operator-wallet-security)
 
 ### Doble-match (race condition)
 - **Escenario**: Dos matches se detectan simultáneamente para el mismo jugador
@@ -83,22 +106,34 @@ CryptoDuels usa un modelo **híbrido** de resolución según el tipo de juego:
 
 | Tipo de juego | ¿Quién calcula el resultado? | Confianza | Función |
 |---------------|------------------------------|-----------|---------|
-| **VRF** (azar puro) | El contrato, en `_fulfillRandomSeed` | **Trustless** — el worker solo observa el evento, no puede influir |
-| **Skill** (habilidad) | El worker, tras verificar el replay | **Trusted** — el worker llama `resolveSkillDuel(duelId, winner, replayHash)` |
+| **Azar** | El contrato, en `_fulfillRandomSeed` | **Trustless** — el worker solo observa el evento, no puede influir | `GameResolver.resolve(gameType, seed)` |
+| **Habilidad** | El worker, tras verificar la partida | **Trusted, auditable** — se liquida con atestación pre-autorizada | `settleSkillDuel(...)` (ADR-0024) |
 
-**Juegos VRF (MVP)**: Cara o Cruz, Dados, Higher/Lower. El seed llega del oracle on-chain, `GameResolver.resolve()` determina el ganador completamente on-chain. El worker escucha el evento `DuelResolved` para notificar a los jugadores, pero no interviene en la resolución.
+**Juegos de azar (activos)**: Cara o Cruz, Dados, Higher/Lower, Piedra-Papel-Tijera. La semilla llega
+del oráculo on-chain y `GameResolver.resolve()` determina el ganador completamente on-chain. El worker
+escucha el evento `DuelResolved` para notificar a los jugadores, pero no interviene en la resolución.
 
-**Juegos Skill (post-MVP)**: Ajedrez, Trivia, etc. El resultado lo calcula el worker tras observar las acciones de ambos jugadores. Publica un `replayHash` on-chain para auditabilidad. Estos duelos son **disputables** — si un jugador no acepta el resultado, puede abrir una disputa.
+**Juegos de habilidad (activos)**: Ajedrez y Pong. El resultado lo calcula el worker tras observar las
+acciones de ambos jugadores y se publica un `replayHash` on-chain para auditabilidad. **Ya no son
+post-MVP**: forman parte del alcance actual (`SPEC.md` §5).
 
-**Anti-patrón crítico**: implementar la resolución de un juego VRF en el worker cuando puede hacerse on-chain. Si el seed ya está disponible en el contrato, el `GameResolver` debe calcularlo — no el backend.
+> **Deuda declarada.** El flujo de disputa —que un jugador impugne un resultado de habilidad— **no
+existe todavía**. El `replayHash` permite auditar, pero hoy no hay mecanismo formal para que el jugador
+lo solicite. Hasta que exista, la confianza en juegos de habilidad es institucional, no verificable por
+el usuario.
+
+**Anti-patrón crítico**: implementar la resolución de un juego de azar en el worker cuando puede hacerse
+on-chain. Si la semilla ya está disponible en el contrato, el `GameResolver` debe calcularlo — no el
+backend.
 
 ```
                     ┌──────────────────────────────────┐
                     │   TRUSTLESS (on-chain)            │
                     │                                   │
                     │ • Custodia de fondos              │
-                    │ • Resolución VRF (CoinFlip, Dice, │
-                    │   HigherLower) — cálculo on-chain │
+                    │ • Resolución de azar             │
+                    │   (CoinFlip, Dice, HigherLower,  │
+                    │   RPS) — cálculo on-chain        │
                     │ • Fee distribution                │
                     │ • Withdraw anytime                │
                     └─────────────┬────────────────────┘
@@ -110,16 +145,19 @@ CryptoDuels usa un modelo **híbrido** de resolución según el tipo de juego:
                     │ • Notificaciones (observa eventos)│
                     │ • UX en tiempo real               │
                     │ • Resolución skill games          │
-                    │   (post-MVP, disputable)          │
+                    │   (activo, auditable)            │
                     └──────────────────────────────────┘
 ```
 
-**El backend es un "facilitador optimista"**: si miente o falla, lo peor que pasa es que no se crean duelos. Nunca puede robar fondos ni alterar resultados de juegos VRF. En juegos skill, el `replayHash` on-chain permite auditar cualquier resolución.
+**El backend es un "facilitador optimista"**: si miente o falla, lo peor que pasa es que no se crean
+duelos o no llegan notificaciones. Nunca puede robar fondos ni alterar resultados de juegos de azar.
+En juegos de habilidad **sí determina el resultado**, y por eso se liquida con atestación
+pre-autorizada y `replayHash`: el modelo no es trustless, es auditable.
 
 ---
 
 ### UUPS Upgrades
-- **Autorización**: `_authorizeUpgrade()` es `onlyRole(DEFAULT_ADMIN_ROLE)` (Gnosis Safe multisig)
+- **Autorización**: `_authorizeUpgrade()` es `onlyRole(DEFAULT_ADMIN_ROLE)` — en mainnet, el Gnosis Safe multisig; hoy en Saigon, un EOA (checklist B1)
 - **Timelock**: Para MVP no se requiere timelock. Post-MVP considerar timelock de 24h para dar tiempo a los usuarios de salir antes de un upgrade.
 - **Riesgo**: Upgrade malicioso podría robar todos los fondos. Mitigado por multisig.
 
@@ -150,6 +188,29 @@ Ver [CHESS-CONSTITUTION.md](../constitutions/CHESS-CONSTITUTION.md) para las 7 i
 
 ---
 
+## Colusión y cuentas múltiples
+
+Superficie de riesgo **no cubierta por los contratos**, porque es un problema de comportamiento, no de
+código. En un P2P con dinero real, dos wallets del mismo dueño pueden emparejarse y producir efectos
+que no son un robo pero sí un abuso.
+
+| Ataque | Efecto | Estado |
+|---|---|---|
+| Auto-duelo (dos wallets propias) | Paga comisión a la plataforma sin mover riqueza neta. Sirve para farmear volumen, leaderboard o requisitos de campaña | **Sin mitigación** |
+| Lavado de volumen | Métricas y recompensas infladas | **Sin mitigación** |
+| Emparejamiento dirigido | Dos cuentas coordinadas se buscan para evitar rivales reales | **Sin mitigación** |
+| Multa-cuenta por IP/dispositivo | Evade límites por jugador | **Sin mitigación** |
+
+Consecuencia normativa: **ningún programa de recompensas, leaderboard con premio o campaña de
+incentivos puede lanzarse mientras estas filas estén sin mitigación.** El riesgo no es la pérdida de
+fondos: es pagar incentivos por volumen fabricado.
+
+Deuda declarada (no bloquea el MVP de duelos, sí bloquea incentivos):
+
+- Señal de colusión por historial de emparejamientos repetidos entre la misma pareja de direcciones.
+- Señal por patrón temporal (ambas cuentas conectadas desde el mismo origen de red).
+- Revisión manual antes de pagar cualquier recompensa.
+
 ## WebSocket Security
 
 Frontera de transporte — validar origen, rate-limit, gestionar sesiones.
@@ -166,14 +227,25 @@ Ver [WS-SERVER-CONSTITUTION.md](../constitutions/WS-SERVER-CONSTITUTION.md) para
 
 ## Operator Wallet Security
 
-La operator wallet puede crear duelos on-chain — vector de mayor impacto después del contrato.
+> **Cambio de modelo (ADR-0022, 2026-10-25).** En el camino normal de mainnet el operator **no crea
+duelos ni paga VRF**: eso lo hace el jugador con cuenta abstractada. Todo lo que sigue describe el
+estado v1 (que aún corre en Saigon) y la capacidad de **break-glass**. Si lees esta sección como el
+diseño de mainnet, estás leyendo el diseño antiguo.
+
+**Estado v1 (el que corre hoy en Saigon):** la operator wallet crea duelos on-chain y paga el fee del
+VRF — vector de mayor impacto después del contrato.
 
 - **Volume caps**: Redis counter con TTL (tx/hour limit, default 100 — `operator/volume-cap.ts`)
 - **Key rotation**: revocar `OPERATOR_ROLE` del signer viejo y grantear al nuevo (`grantRole`/`revokeRole` via `DEFAULT_ADMIN_ROLE`, multisig) — MVP: env var. Producción: KMS/HSM
 - **Nonce queue**: cola serializada propia (`operator/nonce-queue.ts`) + persistencia Redis de inflight — startup sync con `getTransactionCount('pending')`
 - **Balance monitoring**: 4-tier threshold (HEALTHY ≥5 / WARNING <5 / CRITICAL <1 / EMERGENCY <0.1 RON — `operator/balance-monitor.ts`) — en EMERGENCY dispara callback que pausa el matchmaking
 
-Si se compromete: duelos falsos (inflando fees) pero **NO** robo de fondos (on-chain verificado). Mitigación: rotación inmediata.
+**Estado objetivo (ADR-0022):** el operator queda para `emergencyCancel`, administración y el rol de
+atestación de skill duels (separado en `ATTESTOR_ROLE`, ADR-0024). Su saldo de RON baja a un mínimo
+operativo y las alertas de balance dejan de ser críticas para el juego.
+
+Si se compromete: en v1 puede crear duelos falsos (inflando fees) pero **NO** puede robar fondos
+(on-chain verificado). Mitigación: rotación inmediata.
 
 Ver [GGA-rules.md](../../GGA-rules.md) §Seguridad para volume caps y key rotation.
 

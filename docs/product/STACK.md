@@ -15,7 +15,7 @@
 | **UI** | Tailwind CSS + shadcn/ui | 4.2.4 (pinned) | Componentes y estilos |
 | **Animaciones** | motion + tw-animate-css | ^13.2.0 / ^1.2.0 | Animaciones de juegos y transiciones CSS |
 | **Animaciones (landing)** | GSAP + @gsap/react | ^3.15.0 / ^2.1.2 | Scroll animations, landing page |
-| **Wallet** | `@sky-mavis/tanto-widget` | ^0.0.5 | Conexion Ronin Wallet |
+| **Wallet** | `@sky-mavis/tanto-widget` | ^0.0.5 | Conexión de wallet (Ronin Wallet, WalletConnect, EIP-6963). **Sin keyless**: ADR-0026 |
 | **Web3** | Wagmi v2 + viem | ^2.56.3 | Interaccion blockchain |
 | **Backend** | Node.js worker | — | Matchmaking server |
 | **WebSockets** | ws (Node.js) | ^8.21.3 | Comunicacion tiempo real |
@@ -29,6 +29,8 @@
 | **Monorepo** | Turborepo + pnpm | ^2.10.11 (pnpm 12.1.0) | Orquestacion de builds |
 | **Linter/Formatter** | Biome (+ ESLint en `apps/web` para `next lint`) | ^2.5.13 | Biome raiz; web conserva eslint-config-next para su script `lint` |
 | **Lenguaje** | TypeScript | ~6.0.3 | Todos los workspaces |
+
+> **Discrepancias de versión conocidas (2026-10-25).** Esta tabla y la tabla de dependencias de abajo no coinciden entre sí ni con `package.json`: pnpm figura como 12.1.0 (real: 12.5.1), Next.js como ^16.3.8 en la tabla superior y ^16.3.5 en dependencias (real: ^16.3.8), Vitest como 4.1.11 (real: ^5.0.1), Hardhat como ^3.16.0 (real: ^3.17.0), y se listan a la vez `hardhat-deploy` y `rocketh` cuando el pipeline real usa `rocketh`. El stack se reconcilia en una tarea aparte; hasta entonces, la verdad es `package.json`, no este documento.
 
 > **Nota sobre Hardhat 3**: usa `node:test` nativamente, NO Chai/Mocha.
 
@@ -140,7 +142,7 @@ cryptoduels/
 | **Web3** | | |
 | `wagmi` | ^2 | Web3 hooks (Ethereum) |
 | `viem` | ^2.56.3 | Interaccion blockchain |
-| `@sky-mavis/tanto-widget` | ^0.0.5 | Wallet connection (Ronin) |
+| `@sky-mavis/tanto-widget` | ^0.0.5 | Wallet connection (Ronin). Keyless retirado con Waypoint: ADR-0026 |
 | **UI feedback** | | |
 | `sileo` | ^0.1.5 | Toasts (NO sonner) |
 | **Juegos** | | |
@@ -175,7 +177,7 @@ cryptoduels/
 | `ws` | ^8.21.3 | WebSocket server |
 | `ioredis` | ^6.0.0 | Cliente Redis (queues, sessions, rate limiting) |
 | `viem` | ^2.56.3 | Interaccion con contratos + verificacion SIWE (`viem/siwe`) |
-| `jose` | ^6.2.12 | Validacion JWT (Waypoint JWKS) |
+| `jose` | ^6.2.12 | Validación JWT. **Waypoint retirado (2026-10-16)**: `auth/waypoint.ts` valida contra un backend apagado y debe retirarse (ADR-0026). `jose` sigue en uso para JWT de sesión |
 | `zod` | ^4.6 | Validacion de mensajes/fronteras |
 | `p-limit` | ^7.3.2 | Concurrencia acotada |
 | `pino` | ^10.3.1 | Logger JSON estructurado (redaccion de dos capas en boundary) |

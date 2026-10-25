@@ -16,6 +16,8 @@
 | **Bloques** | ~2s post-L2 (era ~3s pre-hardfork) | ~2s |
 | **Finalidad** | ~6 segundos | ~6 segundos |
 
+> **Discrepancia abierta (2026-10-25).** Este documento afirma EVM `osaka` (requiere solc 0.8.31+), pero `contracts/hardhat.config.ts` compila con solc 0.8.28 y declara que no hace falta fijar `evmVersion`. Una de las dos afirmaciones es falsa y afecta al bytecode de mainnet. Decisión pendiente del director: subir solc a 0.8.31+ o documentar por qué 0.8.28 es suficiente en Ronin. No cerrar esta nota sin evidencia.
+
 ## Contratos Clave
 
 ### VRF (Verifiable Random Function)
@@ -29,7 +31,7 @@
 - **Gas recomendado (PRE-hardfork, INVÁLIDO)**: `callbackGasLimit = 500_000`, `gasPrice = basefee * 2 + 20 GWEI` — esta fórmula asumía floor 20 gwei sobre base_fee, eliminado en el hardfork L2 2026-05-12. RECALIBRAR antes de mainnet usando el modelo OP Stack: `priority_fee` mínimo 20 gwei + `base_fee` dinámico desde 1 gwei.
 - **Ejemplo PRE-hardfork (22 GWEI total) ~0.0175 RON**: post-hardfork el coste base es mucho menor (base_fee ~1 gwei), pero el priority_fee mínimo de 20 gwei domina. Re-medir con `eth_feeHistory` antes de fijar.
 - **Quién paga**: quien llama a `_requestRandomness` envía el fee con `msg.value` en la misma transacción. **El contrato consumidor no necesita balance de RON** — bajo ADR-0022 el vault nunca retiene RON y el `msg.value` lo pone el jugador que se une.
-- **Refund**: el coordinador devuelve el sobrante del `msg.value` al llamante. **Sin verificar en cadena** (checklist A21): no hay todavía evidencia de cuánto devuelve ni de si queda polvo; no presupuestar con el sobrante de vuelta.
+- **Refund**: el coordinador devuelve el sobrante del `msg.value` al llamante. **Verificado (2026-10-21, checklist A21)**: `refundAddr` es siempre la EOA que pagó la fee — nunca el vault — así que el reembolso no puede quedarse dentro. Cubierto por `contracts/test/invariants/vrf-refund-native-zero.test.ts`.
 - **GitHub**: https://github.com/ronin-chain/ronin-random-beacon
 - **Docs**: https://docs.roninchain.com/developers/tools/vrf
 
@@ -85,10 +87,17 @@
 
 ## SDK y Herramientas
 
-### Wallet Connection — Tanto Widget
+### Wallet Connection
+
+> **Estado (ADR-0026, 2026-10-25):** el MVP usa **solo wallets de firma propia** — Ronin Wallet por
+> EIP-6963 y WalletConnect/Reown. El acceso keyless queda pospuesto y, cuando vuelva, será con
+> **Privy directo**. `tanto-widget` sale del camino crítico: no se apoya ninguna ruta de
+> autenticación ni de firma en su soporte de keyless.
+
 - **Package**: `@sky-mavis/tanto-widget` + `wagmi` + `viem@2.x` + `@tanstack/react-query`
 - **Incluye**: Wagmi v2 + viem + RNS hooks preconfigurados para Ronin
-- **Soporta**: Ronin Wallet (extensión/mobile), Ronin Waypoint (keyless), WalletConnect, EIP-6963
+- **Soporta**: Ronin Wallet (extensión/mobile), WalletConnect, EIP-6963. **Keyless: NO** — su
+  soporte de Waypoint apunta a un backend retirado
 - **Docs**: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget
 
 **Config para CryptoDuels:**
@@ -128,20 +137,27 @@ webpack: (config) => {
 ```
 
 **Cuentas externas requeridas:**
-1. `developers.roninchain.com` → Client ID para Waypoint
-2. `cloud.walletconnect.com` → Project ID para WalletConnect
+1. `cloud.walletconnect.com` → Project ID para WalletConnect
+2. `developers.roninchain.com` → Client ID (solo si algún día se integra Stash/Privy, ADR-0026)
 
-### Ronin Waypoint (Keyless Wallet)
-- Wallet no-custodial integrada directamente en la app, sin extensión ni app externa
-- Login con email/social → wallet MPC generada automáticamente
-- SDKs: **Web** (`@sky-mavis/waypoint`), Unity, React Native, Android, iOS
-- **Web SDK**: https://docs.skymavis.com/mavis/ronin-waypoint/reference/web-sdk/web-standard
+### Ronin Waypoint (Keyless) — RETIRADO
 
-**Trial Mode (IMPORTANTE):**
-- **200 usuarios máximo** durante trial
-- **50 RON total** de transacciones cap
-- Solicitar upgrade via botón "Request Upgrade" en la consola — review en 1 día laboral
-- **Acción**: Solicitar upgrade lo antes posible al crear el proyecto
+> **RETIRADO. No integrar.** Waypoint fue reemplazado por **Ronin Stash** (powered by Privy) y el
+> plazo de migración **venció el 2026-10-16** (prórroga anunciada el 2026-10-02; antes 2026-09-30).
+> La documentación oficial dice: *"Ronin Waypoint is now Ronin Stash, which utilizes Privy for wallet
+> integration. To integrate Ronin Stash, refer to the Privy documentation."* Para Stash, Ronin ya no
+> remite a `tanto-widget`.
+>
+> Consecuencia operativa: un jugador con dirección Waypoint que no migró conserva su USDC on-chain
+> pero **no puede firmar** el `withdraw`. `apps/worker/src/auth/waypoint.ts` valida JWT contra un
+> backend apagado.
+>
+> Decisión y alternativas: [ADR-0026](../adr/0026-player-wallet-signing-only-mvp.md).
+
+- ~~Wallet no-custodial integrada en la app, sin extensión ni app externa~~
+- ~~Login con email/social → wallet MPC generada automáticamente~~
+- **Reemplazo**: Ronin Stash (Privy) — post-MVP, integración directa con el SDK de Privy
+- **Trial Mode histórico**: 200 usuarios / 50 RON de cap durante el trial (ya no aplica)
 
 ### Smart Contracts
 - **Compilador**: Solidity 0.8.28
@@ -241,7 +257,10 @@ patrocinio no forma parte del camino de pago.
   cuando el proveedor lo permita: una clave en `localStorage` es XSS-robable.
 
 ### Fiat On-Ramp
-- **Package**: `@sky-mavis/waypoint` (sub-import `@sky-mavis/waypoint/deposit`) — mismo package que Waypoint SDK
+- **Package**: `@sky-mavis/waypoint` (sub-import `@sky-mavis/waypoint/deposit`)
+  - **Aviso (ADR-0026, 2026-10-25):** este sub-import pertenece al SDK de Waypoint, retirado el
+    2026-10-16. **No planificar el on-ramp sobre este paquete.** Si el on-ramp entra en el producto,
+    la vía es el SDK de Privy o el proveedor de on-ramp directamente
 - **Vendors**: Transak, Moonpay, Ramp, Onmeta, Onramper
 - **Tokens en Ronin**: RON, AXS, SLP, USDC, WETH, PIXEL, BANANA, APRS
 - **80+ monedas fiat**: USD, EUR, GBP, JPY, KRW, y más
@@ -343,8 +362,9 @@ Checklist oficial de Ronin para dApps que quieran visibilidad, grants y showcase
 - [ ] Auditar y actualizar dependencias de terceros
 
 ### User Experience
-- [ ] Integrar **Ronin Waypoint** (keyless wallet) para onboarding sin fricción
 - [x] Soportar Ronin Wallet para interacciones blockchain
+- [ ] ~~Integrar Ronin Waypoint (keyless wallet)~~ — **ANULADO**: Waypoint retirado 2026-10-16. Keyless
+  vuelve post-MVP con Privy directo (ADR-0026)
 - [ ] Permitir explorar la app sin conectar wallet primero
 - [ ] Soporte de **Ronin Name Service (RNS)** para mostrar nombres en vez de addresses
 - [ ] Optimizar para desktop Y mobile
@@ -599,9 +619,15 @@ Para que CryptoDuels aparezca como "Mavis' Friends" (verificado) en Ronin Wallet
 - Sin esto, los usuarios verán un warning amarillo "Unverified" al interactuar con la dApp
 - Niveles: Mavis' dApp > Mavis' Friends > Unverified (warning) > Banned
 
-## Waypoint Token Validation (Backend)
+## Waypoint Token Validation (Backend) — HISTÓRICO
 
-Para verificar tokens JWT de Waypoint en el backend:
+> **RETIRADO (ADR-0026).** Esta sección describe cómo se validaba un JWT de Waypoint. El backend de
+> Waypoint está apagado desde el 2026-10-16. Se conserva solo como referencia para interpretar código
+> antiguo; `apps/worker/src/auth/waypoint.ts` debe retirarse. El nuevo modelo de Privy **no expone un
+> endpoint OIDC/JWKS público**: actúa como auth provider OAuth-compliant con access tokens
+> ES256/SPKI.
+
+Para verificar tokens JWT de Waypoint en el backend (histórico):
 - **JWKS endpoint**: `https://waypoint.roninchain.com/.well-known/jwks.json`
 - **OIDC issuer**: `https://id.skymavis.com`
 - **Key type**: EC P-256
@@ -624,7 +650,7 @@ Usa `eth_feeHistory` con últimos 20 bloques al percentil 60.
 ## SIWE con Ronin Wallet
 
 Implementación de Sign-In With Ethereum (EIP-4361) para Ronin:
-- **Implementación actual**: `viem/siwe` (`parseSiweMessage` + `verifySiweMessage`, EOA + EIP-1271) en `apps/worker/src/auth/siwe.ts`; JWT Waypoint con `jose`. NO se usan los paquetes `siwe`/`ethers`.
+- **Implementación actual**: `viem/siwe` (`parseSiweMessage` + `verifySiweMessage`, EOA + EIP-1271) en `apps/worker/src/auth/siwe.ts`. El JWT de Waypoint con `jose` es **legacy retirado** (ADR-0026); `jose` sigue en uso para JWT de sesión. NO se usan los paquetes `siwe`/`ethers`.
 - Construir `SiweMessage` con domain, address, chainId (2020), nonce, statement
 - Firmar via `provider.request({ method: "personal_sign" })`
 - **Gold Standard recomienda EIP-712** en vez de personal_sign para mejor UX

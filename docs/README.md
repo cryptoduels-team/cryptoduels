@@ -14,13 +14,16 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
 | Documento | Cubre | Última verificación |
 |---|---|---|
-| [product/SPEC.md](product/SPEC.md) | Índice fino de la documentación del producto | 2026-09-16 |
+| [product/VISION.md](product/VISION.md) | **NORMATIVO** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-25 |
+| [product/SPEC.md](product/SPEC.md) | **NORMATIVO** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-10-25 |
 | [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | High-level, flujo de duelo, componentes, gas/AA, índice de trade-offs | 2026-10-20 |
 | [product/STACK.md](product/STACK.md) | Stack y dependencias por workspace | 2026-08-31 |
-| [product/ECONOMY.md](product/ECONOMY.md) | Tiers, escalera de fees, reparto, quién paga qué, coste marginal medido | 2026-10-20 |
-| [product/GAMES.md](product/GAMES.md) | Juegos VRF + skill, plugin system | 2026-08-31 |
+| [product/ECONOMY.md](product/ECONOMY.md) | **NORMATIVO** — tiers, escalera de fees, reparto, quién paga qué, reembolso, coste marginal medido | 2026-10-25 |
+| [product/GAMES.md](product/GAMES.md) | Reglas de juego, animaciones, plugin system, anti-cheat | 2026-10-25 |
 | [product/RONIN.md](product/RONIN.md) | Ecosistema Ronin (post-L2), SDKs, gas, account abstraction | 2026-10-20 |
-| [product/SECURITY.md](product/SECURITY.md) | Invariantes, edge cases, checklist auditoría | 2026-08-31 |
+| [product/SECURITY.md](product/SECURITY.md) | Invariantes, edge cases, colusión, checklist auditoría | 2026-10-25 |
+| [product/ENVIRONMENTS.md](product/ENVIRONMENTS.md) | Direcciones y configuración canónica por red (Saigon staging, vaults retirados, variables del worker) | 2026-10-19 |
+| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **HISTÓRICO** — ejecuciones verificadas en cadena sobre vaults retirados | 2026-10-19 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | Convenciones de desarrollo | 2026-08-31 |
 | [product/PHASES.md](product/PHASES.md) | Fases de implementación y roadmap | 2026-09-16 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | Estudio de mercado (snapshot histórico 2026-03) | 2026-09-16 |
@@ -65,6 +68,12 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [diagrams/08-operations.html](diagrams/08-operations.html) | Operaciones: operator wallet, VRF stuck, mass-cancel | 2026-09-16 |
 | [diagrams/09-deploy-ci.html](diagrams/09-deploy-ci.html) | Topología de deploy y CI | 2026-09-16 |
 
+## Guías de trabajo
+
+| Documento | Cubre | Última verificación |
+|---|---|---|
+| [testing/TESTING-GUIDELINES.md](testing/TESTING-GUIDELINES.md) | Estándar de tests del repo: tiers, presupuesto, anti-slop, qué se prohíbe | 2026-10-22 |
+
 ## Seguridad y cumplimiento
 
 | Documento | Cubre | Última verificación |
@@ -102,6 +111,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [adr/0024-skill-duel-pre-authorised-attestation.md](adr/0024-skill-duel-pre-authorised-attestation.md) | Skill duel liquidado con atestación pre-autorizada, sin firmas tras empezar | 2026-10-18 |
 | [adr/0025-retire-commit-reveal-rock-paper-scissors.md](adr/0025-retire-commit-reveal-rock-paper-scissors.md) | Rock-paper-scissors se queda sin commit-reveal: un solo camino de liquidación (VRF) | 2026-10-20 |
 | [adr/0026-matchmaking-off-chain-commit-on-chain.md](adr/0026-matchmaking-off-chain-commit-on-chain.md) | La cola de matchmaking se queda off-chain y el compromiso de dinero pasa a ser una transacción por jugador | 2026-10-21 |
+| [adr/0027-player-wallet-signing-only-mvp.md](adr/0027-player-wallet-signing-only-mvp.md) | Wallets: solo firma propia en el MVP; Waypoint retirado (venció 2026-10-16); keyless vuelve post-MVP con Privy | 2026-10-25 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -151,6 +161,13 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
 ## Stale / a vigilar
 
+- **Baseline normativo v1.0 (2026-10-25).** `product/VISION.md`, `product/SPEC.md`,
+  `product/ECONOMY.md` y `product/GAMES.md` son normativos. El resto de documentos del árbol los
+  desarrolla o los implementa; si discrepan sobre producto, dinero, catálogo o estados, ganan los
+  cuatro anteriores. El mapa de dueños de cada hecho está en `product/SPEC.md` §10.
+- **Discrepancias de versión abiertas** en `product/STACK.md` (pnpm, Next.js, Vitest, Hardhat,
+  rocketh vs hardhat-deploy) y en `product/RONIN.md` (solc 0.8.28 vs EVM `osaka`). Ambas llevan
+  nota fechada en el propio documento y pendan de decisión del director.
 - constitutions/INFRA-CONSTITUTION.md: rework completado 2026-09-19 — la constitución ahora cubre RPC layer (`effect-rpc-layer.ts`), listener resilience (`effect-listener-resilience.ts`), y operator resilience (`effect-operator-resilience.ts`). El único gap restante son los tests dedicados ausentes: INV-RetryBoundedAttempts no tiene test propio (documentado en §14), y listener/operator no tienen INV-X definidos (documentado en §15).
 - Constituciones marcadas "(partial)": verificadas contra código el 2026-09-16 con caveats — el detalle exacto de lo verificado y lo pendiente vive en la línea `Currency:` de cada documento.
 - product/COMPETITORS.md: snapshot de mercado 2026-03 — llevan la
@@ -160,6 +177,8 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
 - Documento nuevo bajo `docs/` → añadir su fila aquí (skill `sync-project-docs`).
   Producto → `product/`; constitución de dominio → `constitutions/`.
+- Todo documento nuevo declara su naturaleza en las primeras líneas: `Status: normative`,
+  `Status: historical`, o `Status: advisory`. Un documento sin `Status` no se cita como verdad.
 - Los markers `> Currency: verified against codebase YYYY-MM-DD.` near the top
   are refreshed by the same skill or by `docs(chore)` cycles.
 - Página HTML nueva bajo `docs/diagrams/` → fila en la sección "Diagramas de

@@ -1,5 +1,7 @@
 # Saigon end-to-end: what is actually verified
 
+> **Status: historical.** Registro de una ejecución concreta en un vault ya retirado (`0xc1f3…`). El stack canónico vigente está en `ENVIRONMENTS.md`. No usar sus direcciones ni sus tiers (5 USDC @ 8 %) como configuración actual.
+
 **Last verified: 2026-10-19** against Saigon (chain id 202601).
 
 This document records only effects observed on chain, each with the transaction
@@ -14,7 +16,7 @@ version of this file was deleted because it described a run that never happened.
 | `CryptoDuelsVault` implementation | `0x282d61d3ab74315f0bbc37c7d1f6f29126ce284b` | 21,739 B | `0x35f46bff7e8fc6f9a28d256e6dd077c549f59c6c0cec592e2c2889de54c93d18` |
 | `CryptoDuelsVault` proxy (ERC1967, initialized) | `0xc1f3f384eb75e1b18e70f9d189e2b14464204e38` | 855 B | `0xd9a48f21f2b531e0fcb02e21f3a3ffe2d77a6a9c8b019d71a17d15b54d12e297` |
 
-Tier 1 = 5 USDC at 8 % and tier 2 = 10 USDC at 5 % are set, and `OPERATOR_ADDRESS`
+Tier 1 = 5 USDC at 8 % and tier 2 = 10 USDC at 5 % were set (historical — vault `0xc1f3…` is no longer the active vault). `OPERATOR_ADDRESS`
 holds `OPERATOR_ROLE` (read back from the contract, not assumed).
 
 ## 2. Deploy mechanics that cost three failed runs

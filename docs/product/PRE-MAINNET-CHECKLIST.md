@@ -65,7 +65,7 @@
 | B17 | Worker desplegado en host de producción (Railway / Fly / equivalente) | **PENDING** | `product/PHASES.md` Fase 5 `[ ]` | Y |
 | B18 | Health-check endpoint del worker monitoreado externamente | **UNKNOWN** | — | Y |
 | B19 | Frontend desplegado en Vercel producción | **PENDING** | depende de DNS + dominios definitivos | Y |
-| B20 | CI de tests en GitHub Actions activa | **N/A** | Política firme #2248: NO CI con cuotas. Verificación = hooks + slash commands + scripts locales. | N |
+| B20 | CI de tests en GitHub Actions activa | **DONE** | 21 workflows en `.github/workflows/`; 16 usan `pnpm install --frozen-lockfile`. Verificado 2026-10-25. La fila anterior (`**N/A**` / `política #2248: NO CI con cuotas`) estaba obsoleta. | N |
 | B21 | Bundler ERC-4337 elegido y probado en Saigon (EntryPoint v0.8, ya desplegado en Ronin) | **PENDING** | Spike 2026-10-18: endpoint público de Pimlico responde para chain 2020 con v0.6/v0.7/v0.8; falta API key con SLA y prueba de userOp | Y |
 | B22 | Plan B de transacción directa si el bundler cae (jugar sin AA) | **PENDING** | ADR-0022 | Y |
 | B23 | EIP-7702 como vía de conservación de address | **DESCARTADO** | Spike 2026-10-18: el nodo conoce `SetCodeTx` pero rechaza la codificación de la especificación final (`rlp: too few elements`) en mainnet y Saigon. Se usa 4337 con smart account | N |
@@ -122,17 +122,19 @@
 
 ## Resumen ejecutivo
 
-**Items totales:** 62 (A: 19, B: 20, C: 10, D: 7, E: 6).
+**Items totales:** 71 (A: 23, B: 23, C: 12, D: 7, E: 6).
 
 | Status | Conteo | Notas |
 |---|---|---|
-| DONE | 20 | Todos los invariantes property-tested + mutation testing 100 % + storage layout canonical + A12/A13/A16 via hooks + runbooks B12-B14/E6 |
-| PENDING | 24 | Trabajo identificado, ejecutable |
-| UNKNOWN | 12 | Requieren auditoría dedicada o decisión del director |
-| BLOCKED | 0 | Nada bloqueado por dependencia técnica externa hoy |
-| N/A | 1 | B20 (CI gestionado) — política firme #2248: sin cuotas |
+| DONE | 26 | Todos los invariantes property-tested + mutation testing 100 % + storage layout canonical + A12/A13/A16 via hooks + runbooks B12-B14/E6 + B20 (CI GH Actions) |
+| PENDING | 31 | Trabajo identificado, ejecutable |
+| UNKNOWN | 10 | Requieren auditoría dedicada o decisión del director |
+| IMPLEMENTADO | 1 | A22 (skill duels settlement: contrato ok; falta cliente y worker) |
+| REMOVED | 1 | B15 (emergency pause runbook retirado) |
+| DESCARTADO | 1 | B23 (EIP-7702 no adoptado) |
+| N/A | 1 | B8 (VRF fondeo del contrato) |
 
-**Blockers para mainnet:** 40 items marcados `Y`. **No blockers:** 22 items marcados `N`.
+**Blockers para mainnet:** 50 items marcados `Y`. **No blockers:** 21 items marcados `N`.
 
 **Prioridad sugerida** (de mayor valor / menor costo a mayor costo):
 
@@ -143,6 +145,10 @@
 5. **A1** — Auditoría externa. Costo más alto, esencial.
 
 ## Items fuera de scope de este documento
+
+> Conteo recalculado 2026-10-25 desde las filas del documento. El resumen anterior (62 items, A:19/B:20/C:10/D:7/E:6) estaba desactualizado: el documento ya contiene A1-A23 y B1-B23.
+
+> **Corregido 2026-10-25:** B20 pasa de N/A a DONE. El repositorio sí tiene CI: 21 workflows en `.github/workflows/`. La fila citaba una política de «sin CI con cuotas» que ya no describe el repositorio.
 
 - Refresh de `product/PHASES.md` (roadmap de implementación, ortogonal al gate de mainnet).
 - Calendario o fecha objetivo de launch (decisión del director).
