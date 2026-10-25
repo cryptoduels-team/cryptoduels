@@ -51,6 +51,17 @@ jobs:
     name: Aderyn (highs-only)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Deliberately still cron-only (2026-10-25). Unlike Contract Tests and
+    # Slither, this gate cannot be enabled on PRs because it does not run at all:
+    # @cyfrin/aderyn 0.6.8 — the latest published version — aborts with
+    # `Fatal compiler bug! ... content not found` (exit 101) while ingesting this
+    # project's ASTs. Enabling it would block every contract PR on an upstream
+    # bug, which is worse than the current gap.
+    #
+    # Exit condition, so this does not become permanent: enable on PRs once a
+    # version newer than 0.6.8 is published and produces a report locally.
+    # Until then Slither is the only static analyser actually running, and that
+    # is recorded in docs/product/PRE-MAINNET-CHECKLIST.md.
     if: github.event_name == 'schedule'
 
     steps:

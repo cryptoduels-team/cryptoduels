@@ -45,7 +45,17 @@ jobs:
     name: Contract Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    if: github.event_name == 'schedule'
+    # Runs on every event this workflow triggers for: pull_request and push to
+    # main (both filtered by `paths:` to contracts changes), the 4-day cron, and
+    # workflow_dispatch.
+    #
+    # Until 2026-10-25 this was `if: github.event_name == 'schedule'`, so the 710
+    # contract tests only ever ran every four days. PR #1531 changed the compiler
+    # and the EVM target of the vault and this job reported `skipping`. The cron
+    # itself had been red since the Duel struct grew to 12 fields (three Foundry
+    # invariant tests still destructured 10), which nobody saw because PRs never
+    # ran it. Fixed in #1531; the job now guards what it was built to guard.
+    # Same lesson, and the same fix, as skills.yml on 2026-10-20.
 
     steps:
       - name: Checkout
