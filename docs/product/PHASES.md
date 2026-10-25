@@ -30,7 +30,7 @@
 - [x] Chess game manager + bot + orphan handler — `apps/worker/src/chess/`
 - [x] Saga orchestration — `apps/worker/src/ws/saga/`
 - [x] SIWE auth (nonce, verify) — `apps/worker/src/auth/`
-  - [ ] Retirar `auth/waypoint.ts`: Waypoint venció el 2026-10-16 y su JWKS ya no existe (ADR-0026)
+  - [ ] Retirar `auth/waypoint.ts`: Waypoint venció el 2026-10-16 y su JWKS ya no existe (ADR-0027)
 - [x] Validaciones (firma SIWE, balance on-chain, duplicados)
 - [x] Conexión con contrato en testnet
 
@@ -38,8 +38,8 @@
 - [x] Setup Next.js 16 App Router — `apps/web/` (versión instalada ^16.3.8; esta línea decía «16.2», obsoleto)
 - [x] Wagmi/viem providers + QueryClient setup — `apps/web/src/contracts/`
 - [x] Ronin Wallet connection (Tanto Widget) — `apps/web/src/wallet/connect/`
-  - [ ] WalletConnect/Reown para móvil — requisito del MVP (ADR-0026: solo wallets de firma propia)
-  - [ ] Keyless (Privy directo) — **post-MVP**, no bloquea el lanzamiento (ADR-0026)
+  - [ ] WalletConnect/Reown para móvil — requisito del MVP (ADR-0027: solo wallets de firma propia)
+  - [ ] Keyless (Privy directo) — **post-MVP**, no bloquea el lanzamiento (ADR-0027)
 - [x] Landing page (Hero, Games, HowItWorks, Stats, CTA, Footer) — `apps/web/src/landing/`
 - [x] Deposit/Withdraw UI (exact approval por cada deposit) — `apps/web/src/wallet/`
 - [x] Lobby (selección de juego y tier) — `apps/web/src/lobby/`

@@ -89,7 +89,7 @@
 
 ### Wallet Connection
 
-> **Estado (ADR-0026, 2026-10-25):** el MVP usa **solo wallets de firma propia** — Ronin Wallet por
+> **Estado (ADR-0027, 2026-10-25):** el MVP usa **solo wallets de firma propia** — Ronin Wallet por
 > EIP-6963 y WalletConnect/Reown. El acceso keyless queda pospuesto y, cuando vuelva, será con
 > **Privy directo**. `tanto-widget` sale del camino crítico: no se apoya ninguna ruta de
 > autenticación ni de firma en su soporte de keyless.
@@ -138,7 +138,7 @@ webpack: (config) => {
 
 **Cuentas externas requeridas:**
 1. `cloud.walletconnect.com` → Project ID para WalletConnect
-2. `developers.roninchain.com` → Client ID (solo si algún día se integra Stash/Privy, ADR-0026)
+2. `developers.roninchain.com` → Client ID (solo si algún día se integra Stash/Privy, ADR-0027)
 
 ### Ronin Waypoint (Keyless) — RETIRADO
 
@@ -152,7 +152,7 @@ webpack: (config) => {
 > pero **no puede firmar** el `withdraw`. `apps/worker/src/auth/waypoint.ts` valida JWT contra un
 > backend apagado.
 >
-> Decisión y alternativas: [ADR-0026](../adr/0026-player-wallet-signing-only-mvp.md).
+> Decisión y alternativas: [ADR-0027](../adr/0027-player-wallet-signing-only-mvp.md).
 
 - ~~Wallet no-custodial integrada en la app, sin extensión ni app externa~~
 - ~~Login con email/social → wallet MPC generada automáticamente~~
@@ -258,7 +258,7 @@ patrocinio no forma parte del camino de pago.
 
 ### Fiat On-Ramp
 - **Package**: `@sky-mavis/waypoint` (sub-import `@sky-mavis/waypoint/deposit`)
-  - **Aviso (ADR-0026, 2026-10-25):** este sub-import pertenece al SDK de Waypoint, retirado el
+  - **Aviso (ADR-0027, 2026-10-25):** este sub-import pertenece al SDK de Waypoint, retirado el
     2026-10-16. **No planificar el on-ramp sobre este paquete.** Si el on-ramp entra en el producto,
     la vía es el SDK de Privy o el proveedor de on-ramp directamente
 - **Vendors**: Transak, Moonpay, Ramp, Onmeta, Onramper
@@ -364,7 +364,7 @@ Checklist oficial de Ronin para dApps que quieran visibilidad, grants y showcase
 ### User Experience
 - [x] Soportar Ronin Wallet para interacciones blockchain
 - [ ] ~~Integrar Ronin Waypoint (keyless wallet)~~ — **ANULADO**: Waypoint retirado 2026-10-16. Keyless
-  vuelve post-MVP con Privy directo (ADR-0026)
+  vuelve post-MVP con Privy directo (ADR-0027)
 - [ ] Permitir explorar la app sin conectar wallet primero
 - [ ] Soporte de **Ronin Name Service (RNS)** para mostrar nombres en vez de addresses
 - [ ] Optimizar para desktop Y mobile
@@ -621,7 +621,7 @@ Para que CryptoDuels aparezca como "Mavis' Friends" (verificado) en Ronin Wallet
 
 ## Waypoint Token Validation (Backend) — HISTÓRICO
 
-> **RETIRADO (ADR-0026).** Esta sección describe cómo se validaba un JWT de Waypoint. El backend de
+> **RETIRADO (ADR-0027).** Esta sección describe cómo se validaba un JWT de Waypoint. El backend de
 > Waypoint está apagado desde el 2026-10-16. Se conserva solo como referencia para interpretar código
 > antiguo; `apps/worker/src/auth/waypoint.ts` debe retirarse. El nuevo modelo de Privy **no expone un
 > endpoint OIDC/JWKS público**: actúa como auth provider OAuth-compliant con access tokens
@@ -650,7 +650,7 @@ Usa `eth_feeHistory` con últimos 20 bloques al percentil 60.
 ## SIWE con Ronin Wallet
 
 Implementación de Sign-In With Ethereum (EIP-4361) para Ronin:
-- **Implementación actual**: `viem/siwe` (`parseSiweMessage` + `verifySiweMessage`, EOA + EIP-1271) en `apps/worker/src/auth/siwe.ts`. El JWT de Waypoint con `jose` es **legacy retirado** (ADR-0026); `jose` sigue en uso para JWT de sesión. NO se usan los paquetes `siwe`/`ethers`.
+- **Implementación actual**: `viem/siwe` (`parseSiweMessage` + `verifySiweMessage`, EOA + EIP-1271) en `apps/worker/src/auth/siwe.ts`. El JWT de Waypoint con `jose` es **legacy retirado** (ADR-0027); `jose` sigue en uso para JWT de sesión. NO se usan los paquetes `siwe`/`ethers`.
 - Construir `SiweMessage` con domain, address, chainId (2020), nonce, statement
 - Firmar via `provider.request({ method: "personal_sign" })`
 - **Gold Standard recomienda EIP-712** en vez de personal_sign para mejor UX
