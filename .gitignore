@@ -14,6 +14,11 @@ package-lock.json
 .env.integration.saigon
 .env.integration.saigon.secrets
 .env.vercel-prod
+# `vercel deploy`/`env pull` also writes `.vercel.env.<env>.local`, which the
+# `.env.*.local` pattern above does not match (it starts with `.vercel.`). It holds
+# every project variable — 31 keys when this was found sitting untracked but not
+# ignored in a working tree.
+.vercel.env.*.local
 !.env.example
 !.env.integration.saigon.example
 

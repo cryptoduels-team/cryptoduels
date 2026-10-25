@@ -354,31 +354,48 @@ export default async function globalSetupSaigon(): Promise<void> {
     await probeBridge(BRIDGE_PORT_A, authToken); // POST handshake — see probeBridge docs
     await probeBridge(BRIDGE_PORT_B, authToken);
 
-    // 6. Spawn worker. --env-file for non-secret config; OPERATOR_PRIVATE_KEY
-    // injected via `env:` (memory-only, never persisted). /healthz signals ready.
-    console.log('[globalSetup.saigon] spawning worker...');
-    const workerDir = join(REPO_ROOT, 'apps', 'worker');
-    const workerChild = spawnDetached(
-      'worker',
-      'pnpm',
-      ['exec', 'tsx', `--env-file=${ENV_OUT_PATH}`, 'src/index.ts'],
-      {
-        cwd: workerDir,
-        env: { ...process.env, OPERATOR_PRIVATE_KEY: operatorPk },
-      },
-    );
-    await waitForHttp(`http://localhost:${WORKER_PORT}/healthz`, 60_000);
-    // Liveness backstop: confirm OUR worker answers /healthz, not a surviving
-    // zombie. If the wrapper already exited, the spawn lost the port race — fail loud.
-    await new Promise((r) => setTimeout(r, 500));
-    if (workerChild.exitCode !== null) {
-      throw new Error(
-        `Worker exited (code ${workerChild.exitCode}) yet :${WORKER_PORT}/healthz answered — ` +
-          `a process other than our spawn owns the port. Run \`netstat -ano | findstr :${WORKER_PORT}\` ` +
-          'and kill the orphan, then re-run.',
+    // 6. Spawn worker — only when the harness owns it.
+    // This setup starts its own worker, which needs a local Redis. When the UI is
+    // pointed at a worker deployed elsewhere, a second one would put two processes
+    // against the same vault and would fail for lack of Redis.
+    //
+    // "Remote" is decided by the same rule the CSP already uses in
+    // apps/web/src/security/csp/csp.ts: a socket whose origin is not local. A test
+    // on the scheme alone gets both edge cases wrong — `wss://localhost` is local,
+    // and `ws://10.0.0.5` is not.
+    const wsOverride = process.env.E2E_WORKER_WS_URL;
+    const isRemoteWorker =
+      typeof wsOverride === 'string' && /^wss?:\/\/(?!localhost|127\.0\.0\.1)/.test(wsOverride);
+
+    if (isRemoteWorker) {
+      console.log(
+        `[globalSetup.saigon] E2E_WORKER_WS_URL=${wsOverride} — skipping local worker spawn (remote harness)`,
       );
+    } else {
+      console.log('[globalSetup.saigon] spawning worker...');
+      const workerDir = join(REPO_ROOT, 'apps', 'worker');
+      const workerChild = spawnDetached(
+        'worker',
+        'pnpm',
+        ['exec', 'tsx', `--env-file=${ENV_OUT_PATH}`, 'src/index.ts'],
+        {
+          cwd: workerDir,
+          env: { ...process.env, OPERATOR_PRIVATE_KEY: operatorPk },
+        },
+      );
+      await waitForHttp(`http://localhost:${WORKER_PORT}/healthz`, 60_000);
+      // Liveness backstop: confirm OUR worker answers /healthz, not a surviving
+      // zombie. If the wrapper already exited, the spawn lost the port race — fail loud.
+      await new Promise((r) => setTimeout(r, 500));
+      if (workerChild.exitCode !== null) {
+        throw new Error(
+          `Worker exited (code ${workerChild.exitCode}) yet :${WORKER_PORT}/healthz answered — ` +
+            `a process other than our spawn owns the port. Run \`netstat -ano | findstr :${WORKER_PORT}\` ` +
+            'and kill the orphan, then re-run.',
+        );
+      }
+      console.log('[globalSetup.saigon] worker ready');
     }
-    console.log('[globalSetup.saigon] worker ready');
 
     console.log('[globalSetup.saigon] DONE — env written, worker + bridges up, ready for specs');
   } catch (err) {
