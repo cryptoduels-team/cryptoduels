@@ -10,6 +10,7 @@ import type { PublicClient } from 'viem';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { buildDuelResultFromEvent } from '@/duels/lib/build-duel-result';
+import { fetchContractEventsChunks } from '@/duels/lib/chunk-block-range';
 import { classifyDuelStatus } from '@/duels/lib/duel-status';
 import type {
   ResolveCallbackData,
@@ -116,18 +117,24 @@ export function useDuelOnChainResolver({
       // the user into a wrong or incoherent outcome.
       if (playerAddr === null || opponentAddr === null) return false;
 
-      const logs = await client.getContractEvents({
-        address: VAULT_ADDRESS,
-        abi: vaultAbi,
-        eventName: 'DuelResolved',
-        args: { duelId: duelIdBn },
+      const logs = await fetchContractEventsChunks(
+        client,
+        {
+          address: VAULT_ADDRESS,
+          abi: vaultAbi,
+          eventName: 'DuelResolved',
+          args: { duelId: duelIdBn },
+        },
         fromBlock,
-        toBlock: 'latest',
-      });
+        'latest',
+      );
 
       if (logs.length === 0) return false;
 
-      const event = logs[0];
+      const log = logs[0] as {
+        args?: { winner?: unknown; seed?: unknown };
+        transactionHash?: string;
+      };
 
       // viem `getContractEvents` returns args with optional fields for indexed
       // params. If the decode fails partially (RPC weirdness, ABI drift), a
@@ -135,8 +142,8 @@ export function useDuelOnChainResolver({
       // calling effect — the UI would stay stuck in 'resolving' forever.
       // Validate both fields explicitly: `winner` must look like a hex address,
       // `seed` must be a bigint (the on-chain VRF output type).
-      const winnerRaw = event.args?.winner;
-      const seedRaw = event.args?.seed;
+      const winnerRaw = log.args?.winner;
+      const seedRaw = log.args?.seed;
       const isHexAddress = (v: unknown): v is `0x${string}` =>
         typeof v === 'string' && v.startsWith('0x');
       if (!isHexAddress(winnerRaw) || typeof seedRaw !== 'bigint') {
@@ -166,7 +173,7 @@ export function useDuelOnChainResolver({
         plugin,
         tierCfg,
         tierAmount: amount,
-        txHash: event.transactionHash ?? '',
+        txHash: (log.transactionHash as string) ?? '',
         resolutionSource: wsDuelResult?.resolutionSource,
       });
 

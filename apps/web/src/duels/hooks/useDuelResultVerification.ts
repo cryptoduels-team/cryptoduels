@@ -5,6 +5,7 @@ import { isAddressEqual } from 'viem';
 import { useAccount, useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
+import { fetchContractEventsChunks } from '@/duels/lib/chunk-block-range';
 import {
   type DuelResolvedLog,
   extractAndVerifyDuelLog,
@@ -233,15 +234,20 @@ export function useDuelResultVerification(
 
         client
           .getBlockNumber()
-          .then((head) =>
-            client.getContractEvents({
-              address: VAULT_ADDRESS,
-              abi: vaultAbi,
-              eventName: 'DuelResolved',
-              args: { duelId },
-              fromBlock: head > POLLING_LOOKBACK_BLOCKS ? head - POLLING_LOOKBACK_BLOCKS : 0n,
-            }),
-          )
+          .then((head) => {
+            const fromBlock = head > POLLING_LOOKBACK_BLOCKS ? head - POLLING_LOOKBACK_BLOCKS : 0n;
+            return fetchContractEventsChunks(
+              client,
+              {
+                address: VAULT_ADDRESS,
+                abi: vaultAbi,
+                eventName: 'DuelResolved',
+                args: { duelId },
+              },
+              fromBlock,
+              head,
+            );
+          })
           .then((outcomes) => {
             if (!pollingRef.current) return;
 

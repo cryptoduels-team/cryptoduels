@@ -101,6 +101,9 @@ function makeMockClient(options?: {
     async () => options?.events ?? [makeDuelResolvedLog()],
   );
 
+  // Helper needed by chunk-block-range when resolving 'latest'
+  client.getBlockNumber = vi.fn().mockResolvedValue(1_000_000n);
+
   return client;
 }
 

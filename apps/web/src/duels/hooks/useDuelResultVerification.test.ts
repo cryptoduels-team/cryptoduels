@@ -394,7 +394,16 @@ describe('useDuelResultVerification', () => {
     });
 
     it('finds resolved event on second poll and transitions to verified', async () => {
-      let callIndex = 0;
+      // Mock returns [] on first poll, events on second poll.
+      // With chunking: 201-block lookback → 11 chunks per poll (10×200 + 1×1).
+      let pollNum = 0;
+      (mockClient.getContractEvents as Mock).mockImplementation(async () => {
+        // First poll (pollNum=0): always empty
+        if (pollNum === 0) return [];
+        // Second poll and beyond: return the log
+        return [makeDuelResolvedLog(DUEL_ID, PLAYER_A)];
+      });
+
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
@@ -403,25 +412,19 @@ describe('useDuelResultVerification', () => {
 
       expect(result.current.state.kind).toBe('optimistic');
 
-      (mockClient.getContractEvents as Mock).mockImplementation(async () => {
-        const idx = callIndex++;
-        if (idx === 0) {
-          return [];
-        }
-        return [makeDuelResolvedLog(DUEL_ID, PLAYER_A)];
-      });
-
-      // Advance 3s for initial delay, then 4s for first interval
+      // First poll at ~3s: 11 chunked calls, no match → optimistic
       await act(async () => {
         vi.advanceTimersByTime(3000);
       });
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(1);
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(11);
       expect(result.current.state.kind).toBe('optimistic');
 
+      // Second poll at ~7s: 11 more calls, finds event on first chunk
+      pollNum = 1;
       await act(async () => {
         vi.advanceTimersByTime(4000);
       });
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(2);
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(22);
       expect(result.current.state.kind).toBe('verified');
     });
 
@@ -432,8 +435,7 @@ describe('useDuelResultVerification', () => {
         result.current.markOptimistic();
       });
 
-      // Reset call counter
-      (mockClient.getContractEvents as Mock).mockImplementation(async () => []);
+      // All chunks always return empty — mockImplementation stays as default ([]).
 
       // Advance in chunks to ensure each setTimeout chain completes
       for (let i = 0; i < 10; i++) {
@@ -443,7 +445,8 @@ describe('useDuelResultVerification', () => {
         });
       }
 
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(10);
+      // 11 chunks per poll × 10 polls = 110 calls
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(110);
       expect(result.current.state.kind).toBe('optimistic');
     });
 
@@ -464,7 +467,8 @@ describe('useDuelResultVerification', () => {
       await act(async () => {
         vi.advanceTimersByTime(3000);
       });
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(1);
+      // 11 chunks per poll
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(11);
 
       // Change duelId — polling should reset; state goes to pending
       // (The reset effect runs on duelId change)
@@ -480,8 +484,8 @@ describe('useDuelResultVerification', () => {
       await act(async () => {
         vi.advanceTimersByTime(3000);
       });
-      // Total: 1 (FIRST_DUEL) + 1 (SECOND_DUEL) = 2
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(2);
+      // Total: 11 (FIRST_DUEL) + 11 (SECOND_DUEL) = 22
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(22);
     });
   });
 
