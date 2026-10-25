@@ -18,6 +18,7 @@
 
 import { type Address, createWalletClient, type Hex, http, keccak256, parseEventLogs } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
 import { VRF_BOT_SALT } from '../../../../scripts/e2e-integration/lib/vrf-constants';
 import {
   erc20Abi,
@@ -28,6 +29,33 @@ import {
   vaultWithdrawAbi,
 } from './chain-abis';
 import { getAddresses, publicClient } from './chain-helpers';
+
+/**
+ * Decoded log shapes this module reads while waiting for a duel to settle.
+ *
+ * viem supplies the values; naming them here is what lets the bounded-range helper
+ * stay generic instead of collapsing every caller to `unknown`. Only the fields the
+ * wait loops actually touch are declared.
+ */
+type DuelResolvedEventLog = {
+  args: {
+    duelId?: bigint;
+    winner?: Address;
+    prize?: bigint;
+    fee?: bigint;
+    seed?: bigint;
+  };
+};
+
+/** The pair of skill events, which share the `duelId`/`winner`/`prize`/`fee` reads. */
+type SkillDuelEventLog = {
+  args: {
+    duelId?: bigint;
+    winner?: Address;
+    prize?: bigint;
+    fee?: bigint;
+  };
+};
 
 const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://127.0.0.1:8545';
 
@@ -260,13 +288,16 @@ export async function waitForDuelResolved(
   // until the event arrives or the deadline expires.
   while (Date.now() < deadline) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    const logs = await publicClient.getContractEvents({
-      address: vault,
-      abi: vaultDuelAbi,
-      eventName: 'DuelResolved',
+    // Bounded scan: `fromBlock..latest` is what a provider refuses past 200 blocks,
+    // and this loop waits on a resolution that can legitimately arrive 300 blocks
+    // after creation. Going direct meant a slow VRF callback was invisible to the
+    // test — the same limit that broke the browser flow, in our own harness.
+    const logs = await fetchContractEventsChunks<DuelResolvedEventLog>(
+      publicClient,
+      { address: vault, abi: vaultDuelAbi, eventName: 'DuelResolved' },
       fromBlock,
-      toBlock: 'latest',
-    });
+      'latest',
+    );
     // Each poll iteration fetches a small `logs` array (typically 1-3 entries)
     // from the chain. `js-index-maps` flags this as O(n*m), but here `m` (the
     // inner array per iteration) is bounded by the time slice between polls,
@@ -323,20 +354,18 @@ export async function waitForSkillDuelResolved(
   while (Date.now() < deadline) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
     const [resolved, draws] = await Promise.all([
-      publicClient.getContractEvents({
-        address: vault,
-        abi: vaultSkillAbi,
-        eventName: 'SkillDuelResolved',
+      fetchContractEventsChunks<SkillDuelEventLog>(
+        publicClient,
+        { address: vault, abi: vaultSkillAbi, eventName: 'SkillDuelResolved' },
         fromBlock,
-        toBlock: 'latest',
-      }),
-      publicClient.getContractEvents({
-        address: vault,
-        abi: vaultSkillAbi,
-        eventName: 'SkillDuelDraw',
+        'latest',
+      ),
+      fetchContractEventsChunks<SkillDuelEventLog>(
+        publicClient,
+        { address: vault, abi: vaultSkillAbi, eventName: 'SkillDuelDraw' },
         fromBlock,
-        toBlock: 'latest',
-      }),
+        'latest',
+      ),
     ]);
 
     // react-doctor-disable-next-line react-doctor/js-index-maps

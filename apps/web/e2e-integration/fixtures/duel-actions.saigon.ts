@@ -21,6 +21,7 @@ import {
   type TransactionReceipt,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
 import { vaultDuelAbi } from './chain-abis';
 import {
   getSaigonAddresses,
@@ -189,6 +190,22 @@ export async function createDuelAsOperatorSaigon(args: {
  * the resolution block. Polling cadence 1 s to stay under the public RPC rate
  * limit (~10 req/s).
  */
+/**
+ * The decoded `DuelResolved` fields this wait loop reads. Naming them keeps the
+ * bounded-range helper generic instead of collapsing the caller to `unknown`.
+ */
+type DuelResolvedSaigonLog = {
+  args: {
+    duelId?: bigint;
+    winner?: Address;
+    prize?: bigint;
+    fee?: bigint;
+    seed?: bigint;
+  };
+  /** Present for any mined log, which is all this loop ever decodes. */
+  blockNumber: bigint | null;
+};
+
 export async function waitForDuelResolvedSaigon(
   duelId: bigint,
   fromBlock: bigint,
@@ -199,13 +216,16 @@ export async function waitForDuelResolvedSaigon(
 
   while (Date.now() < deadline) {
     // react-doctor-disable-next-line react-doctor/async-await-in-loop
-    const logs = await saigonPublicClient.getContractEvents({
-      address: vault,
-      abi: vaultDuelAbi,
-      eventName: 'DuelResolved',
+    // Bounded scan, and this is the call that was breaking the run: `fromBlock..latest`
+    // is what a provider refuses past 200 blocks, while the VRF callback this loop
+    // waits for can legally land 300 blocks after creation. Asking directly meant a
+    // slow callback looked like a missing event, and the -32602 read like a viem bug.
+    const logs = await fetchContractEventsChunks<DuelResolvedSaigonLog>(
+      saigonPublicClient,
+      { address: vault, abi: vaultDuelAbi, eventName: 'DuelResolved' },
       fromBlock,
-      toBlock: 'latest',
-    });
+      'latest',
+    );
     // react-doctor-disable-next-line react-doctor/js-index-maps
     const match = logs.find((l) => l.args.duelId === duelId);
     if (
