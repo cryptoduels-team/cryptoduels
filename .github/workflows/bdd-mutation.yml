@@ -70,10 +70,14 @@ jobs:
         run: pnpm turbo build --filter=worker...
 
       - name: Mutation suite
+        # GitHub Actions runs `run:` blocks with `bash -e`, so a non-zero exit
+        # from the suite already fails this step. The previous manual check
+        # (`[ $? -eq 0 ] || { echo "... $?"; exit $?; }`) was both redundant and
+        # wrong: by the time the `echo` ran, `$?` held the status of `[`, not of
+        # the suite, so the reported exit code was always 1 regardless of the
+        # real cause. actionlint flagged it as SC2181 on 2026-10-25.
         run: |
           ARGS=()
           if [ -n "${{ inputs.only }}" ]; then ARGS+=("--only" "${{ inputs.only }}"); fi
           if [ -n "${{ inputs.limit }}" ]; then ARGS+=("--limit" "${{ inputs.limit }}"); fi
           node scripts/bdd-mutation-suite.mjs "${ARGS[@]+"${ARGS[@]}"}"
-          # The previous command sets $?; we check explicitly:
-          [ $? -eq 0 ] || { echo "bdd-mutation-suite.mjs exited with code $?"; exit $?; }
