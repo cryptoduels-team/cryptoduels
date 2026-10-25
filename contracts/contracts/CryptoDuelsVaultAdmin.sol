@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.38;
 
 import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
 import {PausableUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
@@ -84,13 +84,9 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         // read at creation and the legacy fallback below.
     }
 
-    /**
-     * The commission this duel was matched on.
-     *
-     * Duels created before feeBpsAtMatch existed carry 0; for those the tier
-     * table is the only answer available. Everything else reads the snapshot, so
-     * a config change cannot rewrite the terms of a live duel.
-     */
+    /// The commission this duel was matched on. Duels created before the field
+    /// existed carry 0 and fall back to the tier table; everything else reads the
+    /// snapshot, so a config change cannot rewrite a live duel's terms.
     function _matchedFeeBps(Duel storage duel) internal view returns (uint256) {
         uint16 snapshot = duel.feeBpsAtMatch;
         return snapshot == 0 ? tiers[duel.tier].feeBps : snapshot;

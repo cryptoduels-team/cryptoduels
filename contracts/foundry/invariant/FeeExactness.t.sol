@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
@@ -44,7 +44,7 @@ contract FeeExactnessTest is VaultInvariantBase {
         uint256 totalDuels = vault.duelCounter();
         uint256 expectedFees;
         for (uint256 duelId = 1; duelId <= totalDuels; duelId++) {
-            (, , uint256 amount, , uint8 tier, CryptoDuelsVaultAdmin.DuelStatus status, , , , ) = vault.duels(duelId);
+            (, , uint256 amount, , uint8 tier, CryptoDuelsVaultAdmin.DuelStatus status, , , , , , ) = vault.duels(duelId);
             if (status == CryptoDuelsVaultAdmin.DuelStatus.RESOLVED) {
                 (, uint16 feeBps, ) = vault.tiers(tier);
                 expectedFees += (amount * 2 * feeBps) / 10_000;
