@@ -33,6 +33,17 @@ export const VAULT_READ_FRAGMENTS = [
     type: 'function',
   },
   {
+    // How many blocks after creation a duel can still be resolved. The frontend
+    // needs it to bound the block range it scans for `DuelResolved`; the worker
+    // already declared this fragment for its own reaper, so it belongs here rather
+    // than in two copies.
+    inputs: [],
+    name: 'duelExpirationBlocks',
+    outputs: [{ internalType: 'uint256', name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [{ internalType: 'uint8', name: '', type: 'uint8' }],
     name: 'tiers',
     outputs: [

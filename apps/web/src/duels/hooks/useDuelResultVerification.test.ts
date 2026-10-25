@@ -61,7 +61,7 @@ function makeDuelResolvedLog(duelId: bigint, winner: `0x${string}`, blockNumber 
 describe('useDuelResultVerification', () => {
   let capturedOnLogs: ((logs: unknown[]) => void) | undefined;
   let mockSafeBlock: bigint | undefined;
-  let mockClient: { getContractEvents: Mock; getBlockNumber: Mock };
+  let mockClient: { getContractEvents: Mock; getBlockNumber: Mock; readContract: Mock };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -70,6 +70,27 @@ describe('useDuelResultVerification', () => {
     mockClient = {
       getContractEvents: vi.fn().mockResolvedValue([]),
       getBlockNumber: vi.fn().mockResolvedValue(1_000_000n),
+      // The polling fallback reads the duel's own resolvable window from the chain.
+      // Index 6 of the Duel tuple is createdBlock; 999 700 + a 300-block window ends
+      // exactly at the mocked head, so one poll covers the duel's whole lifetime.
+      readContract: vi.fn(async ({ functionName }: { functionName: string }) =>
+        functionName === 'duels'
+          ? [
+              '0x0000000000000000000000000000000000000001',
+              '0x0000000000000000000000000000000000000002',
+              1_000_000n,
+              0,
+              1,
+              1,
+              999_700n,
+              '0x0000000000000000000000000000000000000000000000000000000000000000',
+              0n,
+              false,
+              1000,
+              1,
+            ]
+          : 300n,
+      ),
     };
 
     (useWatchContractEvent as Mock).mockImplementation(
@@ -395,7 +416,8 @@ describe('useDuelResultVerification', () => {
 
     it('finds resolved event on second poll and transitions to verified', async () => {
       // Mock returns [] on first poll, events on second poll.
-      // With chunking: 201-block lookback → 11 chunks per poll (10×200 + 1×1).
+      // Bounded to the duel's own window: 301 blocks → 2 chunked requests per poll
+      // (200 + 101), not 11 for a guessed 2 000-block lookback.
       let pollNum = 0;
       (mockClient.getContractEvents as Mock).mockImplementation(async () => {
         // First poll (pollNum=0): always empty
@@ -412,19 +434,19 @@ describe('useDuelResultVerification', () => {
 
       expect(result.current.state.kind).toBe('optimistic');
 
-      // First poll at ~3s: 11 chunked calls, no match → optimistic
+      // First poll at ~3s: 2 chunked requests, no match → optimistic
       await act(async () => {
         vi.advanceTimersByTime(3000);
       });
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(11);
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(2);
       expect(result.current.state.kind).toBe('optimistic');
 
-      // Second poll at ~7s: 11 more calls, finds event on first chunk
+      // Second poll at ~7s: 2 more requests, finds the event
       pollNum = 1;
       await act(async () => {
         vi.advanceTimersByTime(4000);
       });
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(22);
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(4);
       expect(result.current.state.kind).toBe('verified');
     });
 
@@ -445,8 +467,31 @@ describe('useDuelResultVerification', () => {
         });
       }
 
-      // 11 chunks per poll × 10 polls = 110 calls
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(110);
+      // 2 chunks per poll × 10 polls = 20 calls. Before the range was bounded this was
+      // 110 requests, most of them re-reading blocks that could not hold the event.
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(20);
+      expect(result.current.state.kind).toBe('optimistic');
+    });
+
+    it('falls back to the wide lookback when the duel window cannot be read', async () => {
+      // Asymmetry on purpose: if the chain will not tell us the duel's lifetime, we
+      // scan MORE blocks, not fewer. A narrow guess here can hide the event that
+      // decides a player's prize, and a silent miss is worse than the RPC cost.
+      (mockClient.readContract as Mock).mockRejectedValue(new Error('rpc down'));
+      (mockClient.getContractEvents as Mock).mockResolvedValue([]);
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+
+      // 2 001 blocks → 11 chunked requests, the pre-bound cost, still inside the
+      // provider's 200-block ceiling thanks to the chunker.
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(11);
       expect(result.current.state.kind).toBe('optimistic');
     });
 
@@ -467,8 +512,8 @@ describe('useDuelResultVerification', () => {
       await act(async () => {
         vi.advanceTimersByTime(3000);
       });
-      // 11 chunks per poll
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(11);
+      // 2 chunked requests per poll, bounded to this duel's window
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(2);
 
       // Change duelId — polling should reset; state goes to pending
       // (The reset effect runs on duelId change)
@@ -484,8 +529,8 @@ describe('useDuelResultVerification', () => {
       await act(async () => {
         vi.advanceTimersByTime(3000);
       });
-      // Total: 11 (FIRST_DUEL) + 11 (SECOND_DUEL) = 22
-      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(22);
+      // Total: 2 (FIRST_DUEL) + 2 (SECOND_DUEL) = 4
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(4);
     });
   });
 

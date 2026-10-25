@@ -5,12 +5,12 @@
  * @security All result data comes from on-chain DuelResolved event.
  */
 
+import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
 import { useEffect, useRef } from 'react';
 import type { PublicClient } from 'viem';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { buildDuelResultFromEvent } from '@/duels/lib/build-duel-result';
-import { fetchContractEventsChunks } from '@/duels/lib/chunk-block-range';
 import { classifyDuelStatus } from '@/duels/lib/duel-status';
 import type {
   ResolveCallbackData,

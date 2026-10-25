@@ -1,16 +1,21 @@
 'use client';
 
+import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
 import { useEffect, useRef, useState } from 'react';
 import { isAddressEqual } from 'viem';
 import { useAccount, useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
-import { fetchContractEventsChunks } from '@/duels/lib/chunk-block-range';
 import {
   type DuelResolvedLog,
   extractAndVerifyDuelLog,
   type VerifiedResult,
 } from '@/duels/lib/duel-log-verifier';
+import {
+  type DuelScanWindow,
+  planScanRange,
+  readDuelScanWindow,
+} from '@/duels/lib/duel-scan-window';
 import { trackEvent } from '@/shared/lib/analytics';
 import { notify } from '@/shared/lib/toast';
 
@@ -41,7 +46,12 @@ const OPTIMISTIC: VerificationState = { kind: 'optimistic' };
 /** sessionStorage TTL: 60 seconds. After this, stale state is discarded. */
 const SESSION_TTL_MS = 60_000;
 
-/** How many recent blocks the polling fallback scans (R4-002). */
+/**
+ * Fallback only: how many recent blocks the polling fallback scans when the duel's
+ * own resolvable window cannot be read from the chain. Not the normal path — a
+ * guess here must stay wide, because narrowing it could hide the event that decides
+ * a player's prize.
+ */
 const POLLING_LOOKBACK_BLOCKS = 2_000n;
 
 function storageKey(duelId: bigint): string {
@@ -87,12 +97,17 @@ export function useDuelResultVerification(
   const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pollingAttemptsRef = useRef(0);
   const clientRef = useRef<ReturnType<typeof usePublicClient>>(undefined);
+  // The duel's own resolvable window, read from the chain once per duel and cleared
+  // when `duelId` changes — a window from another duel would bound this scan to the
+  // wrong blocks.
+  const scanWindowRef = useRef<DuelScanWindow | null>(null);
 
   // Reset state machine when `duelId` changes (R3-01 cross-model fix).
   // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
   useEffect(() => {
     terminalRef.current = false;
     firedResolvedRef.current = false;
+    scanWindowRef.current = null;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setState(PENDING);
   }, [duelId]);
@@ -232,11 +247,46 @@ export function useDuelResultVerification(
           return;
         }
 
-        client
-          .getBlockNumber()
-          .then((head) => {
-            const fromBlock = head > POLLING_LOOKBACK_BLOCKS ? head - POLLING_LOOKBACK_BLOCKS : 0n;
-            return fetchContractEventsChunks(
+        void (async () => {
+          const head = await client.getBlockNumber();
+
+          // Scan the duel's own lifetime, and re-scan it next poll: a resolution that
+          // arrives later must still be inside the range we look at. When the chain
+          // cannot tell us that window, keep a wide open-ended lookback — a narrower
+          // guess could hide the player's result, and that is worse than spending the
+          // extra blocks.
+          if (scanWindowRef.current === null) {
+            scanWindowRef.current = (await readDuelScanWindow(client, duelId)) ?? {
+              start: head > POLLING_LOOKBACK_BLOCKS ? head - POLLING_LOOKBACK_BLOCKS : 0n,
+              end: null,
+            };
+          }
+          const range = planScanRange({
+            head,
+            window: scanWindowRef.current,
+            // The open-ended window is the degraded path: scan all of it rather than
+            // the bounded slice, because nothing here says where inside it the event
+            // sits. Cost goes back to what it was before the bound; correctness of
+            // coverage is worth more than the requests in that case.
+            ...(scanWindowRef.current.end === null
+              ? { maxBlocks: POLLING_LOOKBACK_BLOCKS + 1n }
+              : {}),
+          });
+
+          if (range === null) {
+            // Nothing to read yet — the duel's creation block is ahead of the head we
+            // were given. Retry on the next tick rather than declaring the scan done.
+            if (pollingRef.current && pollingAttemptsRef.current < 10) {
+              pollingTimerRef.current = setTimeout(poll, 4_000);
+            } else {
+              pollingRef.current = false;
+            }
+            return;
+          }
+
+          let outcomes: unknown[];
+          try {
+            outcomes = await fetchContractEventsChunks(
               client,
               {
                 address: VAULT_ADDRESS,
@@ -244,46 +294,46 @@ export function useDuelResultVerification(
                 eventName: 'DuelResolved',
                 args: { duelId },
               },
-              fromBlock,
-              head,
+              range.from,
+              range.to,
             );
-          })
-          .then((outcomes) => {
-            if (!pollingRef.current) return;
-
-            for (const log of outcomes) {
-              const outcome = extractAndVerifyDuelLog([log as DuelResolvedLog], duelId, wsWinner);
-
-              if (outcome) {
-                pollingRef.current = false;
-
-                if (outcome.state === 'mismatch') {
-                  setState({
-                    kind: 'mismatch',
-                    verifiedResult: outcome.verifiedResult,
-                  });
-                } else {
-                  setState({
-                    kind: 'verified',
-                    verifiedResult: outcome.verifiedResult,
-                    blockNumber: outcome.verifiedResult.blockNumber,
-                  });
-                }
-                return;
-              }
-            }
-
-            // No match yet — schedule next poll (4s interval)
-            if (pollingRef.current && pollingAttemptsRef.current < 10) {
-              pollingTimerRef.current = setTimeout(poll, 4_000);
-            } else {
-              pollingRef.current = false;
-            }
-          })
-          .catch(() => {
+          } catch {
             if (!pollingRef.current) return;
             pollingTimerRef.current = setTimeout(poll, 4_000);
-          });
+            return;
+          }
+
+          if (!pollingRef.current) return;
+
+          for (const log of outcomes) {
+            const outcome = extractAndVerifyDuelLog([log as DuelResolvedLog], duelId, wsWinner);
+
+            if (outcome) {
+              pollingRef.current = false;
+
+              if (outcome.state === 'mismatch') {
+                setState({
+                  kind: 'mismatch',
+                  verifiedResult: outcome.verifiedResult,
+                });
+              } else {
+                setState({
+                  kind: 'verified',
+                  verifiedResult: outcome.verifiedResult,
+                  blockNumber: outcome.verifiedResult.blockNumber,
+                });
+              }
+              return;
+            }
+          }
+
+          // No match yet — schedule next poll (4s interval)
+          if (pollingRef.current && pollingAttemptsRef.current < 10) {
+            pollingTimerRef.current = setTimeout(poll, 4_000);
+          } else {
+            pollingRef.current = false;
+          }
+        })();
       };
 
       poll();
