@@ -1,6 +1,6 @@
 #!/usr/bin/env -S node --import tsx
 /**
- * ABI parity gate — worker `vaultAbi` ⇄ CryptoDuelsVault.
+ * ABI parity gate — worker, shared and frontend `vaultAbi` ⇄ CryptoDuelsVault.
  *
  * `apps/worker/src/operator/abi.ts` holds a HAND-EXTRACTED subset of the vault
  * ABI. That hand extraction is how a deleted function kept being called in
@@ -34,6 +34,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { vaultAbi as webVaultAbi } from '../apps/web/src/contracts/vault-abi.js';
 import { DUEL_FIELD, DUEL_FIELD_NAMES, vaultAbi } from '../apps/worker/src/operator/abi.js';
 import {
   VAULT_DUELS_FRAGMENT,
@@ -61,6 +62,17 @@ export const SHARED_ABI_FRAGMENTS: readonly AbiItemLike[] = [
   VAULT_INTENT_CREATED_EVENT_FRAGMENT,
 ];
 export const SHARED_ABI_PATH = 'packages/shared/src/constants/vault-abi.ts';
+/**
+ * The frontend's own ABI subset.
+ *
+ * It was the one consumer nobody was checking: the gate validated the worker and
+ * the shared fragments, while `apps/web` decodes `DuelResolved` straight from its
+ * own file to show a player their money. A stale or invented entry there shipped
+ * green. It is now a third consumer, and it is read directly because it is composed
+ * from the shared fragments — checking those alone would not catch an item the web
+ * file adds for itself.
+ */
+export const WEB_ABI_PATH = 'apps/web/src/contracts/vault-abi.ts';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const ARTIFACT_PATH =
@@ -363,6 +375,10 @@ function main(): number {
     SHARED_ABI_FRAGMENTS,
     artifactSignatures ?? snapshot?.signatures ?? [],
   );
+  const webDrift = computeDrift(
+    webVaultAbi as unknown as AbiItemLike[],
+    artifactSignatures ?? snapshot?.signatures ?? [],
+  );
   const usedArtifact = artifactSignatures !== null;
   const sourceLabel = usedArtifact ? ARTIFACT_PATH : `${SNAPSHOT_PATH} (snapshot)`;
 
@@ -378,14 +394,14 @@ function main(): number {
 
   if (asJson) {
     process.stdout.write(
-      `${JSON.stringify({ source: sourceLabel, drift, sharedDrift, freshness, fieldDrift, clean: drift.missing.length === 0 && sharedDrift.missing.length === 0 && !snapshotStale && (fieldDrift === null || fieldDrift.length === 0) }, null, 2)}\n`,
+      `${JSON.stringify({ source: sourceLabel, drift, sharedDrift, webDrift, freshness, fieldDrift, clean: drift.missing.length === 0 && sharedDrift.missing.length === 0 && webDrift.missing.length === 0 && !snapshotStale && (fieldDrift === null || fieldDrift.length === 0) }, null, 2)}\n`,
     );
   } else {
     process.stdout.write(
       [
-        `ABI parity gate — worker vaultAbi ⇄ ${CONTRACT_NAME}`,
+        `ABI parity gate — worker + shared + web ABI ⇄ ${CONTRACT_NAME}`,
         `Source: ${sourceLabel}`,
-        `Worker signatures: ${drift.workerCount} · Shared fragments: ${sharedDrift.workerCount} · Contract signatures: ${drift.contractCount}`,
+        `Worker signatures: ${drift.workerCount} · Shared fragments: ${sharedDrift.workerCount} · Web signatures: ${webDrift.workerCount} · Contract signatures: ${drift.contractCount}`,
         '',
       ].join('\n'),
     );
@@ -412,6 +428,19 @@ function main(): number {
           '',
           `The frontend or the worker would call or decode something the vault does not expose.`,
           `Fix ${SHARED_ABI_PATH} to mirror the contract (a changed \`payable\` also counts).`,
+          '',
+        ].join('\n'),
+      );
+    }
+    if (webDrift.missing.length > 0) {
+      process.stderr.write(
+        [
+          `DRIFT: ${webDrift.missing.length} web ABI item(s) do not exist in the contract:`,
+          ...webDrift.missing.map((signature) => `  - ${signature}`),
+          '',
+          'The browser would call, or decode, something the vault does not expose —',
+          'and this is the ABI that shows a player their prize.',
+          `Fix ${WEB_ABI_PATH} to mirror the contract.`,
           '',
         ].join('\n'),
       );
@@ -445,11 +474,12 @@ function main(): number {
     if (
       drift.missing.length === 0 &&
       sharedDrift.missing.length === 0 &&
+      webDrift.missing.length === 0 &&
       !snapshotStale &&
       positionalClean
     ) {
       process.stdout.write(
-        'OK: every worker ABI item and every shared ABI fragment exist in the contract.\n',
+        'OK: every worker ABI item, shared ABI fragment and web ABI item exists in the contract.\n',
       );
     }
   }
@@ -457,6 +487,7 @@ function main(): number {
   if (
     drift.missing.length > 0 ||
     sharedDrift.missing.length > 0 ||
+    webDrift.missing.length > 0 ||
     snapshotStale ||
     (fieldDrift !== null && fieldDrift.length > 0)
   ) {

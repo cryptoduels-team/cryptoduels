@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it } from 'node:test';
+import { vaultAbi as webVaultAbi } from '../apps/web/src/contracts/vault-abi.js';
 import { vaultAbi } from '../apps/worker/src/operator/abi.js';
 import {
   abiFromSignatures,
@@ -34,6 +35,7 @@ import {
   SHARED_ABI_FRAGMENTS,
   SNAPSHOT_PATH,
   snapshotVsArtifact,
+  WEB_ABI_PATH,
 } from './check-abi-parity.js';
 
 const ABI = [
@@ -394,6 +396,30 @@ describe('check-abi-parity — real pair (H1 regression lock)', () => {
       drift.missing,
       [],
       `worker vaultAbi declares items the vault does not expose: ${drift.missing.join(', ')}`,
+    );
+  });
+
+  // The web ABI was the consumer nobody checked: it is what the browser uses to
+  // decode DuelResolved and show a player their prize. A stale entry there ships
+  // green because no contract test reads the frontend file.
+  it('every web vaultAbi item exists in the committed contract snapshot', () => {
+    const snapshot = parseSnapshot(
+      readFileSync(resolve(REPO_ROOT, SNAPSHOT_PATH), 'utf8'),
+      SNAPSHOT_PATH,
+    );
+    const drift = computeDrift(webVaultAbi as never, snapshot.signatures);
+    assert.deepEqual(
+      drift.missing,
+      [],
+      `web vaultAbi declares items the vault does not expose: ${drift.missing.join(', ')}`,
+    );
+    // Non-vacuity: the web decodes DuelResolved, and that must be one of the items
+    // actually checked. Without it this test would pass on an empty ABI.
+    assert.ok(
+      abiSignatures(webVaultAbi as never).some((signature) =>
+        signature.startsWith('event:DuelResolved('),
+      ),
+      'the web ABI must declare DuelResolved — if it stopped doing so, this test is checking nothing',
     );
   });
 
