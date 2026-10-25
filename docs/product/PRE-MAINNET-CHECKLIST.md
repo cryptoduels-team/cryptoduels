@@ -126,15 +126,21 @@
 
 | Status | Conteo | Notas |
 |---|---|---|
+| Status | Conteo | Notas |
+|---|---|---|
 | DONE | 26 | Todos los invariantes property-tested + mutation testing 100 % + storage layout canonical + A12/A13/A16 via hooks + runbooks B12-B14/E6 + B20 (CI GH Actions) |
-| PENDING | 31 | Trabajo identificado, ejecutable |
+| PENDING | 32 | Trabajo identificado, ejecutable. Incluye A22: contrato de skill duels implementado, faltan cliente y worker |
 | UNKNOWN | 10 | Requieren auditoría dedicada o decisión del director |
-| IMPLEMENTADO | 1 | A22 (skill duels settlement: contrato ok; falta cliente y worker) |
-| REMOVED | 1 | B15 (emergency pause runbook retirado) |
-| DESCARTADO | 1 | B23 (EIP-7702 no adoptado) |
-| N/A | 1 | B8 (VRF fondeo del contrato) |
+| BLOCKED | 0 | Nada bloqueado por dependencia técnica externa hoy |
+| N/A | 3 | B8 (fondeo VRF del contrato, anulado por ADR-0022), B15 (runbook de pause retirado), B23 (EIP-7702 descartado) |
 
-**Blockers para mainnet:** 50 items marcados `Y`. **No blockers:** 21 items marcados `N`.
+**Blockers para mainnet:** 49 items marcados `Y` más C5 (condicional a la jurisdicción de C4) = 50. **No blockers:** 21 items marcados `N`.
+
+> **Vocabulario (corregido 2026-10-25).** La tabla anterior usaba cinco estados fuera del vocabulario
+declarado en el encabezado de este documento (`DONE` / `PENDING` / `BLOCKED` / `UNKNOWN`):
+`IMPLEMENTADO`, `REMOVED`, `DESCARTADO` y dos usos ad hoc de `N/A`. Se pliegan al vocabulario
+canónico: `IMPLEMENTADO` → `PENDING` (el contrato está, el cliente y el worker no), y `REMOVED` /
+`DESCARTADO` → `N/A`. Los 71 items suman: 26 + 32 + 10 + 0 + 3.
 
 **Prioridad sugerida** (de mayor valor / menor costo a mayor costo):
 

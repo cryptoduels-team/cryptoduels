@@ -1,5 +1,11 @@
 # Environments
 
+> **Status: normative** para direcciones y configuración por red · Última verificación: 2026-10-19
+> · Owner: director de producto
+>
+> Las direcciones de esta página son las canónicas. Si un documento, script o variable de entorno
+> apunta a otra, está desactualizado: ver `PRE-MAINNET-CHECKLIST.md` y `SAIGON-E2E.md` (histórico).
+
 **Policy (2026-10-19):** CryptoDuels operates **entirely on Saigon** during the
 testing and stabilization phase. Mainnet is a separate, later decision that
 requires the stabilization phase to be closed. Nothing in this repository

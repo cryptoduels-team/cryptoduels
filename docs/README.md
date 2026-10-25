@@ -167,7 +167,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
   cuatro anteriores. El mapa de dueños de cada hecho está en `product/SPEC.md` §10.
 - **Discrepancias de versión abiertas** en `product/STACK.md` (pnpm, Next.js, Vitest, Hardhat,
   rocketh vs hardhat-deploy) y en `product/RONIN.md` (solc 0.8.28 vs EVM `osaka`). Ambas llevan
-  nota fechada en el propio documento y pendan de decisión del director.
+  nota fechada en el propio documento y penden de decisión del director.
 - constitutions/INFRA-CONSTITUTION.md: rework completado 2026-09-19 — la constitución ahora cubre RPC layer (`effect-rpc-layer.ts`), listener resilience (`effect-listener-resilience.ts`), y operator resilience (`effect-operator-resilience.ts`). El único gap restante son los tests dedicados ausentes: INV-RetryBoundedAttempts no tiene test propio (documentado en §14), y listener/operator no tienen INV-X definidos (documentado en §15).
 - Constituciones marcadas "(partial)": verificadas contra código el 2026-09-16 con caveats — el detalle exacto de lo verificado y lo pendiente vive en la línea `Currency:` de cada documento.
 - product/COMPETITORS.md: snapshot de mercado 2026-03 — llevan la
