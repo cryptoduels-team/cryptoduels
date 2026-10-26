@@ -71,7 +71,7 @@ en el mismo archivo):
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | Convenciones de desarrollo | 2026-08-31 |
 | [product/PHASES.md](product/PHASES.md) | Fases de implementación y roadmap | 2026-09-16 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | Estudio de mercado (snapshot histórico 2026-03) | 2026-09-16 |
-| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | Gate de mainnet | 2026-10-18 |
+| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-10-26 |
 | [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | Checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-01 |
 | [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | Despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-01 |
 
