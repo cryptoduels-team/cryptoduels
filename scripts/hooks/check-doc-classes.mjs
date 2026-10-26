@@ -105,9 +105,13 @@ function pendingChangePaths() {
       if (path) out.add(toPosix(path));
     }
   } catch {
-    /* si git falla, no hay cambios pendientes que comprobar */
+    // Mismo criterio que en lastChangeDate: si git falla, el conjunto queda vacio
+    // y TODOS los ficheros pareceran no modificados, asi que la fecha se tomaria
+    // del ultimo commit en vez del fichero. Eso degrada la comprobacion en
+    // silencio. Se propaga el fallo para que el gate lo reporte.
+    return { error: 'git status fallo' };
   }
-  return out;
+  return { paths: out };
 }
 
 /** Normaliza una fecha del indice quitando el marcador "(partial)". */
@@ -183,7 +187,22 @@ for (const filePath of productFiles) {
 // la fecha de MODIFICACION del fichero en disco (mtime), que no cambia al
 // commitear. Solo se recurre al commit cuando el fichero no esta modificado
 // todavia (por ejemplo tras un checkout limpio).
-const pending = pendingChangePaths();
+const pendingResult = pendingChangePaths();
+if (pendingResult.error) {
+  fail(`${pendingResult.error}. No se puede distinguir un fichero modificado de uno limpio.`);
+}
+const pending = pendingResult.paths ?? new Set();
+
+/**
+ * Diferencia en dias entre dos fechas ISO (b - a). Sirve para tolerar el desfase
+ * de un dia que introduce comparar la fecha local del sistema de ficheros (mtime,
+ * en la zona del equipo) con la fecha de commit de git. Sin esta tolerancia, un
+ * documento editado a las 23:00 puede fallar por un dia de diferencia.
+ */
+function daysBetween(a, b) {
+  const ms = Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`);
+  return Math.round(ms / 86_400_000);
+}
 
 /** Fecha de modificacion del fichero en disco (no cambia al commitear). */
 function fileModifiedDate(absPath) {
@@ -228,10 +247,17 @@ for (const line of indexLines) {
 
   const normalised = normaliseDate(indexedDate);
   if (normalised && normalised !== expected) {
-    fail(
-      `${relPath}: el indice dice "${indexedDate}" pero la ultima verificacion es ${expected}. ` +
-        `Las fechas no se escriben a mano: se leen de git, o del fichero modificado.`,
-    );
+    // Un dia de tolerancia cuando el fichero esta modificado: el mtime viene en la
+    // zona horaria del equipo y la fecha de commit en la del commit. La diferencia
+    // de zona puede mover un dia sin que nada sea falso. Solo se aplica al caso
+    // "modificado"; contra la fecha de commit la comparacion es exacta.
+    const tolerable = isPending && Math.abs(daysBetween(normalised, expected)) <= 1;
+    if (!tolerable) {
+      fail(
+        `${relPath}: el indice dice "${indexedDate}" pero la ultima verificacion es ${expected}. ` +
+          `Las fechas no se escriben a mano: se leen de git, o del fichero modificado.`,
+      );
+    }
   }
 }
 
