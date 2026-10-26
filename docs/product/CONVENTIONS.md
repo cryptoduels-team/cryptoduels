@@ -180,6 +180,32 @@ Reglas que **deberían** ser ejecutables y todavía no lo son. Esta lista solo p
 | Sin capas técnicas sueltas en `src/` | Test que comprueba que no existe `src/components`, `src/services`, etc. | No escrito |
 | Ningún archivo bajo `domain/` importa infraestructura | Test de imports | Depende de la migración hexagonal, que aún no empezó (`ARCHITECTURE.md`) |
 | `any` prohibido | Pasar `noExplicitAny` de `warn` a `error` | 46 usos actuales |
+| **Que el lint cubra todo el repositorio** | Cambiar `files.includes` de lista blanca a un include amplio (`**/*.{ts,tsx,js,jsx,mjs,cjs}`) más las exclusiones ya existentes | Ver abajo: destapa violaciones en archivos que hoy nadie lintea, y limpiarlas es una tarea propia |
+
+### El alcance del lint es una lista blanca, y eso deja huecos
+
+`biome.json` no lintea «todo menos lo excluido». Lintea **una lista explícita de directorios**
+(`apps/`, `packages/`, `contracts/`, `specs/`, `scripts/`, `skills/`, `.pi/extensions/`,
+`.pi/skills/`). Consecuencia: **un archivo fuera de esa lista nunca se comprueba, y nadie se entera.**
+
+Probado el 2026-10-26 con un archivo sonda en un directorio nuevo (`tools/lint-scope-probe.ts`) que
+contenía un `enum` y un `let` sin reasignar, ambas violaciones de reglas ya en `error`:
+
+```
+$ pnpm lint          # biome check .
+$ echo $?
+0                    # no detectó ninguna
+```
+
+Y hay un caso real en el repositorio: `abi-check.ts`, en **la raíz**, está trackeado y queda fuera de
+la lista. Nadie lo lintea.
+
+Por qué no está arreglado: cambiar a un include amplio **no es un cambio silencioso**. Al probarlo
+destapa violaciones en archivos que llevan sin comprobarse desde siempre; limpiarlas es una tarea
+aparte, con su propio alcance y su propia revisión.
+
+Por qué importa aunque parezca pequeño: es el mismo fallo que este documento denuncia. Una regla que
+parece cubrir todo pero no cubre todo es peor que una regla ausente, porque genera confianza falsa.
 
 ---
 
