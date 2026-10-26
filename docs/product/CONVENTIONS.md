@@ -141,7 +141,27 @@ Exentos del tope de 400 (cada uno con su razón):
 
 ---
 
-## Capa 3 — Decisiones con alternativas descartadas
+## Cómo se verifica un cambio de lint
+
+**El comando de verificación es el del CI, no uno más estrecho.** El CI corre `pnpm lint`
+(`biome check .`), que cubre **todo** el árbol: `apps/`, `packages/`, `contracts/`, `specs/`,
+`scripts/` y `skills/`.
+
+Verificar con `biome check apps packages` deja fuera `specs/` y `contracts/`, que sí se comprueban
+en CI. Ese error ya ocurrió una vez: una regla nueva rompió `specs/` y no se detectó hasta el CI,
+porque la verificación local usó un alcance menor.
+
+**Regla:** antes de dar por bueno un cambio de lint, ejecutar exactamente:
+
+```
+pnpm lint                                           # biome check . — todo el árbol
+pnpm exec turbo run type-check --filter=!./contracts
+```
+
+Y cuando una regla nueva se activa, comprobar que **dispara**: escribir una violación real y ver que
+el lint la marca. Una regla que no se ha visto fallar no está verificada.
+
+---## Capa 3 — Decisiones con alternativas descartadas
 
 Cuando una convención cambia **y había una alternativa razonable**, se registra en `docs/adr/` con el
 formato Contexto → Decisión → Consecuencias. El ADR explica el porqué; el linter hace cumplir el qué.
