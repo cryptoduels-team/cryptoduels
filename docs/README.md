@@ -42,7 +42,7 @@ en el mismo archivo):
 |---|---|
 | **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md) |
 | **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md) |
-| **R — Recetario** | [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md) |
+| **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md) |
 | **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables |
 | Mercado | [`COMPETITORS`](product/COMPETITORS.md) — snapshot con fecha; no es norma ni ficha viva |
 
@@ -65,7 +65,8 @@ en el mismo archivo):
 | [product/GAMES.md](product/GAMES.md) | Reglas de juego, animaciones, plugin system, anti-cheat | 2026-10-25 |
 | [product/RONIN.md](product/RONIN.md) | Ecosistema Ronin (post-L2), SDKs, gas, account abstraction | 2026-10-20 |
 | [product/SECURITY.md](product/SECURITY.md) | Invariantes, edge cases, colusión, checklist auditoría | 2026-10-25 |
-| [product/ENVIRONMENTS.md](product/ENVIRONMENTS.md) | Direcciones y configuración canónica por red (Saigon staging, vaults retirados, variables del worker) | 2026-10-19 |
+| [product/ENVIRONMENTS.md](product/ENVIRONMENTS.md) | **F** — direcciones canónicas de Saigon, configuración leída de cadena, clasificación de juegos, vaults retirados. Mainnet no existe | 2026-10-26 |
+| [product/DEPLOY-SAIGON.md](product/DEPLOY-SAIGON.md) | **R** — desplegar, configurar tipos de juego, verificar, límites conocidos del pipeline | 2026-10-26 |
 | [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **HISTÓRICO** — ejecuciones verificadas en cadena sobre vaults retirados | 2026-10-19 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | Convenciones de desarrollo | 2026-08-31 |
 | [product/PHASES.md](product/PHASES.md) | Fases de implementación y roadmap | 2026-09-16 |
