@@ -1,6 +1,6 @@
 # CryptoDuels — Seguridad y Edge Cases
 
-> **Status: normative** para invariantes y edge cases · Versión **1.1** · 2026-10-26
+> **Status: normative** · **Clase N** para invariantes y edge cases · Versión **1.1** · 2026-10-26
 >
 > La definición de producto (alcance, dinero, catálogo, estados) está en [`SPEC.md`](SPEC.md).
 > Aquí viven los invariantes formales y el comportamiento en casos límite. Si hay discrepancia

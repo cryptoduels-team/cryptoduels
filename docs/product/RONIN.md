@@ -1,9 +1,16 @@
 # CryptoDuels — Referencia del Ecosistema Ronin
 
+> **Clase: F (ficha técnica)** · Versión **2.0** · **Medido 2026-10-26**
+>
 > Currency: verified against codebase and chain 2026-10-20 (gas model, coste real de VRF re-medido, offset, addresses y secciones post-hardfork).
 >
 > **Revisión 2026-10-26:** corregidas **cuatro contradicciones internas** que este documento tenía
 > consigo mismo y con decisiones ya aceptadas. Detalle en «Erratas corregidas» al final.
+>
+> **Clase F, no norma:** las direcciones, los precios del gas y los costes medidos cambian con cada
+> despliegue y con cada plan. La política de red y de fases vive en
+> [`PHASES.md`](PHASES.md) (clase N). La clasificación está definida en
+> [`docs/README.md`](../README.md).
 
 ## Chain Data (2026)
 

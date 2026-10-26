@@ -1,6 +1,6 @@
 # CryptoDuels — Especificación normativa
 
-> **Status: normative** · Versión **1.2** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · **Clase N** · Versión **1.2** · Aprobado 2026-10-25 · Owner: director de producto
 >
 > Este documento es el **contrato del producto**. Define alcance, dinero, juegos, estados y modelo
 > de confianza. Todo lo demás lo desarrolla o lo implementa; nada lo contradice.

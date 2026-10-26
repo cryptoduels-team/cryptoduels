@@ -55,25 +55,25 @@ en el mismo archivo):
 
 | Documento | Cubre | Última verificación |
 |---|---|---|
-| [product/VISION.md](product/VISION.md) | **NORMATIVO** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-25 |
-| [product/SPEC.md](product/SPEC.md) | **NORMATIVO** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-10-25 |
+| [product/VISION.md](product/VISION.md) | **N** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-26 |
+| [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-10-26 |
 | [product/CAPACITY.md](product/CAPACITY.md) | **N** — qué debe cumplir el sistema para poder crecer: pregunta de control, cuatro corolarios, definición de éxito bajo carga | 2026-10-26 |
 | [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-10-26 |
 | [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos. Medido y fechado | 2026-10-26 |
 | [product/DEPLOY-SAIGON.md](product/DEPLOY-SAIGON.md) | **R** — desplegar, configurar tipos de juego, verificar, límites conocidos del pipeline | 2026-10-26 |
-| [product/STACK.md](product/STACK.md) | Stack y dependencias por workspace | 2026-08-31 |
-| [product/ECONOMY.md](product/ECONOMY.md) | **NORMATIVO** — tiers, escalera de fees, reparto, quién paga qué, reembolso, coste marginal medido | 2026-10-25 |
-| [product/GAMES.md](product/GAMES.md) | Reglas de juego, animaciones, plugin system, anti-cheat | 2026-10-25 |
-| [product/RONIN.md](product/RONIN.md) | Ecosistema Ronin (post-L2), SDKs, gas, account abstraction | 2026-10-20 |
-| [product/SECURITY.md](product/SECURITY.md) | Invariantes, edge cases, colusión, checklist auditoría | 2026-10-25 |
+| [product/STACK.md](product/STACK.md) | **F** — stack y dependencias por workspace, leídas de los `package.json` | 2026-10-26 |
+| [product/ECONOMY.md](product/ECONOMY.md) | **N** — tiers, escalera de fees, reparto, quién paga qué, reembolso, coste marginal medido | 2026-10-26 |
+| [product/GAMES.md](product/GAMES.md) | **N** — reglas de juego, animaciones, plugin system, anti-cheat | 2026-10-26 |
+| [product/RONIN.md](product/RONIN.md) | **F** — ecosistema Ronin (post-L2), SDKs, gas, account abstraction, direcciones | 2026-10-26 |
+| [product/SECURITY.md](product/SECURITY.md) | **N** — invariantes, edge cases, colusión, checklist auditoría | 2026-10-26 |
 | [product/ENVIRONMENTS.md](product/ENVIRONMENTS.md) | **F** — direcciones canónicas de Saigon, configuración leída de cadena, clasificación de juegos, vaults retirados. Mainnet no existe | 2026-10-26 |
-| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **HISTÓRICO** — ejecuciones verificadas en cadena sobre vaults retirados | 2026-10-19 |
-| [product/CONVENTIONS.md](product/CONVENTIONS.md) | Convenciones de desarrollo | 2026-08-31 |
-| [product/PHASES.md](product/PHASES.md) | Fases de implementación y roadmap | 2026-09-16 |
-| [product/COMPETITORS.md](product/COMPETITORS.md) | Estudio de mercado (snapshot histórico 2026-03) | 2026-09-16 |
+| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-10-25 |
+| [product/CONVENTIONS.md](product/CONVENTIONS.md) | **N** — convenciones de desarrollo: ejecutable, documento y decisión | 2026-10-26 |
+| [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida, política de red y de bloqueo | 2026-10-26 |
+| [product/COMPETITORS.md](product/COMPETITORS.md) | Mercado — snapshot histórico 2026-03 | 2026-09-26 |
 | [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-10-26 |
-| [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | Checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-01 |
-| [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | Despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-01 |
+| [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-14 |
+| [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-01 |
 
 ## Constituciones de dominio — `docs/constitutions/` (spec ejecutable + property tests)
 

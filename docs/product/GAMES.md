@@ -1,6 +1,6 @@
 # CryptoDuels — Juegos
 
-> **Status: normative** para reglas de juego y catálogo · Versión **1.1** · 2026-10-25
+> **Status: normative** · **Clase N** para reglas de juego y catálogo · Versión **1.1** · 2026-10-25
 >
 > El catálogo con columna `Estado` y las reglas de resolución viven en
 > [`SPEC.md`](SPEC.md) §5. Este documento las desarrolla: fórmulas, animaciones, plugins y
