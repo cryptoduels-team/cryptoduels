@@ -73,9 +73,11 @@ cualquier archivo que re-exporte algo, incluidos módulos con lógica real. Se m
 |---|---|
 | Clase declarada | Un documento sin clase en la cabecera. La taxonomía (N norma / F ficha / R recetario / D ADR) define **qué contrato** se aplica a cada frase, y sin clase no se sabe |
 | Cabecera e índice coinciden | Que la cabecera diga una cosa y el índice otra. Uno de los dos está desactualizado |
-| Fechas reales | Que la columna «Última verificación» sea la fecha real de git, o hoy si el documento se acaba de tocar. Una fecha escrita a mano se queda vieja sin avisar |
+| Mapa de clases completo | Un documento con su fila en el índice pero ausente del mapa de clases. El mapa es lo primero que se mira, así que un hueco ahí esconde el documento |
+| Fechas reales | Que la columna «Última verificación» sea la fecha real: la del último commit, o la de modificación del fichero si tiene cambios sin commitear. Una fecha escrita a mano se queda vieja sin avisar |
 | Constituciones son clase N | Que una constitución (invariante permanente) se degrade a ficha medida |
 | Ningún ADR con clase N/F/R | Que un ADR inmutable se presente como norma o ficha |
+| Git fallido bloquea | Que un fallo de `git log` haga que la comprobación de fechas se salte en silencio. Si no se puede verificar, el gate falla |
 
 Corre en el pre-commit cuando hay documentación staged. **Por qué existe:** la taxonomía se aplica a
 mano, y a mano se pudre. Un documento nuevo nace sin clase, el índice y la cabecera se desincronizan, y

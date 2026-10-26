@@ -29,7 +29,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -68,18 +68,26 @@ const toPosix = (p) => p.split('\\').join('/');
 
 /** Fecha del ultimo commit que toco un fichero, en el repo. */
 function lastChangeDate(relPath) {
+  let out = '';
   try {
-    const out = execFileSync('git', ['log', '-1', '--format=%cs', '--', relPath], {
+    out = execFileSync('git', ['log', '-1', '--format=%cs', '--', relPath], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
     }).trim();
-    return out || null;
   } catch {
-    return null;
+    // Git fallo (no es un repositorio, git no esta instalado, etc). No se
+    // inventa una fecha: se propaga el fallo en vez de saltarse la comprobacion.
+    return { error: 'git log fallo' };
   }
+  return { date: out || null };
 }
 
-/** Rutas modificadas o staged ahora mismo (cambian de fecha al commitear). */
+/**
+ * Rutas modificadas o staged ahora mismo (cambian de fecha al commitear).
+ *
+ * `git status --porcelain` escribe los renombrados como "R  viejo -> nuevo".
+ * El path relevante es el NUEVO, asi que se toma la parte tras la flecha.
+ */
 function pendingChangePaths() {
   const out = new Set();
   try {
@@ -90,22 +98,16 @@ function pendingChangePaths() {
     for (const entry of raw.split('\0')) {
       if (entry.length < 4) continue;
       // Formato: XY <ruta>. Los espacios iniciales se conservan.
-      const path = toPosix(entry.slice(3).trim());
-      if (path) out.add(path);
+      let path = entry.slice(3).trim();
+      // Renombrado: "viejo.md -> nuevo.md". El nombre nuevo es el que importa.
+      const arrow = path.indexOf(' -> ');
+      if (arrow !== -1) path = path.slice(arrow + 4).trim();
+      if (path) out.add(toPosix(path));
     }
   } catch {
     /* si git falla, no hay cambios pendientes que comprobar */
   }
   return out;
-}
-
-/** Fecha de hoy segun el reloj del sistema (ISO). */
-function today() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }
 
 /** Normaliza una fecha del indice quitando el marcador "(partial)". */
@@ -172,11 +174,30 @@ for (const filePath of productFiles) {
 }
 
 // --- 3: las fechas del indice son las fechas reales de ultimo cambio ---
-// Un documento que se toca hoy se verifica hoy: la columna del indice se llama
-// "Ultima verificacion", no "ultimo commit". Por eso un documento con cambios
-// pendientes espera la fecha de hoy, no la de su ultimo commit.
+// La columna se llama "Ultima verificacion": la fecha en que alguien miro el
+// documento y confirmo que lo que dice es verdad.
+//
+// El date de commit NO sirve como referencia: si editas un documento hoy y lo
+// commiteas manana, el commit dira "manana" aunque tu verificacion fue hoy, y
+// el gate pediria reescribir la fila al dia siguiente. Por eso la referencia es
+// la fecha de MODIFICACION del fichero en disco (mtime), que no cambia al
+// commitear. Solo se recurre al commit cuando el fichero no esta modificado
+// todavia (por ejemplo tras un checkout limpio).
 const pending = pendingChangePaths();
-const todayIso = today();
+
+/** Fecha de modificacion del fichero en disco (no cambia al commitear). */
+function fileModifiedDate(absPath) {
+  try {
+    const { mtime } = statSync(absPath);
+    const d = new Date(mtime);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  } catch {
+    return null;
+  }
+}
 
 for (const line of indexLines) {
   if (!line.includes('[product/') && !line.includes('[constitutions/')) continue;
@@ -192,16 +213,24 @@ for (const line of indexLines) {
   const absPath = join(DOCS_ROOT, relPath);
   if (!existsSync(absPath)) continue;
 
-  const gitDate = lastChangeDate(join('docs', relPath));
-  if (!gitDate) continue;
+  const git = lastChangeDate(join('docs', relPath));
+  if (git.error) {
+    // Fallar en silencio seria el peor resultado: el gate pasaria sin comprobar.
+    fail(`${relPath}: ${git.error}. No se puede verificar la fecha.`);
+    continue;
+  }
+  if (!git.date) continue;
 
-  const expected = pending.has(toPosix(join('docs', relPath))) ? todayIso : gitDate;
+  const isPending = pending.has(toPosix(join('docs', relPath)));
+  // Modificado en disco: esa es la fecha de la verificacion. Sin modificar: la
+  // del ultimo commit, que es cuando el documento se puso en su estado actual.
+  const expected = isPending ? (fileModifiedDate(absPath) ?? git.date) : git.date;
+
   const normalised = normaliseDate(indexedDate);
   if (normalised && normalised !== expected) {
     fail(
       `${relPath}: el indice dice "${indexedDate}" pero la ultima verificacion es ${expected}. ` +
-        `Las fechas no se escriben a mano: se leen de git (o son hoy, si acabas de tocar el ` +
-        `documento).`,
+        `Las fechas no se escriben a mano: se leen de git, o del fichero modificado.`,
     );
   }
 }
@@ -220,6 +249,21 @@ if (existsSync(CONSTITUTIONS_DIR)) {
           `permanentes, no estado medido.`,
       );
     }
+  }
+}
+
+// --- 4-bis: el mapa de clases del indice esta completo ---
+// El mapa ("| **N — Norma** | ... |") es la tabla que un lector mira primero
+// para saber que contrato se aplica. Si un documento no esta en el mapa, el
+// lector no lo encuentra aunque su fila individual diga la clase.
+const classMapLines = indexLines.filter((l) => /^\| \*\*[NFRD] — /.test(l));
+for (const fileName of readdirSync(PRODUCT_DIR).filter((f) => f.endsWith('.md'))) {
+  const inMap = classMapLines.some((l) => l.includes(`(product/${fileName})`));
+  if (!inMap) {
+    fail(
+      `product/${fileName}: no aparece en el mapa de clases de docs/README.md. ` +
+        `El mapa es donde se busca primero que contrato aplica.`,
+    );
   }
 }
 
@@ -249,6 +293,7 @@ const total = productFiles.length;
 console.log(
   `✔ Doc-classifier: ${total} documentos de producto, clase declarada y coherente con el indice.`,
 );
+console.log('✔ Mapa de clases completo (todos los documentos aparecen en su clase).');
 console.log('✔ Constituciones marcadas como clase N.');
-console.log('✔ Fechas del indice verificadas contra git.');
+console.log('✔ Fechas del indice verificadas contra git y el estado del fichero.');
 process.exit(0);
