@@ -2,9 +2,10 @@
 
 Índice de `docs/`. Cada archivo aparece exactamente una vez. Generado y
 verificado contra el árbol de git; reorganizado físicamente el 2026-09-19
-(`product/`, `constitutions/`). Las fechas "Última verificación" salen de
-`git log -1 --format=%cs` o de la línea `Currency:` del propio documento —
-nunca inventadas.
+(`product/`, `constitutions/`). Las fechas "Última verificación" **no se escriben a mano**: las
+comprueba [`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs) contra el
+último commit que tocó el documento, o contra la fecha de modificación del fichero si tiene cambios
+sin commitear. Un documento nuevo sin commit usa su fecha de modificación.
 
 **Idioma**: los documentos de este árbol están en español por decisión del
 director (2026-09-19). Excepción histórica: los ADRs (`docs/adr/`) no se
@@ -47,8 +48,9 @@ en el mismo archivo):
 
 > **La taxonomia se verifica, no se recuerda.** [`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs)
 > corre en el pre-commit y comprueba que cada documento declara su clase, que la cabecera y el
-> indice coinciden, que la columna «Última verificación» es la fecha real de git (o hoy, si el
-> documento se acaba de tocar) y que las constituciones de dominio son clase N.
+> indice coinciden, que la columna «Última verificación» coincide con el último commit que tocó el
+> documento (o con la fecha de modificación del fichero, si tiene cambios sin commitear), y que las
+> constituciones de dominio son clase N.
 >
 > Sin ese gate la taxonomia se pudria en meses: un documento nuevo nace sin clase, el indice y la
 > cabecera se desincronizan, y alguien lee una foto del codigo creyendo que es una norma. Ya paso

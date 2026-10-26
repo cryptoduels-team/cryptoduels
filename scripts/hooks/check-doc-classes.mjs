@@ -46,11 +46,28 @@ const CLASSES = new Set(['N', 'F', 'R', 'D']);
 const problems = [];
 const fail = (msg) => problems.push(msg);
 
+/**
+ * Texto de la cabecera: desde el principio hasta el primer encabezado de seccion
+ * (`## `), con un tope de 40 lineas por seguridad.
+ *
+ * La ventana fija de 15 lineas producia falsos fallos: un documento con un
+ * preambulo largo (tabla de contenidos, aviso legal) declaraba su clase en la
+ * linea 16 y el gate decia que no la declaraba. Un gate que bloquea trabajo
+ * legitimo se acaba desactivando, y entonces no protege nada.
+ */
+function headerText(text) {
+  const lines = text.split('\n');
+  const limit = Math.min(lines.length, 40);
+  for (let i = 0; i < limit; i++) {
+    if (/^##\s/.test(lines[i])) return lines.slice(0, i).join('\n');
+  }
+  return lines.slice(0, limit).join('\n');
+}
+
 /** Extrae la clase declarada en la cabecera de un documento. */
 function readDeclaredClass(filePath) {
   const text = readFileSync(filePath, 'utf8');
-  // Solo la cabecera: las primeras lineas hasta el primer separador o 15 lineas.
-  const header = text.split('\n').slice(0, 15).join('\n');
+  const header = headerText(text);
   const match = header.match(/\*\*Clase(?::)?\s+([NFRD])\b/);
   return match ? match[1] : null;
 }
@@ -58,7 +75,7 @@ function readDeclaredClass(filePath) {
 /** Extrae la version declarada en la cabecera. */
 function readDeclaredVersion(filePath) {
   const text = readFileSync(filePath, 'utf8');
-  const header = text.split('\n').slice(0, 15).join('\n');
+  const header = headerText(text);
   const match = header.match(/Versi[oó]n\s+\*\*([0-9.]+)\*\*/);
   return match ? match[1] : null;
 }
@@ -238,12 +255,19 @@ for (const line of indexLines) {
     fail(`${relPath}: ${git.error}. No se puede verificar la fecha.`);
     continue;
   }
-  if (!git.date) continue;
 
   const isPending = pending.has(toPosix(join('docs', relPath)));
-  // Modificado en disco: esa es la fecha de la verificacion. Sin modificar: la
-  // del ultimo commit, que es cuando el documento se puso en su estado actual.
-  const expected = isPending ? (fileModifiedDate(absPath) ?? git.date) : git.date;
+
+  // Un documento sin commit (nuevo, aun sin `git add`) no tiene fecha de git.
+  // Antes se saltaba en silencio, que es justo el caso donde una fecha mal
+  // puesta es mas probable: nadie la ha revisado nunca. Ahora se usa la fecha de
+  // modificacion del fichero, que para un documento nuevo es cuando se creo.
+  const gitDate = git.date;
+  const expected = isPending || !gitDate ? fileModifiedDate(absPath) : gitDate;
+  if (!expected) {
+    fail(`${relPath}: no se pudo determinar la fecha de ultima verificacion.`);
+    continue;
+  }
 
   const normalised = normaliseDate(indexedDate);
   if (normalised && normalised !== expected) {
