@@ -1,14 +1,12 @@
 # TypeScript / JavaScript
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
+>
+> **Automatizado, no se repite aquí** (ver `docs/product/CONVENTIONS.md` §«Capa 1»):
+> `strict` e `noImplicitAny` (tsconfig) · `noEnum` · `useImportType` · `noBarrelFile` (biome.json).
 
 REJECT if:
-- `strict: true` not enabled
-- Implicit `any` — use `unknown` + type guards
-- Barrel exports (`index.ts` re-exporting everything)
 - `as` casting without justification — prefer discriminated unions
-- `enum` keyword — use `as const` object + union type (`typeof X[keyof typeof X]`)
-- Type-only imports without `import type`
 - `forwardRef` usage — React 19 passes `ref` directly as a prop (BLOCKER)
 
 REQUIRE:

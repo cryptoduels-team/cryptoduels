@@ -8,7 +8,7 @@ import { formatUnits, parseUnits } from 'viem';
 import { useAccount } from 'wagmi';
 import { MOCK_TIERS, type MockTier } from '@/lobby/data/lobby-types';
 import { cn } from '@/shared/lib/cn';
-import type { IntentStep } from '../../duel-intent';
+import type { IntentStep } from '../../duel-intent/machine';
 import { useCancelIntent } from '../../duel-intent/useCancelIntent';
 import { useOpenIntent } from '../../duel-intent/useOpenIntent';
 
@@ -139,12 +139,12 @@ export function PlayerDuelPanel({
           'w-full rounded-3xl border border-border/50 bg-surface-elevated/50 p-5 sm:p-6',
           'transition-colors duration-200',
         )}
-        aria-label="Create duel intent"
+        aria-label="Crear intención de duelo"
       >
         <header className="flex items-center gap-2.5">
           <CheckCircleIcon size={20} weight="fill" className="text-accent" aria-hidden="true" />
           <h2 className="font-display text-[16px] font-semibold text-foreground">
-            Create a duel intent
+            Crear intención de duelo
           </h2>
         </header>
 
@@ -207,14 +207,16 @@ export function PlayerDuelPanel({
             'transition-[transform,background-color] duration-150',
             'disabled:cursor-not-allowed disabled:opacity-50',
           )}
-          aria-label="Create duel intent"
+          aria-label="Crear intención de duelo"
         >
-          {isBusy ? 'Firmando…' : `Create duel intent${!address ? ' (connect wallet)' : ''}`}
+          {isBusy
+            ? 'Firmando…'
+            : `Crear intención de duelo${!address ? ' (conecta la wallet)' : ''}`}
         </button>
 
         {isBusy && (
           <p className="mt-2 text-center text-[12px] text-text-dimmed">
-            Confirm the transaction in your wallet…
+            Confirma la transacción en tu wallet…
           </p>
         )}
       </article>
@@ -282,10 +284,10 @@ export function PlayerDuelPanel({
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
               'disabled:cursor-not-allowed disabled:opacity-50',
             )}
-            aria-label="Cancel duel intent"
+            aria-label="Cancelar intención de duelo"
           >
             <XCircleIcon size={16} weight="light" aria-hidden="true" />
-            {cancelIntent.isPending ? 'Cancelando…' : 'Cancelar intent'}
+            {cancelIntent.isPending ? 'Cancelando…' : 'Cancelar intención'}
           </button>
         )}
       </article>
@@ -300,7 +302,7 @@ export function PlayerDuelPanel({
         'w-full rounded-3xl border border-border/50 bg-surface-elevated/50 p-5 sm:p-6',
         'border-red-500/30',
       )}
-      aria-label="El intent de duelo falló"
+      aria-label="La intención de duelo falló"
     >
       <header className="flex items-center gap-2.5">
         <XCircleIcon size={20} weight="fill" className="text-red-400" aria-hidden="true" />
@@ -327,9 +329,9 @@ export function PlayerDuelPanel({
           'transition-[transform,background-color] duration-150',
           'disabled:cursor-not-allowed disabled:opacity-50',
         )}
-        aria-label="Try again"
+        aria-label="Intentar de nuevo"
       >
-        Try again
+        Intentar de nuevo
       </button>
     </article>
   );

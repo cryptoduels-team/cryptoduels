@@ -2,6 +2,10 @@
 
 ## General
 
+> **Reglas que un linter ya hace cumplir:** `noEnum`, `useImportType`, `useConst`,
+> `noParameterAssign`, `noConsole`, `noRestrictedImports` y `noBarrelFile`. Viven en `biome.json`
+> como `error` y no se repiten aquí. Ver `docs/product/CONVENTIONS.md` §«Capa 1».
+
 REJECT if:
 - Code or identifiers not in English
 - UI text not in Spanish (español de España, norma RAE)
@@ -11,7 +15,6 @@ REJECT if:
 - Speculative abstractions, layers, or files with no consumer in the same diff (YAGNI) — test files and a documented second use case in the PR description are exempt
 - Comments that duplicate what the code does (the WHAT) instead of why it exists (invariants, workarounds, security constraints), or docstrings added to unchanged code
 - TODOs, FIXMEs, or placeholder comments in committed code
-- `console.log` residual — use structured logging (`console.error` with JSON) or remove
 - Filenames containing characters outside `[A-Za-z0-9._/-]` — mojibake and derivatives are rejected: private-use codepoints (U+F000–U+F8FF, e.g. U+F03A pseudo-colon), replacement char (U+FFFD), BOM (U+FEFF), zero-width chars (U+200B–U+200F), and bidi controls (U+202A–U+202E, U+2066–U+2069)
 - Identifiers or machine-facing literals (env var names, keys, paths, config values) containing invisible/non-printable or homoglyph (non-ASCII look-alike) characters — Trojan-Source class included. Spanish UI prose is exempt (á é í ó ú ñ ü ¿ ¡ are legitimate)
 

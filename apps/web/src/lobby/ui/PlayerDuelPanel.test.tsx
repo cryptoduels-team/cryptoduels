@@ -93,18 +93,18 @@ describe('PlayerDuelPanel — idle state', () => {
 
   it('renders the create button with correct label', () => {
     renderPanel();
-    expect(screen.getByRole('button', { name: /create duel intent/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /crear intención de duelo/i })).toBeInTheDocument();
   });
 
   it('disables the create button when isBusy', () => {
     renderPanel({ isBusy: true });
-    expect(screen.getByRole('button', { name: /create duel intent/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /crear intención de duelo/i })).toBeDisabled();
   });
 
   it('calls onCreate when the button is clicked', () => {
     const onCreate = vi.fn();
     renderPanel({ onCreate });
-    fireEvent.click(screen.getByRole('button', { name: /create duel intent/i }));
+    fireEvent.click(screen.getByRole('button', { name: /crear intención de duelo/i }));
     expect(onCreate).toHaveBeenCalledTimes(1);
   });
 
@@ -123,7 +123,7 @@ describe('PlayerDuelPanel — idle state', () => {
 
   it('has accessible role and aria-label', () => {
     renderPanel();
-    expect(screen.getByRole('article', { name: /create duel intent/i })).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: /crear intención de duelo/i })).toBeInTheDocument();
   });
 });
 
