@@ -1,6 +1,6 @@
 # CryptoDuels — Fases hacia producción
 
-> **Status: normative** · **Clase N** · Versión **2.1** · 2026-10-26 · Owner: director de producto
+> **Status: normative** · **Clase N** · Versión **2.2** · 2026-10-26 · Owner: director de producto
 >
 > Este documento define **en qué orden se construye y cómo se sabe que una fase está terminada**. No
 > es una lista de tareas ni un registro de progreso.
@@ -148,6 +148,28 @@ cuentas coordinadas pueden no perder. Un sistema con esa puerta abierta no está
 5. **Runbooks escritos** para los incidentes que ya se conocen, empezando por el saldo varado de
    wallet.
 
+### Qué bloquea el lanzamiento
+
+El gate detallado, con el estado de cada condición, está en
+[`PRE-MAINNET-CHECKLIST.md`](PRE-MAINNET-CHECKLIST.md) (clase F, con fecha). Aquí va la **regla**:
+
+> **Ninguna condición marcada como bloqueante en el gate puede estar abierta cuando empieza la
+> Fase 3.** Una condición bloqueante es una que, si falla, produce pérdida de dinero o inability de
+> operar. Una condición no bloqueante puedestay abierta y resolverse con la comunidad activa.
+
+**Tres caminos que no dependen de la ejecución del agente** y que hay que atacar pronto porque
+llevan calendario externo:
+
+| Camino | Qué es | Por qué no lo cierra el equipo |
+|---|---|---|
+| **Auditoría externa** | A1 | Cuesta dinero y tiempo de terceros |
+| **Multisig y custodia** | B1-B5 | Son decisiones del director: el agente no elige signers ni custodios |
+| **Base legal** | Términos, privacidad, jurisdicción | Costo legal externo |
+
+**Lo que sí depende de nosotros** y puede cerrarse por orden de esfuerzo: el desplegable de mainnet
+probado contra fork (A14), la recalibración de gas (A17), la rotación de secretos con procedimiento
+escrito, y la activación de los análisis estáticos en CI (A12, hoy verde solo en local).
+
 **No entra en esta fase.** Abrir todos los tiers, campañas de incentivos, ni leaderboard con premio.
 Esto último está bloqueado por la colusión sin mitigar ([`SECURITY.md`](SECURITY.md) §Colusión): un
 premio por volumen se puede fabricar con dos wallets propias.
@@ -214,3 +236,4 @@ fase y qué tiene que ser verdad para darla por cerrada. Eso es lo que contiene 
 | 1.0 | 2026-10-05 | Lista de tareas con casillas por fase de construcción (contratos, backend, frontend, integración, launch). |
 | 2.0 | 2026-10-26 | Reescrito por completo. El eje pasa de construcción a **madurez hacia producción**, con cinco fases y criterios de salida observables en lugar de tareas. Elimina las casillas de estado y el roadmap que contradecía la visión (token, torneos, gobernanza: fuera por decisión del director). Retira RPS del roadmap y lo registra como tarea de código. Añade la sección de tareas de arquitectura pendientes, con la hexagonal explícita como decisión del director. |
 | 2.1 | 2026-10-26 | Añade «Dónde se opera en cada fase»: la política de operar solo en Saigon hasta cerrar la estabilización, con el guard de mainnet como lo que la hace honesta. Sale de `ENVIRONMENTS.md`, que al reclasificarse como ficha técnica deja de ser el sitio de una regla. |
+| 2.2 | 2026-10-26 | Añade «Qué bloquea el lanzamiento»: la regla de que ninguna condición bloqueante puede seguir abierta al empezar la Fase 3, y los tres caminos con calendario externo (auditoría, multisig, legal). Sale de `PRE-MAINNET-CHECKLIST.md`, que al reclasificarse como ficha técnica deja de ser el sitio de una regla. |
