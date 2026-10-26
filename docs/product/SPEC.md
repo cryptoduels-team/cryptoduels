@@ -1,6 +1,6 @@
 # CryptoDuels — Especificación normativa
 
-> **Status: normative** · Versión **1.0** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · Versión **1.2** · Aprobado 2026-10-25 · Owner: director de producto
 >
 > Este documento es el **contrato del producto**. Define alcance, dinero, juegos, estados y modelo
 > de confianza. Todo lo demás lo desarrolla o lo implementa; nada lo contradice.
@@ -26,13 +26,13 @@ Visión, no-objetivos y criterios de lanzamiento: [`VISION.md`](VISION.md).
 
 - Depósito y retiro de USDC sin depender del backend.
 - Emparejamiento por juego y tier, en cola.
-- Seis juegos: cuatro de azar (CoinFlip, Dice, Higher/Lower, Piedra-Papel-Tijera) y dos de
+- Cinco juegos: tres de azar (CoinFlip, Dice, Higher/Lower) y dos de
   habilidad (Ajedrez, Pong).
 - Comisión sobre el bote, repartida a tres receptores.
 - Expiración con reembolso permissionless si la resolución no llega.
 - Historial de duelos y verificación del resultado contra la cadena.
 
-**Excluido del MVP** (ver `VISION.md` §5): torneos, token propio, apuestas de terceros, KYC,
+**Excluido del MVP** (ver `VISION.md` §6): torneos, token propio, apuestas de terceros, KYC,
 custodia fiat, juegos de casino.
 
 ## 3. Glosario normativo
@@ -165,19 +165,52 @@ implementar, `histórico` = retirado.
 | 2 | Higher/Lower | azar | única | `distinctPair(seed, 100)`; mayor gana | activo |
 | 3 | Ajedrez | habilidad | por juego | Worker + atestación, `replayHash` on-chain | activo |
 | 4 | Pong | habilidad | por juego | Worker autoritativo, `replayHash` on-chain | activo |
-| 5 | Piedra-Papel-Tijera | azar | única | `distinctPair(seed, 3)`; cíclico mod-3 | activo |
+| 5 | Piedra-Papel-Tijera | azar | única | `distinctPair(seed, 3)`; cíclico mod-3 | **histórico** (retirado 2026-10-25; ver `GAMES.md`) |
 
 Reglas de familia:
 
 - **Juegos de azar**: el jugador **no** elige el juego. Una cola única por tier maximiza velocidad
   y añade sorpresa. El juego se decide **una vez por pareja**, no por jugador.
 - **Juegos de habilidad**: el juego sí importa. Cola separada por juego y tier.
-- **Sin empates** en juegos de azar: `distinctPair` garantiza valores distintos.
-- En juegos de habilidad, un empate se registra como `RESOLVED` con resultado `draw`; no existe un
-  estado de duelo adicional.
+- **Sin empates, en ningún juego** (regla normativa, detalle en [`GAMES.md`](GAMES.md)):
+  - Juegos de azar: `distinctPair` garantiza valores distintos. El empate es imposible por
+    construcción matemática.
+  - Pong: reloj a cero con marcador desigual → gana el que va por delante; empatados → punto de oro;
+    punto de oro agotado (45 s) → ganador aleatorio on-chain via `resolveSkillDraw`.
+  - Ajedrez: si se alcanza cualquier posición de tablas (`stalemate`, `insufficient_material`,
+    `threefold_repetition`, 50 movimientos), **gana quien tenga más tiempo restante en su reloj**.
+  - **No existe** un estado de duelo para el empate ni una ruta de reembolso por empate. Un duelo
+    estancado sin final se cierra con `expireDuel` (permissionless, reembolso proporcional), no con
+    azar.
 
 **Regla de diseño obligatoria:** si un juego puede resolverse con la semilla, **debe** resolverse
 on-chain. Mover ese cálculo al backend es un anti-patrón de seguridad prohibido.
+
+**Regla de duración (normativa, `VISION.md` §7.2):** toda partida dura **60–90 segundos como
+máximo**, en todos los juegos, incluidos Pong y Ajedrez. No hay excepciones por juego: un duelo
+que no puede resolverse en 90 segundos no entra en el catálogo. Para los juegos de habilidad esto
+implica reloj corto, y la ventana de resolución del contrato debe dimensionarse contra ese techo,
+no contra la duración de una partida de ajedrez convencional.
+
+**Estado de cumplimiento de esta regla (medido 2026-10-25):**
+
+| Juego | Tope actual | ¿Cumple 90 s? |
+|---|---|---|
+| Pong | `GAME_DURATION_MS = 60_000` (`packages/shared/src/games/pong/physics.ts:53`) | Sí |
+| Ajedrez | `CHESS_TIME_LIMIT_MS = 60_000` (`apps/worker/src/config/env-schema.ts:169`) | Sí, con una reserva |
+| Ajedrez + desconexión | reloj 60 s **más** `CHESS_DISCONNECT_GRACE_MS = 60_000` (`env-schema.ts:173`) | **No: hasta 120 s** |
+
+La última fila es una brecha abierta, no un detalle: si un jugador se desconecta, el reloj y la
+gracia de desconexión se suman y el duelo puede durar el doble del techo normativo. Corregirla
+exige decidir si la gracia consume el reloj (preferible) o si el techo de 90 s admite una
+excepción explícita para desconexiones. Mientras no se decida, la regla de duración está
+**parcialmente implementada**, y así debe declararse.
+
+**Regla de imparcialidad (`VISION.md` §4.1):** la comisión es idéntica gane quien gane, de modo que
+la plataforma no tiene incentivo económico sobre el resultado. En los juegos de habilidad la
+plataforma **arbitra** (registra la partida y aplica las reglas); no juega. Mientras el replay no
+sea verificable por el jugador, el resultado de un juego de habilidad es **arbitrado, no
+demostrado**, y así debe presentarse en la interfaz y en la documentación. Ver §7.
 
 Reglas detalladas, animaciones y sistema de plugins: [`GAMES.md`](GAMES.md).
 
@@ -245,7 +278,7 @@ Detalle: [`constitutions/MATCHMAKING-CONSTITUTION.md`](../constitutions/MATCHMAK
 | Idempotencia | Un callback o evento duplicado no puede mover dinero dos veces |
 | Contabilidad | `sum(balances) + sum(escrows) + sum(comisiones acumuladas) == balance USDC del contrato`, tras toda operación |
 | Unicidad | Un jugador no puede estar en dos duelos a la vez |
-| Escala de diseño | Decenas de miles de DAU y miles de concurrentes en pico (ver `VISION.md` §9) |
+| Escala de diseño | Decenas de miles de DAU y miles de concurrentes en pico (ver `VISION.md` §10) |
 | Escala de despliegue MVP | Una instancia de worker con límites medidos y publicados |
 
 Invariantes formales: [`SECURITY.md`](SECURITY.md) §Invariantes.
@@ -276,3 +309,5 @@ Un hecho vive en **un** documento. Si dos documentos discrepan, gana el de esta 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa. Sustituye el índice monolítico anterior. Fija alcance, dinero, catálogo, máquina de estados y modelo de confianza. |
+| 1.1 | 2026-10-25 | Añade dos reglas que la visión v2.0 hace normativas: duración máxima de partida 60–90 s para todos los juegos (§5), con su estado real de cumplimiento medido, y la regla de imparcialidad por simetría de comisión (§5, §7). Corrige las referencias a `VISION.md` que la renumeración desplazó. |
+| 1.2 | 2026-10-25 | Catálogo reducido a **cinco** juegos: RPS pasa a `histórico` (§5). Añade la regla **«sin empates»** con el mecanismo de cada juego: Pong con punto de oro y azar on-chain como último recurso, ajedrez resuelto por reloj, y duelo estancado cerrado por `expireDuel` permissionless (§5). Sustituye la regla anterior, que permitía registrar un empate como `RESOLVED` con resultado `draw`. |

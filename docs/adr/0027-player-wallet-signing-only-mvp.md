@@ -82,7 +82,7 @@ firmar** el `withdraw`. La plataforma queda con un saldo que su dueño no puede 
 
 ## Lo que este ADR no decide
 
-- Si CryptoDuels llegará a ofrecer custodia de claves (no, ver `VISION.md` §5: es un no-objetivo).
+- Si CryptoDuels llegará a ofrecer custodia de claves (no, ver `VISION.md` §6: es un no-objetivo).
 - El plan concreto de migración de usuarios existentes con saldo en una dirección Waypoint: queda
   como deuda operativa, con runbook pendiente.
 - Si se adopta Gas Sponsoring: es una palanca comercial independiente (`ECONOMY.md`).

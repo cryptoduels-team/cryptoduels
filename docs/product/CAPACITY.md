@@ -1,5 +1,11 @@
 # Capacidad: qué aguanta el sistema hoy, medido
 
+> **Status: normative** · Versión **1.1** · Actualizado 2026-10-25 · Owner: director técnico
+>
+> Límites del código **medidos**, no estimados. Añadido en 1.1: el techo de los servicios de
+> alojamiento en el arranque (Railway Hobby, Vercel Pro) y por qué escalar hardware no sustituye
+> al sharding.
+
 Este documento responde una pregunta concreta: **¿cuántos jugadores concurrentes soporta CryptoDuels
 tal como está construido hoy, y qué se rompe primero?** Todo número aquí sale del código o de un test,
 con `path:line`. Donde no hay medición, se dice «no medido» en lugar de estimar.
@@ -162,3 +168,28 @@ test actual demuestra corrección, no capacidad.
 
 Este documento se actualiza cuando cambie un tope del código o aparezca una medición nueva. Un número
 sin `path:line` o sin test que lo respalde no pertenece aquí.
+
+## Techo de infraestructura en el arranque (medido 2026-10-25)
+
+Los límites de arriba son del código. Estos son de los servicios que lo alojan, y también
+son un techo real — el primero que se va a encontrar quien despliegue.
+
+| Servicio | Plan | Límite que muerde |
+|---|---|---|
+| **Railway** (worker) | Hobby, 5 USD/mes | 5 USD de crédito de uso. Una instancia de 0,5 GB RAM × 1 vCPU corriendo 24/7 cuesta del orden de 0,5–1 USD/mes en cómputo, así que **cabe con holgura** y el límite real sigue siendo el del código (40 jugadores de Pong) |
+| **Vercel** (frontend) | Pro, 20 USD/mes | **Obligatorio**: el plan Hobby es solo para uso no comercial y este es un producto comercial. Hobby además **pausa** el proyecto al exceder el uso incluido, sin pago por exceso |
+| Vercel, uso incluido en Pro | — | 100 GB de transferencia, 1 M invocaciones, 4 h de CPU activa al mes |
+
+**Lo importante de esta tabla:** el coste de infraestructura **no escala con los duelos**, escala
+con las conexiones y el tráfico. Eso significa dos cosas opuestas:
+
+1. **Buena noticia:** la misma instancia de 5 USD sirve más duelos cuanto más cortos sean. Como el
+   producto son partidas de 60–90 segundos, el margen por dólar de infraestructura mejora con el uso.
+2. **Mala noticia:** cuando el techo del código se alcance (40 Pong concurrentes), **añadir
+   instancias no basta**. Railway permite varias réplicas, pero el estado del juego vive en memoria
+   del proceso: dos réplicas no comparten partidas. Escalar exige primero sharding (ver «El camino a
+   miles de concurrentes»), no más hardware.
+
+**Lo que falta medir aquí, y no se puede prometer todavía:** cuántas conexiones WebSocket
+concurrentes sostiene una instancia de 0,5 GB antes de que el recolector de basura empiece a
+morder. No hay medición y por tanto no hay cifra en este documento.

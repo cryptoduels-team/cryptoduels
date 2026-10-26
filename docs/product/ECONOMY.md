@@ -1,12 +1,14 @@
 # CryptoDuels — Modelo Económico
 
-> **Status: normative** · Versión **1.0** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · Versión **1.1** · Aprobado 2026-10-25 · Owner: director de producto
 >
 > Este documento es la **única fuente de verdad** de tiers, comisión, reparto y reembolso. Ningún
 > otro documento repite estos números: se enlaza aquí.
 >
 > Currency: verified against codebase and chain 2026-10-20 (tiers, escalera de fees,
-> reparto, quién paga qué y coste marginal medido en Saigon).
+> reparto, quién paga qué y coste marginal medido en Saigon). Actualizado 2026-10-25 con
+> las dos monedas del jugador, las alternativas de pago de gas evaluadas, la asimetría
+> del VRF y el punto de equilibrio sobre los planes reales de infraestructura.
 
 ## Tiers de Entrada (USDC)
 
@@ -94,6 +96,67 @@ plataforma ingresa el fee sin adelantar nada. **Hoy, en el camino que corre, la
 plataforma sí adelanta**: el operator envía `msg.value` en `createDuel` y
 recupera ese RON con el fee en USDC, así que asume el precio de RON entre la
 transacción y el cobro.
+
+### Las dos monedas que el jugador necesita, y por qué son dos
+
+En el modelo objetivo el jugador necesita **USDC y RON**. No es una comodidad ni
+un descuido: es una decisión de custodia con una razón de seguridad.
+
+| Moneda | Para qué | Dónde vive |
+|---|---|---|
+| **USDC** | La entrada del duelo | Dentro del vault, como saldo interno del jugador |
+| **RON** | Gas de sus transacciones y la fee de aleatoriedad | En la wallet del jugador, **nunca** en el vault |
+
+**Por qué el RON no entra al vault.** ADR-0022 lo descarta explícitamente. Guardar
+RON obligaría a un segundo libro mayor dentro del contrato, a transferencias de
+token nativo en el vault y a un bote de RON atractivo para un atacante. Cada
+wallet con cripto de la plataforma es un honeypot y una superficie de ataque; si
+no existe, no hay nada que robar. Consecuencia práctica: el vault custodia un solo
+activo y su invariante contable se puede comprobar con una sola resta.
+
+**Alternativas evaluadas y descartadas (2026-10-25):**
+
+| Alternativa | Por qué se descarta |
+|---|---|
+| Que la plataforma subsidie el gas (modelo Pixels, Immutable) | Convierte el gas en coste de la plataforma, con exposición al precio de RON y un modo de fallo silencioso: si la wallet del operador se queda sin RON, los duelos dejan de resolverse y el jugador ve «esperando aleatoriedad» sin fin. Contradice el no-objetivo de `VISION.md` §6 |
+| Que el jugador pague el gas en USDC, sin RON (paymaster) | Requiere un paymaster ERC-4337 operativo. Los EntryPoints v0.6 y v0.7 **están desplegados** en Ronin (verificado contra el RPC el 2026-10-25), pero su `eth_getTransactionCount` es **1**: nadie los ha usado. No hay bundler ni paymaster en producción. Queda como opción futura, no como plan |
+| Gas sponsorship de Ronin vía Waypoint/Stash | Financia Ronin (global) o el estudio (local), no el jugador: es un subsidio con otro nombre. Además exige allowlist por contacto con Sky Mavis, cuotas definidas por contrato y función, y fecha de fin. Y la wallet que lo habilita es Waypoint/Stash, que ADR-0027 retiró del MVP |
+| Que el vault guarde RON y pague el gas por el jugador | Segundo libro mayor, bote de RON atacable, y la plataforma vuelve a adelantar cripto |
+
+### Quién paga la fee de aleatoriedad: la asimetría abierta
+
+Hoy `joinDuel` exige que **el segundo jugador** envíe el `msg.value` completo del
+VRF (`contracts/contracts/CryptoDuelsVaultIntents.sol:175,209`). El que crea el
+duelo no paga nada de oráculo.
+
+Eso es correcto en cuanto a *quién* lo paga (el jugador, no la plataforma) e
+**incorrecto en cuanto a reparto**: dos jugadores que arriesgan lo mismo no pagan
+lo mismo. Con los números medidos:
+
+| Tier | Comisión | VRF | Lo paga | Peso sobre la comisión |
+|---|---|---|---|---|
+| Nano | 0,20 USDC | 0,0118 USD | Solo el jugador 2 | **5,9 %** |
+| Micro | 0,60 USDC | 0,0118 USD | Solo el jugador 2 | 2,0 % |
+| Standard | 1,00 USDC | 0,0118 USD | Solo el jugador 2 | 1,2 % |
+| Champion | 5,00 USDC | 0,0118 USD | Solo el jugador 2 | 0,2 % |
+
+En Nano el jugador que se une paga un **6 % más** que el que creó el duelo, por la
+misma partida y el mismo premio. En un producto de partidas de 60–90 segundos, un
+jugador que siempre crea duelos juega sistemáticamente más barato que uno que
+siempre se une. Esto se nota.
+
+**Estado: deuda declarada, no defecto aceptado.** La corrección propuesta, que
+requiere ADR porque cambia el reparto, es **cobrar el coste del oráculo al bote**
+en lugar de a un jugador: el contrato descuenta la fee de aleatoriedad antes de
+repartir el premio, y ambos la pagan proporcionalmente a su entrada. Ventajas: la
+partida cuesta lo mismo a los dos, el bote sigue cuadrando, y no hace falta tocar
+el modelo de custodia ni introducir RON en el vault. Coste: el premio del ganador
+baja en la mitad de la fee de oráculo, lo que obliga a revisar si la comisión se
+calcula antes o después de ese descuento.
+
+Mientras esa decisión no se tome, la interfaz **debe** mostrar al jugador que se
+une cuánto RON va a consumir antes de confirmar, para que la asimetría al menos
+sea visible y no una sorpresa en el recibo.
 
 ### Reembolso cuando un duelo se queda colgado
 
@@ -184,6 +247,44 @@ tuvo — el operator enviaba `msg.value` directamente.
 - **Fiat On-Ramp**: Transak/Ramp/MoonPay integrados en Ronin. Los usuarios compran USDC con tarjeta sin salir de la app.
 - **Revenue Share**: Programa de Ronin para revenue sharing por usuarios onboarded.
 
+### Coste de infraestructura y punto de equilibrio
+
+La infraestructura es el **único** coste que paga la plataforma, y es el que fija el
+punto de equilibrio. Los números de abajo son los planes vigentes medidos el
+2026-10-25, no estimaciones.
+
+| Servicio | Plan | Coste/mes | Qué incluye y por qué ese plan |
+|---|---|---|---|
+| **Railway** (worker) | Hobby | **5 USD** | 5 USD de crédito de uso incluido. Los servicios de Railway **nunca se duermen**, que es requisito de un WebSocket persistente. El plan gratuito posterior a la prueba deja **1 servicio con 1 vCPU y 0,5 GB de RAM**: no alcanza para worker + Redis |
+| **Vercel** (frontend) | Pro | **20 USD** | **Obligatorio, no opcional**: el plan Hobby de Vercel es *«for personal, non-commercial use»* y este es un producto comercial. Además, Hobby **pausa** el proyecto al exceder el uso incluido, sin opción de pago por exceso |
+| RPC de Ronin | — | 0 USD | Endpoint público suficiente en el arranque; los proveedores de pago se evalúan cuando la carga lo exija |
+| **Total mínimo** | | **25 USD/mes** | |
+
+**Punto de equilibrio:**
+
+| Tier | Comisión por duelo | Duelos/mes para cubrir 25 USD |
+|---|---|---|
+| Nano | 0,20 USDC | **125** |
+| Micro | 0,60 USDC | **42** |
+| Standard | 1,00 USDC | **25** |
+| Champion | 5,00 USDC | **5** |
+
+En Nano son **cuatro duelos al día**. El punto de equilibrio no es el problema del
+negocio; el problema es el margen por duelo en el tier más bajo, donde el VRF se
+come un 6 % de la comisión (ver «Quién paga la fee de aleatoriedad»).
+
+**Dos observaciones que conviene tener escritas:**
+
+1. **Vercel no puede alojar el worker en ningún plan.** Es serverless, con un
+   máximo de 300 s por ejecución. Un WebSocket necesita un proceso vivo. Por eso
+   la separación worker (Railway) / frontend (Vercel) no es una preferencia: es la
+   única forma que funciona.
+2. **El coste de infraestructura no escala con los duelos**, escala con las
+   conexiones y el tráfico. Es decir, el margen mejora con el uso: la misma
+   instancia de 5 USD sirve más duelos cuanto más pequeños sean, hasta que el
+   límite real (40 jugadores de Pong por proceso, ver `CAPACITY.md`) obligue a
+   añadir instancias.
+
 ## Patrón de Balance/Escrow
 
 ```
@@ -217,3 +318,10 @@ tuvo — el operator enviaba `msg.value` directamente.
 | Madurez | 2,000 | 1.00 USDC | 2,000 USDC | 60,000 USDC |
 
 *Solo orientativo. Depende de adopción, marketing, y mercado.*
+
+## Registro de cambios
+
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 1.0 | 2026-10-25 | Primera versión normativa. Fija tiers, escalera de comisiones, reparto 20/20/60, reembolso por expiración y coste marginal medido en cadena. |
+| 1.1 | 2026-10-25 | Añade: las dos monedas que el jugador necesita y por qué el RON nunca entra al vault; las cuatro alternativas de pago de gas evaluadas y descartadas, con su razón; la asimetría abierta de la fee de aleatoriedad en `joinDuel`, con la corrección propuesta y su coste; y el punto de equilibrio sobre los planes reales de Railway Hobby y Vercel Pro, con la advertencia de que Hobby prohíbe el uso comercial. |
