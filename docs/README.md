@@ -6,15 +6,18 @@ verificado contra el árbol de git; reorganizado físicamente el 2026-09-19
 [`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs) contra el último
 commit que tocó el documento.
 
-**Qué significa exactamente esa fecha.** Es la fecha en que el **contenido** del documento cambió por
-última vez, no la fecha en que alguien lo revisó. Son dos fechas distintas y confundirlas producía
-falsos positivos: si revisas un documento hoy y lo commiteas mañana, tu revisión fue hoy, pero la
-columna comparada con la fecha del commit exigía mañana.
+**Qué significa exactamente esa fecha.** Es la fecha del **último commit que tocó el
+documento**: cuándo cambió su contenido por última vez en el repositorio. No es la fecha en que
+alguien lo revisó, porque esa no la puede comprobar ninguna máquina.
 
 Por eso la comprobación es **unidireccional**: la fecha de la columna no puede ser **anterior** al
-último cambio del documento (eso sí es un índice desactualizado), pero puede ser posterior (revisaste
-más tarde de lo que se commiteó). Con una tolerancia de un día por la diferencia entre la zona horaria
-del sistema de ficheros y la del commit.
+último commit (eso sí es un índice desactualizado), pero puede ser posterior (revisaste más tarde de
+lo que se commiteó). Hay una tolerancia de un día, que cubre la diferencia de zona horaria entre el
+reloj del equipo y la del commit.
+
+La referencia es **siempre** la fecha del commit, nunca la fecha de modificación del fichero: esa
+última la reescribe un clone o un cambio de rama sin que el contenido haya cambiado, y convertía un
+checkout normal en un falso positivo.
 
 Los ADR son la excepción: su columna «Fecha» es la fecha de la **decisión**, que es inmutable por
 definición, así que quedan fuera de esta comprobación.
@@ -62,8 +65,9 @@ en el mismo archivo):
 > corre en el pre-commit y comprueba que cada documento declara su clase, que la cabecera y el
 > indice coinciden, que la columna «Último cambio» no es anterior al último commit que tocó el
 > documento (con un día de tolerancia por zona horaria), y que las constituciones de dominio son
-> clase N. La comprobación de fechas cubre **todas** las tablas del índice, no solo producto y
-> constituciones.
+> clase N. La comprobación de fechas recorre **todas** las tablas del índice, no solo producto y
+> constituciones; las filas que enlazan a algo que no es `.md` (los diagramas HTML) quedan fuera, y
+> las de los ADR también, porque su columna es la fecha de la decisión.
 >
 > Sin ese gate la taxonomia se pudria en meses: un documento nuevo nace sin clase, el indice y la
 > cabecera se desincronizan, y alguien lee una foto del codigo creyendo que es una norma. Ya paso

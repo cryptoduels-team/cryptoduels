@@ -17,12 +17,19 @@
  * compilador.
  *
  * Comprobaciones:
- *   1. Todo documento de docs/product/ declara su clase en la cabecera.
+ *   1. Todo documento de docs/product/ declara su clase y su version en la cabecera.
  *   2. La clase de la cabecera coincide con la del indice en docs/README.md.
- *   3. La columna "Ultima verificacion" del indice coincide con el ultimo commit que toco el
- *      documento. Una fecha escrita a mano se queda vieja sin avisar.
+ *   3. El mapa de clases del indice incluye todos los documentos de producto.
  *   4. Las constituciones de dominio son clase N: son invariantes permanentes, no estado medido.
  *   5. Ningun ADR (clase D) aparece en las tablas de clase N, F o R: son inmutables.
+ *   6. La columna "Ultimo cambio" del indice no es anterior al ultimo commit que toco el
+ *      documento. La comparacion es UNIDIRECCIONAL: puede ser posterior (revisaste mas tarde
+ *      de lo que se commiteo), no anterior (eso seria un indice desactualizado).
+ *   7. Todo documento .md del arbol tiene su fila en el indice.
+ *
+ * La logica comprobable vive en funciones puras exportadas, y este fichero es el CLI que las
+ * invoca con el sistema de ficheros real. Los tests (check-doc-classes.test.mjs) ejercitan las
+ * funciones puras con datos inventados: ni disco, ni git, ni red.
  *
  * Uso:  node scripts/hooks/check-doc-classes.mjs
  * Salida: 0 si todo es coherente, 1 si hay algun problema (bloquea el commit).
@@ -36,15 +43,21 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DOCS_ROOT = join(REPO_ROOT, 'docs');
 const PRODUCT_DIR = join(DOCS_ROOT, 'product');
-const INDEX_PATH = join(REPO_ROOT, 'docs', 'README.md');
-const CONSTITUTIONS_DIR = join(REPO_ROOT, 'docs', 'constitutions');
-const ADR_DIR = join(REPO_ROOT, 'docs', 'adr');
+const INDEX_PATH = join(DOCS_ROOT, 'README.md');
+const CONSTITUTIONS_DIR = join(DOCS_ROOT, 'constitutions');
+const ADR_DIR = join(DOCS_ROOT, 'adr');
 
 /** Clases validas, con la etiqueta que aparece en el indice. */
-const CLASSES = new Set(['N', 'F', 'R', 'D']);
+export const CLASSES = new Set(['N', 'F', 'R', 'D']);
 
-const problems = [];
-const fail = (msg) => problems.push(msg);
+/**
+ * Dias de tolerancia al comparar la fecha del indice con la del ultimo commit.
+ *
+ * Cubre dos cosas reales: la diferencia de zona horaria entre el reloj del equipo y la del
+ * commit, y el caso legitimo de "reviso el documento hoy y lo commiteo manana", donde la
+ * anotacion es un dia anterior al commit.
+ */
+export const DATE_TOLERANCE_DAYS = 1;
 
 /**
  * Texto de la cabecera: desde el principio hasta el primer encabezado de seccion
@@ -55,7 +68,7 @@ const fail = (msg) => problems.push(msg);
  * linea 16 y el gate decia que no la declaraba. Un gate que bloquea trabajo
  * legitimo se acaba desactivando, y entonces no protege nada.
  */
-function headerText(text) {
+export function headerText(text) {
   const lines = text.split('\n');
   const limit = Math.min(lines.length, 40);
   for (let i = 0; i < limit; i++) {
@@ -64,36 +77,251 @@ function headerText(text) {
   return lines.slice(0, limit).join('\n');
 }
 
-/** Extrae la clase declarada en la cabecera de un documento. */
-function readDeclaredClass(filePath) {
-  let text = '';
-  try {
-    text = readFileSync(filePath, 'utf8');
-  } catch {
-    // Un fichero ilegible no es "sin clase": es un problema distinto, y
-    // reportarlo como si faltara la clase seria un mensaje falso.
-    return null;
-  }
-  const header = headerText(text);
-  const match = header.match(/\*\*Clase(?::)?\s+([NFRD])\b/);
+/**
+ * Extrae la clase declarada en un texto de cabecera, o null.
+ *
+ * Captura cualquier letra para que la validacion posterior pueda distinguir
+ * "no declara clase" de "declara una clase que no existe": con una regex
+ * restringida a NFRD, la rama de clase invalida era inalcanzable.
+ */
+export function declaredClassOf(text) {
+  const match = headerText(text).match(/\*\*Clase(?::)?\s+([A-Za-z])\b/);
   return match ? match[1] : null;
 }
 
-/** Extrae la version declarada en la cabecera. */
-function readDeclaredVersion(filePath) {
-  let text = '';
-  try {
-    text = readFileSync(filePath, 'utf8');
-  } catch {
-    return null;
-  }
-  const header = headerText(text);
-  const match = header.match(/Versi[oó]n\s+\*\*([0-9.]+)\*\*/);
+/** Extrae la version declarada en un texto de cabecera, o null. */
+export function declaredVersionOf(text) {
+  const match = headerText(text).match(/Versi[oó]n\s+\*\*([0-9.]+)\*\*/);
   return match ? match[1] : null;
 }
 
 /** Normaliza separadores: git usa "/", join() en Windows produce "\". */
-const toPosix = (p) => p.split('\\').join('/');
+export const toPosix = (p) => p.split('\\').join('/');
+
+/** Normaliza una fecha del indice quitando el marcador "(partial)". */
+export function normaliseDate(indexed) {
+  if (!indexed) return null;
+  return indexed.replace(/\s*\(partial\)$/, '');
+}
+
+/**
+ * Diferencia en dias entre dos fechas ISO (b - a). Positiva cuando b es posterior a a.
+ */
+export function daysBetween(a, b) {
+  if (!a || !b) return null;
+  const ms = Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`);
+  if (Number.isNaN(ms)) return null;
+  return Math.round(ms / 86_400_000);
+}
+
+/* ------------------------------------------------------------------ */
+/*  Funciones puras de comprobacion (testeables sin disco ni git)      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Comprobacion 1 y 2: cada documento de producto declara clase y version, y su clase
+ * coincide con la del indice.
+ *
+ * @param {{ name: string, text: string }[]} productDocs - nombre y contenido de cada documento
+ * @param {string[]} indexLines - lineas del indice
+ * @returns {string[]} problemas encontrados
+ */
+export function checkProductHeaders(productDocs, indexLines) {
+  const problems = [];
+  for (const { name, text } of productDocs) {
+    const declared = declaredClassOf(text);
+    if (!declared) {
+      problems.push(
+        `${name}: no declara su clase en la cabecera. Añade "Clase: N" (o F, R) junto a la version.`,
+      );
+      continue;
+    }
+    if (!declaredVersionOf(text)) {
+      problems.push(
+        `${name}: no declara su version en la cabecera. Una clase sin version no caduca.`,
+      );
+    }
+    if (!CLASSES.has(declared)) {
+      problems.push(
+        `${name}: clase "${declared}" no es valida. Validas: ${[...CLASSES].join(', ')}.`,
+      );
+      continue;
+    }
+
+    const indexLine = indexLines.find((l) => l.includes(`[product/${name}]`));
+    if (!indexLine) {
+      problems.push(`${name}: no aparece en el indice de docs/README.md.`);
+      continue;
+    }
+    const cells = indexLine.split('|').map((c) => c.trim());
+    const labelled = (cells[2] ?? '').match(/^\*\*([NFRD])\*\*/);
+    if (!labelled) {
+      problems.push(
+        `${name}: la fila del indice no empieza por una clase (**N**, **F**, **R**). ` +
+          `Revisala: el contrato de la clase es lo que dice quien lee.`,
+      );
+      continue;
+    }
+    if (labelled[1] !== declared) {
+      problems.push(
+        `${name}: la cabecera dice clase ${declared} pero el indice dice ${labelled[1]}. ` +
+          `Uno de los dos esta desactualizado.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
+ * Comprobacion 3: el mapa de clases del indice incluye todos los documentos de producto.
+ */
+export function checkClassMap(productDocNames, indexLines) {
+  const problems = [];
+  const classMapLines = indexLines.filter((l) => /^\| \*\*[NFRD] — /.test(l));
+  for (const name of productDocNames) {
+    if (!classMapLines.some((l) => l.includes(`(product/${name})`))) {
+      problems.push(
+        `product/${name}: no aparece en el mapa de clases de docs/README.md. ` +
+          `El mapa es donde se busca primero que contrato aplica.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
+ * Comprobacion 4: las constituciones de dominio son clase N.
+ */
+export function checkConstitutionClasses(constitutionNames, indexLines) {
+  const problems = [];
+  for (const name of constitutionNames) {
+    const line = indexLines.find((l) => l.includes(`[constitutions/${name}]`));
+    if (!line) {
+      problems.push(`constitutions/${name}: no aparece en el indice de docs/README.md.`);
+      continue;
+    }
+    if (!/\*\*N\*\*/.test(line)) {
+      problems.push(
+        `constitutions/${name}: debe ser clase N. Las constituciones son invariantes ` +
+          `permanentes, no estado medido.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
+ * Comprobacion 5: ningun ADR aparece con una clase de norma, ficha o recetario.
+ */
+export function checkAdrClasses(adrNames, indexLines) {
+  const problems = [];
+  for (const name of adrNames) {
+    const line = indexLines.find((l) => l.includes(`adr/${name}`));
+    if (line && /\*\*(N|F|R)\*\*/.test(line)) {
+      problems.push(
+        `adr/${name}: un ADR es clase D (inmutable). Si aparece con otra clase en el ` +
+          `indice, está mal.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
+ * Comprobacion 6: la columna "Ultimo cambio" del indice no es anterior al ultimo commit que
+ * toco el documento.
+ *
+ * La comparacion es UNIDIRECCIONAL. Si revisas un documento hoy y lo commiteas manana, tu
+ * anotacion es de HOY y el commit sera de manana: el indice no va atras, va un dia por
+ * delante del commit, y eso es legitimo. Lo que si es un defecto es un indice que dice una
+ * fecha ANTERIOR al cambio del documento, porque entonces afirma que el documento no ha
+ * cambiado desde antes de que cambiara.
+ *
+ * La referencia es SIEMPRE la fecha del commit, nunca la fecha de modificacion del fichero.
+ * El mtime no es una fuente fiable: un clone o un cambio de rama lo ponen a "ahora" sin
+ * que el contenido haya cambiado, y eso convertia un checkout en un falso positivo.
+ *
+ * @param {object} opts
+ * @param {string[]} opts.indexLines
+ * @param {(relPath: string) => { date: string | null, error?: string }} opts.gitDateFor
+ * @param {Set<string>} opts.pendingPaths - rutas con cambios sin commitear (relativas al repo)
+ * @param {(relPath: string) => string | null} opts.fallbackDateFor - fecha de un fichero sin commit
+ */
+export function checkIndexDates({ indexLines, gitDateFor, pendingPaths, fallbackDateFor }) {
+  const problems = [];
+  for (const line of indexLines) {
+    if (!/^\|\s*\[/.test(line)) continue;
+    const cells = line.split('|').map((c) => c.trim());
+    const link = cells[1] ?? '';
+    const indexedDate = cells[3] ?? '';
+
+    const pathMatch = link.match(/\(([^)]+\.md)\)/);
+    if (!pathMatch) continue;
+
+    const relPath = pathMatch[1];
+    // Los ADR son clase D: su columna es la fecha de la DECISION, inmutable por
+    // definicion, no la del ultimo cambio del fichero. Quedan fuera.
+    if (relPath.startsWith('adr/')) continue;
+
+    const git = gitDateFor(toPosix(join('docs', relPath)));
+    if (git.error) {
+      // Fallar en silencio seria el peor resultado: el gate pasaria sin comprobar.
+      problems.push(`${relPath}: ${git.error}. No se puede verificar la fecha.`);
+      continue;
+    }
+
+    // Un documento sin commit todavia (nuevo, sin `git add`) no tiene fecha de git.
+    // Se usa la fecha de creacion del fichero: es la unica señal disponible y aplica
+    // solo a ficheros que aun no existen en el historial.
+    const isPending = pendingPaths.has(toPosix(join('docs', relPath)));
+    let lastChange = git.date;
+    if (!lastChange) {
+      if (!isPending) {
+        problems.push(
+          `${relPath}: no tiene commit y no aparece como modificado. ` +
+            `No se puede verificar la fecha.`,
+        );
+        continue;
+      }
+      lastChange = fallbackDateFor(toPosix(join('docs', relPath)));
+    }
+    if (!lastChange) {
+      problems.push(`${relPath}: no se pudo determinar la fecha del ultimo cambio.`);
+      continue;
+    }
+
+    const normalised = normaliseDate(indexedDate);
+    const lag = daysBetween(normalised, lastChange);
+    if (normalised && lag !== null && lag > DATE_TOLERANCE_DAYS) {
+      problems.push(
+        `${relPath}: el indice dice "${indexedDate}" pero el documento cambio por ultima vez el ` +
+          `${lastChange}. El indice esta ${lag} dias atras.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/**
+ * Comprobacion 7: todo documento .md del arbol tiene su fila en el indice.
+ */
+export function checkIndexCoverage(docRelPaths, indexLines) {
+  const problems = [];
+  for (const rel of docRelPaths) {
+    if (rel === 'README.md') continue; // el indice no se lista a si mismo
+    if (!indexLines.some((l) => l.includes(`(${rel})`))) {
+      problems.push(
+        `${rel}: no tiene fila en el indice de docs/README.md. ` +
+          `Un documento sin fila es un documento que nadie encuentra.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/* ------------------------------------------------------------------ */
+/*  CLI: acceso real a disco y git                                    */
+/* ------------------------------------------------------------------ */
 
 /** Fecha del ultimo commit que toco un fichero, en el repo. */
 function lastChangeDate(relPath) {
@@ -112,7 +340,7 @@ function lastChangeDate(relPath) {
 }
 
 /**
- * Rutas modificadas o staged ahora mismo (cambian de fecha al commitear).
+ * Rutas modificadas o staged ahora mismo.
  *
  * `git status --porcelain` escribe los renombrados como "R  viejo -> nuevo".
  * El path relevante es el NUEVO, asi que se toma la parte tras la flecha.
@@ -135,112 +363,13 @@ function pendingChangePaths() {
     }
   } catch {
     // Mismo criterio que en lastChangeDate: si git falla, el conjunto queda vacio
-    // y TODOS los ficheros pareceran no modificados, asi que la fecha se tomaria
-    // del ultimo commit en vez del fichero. Eso degrada la comprobacion en
-    // silencio. Se propaga el fallo para que el gate lo reporte.
+    // y TODOS los ficheros parecerian no modificados. Se propaga el fallo.
     return { error: 'git status fallo' };
   }
   return { paths: out };
 }
 
-/** Normaliza una fecha del indice quitando el marcador "(partial)". */
-function normaliseDate(indexed) {
-  if (!indexed) return null;
-  return indexed.replace(/\s*\(partial\)$/, '');
-}
-
-// --- 1 y 2: cada documento de producto declara su clase, y coincide con el indice ---
-const indexText = readFileSync(INDEX_PATH, 'utf8');
-const indexLines = indexText.split('\n');
-
-const productFiles = readdirSync(PRODUCT_DIR)
-  .filter((f) => f.endsWith('.md'))
-  .map((f) => join(PRODUCT_DIR, f));
-
-for (const filePath of productFiles) {
-  const fileName = basename(filePath);
-  const declared = readDeclaredClass(filePath);
-
-  if (!declared) {
-    fail(
-      `${fileName}: no declara su clase en la cabecera. Añade "Clase: N" (o F, R) junto a la version.`,
-    );
-    continue;
-  }
-
-  if (!readDeclaredVersion(filePath)) {
-    fail(`${fileName}: no declara su version en la cabecera. Una clase sin version no caduca.`);
-  }
-
-  if (!CLASSES.has(declared)) {
-    fail(`${fileName}: clase "${declared}" no es valida. Validas: ${[...CLASSES].join(', ')}.`);
-    continue;
-  }
-
-  // La fila del indice: "| **N** — [product/NOMBRE.md](product/NOMBRE.md) | ... | fecha |"
-  const indexLine = indexLines.find((l) => l.includes(`[product/${fileName}]`));
-  if (!indexLine) {
-    fail(`${fileName}: no aparece en el indice de docs/README.md.`);
-    continue;
-  }
-
-  const cells = indexLine.split('|').map((c) => c.trim());
-  const label = cells[2] ?? '';
-
-  // El mapa de clases ("| **N — Norma** | ... |") y la fila del indice ("| [product/X] | ...")
-  // son formatos distintos; solo se comprueba la fila que empieza por el enlace al documento.
-  const labelled = label.match(/^\*\*([NFRD])\*\*/);
-  if (!labelled) {
-    fail(
-      `${fileName}: la fila del indice no empieza por una clase (**N**, **F**, **R**). ` +
-        `Revisala: el contrato de la clase es lo que dice quien lee.`,
-    );
-    continue;
-  }
-
-  if (labelled[1] !== declared) {
-    fail(
-      `${fileName}: la cabecera dice clase ${declared} pero el indice dice ${labelled[1]}. ` +
-        `Uno de los dos esta desactualizado.`,
-    );
-  }
-}
-
-// --- 3: las fechas del indice son las fechas reales de ultimo cambio ---
-// La columna se llama "Ultima verificacion": la fecha en que alguien miro el
-// documento y confirmo que lo que dice es verdad.
-//
-// El date de commit NO sirve como referencia: si editas un documento hoy y lo
-// commiteas manana, el commit dira "manana" aunque tu verificacion fue hoy, y
-// el gate pediria reescribir la fila al dia siguiente. Por eso la referencia es
-// la fecha de MODIFICACION del fichero en disco (mtime), que no cambia al
-// commitear. Solo se recurre al commit cuando el fichero no esta modificado
-// todavia (por ejemplo tras un checkout limpio).
-const pendingResult = pendingChangePaths();
-if (pendingResult.error) {
-  fail(`${pendingResult.error}. No se puede distinguir un fichero modificado de uno limpio.`);
-}
-const pending = pendingResult.paths ?? new Set();
-
-/**
- * Dias de tolerancia al comparar la fecha del indice con la del ultimo cambio.
- *
- * El mtime del fichero esta en la zona horaria del equipo y la fecha de commit
- * en la del commit: un documento editado a las 23:00 puede quedar un dia
- * desplazado sin que nada sea falso. Un dia es suficiente.
- */
-const DATE_TOLERANCE_DAYS = 1;
-
-/**
- * Diferencia en dias entre dos fechas ISO (b - a). Positiva cuando b es
- * posterior a a.
- */
-function daysBetween(a, b) {
-  const ms = Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`);
-  return Math.round(ms / 86_400_000);
-}
-
-/** Fecha de modificacion del fichero en disco (no cambia al commitear). */
+/** Fecha de modificacion del fichero en disco. */
 function fileModifiedDate(absPath) {
   try {
     const { mtime } = statSync(absPath);
@@ -254,147 +383,73 @@ function fileModifiedDate(absPath) {
   }
 }
 
-for (const line of indexLines) {
-  // Cubre TODAS las tablas del indice, no solo producto y constituciones. Una
-  // fila de runbook desactualizada es tan mentira como una de producto.
-  if (!/^\|\s*\[/.test(line)) continue;
-  const cells = line.split('|').map((c) => c.trim());
-  const link = cells[1] ?? '';
-  const indexedDate = cells[3] ?? '';
-
-  const pathMatch = link.match(/\(([^)]+\.md)\)/);
-  if (!pathMatch) continue;
-
-  const relPath = pathMatch[1];
-  // Los ADR son clase D: su columna es la fecha de la DECISION, inmutable por
-  // definicion, no la del ultimo cambio del fichero. Quedan fuera.
-  if (relPath.startsWith('adr/')) continue;
-  // Las rutas del indice son relativas a docs/, no a la raiz del repositorio.
-  const absPath = join(DOCS_ROOT, relPath);
-  if (!existsSync(absPath)) continue;
-
-  const git = lastChangeDate(join('docs', relPath));
-  if (git.error) {
-    // Fallar en silencio seria el peor resultado: el gate pasaria sin comprobar.
-    fail(`${relPath}: ${git.error}. No se puede verificar la fecha.`);
-    continue;
+/** Recorre un arbol y devuelve las rutas relativas a `docs/`, con separadores posix. */
+function walkDocs(dir, base = DOCS_ROOT) {
+  const acc = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) acc.push(...walkDocs(full, base));
+    else if (entry.name.endsWith('.md')) acc.push(toPosix(full.slice(base.length + 1)));
   }
-
-  const isPending = pending.has(toPosix(join('docs', relPath)));
-
-  // Un documento sin commit (nuevo, aun sin `git add`) no tiene fecha de git.
-  // Antes se saltaba en silencio, que es justo el caso donde una fecha mal
-  // puesta es mas probable: nadie la ha revisado nunca. Ahora se usa la fecha de
-  // modificacion del fichero, que para un documento nuevo es cuando se creo.
-  const gitDate = git.date;
-  const lastChange = isPending || !gitDate ? fileModifiedDate(absPath) : gitDate;
-  if (!lastChange) {
-    fail(`${relPath}: no se pudo determinar la fecha del ultimo cambio.`);
-    continue;
-  }
-
-  const normalised = normaliseDate(indexedDate);
-  // La comparacion es UNIDIRECCIONAL: la fecha del indice no puede ser
-  // ANTERIOR al ultimo cambio del documento (eso es un indice desactualizado),
-  // pero si puede ser posterior (revisaste mas tarde de lo que se commiteo).
-  // La igualdad fallaba en el caso legitimo de "reviso hoy, commiteo manana".
-  const lag = daysBetween(normalised, lastChange);
-  if (normalised && lag > DATE_TOLERANCE_DAYS) {
-    fail(
-      `${relPath}: el indice dice "${indexedDate}" pero el documento cambio por ultima vez el ` +
-        `${lastChange}. El indice esta ${lag} dias atras.`,
-    );
-  }
+  return acc;
 }
 
-// --- 4: las constituciones son clase N ---
-if (existsSync(CONSTITUTIONS_DIR)) {
-  for (const fileName of readdirSync(CONSTITUTIONS_DIR).filter((f) => f.endsWith('.md'))) {
-    const line = indexLines.find((l) => l.includes(`[constitutions/${fileName}]`));
-    if (!line) {
-      fail(`constitutions/${fileName}: no aparece en el indice de docs/README.md.`);
-      continue;
-    }
-    if (!/\*\*N\*\*/.test(line)) {
-      fail(
-        `constitutions/${fileName}: debe ser clase N. Las constituciones son invariantes ` +
-          `permanentes, no estado medido.`,
-      );
-    }
+function main() {
+  const indexText = readFileSync(INDEX_PATH, 'utf8');
+  const indexLines = indexText.split('\n');
+
+  const productFiles = readdirSync(PRODUCT_DIR)
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => join(PRODUCT_DIR, f));
+
+  const productDocs = productFiles.map((filePath) => ({
+    name: basename(filePath),
+    text: readFileSync(filePath, 'utf8'),
+  }));
+
+  const constitutionNames = existsSync(CONSTITUTIONS_DIR)
+    ? readdirSync(CONSTITUTIONS_DIR).filter((f) => f.endsWith('.md'))
+    : [];
+  const adrNames = existsSync(ADR_DIR) ? readdirSync(ADR_DIR).filter((f) => f.endsWith('.md')) : [];
+
+  const pendingResult = pendingChangePaths();
+
+  const problems = [
+    ...checkProductHeaders(productDocs, indexLines),
+    ...checkClassMap(
+      productDocs.map((d) => d.name),
+      indexLines,
+    ),
+    ...checkConstitutionClasses(constitutionNames, indexLines),
+    ...checkAdrClasses(adrNames, indexLines),
+    ...(pendingResult.error
+      ? [`${pendingResult.error}. No se puede distinguir un fichero modificado de uno limpio.`]
+      : []),
+    ...checkIndexDates({
+      indexLines,
+      gitDateFor: lastChangeDate,
+      pendingPaths: pendingResult.paths ?? new Set(),
+      fallbackDateFor: (rel) => fileModifiedDate(join(REPO_ROOT, rel)),
+    }),
+    ...checkIndexCoverage(walkDocs(DOCS_ROOT), indexLines),
+  ];
+
+  if (problems.length > 0) {
+    console.error('Doc-classifier: la taxonomia de documentos es incoherente.\n');
+    for (const p of problems) console.error(`  - ${p}`);
+    console.error(`\n${problems.length} problema(s). La taxonomia se aplica a mano y se pudre.`);
+    process.exit(1);
   }
+
+  console.log(
+    `✔ Doc-classifier: ${productDocs.length} documentos de producto, clase declarada y coherente con el indice.`,
+  );
+  console.log('✔ Mapa de clases completo (todos los documentos aparecen en su clase).');
+  console.log('✔ Constituciones marcadas como clase N.');
+  console.log(
+    '✔ Fechas del indice: toda fila .md comprobada contra su ultimo commit (ADR excluidos).',
+  );
+  console.log('✔ Todo documento .md del arbol tiene su fila en el indice.');
 }
 
-// --- 4-bis: el mapa de clases del indice esta completo ---
-// El mapa ("| **N — Norma** | ... |") es la tabla que un lector mira primero
-// para saber que contrato se aplica. Si un documento no esta en el mapa, el
-// lector no lo encuentra aunque su fila individual diga la clase.
-const classMapLines = indexLines.filter((l) => /^\| \*\*[NFRD] — /.test(l));
-for (const fileName of readdirSync(PRODUCT_DIR).filter((f) => f.endsWith('.md'))) {
-  const inMap = classMapLines.some((l) => l.includes(`(product/${fileName})`));
-  if (!inMap) {
-    fail(
-      `product/${fileName}: no aparece en el mapa de clases de docs/README.md. ` +
-        `El mapa es donde se busca primero que contrato aplica.`,
-    );
-  }
-}
-
-// --- 5: ningun ADR aparece en las tablas de clase N, F o R ---
-if (existsSync(ADR_DIR)) {
-  const adrFiles = readdirSync(ADR_DIR).filter((f) => f.endsWith('.md'));
-  for (const adrFile of adrFiles) {
-    const inIndex = indexLines.find((l) => l.includes(`adr/${adrFile}`));
-    if (inIndex && /\*\*(N|F|R)\*\*/.test(inIndex)) {
-      fail(
-        `adr/${adrFile}: un ADR es clase D (inmutable). Si aparece con otra clase en el ` +
-          `indice, está mal.`,
-      );
-    }
-  }
-}
-
-// --- 6: todo documento del arbol tiene su fila en el indice ---
-// Un documento sin fila es un documento que nadie encuentra. El indice es la
-// unica puerta de entrada al arbol, asi que la ausencia de una fila es la
-// forma mas silenciosa de perder un documento.
-//
-// El propio indice no se lista a si mismo: es el unico documento exento.
-const ALL_DOCS_DIR = DOCS_ROOT;
-if (existsSync(ALL_DOCS_DIR)) {
-  const walk = (dir, acc = []) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) walk(full, acc);
-      else if (entry.name.endsWith('.md')) acc.push(full);
-    }
-    return acc;
-  };
-  for (const full of walk(ALL_DOCS_DIR)) {
-    const relFromDocs = toPosix(full.slice(DOCS_ROOT.length + 1));
-    if (relFromDocs === 'README.md') continue;
-    if (!indexLines.some((l) => l.includes(`(${relFromDocs})`))) {
-      fail(
-        `${relFromDocs}: no tiene fila en el indice de docs/README.md. ` +
-          `Un documento sin fila es un documento que nadie encuentra.`,
-      );
-    }
-  }
-}
-
-// --- resultado ---
-if (problems.length > 0) {
-  console.error('Doc-classifier: la taxonomia de documentos es incoherente.\n');
-  for (const p of problems) console.error(`  - ${p}`);
-  console.error(`\n${problems.length} problema(s). La taxonomia se aplica a mano y se pudre.`);
-  process.exit(1);
-}
-
-const total = productFiles.length;
-console.log(
-  `✔ Doc-classifier: ${total} documentos de producto, clase declarada y coherente con el indice.`,
-);
-console.log('✔ Mapa de clases completo (todos los documentos aparecen en su clase).');
-console.log('✔ Constituciones marcadas como clase N.');
-console.log('✔ Fechas del indice verificadas en todas las tablas (ADR excluidos).');
-console.log('✔ Todo documento del arbol tiene su fila en el indice.');
-process.exit(0);
+main();
