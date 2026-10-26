@@ -112,6 +112,10 @@ lerna-debug.log*
 .engram/
 .tgrep/
 
+# Generated worker wire-trace report (69 KB). Written by the worker at runtime;
+# not a source artifact. Covered here so a broad `git add -A` cannot pick it up.
+apps/worker/wire-report.json
+
 # Misc
 .vercel/
 **/*.tsbuildinfo

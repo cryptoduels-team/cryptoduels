@@ -189,16 +189,16 @@ export function assertValuesFromSeed(
 
 /** El ganador declarado debe ser el que devuelve resolveGame(gameType, seed). */
 export function assertWinnerMatchesResolver(world: BDDWorld, declared: number | string): void {
-  declared = Number(declared);
+  const expected = Number(declared);
   const seed = _requireSeed(world);
   const gameType = world.state.duel?.gameType;
   if (gameType === undefined)
     throw new Error('No hay gameType en el mundo para verificar el ganador');
   if (gameType !== 0 && gameType !== 1 && gameType !== 2) return; // juegos de habilidad: sin VRF
   const actual = resolveGame(gameType, seed);
-  if (actual !== declared) {
+  if (actual !== expected) {
     throw new Error(
-      `El resolutor da winner=${actual} para gameType=${gameType} seed=${seed}, el enunciado dice ${declared}`,
+      `El resolutor da winner=${actual} para gameType=${gameType} seed=${seed}, el enunciado dice ${expected}`,
     );
   }
 }

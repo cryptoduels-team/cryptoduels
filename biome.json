@@ -16,7 +16,28 @@
         "noUnusedVariables": "warn"
       },
       "suspicious": {
-        "noExplicitAny": "warn"
+        "noExplicitAny": "warn",
+        "noConsole": {
+          "level": "error",
+          "options": { "allow": ["error", "warn", "info"] }
+        }
+      },
+      "style": {
+        "noEnum": "error",
+        "useImportType": "error",
+        "useConst": "error",
+        "noParameterAssign": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "sonner": "Use Sileo (sileo npm), not sonner. See docs/product/CONVENTIONS.md.",
+              "lucide-react": "Use @phosphor-icons/react, not lucide. See docs/product/CONVENTIONS.md.",
+              "@fortawesome/react-fontawesome": "Use @phosphor-icons/react. See docs/product/CONVENTIONS.md.",
+              "@fortawesome/free-solid-svg-icons": "Use @phosphor-icons/react. See docs/product/CONVENTIONS.md."
+            }
+          }
+        }
       },
       "complexity": {
         "noForEach": "off"
@@ -38,10 +59,31 @@
       "linter": {
         "rules": {
           "suspicious": {
-            "noExplicitAny": "off"
+            "noExplicitAny": "off",
+            "noConsole": "off"
           },
           "style": {
             "noNonNullAssertion": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/scripts/**", "scripts/**", "**/skills/**", "skills/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/index.ts"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noBarrelFile": "error"
           }
         }
       }
@@ -80,7 +122,6 @@
       "!**/contracts/typechain-types",
       "!**/contracts/generated",
       "!**/coverage",
-      "!**/.next",
       "!**/next-env.d.ts",
       "!**/e2e-integration",
       "!**/specs/tmp-*"
