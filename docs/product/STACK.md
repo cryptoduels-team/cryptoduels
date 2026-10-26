@@ -1,224 +1,395 @@
-# CryptoDuels — Stack Tecnologico
+# CryptoDuels — Stack Tecnológico
 
-> Currency: verified against codebase 2026-10-05 (dependency versions read from each `package.json`).
+> **Status: normative** · Versión **2.0** · 2026-10-26
+>
+> **Cómo se verifica este documento.** Toda versión de aquí se lee de un `package.json` real, no se
+> copia de la versión anterior del documento. El comando de verificación está al final, en
+> «Cómo se mantiene esto cierto». Si este documento y un `package.json` discrepan, **gana el
+> `package.json`** y este documento es un defecto que hay que corregir.
 
-## Por Capa
+---
 
-| Capa | Tecnologia | Version | Proposito |
-|------|------------|---------|-----------|
-| **Blockchain** | Ronin (EVM, chain ID 2020) | — | Red principal |
-| **Smart Contracts** | Solidity 0.8.38 (EVM target `prague`) + Hardhat | ^3.16.0 | Logica on-chain. Bump desde 0.8.28 el 2026-10-25 por SOL-2026-7 y para fijar el EVM medido — ver ADR-0028 |
-| **Upgradeable** | OpenZeppelin UUPS Proxy | — | Contratos actualizables |
-| **VRF** | Ronin VRF nativo | — | Aleatoriedad verificable |
-| **USDC** | CCIP Bridged (`0x0b70...8adc`) | — | Moneda de juego |
-| **Frontend** | Next.js (App Router) | ^16.3.8 | Aplicacion web |
-| **UI** | Tailwind CSS + shadcn/ui | 4.2.4 (pinned) | Componentes y estilos |
-| **Animaciones** | motion + tw-animate-css | ^13.2.0 / ^1.2.0 | Animaciones de juegos y transiciones CSS |
-| **Animaciones (landing)** | GSAP + @gsap/react | ^3.15.0 / ^2.1.2 | Scroll animations, landing page |
-| **Wallet** | `@sky-mavis/tanto-widget` | ^0.0.5 | Conexión de wallet (Ronin Wallet, WalletConnect, EIP-6963). **Sin keyless**: ADR-0027 |
-| **Web3** | Wagmi v2 + viem | ^2.56.3 | Interaccion blockchain |
-| **Backend** | Node.js worker | — | Matchmaking server |
-| **WebSockets** | ws (Node.js) | ^8.21.3 | Comunicacion tiempo real |
-| **Auth** | SIWE (EIP-4361) | viem/siwe + `jose` ^6 | Verificacion server-side (EOA + EIP-1271) y JWT |
-| **Hosting Frontend** | Vercel | — | Deploy y CDN |
-| **Hosting Backend** | Railway | — | Worker persistente |
-| **Testing (contratos)** | Hardhat 3 (`node:test` nativo) | ^3.16.0 | Tests de contratos |
-| **Testing (frontend/worker)** | Vitest 4.1+ | ^4.1.11 | Tests unitarios |
+## Por capa
+
+| Capa | Tecnología | Versión | Propósito |
+|---|---|---|---|
+| **Blockchain** | Ronin (EVM, OP Stack L2, chain ID 2020) | — | Red principal |
+| **Compilador** | Solidity | **0.8.38** | EVM target `prague` explícito. Bump desde 0.8.28 por **SOL-2026-7** — ver ADR-0028 |
+| **Smart contracts** | Hardhat | **^3.17.0** | Compilación, tests (`node:test` nativo) |
+| **Upgradeable** | OpenZeppelin UUPS | **^5.7.0** | Contratos actualizables |
+| **Deploy** | `hardhat-deploy` v2 (que **es** rocketh) | **^2.0.26** | Ver «La confusión hardhat-deploy / rocketh» |
+| **VRF** | Ronin VRF nativo | — | Aleatoriedad verificable, on-chain |
+| **USDC** | CCIP Bridged (`0x0b70…8adc`) | — | Moneda de juego |
+| **Frontend** | Next.js (App Router) | **^16.3.8** | Aplicación web. Ver «Deuda de seguridad activa» |
+| **UI** | Tailwind CSS | **4.2.4** (pinned) | Estilos |
+| **UI primitives** | `radix-ui` + shadcn/ui | **^1.6.7** | Componentes headless |
+| **Iconos** | `@phosphor-icons/react` | **^2.1.0** | Prohibido Lucide y FontAwesome — lo bloquea el lint |
+| **Animaciones (juego)** | `motion` + `tw-animate-css` | **^13.4.0** / **^1.2.0** | Juegos y transiciones CSS |
+| **Animaciones (landing)** | GSAP + `@gsap/react` | **^3.15.0** / **^2.1.2** | Scroll de landing page |
+| **Wallet** | `@sky-mavis/tanto-widget` | **^0.0.5** | Ronin Wallet (EIP-6963) + WalletConnect. **Sin keyless** — ADR-0027 |
+| **Web3** | Wagmi v2 + viem | **^2** / **^2.56.7** | Interacción blockchain |
+| **Backend** | Node.js worker | — | Matchmaking, WS, operador |
+| **WebSockets** | `ws` | **^8.21.3** | Comunicación tiempo real |
+| **Auth** | SIWE (EIP-4361) + `jose` | viem/siwe + **^6.2.12** | Firma server-side (EOA + EIP-1271) y JWT de sesión |
+| **Estado** | `xstate` | **^5.33.2** | Máquinas de estado — **en el worker, no en `shared`** |
+| **Logging** | `pino` + `pino-opentelemetry-transport` | **^10.3.1** / **^4.0.2** | Wide events JSON, OTLP |
+| **Resiliencia** | `effect` | **4.0.0-rc.115** (pin exacto) | Circuit breaker, retry, timeout — ADR-0009 |
+| **Hosting frontend** | Vercel | — | Deploy y CDN. **Plan Pro obligatorio** (Hobby prohíbe uso comercial) |
+| **Hosting backend** | Railway | — | Worker persistente. Plan Hobby |
 | **Testnet** | Ronin Saigon (202601) | — | Desarrollo y QA |
-| **Verificacion** | Ronin Sourcify | — | Verificar contratos |
-| **Monorepo** | Turborepo + pnpm | ^2.10.11 (pnpm 12.1.0) | Orquestacion de builds |
-| **Linter/Formatter** | Biome (+ ESLint en `apps/web` para `next lint`) | ^2.5.13 | Biome raiz; web conserva eslint-config-next para su script `lint` |
-| **Lenguaje** | TypeScript | ~6.0.3 | Todos los workspaces |
+| **Verificación** | Sourcify (Ronin) | — | Verificación de contratos |
+| **Monorepo** | Turborepo + pnpm | **^2.10.13** / **pnpm 12.5.1** | Orquestación de builds |
+| **Lint/format** | Biome | **^2.5.14** (2.5.14 instalado) | Raíz **y** `apps/web`. Ver «Lint: dos herramientas, a propósito» |
+| **Lenguaje** | TypeScript | **~6.0.3** | Todos los workspaces |
 
-> **Discrepancias de versión conocidas (2026-10-25).** Esta tabla y la tabla de dependencias de abajo no coinciden entre sí ni con `package.json`: pnpm figura como 12.1.0 (real: 12.5.1), Next.js como ^16.3.8 en la tabla superior y ^16.3.5 en dependencias (real: ^16.3.8), Vitest como 4.1.11 (real: ^5.0.1), Hardhat como ^3.16.0 (real: ^3.17.0), y se listan a la vez `hardhat-deploy` y `rocketh` cuando el pipeline real usa `rocketh`. El stack se reconcilia en una tarea aparte; hasta entonces, la verdad es `package.json`, no este documento.
+> **Deuda de seguridad activa.** `next@^16.3.8` tiene **2 RCE críticos** sin parchear. El PR **#1534**
+> los corrige subiendo a `16.4.2` exacto. Hasta que ese PR entre en `main`, esta fila es una
+> vulnerabilidad conocida, no un dato neutro.
 
-> **Nota sobre Hardhat 3**: usa `node:test` nativamente, NO Chai/Mocha.
+---
 
-> **Nota sobre viem**: alineado a `2.56.3` en todos los workspaces (frontend, worker, contracts).
+## Lo que la versión 1.0 decía mal
 
-## Estructura del Monorepo
+Se listan porque un documento que solo crece acaba siendo ficción, y porque el patrón importa: casi
+todas las discrepancias venían de **copiar la tabla en vez de leer `package.json`**.
+
+| Decía | Real | Tipo |
+|---|---|---|
+| `pnpm` 12.1.0 | **12.5.1** | Versión obsoleta |
+| `vitest` 4.1.11 | **^5.0.1** | Versión obsoleta |
+| `hardhat` ^3.16.0 | **^3.17.0** | Versión obsoleta |
+| `biome` ^2.5.13 | **^2.5.14** | Versión obsoleta |
+| `turbo` ^2.10.11 | **^2.10.13** | Versión obsoleta |
+| `viem` 2.56.3 «alineado en todos los workspaces» | **^2.56.7** en web/worker/shared, **2.56.7 exacto** en contracts | Versión obsoleta |
+| `@tanstack/react-query` ^5.101.4 | **^5.103.1** | Versión obsoleta |
+| `motion` ^13.2.0 | **^13.4.0** | Versión obsoleta |
+| `next` ^16.3.5 (en dos sitios) | **^16.3.8** | Versión obsoleta |
+| `@next/bundle-analyzer` ^16.3.5 | ^16.3.5 | Correcto |
+| `jsdom` ^30.0.1 | **^30.1.0** | Versión obsoleta |
+| `fast-check` ^4.10.0 | **^4.10.1** | Versión obsoleta |
+| `xstate` en `packages/shared` | **Está en `apps/worker`** | **Workspace equivocado** |
+| `ulidx` en `packages/shared` | **No existe en el repositorio** | **Paquete fantasma** |
+| `shared` tiene `typescript` como dependencia de runtime | Correcto (dev) | — |
+
+**Los dos errores que no son de versión:**
+
+- **`ulidx` no existe.** Ni en `shared`, ni en ningún `package.json`, ni una sola importación en el
+  código. Es un paquete fantasma: alguien lo planificó y nunca entró, pero el documento lo listaba
+  como dependencia instalada.
+- **`xstate` está en el workspace equivocado.** El documento lo atribuía a `packages/shared` con el
+  argumento de «definiciones de máquinas compartidas». La realidad: `shared` **no** tiene `xstate`;
+  lo tiene `apps/worker`. Y es coherente con la regla del propio documento («lógica de negocio
+  prohibida en `shared`»): una máquina de estado **es** lógica de negocio.
+
+---
+
+## La confusión hardhat-deploy / rocketh
+
+La versión 1.0 decía: *«se listan a la vez `hardhat-deploy` y `rocketh` cuando el pipeline real usa
+`rocketh`»*. Eso está mal, y el matiz importa para no romper el deploy.
+
+**`hardhat-deploy` v2 *es* rocketh.** No son dos frameworks compitiendo. El comentario está en el
+propio código, en `contracts/hardhat.config.ts:9`:
+
+```ts
+// hardhat-deploy v2 (rocketh) resolves `destinations[].folder` against
+// process.cwd(), not Hardhat's paths.root.
+```
+
+Y el plugin que se registra es `HardhatDeploy`, de `hardhat-deploy`. Los paquetes `@rocketh/*` son su
+implementación interna, no una alternativa.
+
+**Consecuencia práctica:** cuando alguien lea «usa rocketh» y borre `hardhat-deploy`, rompe el
+deploy. El nombre del plugin es `hardhat-deploy`; `rocketh` es lo que hay dentro.
+
+---
+
+## Lint: dos herramientas, a propósito
+
+| Ámbito | Herramienta | Comando |
+|---|---|---|
+| Raíz, `packages/`, `apps/worker`, `contracts/`, `specs/`, `scripts/`, `skills/` | **Biome** | `pnpm lint` → `biome check .` |
+| `apps/web` | **ESLint** (`eslint-config-next`) | `pnpm --filter ./apps/web lint` → `eslint .` |
+
+`apps/web` conserva ESLint porque `eslint-config-next` incluye las reglas de Next.js y React
+(Hooks, Server Components) que Biome todavía no cubre. No es deuda técnica: es una división por
+competencia.
+
+**Estado real de ese comando hoy:** `pnpm --filter ./apps/web lint` **sale con código 1**. Reporta
+**11 errores y 17 avisos**, todos preexistentes y ninguno bloqueante del build (el CI no ejecuta
+este comando). Son reglas de React 19 infringidas en código anterior:
+
+| Regla | Qué marca |
+|---|---|
+| `react-hooks/rules-of-hooks` | `useEffectEvent` llamado fuera de un Effect (2 casos) |
+| Regla del compilador | `Cannot call impure function during render` (1) |
+| Regla del compilador | `Cannot access refs during render` (4) |
+| `react-hooks/exhaustive-deps` | Dependencias faltantes (17 avisos) |
+
+Se arreglan en un PR propio, no aquí: son cambios de comportamiento en hooks, no de documentación.
+Se declara para que nadie lea la tabla de arriba y crea que el frontend está limpio.
+
+**Lo que sí es deuda:** el alcance de Biome es una **lista blanca de directorios**, no «todo menos lo
+excluido». Un archivo fuera de esa lista nunca se comprueba y nada lo reporta — probado con una
+sonda que quedó sin detectar. Caso real: `abi-check.ts`, en la raíz, trackeado y sin lintear. Está
+documentado con su evidencia en `CONVENTIONS.md` → «Deuda de automatización».
+
+---
+
+## Estructura del monorepo
 
 ```
 cryptoduels/
-├── contracts/                    # Smart contracts (Hardhat project)
+├── contracts/                    # Proyecto Hardhat
 │   ├── contracts/                # CryptoDuelsVault.sol, GameResolver.sol, test/
-│   ├── deploy/  scripts/  test/  foundry/
-│   ├── hardhat.config.ts
-│   └── package.json
+│   ├── deploy/                   # 001_deploy_game_resolver.ts, 002_deploy_vault.ts
+│   ├── rocketh/                  # config.ts, deploy.ts, deploy-guard.ts, tx-fees.ts
+│   ├── foundry/                  # Tests de invariantes (forge)
+│   └── hardhat.config.ts
 │
 ├── apps/
 │   ├── web/                      # Next.js frontend
-│   │   ├── app/                  # App Router (layout, pages, api routes)
-│   │   ├── src/                  # Dominio-first: auth, contracts, design, duels,
-│   │   │                         #   games, history, landing, lobby, matchmaking,
-│   │   │                         #   practice, security, shared, wallet, ws
+│   │   ├── app/                  # App Router
+│   │   ├── src/                  # Dominio-first: auth, contracts, design, duels, games,
+│   │   │                         #   history, landing, lobby, matchmaking, practice,
+│   │   │                         #   security, shared, wallet, ws
 │   │   ├── e2e/                  # Playwright
-│   │   └── package.json
+│   │   └── next.config.mjs
 │   │
-│   └── worker/                   # Backend matchmaking (WS + HTTP, mismo puerto)
-│       ├── src/                  # bootstrap.ts, config.ts, logger.ts + dominios:
-│       │                         #   auth, concurrency, duels, errors, events, games,
-│       │                         #   health, infra, matchmaking, operator, redis, ws
-│       └── package.json
+│   └── worker/                   # Backend (WS + HTTP en el mismo puerto)
+│       └── src/                  # bootstrap, config, logger + dominios: auth, chess,
+│                                 #   concurrency, duels, errors, events, games, health,
+│                                 #   infra, matchmaking, operator, redis, vrf, ws
 │
 ├── packages/
-│   └── shared/                   # @cryptoduels/shared
-│       └── src/                  # types, constants, schemas, validation, games,
-│                                 #   lib, testing (entry: src/index.ts)
+│   └── shared/                   # @cryptoduels/shared — tipos, constantes, schemas
+│                                 #   (entry: src/index.ts, sin barrel exports)
 │
-├── .pi/                           # Skills e comandos de prompt
-├── docs/                         # Documentacion
+├── .pi/                          # Skills y comandos de prompt
+├── docs/                         # Documentación
+├── odd/                          # Feature tasks (ODD)
 ├── openspec/                     # Change specs (SDD)
-├── turbo.json                    # Turborepo config
-└── package.json                  # Root workspace
+├── specs/                        # BDD (Gherkin + step definitions)
+└── turbo.json
 ```
 
-## Dependencias por Workspace
+---
 
-### Root (monorepo)
+## Dependencias por workspace
 
-| Paquete | Version | Proposito |
-|---------|---------|-----------|
-| `turbo` | ^2.10.11 | Orquestacion de builds |
-| `@biomejs/biome` | ^2.5.13 | Linter + formatter (reemplaza ESLint + Prettier) |
-| `@commitlint/cli` + `config-conventional` | ^21.2.2 | Gate de Conventional Commits (hook commit-msg) |
+### Raíz
+
+| Paquete | Versión | Propósito |
+|---|---|---|
+| `turbo` | ^2.10.13 | Orquestación de builds |
+| `@biomejs/biome` | ^2.5.14 | Linter + formatter |
+| `@commitlint/cli` + `config-conventional` | ^21.2.2 | Gate de Conventional Commits |
 | `simple-git-hooks` | ^2.14.0 | Hooks locales (pre-commit, pre-push, commit-msg, post-merge) |
 | `@cucumber/cucumber` | ^13.2.1 | Runner BDD (`pnpm test:bdd`) |
-| `jscpd` | 5.4.0 | Gate DRY (`pnpm test:dry`) + dead-code (`pnpm check:dead-code`) + clones semánticos (`pnpm check:semantic`, opt-in) |
-| `typescript` | ~6.0.3 | Compartido en todos los workspaces |
-| `pnpm` (packageManager) | 12.1.0 | Gestor de paquetes |
+| `jscpd` | 5.4.0 | Gate DRY (`pnpm test:dry`) + dead-code + clones semánticos |
+| `vite` | ^8.3.0 | Base de los runners de test |
+| `tsx` | ^4.23.13 | Ejecución TypeScript en scripts |
+| `railway` | ^3.11.0 | CLI de deploy del worker |
+| `yaml` | ^2.9.1 | Lectura de configuración (skills) |
+| `nanoid` | ^6.0.1 | IDs |
+| `typescript` | ~6.0.3 | Compartido |
+| `pnpm` (packageManager) | **12.5.1** | Gestor de paquetes |
 
-### Contratos (`contracts/`)
+### Contratos
 
-| Paquete | Version | Proposito |
-|---------|---------|-----------|
+| Paquete | Versión | Propósito |
+|---|---|---|
 | `@openzeppelin/contracts` | ^5.7.0 | UUPS, ReentrancyGuard, SafeERC20, AccessControl, Pausable |
 | `@openzeppelin/contracts-upgradeable` | ^5.7.0 | Variantes upgradeable |
-| `hardhat` | ^3.16.0 | Compilacion, testing (`node:test`), deployment |
-| `@nomicfoundation/hardhat-node-test-runner` | ^3.1.0 | Runner node:test para Hardhat 3 |
+| `hardhat` | ^3.17.0 | Compilación, tests (`node:test`), deploy |
+| `@nomicfoundation/hardhat-node-test-runner` | ^3.1.0 | Runner `node:test` |
 | `@nomicfoundation/hardhat-viem` | ^3.0.9 | Clientes viem tipados |
-| `hardhat-deploy` | ^2.0.26 | **Requerido por Ronin** (NO usar `openzeppelin-upgrades`) |
-| `rocketh` | ^0.21.0 | Deploy framework para Hardhat 3 |
-| `@rocketh/deploy` | ^0.19.21 | Deploy utilities |
-| `@rocketh/node` | ^0.21.0 | Local node para tests |
-| `@rocketh/proxy` | ^0.19.28 | Soporte proxy UUPS |
+| `hardhat-deploy` | ^2.0.26 | Framework de deploy (**es** rocketh v2) |
+| `rocketh` | ^0.21.0 | Motor interno de hardhat-deploy v2 |
+| `@rocketh/deploy` | ^0.19.21 | Utilidades de deploy |
+| `@rocketh/node` | ^0.21.0 | Nodo local para tests |
+| `@rocketh/proxy` | ^0.19.28 | Soporte UUPS |
 | `@rocketh/signer` | ^0.19.15 | Firmado de transacciones |
-| `@rocketh/viem` | ^0.19.15 | Integracion viem |
-| `viem` | 2.56.3 | Interaccion blockchain |
-| `fast-check` | ^4.10.0 | Property-based testing |
+| `@rocketh/viem` | ^0.19.15 | Integración viem |
+| `forge-std` | git pin `bf647bd6` | Librería de tests Foundry (pin por commit, no por versión) |
+| `viem` | **2.56.7** (exacto) | Interacción blockchain |
+| `fast-check` | ^4.10.1 | Property-based testing |
 | `dotenv` | ^18.0.0 | Variables de entorno |
 | `typescript` | ~6.0.3 | Tipado |
 
-> **Nota VRF**: `@roninchain/vrf` sigue sin instalarse como paquete — la integracion es
-> on-chain contra el coordinator de Ronin (`VRFConsumer` en `CryptoDuelsVault.sol`).
+> **Nota VRF**: `@roninchain/vrf` **no** está instalado como paquete. La integración es on-chain
+> contra el coordinator de Ronin (`VRFConsumer` en `CryptoDuelsVault.sol`).
 
 ### Frontend (`apps/web/`)
 
-| Paquete | Version | Proposito |
-|---------|---------|-----------|
+| Paquete | Versión | Propósito |
+|---|---|---|
 | **Framework** | | |
-| `next` | ^16.3.5 | Framework web |
+| `next` | **^16.3.8** | Framework web. Ver «Deuda de seguridad activa» |
 | `react` / `react-dom` | ^19.3.0 | UI |
-| `typescript` | ~6.0.3 | Tipado |
-| **Styling y UI** | | |
+| **Estilos y UI** | | |
 | `tailwindcss` | 4.2.4 (pinned) | Estilos |
-| `@tailwindcss/postcss` | ^4.3.3 | Integracion PostCSS |
-| `tw-animate-css` | ^1.2.0 | Transiciones CSS para Tailwind |
-| `radix-ui` | ^1.6.7 | Primitivos headless UI (base de shadcn/ui) |
-| `class-variance-authority` | ^0.7.1 | Estilos por variantes (shadcn/ui) |
-| `clsx` | ^2.1.0 | Class names condicionales (shadcn/ui) |
-| `tailwind-merge` | ^3.7.0 | Deduplicacion de clases Tailwind (shadcn/ui) |
+| `@tailwindcss/postcss` | ^4.3.3 | Integración PostCSS |
+| `tw-animate-css` | ^1.2.0 | Transiciones CSS |
+| `radix-ui` | ^1.6.7 | Primitivos headless (base de shadcn/ui) |
+| `class-variance-authority` | ^0.7.1 | Estilos por variantes |
+| `clsx` | ^2.1.0 | Class names condicionales |
+| `tailwind-merge` | ^3.7.0 | Deduplicación de clases |
 | `cmdk` | ^1.1.1 | Command palette |
-| `@phosphor-icons/react` | ^2.1.0 | Iconos (Light weight). PROHIBIDO: Lucide, FontAwesome |
+| `@phosphor-icons/react` | ^2.1.0 | Iconos. **Prohibido Lucide/FontAwesome** (lint) |
 | **Animaciones** | | |
-| `motion` | ^13.2.0 | Animaciones de juegos y transiciones |
-| `gsap` | ^3.15.0 | Animaciones premium (landing pages, scroll) |
-| `@gsap/react` | ^2.1.2 | Integracion GSAP + React |
-| **Data y estado** | | |
-| `@tanstack/react-query` | ^5.101.4 | Cache de queries |
-| `@tanstack/react-query-devtools` | ^5.101.4 | DevTools para desarrollo |
-| `@tanstack/react-table` | ^9.2.4 | Tablas de datos |
+| `motion` | ^13.4.0 | Animaciones de juego y transiciones |
+| `gsap` | ^3.15.0 | Landing page, scroll |
+| `@gsap/react` | ^2.1.2 | Integración GSAP + React |
+| **Datos y estado** | | |
+| `@tanstack/react-query` | ^5.103.1 | Cache de queries |
+| `@tanstack/react-query-devtools` | ^5.103.1 | DevTools |
+| `@tanstack/react-table` | ^9.2.4 | Tablas |
 | `@tanstack/react-virtual` | ^3.14.12 | Listas virtualizadas |
 | **Web3** | | |
-| `wagmi` | ^2 | Web3 hooks (Ethereum) |
-| `viem` | ^2.56.3 | Interaccion blockchain |
-| `@sky-mavis/tanto-widget` | ^0.0.5 | Wallet connection (Ronin). Keyless retirado con Waypoint: ADR-0027 |
-| **UI feedback** | | |
-| `sileo` | ^0.1.5 | Toasts (NO sonner) |
+| `wagmi` | ^2 | Hooks Web3 |
+| `viem` | ^2.56.7 | Interacción blockchain |
+| `@sky-mavis/tanto-widget` | ^0.0.5 | Wallet Ronin. Keyless retirado — ADR-0027 |
+| **Feedback** | | |
+| `sileo` | ^0.1.5 | Toasts. **Prohibido sonner** (lint) |
 | **Juegos** | | |
-| `chess.js` | ^1.4.0 | Motor de ajedrez (validacion, estado) |
-| `react-chessboard` | ^5.12.1 | Componente visual de tablero |
+| `chess.js` | ^1.4.0 | Motor de ajedrez (validación, estado) |
+| `react-chessboard` | ^5.12.1 | Tablero visual |
 | **Observabilidad** | | |
 | `@vercel/analytics` | ^2.0.1 | Web analytics |
-| `@vercel/speed-insights` | ^2.0.0 | Performance monitoring |
+| `@vercel/speed-insights` | ^2.0.0 | Performance |
 | **PWA** | | |
-| `serwist` + `@serwist/next` | ^9.5.12 | Service Worker runtime |
+| `serwist` + `@serwist/next` | ^9.5.12 | Service Worker |
 | **Tooling** | | |
-| `babel-plugin-react-compiler` | ^1.0.0 | React Compiler (auto-memorizacion) |
-| `@next/bundle-analyzer` | ^16.3.5 | Analisis de bundle |
-| `agentation` | ^3.0.1 | Toolbar de feedback visual/anotaciones |
-| **Testing** (dev) | | |
-| `vitest` | 4.1.11 | Test runner |
-| `@testing-library/react` | ^16.3.3 | Testing de componentes React |
+| `babel-plugin-react-compiler` | ^1.0.0 | React Compiler (auto-memo) |
+| `@next/bundle-analyzer` | ^16.3.5 | Análisis de bundle |
+| `agentation` | ^3.0.1 | Toolbar de anotaciones visuales |
+| `eslint` + `eslint-config-next` | ^9.39.5 / ^16.3.5 | Lint propio del frontend |
+| `undici` | ^7.29.1 | Cliente HTTP |
+| **Testing** | | |
+| `vitest` | **^5.0.1** | Test runner |
+| `@vitest/coverage-v8` | ^5.0.1 | Cobertura |
+| `@testing-library/react` | ^16.3.3 | Testing de componentes |
 | `@testing-library/jest-dom` | ^7.0.1 | Matchers de DOM |
-| `@testing-library/user-event` | ^14.6.7 | Simulacion de interacciones |
-| `jsdom` | ^30.0.1 | DOM virtual para tests |
+| `@testing-library/user-event` | ^14.6.7 | Interacciones |
+| `jsdom` | ^30.1.0 | DOM virtual |
 | `@vitejs/plugin-react` | ^6.1.1 | Plugin Vite para React |
 | `@playwright/test` + `@axe-core/playwright` | ^1.63.0 / ^4.13.0 | E2E + accesibilidad |
 | `@stryker-mutator/core` + `vitest-runner` | ^10.0.0 | Mutation testing |
-| `fast-check` | ^4.10.0 | Property-based testing |
+| `fast-check` | ^4.10.1 | Property-based testing |
 
-> **No planificado**: error tracking externo (Sentry y similares) fue descartado por decision del director (2026-09-20). La observabilidad de errores se cubre con logs estructurados (wide events) y alertas sobre metricas — ver skill `monitoring-observability`.
+> **No planificado**: error tracking externo (Sentry y similares), descartado por decisión del
+> director (2026-09-20). La observabilidad de errores se cubre con logs estructurados (wide events)
+> y alertas sobre métricas.
 
-### Backend Worker (`apps/worker/`)
+### Backend worker (`apps/worker/`)
 
-| Paquete | Version | Proposito |
-|---------|---------|-----------|
+| Paquete | Versión | Propósito |
+|---|---|---|
 | `ws` | ^8.21.3 | WebSocket server |
-| `ioredis` | ^6.0.0 | Cliente Redis (queues, sessions, rate limiting) |
-| `viem` | ^2.56.3 | Interaccion con contratos + verificacion SIWE (`viem/siwe`) |
-| `jose` | ^6.2.12 | Validación JWT. **Waypoint retirado (2026-10-16)**: `auth/waypoint.ts` valida contra un backend apagado y debe retirarse (ADR-0027). `jose` sigue en uso para JWT de sesión |
-| `zod` | ^4.6 | Validacion de mensajes/fronteras |
+| `ioredis` | ^6.0.0 | Redis (colas, sesiones, rate limiting) |
+| `viem` | ^2.56.7 | Contratos + SIWE (`viem/siwe`) |
+| `jose` | ^6.2.12 | JWT de sesión. **Waypoint retirado** — `auth/waypoint.ts` valida contra un backend apagado y debe retirarse (ADR-0027) |
+| `zod` | ^4.6 | Validación en fronteras |
 | `p-limit` | ^7.3.2 | Concurrencia acotada |
-| `pino` | ^10.3.1 | Logger JSON estructurado (redaccion de dos capas en boundary) |
-| `effect` | 4.0.0-rc.115 | Resiliencia RPC/operator (pin exacto, ADR-0009) |
+| `pino` | ^10.3.1 | Logger JSON estructurado (redacción de dos capas) |
+| `pino-opentelemetry-transport` | ^4.0.2 | Export OTLP |
+| `pino-pretty` | 13.1.3 | Salida legible en desarrollo |
+| `effect` | **4.0.0-rc.115** (pin exacto) | Resiliencia RPC/operator — ADR-0009 |
+| `xstate` | ^5.33.2 | Máquinas de estado del dominio |
 | `chess.js` | ^1.4.0 | Motor de ajedrez server-side |
 | `dotenv` | ^18.0.0 | Variables de entorno |
-| `tsx` | ^4.23.13 | Ejecucion TypeScript en desarrollo |
-| `tsup` | ^8.5.1 | Bundling de produccion |
-| `vitest` | ^4.1.11 | Testing (`--pool=forks`) |
-| `@types/ws` | ^8.5.0 | Tipos para ws |
-| `typescript` | ~6.0.3 | Tipado |
+| `tsx` | ^4.23.13 | Ejecución TypeScript en desarrollo |
+| `tsup` | ^8.5.1 | Bundling de producción |
+| `vitest` | **^5.0.1** | Testing (`--pool=forks`) |
+| `@vitest/coverage-v8` | ^5.0.1 | Cobertura |
+| `@stryker-mutator/core` + `vitest-runner` | ^10.0.0 | Mutation testing |
+| `fast-check` | ^4.10.1 | Property-based testing |
+| `@types/ws` | ^8.5.0 | Tipos de `ws` |
+| `@types/node` | ^22.20.3 | Tipos de Node |
 
 ### Shared (`packages/shared/`)
 
-| Paquete | Version | Proposito |
-|---------|---------|-----------|
-| `zod` | ^4.6 | Validacion transversal (schemas exportados) |
-| `viem` | ^2.56.3 | Tipos de cadena/direccion en constantes y schemas |
-| `xstate` | ^5.33.0 | Definiciones de maquinas de estado compartidas |
-| `nanoid` | 6.0.1 | Identificadores (schemas) |
-| `ulidx` | ^2.4.1 | IDs ordenables por tiempo |
-| `typescript` | ~6.0.3 | Tipos compartidos entre frontend, backend y contratos |
+| Paquete | Versión | Propósito |
+|---|---|---|
+| `zod` | ^4.6 | Schemas transversales |
+| `viem` | ^2.56.7 | Tipos de cadena/dirección |
+| `nanoid` | 6.0.1 | IDs en schemas |
+| `vitest` | ^5.0.1 | Testing |
+| `fast-check` | ^4.10.1 | Property-based testing |
+| `@vitest/coverage-v8` | ^5.0.1 | Cobertura |
+| `typescript` | ~6.0.3 | Tipos compartidos |
 
-> Solo tipos, constantes y validacion transversal — las dependencias de runtime
-> existen exclusivamente para soportar esas funciones (zod, viem tipos, xstate
-> como definiciones de dominio). Logica de negocio: prohibida aqui.
+> **Solo tipos, constantes y validación transversal.** Las dependencias de runtime existen
+> exclusivamente para soportar esas funciones. **Lógica de negocio: prohibida aquí.** Por eso
+> `xstate` está en el worker y no en `shared`: una máquina de estado es lógica de negocio.
+>
+> Este paquete **no usa barrel exports**. Se importa del archivo fuente directamente; lo hace
+> cumplir `noBarrelFile` en `biome.json`.
 
-## Tipografia
+---
 
-- **Titulos/Display**: Outfit
-- **Cuerpo**: Geist Sans
-- **Monospace** (datos, stats, addresses): Geist Mono
+## Tipografía
 
-## Next.js 16.x Features relevantes (instalado: ^16.3.5)
+| Uso | Fuente |
+|---|---|
+| Títulos y display | **Outfit** |
+| Cuerpo | **Geist Sans** |
+| Monospace (datos, stats, direcciones) | **Geist Mono** |
 
-- **87% faster `next dev`** / **25-60% faster SSR** — startup y deserializacion RSC optimizada
-- **`unstable_retry()` en error.tsx** — re-fetch RSC data on retry (preferir sobre `reset()`)
-- **`transitionTypes` en `<Link>`** — View Transitions para navegacion fluida
-- **Server Function logging** — logs automaticos de Server Actions en dev
-- **Browser error forwarding** — errores del browser en terminal (`logging.browserToTerminal`)
-- **SRI support** — Subresource Integrity para CSP sin renderizado dinamico forzado
-- **`output: 'standalone'`** — requerido para deploy containerizado (Coolify/Docker)
-- **Lock file `.next/dev/lock`** — previene doble dev server
-- **`unstable_catchError()`** — error boundaries a nivel de componente (experimental)
+Prohibido Inter, Roboto y Arial: son el aspecto por defecto que hace que todo se vea igual.
+
+---
+
+## Next.js 16 — lo que el proyecto usa de verdad
+
+La versión 1.0 listaba nueve features, varias de ellas sin usar. Esta tabla distingue lo que el
+código **usa** de lo que está **disponible**.
+
+| Feature | Estado | Evidencia |
+|---|---|---|
+| `transitionTypes` en `<Link>` (View Transitions) | **En uso** | `landing/HeroSection.tsx:70`, `shared/ui/FloatingNav.tsx:128` |
+| `unstable_retry()` en `error.tsx` | **No usado** | Cero ocurrencias en el código |
+| `unstable_catchError()` | **No usado** | Cero ocurrencias |
+| `output: 'standalone'` | **No configurado** | `next.config.mjs` no declara `output`. Se despliega en Vercel, que no lo necesita; sería requisito solo para Docker/Coolify |
+| SRI para CSP | **No usado** | — |
+| `logging.browserToTerminal` | **No usado** | — |
+| Lock file `.next/dev/lock` | Comportamiento del framework | — |
+
+**Por qué se separa:** un documento que presenta como «usado» lo que solo está «disponible» engaña
+al que lee. Si alguien pregunta «¿cómo depuro un error de RSC aquí?» y el documento dice que hay
+`unstable_retry()`, pierde el tiempo buscando algo que no existe en el código.
+
+---
+
+## Cómo se mantiene esto cierto
+
+**No se copia la tabla. Se lee de los `package.json`.** El comando:
+
+```bash
+node -e '
+const fs=require("fs");
+for(const f of ["package.json","apps/web/package.json","apps/worker/package.json",
+               "packages/shared/package.json","contracts/package.json"]){
+  const j=JSON.parse(fs.readFileSync(f,"utf8"));
+  const all={...j.dependencies,...j.devDependencies};
+  console.log("\n=== "+f+" ===");
+  Object.keys(all).sort().forEach(k=>console.log(k+"@"+all[k]));
+}'
+```
+
+**Cuándo se actualiza:** al mergear un PR que cambie un `package.json`. No en una tarea aparte
+«de reconciliación»: eso es lo que produjo la versión 1.0, que llegó a declarar un paquete fantasma
+(`ulidx`) y a atribuir `xstate` al workspace equivocado.
+
+**Regla anti-podredumbre:** si una fila de este documento no se puede verificar con el comando de
+arriba, la fila se borra.
+
+---
+
+## Registro de cambios
+
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 1.0 | 2026-10-05 | Tabla de stack con nota admitiendo sus propias discrepancias. |
+| 2.0 | 2026-10-26 | **Reconciliado contra los cinco `package.json`.** **11 versiones** corregidas (pnpm, vitest, hardhat, biome, turbo, viem, react-query, motion, next, jsdom, fast-check) y **2 errores estructurales**: eliminado `ulidx`, que no existe en el repositorio; `xstate` movido de `shared` a `apps/worker`, donde realmente está, con el motivo. Aclarada la falsa contradicción `hardhat-deploy`/`rocketh`: `hardhat-deploy` v2 **es** rocketh. Añadida la sección de lint con dos herramientas (Biome en la raíz, ESLint en `apps/web`) y la deuda del alcance en lista blanca. Separadas las features de Next.js que el código **usa** de las que solo están **disponibles**, con evidencia. Añadida la deuda de seguridad activa de `next@^16.3.8` (2 RCE, PR #1534). Añadido el comando de verificación. |
