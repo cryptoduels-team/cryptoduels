@@ -1,6 +1,6 @@
 # CryptoDuels — Stack Tecnológico
 
-> **Status: normative** · Versión **2.0** · 2026-10-26
+> **Status: normative** · **Clase F** · Versión **2.0** · 2026-10-26
 >
 > **Cómo se verifica este documento.** Toda versión de aquí se lee de un `package.json` real, no se
 > copia de la versión anterior del documento. El comando de verificación está al final, en

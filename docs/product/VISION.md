@@ -1,6 +1,6 @@
 # CryptoDuels — Visión y alcance
 
-> **Status: normative** · Versión **2.0** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · **Clase N** · Versión **2.0** · Aprobado 2026-10-25 · Owner: director de producto
 >
 > Este documento responde **qué es el producto y qué no es**. No describe arquitectura ni
 > implementación. Si algo de aquí choca con otro documento, este gana y el otro se corrige.

@@ -1,6 +1,6 @@
 # CryptoDuels — Modelo Económico
 
-> **Status: normative** · Versión **1.1** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · **Clase N** · Versión **1.1** · Aprobado 2026-10-25 · Owner: director de producto
 >
 > Este documento es la **única fuente de verdad** de tiers, comisión, reparto y reembolso. Ningún
 > otro documento repite estos números: se enlaza aquí.

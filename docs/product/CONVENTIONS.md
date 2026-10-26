@@ -1,6 +1,6 @@
 # Convenciones de Desarrollo
 
-> **Status: normative** · Versión **2.0** · 2026-10-26 · Owner: director técnico
+> **Status: normative** · **Clase N** · Versión **2.0** · 2026-10-26 · Owner: director técnico
 >
 > **Regla que gobierna este documento:** una convención vive en el sitio donde se puede **hacer
 > cumplir**. Si un linter, el compilador o un test pueden comprobarla, se comprueba ahí y **no se
