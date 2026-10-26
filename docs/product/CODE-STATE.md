@@ -181,18 +181,98 @@ peor que estar rojos a la vista: dan la impresión de que existen y no protegen 
 
 ---
 
-## 7. Métricas operativas del worker
+## 7. Límites del sistema
 
-| Límite | Valor actual |
-|---|---|
-| Partidas Pong concurrentes por proceso | **20** (40 jugadores) |
-| Partidas de ajedrez concurrentes | **100** |
-| Cola de emparejamiento por combinación | **100** |
-| Conexiones por IP | **3** |
-| Tope global de conexiones WebSocket | **ninguno** |
+Registro único de límites, exigido por [`CAPACITY.md`](CAPACITY.md) §«El registro de límites». Un
+límite que no esté aquí no existe.
 
-El detalle y el significado de estos límites están en [`CAPACITY.md`](CAPACITY.md) (clase N). Aquí
-solo se registra el valor medido.
+| Límite | Valor | Dónde se declara | ¿Configurable? | ¿Por proceso o global? |
+|---|---|---|---|---|
+| Partidas Pong concurrentes | **20** | `packages/shared/src/games/pong/constants.ts:46` | **No** (constante) | Por proceso |
+| Partidas de ajedrez concurrentes | **100** | `config/env-schema.ts:170` | Sí | Por proceso |
+| Cola de emparejamiento por combinación | **100** | `matchmaking/redis-queue.ts:65` | Sí | **Global** (Redis) |
+| Espera máxima en cola | 60 s | `config/env-schema.ts:115` | Sí | — |
+| Conexiones por IP | **3** | `config/env-schema.ts:116` | Sí | **Por proceso** (ver hallazgo H2) |
+| Tope global de conexiones WebSocket | **no existe** | — | — | — |
+| Tamaño máximo de mensaje | 4 KB | `ws/server.ts` | — | — |
+| Heartbeat | 30 s | `ws/heartbeat.ts` | — | — |
+| Mensajes por minuto (general) | 60 | `ws/rate-limiter.ts` | — | — |
+| Entrada de pala en Pong | 30/s | `ws/rate-limiter.ts` | — | — |
+| Violaciones antes de desconectar | 3 | `ws/rate-limiter.ts` | — | — |
+| Backpressure (general / Pong) | 64 KB / 8 KB | `ws/sessions.ts`, constantes Pong | — | — |
+
+### Lo que la tabla revela
+
+**Solo dos de los cuatro límites que importan son configurables**, y el más restrictivo de todos
+—las 20 partidas de Pong— es una constante en código compartido. Los otros dos (ajedrez, cola) sí
+están en el esquema de entorno.
+
+Combinaciones de colas reales: **6 tiers × 5 tipos de juego = 30** (no «10 tiers × ~3 juegos» como
+decía la versión anterior de `CAPACITY.md`, que acertaba el total por casualidad: los dos factores
+estaban mal y se compensaban).
+
+---
+
+## 8. Bloqueos de escalado (incumplimientos de CAPACITY)
+
+Las tres entradas de esta sección son incumplimientos **concretos** de los corolarios de
+[`CAPACITY.md`](CAPACITY.md). No son opiniones: cada una tiene su línea de código.
+
+### H1 — El límite de Pong no se puede ajustar sin recompilar
+
+`PONG_MAX_CONCURRENT_GAMES = 20` vive en `packages/shared/src/games/pong/constants.ts:46` y **no**
+está en `config/env-schema.ts`, a diferencia del ajedrez.
+
+**Efecto:** subir el número de partidas exige tocar código compartido, recompilar y desplegar. Es un
+ajuste operativo disfrazado de cambio de producto. Viola el corolario 1.
+
+### H2 — El límite de conexiones por IP se multiplica por el número de instancias
+
+`apps/worker/src/ws/server.ts:111-121` cuenta las conexiones por IP en un `Map` **en memoria del
+proceso** (`this.connectionsByIp`).
+
+**Efecto:** con 3 instancias, el límite real pasa de 3 a 9 conexiones por IP, y nadie lo sabe porque
+el mensaje de error sigue diciendo 3. Es un límite de seguridad que deja de serlo al escalar. Viola
+el corolario 2.
+
+### H3 — El estado de una partida de Pong no se persiste
+
+`apps/worker/src/games/pong/game-manager.ts:77` guarda las partidas en un `Map` en memoria. No hay
+checkpoint de estado de juego.
+
+**Efecto:** la muerte de una instancia pierde las partidas que estaba simulando. El dinero está a
+salvo (vive on-chain) y el flujo de expiración las cierra con reembolso, así que **no se pierde
+dinero** — pero la partida se pierde, y esa instancia no se puede sustituir en caliente sin afectar
+a quien estaba jugando. Viola el corolario 4 en su parte de disponibilidad, no en la de dinero.
+
+**Ninguno de los tres es grave con el uso actual.** Los tres impiden crecer, y por eso están aquí y
+no en una lista de deseos.
+
+---
+
+## 9. Servicios de alojamiento en desarrollo
+
+Estado real hoy: servicios mínimos, la mayoría gratuitos. Esto **no es un plan de producción**, es
+la foto del entorno de desarrollo.
+
+| Servicio | Para qué | Plan actual | Límite que muerde |
+|---|---|---|---|
+| **Vercel** | Frontend | Free | Ancho de banda y horas de cómputo incluidas. **El plan gratuito es solo para uso no comercial** |
+| **Railway** | Worker | ~5 USD/mes | Crédito de uso mensual. Una instancia de 0.5 GB × 1 vCPU corriendo 24/7 cabe con holgura |
+| **Axiom** | Logs | Free | Volumen de ingesta mensual |
+| **Redis** | Estado, colas, sesiones | — | Según proveedor |
+
+### Dos notas honestas sobre esto
+
+**Axiom está bien integrado, y no por casualidad.** El worker no habla con Axiom: habla **OTLP**, la
+convención estándar de OpenTelemetry (`OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` en
+`apps/worker/src/infra/otel-logs.ts`). Eso significa que cambiar de proveedor de logs es cambiar una
+variable de entorno, no reescribir código. Es la decisión correcta y conviene mantenerla.
+
+**El plan gratuito de Vercel deja de servir al cobrar.** Su licencia limita el uso a proyectos no
+comerciales. Mientras el proyecto esté en desarrollo da igual, pero el día que se cobre por jugar,
+o se pasa a un plan de pago o se está incumpliendo el contrato del proveedor. No es un problema de
+capacidad: es un problema legal, y conviene tenerlo anotado antes del lanzamiento, no después.
 
 ---
 
@@ -207,6 +287,10 @@ solo se registra el valor medido.
 | 2026-10-26 | Lint `apps/web` | 11 errores, 17 avisos |
 | 2026-10-26 | Alcance del lint | Lista blanca: un directorio nuevo no se lintea |
 | 2026-10-26 | BDD | 317 pasan / 27 fallan (preexistente) |
+| 2026-10-26 | Límites configurables | 2 de 4 lo son; el de Pong es constante en `shared` |
+| 2026-10-26 | Límite de conexiones por IP | En memoria del proceso: se multiplica por el nº de instancias |
+| 2026-10-26 | Estado de partidas Pong | En memoria, sin checkpoint |
+| 2026-10-26 | Tests k6 existentes | 2 scripts, 5 y 10 usuarios virtuales, 30 s |
 
 Cuando se repita una medición, se **añade una fila**; no se borra la anterior. Así se ve la
 tendencia, que es lo único que dice si el proyecto avanza o se hunde.

@@ -282,8 +282,8 @@ come un 6 % de la comisión (ver «Quién paga la fee de aleatoriedad»).
 2. **El coste de infraestructura no escala con los duelos**, escala con las
    conexiones y el tráfico. Es decir, el margen mejora con el uso: la misma
    instancia de 5 USD sirve más duelos cuanto más pequeños sean, hasta que el
-   límite real (40 jugadores de Pong por proceso, ver `CAPACITY.md`) obligue a
-   añadir instancias.
+   techo por proceso (ver `CODE-STATE.md` §7) obligue a añadir instancias **con
+   reparto de partidas**, no solo más hardware.
 
 ## Patrón de Balance/Escrow
 
