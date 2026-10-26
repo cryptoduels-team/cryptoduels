@@ -66,7 +66,14 @@ function headerText(text) {
 
 /** Extrae la clase declarada en la cabecera de un documento. */
 function readDeclaredClass(filePath) {
-  const text = readFileSync(filePath, 'utf8');
+  let text = '';
+  try {
+    text = readFileSync(filePath, 'utf8');
+  } catch {
+    // Un fichero ilegible no es "sin clase": es un problema distinto, y
+    // reportarlo como si faltara la clase seria un mensaje falso.
+    return null;
+  }
   const header = headerText(text);
   const match = header.match(/\*\*Clase(?::)?\s+([NFRD])\b/);
   return match ? match[1] : null;
@@ -74,7 +81,12 @@ function readDeclaredClass(filePath) {
 
 /** Extrae la version declarada en la cabecera. */
 function readDeclaredVersion(filePath) {
-  const text = readFileSync(filePath, 'utf8');
+  let text = '';
+  try {
+    text = readFileSync(filePath, 'utf8');
+  } catch {
+    return null;
+  }
   const header = headerText(text);
   const match = header.match(/Versi[oó]n\s+\*\*([0-9.]+)\*\*/);
   return match ? match[1] : null;
@@ -211,10 +223,17 @@ if (pendingResult.error) {
 const pending = pendingResult.paths ?? new Set();
 
 /**
- * Diferencia en dias entre dos fechas ISO (b - a). Sirve para tolerar el desfase
- * de un dia que introduce comparar la fecha local del sistema de ficheros (mtime,
- * en la zona del equipo) con la fecha de commit de git. Sin esta tolerancia, un
- * documento editado a las 23:00 puede fallar por un dia de diferencia.
+ * Dias de tolerancia al comparar la fecha del indice con la del ultimo cambio.
+ *
+ * El mtime del fichero esta en la zona horaria del equipo y la fecha de commit
+ * en la del commit: un documento editado a las 23:00 puede quedar un dia
+ * desplazado sin que nada sea falso. Un dia es suficiente.
+ */
+const DATE_TOLERANCE_DAYS = 1;
+
+/**
+ * Diferencia en dias entre dos fechas ISO (b - a). Positiva cuando b es
+ * posterior a a.
  */
 function daysBetween(a, b) {
   const ms = Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`);
@@ -236,7 +255,9 @@ function fileModifiedDate(absPath) {
 }
 
 for (const line of indexLines) {
-  if (!line.includes('[product/') && !line.includes('[constitutions/')) continue;
+  // Cubre TODAS las tablas del indice, no solo producto y constituciones. Una
+  // fila de runbook desactualizada es tan mentira como una de producto.
+  if (!/^\|\s*\[/.test(line)) continue;
   const cells = line.split('|').map((c) => c.trim());
   const link = cells[1] ?? '';
   const indexedDate = cells[3] ?? '';
@@ -245,6 +266,9 @@ for (const line of indexLines) {
   if (!pathMatch) continue;
 
   const relPath = pathMatch[1];
+  // Los ADR son clase D: su columna es la fecha de la DECISION, inmutable por
+  // definicion, no la del ultimo cambio del fichero. Quedan fuera.
+  if (relPath.startsWith('adr/')) continue;
   // Las rutas del indice son relativas a docs/, no a la raiz del repositorio.
   const absPath = join(DOCS_ROOT, relPath);
   if (!existsSync(absPath)) continue;
@@ -263,25 +287,23 @@ for (const line of indexLines) {
   // puesta es mas probable: nadie la ha revisado nunca. Ahora se usa la fecha de
   // modificacion del fichero, que para un documento nuevo es cuando se creo.
   const gitDate = git.date;
-  const expected = isPending || !gitDate ? fileModifiedDate(absPath) : gitDate;
-  if (!expected) {
-    fail(`${relPath}: no se pudo determinar la fecha de ultima verificacion.`);
+  const lastChange = isPending || !gitDate ? fileModifiedDate(absPath) : gitDate;
+  if (!lastChange) {
+    fail(`${relPath}: no se pudo determinar la fecha del ultimo cambio.`);
     continue;
   }
 
   const normalised = normaliseDate(indexedDate);
-  if (normalised && normalised !== expected) {
-    // Un dia de tolerancia cuando el fichero esta modificado: el mtime viene en la
-    // zona horaria del equipo y la fecha de commit en la del commit. La diferencia
-    // de zona puede mover un dia sin que nada sea falso. Solo se aplica al caso
-    // "modificado"; contra la fecha de commit la comparacion es exacta.
-    const tolerable = isPending && Math.abs(daysBetween(normalised, expected)) <= 1;
-    if (!tolerable) {
-      fail(
-        `${relPath}: el indice dice "${indexedDate}" pero la ultima verificacion es ${expected}. ` +
-          `Las fechas no se escriben a mano: se leen de git, o del fichero modificado.`,
-      );
-    }
+  // La comparacion es UNIDIRECCIONAL: la fecha del indice no puede ser
+  // ANTERIOR al ultimo cambio del documento (eso es un indice desactualizado),
+  // pero si puede ser posterior (revisaste mas tarde de lo que se commiteo).
+  // La igualdad fallaba en el caso legitimo de "reviso hoy, commiteo manana".
+  const lag = daysBetween(normalised, lastChange);
+  if (normalised && lag > DATE_TOLERANCE_DAYS) {
+    fail(
+      `${relPath}: el indice dice "${indexedDate}" pero el documento cambio por ultima vez el ` +
+        `${lastChange}. El indice esta ${lag} dias atras.`,
+    );
   }
 }
 
@@ -331,6 +353,34 @@ if (existsSync(ADR_DIR)) {
   }
 }
 
+// --- 6: todo documento del arbol tiene su fila en el indice ---
+// Un documento sin fila es un documento que nadie encuentra. El indice es la
+// unica puerta de entrada al arbol, asi que la ausencia de una fila es la
+// forma mas silenciosa de perder un documento.
+//
+// El propio indice no se lista a si mismo: es el unico documento exento.
+const ALL_DOCS_DIR = DOCS_ROOT;
+if (existsSync(ALL_DOCS_DIR)) {
+  const walk = (dir, acc = []) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) walk(full, acc);
+      else if (entry.name.endsWith('.md')) acc.push(full);
+    }
+    return acc;
+  };
+  for (const full of walk(ALL_DOCS_DIR)) {
+    const relFromDocs = toPosix(full.slice(DOCS_ROOT.length + 1));
+    if (relFromDocs === 'README.md') continue;
+    if (!indexLines.some((l) => l.includes(`(${relFromDocs})`))) {
+      fail(
+        `${relFromDocs}: no tiene fila en el indice de docs/README.md. ` +
+          `Un documento sin fila es un documento que nadie encuentra.`,
+      );
+    }
+  }
+}
+
 // --- resultado ---
 if (problems.length > 0) {
   console.error('Doc-classifier: la taxonomia de documentos es incoherente.\n');
@@ -345,5 +395,6 @@ console.log(
 );
 console.log('✔ Mapa de clases completo (todos los documentos aparecen en su clase).');
 console.log('✔ Constituciones marcadas como clase N.');
-console.log('✔ Fechas del indice verificadas contra git y el estado del fichero.');
+console.log('✔ Fechas del indice verificadas en todas las tablas (ADR excluidos).');
+console.log('✔ Todo documento del arbol tiene su fila en el indice.');
 process.exit(0);

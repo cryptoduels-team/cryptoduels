@@ -2,10 +2,22 @@
 
 Índice de `docs/`. Cada archivo aparece exactamente una vez. Generado y
 verificado contra el árbol de git; reorganizado físicamente el 2026-09-19
-(`product/`, `constitutions/`). Las fechas "Última verificación" **no se escriben a mano**: las
-comprueba [`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs) contra el
-último commit que tocó el documento, o contra la fecha de modificación del fichero si tiene cambios
-sin commitear. Un documento nuevo sin commit usa su fecha de modificación.
+(`product/`, `constitutions/`). La columna «Último cambio» **no se escribe a mano**: la comprueba
+[`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs) contra el último
+commit que tocó el documento.
+
+**Qué significa exactamente esa fecha.** Es la fecha en que el **contenido** del documento cambió por
+última vez, no la fecha en que alguien lo revisó. Son dos fechas distintas y confundirlas producía
+falsos positivos: si revisas un documento hoy y lo commiteas mañana, tu revisión fue hoy, pero la
+columna comparada con la fecha del commit exigía mañana.
+
+Por eso la comprobación es **unidireccional**: la fecha de la columna no puede ser **anterior** al
+último cambio del documento (eso sí es un índice desactualizado), pero puede ser posterior (revisaste
+más tarde de lo que se commiteó). Con una tolerancia de un día por la diferencia entre la zona horaria
+del sistema de ficheros y la del commit.
+
+Los ADR son la excepción: su columna «Fecha» es la fecha de la **decisión**, que es inmutable por
+definición, así que quedan fuera de esta comprobación.
 
 **Idioma**: los documentos de este árbol están en español por decisión del
 director (2026-09-19). Excepción histórica: los ADRs (`docs/adr/`) no se
@@ -48,9 +60,10 @@ en el mismo archivo):
 
 > **La taxonomia se verifica, no se recuerda.** [`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs)
 > corre en el pre-commit y comprueba que cada documento declara su clase, que la cabecera y el
-> indice coinciden, que la columna «Última verificación» coincide con el último commit que tocó el
-> documento (o con la fecha de modificación del fichero, si tiene cambios sin commitear), y que las
-> constituciones de dominio son clase N.
+> indice coinciden, que la columna «Último cambio» no es anterior al último commit que tocó el
+> documento (con un día de tolerancia por zona horaria), y que las constituciones de dominio son
+> clase N. La comprobación de fechas cubre **todas** las tablas del índice, no solo producto y
+> constituciones.
 >
 > Sin ese gate la taxonomia se pudria en meses: un documento nuevo nace sin clase, el indice y la
 > cabecera se desincronizan, y alguien lee una foto del codigo creyendo que es una norma. Ya paso
@@ -63,7 +76,7 @@ en el mismo archivo):
 
 ## Núcleo del producto — `docs/product/`
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
 | [product/VISION.md](product/VISION.md) | **N** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-26 |
 | [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-10-26 |
@@ -87,7 +100,7 @@ en el mismo archivo):
 
 ## Constituciones de dominio — `docs/constitutions/` (spec ejecutable + property tests)
 
-| Documento | Dominio | Última verificación |
+| Documento | Dominio | Último cambio |
 |---|---|---|
 | **N** — [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-10-22 |
 | **N** — [constitutions/RESOLVER-CONSTITUTION.md](constitutions/RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-10-14 |
@@ -109,7 +122,7 @@ en el mismo archivo):
 
 ## Diagramas de flujo — `docs/diagrams/` (Screaming Architecture, HTML autocontenido)
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
 | [diagrams/README.html](diagrams/README.html) | Índice navegable de los 9 diagramas | 2026-09-16 |
 | [diagrams/01-system-architecture.html](diagrams/01-system-architecture.html) | Arquitectura de sistema (4 capas + actores) | 2026-09-16 |
@@ -124,7 +137,7 @@ en el mismo archivo):
 
 ## Guías de trabajo
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
 
 > **Pendiente de aterrizar (2026-10-25).** `testing/TESTING-GUIDELINES.md` —el estándar de tests
@@ -134,16 +147,16 @@ la que crea ese documento. No se enlaza antes para que este índice no tenga enl
 
 ## Seguridad y cumplimiento
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
-| [security/threat-model.md](security/threat-model.md) | STRIDE sobre las 6 trust boundaries | 2026-08-31 |
+| [security/threat-model.md](security/threat-model.md) | STRIDE sobre las 6 trust boundaries | 2026-10-25 |
 | [security/code-freeze.md](security/code-freeze.md) | Política de code freeze y gates de CI efectivos en el runner actual | 2026-09-27 |
 | [security/slither-triage.md](security/slither-triage.md) | Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-09-29 |
 | [security/static-analysis-2026-10-20.md](security/static-analysis-2026-10-20.md) | Run manual de Slither (0 hallazgos en los 5 contratos de fondos) y estado del gate de Aderyn | 2026-10-20 |
-| [compliance.md](compliance.md) | Matriz RGPD + CRA (NIS2 excluida) | 2026-08-31 |
-| [dependencies.md](dependencies.md) | Inventario y admisión de dependencias (evaluate-dependency) | 2026-08-31 |
+| [compliance.md](compliance.md) | Matriz RGPD + CRA (NIS2 excluida) | 2026-10-09 |
+| [dependencies.md](dependencies.md) | Inventario y admisión de dependencias (evaluate-dependency) | 2026-10-01 |
 | [dead-code-backlog.md](dead-code-backlog.md) | Backlog triaged de código muerto apps/ (jscpd 5.4, verificado por especificador) | 2026-10-04 |
-| [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | Atribución MIT de archivos derivados de alfred-dev | 2026-08-31 |
+| [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | Atribución MIT de archivos derivados de alfred-dev | 2026-09-19 |
 
 ## ADRs — `docs/adr/` (convención `NNNN-slug.md`; históricos, no se reescriben)
 
@@ -177,46 +190,46 @@ la que crea ese documento. No se enlaza antes para que este índice no tenga enl
 
 Índice maestro, severidad, roles y cadencia de drills: [runbooks/README.md](runbooks/README.md).
 
-| Documento | Incidente cubre | Última verificación |
+| Documento | Incidente cubre | Último cambio |
 |---|---|---|
-| [runbooks/README.md](runbooks/README.md) | Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-10-12 |
-| [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | Operator wallet caída/agotada | 2026-08-31 |
-| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | Callback VRF atascado | 2026-08-31 |
-| [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | Mass cancel / incidente sistémico | 2026-08-31 |
+| [runbooks/README.md](runbooks/README.md) | Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-10-14 |
+| [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | Operator wallet caída/agotada | 2026-10-22 |
+| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | Callback VRF atascado | 2026-10-14 |
+| [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | Mass cancel / incidente sistémico | 2026-10-14 |
 | [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-25 |
-| [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | Consent flip de bots | 2026-08-04 |
+| [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | Consent flip de bots | 2026-10-14 |
 | [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | Salida del shadow mode de detección de motores | — (sin prueba) |
 | [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | Provision/upgrade del binary de Stockfish | — (sin prueba) |
 | [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | Dónde viven los logs y cómo consultarlos | — |
 | [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | Envío de logs worker → Axiom (OTLP) | 2026-10-08 |
 | [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | Variables de Railway que van sealed | — |
 | [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-20 |
-| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | Setup QA Saigon/Railway | 2026-08-24 |
-| [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-16 |
-| [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-08-31 |
-| [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | Canal de exit codes en CI (gate que no puede fallar) | 2026-09-27 |
-| [runbooks/ci-runners.md](runbooks/ci-runners.md) | Política de runners de CI (schedule-only) | 2026-09-28 |
-| [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | **RETIRO (2026-09-28)** — histórico de WSL/self-hosted | 2026-09-23 |
+| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | Setup QA Saigon/Railway | 2026-09-20 |
+| [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-19 |
+| [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-10-14 |
+| [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | Canal de exit codes en CI (gate que no puede fallar) | 2026-10-14 |
+| [runbooks/ci-runners.md](runbooks/ci-runners.md) | Política de runners de CI (schedule-only) | 2026-10-12 |
+| [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | **RETIRO (2026-09-28)** — histórico de WSL/self-hosted | 2026-10-14 |
 
 ## Hooks y tooling
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-09-30 |
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-10-20 |
 
 ## Templates — `docs/templates/`
 
-| Template | Uso | Última verificación |
+| Template | Uso | Último cambio |
 |---|---|---|
-| [templates/adr.md](templates/adr.md) | Nuevos ADRs (formato 0008, NNNN-slug) | 2026-08-31 |
-| [templates/test-plan.md](templates/test-plan.md) | Planes de test por feature/release | 2026-08-31 |
-| [templates/threat-model.md](templates/threat-model.md) | Modelos STRIDE | 2026-08-31 |
-| [templates/sbom.md](templates/sbom.md) | SBOM CycloneDX por workspace | 2026-08-31 |
-| [templates/compliance.md](templates/compliance.md) | Matrices RGPD+CRA | 2026-08-31 |
+| [templates/adr.md](templates/adr.md) | Nuevos ADRs (formato 0008, NNNN-slug) | 2026-09-19 |
+| [templates/test-plan.md](templates/test-plan.md) | Planes de test por feature/release | 2026-09-19 |
+| [templates/threat-model.md](templates/threat-model.md) | Modelos STRIDE | 2026-09-19 |
+| [templates/sbom.md](templates/sbom.md) | SBOM CycloneDX por workspace | 2026-09-19 |
+| [templates/compliance.md](templates/compliance.md) | Matrices RGPD+CRA | 2026-09-19 |
 
 ## Verificaciones — raiz de `docs/`
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
 | [verify-resolution-2026-09-30.md](verify-resolution-2026-09-30.md) | Verificacion de resolucion de #1263 (2026-09-30) | 2026-10-01 |
 
