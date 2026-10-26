@@ -1,6 +1,9 @@
 # CryptoDuels — Referencia del Ecosistema Ronin
 
 > Currency: verified against codebase and chain 2026-10-20 (gas model, coste real de VRF re-medido, offset, addresses y secciones post-hardfork).
+>
+> **Revisión 2026-10-26:** corregidas **cuatro contradicciones internas** que este documento tenía
+> consigo mismo y con decisiones ya aceptadas. Detalle en «Erratas corregidas» al final.
 
 ## Chain Data (2026)
 
@@ -116,15 +119,16 @@
 - **Docs**: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget
 
 **Config para CryptoDuels:**
+
+> **Corregido (2026-10-26).** El ejemplo de abajo venía con `keylessWalletConfig` y `enable: true`,
+> **contradiciendo ADR-0027** y apuntando a `waypoint.roninchain.com`, apagado desde el 2026-10-16.
+> Se conserva el bloque **solo** para documentar la forma del SDK; la forma correcta para el MVP es
+> **sin** `keylessWalletConfig`.
+
 ```js
 const config = getDefaultConfig({
   appMetadata: { appName: 'CryptoDuels', appIcon: '...', appUrl: '...' },
-  keylessWalletConfig: {
-    chainId: 2020,
-    clientId: 'YOUR_CLIENT_ID',  // de developers.roninchain.com/console
-    waypointOrigin: 'https://waypoint.roninchain.com',
-    enable: true,
-  },
+  // SIN keylessWalletConfig: Waypoint está retirado y su backend, apagado (ADR-0027).
   walletConnectConfig: {
     projectId: 'YOUR_WC_PROJECT_ID',  // de cloud.walletconnect.com
     enable: true,
@@ -133,6 +137,16 @@ const config = getDefaultConfig({
   initialChainId: 2020,
 });
 ```
+
+> **Riesgo vivo en el código, no solo en el documento.** `apps/web/src/wallet/config/wagmi.ts:210`
+> sigue montando `keylessWalletConfig` con `waypointOrigin: 'https://waypoint.roninchain.com'` y
+> `enable: true`, **condicionado a que exista `NEXT_PUBLIC_WAYPOINT_CLIENT_ID`**. Esa variable está
+> declarada en `apps/web/.env.example:22`. Si alguien la rellena, la app ofrece un login keyless
+> contra un backend apagado: el usuario vería un fallo al firmar sin explicación.
+>
+> No se toca el código aquí (esta tarea es solo de documentación). Queda registrado como deuda: hay
+> que **retirar** la variable de `.env.example` y la rama de `wagmi.ts` antes de cualquier despliegue,
+> o el fallo vuelve en cuanto alguien configure credenciales «que faltan».
 
 **RNS hooks incluidos (no necesita librería extra):**
 ```js
@@ -175,13 +189,29 @@ webpack: (config) => {
 - **Trial Mode histórico**: 200 usuarios / 50 RON de cap durante el trial (ya no aplica)
 
 ### Smart Contracts
-- **Compilador**: Solidity 0.8.28
-- **Framework**: Hardhat
-- **Verificación**: Ronin Sourcify — `yarn hardhat --network saigon sourcify --endpoint https://sourcify.roninchain.com/server`
-- **Deploy plugin**: `hardhat-deploy` (requerido por Ronin) — `yarn add --dev hardhat-deploy`
-- **Deploy via consola**: Ronin Developer Console ofrece deploy in-browser con **zero gas cost** (Ronin sponsorea el gas) — solo para templates pre-built
-- **Deploy via Hardhat**: `yarn hardhat deploy --network saigon` (testnet) / `--network ronin` (mainnet)
-- **EVM version**: Cancun fork (transient storage, etc.)
+
+> **Corregido (2026-10-26).** Esta sección decía «Solidity 0.8.28» y «EVM version: Cancun fork»,
+> contradiciendo el aviso de la cabecera de este mismo documento y el [ADR-0028](../adr/0028-solc-0.8.38-and-prague-evm.md),
+> que están **Aceptados**. Un documento que se contradice a sí mismo no es una errata menor: quien
+> lea solo esta sección compila con el compilador vulnerable a SOL-2026-7.
+> **Verdad vigente: solc 0.8.38 + `evmVersion: "prague"`.**
+
+- **Compilador**: Solidity **0.8.38** (ADR-0028). 0.8.19–0.8.37 están afectadas por **SOL-2026-7**,
+  un bug del optimizador Yul que puede devolver valores obsoletos o eliminar escrituras necesarias.
+  Este proyecto cumplía todas las condiciones para dispararlo (`optimizer.enabled` + `viaIR: true`).
+- **EVM version**: **`prague`** (medido en cabeceras: `requestsHash` presente, EIP-7685). Cancun y
+  Shanghai también están activos (`blobGasUsed`, `withdrawalsRoot`), y `prague` los incluye. `osaka`
+  **no** se fija: no se puede demostrar desde cabeceras porque no añade campos de bloque.
+- **Framework**: Hardhat ^3.17.0 (tests con `node:test` nativo, no Mocha/Chai)
+- **Gestor de paquetes**: **pnpm** (12.5.1). No hay `yarn.lock` en el repositorio. Los comandos de
+  abajo siguen la convención de la documentación de Ronin y deben traducirse a `pnpm`.
+- **Verificación**: Ronin Sourcify — `pnpm exec hardhat --network saigon sourcify --endpoint https://sourcify.roninchain.com/server/`
+  (el *trailing slash* es obligatorio)
+- **Deploy plugin**: `hardhat-deploy` ^2.0.26 (**es** rocketh v2; sus paquetes `@rocketh/*` son
+  internos, no una alternativa — ver `STACK.md`)
+- **Deploy via consola**: Ronin Developer Console ofrece deploy in-browser con **zero gas cost** (Ronin
+  sponsorea el gas) — solo para templates pre-built
+- **Deploy via Hardhat**: `pnpm exec hardhat deploy --network saigon` (testnet) / `--network ronin` (mainnet)
 - **Consensus**: DPoS (Consortium) — 22 validators (12 governing + 10 standard)
 - **Docs**: https://docs.roninchain.com/developers
 - **Developer Console**: https://developers.roninchain.com/console/
@@ -680,3 +710,30 @@ Implementación de Sign-In With Ethereum (EIP-4361) para Ronin:
 ## Whitepaper
 
 PDF: https://drive.google.com/uc?export=download&id=1pZoUWvbT45-G7zcD2XThPFFPDrUGeqYc
+
+---
+
+## Erratas corregidas (2026-10-26)
+
+Cuatro contradicciones que este documento tenía **consigo mismo** o con una decisión ya aceptada.
+Se listan porque el patrón importa: no eran datos desactualizados por el paso del tiempo, eran datos
+que se contradecían **en el mismo archivo**, y sobrevivieron a varias revisiones.
+
+| Sección | Decía | Verdad | Por qué importa |
+|---|---|---|---|
+| Smart Contracts | «Solidity 0.8.28» | **0.8.38** (ADR-0028) | 0.8.19–0.8.37 tienen SOL-2026-7. Compilar con 0.8.28 en el contrato que custodia el USDC es la peor errata posible |
+| Smart Contracts | «EVM version: Cancun fork» | **`prague`** | La cabecera del mismo documento ya decía `prague`. Cancun es un subconjunto |
+| Smart Contracts | `yarn hardhat …` (3 veces) | **pnpm** | No existe `yarn.lock`. Un comando que no funciona en el repo no es documentación, es una trampa |
+| Wallet Connection | `keylessWalletConfig … enable: true` | **sin keyless** (ADR-0027) | Activaba un login contra `waypoint.roninchain.com`, apagado desde 2026-10-16 |
+
+**La primera y la segunda se contradecían con la línea 346 del propio archivo**, que ya decía
+`prague` + `0.8.38`. Es decir: el documento era correcto en un sitio y falso en otro, y nada avisaba.
+
+### Deuda de código asociada (no corregida aquí)
+
+`apps/web/src/wallet/config/wagmi.ts:210` monta la rama keyless con `enable: true`, condicionada a
+`NEXT_PUBLIC_WAYPOINT_CLIENT_ID` — variable declarada en `apps/web/.env.example:22`. Mientras ambas
+existan, rellenar una credencial «que falta» reactiva un camino muerto.
+
+Corregir esto es un cambio de código, y esta tarea es solo de documentación. Queda registrado para
+que no se descubra por un usuario que no puede firmar.
