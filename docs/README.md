@@ -57,7 +57,7 @@ en el mismo archivo):
 |---|---|---|
 | [product/VISION.md](product/VISION.md) | **NORMATIVO** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-25 |
 | [product/SPEC.md](product/SPEC.md) | **NORMATIVO** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-10-25 |
-| [product/CAPACITY.md](product/CAPACITY.md) | **NORMATIVO** — qué aguanta el sistema hoy, medido: topes reales del worker, qué se rompe primero, camino a miles de concurrentes | 2026-10-25 |
+| [product/CAPACITY.md](product/CAPACITY.md) | **N** — qué debe cumplir el sistema para poder crecer: pregunta de control, cuatro corolarios, definición de éxito bajo carga | 2026-10-26 |
 | [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-10-26 |
 | [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos. Medido y fechado | 2026-10-26 |
 | [product/STACK.md](product/STACK.md) | Stack y dependencias por workspace | 2026-08-31 |

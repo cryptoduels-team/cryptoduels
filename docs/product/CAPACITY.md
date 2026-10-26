@@ -1,195 +1,178 @@
-# Capacidad: qué aguanta el sistema hoy, medido
+# Capacidad y Escalabilidad
 
-> **Status: normative** · Versión **1.1** · Actualizado 2026-10-25 · Owner: director técnico
+> **Status: normative** · **Clase N** · Versión **2.0** · 2026-10-26 · Owner: director técnico
 >
-> Límites del código **medidos**, no estimados. Añadido en 1.1: el techo de los servicios de
-> alojamiento en el arranque (Railway Hobby, Vercel Pro) y por qué escalar hardware no sustituye
-> al sharding.
+> Este documento responde una pregunta sola: **¿qué debe cumplir el sistema para poder crecer sin
+> rehacerse?**
+>
+> **Qué NO contiene este documento.** Ni cifras de jugadores, ni cuántas partidas aguanta una
+> instancia, ni qué se rompe primero, ni los techos de cada servicio de alojamiento. Todo eso cambia
+> con cada commit y con cada plan de suscripción. El estado medido, con su fecha, vive en
+> [`CODE-STATE.md`](CODE-STATE.md) (clase F).
+>
+> **Por qué no hay números objetivo aquí.** Podría escribir «debe aguantar 50.000 jugadores al día»,
+> pero sería inventarlo: no hay usuarios todavía, y un número inventado en un documento normativo
+> es peor que ningún número. Lo que sí se puede exigir —y es lo que se exige aquí— es que el
+> sistema **no tenga nada que impida crecer**.
 
-Este documento responde una pregunta concreta: **¿cuántos jugadores concurrentes soporta CryptoDuels
-tal como está construido hoy, y qué se rompe primero?** Todo número aquí sale del código o de un test,
-con `path:line`. Donde no hay medición, se dice «no medido» en lugar de estimar.
+---
 
-Fecha de la auditoría: **2026-10-25**. Método: lectura del código del worker y de los límites
-declarados, más los tests de carga existentes.
+## El principio: escalar es multiplicar, no aguantar
 
-## Resumen para decidir
+**La norma:** añadir una instancia del worker debe multiplicar la capacidad disponible. Si añadir
+una instancia no multiplica nada, el sistema no escala, aunque funcione bien con pocos usuarios.
 
-| Pregunta | Respuesta |
+Esto es lo que hay que cumplir, y es verificable sin saber cuántos jugadores habrá mañana:
+
+> **Pregunta de control:** si mañana se levanta una segunda instancia del worker, ¿se puede repartir
+> el trabajo entre las dos?
+
+Si la respuesta es «no», hay un bloqueo de escalado, y este documento exige que esté identificado
+con nombre y con plan, no que se ignore.
+
+### Los cuatro corolarios
+
+Estos no son ideales. Son las condiciones sin las cuales la pregunta de control nunca se puede
+responder que sí.
+
+#### 1. Los límites son configuración, no constantes
+
+Un límite escrito dentro del código compartido **no se puede ajustar por entorno**. Para cambiarlo
+hay que modificar código, recompilar y desplegar. Eso convierte un ajuste operativo en un cambio de
+producto.
+
+**Exigencia:** todo límite que un operador necesite ajustar vive en el esquema de entorno
+(`env-schema.ts`), con valor por defecto y validación. No en una constante de `packages/shared`.
+
+**Excepción legítima:** un límite que es una garantía del juego —no de la operación— puede ser
+constante, y entonces se documenta como tal y se dice por qué.
+
+#### 2. Un límite global no vive en la memoria de un proceso
+
+Si el límite debe aplicarse a **todo** el sistema, pero se cuenta en la memoria de **una** instancia,
+el límite real es el declarado multiplicado por el número de instancias. Y nadie lo sabe, porque
+nadie lee el código de esa forma.
+
+**Exigencia:** todo contador que deba ser global vive en Redis, o se declara explícitamente como
+**«por instancia»** en el propio mensaje de error y en la métrica.
+
+No es un detalle de implementación: es la diferencia entre un límite de seguridad y una ilusión.
+
+#### 3. Degradar es rechazar, no caerse
+
+Cuando se alcanza un límite, el sistema **rechaza con un error claro y sigue sirviendo al resto**.
+Lo que no puede pasar es que un pico tumbe el proceso entero y se lleve por delante a los jugadores
+que sí cabían.
+
+Google lo formula así en el capítulo *Handling Overload* de su libro de SRE: cuando el sistema no
+puede computar ni una respuesta degradada, puede no tener más opción que servir errores — y la
+mitigación es **no enviar más tráfico del que puede procesar**, no aceptarlo todo y morir.
+
+**Exigencia:** cada límite tiene un error explícito, una métrica y una alerta. Un límite que se
+alcanza en silencio no es un límite: es una caída que aún no ha ocurrido.
+
+#### 4. La muerte de un proceso no pierde dinero ni un duelo
+
+Escalar implica que las instancias se reinician, se sustituyen y se caen. Si el estado de una partida
+solo vive en la memoria del proceso, esa instancia es un punto único de fallo y **no se puede
+reemplazar en caliente**.
+
+**Exigencia:** el estado que afecta a dinero o a la resolución de un duelo es recuperable desde
+fuentes duraderas (la cadena, Redis). Lo que se pierde al morir una instancia es, como mucho, una
+partida en curso que el flujo de recuperación sabe cerrar con reembolso.
+
+---
+
+## Qué significa «aguantar» (definición de éxito bajo carga)
+
+Sin esto, «aguanta X» no significa nada, porque cada uno mide una cosa.
+
+| Dimensión | Definición de éxito | Definición de fracaso |
+|---|---|---|
+| **Corrección** | Cada duelo se resuelve exactamente una vez, y el dinero cuadra | Un duelo se resuelve dos veces, o queda colgado |
+| **Latencia** | El jugador percibe la partida fluida; la entrada responde dentro del ciclo de simulación | Entradas que llegan tarde de forma visible, o snapshots con saltos |
+| **Equidad** | Dos jugadores en la misma partida reciben la misma información al mismo tiempo | Un jugador ve el estado con retraso y juega con ventaja o desventaja |
+| **Disponibilidad** | Al llegar a un límite, se rechaza a los nuevos y los que juegan siguen jugando | Un pico de demanda degrada a quienes ya están dentro |
+| **Recuperación** | Tras la caída de una instancia, los duelos afectados se cierran con reembolso y sin intervención | Dinero atrapado o duelos estancados sin resolver |
+
+**La que manda es la corrección.** Las otras cuatro son importantes; una sola resolución doble de un
+duelo es un fallo grave, aunque el sistema vaya rapidísimo.
+
+---
+
+## Los tres procesos y qué los hace crecer
+
+El sistema tiene tres piezas con características de escalado distintas, y conviene no confundirlas:
+
+| Pieza | Qué guarda en memoria | Cómo crece |
+|---|---|---|
+| **Emparejamiento** (matchmaking) | Casi nada: las colas ya viven en Redis | Añadir instancias **multiplica**. Ya está preparado |
+| **Ajedrez** | Relojes de partidas activas | Añadir instancias multiplica **si cada partida queda asignada a una instancia concreta** |
+| **Pong** | El estado completo de la simulación, tick a tick | Añadir instancias multiplica **solo con reparto de partidas por proceso** |
+
+**La regla que sale de esta tabla:** el emparejamiento puede crecer hoy. Los juegos no, porque la
+partida vive pegada al proceso que la simula.
+
+Y eso no es un defecto: es una consecuencia de simular en tiempo real. El patrón correcto para
+crecer es **repartir partidas entre procesos** (sharding), no hacer que varias instancias compartan
+la misma partida. Compartir una partida entre procesos añadiría coordinación en el camino crítico y
+destruiría la latencia.
+
+---
+
+## El registro de límites
+
+**Norma:** todo límite del sistema aparece en [`CODE-STATE.md`](CODE-STATE.md) §Límites, con su valor
+actual, dónde se declara y si es por proceso o global.
+
+Un límite que no esté en ese registro **no existe**, y quien lo encuentre en el código sin figurar
+allí ha encontrado un defecto de documentación que debe corregir.
+
+Esta norma existe por una razón concreta: los límites repartidos por el código sin un sitio único
+donde verlos son la forma más fácil de que un operador descubra un techo durante un incidente.
+
+---
+
+## Lo que el sistema NO promete
+
+Decirlo también es parte de la norma:
+
+- **No prometemos cifras de capacidad.** No hay medición representativa con reloj real y carga real,
+  así que no hay número que prometer. Prometer uno sin medirlo sería el mismo error que este
+  documento evita.
+- **No prometemos escalado automático.** Escalar hoy es una decisión del operador, no una reacción
+  automática del sistema.
+- **No prometemos que añadir hardware resuelva un pico.** Los servicios de alojamiento permiten
+  réplicas, pero si el estado vive en memoria, dos réplicas no comparten trabajo. Primero el reparto,
+  después el hardware.
+
+---
+
+## Cuándo este documento cambia
+
+| Situación | Qué pasa |
 |---|---|
-| ¿Aguanta decenas de miles de DAU? | **No hoy.** El límite duro por proceso son 40 jugadores de Pong. |
-| ¿Aguanta miles de concurrentes? | **No sin trabajo.** Ver «qué se rompe primero». |
-| ¿El diseño permite escalar? | **Sí**, pero falta lo que falta: sharding de Pong y balanceo entre instancias. |
-| ¿Está medido? | **Parcialmente.** Solo Pong tiene test de carga. El resto es intención de diseño. |
+| Aparece una medición real | Se anota en `CODE-STATE.md`. Este documento **no cambia**: la norma no depende de la medición |
+| Se decide dejar de escalar de una forma | **ADR nuevo.** Una norma no se «actualiza», se sustituye con una decisión registrada |
+| Un límite deja de ser configurable | Es un incumplimiento de §1, y se registra como deuda con nombre |
 
-La distinción importa: el sistema **no está roto**, está **sin dimensionar**. Un MVP con pocos
-jugadores funciona bien. Lo que no existe todavía es el camino medido hacia miles de concurrentes.
+---
 
-## El límite que manda: 40 jugadores de Pong por proceso
+## Docs Relacionadas
 
-```
-PONG_MAX_CONCURRENT_GAMES = 20          packages/shared/games/pong/constants.ts:46
-20 partidas × 2 jugadores = 40 jugadores
-apps/worker/src/games/pong/game-manager.ts:108  → QueueFullError al llegar a 20
-```
+- [**CODE-STATE.md**](CODE-STATE.md) — Clase F. Los límites reales, lo medido, lo que se rompe primero
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Clase N. Cómo se organiza el sistema
+- [PHASES.md](PHASES.md) — Clase N. En qué momento se exige cada cosa
+- [ECONOMY.md](ECONOMY.md) — Clase N. Coste por duelo
+- [observability-sli-slo](https://github.com/cryptoduels-team/cryptoduels) — Skill de SLI/SLO para definir
+  las métricas que faltan
 
-Esto no es un cuello de botella que aparece con carga: es un **rechazo explícito**. El jugador 41
-recibe error de cola llena. Es una decisión de diseño (protege el bucle) pero es el techo actual.
+La clasificación (N / F / R / D) está definida en [`docs/README.md`](../README.md).
 
-## Cómo se ejecuta el juego (y por qué escala mal)
+## Registro de cambios
 
-Un solo `setInterval` a **125 Hz** despierta el bucle, que avanza todos los juegos en pasos de
-**60 Hz** (`apps/worker/src/games/pong/loop.ts:29,33,69`).
-
-- `loop.ts:81` → `manager.stepAllGames(...)` recorre **todas** las partidas en cada paso.
-- `loop.ts:91` → `broadcastSnapshots()` serializa y envía a **todas** las partidas.
-
-Consecuencia, en lenguaje simple: **todas las partidas de Pong de un proceso comparten un solo
-corazón.** Si ese bucle se atasca —un recolector de basura, un pico de serialización— se congelan
-*todas* a la vez, no una. Por eso hay un tope de 20.
-
-Cálculo del tráfico con el tope lleno:
-
-```
-20 partidas × 30 snapshots/s = 600 envíos/s por proceso
-40 jugadores × 30 entradas/s = 1.200 entradas/s por proceso
-```
-
-Con umbral de backpressure de 8 KB para Pong (`constants.ts:37`), una pausa de 2 segundos satura el
-búfer de la mitad de los jugadores.
-
-## Ajedrez: el límite es configurable, y por eso es más sano
-
-- Un **único** ticker de 1 Hz para todos los juegos (`apps/worker/src/chess/clock-ticker.ts:13,18`).
-- Tope por defecto: **100 partidas** por proceso (`config/env-schema.ts:170`), ajustable por entorno.
-- 100 partidas = 200 jugadores, cinco veces Pong, con 1/60 del trabajo por segundo.
-
-El ajedrez escala mejor porque no simula física a 60 Hz. Es la prueba de que el problema de Pong es
-**su bucle**, no la plataforma.
-
-## WebSocket: defensas presentes, sin tope global
-
-| Defensa | Valor | Dónde |
+| Versión | Fecha | Cambio |
 |---|---|---|
-| Tamaño máximo de mensaje | 4 KB | `ws/server.ts:43` |
-| Conexiones por IP | 3 (configurable) | `config/env-schema.ts:116`, `ws/server.ts:111` |
-| Heartbeat | 30 s | `ws/heartbeat.ts:17` |
-| Límite global por conexión | 60 msg/min | `ws/rate-limiter.ts:50` |
-| Excepción Pong (entrada de pala) | 30/s | `ws/rate-limiter.ts:30` |
-| Violaciones antes de desconectar | 3 | `ws/rate-limiter.ts:59` |
-| Backpressure | 64 KB (8 KB en Pong) | `ws/sessions.ts:19`, `constants.ts:37` |
-
-**No hay tope global de conexiones.** Solo por IP. Un ataque distribuido no encuentra un techo
-declarado, y el proceso tampoco tiene un número a partir del cual protegerse.
-
-## Matchmaking: 100 por cola
-
-`MAX_QUEUE_SIZE = 100` por combinación `(tier, gameType)` (`matchmaking/redis-queue.ts:27`).
-
-```
-10 tiers × ~3 tipos de juego = ~30 colas × 100 = ~3.000 jugadores en cola como máximo teórico
-```
-
-El problema no es el total: es que el tope es **por cola**. Una cola popular se llena y rechaza
-jugadores mientras otras están vacías. Y `MAX_QUEUE_WAIT_MS = 60_000` (`env-schema.ts:115`) significa
-que quien no empareja en un minuto sale.
-
-## Qué se rompe primero (por orden)
-
-1. **El tope de 20 partidas de Pong.** A 40 jugadores simultáneos de Pong, el resto recibe error. Es
-   el límite más bajo y el más rígido.
-2. **El bucle compartido de Pong.** Antes de llegar al tope, el riesgo es que un atasco congele todo.
-   Un proceso no puede aislar una partida lenta de las demás.
-3. **La ausencia de tope global de WebSocket.** No hay número que dispare una alarma ni protección
-   automática ante un pico distribuido.
-
-## La única medición real que existe
-
-`apps/worker/src/games/pong/load.test.ts` (se ejecuta con `RUN_LOAD=true`):
-
-| Test | Mide | Umbral exigido |
-|---|---|---|
-| LD.1 | 20 partidas, 30 Hz, 60 s simulados | sin caída, sin `QueueFullError` |
-| LD.2 | Deriva del bucle en 60 s | `driftMs ≤ 100` (`load.test.ts:95`) |
-| LD.3 | Serialización de snapshots | mediana ≤ 4 ms, p99 ≤ 8 ms (`:117-118`) |
-| LD.4 | Delta de heap en 60 s | `≤ 5 MB` (`:132`) |
-
-Esto valida que **20 partidas funcionan**. No dice nada sobre 200, y no usa reloj real: usa reloj
-simulado, así que no captura presión real de GC ni latencia de red.
-
-## Lo que NO está medido (y por tanto no se puede prometer)
-
-| Área | Estado |
-|---|---|
-| Latencia extremo a extremo (WS → cadena → WS) | no medida |
-| Throughput y latencia de Redis | no medidos |
-| Latencia de RPC / VRF | no medida |
-| Memoria total (RSS) bajo carga sostenida | no medida |
-| Comportamiento de GC con carga real | no medido |
-| Escalado multi-instancia | no medido — no existe configuración multi-proceso |
-| Precisión del reloj de ajedrez con 100 partidas | no medida |
-| Tormenta de desconexiones | no medida |
-| Impacto del heartbeat con 1.000+ conexiones | no medido |
-| Tests de carga k6 | no existen en el repo |
-
-La conclusión honesta: **hay una medición, de un juego, con reloj simulado.** Todo lo demás es diseño.
-
-## El camino a miles de concurrentes
-
-Ordenado por relación entre impacto y esfuerzo.
-
-**1. Sharding de Pong por proceso (imprescindible).**
-Partir las partidas entre varios procesos, cada uno con su bucle. Es la única forma de pasar de 40
-jugadores. Requiere: enrutar al jugador al proceso que tiene su partida, y decidir qué pasa si ese
-proceso muere. El estado ya vive en Redis y hay checkpoint, así que la base existe.
-
-**2. Subir `PONG_MAX_CONCURRENT_GAMES` con evidencia, no a ciegas.**
-Solo después de medir deriva y p99 reales con reloj real. El valor 20 hoy es una precaución, no una
-medición.
-
-**3. Tope global de conexiones con alarma.**
-Un número explícito, una métrica y una alerta. Sin esto no hay forma de saber que se llegó al límite
-antes de que sea un incidente.
-
-**4. Balanceo entre instancias con Redis.**
-El matchmaking ya coordina por Redis (`mm:queue:*`, `mm:induel`). Falta que varias instancias se
-repartan las partidas y que la caída de una no pierda su estado.
-
-**5. Tests de carga reales.**
-k6 o similar contra un entorno real, con reloj real, midiendo latencia y no solo estabilidad. El
-test actual demuestra corrección, no capacidad.
-
-## Qué significa esto para el lanzamiento
-
-- **MVP con pocos jugadores**: cabe sin cambios. El sistema no se cae, rechaza con un error claro.
-- **Campaña con expectativa de miles**: **no lanzar** sin sharding de Pong. El primer pico de Pong
-  llenará las 20 plazas y el resto verá errores.
-- **Decenas de miles de DAU**: alcanzable, pero requiere los cinco puntos de arriba, no uno.
-
-Este documento se actualiza cuando cambie un tope del código o aparezca una medición nueva. Un número
-sin `path:line` o sin test que lo respalde no pertenece aquí.
-
-## Techo de infraestructura en el arranque (medido 2026-10-25)
-
-Los límites de arriba son del código. Estos son de los servicios que lo alojan, y también
-son un techo real — el primero que se va a encontrar quien despliegue.
-
-| Servicio | Plan | Límite que muerde |
-|---|---|---|
-| **Railway** (worker) | Hobby, 5 USD/mes | 5 USD de crédito de uso. Una instancia de 0,5 GB RAM × 1 vCPU corriendo 24/7 cuesta del orden de 0,5–1 USD/mes en cómputo, así que **cabe con holgura** y el límite real sigue siendo el del código (40 jugadores de Pong) |
-| **Vercel** (frontend) | Pro, 20 USD/mes | **Obligatorio**: el plan Hobby es solo para uso no comercial y este es un producto comercial. Hobby además **pausa** el proyecto al exceder el uso incluido, sin pago por exceso |
-| Vercel, uso incluido en Pro | — | 100 GB de transferencia, 1 M invocaciones, 4 h de CPU activa al mes |
-
-**Lo importante de esta tabla:** el coste de infraestructura **no escala con los duelos**, escala
-con las conexiones y el tráfico. Eso significa dos cosas opuestas:
-
-1. **Buena noticia:** la misma instancia de 5 USD sirve más duelos cuanto más cortos sean. Como el
-   producto son partidas de 60–90 segundos, el margen por dólar de infraestructura mejora con el uso.
-2. **Mala noticia:** cuando el techo del código se alcance (40 Pong concurrentes), **añadir
-   instancias no basta**. Railway permite varias réplicas, pero el estado del juego vive en memoria
-   del proceso: dos réplicas no comparten partidas. Escalar exige primero sharding (ver «El camino a
-   miles de concurrentes»), no más hardware.
-
-**Lo que falta medir aquí, y no se puede prometer todavía:** cuántas conexiones WebSocket
-concurrentes sostiene una instancia de 0,5 GB antes de que el recolector de basura empiece a
-morder. No hay medición y por tanto no hay cifra en este documento.
+| 1.0 | 2026-10-25 | Límites medidos del código, qué se rompe primero, camino a miles de concurrentes. |
+| 1.1 | 2026-10-25 | Añadido el techo de los servicios de alojamiento (Railway Hobby, Vercel Pro). |
+| 2.0 | 2026-10-26 | **Reescrito como norma de escalabilidad, no como informe de capacidad.** El documento anterior mezclaba dos cosas: exigir que el sistema pueda crecer y describir cuánto aguanta hoy. La segunda es una foto y se muda a `CODE-STATE.md`. Además se retiran las cifras objetivo: no hay usuarios todavía y un número inventado en un documento normativo es peor que ninguno. En su lugar queda una **pregunta de control verificable** («¿se puede repartir el trabajo entre dos instancias?») y cuatro corolarios concretos: límites configurables, contadores globales fuera de la memoria del proceso, degradación explícita y estado recuperable. Se añade la definición de éxito bajo carga —sin la cual «aguanta» no significa nada— y se separa el escalado de las tres piezas del sistema, porque no crecen igual. |
