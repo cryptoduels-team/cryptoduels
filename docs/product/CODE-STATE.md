@@ -132,6 +132,26 @@ lo lintea**.
 Las tres primeras son **riesgos vivos**, no teoría: cualquiera puede activarse completando una
 variable de entorno que está declarada como si fuera configuración normal.
 
+### Rotación de secretos: no hay procedimiento escrito
+
+| Qué falta | Estado |
+|---|---|
+| Proceso documentado para rotar la clave del operator | **No existe** |
+| Proceso para rotar la contraseña de Redis | **No existe** |
+| Proceso para rotar las API keys (RPC, WalletConnect, Vercel) | **No existe** |
+| Inventario de qué secretos existen y dónde viven | **No existe**, más allá de las 39 variables de `.railway/railway.ts` |
+
+**Qué significa esto en la práctica.** Si mañana se filtra la clave del operator, la única persona que
+sabe qué hacer eres tú, y el camino de recuperación no está escrito en ningún sitio. Un secreto
+filtrado no es solo un incidente de seguridad: es un incidente **operativo**, porque hay que sacar el
+dinero del alcance de esa clave sin dejar de atender a los jugadores.
+
+**Lo único decidido hoy:** las claves se rotan solo en el panel o la CLI de Railway, nunca en
+documentos ni en git. Eso es una costumbre, no un procedimiento.
+
+**Decisión del director (2026-10-26):** se registra como deuda y **no se resuelve ahora**. Se resuelve
+antes de mainnet, cuando haya dinero real que proteger.
+
 ### Infraestructura de cadena disponible pero sin operar
 
 | Elemento | Estado medido |
