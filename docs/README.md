@@ -10,6 +10,47 @@ nunca inventadas.
 director (2026-09-19). Excepción histórica: los ADRs (`docs/adr/`) no se
 reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
+## Qué clase de documento es cada documento
+
+Un documento no puede ser cuatro cosas a la vez. Cuando se mezclan, nadie sabe si una frase es un
+**requisito** o una **observación** — y entonces una frase vieja se lee como si fuera una norma.
+Este árbol separa **cuatro propósitos** (Divio, *The Documentation System*) y les da a cada uno un
+**contrato distinto**:
+
+| Clase | Responde | ¿Lleva datos del mundo real? | ¿Quién tiene la razón cuando discrepan? |
+|---|---|---|---|
+| **N** — Norma | *¿Cómo DEBE ser?* | **No** | **El documento.** Si el código no coincide, el código está mal |
+| **F** — Ficha técnica | *¿Qué ES hoy, exactamente?* | **Sí, con fecha obligatoria** | **La realidad.** Si el dato no coincide, la ficha está vieja |
+| **R** — Recetario | *¿Cómo se hace el paso a paso?* | Cuando el paso lo exige | La realidad. Si el paso falla, el recetario está roto |
+| **D** — Decisión (ADR) | *¿Por qué se eligió esto y qué se descartó?* | Al firmar la decisión | **El ADR.** Es inmutable: se supera con otro, no se edita |
+
+**La regla que hace esto útil** — y la que evita el fallo que ya ocurrió dos veces en este árbol
+(`STACK.md` listaba un paquete inexistente; `RONIN.md` daba dos versiones distintas del compilador
+en el mismo archivo):
+
+> Una **N** no cita versiones, direcciones, precios ni conteos de archivos.
+> Una **F** no formula reglas de producto.
+> Si una frase de una **N** depende de cómo esté el código hoy, no es una norma: es una **F**, y va
+> a [`CODE-STATE.md`](product/CODE-STATE.md).
+
+**Cuándo cambia una N:** solo con un ADR nuevo. Una N no se «actualiza» porque cambió el código.
+**Cuándo se actualiza una F:** cuando cambia el dato. Se le reescribe la fecha.
+
+### Mapa por clase
+
+| Clase | Documentos |
+|---|---|
+| **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md) |
+| **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md) |
+| **R — Recetario** | [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md) |
+| **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables |
+| Mercado | [`COMPETITORS`](product/COMPETITORS.md) — snapshot con fecha; no es norma ni ficha viva |
+
+> **Deuda declarada:** varios documentos todavía mezclan clases. Se separan uno por uno, y cada
+> separación es su propio PR. Lo que sigue es el estado real, no el estado deseado.
+
+---
+
 ## Núcleo del producto — `docs/product/`
 
 | Documento | Cubre | Última verificación |
@@ -17,7 +58,8 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [product/VISION.md](product/VISION.md) | **NORMATIVO** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-25 |
 | [product/SPEC.md](product/SPEC.md) | **NORMATIVO** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-10-25 |
 | [product/CAPACITY.md](product/CAPACITY.md) | **NORMATIVO** — qué aguanta el sistema hoy, medido: topes reales del worker, qué se rompe primero, camino a miles de concurrentes | 2026-10-25 |
-| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | High-level, flujo de duelo, componentes, gas/AA, índice de trade-offs | 2026-10-20 |
+| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-10-26 |
+| [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos. Medido y fechado | 2026-10-26 |
 | [product/STACK.md](product/STACK.md) | Stack y dependencias por workspace | 2026-08-31 |
 | [product/ECONOMY.md](product/ECONOMY.md) | **NORMATIVO** — tiers, escalera de fees, reparto, quién paga qué, reembolso, coste marginal medido | 2026-10-25 |
 | [product/GAMES.md](product/GAMES.md) | Reglas de juego, animaciones, plugin system, anti-cheat | 2026-10-25 |

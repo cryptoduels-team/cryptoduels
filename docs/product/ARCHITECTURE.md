@@ -1,10 +1,15 @@
 # CryptoDuels — Arquitectura
 
-> **Status: normative** · Versión **2.0** · 2026-10-26 · Owner: director técnico
+> **Status: normative** · **Clase N** · Versión **2.1** · 2026-10-26 · Owner: director técnico
 >
-> Este documento responde **cómo se despliega el sistema y cómo se organiza el código por dentro**.
-> Son dos mitades del mismo asunto y viven juntas a propósito: una decisión de organización del código
-> que ignore cómo se despliega el sistema es una decisión a medias.
+> Este documento responde **cómo DEBE ser** el sistema por dentro y **cómo DEBE desplegarse**. Son
+dos mitades del mismo asunto y viven juntas a propósito: una decisión de organización del código que
+ignore cómo se despliega el sistema es una decisión a medias.
+>
+> **Qué NO contiene este documento.** Ni versiones, ni direcciones de contratos, ni conteos de
+> archivos, ni cuánto falta para cumplir cada regla. Un documento de arquitectura que lleva dentro un
+> contador de archivos acoplados es una frase que en seis meses ya no se sabe si creer. El estado
+> medido, con su fecha, vive en [`CODE-STATE.md`](CODE-STATE.md) (clase F).
 >
 > **Regla obligatoria de este documento (decisión del director, 2026-10-26):** toda decisión de
 > arquitectura declara **su coste**, no solo su elección. Una fila sin trade-off está incompleta y no
@@ -12,9 +17,9 @@
 >
 > Ronin L2 (OP Stack desde 2026-05-12). Términos de dominio en [`CONTEXT.md`](../../CONTEXT.md).
 >
-> **v2.0** añade la mitad que faltaba: la organización interna del código (§«Arquitectura de código»),
-> con la decisión de aplicar arquitectura hexagonal a todo el proyecto. Retira Rock-Paper-Scissors del
-> sistema y alinea la sección de seguridad con la regla de sin empates (ADR-0029).
+> **v2.1** separa la norma del estado. Todo dato medido (capas creadas, acoplamiento, conteo de
+tests, estado del EntryPoint de ERC-4337) sale de aquí y pasa a `CODE-STATE.md`. Este documento se
+queda con la regla y el porqué, que no caducan.
 
 ---
 
@@ -123,11 +128,13 @@ Bundler (ERC-4337)  ──►  EntryPoint  ──►  CryptoDuelsVault
 - Sin paymaster: el gas sale de la cuenta del jugador. Detalle y alternativas:
   [ADR-0022](../adr/0022-player-funded-gas-and-account-abstraction.md).
 
-**Sobre el bundler de ERC-4337 en Ronin, medido 2026-10-25.** Los EntryPoints v0.6 y v0.7 **están
-desplegados** en Ronin mainnet (verificado contra el RPC), pero el contador de transacciones del v0.6
-es **1**: desplegado una vez, nunca usado. No hay bundler ni paymaster en producción. Es decir: la
-infraestructura base existe y el servicio no. Planificar sobre un bundler que nadie ha operado es un
-riesgo declarado, no una capacidad disponible.
+**Sobre el bundler de ERC-4337 en Ronin.** La infraestructura base **existe** (los EntryPoints están
+desplegados en mainnet) pero **el servicio no**: no hay bundler ni paymaster operando en producción.
+
+La consecuencia es una regla, no un dato: **planificar sobre un bundler que nadie ha operado es un
+riesgo declarado, no una capacidad disponible.** Por eso el camino de mainnet depende de ADR-0022 y
+no de suponer que la abstracción de cuenta ya funciona. El estado medido del EntryPoint está en
+[`CODE-STATE.md`](CODE-STATE.md) §5 y los detalles del ecosistema en [`RONIN.md`](RONIN.md).
 
 - Resolución de skill duels sin operator: **ADR-0024**. El contrato ya implementa `settleSkillDuel`
   con atestación pre-autorizada; falta el cliente y el worker (checklist A22).
@@ -181,10 +188,14 @@ Esta mitad no existía en la v1.0 y es la decisión más costosa del documento.
 
 ## Los dos patrones que gobiernan el código
 
-| Patrón | Qué exige | Estado medido (2026-10-26) |
+| Patrón | Qué exige | ¿Cumplido?
 |---|---|---|
-| **Screaming architecture** | La estructura de carpetas debe gritar el dominio, no la técnica | **Ya cumplido** |
-| **Arquitectura hexagonal** | El dominio no conoce la cadena, la base de datos ni el reloj; los adaptadores sí | **No implementado** |
+| **Screaming architecture** | La estructura de carpetas debe gritar el dominio, no la técnica | **Sí, y no se toca** |
+| **Arquitectura hexagonal** | El dominio no conoce la cadena, la base de datos ni el reloj; los adaptadores sí | **No. Es la deuda de arquitectura más grande del proyecto** |
+
+> **Dónde se mide el cumplimiento:** en [`CODE-STATE.md`](CODE-STATE.md) (clase F, con fecha). Este
+documento dice **qué** exige el patrón y **por qué**; la ficha dice **cuánto falta**. Los números
+viven allí para que este documento no caduque cuando el código cambie.
 
 ### Screaming architecture — ya cumplida
 
@@ -212,18 +223,19 @@ deja de ser una regla y se convierte en una preferencia.
 | `ports/` | Interfaces: `VaultPort`, `RandomnessPort`, `ClockPort`, `QueuePort`, `NotifierPort` | Solo tipos e interfaces. Cero implementación |
 | `adapters/` | Implementaciones: `ViemVaultAdapter`, `RedisQueueAdapter`, `SystemClock` | Es el **único** sitio que importa `viem`, `ioredis` o `ws` |
 
-**El estado actual, medido.** Hoy las cuatro capas no existen y el acoplamiento es real:
+**Cuánto falta hoy.** Medido y fechado en [`CODE-STATE.md`](CODE-STATE.md) §2: cero capas creadas y
+la mayoría de archivos de `duels/` acoplados a `viem`/`ioredis`. Los números no se copian aquí a
+propósito — un documento de arquitectura con un contador de archivos dentro es exactamente el tipo
+de frase que en seis meses ya no se sabe si creer.
 
-| Medición | Resultado |
-|---|---|
-| Carpetas `domain`/`application`/`ports`/`adapters` en el monorepo | **0** |
-| Archivos en `apps/worker/src/duels/` que importan `viem` o `ioredis` directamente | **20 de 26** |
-| Ejemplo del acoplamiento | `creator.ts` (lógica de creación) y `duel-operator.ts` (envío de transacciones) conviven en la misma carpeta, y el primero importa `viem` |
+**Qué se ve en el código, y seguirá siendo cierto aunque cambien los números.** En `duels/` conviven
+dos cosas que deberían estar separadas: la lógica de creación de un duelo y el envío de
+transacciones. Una es una regla del negocio; la otra es fontanería. Que compartan carpeta es el
+síntoma, y por eso el primero de los dos importa `viem`.
 
-**El coste, dicho sin adornos.** La migración toca rutas de importación en decenas de archivos. Los
-3060 tests del worker dependen de la estructura actual en sus imports. No es un refactor de fin de
-semana: es un trabajo que se hace por módulos, con la suite verde en cada paso, y que puede ocupar más
-que cualquier feature del producto.
+**El coste, dicho sin adornos.** La migración toca rutas de importación en decenas de archivos, y la
+suite completa del worker depende de esas rutas. No es un refactor de fin de semana: se hace por
+módulos, con la suite verde en cada paso, y puede ocupar más que cualquier feature del producto.
 
 **El beneficio, también sin adornos.** Hoy probar la lógica de un duelo exige montar mocks de viem y de
 Redis. Con puertos, el dominio se prueba con funciones puras y sin dobles. Eso reduce el coste de cada
@@ -235,13 +247,15 @@ comportamiento, es un bug de la migración, no un efecto deseado.
 
 **Cómo se ejecuta, y cuándo.** No pertenece a ninguna fase de producto
 ([`PHASES.md`](PHASES.md) §«Tareas de arquitectura pendientes»). Se hace por módulos, en orden de
-acoplamiento: primero `duels/` (20 de 26 archivos acoplados), después `matchmaking/`, `chess/`, `events/`, y
-el frontend al final. Cada módulo migrado tiene su propio PR con la suite completa en verde.
+**mayor acoplamiento primero**: `duels/`, después `matchmaking/`, `chess/`, `events/`, y el frontend
+al final. Cada módulo migrado tiene su propio PR con la suite completa en verde.
 
-**Por qué el frontend también.** La misma lógica aplica, aunque hoy el acoplamiento es menor: en
-`apps/web/src/games/pong/` solo un archivo de mock (`PongGameMock.tsx`) importa Wagmi o Next. El coste
-de migrar el frontend es más bajo que en el worker, y el beneficio es el mismo: que la lógica del juego
-se pueda probar sin montar una wallet.
+**Por qué ese orden y no otro.** Se empieza por donde el acoplamiento está más concentrado, porque
+es donde la regla gana más y donde el patrón queda demostrado con el caso difícil. El frontend va al
+final porque su acoplamiento es mucho menor: hoy la lógica de juego se prueba casi sin infraestructura.
+
+**Por qué el frontend también.** La misma lógica aplica, y su coste es hoy más bajo que en el
+worker. El beneficio es el mismo: que la lógica del juego se pueda probar sin montar una wallet.
 
 ## Reglas de dependencia entre capas
 
@@ -281,7 +295,7 @@ vive en el artefacto, no aquí.
 | Mantenibilidad | Contratos reemplazables y gates propios antes que dependencias abandonadas | `RESOLVER-CONSTITUTION.md` → "Deploy-and-replace via `vault.setGameResolver`" · `VAULT-CONSTITUTION.md` → "Storage layout gate custom (no plugin)" |
 | Simplicidad | Mecanismos simples y single-instance hasta que la carga real exija más | `NONCE-QUEUE-CONSTITUTION.md` → "In-memory queue (no Redis)" · `PROCESSOR-CONSTITUTION.md` → "`DeliveryManager`" (Kafka descartado por complejidad operacional) |
 | Coste | Se paga gas o RPC extra antes que un upgrade de contrato o un riesgo de bloqueo | `PROCESSOR-CONSTITUTION.md` → "VRF tracking via `publicClient.readContract` post-evento" · `NONCE-QUEUE-CONSTITUTION.md` → "Retry SOLO en errores nonce" · [`adr/0010-tgrep-code-search.md`](../adr/0010-tgrep-code-search.md) |
-| **Coherencia de código** | Se paga una migración cara antes que una regla aplicada a medias | **§«Arquitectura hexagonal»**: hexagonal en todo el proyecto. Coste medido: **20 de 26** archivos de `duels/` acoplados a `viem`/`ioredis`, y 3060 tests del worker cuyos imports dependen de la estructura actual |
+| **Coherencia de código** | Se paga una migración cara antes que una regla aplicada a medias | **§«Arquitectura hexagonal»**: hexagonal en todo el proyecto. El coste real está medido y fechado en [`CODE-STATE.md`](CODE-STATE.md) |
 | **Testabilidad** | Se paga una capa de puertos antes que depender de mocks de infraestructura | **§«Arquitectura hexagonal»**: hoy probar la lógica de un duelo exige montar mocks de `viem` y `ioredis`; con puertos, funciones puras |
 
 Once de las diecisiete constituciones cierran sus decisiones con la tabla `| Decisión | Alternativas
@@ -291,16 +305,21 @@ indexar. **Deuda declarada:** esas seis deberían alinearse con la regla obligat
 
 ## Docs Relacionadas
 
-- [CONVENTIONS.md](CONVENTIONS.md) — Estándares de código
-- [SECURITY.md](SECURITY.md) — Invariantes y modelo de amenaza
-- [STACK.md](STACK.md) — Stack detallado con versiones
-- [ECONOMY.md](ECONOMY.md) — Dinero, comisión y coste por duelo
-- [PHASES.md](PHASES.md) — Fases y criterios de salida
+- [**CODE-STATE.md**](CODE-STATE.md) — **Clase F.** Dónde está el código hoy, medido y fechado. Es el
+  complemento de este documento: aquí la meta, allí la distancia
+- [CONVENTIONS.md](CONVENTIONS.md) — Clase N. Estándares de código
+- [SECURITY.md](SECURITY.md) — Clase N. Invariantes y modelo de amenaza
+- [STACK.md](STACK.md) — Clase F. Stack detallado con versiones
+- [ECONOMY.md](ECONOMY.md) — Clase N. Dinero, comisión y coste por duelo
+- [PHASES.md](PHASES.md) — Clase N. Fases y criterios de salida
 - `AGENTS.md` en `contracts/`, `apps/web/`, `apps/worker/`, `packages/shared/` — Skills por zona
+
+La clasificación (N / F / R / D) está definida en [`docs/README.md`](../README.md).
 
 ## Registro de cambios
 
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-10-05 | Sistema desplegado: contratos, worker, WebSocket, frontend, flujos, gas/VRF, componentes e índice de trade-offs. |
+| 2.1 | 2026-10-26 | **Separa la norma del estado medido.** Todo dato de hoy (capas hexagonales creadas, acoplamiento de `duels/`, conteo de tests, estado del EntryPoint de ERC-4337) sale de este documento y pasa a `CODE-STATE.md`, clase F, con fecha y comandos reproducibles. El motivo es concreto: dos documentos de este árbol ya declaraban datos «verificados contra el código» y presentaban como norma lo que era una foto. Este documento se queda con la regla y el porqué, que no caducan cuando cambia el código. |
 | 2.0 | 2026-10-26 | Añade la **Parte II: arquitectura de código**, con la decisión de aplicar **hexagonal a todo el proyecto** y el estado real medido (screaming architecture ya cumplida; cero capas hexagonales; 20 de 26 archivos de `duels/` importan `viem`/`ioredis`). Declara obligatorio el trade-off en toda decisión futura. Retira Rock-Paper-Scissors del sistema (ADR-0029) y lo registra como deuda de código. Alinea la sección de Seguridad con la regla de sin empates: un duelo con el backend caído expira con reembolso, no queda estancado ni empata. Añade la medición del EntryPoint de ERC-4337 en Ronin: desplegado, nunca usado, sin bundler ni paymaster en producción. |
