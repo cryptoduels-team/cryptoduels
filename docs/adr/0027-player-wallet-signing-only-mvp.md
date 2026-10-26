@@ -7,7 +7,7 @@ wallets de firma propia; el acceso keyless se pospone y, cuando vuelva, será co
 **Fecha**: 2026-10-25
 **Supersede**: ningún ADR anterior. Esta es la primera decisión formal sobre el stack de wallet.
 **Afecta a**: `docs/product/RONIN.md` §Wallet, `docs/product/STACK.md` §Frontend,
-`docs/product/PHASES.md` Fase 3, `.pi/skills/ronin-waypoint-integration/`.
+`docs/product/PHASES.md` §Fase 1 (testnet completo), `.pi/skills/ronin-waypoint-integration/`.
 
 ## Contexto
 
