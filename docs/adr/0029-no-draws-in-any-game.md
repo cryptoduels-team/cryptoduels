@@ -144,6 +144,15 @@ Este ADR fija la regla. Implementarla exige, en la sesión de código:
 1. Sustituir las cuatro rutas de empate del ajedrez por la comparación de relojes.
 2. Cambiar `SUDDEN_DEATH_MAX_MS` de 180 s a 45 s y hacer que el agotamiento llame a `resolveSkillDraw`
    en vez de devolver `winner: null`.
-3. Retirar `ROCK_PAPER_SCISSORS` del registro compartido y del `GameResolver`.
-4. Tests: uno por cada ruta de tablas del ajedrez, uno por cada salida del reloj de Pong, y uno que
-   demuestre que ningún juego del catálogo puede producir un ganador nulo.
+3. **Ambos jugadores desconectados**: dejar de resolver como empate por acuerdo
+   (`apps/worker/src/chess/orphan-handler.ts:136-139` llama a `handleDrawOffer` + `handleDrawAccept`)
+   y aplicar la regla del reloj. Bajo la regla nueva es una posición de tablas más. Es además un
+   vector de colusión: dos cuentas coordinadas podían desconectarse a la vez para no perder.
+4. Retirar `ROCK_PAPER_SCISSORS` del registro compartido y del `GameResolver`.
+5. Extender `DUEL_FIELD` y su centinela a los **12** campos del `struct Duel`. Hoy cubre 8
+   (`contracts/test/helpers/constants.ts:52-61`), así que los índices 8-11 (`drawSeed`,
+   `drawSeedStored`, `feeBpsAtMatch`, `skillAtMatch`) no tienen test: reordenarlos o insertar campos
+   después de `vrfRequestHash` no rompe nada y los consumidores leen el campo equivocado en silencio.
+6. Tests: uno por cada ruta de tablas del ajedrez (incluida la de ambos desconectados), uno por cada
+   salida del reloj de Pong, y uno que demuestre que ningún juego del catálogo puede producir un
+   ganador nulo.

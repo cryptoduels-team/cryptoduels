@@ -1,13 +1,14 @@
 # CryptoDuels — Seguridad y Edge Cases
 
-> **Status: normative** para invariantes y edge cases · Versión **1.0** · 2026-10-25
+> **Status: normative** para invariantes y edge cases · Versión **1.1** · 2026-10-26
 >
 > La definición de producto (alcance, dinero, catálogo, estados) está en [`SPEC.md`](SPEC.md).
 > Aquí viven los invariantes formales y el comportamiento en casos límite. Si hay discrepancia
 > sobre una regla de producto, gana el SPEC.
 >
 > Currency: verified against codebase 2026-08-31 (RBAC roles, rate limits, emergency timeout,
-> skill-game set), revisado 2026-10-25 contra `SPEC.md` v1.0.
+> skill-game set), revisado 2026-10-25 contra `SPEC.md` v1.0 y 2026-10-26 contra `SPEC.md` v1.2
+> (regla de sin empates).
 
 ## Smart Contract Security
 
@@ -26,8 +27,27 @@
 2. **`INV-InDuel`** — un jugador no puede estar en dos duelos simultáneos. Enforced on-chain con `mapping(address => bool) public inDuel`, verificado en `createDuel()` y reseteado en resolución/cancelación.
 3. **`INV-VRFIdempotency`** — el callback VRF solo lo invoca el coordinator hardcoded (verificado por `VRFConsumer.rawFulfillRandomSeed`) Y el handler aplica el guard `duel.status == ACTIVE` antes de cualquier write. Los callbacks duplicados o tardíos (tras `cancelDuel`/`emergencyCancel`) son no-op silenciosos, sin doble resolución ni doble pago.
 4. **`INV-FeeExactness`** — el fee nunca excede los bps configurados para el tier: `fee = (2 × entry × feeBps) / 10000`, calculado con división entera Solidity (**floor**). El remainder lo absorbe el `prize` del ganador (`prize = pot - fee`), por lo que `INV-Accounting` se mantiene sin fugas.
-5. **`INV-StructFieldsAlignment`** (sentinel) — los índices de la constante `DUEL_FIELD` en `contracts/test/helpers/constants.ts` deben coincidir con el orden del `struct Duel` on-chain (`CryptoDuelsVault.sol`). Toda lectura del struct vía tupla (`vault.read.duels(id)[INDEX]`) depende de esta alineación. Verificado por `contracts/test/helpers/duel-field.sentinel.test.ts` con tipo + valor conocido en cada uno de los 8 fields. Si el contrato reordena el struct sin actualizar la constante, el sentinel falla en CI.
+5. **`INV-StructFieldsAlignment`** (sentinel) — los índices de la constante `DUEL_FIELD` en `contracts/test/helpers/constants.ts` deben coincidir con el orden del `struct Duel` on-chain (`contracts/contracts/CryptoDuelsVaultAdmin.sol:48`). Toda lectura del struct vía tupla (`vault.read.duels(id)[INDEX]`) depende de esta alineación.
 
+   **Estado real (medido 2026-10-26): el struct tiene 12 campos; la constante cubre 8.**
+
+   | Índice | Campo | ¿Cubierto por el centinela? |
+   |---|---|---|
+   | 0-7 | `player1`, `player2`, `amount`, `gameType`, `tier`, `status`, `createdBlock`, `vrfRequestHash` | **Sí** |
+   | 8 | `drawSeed` | **No** |
+   | 9 | `drawSeedStored` | **No** |
+   | 10 | `feeBpsAtMatch` | **No** |
+   | 11 | `skillAtMatch` | **No** |
+
+   Consecuencia: si el contrato reordena o inserta campos **después** de `vrfRequestHash`, ningún test falla y los consumidores leen el campo equivocado en silencio. Es exactamente la clase de bug que ya ocurrió: tres archivos desestructuraban 10 de 12 campos y se compilaba sin error hasta que la suite de Foundry los ejecutó. **Deuda declarada:** extender `DUEL_FIELD` y el centinela a los 12 campos.
+
+6. **`INV-NoDraw`** — ningún duelo termina con ganador nulo. El enum `DuelStatus` no tiene estado de empate y no existe ruta de reembolso por empate. Cada juego tiene su mecanismo de desempate (`GAMES.md` §«Sin empates», decisión en ADR-0029):
+   - **Azar**: `distinctPair` garantiza valores distintos; el empate es imposible por construcción.
+   - **Pong**: reloj a cero con marcador desigual → gana el líder; empatados → punto de oro; tope del punto de oro → `resolveSkillDraw` (azar on-chain, verificable desde `SkillDuelDrawDecided`).
+   - **Ajedrez**: cualquier posición de tablas (`stalemate`, `insufficient_material`, `threefold_repetition`, 50 movimientos, ambos desconectados) → **gana quien tenga más reloj**.
+   - **Duelo estancado sin final** → `expireDuel`, permissionless, reembolso proporcional.
+
+   **Por qué es un invariante de seguridad y no solo de juego:** un empate en un PvP donde ambos pagan lo mismo es una **opción gratis**. El jugador que va perdiendo puede buscarlo en vez de perder, y si además devolviera dinero, sería una apuesta sin riesgo. La regla existe para cerrar esa opción, y por eso el criterio de desempate debe **castigar** la búsqueda del empate — de ahí que el ajedrez use el reloj (buscar tablas lo consume) y no el azar (que convertiría una derrota segura en un 50 % de victoria).
 ---
 
 ## Edge Cases
@@ -182,7 +202,19 @@ De los dos skill games (Chess, Pong), el ajedrez es donde la asistencia de motor
 
 ### Orphan games
 - Grace period para desconexiones — reconexión cancela forfeit (`INV-OrphanGraceCancelOnReconnect`)
-- Ambos desconectados = DRAW (`INV-OrphanBothDisconnectedDraw`). Fondos NUNCA confiscados
+- **Ambos desconectados = gana quien tenga más reloj** (`INV-OrphanBothDisconnectedWinsByClock`). Fondos NUNCA confiscados.
+
+  > **Cambio de regla (ADR-0029, 2026-10-26).** Antes resolvía como empate por acuerdo mutuo
+  > (`INV-OrphanBothDisconnectedDraw`, `apps/worker/src/chess/orphan-handler.ts:136-139` llama a
+  > `handleDrawOffer` + `handleDrawAccept`). Eso viola la regla de que ningún duelo termina en
+  > empate, y era un vector de colusión: dos cuentas coordinadas podían desconectarse a la vez para
+  > no perder.
+  >
+  > Bajo la regla nueva, «ambos desconectados» es **una posición de tablas más**, y se resuelve con
+  > el mismo criterio que las demás: gana quien tenga más tiempo en su reloj. La propiedad que
+  > importa se mantiene: desconectarse a propósito para forzar el desempate **consume reloj**, así
+  > que no es una salida gratis. Y a diferencia del azar, no convierte una derrota segura en un 50 %
+  > de victoria.
 
 Ver [CHESS-CONSTITUTION.md](../constitutions/CHESS-CONSTITUTION.md) para las 7 invariantes formales.
 
@@ -270,3 +302,10 @@ Ver [GGA-rules.md](../../GGA-rules.md) §Seguridad para volume caps y key rotati
 - [ ] ERC-20 approval: frontend usa exact approval, no unlimited
 - [ ] Frontend verifica resultado contra evento on-chain, no solo WebSocket
 - [ ] Invariante contable se mantiene tras cada resolución y cancelación
+
+## Registro de cambios
+
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 1.0 | 2026-10-25 | Primera versión normativa: invariantes de contrato, edge cases, modelo de confianza, anti-cheat, colusión, WS y operator wallet. |
+| 1.1 | 2026-10-26 | Añade **`INV-NoDraw`** como invariante de seguridad: ningún duelo termina con ganador nulo, con el mecanismo de desempate por juego y la razón económica. Corrige **`INV-OrphanBothDisconnectedDraw`**: ambos desconectados ya no resuelve como empate por acuerdo (era un vector de colusión) sino por la regla del reloj. Corrige **`INV-StructFieldsAlignment`**: el `struct Duel` tiene **12 campos** y la constante `DUEL_FIELD` cubre 8; los índices 8-11 (`drawSeed`, `drawSeedStored`, `feeBpsAtMatch`, `skillAtMatch`) quedan sin centinela, documentado como deuda. |
