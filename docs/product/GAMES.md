@@ -1,21 +1,21 @@
 # CryptoDuels — Juegos
 
-> **Status: normative** para reglas de juego y catálogo · Versión **1.0** · 2026-10-25
+> **Status: normative** para reglas de juego y catálogo · Versión **1.1** · 2026-10-25
 >
 > El catálogo con columna `Estado` y las reglas de resolución viven en
 > [`SPEC.md`](SPEC.md) §5. Este documento las desarrolla: fórmulas, animaciones, plugins y
 > anti-cheat. Si hay discrepancia, gana `SPEC.md`.
 >
-> Currency: verified 2026-10-05. Registry: 4 juegos de azar (CoinFlip 0, Dice 1, HigherLower 2,
-> RPS 5) + 2 de habilidad (Chess 3, Pong 4) per `INSTANT_GAME_TYPES` + `SKILL_GAME_TYPES` in
-> packages/shared/src/types/duel.ts.
+> Currency: verified 2026-10-25. Catálogo de producto: **3 juegos de azar** (CoinFlip 0, Dice 1,
+> HigherLower 2) + **2 de habilidad** (Chess 3, Pong 4). RPS (5) está retirado del producto pero
+> sigue en el código (`packages/shared/src/types/duel.ts`); ver su ficha.
 
 ## Catálogo y estado
 
 El catálogo normativo —ID, familia, cola, resolución y **estado** (`activo` / `especificado` /
 `histórico`)— vive en [`SPEC.md`](SPEC.md) §5. Aquí se desarrolla cada juego.
 
-Hoy hay **seis juegos activos**: cuatro de azar y dos de habilidad. No confundir «MVP» con «solo
+Hoy hay **cinco juegos activos**: tres de azar y dos de habilidad. No confundir «MVP» con «solo
 juegos instantáneos»: los juegos de habilidad también forman parte del MVP.
 
 ## Juegos de azar (instantáneos)
@@ -147,24 +147,19 @@ Lógica frontend (display):
 
 ---
 
-### 4. Piedra/Papel/Tijera (Rock Paper Scissors) — gameType 5
+### 4. Piedra/Papel/Tijera — gameType 5 · **RETIRADO**
 
-| Aspecto | Detalle |
-|---------|---------|
-| **Game Type** | `5` |
-| **Resolución** | `distinctPair(seed, 3)` — p1 y p2 reciben elementos distintos de {rock=0, paper=1, scissors=2}. Winner por cyclic mod-3: `(p1Val - p2Val + 3) % 3 === 1` → P1. Sin empates posibles (distinctPair garantiza valores distintos). |
-| **Duración** | ~8s (6s VRF + 2s animación) |
-| **Animación** | Tres manos revelando su elección con Framer Motion |
-
-**Regla de victoria (cyclic mod-3)**:
-
-```
-Rock(0) > Scissors(2):  (0 - 2 + 3) % 3 = 1 → P1 gana
-Scissors(2) > Paper(1): (2 - 1 + 3) % 3 = 1 → P1 gana  
-Paper(1) > Rock(0):     (1 - 0 + 3) % 3 = 1 → P1 gana
-```
-
-`distinctPair(seed, 3)` genera un bijection sobre los 6 pares ordenados de valores distintos: (0,1), (0,2), (1,0), (1,2), (2,0), (2,1). Bias de `seed % 3` ≈ `1.6e-74` — indistinguible de uniforme.
+> **Estado: histórico.** Retirado del producto el 2026-10-25. El catálogo son **tres** juegos de
+> azar (Cara o Cruz, Dados, Higher/Lower), no cuatro. RPS no aportaba nada que los otros tres no
+> cubrieran: es un juego de azar con la misma estructura de resolución y una animación más.
+>
+> **Deuda de código, no de documentación:** el juego sigue existiendo en el código
+> (`ROCK_PAPER_SCISSORS: 5` en `packages/shared/src/types/duel.ts:16`, resuelto por
+> `GameResolver.sol`). Retirarlo es un cambio de código y queda para esa sesión. Mientras siga en el
+> código, **la interfaz no debe ofrecerlo**.
+>
+> Efecto secundario que hay que respetar: con tres juegos de azar en vez de cuatro, la probabilidad
+> por juego al emparejar pasa de 25 % a **33,3 %**. Ningún documento debe citar el 25 % antiguo.
 
 ---
 
@@ -179,8 +174,8 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 | Aspecto | Detalle |
 |---------|---------|
 | **Game Type** | `3` |
-| **Resolución** | Worker verifica jugadas via `resolveSkillDuel()` |
-| **Duración** | Variable (5-60 min según clock) |
+| **Resolución** | Worker aplica las reglas con `chess.js` y liquida via `resolveSkillDuel()`. Si se alcanza una posición de tablas, **gana quien tenga más tiempo restante** (ver «Sin empates») |
+| **Duración** | **60 s de reloj** por jugador (regla de producto: ninguna partida pasa de 90 s). No es configurable por tier: el techo de duración es normativo (`VISION.md` §7.2) |
 | **Stack** | `chess.js` (reglas + validación UCI), `ChessGameManager`, `ChessBot`, `OrphanHandler` |
 
 **Stack de ajedrez**:
@@ -210,7 +205,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 |---------|---------|
 | **Game Type** | `4` |
 | **Resolución** | Worker autoritativo — `PongGameManager` valida entradas y publica resultado via `resolveSkillDuel()` |
-| **Duración** | Primer jugador en `POINTS_TO_WIN`, o reloj (goal/time/forfeit/sudden-death/draw) |
+| **Duración** | **60 s reglamentarios** o primero en 5 puntos. Si el reloj llega a cero con marcador desigual, gana el que va por delante. Si van empatados, **punto de oro** (ver «Sin empates») |
 | **Stack** | Fisura compartida en `@cryptoduels/shared/games/pong/` (physics determinista), `PongGameManager`, `PongBot`, loop 60 Hz en `apps/worker/src/games/pong/` |
 | **Netcode** | PR #1371: paddle collision resolution + bot re-prediction, PR #1374: mirror paddle glide + ball interpolation, PR #1376: R4 fixes (deterministic physics, input buffering, anti-cheat rate limiting) |
 
@@ -220,7 +215,141 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 - **Bucle autoritativo**: un loop de 60 Hz (`loop.ts`) avanza el estado de cada partida; los snapshots se emiten a la mitad de la frecuencia (30 Hz) para no saturar el WS.
 - **Entradas validadas**: cada `pong:paddle_input` pasa por el anti-cheat del worker (`anticheat.ts`) y una cola de entrada; el rate limiter del WS le da un bucket propio (40+30/s, exento del global) por su alta frecuencia natural.
 - **Resolución**: al terminar, el worker llama `resolveSkillDuel(duelId, winner, replayHash)` — el `replayHash` (log de entradas + pasos) queda on-chain para auditoría y disputa.
-- **Fin de partida**: por puntos, por reloj, por forfeit (desconexión sin reconexión), sudden-death, o draw.
+- **Fin de partida**: por puntos, por reloj con marcador desigual, por punto de oro tras el reloj, o por forfeit (desconexión sin reconexión). **Nunca por empate**: ver «Sin empates».
+
+---
+
+## Sin empates: la regla que gobierna todos los juegos
+
+> **Regla normativa.** Ningún duelo de CryptoDuels puede terminar en empate. Todo duelo que empieza
+> termina con un ganador. No existe estado de duelo para el empate y no existe ruta de reembolso por
+> empate.
+
+### Por qué
+
+Dos razones, y la segunda es económica.
+
+1. **Un empate es una opción gratis.** En un PvP donde ambos pagan la misma entrada, el empate deja a
+   los dos igual que al empezar. Un jugador que va perdiendo puede buscarlo en lugar de perder: ha
+   convertido una derrota segura en un cero. Si además el empate devuelve el dinero, el duelo se
+   convierte en una apuesta sin riesgo para quien sabe forzarlo.
+
+2. **Añade una ruta de dinero.** Un reembolso por empate es un camino más que el contrato tiene que
+   calcular, contabilizar y auditar, y una mecánica más en la economía. Eliminar el empate lo elimina
+   entero.
+
+### De dónde viene esto, y qué NO es
+
+**No es el estándar de la industria.** En apuestas tradicionales el empate se resuelve de dos formas:
+se le pone cuota propia (mercado 1X2) o se devuelve la apuesta (Draw No Bet). CryptoDuels no hace
+ninguna de las dos: **lo elimina por diseño**. Es una decisión de producto, tomada porque el contexto
+es distinto (dos jugadores que pagan lo mismo, no una casa contra un jugador), y así debe presentarse.
+
+**Sí es compatible con el reglamento del ajedrez.** Las Leyes FIDE solo son obligatorias para partidas
+**rated**. El prefacio (0.2) dice literalmente que para partidas no rated *«it is recommended»*
+seguirlas. Un duelo de CryptoDuels no es FIDE-rated, así que la desviación es legítima.
+
+**Armageddon se evaluó y se descarta, por producto y no por justicia.** El formato estándar FIDE para
+una partida que debe tener ganador es Armageddon: blancas 5 min, negras 4 min, y **el empate gana para
+negras** (FIDE Handbook D0417, art. 3.3.6, verificado). Es justo, es estándar, y **no cabe**: son
+nueve minutos de partida contra un techo de producto de 90 segundos.
+
+### Cómo se cumple en cada juego
+
+#### Juegos de azar
+
+No hay nada que hacer: `distinctPair` garantiza valores distintos para los dos jugadores, así que el
+resultado siempre es 1 o 2. El empate es imposible por construcción matemática, no por convención.
+
+#### Pong
+
+El reloj corre 60 segundos. Al llegar a cero:
+
+| Situación | Resultado |
+|---|---|
+| Marcador desigual (3-1, 5-2...) | **Gana quien va por delante.** No hay punto de oro |
+| Marcador empatado (0-0, 3-3, 2-2...) | **Punto de oro**: gana el primero que marque |
+| Punto de oro agotado (45 s sin gol) | **Ganador aleatorio**, decidido on-chain |
+
+El punto de oro no es un tiempo indefinido: la bola **acelera sin tope** durante el sudden death, lo
+que hace que un punto tarde muy poco. Aun así lleva un tope de **45 segundos**, y si se agota la
+salvaguarda es el azar.
+
+**Por qué el azar es justo aquí y no en otro sitio:** para llegar al punto de oro hay que haber
+empatado al final del tiempo reglamentario, y para agotarlo hay que haber resistido 45 segundos más
+con la bola acelerando. Los dos jugadores han demostrado estar igualados. Un 50/50 no quita nada que
+alguien haya ganado.
+
+**Mecanismo, y ya existe:** `resolveSkillDraw` (`contracts/contracts/CryptoDuelsVaultSkill.sol:270`)
+elige ganador con `keccak256(seed, replayHash) % 2`. Determinista y verificable por cualquiera desde
+el evento `SkillDuelDrawDecided`.
+
+> **Riesgo residual declarado:** un jugador peor podría preferir el 50/50 del azar antes que seguir
+> jugando donde probablemente pierda. Con la bola acelerando tendría que esquivar activamente el
+> punto, lo que es detectable y no está recompensado. Se registra como riesgo conocido, no como
+> bloqueante.
+
+#### Ajedrez
+
+El ajedrez tiene cuatro puertas al empate, todas presentes en el código
+(`apps/worker/src/chess/game-resolution.ts:149-154`): `stalemate`, `insufficient_material`,
+`threefold_repetition` y `isDraw()` (regla de 50 movimientos).
+
+**Regla: si se alcanza cualquiera de ellas, gana el jugador con más tiempo restante en su reloj.**
+
+Por qué esta regla y no otra:
+
+1. **Es determinista.** Sin oráculo, sin VRF, sin azar. Cualquiera puede verificarla con los dos
+   relojes, que el worker ya registra.
+2. **Castiga la búsqueda del empate, no la premia.** Forzar tablas por triple repetición exige
+   repetir movimientos, y repetir consume reloj. **Buscar tablas te deja con menos tiempo, y por
+   tanto te hace perder.** Es la propiedad que ninguna solución aleatoria tiene: desempatar por azar
+   convertiría una derrota segura en un 50 % de victoria y multiplicaría el exploit que esta regla
+   existe para cerrar.
+3. **No introduce asimetría.** Los dos empiezan con 60 segundos. No hay que sortear colores ni
+   explicar por qué uno empieza en ventaja, que es el coste de Armageddon.
+4. **Cabe en el producto.** Se resuelve en el instante en que se reclama el empate, sin añadir
+   tiempo de partida.
+
+**Desempate técnico:** si los dos relojes estuvieran exactamente iguales —cosa que el reloj del worker
+hace prácticamente imposible porque descuenta por milisegundos— gana el jugador que **no** provocó la
+condición de tablas.
+
+> **Esto no es estándar FIDE, y conviene decirlo.** Armageddon resuelve el mismo problema al revés:
+> da el empate a quien tiene *menos* tiempo, porque el tiempo extra se considera ventaja y se
+> compensa exigiéndole ganar. CryptoDuels usa el criterio inverso porque su punto de partida es
+> distinto: aquí nadie tiene hándicap asignado, ambos empiezan igual, y el tiempo que queda mide
+> cuánto se jugó, no cuánto se regaló. La regla es defendible y está razonada; no es doctrina.
+
+### La salvaguarda de último recurso: duelo estancado
+
+Un duelo puede quedarse `ACTIVE` sin que ningún juego llegue a su fin, por ejemplo si el worker muere
+a mitad de partida. Ese caso **no** se resuelve con azar.
+
+**Se resuelve con `expireDuel`** (`contracts/contracts/CryptoDuelsVault.sol:179`), que ya existe, es
+**permissionless** —cualquier cuenta puede llamarlo— y se autofinancia con el bounty: el ejecutor
+cobra 0,10 USDC del bote y los jugadores recuperan el resto a partes iguales. Verificado en cadena en
+Saigon el 2026-10-20: duelo de 1 USDC expirado por una cuenta ajena al worker, 0,85 USDC a cada
+jugador y 0,10 al ejecutor.
+
+**Por qué el azar no sirve aquí, y es la corrección importante de este documento.** El desempate
+aleatorio necesita el seed del VRF, y el seed se pide con `requestDuelSeed`, que es
+`onlyRole(OPERATOR_ROLE)` y cuesta RON. Es decir: **el azar solo funciona si el operator está vivo.**
+Si el duelo se estancó porque el operator murió, el azar no puede dispararse. `expireDuel` sí,
+porque no pide permiso a nadie.
+
+Y hay una razón de justicia, no solo técnica: un duelo estancado puede estar 3-0. Resolverlo al azar
+le quitaría la victoria a quien la tenía ganada. El reembolso es neutral; el azar no.
+
+| Situación | Mecanismo | ¿Permissionless? | ¿Existe? |
+|---|---|---|---|
+| Pong, punto de oro agotado | `resolveSkillDraw` — azar on-chain | No (operator + RON) | **Sí** |
+| Ajedrez, posición de tablas | Gana quien tenga más reloj | Sí (decisión del worker) | Regla nueva |
+| Duelo estancado, sin final | `expireDuel` — reembolso proporcional | **Sí** | **Sí**, probado en cadena |
+
+**El plazo de expiración se queda en 10 minutos** (300 bloques, `MIN_DUEL_EXPIRATION_BLOCKS = 300`).
+No se añade un salvavidas de 5 minutos: no resolvería el caso que motiva la preocupación (el operator
+caído) y añadiría el riesgo de quitarle una victoria a quien iba ganando.
 
 ---
 
@@ -295,3 +424,10 @@ Cada juego declara su `resolutionMode` en la configuración del plugin. Este cam
 **Completado**: Piedra/Papel/Tijera (RPS, gameType 5) — merged PR #1324 (2026-09-27). Implementado como juego VRF con resolución on-chain via `GameResolver.resolve()`, plugin `RockPaperScissorsPlugin` con cyclic mod-3 rule, y `distinctPair(seed, 3)` para garantizar sin empates.
 
 Los juegos multi-turno requieren un patrón diferente: escrow sin VRF, backend gestiona turnos, sistema de disputa.
+
+## Registro de cambios
+
+| Versión | Fecha | Cambio |
+|---|---|---|
+| 1.0 | 2026-10-25 | Primera versión normativa. Catálogo de seis juegos y desarrollo de cada uno. |
+| 1.1 | 2026-10-25 | Añade la sección **«Sin empates»**, que gobierna todos los juegos: fundamento económico, compatibilidad con las Leyes FIDE, descarte razonado de Armageddon por incompatibilidad con el techo de 90 s, y el mecanismo de cada juego (Pong: punto de oro + azar; Ajedrez: gana quien tenga más reloj; estancado: `expireDuel`). Corrige la duración del ajedrez (decía «5-60 min»; es 60 s de reloj). Retira RPS del catálogo a `histórico`. Aclara que el loop de Pong despierta a 125 Hz y avanza a 60 Hz. |

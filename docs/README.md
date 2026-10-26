@@ -118,6 +118,7 @@ la que crea ese documento. No se enlaza antes para que este índice no tenga enl
 | [adr/0026-matchmaking-off-chain-commit-on-chain.md](adr/0026-matchmaking-off-chain-commit-on-chain.md) | La cola de matchmaking se queda off-chain y el compromiso de dinero pasa a ser una transacción por jugador | 2026-10-21 |
 | [adr/0027-player-wallet-signing-only-mvp.md](adr/0027-player-wallet-signing-only-mvp.md) | Wallets: solo firma propia en el MVP; Waypoint retirado (venció 2026-10-16); keyless vuelve post-MVP con Privy | 2026-10-25 |
 | [adr/0028-solc-0.8.38-and-prague-evm.md](adr/0028-solc-0.8.38-and-prague-evm.md) | Compilador: solc 0.8.38 por SOL-2026-7 y EVM target `prague` medido en cabeceras; `osaka` no demostrado | 2026-10-25 |
+| [adr/0029-no-draws-in-any-game.md](adr/0029-no-draws-in-any-game.md) | Ningún duelo termina en empate: ajedrez resuelto por reloj, Pong por punto de oro con azar como último recurso, estancado por `expireDuel`; RPS retirado | 2026-10-25 |
 
 ## Runbooks — `docs/runbooks/`
 

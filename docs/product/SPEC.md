@@ -1,6 +1,6 @@
 # CryptoDuels — Especificación normativa
 
-> **Status: normative** · Versión **1.1** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · Versión **1.2** · Aprobado 2026-10-25 · Owner: director de producto
 >
 > Este documento es el **contrato del producto**. Define alcance, dinero, juegos, estados y modelo
 > de confianza. Todo lo demás lo desarrolla o lo implementa; nada lo contradice.
@@ -26,7 +26,7 @@ Visión, no-objetivos y criterios de lanzamiento: [`VISION.md`](VISION.md).
 
 - Depósito y retiro de USDC sin depender del backend.
 - Emparejamiento por juego y tier, en cola.
-- Seis juegos: cuatro de azar (CoinFlip, Dice, Higher/Lower, Piedra-Papel-Tijera) y dos de
+- Cinco juegos: tres de azar (CoinFlip, Dice, Higher/Lower) y dos de
   habilidad (Ajedrez, Pong).
 - Comisión sobre el bote, repartida a tres receptores.
 - Expiración con reembolso permissionless si la resolución no llega.
@@ -165,16 +165,23 @@ implementar, `histórico` = retirado.
 | 2 | Higher/Lower | azar | única | `distinctPair(seed, 100)`; mayor gana | activo |
 | 3 | Ajedrez | habilidad | por juego | Worker + atestación, `replayHash` on-chain | activo |
 | 4 | Pong | habilidad | por juego | Worker autoritativo, `replayHash` on-chain | activo |
-| 5 | Piedra-Papel-Tijera | azar | única | `distinctPair(seed, 3)`; cíclico mod-3 | activo |
+| 5 | Piedra-Papel-Tijera | azar | única | `distinctPair(seed, 3)`; cíclico mod-3 | **histórico** (retirado 2026-10-25; ver `GAMES.md`) |
 
 Reglas de familia:
 
 - **Juegos de azar**: el jugador **no** elige el juego. Una cola única por tier maximiza velocidad
   y añade sorpresa. El juego se decide **una vez por pareja**, no por jugador.
 - **Juegos de habilidad**: el juego sí importa. Cola separada por juego y tier.
-- **Sin empates** en juegos de azar: `distinctPair` garantiza valores distintos.
-- En juegos de habilidad, un empate se registra como `RESOLVED` con resultado `draw`; no existe un
-  estado de duelo adicional.
+- **Sin empates, en ningún juego** (regla normativa, detalle en [`GAMES.md`](GAMES.md)):
+  - Juegos de azar: `distinctPair` garantiza valores distintos. El empate es imposible por
+    construcción matemática.
+  - Pong: reloj a cero con marcador desigual → gana el que va por delante; empatados → punto de oro;
+    punto de oro agotado (45 s) → ganador aleatorio on-chain via `resolveSkillDraw`.
+  - Ajedrez: si se alcanza cualquier posición de tablas (`stalemate`, `insufficient_material`,
+    `threefold_repetition`, 50 movimientos), **gana quien tenga más tiempo restante en su reloj**.
+  - **No existe** un estado de duelo para el empate ni una ruta de reembolso por empate. Un duelo
+    estancado sin final se cierra con `expireDuel` (permissionless, reembolso proporcional), no con
+    azar.
 
 **Regla de diseño obligatoria:** si un juego puede resolverse con la semilla, **debe** resolverse
 on-chain. Mover ese cálculo al backend es un anti-patrón de seguridad prohibido.
@@ -303,3 +310,4 @@ Un hecho vive en **un** documento. Si dos documentos discrepan, gana el de esta 
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa. Sustituye el índice monolítico anterior. Fija alcance, dinero, catálogo, máquina de estados y modelo de confianza. |
 | 1.1 | 2026-10-25 | Añade dos reglas que la visión v2.0 hace normativas: duración máxima de partida 60–90 s para todos los juegos (§5), con su estado real de cumplimiento medido, y la regla de imparcialidad por simetría de comisión (§5, §7). Corrige las referencias a `VISION.md` que la renumeración desplazó. |
+| 1.2 | 2026-10-25 | Catálogo reducido a **cinco** juegos: RPS pasa a `histórico` (§5). Añade la regla **«sin empates»** con el mecanismo de cada juego: Pong con punto de oro y azar on-chain como último recurso, ajedrez resuelto por reloj, y duelo estancado cerrado por `expireDuel` permissionless (§5). Sustituye la regla anterior, que permitía registrar un empate como `RESOLVED` con resultado `draw`. |
