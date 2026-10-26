@@ -183,13 +183,18 @@ Requisito de **diseño**, no de despliegue inicial:
   partidas concurrentes, colas) y un plan escrito de escalado horizontal.
 - Toda decisión que haga imposible ese escalado sin reescribir el núcleo es un defecto de diseño,
   no una optimización futura.
-- Los límites medidos hoy y el plan de escalado viven en [`CAPACITY.md`](CAPACITY.md).
+- Los límites reales de hoy y lo que impide escalar viven en [`CODE-STATE.md`](CODE-STATE.md) §7-8.
+  Lo que el sistema **debe** cumplir para crecer está en [`CAPACITY.md`](CAPACITY.md).
 
-**La distancia que hay que salvar, dicha sin adornos.** `CAPACITY.md` documenta que el límite
-actual es de **40 jugadores de Pong por proceso**, porque el bucle del juego corre completo en un
-único hilo. Pasar de 40 a miles no es un ajuste de configuración: exige repartir las partidas
-entre procesos, que es una decisión de arquitectura. Es la pregunta técnica más importante del
-proyecto y está registrada como tal, no como una nota al pie.
+**La distancia que hay que salvar, dicha sin adornos.** Hoy el estado de una partida de Pong vive
+en la memoria del proceso que la simula. Eso significa dos cosas: que hay un techo por instancia, y
+que al añadir otra instancia **no se reparte el trabajo**. Pasar de ahí a miles de concurrentes no
+es un ajuste de configuración: exige repartir las partidas entre procesos. Es la pregunta técnica
+más importante del proyecto y está registrada como tal, no como una nota al pie.
+
+Lo que **sí** está listo para crecer es el emparejamiento: sus colas ya viven en Redis, así que
+añadir instancias multiplica. Es la prueba de que el diseño sabe escalar cuando el estado no está
+pegado al proceso.
 
 ## 11. Qué NO decide este documento
 
