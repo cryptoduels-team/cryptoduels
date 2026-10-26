@@ -1,10 +1,6 @@
 # CryptoDuels — Seguridad y Edge Cases
 
-> **Status: normative** · **Clase N** · Versión **1.1** · 2026-10-26
->
-> **Alcance de la clase N.** Este documento **entero** es norma: invariantes formales, comportamiento
-> en casos límite, modelo de colusión y checklist de auditoría. No es una ficha técnica con partes
-> normas y partes medidas.
+> **Status: normative** · **Clase N** para invariantes y edge cases · Versión **1.1** · 2026-10-26
 >
 > La definición de producto (alcance, dinero, catálogo, estados) está en [`SPEC.md`](SPEC.md).
 > Aquí viven los invariantes formales y el comportamiento en casos límite. Si hay discrepancia
