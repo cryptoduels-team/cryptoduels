@@ -41,13 +41,21 @@ en el mismo archivo):
 | Clase | Documentos |
 |---|---|
 | **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md) |
-| **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md) |
+| **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md) |
 | **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md) |
 | **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables |
-| Mercado | [`COMPETITORS`](product/COMPETITORS.md) — snapshot con fecha; no es norma ni ficha viva |
 
-> **Deuda declarada:** varios documentos todavía mezclan clases. Se separan uno por uno, y cada
-> separación es su propio PR. Lo que sigue es el estado real, no el estado deseado.
+> **La taxonomia se verifica, no se recuerda.** [`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs)
+> corre en el pre-commit y comprueba que cada documento declara su clase, que la cabecera y el
+> indice coinciden, que la columna «Última verificación» es la fecha real de git (o hoy, si el
+> documento se acaba de tocar) y que las constituciones de dominio son clase N.
+>
+> Sin ese gate la taxonomia se pudria en meses: un documento nuevo nace sin clase, el indice y la
+> cabecera se desincronizan, y alguien lee una foto del codigo creyendo que es una norma. Ya paso
+> en este arbol.
+>
+> Las 17 constituciones de [`docs/constitutions/`](constitutions/) son **clase N**: son invariantes
+> permanentes, no estado medido.
 
 ---
 
@@ -67,35 +75,35 @@ en el mismo archivo):
 | [product/RONIN.md](product/RONIN.md) | **F** — ecosistema Ronin (post-L2), SDKs, gas, account abstraction, direcciones | 2026-10-26 |
 | [product/SECURITY.md](product/SECURITY.md) | **N** — invariantes, edge cases, colusión, checklist auditoría | 2026-10-26 |
 | [product/ENVIRONMENTS.md](product/ENVIRONMENTS.md) | **F** — direcciones canónicas de Saigon, configuración leída de cadena, clasificación de juegos, vaults retirados. Mainnet no existe | 2026-10-26 |
-| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-10-25 |
+| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-10-26 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | **N** — convenciones de desarrollo: ejecutable, documento y decisión | 2026-10-26 |
 | [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida, política de red y de bloqueo | 2026-10-26 |
-| [product/COMPETITORS.md](product/COMPETITORS.md) | Mercado — snapshot histórico 2026-03 | 2026-09-26 |
+| [product/COMPETITORS.md](product/COMPETITORS.md) | **F** — snapshot de mercado (2026-03); registro histórico, re-verificar antes de usarlo en decisiones | 2026-10-26 |
 | [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-10-26 |
-| [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-14 |
-| [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-01 |
+| [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-26 |
+| [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-26 |
 
 ## Constituciones de dominio — `docs/constitutions/` (spec ejecutable + property tests)
 
 | Documento | Dominio | Última verificación |
 |---|---|---|
-| [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-09-16 (partial) |
-| [constitutions/RESOLVER-CONSTITUTION.md](constitutions/RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-09-16 (partial) |
-| [constitutions/SIWE-CONSTITUTION.md](constitutions/SIWE-CONSTITUTION.md) | worker/auth | 2026-09-16 (partial) |
-| [constitutions/SCHEMAS-CONSTITUTION.md](constitutions/SCHEMAS-CONSTITUTION.md) | shared/schemas | 2026-09-16 (partial) |
-| [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-09-16 (partial) |
-| [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-09-16 (partial) |
-| [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-09-16 (partial) |
-| [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-10-21 |
-| [constitutions/NONCE-QUEUE-CONSTITUTION.md](constitutions/NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-09-16 (partial) |
-| [constitutions/WS-SAGA-CONSTITUTION.md](constitutions/WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-09-16 |
-| [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-09-17 |
-| [constitutions/WS-SERVER-CONSTITUTION.md](constitutions/WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-09-16 |
-| [constitutions/CHESS-CONSTITUTION.md](constitutions/CHESS-CONSTITUTION.md) | worker/chess | 2026-09-16 (partial) |
-| [constitutions/WALLET-CONSTITUTION.md](constitutions/WALLET-CONSTITUTION.md) | web/wallet | 2026-09-16 |
-| [constitutions/DUEL-GAMES-CONSTITUTION.md](constitutions/DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-09-16 |
-| [constitutions/MATCHMAKING-WS-CONSTITUTION.md](constitutions/MATCHMAKING-WS-CONSTITUTION.md) | web/matchmaking + web/ws cliente | 2026-09-16 |
-| [constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md](constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md) | web/auth + web/lobby + web/shared | 2026-09-16 |
+| **N** — [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-10-22 |
+| **N** — [constitutions/RESOLVER-CONSTITUTION.md](constitutions/RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-10-14 |
+| **N** — [constitutions/SIWE-CONSTITUTION.md](constitutions/SIWE-CONSTITUTION.md) | worker/auth | 2026-10-14 |
+| **N** — [constitutions/SCHEMAS-CONSTITUTION.md](constitutions/SCHEMAS-CONSTITUTION.md) | shared/schemas | 2026-10-14 |
+| **N** — [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-10-14 |
+| **N** — [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-10-14 |
+| **N** — [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-10-14 |
+| **N** — [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-10-22 |
+| **N** — [constitutions/NONCE-QUEUE-CONSTITUTION.md](constitutions/NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-10-14 |
+| **N** — [constitutions/WS-SAGA-CONSTITUTION.md](constitutions/WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-10-14 |
+| **N** — [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-10-05 |
+| **N** — [constitutions/WS-SERVER-CONSTITUTION.md](constitutions/WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-10-14 |
+| **N** — [constitutions/CHESS-CONSTITUTION.md](constitutions/CHESS-CONSTITUTION.md) | worker/chess | 2026-09-19 |
+| **N** — [constitutions/WALLET-CONSTITUTION.md](constitutions/WALLET-CONSTITUTION.md) | web/wallet | 2026-09-19 |
+| **N** — [constitutions/DUEL-GAMES-CONSTITUTION.md](constitutions/DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-10-05 |
+| **N** — [constitutions/MATCHMAKING-WS-CONSTITUTION.md](constitutions/MATCHMAKING-WS-CONSTITUTION.md) | web/matchmaking + web/ws cliente | 2026-09-20 |
+| **N** — [constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md](constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md) | web/auth + web/lobby + web/shared | 2026-09-19 |
 
 ## Diagramas de flujo — `docs/diagrams/` (Screaming Architecture, HTML autocontenido)
 

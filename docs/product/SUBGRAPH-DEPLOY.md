@@ -1,5 +1,11 @@
 # CryptoDuels Subgraph — Guía de Despliegue
 
+> **Clase: R (recetario)** · Versión **1.0** · 2026-10-26
+>
+> **Clase R:** es un recetario de despliegue. Si un paso de aquí no funciona, el recetario está
+> roto y hay que corregirlo. La clasificación está definida en
+> [`docs/README.md`](../README.md).
+
 ## Arquitectura
 
 El subgraph indexa 4 eventos del contrato `CryptoDuelsVault` en Ronin para queries

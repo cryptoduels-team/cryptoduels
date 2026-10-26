@@ -1,6 +1,6 @@
 # CryptoDuels — Estado del Código
 
-> **Clase: F (ficha técnica)** — describe **cómo ES** el código hoy, no cómo debe ser.
+> **Clase: F (ficha técnica)** · Versión **1.0** — describe **cómo ES** el código hoy, no cómo debe ser.
 >
 > **Fecha de medición: 2026-10-26.** Si lees esto y la fecha tiene más de un mes, desconfía: pide
 > una medición nueva antes de sacar conclusiones.

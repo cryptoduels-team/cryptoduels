@@ -1,8 +1,10 @@
 # CryptoDuels — Referencia del Ecosistema Ronin
 
-> **Clase: F (ficha técnica)** · Versión **2.0** · **Medido 2026-10-26**
+> **Clase: F (ficha técnica)** · Versión **2.0** · **Revisión 2026-10-26**
 >
-> Currency: verified against codebase and chain 2026-10-20 (gas model, coste real de VRF re-medido, offset, addresses y secciones post-hardfork).
+> **Qué está verificado y cuándo.** Los datos de cadena (modelo de gas, coste real de VRF, offset,
+> direcciones) se midieron el **2026-10-20**. Las cuatro contradicciones internas corregidas en la
+> revisión del **2026-10-26** son de este documento, no de la cadena.
 >
 > **Revisión 2026-10-26:** corregidas **cuatro contradicciones internas** que este documento tenía
 > consigo mismo y con decisiones ya aceptadas. Detalle en «Erratas corregidas» al final.

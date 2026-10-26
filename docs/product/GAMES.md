@@ -1,6 +1,10 @@
 # CryptoDuels — Juegos
 
-> **Status: normative** · **Clase N** para reglas de juego y catálogo · Versión **1.1** · 2026-10-25
+> **Status: normative** · **Clase N** · Versión **1.1** · 2026-10-25
+>
+> **Alcance de la clase N.** Este documento **entero** es norma: reglas de juego, fórmulas de
+> resolución, animaciones, plugin system y anti-cheat. No es una ficha técnica con partes norms y
+> partes medidas.
 >
 > El catálogo con columna `Estado` y las reglas de resolución viven en
 > [`SPEC.md`](SPEC.md) §5. Este documento las desarrolla: fórmulas, animaciones, plugins y

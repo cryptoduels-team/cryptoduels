@@ -1,6 +1,12 @@
 # CryptoDuels — Safe Multisig Runbook
 
-Guía operativa para la gestión de la multisig Gnosis Safe que controla los contratos de CryptoDuels (Vault, GameResolver). Cubre configuración, upgrades UUPS, rotación de owners, hardware wallets y procedimientos de emergencia.
+> **Clase: R (recetario)** · Versión **1.0** · 2026-10-26
+>
+> Guía operativa para la gestión de la multisig Gnosis Safe que controla los contratos de CryptoDuels (Vault, GameResolver). Cubre configuración, upgrades UUPS, rotación de owners, hardware wallets y procedimientos de emergencia.
+>
+> **Clase R:** es un recetario. Si un paso de aquí no funciona, el recetario está roto y hay que
+> corregirlo — no es una norma ni una descripción del estado. La clasificación está definida en
+> [`docs/README.md`](../README.md).
 
 ## Tabla de contenidos
 

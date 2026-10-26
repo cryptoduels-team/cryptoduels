@@ -1,6 +1,12 @@
 # Saigon end-to-end: what is actually verified
 
-> **Status: historical.** Registro de una ejecución concreta en un vault ya retirado (`0xc1f3…`). El stack canónico vigente está en `ENVIRONMENTS.md`. No usar sus direcciones ni sus tiers (5 USDC @ 8 %) como configuración actual.
+> **Clase: R (recetario)** · **Status: historical** · Versión **1.0** · 2026-10-26
+>
+> Registro de una ejecución concreta en un vault ya retirado (`0xc1f3…`). El stack canónico vigente está en `ENVIRONMENTS.md`. No usar sus direcciones ni sus tiers (5 USDC @ 8 %) como configuración actual.
+>
+> **Clase R e histórico:** los pasos se Quitaron de una ejecución que ya no es reproducible — el
+> vault que usaron está retirado. Se conserva para interpretar el historial de transacciones. La
+> clasificación está definida en [`docs/README.md`](../README.md).
 
 **Last verified: 2026-10-19** against Saigon (chain id 202601).
 
