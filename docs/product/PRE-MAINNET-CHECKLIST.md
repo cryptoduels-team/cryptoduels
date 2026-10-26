@@ -1,6 +1,6 @@
 # Pre-Mainnet Checklist
 
-> **Propósito.** Condiciones de salida que deben estar `DONE` para que sea responsable lanzar a mainnet Ronin. Diferente de `product/PHASES.md` (roadmap de implementación) — este documento es **gate**, no plan.
+> **Propósito.** Condiciones de salida que deben estar `DONE` para que sea responsable lanzar a mainnet Ronin. Diferente de `product/PHASES.md` (fases y criterios de salida) — este documento es **gate**, no plan.
 >
 > **Última auditoría empírica:** 2026-05-28 (sesión maratón post #574).
 >
@@ -46,7 +46,7 @@
 
 | # | Item | Status | Evidencia | Blocker |
 |---|---|---|---|---|
-| B1 | Gnosis Safe configurado como `owner` en Saigon | **PENDING** | `product/PHASES.md` Fase 1 `[ ]` — owner actual es deployer EOA | Y |
+| B1 | Gnosis Safe configurado como `owner` en Saigon | **PENDING** | Criterio de salida de `product/PHASES.md` §Fase 2 (endurecimiento) — owner actual es deployer EOA | Y |
 | B2 | Gnosis Safe configurado como `owner` en mainnet (post-deploy) | **PENDING** | depende de B1 | Y |
 | B3 | Threshold del multisig definido (M-of-N) | **UNKNOWN** | falta decisión documentada | Y |
 | B4 | Lista de signers del multisig | **UNKNOWN** | falta decisión documentada | Y |
@@ -62,7 +62,7 @@
 | B14 | Runbook: mass cancel / incidente sistémico | **DONE** | `docs/runbooks/mass-cancel.md` (pause → cohort por block window → unwind idempotente → verificación INV-Accounting) | Y |
 | B15 | Runbook: emergency pause | **REMOVED** | Retirado 2026-10-14 (decisión del director: innecesario por ahora); la capacidad de pausa queda cubierta en `mass-cancel.md` y `SAFE-RUNBOOK.md` | N |
 | B16 | Pause procedure probada en testnet con multisig | **PENDING** | depende de B1 | Y |
-| B17 | Worker desplegado en host de producción (Railway / Fly / equivalente) | **PENDING** | `product/PHASES.md` Fase 5 `[ ]` | Y |
+| B17 | Worker desplegado en host de producción (Railway / Fly / equivalente) | **PENDING** | Criterio de salida de `product/PHASES.md` §Fase 3 (mainnet con límites) | Y |
 | B18 | Health-check endpoint del worker monitoreado externamente | **UNKNOWN** | — | Y |
 | B19 | Frontend desplegado en Vercel producción | **PENDING** | depende de DNS + dominios definitivos | Y |
 | B20 | CI de tests en GitHub Actions activa | **DONE** | 21 workflows en `.github/workflows/`; 16 usan `pnpm install --frozen-lockfile`. Verificado 2026-10-25. La fila anterior (`**N/A**` / `política #2248: NO CI con cuotas`) estaba obsoleta. | N |
@@ -156,7 +156,7 @@ canónico: `IMPLEMENTADO` → `PENDING` (el contrato está, el cliente y el work
 
 > **Corregido 2026-10-25:** B20 pasa de N/A a DONE. El repositorio sí tiene CI: 21 workflows en `.github/workflows/`. La fila citaba una política de «sin CI con cuotas» que ya no describe el repositorio.
 
-- Refresh de `product/PHASES.md` (roadmap de implementación, ortogonal al gate de mainnet).
+- Refresh de `product/PHASES.md` (fases y criterios de salida, ortogonal al gate de mainnet).
 - Calendario o fecha objetivo de launch (decisión del director).
 - Decisiones de arquitectura nuevas.
 

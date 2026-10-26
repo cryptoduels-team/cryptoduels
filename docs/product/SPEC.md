@@ -297,7 +297,7 @@ Un hecho vive en **un** documento. Si dos documentos discrepan, gana el de esta 
 | Stack, versiones, dependencias | `STACK.md` |
 | Componentes, flujo, decisiones técnicas | `ARCHITECTURE.md` |
 | Direcciones, configuración y estado de cada red | `ENVIRONMENTS.md` |
-| Estado de implementación y roadmap | `PHASES.md` |
+| Fases y criterios de salida (no el estado de implementación) | `PHASES.md` |
 | Gate de mainnet | `PRE-MAINNET-CHECKLIST.md` |
 | Convenciones de código y UI | `CONVENTIONS.md` |
 | Ecosistema Ronin (RPC, gas, VRF, SDKs) | `RONIN.md` |
