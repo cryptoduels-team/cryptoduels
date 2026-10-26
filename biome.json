@@ -69,7 +69,7 @@
       }
     },
     {
-      "includes": ["**/scripts/**", "scripts/**"],
+      "includes": ["**/scripts/**", "scripts/**", "**/skills/**", "skills/**"],
       "linter": {
         "rules": {
           "suspicious": {
