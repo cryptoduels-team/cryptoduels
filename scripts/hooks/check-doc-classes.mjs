@@ -304,12 +304,18 @@ export function checkIndexDates({ indexLines, gitDateFor, pendingPaths, fallback
 
 /**
  * Comprobacion 7: todo documento .md del arbol tiene su fila en el indice.
+ *
+ * Se busca el path como DESTINO DE UN ENLACE (`](ruta)`), no como cualquier
+ * aparicion en la linea: una mencion en prosa o en la columna "Cubre" no
+ * cuenta como fila. Con la busqueda por subcadena, un documento citado de
+ * pasada en otra fila daba por cubierto sin tener fila propia.
  */
 export function checkIndexCoverage(docRelPaths, indexLines) {
   const problems = [];
   for (const rel of docRelPaths) {
     if (rel === 'README.md') continue; // el indice no se lista a si mismo
-    if (!indexLines.some((l) => l.includes(`(${rel})`))) {
+    const asLinkTarget = indexLines.some((l) => l.includes(`](${rel})`));
+    if (!asLinkTarget) {
       problems.push(
         `${rel}: no tiene fila en el indice de docs/README.md. ` +
           `Un documento sin fila es un documento que nadie encuentra.`,
@@ -369,14 +375,21 @@ function pendingChangePaths() {
   return { paths: out };
 }
 
-/** Fecha de modificacion del fichero en disco. */
+/**
+ * Fecha de creacion/modificacion de un fichero, en UTC.
+ *
+ * Se usa UTC y no la hora local porque la comparacion es contra la fecha de
+ * commit de git, que esta en UTC. Con la hora local, un fichero escrito a las
+ * 23:30 en una zona ahead caia en el dia siguiente y disparaba un falso
+ * positivo, o al reves.
+ */
 function fileModifiedDate(absPath) {
   try {
     const { mtime } = statSync(absPath);
     const d = new Date(mtime);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
   } catch {
     return null;
@@ -394,7 +407,11 @@ function walkDocs(dir, base = DOCS_ROOT) {
   return acc;
 }
 
-function main() {
+/**
+ * Ejecuta el gate. Exportada para que los tests puedan invocarla con un
+ * repositorio de mentira.
+ */
+export function main() {
   const indexText = readFileSync(INDEX_PATH, 'utf8');
   const indexLines = indexText.split('\n');
 
@@ -452,4 +469,10 @@ function main() {
   console.log('✔ Todo documento .md del arbol tiene su fila en el indice.');
 }
 
-main();
+// Solo se ejecuta el gate cuando este fichero es el punto de entrada. Sin esta
+// comprobacion, importar el modulo desde un test dispara el CLI entero: si el
+// repositorio real estaba incoherente, el test abortaba con process.exit(1) y
+// no llegaba a ejecutar ni una asercion.
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main();
+}

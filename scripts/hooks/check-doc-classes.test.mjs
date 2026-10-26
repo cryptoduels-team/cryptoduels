@@ -369,6 +369,29 @@ test('checkIndexCoverage — el propio indice esta exento', () => {
   assert.deepEqual(problems, []);
 });
 
+test('checkIndexCoverage — una MENCION en prosa no cuenta como fila', () => {
+  // La fila de otro documento puede citar la ruta en su columna "Cubre". Eso no
+  // es una fila propia: el documento seguiria sin entrada en el indice.
+  const problems = checkIndexCoverage(
+    ['product/A.md'],
+    [
+      indexRow({ link: 'product/B.md' }),
+      '> `product/A.md` se menciona aqui, pero no tiene fila propia.',
+    ],
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /product\/A\.md: no tiene fila/);
+});
+
+test('checkIndexCoverage — el destino del enlace debe ser la ruta exacta', () => {
+  // Un enlace a otro documento con nombre parecido no cubre este.
+  const problems = checkIndexCoverage(
+    ['product/A.md'],
+    ['| [otra](product/otra.md) | cosa | 2026-10-26 |'],
+  );
+  assert.equal(problems.length, 1);
+});
+
 /* ------------------------------------------------------------------ */
 /*  8 — utilidades                                                     */
 /* ------------------------------------------------------------------ */
@@ -388,4 +411,18 @@ test('normaliseDate — quita el marcador "(partial)"', () => {
   assert.equal(normaliseDate('2026-10-26 (partial)'), '2026-10-26');
   assert.equal(normaliseDate('2026-10-26'), '2026-10-26');
   assert.equal(normaliseDate(''), null);
+});
+
+/* ------------------------------------------------------------------ */
+/*  9 — el modulo no ejecuta el CLI al importarse                     */
+/* ------------------------------------------------------------------ */
+
+test('importar el modulo NO ejecuta el gate', async () => {
+  // Si importar disparara el CLI, los tests de este fichero abortarian con
+  // process.exit(1) cuando el repositorio real estuviera incoherente, y no
+  // llegarian a ejecutar ni una asercion. Por eso main se exporta y solo se
+  // invoca cuando el fichero es el punto de entrada.
+  const m = await import('./check-doc-classes.mjs');
+  assert.equal(typeof m.main, 'function', 'main esta exportada para poder invocarla');
+  assert.equal(typeof m.checkIndexDates, 'function');
 });
