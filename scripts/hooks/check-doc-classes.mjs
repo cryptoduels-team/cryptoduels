@@ -98,10 +98,43 @@ export function declaredVersionOf(text) {
 /** Normaliza separadores: git usa "/", join() en Windows produce "\". */
 export const toPosix = (p) => p.split('\\').join('/');
 
+/**
+ * Marcadores deliberados de "no verificado todavia".
+ *
+ * No son fechas: son la forma explicita de decir que ese documento nunca se ha
+ * comprobado. Se cuentan y se informan, pero no bloquean: un runbook sin prueba
+ * sigue siendo util aunque su fecha este pendiente.
+ */
+const UNVERIFIED_MARKERS = new Set(['', '—', '-', '–', 'N/A', 'n/a', 'pendiente']);
+
 /** Normaliza una fecha del indice quitando el marcador "(partial)". */
 export function normaliseDate(indexed) {
   if (!indexed) return null;
   return indexed.replace(/\s*\(partial\)$/, '');
+}
+
+/**
+ * Clasifica la celda de fecha del indice en tres casos.
+ *
+ *   'unverified' - un marcador deliberado de "sin verificar" (—, N/A, vacio)
+ *   'invalid'    - hay algo escrito, pero no es una fecha ISO (un typo)
+ *   'date'       - una fecha ISO parseable
+ *
+ * La distincion es el corazon de la comprobacion: antes, cualquier valor no
+ * parseable hacia que `daysBetween` devolviera null y la fila se saltara EN
+ * SILENCIO, mientras el gate imprimia que habia verificado todas las filas. Un
+ * typo como "2026/10/26" desactivaba la comprobacion de esa fila sin avisar.
+ */
+export function classifyIndexedDate(indexed) {
+  const raw = (indexed ?? '').trim();
+  if (UNVERIFIED_MARKERS.has(raw)) return 'unverified';
+  // "— (sin prueba)" y variantes: el guion inicial es el marcador, el
+  // parentesis solo explica por que. Sin esto, el propio indice del repo hacia
+  // fallar el gate con dos filas que son correctas.
+  if (/^[—–-]\s*\(/.test(raw)) return 'unverified';
+  const normalised = normaliseDate(raw);
+  if (!normalised || Number.isNaN(Date.parse(`${normalised}T00:00:00Z`))) return 'invalid';
+  return 'date';
 }
 
 /**
@@ -249,6 +282,8 @@ export function checkAdrClasses(adrNames, indexLines) {
  */
 export function checkIndexDates({ indexLines, gitDateFor, pendingPaths, fallbackDateFor }) {
   const problems = [];
+  /** Filas con marcador explicito de "sin verificar". Se informan, no bloquean. */
+  const unverified = [];
   for (const line of indexLines) {
     if (!/^\|\s*\[/.test(line)) continue;
     const cells = line.split('|').map((c) => c.trim());
@@ -291,6 +326,25 @@ export function checkIndexDates({ indexLines, gitDateFor, pendingPaths, fallback
     }
 
     const normalised = normaliseDate(indexedDate);
+    const kind = classifyIndexedDate(indexedDate);
+
+    // Una fecha con typo es un defecto: la fila aparenta estar verificada y no
+    // lo esta. Antes se saltaba en silencio y el gate proclamaba cobertura total.
+    if (kind === 'invalid') {
+      problems.push(
+        `${relPath}: la fecha del indice "${indexedDate}" no es una fecha ISO valida. ` +
+          `Usa AAAA-MM-DD, o "—" si el documento no se ha verificado nunca.`,
+      );
+      continue;
+    }
+
+    // Un marcador deliberado de "sin verificar" no bloquea, pero SI se cuenta:
+    // el resumen final no puede decir que verifico todas las filas.
+    if (kind === 'unverified') {
+      unverified.push(relPath);
+      continue;
+    }
+
     const lag = daysBetween(normalised, lastChange);
     if (normalised && lag !== null && lag > DATE_TOLERANCE_DAYS) {
       problems.push(
@@ -299,7 +353,7 @@ export function checkIndexDates({ indexLines, gitDateFor, pendingPaths, fallback
       );
     }
   }
-  return problems;
+  return { problems, unverified };
 }
 
 /**
@@ -431,6 +485,13 @@ export function main() {
 
   const pendingResult = pendingChangePaths();
 
+  const dateCheck = checkIndexDates({
+    indexLines,
+    gitDateFor: lastChangeDate,
+    pendingPaths: pendingResult.paths ?? new Set(),
+    fallbackDateFor: (rel) => fileModifiedDate(join(REPO_ROOT, rel)),
+  });
+
   const problems = [
     ...checkProductHeaders(productDocs, indexLines),
     ...checkClassMap(
@@ -442,12 +503,7 @@ export function main() {
     ...(pendingResult.error
       ? [`${pendingResult.error}. No se puede distinguir un fichero modificado de uno limpio.`]
       : []),
-    ...checkIndexDates({
-      indexLines,
-      gitDateFor: lastChangeDate,
-      pendingPaths: pendingResult.paths ?? new Set(),
-      fallbackDateFor: (rel) => fileModifiedDate(join(REPO_ROOT, rel)),
-    }),
+    ...dateCheck.problems,
     ...checkIndexCoverage(walkDocs(DOCS_ROOT), indexLines),
   ];
 
@@ -463,9 +519,20 @@ export function main() {
   );
   console.log('✔ Mapa de clases completo (todos los documentos aparecen en su clase).');
   console.log('✔ Constituciones marcadas como clase N.');
-  console.log(
-    '✔ Fechas del indice: toda fila .md comprobada contra su ultimo commit (ADR excluidos).',
-  );
+  // El resumen no puede afirmar cobertura total si hay filas sin verificar: eso
+  // era exactamente el fallo que este gate debia evitar. Se dice cuantas son.
+  const unverifiedCount = dateCheck.unverified.length;
+  if (unverifiedCount === 0) {
+    console.log(
+      '✔ Fechas del indice: toda fila .md con fecha comprobada contra su ultimo commit (ADR excluidos).',
+    );
+  } else {
+    console.log(
+      `~ Fechas del indice: comprobadas las filas con fecha; ${unverifiedCount} sin verificar ` +
+        `marcadas con "—" (no bloquean, pero no se declaran verificadas):`,
+    );
+    for (const rel of dateCheck.unverified) console.log(`    - ${rel}`);
+  }
   console.log('✔ Todo documento .md del arbol tiene su fila en el indice.');
 }
 

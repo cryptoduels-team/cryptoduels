@@ -24,6 +24,7 @@ import {
   checkIndexCoverage,
   checkIndexDates,
   checkProductHeaders,
+  classifyIndexedDate,
   daysBetween,
   declaredClassOf,
   declaredVersionOf,
@@ -225,7 +226,7 @@ test('checkAdrClasses — ADR etiquetado como norma', () => {
 /* ------------------------------------------------------------------ */
 
 test('checkIndexDates — indice al dia: sin problemas', () => {
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-26' })],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
@@ -235,7 +236,7 @@ test('checkIndexDates — indice al dia: sin problemas', () => {
 });
 
 test('checkIndexDates — indice ATRASADO: se reporta', () => {
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-01' })],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
@@ -248,7 +249,7 @@ test('checkIndexDates — indice ATRASADO: se reporta', () => {
 test('checkIndexDates — el indice PUEDE ser posterior al commit (revisaste despues)', () => {
   // El caso legitimo: revisas hoy y lo commiteas manana. La anotacion va un dia
   // por delante del commit y eso no es un defecto.
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-27' })],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
@@ -258,7 +259,7 @@ test('checkIndexDates — el indice PUEDE ser posterior al commit (revisaste des
 });
 
 test('checkIndexDates — un dia de diferencia se tolera', () => {
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-25' })],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
@@ -268,7 +269,7 @@ test('checkIndexDates — un dia de diferencia se tolera', () => {
 });
 
 test('checkIndexDates — dos dias de retraso SI se reporta', () => {
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-24' })],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
@@ -279,7 +280,7 @@ test('checkIndexDates — dos dias de retraso SI se reporta', () => {
 
 test('checkIndexDates — los ADR quedan fuera de la comprobacion', () => {
   // Su columna es la fecha de la DECISION, inmutable, no la del ultimo cambio.
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: ['| [adr/001-x.md](adr/001-x.md) | Decisión | 2026-08-01 |'],
     gitDateFor: fakeGit({ 'docs/adr/001-x.md': '2026-10-26' }),
     pendingPaths: new Set(),
@@ -289,7 +290,7 @@ test('checkIndexDates — los ADR quedan fuera de la comprobacion', () => {
 });
 
 test('checkIndexDates — un fallo de git BLOQUEA, no se salta', () => {
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: [indexRow({ link: 'product/A.md' })],
     gitDateFor: fakeGit({}, { fail: true }),
     pendingPaths: new Set(),
@@ -300,7 +301,7 @@ test('checkIndexDates — un fallo de git BLOQUEA, no se salta', () => {
 });
 
 test('checkIndexDates — documento sin commit y sin cambios pendientes: se reporta', () => {
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: [indexRow({ link: 'product/A.md' })],
     gitDateFor: fakeGit({}),
     pendingPaths: new Set(),
@@ -311,7 +312,7 @@ test('checkIndexDates — documento sin commit y sin cambios pendientes: se repo
 });
 
 test('checkIndexDates — documento sin commit pero pendiente: usa la fecha de creacion', () => {
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-26' })],
     gitDateFor: fakeGit({}),
     pendingPaths: new Set(['docs/product/A.md']),
@@ -321,7 +322,7 @@ test('checkIndexDates — documento sin commit pero pendiente: usa la fecha de c
 });
 
 test('checkIndexDates — una fila cuyo enlace no es .md se ignora', () => {
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: ['| [diagrams/x.html](diagrams/x.html) | Diagrama | 2026-08-01 |'],
     gitDateFor: fakeGit({ 'docs/diagrams/x.html': '2026-10-26' }),
     pendingPaths: new Set(),
@@ -331,13 +332,87 @@ test('checkIndexDates — una fila cuyo enlace no es .md se ignora', () => {
 });
 
 test('checkIndexDates — el marcador "(partial)" no cuenta como fecha invalida', () => {
-  const problems = checkIndexDates({
+  const { problems } = checkIndexDates({
     indexLines: [indexRow({ link: 'constitutions/C.md', date: '2026-10-26 (partial)' })],
     gitDateFor: fakeGit({ 'docs/constitutions/C.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
   });
   assert.deepEqual(problems, []);
+});
+
+/* --- R3-date-silent-skip: la fecha ilegible no puede saltarse en silencio --- */
+
+test('checkIndexDates — una fecha con typo BLOQUEA (no se salta en silencio)', () => {
+  // Antes, "2026/10/26" hacia que daysBetween devolviera null y la fila se
+  // saltara sin avisar, mientras el gate imprimia que habia verificado todas
+  // las filas. Es el fallo que el propio codigo llama "el peor resultado".
+  const { problems } = checkIndexDates({
+    indexLines: [indexRow({ link: 'product/A.md', date: '2026/10/26' })],
+    gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /no es una fecha ISO valida/);
+});
+
+test('checkIndexDates — texto arbitrario en la fecha BLOQUEA', () => {
+  const { problems } = checkIndexDates({
+    indexLines: [indexRow({ link: 'product/A.md', date: 'revisado ayer' })],
+    gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /no es una fecha ISO valida/);
+});
+
+test('checkIndexDates — "—" es un marcador de sin verificar, no un error', () => {
+  const { problems, unverified } = checkIndexDates({
+    indexLines: [indexRow({ link: 'runbooks/A.md', date: '—' })],
+    gitDateFor: fakeGit({ 'docs/runbooks/A.md': '2026-10-26' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.deepEqual(problems, [], 'un marcador deliberado no bloquea');
+  assert.deepEqual(unverified, ['runbooks/A.md'], 'pero SI se cuenta');
+});
+
+test('checkIndexDates — "— (sin prueba)" tambien es un marcador', () => {
+  const { problems, unverified } = checkIndexDates({
+    indexLines: [indexRow({ link: 'runbooks/A.md', date: '— (sin prueba)' })],
+    gitDateFor: fakeGit({ 'docs/runbooks/A.md': '2026-10-26' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(unverified, ['runbooks/A.md']);
+});
+
+test('checkIndexDates — una celda de fecha vacia es "sin verificar", no error', () => {
+  const { problems, unverified } = checkIndexDates({
+    indexLines: ['| [runbooks/A.md](runbooks/A.md) | cosa |  |'],
+    gitDateFor: fakeGit({ 'docs/runbooks/A.md': '2026-10-26' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(unverified, ['runbooks/A.md']);
+});
+
+/* --- classifyIndexedDate: los tres casos --- */
+
+test('classifyIndexedDate — distingue fecha, sin verificar y typo', () => {
+  assert.equal(classifyIndexedDate('2026-10-26'), 'date');
+  assert.equal(classifyIndexedDate('2026-10-26 (partial)'), 'date');
+  assert.equal(classifyIndexedDate('—'), 'unverified');
+  assert.equal(classifyIndexedDate(''), 'unverified');
+  assert.equal(classifyIndexedDate('N/A'), 'unverified');
+  assert.equal(classifyIndexedDate('— (sin prueba)'), 'unverified');
+  assert.equal(classifyIndexedDate('2026/10/26'), 'invalid');
+  assert.equal(classifyIndexedDate('26-10-2026'), 'invalid');
+  assert.equal(classifyIndexedDate('revisado ayer'), 'invalid');
 });
 
 /* ------------------------------------------------------------------ */
