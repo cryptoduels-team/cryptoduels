@@ -7,14 +7,20 @@
  * until it either blocked a developer for no reason, or let a broken document
  * through. These tests exercise every branch of the pure functions the CLI uses.
  *
- * They run without disk, git or network: git is injected as a function, and the
- * document tree is an array of {rel, text}.
+ * Las comprobaciones de clasificacion corren sin disco ni git: git se inyecta
+ * como funcion y el arbol de documentos es un array de {rel, text}. Excepcion
+ * deliberada: la seccion 11 ejecuta git real en un directorio temporal, porque lo
+ * que hay que probar es el FORMATO que git emite, no lo que yo creo que emite.
  *
  * Run via:
  *   node --test scripts/hooks/check-doc-classes.test.mjs
  */
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 
 import {
@@ -34,6 +40,7 @@ import {
   normaliseDate,
   PATH_CLASS_RULES,
   parseIndexRows,
+  parsePendingPaths,
 } from './check-doc-classes.mjs';
 
 /* ------------------------------------------------------------------ */
@@ -663,4 +670,162 @@ test('importar el modulo NO ejecuta el gate', async () => {
   const m = await import('./check-doc-classes.mjs');
   assert.equal(typeof m.main, 'function', 'main esta exportada para poder invocarla');
   assert.equal(typeof m.checkIndexDates, 'function');
+});
+
+/* ------------------------------------------------------------------ */
+/*  11 — parsePendingPaths: el formato -z de git status                */
+/* ------------------------------------------------------------------ */
+
+const NUL = String.fromCharCode(0); // separador de registros en `--porcelain -z`
+const BS = String.fromCharCode(92); // barra invertida, para el caso de Windows
+
+function statusZ(...records) {
+  return records.map((r) => `${r}${NUL}`).join('');
+}
+
+test('parsePendingPaths — renombrado: entra el path NUEVO, el viejo se descarta', () => {
+  // Medido contra git: `-z` emite 'R  nuevo\0viejo\0', sin la flecha del formato
+  // legible. El parseo anterior aplicaba slice(3) tambien al registro viejo.
+  assert.deepEqual(
+    [...parsePendingPaths(statusZ('R  docs/new.md', 'docs/old.md'))],
+    ['docs/new.md'],
+  );
+});
+
+test('parsePendingPaths — no produce la ruta truncada del defecto', () => {
+  // 'R  z.md\0a.md\0' daba {z.md, d} con el parser viejo.
+  const paths = parsePendingPaths(statusZ('R  z.md', 'a.md'));
+  assert.deepEqual([...paths], ['z.md']);
+  assert.ok(!paths.has('d'), 'el registro emparejado no es una ruta');
+});
+
+test('parsePendingPaths — copia: mismo tratamiento que renombrado', () => {
+  assert.deepEqual(
+    [...parsePendingPaths(statusZ('C  docs/copia.md', 'docs/original.md'))],
+    ['docs/copia.md'],
+  );
+});
+
+test('parsePendingPaths — estados de una sola ruta', () => {
+  const paths = parsePendingPaths(
+    statusZ(' M docs/modificado.md', 'M  docs/staged.md', 'A  docs/nuevo.md', '?? docs/x.md'),
+  );
+  assert.deepEqual([...paths].sort(), [
+    'docs/modificado.md',
+    'docs/nuevo.md',
+    'docs/staged.md',
+    'docs/x.md',
+  ]);
+});
+
+test('parsePendingPaths — un nombre que contiene " -> " NO se parte', () => {
+  // La rama de flecha que se elimino leia el formato legible sobre el nombre del
+  // fichero: 'docs/a -> b.md' se convertia en 'b.md', una ruta inexistente. Con
+  // -z la flecha no aparece nunca, asi que el nombre se toma entero.
+  assert.deepEqual([...parsePendingPaths(statusZ(' M docs/a -> b.md'))], ['docs/a -> b.md']);
+});
+
+test('parsePendingPaths — espacios dentro de la ruta se conservan', () => {
+  assert.deepEqual(
+    [...parsePendingPaths(statusZ('R  docs/nombre con espacio.md', 'docs/otro.md'))],
+    ['docs/nombre con espacio.md'],
+  );
+});
+
+test('parsePendingPaths — espacios AL FINAL y AL PRINCIPIO del nombre se conservan', () => {
+  // git admite estos nombres; en `-z` la ruta es TODO lo que sigue al espacio
+  // tras XY. Un trim() here nombraria otro fichero: 'docs/x.md ' dejaria de
+  // reconocerse como pendiente, y el gate volveria a comparar contra la fecha
+  // del commit anterior en vez de esperar al cambio sin commitear.
+  const paths = parsePendingPaths(statusZ(' M docs/x.md ', ' M  docs/y.md'));
+  assert.deepEqual([...paths], ['docs/x.md ', ' docs/y.md']);
+});
+
+test('parsePendingPaths — separadores de Windows normalizados a /', () => {
+  assert.deepEqual([...parsePendingPaths(statusZ(` M docs${BS}a.md`))], ['docs/a.md']);
+});
+
+test('parsePendingPaths — salida vacia o con solo el NUL final: conjunto vacio', () => {
+  assert.deepEqual([...parsePendingPaths('')], []);
+  assert.deepEqual([...parsePendingPaths(NUL)], []);
+});
+
+test('parsePendingPaths — un registro sin prefijo XY no inventa rutas', () => {
+  // El parser viejo convertia cualquier registro suelto en "los ultimos
+  // caracteres de algo". Ahora se ignora: sin forma de estado no es una ruta.
+  assert.deepEqual([...parsePendingPaths(statusZ('docs/huerfano.md'))], []);
+});
+
+test('parsePendingPaths — el consumo del par es necesario, no redundante', () => {
+  // La forma 'XY <ruta>' ya filtra el registro emparejado... casi siempre. Pero
+  // git admite nombres de fichero que PARECEN un registro de estado: renombrar un
+  // fichero llamado 'R  viejo.md' emite como segundo registro exactamente esa
+  // cadena. Sin consumir el par, ese nombre entraría como una ruta pendiente.
+  const paths = parsePendingPaths(statusZ('R  docs/nuevo.md', 'R  docs/viejo.md'));
+  assert.deepEqual(
+    [...paths],
+    ['docs/nuevo.md'],
+    'el registro emparejado se descarta por estructura, no por parecer valido',
+  );
+});
+
+function gitWorks() {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'pipe' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test('parsePendingPaths — CONTRA GIT REAL: renombrado staged', (t) => {
+  // Este test no confia en mi memoria del formato: le pregunta a git. Si una
+  // version futura cambia como `-z` emite los renombrados, esto salta.
+  if (!gitWorks()) return t.skip('git no disponible en este entorno');
+  const dir = mkdtempSync(join(tmpdir(), 'docgate-zfmt-'));
+  try {
+    const git = (args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+    git(['init', '-q']);
+    git(['config', 'user.email', 'probe@example.invalid']);
+    git(['config', 'user.name', 'probe']);
+    writeFileSync(join(dir, 'docs-readme.md'), 'contenido\n');
+    git(['add', '-A']);
+    git(['commit', '-qm', 'init']);
+    git(['mv', 'docs-readme.md', 'docs-index.md']);
+
+    const raw = execFileSync('git', ['status', '--porcelain', '--untracked-files=no', '-z'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    assert.deepEqual(
+      [...parsePendingPaths(raw)],
+      ['docs-index.md'],
+      `git emite ${JSON.stringify(raw)}: debe entrar solo el path nuevo`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('parsePendingPaths — CONTRA GIT REAL: modificado sin stage', (t) => {
+  if (!gitWorks()) return t.skip('git no disponible en este entorno');
+  const dir = mkdtempSync(join(tmpdir(), 'docgate-zmod-'));
+  try {
+    const git = (args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
+    git(['init', '-q']);
+    git(['config', 'user.email', 'probe@example.invalid']);
+    git(['config', 'user.name', 'probe']);
+    writeFileSync(join(dir, 'a.md'), 'uno\n');
+    git(['add', '-A']);
+    git(['commit', '-qm', 'init']);
+    writeFileSync(join(dir, 'a.md'), 'dos\n');
+
+    const raw = execFileSync('git', ['status', '--porcelain', '--untracked-files=no', '-z'], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    assert.deepEqual([...parsePendingPaths(raw)], ['a.md']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

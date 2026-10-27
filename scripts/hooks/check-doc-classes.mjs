@@ -545,33 +545,65 @@ function lastChangeDate(relPath) {
 }
 
 /**
- * Rutas modificadas o staged ahora mismo.
+ * Rutas pendientes de commit a partir de la salida de `git status --porcelain -z`.
  *
- * `git status --porcelain` escribe los renombrados como "R  viejo -> nuevo".
- * El path relevante es el NUEVO, asi que se toma la parte tras la flecha.
+ * Con `-z` cada registro termina en NUL y NO existe la forma legible por humanos
+ * `viejo -> nuevo`: un renombrado (estado R) o una copia (estado C) emiten DOS
+ * registros — el primero con `XY <nuevo>` y el segundo con el path original, **sin
+ * prefijo de estado**. Medido contra git real:
+ *
+ *   R  z.md\0a.md\0
+ *
+ * El parseo anterior aplicaba `slice(3)` a cada registro, así que del viejo
+ * `a.md` sacaba `d` y lo metía en el conjunto: `parse(['R  z.md','a.md',''])`
+ * daba `{z.md, d}`. Y la rama que buscaba `' -> '` era codigo muerto con `-z`
+ * (solo aplica al formato sin `-z`).
+ *
+ * Hoy esa basura no altera ninguna decision: el conjunto solo se consulta contra
+ * rutas `docs/...`, y ninguna ruta truncada puede empezar por `docs/`. Se corrige
+ * igual: por correccion, y porque la decision dependia del ORDEN en que git emite
+ * los dos registros, que es un detalle no documentado del formato.
+ *
+ * El path que importa es el NUEVO: es el que existe en el arbol y el que busca el
+ * indice. El original se consume y se descarta.
+ *
+ * No se recorta la ruta: en `-z` todo lo que sigue al primer espacio despues de XY
+ * es el path, incluidos espacios al principio o al final (validos en git; un
+ * `trim()` los destruiria).
+ */
+export function parsePendingPaths(raw) {
+  const out = new Set();
+  const records = raw.split('\0');
+  for (let i = 0; i < records.length; i++) {
+    const entry = records[i];
+    // Un registro de estado tiene la forma XY<espacio><ruta>.
+    if (entry.length < 4 || entry[2] !== ' ') continue;
+    const statusCode = entry[0];
+    const path = entry.slice(3);
+    if (statusCode === 'R' || statusCode === 'C') {
+      i++; // el registro siguiente es el path original emparejado: no es una ruta
+    }
+    if (path) out.add(toPosix(path));
+  }
+  return out;
+}
+
+/**
+ * Rutas modificadas o staged ahora mismo.
  */
 function pendingChangePaths() {
-  const out = new Set();
+  let raw = '';
   try {
-    const raw = execFileSync('git', ['status', '--porcelain', '--untracked-files=no', '-z'], {
+    raw = execFileSync('git', ['status', '--porcelain', '--untracked-files=no', '-z'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
     });
-    for (const entry of raw.split('\0')) {
-      if (entry.length < 4) continue;
-      // Formato: XY <ruta>. Los espacios iniciales se conservan.
-      let path = entry.slice(3).trim();
-      // Renombrado: "viejo.md -> nuevo.md". El nombre nuevo es el que importa.
-      const arrow = path.indexOf(' -> ');
-      if (arrow !== -1) path = path.slice(arrow + 4).trim();
-      if (path) out.add(toPosix(path));
-    }
   } catch {
     // Mismo criterio que en lastChangeDate: si git falla, el conjunto queda vacio
     // y TODOS los ficheros parecerian no modificados. Se propaga el fallo.
     return { error: 'git status fallo' };
   }
-  return { paths: out };
+  return { paths: parsePendingPaths(raw) };
 }
 
 /**
