@@ -70,7 +70,7 @@ El orquestador SOLO hace:
 1. Leer groups.yaml (1 archivo pequeno, ~1k tokens)
 2. Despachar sub-agentes via task tool
 3. Recolectar resultados en tabla consolidada
-4. Ejecutar skill-sync (bash mecanico de 1 comando)
+4. Ejecutar validate:skills + auditoria de grupos (bash mecanico)
 5. Commit + push + crear PR (bash mecanico)
 
 ### Arquitectura de delegacion (3 capas)
@@ -344,7 +344,7 @@ Tras completar todas las skills (sin abort):
    - AGENTS.md es curado a mano y NO lista skills: este flujo nunca lo edita.
    - Si `validate:skills` falla: ABORTA, descarta cambios (git checkout -- .) y crea un issue
      "skills: validacion fallida".
-3. Si sync y validacion pasan:
+3. Si la validacion pasa:
    a. Stage: git add .pi/skills/
    b. Commit:
       chore(skills): update blockchain group (deep refresh <fecha>)
