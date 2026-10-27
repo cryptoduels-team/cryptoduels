@@ -16,7 +16,7 @@ import { Socket } from 'node:net';
 import type { Redis } from 'ioredis';
 import { Redis as IORedis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { GCRA_LUA, gcraDecision } from './rate-limit-gateway.js';
+import { GCRA_LUA, gcraDecision, gcraPeriodMs } from './rate-limit-gateway.js';
 
 // ────────────────────────────────────────────────────────────────────────
 // Redis reachability probe (same pattern as redis-concurrency.wire.test.ts)
@@ -83,7 +83,7 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
     const key = `wire-gcra:concurrent:${randomUUID()}`;
     const limit = 10;
     const windowMs = 60_000;
-    const period = windowMs / limit;
+    const period = gcraPeriodMs(limit, windowMs);
     const now = Date.now();
 
     // Launch all 20 EVALs concurrently
@@ -129,7 +129,7 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
     const hashedKey = createHash('sha256').update(testKey).digest('hex');
     const limit = 5;
     const windowMs = 60_000;
-    const period = windowMs / limit;
+    const period = gcraPeriodMs(limit, windowMs);
 
     await redis.eval(
       GCRA_LUA,
@@ -159,7 +159,7 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
     const key = `wire-gcra:sequential:${randomUUID()}`;
     const limit = 5;
     const windowMs = 60_000;
-    const period = windowMs / limit;
+    const period = gcraPeriodMs(limit, windowMs);
     const now = Date.now();
 
     let allowedCount = 0;
@@ -192,7 +192,7 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
     const key = `wire-gcra:refill:${randomUUID()}`;
     const limit = 3;
     const windowMs = 60_000;
-    const period = windowMs / limit;
+    const period = gcraPeriodMs(limit, windowMs);
     const now = Date.now();
 
     // Exhaust bucket
@@ -244,34 +244,38 @@ describeIfRedis(`Wire-level GCRA — real Lua EVAL (run-id ${randomUUID().slice(
     // would be measuring float rounding rather than behaviour.
     const limit = 6;
     const windowMs = 60_000;
-    const period = windowMs / limit;
+    const period = gcraPeriodMs(limit, windowMs);
     const now = Date.now();
+    const luaKey = `cryptoduels:rl:${hashedKey}`;
 
     let state: { t: number; c: number } | null = null;
 
-    for (let i = 0; i < limit + 2; i++) {
-      // Pure function
-      const pure = gcraDecision(state, now, limit, windowMs);
+    try {
+      for (let i = 0; i < limit + 2; i++) {
+        // Pure function: keeps its own state between calls.
+        const pure = gcraDecision(state, now, limit, windowMs);
 
-      // Real Lua
-      const luaResult = (await redis.eval(
-        GCRA_LUA,
-        1,
-        `cryptoduels:rl:${hashedKey}`,
-        now.toString(),
-        limit.toString(),
-        period.toString(),
-        windowMs.toString(),
-      )) as [number, number, string];
+        // Real Lua: must keep its state too. Deleting the key between
+        // iterations compared an accumulating replica against a first-request
+        // script, which can only agree on iteration 0 — the earlier version did
+        // exactly that and reported a phantom divergence.
+        const luaResult = (await redis.eval(
+          GCRA_LUA,
+          1,
+          luaKey,
+          now.toString(),
+          limit.toString(),
+          period.toString(),
+          windowMs.toString(),
+        )) as [number, number, string];
 
-      expect(pure.allowed).toBe(luaResult[0] === 1);
-      expect(pure.remaining).toBe(Number(luaResult[1]));
+        expect(pure.allowed).toBe(luaResult[0] === 1);
+        expect(pure.remaining).toBe(Number(luaResult[1]));
 
-      // The pure function accumulates in `state`; the script accumulates in the
-      // hash. Both must step forward together, so the key is deliberately NOT
-      // deleted between iterations: doing that reset the script to its first
-      // request on every pass and made the comparison meaningless.
-      state = pure.state;
+        state = pure.state;
+      }
+    } finally {
+      await redis.del(luaKey);
     }
   });
 });

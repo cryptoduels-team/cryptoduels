@@ -22,7 +22,8 @@
     "test:e2e:integration": "playwright test --config=playwright.integration.config.ts",
     "test:e2e:integration:headed": "playwright test --config=playwright.integration.config.ts --headed",
     "test:e2e:integration:saigon": "playwright test --config=playwright.integration.saigon.config.ts",
-    "test:e2e:integration:saigon:headed": "playwright test --config=playwright.integration.saigon.config.ts --headed"
+    "test:e2e:integration:saigon:headed": "playwright test --config=playwright.integration.saigon.config.ts --headed",
+    "test:property": "vitest run --config vitest.property.config.mts --testTimeout 60000"
   },
   "dependencies": {
     "@cryptoduels/shared": "workspace:*",

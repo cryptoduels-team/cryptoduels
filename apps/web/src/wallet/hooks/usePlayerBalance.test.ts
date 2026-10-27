@@ -30,25 +30,16 @@ vi.mock('viem', () => ({
   },
 }));
 
-let mockVaultAddress: string | undefined = '0x1234567890123456789012345678901234567890';
+let _mockVaultAddress: string | undefined = '0x1234567890123456789012345678901234567890';
 
-vi.mock('@/contracts/addresses', () => ({
-  get VAULT_ADDRESS() {
-    return mockVaultAddress as `0x${string}` | undefined;
-  },
-  USDC_ADDRESS: '0x2222222222222222222222222222222222222222' as `0x${string}`,
-  USDC_DECIMALS: 6,
-  CHAIN_ID: 2020,
-}));
-
-const MOCK_USDC_ADDRESS = '0x2222222222222222222222222222222222222222' as `0x${string}`;
-
-vi.mock('@/contracts/vault-abi', () => ({
-  vaultAbi: [],
-}));
-
-// Must import AFTER mocks are declared
-const { VAULT_ADDRESS } = await import('@/contracts/addresses');
+// Must import AFTER mocks are declared. The predicates compare against the
+// address configured for this deployment, so the tests use the same constants:
+// a hardcoded placeholder would let a real config change pass unnoticed.
+const {
+  CHAIN_ID,
+  USDC_ADDRESS: MOCK_USDC_ADDRESS,
+  VAULT_ADDRESS,
+} = await import('@/contracts/addresses');
 const { usePlayerBalance } = await import('./usePlayerBalance');
 
 const PLAYER = '0xABCDabcdABCDabcdABCDabcdABCDabcdABCDabcd' as `0x${string}`;
@@ -56,7 +47,7 @@ const OTHER = '0x1111111111111111111111111111111111111111' as `0x${string}`;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockVaultAddress = '0x1234567890123456789012345678901234567890';
+  _mockVaultAddress = '0x1234567890123456789012345678901234567890';
   mockUseReadContract.mockReturnValue({
     data: undefined,
     isLoading: false,
@@ -74,7 +65,7 @@ describe('isPlayerBalanceQuery', () => {
   it('returns true for a matching vault balances query key', () => {
     const queryKey = [
       'readContract',
-      { address: VAULT_ADDRESS, functionName: 'balances', args: [PLAYER], chainId: 2020 },
+      { address: VAULT_ADDRESS, functionName: 'balances', args: [PLAYER], chainId: CHAIN_ID },
     ] as const;
     expect(isPlayerBalanceQuery(queryKey, PLAYER)).toBe(true);
   });
@@ -82,7 +73,7 @@ describe('isPlayerBalanceQuery', () => {
   it('returns false when functionName is not balances', () => {
     const queryKey = [
       'readContract',
-      { address: VAULT_ADDRESS, functionName: 'allowance', args: [PLAYER], chainId: 2020 },
+      { address: VAULT_ADDRESS, functionName: 'allowance', args: [PLAYER], chainId: CHAIN_ID },
     ] as const;
     expect(isPlayerBalanceQuery(queryKey, PLAYER)).toBe(false);
   });
@@ -100,7 +91,7 @@ describe('isUsdcBalanceQuery', () => {
         address: MOCK_USDC_ADDRESS,
         functionName: 'balanceOf',
         args: [PLAYER],
-        chainId: 2020,
+        chainId: CHAIN_ID,
       },
     ] as const;
     expect(isUsdcBalanceQuery(queryKey, PLAYER)).toBe(true);
@@ -113,7 +104,7 @@ describe('isUsdcBalanceQuery', () => {
         address: MOCK_USDC_ADDRESS,
         functionName: 'balanceOf',
         args: [OTHER],
-        chainId: 2020,
+        chainId: CHAIN_ID,
       },
     ] as const;
     expect(isUsdcBalanceQuery(queryKey, PLAYER)).toBe(false);
@@ -128,7 +119,7 @@ describe('isAllowanceQuery', () => {
         address: MOCK_USDC_ADDRESS,
         functionName: 'allowance',
         args: [PLAYER, VAULT_ADDRESS],
-        chainId: 2020,
+        chainId: CHAIN_ID,
       },
     ] as const;
     expect(isAllowanceQuery(queryKey, PLAYER)).toBe(true);
@@ -141,7 +132,7 @@ describe('isAllowanceQuery', () => {
         address: MOCK_USDC_ADDRESS,
         functionName: 'allowance',
         args: [OTHER, VAULT_ADDRESS],
-        chainId: 2020,
+        chainId: CHAIN_ID,
       },
     ] as const;
     expect(isAllowanceQuery(queryKey, PLAYER)).toBe(false);
@@ -224,7 +215,7 @@ describe('usePlayerBalance', () => {
       expect.objectContaining({
         functionName: 'balances',
         args: [PLAYER],
-        chainId: 2020,
+        chainId: CHAIN_ID,
         query: expect.objectContaining({
           enabled: true,
           refetchInterval: 10_000,

@@ -13,7 +13,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { wsHandlersRef, actionsSpy, isMockModeRef, capturedActions } = vi.hoisted(() => ({
+const { wsHandlersRef, actionsSpy, capturedActions } = vi.hoisted(() => ({
   wsHandlersRef: {
     current: null as null | {
       onMoveMade: (move: string, fen: string, w: number, b: number) => void;
@@ -23,7 +23,6 @@ const { wsHandlersRef, actionsSpy, isMockModeRef, capturedActions } = vi.hoisted
     },
   },
   actionsSpy: vi.fn(),
-  isMockModeRef: { value: true },
   capturedActions: {
     handlePieceDrop: vi.fn(),
     handleResign: vi.fn(),
@@ -33,13 +32,6 @@ const { wsHandlersRef, actionsSpy, isMockModeRef, capturedActions } = vi.hoisted
     endGameFromServer: vi.fn(),
     checkGameState: vi.fn(),
   },
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return isMockModeRef.value;
-  },
-  assertMockMode: () => {},
 }));
 
 vi.mock('@/games/chess/useChessWebSocket', () => ({
@@ -108,16 +100,23 @@ vi.mock('@/games/chess/ClockRow', () => ({
   ),
 }));
 
-import { ChessGame } from '@/games/chess/ChessGame';
+import type { ChessGame as ChessGameType } from '@/games/chess/ChessGame';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
 
-beforeEach(() => {
+let ChessGame: typeof ChessGameType;
+
+beforeEach(async () => {
   wsHandlersRef.current = null;
   actionsSpy.mockClear();
-  isMockModeRef.value = true;
+  ({ ChessGame } = await importWithMockMode<{ ChessGame: typeof ChessGameType }>(
+    '@/games/chess/ChessGame',
+    true,
+  ));
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  resetMockMode();
 });
 
 const baseProps = {

@@ -22,10 +22,6 @@ import { DuelStateManager } from '../../duels/state.js';
 import { TypedEventBus } from '../../infra/event-bus.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './bootstrap.js';
 
-vi.mock('../../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
 function makeDuelCreator(): DuelCreator {
   return {
     resolveSkillDuel: vi.fn().mockResolvedValue('0xtx'),

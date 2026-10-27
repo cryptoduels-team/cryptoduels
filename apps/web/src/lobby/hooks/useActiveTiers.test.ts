@@ -18,25 +18,11 @@ vi.mock('wagmi', () => ({
   useReadContracts: (...args: unknown[]) => mockUseReadContracts(...args),
 }));
 
-let mockVaultAddress: string = '0x1234567890123456789012345678901234567890';
-
-vi.mock('@/contracts/addresses', () => ({
-  get VAULT_ADDRESS() {
-    return mockVaultAddress as `0x${string}`;
-  },
-  CHAIN_ID: 2020,
-}));
-
-vi.mock('@/contracts/vault-abi', () => ({
-  vaultAbi: [],
-}));
-
 // Must import AFTER mocks
 const { useActiveTiers } = await import('./useActiveTiers');
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockVaultAddress = '0x1234567890123456789012345678901234567890';
   mockUseReadContracts.mockReturnValue({
     data: undefined,
     isLoading: false,
@@ -47,19 +33,23 @@ beforeEach(() => {
 // ─── Scenario 1: empty VAULT_ADDRESS → fail-open ──────────────────────────
 
 describe('useActiveTiers — empty VAULT_ADDRESS (mock/dev mode)', () => {
-  it('UA.1 — empty VAULT_ADDRESS: inactiveTierIds is empty, isLoading false (fail-open)', () => {
-    mockVaultAddress = '';
-    mockUseReadContracts.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: null,
-    });
+  it('UA.1 — empty VAULT_ADDRESS: inactiveTierIds is empty, isLoading false (fail-open)', async () => {
+    // The fail-open branch depends on the configured address, so this test
+    // configures the environment and reloads the module instead of toggling a
+    // mock variable: the previous version proved nothing about the real branch.
+    vi.stubEnv('NEXT_PUBLIC_VAULT_ADDRESS', '');
+    vi.resetModules();
+    const { useActiveTiers: useHookWithoutVault } = await import('./useActiveTiers');
+    mockUseReadContracts.mockReturnValue({ data: undefined, isLoading: false, error: null });
 
-    const { result } = renderHook(() => useActiveTiers());
+    const { result } = renderHook(() => useHookWithoutVault());
 
     expect(result.current.inactiveTierIds.size).toBe(0);
     expect(result.current.isLoading).toBe(false);
     expect(result.current.error).toBeNull();
+
+    vi.unstubAllEnvs();
+    vi.resetModules();
   });
 });
 
@@ -185,15 +175,16 @@ describe('useActiveTiers — wagmi config', () => {
     });
   });
 
-  it('UA.6 — empty VAULT_ADDRESS: query disabled (enabled: false)', () => {
-    mockVaultAddress = '';
-    mockUseReadContracts.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: null,
-    });
+  it('UA.6 — empty VAULT_ADDRESS: query disabled (enabled: false)', async () => {
+    // The branch depends on the configured address, so the test configures the
+    // environment and reloads the module: toggling a mock variable would prove
+    // nothing about what the app does with an unset address.
+    vi.stubEnv('NEXT_PUBLIC_VAULT_ADDRESS', '');
+    vi.resetModules();
+    const { useActiveTiers: useHookWithoutVault } = await import('./useActiveTiers');
+    mockUseReadContracts.mockReturnValue({ data: undefined, isLoading: false, error: null });
 
-    renderHook(() => useActiveTiers());
+    renderHook(() => useHookWithoutVault());
 
     expect(mockUseReadContracts).toHaveBeenCalledWith(
       expect.objectContaining({

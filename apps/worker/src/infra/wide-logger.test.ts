@@ -1,34 +1,32 @@
 /** wide-logger.ts — canonical wide-event logger. Each helper proxies a typed
  *  event to logger.{info,error,warn,debug} with `wide:<domain>:<verb>` action
- *  + the event payload serialized as Record. Tests verifican action + payload
- *  exacto + nivel correcto en branches condicionales (operatorTx success vs
- *  fail, rpcCall success vs fail). */
+ *  + the event payload serialized as Record.
+ *
+ *  These tests used to mock the logger. That asserted the call the test itself
+ *  had set up, so it passed even if `wideLogger` emitted nothing at all. They now
+ *  observe the real wide event through the seam, which is the contract that
+ *  matters: level, action and payload as the worker actually emits them
+ *  (docs/testing/TESTING-GUIDELINES.md T1). */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const { loggerMock } = vi.hoisted(() => ({
-  loggerMock: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
-vi.mock('../logger.js', () => ({ logger: loggerMock }));
-
-// eslint-disable-next-line import/order
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../__tests__/factories/wide-event-capture.js';
 import { wideLogger } from './wide-logger.js';
 
+let capture: WideEventCapture;
+
 beforeEach(() => {
-  loggerMock.info.mockReset();
-  loggerMock.warn.mockReset();
-  loggerMock.error.mockReset();
-  loggerMock.debug.mockReset();
+  capture = captureWideEvents();
+});
+
+afterEach(() => {
+  capture.stop();
 });
 
 describe('wideLogger — duelResolved', () => {
-  it('WL.1 — proxies event to logger.info with action "wide:duel:resolved"', () => {
+  it('WL.1 — emits one info event with action "wide:duel:resolved" and the full payload', () => {
     const event = {
       duelId: 'duel-1',
       winner: '0xwinneraaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`,
@@ -42,12 +40,14 @@ describe('wideLogger — duelResolved', () => {
       txHash: '0xabc',
     };
     wideLogger.duelResolved(event);
-    expect(loggerMock.info).toHaveBeenCalledWith('wide:duel:resolved', event);
+
+    expect(capture.fields('info', 'wide:duel:resolved')).toEqual([event]);
+    expect(capture.events).toHaveLength(1);
   });
 });
 
 describe('wideLogger — matchCreated', () => {
-  it('WL.2 — proxies event to logger.info with action "wide:match:created"', () => {
+  it('WL.2 — emits one info event with action "wide:match:created" and the full payload', () => {
     const event = {
       player1: '0xa' as `0x${string}`,
       player2: '0xb' as `0x${string}`,
@@ -59,7 +59,8 @@ describe('wideLogger — matchCreated', () => {
       queueDepthAfter: 0,
     };
     wideLogger.matchCreated(event);
-    expect(loggerMock.info).toHaveBeenCalledWith('wide:match:created', event);
+
+    expect(capture.fields('info', 'wide:match:created')).toEqual([event]);
   });
 });
 
@@ -72,30 +73,22 @@ describe('wideLogger — operatorTx (level depends on success)', () => {
     success: true,
   };
 
-  it('WL.3a — success=true → logger.info', () => {
+  it('WL.3a — success=true emits at info and not at error', () => {
     wideLogger.operatorTx({ ...baseEvent, success: true, hash: '0xtx' });
-    expect(loggerMock.info).toHaveBeenCalledWith(
-      'wide:operator:tx',
-      expect.objectContaining({
-        txId: 'tx-1',
-        success: true,
-        hash: '0xtx',
-      }),
-    );
-    expect(loggerMock.error).not.toHaveBeenCalled();
+
+    expect(capture.fields('info', 'wide:operator:tx')).toEqual([
+      expect.objectContaining({ txId: 'tx-1', success: true, hash: '0xtx' }),
+    ]);
+    expect(capture.at('error', 'wide:operator:tx')).toHaveLength(0);
   });
 
-  it('WL.3b — success=false → logger.error', () => {
+  it('WL.3b — success=false emits at error and not at info', () => {
     wideLogger.operatorTx({ ...baseEvent, success: false, error: 'gas estimation failed' });
-    expect(loggerMock.error).toHaveBeenCalledWith(
-      'wide:operator:tx',
-      expect.objectContaining({
-        txId: 'tx-1',
-        success: false,
-        error: 'gas estimation failed',
-      }),
-    );
-    expect(loggerMock.info).not.toHaveBeenCalled();
+
+    expect(capture.fields('error', 'wide:operator:tx')).toEqual([
+      expect.objectContaining({ txId: 'tx-1', success: false, error: 'gas estimation failed' }),
+    ]);
+    expect(capture.at('info', 'wide:operator:tx')).toHaveLength(0);
   });
 });
 
@@ -108,35 +101,32 @@ describe('wideLogger — rpcCall (level depends on success)', () => {
     circuitState: 'closed',
   };
 
-  it('WL.4a — success=true → logger.debug', () => {
+  it('WL.4a — success=true emits at debug and not at warn', () => {
     wideLogger.rpcCall({ ...baseEvent, success: true });
-    expect(loggerMock.debug).toHaveBeenCalledWith(
-      'wide:rpc:call',
-      expect.objectContaining({
-        method: 'eth_call',
-        success: true,
-      }),
-    );
-    expect(loggerMock.warn).not.toHaveBeenCalled();
+
+    expect(capture.fields('debug', 'wide:rpc:call')).toEqual([
+      expect.objectContaining({ method: 'eth_call', success: true }),
+    ]);
+    expect(capture.at('warn', 'wide:rpc:call')).toHaveLength(0);
   });
 
-  it('WL.4b — success=false → logger.warn', () => {
+  it('WL.4b — success=false emits at warn and not at debug', () => {
     wideLogger.rpcCall({ ...baseEvent, success: false, retries: 3, error: 'rate-limited' });
-    expect(loggerMock.warn).toHaveBeenCalledWith(
-      'wide:rpc:call',
+
+    expect(capture.fields('warn', 'wide:rpc:call')).toEqual([
       expect.objectContaining({
         method: 'eth_call',
         success: false,
         retries: 3,
         error: 'rate-limited',
       }),
-    );
-    expect(loggerMock.debug).not.toHaveBeenCalled();
+    ]);
+    expect(capture.at('debug', 'wide:rpc:call')).toHaveLength(0);
   });
 });
 
 describe('wideLogger — balanceChanged', () => {
-  it('WL.5 — proxies event to logger.info with action "wide:balance:changed"', () => {
+  it('WL.5 — emits one info event with action "wide:balance:changed" and the full payload', () => {
     const event = {
       address: '0xa' as `0x${string}`,
       type: 'deposit' as const,
@@ -144,6 +134,7 @@ describe('wideLogger — balanceChanged', () => {
       txHash: '0xdeposit',
     };
     wideLogger.balanceChanged(event);
-    expect(loggerMock.info).toHaveBeenCalledWith('wide:balance:changed', event);
+
+    expect(capture.fields('info', 'wide:balance:changed')).toEqual([event]);
   });
 });

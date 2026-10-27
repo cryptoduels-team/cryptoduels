@@ -18,8 +18,6 @@ const loggerMock = {
   debug: vi.fn(),
 };
 
-vi.mock('../logger.js', () => ({ logger: loggerMock }));
-
 function createMockClient(blockNumber: bigint): PublicClient {
   return {
     getBlock: vi.fn().mockResolvedValue({ number: blockNumber }),

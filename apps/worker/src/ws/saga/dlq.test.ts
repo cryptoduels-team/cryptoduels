@@ -2,7 +2,11 @@
  * DLQ module tests — enqueue, depth check, monitor thresholds.
  */
 
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../../__tests__/factories/wide-event-capture.js';
 import type { DLQStore } from './dlq.js';
 import {
   checkDlqDepth,
@@ -12,38 +16,18 @@ import {
   startDlqMonitor,
 } from './dlq.js';
 
-// ── Mock logger (captures calls for assertion) ───────────────────────
+// ── Wide events ───────────────────────────────────────────────────────
+// The logger is real; the assertions observe the wide events it emits (T1).
 
-const loggerMock = vi.hoisted(() => ({
-  info: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-  debug: vi.fn(),
-}));
+let capture: WideEventCapture;
 
-vi.mock('../../logger.js', () => ({
-  logger: loggerMock,
-  WideEvent: class {
-    private fields: Record<string, unknown> = {};
-    add(key: string, value: unknown) {
-      this.fields[key] = value;
-      return this;
-    }
-    emit(_level: string) {}
-    debug() {
-      this.emit('debug');
-    }
-    info() {
-      this.emit('info');
-    }
-    warn() {
-      this.emit('warn');
-    }
-    error() {
-      this.emit('error');
-    }
-  },
-}));
+beforeEach(() => {
+  capture = captureWideEvents();
+});
+
+afterEach(() => {
+  capture.stop();
+});
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -152,10 +136,9 @@ describe('DLQ module', () => {
 
       await vi.advanceTimersByTimeAsync(DLQ_MONITOR_INTERVAL_MS);
 
-      expect(loggerMock.warn).toHaveBeenCalledWith(
-        'saga:dlq:has_entries',
+      expect(capture.fields('warn', 'saga:dlq:has_entries')).toEqual([
         expect.objectContaining({ depth: 1 }),
-      );
+      ]);
     });
 
     it('depth > DLQ_ERROR_DEPTH triggers error log', async () => {
@@ -169,10 +152,9 @@ describe('DLQ module', () => {
 
       await vi.advanceTimersByTimeAsync(DLQ_MONITOR_INTERVAL_MS);
 
-      expect(loggerMock.error).toHaveBeenCalledWith(
-        'saga:dlq:high_depth',
+      expect(capture.fields('error', 'saga:dlq:high_depth')).toEqual([
         expect.objectContaining({ depth: 5 }),
-      );
+      ]);
     });
 
     it('depth > DLQ_FATAL_DEPTH triggers fatal log', async () => {
@@ -186,10 +168,9 @@ describe('DLQ module', () => {
 
       await vi.advanceTimersByTimeAsync(DLQ_MONITOR_INTERVAL_MS);
 
-      expect(loggerMock.error).toHaveBeenCalledWith(
-        'saga:dlq:critical_depth',
+      expect(capture.fields('error', 'saga:dlq:critical_depth')).toEqual([
         expect.objectContaining({ depth: 15 }),
-      );
+      ]);
     });
 
     it('empty DLQ (depth === 0) does not log', async () => {
@@ -199,8 +180,8 @@ describe('DLQ module', () => {
 
       await vi.advanceTimersByTimeAsync(DLQ_MONITOR_INTERVAL_MS);
 
-      expect(loggerMock.warn).not.toHaveBeenCalled();
-      expect(loggerMock.error).not.toHaveBeenCalled();
+      expect(capture.at('warn')).toHaveLength(0);
+      expect(capture.at('error')).toHaveLength(0);
     });
   });
 });

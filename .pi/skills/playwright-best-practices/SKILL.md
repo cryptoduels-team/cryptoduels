@@ -22,6 +22,15 @@ auto_invoke:
 
 # Playwright Best Practices — CryptoDuels
 
+## Norma vinculante (anti-slop)
+
+La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la operativa es `.pi/skills/writing-tests/SKILL.md`; esta skill no las contradice. Principio: *ejercitar el nivel más alto que puede observar el comportamiento, con la mínima cantidad de mocks posible*.
+
+- Playwright es para **dinero y autenticación visibles en el navegador** (deposit, approve, withdraw, entrada a duelo, SIWE). Un E2E que aserta clases CSS, animaciones o layout es un change detector lento: su lugar es Vitest con Testing Library.
+- Respetar la política de dos niveles de `scripts/e2e-affected.mjs`: los money paths siempre corren y son los únicos que pueden bloquear; el resto se reporta sin bloquear.
+- El estado on-chain no se verifica con `page.route()`: eso es wire tier del worker o un test de integración. Playwright verifica que el jugador ve el resultado correcto.
+- Gate: `pnpm test:hygiene`.
+
 ## Contexto CryptoDuels
 
 CryptoDuels es una plataforma de duelos P2P en Ronin. El frontend es Next.js 16.2 (App Router) + React 19 + Tailwind v4 + shadcn/ui. La autenticacion usa SIWE (EIP-4361), NO username/password. Los flujos criticos involucran wallet connection, USDC deposit/withdraw, matchmaking WebSocket, y resolucion VRF on-chain.

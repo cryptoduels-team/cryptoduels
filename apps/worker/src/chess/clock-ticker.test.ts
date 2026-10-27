@@ -8,16 +8,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClockTicker } from './clock-ticker.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 function mockManager() {
   return {
     tickClocks: vi.fn(),

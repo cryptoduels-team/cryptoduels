@@ -12,15 +12,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
 describe('handleBotAlreadyInQueue — queueDepth logging', () => {
   beforeEach(() => {
     vi.useFakeTimers();

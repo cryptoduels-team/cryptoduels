@@ -4,48 +4,53 @@
  * filter/page state machine via fireEvent (integration pattern, engram #1290).
  */
 
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const { mockEnv } = vi.hoisted(() => ({ mockEnv: { IS_MOCK_MODE: true } }));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return mockEnv.IS_MOCK_MODE;
-  },
-  assertMockMode: vi.fn(),
-}));
-
-import { QueryClientProvider } from '@tanstack/react-query';
 import { HistoryContent } from '@/history/ui/HistoryContent';
 import { makeQueryClient } from '@/shared/lib/query-client';
 
 // useQuery needs a provider; retry:false settles failed queries immediately so
 // tests exercise the terminal states deterministically.
-function renderHistory() {
+function renderHistory(History: typeof HistoryContent = HistoryContent) {
   const queryClient = makeQueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <HistoryContent />
+      <History />
     </QueryClientProvider>,
   );
 }
 
 beforeEach(() => {
-  mockEnv.IS_MOCK_MODE = true;
+  vi.unstubAllEnvs();
+  vi.resetModules();
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
+  vi.resetModules();
 });
+
+/**
+ * The component with the real IS_MOCK_MODE branch for the current env. Mock mode
+ * lives in a module-level constant, so selecting the other branch means stubbing
+ * the env and loading a fresh copy of the module — not toggling a fake.
+ */
+async function loadHistoryContent(mockMode: boolean) {
+  vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', String(mockMode));
+  vi.resetModules();
+  const mod = await import('@/history/ui/HistoryContent');
+  return mod.HistoryContent;
+}
 
 describe('HistoryContent — IS_MOCK_MODE branch', () => {
   it('HC.1 — IS_MOCK_MODE=false: initial data.loaded=true (from initializer), returns null when duels is empty array', async () => {
     // !IS_MOCK_MODE → loaded=true at initial state, duels=[] → HistoryEmptyState
-    mockEnv.IS_MOCK_MODE = false;
-    renderHistory();
+    const History = await loadHistoryContent(false);
+    renderHistory(History);
     // Outside mock mode the query hits the worker API, absent in unit tests:
     // the query settles into an error state and the page shows the visible
     // empty state (never a blank screen).
@@ -61,8 +66,8 @@ describe('HistoryContent — IS_MOCK_MODE branch', () => {
   });
 
   it('HC.2 — IS_MOCK_MODE=true: dynamic import of mock-duels resolves, table renders', async () => {
-    mockEnv.IS_MOCK_MODE = true;
-    renderHistory();
+    const History = await loadHistoryContent(true);
+    renderHistory(History);
     // Wait for the dynamic import to resolve. The data-table renders the
     // verified-on-chain caption once duels are loaded. Timeout extended to
     // 5000ms (Vitest default testTimeout) because the default 1000ms waitFor
@@ -157,7 +162,7 @@ describe('HistoryContent — heading + stats', () => {
 // === WCAG 4.1.3: aria-busy on loading state ===
 
 describe('HistoryContent — aria-busy on loading', () => {
-  it('HC.8 — IS_MOCK_MODE=true: component returns null during loading (no aria-busy needed on null)', () => {
+  it('HC.8 — IS_MOCK_MODE=true: component returns null during loading (no aria-busy needed on null)', async () => {
     // HistoryContent returns null while data.loaded=false. Since there's no
     // rendered DOM, aria-busy is not applicable. This test documents the
     // current behavior and serves as a regression guard — if someone changes
@@ -167,8 +172,8 @@ describe('HistoryContent — aria-busy on loading', () => {
   });
 
   it('HC.9 — IS_MOCK_MODE=false: loaded container has no aria-busy after load completes', async () => {
-    mockEnv.IS_MOCK_MODE = false;
-    renderHistory();
+    const History = await loadHistoryContent(false);
+    renderHistory(History);
     await waitFor(
       () => {
         expect(

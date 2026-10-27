@@ -16,11 +16,12 @@ export default defineConfig({
     // (production-leak guard tests assert calls made at import time).
     clearMocks: false,
     pool: 'forks',
-    // Single-fork: tests share Memurai DB 15; concurrent forks would collide.
-    // Vitest 4 moved poolOptions to top-level — `maxWorkers: 1, isolate: false`
-    // is the canonical replacement for the legacy `singleFork: true` option.
+    // One worker: every file shares Memurai DB 15, so two workers would collide.
+    // Isolation stays on: with `isolate: false` the auth files leaked module-level
+    // env between each other and produced failures that only appeared in a
+    // combined run — a shared module registry is not worth the ~1s/file it saves.
     maxWorkers: 1,
-    isolate: false,
+    isolate: true,
     environment: 'node',
     globals: false,
     include: ['src/**/*.wire.test.ts'],

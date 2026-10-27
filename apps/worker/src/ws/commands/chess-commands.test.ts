@@ -16,18 +16,6 @@ import { handleChessDrawAccept, handleChessDrawOffer } from './chess-draw.js';
 import { handleChessMove } from './chess-move.js';
 import { handleChessResign } from './chess-resign.js';
 
-// ── Logger mock ──────────────────────────────────────────────────────
-
-vi.mock('../../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 // ── Chess mock factories ─────────────────────────────────────────────
 
 function makeChessMocks() {

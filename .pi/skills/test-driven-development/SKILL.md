@@ -17,6 +17,15 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Test-Driven Development (TDD)
 
+## Norma vinculante (anti-slop)
+
+La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la operativa es `.pi/skills/writing-tests/SKILL.md`; esta skill no las contradice. El ciclo TDD del repo tiene tres exigencias adicionales:
+
+- **RED**: al escribir el test que falla, hay que poder nombrar la edición de producción que lo hará fallar (archivo y línea). Si no se puede nombrar, el test es un change detector y no debe escribirse.
+- **GREEN**: se implementa lo mínimo, sin mocks de storage ni de módulos propios para "hacerlo pasar".
+- **Después de GREEN**: se rompe el código a mano (T9) y se comprueba que el test se pone rojo; revertir. Un test que nunca se vio rojo no prueba nada.
+- Antes de cerrar: `pnpm test:hygiene` sin violaciones nuevas y el checklist de la skill `writing-tests` completo.
+
 ## Overview
 
 Write the test first. Watch it fail. Write minimal code to pass.

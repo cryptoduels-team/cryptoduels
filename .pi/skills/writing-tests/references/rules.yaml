@@ -1,0 +1,76 @@
+# Reglas verificables — Skill: writing-tests
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+#
+# La norma vinculante es docs/testing/TESTING-GUIDELINES.md. El gate determinista
+# es scripts/check-test-hygiene.mjs (ratchet contra scripts/test-hygiene-baseline.json).
+# Las reglas `anti-pattern` no se evalúan por grep en check-rules (su estado de
+# pase no es "el patrón está presente"): las cuenta el gate.
+
+rules:
+  - id: writing-tests/pattern/normative-guideline
+    type: pattern
+    target: docs/testing/TESTING-GUIDELINES.md
+    expect: "Stub the wire, never the domain"
+    description: "La norma anti-slop vive en docs/testing/TESTING-GUIDELINES.md (reglas T1-T12). El principio central es 'stub the wire, never the domain': se sustituye el borde del sistema (socket, HTTP, EIP-1193, fs, reloj), nunca un módulo propio ni el storage."
+    severity: error
+
+  - id: writing-tests/pattern/ratchet-gate
+    type: pattern
+    target: scripts/check-test-hygiene.mjs
+    expect: "test-hygiene-baseline"
+    description: "El estándar se aplica con un ratchet determinista: scripts/check-test-hygiene.mjs compara violaciones por archivo contra scripts/test-hygiene-baseline.json y falla ante cualquier crecimiento de una regla de severidad error. Se adopta por slices de riesgo, no en un big bang."
+    severity: error
+
+  - id: writing-tests/pattern/hygiene-script
+    type: pattern
+    target: package.json
+    expect: "test:hygiene"
+    description: "pnpm test:hygiene ejecuta el gate; pnpm test:hygiene:report publica los KPI (ratio de mocks, tests > 45 líneas, tests sin aserción) y pnpm test:hygiene:unit prueba el propio gate."
+    severity: error
+
+  - id: writing-tests/anti-pattern/storage-mock
+    type: anti-pattern
+    target: "apps/**/*.test.ts|apps/**/*.test.tsx|packages/**/*.test.ts"
+    expect: "vi\\.mock\\(\\s*['\"](ioredis|redis|viem|wagmi)"
+    description: "NUNCA mockear storage ni el cliente de cadena: se usa Redis real en el tier wire (*.wire.test.ts) o un fork de anvil/Hardhat, o se añade una costura en producción. Un fake de Redis escrito a mano (1.483 líneas en este repo) reimplementa semántica que no reproduce concurrencia ni Lua."
+    severity: error
+
+  - id: writing-tests/anti-pattern/logger-mock
+    type: anti-pattern
+    target: "apps/**/*.test.ts|apps/**/*.test.tsx|packages/**/*.test.ts"
+    expect: "vi\\.mock\\(\\s*['\"][^'\"]*logger"
+    description: "No mockear el logger: no tiene comportamiento que valga la pena fingir. Se observa el wide event con un sink capturado, o no se asertan logs."
+    severity: error
+
+  - id: writing-tests/anti-pattern/own-source-mock
+    type: anti-pattern
+    target: "apps/**/*.test.ts|apps/**/*.test.tsx"
+    expect: "vi\\.mock\\(\\s*['\"](@/|\\./)"
+    description: "No mockear módulos propios (@/... o rutas relativas): el test pasa a afirmar el grafo de llamadas en vez del comportamiento. El sustituto es una costura (cliente/reloj/logger inyectados) y un fake en el borde (EIP-1193, MSW, undici MockAgent)."
+    severity: error
+
+  - id: writing-tests/anti-pattern/ioredis-mock
+    type: anti-pattern
+    target: "apps/**|packages/**|package.json"
+    expect: "['\"]ioredis-mock['\"]"
+    description: "ioredis-mock está deprecado upstream y diverge del protocolo wire; este repo ya tiene el tier de Redis real (*.wire.test.ts) como sustituto."
+    severity: error
+
+  - id: writing-tests/convention/test-body-size
+    type: convention
+    target: "**/*.test.ts"
+    description: "Cuerpo de test de 30-45 líneas (T3). El gate reporta > 45 como warn y > 80 como error: un bloque de más de 80 líneas cubre con certeza varios comportamientos. Si al dividir aparece setup mutable compartido, el problema es el setup."
+    severity: warn
+
+  - id: writing-tests/convention/damp-not-dry
+    type: convention
+    target: "**/*.test.ts"
+    description: "Los tests son DAMP, no DRY (T4): cada test declara sus datos inline. La duplicación entre tests es barata; la indirección que la elimina es cara. Helpers compartidos solo para construcción mecánica sin aserciones, esperas ni transiciones de estado ocultas."
+    severity: warn
+
+  - id: writing-tests/convention/equivalence-classes
+    type: convention
+    target: "**/*.test.ts"
+    description: "Un test por clase de equivalencia, no por valor (T7). Particionar el universo de inputs donde el sistema se comporta igual; cada caso del artículo de Primo (vacío, límite, formato inválido, overflow) es una clase, no un valor."
+    severity: warn

@@ -33,23 +33,10 @@ const testWagmiConfig = createConfig({
   connectors: [mock({ accounts: ['0x0000000000000000000000000000000000000000'] })],
 });
 
-// === vi.mock is hoisted above the imports by Vitest, so the guard spy is installed
-// before MockWalletProvider evaluates its top-level assertMockMode call. The explicit
-// ordering below is kept for readability; it is not load-bearing. ===
+// NOTE (anti-slop cleanup): `@shared/lib/env` is not mocked in this file any more —
+// the `assertMockMode` guard runs against the real module, so no hoisted spy is needed.
 
-// Capture the assertMockMode spy BEFORE declaring vi.mock, so vi.mock uses it.
-const { mockAssertModeRef } = vi.hoisted(() => {
-  const ref = { current: vi.fn() };
-  return { mockAssertModeRef: ref };
-});
-
-vi.mock('@/shared/lib/env', () => ({
-  assertMockMode: mockAssertModeRef.current,
-  IS_MOCK_MODE: true,
-}));
-
-// Now import MockWalletProvider — the vi.mock is active, so assertMockMode
-// uses the captured spy.
+// Now import MockWalletProvider (no vi.mock here; the env guard runs for real).
 import {
   MockWalletProvider,
   useWallet as useWalletReexport,
@@ -78,9 +65,21 @@ function wrapperFn({ children }: { children: ReactNode }) {
 }
 
 describe('MockWalletProvider — production-leak guard regression', () => {
-  it('MWP.1 — assertMockMode("MockWalletProvider") is invoked at module load', () => {
-    const callArgs = mockAssertModeRef.current.mock.calls.map((c) => c[0]);
-    expect(callArgs).toContain('MockWalletProvider');
+  it('MWP.1 — importing outside mock mode throws the SECURITY guard', async () => {
+    // The guard keeps fake wallet state out of production. Proving a spy was
+    // called only proved the call existed; this proves the import fails.
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
+    vi.resetModules();
+
+    // The message that matters is the refusal itself: outside mock mode the module
+    // graph cannot load fake state. Which fixture in the chain fires first is an
+    // implementation detail of the import order.
+    await expect(import('@/wallet/context/MockWalletProvider')).rejects.toThrow(
+      /\[SECURITY\] Mock code executed outside mock mode: \S+/,
+    );
+
+    vi.unstubAllEnvs();
+    vi.resetModules();
   });
 });
 

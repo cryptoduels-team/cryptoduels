@@ -21,18 +21,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks ===
 
-const { mockEnv } = vi.hoisted(() => ({ mockEnv: { IS_MOCK_MODE: true } }));
-
-vi.mock('@/shared/lib/env', async (importOriginal) => ({
-  // Spread the real module so every export it gains stays available to the
-  // component under test. Enumerating only the exports this test overrides is
-  // what let a new export (assertMockMode) break unrelated suites silently.
-  ...(await importOriginal<typeof import('@/shared/lib/env')>()),
-  get IS_MOCK_MODE() {
-    return mockEnv.IS_MOCK_MODE;
-  },
-}));
-
 // `next/dynamic` returns a lazy component. In jsdom the loader promise stays
 // pending forever (no Suspense boundary in the page) so the dynamic component
 // never renders. Replace with a synchronous identity factory that invokes the
@@ -81,23 +69,38 @@ vi.mock('@/wallet/providers/Web3Provider', () => ({
 
 // === SUT (imported AFTER mocks) ===
 
-import { WalletShell } from '@/wallet/WalletShell';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+import type { WalletShell as WalletShellType } from '@/wallet/WalletShell';
 
-beforeEach(() => {
-  mockEnv.IS_MOCK_MODE = true;
+type WalletShellModule = { WalletShell: typeof WalletShellType };
+
+// IS_MOCK_MODE is a module-level constant, so the shell exists in two forms.
+// Each test renders the one matching the mode it used to assign to the mock.
+let WalletShellMock: typeof WalletShellType;
+let WalletShellLive: typeof WalletShellType;
+
+beforeEach(async () => {
+  ({ WalletShell: WalletShellMock } = await importWithMockMode<WalletShellModule>(
+    '@/wallet/WalletShell',
+    true,
+  ));
+  ({ WalletShell: WalletShellLive } = await importWithMockMode<WalletShellModule>(
+    '@/wallet/WalletShell',
+    false,
+  ));
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  resetMockMode();
 });
 
 describe('WalletShell — IS_MOCK_MODE branch', () => {
   it('WS.1 — IS_MOCK_MODE=true: renders MockWalletShellInner branch with children', async () => {
-    mockEnv.IS_MOCK_MODE = true;
     render(
-      <WalletShell>
+      <WalletShellMock>
         <span data-testid="child">app</span>
-      </WalletShell>,
+      </WalletShellMock>,
     );
     // Wait a microtask for the dynamic loader stub to resolve.
     // R3 cross-model LOW: `findByTestId` is RTL's async query — it polls with
@@ -112,11 +115,10 @@ describe('WalletShell — IS_MOCK_MODE branch', () => {
   });
 
   it('WS.2 — IS_MOCK_MODE=false: renders Web3Provider branch with children', async () => {
-    mockEnv.IS_MOCK_MODE = false;
     render(
-      <WalletShell>
+      <WalletShellLive>
         <span data-testid="child">app</span>
-      </WalletShell>,
+      </WalletShellLive>,
     );
     // R3 cross-model LOW: `findByTestId` is RTL's async query — it polls with
     // retries up to 4500ms. The previous manual `await Promise.resolve()`
@@ -134,12 +136,11 @@ describe('WalletShell — children pass-through identity', () => {
   it('WS.3 — multiple children rendered intact in mock branch', async () => {
     // Explicit precondition — matches WS.1/WS.2/WS.4 pattern (R3 cross-model
     // LOW: don't rely on beforeEach default implicitly).
-    mockEnv.IS_MOCK_MODE = true;
     render(
-      <WalletShell>
+      <WalletShellMock>
         <span data-testid="one">1</span>
         <span data-testid="two">2</span>
-      </WalletShell>,
+      </WalletShellMock>,
     );
     // R3 cross-model LOW: `findByTestId` is RTL's async query — it polls with
     // retries up to 4500ms. The previous manual `await Promise.resolve()`
@@ -151,12 +152,11 @@ describe('WalletShell — children pass-through identity', () => {
   });
 
   it('WS.4 — multiple children rendered intact in web3 branch', async () => {
-    mockEnv.IS_MOCK_MODE = false;
     render(
-      <WalletShell>
+      <WalletShellLive>
         <span data-testid="one">1</span>
         <span data-testid="two">2</span>
-      </WalletShell>,
+      </WalletShellLive>,
     );
     // R3 cross-model LOW: `findByTestId` is RTL's async query — it polls with
     // retries up to 4500ms. The previous manual `await Promise.resolve()`

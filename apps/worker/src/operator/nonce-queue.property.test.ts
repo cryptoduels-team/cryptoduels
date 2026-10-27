@@ -23,15 +23,6 @@ import fc from 'fast-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NonceQueue } from './nonce-queue.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();

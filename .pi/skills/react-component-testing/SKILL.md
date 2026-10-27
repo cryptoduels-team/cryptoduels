@@ -22,6 +22,16 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
+## Norma vinculante (anti-slop)
+
+La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la operativa es `.pi/skills/writing-tests/SKILL.md`; esta skill no las contradice. Principio: *ejercitar el nivel más alto que puede observar el comportamiento, con la mínima cantidad de mocks posible*.
+
+- Se mockea solo el **borde de transporte**: MSW para HTTP, un fake EIP-1193 (`request({ method })`) inyectado en un `WagmiConfig` real para la wallet.
+- Prohibido mockear nuestro propio código (`@/wallet/hooks/*`, `@/ws/WebSocketProvider`, `@/shared/lib/*`) y los hooks de wagmi (`useAccount`/`useWriteContract`/`useReadContract`): se renderiza el árbol real de providers y se aserta lo que ve el jugador. El router de framework (`next/navigation`, `next/link`) sí es un borde legítimo.
+- Se aserta el efecto observable (elemento en pantalla, estado derivado, mensaje al usuario), nunca `expect(spy).toHaveBeenCalled*` como única aserción.
+- Cuerpo de 30-45 líneas, DAMP, un comportamiento por test; si un flujo toca dinero o autenticación de punta a punta, su lugar es Playwright, no jsdom.
+- Gate: `pnpm test:hygiene`.
+
 > Verificado: 2026-10-20
 
 ## Stack

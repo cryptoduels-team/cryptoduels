@@ -1,0 +1,102 @@
+# Test hygiene gate: the ratchet that keeps the testing standard from decaying.
+#
+# WHY this workflow exists:
+#   docs/testing/TESTING-GUIDELINES.md adopted the Primo anti-AI-slop methodology
+#   (exercise the highest level that observes the behaviour, fewest mocks
+#   possible) and `.pi/skills/writing-tests` teaches agents how to apply it. Prose
+#   alone does not survive: 749 test files predate the standard, 246 of them mock
+#   our own source or our infrastructure, and a newly generated mock looks exactly
+#   like the 523 already there. This gate is the deterministic half of the loop.
+#
+#   The gate is a RATCHET (`scripts/test-hygiene-baseline.json`): growth of an
+#   `error`-severity rule fails the run; `warn`-severity findings are reported and
+#   never fail, because whether a 50-line test or an assertion on a boundary fake
+#   is wrong depends on what it observes. Shrinking the baseline is part of the
+#   migration commits, so the number can only go down.
+#
+#   Background: scripts/check-test-hygiene.mjs (the gate, pure Node, no deps) and
+#   scripts/check-test-hygiene.test.mjs (24 unit tests pinning every rule's
+#   true-positive and false-positive behaviour). Program tracker:
+#   odd/tasks/test-quality-anti-slop.md.
+#
+# Quota: no dependency install is required (Node builtins only), so this job costs
+# a checkout plus ~10 seconds of runner time. Same cadence policy as every other
+# check: real jobs are gated to `schedule` (docs/runbooks/ci-runners.md), and
+# workflow_dispatch is refused by `_policy-guard.yml`.
+
+name: Test Hygiene
+
+on:
+  schedule:
+    # Minute 11 is unused by the other scheduled workflows (see the */4 cadence
+    # family in _policy-guard.yml and docs/runbooks/ci-runners.md).
+    - cron: '11 3 */4 * *'
+  pull_request:
+    branches: [main]
+    paths:
+      - '**/*.test.ts'
+      - '**/*.test.tsx'
+      - '**/*.spec.ts'
+      - 'scripts/check-test-hygiene.mjs'
+      - 'scripts/check-test-hygiene.test.mjs'
+      - 'scripts/test-hygiene-baseline.json'
+      - 'docs/testing/TESTING-GUIDELINES.md'
+      - '.github/workflows/test-hygiene.yml'
+  push:
+    branches: [main]
+    # Deliberately duplicated: workflow files must not rely on YAML anchors
+    paths:
+      - '**/*.test.ts'
+      - '**/*.test.tsx'
+      - '**/*.spec.ts'
+      - 'scripts/check-test-hygiene.mjs'
+      - 'scripts/check-test-hygiene.test.mjs'
+      - 'scripts/test-hygiene-baseline.json'
+      - 'docs/testing/TESTING-GUIDELINES.md'
+      - '.github/workflows/test-hygiene.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: test-hygiene-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
+  hygiene:
+    name: Ratchet against the committed baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Example gating is allowed (type-check example, director 2026-10-09), but
+    # this one stays on the schedule policy until the director widens it: it
+    # fails on growth only, so a weekly-ish signal is enough.
+    if: github.event_name == 'schedule'
+
+    steps:
+      # Pin all third-party actions to a full commit SHA (renovate-friendly
+      # comment carries the human-readable version): tags are mutable, SHAs are not.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: 'package.json'
+
+      # ---- The gate itself --------------------------------------------------
+      - name: Unit tests for the gate (a broken gate is worse than none)
+        run: node --test scripts/check-test-hygiene.test.mjs
+
+      - name: Fail on any growth against the committed baseline
+        run: node scripts/check-test-hygiene.mjs
+
+      - name: KPIs (always reported, never fails)
+        if: always()
+        run: node scripts/check-test-hygiene.mjs --report

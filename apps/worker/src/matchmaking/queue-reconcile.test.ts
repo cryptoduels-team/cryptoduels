@@ -263,7 +263,7 @@ describe('reconcileQueues (PR7)', () => {
       readContractSpy.mockResolvedValue(false);
       await redis.sadd('cryptoduels:mm:induel', addrBBB);
 
-      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
+      await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
 
       expect(await redis.sismember('cryptoduels:mm:induel', addrBBB)).toBe(0);
       expect(readContractSpy).toHaveBeenCalled();

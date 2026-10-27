@@ -20,12 +20,28 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     pool: 'forks',
+    // Measured 2026-10-27: 286 test files as 270 isolated forks on a 28-core
+    // Windows box spawn ~1.77 s each, so dynamic-import beforeAll hooks
+    // (importWithMockMode / loadWsShell) starved past Vitest's 10 s/5 s
+    // defaults while the suite itself finishes in ~49 s. With these limits the
+    // full suite is deterministic 270/270 (also the ceiling the affected-tests
+    // gate allows: 120 s). Not raised further without new measurements.
+    hookTimeout: 30_000,
+    testTimeout: 15_000,
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'app/**/*.test.{ts,tsx}', 'src/**/*.test-d.ts'],
     exclude: ['**/*.property.test.{ts,tsx}'],
     css: false,
     env: {
       NEXT_PUBLIC_MOCK_MODE: 'true',
+      // The deployment configuration the suite runs against. Without it every test
+      // ran with empty addresses and only passed because a `vi.mock` supplied
+      // them — which meant a real config regression failed no test at all. Values
+      // are the canonical Saigon entry from @cryptoduels/shared/constants/addresses
+      // (the same pair .env.example ships).
+      NEXT_PUBLIC_CHAIN_ID: '202601',
+      NEXT_PUBLIC_USDC_ADDRESS: '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77',
+      NEXT_PUBLIC_VAULT_ADDRESS: '0xc36fb6069f7104447553415d73b25eb9ffde3cac',
     },
     /**
      * Coverage thresholds — GATE-A enforced.

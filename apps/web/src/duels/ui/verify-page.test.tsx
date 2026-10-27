@@ -16,13 +16,6 @@ vi.mock('wagmi', () => ({
   usePublicClient: () => null,
 }));
 
-vi.mock('@/contracts/addresses', () => ({
-  VAULT_ADDRESS: '0xVAULTVAULTVAULTVAULTVAULTVAULTVAULT1',
-  CHAIN_ID: 202601,
-}));
-
-vi.mock('@/contracts/vault-abi', () => ({ vaultAbi: [] }));
-
 // ── Tests ──────────────────────────────────────────────────────────────────
 describe('/verify page', () => {
   it('shows error when duel not found', () => {

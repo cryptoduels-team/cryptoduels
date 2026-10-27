@@ -18,10 +18,6 @@ import { CircuitOpenFailure, makeCircuitBreaker } from '../../infra/effect-circu
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('../../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
-
 // ── Helpers ────────────────────────────────────────────────────────────
 
 const OK_EFFECT = Effect.succeed('ok');

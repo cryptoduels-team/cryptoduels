@@ -1,0 +1,141 @@
+# Wire-level integration tier against a REAL Redis.
+#
+# WHY this workflow exists:
+#   `apps/worker/vitest.integration.config.ts` defines a tier of `*.wire.test.ts`
+#   tests that run against real Redis (Memurai locally, a service container here).
+#   They existed and nothing ran them in CI, so the only tests that could catch a
+#   Redis-semantics regression — Lua pairing, pipelines, pub/sub, sorted-set
+#   ordering, connection teardown — were the ones nobody executed. That is the gap
+#   this closes, and it is the tier the anti-slop program moves money-path and
+#   storage tests INTO (docs/testing/TESTING-GUIDELINES.md §4, odd/tasks/
+#   test-quality-anti-slop.md T6/T7).
+#
+# WHY the extra asserts instead of just `pnpm test:integration`:
+#   Every wire test probes Redis and calls `describe.skip` when it cannot reach it,
+#   which is right locally and a false green in CI. Two guards make the signal real:
+#   a TCP preflight that fails before the suite starts, and a post-run assertion
+#   that the suite produced tests and skipped none. A skipped tier must look broken,
+#   never green.
+#
+# Quota: same cadence policy as every other check (docs/runbooks/ci-runners.md).
+# Real jobs are gated to `schedule`; `workflow_dispatch` is refused by
+# `_policy-guard.yml`. The Redis image is pinned by digest, like the actions above
+# it are pinned by commit SHA (tags and digests are mutable; this one is not).
+
+name: Integration (real Redis)
+
+on:
+  schedule:
+    # Minute 33 is unused by the other scheduled workflows (see the */4 cadence
+    # family in _policy-guard.yml and docs/runbooks/ci-runners.md).
+    - cron: '33 3 */4 * *'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/worker/src/**'
+      - 'apps/worker/tests/**'
+      - 'apps/worker/vitest.integration.config.ts'
+      - 'apps/worker/package.json'
+      - 'packages/shared/src/**'
+      - '.github/workflows/integration-tests.yml'
+  push:
+    branches: [main]
+    # Deliberately duplicated: workflow files must not rely on YAML anchors
+    paths:
+      - 'apps/worker/src/**'
+      - 'apps/worker/tests/**'
+      - 'apps/worker/vitest.integration.config.ts'
+      - 'apps/worker/package.json'
+      - 'packages/shared/src/**'
+      - '.github/workflows/integration-tests.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: integration-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
+  wire:
+    name: Wire tier (Redis 8.8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.event_name == 'schedule'
+
+    services:
+      redis:
+        # redis:8.8-alpine, pinned by index digest (supply-chain hygiene).
+        image: redis:8.8-alpine@sha256:0b2b77d3ea5078274795e3177cdbdada8b96316684a38911d528534ed679b5ec
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      # The wire tests read REDIS_URL and default to localhost:6379; set explicitly
+      # so a runner without the service fails loudly instead of inheriting a guess.
+      REDIS_URL: redis://127.0.0.1:6379
+
+    steps:
+      # Pin all third-party actions to a full commit SHA (renovate-friendly
+      # comment carries the human-readable version): tags are mutable, SHAs are not.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
+      - name: Verify pnpm
+        run: |
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: 'package.json'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ---- The tier itself ---------------------------------------------------
+      # Self-check first: the guard below decides whether this job is allowed to be
+      # green, so a broken guard must fail loudly instead of approving nothing.
+      - name: Unit tests for the wire-tier guard
+        run: node --test scripts/assert-wire-tier-ran.test.mjs
+
+      # Preflight: a wire suite that cannot reach Redis skips itself, so the run
+      # must fail here, before any test has the chance to look green.
+      - name: Preflight — Redis must answer on REDIS_URL
+        run: |
+          node -e '
+            const net = require("node:net");
+            const url = new URL(process.env.REDIS_URL);
+            const socket = net.createConnection(Number(url.port || 6379), url.hostname);
+            const fail = (why) => { console.error(`redis preflight failed: ${why}`); process.exit(1); };
+            socket.setTimeout(5000, () => fail("timeout"));
+            socket.on("connect", () => { socket.end(); console.log(`redis reachable at ${process.env.REDIS_URL}`); });
+            socket.on("error", (err) => fail(err.message));
+          '
+
+      - name: Run the wire tier (JSON report so the guard below can read it)
+        run: pnpm --filter worker run test:integration -- --reporter=json --outputFile=wire-report.json
+
+      # A tier that ran zero tests, or skipped, proves nothing: fail instead.
+      - name: Fail if the wire tier skipped or produced no tests
+        run: node scripts/assert-wire-tier-ran.mjs apps/worker/wire-report.json

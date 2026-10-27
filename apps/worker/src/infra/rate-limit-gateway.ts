@@ -52,10 +52,27 @@ type RateLimitBody = z.infer<typeof RateLimitBodySchema>;
 // ---------------------------------------------------------------------------
 
 /**
+ * Time between two allowed requests, in whole milliseconds.
+ *
+ * Ceil, not divide: Lua stores the GCRA counter as a string, which keeps about
+ * 14 significant digits, so a fractional counter (60000 / 7 = 8571.428…) does
+ * not round-trip exactly. The counter then drifts a hair per call and the pure
+ * replica disagrees with the script at the boundary — measured against real
+ * Redis: the script reported 6 remaining where the replica said 5. Integer
+ * milliseconds keep the state exact, so the in-process path (no Redis) and the
+ * Redis path grant exactly the same number of requests.
+ */
+export function gcraPeriodMs(limit: number, windowMs: number): number {
+  return Math.ceil(windowMs / limit);
+}
+
+/**
  * Pure GCRA decision function.
  *
  * Mirrors the Lua script exactly so unit tests cover the same
- * algorithmic path without touching Redis.
+ * algorithmic path without touching Redis. Feed it `gcraPeriodMs` and it agrees
+ * with the script call for call; this is verified against a real Redis in
+ * rate-limit-gateway.wire.test.ts.
  *
  * @param state — previous state (null for first request)
  * @param now — current epoch milliseconds
@@ -69,7 +86,7 @@ export function gcraDecision(
   limit: number,
   windowMs: number,
 ): { state: { t: number; c: number }; allowed: boolean; remaining: number; retryAfterMs: number } {
-  const period = windowMs / limit;
+  const period = gcraPeriodMs(limit, windowMs);
   const theta = windowMs;
 
   let lastT: number;
@@ -143,7 +160,7 @@ export const GCRA_LUA = `
 local key = KEYS[1]
 local now = tonumber(ARGV[1])
 local limit = tonumber(ARGV[2])
-local period = tonumber(ARGV[3])  -- windowMs / limit, in ms
+local period = tonumber(ARGV[3])  -- gcraPeriodMs(): ceil(windowMs/limit), in ms
 local theta = tonumber(ARGV[4])   -- windowMs
 
 local last_t = tonumber(redis.call('HGET', key, 't'))
@@ -264,7 +281,7 @@ async function checkRateLimit(
   limit: number,
   windowMs: number,
 ): Promise<{ allowed: boolean; remaining: number; retryAfterMs: number }> {
-  const period = windowMs / limit;
+  const period = gcraPeriodMs(limit, windowMs);
   const theta = windowMs;
 
   try {

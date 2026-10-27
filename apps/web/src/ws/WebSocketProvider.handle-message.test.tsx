@@ -16,6 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { VAULT_ADDRESS } from '@/contracts/addresses';
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
 
 // ── Module mocks (hoisted) ──────────────────────────────────────────────
@@ -30,10 +31,6 @@ vi.mock('@/ws/hooks/useWebSocket', () => ({
     capturedOnMessage = opts.onMessage;
     return { state: mockState, send: mockSend, disconnect: mockDisconnect };
   },
-}));
-
-vi.mock('@/contracts/addresses', () => ({
-  VAULT_ADDRESS: '0x0000000000000000000000000000000000000000',
 }));
 
 vi.mock('@/shared/lib/query-keys', () => ({
@@ -264,10 +261,7 @@ describe('WebSocketProvider — handleMessage flow', () => {
     // Matching shape
     expect(
       firstCall.predicate?.({
-        queryKey: [
-          'readContract',
-          { functionName: 'balances', address: '0x0000000000000000000000000000000000000000' },
-        ],
+        queryKey: ['readContract', { functionName: 'balances', address: VAULT_ADDRESS }],
       }),
     ).toBe(true);
 

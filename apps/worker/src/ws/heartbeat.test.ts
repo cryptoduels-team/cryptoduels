@@ -12,16 +12,12 @@ import { Heartbeat } from './heartbeat.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../__tests__/factories/wide-event-capture.js';
 
-import { logger } from '../logger.js';
+let capture: WideEventCapture;
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
@@ -49,10 +45,12 @@ function createMockSessionManager(clients: ReturnType<typeof createMockWs>[]) {
 
 describe('Heartbeat', () => {
   beforeEach(() => {
+    capture = captureWideEvents();
     vi.useFakeTimers();
   });
 
   afterEach(() => {
+    capture.stop();
     vi.useRealTimers();
     vi.clearAllMocks();
   });
@@ -234,7 +232,7 @@ describe('Heartbeat', () => {
     hb.start();
     await vi.advanceTimersByTimeAsync(30_000);
 
-    expect(logger.info).toHaveBeenCalledWith('heartbeat:terminated', {
+    expect(capture.fields('info', 'heartbeat:terminated')).toContainEqual({
       terminated: 2,
       remaining: 0,
     });
@@ -333,8 +331,7 @@ describe('Heartbeat', () => {
     // interval callback, and with it every remaining connection.
     expect(() => heartbeat.tick()).not.toThrow();
     expect(healthy.ping).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
-      'heartbeat:socket_failed',
+    expect(capture.fields('warn', 'heartbeat:socket_failed')).toContainEqual(
       expect.objectContaining({ address: '0xBROKEN' }),
     );
   });

@@ -9,16 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B, PLAYER_C } from '../__tests__/factories/constants.js';
 import { OrphanHandler } from './orphan-handler.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 const DUEL_ID = 1n;
 const GRACE_MS = 30_000;
 

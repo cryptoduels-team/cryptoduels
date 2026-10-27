@@ -99,6 +99,7 @@ groups:
       - test-driven-development
       - testing-patterns
       - vitest-worker-testing
+      - writing-tests
 
   security:
     description: "Seguridad full-stack: contratos, app, audit, AI/agent security"

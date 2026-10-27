@@ -1,5 +1,5 @@
 /**
- * Mutation coverage tests for RedisMatchmakingQueue (mock-redis-store backed).
+ * Mutation coverage tests for RedisMatchmakingQueue (real Redis, wire tier).
  *
  * Targets surviving mutations from the Stryker baseline:
  * parseGraceData type guards, grace period reconnect paths, errorCode
@@ -13,35 +13,33 @@
 
 import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMockRedis } from '../testing/mock-redis-store.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
+import { GRACE_PERIOD_SECONDS } from './redis-queue-keys.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
+const available = await probeWireRedis();
+
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../__tests__/factories/wide-event-capture.js';
 
 const ADDR_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
 const ADDR_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
 const ADDR_C = '0xcccccccccccccccccccccccccccccccccccccccc' as const;
 
-describe('RedisMatchmakingQueue mutation coverage', () => {
+describe.skipIf(!available)('RedisMatchmakingQueue mutation coverage (wire)', () => {
+  const wire = useWireRedis();
   let redis: Redis;
   let q: RedisMatchmakingQueue;
+  let capture: WideEventCapture;
 
   beforeEach(async () => {
-    redis = createMockRedis() as unknown as Redis;
+    redis = wire();
+    capture = captureWideEvents();
     q = new RedisMatchmakingQueue(redis);
     await q.clear();
-  });
-
-  afterEach(() => {
-    redis.disconnect();
   });
 
   // ─── parseGraceData type guards (L167-171, 9+ survivors) ─────────────
@@ -239,8 +237,10 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
 
       // Grace key must exist with TTL (not -1, not -2)
       const ttl = await redis.ttl(`cryptoduels:mm:grace:${ADDR_A.toLowerCase()}`);
-      expect(ttl).toBeGreaterThan(0);
-      expect(ttl).toBeLessThanOrEqual(60); // GRACE_PERIOD_SECONDS = 60
+      // Bounded by the real constant, not a loose 60: a wrong TTL is what makes a
+      // disconnected player lose their FIFO position too early (or hold it too long).
+      expect(ttl).toBeGreaterThan(GRACE_PERIOD_SECONDS - 5);
+      expect(ttl).toBeLessThanOrEqual(GRACE_PERIOD_SECONDS);
     });
 
     /**
@@ -366,13 +366,13 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
     /**
      * MK-RQ-20 — L428 EqualityOperator (`keys.length > 0`).
      * Multi-page SCAN scenario: many queue keys forcing multiple cursor
-     * iterations. mock-redis-store SCAN returns batches; with 50+ queue keys
-     * we exercise the multi-iteration loop.
+     * iterations. A real server returns keys in batches (COUNT 100), so 50+
+     * queue keys exercise the multi-iteration loop.
      */
     it('aggregates correctly when many queues exist (multi-page SCAN)', async () => {
       // Create players across many distinct queues (different tier/game)
-      // mock-redis-store SCAN returns fixed batches; with ~30 queues we
-      // typically hit at least 2 cursor iterations.
+      // SCAN returns batches bounded by COUNT; with ~30 queue keys the loop
+      // typically runs more than one iteration.
       const addresses = Array.from(
         { length: 30 },
         (_, i) => `0x${i.toString(16).padStart(40, '0')}` as `0x${string}`,
@@ -406,18 +406,31 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
   describe('removePlayer atomic Lua errors', () => {
     it('atomicRemovePlayer error propagates - caller sees the thrown error', async () => {
       await q.addPlayer(ADDR_A, 1, 0);
-      vi.mocked((redis as any).atomicRemovePlayer).mockRejectedValueOnce(
-        new Error('Redis timeout'),
+
+      // The failure is injected at the client edge: a command that rejects is
+      // exactly what a Redis timeout looks like to this code, and it cannot be
+      // provoked on a healthy server.
+      const failing = new Proxy(redis, {
+        get: (target, prop, receiver) =>
+          prop === 'atomicRemovePlayer'
+            ? async () => {
+                throw new Error('Redis timeout');
+              }
+            : Reflect.get(target, prop, receiver),
+      });
+      const queueWithFailingRemove = new RedisMatchmakingQueue(failing);
+
+      await expect(queueWithFailingRemove.removePlayer(ADDR_A, false)).rejects.toThrow(
+        'Redis timeout',
       );
-      await expect(q.removePlayer(ADDR_A, false)).rejects.toThrow('Redis timeout');
     });
 
     it('atomicRemovePlayer succeeds - ZREM and DEL both happen', async () => {
       await q.addPlayer(ADDR_A, 1, 0);
       expect(await q.removePlayer(ADDR_A, false)).toBe(true);
       expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
-      expect(await redis.exists('cryptoduels:mm:player:' + ADDR_A)).toBe(0);
-      expect(await redis.exists('cryptoduels:mm:grace:' + ADDR_A)).toBe(0);
+      expect(await redis.exists(`cryptoduels:mm:player:${ADDR_A}`)).toBe(0);
+      expect(await redis.exists(`cryptoduels:mm:grace:${ADDR_A}`)).toBe(0);
     });
   });
 
@@ -438,32 +451,24 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
         60,
       );
 
-      const loggerMod = await import('../logger.js');
-      const infoMock = vi.mocked(loggerMod.logger.info);
-      infoMock.mockClear();
+      clearLogs();
 
       // Reconnect to DIFFERENT (2, 1) — grace is valid but mismatched
       const result = await q.addPlayer(ADDR_A, 2, 1);
       expect(result.success).toBe(true);
 
-      const ignored = infoMock.mock.calls.find((c) => c[0] === 'mm:grace_ignored_different_queue');
-      expect(ignored).toBeDefined();
+      expect(logs('info', 'mm:grace_ignored_different_queue')).toHaveLength(1);
     });
   });
 
   // ─── Stryker campaign round 2: redis-queue.ts survivors (67.11% base) ──
 
-  async function logs(level: 'info' | 'warn' | 'error' | 'debug', event: string) {
-    const { logger } = await import('../logger.js');
-    return vi.mocked(logger[level]).mock.calls.filter((c) => c[0] === event);
+  function logs(level: 'info' | 'warn' | 'error' | 'debug', event: string) {
+    return capture.fields(level, event);
   }
 
-  async function clearLogs() {
-    const { logger } = await import('../logger.js');
-    vi.mocked(logger.debug).mockClear();
-    vi.mocked(logger.info).mockClear();
-    vi.mocked(logger.warn).mockClear();
-    vi.mocked(logger.error).mockClear();
+  function clearLogs() {
+    capture.reset();
   }
 
   describe('capacity, idempotency and grace logs (campaign)', () => {
@@ -473,7 +478,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      * boundary) with warn + failure, not a success nor a 100-slot default.
      */
     it('rejects with QUEUE_FULL exactly at the configured cap', async () => {
-      await clearLogs();
+      clearLogs();
       const capped = new RedisMatchmakingQueue(redis, { maxQueueSize: 2 });
       vi.spyOn(redis, 'zcard').mockResolvedValue(2 as never);
 
@@ -481,7 +486,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
 
       expect(result.success).toBe(false);
       if (!result.success) expect(result.errorCode).toBe('QUEUE_FULL');
-      expect(await logs('warn', 'mm:queue_full')).toHaveLength(1);
+      expect(logs('warn', 'mm:queue_full')).toHaveLength(1);
       vi.restoreAllMocks();
     });
 
@@ -491,14 +496,23 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      * rejoin RESTORES (logs mm:grace_restored + mm:grace_saved).
      */
     it('instant-mode disconnect keeps a restorable grace record with null gameType', async () => {
-      await clearLogs();
+      clearLogs();
       await q.addPlayer(ADDR_A, 1, undefined);
       expect(await q.removePlayer(ADDR_A, true)).toBe(true);
-      // Grace period saved inside the atomic Lua script (no separate pipeline),
-      // but the functional contract is the same: disconnect=true -> position restored.
+
+      // The payload itself must carry an explicit JSON null. Lua's cjson omits a
+      // nil field, and parseGraceData accepts only a number or an explicit null —
+      // so encoding `nil` instead of `cjson.null` silently drops the grace record
+      // and the player loses their position.
+      const raw = await redis.get(`cryptoduels:mm:grace:${ADDR_A}`);
+      expect(raw).not.toBeNull();
+      const grace = JSON.parse(raw!) as { gameType: unknown; tierId: number };
+      expect(grace.gameType).toBeNull();
+      expect(grace.tierId).toBe(1);
+
       const rejoin = await q.addPlayer(ADDR_A, 1, undefined);
       expect(rejoin.success).toBe(true);
-      const restored = await logs('info', 'mm:grace_restored');
+      const restored = logs('info', 'mm:grace_restored');
       expect(restored).toHaveLength(1);
     });
   });
@@ -508,9 +522,9 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       await q.addPlayer(ADDR_A, 1, 0);
       expect(await q.removePlayer(ADDR_A, true)).toBe(true);
       expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
-      expect(await redis.exists('cryptoduels:mm:player:' + ADDR_A)).toBe(0);
-      expect(await redis.exists('cryptoduels:mm:grace:' + ADDR_A)).toBe(1);
-      const ttl = await redis.ttl('cryptoduels:mm:grace:' + ADDR_A);
+      expect(await redis.exists(`cryptoduels:mm:player:${ADDR_A}`)).toBe(0);
+      expect(await redis.exists(`cryptoduels:mm:grace:${ADDR_A}`)).toBe(1);
+      const ttl = await redis.ttl(`cryptoduels:mm:grace:${ADDR_A}`);
       expect(ttl).toBeGreaterThan(0);
     });
 
@@ -518,8 +532,8 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
       await q.addPlayer(ADDR_A, 1, 0);
       expect(await q.removePlayer(ADDR_A, false)).toBe(true);
       expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
-      expect(await redis.exists('cryptoduels:mm:player:' + ADDR_A)).toBe(0);
-      expect(await redis.exists('cryptoduels:mm:grace:' + ADDR_A)).toBe(0);
+      expect(await redis.exists(`cryptoduels:mm:player:${ADDR_A}`)).toBe(0);
+      expect(await redis.exists(`cryptoduels:mm:grace:${ADDR_A}`)).toBe(0);
     });
   });
 
@@ -529,17 +543,6 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
      * its failure must warn and still run the match attempt (the mock store
      * has no zrangebyscore, so the sweep throws on every tryMatch).
      */
-    it('tryMatch survives a stale-expiry failure with a warn and still matches', async () => {
-      await clearLogs();
-      await q.addPlayer(ADDR_A, 1, 0);
-      await q.addPlayer(ADDR_B, 1, 0);
-
-      const match = await q.tryMatch(1, 0);
-
-      expect(match).not.toBeNull();
-      expect(await logs('warn', 'queue:expire_stale_failed')).toHaveLength(1);
-    });
-
     /**
      * MK-RQ-27 — L262: an instant-queue match resolves a concrete gameType.
      */

@@ -7,10 +7,6 @@ import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChessGameManager } from './game-manager.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
 const TIME_LIMIT = 300_000; // 5 minutes

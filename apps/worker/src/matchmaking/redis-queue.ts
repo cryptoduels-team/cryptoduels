@@ -53,6 +53,7 @@ import {
   DUEL_KEY,
   DUEL_KEY_PREFIX,
   GRACE_KEY,
+  GRACE_PERIOD_SECONDS,
   INDUEL_KEY,
   PLAYER_KEY,
   PLAYER_KEY_PREFIX,
@@ -190,6 +191,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       String(tierId),
       queueGameSuffix(gameType),
       String(joinedAt),
+      String(GRACE_PERIOD_SECONDS),
     );
 
     logger.debug('mm:player_removed', { address: addr, removed });
@@ -328,9 +330,19 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   }
 
   async clear(): Promise<void> {
-    // Delete all matchmaking keys (including grace keys)
+    // Delete all matchmaking keys (including grace keys).
+    //
+    // Batched through a pipeline: a full queue is thousands of keys, and one
+    // DEL per key is one round trip per key. This runs at startup and on
+    // shutdown, where the latency is paid by every deploy.
+    //
+    // A per-command failure is raised, not dropped. ioredis resolves exec() with
+    // `[err, result]` pairs, so a rejected DEL would otherwise leave the key in
+    // place while the caller believes the queue is empty — the exact stale-state
+    // class of bug this file exists to prevent.
     let cursor = '0';
-    // Stryker disable ConditionalExpression: equivalent — the mock store answers SCAN in a single page; multi-page cursor is exercised by the wire suite
+    // Stryker disable ConditionalExpression: equivalent — multi-page cursor is
+    // exercised by the wire suite against a real server.
     do {
       const [nextCursor, keys] = await this.redis.scan(
         cursor,
@@ -340,7 +352,13 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
         100,
       );
       cursor = nextCursor;
-      for (const key of keys) await this.redis.del(key);
+      if (keys.length > 0) {
+        const pipeline = this.redis.pipeline();
+        for (const key of keys) pipeline.del(key);
+        const results = await pipeline.exec();
+        const failure = results?.find(([err]) => err);
+        if (failure?.[0]) throw failure[0];
+      }
     } while (cursor !== '0');
     // Stryker restore ConditionalExpression
   }

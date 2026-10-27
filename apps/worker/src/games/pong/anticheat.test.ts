@@ -11,14 +11,15 @@
 
 import { mulberry32 } from '@cryptoduels/shared/games/pong/rng';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../../__tests__/factories/wide-event-capture.js';
+
+import { createAntiCheat } from './anticheat.js';
 import type { PongGameState } from './types.js';
 
-vi.mock('../../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
-import { logger } from '../../logger.js';
-import { createAntiCheat } from './anticheat.js';
+let capture: WideEventCapture;
 
 function makeGame(opts?: Partial<PongGameState>): PongGameState {
   return {
@@ -54,10 +55,12 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
 
 describe('AntiCheat — sequence validation (REQ-AC2)', () => {
   beforeEach(() => {
+    capture = captureWideEvents();
     vi.useFakeTimers();
     vi.clearAllMocks();
   });
   afterEach(() => {
+    capture.stop();
     vi.useRealTimers();
   });
 
@@ -81,7 +84,7 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
       { playerSlot: 1, sequenceNumber: 9, paddleY: 250, receivedAtNs: 0n }, // gap=5
     );
     expect(result.kind).toBe('accept');
-    expect(logger.warn).not.toHaveBeenCalledWith('pong:anticheat:large_gap', expect.anything());
+    expect(capture.fields('warn', 'pong:anticheat:large_gap')).toHaveLength(0);
   });
 
   it('AC.S3 — accepts forward gap > 5 but logs `large_gap`', () => {
@@ -92,9 +95,8 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
       { playerSlot: 1, sequenceNumber: 12, paddleY: 250, receivedAtNs: 0n }, // gap=8
     );
     expect(result.kind).toBe('accept');
-    expect(logger.warn).toHaveBeenCalledWith(
-      'pong:anticheat:large_gap',
-      expect.objectContaining({ duelId: 1n, playerSlot: 1, gap: 8 }),
+    expect(capture.fields('warn', 'pong:anticheat:large_gap')).toContainEqual(
+      expect.objectContaining({ duelId: '1n', playerSlot: 1, gap: 8 }),
     );
   });
 
@@ -191,7 +193,7 @@ describe('AntiCheat — no speed clamp (round 3 fix)', () => {
     );
     expect(result.kind).toBe('accept');
     // No speed_clamp log — the clamp was removed (Round 3 Task 6).
-    expect(logger.warn).not.toHaveBeenCalledWith('pong:anticheat:speed_clamp', expect.anything());
+    expect(capture.fields('warn', 'pong:anticheat:speed_clamp')).toHaveLength(0);
   });
 
   it('AC.P3 — twenty large-target inputs are accepted unclamped (no 4004 close)', () => {

@@ -2,8 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // IS_MOCK_MODE is read at module scope by history-query; per-test module
 // re-evaluation (vi.resetModules + vi.doMock) selects the mode.
-vi.mock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
-
 /** Value the outer environment had for the API base — the leak canary
  *  compares against THIS, not against test literals (native review
  *  R3-leak-test-literal-only). */

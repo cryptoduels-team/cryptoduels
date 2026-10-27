@@ -11,16 +11,6 @@ import { PLAYER_A } from '../__tests__/factories/constants.js';
 import { ChessBot } from './bot.js';
 import type { ChessGameManager } from './game-manager.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 const BOT_ADDRESS = '0xb0b0000000000000000000000000000000000000' as `0x${string}`;
 const DUEL_ID = 1n;
 

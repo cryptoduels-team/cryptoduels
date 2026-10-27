@@ -10,25 +10,29 @@
  */
 
 import { act, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@/ws/WebSocketProvider', () => ({
-  useWsContext: vi.fn(),
-}));
-
 import { PongDisconnectBanner } from '@/games/pong/PongDisconnectBanner';
-import { useWsContext } from '@/ws/WebSocketProvider';
+import { makeWsValue } from '@/test/ws-context';
+import type { WsContextValue } from '@/ws/WebSocketProvider';
+import { WsContext } from '@/ws/WebSocketProvider';
 
-const mockUseWsContext = vi.mocked(useWsContext);
+// The suite used to fake useWsContext; it now supplies the real context, so the
+// banner runs its production path.
+let wsOverrides: Partial<WsContextValue> = {};
+
+function WsWrapper({ children }: { children: ReactNode }) {
+  return <WsContext.Provider value={makeWsValue(wsOverrides)}>{children}</WsContext.Provider>;
+}
 
 const BASE_MS = 1_000_000;
 
-function makeDisconnect(overrides?: Partial<{ graceMs: number; duelId: string }>) {
+function makeDisconnect(overrides?: { graceMs?: number; duelId?: string }) {
   return {
     duelId: 'duel-test-1',
     graceMs: 5000 as const,
     ...overrides,
-  };
+  } as { readonly duelId: string; readonly graceMs: 5000 };
 }
 
 describe('PongDisconnectBanner', () => {
@@ -40,25 +44,26 @@ describe('PongDisconnectBanner', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.clearAllMocks();
+    wsOverrides = {};
   });
 
   it('PDB.1 — renders "Esperando oponente: 5s" when disconnect just started', () => {
-    mockUseWsContext.mockReturnValue({
+    wsOverrides = {
       pongOpponentDisconnect: makeDisconnect(),
-    } as ReturnType<typeof useWsContext>);
+    };
 
-    render(<PongDisconnectBanner />);
+    render(<PongDisconnectBanner />, { wrapper: WsWrapper });
 
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(screen.getByText(/^Esperando oponente: 5s$/)).toBeInTheDocument();
   });
 
   it('PDB.2 — after 1000ms advance, renders "Esperando oponente: 4s"', () => {
-    mockUseWsContext.mockReturnValue({
+    wsOverrides = {
       pongOpponentDisconnect: makeDisconnect(),
-    } as ReturnType<typeof useWsContext>);
+    };
 
-    render(<PongDisconnectBanner />);
+    render(<PongDisconnectBanner />, { wrapper: WsWrapper });
 
     act(() => {
       vi.setSystemTime(BASE_MS + 1000);
@@ -69,11 +74,11 @@ describe('PongDisconnectBanner', () => {
   });
 
   it('PDB.3 — pongOpponentDisconnect === null → component returns null', () => {
-    mockUseWsContext.mockReturnValue({
+    wsOverrides = {
       pongOpponentDisconnect: null,
-    } as ReturnType<typeof useWsContext>);
+    };
 
-    render(<PongDisconnectBanner />);
+    render(<PongDisconnectBanner />, { wrapper: WsWrapper });
 
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -82,11 +87,11 @@ describe('PongDisconnectBanner', () => {
     const disconnect1 = makeDisconnect();
     const disconnect2 = makeDisconnect();
 
-    mockUseWsContext.mockReturnValue({
+    wsOverrides = {
       pongOpponentDisconnect: disconnect1,
-    } as ReturnType<typeof useWsContext>);
+    };
 
-    const { rerender } = render(<PongDisconnectBanner />);
+    const { rerender } = render(<PongDisconnectBanner />, { wrapper: WsWrapper });
 
     // Advance to 3s elapsed on the first disconnect
     act(() => {
@@ -97,9 +102,9 @@ describe('PongDisconnectBanner', () => {
     expect(screen.getByText(/^Esperando oponente: 2s$/)).toBeInTheDocument();
 
     // A fresh disconnect object arrives — the effect re-captures the start instant.
-    mockUseWsContext.mockReturnValue({
+    wsOverrides = {
       pongOpponentDisconnect: disconnect2,
-    } as ReturnType<typeof useWsContext>);
+    };
 
     rerender(<PongDisconnectBanner />);
 
@@ -108,32 +113,32 @@ describe('PongDisconnectBanner', () => {
   });
 
   it('PDB.5 — role="status" and aria-live="polite" are present', () => {
-    mockUseWsContext.mockReturnValue({
+    wsOverrides = {
       pongOpponentDisconnect: makeDisconnect(),
-    } as ReturnType<typeof useWsContext>);
+    };
 
-    render(<PongDisconnectBanner />);
+    render(<PongDisconnectBanner />, { wrapper: WsWrapper });
 
     const el = screen.getByRole('status');
     expect(el).toHaveAttribute('aria-live', 'polite');
   });
 
   it('PDB.6 — RAE check: text starts with "Esperando oponente:" (first word only capitalised, colon separator)', () => {
-    mockUseWsContext.mockReturnValue({
+    wsOverrides = {
       pongOpponentDisconnect: makeDisconnect(),
-    } as ReturnType<typeof useWsContext>);
+    };
 
-    render(<PongDisconnectBanner />);
+    render(<PongDisconnectBanner />, { wrapper: WsWrapper });
 
     expect(screen.getByText(/^Esperando oponente:/)).toBeInTheDocument();
   });
 
   it('PDB.7 — unmount during countdown clears interval (no leak)', () => {
-    mockUseWsContext.mockReturnValue({
+    wsOverrides = {
       pongOpponentDisconnect: makeDisconnect(),
-    } as ReturnType<typeof useWsContext>);
+    };
 
-    const { unmount } = render(<PongDisconnectBanner />);
+    const { unmount } = render(<PongDisconnectBanner />, { wrapper: WsWrapper });
 
     act(() => {
       vi.advanceTimersByTime(250);
@@ -152,11 +157,11 @@ describe('PongDisconnectBanner', () => {
 
   it('PDB.8 — tab-resume: countdown corrects after backgrounded tab drift', () => {
     // Start at BASE_MS, elapsed = 0 → 5s
-    mockUseWsContext.mockReturnValue({
+    wsOverrides = {
       pongOpponentDisconnect: makeDisconnect(),
-    } as ReturnType<typeof useWsContext>);
+    };
 
-    render(<PongDisconnectBanner />);
+    render(<PongDisconnectBanner />, { wrapper: WsWrapper });
 
     // Simulate tab backgrounded — system time jumps 3000ms but timer fires 250ms later
     act(() => {

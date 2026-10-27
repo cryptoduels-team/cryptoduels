@@ -15,6 +15,7 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHAIN_ID } from '@/contracts/addresses';
 
 const { mockIsIntegration, mockGetWagmiConfig, mockDarkTheme, fakeWagmiConfig, fakeTantoTheme } =
   vi.hoisted(() => ({
@@ -30,10 +31,6 @@ vi.mock('@/wallet/config/wagmi', () => ({
     return mockIsIntegration.value;
   },
   getWagmiConfig: () => mockGetWagmiConfig(),
-}));
-
-vi.mock('@/contracts/addresses', () => ({
-  CHAIN_ID: 2021,
 }));
 
 vi.mock('wagmi', () => ({
@@ -179,6 +176,6 @@ describe('Web3Provider', () => {
     expect(tanto.getAttribute('data-client-id')).toBe(
       process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID ?? '',
     );
-    expect(tanto.getAttribute('data-initial-chain-id')).toBe('2021');
+    expect(tanto.getAttribute('data-initial-chain-id')).toBe(String(CHAIN_ID));
   });
 });

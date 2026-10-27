@@ -3,6 +3,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { useAccount, useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
+import { CHAIN_ID } from '@/contracts/addresses';
 import { useDuelResultVerification } from './useDuelResultVerification';
 
 vi.mock('wagmi', () => ({
@@ -10,15 +11,6 @@ vi.mock('wagmi', () => ({
   useBlockNumber: vi.fn(),
   usePublicClient: vi.fn(),
   useAccount: vi.fn(),
-}));
-
-vi.mock('@/contracts/vault-abi', () =>
-  vi.importActual<typeof import('@/contracts/vault-abi')>('@/contracts/vault-abi'),
-);
-
-vi.mock('@/contracts/addresses', () => ({
-  VAULT_ADDRESS: '0x1234567890123456789012345678901234567890' as `0x${string}`,
-  CHAIN_ID: 2020,
 }));
 
 vi.mock('@/shared/lib/analytics', () => ({
@@ -398,7 +390,7 @@ describe('useDuelResultVerification', () => {
       expect(useBlockNumber).toHaveBeenCalledWith(
         expect.objectContaining({
           watch: true,
-          chainId: 2020,
+          chainId: CHAIN_ID,
         }),
       );
     });

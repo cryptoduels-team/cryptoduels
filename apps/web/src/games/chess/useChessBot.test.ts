@@ -2,22 +2,11 @@ import type { MoveLogEntry } from '@cryptoduels/shared/types/anticheat';
 import { act, renderHook } from '@testing-library/react';
 import type { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
 
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
-
-let mockIsMockMode = true;
-
-vi.mock('@/shared/lib/env', async (importOriginal) => ({
-  // Spread the real module so every export it gains stays available to the
-  // component under test. Enumerating only the exports this test overrides is
-  // what let a new export (assertMockMode) break unrelated suites silently.
-  ...(await importOriginal<typeof import('@/shared/lib/env')>()),
-  get IS_MOCK_MODE() {
-    return mockIsMockMode;
-  },
-}));
 
 const mockGetRandomMove = vi.fn();
 const mockGetBotDelay = vi.fn(() => 500);
@@ -27,7 +16,7 @@ vi.mock('@/games/chess/MockChessBot', () => ({
   getBotDelay: () => mockGetBotDelay(),
 }));
 
-import { useChessBot } from './useChessBot';
+import type { useChessBot } from './useChessBot';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -64,23 +53,31 @@ function createDefaultOptions(overrides: Record<string, unknown> = {}) {
 // ---------------------------------------------------------------------------
 
 describe('useChessBot', () => {
-  beforeEach(() => {
+  let useMockModeHook: typeof useChessBot;
+  let useLiveHook: typeof useChessBot;
+
+  beforeEach(async () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
-    mockIsMockMode = true;
     mockGetRandomMove.mockReturnValue('e7e5');
     mockGetBotDelay.mockReturnValue(500);
+    ({ useChessBot: useMockModeHook } = await importWithMockMode<{
+      useChessBot: typeof useChessBot;
+    }>('@/games/chess/useChessBot', true));
+    ({ useChessBot: useLiveHook } = await importWithMockMode<{
+      useChessBot: typeof useChessBot;
+    }>('@/games/chess/useChessBot', false));
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    resetMockMode();
   });
 
   it('no-op when IS_MOCK_MODE=false', async () => {
-    mockIsMockMode = false;
     const opts = createDefaultOptions({ isPlayerTurn: false });
 
-    renderHook(() => useChessBot(opts));
+    renderHook(() => useLiveHook(opts));
 
     // Advance timers well past any bot delay
     await act(async () => {
@@ -98,7 +95,7 @@ describe('useChessBot', () => {
 
     const opts = createDefaultOptions({ isPlayerTurn: false, game });
 
-    const { rerender } = renderHook((props) => useChessBot(props), { initialProps: opts });
+    const { rerender } = renderHook((props) => useMockModeHook(props), { initialProps: opts });
 
     // Flush the dynamic import promise so botFnsRef gets populated
     await act(async () => {
@@ -122,7 +119,7 @@ describe('useChessBot', () => {
   it('no move when gameOver=true', async () => {
     const opts = createDefaultOptions({ gameOver: true, isPlayerTurn: false });
 
-    renderHook(() => useChessBot(opts));
+    renderHook(() => useMockModeHook(opts));
 
     await act(async () => {
       await Promise.resolve();
@@ -139,7 +136,7 @@ describe('useChessBot', () => {
   it('no move when isPlayerTurn=true', async () => {
     const opts = createDefaultOptions({ isPlayerTurn: true });
 
-    renderHook(() => useChessBot(opts));
+    renderHook(() => useMockModeHook(opts));
 
     await act(async () => {
       await Promise.resolve();

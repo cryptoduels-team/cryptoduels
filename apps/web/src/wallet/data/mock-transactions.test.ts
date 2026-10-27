@@ -9,19 +9,7 @@
  * the loose `string`/`'deposit' | ...` discriminator).
  */
 
-import { describe, expect, it, vi } from 'vitest';
-
-// Hoisted mock: vitest.config sets NEXT_PUBLIC_MOCK_MODE='true' so assertMockMode
-// would normally pass-through without observable side effect. We replace it with
-// a spy to assert MT.1 (the import-time call is recorded). vi.hoisted() lifts
-// the spy declaration above the auto-hoisted vi.mock() factory.
-const { mockAssertMockMode } = vi.hoisted(() => ({ mockAssertMockMode: vi.fn() }));
-
-vi.mock('@/shared/lib/env', () => ({
-  assertMockMode: mockAssertMockMode,
-  IS_MOCK_MODE: true,
-}));
-
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
 import type { Transaction } from '@/wallet/data/transaction-types';
 
@@ -35,9 +23,22 @@ const TX_HASH_REGEX = /^0x[0-9a-fA-F]{64}$/;
 // parseUnits(amount, USDC_DECIMALS=6) → BigInt for contract calls.
 const AMOUNT_REGEX = /^\d+\.\d{2}$/;
 
-describe('MOCK_TRANSACTIONS — module load guard', () => {
-  it('MT.1 — assertMockMode is called with context "mock-transactions" at module load (regression: removing the guard would leak fixtures to prod)', () => {
-    expect(mockAssertMockMode).toHaveBeenCalledWith('mock-transactions');
+describe('MOCK_TRANSACTIONS — production leak guard', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('MT.1 — importing the fixture with mock mode off throws the SECURITY guard', async () => {
+    // This is the guard that keeps fake rows out of production. Asserting that a
+    // spy was called proved only that the call existed; this proves it stops the
+    // import.
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
+    vi.resetModules();
+
+    await expect(import('@/wallet/data/mock-transactions')).rejects.toThrow(
+      /Mock code executed outside mock mode: mock-transactions/,
+    );
   });
 });
 

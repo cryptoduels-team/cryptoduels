@@ -16,10 +16,6 @@ import type { DuelStateManager } from '../duels/state.js';
 import type { DrawSeedService } from './resolver.js';
 import { ChessResolver } from './resolver.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
 const DUEL_ID = 1n;

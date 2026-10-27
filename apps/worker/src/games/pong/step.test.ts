@@ -15,19 +15,8 @@ import {
   SUDDEN_DEATH_MAX_MS,
 } from '@cryptoduels/shared/games/pong/physics';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PongGameState } from './types.js';
-
-vi.mock('../../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 import { applyQueuedInput, stepPongGame } from './step.js';
+import type { PongGameState } from './types.js';
 
 // -- Helpers --
 
