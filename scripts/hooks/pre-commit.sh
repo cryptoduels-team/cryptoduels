@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # CryptoDuels pre-commit security chain (versioned, installed by simple-git-hooks).
 #
-# Chain: PATH bootstrap → collect_staged helper → Biome staged check →
-# supply-chain freshness gate → audit-allowlist expiry gate →
+# Chain: PATH bootstrap → collect_staged helper → staged token-budget gate →
+# Biome staged check → supply-chain freshness gate → audit-allowlist expiry gate →
 # .only/.skip/.todo policy → storage-drift gate
 # → Solhint + Aderyn → GGA review.
 #
@@ -24,6 +24,18 @@ set -euo pipefail
 # === Shell helpers ===
 # shellcheck source=./collect-staged.sh
 . "$(dirname "$0")/collect-staged.sh"
+
+# === Staged token budget gate (agent context) ===
+# Rationale, exclusions and the differential rule live in the script's header:
+# scripts/hooks/check-staged-token-size.mjs. This block only wires it in.
+if command -v node >/dev/null 2>&1; then
+  if ! node scripts/hooks/check-staged-token-size.mjs; then
+    echo "Token budget gate: blocked — a staged file is too big to be read whole." >&2
+    exit 1
+  fi
+else
+  echo "Token budget gate: node not found on PATH — skipping (budget NOT enforced on this commit)." >&2
+fi
 
 # === Biome staged check ===
 # Exit code of Biome decides (not this filter).  The staged pre-filter only
