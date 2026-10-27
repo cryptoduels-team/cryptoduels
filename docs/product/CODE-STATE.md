@@ -1,8 +1,8 @@
 # CryptoDuels — Estado del Código
 
-> **Clase: F (ficha técnica)** · Versión **1.0** — describe **cómo ES** el código hoy, no cómo debe ser.
+> **Clase: F (ficha técnica)** · Versión **1.1** — describe **cómo ES** el código hoy, no cómo debe ser.
 >
-> **Fecha de medición: 2026-10-26.** Si lees esto y la fecha tiene más de un mes, desconfía: pide
+> **Fecha de medición: 2026-10-27.** Si lees esto y la fecha tiene más de un mes, desconfía: pide
 > una medición nueva antes de sacar conclusiones.
 >
 > **Qué NO es este documento.** No formula reglas. La meta de la arquitectura está en
@@ -112,11 +112,33 @@ Los 11 errores de `apps/web` son todos de reglas de React 19 en código anterior
 (`useEffectEvent` llamado fuera de un Effect, funciones impuras durante el render, refs leídas
 durante el render). **El CI no ejecuta ese comando**, por eso llevan tiempo invisibles.
 
-**Hueco del alcance de Biome:** su configuración es una **lista blanca de directorios**, no «todo
-menos lo excluido». Un archivo fuera de esa lista nunca se comprueba y nada lo reporta. Probado con
-una sonda en un directorio nuevo que contenía dos violaciones: `pnpm lint` salió con código 0 sin
-detectar ninguna. Caso real en el repositorio: `abi-check.ts`, en la raíz, está versionado y **nadie
-lo lintea**.
+**Hueco del alcance de Biome.** Su configuración es una **lista blanca de directorios**
+(`files.includes`), no «todo menos lo excluido». Un archivo fuera de esa lista nunca se comprueba
+y nada lo reporta: probado con una sonda en un directorio nuevo con dos violaciones, `pnpm lint`
+salió con código 0 sin detectar ninguna.
+
+Medido el 2026-10-27 pidiéndole a biome fichero por fichero (no contando líneas de config): **37
+archivos de código están fuera del lint**.
+
+| Zona | Ficheros | Cómo se llegó ahí |
+|---|---|---|
+| `scripts/e2e-integration/` | 26 | excluido **a propósito** con `!**/e2e-integration` |
+| `subgraph/` | 7 | la carpeta no estaba cuando se dibujó la lista |
+| `tests/load/` | 2 | nunca se añadió |
+| `.github/scripts/`, `.railway/` | 1 + 1 | nunca se añadieron |
+
+El origen de la lista es **contingente, no una decisión de calidad**: la restricción la introdujo
+`889cc58a` (2026-08-20) con el mensaje *«Restrict biome.json to only scan TS/JS source»* en el mismo
+commit que formateaba *«1500+ files»*. La lista refleja lo que ya estaba formateado ese día. Por eso
+`subgraph/`, creado después (`666e95a0`), quedó fuera **sin que nadie lo decidiera**: así es como el
+código nuevo se escapa del contrato sin romper nada visible.
+
+Pasando biome con la lista ampliada sobre esos 37 ficheros: **192 errores y 44 avisos**, casi todos
+de formateo (ninguna regla de `lint/*` explica más de 5). Es decir, deuda de *nunca se miró*, no de
+*código rebelde*. Cubrirlos es un `--write` más que revisar, y merece su propio PR: toca código del
+índice on-chain y del banco de pruebas E2E de Saigon, que no deberían viajar dentro de un PR de
+taxonomía documental. La exclusión de `e2e-integration` sigue necesitando un motivo escrito: hoy es
+muda.
 
 ---
 
@@ -127,7 +149,7 @@ lo lintea**.
 | `next@^16.3.8` | **2 RCE críticos sin parchear.** El PR #1534 sube a `16.4.2` exacto |
 | Waypoint (login keyless) | `apps/web/src/wallet/config/wagmi.ts:210` sigue montando la rama, activable con `NEXT_PUBLIC_WAYPOINT_CLIENT_ID` (`apps/web/.env.example:22`). Su backend está **apagado** desde 2026-10-16 |
 | `apps/worker/src/auth/waypoint.ts` | Valida JWT contra ese backend apagado. Debe retirarse (ADR-0027) |
-| `abi-check.ts` (raíz) | Versionado y fuera del alcance del lint |
+| `abi-check.ts` (raíz) | **Eliminado.** Cuatro líneas con un error de tipos deliberado y `export const marker`, cero referencias, sin lint ni `tsc` que lo cubrieran. Su intención —que un nombre de función equivocado del ABI no compile— ya la vigila `scripts/check-abi-parity.ts` contra el contrato compilado |
 
 Las tres primeras son **riesgos vivos**, no teoría: cualquiera puede activarse completando una
 variable de entorno que está declarada como si fuera configuración normal.
