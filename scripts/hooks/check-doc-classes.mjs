@@ -385,8 +385,38 @@ export function checkClassMap(productDocNames, indexLines) {
 }
 
 /**
- * Comprobacion 6: la columna "Ultimo cambio" del indice no es anterior al ultimo commit que
- * toco el documento.
+ * Extrae las entradas reales del indice: ruta del documento y fecha anotada.
+ *
+ * El arbol usa DOS formatos de fila, y ambos son entradas legittimas:
+ *
+ *   A  | [product/X.md](product/X.md)    | **R** — descripcion | 2026-10-26 |
+ *   B  | **N** — [constitutions/Y.md](…) | contracts/vault     | 2026-10-22 |
+ *
+ * En los dos la fecha esta en la celda 3 y el enlace esta en la celda 1. Esa
+ * coincidencia es lo que distingue una fila de indice de una fila del mapa de
+ * clases (`| **N — Norma** | [X](product/X.md) |`), que lleva el enlace en la
+ * celda 2 y no es la entrada de ningun documento.
+ *
+ * Leer solo el formato A era el defecto: las 17 filas de constitucion (formato B)
+ * se saltaban EN SILENCIO la comprobacion de fechas, y el resumen afirmaba que
+ * todas las filas con fecha habian sido comprobadas.
+ */
+export function parseIndexRows(indexLines) {
+  const rows = [];
+  for (const line of indexLines) {
+    if (!line.startsWith('|')) continue;
+    const cells = line.split('|').map((c) => c.trim());
+    const pathMatch = (cells[1] ?? '').match(/\(([^)]+\.md)\)/);
+    if (!pathMatch) continue;
+    rows.push({ rel: pathMatch[1], date: cells[3] ?? '', line });
+  }
+  return rows;
+}
+
+/**
+ * La comprobacion central: la columna «Ultimo cambio» del indice no es anterior
+ * al ultimo commit que toco el documento, en TODAS las tablas y en AMBOS formatos
+ * de fila.
  *
  * La comparacion es UNIDIRECCIONAL. Si revisas un documento hoy y lo commiteas manana, tu
  * anotacion es de HOY y el commit sera de manana: el indice no va atras, va un dia por
@@ -408,16 +438,7 @@ export function checkIndexDates({ indexLines, gitDateFor, pendingPaths, fallback
   const problems = [];
   /** Filas con marcador explicito de "sin verificar". Se informan, no bloquean. */
   const unverified = [];
-  for (const line of indexLines) {
-    if (!/^\|\s*\[/.test(line)) continue;
-    const cells = line.split('|').map((c) => c.trim());
-    const link = cells[1] ?? '';
-    const indexedDate = cells[3] ?? '';
-
-    const pathMatch = link.match(/\(([^)]+\.md)\)/);
-    if (!pathMatch) continue;
-
-    const relPath = pathMatch[1];
+  for (const { rel: relPath, date: indexedDate } of parseIndexRows(indexLines)) {
     // Los ADR son clase D: su columna es la fecha de la DECISION, inmutable por
     // definicion, no la del ultimo cambio del fichero. Quedan fuera.
     if (relPath.startsWith('adr/')) continue;

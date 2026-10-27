@@ -33,6 +33,7 @@ import {
   headerText,
   normaliseDate,
   PATH_CLASS_RULES,
+  parseIndexRows,
 } from './check-doc-classes.mjs';
 
 /* ------------------------------------------------------------------ */
@@ -455,6 +456,60 @@ test('checkIndexDates — el marcador "(partial)" no cuenta como fecha invalida'
     fallbackDateFor: () => null,
   });
   assert.deepEqual(problems, []);
+});
+
+test('checkIndexDates — formato B (tabla uniforme) TAMBIEN se comprueba', () => {
+  // R3-date-skip-format-b: las 17 filas de constitucion usan el formato
+  // "| **N** — [x](x) | area | fecha |". Antes el bucle solo miraba lineas que
+  // empiezan por "| [", asi que esa tabla entera se saltaba en silencio mientras
+  // el resumen decia que todas las filas con fecha habian sido comprobadas.
+  const { problems } = checkIndexDates({
+    indexLines: [rowB('constitutions/C.md', 'N', 'contracts/vault', '2025-01-01')],
+    gitDateFor: fakeGit({ 'docs/constitutions/C.md': '2026-10-22' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.equal(problems.length, 1, 'una fila de constitucion obsoleta debe bloquear');
+  assert.match(problems[0], /659 dias atras/);
+});
+
+test('checkIndexDates — formato B al dia: sin problemas (contraprueba)', () => {
+  const { problems } = checkIndexDates({
+    indexLines: [rowB('constitutions/C.md', 'N', 'contracts/vault', '2026-10-22')],
+    gitDateFor: fakeGit({ 'docs/constitutions/C.md': '2026-10-22' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.deepEqual(problems, []);
+});
+
+test('checkIndexDates — formato B con "—" cuenta como sin verificar, no como error', () => {
+  const { problems, unverified } = checkIndexDates({
+    indexLines: [rowB('constitutions/C.md', 'N', 'contracts/vault', '—')],
+    gitDateFor: fakeGit({ 'docs/constitutions/C.md': '2026-10-22' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.deepEqual(problems, []);
+  assert.deepEqual(unverified, ['constitutions/C.md']);
+});
+
+test('parseIndexRows — los dos formatos son entrada; el mapa de clases no', () => {
+  const rows = parseIndexRows([
+    row('product/X.md', 'R', '2026-10-26'),
+    rowB('constitutions/Y.md', 'N', 'contracts/vault', '2026-10-22'),
+    '| **N — Norma** | [`X`](product/X.md) |',
+    '| [diagrams/x.html](diagrams/x.html) | Diagrama | 2026-08-01 |',
+  ]);
+  assert.deepEqual(
+    rows.map((r) => r.rel),
+    ['product/X.md', 'constitutions/Y.md'],
+    'el mapa de clases lleva el enlace en otra celda: no es una entrada',
+  );
+  assert.deepEqual(
+    rows.map((r) => r.date),
+    ['2026-10-26', '2026-10-22'],
+  );
 });
 
 /* --- la fecha ilegible no puede saltarse en silencio --- */
