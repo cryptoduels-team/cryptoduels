@@ -146,9 +146,17 @@ export function handleDuelResolved(event: DuelResolved): void {
     player2.totalWon = player2.totalWon.plus(event.params.prize);
   }
 
-  // Track fees paid (split evenly)
-  // biome-ignore lint/correctness/noUnusedVariables: DEFECT not formatting - the block promises "Track fees paid" but halfFee is never accumulated, so the indexer exposes fees = 0 forever (docs/product/CODE-STATE.md §5). Deleting this line would hide the defect.
-  const halfFee = event.params.fee.div(BigInt.fromI32(2));
+  // Fees paid: player 1 takes the truncated half, player 2 the remainder, so the two
+  // attributions always sum to the exact `fee` the contract took from the pot. Halving
+  // both sides would silently drop 1 base unit whenever `fee` is odd, and a sum that
+  // drifts from the emitted value is exactly what an accounting report must not do.
+  // The per-player number is an attribution, not platform revenue: the exact figure is
+  // `Duel.fee` (stored above), summed per duel. No schema field was added, because a
+  // schema change forces a full reindex of Ronin.
+  const player1Fee = event.params.fee.div(BigInt.fromI32(2));
+  const player2Fee = event.params.fee.minus(player1Fee);
+  player1.totalFeesPaid = player1.totalFeesPaid.plus(player1Fee);
+  player2.totalFeesPaid = player2.totalFeesPaid.plus(player2Fee);
 
   // Track total entered (each player's wager)
   player1.totalEntered = player1.totalEntered.plus(duel.entryAmount);
