@@ -117,13 +117,22 @@ durante el render). **El CI no ejecuta ese comando**, por eso llevan tiempo invi
 y nada lo reporta: probado con una sonda en un directorio nuevo con dos violaciones, `pnpm lint`
 salió con código 0 sin detectar ninguna.
 
-Medido el 2026-10-27 pidiéndole a biome fichero por fichero (no contando líneas de config): **37
-archivos de código están fuera del lint**.
+Medido el 2026-10-27, con las dos listas de `files.includes` leídas juntas: **71 archivos de código
+estaban fuera del lint antes de tocar nada**, y **59 siguen fuera** después de ampliar la lista con
+`subgraph/`, `tests/`, `.github/scripts/` y `.railway/` (los otros 12 ya entran por el PR #1551). Los 59
+restantes son las dos carpetas `e2e-integration`, la config de una herramienta externa y un huerfano en
+la raiz.
+
+La cifra anterior en este documento decia 37 y era falsa por una razón concreta: `apps/web/e2e-integration/`
+(31 ficheros) está **cubierto positivamente** por `apps/**` y luego **excluido** por
+`!**/e2e-integration`. Preguntar a biome «¿este path está ignorado?» no ve una negación que un patrón
+positivo acaba de anular. Eso es exactamente lo que hace ahora `scripts/check-lint-scope.mjs`.
 
 | Zona | Ficheros | Cómo se llegó ahí |
 |---|---|---|
 | `scripts/e2e-integration/` | 26 | excluido **a propósito** con `!**/e2e-integration` |
-| `subgraph/` | 7 | la carpeta no estaba cuando se dibujó la lista. Ojo: **sí** entra en `turbo run type-check` y tiene `test:node` y `test:graph`. Lo que le falta es lint y formato, no todo escrutinio |
+| `subgraph/` | 7 | la carpeta no estaba cuando se dibujó la lista |
+| `apps/web/e2e-integration/` | 31 | lo descubrió el guard: cubierto por `apps/**` y anulado por `!**/e2e-integration`, así que el primer conteo no lo vio |
 | `tests/load/` | 2 | nunca se añadió |
 | `.github/scripts/`, `.railway/` | 1 + 1 | nunca se añadieron |
 
@@ -135,11 +144,13 @@ código nuevo se escapa del contrato sin romper nada visible.
 
 Probado con la lista ampliada. Dos datos que corrigen la impresión fácil:
 
-- **No es deuda de «nunca se miró».** `@cryptoduels/subgraph` entra en `turbo run type-check` (6
-  paquetes en scope) y define `test:node` y `test:graph`. Lo que no pasa por ahí es el lint. Decir
-  «nadie lo miró» sería falso y haría parecer este hueco más grave de lo que es.
-- **Casi todo es formato, no código rebelde.** Ninguna regla `lint/*` explica más de 5 de los 192
-  errores iniciales.
+- **No es deuda de «nunca se miró», pero tampoco de «código rebelde».** `@cryptoduels/subgraph` **no se
+  puede type-checkar con `tsc`**: `graph-ts` publica fuentes `.ts` que usan intrínsecos de
+  AssemblyScript (`u64`, `i32`) que `tsc` no resuelve, y su propio `moduleResolution: node` ya es
+  rechazado (TS5107). Que el paquete no tenga script `type-check` es **deliberado, no un olvido** — y su
+  verificador real ya existe: `.github/workflows/subgraph.yml` corre `graph codegen`, `graph build` y
+  `graph test`; `pnpm --filter @cryptoduels/subgraph test:node` pasa (5/5). Lo que no pasaba por ningún
+  lado era el lint. Ninguna regla `lint/*` explica más de 5 de los errores iniciales.
 
 Al excluir el código generado, quedan **8 ficheros con 15 hallazgos**, en tres cestas que no deben
 mezclarse: 3 falsos positivos de diseño (`import { BigInt } from '@graphprotocol/graph-ts'` — la API
