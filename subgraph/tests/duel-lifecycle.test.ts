@@ -306,4 +306,29 @@ describe('fee accounting on DuelResolved', () => {
     assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '0');
     assert.fieldEquals('Duel', duelId.toString(), 'fee', '0');
   });
+
+  test('resolving the same duel twice does not double the money counters', () => {
+    const player1 = Address.fromString('0x5656565656565656565656565656565656565656');
+    const player2 = Address.fromString('0x7878787878787878787878787878787878787878');
+    const duelId = BigInt.fromI32(15);
+    const amount = BigInt.fromI32(10000000);
+    const prize = BigInt.fromI32(19000000);
+    const fee = BigInt.fromI32(1000000);
+
+    handleDuelCreated(createDuelCreatedEvent(duelId, player1, player2, 1, 1, amount));
+    const resolved = createDuelResolvedEvent(duelId, player1, BigInt.fromI32(21), 1, prize, fee);
+
+    handleDuelResolved(resolved);
+    handleDuelResolved(resolved); // replay: same event delivered again
+
+    // Additive counters hold the single-resolution values, not double them.
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '500000');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '500000');
+    assert.fieldEquals('Player', player1.toHex(), 'totalDuels', '1');
+    assert.fieldEquals('Player', player1.toHex(), 'wins', '1');
+    assert.fieldEquals('Player', player1.toHex(), 'totalWon', '19000000');
+    assert.fieldEquals('Player', player2.toHex(), 'losses', '1');
+    assert.entityCount('Player', 2);
+    assert.entityCount('Duel', 1);
+  });
 });
