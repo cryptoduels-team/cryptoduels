@@ -36,19 +36,52 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DOCS_ROOT = join(REPO_ROOT, 'docs');
-const PRODUCT_DIR = join(DOCS_ROOT, 'product');
 const INDEX_PATH = join(DOCS_ROOT, 'README.md');
-const CONSTITUTIONS_DIR = join(DOCS_ROOT, 'constitutions');
-const ADR_DIR = join(DOCS_ROOT, 'adr');
 
-/** Clases validas, con la etiqueta que aparece en el indice. */
-export const CLASSES = new Set(['N', 'F', 'R', 'D']);
+/**
+ * Clases validas.
+ *
+ * N/F/R son informacion que se MANTIENE (viva). D/X es informacion que se
+ * RETIENE (evidencia, no se actualiza tras completarse): la distincion viene de
+ * ISO 9001:2026 cl. 7.5. T es un molde, no un documento sobre el producto.
+ */
+export const CLASSES = new Map([
+  ['N', 'norma'],
+  ['F', 'ficha técnica'],
+  ['R', 'recetario'],
+  ['D', 'decisión (ADR)'],
+  ['X', 'registro'],
+  ['T', 'plantilla'],
+]);
+
+/**
+ * Reglas de clase derivada de la ruta, relativas a `docs/`.
+ *
+ * Donde la ruta determina la clase, la clase ES la ruta: el fichero no lleva
+ * cabecera, y moverlo cambia su clase. Esos documentos no pueden quedar
+ * desincronizados entre cabecera e indice porque solo hay una fuente.
+ *
+ * Esta lista es el punto unico de verdad de esa decision: anadir una carpeta
+ * uniforme aqui es todo lo que hace falta para que sus ficheros no necesiten
+ * cabecera.
+ */
+export const PATH_CLASS_RULES = [
+  { prefix: 'adr/', class: 'D' },
+  { prefix: 'constitutions/', class: 'N' },
+  { prefix: 'templates/', class: 'T' },
+];
+
+/** Clase que impone la ruta, o null si la ruta no la determina. */
+export function classFromPath(relFromDocs) {
+  const rule = PATH_CLASS_RULES.find((r) => relFromDocs.startsWith(r.prefix));
+  return rule ? rule.class : null;
+}
 
 /**
  * Dias de tolerancia al comparar la fecha del indice con la del ultimo commit.
@@ -77,13 +110,7 @@ export function headerText(text) {
   return lines.slice(0, limit).join('\n');
 }
 
-/**
- * Extrae la clase declarada en un texto de cabecera, o null.
- *
- * Captura cualquier letra para que la validacion posterior pueda distinguir
- * "no declara clase" de "declara una clase que no existe": con una regex
- * restringida a NFRD, la rama de clase invalida era inalcanzable.
- */
+/** Extrae la clase declarada en un texto de cabecera, o null. */
 export function declaredClassOf(text) {
   const match = headerText(text).match(/\*\*Clase(?::)?\s+([A-Za-z])\b/);
   return match ? match[1] : null;
@@ -152,52 +179,110 @@ export function daysBetween(a, b) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Comprobacion 1 y 2: cada documento de producto declara clase y version, y su clase
- * coincide con la del indice.
+ * Fila del indice que apunta a un documento, en los DOS formatos que existen.
  *
- * @param {{ name: string, text: string }[]} productDocs - nombre y contenido de cada documento
- * @param {string[]} indexLines - lineas del indice
- * @returns {string[]} problemas encontrados
+ *   | [product/X.md](product/X.md) | **R** — descripcion | fecha |
+ *   | **N** — [constitutions/X.md](constitutions/X.md) | area | fecha |
+ *
+ * El segundo formato es el de las tablas uniformes (constituciones). Aceptar
+ * solo el primero hacia que 17 documentos pareciesen no estar en el indice.
+ * Las filas del mapa de clases (`| **N — Norma** | ... |`) quedan excluidas:
+ * no son la entrada del documento, son su resumen.
  */
-export function checkProductHeaders(productDocs, indexLines) {
+function findIndexRow(indexLines, relFromDocs) {
+  const target = `](${relFromDocs})`;
+  return (
+    indexLines.find((l) => /^\|\s*\[[^\]]*\]\(/.test(l) && l.includes(target)) ??
+    indexLines.find(
+      (l) => /^\|\s*\*\*[A-Za-z]\*\*\s*—\s*\[[^\]]*\]\(/.test(l) && l.includes(target),
+    )
+  );
+}
+
+/**
+ * Etiqueta de clase de una fila del indice: el primer marcador `**X**` de la
+ * linea, este donde este (celula 1 o 2 segun el formato de la tabla).
+ */
+function indexRowClass(indexLine) {
+  if (!indexLine) return null;
+  const m = indexLine.match(/\*\*([A-Za-z])\*\*/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Comprobacion general de clase: aplica a TODO documento bajo `docs/`, con una
+ * sola regla.
+ *
+ * La clase de un documento sale de dos sitios, y no ambos a la vez sin razon:
+ *
+ *   - la RUTA, si la carpeta es uniforme (adr/ D, constitutions/ N,
+ *     templates/ T). Son 45 ficheros; ninguno lleva cabecera, y ninguno puede
+ *     equivocar su cabecera con el indice porque solo hay una fuente.
+ *   - la CABECERA, donde la ruta no determina nada (product/, runbooks/,
+ *     security/ y la raiz): 28 ficheros, y no es capricho — runbooks/ci-runners
+ *     es una norma y runbooks/wsl-setup es un registro retirado.
+ *
+ * Si una cabecera declara clase dentro de una carpeta de ruta uniforme, las dos
+ * fuentes deben coincidir: un ADR que se autoproclame R esta mintiendo o esta
+ * en el sitio equivocado.
+ *
+ * La fila del indice debe llevar la etiqueta de la clase effective, en
+ * cualquier formato. Un documento nuevo sin clase y sin regla de ruta falla:
+ * ahi es donde nacia el hueco antes de esta comprobacion.
+ *
+ * @param {{ rel: string, text: string }[]} docs - rutas relativas a docs/ (posix)
+ * @param {string[]} indexLines
+ * @param {string} exemptRel - la ruta del propio indice, exenta
+ */
+export function checkDocumentClasses(docs, indexLines, exemptRel = 'README.md') {
   const problems = [];
-  for (const { name, text } of productDocs) {
+  for (const { rel, text } of docs) {
+    if (rel === exemptRel) continue; // el indice no se clasifica a si mismo
+
     const declared = declaredClassOf(text);
-    if (!declared) {
+    const derived = classFromPath(rel);
+
+    if (declared && !CLASSES.has(declared)) {
       problems.push(
-        `${name}: no declara su clase en la cabecera. Añade "Clase: N" (o F, R) junto a la version.`,
+        `${rel}: la cabecera declara clase "${declared}", que no existe. ` +
+          `Validas: ${[...CLASSES.keys()].join(', ')}.`,
       );
       continue;
     }
-    if (!declaredVersionOf(text)) {
+    if (declared && derived && declared !== derived) {
       problems.push(
-        `${name}: no declara su version en la cabecera. Una clase sin version no caduca.`,
+        `${rel}: la cabecera dice clase ${declared} pero su ruta impone ${derived} ` +
+          `(${PATH_CLASS_RULES.find((r) => rel.startsWith(r.prefix)).class}). ` +
+          `O esta en la carpeta equivocada, o la regla de la ruta se quedo vieja.`,
       );
+      continue;
     }
-    if (!CLASSES.has(declared)) {
+    const effective = derived ?? declared;
+    if (!effective) {
       problems.push(
-        `${name}: clase "${declared}" no es valida. Validas: ${[...CLASSES].join(', ')}.`,
+        `${rel}: no declara clase en la cabecera y su carpeta no impone ninguna. ` +
+          `Añade "Clase: N" (o F, R, X, T) junto al titulo, o explica en ` +
+          `PATH_CLASS_RULES por que la ruta deberia determinarla.`,
       );
       continue;
     }
 
-    const indexLine = indexLines.find((l) => l.includes(`[product/${name}]`));
-    if (!indexLine) {
-      problems.push(`${name}: no aparece en el indice de docs/README.md.`);
+    const row = findIndexRow(indexLines, rel);
+    if (!row) {
+      problems.push(`${rel}: no tiene fila en el indice de docs/README.md.`);
       continue;
     }
-    const cells = indexLine.split('|').map((c) => c.trim());
-    const labelled = (cells[2] ?? '').match(/^\*\*([NFRD])\*\*/);
+    const labelled = indexRowClass(row);
     if (!labelled) {
       problems.push(
-        `${name}: la fila del indice no empieza por una clase (**N**, **F**, **R**). ` +
-          `Revisala: el contrato de la clase es lo que dice quien lee.`,
+        `${rel}: su fila del indice no lleva etiqueta de clase. El contrato de la ` +
+          `clase es lo que dice quien lee: va en el mapa, no solo en el fichero.`,
       );
       continue;
     }
-    if (labelled[1] !== declared) {
+    if (labelled !== effective) {
       problems.push(
-        `${name}: la cabecera dice clase ${declared} pero el indice dice ${labelled[1]}. ` +
+        `${rel}: la clase efectiva es ${effective} pero el indice dice ${labelled}. ` +
           `Uno de los dos esta desactualizado.`,
       );
     }
@@ -206,16 +291,50 @@ export function checkProductHeaders(productDocs, indexLines) {
 }
 
 /**
- * Comprobacion 3: el mapa de clases del indice incluye todos los documentos de producto.
+ * Donde se exige version declarada, por prefijo relativo a `docs/`.
+ *
+ * La version tiene una funcion concreta: decir si lo que lees es la ULTIMA
+ * revision de una norma, que es lo que un lector necesita para decidir si una
+ * frase sigue vigente. En el nucleo normativo del producto (product/) eso es
+ * decisivo y los ficheros ya la llevan.
+ *
+ * En el resto del arbol la actualidad la garantiza otra mecanica: la columna
+ * «Ultimo cambio» del indice, que este mismo gate comprueba contra el ultimo
+ * commit. Anadir `Versión 1.0` a 45 ficheros seria crear un segundo mecanismo
+ * de actualidad que nunca se actualiza — justo el tipo de campo que esta
+ * taxonomia evita. Ampliar esta lista es una linea, no un refactor.
  */
-export function checkClassMap(productDocNames, indexLines) {
+export const VERSION_REQUIRED_PREFIXES = ['product/'];
+
+/**
+ * La version solo se exige a los documentos MANTENIDOS (N, F, R) dentro del
+ * alcance declarado arriba.
+ *
+ * Un D o un X es inmutable por contrato: no tiene version porque no se edita.
+ * Una plantilla tampoco: su ciclo de vida es el de los documentos que genera.
+ */
+/**
+ * La version solo se exige a los documentos MANTENIDOS (N, F, R) dentro del
+ * alcance declarado en VERSION_REQUIRED_PREFIXES.
+ *
+ * Un D o un X es inmutable por contrato: no tiene version porque no se edita.
+ * Una plantilla tampoco: su ciclo de vida es el de los documentos que genera.
+ *
+ * No hay exencion para el indice: el prefijo exigido es `product/`, y el indice
+ * no esta ahi. Anadir un `exemptRel` seria una segunda rama que no puede fallar,
+ * y un test que la cubriese seria decoracion.
+ */
+export function checkMaintainedVersions(docs) {
+  const MAINTAINED = new Set(['N', 'F', 'R']);
   const problems = [];
-  const classMapLines = indexLines.filter((l) => /^\| \*\*[NFRD] — /.test(l));
-  for (const name of productDocNames) {
-    if (!classMapLines.some((l) => l.includes(`(product/${name})`))) {
+  for (const { rel, text } of docs) {
+    if (!VERSION_REQUIRED_PREFIXES.some((p) => rel.startsWith(p))) continue;
+    const cls = classFromPath(rel) ?? declaredClassOf(text);
+    if (!cls || !MAINTAINED.has(cls)) continue;
+    if (!declaredVersionOf(text)) {
       problems.push(
-        `product/${name}: no aparece en el mapa de clases de docs/README.md. ` +
-          `El mapa es donde se busca primero que contrato aplica.`,
+        `${rel}: es clase ${cls} (documento mantenido) y no declara version. ` +
+          `Sin version no se puede saber si lo que dice es la ultima revision.`,
       );
     }
   }
@@ -223,7 +342,12 @@ export function checkClassMap(productDocNames, indexLines) {
 }
 
 /**
- * Comprobacion 4: las constituciones de dominio son clase N.
+ * Las constituciones son clase N: son invariantes permanentes, no estado medido.
+ *
+ * Esta regla vive en el indice, no en la cabecera, porque la constitucion no
+ * lleva cabecera de clase: su ruta la impone. Se conserva explicitamente porque
+ * su contrato es de producto, no de formato: si alguien mueve una constitucion
+ * de carpeta o la reetiqueta, esto debe gritar.
  */
 export function checkConstitutionClasses(constitutionNames, indexLines) {
   const problems = [];
@@ -244,16 +368,16 @@ export function checkConstitutionClasses(constitutionNames, indexLines) {
 }
 
 /**
- * Comprobacion 5: ningun ADR aparece con una clase de norma, ficha o recetario.
+ * El mapa de clases del indice incluye todos los documentos de producto.
  */
-export function checkAdrClasses(adrNames, indexLines) {
+export function checkClassMap(productDocNames, indexLines) {
   const problems = [];
-  for (const name of adrNames) {
-    const line = indexLines.find((l) => l.includes(`adr/${name}`));
-    if (line && /\*\*(N|F|R)\*\*/.test(line)) {
+  const classMapLines = indexLines.filter((l) => /^\| \*\*[NFRDXT] — /.test(l));
+  for (const name of productDocNames) {
+    if (!classMapLines.some((l) => l.includes(`(product/${name})`))) {
       problems.push(
-        `adr/${name}: un ADR es clase D (inmutable). Si aparece con otra clase en el ` +
-          `indice, está mal.`,
+        `product/${name}: no aparece en el mapa de clases de docs/README.md. ` +
+          `El mapa es donde se busca primero que contrato aplica.`,
       );
     }
   }
@@ -469,19 +593,24 @@ export function main() {
   const indexText = readFileSync(INDEX_PATH, 'utf8');
   const indexLines = indexText.split('\n');
 
-  const productFiles = readdirSync(PRODUCT_DIR)
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => join(PRODUCT_DIR, f));
+  // Alcance: TODO el arbol de docs/, no solo producto. Aqui es donde la
+  // taxonomia deja de ser una nota sobre una carpeta y pasa a ser una regla.
+  const docRels = walkDocs(DOCS_ROOT);
+  const docs = [];
+  const readProblems = [];
+  for (const rel of docRels) {
+    try {
+      docs.push({ rel, text: readFileSync(join(DOCS_ROOT, rel), 'utf8') });
+    } catch {
+      // Un fichero ilegible no es "sin clase": es un problema distinto, y
+      // reportarlo como si faltara la clase seria un mensaje falso.
+      readProblems.push(`${rel}: no se pudo leer.`);
+    }
+  }
 
-  const productDocs = productFiles.map((filePath) => ({
-    name: basename(filePath),
-    text: readFileSync(filePath, 'utf8'),
-  }));
-
-  const constitutionNames = existsSync(CONSTITUTIONS_DIR)
-    ? readdirSync(CONSTITUTIONS_DIR).filter((f) => f.endsWith('.md'))
-    : [];
-  const adrNames = existsSync(ADR_DIR) ? readdirSync(ADR_DIR).filter((f) => f.endsWith('.md')) : [];
+  const relOf = (prefix) => docRels.filter((r) => r.startsWith(prefix)).map((r) => basename(r));
+  const productNames = relOf('product/');
+  const constitutionNames = relOf('constitutions/');
 
   const pendingResult = pendingChangePaths();
 
@@ -493,18 +622,16 @@ export function main() {
   });
 
   const problems = [
-    ...checkProductHeaders(productDocs, indexLines),
-    ...checkClassMap(
-      productDocs.map((d) => d.name),
-      indexLines,
-    ),
+    ...readProblems,
+    ...checkDocumentClasses(docs, indexLines),
+    ...checkMaintainedVersions(docs),
+    ...checkClassMap(productNames, indexLines),
     ...checkConstitutionClasses(constitutionNames, indexLines),
-    ...checkAdrClasses(adrNames, indexLines),
     ...(pendingResult.error
       ? [`${pendingResult.error}. No se puede distinguir un fichero modificado de uno limpio.`]
       : []),
     ...dateCheck.problems,
-    ...checkIndexCoverage(walkDocs(DOCS_ROOT), indexLines),
+    ...checkIndexCoverage(docRels, indexLines),
   ];
 
   if (problems.length > 0) {
@@ -514,17 +641,34 @@ export function main() {
     process.exit(1);
   }
 
+  // Totales reales del arbol, no de una carpeta: el resumen debe decir lo que
+  // se compruebo, y cuantas veces.
+  const derived = docRels.filter((r) => r !== 'README.md' && classFromPath(r) !== null).length;
+  const declared = docRels.filter(
+    (r) =>
+      r !== 'README.md' &&
+      classFromPath(r) === null &&
+      declaredClassOf(docs.find((d) => d.rel === r)?.text ?? ''),
+  ).length;
+
   console.log(
-    `✔ Doc-classifier: ${productDocs.length} documentos de producto, clase declarada y coherente con el indice.`,
+    `✔ Doc-classifier: ${docRels.length - 1} documentos clasificados ` +
+      `(${derived} por su ruta, ${declared} en su cabecera) y coherentes con el indice.`,
   );
-  console.log('✔ Mapa de clases completo (todos los documentos aparecen en su clase).');
+  console.log('✔ Mapa de clases completo (todos los documentos de producto aparecen en su clase).');
   console.log('✔ Constituciones marcadas como clase N.');
+  const versionScope = VERSION_REQUIRED_PREFIXES.join(', ') || 'ningun prefijo';
+  console.log(
+    `✔ Version declarada donde corresponde (${versionScope}); el resto del arbol se mantiene\n` +
+      `  vigente por la fecha del indice, que es la que comprueba una maquina.`,
+  );
   // El resumen no puede afirmar cobertura total si hay filas sin verificar: eso
   // era exactamente el fallo que este gate debia evitar. Se dice cuantas son.
   const unverifiedCount = dateCheck.unverified.length;
   if (unverifiedCount === 0) {
     console.log(
-      '✔ Fechas del indice: toda fila .md con fecha comprobada contra su ultimo commit (ADR excluidos).',
+      '✔ Fechas del indice: toda fila .md con fecha comprobada contra su ultimo commit ' +
+        '(ADR excluidos: su columna es la fecha de la DECISION, no del cambio).',
     );
   } else {
     console.log(
@@ -535,7 +679,6 @@ export function main() {
   }
   console.log('✔ Todo documento .md del arbol tiene su fila en el indice.');
 }
-
 // Solo se ejecuta el gate cuando este fichero es el punto de entrada. Sin esta
 // comprobacion, importar el modulo desde un test dispara el CLI entero: si el
 // repositorio real estaba incoherente, el test abortaba con process.exit(1) y

@@ -2,13 +2,13 @@
  * Tests for scripts/hooks/check-doc-classes.mjs — documentation taxonomy gate.
  *
  * The gate's externally observable behaviour is "this commit is blocked" or "it
- * is not". None of that was proved by any automated assertion, which is a gap
- * in a gate that runs on every commit that touches documentation: a regression
- * would be silent until it either blocked a developer for no reason, or let a
- * broken document through.
+ * is not". Nothing about a gate that runs on every commit which stages
+ * documentation is proved by the file existing: a regression would be silent
+ * until it either blocked a developer for no reason, or let a broken document
+ * through. These tests exercise every branch of the pure functions the CLI uses.
  *
- * The checks below exercise every branch of the pure functions the CLI uses.
- * They run without disk, git or network: git is injected as a function.
+ * They run without disk, git or network: git is injected as a function, and the
+ * document tree is an array of {rel, text}.
  *
  * Run via:
  *   node --test scripts/hooks/check-doc-classes.test.mjs
@@ -18,36 +18,44 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  checkAdrClasses,
+  CLASSES,
   checkClassMap,
   checkConstitutionClasses,
+  checkDocumentClasses,
   checkIndexCoverage,
   checkIndexDates,
-  checkProductHeaders,
+  checkMaintainedVersions,
+  classFromPath,
   classifyIndexedDate,
   daysBetween,
   declaredClassOf,
   declaredVersionOf,
   headerText,
   normaliseDate,
+  PATH_CLASS_RULES,
 } from './check-doc-classes.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
-const DOC_OK = [
-  '# Doc',
-  '',
-  '> **Clase: N** · Versión **1.0** · 2026-10-26',
-  '',
-  '## Seccion',
-  'Cuerpo.',
-].join('\n');
+/** Fila de indice en el formato mayoritario: enlace primero, etiqueta despues. */
+function row(rel, cls, date = '2026-10-26', desc = 'cosa') {
+  return `| [${rel}](${rel}) | **${cls}** — ${desc} | ${date} |`;
+}
 
-/** Construye una fila de indice como las que usa docs/README.md. */
-function indexRow({ link, label = '**N** — cosa', date = '2026-10-26', target }) {
-  return `| [${link}](${target ?? link}) | ${label} | ${date} |`;
+/** Fila en el formato B de las tablas uniformes: etiqueta antes del enlace. */
+function rowB(rel, cls, area = 'contracts/vault', date = '2026-10-26') {
+  return `| **${cls}** — [${rel}](${rel}) | ${area} | ${date} |`;
+}
+
+/** Documento con cabecera de clase y, si se pide, de version. */
+function doc(rel, cls, { version = null, before = '' } = {}) {
+  const bits = [];
+  if (cls) bits.push(`**Clase: ${cls} (${cls})**`);
+  if (version) bits.push(`Versión **${version}**`);
+  const header = bits.length ? `> ${bits.join(' · ')}` : '> Sin metadatos de clase.';
+  return { rel, text: `# ${rel}\n\n${before}${header}\n\n## Seccion\nCuerpo.` };
 }
 
 /** gitDateFor de mentira: devuelve la fecha del mapa, o null si no esta. */
@@ -59,20 +67,21 @@ function fakeGit(dates, { fail = false } = {}) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  1 — header parsing                                                 */
+/*  1 — Parsing de cabecera                                           */
 /* ------------------------------------------------------------------ */
 
-test('declaredClassOf — lee "Clase: N" y "Clase F"', () => {
+test('declaredClassOf — lee la clase de la cabecera', () => {
   assert.equal(declaredClassOf('> **Clase: N** · Versión **1.0**'), 'N');
   assert.equal(declaredClassOf('> **Clase F** · Versión **1.0**'), 'F');
-  assert.equal(declaredClassOf('> **Clase: D** · Version **2.0**'), 'D');
+  assert.equal(declaredClassOf('> **Clase: X (registro)**'), 'X');
+  assert.equal(declaredClassOf('> **Clase T**'), 'T');
 });
 
 test('declaredClassOf — null cuando no hay clase', () => {
   assert.equal(declaredClassOf('# Doc\n\nSin clase.'), null);
 });
 
-test('declaredVersionOf — lee la version', () => {
+test('declaredVersionOf — lee la version con "o" o con "ó"', () => {
   assert.equal(declaredVersionOf('> **Clase: N** · Versión **2.1**'), '2.1');
   assert.equal(declaredVersionOf('> **Clase: N** · Version **3.0**'), '3.0');
   assert.equal(declaredVersionOf('> **Clase: N**'), null);
@@ -83,8 +92,7 @@ test('headerText — corta en el primer "## " y tolera preambulo largo', () => {
   const header = headerText(long);
   assert.ok(header.includes('preambulo'), 'el preambulo sigue en la cabecera');
   assert.ok(!header.includes('cuerpo'), 'el cuerpo queda fuera');
-  // La clase declarada despues de 20 lineas de preambulo debe seguir encontrandose.
-  assert.equal(declaredClassOf('> **Clase: N**\n' + long), 'N');
+  assert.equal(declaredClassOf(`> **Clase: N**\n${long}`), 'N');
 });
 
 test('headerText — sin "## " usa el tope de 40 lineas', () => {
@@ -93,103 +101,198 @@ test('headerText — sin "## " usa el tope de 40 lineas', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  2 — checkProductHeaders                                            */
+/*  2 — La clase derivada de la ruta                                  */
 /* ------------------------------------------------------------------ */
 
-test('checkProductHeaders — camino feliz: nada que reportar', () => {
-  const problems = checkProductHeaders(
-    [{ name: 'A.md', text: DOC_OK }],
-    [indexRow({ link: 'product/A.md' })],
+test('classFromPath — las carpetas uniformes imponen su clase', () => {
+  assert.equal(classFromPath('adr/0029-no-draws.md'), 'D');
+  assert.equal(classFromPath('constitutions/VAULT-CONSTITUTION.md'), 'N');
+  assert.equal(classFromPath('templates/adr.md'), 'T');
+});
+
+test('classFromPath — null donde la ruta no determina nada', () => {
+  // Estos son los sitios heterogeneos: un runbook puede ser norma y una raiz
+  // puede ser ficha o registro. Aqui la clase se declara.
+  assert.equal(classFromPath('product/VISION.md'), null);
+  assert.equal(classFromPath('runbooks/ci-runners.md'), null);
+  assert.equal(classFromPath('security/threat-model.md'), null);
+  assert.equal(classFromPath('compliance.md'), null);
+});
+
+test('PATH_CLASS_RULES — toda regla apunta a una clase existente', () => {
+  for (const rule of PATH_CLASS_RULES) {
+    assert.ok(CLASSES.has(rule.class), `regla ${rule.prefix} -> ${rule.class} no es una clase`);
+  }
+});
+
+test('CLASSES — seis clases: N/F/R mantenidas, D/X retenidas, T molde', () => {
+  assert.deepEqual(
+    [...CLASSES.keys()].sort(),
+    ['D', 'F', 'N', 'R', 'T', 'X'],
+    'el conjunto de clases es el contrato de la taxonomia',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  3 — checkDocumentClasses: la regla general                        */
+/* ------------------------------------------------------------------ */
+
+test('checkDocumentClasses — documento declarado en cabecera, indice de acuerdo', () => {
+  const problems = checkDocumentClasses([doc('product/X.md', 'N')], [row('product/X.md', 'N')]);
+  assert.deepEqual(problems, []);
+});
+
+test('checkDocumentClasses — un ADR NO necesita cabecera: su ruta es la clase', () => {
+  // Esta es la prueba de la decision de diseno: 45 ficheros no llevan cabecera
+  // porque su carpeta ya dice todo. Si el gate exigiera la cabecera aqui, wouldria
+  // 45 campos que no pueden desincronizarse de nada.
+  const problems = checkDocumentClasses(
+    [{ rel: 'adr/0001-x.md', text: '# Decisión\n\nTexto.' }],
+    [row('adr/0001-x.md', 'D')],
   );
   assert.deepEqual(problems, []);
 });
 
-test('checkProductHeaders — sin clase en la cabecera', () => {
-  const problems = checkProductHeaders(
-    [{ name: 'A.md', text: '# Sin clase' }],
-    [indexRow({ link: 'product/A.md' })],
-  );
-  assert.equal(problems.length, 1);
-  assert.match(problems[0], /no declara su clase/);
-});
-
-test('checkProductHeaders — sin version en la cabecera', () => {
-  const problems = checkProductHeaders(
-    [{ name: 'A.md', text: '> **Clase: N**' }],
-    [indexRow({ link: 'product/A.md' })],
-  );
-  assert.equal(problems.length, 1);
-  assert.match(problems[0], /no declara su version/);
-});
-
-test('checkProductHeaders — clase invalida', () => {
-  const problems = checkProductHeaders(
-    [{ name: 'A.md', text: '> **Clase: X** · Versión **1.0**' }],
-    [indexRow({ link: 'product/A.md' })],
-  );
-  assert.equal(problems.length, 1);
-  assert.match(problems[0], /no es valida/);
-});
-
-test('checkProductHeaders — la clase del indice no coincide con la cabecera', () => {
-  const problems = checkProductHeaders(
-    [{ name: 'A.md', text: DOC_OK }],
-    [indexRow({ link: 'product/A.md', label: '**F** — cosa' })],
-  );
-  assert.equal(problems.length, 1);
-  assert.match(problems[0], /cabecera dice clase N pero el indice dice F/);
-});
-
-test('checkProductHeaders — el documento no aparece en el indice', () => {
-  const problems = checkProductHeaders([{ name: 'A.md', text: DOC_OK }], []);
-  assert.equal(problems.length, 1);
-  assert.match(problems[0], /no aparece en el indice/);
-});
-
-test('checkProductHeaders — la fila del indice no empieza por una clase', () => {
-  const problems = checkProductHeaders(
-    [{ name: 'A.md', text: DOC_OK }],
-    ['| [product/A.md](product/A.md) | cosa | 2026-10-26 |'],
-  );
-  assert.equal(problems.length, 1);
-  assert.match(problems[0], /no empieza por una clase/);
-});
-
-/* ------------------------------------------------------------------ */
-/*  3 — checkClassMap                                                  */
-/* ------------------------------------------------------------------ */
-
-test('checkClassMap — el documento esta en el mapa: sin problemas', () => {
-  const problems = checkClassMap(
-    ['A.md'],
-    ['| **N — Norma** | [`A`](product/A.md) |', indexRow({ link: 'product/A.md' })],
+test('checkDocumentClasses — constitucion y plantilla tampoco necesitan cabecera', () => {
+  const problems = checkDocumentClasses(
+    [
+      { rel: 'constitutions/VAULT-CONSTITUTION.md', text: '# Constitucion\n\nTexto.' },
+      { rel: 'templates/adr.md', text: '# Plantilla\n\nTexto.' },
+    ],
+    [rowB('constitutions/VAULT-CONSTITUTION.md', 'N'), row('templates/adr.md', 'T')],
   );
   assert.deepEqual(problems, []);
 });
 
-test('checkClassMap — el documento falta en el mapa', () => {
-  const problems = checkClassMap(['A.md'], [indexRow({ link: 'product/A.md' })]);
+test('checkDocumentClasses — sin cabecera y sin regla de ruta: BLOQUEA', () => {
+  // El caso del documento nuevo: nace sin clase y nadie sabe como leerlo.
+  const problems = checkDocumentClasses(
+    [{ rel: 'runbooks/nuevo.md', text: '# Nuevo\n\nTexto.' }],
+    ['| [runbooks/nuevo.md](runbooks/nuevo.md) | cosa | 2026-10-26 |'],
+  );
   assert.equal(problems.length, 1);
-  assert.match(problems[0], /no aparece en el mapa de clases/);
+  assert.match(problems[0], /no declara clase en la cabecera y su carpeta no impone ninguna/);
+});
+
+test('checkDocumentClasses — letra de clase inexistente: BLOQUEA', () => {
+  const problems = checkDocumentClasses([doc('product/X.md', 'Q')], [row('product/X.md', 'Q')]);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /clase "Q", que no existe/);
+});
+
+test('checkDocumentClasses — la cabecera contradice a la ruta: BLOQUEA', () => {
+  // Un ADR que se proclama recetario miente o esta en la carpeta equivocada.
+  const problems = checkDocumentClasses([doc('adr/0001-x.md', 'R')], [row('adr/0001-x.md', 'R')]);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /la cabecera dice clase R pero su ruta impone D/);
+});
+
+test('checkDocumentClasses — el documento no tiene fila en el indice', () => {
+  const problems = checkDocumentClasses([doc('product/X.md', 'N')], []);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /no tiene fila en el indice/);
+});
+
+test('checkDocumentClasses — la fila existe pero sin etiqueta de clase', () => {
+  const problems = checkDocumentClasses(
+    [doc('product/X.md', 'N')],
+    ['| [product/X.md](product/X.md) | descripcion | 2026-10-26 |'],
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /no lleva etiqueta de clase/);
+});
+
+test('checkDocumentClasses — etiqueta del indice distinta de la clase efectiva', () => {
+  const problems = checkDocumentClasses([doc('product/X.md', 'N')], [row('product/X.md', 'F')]);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /la clase efectiva es N pero el indice dice F/);
+});
+
+test('checkDocumentClasses — formato B de fila (etiqueta antes del enlace) se reconoce', () => {
+  // Las tablas uniformes del indice escriben "| **N** — [x](x) |". Si el gate
+  // solo entendiera el otro formato, 17 constituciones parecerian sin etiqueta.
+  const problems = checkDocumentClasses(
+    [{ rel: 'constitutions/C.md', text: '# C\n\nTexto.' }],
+    [rowB('constitutions/C.md', 'N')],
+  );
+  assert.deepEqual(problems, []);
+});
+
+test('checkDocumentClasses — formato B con etiqueta equivocada: BLOQUEA', () => {
+  const problems = checkDocumentClasses(
+    [{ rel: 'constitutions/C.md', text: '# C\n\nTexto.' }],
+    [rowB('constitutions/C.md', 'F')],
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /la clase efectiva es N pero el indice dice F/);
+});
+
+test('checkDocumentClasses — el propio indice esta exento', () => {
+  const problems = checkDocumentClasses([{ rel: 'README.md', text: '# Indice\n\nTexto.' }], []);
+  assert.deepEqual(problems, []);
+});
+
+test('checkDocumentClasses — X y T son clases aceptadas en cabecera', () => {
+  const problems = checkDocumentClasses(
+    [doc('runbooks/wsl-setup.md', 'X'), doc('runbooks/postmortem-template.md', 'T')],
+    [row('runbooks/wsl-setup.md', 'X'), row('runbooks/postmortem-template.md', 'T')],
+  );
+  assert.deepEqual(problems, []);
+});
+
+test('checkDocumentClasses — una fila del mapa de clases no cuenta como fila del documento', () => {
+  // El mapa tiene links (product/X.md) pero no es la entrada del documento.
+  const problems = checkDocumentClasses(
+    [doc('product/X.md', 'N')],
+    ['| **N — Norma** | [`X`](product/X.md) |'],
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /no tiene fila en el indice/);
 });
 
 /* ------------------------------------------------------------------ */
-/*  4 — checkConstitutionClasses                                       */
+/*  4 — checkMaintainedVersions                                       */
+/* ------------------------------------------------------------------ */
+
+test('checkMaintainedVersions — producto sin version: BLOQUEA', () => {
+  const problems = checkMaintainedVersions([doc('product/X.md', 'N')]);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /no declara version/);
+});
+
+test('checkMaintainedVersions — producto con version: sin problemas', () => {
+  const problems = checkMaintainedVersions([doc('product/X.md', 'N', { version: '2.1' })]);
+  assert.deepEqual(problems, []);
+});
+
+test('checkMaintainedVersions — fuera del alcance declarado no se exige', () => {
+  // Un runbook clase R sin version no es un defecto: su actualidad la garantiza
+  // la fecha del indice, que comprueba una maquina. Exigir version aqui seria
+  // un segundo mecanismo de actualidad que nadie mantiene.
+  const problems = checkMaintainedVersions([doc('runbooks/x.md', 'R')]);
+  assert.deepEqual(problems, []);
+});
+
+test('checkMaintainedVersions — clases retenidas (D/X) y molde (T) nunca exigen version', () => {
+  const problems = checkMaintainedVersions([
+    doc('product/a.md', 'D'),
+    doc('product/b.md', 'X'),
+    doc('product/c.md', 'T'),
+    doc('product/d.md', 'F', { version: '1.0' }),
+  ]);
+  assert.deepEqual(problems, [], 'solo N/F/R dentro del alcance piden version');
+});
+
+/* ------------------------------------------------------------------ */
+/*  5 — checkConstitutionClasses                                      */
 /* ------------------------------------------------------------------ */
 
 test('checkConstitutionClasses — constitucion marcada como N: sin problemas', () => {
-  const problems = checkConstitutionClasses(
-    ['C.md'],
-    [indexRow({ link: 'constitutions/C.md', label: '**N** — dominio' })],
-  );
-  assert.deepEqual(problems, []);
+  assert.deepEqual(checkConstitutionClasses(['C.md'], [rowB('constitutions/C.md', 'N')]), []);
 });
 
 test('checkConstitutionClasses — constitucion que no es N', () => {
-  const problems = checkConstitutionClasses(
-    ['C.md'],
-    [indexRow({ link: 'constitutions/C.md', label: '**F** — dominio' })],
-  );
+  const problems = checkConstitutionClasses(['C.md'], [rowB('constitutions/C.md', 'F')]);
   assert.equal(problems.length, 1);
   assert.match(problems[0], /debe ser clase N/);
 });
@@ -201,33 +304,38 @@ test('checkConstitutionClasses — constitucion ausente del indice', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  5 — checkAdrClasses                                               */
+/*  6 — checkClassMap                                                 */
 /* ------------------------------------------------------------------ */
 
-test('checkAdrClasses — ADR sin etiqueta de clase: sin problemas', () => {
-  const problems = checkAdrClasses(
-    ['001-x.md'],
-    ['| [adr/001-x.md](adr/001-x.md) | Decisión | 2026-08-01 |'],
+test('checkClassMap — el documento esta en el mapa: sin problemas', () => {
+  const problems = checkClassMap(
+    ['A.md'],
+    ['| **N — Norma** | [`A`](product/A.md) |', row('product/A.md', 'N')],
   );
   assert.deepEqual(problems, []);
 });
 
-test('checkAdrClasses — ADR etiquetado como norma', () => {
-  const problems = checkAdrClasses(
-    ['001-x.md'],
-    ['| **N** — [adr/001-x.md](adr/001-x.md) | Decisión | 2026-08-01 |'],
+test('checkClassMap — una clase nueva (X) tambien vale como fila de mapa', () => {
+  const problems = checkClassMap(
+    ['A.md'],
+    ['| **X — Registro** | [`A`](product/A.md) |', row('product/A.md', 'X')],
   );
+  assert.deepEqual(problems, []);
+});
+
+test('checkClassMap — el documento falta en el mapa', () => {
+  const problems = checkClassMap(['A.md'], [row('product/A.md', 'N')]);
   assert.equal(problems.length, 1);
-  assert.match(problems[0], /un ADR es clase D/);
+  assert.match(problems[0], /no aparece en el mapa de clases/);
 });
 
 /* ------------------------------------------------------------------ */
-/*  6 — checkIndexDates: la comprobacion central                        */
+/*  7 — checkIndexDates: la comprobacion central                      */
 /* ------------------------------------------------------------------ */
 
 test('checkIndexDates — indice al dia: sin problemas', () => {
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-26' })],
+    indexLines: [row('product/A.md', 'N', '2026-10-26')],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -237,7 +345,7 @@ test('checkIndexDates — indice al dia: sin problemas', () => {
 
 test('checkIndexDates — indice ATRASADO: se reporta', () => {
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-01' })],
+    indexLines: [row('product/A.md', 'N', '2026-10-01')],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -247,10 +355,8 @@ test('checkIndexDates — indice ATRASADO: se reporta', () => {
 });
 
 test('checkIndexDates — el indice PUEDE ser posterior al commit (revisaste despues)', () => {
-  // El caso legitimo: revisas hoy y lo commiteas manana. La anotacion va un dia
-  // por delante del commit y eso no es un defecto.
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-27' })],
+    indexLines: [row('product/A.md', 'N', '2026-10-27')],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -260,7 +366,7 @@ test('checkIndexDates — el indice PUEDE ser posterior al commit (revisaste des
 
 test('checkIndexDates — un dia de diferencia se tolera', () => {
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-25' })],
+    indexLines: [row('product/A.md', 'N', '2026-10-25')],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -270,7 +376,7 @@ test('checkIndexDates — un dia de diferencia se tolera', () => {
 
 test('checkIndexDates — dos dias de retraso SI se reporta', () => {
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-24' })],
+    indexLines: [row('product/A.md', 'N', '2026-10-24')],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -281,7 +387,7 @@ test('checkIndexDates — dos dias de retraso SI se reporta', () => {
 test('checkIndexDates — los ADR quedan fuera de la comprobacion', () => {
   // Su columna es la fecha de la DECISION, inmutable, no la del ultimo cambio.
   const { problems } = checkIndexDates({
-    indexLines: ['| [adr/001-x.md](adr/001-x.md) | Decisión | 2026-08-01 |'],
+    indexLines: ['| [adr/001-x.md](adr/001-x.md) | **D** — decisión | 2026-08-01 |'],
     gitDateFor: fakeGit({ 'docs/adr/001-x.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -289,9 +395,19 @@ test('checkIndexDates — los ADR quedan fuera de la comprobacion', () => {
   assert.deepEqual(problems, []);
 });
 
+test('checkIndexDates — un registro (X) SÍ se comprueba: tocarlo debe gritar', () => {
+  const { problems } = checkIndexDates({
+    indexLines: [row('dead-code-backlog.md', 'X', '2026-10-04')],
+    gitDateFor: fakeGit({ 'docs/dead-code-backlog.md': '2026-10-27' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.equal(problems.length, 1, 'un registro editado sin actualizar el indice se detecta');
+});
+
 test('checkIndexDates — un fallo de git BLOQUEA, no se salta', () => {
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md' })],
+    indexLines: [row('product/A.md', 'N')],
     gitDateFor: fakeGit({}, { fail: true }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -302,7 +418,7 @@ test('checkIndexDates — un fallo de git BLOQUEA, no se salta', () => {
 
 test('checkIndexDates — documento sin commit y sin cambios pendientes: se reporta', () => {
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md' })],
+    indexLines: [row('product/A.md', 'N')],
     gitDateFor: fakeGit({}),
     pendingPaths: new Set(),
     fallbackDateFor: () => '2026-10-26',
@@ -313,7 +429,7 @@ test('checkIndexDates — documento sin commit y sin cambios pendientes: se repo
 
 test('checkIndexDates — documento sin commit pero pendiente: usa la fecha de creacion', () => {
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md', date: '2026-10-26' })],
+    indexLines: [row('product/A.md', 'N', '2026-10-26')],
     gitDateFor: fakeGit({}),
     pendingPaths: new Set(['docs/product/A.md']),
     fallbackDateFor: () => '2026-10-26',
@@ -333,7 +449,7 @@ test('checkIndexDates — una fila cuyo enlace no es .md se ignora', () => {
 
 test('checkIndexDates — el marcador "(partial)" no cuenta como fecha invalida', () => {
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'constitutions/C.md', date: '2026-10-26 (partial)' })],
+    indexLines: [row('constitutions/C.md', 'N', '2026-10-26 (partial)')],
     gitDateFor: fakeGit({ 'docs/constitutions/C.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -341,14 +457,14 @@ test('checkIndexDates — el marcador "(partial)" no cuenta como fecha invalida'
   assert.deepEqual(problems, []);
 });
 
-/* --- R3-date-silent-skip: la fecha ilegible no puede saltarse en silencio --- */
+/* --- la fecha ilegible no puede saltarse en silencio --- */
 
 test('checkIndexDates — una fecha con typo BLOQUEA (no se salta en silencio)', () => {
-  // Antes, "2026/10/26" hacia que daysBetween devolviera null y la fila se
-  // saltara sin avisar, mientras el gate imprimia que habia verificado todas
-  // las filas. Es el fallo que el propio codigo llama "el peor resultado".
+  // "2026/10/26" es legible para un humano y no es ISO. Antes, daysBetween
+  // devolvia null, la condicion era falsa y la fila se saltaba sin avisar,
+  // mientras el gate imprimia que habia verificado todas las filas.
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md', date: '2026/10/26' })],
+    indexLines: [row('product/A.md', 'N', '2026/10/26')],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -357,9 +473,20 @@ test('checkIndexDates — una fecha con typo BLOQUEA (no se salta en silencio)',
   assert.match(problems[0], /no es una fecha ISO valida/);
 });
 
+test('checkIndexDates — una fecha ISO valida con el mismo dia no bloquea (contraprueba)', () => {
+  // Sin esta, el test de arriba podria estar bloqueando por cualquier otra cosa.
+  const { problems } = checkIndexDates({
+    indexLines: [row('product/A.md', 'N', '2026-10-26')],
+    gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
+    pendingPaths: new Set(),
+    fallbackDateFor: () => null,
+  });
+  assert.deepEqual(problems, []);
+});
+
 test('checkIndexDates — texto arbitrario en la fecha BLOQUEA', () => {
   const { problems } = checkIndexDates({
-    indexLines: [indexRow({ link: 'product/A.md', date: 'revisado ayer' })],
+    indexLines: [row('product/A.md', 'N', 'revisado ayer')],
     gitDateFor: fakeGit({ 'docs/product/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -370,7 +497,7 @@ test('checkIndexDates — texto arbitrario en la fecha BLOQUEA', () => {
 
 test('checkIndexDates — "—" es un marcador de sin verificar, no un error', () => {
   const { problems, unverified } = checkIndexDates({
-    indexLines: [indexRow({ link: 'runbooks/A.md', date: '—' })],
+    indexLines: [row('runbooks/A.md', 'R', '—')],
     gitDateFor: fakeGit({ 'docs/runbooks/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -381,7 +508,7 @@ test('checkIndexDates — "—" es un marcador de sin verificar, no un error', (
 
 test('checkIndexDates — "— (sin prueba)" tambien es un marcador', () => {
   const { problems, unverified } = checkIndexDates({
-    indexLines: [indexRow({ link: 'runbooks/A.md', date: '— (sin prueba)' })],
+    indexLines: [row('runbooks/A.md', 'R', '— (sin prueba)')],
     gitDateFor: fakeGit({ 'docs/runbooks/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -392,7 +519,7 @@ test('checkIndexDates — "— (sin prueba)" tambien es un marcador', () => {
 
 test('checkIndexDates — una celda de fecha vacia es "sin verificar", no error', () => {
   const { problems, unverified } = checkIndexDates({
-    indexLines: ['| [runbooks/A.md](runbooks/A.md) | cosa |  |'],
+    indexLines: ['| [runbooks/A.md](runbooks/A.md) | **R** — cosa |  |'],
     gitDateFor: fakeGit({ 'docs/runbooks/A.md': '2026-10-26' }),
     pendingPaths: new Set(),
     fallbackDateFor: () => null,
@@ -401,7 +528,44 @@ test('checkIndexDates — una celda de fecha vacia es "sin verificar", no error'
   assert.deepEqual(unverified, ['runbooks/A.md']);
 });
 
-/* --- classifyIndexedDate: los tres casos --- */
+/* ------------------------------------------------------------------ */
+/*  8 — checkIndexCoverage                                            */
+/* ------------------------------------------------------------------ */
+
+test('checkIndexCoverage — todo documento tiene fila', () => {
+  const problems = checkIndexCoverage(
+    ['product/A.md', 'runbooks/B.md'],
+    [row('product/A.md', 'N'), row('runbooks/B.md', 'R')],
+  );
+  assert.deepEqual(problems, []);
+});
+
+test('checkIndexCoverage — un documento sin fila se reporta', () => {
+  const problems = checkIndexCoverage(
+    ['product/A.md', 'runbooks/B.md'],
+    [row('product/A.md', 'N')],
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /runbooks\/B\.md: no tiene fila/);
+});
+
+test('checkIndexCoverage — una MENCION en prosa no cuenta como fila', () => {
+  const problems = checkIndexCoverage(
+    ['product/A.md'],
+    [row('product/B.md', 'N'), '> `product/A.md` se menciona aqui, pero no tiene fila propia.'],
+  );
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /product\/A\.md: no tiene fila/);
+});
+
+test('checkIndexCoverage — el destino del enlace debe ser la ruta exacta', () => {
+  const problems = checkIndexCoverage(['product/A.md'], [row('product/otra.md', 'N')]);
+  assert.equal(problems.length, 1);
+});
+
+/* ------------------------------------------------------------------ */
+/*  9 — utilidades                                                    */
+/* ------------------------------------------------------------------ */
 
 test('classifyIndexedDate — distingue fecha, sin verificar y typo', () => {
   assert.equal(classifyIndexedDate('2026-10-26'), 'date');
@@ -414,62 +578,6 @@ test('classifyIndexedDate — distingue fecha, sin verificar y typo', () => {
   assert.equal(classifyIndexedDate('26-10-2026'), 'invalid');
   assert.equal(classifyIndexedDate('revisado ayer'), 'invalid');
 });
-
-/* ------------------------------------------------------------------ */
-/*  7 — checkIndexCoverage                                             */
-/* ------------------------------------------------------------------ */
-
-test('checkIndexCoverage — todo documento tiene fila', () => {
-  const problems = checkIndexCoverage(
-    ['product/A.md', 'runbooks/B.md'],
-    [indexRow({ link: 'product/A.md' }), indexRow({ link: 'runbooks/B.md' })],
-  );
-  assert.deepEqual(problems, []);
-});
-
-test('checkIndexCoverage — un documento sin fila se reporta', () => {
-  const problems = checkIndexCoverage(
-    ['product/A.md', 'runbooks/B.md'],
-    [indexRow({ link: 'product/A.md' })],
-  );
-  assert.equal(problems.length, 1);
-  assert.match(problems[0], /runbooks\/B\.md: no tiene fila/);
-});
-
-test('checkIndexCoverage — el propio indice esta exento', () => {
-  const problems = checkIndexCoverage(
-    ['README.md', 'product/A.md'],
-    [indexRow({ link: 'product/A.md' })],
-  );
-  assert.deepEqual(problems, []);
-});
-
-test('checkIndexCoverage — una MENCION en prosa no cuenta como fila', () => {
-  // La fila de otro documento puede citar la ruta en su columna "Cubre". Eso no
-  // es una fila propia: el documento seguiria sin entrada en el indice.
-  const problems = checkIndexCoverage(
-    ['product/A.md'],
-    [
-      indexRow({ link: 'product/B.md' }),
-      '> `product/A.md` se menciona aqui, pero no tiene fila propia.',
-    ],
-  );
-  assert.equal(problems.length, 1);
-  assert.match(problems[0], /product\/A\.md: no tiene fila/);
-});
-
-test('checkIndexCoverage — el destino del enlace debe ser la ruta exacta', () => {
-  // Un enlace a otro documento con nombre parecido no cubre este.
-  const problems = checkIndexCoverage(
-    ['product/A.md'],
-    ['| [otra](product/otra.md) | cosa | 2026-10-26 |'],
-  );
-  assert.equal(problems.length, 1);
-});
-
-/* ------------------------------------------------------------------ */
-/*  8 — utilidades                                                     */
-/* ------------------------------------------------------------------ */
 
 test('daysBetween — positivo cuando b es posterior', () => {
   assert.equal(daysBetween('2026-10-26', '2026-10-28'), 2);
@@ -489,7 +597,7 @@ test('normaliseDate — quita el marcador "(partial)"', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  9 — el modulo no ejecuta el CLI al importarse                     */
+/*  10 — el modulo no ejecuta el CLI al importarse                    */
 /* ------------------------------------------------------------------ */
 
 test('importar el modulo NO ejecuta el gate', async () => {
