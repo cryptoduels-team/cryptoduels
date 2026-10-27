@@ -49,6 +49,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
+    # Wire tests execute the real Lua scripts, so they need a real Redis. A
+    # service container is the smallest way to get one; the tests skip
+    # themselves when it is absent, which is why this never blocked the suite
+    # before - and why two of them sat red for months without anyone noticing.
+    services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,6 +96,14 @@ jobs:
       # every PR touching worker or shared, not only locally.
       - name: Run unit + golden tests
         run: pnpm turbo run test --filter=worker --filter=@cryptoduels/shared
+
+      # The Lua scripts are only real when executed. These run against the Redis
+      # service above; the files skip cleanly if it is missing, so a broken
+      # script fails here instead of hiding in a directory nobody runs.
+      - name: Run wire-level Redis tests
+        run: pnpm --filter worker test:wire
+        env:
+          REDIS_URL: redis://localhost:6379
 
       # ABI parity gate — worker vaultAbi ⇄ CryptoDuelsVault.
       # The committed snapshot (contracts/abi/vault-abi.signatures.json) is

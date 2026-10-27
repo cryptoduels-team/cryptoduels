@@ -1,6 +1,6 @@
 # Saigon end-to-end: what is actually verified
 
-> **Clase: R (recetario)** · **Status: historical** · Versión **1.0** · 2026-10-26
+> **Clase: R (recetario)** · **Status: historical** · Versión **1.1** · 2026-10-27
 >
 > Registro de una ejecución concreta en un vault ya retirado (`0xc1f3…`). El stack canónico vigente está en `ENVIRONMENTS.md`. No usar sus direcciones ni sus tiers (5 USDC @ 8 %) como configuración actual.
 >
@@ -484,3 +484,65 @@ block window returned 34 logs that did not match that topic0 — decoding gave
 endpoint is not something to trust. Validate the topic0 locally (viem's `parseEventLogs`
 does) before drawing any conclusion from a log query; my first reading of "34 duel
 resolutions on a 9-duel vault" was this, and it was wrong.
+
+## 13. Pairing by intent on Saigon, checked 2026-10-22
+
+> Incorporada en la rama `docs/saigon-real-status` (#1519) y anadida aqui al fusionar contra
+> un `main` que ya tenia las secciones 6 a 12; renumerada por eso. Correcciones aplicadas al
+> fusionar: los huecos que el PR original dejó vacíos se rellenan solo con valores medidos,
+> y la fila de juegos de habilidad lleva la corrección posterior fechada.
+
+The pairing work (ADR-0026) moves the money commitment to the players. This section records
+what was measured against the testnet vault `0xc36fb6069f7104447553415d73b25eb9ffde3cac`
+—the default of `pairing-intents-saigon.ts`, and an address that still answers with 855 bytes
+of proxy code on Saigon (re-checked 2026-10-27; the proxy registered in `ENVIRONMENTS.md`
+today is `0x7779d43095d3eee830b77aee9914e340d4253f20`)—and what blocks a full run.
+
+**Accounts and funds are not the problem.** Measured at block 56 712 213:
+
+| Account | Address | RON | USDC |
+| --- | --- | --- | --- |
+| player A | *(dirección no registrada en la medición original)* | 1.892 | 199 653 (0.1997) |
+| player B | *(dirección no registrada en la medición original)* | 0.103 | 199 699 (0.1997) |
+
+Both hold enough for a tier-1 duel (5 USDC) many times over. The vault’s USDC is
+`0x067FBFf8990c58Ab90BaE3c97241C5d736053F77`.
+
+**The real blocker at measurement time was the contract, by design.** `_validateGameType`
+accepted only **0, 1, 2 and 5** — CoinFlip, Dice, HigherLower, RockPaperScissors. Every one of
+those is a chance game, so every intent needs the VRF coordinator, which on Saigon does not
+fulfil (see §3).
+
+Chess (3) and Pong (4) were **rejected with `InvalidGameType(gameType)`**, measured with
+`scripts/e2e/pairing-intents-saigon.ts`.
+
+> **Corrección fechada (2026-10-27).** Posterior a esta medición, `main` admitió juegos de
+> habilidad en el path de intents leyendo la lista de la config del admin (`isSkillGameType`
+> en `contracts/contracts/CryptoDuelsVaultIntents.sol:44`, PR #1521) y la cadena devuelve
+> `isSkillGameType(4) = true` (ENVIRONMENTS 2026-10-26). La tabla de abajo refleja lo
+> medido el 2026-10-22 y hay que re-medirla contra el proxy registrado hoy.
+
+So the intent flow could not be proven end to end on Saigon that day by either route:
+
+| Route | Why it failed |
+| --- | --- |
+| Chance game through intents | The intent is accepted, but the duel waits on a coordinator that never calls back |
+| Skill game through intents | Rejected at validation: the intent path did not admit game types 3 or 4 |
+
+**What is proven instead:** the intent flow’s code paths are covered by the unit and wire
+suites, and the contract-side behaviour is covered by the Hardhat suite. The last mile was
+blocked on a product decision, not on a bug.
+
+**The decision needed (2026-10-22).** Skill duels resolve by attestation, not by VRF, so they
+do not need an oracle at all — which makes them the natural first flow to prove on chain. Two
+ways to get there:
+
+1. **Admit skill game types in the intent path** (config + the skill settlement path).
+   Contract change, deploy, and the pairing flow becomes provable on testnet immediately.
+   *Already taken in `main` via PR #1521.*
+2. **Keep skill duels on the operator path**, which means the operator still signs for them
+   and the intent flow stays a chance-games-only feature until the VRF oracle works on
+   testnet.
+
+Option 1 is the one that makes the pair-funded model real for every game type; option 2
+leaves half the catalogue funded by the platform.
