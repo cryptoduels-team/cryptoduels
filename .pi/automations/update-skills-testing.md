@@ -70,7 +70,7 @@ El orquestador SOLO hace:
 1. Leer groups.yaml (1 archivo pequeno, ~1k tokens)
 2. Despachar sub-agentes via task tool
 3. Recolectar resultados en tabla consolidada
-4. Ejecutar validate:skills + auditoria de grupos (bash mecanico)
+4. Ejecutar validate:skills (frontmatter, rules.yaml e indice de grupos)
 5. Commit + push + crear PR (bash mecanico)
 
 ### Arquitectura de delegacion (3 capas)

@@ -477,7 +477,6 @@ pnpm run test:skills
 | G5 | --group | Skill del grupo existe en disco | Warning y skip |
 | G6 | Step 6b | Version sync: rules.yaml actualizado si hay `type: version` | Incluir en reporte como "sin cambios" si no hay reglas de version |
 | G7 | Step 6b | Rule evolution: no perder reglas existentes. Siempre ADDITIVO, nunca borrar sin justificacion | Anadir, nunca eliminar del rules.yaml |
-| G8 | Step 8 | AGENTS.md sincronizado via skill-sync | Ejecutar skill-sync |
 | G9 | Step 7b | Score independiente (verify-skills) dentro de 10 pts del auto-reportado | Investigar discrepancia |
 
 ## Gate antes del PR (obligatorio)
@@ -502,7 +501,7 @@ Si alguna falla: no abras el PR. Repara la causa raiz y repite las verificacione
 
 ### Reglas de scope
 
-- **Solo las skills de tu grupo**: nunca edites `AGENTS.md` a mano (regenera con skill-sync), nunca toques una skill de otro grupo, nunca edites `groups.yaml`.
+- **Solo las skills de tu grupo**: nunca edites `AGENTS.md` (es curado a mano: no lo genera ninguna skill), nunca toques una skill de otro grupo, nunca edites `groups.yaml`.
 - **Una skill, un grupo**: si el registry la asigna a otro grupo, saltala y reportalo en el resumen del PR.
 - **Fail closed**: si un hecho no puede verificarse, mantén el texto existente y marcalo como pending (no inventes).
 

@@ -206,11 +206,15 @@ describe('W5 — Must reference skill-creator for structure/style delegation', (
   });
 });
 
-describe('W6 — skill-sync referenced as skill, not slash command', () => {
-  test('SKILL.md must not use /skill-sync slash command notation', () => {
+describe('W6 — step 8 sends the agent to the deterministic gate', () => {
+  test('SKILL.md names validate:skills and never the deleted skill-sync', () => {
     assert.ok(
-      !skillMd.includes('/skill-sync'),
-      '/skill-sync is Claude Code slash command notation — use skill name "skill-sync" instead',
+      skillMd.includes('pnpm run validate:skills'),
+      'Step 8 must point at the CI gate that actually enforces groups.yaml',
+    );
+    assert.ok(
+      !skillMd.includes('skill-sync'),
+      'skill-sync was deleted; any mention is a stale pointer',
     );
   });
 });

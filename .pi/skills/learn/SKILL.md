@@ -253,7 +253,7 @@ Tras escribir el SKILL.md, contar lineas. Si > 500:
 4. Re-contar. Repetir hasta ≤ 500 lineas.
 
 > **Excepcion**: Las meta-skills (`learn`, `enforce-skills`, `skill-creator`,
-> `skill-sync`, `update-skills`) estan exentas — su pipeline requiere mas lineas.
+> `update-skills`) estan exentas — su pipeline requiere mas lineas.
 
 #### Step 7: Validar y reportar
 
@@ -282,15 +282,14 @@ Uso: La skill se activa automaticamente cuando trabajes con <tema>.
 Contrato: rules.yaml listo para verify-skills y update-skills.
 ```
 
-#### Step 8: Sincronizar indice de skills
+#### Step 8: Registrar la skill nueva
 
-Ejecutar el skill `skill-sync` automaticamente para actualizar las tablas de auto-invocacion
-en `AGENTS.md` con la nueva skill. Esto garantiza que la skill recien
-creada aparezca en el indice y sea descubrible por `enforce-skills` y otros agentes.
+`AGENTS.md` es curado a mano y NO lista skills: no hay ninguna tabla que actualizar.
+Lo que si hay que hacer:
 
-Si el skill `skill-sync` no esta disponible, hacer el sync manual:
-1. Leer `AGENTS.md`, encontrar la tabla del scope correspondiente
-2. Añadir entrada con triggers de la nueva skill
+1. Anadir la skill a `.pi/skills/update-skills/groups.yaml` en el grupo que corresponda.
+2. Ejecutar `pnpm run validate:skills` — falla si la skill queda huerfana (fuera de todo
+   grupo) o si el indice apunta a un directorio inexistente.
 
 ---
 

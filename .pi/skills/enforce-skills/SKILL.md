@@ -78,7 +78,7 @@ cargar skills y memorias igualmente y terminar en el manifiesto. Sin PR.
 
 ### 2. Match local + deep-read
 
-Leer `AGENTS.md` (índice skill-sync, fuente única). Para cada skill:
+Leer `AGENTS.md` (invariantes) y `.atl/skill-registry.md` (índice de skills). Para cada skill:
 
 - **Match por triggers** — case-insensitive, parcial.
 - **Match por archivos** — mapeo por zona (Contratos / Frontend / Backend / Shared /

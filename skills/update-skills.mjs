@@ -353,7 +353,7 @@ function categorizeScore(score) {
 // The list is read from the canonical rule in the groups.yaml header instead of
 // being duplicated here: CI fails when that header and its machine-readable
 // counterpart (scripts/skills/validate-skills.mjs) diverge.
-const PIPELINE_FALLBACK = ['update-skills', 'skill-sync'];
+const PIPELINE_FALLBACK = ['update-skills'];
 
 function readPipelineSkills() {
   try {
@@ -591,22 +591,6 @@ function showListGroup(groupName) {
 // ============================================================================
 // ============================================================================
 
-function syncAgentsMd() {
-  const syncScript = join(BASE_DIR, 'skill-sync', 'assets', 'sync.mjs');
-  if (!existsSync(syncScript)) {
-    console.error('  SKIP: skill-sync not found');
-    return { ok: false };
-  }
-
-  try {
-    assertInsideRepo(syncScript);
-    execFileSync('node', [syncScript], { stdio: 'pipe' });
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-}
-
 // ============================================================================
 // ============================================================================
 
@@ -715,7 +699,6 @@ function runAuto(skillName, deep) {
   console.log('      5. Merge incremental (preservar estructura)\n');
   console.log('      6. Sincronizar rules.yaml si existe\n');
   console.log('      7. Quality gate: < 800 lineas post-merge\n');
-  console.log('      8. syncAgentsMd\n\n');
   console.log(`  Score: ${info.score}/100\n`);
 }
 
@@ -786,7 +769,6 @@ async function main() {
   }
 
   if (autoTarget) {
-    syncAgentsMd();
     runAuto(autoTarget, deep);
     return;
   }
