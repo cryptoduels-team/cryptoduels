@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Bash
 ---
 
-> Verificado: 2026-09-15 (tgrep v1.0.8 instalado y medido en este repo)
+> Verificado: 2026-10-27 (tgrep v1.2.5 instalado y medido en este repo)
 
 # tgrep Exploration
 
@@ -21,13 +21,13 @@ allowed-tools: Read, Bash
 
 Text search with `grep`/`rg` is a linear scan of every byte, repeated on every query. tgrep builds a **trigram index** once, so a query first resolves which files *can* contain the pattern and scans only those. Add a long-lived **server** plus a **file watcher**, and repeated searches become O(index) instead of O(repo bytes).
 
-Measured in this repo (Windows, 2026-09-15, tgrep v1.0.8):
+Measured in this repo (Windows, 2026-10-27, tgrep v1.2.5):
 
 | Measurement | Result |
 |---|---|
-| `tgrep index .` | 3.9s — 7353 files, 251975 trigrams, peak 107.2 MiB |
-| Server query (with `tgrep serve .` running) | 0.031s |
-| Watcher | live — a created file is found instantly, a deleted file disappears |
+| `tgrep index .` | 0.4s — 3148 files, 249817 trigrams, peak 113.3 MiB |
+| Query with `tgrep serve .` running | 0.030s |
+| Watcher | live — reconcile ~35ms, a created file is found instantly, a deleted file disappears |
 | Upstream benchmark (microsoft/tgrep) | up to 52x faster than ripgrep on large repos |
 
 Scope is deliberately narrow: tgrep is the **first path** for exploration and the only **textual** search path. Structural questions (call graph, impact radius, symbol graph) go to `codegraph` as the fallback/alternative — see Policy below.
@@ -46,7 +46,7 @@ Upstream: https://github.com/microsoft/tgrep
 ## Setup per session
 
 ```bash
-tgrep index .                                  # once per clone (3.9s in this repo)
+tgrep index .                                  # once per clone (0.4s in this repo)
 (tgrep serve . > tgrep-serve.log 2>&1 &)       # once per session — verified on Windows
 tgrep status .                                 # PID, port, indexed files
 taskkill //PID <PID> //F                       # PID from `status`, when the session ends (Windows)
@@ -125,14 +125,16 @@ tgrep index . --force
 
 > **Install path**: `~/.pi/agent/bin/` is the agent's tool directory on this workstation (it already holds `rg.exe` and `fd.exe`) and it is on `PATH`. There is no `~/.cargo/` here, so the historical `~/.cargo/bin/tgrep.exe` path does not apply.
 
-> **Caveat (v1.0.8)**: upstream `checksums.txt` omits the two `windows-msvc` assets — only darwin and linux are listed. Verify Windows binaries against GitHub's recorded per-asset digest instead. (Same omission was present in v1.0.5.)
+> **Caveat (v1.2.5)**: the aggregate `checksums.txt` still omits the two `windows-msvc` assets — only darwin and linux are listed. Since v1.2.5 each Windows ZIP ships its own sibling `.zip.sha256`, so the upstream digest no longer has to be read from the GitHub asset API.
 >
-> That digest belongs to the **release ZIP**, not to the executable inside it — hashing `tgrep.exe` against it always reports a mismatch. The two v1.0.8 values differ, and both are needed:
+> That digest belongs to the **release ZIP**, not to the executable inside it — hashing `tgrep.exe` against it always reports a mismatch. Both values are needed:
 
 | Artifact | SHA-256 |
 |---|---|
-| `tgrep-v1.0.8-x86_64-pc-windows-msvc.zip` (GitHub per-asset digest) | `e29165914e56bba0296d369d1d4ab4c62074711c90bcafaf8d3567f2811515c0` |
-| `tgrep.exe` extracted from that ZIP | `27539de1adcc7d603f29e9702cbb26253d740b68debcec913dd2e6a3e0e2e60f` |
+| `tgrep-v1.2.5-x86_64-pc-windows-msvc.zip` (upstream `.sha256`) | `87622cdd50849cc7619e5e1867191b3580c051322896b66707ac171e822384ad` |
+| `tgrep.exe` extracted from that ZIP | `385cefc7b646c46fb0c56a12ad6f63507ca6834bdff8276952cffc2ac883348f` |
+
+> **After upgrading, rebuild the index**: a new binary does not read an index built by an older major layout. `tgrep status` reports file count and age; `tgrep index .` rebuilds in under a second. v1.2.5 indexes 3148 files where v1.0.8 indexed 7353 — it honours ignore rules instead of walking ignored trees, so a lower count after the upgrade is correct, not data loss.
 
 ## Content Map
 
