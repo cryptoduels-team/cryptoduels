@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.38;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
@@ -36,7 +36,7 @@ contract InDuelConsistencyTest is VaultInvariantBase {
             bool hasActive = false;
             uint256 totalDuels = vault.duelCounter();
             for (uint256 d = 1; d <= totalDuels; d++) {
-                (address player1, address player2, , , , CryptoDuelsVaultAdmin.DuelStatus status, , , , ) = vault.duels(d);
+                (address player1, address player2, , , , CryptoDuelsVaultAdmin.DuelStatus status, , , , , , ) = vault.duels(d);
                 if (status == CryptoDuelsVaultAdmin.DuelStatus.ACTIVE) {
                     if (player1 == player || player2 == player) {
                         hasActive = true;

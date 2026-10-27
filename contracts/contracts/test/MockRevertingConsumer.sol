@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.38;
 
 /// @notice Test mock: a VRF consumer whose callback always reverts.
 /// @dev Simulates a stale/mismatched consumer (e.g. a vault whose immutable
