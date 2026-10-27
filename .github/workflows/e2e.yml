@@ -140,15 +140,26 @@ jobs:
 
       # `SPECS` goes through `env:` for the same reason as the reason above, and for one
       # more: `allSpecs()` reads the spec directory out of the PR's own checkout, so a
-      # newly added file could carry shell syntax in its name. Unquoted `$SPECS` still
-      # word-splits into separate file arguments, which is what Playwright needs.
+      # newly added file could carry shell syntax in its name. The run block below
+      # splits it into a bash array rather than expanding `$SPECS` unquoted: the split
+      # is still on spaces (which is what Playwright needs), but the quoted expansion
+      # cannot glob. Unquoted, a spec file named with `*` would expand to the whole
+      # directory instead of being passed as one argument. Flagged by actionlint as
+      # SC2086 once the workflow-lint gate started running on PRs.
       - name: Run money paths (blocking)
         if: github.event_name == 'pull_request'
         working-directory: apps/web
         env:
           CI: 'true'
           SPECS: ${{ steps.select.outputs.critical }}
-        run: pnpm exec playwright test --project=chromium $SPECS
+        run: |
+          # Split SPECS on spaces into an array so each path stays one argument.
+          # Quoting the expansion keeps the split but stops pathname expansion:
+          # an unquoted $SPECS also globs, so a spec file whose name contains *
+          # would expand to the whole directory. SPECS is built from the PR's own
+          # checkout (scripts/e2e-affected.mjs), so its contents are not trusted.
+          IFS=" " read -r -a SPEC_ARRAY <<< "$SPECS"
+          pnpm exec playwright test --project=chromium "${SPEC_ARRAY[@]}"
 
       # Everything else the change touched. Reported, never blocking — by the design
       # recorded in `scripts/e2e-affected.mjs`. `full=true` widens this to every spec,
@@ -164,7 +175,14 @@ jobs:
         env:
           CI: 'true'
           SPECS: ${{ steps.select.outputs.advisory }}
-        run: pnpm exec playwright test --project=chromium $SPECS
+        run: |
+          # Split SPECS on spaces into an array so each path stays one argument.
+          # Quoting the expansion keeps the split but stops pathname expansion:
+          # an unquoted $SPECS also globs, so a spec file whose name contains *
+          # would expand to the whole directory. SPECS is built from the PR's own
+          # checkout (scripts/e2e-affected.mjs), so its contents are not trusted.
+          IFS=" " read -r -a SPEC_ARRAY <<< "$SPECS"
+          pnpm exec playwright test --project=chromium "${SPEC_ARRAY[@]}"
 
       # Every non-PR trigger: `push` to main and manual dispatch. A push here means a
       # merge that touched one of the paths above, so this is the full-suite signal on

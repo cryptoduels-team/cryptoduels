@@ -80,10 +80,12 @@ jobs:
     name: Duplication (new clones only)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Enabled on PRs 2026-10-25: it already passes on the cron, and the trigger
+    # above is filtered by paths: to apps/** and packages/**, so it only runs on
+    # code PRs. Cost is a few minutes per such PR, inside the free-tier quota.
     # Scheduled runs only, same quota policy as type-check.yml. PR/push
     # triggers stay declared so the check appears in branch protection when
     # the plan upgrades; the pre-push hook enforces the gate locally meanwhile.
-    if: github.event_name == 'schedule'
 
     steps:
       # Pin all third-party actions to a full commit SHA (renovate-friendly
