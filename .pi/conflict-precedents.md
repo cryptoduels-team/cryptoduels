@@ -100,8 +100,18 @@ Antes de decidir por tu cuenta, consulta este documento.
 
 ---
 
+## 12. Estilo TypeScript vs compilador AssemblyScript
+
+**Conflicto**: `clean-code` / `vercel-react-best-practices` piden `import type` para importaciones solo de tipo, y `biome` las aplica como autofix (`lint/style/useImportType`) — pero `asc`, el compilador de AssemblyScript que usa el subgraph, **no parsea esa sintaxis**. Falla con `ERROR TS1005: '}' expected.` aunque `tsc` y el editor lo consideren correcto.
+
+**Resolucion**: **El compilador del ámbito gana al estilo del lenguaje vecino.** AssemblyScript no es TypeScript: es un subconjunto que se compila a wasm. Consecuencias ejecutables: (1) `biome.json` desactiva `style.useImportType` para `subgraph/**/*.ts`, con el motivo escrito en el reglamento, no solo en el config; (2) `scripts/check-assemblyscript-syntax.mjs` rechaza `import type` / `{ type X }` en los ficheros que compila `asc`, y corre en `pnpm test:hooks`; (3) `pre-push` compila el subgraph cuando tocan `subgraph/**/*.ts`; (4) al discutir un REJECT del revisor del pre-commit sobre tipos AS, se usa el oráculo del ámbito (`graph build`), no la opinión: ocurrió un rechazo que exigía `.toI32().toString()` sobre un campo `Int!` cuyo fix **rompía** la compilación.
+
+**Aplica a**: `subgraph/src/**`, `subgraph/tests/**`, cualquier autofix de formateo o lint que toque código compilado por `asc`, y los falsos positivos de `GGA` en ese ámbito.
+
+---
 ## Historial de cambios
 
 | Fecha | Cambio |
 |-------|--------|
 | 2026-03-28 | Documento inicial con 11 precedentes |
+| 2026-10-27 | Añadido el precedente 12 (AssemblyScript gana a TypeScript), después de que un autofix de biome rompiera `graph build` en main (PR #1551 → #1553) |
