@@ -121,6 +121,31 @@ else
   echo "WARNING: pnpm not found on PATH — skipping type-check gate." >&2
 fi
 
+# === AssemblyScript compile gate (fail-hard when the subgraph is touched) ===
+# CI runs `graph codegen/build/test` for subgraph/** (subgraph.yml), but a paid-tier
+# spending limit can stop every job, and the account is on the free tier. That is how
+# a subgraph that does not COMPILE reached main: `lint/style/useImportType` rewrote
+# value imports as `import type`, valid TypeScript but invalid AssemblyScript, and
+# 3,060 green tests said nothing because no gate ran `asc` locally. Textual guards
+# (scripts/check-assemblyscript-syntax.mjs) cover one damage family; the compiler
+# covers all of them, so the compiler must run before a push can publish it.
+if command -v pnpm &>/dev/null; then
+  SUBGRAPH_CHANGED="$( { git diff --name-only origin/main...HEAD -- subgraph/ 2>/dev/null; git diff --name-only HEAD -- subgraph/ 2>/dev/null; } | sort -u | grep -E '\.ts$' | head -1 )"
+  if [ -n "$SUBGRAPH_CHANGED" ]; then
+    echo "Running AssemblyScript compile gate (subgraph touched by $SUBGRAPH_CHANGED)..."
+    if ! pnpm --filter @cryptoduels/subgraph build 2>&1; then
+      echo "AssemblyScript compile gate failed. The subgraph does not build; fix it before pushing." >&2
+      echo "  Note: asc rejects TypeScript-only syntax (import type, inline { type X })." >&2
+      exit 1
+    fi
+    echo "AssemblyScript compile gate passed (asc compiled the mapping)."
+  else
+    echo "AssemblyScript compile gate: skipped (no subgraph/** .ts in this push)."
+  fi
+else
+  echo "WARNING: pnpm not found on PATH — skipping AssemblyScript compile gate." >&2
+fi
+
 # === Affected-tests gate (fail-hard on test failure, fail-open on tool/remote failure) ===
 # Runs only the tests impacted by what is being pushed. The CI quota (2,000 min/mo,
 # exhausted Sep 2026) forbids pull_request test triggers, so a local gate is the
