@@ -39,6 +39,9 @@
     "**/report/**",
     "**/.deepsec/**",
     "**/*.log",
-    "**/.github/workflows/**"
+    "**/.github/workflows/**",
+    "**/pnpm-lock.yaml",
+    "**/package-lock.json",
+    "**/yarn.lock"
   ]
 }

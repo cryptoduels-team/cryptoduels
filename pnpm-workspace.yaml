@@ -69,8 +69,20 @@ overrides:
   # bump and installs an older vite that the manifest forbids. 8.0.5 was the CVE fix line.
   "vite": "^8.3.0"
   "axios": "^1.15.1"
-  "hono": ">=4.13.5"
-  "follow-redirects": "^1.16.0"
+  # GHSA-5r4p-p66f-jhc7 (moderate): hono < 4.13.11. Transitive via
+  # wagmi > @wagmi/connectors > porto.
+  "hono": ">=4.13.11"
+  # GHSA-q3jh-wrc6-jgq8 + GHSA-8r9p-f939-6h3c (HIGH): 1.16.0 leaks credential
+  # headers (array-form bypass, regex escaping). Fixed in the 1.16.1 patch.
+  # Reached only through the wallet SDK's axios stack.
+  "follow-redirects": ">=1.16.1"
+  # GHSA-mrhx-c7xc-m3w5 (HIGH): zod exhausts memory validating oversized
+  # constrained collections. Patched only in >=4.6.6 and no zod 3.x backport
+  # exists. Every consumer in this tree declares zod as a *peer* with the range
+  # `^3.22.0 || ^4.0.0` (abitype and viem, reached through the wallet SDK), so
+  # a global floor stays inside their declared support instead of forcing a
+  # major they reject. The app's own zod is already 4.6.7.
+  "zod": ">=4.6.6"
   "postcss": "^8.5.23"
   "qs": "^6.16.0"
   "uuid": "^14.0.0"
