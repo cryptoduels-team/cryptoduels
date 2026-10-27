@@ -1,5 +1,7 @@
 # Railway sealed variables (CryptoDuels worker)
 
+> **Clase: R (recetario)**
+
 **Purpose**: record which Railway environment variables must be **sealed**, and
 why. Railway's *sealed* flag is a **service setting** (a write-only value: after
 saving it the dashboard no longer displays it and it cannot be read back), not a

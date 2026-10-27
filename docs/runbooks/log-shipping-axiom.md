@@ -1,5 +1,7 @@
 # Ship worker logs to Axiom (OTLP)
 
+> **Clase: R (recetario)**
+
 **Scope**: how the worker ships its structured logs to **Axiom Personal** (free)
 through OpenTelemetry, so logs survive restarts, scale-out and Railway's short
 retention. Decision: ADR-0019 (stdout + aggregator). Logger engine: ADR-0012.

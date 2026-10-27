@@ -1,5 +1,7 @@
 # Runbook: jugador con saldo en una dirección Waypoint no migrada
 
+> **Clase: R (recetario)**
+
 Severidad: **SEV2** si hay un jugador bloqueado; **SEV1** si el saldo bloqueado es material o si
 aparecen varios casos a la vez (indica que el cierre del servicio afectó a una cohorte, no a un
 individuo).

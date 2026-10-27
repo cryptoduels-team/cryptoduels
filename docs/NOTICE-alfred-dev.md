@@ -1,5 +1,7 @@
 # AVISO — archivos derivados de alfred-dev
 
+> **Clase: X (registro)**
+
 Porciones de este repositorio de hooks, plantillas de documentación y skills están
 derivative de [alfred-dev](https://github.com/686f6c61/alfred-dev) v0.7.0,
 Copyright (c) 686f6c61, distribuido bajo la MIT License que se indica a continuación.

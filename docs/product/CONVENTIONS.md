@@ -67,6 +67,24 @@ cualquier archivo que re-exporte algo, incluidos módulos con lógica real. Se m
 | `subject-case` | Sujeto en mayúscula inicial o Title Case |
 | `header-max-length` | Cabecera de más de 72 caracteres |
 
+### `scripts/hooks/check-doc-classes.mjs`
+
+| Regla | Qué impide |
+|---|---|
+| Clase declarada | Un documento sin clase en la cabecera. La taxonomía (N norma / F ficha / R recetario / D ADR) define **qué contrato** se aplica a cada frase, y sin clase no se sabe |
+| Cabecera e índice coinciden | Que la cabecera diga una cosa y el índice otra. Uno de los dos está desactualizado |
+| Mapa de clases completo | Un documento con su fila en el índice pero ausente del mapa. El mapa es lo primero que se mira, así que un hueco ahí esconde el documento |
+| Fechas del índice | Que la columna «Último cambio» sea **anterior** al último commit que tocó el documento. La comparación es **unidireccional** a propósito: si revisas hoy y commiteas mañana, tu revisión fue hoy y el índice debe decir hoy, no mañana |
+| ADR excluidos de la fecha | La columna de un ADR es la fecha de la **decisión**, inmutable por definición, no la del último cambio del fichero. Compararla con git daría falsos positivos |
+| Constituciones son clase N | Que una constitución (invariante permanente) se degrade a ficha medida |
+| Ningún ADR con clase N/F/R | Que un ADR inmutable se presente como norma o ficha |
+| Todo documento tiene fila | Un `.md` bajo `docs/` sin fila en el índice. Un documento sin fila es un documento que nadie encuentra, y es la forma más silenciosa de perderlo |
+| Git fallido bloquea | Que un fallo de `git log` o `git status` haga que la comprobación se salte. Si no se puede verificar, el gate falla |
+
+Corre en el pre-commit cuando hay documentación staged. **Por qué existe:** la taxonomía se aplica a
+mano, y a mano se pudre. Un documento nuevo nace sin clase, el índice y la cabecera se desincronizan, y
+alguien lee una foto del código creyendo que es una norma. Ya pasó aquí.
+
 ### Lo que está automatizado pero **en nivel `warn`** (deuda declarada)
 
 Estas reglas existen pero no bloquean, porque el código actual las incumple. Se activan como `error`

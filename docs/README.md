@@ -2,9 +2,25 @@
 
 Índice de `docs/`. Cada archivo aparece exactamente una vez. Generado y
 verificado contra el árbol de git; reorganizado físicamente el 2026-09-19
-(`product/`, `constitutions/`). Las fechas "Última verificación" salen de
-`git log -1 --format=%cs` o de la línea `Currency:` del propio documento —
-nunca inventadas.
+(`product/`, `constitutions/`). La columna «Último cambio» **no se escribe a mano**: la comprueba
+[`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs) contra el último
+commit que tocó el documento.
+
+**Qué significa exactamente esa fecha.** Es la fecha del **último commit que tocó el
+documento**: cuándo cambió su contenido por última vez en el repositorio. No es la fecha en que
+alguien lo revisó, porque esa no la puede comprobar ninguna máquina.
+
+Por eso la comprobación es **unidireccional**: la fecha de la columna no puede ser **anterior** al
+último commit (eso sí es un índice desactualizado), pero puede ser posterior (revisaste más tarde de
+lo que se commiteó). Hay una tolerancia de un día, que cubre la diferencia de zona horaria entre el
+reloj del equipo y la del commit.
+
+La referencia es **siempre** la fecha del commit, nunca la fecha de modificación del fichero: esa
+última la reescribe un clone o un cambio de rama sin que el contenido haya cambiado, y convertía un
+checkout normal en un falso positivo.
+
+Los ADR son la excepción: su columna «Fecha» es la fecha de la **decisión**, que es inmutable por
+definición, así que quedan fuera de esta comprobación.
 
 **Idioma**: los documentos de este árbol están en español por decisión del
 director (2026-09-19). Excepción histórica: los ADRs (`docs/adr/`) no se
@@ -12,17 +28,38 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
 ## Qué clase de documento es cada documento
 
-Un documento no puede ser cuatro cosas a la vez. Cuando se mezclan, nadie sabe si una frase es un
+Un documento no puede ser seis cosas a la vez. Cuando se mezclan, nadie sabe si una frase es un
 **requisito** o una **observación** — y entonces una frase vieja se lee como si fuera una norma.
-Este árbol separa **cuatro propósitos** (Divio, *The Documentation System*) y les da a cada uno un
-**contrato distinto**:
+Este árbol separa **seis propósitos** y les da a cada uno un **contrato distinto**.
 
-| Clase | Responde | ¿Lleva datos del mundo real? | ¿Quién tiene la razón cuando discrepan? |
-|---|---|---|---|
-| **N** — Norma | *¿Cómo DEBE ser?* | **No** | **El documento.** Si el código no coincide, el código está mal |
-| **F** — Ficha técnica | *¿Qué ES hoy, exactamente?* | **Sí, con fecha obligatoria** | **La realidad.** Si el dato no coincide, la ficha está vieja |
-| **R** — Recetario | *¿Cómo se hace el paso a paso?* | Cuando el paso lo exige | La realidad. Si el paso falla, el recetario está roto |
-| **D** — Decisión (ADR) | *¿Por qué se eligió esto y qué se descartó?* | Al firmar la decisión | **El ADR.** Es inmutable: se supera con otro, no se edita |
+Las cuatro primeras vienen de Divio (*The Documentation System*, hoy el marco **Diátaxis**).
+Las dos últimas vienen de **ISO 9001:2026, cláusula 7.5**, que distingue la información documental
+que se **mantiene** (políticas, procedimientos: vivos, con revisión periódica) de la que se
+**retiene** (registros: informes de auditoría, resultados de un escaneo; evidencia de que algo se
+hizo, y que **no se actualiza después de completarse**). Este árbol tenía seis documentos retenidos
+tratados como vivos — registros con fecha en el título que nadie etiquetó como tales.
+
+| Clase | Ciclo | Responde | ¿Lleva datos del mundo real? | ¿Quién tiene la razón cuando discrepan? |
+|---|---|---|---|---|
+| **N** — Norma | se mantiene | *¿Cómo DEBE ser?* | **No** | **El documento.** Si el código no coincide, el código está mal |
+| **F** — Ficha técnica | se mantiene | *¿Qué ES hoy, exactamente?* | **Sí, con fecha obligatoria** | **La realidad.** Si el dato no coincide, la ficha está vieja |
+| **R** — Recetario | se mantiene | *¿Cómo se hace el paso a paso?* | Cuando el paso lo exige | La realidad. Si el paso falla, el recetario está roto |
+| **D** — Decisión (ADR) | se retiene, inmutable | *¿Por qué se eligió esto y qué se descartó?* | Al firmar la decisión | **El ADR.** Se supera con otro, no se edita |
+| **X** — Registro | se retiene, inmutable | *¿Qué se midió o se ejecutó, y cuándo?* | **Sí: el dato es la evidencia** | **La fecha.** Un registro no se corrige: se hace otro run y se añade |
+| **T** — Plantilla | molde | *¿Cómo se escribe uno de estos?* | No | El documento que se genera a partir de ella |
+
+**Dónde se declara la clase** — y por qué no en todos los ficheros:
+
+> Una convención vive donde se puede hacer cumplir. Si la **ruta** determina la clase, la clase es
+> la ruta, y no se escribe en el fichero: `docs/adr/**` es **D** por estar ahí, `docs/constitutions/**`
+> es **N**, `docs/templates/**` es **T**. Esos 45 documentos no llevan cabecera de clase porque no
+> pueden equivocarse: mover el fichero cambia su clase, y el gate lo detecta.
+>
+> Donde la ruta **no** determina la clase, la cabecera la declara y el índice debe coincidir.
+> La ruta no basta en `product/`, `runbooks/`, `security/` y la raíz, y no es una sutileza:
+> [`runbooks/ci-runners.md`](runbooks/ci-runners.md) es una **política** (N) viviendo en la carpeta
+> de recetarios, y [`runbooks/wsl-setup.md`](runbooks/wsl-setup.md) es un **registro retirado** (X).
+> Etiquetarlos por carpeta habría sido falso en los dos casos.
 
 **La regla que hace esto útil** — y la que evita el fallo que ya ocurrió dos veces en este árbol
 (`STACK.md` listaba un paquete inexistente; `RONIN.md` daba dos versiones distintas del compilador
@@ -35,31 +72,68 @@ en el mismo archivo):
 
 **Cuándo cambia una N:** solo con un ADR nuevo. Una N no se «actualiza» porque cambió el código.
 **Cuándo se actualiza una F:** cuando cambia el dato. Se le reescribe la fecha.
+**Cuándo se toca un X:** nunca. El registro dice qué se midió el día que se midió. Si el dato cambió,
+se ejecuta de nuevo y se añade otro registro; reescribir el viejo borra la evidencia de lo que se
+sabía entonces. Lo mismo aplica a **D**.
+**Cuándo se usa una T:** copiándola. La plantilla no describe el producto: describe un documento
+futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 ### Mapa por clase
 
 | Clase | Documentos |
 |---|---|
-| **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md) |
-| **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md) |
-| **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md) |
-| **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables |
-| Mercado | [`COMPETITORS`](product/COMPETITORS.md) — snapshot con fecha; no es norma ni ficha viva |
+| **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md), [`security/code-freeze`](security/code-freeze.md), [`runbooks/ci-runners`](runbooks/ci-runners.md), y las 17 constituciones de [`constitutions/`](constitutions/) (clase derivada de la ruta) |
+| **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md), [`HOOKS-INVENTORY`](HOOKS-INVENTORY.md), [`compliance`](compliance.md), [`dependencies`](dependencies.md), [`security/threat-model`](security/threat-model.md) |
+| **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md), y los 14 runbooks de incidente de [`runbooks/`](runbooks/) |
+| **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables, clase derivada de la ruta |
+| **X — Registro** | [`security/slither-triage`](security/slither-triage.md), [`security/static-analysis-2026-10-20`](security/static-analysis-2026-10-20.md), [`verify-resolution-2026-09-30`](verify-resolution-2026-09-30.md), [`dead-code-backlog`](dead-code-backlog.md), [`runbooks/ci-exit-code-channel`](runbooks/ci-exit-code-channel.md), [`runbooks/wsl-setup`](runbooks/wsl-setup.md) (retirado), [`NOTICE-alfred-dev`](NOTICE-alfred-dev.md) |
+| **T — Plantilla** | [`docs/templates/`](templates/) — 5 moldes, más [`runbooks/postmortem-template`](runbooks/postmortem-template.md) |
 
-> **Deuda declarada:** varios documentos todavía mezclan clases. Se separan uno por uno, y cada
-> separación es su propio PR. Lo que sigue es el estado real, no el estado deseado.
+> **La taxonomía se verifica, no se recuerda.** [`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs)
+> corre en el pre-commit sobre los 93 documentos de `docs/` y comprueba cinco cosas:
+>
+> 1. **Que cada documento tiene clase.** Sale de su ruta (los 45 de `adr/`, `constitutions/`,
+>    `templates/`) o de su cabecera (los otros 47). Un documento nuevo sin clase y sin regla de
+>    ruta bloquea el commit: así nace un documento que nadie sabe cómo leer.
+> 2. **Que la fila del índice lleva la misma clase** que la ruta o la cabecera imponen. Aquí está
+>    la fuerza de derivar la clase de la ruta: en 45 documentos solo hay una fuente de verdad, así
+>    que no pueden desincronizarse.
+> 3. **Que una cabecera no contradiga a su carpeta.** Un ADR que se proclame `Clase: R` está
+>    mintiendo o está en el sitio equivocado; las dos cosas son errores.
+> 4. **Que la columna «Último cambio» no es anterior** al último commit que tocó el documento
+>    (con un día de tolerancia por zona horaria). Los ADR quedan fuera: su columna es la fecha de
+>    la *decisión*, que es inmutable. Los registros (`X`) **no** quedan fuera, y es deliberate:
+>    un registro no debería editarse, y si alguien lo edita, el índice lo grita.
+> 5. **Que el mapa de clases cubre todo el producto**, que las constituciones son `N`, y que ningún
+>    documento del árbol se queda sin fila en el índice.
+>
+> La versión **solo se exige en `docs/product/`**: es el núcleo normativo, y ahí un `2.0 → 3.0`
+> significa que la regla cambió. En el resto del árbol la actualidad la garantiza la fecha del
+> índice, que comprueba una máquina. Pedir versión a los 45 documentos de ruta uniforme sería
+> crear un segundo mecanismo de actualidad que nadie mantiene.
+>
+> Su contrato lo ejecutan 45 tests (`node --test scripts/hooks/check-doc-classes.test.mjs`) y se
+> comprueba rompiéndolo a propósito: un gate que siempre pasa es indistinguible de uno que no
+> comprueba nada.
+>
+> Sin ese gate la taxonomia se pudria en meses: un documento nuevo nace sin clase, el indice y la
+> cabecera se desincronizan, y alguien lee una foto del codigo creyendo que es una norma. Ya paso
+> en este arbol.
+>
+> Las 17 constituciones de [`docs/constitutions/`](constitutions/) son **clase N**: son invariantes
+> permanentes, no estado medido.
 
 ---
 
 ## Núcleo del producto — `docs/product/`
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
 | [product/VISION.md](product/VISION.md) | **N** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-26 |
 | [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-10-26 |
 | [product/CAPACITY.md](product/CAPACITY.md) | **N** — qué debe cumplir el sistema para poder crecer: pregunta de control, cuatro corolarios, definición de éxito bajo carga | 2026-10-26 |
 | [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-10-26 |
-| [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos. Medido y fechado | 2026-10-26 |
+| [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos, hueco real del lint. Medido y fechado | 2026-10-27 |
 | [product/DEPLOY-SAIGON.md](product/DEPLOY-SAIGON.md) | **R** — desplegar, configurar tipos de juego, verificar, límites conocidos del pipeline | 2026-10-26 |
 | [product/STACK.md](product/STACK.md) | **F** — stack y dependencias por workspace, leídas de los `package.json` | 2026-10-26 |
 | [product/ECONOMY.md](product/ECONOMY.md) | **N** — tiers, escalera de fees, reparto, quién paga qué, reembolso, coste marginal medido | 2026-10-26 |
@@ -67,39 +141,39 @@ en el mismo archivo):
 | [product/RONIN.md](product/RONIN.md) | **F** — ecosistema Ronin (post-L2), SDKs, gas, account abstraction, direcciones | 2026-10-26 |
 | [product/SECURITY.md](product/SECURITY.md) | **N** — invariantes, edge cases, colusión, checklist auditoría | 2026-10-26 |
 | [product/ENVIRONMENTS.md](product/ENVIRONMENTS.md) | **F** — direcciones canónicas de Saigon, configuración leída de cadena, clasificación de juegos, vaults retirados. Mainnet no existe | 2026-10-26 |
-| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-10-25 |
+| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-10-26 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | **N** — convenciones de desarrollo: ejecutable, documento y decisión | 2026-10-26 |
 | [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida, política de red y de bloqueo | 2026-10-26 |
-| [product/COMPETITORS.md](product/COMPETITORS.md) | Mercado — snapshot histórico 2026-03 | 2026-09-26 |
+| [product/COMPETITORS.md](product/COMPETITORS.md) | **F** — snapshot de mercado (2026-03); registro histórico, re-verificar antes de usarlo en decisiones | 2026-10-26 |
 | [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-10-26 |
-| [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-14 |
-| [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-01 |
+| [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-26 |
+| [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-26 |
 
 ## Constituciones de dominio — `docs/constitutions/` (spec ejecutable + property tests)
 
-| Documento | Dominio | Última verificación |
+| Documento | Dominio | Último cambio |
 |---|---|---|
-| [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-09-16 (partial) |
-| [constitutions/RESOLVER-CONSTITUTION.md](constitutions/RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-09-16 (partial) |
-| [constitutions/SIWE-CONSTITUTION.md](constitutions/SIWE-CONSTITUTION.md) | worker/auth | 2026-09-16 (partial) |
-| [constitutions/SCHEMAS-CONSTITUTION.md](constitutions/SCHEMAS-CONSTITUTION.md) | shared/schemas | 2026-09-16 (partial) |
-| [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-09-16 (partial) |
-| [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-09-16 (partial) |
-| [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-09-16 (partial) |
-| [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-10-21 |
-| [constitutions/NONCE-QUEUE-CONSTITUTION.md](constitutions/NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-09-16 (partial) |
-| [constitutions/WS-SAGA-CONSTITUTION.md](constitutions/WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-09-16 |
-| [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-09-17 |
-| [constitutions/WS-SERVER-CONSTITUTION.md](constitutions/WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-09-16 |
-| [constitutions/CHESS-CONSTITUTION.md](constitutions/CHESS-CONSTITUTION.md) | worker/chess | 2026-09-16 (partial) |
-| [constitutions/WALLET-CONSTITUTION.md](constitutions/WALLET-CONSTITUTION.md) | web/wallet | 2026-09-16 |
-| [constitutions/DUEL-GAMES-CONSTITUTION.md](constitutions/DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-09-16 |
-| [constitutions/MATCHMAKING-WS-CONSTITUTION.md](constitutions/MATCHMAKING-WS-CONSTITUTION.md) | web/matchmaking + web/ws cliente | 2026-09-16 |
-| [constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md](constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md) | web/auth + web/lobby + web/shared | 2026-09-16 |
+| **N** — [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-10-22 |
+| **N** — [constitutions/RESOLVER-CONSTITUTION.md](constitutions/RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-10-14 |
+| **N** — [constitutions/SIWE-CONSTITUTION.md](constitutions/SIWE-CONSTITUTION.md) | worker/auth | 2026-10-14 |
+| **N** — [constitutions/SCHEMAS-CONSTITUTION.md](constitutions/SCHEMAS-CONSTITUTION.md) | shared/schemas | 2026-10-14 |
+| **N** — [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-10-14 |
+| **N** — [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-10-14 |
+| **N** — [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-10-14 |
+| **N** — [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-10-22 |
+| **N** — [constitutions/NONCE-QUEUE-CONSTITUTION.md](constitutions/NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-10-14 |
+| **N** — [constitutions/WS-SAGA-CONSTITUTION.md](constitutions/WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-10-14 |
+| **N** — [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-10-05 |
+| **N** — [constitutions/WS-SERVER-CONSTITUTION.md](constitutions/WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-10-14 |
+| **N** — [constitutions/CHESS-CONSTITUTION.md](constitutions/CHESS-CONSTITUTION.md) | worker/chess | 2026-09-19 |
+| **N** — [constitutions/WALLET-CONSTITUTION.md](constitutions/WALLET-CONSTITUTION.md) | web/wallet | 2026-09-19 |
+| **N** — [constitutions/DUEL-GAMES-CONSTITUTION.md](constitutions/DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-10-05 |
+| **N** — [constitutions/MATCHMAKING-WS-CONSTITUTION.md](constitutions/MATCHMAKING-WS-CONSTITUTION.md) | web/matchmaking + web/ws cliente | 2026-09-20 |
+| **N** — [constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md](constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md) | web/auth + web/lobby + web/shared | 2026-09-19 |
 
 ## Diagramas de flujo — `docs/diagrams/` (Screaming Architecture, HTML autocontenido)
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
 | [diagrams/README.html](diagrams/README.html) | Índice navegable de los 9 diagramas | 2026-09-16 |
 | [diagrams/01-system-architecture.html](diagrams/01-system-architecture.html) | Arquitectura de sistema (4 capas + actores) | 2026-09-16 |
@@ -114,7 +188,7 @@ en el mismo archivo):
 
 ## Guías de trabajo
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
 
 > **Pendiente de aterrizar (2026-10-25).** `testing/TESTING-GUIDELINES.md` —el estándar de tests
@@ -124,91 +198,91 @@ la que crea ese documento. No se enlaza antes para que este índice no tenga enl
 
 ## Seguridad y cumplimiento
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
-| [security/threat-model.md](security/threat-model.md) | STRIDE sobre las 6 trust boundaries | 2026-08-31 |
-| [security/code-freeze.md](security/code-freeze.md) | Política de code freeze y gates de CI efectivos en el runner actual | 2026-09-27 |
-| [security/slither-triage.md](security/slither-triage.md) | Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-09-29 |
-| [security/static-analysis-2026-10-20.md](security/static-analysis-2026-10-20.md) | Run manual de Slither (0 hallazgos en los 5 contratos de fondos) y estado del gate de Aderyn | 2026-10-20 |
-| [compliance.md](compliance.md) | Matriz RGPD + CRA (NIS2 excluida) | 2026-08-31 |
-| [dependencies.md](dependencies.md) | Inventario y admisión de dependencias (evaluate-dependency) | 2026-08-31 |
-| [dead-code-backlog.md](dead-code-backlog.md) | Backlog triaged de código muerto apps/ (jscpd 5.4, verificado por especificador) | 2026-10-04 |
-| [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | Atribución MIT de archivos derivados de alfred-dev | 2026-08-31 |
+| [security/threat-model.md](security/threat-model.md) | **F** — STRIDE sobre las 6 trust boundaries | 2026-10-27 |
+| [security/code-freeze.md](security/code-freeze.md) | **N** — Política de code freeze y gates de CI efectivos en el runner actual | 2026-10-27 |
+| [security/slither-triage.md](security/slither-triage.md) | **X** — Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-10-27 |
+| [security/static-analysis-2026-10-20.md](security/static-analysis-2026-10-20.md) | **X** — Run manual de Slither (0 hallazgos en los 5 contratos de fondos) y estado del gate de Aderyn | 2026-10-27 |
+| [compliance.md](compliance.md) | **F** — Matriz RGPD + CRA (NIS2 excluida) | 2026-10-27 |
+| [dependencies.md](dependencies.md) | **F** — Inventario y admisión de dependencias (evaluate-dependency) | 2026-10-27 |
+| [dead-code-backlog.md](dead-code-backlog.md) | **X** — Backlog triaged de código muerto apps/ (jscpd 5.4, verificado por especificador) | 2026-10-27 |
+| [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | **X** — Atribución MIT de archivos derivados de alfred-dev | 2026-10-27 |
 
 ## ADRs — `docs/adr/` (convención `NNNN-slug.md`; históricos, no se reescriben)
 
 | Documento | Decisión | Fecha |
 |---|---|---|
-| [adr/0007-bdd-layer-boundary.md](adr/0007-bdd-layer-boundary.md) | BDD layer boundary — real vs mock steps | 2026-08-01 |
-| [adr/0008-redis-fail-closed.md](adr/0008-redis-fail-closed.md) | Fail-closed en caída de Redis | 2026-08-06 |
-| [adr/0009-effect-adoption.md](adr/0009-effect-adoption.md) | Adopción de effect — capa RPC resiliente | 2026-09-02 |
-| [adr/0010-tgrep-code-search.md](adr/0010-tgrep-code-search.md) | tgrep única vía de búsqueda textual de código | 2026-09-10 |
-| [adr/0011-codegraph-replaces-code-review-graph.md](adr/0011-codegraph-replaces-code-review-graph.md) | codegraph reemplaza a code-review-graph (CLI Python + daemon) | 2026-09-22 |
-| [adr/0012-pino-structured-logger.md](adr/0012-pino-structured-logger.md) | Pino structured logger adoption (replaces winston/console) | 2026-09-22 |
-| [adr/0013-pong-substep-velocity-scaling.md](adr/0013-pong-substep-velocity-scaling.md) | Pong substep velocity scaling (WS throughput) | 2026-09-22 |
-| [adr/0014-same-tier-matching.md](adr/0014-same-tier-matching.md) | Emparejamiento solo dentro del mismo tier | 2026-10-05 |
-| [adr/0015-no-ties-and-draw-decided.md](adr/0015-no-ties-and-draw-decided.md) | Eliminacion de empates en juegos VRF + SkillDuelDrawDecided | 2026-10-05 |
-| [adr/0016-operator-seed-path-retirement.md](adr/0016-operator-seed-path-retirement.md) | Retiro del path de semilla operatoria (fulfillExternalSeed) | 2026-10-05 |
-| [adr/0017-vrf-cutover-decision-point.md](adr/0017-vrf-cutover-decision-point.md) | Cutover VRF detenido en el punto de decisión | 2026-10-05 |
-| [adr/0018-feature-flags-deterministic-core.md](adr/0018-feature-flags-deterministic-core.md) | Feature flags: núcleo determinista propio, sin infraestructura externa | 2026-10-12 |
-| [adr/0019-logs-as-event-streams.md](adr/0019-logs-as-event-streams.md) | Logs como flujo de eventos: stdout + agregador, nunca carpetas en el repo | 2026-10-12 |
-| [adr/0020-external-skill-upstream-adoption.md](adr/0020-external-skill-upstream-adoption.md) | External skills enter the registry only through the audited upstream gate | 2026-10-12 |
-| [adr/0021-duel-expiration-and-permissionless-refunds.md](adr/0021-duel-expiration-and-permissionless-refunds.md) | Expiración on-chain de duelos y refunds permissionless | 2026-10-12 |
-| [adr/0022-player-funded-gas-and-account-abstraction.md](adr/0022-player-funded-gas-and-account-abstraction.md) | El gas y el VRF los paga el jugador; la plataforma nunca aporta cripto (errata de coste 2026-10-20) | 2026-10-20 |
-| [adr/0023-skill-duel-result-claimed-by-winner.md](adr/0023-skill-duel-result-claimed-by-winner.md) | El resultado de un skill duel lo reclama el ganador con la firma del rival (superseded por ADR-0024) | 2026-10-18 |
-| [adr/0024-skill-duel-pre-authorised-attestation.md](adr/0024-skill-duel-pre-authorised-attestation.md) | Skill duel liquidado con atestación pre-autorizada, sin firmas tras empezar | 2026-10-18 |
-| [adr/0025-retire-commit-reveal-rock-paper-scissors.md](adr/0025-retire-commit-reveal-rock-paper-scissors.md) | Rock-paper-scissors se queda sin commit-reveal: un solo camino de liquidación (VRF) | 2026-10-20 |
-| [adr/0026-matchmaking-off-chain-commit-on-chain.md](adr/0026-matchmaking-off-chain-commit-on-chain.md) | La cola de matchmaking se queda off-chain y el compromiso de dinero pasa a ser una transacción por jugador | 2026-10-21 |
-| [adr/0027-player-wallet-signing-only-mvp.md](adr/0027-player-wallet-signing-only-mvp.md) | Wallets: solo firma propia en el MVP; Waypoint retirado (venció 2026-10-16); keyless vuelve post-MVP con Privy | 2026-10-25 |
-| [adr/0028-solc-0.8.38-and-prague-evm.md](adr/0028-solc-0.8.38-and-prague-evm.md) | Compilador: solc 0.8.38 por SOL-2026-7 y EVM target `prague` medido en cabeceras; `osaka` no demostrado | 2026-10-25 |
-| [adr/0029-no-draws-in-any-game.md](adr/0029-no-draws-in-any-game.md) | Ningún duelo termina en empate: ajedrez resuelto por reloj, Pong por punto de oro con azar como último recurso, estancado por `expireDuel`; RPS retirado | 2026-10-25 |
+| [adr/0007-bdd-layer-boundary.md](adr/0007-bdd-layer-boundary.md) | **D** — BDD layer boundary — real vs mock steps | 2026-08-01 |
+| [adr/0008-redis-fail-closed.md](adr/0008-redis-fail-closed.md) | **D** — Fail-closed en caída de Redis | 2026-08-06 |
+| [adr/0009-effect-adoption.md](adr/0009-effect-adoption.md) | **D** — Adopción de effect — capa RPC resiliente | 2026-09-02 |
+| [adr/0010-tgrep-code-search.md](adr/0010-tgrep-code-search.md) | **D** — tgrep única vía de búsqueda textual de código | 2026-09-10 |
+| [adr/0011-codegraph-replaces-code-review-graph.md](adr/0011-codegraph-replaces-code-review-graph.md) | **D** — codegraph reemplaza a code-review-graph (CLI Python + daemon) | 2026-09-22 |
+| [adr/0012-pino-structured-logger.md](adr/0012-pino-structured-logger.md) | **D** — Pino structured logger adoption (replaces winston/console) | 2026-09-22 |
+| [adr/0013-pong-substep-velocity-scaling.md](adr/0013-pong-substep-velocity-scaling.md) | **D** — Pong substep velocity scaling (WS throughput) | 2026-09-22 |
+| [adr/0014-same-tier-matching.md](adr/0014-same-tier-matching.md) | **D** — Emparejamiento solo dentro del mismo tier | 2026-10-05 |
+| [adr/0015-no-ties-and-draw-decided.md](adr/0015-no-ties-and-draw-decided.md) | **D** — Eliminacion de empates en juegos VRF + SkillDuelDrawDecided | 2026-10-05 |
+| [adr/0016-operator-seed-path-retirement.md](adr/0016-operator-seed-path-retirement.md) | **D** — Retiro del path de semilla operatoria (fulfillExternalSeed) | 2026-10-05 |
+| [adr/0017-vrf-cutover-decision-point.md](adr/0017-vrf-cutover-decision-point.md) | **D** — Cutover VRF detenido en el punto de decisión | 2026-10-05 |
+| [adr/0018-feature-flags-deterministic-core.md](adr/0018-feature-flags-deterministic-core.md) | **D** — Feature flags: núcleo determinista propio, sin infraestructura externa | 2026-10-12 |
+| [adr/0019-logs-as-event-streams.md](adr/0019-logs-as-event-streams.md) | **D** — Logs como flujo de eventos: stdout + agregador, nunca carpetas en el repo | 2026-10-12 |
+| [adr/0020-external-skill-upstream-adoption.md](adr/0020-external-skill-upstream-adoption.md) | **D** — External skills enter the registry only through the audited upstream gate | 2026-10-12 |
+| [adr/0021-duel-expiration-and-permissionless-refunds.md](adr/0021-duel-expiration-and-permissionless-refunds.md) | **D** — Expiración on-chain de duelos y refunds permissionless | 2026-10-12 |
+| [adr/0022-player-funded-gas-and-account-abstraction.md](adr/0022-player-funded-gas-and-account-abstraction.md) | **D** — El gas y el VRF los paga el jugador; la plataforma nunca aporta cripto (errata de coste 2026-10-20) | 2026-10-20 |
+| [adr/0023-skill-duel-result-claimed-by-winner.md](adr/0023-skill-duel-result-claimed-by-winner.md) | **D** — El resultado de un skill duel lo reclama el ganador con la firma del rival (superseded por ADR-0024) | 2026-10-18 |
+| [adr/0024-skill-duel-pre-authorised-attestation.md](adr/0024-skill-duel-pre-authorised-attestation.md) | **D** — Skill duel liquidado con atestación pre-autorizada, sin firmas tras empezar | 2026-10-18 |
+| [adr/0025-retire-commit-reveal-rock-paper-scissors.md](adr/0025-retire-commit-reveal-rock-paper-scissors.md) | **D** — Rock-paper-scissors se queda sin commit-reveal: un solo camino de liquidación (VRF) | 2026-10-20 |
+| [adr/0026-matchmaking-off-chain-commit-on-chain.md](adr/0026-matchmaking-off-chain-commit-on-chain.md) | **D** — La cola de matchmaking se queda off-chain y el compromiso de dinero pasa a ser una transacción por jugador | 2026-10-21 |
+| [adr/0027-player-wallet-signing-only-mvp.md](adr/0027-player-wallet-signing-only-mvp.md) | **D** — Wallets: solo firma propia en el MVP; Waypoint retirado (venció 2026-10-16); keyless vuelve post-MVP con Privy | 2026-10-25 |
+| [adr/0028-solc-0.8.38-and-prague-evm.md](adr/0028-solc-0.8.38-and-prague-evm.md) | **D** — Compilador: solc 0.8.38 por SOL-2026-7 y EVM target `prague` medido en cabeceras; `osaka` no demostrado | 2026-10-25 |
+| [adr/0029-no-draws-in-any-game.md](adr/0029-no-draws-in-any-game.md) | **D** — Ningún duelo termina en empate: ajedrez resuelto por reloj, Pong por punto de oro con azar como último recurso, estancado por `expireDuel`; RPS retirado | 2026-10-25 |
 
 ## Runbooks — `docs/runbooks/`
 
 Índice maestro, severidad, roles y cadencia de drills: [runbooks/README.md](runbooks/README.md).
 
-| Documento | Incidente cubre | Última verificación |
+| Documento | Incidente cubre | Último cambio |
 |---|---|---|
-| [runbooks/README.md](runbooks/README.md) | Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-10-12 |
-| [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | Operator wallet caída/agotada | 2026-08-31 |
-| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | Callback VRF atascado | 2026-08-31 |
-| [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | Mass cancel / incidente sistémico | 2026-08-31 |
-| [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-25 |
-| [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | Consent flip de bots | 2026-08-04 |
-| [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | Salida del shadow mode de detección de motores | — (sin prueba) |
-| [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | Provision/upgrade del binary de Stockfish | — (sin prueba) |
-| [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | Dónde viven los logs y cómo consultarlos | — |
-| [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | Envío de logs worker → Axiom (OTLP) | 2026-10-08 |
-| [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | Variables de Railway que van sealed | — |
-| [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-20 |
-| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | Setup QA Saigon/Railway | 2026-08-24 |
-| [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-16 |
-| [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-08-31 |
-| [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | Canal de exit codes en CI (gate que no puede fallar) | 2026-09-27 |
-| [runbooks/ci-runners.md](runbooks/ci-runners.md) | Política de runners de CI (schedule-only) | 2026-09-28 |
-| [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | **RETIRO (2026-09-28)** — histórico de WSL/self-hosted | 2026-09-23 |
+| [runbooks/README.md](runbooks/README.md) | **R** — Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-10-27 |
+| [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | **R** — Operator wallet caída/agotada | 2026-10-27 |
+| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado | 2026-10-27 |
+| [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-27 |
+| [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | **R** — Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-27 |
+| [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | **R** — Consent flip de bots | 2026-10-27 |
+| [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | **R** — Salida del shadow mode de detección de motores | 2026-10-27 |
+| [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | **R** — Provision/upgrade del binary de Stockfish | 2026-10-27 |
+| [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | **R** — Dónde viven los logs y cómo consultarlos | 2026-10-27 |
+| [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | **R** — Envío de logs worker → Axiom (OTLP) | 2026-10-27 |
+| [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | **R** — Variables de Railway que van sealed | 2026-10-27 |
+| [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | **R** — Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-27 |
+| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-10-27 |
+| [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | **R** — Cache build de Vercel envenenada (stub pnpm) | 2026-10-27 |
+| [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | **T** — Plantilla de postmortem | 2026-10-27 |
+| [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | **X** — Canal de exit codes en CI (gate que no puede fallar) | 2026-10-27 |
+| [runbooks/ci-runners.md](runbooks/ci-runners.md) | **N** — Política de runners de CI (schedule-only) | 2026-10-27 |
+| [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | **X** — registro retirado el 2026-09-28; histórico de WSL/self-hosted | 2026-10-27 |
 
 ## Hooks y tooling
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-09-30 |
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-10-27 |
 
 ## Templates — `docs/templates/`
 
-| Template | Uso | Última verificación |
+| Template | Uso | Último cambio |
 |---|---|---|
-| [templates/adr.md](templates/adr.md) | Nuevos ADRs (formato 0008, NNNN-slug) | 2026-08-31 |
-| [templates/test-plan.md](templates/test-plan.md) | Planes de test por feature/release | 2026-08-31 |
-| [templates/threat-model.md](templates/threat-model.md) | Modelos STRIDE | 2026-08-31 |
-| [templates/sbom.md](templates/sbom.md) | SBOM CycloneDX por workspace | 2026-08-31 |
-| [templates/compliance.md](templates/compliance.md) | Matrices RGPD+CRA | 2026-08-31 |
+| [templates/adr.md](templates/adr.md) | **T** — Nuevos ADRs (formato 0008, NNNN-slug) | 2026-09-19 |
+| [templates/test-plan.md](templates/test-plan.md) | **T** — Planes de test por feature/release | 2026-09-19 |
+| [templates/threat-model.md](templates/threat-model.md) | **T** — Modelos STRIDE | 2026-09-19 |
+| [templates/sbom.md](templates/sbom.md) | **T** — SBOM CycloneDX por workspace | 2026-09-19 |
+| [templates/compliance.md](templates/compliance.md) | **T** — Matrices RGPD+CRA | 2026-09-19 |
 
 ## Verificaciones — raiz de `docs/`
 
-| Documento | Cubre | Última verificación |
+| Documento | Cubre | Último cambio |
 |---|---|---|
-| [verify-resolution-2026-09-30.md](verify-resolution-2026-09-30.md) | Verificacion de resolucion de #1263 (2026-09-30) | 2026-10-01 |
+| [verify-resolution-2026-09-30.md](verify-resolution-2026-09-30.md) | **X** — Verificacion de resolucion de #1263 (2026-09-30) | 2026-10-27 |
 
 ## Stale / a vigilar
 

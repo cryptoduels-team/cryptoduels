@@ -1,5 +1,7 @@
 # Runbook — QA en producción con Saigon testnet (worker + bot)
 
+> **Clase: R (recetario)**
+>
 > **Qué es esto**: CryptoDuels se testea *en producción* (Vercel + Railway deployados), pero toda la cadena apunta a la **testnet Saigon (chainId 202601)**. Este runbook documenta la configuración exacta para que el worker WebSocket conecte, autentique con SIWE, opere matchmaking y empareje contra el **bot** de testnet. Al pasar a mainnet, solo cambian las direcciones y `BOT_ENABLED=false` (el bot es testnet-only por política de seguridad).
 >
 > **Fetch de la configuración actual**: los valores de abajo están confirmados contra el código del repo (env-validator del worker, scripts Saigon) — no son suposiciones.

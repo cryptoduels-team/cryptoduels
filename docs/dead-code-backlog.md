@@ -4,6 +4,8 @@ Currency: 2026-10-04 (rev3, batches ejecutados)
 
 # Backlog: código muerto en apps/ (jscpd 5.4 --dead-code)
 
+> **Clase: X (registro)**
+
 Inventario triaged (rev 2) de los hallazgos de `pnpm check:dead-code`. La rev 1
 usaba execSync vía cmd.exe que rompía el escape de comillas dobles y ocultaba
 importadores (56 A falsos). La rev 2 usa spawnSync sin shell — verificación

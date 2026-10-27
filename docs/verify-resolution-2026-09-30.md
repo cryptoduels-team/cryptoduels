@@ -1,5 +1,7 @@
 # Resolución de reportes verify-skills — 2026-09-30
 
+> **Clase: X (registro)**
+
 Resolución de todos los DRIFT, VIOLATION y NOT_IMPL de `.pi/automations/verify-reports/*.md`
 (run 2026-09-28/29). Branch: `chore/verify-reports-resolution-20260930`.
 

@@ -1,5 +1,7 @@
 # Runbook: expiración de duelos (refund permissionless)
 
+> **Clase: R (recetario)**
+
 Severidad: SEV2 (duelo individual colgado) / SEV3 (monitorización automática).
 Audiencia: guardia + propietario. La expiración es la salida definitiva para
 un duelo que **nunca se resuelve** (VRF no llega, skill se queda en espera,

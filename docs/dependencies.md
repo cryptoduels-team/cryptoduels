@@ -1,5 +1,7 @@
 # Dependencias — Registro de admisión
 
+> **Clase: F (ficha técnica)**
+
 | Paquete | Versión | Pin | Alcance | Restricciones | Fecha |
 |---------|---------|-----|---------|---------------|-------|
 | `effect` | `4.0.0-rc.115` | exact (sin caret) | infra del worker (F1: resiliencia RPC solo) | límite de aislamiento: effect-rpc-layer.ts solo; revisión Q3/Q4 2026 cuando 4.0 sea estable; proximidad con fondos: solo lectura, no la billetera del operador | 2026-09-16 |

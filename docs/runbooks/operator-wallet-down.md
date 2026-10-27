@@ -1,5 +1,7 @@
 # Runbook: baja o agotamiento del wallet del operador
 
+> **Clase: R (recetario)**
+
 Severidad: SEV2 por defecto; SEV1 cuando una transferencia de fondo de resolución
 queda atascada.
 Audiencia: quien reciba la alerta. Ejecutable a las 3am: cada paso tiene un
