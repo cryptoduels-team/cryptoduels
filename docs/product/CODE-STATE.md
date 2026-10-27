@@ -123,7 +123,7 @@ archivos de código están fuera del lint**.
 | Zona | Ficheros | Cómo se llegó ahí |
 |---|---|---|
 | `scripts/e2e-integration/` | 26 | excluido **a propósito** con `!**/e2e-integration` |
-| `subgraph/` | 7 | la carpeta no estaba cuando se dibujó la lista |
+| `subgraph/` | 7 | la carpeta no estaba cuando se dibujó la lista. Ojo: **sí** entra en `turbo run type-check` y tiene `test:node` y `test:graph`. Lo que le falta es lint y formato, no todo escrutinio |
 | `tests/load/` | 2 | nunca se añadió |
 | `.github/scripts/`, `.railway/` | 1 + 1 | nunca se añadieron |
 
@@ -133,11 +133,30 @@ commit que formateaba *«1500+ files»*. La lista refleja lo que ya estaba forma
 `subgraph/`, creado después (`666e95a0`), quedó fuera **sin que nadie lo decidiera**: así es como el
 código nuevo se escapa del contrato sin romper nada visible.
 
-Pasando biome con la lista ampliada sobre esos 37 ficheros: **192 errores y 44 avisos**, casi todos
-de formateo (ninguna regla de `lint/*` explica más de 5). Es decir, deuda de *nunca se miró*, no de
-*código rebelde*. Cubrirlos es un `--write` más que revisar, y merece su propio PR: toca código del
-índice on-chain y del banco de pruebas E2E de Saigon, que no deberían viajar dentro de un PR de
-taxonomía documental. La exclusión de `e2e-integration` sigue necesitando un motivo escrito: hoy es
+Probado con la lista ampliada. Dos datos que corrigen la impresión fácil:
+
+- **No es deuda de «nunca se miró».** `@cryptoduels/subgraph` entra en `turbo run type-check` (6
+  paquetes en scope) y define `test:node` y `test:graph`. Lo que no pasa por ahí es el lint. Decir
+  «nadie lo miró» sería falso y haría parecer este hueco más grave de lo que es.
+- **Casi todo es formato, no código rebelde.** Ninguna regla `lint/*` explica más de 5 de los 192
+  errores iniciales.
+
+Al excluir el código generado, quedan **8 ficheros con 15 hallazgos**, en tres cestas que no deben
+mezclarse: 3 falsos positivos de diseño (`import { BigInt } from '@graphprotocol/graph-ts'` — la API
+de graph-ts *se llama* así, va en un `overrides` con motivo, no en el código), 8 mecánicos
+(`.github/scripts/patch-request.js`, `tests/load/ws-matchmaking.ts`, un test del subgraph), y **4 en
+la contabilidad del índice** (`subgraph/src/mapping.ts`: un `==` al comparar quién ganó, una aserción
+non-null y dos variables sin usar junto al bloque que debería registrar comisiones). Los cuatro
+últimos no viajan en un PR de formato: deciden qué ve el jugador en el leaderboard.
+
+Y una trampa que hay que escribir antes de que alguien caiga: **`biome --write` sobre `subgraph/**`
+reescribe el código generado versionado** (`subgraph/generated/`), y no de forma inofensiva —
+convierte `import { BigInt }` en `import { type BigInt }`, es decir una importación de valor en
+importación de tipo, en AssemblyScript donde esos nombres se construyen en runtime. Hace falta
+`!**/subgraph/generated`; la ausencia de esa línea mientras `!**/contracts/generated` sí existe
+dice cómo se mantuvo la lista: por susto, no por criterio.
+
+Merece su propio PR. La exclusión de `e2e-integration` sigue necesitando un motivo escrito: hoy es
 muda.
 
 ---
