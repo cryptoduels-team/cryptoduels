@@ -15,10 +15,16 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-10-20 (XState v5.33.3 stable — v6.0.0-alpha.70 existe pero NO migrar. TypeScript 6.0 con `types: []` default — CryptoDuels usa explicito, no afecta. Effect 4 STABLE released 2026-09-30 — `@effect-ts/core` → nuevo package model). State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
+> Verificado: 2026-10-27 (XState v5.33.3 stable — v6.0.0-alpha.70 existe pero NO migrar. TypeScript 6.0 con `types: []` default — CryptoDuels usa explicito, no afecta. Effect 4 STABLE released 2026-09-30 — `@effect-ts/core` → nuevo package model). State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
 
 # State Machine Patterns
 
+> **Recontado 2026-10-27 contra el código.** El duelo on-chain tiene **5 estados**, no 4:
+> `PENDING/ACTIVE/RESOLVED/CANCELLED/EXPIRED` (`packages/shared/src/types/duel.ts:2-6`, espejo del
+> `enum DuelStatus` de `contracts/contracts/CryptoDuelsVaultAdmin.sol:48`), y `ACTIVE → EXPIRED` es
+> transición válida (`packages/shared/src/types/duel-state-machine.ts:17`, terminal en `:21`, ADR-0021
+> del reembolso sin permiso). Esta skill afirmaba 4 estados y omitía EXPIRED: ese drift quedó
+> cerrado por `scripts/skills/check-state-machine-skill.mjs`, que se ejecuta en `pnpm test:skills`.
 ## Arbol de Decisión
 
 ```
@@ -47,9 +53,10 @@ El patrón primario del proyecto. Simple, testeable, tipado.
 // packages/shared/src/types/duel-state-machine.ts — implementation real
 export const DUEL_TRANSITIONS: Record<DuelStatus, DuelStatus[]> = {
   0: [1, 3],       // PENDING → ACTIVE, CANCELLED
-  1: [2, 3],       // ACTIVE → RESOLVED, CANCELLED
+  1: [2, 3, 4],    // ACTIVE → RESOLVED, CANCELLED, EXPIRED
   2: [],           // RESOLVED (terminal)
   3: [],           // CANCELLED (terminal)
+  4: [],           // EXPIRED (terminal — ADR-0021 permissionless refund)
 }
 ```
 
@@ -97,9 +104,9 @@ export const DuelStateMachine = makeStateMachine<DuelStatus>(DUEL_TRANSITIONS)
 
 Detalle TypeScript completo (type defs, guards, side effects, anti-patrones, diagramas Mermaid) en [`references/cryptoduels-machines.md`](references/cryptoduels-machines.md).
 
-### 1. Duel Lifecycle (on-chain — 4 estados)
+### 1. Duel Lifecycle (on-chain — 5 estados)
 
-Enum on-chain en `packages/shared/src/types/duel.ts:1-5`:
+Enum on-chain en `packages/shared/src/types/duel.ts:2-6` (en Solidity el 0 se llama `NONE`, en TS `PENDING`):
 
 ```solidity
 // TypeScript mirror (packages/shared/src/types/duel.ts)
@@ -108,6 +115,7 @@ export const DuelStatus = {
   ACTIVE: 1,
   RESOLVED: 2,
   CANCELLED: 3,
+  EXPIRED: 4,
 } as const;
 ```
 
@@ -116,6 +124,7 @@ Transition map on-chain (`packages/shared/src/types/duel-state-machine.ts:15-20`
 ```
 PENDING → ACTIVE → RESOLVED
    ↘ CANCELLED    ↘ CANCELLED
+                ↘ EXPIRED  (expireDuel, permissionless)
 ```
 
 | Transition | Trigger | Guard on-chain |
@@ -124,8 +133,10 @@ PENDING → ACTIVE → RESOLVED
 | `PENDING → CANCELLED` | Timeout o cancelación | Bloque >= `createdBlock + TIMEOUT_BLOCKS` |
 | `ACTIVE → RESOLVED` | `_fulfillRandomSeed` callback VRF | `duel.status == ACTIVE` ← guard clave |
 | `ACTIVE → CANCELLED` | Timeout o cancelación | Bloque >= `createdBlock + TIMEOUT_BLOCKS` |
+| `ACTIVE → EXPIRED` | `expireDuel()` — cualquiera puede ejecutarla tras el plazo | `duel.status == ACTIVE`; devuelve el bote a ambos, retiene la comisión y paga un bounty al ejecutor (ADR-0021) |
 | `RESOLVED` | Terminal | — |
 | `CANCELLED` | Terminal | — |
+| `EXPIRED` | Terminal | — |
 
 **VRF late/duplicate callback — silent return, NOT revert:**
 
@@ -140,7 +151,7 @@ function _fulfillRandomSeed(bytes32 reqId, uint256 seed) internal override {
 
 > Por qué `return` y no `revert`: revert desperdicia gas + genera ruido en monitoring para callbacks duplicados normales. El `if` guard hace el callback idempotente.
 
-**Nota**: El on-chain tiene 4 estados simples. El worker orquesta un subconjunto con guards adicionales. No hay estados IDLE/MATCHED/DEPOSITED_BOTH/VRF_PENDING/CLAIMED/REFUNDED on-chain — son estados de orquestación off-chain.
+**Nota**: El on-chain tiene 5 estados (`NONE/PENDING`, `ACTIVE`, `RESOLVED`, `CANCELLED`, `EXPIRED`). El worker orquesta un subconjunto con guards adicionales. No hay estados IDLE/MATCHED/DEPOSITED_BOTH/VRF_PENDING/CLAIMED/REFUNDED on-chain — son estados de orquestación off-chain.
 
 ---
 
@@ -235,7 +246,7 @@ DISCONNECTED → CONNECTING → CONNECTED → APPROVING → APPROVE_CONFIRMED
 **Implementación recomendada**: `useReducer` (7 estados pero lineales; no hierarchy ni delays). Transiciones reactivas a eventos WS + on-chain.
 
 ```typescript
-// apps/web/src/wallet/use-wallet-machine.ts
+// apps/web/src/wallet/use-wallet-machine.ts — NO EXISTE (aspiracional, ver nota al final de la sección)
 type WalletState = 'DISCONNECTED' | 'CONNECTING' | 'CONNECTED' |
                    'APPROVING' | 'APPROVE_CONFIRMED' | 'DEPOSITING' | 'DEPOSITED'
 
@@ -438,9 +449,9 @@ duel.isActive = true; duel.isResolved = true  // estado inválido: ambos true
 | `references/cryptoduels-machines.md` | TypeScript completo (5 machines): types, guards, side effects, diagramas Mermaid | Implementar cualquiera de las 5 machines |
 | `docs/product/SPEC.md` | Spec completa de duelos y flujos | Implementar flujos de negocio |
 | `docs/product/GAMES.md` | Lógica de juegos (seed → resultado) | Implementar GameResolver |
-| `contracts/src/CryptoDuelsVault.sol` | Implementación on-chain | Extender contrato |
-| `packages/shared/src/types/duel-state-machine.ts` | DUEL_TRANSITIONS + makeStateMachine + InvalidTransitionError (4 states) | Usar transiciones off-chain |
-| `packages/shared/src/types/duel.ts` | DuelStatus enum (4 states) + GameType enum | Referencia de estados on-chain |
+| `contracts/contracts/CryptoDuelsVault.sol` | Implementación on-chain | Extender contrato |
+| `packages/shared/src/types/duel-state-machine.ts` | DUEL_TRANSITIONS + makeStateMachine + InvalidTransitionError (5 states) | Usar transiciones off-chain |
+| `packages/shared/src/types/duel.ts` | DuelStatus enum (5 states, EXPIRED: 4) + GameType enum | Referencia de estados on-chain |
 | `packages/shared/src/types/vrf-request-machine.ts` | VRF Request machine (4 states) | Worker VRF coordination |
 | `packages/shared/src/types/operator-transaction-machine.ts` | Operator Tx machine (6 states) | Worker nonce queue |
 | `packages/shared/src/types/cross-machine-invariants.ts` | 6 invariantes enforced (Object.freeze) | Validación cross-domain |
