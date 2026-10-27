@@ -1,126 +1,49 @@
 ---
 name: skill-sync
 description: >-
-  Syncs skill metadata to AGENTS.md auto-invoke tables and audits the
-  update-skills group index for orphaned or phantom skills.
-  Trigger: After creating/modifying a skill, or to regenerate AGENTS.md tables.
-trigger: "despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills, auditar grupos"
+  Audits the update-skills group index for orphaned and phantom skills.
+  Trigger: After creating/modifying a skill, or to audit the skill groups.
+trigger: "despues de crear/modificar skill, auditar grupos de skills, skills huerfanas, grupos fantasma"
 scope: root
 auto_invoke:
   - "despues de crear o modificar una skill"
-  - "regenerar tablas auto-invoke en AGENTS.md"
-  - "sincronizar skills entre agentes"
   - "auditar grupos de update-skills"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+  - "detectar skills huerfanas o entradas fantasma"
+allowed-tools: Read, Glob, Grep, Bash
 ---
 
-# Skill Sync — Auto-invoke Table Generator + Group Auditor
+# Skill Sync — Group Auditor
 
-## Part 1: AGENTS.md Sync
+> **Este skill ya NO escribe `AGENTS.md`.** El archivo raíz es curado a mano (decisión
+> 2026-10-27, `odd/tasks/agents-md-consolidation.md`). Las tablas de auto-invoke se
+> retiraron porque Pi ya inyecta nombre, descripción y ruta de cada skill en el system
+> prompt (`docs/skills.md`), y el índice para delegadores vive en `.atl/skill-registry.md`.
+> Si alguien te pide "sincronizar AGENTS.md", la respuesta es: no existe tal paso.
 
-### Purpose
-
-Keeps AGENTS.md auto-invoke sections synchronized with skill metadata.
-
-### How It Works
-
-1. Read all `.pi/skills/*/SKILL.md` files
-2. Extract `name`, `scope`, and `auto_invoke` from frontmatter
-3. Group skills by scope
-4. Generate auto-invoke tables wrapped in `<!-- skill-sync:begin -->` / `<!-- skill-sync:end -->` sentinels
-5. The "Zonas" section is STATIC content outside the sentinels — never touched by the script
-
-### Scope → File Mapping
-
-| Scope | Updated File |
-|-------|-------------|
-| `root` | `AGENTS.md` (root) |
-| `contracts` | `contracts/AGENTS.md` |
-| `frontend` | `apps/web/AGENTS.md` |
-| `backend` | `apps/worker/AGENTS.md` |
-| `shared` | `AGENTS.md` (root, shared section) |
-| `web3` | `AGENTS.md` (root, other/web3 section) |
-| `design` | `AGENTS.md` (root, other/design section) |
-
-**Note:** The sync script currently only updates the ROOT `AGENTS.md`. The nested AGENTS.md files (`contracts/AGENTS.md`, `apps/web/AGENTS.md`, `apps/worker/AGENTS.md`, `packages/shared/AGENTS.md`) are managed manually.
-
-### Usage
-
-Run the sync script:
-
-```bash
-# Full sync
-node .pi/skills/skill-sync/assets/sync.mjs
-
-# Preview changes without writing
-node .pi/skills/skill-sync/assets/sync.mjs --dry-run
-
-# Sync specific scope only
-node .pi/skills/skill-sync/assets/sync.mjs --scope contracts
-
-# CI mode: exit 0 if in sync, 1 if not
-node .pi/skills/skill-sync/assets/sync.mjs --check
-```
-
-Or ask the agent: "sincroniza las skills" / "regenera AGENTS.md"
-
-### Manual Sync Process
-
-If the script is not available, the agent should:
-
-1. `Glob: .pi/skills/*/SKILL.md` to find all skills
-2. For each, read the first 15 lines to extract frontmatter
-3. Group by `scope` field
-4. Generate tables with format:
-   ```
-   | Accion | Skill | Trigger |
-   |--------|-------|---------|
-   | {auto_invoke[0]} | `{name}` | {trigger keywords} |
-   ```
-5. Replace the content between `<!-- skill-sync:begin -->` and `<!-- skill-sync:end -->` in AGENTS.md
-
-### Exclusion Rules
-
-- **MERGED skills**: Exclude skills whose SKILL.md contains "MERGED into" (case-insensitive) in the first 5 lines
-- **auto_invoke: false**: Exclude skills with `auto_invoke: false` in frontmatter (e.g., `ship`)
-- **Missing metadata**: Skip skills without `name` or `scope`
-
-### Checklist After Sync
-
-- [ ] All skills have `scope` in frontmatter
-- [ ] All skills have `auto_invoke` in frontmatter
-- [ ] AGENTS.md tables match skill count
-- [ ] No duplicate entries
-- [ ] "Zonas" section is preserved (static content)
-
----
-
-## Part 2: update-skills Group Audit
+## Part: update-skills Group Audit
 
 ### Purpose
-
-> **BOM guard**: este fichero es dueno de uno de los dos parsers de frontmatter del repo
-> (`assets/sync.mjs`). Su guarda (linea 64, `strip UTF-8 BOM before anchoring`) no es
-> redundante: 11 SKILL.md llegaron con BOM y se saltaban en silencio donde faltaba la guarda.
-> No la elimines.
 
 Detects orphaned skills (not in any group) and phantom skills (in groups but not on disk) to keep the group index up to date.
 
+> **BOM guard**: 11 `SKILL.md` files arrived with a UTF-8 BOM and were silently skipped by
+> frontmatter parsers that lacked a guard. Keep any BOM strip when you touch a parser.
+
 ### When to Run
 
-Always run this audit AFTER completing Part 1 (AGENTS.md sync).
+After creating, renaming or removing a skill, and at the end of any `update-skills` run.
 
 ### How It Works
 
 1. **Read groups.yaml**: `.pi/skills/update-skills/groups.yaml`
-   - If not found → show warning: "groups.yaml not found. Run `/update-skills --list` to verify." and skip this part.
+   - If not found → show warning: "groups.yaml not found. Run `/update-skills --list` to verify." and stop.
 
 2. **Get skills on disk**: `Glob: .pi/skills/*/SKILL.md`
    - Extract skill name from the path (parent directory)
    - **Exclude meta-skills**: `skill-creator`, `skill-sync`, `update-skills`, `learn`, `enforce-skills`, `output-skill`, `sprint-journal`
    - **Exclude third-party skills**: directories under `vendor/` or `_shared/`
    - **Exclude MERGED skills**: skills whose SKILL.md contains "MERGED into" (case-insensitive) in the first 5 lines
-   - **Exclude auto_invoke: false**: skills with `auto_invoke: false` in frontmatter
+   - **Exclude `auto_invoke: false`**: skills with that flag in frontmatter
    - **Exclude project-scope**: skills with `scope: project` (internal project management tools)
 
 3. **Get skills in groups**: Parse groups.yaml and collect ALL skills from all groups (a skill can be in multiple groups — this is valid).
@@ -154,7 +77,6 @@ Always run this audit AFTER completing Part 1 (AGENTS.md sync).
 | Skill | Suggested Group | Reason |
 |-------|----------------|--------|
 | zod-4 | patterns | name contains "validation" |
-| next-upgrade | frontend | name contains "next" |
 
 ### Phantom skills (in group but don't exist)
 | Skill | Group | Action |
@@ -170,3 +92,10 @@ Always run this audit AFTER completing Part 1 (AGENTS.md sync).
 
 7. **NEVER modify groups.yaml automatically**. Only report and suggest.
    The user decides whether to apply suggestions.
+
+### Después de aplicar cambios en skills
+
+- `pnpm run validate:skills` — frontmatter, `rules.yaml` y `groups.yaml`.
+- `pnpm run test:skills` — tests de la capa.
+- `.atl/skill-registry.md` se regenera solo al arrancar Pi; en caliente, `/skill-registry:refresh`.
+- `AGENTS.md` **no** se toca en este flujo.
