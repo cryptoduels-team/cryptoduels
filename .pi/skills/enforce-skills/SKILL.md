@@ -29,7 +29,7 @@ calidad esperada, no pasos del loader. Las únicas guardas de flujo propias
 existen por decisión explícita del director; no constituyen un pipeline. Duplicar
 cualquier otro paso del arnés es un defecto, no rigor.
 
-## Contexto del director (siempre aplicable, toda tarea)
+## Contexto del director (siempre aplicable a toda tarea)
 
 Este contexto aplica a TODO lo que produce este comando y fluye con el manifiesto a
 cada subagente. Las obligaciones de calidad se satisfacen **a través del flujo ODD** —
@@ -69,9 +69,7 @@ test-first, verificación con evidencia y cierre — y se documentan en el artef
 Extraer de la tarea: descripción, archivos implicados (inferir si no se dan),
 conceptos (triggers), feature-slug (filename-safe, reutilizable por ODD).
 
-Verificar temprano la rama (`git rev-parse --abbrev-ref HEAD`): si es `main` → WARN
-y pedir rama al director antes de continuar (ODD ramifica en el primer write; la
-cola de PR re-verifica al final).
+Verificar temprano la rama (`git rev-parse --abbrev-ref HEAD`): si es `main` → BLOCK y crear rama nueva antes de continuar (ODD ramifica en el primer write; la cola de PR re-verifica al final).
 
 Si la tarea es solo-lectura (investigar, explicar, comparar, revisar, proponer):
 cargar skills y memorias igualmente y terminar en el manifiesto. Sin PR.
@@ -82,15 +80,15 @@ Leer `AGENTS.md` (invariantes) y `.atl/skill-registry.md` (índice de skills). P
 
 - **Match por triggers** — case-insensitive, parcial.
 - **Match por archivos** — mapeo por zona (Contratos / Frontend / Backend / Shared /
-  web3 / design / fullstack): fuente el índice raíz de `AGENTS.md` (sección «Zonas»),
-  con las tablas detalladas en los `AGENTS.md` anidados de cada zona.
+  web3 / design / fullstack): cada skill declara su `scope` en el frontmatter y el
+  registro da la ruta exacta de su `SKILL.md`.
 - **Prioridad**: skills con librería version-pinned en `package.json` primero.
 - **UI**: si la tarea toca `.tsx` con UI visible → `design-taste-frontend`,
   `apple-experience` entran al set.
 - **Core obligatorio**: `clean-code` se lee completa SIEMPRE, en toda tarea. La
-  única excepción es su ausencia física del índice (ver fail-forward abajo).
+  única excepción es su ausencia física del registro (ver fail-forward abajo).
 
-Las skills nombradas arriba se resuelven contra el índice de `AGENTS.md`; si una no
+Las skills nombradas arriba se resuelven contra `.atl/skill-registry.md`; si una no
 existe (renombrada o eliminada) → WARN en el manifiesto y continuar sin ella
 (fail-forward; nunca inventar contenido de una skill ausente).
 
@@ -152,29 +150,18 @@ Desde aquí el flujo es ODD puro: el arnés autoriza, clasifica, trackea y verif
 
 ## Cola: PR de cierre
 
-Precondición: la rama actual NO es `main` (`git rev-parse --abbrev-ref HEAD`). Si lo
-es → WARN y detener la cola: el arnés ODD ramifica en el primer write; nunca PR
-desde `main`.
-
 Cuando el trabajo autorizado esté implementado y verificado (cierre ODD), ofrecer el
 PR y abrirlo **solo con autorización explícita del director** — push, PR y merge son
 siempre decisión del director, nunca automáticos. Al abrirlo, delegar a la skill
-`github-pr` **si figura en el índice de `AGENTS.md`**; si no existe, abrir el PR con
-`gh pr create` directamente respetando sus convenciones (título conventional 70ch,
-work-units commiteados, verificación en el body). Si la rama ya tiene PR abierto
-hacia `main` → no duplicar: anotarlo y reportar su número existente al director —
-no requiere nueva autorización porque el PR ya la tuvo al crearse. Sin `gh`, sin
-remote, o si falla → WARN + continuar sin PR.
+`github-pr`
 
-**Reportar el número del PR creado (`#N`) al final del output.** No invocar
-`enterprise-review` ni `/ship` automáticamente: son decisión del director.
+**Reportar el número del PR creado (**`#N`**) al final del output.**
 
 ## Recuperación de errores
 
-| Fallo | Acción |
-|-------|--------|
-| Engram caído | Continuar sin contexto; el arnés preserva el estado local |
-| HF MCP no disponible | Fail-forward: continuar solo con skills locales |
-| Sin match local ni externo | Reportarlo en el manifiesto y continuar |
-| Ruta o skill referenciada inexistente | WARN + continuar sin ella (fail-forward) |
-| `gh` ausente o falla | WARN; PR queda pendiente de decisión del director |
+| Fallo                                 | Acción                                            |
+| ------------------------------------- | ------------------------------------------------- |
+| HF MCP no disponible                  | Fail-forward: continuar solo con skills locales   |
+| Sin match local ni externo            | Reportarlo en el manifiesto y continuar           |
+| Ruta o skill referenciada inexistente | WARN + continuar sin ella (fail-forward)          |
+| `gh` ausente o falla                  | WARN; PR queda pendiente de decisión del director |
