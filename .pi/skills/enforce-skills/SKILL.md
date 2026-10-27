@@ -1,13 +1,14 @@
 ---
 name: enforce-skills
-version: "5.0.0"
-verified: 2026-10-05
+version: "5.1.0"
+verified: 2026-10-27
 description: >-
-  Skill loader manual: carga forzada de skills del proyecto según la tarea (deep-read),
-  descubrimiento externo via MCP de Hugging Face, búsqueda de memorias relacionadas en
-  Engram, y apertura del PR al final reportando su número. No reimplementa ODD: lo alimenta.
-  Usar como /enforce-skills <tarea>.
-trigger: "cargar skills de una tarea según su contenido, descubrir skills externas, preparar el contexto de skills antes de implementar"
+  Skill loader manual: lee los docs y ADR del área como fuente de verdad, carga
+  forzada de skills del proyecto según la tarea (deep-read), diseño a partir de
+  proyectos open source validados en vez de reinventar, descubrimiento externo via
+  MCP de Hugging Face, y memorias relacionadas en Engram. Termina en un manifiesto
+  que alimenta al arnés ODD; no abre PRs. Usar como /enforce-skills <tarea>.
+trigger: "cargar skills de una tarea según su contenido, leer los docs del área, buscar diseños open source validados, descubrir skills externas, preparar el contexto antes de implementar"
 scope: root
 auto_invoke: false
 ---
@@ -15,52 +16,85 @@ auto_invoke: false
 # Enforce Skills — Skill Loader
 
 Comando **solo manual** (`/enforce-skills <tarea>`). Resuelve, lee y entrega el
-contexto de skills para una tarea concreta. Todo lo demás — clasificación, clarify,
-TDD, artefacto ODD, verificación, guardado de memoria, commits — lo gobierna el
-arnés ODD de Gentle-Shell, que es always-on.
+contexto de una tarea: docs, skills y memorias. Todo lo demás — clasificación,
+clarify, TDD, artefacto ODD, verificación, commits y PR — lo gobierna el arnés ODD
+de Gentle-Shell, que está siempre activo.
 
 **Relación con el arnés: consume, no reimplementes.** Este comando NO clasifica la
-tarea, NO crea `odd/tasks/<feature>.md` (el arnés lo hace al autorizar trabajo
-sustancial), NO ejecuta pasos TDD ni gates propios. Su aporte es el que ODD no
-cubre: selección y deep-read de skills, descubrimiento externo, memoria relacionada,
-y el PR de cierre, más el contexto de calidad del director (abajo) — que define la
-calidad esperada, no pasos del loader. Las únicas guardas de flujo propias
-(advertencia temprana de rama al parsear y precondición de rama en la cola de PR)
-existen por decisión explícita del director; no constituyen un pipeline. Duplicar
-cualquier otro paso del arnés es un defecto, no rigor.
+tarea, NO crea `odd/tasks/<feature>.md`, NO ejecuta pasos TDD ni gates propios. Su
+aporte es lo que ODD no cubre: leer los docs del área, seleccionar y leer skills,
+buscar diseños ya validados, descubrir skills externas y traer memoria. Sus dos
+guardas propias —bloqueo de rama al parsear cuando la tarea va a escribir, y
+autorización explícita del director para el PR— existen por decisión del director y
+no constituyen un pipeline. Duplicar cualquier otro paso del arnés es un defecto,
+no rigor.
 
-## Contexto del director (siempre aplicable a toda tarea)
+## Cómo se comunica
 
-Este contexto aplica a TODO lo que produce este comando y fluye con el manifiesto a
-cada subagente. Las obligaciones de calidad se satisfacen **a través del flujo ODD** —
-test-first, verificación con evidencia y cierre — y se documentan en el artefacto
-`odd/tasks/<feature>.md` y el body del PR; no crean gates ni pasos propios:
+Todo lo que llega al director va en **términos simples**: frases cortas, la jerga
+explicada la primera vez que aparece, y la evidencia al lado de cada afirmación. La
+prueba es dura: si alguien sin contexto no puede repetir qué vas a hacer, qué has
+encontrado y qué queda, no está terminado. Vale **antes, durante y después** del
+trabajo, y también para el manifiesto.
 
-- **Qué es CryptoDuels**: una plataforma web3 profesional, un proyecto serio y de
-  largo plazo — el proyecto de la vida del director. Todo lo que se produzca tiene
-  **calidad de producción**, nunca de prototipo ni demo.
-- **Escala objetivo**: la previsión inicial es suave (pocos jugadores), pero el
-  proyecto debe estar diseñado para soportar **miles y decenas de miles de jugadores
-  activos diarios, con miles de concurrentes en picos**, gracias a un trabajo
-  excepcional de ingeniería. Toda decisión de arquitectura se justifica bajo esa
-  carga — siempre explicada al director en términos simples.
-- **Versiones y prácticas**: usar las versiones y prácticas vigentes de cada
-  tecnología (best practices y estándares 2026 de cualquier área). Nada deprecado ni
-  legacy. Aplicar tanto estándares del **gaming clásico** como del **gaming web3**.
-- **Fuentes**: hay búsqueda web disponible. Priorizar siempre la **documentación
-  oficial** sobre cualquier otra fuente.
-- **Autocrítica antes de responder**: buscar errores, vulnerabilidades y casos
-  límite de la propia solución.
-- **Tests automatizados por feature** (unitarios, de integración y E2E/golden tests
-  cuando aplique), **con instrucciones para ejecutarlos** — el test-first de ODD es
-  el mecanismo; este contexto fija la exigencia mínima de cobertura.
-- **Cobertura declarada**: listar los casos de uso y casos límite cubiertos,
-  priorizados por riesgo, junto con los que quedan fuera.
-- **Cierre obligatorio**: decisiones clave con sus trade-offs, riesgos de seguridad,
-  y qué falta para llegar a producción.
-- **Ante información crítica faltante** (stack, cadena, presupuesto): preguntar
-  antes de asumir. Si existen varias alternativas válidas, compararlas brevemente y
-  recomendar una.
+Cada respuesta cierra con dos líneas: qué se omitió o no se comprobó, y qué riesgo
+deja.
+
+## Criterio: lo mejor, no lo cómodo
+
+Buscamos **lo mejor de lo mejor**: lo más moderno, seguro y eficiente a fecha de
+hoy. Nunca lo deprecado, nunca el camino corto por comodidad.
+
+Está prohibido decir que algo está bien, o que la decisión del director es buena,
+porque sí. Cada afirmación lleva prueba: versión, doc oficial, benchmark, línea de
+código. Si la elección del director no es la mejor, se dice, se explica por qué y se
+propone la que lo es, con el coste de cambiarla. Aplaudir no es respeto; el respeto
+es no dejar pasar un error.
+
+## Orden de las fuentes
+
+Se busca en este orden, y se dice cuál se usó:
+
+1. **Docs del proyecto.** `docs/README.md` es el índice; de ahí, lo que la tarea
+   toque: `CONTEXT.md` (terminología), `docs/product/SPEC.md`,
+   `docs/product/ARCHITECTURE.md`, `docs/constitutions/`, `docs/adr/`,
+   `docs/security/threat-model.md` y los `docs/runbooks/` del área. **Son la verdad
+   de este producto**: si el código y el doc no coinciden, manda el doc y la
+   discrepancia se reporta. Un ADR no se reescribe; si la tarea lo contradice, se
+   propone uno nuevo.
+2. **Documentación oficial** de la tecnología, por encima de cualquier blog o
+   respuesta suelta.
+3. **Diseño open source validado.** Para una funcionalidad desconocida no se
+   implementa desde cero lo que ya está resuelto. Antes de diseñar: buscar en GitHub
+   proyectos **mantenidos** (commits e issues recientes) y con **licencia clara**
+   (MIT, Apache-2.0, BSD); comparar dos o tres enfoques por diseño, dependencias y
+   problemas conocidos en sus issues; y adoptar el diseño validado, escribiendo el
+   código nosotros. Nunca copiar código de fuente desconocida, con licencia
+   incompatible o sin atribución. La especificación oficial sigue mandando sobre el
+   diseño de un tercero.
+4. **Ingeniería inversa con REA**, cuando no hay fuente ni licencia que leer: una app
+   en producción, una web, un binario. El MCP global `rea` analiza el artefacto **en
+   local** y devuelve comportamiento con evidencia. Sirve para inspirarse en
+   soluciones ya establecidas y entender *cómo* funciona algo antes de diseñar lo
+   nuestro. Los hallazgos van a `odd/rea-intelligence/` (ignorado por git, no se
+   commitea) y el manifiesto separa lo observado de lo inferido.
+
+## Contexto del director (datos del proyecto)
+
+- **Qué es CryptoDuels**: plataforma web3 profesional, proyecto serio y de largo
+  plazo — el proyecto de la vida del director. Calidad de producción, nunca de
+  prototipo ni demo.
+- **Escala objetivo**: la previsión inicial es suave, pero el diseño debe soportar
+  **miles y decenas de miles de jugadores activos diarios y miles de concurrentes en
+  picos**. Toda decisión de arquitectura se justifica bajo esa carga, explicada en
+  términos simples.
+- **Estándares**: gaming clásico y gaming web3, ambos.
+- **Tests por feature**: unitarios, integración y E2E/golden cuando aplique, con la
+  instrucción de cómo ejecutarlos. El test-first de ODD es el mecanismo; esto fija la
+  exigencia mínima. Listar los casos cubiertos y los que quedan fuera, priorizados
+  por riesgo.
+- **Cierre**: decisiones clave con sus trade-offs, riesgos de seguridad, y qué falta
+  para producción.
 
 ## Flujo
 
@@ -69,37 +103,47 @@ test-first, verificación con evidencia y cierre — y se documentan en el artef
 Extraer de la tarea: descripción, archivos implicados (inferir si no se dan),
 conceptos (triggers), feature-slug (filename-safe, reutilizable por ODD).
 
-Verificar temprano la rama (`git rev-parse --abbrev-ref HEAD`): si es `main` → BLOCK y crear rama nueva antes de continuar (ODD ramifica en el primer write; la cola de PR re-verifica al final).
+Rama (`git rev-parse --abbrev-ref HEAD`): si la tarea va a **escribir** y estás en
+`main` → BLOCK y crear rama antes de continuar. Si es solo lectura, no se toca git.
 
 Si la tarea es solo-lectura (investigar, explicar, comparar, revisar, proponer):
-cargar skills y memorias igualmente y terminar en el manifiesto. Sin PR.
+cargar docs, skills y memorias igualmente y terminar en el manifiesto. Sin PR.
 
-### 2. Match local + deep-read
+### 2. Docs de la tarea (antes de las skills)
 
-Leer `AGENTS.md` (invariantes) y `.atl/skill-registry.md` (índice de skills). Para cada skill:
+Leer lo que la tarea toca, no el árbol entero: `docs/README.md` para localizar y
+después los documentos del área — contexto, spec, arquitectura, decisiones, threat
+model, runbooks. Cada doc leído entra en el manifiesto con su ruta. Si la tarea
+contradice un ADR vigente, decirlo antes de escribir una línea.
+
+### 3. Match local + deep-read
+
+Leer `AGENTS.md` (invariantes) y `.atl/skill-registry.md` (índice de skills). Si el
+registro no existe — clon nuevo, CI, contenedor — listar `.pi/skills/*/SKILL.md` y
+leer `name`, `description` y `scope` del frontmatter. Para cada skill:
 
 - **Match por triggers** — case-insensitive, parcial.
-- **Match por archivos** — mapeo por zona (Contratos / Frontend / Backend / Shared /
-  web3 / design / fullstack): cada skill declara su `scope` en el frontmatter y el
-  registro da la ruta exacta de su `SKILL.md`.
-- **Prioridad**: skills con librería version-pinned en `package.json` primero.
-- **UI**: si la tarea toca `.tsx` con UI visible → `design-taste-frontend`,
-  `apple-experience` entran al set.
-- **Core obligatorio**: `clean-code` se lee completa SIEMPRE, en toda tarea. La
-  única excepción es su ausencia física del registro (ver fail-forward abajo).
+- **Match por archivos** — cada skill declara su `scope`; el registro da la ruta
+  exacta de su `SKILL.md`.
+- **Prioridad**: las skills de librería con versión exacta en `package.json` van
+  primero.
+- **UI**: si la tarea toca `.tsx` con UI visible → `design-taste-frontend` y
+  `apple-experience-design` entran al set.
+- **Obligatoria**: `clean-code` se lee completa siempre. La única excepción es su
+  ausencia física del registro.
 
-Las skills nombradas arriba se resuelven contra `.atl/skill-registry.md`; si una no
-existe (renombrada o eliminada) → WARN en el manifiesto y continuar sin ella
-(fail-forward; nunca inventar contenido de una skill ausente).
+Las skills nombradas arriba se resuelven contra el registro; si una no existe
+(renombrada o eliminada) → WARN en el manifiesto y continuar sin ella (nunca
+inventar el contenido de una skill ausente).
 
-**Deep-read**: leer completo cada `SKILL.md` seleccionada — no resúmenes, no
-"registrar 1-2 reglas". Este comando existe para que el uso de skills no quede a
-criterio del modelo. El manifiesto registra cuáles se leyeron completo.
+**Deep-read**: lo hace quien va a escribir. Si el loader implementa, lee completos
+los `SKILL.md` de su set; si delega, los pasa por path. En ambos casos se lee el
+archivo completo, no un resumen, y el manifiesto registra quién leyó qué.
 
-Conflict check: si 2+ skills Core y existe `.pi/conflict-precedents.md`, consultar;
-si el archivo no existe, continuar sin registro de conflictos (fail-forward).
+Conflict check: si dos skills del set se contradicen y existe
+`.pi/conflict-precedents.md`, consultarlo; si no existe, continuar (fail-forward).
 
-### 3. Descubrimiento externo (Hugging Face MCP)
+### 4. Descubrimiento externo (Hugging Face MCP)
 
 Solo si ningún match local cubre un concepto **genérico** (no específico de
 CryptoDuels): buscar en el catálogo MCP de skills de Hugging Face (server
@@ -119,7 +163,7 @@ de tools ni rutas de configuración.
 - Sin server, sin match o concepto específico del proyecto → continuar normal
   (fail-forward).
 
-### 4. Memoria relacionada
+### 5. Memoria relacionada
 
 `mem_context` + `mem_search` (proyecto, feature-slug, módulos implicados). Si hay
 resultados → `mem_timeline` para el contexto completo. Aplicar lo aprendido antes
@@ -128,13 +172,17 @@ de que cualquier escritura ocurra.
 No guardar aquí: el protocolo de memoria del arnés ya obliga a guardar decisiones,
 bugfixes y descubrimientos cuando ocurran.
 
-### 5. Manifiesto
+### 6. Manifiesto
 
 Output final del loader — breve y accionable:
 
 ```
-Skills cargadas (deep-read):
+Docs leídos:
+  - <ruta> — <qué fija para esta tarea>
+Skills cargadas (deep-read: <quién>):
   - .pi/skills/<id>/SKILL.md
+Diseño de referencia (si hubo):
+  - <repo o doc> — <qué se adoptó y qué no>
 Skills externas consultadas:
   - skill://<origen>  (no instalada)
 Memorias relevantes:
@@ -148,20 +196,25 @@ inexistente → WARN y omitirlo del handoff (nunca pasar rutas rotas a subagente
 
 Desde aquí el flujo es ODD puro: el arnés autoriza, clasifica, trackea y verifica.
 
-## Cola: PR de cierre
+## Cierre
 
-Cuando el trabajo autorizado esté implementado y verificado (cierre ODD), ofrecer el
-PR y abrirlo **solo con autorización explícita del director** — push, PR y merge son
-siempre decisión del director, nunca automáticos. Al abrirlo, delegar a la skill
-`github-pr`
+El cierre y el PR los gobierna el arnés ODD: se abre solo con autorización explícita
+del director, delegando en la skill `github-pr`. El loader no abre PRs; cuando
+exista, reporta su número (`#N`).
 
-**Reportar el número del PR creado (**`#N`**) al final del output.**
+Y el reporte final vuelve al principio: **términos simples**. Qué se hizo, con qué
+evidencia, qué se omitió y qué riesgo queda. Si el director tiene que preguntar qué
+significa algo, el reporte está mal.
 
 ## Recuperación de errores
 
 | Fallo                                 | Acción                                            |
 | ------------------------------------- | ------------------------------------------------- |
+| Registro de skills ausente            | Leer el frontmatter de `.pi/skills/*/SKILL.md`    |
+| Docs del área ausentes                | Seguir con `docs/README.md` y reportarlo          |
+| Sin diseño de referencia (OSS o REA)  | Diseñar desde cero, explicarlo y decir qué buscó  |
 | HF MCP no disponible                  | Fail-forward: continuar solo con skills locales   |
 | Sin match local ni externo            | Reportarlo en el manifiesto y continuar           |
+| Engram caído                          | Continuar sin memorias y reportarlo               |
 | Ruta o skill referenciada inexistente | WARN + continuar sin ella (fail-forward)          |
 | `gh` ausente o falla                  | WARN; PR queda pendiente de decisión del director |
