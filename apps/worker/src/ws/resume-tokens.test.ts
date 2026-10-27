@@ -10,10 +10,6 @@ import { createResumeTokenStore } from './resume-tokens.js';
 
 // ── Mocks ────────────────────────────────────────────────────────────
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
-
 /**
  * Lightweight ioredis mock factory for resume-token tests.
  */

@@ -35,8 +35,6 @@ vi.mock('viem/siwe', () => ({
   createSiweMessage: vi.fn(() => 'prepared-siwe-message'),
 }));
 
-vi.mock('@/contracts/addresses', () => ({ CHAIN_ID: 2020 }));
-
 vi.mock('@/ws/lib/ws-log', () => {
   const callable = vi.fn();
   Object.assign(callable, { info: vi.fn(), error: vi.fn() });

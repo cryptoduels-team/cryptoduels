@@ -23,6 +23,17 @@ const mockedUsePublicClient = vi.mocked(usePublicClient);
 
 const ADDRESS = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as `0x${string}`;
 const OWN_INTENT_ID = 5n;
+
+// Pin only Date, and pin it BEFORE NOW is captured.
+//
+// The hook reads `Date.now()` at query time while NOW is evaluated at module load,
+// so with a real clock `expiresAt - now` equals 30 only when the read lands in the
+// same wall-clock second. Cross a boundary and it is 29 — the assertion never
+// becomes true, waitFor burns its whole 5s budget, and the test fails looking like
+// a timeout. It did exactly that once the suite grew slow enough under the fork
+// pool. Faking setTimeout as well would break waitFor's own polling, hence the
+// toFake list.
+vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
 const NOW = Math.floor(Date.now() / 1000);
 
 function setupMocks(overrides?: { address?: `0x${string}` | undefined }) {

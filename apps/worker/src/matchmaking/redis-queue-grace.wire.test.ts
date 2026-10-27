@@ -8,18 +8,11 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMockRedis } from '../testing/mock-redis-store.js';
+import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 import { addrAAA, addrBBB } from './test-addresses.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
+const available = await probeWireRedis();
 
 // Player addresses (same pattern as redis-queue.test.ts)
 const PLAYER_A = addrAAA as `0x${string}`;
@@ -31,24 +24,23 @@ const TIER_2 = 2;
 const COIN_FLIP = 0;
 const DICE = 1;
 
-describe('RedisMatchmakingQueue — grace period', () => {
+describe.skipIf(!available)('RedisMatchmakingQueue — grace period (wire)', () => {
+  const wire = useWireRedis();
   let redis: Redis;
   let queue: RedisMatchmakingQueue;
 
   beforeEach(async () => {
     vi.useFakeTimers();
-    redis = createMockRedis() as unknown as Redis;
-    // flushdb clears both the native and Lua-eval data stores in mock-redis-store.
-    // queue.clear() (scan+del) only clears the native store; mock-redis-store's
-    // atomic commands share an in-process store across instances, so
-    // flushdb is required to prevent state leak from Lua-written keys.
+    redis = wire();
+    // The harness gives every test a clean DB 15. queue.clear() only removes
+    // the mm:* keys; flushing is what guarantees no key written by a previous
+    // test survives into this one.
     await redis.flushdb();
     queue = new RedisMatchmakingQueue(redis);
   });
 
   afterEach(() => {
     vi.useRealTimers();
-    redis.disconnect();
   });
 
   it('C2.1: removePlayer(disconnect=true) saves grace entry with TTL', async () => {
@@ -146,22 +138,16 @@ describe('RedisMatchmakingQueue — grace period', () => {
     expect(await queue.isInQueue(PLAYER_A)).toBe(false);
   });
 
-  // ── Finding C RED tests ────────────────────────────────────────────────
+  // ── Grace preservation across a mismatched rejoin ────────────────────────────────────────────────
   //
-  // Bug (redis-queue.ts:88): redis.del(GRACE_KEY(addr)) runs UNCONDITIONALLY
-  // before the tier+gameType match check at line 91. When a player disconnects
-  // from tier=1, then mistakenly joins tier=2, the grace key is permanently
-  // deleted even though it should be preserved for the eventual correct rejoin.
+  // Resolved contract: the grace key must survive a mismatched rejoin, so the
+  // eventual correct rejoin can still restore the player's FIFO position.
+  // removePlayer deletes the grace key only when the player is actually removed;
+  // joining a different tier/gameType leaves it in place.
   //
-  // CONFLICT NOTE: C2.5 below asserts `graceRaw).toBeNull()` after a mismatch
-  // — that reflects the current BUGGY behavior. When Finding C is fixed, C2.5
-  // must be updated to expect `toBeNull()` ONLY after the player's final
-  // mismatch join (or removed and replaced by the new test). The orchestrator
-  // must flip C2.5 as part of the fix PR.
-
-  // RED: current code deletes the grace key on mismatch; this test expects it
-  // to be preserved so a subsequent correct rejoin can still restore FIFO position.
-  it('C2.6 (RED): preserves grace key when player joins different tier than grace context', async () => {
+  // C2.5 and C2.6 below assert that preserved-grace behaviour; C2.7 pins the
+  // consequence — a mismatch rejoin does not silently consume the position.
+  it('C2.6: preserves grace key when player joins different tier than grace context', async () => {
     const baseTime = 1000000;
     vi.setSystemTime(baseTime);
 
@@ -194,7 +180,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
   //
   // After the fix: the mismatch at tier=2 does NOT delete the grace key, so
   // the correct rejoin at tier=1 restores the original FIFO position.
-  it('C2.7 (RED): FIFO position is lost when correct rejoin follows a mismatch rejoin', async () => {
+  it('C2.7: FIFO position is lost when correct rejoin follows a mismatch rejoin', async () => {
     const baseTime = 1000000;
     vi.setSystemTime(baseTime);
 

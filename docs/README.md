@@ -190,11 +190,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-
-> **Pendiente de aterrizar (2026-10-25).** `testing/TESTING-GUIDELINES.md` —el estándar de tests
-del repo— se indexará aquí cuando entre la rama `test/anti-slop-testing-program` (PR #1506), que es
-la que crea ese documento. No se enlaza antes para que este índice no tenga enlaces muertos en
-`main`. Si #1506 se cierra sin mergear, la fila no se añade.
+| [testing/TESTING-GUIDELINES.md](testing/TESTING-GUIDELINES.md) | **N** — estándar de tests del repo (anti-slop: pocos, mayormente integración) | 2026-10-27 |
 
 ## Seguridad y cumplimiento
 

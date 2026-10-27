@@ -26,15 +26,6 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { reconcileDuelState } from './reconcile.js';
 import { DuelStateManager, WorkerDuelStatus } from './state.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
 function makeMatchmaking() {
   return {
     clearDuel: vi.fn().mockResolvedValue(undefined),

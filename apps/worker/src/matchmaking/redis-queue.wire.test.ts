@@ -1,38 +1,27 @@
 /**
- * RedisMatchmakingQueue tests — mirrors queue.test.ts but backed by mock-redis-store.
+ * RedisMatchmakingQueue tests — against a real Redis (wire tier).
  *
- * Uses real Lua scripts (ATOMIC_ADD_PLAYER_LUA + atomic-pair.lua) via
- * createMockRedis atomic command implementations.
+ * Exercises the real Lua scripts (ATOMIC_ADD_PLAYER_LUA + atomic-pair.lua) as
+ * the server executes them, including their atomicity and TTL behaviour.
  */
 
 import type { Redis } from 'ioredis';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMockRedis } from '../testing/mock-redis-store.js';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 import { addrAAA, addrBBB, addrCCC, addrDDD, addrNone } from './test-addresses.js';
 
-// Stub the logger to silence output during tests
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
+const available = await probeWireRedis();
 
-describe('RedisMatchmakingQueue', () => {
+describe.skipIf(!available)('RedisMatchmakingQueue (wire)', () => {
+  const wire = useWireRedis();
   let redis: Redis;
   let queue: RedisMatchmakingQueue;
 
   beforeEach(async () => {
-    redis = createMockRedis() as unknown as Redis;
+    redis = wire();
     queue = new RedisMatchmakingQueue(redis);
     await queue.clear();
-  });
-
-  afterEach(() => {
-    redis.disconnect();
   });
 
   describe('addPlayer', () => {
@@ -141,8 +130,8 @@ describe('RedisMatchmakingQueue', () => {
     it('keeps PLAYER_KEY + DUEL_KEY consistent with the popped sorted set under post-pop failure (atomicity invariant)', async () => {
       await queue.addPlayer(addrAAA, 1, 0);
       await queue.addPlayer(addrBBB, 1, 0);
-      expect(await redis.exists('cryptoduels:mm:player:' + addrAAA)).toBe(1);
-      expect(await redis.exists('cryptoduels:mm:player:' + addrBBB)).toBe(1);
+      expect(await redis.exists(`cryptoduels:mm:player:${addrAAA}`)).toBe(1);
+      expect(await redis.exists(`cryptoduels:mm:player:${addrBBB}`)).toBe(1);
 
       // Inject a failure into redis.pipeline().exec(). On the OLD pipeline-
       // based implementation, the Lua atomicPair already popped the sorted set
@@ -176,12 +165,16 @@ describe('RedisMatchmakingQueue', () => {
       // Both marked in-duel by the Lua.
       expect(await redis.sismember('cryptoduels:mm:induel', addrAAA)).toBe(1);
       expect(await redis.sismember('cryptoduels:mm:induel', addrBBB)).toBe(1);
+      // The spy must have stayed unused: if tryMatch ever reaches for a separate
+      // pipeline again, the four operations stop being atomic and this invariant
+      // is no longer guaranteed by the Lua.
+      expect(pipelineSpy).not.toHaveBeenCalled();
       // PLAYER_KEYs cleaned — the atomicity invariant the refactor enforces.
-      expect(await redis.exists('cryptoduels:mm:player:' + addrAAA)).toBe(0);
-      expect(await redis.exists('cryptoduels:mm:player:' + addrBBB)).toBe(0);
+      expect(await redis.exists(`cryptoduels:mm:player:${addrAAA}`)).toBe(0);
+      expect(await redis.exists(`cryptoduels:mm:player:${addrBBB}`)).toBe(0);
       // DUEL_KEYs populated with the partner mapping — same invariant.
-      expect(await redis.hget('cryptoduels:mm:duel:' + addrAAA, 'partner')).toBe(addrBBB);
-      expect(await redis.hget('cryptoduels:mm:duel:' + addrBBB, 'partner')).toBe(addrAAA);
+      expect(await redis.hget(`cryptoduels:mm:duel:${addrAAA}`, 'partner')).toBe(addrBBB);
+      expect(await redis.hget(`cryptoduels:mm:duel:${addrBBB}`, 'partner')).toBe(addrAAA);
     });
   });
 
@@ -217,6 +210,45 @@ describe('RedisMatchmakingQueue', () => {
 
       expect(await queue.getTotalWaiting()).toBe(0);
       expect(await queue.getTotalInDuel()).toBe(0);
+    });
+
+    it('clears more keys than one SCAN page holds', async () => {
+      // COUNT is 100: a full queue spans several pages, and a single-page clear
+      // would leave the rest behind while reporting success.
+      const pipeline = redis.pipeline();
+      for (let tierId = 1; tierId <= 120; tierId++) {
+        pipeline.zadd(`cryptoduels:mm:queue:${tierId}:0`, tierId, addrAAA);
+      }
+      await pipeline.exec();
+
+      await queue.clear();
+
+      expect(await redis.keys('cryptoduels:mm:*')).toHaveLength(0);
+    });
+
+    it('raises when a DEL fails instead of leaving stale keys silently', async () => {
+      await queue.addPlayer(addrAAA, 1, 0);
+
+      // A per-command failure inside exec() resolves as [err, result]; if the
+      // caller swallows it, the key survives and the queue looks empty.
+      const failing = new Proxy(redis, {
+        get: (target, prop, receiver) =>
+          prop === 'pipeline'
+            ? () => {
+                const p = target.pipeline();
+                const realDel = p.del.bind(p);
+                p.del = ((...args: unknown[]) => {
+                  realDel(...(args as [string]));
+                  return p;
+                }) as typeof p.del;
+                p.exec = (async () => [[new Error('DEL failed'), null]]) as typeof p.exec;
+                return p;
+              }
+            : Reflect.get(target, prop, receiver),
+      });
+      const queueWithFailingPipeline = new RedisMatchmakingQueue(failing);
+
+      await expect(queueWithFailingPipeline.clear()).rejects.toThrow('DEL failed');
     });
   });
 
@@ -281,30 +313,19 @@ describe('RedisMatchmakingQueue', () => {
   // ── M4: Redis SCAN pagination ──────────────────────────────────────
 
   describe('M4: Redis SCAN pagination', () => {
-    it('M4.1 — getTotalWaiting with multiple scan pages (non-zero cursor first, then zero)', async () => {
-      // Add players to create queue keys
-      await queue.addPlayer(addrAAA, 1, 0);
-      await queue.addPlayer(addrBBB, 2, 0);
+    it('M4.1 — getTotalWaiting walks every SCAN page instead of the first', async () => {
+      // SCAN returns roughly COUNT keys per call, so a bucket is only correct if
+      // the cursor is followed to the end. Create more queue keys than one page
+      // (COUNT is 100) and give each a member: a single-page reader reports
+      // ~100 here instead of the full total.
+      const KEYS_TO_CROSS_ONE_PAGE = 120;
+      const pipeline = redis.pipeline();
+      for (let tierId = 1; tierId <= KEYS_TO_CROSS_ONE_PAGE; tierId++) {
+        pipeline.zadd(`cryptoduels:mm:queue:${tierId}:0`, tierId, addrAAA);
+      }
+      await pipeline.exec();
 
-      // Override scan to simulate pagination: first call returns non-zero cursor,
-      // second call returns '0' (end of scan)
-      const _originalScan = redis.scan.bind(redis);
-      let callCount = 0;
-      vi.spyOn(redis, 'scan').mockImplementation(async (..._args: unknown[]) => {
-        callCount++;
-        if (callCount === 1) {
-          // Return one key and a non-zero cursor
-          return ['42', ['cryptoduels:mm:queue:1:0']];
-        }
-        // Second call: return remaining key and cursor '0'
-        return ['0', ['cryptoduels:mm:queue:2:0']];
-      });
-
-      const total = await queue.getTotalWaiting();
-      expect(total).toBe(2);
-      // scan is called 3 times: initial cursor '0' → paginated cursor '42' → final cursor '0'
-      // (the mock's default scan returns all keys in one batch, but the spy forces pagination)
-      expect(redis.scan).toHaveBeenCalledTimes(3);
+      expect(await queue.getTotalWaiting()).toBe(KEYS_TO_CROSS_ONE_PAGE);
     });
 
     it('M4.2 — getTotalWaiting sums zcards across all pages', async () => {
@@ -350,13 +371,13 @@ describe('RedisMatchmakingQueue', () => {
       await queue.addPlayer(addrAAA, 1, 0);
       // Verify player is in queue before removal
       expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(1);
-      expect(await redis.exists('cryptoduels:mm:player:' + addrAAA)).toBe(1);
+      expect(await redis.exists(`cryptoduels:mm:player:${addrAAA}`)).toBe(1);
 
       const removed = await queue.removePlayer(addrAAA);
       expect(removed).toBe(true);
       // Verify sorted set entry and player hash both removed atomically
       expect(await redis.zcard('cryptoduels:mm:queue:1:0')).toBe(0);
-      expect(await redis.exists('cryptoduels:mm:player:' + addrAAA)).toBe(0);
+      expect(await redis.exists(`cryptoduels:mm:player:${addrAAA}`)).toBe(0);
     });
 
     it('RQ.7: Lua call throws — error propagated', async () => {
@@ -386,11 +407,8 @@ describe('RedisMatchmakingQueue', () => {
   // Without these, production (which runs on Redis) still has the pair
   // invariant bug that the earlier PR was supposed to fix.
   //
-  // LIMITATION: mock-redis-store executes Lua commands via internal
-  // atomicAddPlayer/atomicPair/atomicClearDuel implementations, which
-  // covers most semantics but is not identical to real Redis. The
-  // atomic `clearDuel` Lua script is still best validated end-to-end
-  // against a real Redis (see follow-up for testcontainers).
+  // These run against a real server, so the atomic `clearDuel` Lua script is
+  // validated by the same execution path production uses.
   // ══════════════════════════════════════════════════════════════════════
 
   describe('pair invariant + address normalization', () => {

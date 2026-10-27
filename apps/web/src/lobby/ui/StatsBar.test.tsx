@@ -8,40 +8,42 @@
  */
 
 import { render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const { mockEnv, mockAssertMockMode } = vi.hoisted(() => ({
-  mockEnv: { IS_MOCK_MODE: true },
-  mockAssertMockMode: vi.fn(),
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return mockEnv.IS_MOCK_MODE;
-  },
-  assertMockMode: mockAssertMockMode,
-}));
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { StatsBar } from '@/lobby/ui/StatsBar';
-
-beforeEach(() => {
-  mockEnv.IS_MOCK_MODE = true;
-});
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
 
 afterEach(() => {
   vi.clearAllMocks();
+  resetMockMode();
 });
 
+/** StatsBar bound to the real IS_MOCK_MODE branch for the given env. */
+async function loadStatsBar(mockMode: boolean) {
+  const mod = await importWithMockMode<{ StatsBar: typeof StatsBar }>(
+    '@/lobby/ui/StatsBar',
+    mockMode,
+  );
+  return mod.StatsBar;
+}
+
 describe('StatsBar — IS_MOCK_MODE gate', () => {
-  it('SBR.1 — IS_MOCK_MODE=false: useEffect early-returns, footer NOT rendered (stats stays null)', () => {
-    mockEnv.IS_MOCK_MODE = false;
-    const { container } = render(<StatsBar />);
+  it('SBR.1 — IS_MOCK_MODE=false: useEffect early-returns, footer NOT rendered (stats stays null)', async () => {
+    const LiveStatsBar = await loadStatsBar(false);
+    const { container } = render(<LiveStatsBar />);
+
+    // The synchronous assertion is not enough: with mock mode ON the component is
+    // also empty on first paint, because the stats arrive from a dynamic import.
+    // What separates the two branches is that the live one stays empty forever.
     expect(container.firstChild).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(container.firstChild).toBeNull();
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
   });
 
   it('SBR.2 — IS_MOCK_MODE=true: footer renders with mock stats after async import resolves', async () => {
-    mockEnv.IS_MOCK_MODE = true;
-    render(<StatsBar />);
+    const MockStatsBar = await loadStatsBar(true);
+    render(<MockStatsBar />);
 
     // mock-lobby is dynamically imported in useEffect; wait for the footer.
     // Timeout extended to 5000ms (Vitest default testTimeout) because the

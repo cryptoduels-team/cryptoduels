@@ -7,40 +7,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../__tests__/factories/wide-event-capture.js';
 import { NonceQueue } from './nonce-queue.js';
 
 const OPERATOR = '0x0000000000000000000000000000000000000001' as `0x${string}`;
 
-const loggerMock = vi.hoisted(() => ({
-  info: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-  debug: vi.fn(),
-}));
-
-vi.mock('../logger.js', () => ({
-  logger: loggerMock,
-  WideEvent: class {
-    private fields: Record<string, unknown> = {};
-    add(key: string, value: unknown) {
-      this.fields[key] = value;
-      return this;
-    }
-    emit(_level: string) {}
-    debug() {
-      this.emit('debug');
-    }
-    info() {
-      this.emit('info');
-    }
-    warn() {
-      this.emit('warn');
-    }
-    error() {
-      this.emit('error');
-    }
-  },
-}));
+let capture: WideEventCapture;
 
 function createMockPublicClient(txCount: number = 5) {
   return {
@@ -49,11 +24,13 @@ function createMockPublicClient(txCount: number = 5) {
 }
 
 beforeEach(() => {
+  capture = captureWideEvents();
   vi.useFakeTimers();
   vi.clearAllMocks();
 });
 
 afterEach(() => {
+  capture.stop();
   vi.useRealTimers();
 });
 
@@ -154,8 +131,10 @@ describe('D3 — structured logging on sync errors', () => {
       // Expected
     }
 
-    // GREEN: should call logger.error with structured JSON
-    expect(loggerMock.error).toHaveBeenCalled();
+    // GREEN: the sync failure must be visible as a structured wide event
+    expect(capture.fields('error', 'nonce:sync_retry_failed')).toEqual([
+      expect.objectContaining({ operator: OPERATOR, error: expect.any(String) }),
+    ]);
 
     vi.clearAllMocks();
   });
@@ -184,8 +163,11 @@ describe('D3 — structured logging on sync errors', () => {
       // Expected
     }
 
-    // GREEN: should log structured error when sync() fails during retry
-    expect(loggerMock.error).toHaveBeenCalled();
+    // GREEN: the retry failure must be visible as a structured wide event for
+    // the transaction that was retried (sync() also logs one without an id).
+    expect(capture.fields('error', 'nonce:sync_retry_failed')).toContainEqual(
+      expect.objectContaining({ id: 'failing-tx', error: expect.any(String) }),
+    );
 
     vi.clearAllMocks();
   });

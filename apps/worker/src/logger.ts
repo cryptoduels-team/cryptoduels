@@ -36,12 +36,10 @@
  *   independently for unit coverage (slow-redact only does exact path match).
  */
 
-import { appendFileSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
 import { getEnvContext } from '@cryptoduels/shared/lib/env-context';
 import pino from 'pino';
 import { currentContextFields } from './infra/async-context.js';
+import { resolveLogFilePath } from './infra/log-file-path.js';
 import { redactDeep } from './infra/logger-redaction.js';
 import {
   createOtlpFailureReporter,
@@ -50,6 +48,11 @@ import {
   normalizeOtlpEndpointEnv,
   resolveOtlpLogsConfig,
 } from './infra/otel-logs.js';
+import {
+  hasWideEventObservers,
+  notifyWideEventObservers,
+  type WideEventRecord,
+} from './infra/wide-event-observer.js';
 
 export { redactDeep } from './infra/logger-redaction.js';
 
@@ -89,68 +92,6 @@ const LOG_LEVEL = (process.env.WORKER_LOG_LEVEL?.toLowerCase() ?? 'info') as
   | 'error'
   | 'debug'
   | 'off';
-
-const PATH_SEP = process.platform === 'win32' ? '\\' : '/';
-
-function isInsideRoot(target: string, root: string): boolean {
-  if (target === root) return true;
-  const rootWithSep = root.endsWith(PATH_SEP) ? root : root + PATH_SEP;
-  return target.startsWith(rootWithSep);
-}
-
-/**
- * Resolve and validate `WORKER_LOG_FILE`. Returns the absolute path if the
- * env is set, resolves inside an allowed root (cwd or tmpdir), AND a probe
- * write succeeds. Returns undefined otherwise (with a one-time warn).
- */
-function resolveLogFilePath(): string | undefined {
-  const raw = process.env.WORKER_LOG_FILE?.trim();
-  if (!raw) return undefined;
-
-  const resolved = resolve(raw);
-  const cwd = resolve(process.cwd());
-  const tmp = resolve(tmpdir());
-
-  if (!isInsideRoot(resolved, cwd) && !isInsideRoot(resolved, tmp)) {
-    console.warn(
-      JSON.stringify({
-        action: 'logger:worker_log_file_rejected',
-        level: 'warn',
-        timestamp: new Date().toISOString(),
-        reason: 'path_outside_safe_roots',
-      }),
-    );
-    return undefined;
-  }
-
-  try {
-    const stats = statSync(resolved, { throwIfNoEntry: false });
-    if (stats?.isDirectory()) {
-      console.warn(
-        JSON.stringify({
-          action: 'logger:worker_log_file_probe_failed',
-          level: 'warn',
-          timestamp: new Date().toISOString(),
-          reason: 'path_is_directory',
-        }),
-      );
-      return undefined;
-    }
-    appendFileSync(resolved, '', 'utf8');
-  } catch (err) {
-    console.warn(
-      JSON.stringify({
-        action: 'logger:worker_log_file_probe_failed',
-        level: 'warn',
-        timestamp: new Date().toISOString(),
-        error: err instanceof Error ? err.message : String(err),
-      }),
-    );
-    return undefined;
-  }
-
-  return resolved;
-}
 
 // ── Environment context (read-once, frozen) ────────────────────────
 
@@ -307,6 +248,13 @@ export class WideEvent {
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 
+// Re-exported so callers keep importing the seam from the logger boundary.
+export {
+  observeWideEvents,
+  type WideEventObserver,
+  type WideEventRecord,
+} from './infra/wide-event-observer.js';
+
 /**
  * Structured fields for a wide event (canonical log line).
  *
@@ -377,8 +325,34 @@ function logAt(
   action: string,
   details?: Record<string, unknown>,
 ): void {
+  // Redaction and the log call are both inside the guard: this runs on WS
+  // handlers, saga steps and the operator loop, so nothing here may throw into a
+  // caller that is moving funds. A malformed payload (a proxy with a throwing
+  // trap, a getter that throws) must not silence the event either — but it must
+  // not leak it unredacted, so the fallback is a marker, not the raw object.
+  let safe: Record<string, unknown> | undefined;
+  try {
+    // redactDeep is typed as unknown→unknown (it walks arbitrary JSON), so the
+    // boundary narrows it once, here, instead of at every call site.
+    safe = details ? (redactDeep(details) as Record<string, unknown>) : undefined;
+  } catch (err) {
+    // NEVER fall back to the raw payload: `details` can hold `password`,
+    // `privateKey` or `authorization`, and the fallback would ship them in clear
+    // to pino, the OTLP endpoint and every observer. Losing the fields is the
+    // cheap side of that trade — the action, the level and the ambient context
+    // still identify the event, and the warning names the cause.
+    safe = { redactionFailed: true };
+    warnOtlpFailure(err);
+  }
+  if (hasWideEventObservers()) {
+    notifyWideEventObservers({
+      level,
+      action,
+      fields: safe,
+      context: { ...envCtx, ...currentContextFields() },
+    } satisfies WideEventRecord);
+  }
   if (LOG_LEVEL === 'off') return;
-  const safe = details ? redactDeep(details) : undefined;
   try {
     baseLogger.child({ ...envCtx, ...currentContextFields(), action })[level](safe);
   } catch (err) {

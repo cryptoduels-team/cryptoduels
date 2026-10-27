@@ -22,10 +22,6 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
 import { BOT } from '../__tests__/factories/constants.js';
 
 import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';

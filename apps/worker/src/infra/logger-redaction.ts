@@ -40,8 +40,6 @@ export function isSensitiveKey(key: string): boolean {
   return false;
 }
 
-const _seenCycleGuard = new WeakSet<object>();
-
 /**
  * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
  * BigInt values are stringified with an `n` suffix ("123n") so JSON
@@ -50,24 +48,42 @@ const _seenCycleGuard = new WeakSet<object>();
  * details (startedAtNs, numeric ids) into process-crashing throws.
  * Functions and symbols are kept as-is.
  * Depth cap: 8 (inclusive of the root call).
- * Cycle guard: module-level WeakSet shared across calls.
+ *
+ * Cycle detection walks the ANCESTOR PATH, not a module-level visited set. That
+ * matters for three reasons:
+ *
+ *  - a real cycle (a node that is its own ancestor) is still reported as
+ *    "[Circular]", which is the only case that can recurse forever;
+ *  - a shared reference — the same object under two sibling keys — is rendered
+ *    twice instead of being mislabelled circular, because it is not a cycle;
+ *  - there is no cross-call state at all, so redaction is trivially idempotent
+ *    (logging the same object twice yields the same fields twice) and a getter
+ *    that logs cannot corrupt an outer traversal by re-entering it.
+ *
+ * The previous module-level guard failed all three: it was never cleared, so a
+ * repeat log reported "[Circular]" for everything already seen.
  */
-export function redactDeep(value: unknown, _depth: number = 0): unknown {
+export function redactDeep(value: unknown): unknown {
+  return redactValue(value, 0, []);
+}
+
+function redactValue(value: unknown, depth: number, ancestors: readonly object[]): unknown {
   const MAX_DEPTH = 8;
-  if (_depth >= MAX_DEPTH) return value;
+  if (depth >= MAX_DEPTH) return value;
 
   if (value === null || value === undefined) return value;
   if (typeof value === 'bigint') return `${value}n`;
   if (typeof value !== 'object') return value;
 
   const ref = value as object;
-  if (_seenCycleGuard.has(ref)) return '[Circular]';
-  _seenCycleGuard.add(ref);
+  if (ancestors.includes(ref)) return '[Circular]';
 
   if (value instanceof Date) return new Date(value.getTime());
 
+  const path = [...ancestors, ref];
+
   if (Array.isArray(value)) {
-    return value.map((item) => redactDeep(item, _depth + 1));
+    return value.map((item) => redactValue(item, depth + 1, path));
   }
 
   const clone: Record<string, unknown> = {};
@@ -75,7 +91,7 @@ export function redactDeep(value: unknown, _depth: number = 0): unknown {
     if (isSensitiveKey(key)) {
       clone[key] = '[REDACTED]';
     } else {
-      clone[key] = redactDeep((value as Record<string, unknown>)[key], _depth + 1);
+      clone[key] = redactValue((value as Record<string, unknown>)[key], depth + 1, path);
     }
   }
   return clone;

@@ -15,6 +15,7 @@
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { getGame } from '@/games/registry';
 import { validateDuelId, validateGameId, validateTierId } from './validate-params';
 
 // Letter-only arbitrary — guaranteed non-numeric. Avoids fc.string().filter(...)
@@ -149,14 +150,21 @@ describe('UrlParamValidators · property-based invariants', () => {
   // gate (e.g., to "support unknown games gracefully") would propagate
   // undefined to the duel UI as a crash.
 
-  it('INV-ValidateGameIdAgainstRegistry — accept ⇔ id registered (currently 0..4)', () => {
+  it('INV-ValidateGameIdAgainstRegistry — accept ⇔ id registered', () => {
+    // Derived from the registry, not hardcoded: the previous 0..4 literal went
+    // stale when Rock Paper Scissors was added, and nothing noticed because this
+    // suite was excluded from every run.
+    const registered = Array.from({ length: 64 }, (_, i) => i).filter(
+      (id) => getGame(id) !== undefined,
+    );
+    expect(registered.length).toBeGreaterThan(0);
+
     fc.assert(
-      fc.property(fc.integer({ min: -10, max: 50 }), (n) => {
+      fc.property(fc.integer({ min: -10, max: 63 }), (n) => {
         const result = validateGameId(String(n));
-        // Registry covers 0..4 inclusive at the time of writing — if a new
-        // plugin is added, this test will FAIL and force the constitution
-        // to be updated alongside the registry. Intentional coupling.
-        if (n >= 0 && n <= 4) {
+        // The invariant is registry-derived: whatever the registry accepts,
+        // validateGameId accepts; whatever it rejects, validateGameId rejects.
+        if (registered.includes(n)) {
           expect(result).toBe(n);
         } else {
           expect(result).toBeNull();

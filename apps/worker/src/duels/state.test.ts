@@ -4,6 +4,7 @@
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { captureWideEvents } from '../__tests__/factories/wide-event-capture.js';
 import { DuelStateManager, WorkerDuelStatus } from './state.js';
 
 function makeDuel(overrides?: Partial<Parameters<DuelStateManager['addDuel']>[0]>) {
@@ -120,8 +121,18 @@ describe('DuelStateManager', () => {
     });
 
     it('warns on unknown duel ID', () => {
-      // Should not throw
-      manager.resolveDuel('999', '0xaaa' as `0x${string}`, 12345n);
+      const capture = captureWideEvents();
+      try {
+        // Resolving an unknown duel must be visible in the logs and must not create it.
+        manager.resolveDuel('999', '0xaaa' as `0x${string}`, 12345n);
+
+        expect(capture.fields('warn', 'duel:resolve_unknown')).toEqual([
+          expect.objectContaining({ duelId: '999' }),
+        ]);
+        expect(manager.getDuel('999')).toBeUndefined();
+      } finally {
+        capture.stop();
+      }
     });
   });
 

@@ -73,56 +73,6 @@ function createTrackingRedis(): {
 
 let _wideEvent: { action: string; fields: Record<string, unknown>; level: string } | undefined;
 
-vi.mock('../../logger.js', () => {
-  const loggerMock = {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  };
-
-  class WideEvent {
-    public fields: Record<string, unknown> = {};
-
-    constructor(public action: string) {
-      _wideEvent = { action: this.action, fields: this.fields, level: '' };
-    }
-
-    add(key: string, value: unknown): this {
-      this.fields[key] = value;
-      return this;
-    }
-
-    emit(level: string): void {
-      if (_wideEvent) _wideEvent.level = level;
-    }
-
-    info(): void {
-      this.emit('info');
-    }
-    debug(): void {
-      this.emit('debug');
-    }
-    warn(): void {
-      this.emit('warn');
-    }
-    error(): void {
-      this.emit('error');
-    }
-  }
-
-  return {
-    logger: loggerMock,
-    WideEvent,
-    get __sagaWideEvent() {
-      return _wideEvent;
-    },
-    __resetSagasWideEvent: () => {
-      _wideEvent = undefined;
-    },
-  };
-});
-
 // ── Tests ────────────────────────────────────────────────────────────────
 
 describe('createDuelSaga — Redis persistence', () => {

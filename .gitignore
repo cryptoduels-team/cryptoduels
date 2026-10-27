@@ -123,6 +123,9 @@ apps/worker/wire-report.json
 .cache/
 .obsidian/
 
+# Wire-tier JSON report (scripts/assert-wire-tier-ran.mjs input)
+wire-report.json
+
 # Vitest coverage (F3-G1 GATE-B observatorio)
 
 # Stryker mutation reports (F3-G1)

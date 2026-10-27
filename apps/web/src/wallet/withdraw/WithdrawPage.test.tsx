@@ -21,9 +21,19 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient } from '@/shared/lib/query-client';
-import { WithdrawPage } from '@/wallet/withdraw/WithdrawPage';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+import type { WalletContextValue } from '@/wallet/context/WalletContext';
+import type { WithdrawPage as WithdrawPageType } from '@/wallet/withdraw/WithdrawPage';
+
+type WithdrawPageModule = { WithdrawPage: typeof WithdrawPageType };
+
+// The page and the provider must come from the same module graph: reloading gives
+// the page a new WalletContext, and a stale provider would leave it null.
+let Page: typeof WithdrawPageType;
+let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
+
 import { applyWithdrawDefaults, makeFlow } from './withdraw-test-harness';
 
 // Fresh QueryClient for tests (no actual queries run in WithdrawPage).
@@ -33,23 +43,14 @@ const testQueryClient = makeQueryClient({
 
 // === vi.hoisted + vi.mock: captured fns BEFORE vi.mock, vi.mock BEFORE import ===
 
-const { mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow, mockEnv, wrapperFn } =
-  vi.hoisted(() => {
-    // Inline provider wrapper so no dynamic imports needed.
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={testQueryClient}>
-        {/* MockWalletProvider provides WalletContext for useWallet() in WithdrawPage */}
-        <MockWalletProvider>{children}</MockWalletProvider>
-      </QueryClientProvider>
-    );
-    return {
-      mockUseAccount: vi.fn(),
-      mockUsePlayerBalance: vi.fn(),
-      mockUseWithdrawFlow: vi.fn(),
-      mockEnv: { IS_MOCK_MODE: false },
-      wrapperFn: wrapper,
-    };
-  });
+const { mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow } = vi.hoisted(() => {
+  // Inline provider wrapper so no dynamic imports needed.
+  return {
+    mockUseAccount: vi.fn(),
+    mockUsePlayerBalance: vi.fn(),
+    mockUseWithdrawFlow: vi.fn(),
+  };
+});
 
 vi.mock('wagmi', () => ({
   useAccount: mockUseAccount,
@@ -65,16 +66,6 @@ vi.mock('@/wallet/hooks/useWithdrawFlow', () => ({
   useWithdrawFlow: mockUseWithdrawFlow,
 }));
 
-vi.mock('@/shared/lib/env', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/shared/lib/env')>()),
-  get IS_MOCK_MODE() {
-    return mockEnv.IS_MOCK_MODE;
-  },
-}));
-
-// Now import MockWalletProvider — the QueryClientProvider in wrapperFn will handle it.
-import { MockWalletProvider } from '@/wallet/context/MockWalletProvider';
-
 vi.mock('@/wallet/ui/AmountInput', async () => {
   const { AmountInputStub } = await import('./withdraw-test-harness');
   return { AmountInput: AmountInputStub };
@@ -85,42 +76,73 @@ vi.mock('@/wallet/ui/QuickAmountPills', async () => {
   return { QuickAmountPills: QuickAmountPillsStub };
 });
 
+beforeAll(async () => {
+  const page = await importWithMockMode<WithdrawPageModule>(
+    '@/wallet/withdraw/WithdrawPage',
+    false,
+  );
+  const { WalletContext } = await import('@/wallet/context/WalletContext');
+  const walletValue: WalletContextValue = {
+    address: '0xabc1234567890abcdef1234567890abcdef12345',
+    isConnected: true,
+    balance: '100.00',
+    escrowBalance: '0.00',
+    transactions: [],
+    isConnecting: false,
+    connect: async () => {},
+    disconnect: () => {},
+    openConnectModal: () => {},
+    closeConnectModal: () => {},
+    isConnectModalOpen: false,
+  };
+  Page = page.WithdrawPage;
+  wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={testQueryClient}>
+      <WalletContext.Provider value={walletValue}>{children}</WalletContext.Provider>
+    </QueryClientProvider>
+  );
+});
+
 beforeEach(() => {
-  applyWithdrawDefaults({ mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow, mockEnv });
+  applyWithdrawDefaults({ mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow });
 });
 
 afterEach(() => {
   vi.clearAllMocks();
 });
 
+afterAll(() => {
+  resetMockMode();
+});
+
 // === Render contract ===
 
 describe('WithdrawPage — render contract', () => {
   it('WP.1 — renders heading "Retirar USDC" + subtitle', () => {
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(screen.getByRole('heading', { level: 1, name: 'Retirar USDC' })).toBeInTheDocument();
     expect(screen.getByText('Fondos enviados directamente a tu billetera')).toBeInTheDocument();
   });
 
   it('WP.2 — renders back link to /wallet with aria-label', () => {
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     const back = screen.getByRole('link', { name: 'Volver a billetera' });
     expect(back).toHaveAttribute('href', '/wallet');
   });
 
   it('WP.3 — initial amount is "50.00" passed into the AmountInput', () => {
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(screen.getByTestId('amount-input')).toHaveValue('50.00');
   });
 
   it('WP.4 — connected address rendered as truncated 0xabcd…2345 format', () => {
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(screen.getByText(/0xabc1/)).toBeInTheDocument();
   });
 
   it('WP.5 — no address connected → "Sin billetera conectada" + helper text + CTA disabled', () => {
     mockUseAccount.mockReturnValue({ address: undefined });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(screen.getByText('Sin billetera conectada')).toBeInTheDocument();
     expect(screen.getByText('Conecta tu billetera para retirar')).toBeInTheDocument();
     expect(screen.queryByText('0x0000...0000')).not.toBeInTheDocument();
@@ -133,14 +155,14 @@ describe('WithdrawPage — render contract', () => {
 describe('WithdrawPage — balance display', () => {
   it('WP.6 — balance "100.00" rendered verbatim in available row', () => {
     mockUsePlayerBalance.mockReturnValue({ formatted: '100.00' });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(screen.getByText('100.00')).toBeInTheDocument();
   });
 
   it('WP.7 — balance "0" (no funds) rendered + Max click sets amount to "0" + CTA "Retirar USDC" disabled', async () => {
     const user = userEvent.setup();
     mockUsePlayerBalance.mockReturnValue({ formatted: '0.00', balance: 0n });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
     // Max with zero balance formats as '0.00' (USDC 2-decimal convention)
     expect(screen.getByTestId('amount-input')).toHaveValue('0.00');
@@ -154,7 +176,7 @@ describe('WithdrawPage — balance display', () => {
 describe('WithdrawPage — Max button', () => {
   it('WP.8z — Max is DISABLED while the balance is still loading (undefined)', () => {
     mockUsePlayerBalance.mockReturnValue({ formatted: '0.00', balance: undefined });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(
       screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }),
     ).toBeDisabled();
@@ -162,7 +184,7 @@ describe('WithdrawPage — Max button', () => {
 
   it('WP.8y — Max is ENABLED once the balance has loaded', () => {
     mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', balance: 100_000_000n });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(
       screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }),
     ).toBeEnabled();
@@ -170,7 +192,7 @@ describe('WithdrawPage — Max button', () => {
 
   it('WP.8w — balance loading (undefined): CTA label is "Cargando saldo…" and disabled', () => {
     mockUsePlayerBalance.mockReturnValue({ formatted: '0.00', balance: undefined });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     const cta = screen.getByRole('button', { name: 'Cargando saldo…' });
     expect(cta).toBeDisabled();
   });
@@ -178,7 +200,7 @@ describe('WithdrawPage — Max button', () => {
   it('WP.8 — clicking Max copies the full-precision balance into amount input', async () => {
     const user = userEvent.setup();
     mockUsePlayerBalance.mockReturnValue({ formatted: '250.50', balance: 250_500_000n });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
 
     expect(screen.getByTestId('amount-input')).toHaveValue('50.00');
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
@@ -191,7 +213,7 @@ describe('WithdrawPage — Max button', () => {
     const flow = makeFlow({ step: 'error', error: 'rpc timeout' });
     mockUseWithdrawFlow.mockReturnValue(flow);
     mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', balance: 100_000_000n });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
     expect(flow.reset).toHaveBeenCalledTimes(1);
   });
@@ -199,7 +221,7 @@ describe('WithdrawPage — Max button', () => {
   it('WP.8c — Max drains sub-cent dust: balance 47.234521 → input "47.234521" while display stays "47.23" (cross-model HIGH regression)', async () => {
     const user = userEvent.setup();
     mockUsePlayerBalance.mockReturnValue({ formatted: '47.23', balance: 47_234_521n });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(screen.getByText('47.23')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
     expect(screen.getByTestId('amount-input')).toHaveValue('47.234521');

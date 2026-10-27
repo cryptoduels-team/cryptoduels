@@ -9,7 +9,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasTokens } from '@/games/shared/canvas-tokens';
 
-const { gameLoopCfgRef, isMockModeRef } = vi.hoisted(() => ({
+const { gameLoopCfgRef } = vi.hoisted(() => ({
   gameLoopCfgRef: {
     current: null as null | {
       endGame: (winner: 'p1' | 'p2') => void;
@@ -23,14 +23,6 @@ const { gameLoopCfgRef, isMockModeRef } = vi.hoisted(() => ({
       ) => void;
     },
   },
-  isMockModeRef: { value: true },
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return isMockModeRef.value;
-  },
-  assertMockMode: () => {},
 }));
 
 vi.mock('@/games/pong/usePongInput', () => ({
@@ -82,7 +74,18 @@ vi.mock('@/games/pong/PongResultBadge', () => ({
   ),
 }));
 
-import { PongGame } from '@/games/pong/PongGame';
+import type { PongGame as PongGameType } from '@/games/pong/PongGame';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+
+let PongGame: typeof PongGameType;
+
+/** The component bound to the real IS_MOCK_MODE branch for the given env. */
+async function loadPongGame(mockMode: boolean) {
+  ({ PongGame } = await importWithMockMode<{ PongGame: typeof PongGameType }>(
+    '@/games/pong/PongGame',
+    mockMode,
+  ));
+}
 
 const baseProps = {
   duelId: 'duel-1',
@@ -91,10 +94,10 @@ const baseProps = {
   onGameOver: vi.fn(),
 };
 
-beforeEach(() => {
+beforeEach(async () => {
   gameLoopCfgRef.current = null;
-  isMockModeRef.value = true;
   vi.useFakeTimers();
+  await loadPongGame(true);
 });
 
 afterEach(() => {
@@ -349,7 +352,6 @@ describe('PongGame — drawFrame (canvas branches)', () => {
 
 describe('PongGame — T22b selector tests', () => {
   it('PG.16 — IS_MOCK_MODE=true renders PongGameMock, not PongGameProduction', async () => {
-    isMockModeRef.value = true;
     await act(async () => {
       render(<PongGame {...baseProps} playerSide="first" />);
     });
@@ -359,7 +361,9 @@ describe('PongGame — T22b selector tests', () => {
 
   it('PG.17 — IS_MOCK_MODE=false renders PongGameProduction path (no game loop captured)', async () => {
     vi.resetModules();
-    vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false, assertMockMode: () => {} }));
+    // The env itself, not a module mock: the selector must read the real
+    // IS_MOCK_MODE constant, so the test changes the env and reloads.
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
     vi.doMock('@/games/pong/PongGameProduction', () => ({
       PongGameProduction: () => <div data-testid="prod-component" />,
     }));
@@ -376,6 +380,7 @@ describe('PongGame — T22b selector tests', () => {
     expect(screen.getByTestId('prod-component')).toBeInTheDocument();
     unmount();
     vi.resetModules();
+    resetMockMode();
   });
 });
 

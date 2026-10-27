@@ -14,16 +14,6 @@ import type { DrawSeedService } from '../../chess/resolver.js';
 import type { PongGameResult } from './resolver.js';
 import { PongResolver } from './resolver.js';
 
-vi.mock('../../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 const DUEL_ID = 42n;
 const REPLAY_HASH =
   '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;

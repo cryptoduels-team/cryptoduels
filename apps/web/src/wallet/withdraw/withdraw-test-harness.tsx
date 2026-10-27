@@ -82,14 +82,12 @@ export interface WithdrawMocks {
   mockUseAccount: ReturnType<typeof vi.fn>;
   mockUsePlayerBalance: ReturnType<typeof vi.fn>;
   mockUseWithdrawFlow: ReturnType<typeof vi.fn>;
-  mockEnv: { IS_MOCK_MODE: boolean };
 }
 
 // Default wiring shared by every WithdrawPage spec's beforeEach: a connected
-// address, a loaded 100.00 balance, an idle flow, and mock mode off.
+// address, a loaded 100.00 balance, and an idle flow.
 export function applyWithdrawDefaults(mocks: WithdrawMocks): void {
   mocks.mockUseAccount.mockReturnValue({ address: '0xabc1234567890abcdef1234567890abcdef12345' });
   mocks.mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', balance: 100_000_000n });
   mocks.mockUseWithdrawFlow.mockReturnValue(makeFlow());
-  mocks.mockEnv.IS_MOCK_MODE = false;
 }

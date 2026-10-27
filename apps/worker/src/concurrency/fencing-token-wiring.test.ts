@@ -13,14 +13,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock logger used by fencing-token
-vi.mock('../../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
 
 // ── Import the class to test (may not exist yet — that's the RED phase) ──
 

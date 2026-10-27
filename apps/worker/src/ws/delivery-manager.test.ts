@@ -7,13 +7,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
-
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
-import { logger } from '../logger.js';
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../__tests__/factories/wide-event-capture.js';
 import { DeliveryManager } from './delivery-manager.js';
+
+let capture: WideEventCapture;
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -45,6 +45,7 @@ describe('DeliveryManager', () => {
   let dm: DeliveryManager;
 
   beforeEach(() => {
+    capture = captureWideEvents();
     vi.useFakeTimers();
     vi.clearAllMocks();
     sessions = createMockSessions();
@@ -58,6 +59,7 @@ describe('DeliveryManager', () => {
   });
 
   afterEach(() => {
+    capture.stop();
     dm.clear();
     vi.useRealTimers();
   });
@@ -136,8 +138,7 @@ describe('DeliveryManager', () => {
     vi.advanceTimersByTime(ACK_TIMEOUT_MS);
 
     expect(dm.pendingCount).toBe(0);
-    expect(logger.debug).toHaveBeenCalledWith(
-      'delivery:player_offline',
+    expect(capture.fields('debug', 'delivery:player_offline')).toContainEqual(
       expect.objectContaining({
         correlationId: 'offline-test',
         address: PLAYER_A,
@@ -157,8 +158,7 @@ describe('DeliveryManager', () => {
     }
 
     expect(dm.pendingCount).toBe(0);
-    expect(logger.error).toHaveBeenCalledWith(
-      'delivery:exhausted',
+    expect(capture.fields('error', 'delivery:exhausted')).toContainEqual(
       expect.objectContaining({
         correlationId: 'exhaust-me',
         address: PLAYER_A,
@@ -208,8 +208,7 @@ describe('DeliveryManager', () => {
     vi.advanceTimersByTime(ACK_TIMEOUT_MS);
 
     expect(dm.pendingCount).toBe(0);
-    expect(logger.debug).toHaveBeenCalledWith(
-      'delivery:player_offline',
+    expect(capture.fields('debug', 'delivery:player_offline')).toContainEqual(
       expect.objectContaining({ correlationId: 'offline-test-2' }),
     );
   });
@@ -277,8 +276,7 @@ describe('DeliveryManager', () => {
     }
 
     expect(dm.pendingCount).toBe(0);
-    expect(logger.error).toHaveBeenCalledWith(
-      'delivery:exhausted',
+    expect(capture.fields('error', 'delivery:exhausted')).toContainEqual(
       expect.objectContaining({
         correlationId: 'exhaust-check',
         address: PLAYER_A,

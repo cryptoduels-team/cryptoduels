@@ -37,10 +37,6 @@ vi.mock('viem/siwe', () => ({
   createSiweMessage: vi.fn(() => 'prepared-siwe-message'),
 }));
 
-vi.mock('@/contracts/addresses', () => ({
-  CHAIN_ID: 2020,
-}));
-
 vi.mock('@/ws/lib/ws-log.js', () => ({
   wsLog: Object.assign(vi.fn(), {
     info: vi.fn(),

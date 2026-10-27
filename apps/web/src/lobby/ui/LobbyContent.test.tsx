@@ -16,42 +16,21 @@
  */
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // === Mocks ===
 
-const {
-  mockEnv,
-  mockRouter,
-  mockUseWallet,
-  mockSearchParamGet,
-  mockAssertMockMode,
-  mockUseActiveTiers,
-} = vi.hoisted(() => ({
-  mockEnv: { IS_MOCK_MODE: true },
+const { mockRouter, mockSearchParamGet, mockUseActiveTiers } = vi.hoisted(() => ({
   mockRouter: { push: vi.fn() },
-  mockUseWallet: vi.fn(),
   mockSearchParamGet: vi.fn(),
-  mockAssertMockMode: vi.fn(),
   mockUseActiveTiers: vi.fn(),
-}));
-
-vi.mock('@/shared/lib/env', () => ({
-  get IS_MOCK_MODE() {
-    return mockEnv.IS_MOCK_MODE;
-  },
-  assertMockMode: mockAssertMockMode,
 }));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => mockRouter,
   useSearchParams: () => ({ get: mockSearchParamGet }),
 }));
-
-vi.mock('@/wallet/context/WalletContext', async (orig) => {
-  const real = (await orig()) as Record<string, unknown>;
-  return { ...real, useWallet: mockUseWallet };
-});
 
 vi.mock('@/lobby/hooks/useActiveTiers', () => ({
   useActiveTiers: (...args: unknown[]) => mockUseActiveTiers(...args),
@@ -64,16 +43,32 @@ vi.mock('wagmi', () => ({
 }));
 
 import { LobbyContentBody } from '@/lobby/ui/LobbyContentInner';
+import { loadWalletWrapper, makeWalletValue } from '@/test/wallet-context';
+import type { WalletContextValue } from '@/wallet/context/WalletContext';
+import { WalletContext } from '@/wallet/context/WalletContext';
+
+// Each test sets the wallet it needs, then renders. The wrapper reads the current
+// overrides, so the real context carries the value — no module mock involved.
+let walletOverrides: Partial<WalletContextValue> = {};
+
+function WalletWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WalletContext.Provider value={makeWalletValue(walletOverrides)}>
+      {children}
+    </WalletContext.Provider>
+  );
+}
+
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
 
 beforeEach(() => {
-  mockEnv.IS_MOCK_MODE = true;
   mockRouter.push.mockReset();
-  mockUseWallet.mockReturnValue({
+  walletOverrides = {
     isConnected: false,
     openConnectModal: vi.fn(),
     address: null,
     isConnecting: false,
-  });
+  };
   mockSearchParamGet.mockReturnValue(null);
   // Default: no inactive tiers (fail-open)
   mockUseActiveTiers.mockReturnValue({
@@ -85,6 +80,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  resetMockMode();
 });
 
 // === Pure helper: resolveTierParam (via integration assertion) ===
@@ -95,7 +91,7 @@ afterEach(() => {
 describe('LobbyContent — resolveTierParam (via ?tier URL load)', () => {
   it('LC.1 — searchParam null: NO tier pre-selected (selectedTierId=null)', () => {
     mockSearchParamGet.mockReturnValue(null);
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const radios = screen.getAllByRole('radio', { name: /Ganar/ });
     radios.forEach((r) => {
       expect(r).toHaveAttribute('aria-checked', 'false');
@@ -104,7 +100,7 @@ describe('LobbyContent — resolveTierParam (via ?tier URL load)', () => {
 
   it('LC.2 — searchParam "abc" (non-integer): falls back to null, no tier pre-selected', () => {
     mockSearchParamGet.mockReturnValue('abc');
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const radios = screen.getAllByRole('radio', { name: /Ganar/ });
     radios.forEach((r) => {
       expect(r).toHaveAttribute('aria-checked', 'false');
@@ -115,7 +111,7 @@ describe('LobbyContent — resolveTierParam (via ?tier URL load)', () => {
     // MOCK_TIERS imports lobby-types which exports MOCK_TIERS as a frozen array
     // with id starting at 1. Use id=1 to pre-select the first tier.
     mockSearchParamGet.mockReturnValue('1');
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const radios = screen.getAllByRole('radio', { name: /Ganar/ });
     // Exactly one should be checked.
     const checked = radios.filter((r) => r.getAttribute('aria-checked') === 'true');
@@ -124,7 +120,7 @@ describe('LobbyContent — resolveTierParam (via ?tier URL load)', () => {
 
   it('LC.4 — searchParam integer NOT in MOCK_TIERS: falls back to null', () => {
     mockSearchParamGet.mockReturnValue('9999');
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const radios = screen.getAllByRole('radio', { name: /Ganar/ });
     radios.forEach((r) => {
       expect(r).toHaveAttribute('aria-checked', 'false');
@@ -136,7 +132,7 @@ describe('LobbyContent — resolveTierParam (via ?tier URL load)', () => {
 
 describe('LobbyContent — initial render', () => {
   it('LC.5 — instant mode by default: title "Juegos rápidos" + eyebrow + description rendered', () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     expect(screen.getByRole('heading', { level: 1, name: 'Juegos rápidos' })).toBeInTheDocument();
     expect(screen.getByText('DUELOS INSTANTÁNEOS')).toBeInTheDocument();
     expect(
@@ -145,27 +141,27 @@ describe('LobbyContent — initial render', () => {
   });
 
   it('LC.6 — 3 GameCards rendered (Juegos rápidos / Ajedrez / Pong) inside the mode radiogroup', () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const modeGroup = screen.getByRole('radiogroup', { name: 'Modo de juego' });
     const cards = modeGroup.querySelectorAll('[role="radio"]');
     expect(cards).toHaveLength(3);
   });
 
   it('LC.7 — TierGrid radiogroup labelled "Selecciona tu tarifa de entrada"', () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     expect(
       screen.getByRole('radiogroup', { name: 'Selecciona tu tarifa de entrada' }),
     ).toBeInTheDocument();
   });
 
   it('LC.8 — isConnected=false: SearchButton label is "Conectar billetera"', () => {
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: false,
       openConnectModal: vi.fn(),
       address: null,
       isConnecting: false,
-    });
-    render(<LobbyContentBody />);
+    };
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     // The hard-coded aria-label was removed (WCAG 2.5.3): when disconnected the
     // visible label is "Conectar billetera", so that is the accessible name.
     expect(screen.getByRole('button', { name: 'Conectar billetera' })).toHaveTextContent(
@@ -174,13 +170,13 @@ describe('LobbyContent — initial render', () => {
   });
 
   it('LC.9 — isConnected=true: SearchButton label is "Buscar oponente"', () => {
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
-    });
-    render(<LobbyContentBody />);
+    };
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     expect(screen.getByRole('button', { name: 'Buscar oponente' })).toHaveTextContent(
       'Buscar oponente',
     );
@@ -191,7 +187,7 @@ describe('LobbyContent — initial render', () => {
 
 describe('LobbyContent — game mode switching', () => {
   it('LC.10 — click "Ajedrez" GameCard: title updates to "Ajedrez", eyebrow "DUELOS DE HABILIDAD"', async () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const chessCard = screen.getByRole('radio', { name: /Ajedrez/ });
     // userEvent + framer-motion-mocked m.button interplay can leave pointer
     // events untriggered in some jsdom + React 19 scenarios. fireEvent.click
@@ -203,7 +199,7 @@ describe('LobbyContent — game mode switching', () => {
   });
 
   it('LC.11 — click "Pong" GameCard: title updates to "Pong"', async () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const pongCard = screen.getByRole('radio', { name: /Pong/ });
     fireEvent.click(pongCard);
     expect(await screen.findByRole('heading', { level: 1, name: 'Pong' })).toBeInTheDocument();
@@ -216,26 +212,26 @@ describe('LobbyContent — game mode switching', () => {
 describe('LobbyContent — handleSearch routing', () => {
   it('LC.12 — !isConnected: click SearchButton calls openConnectModal, NO router.push', () => {
     const openConnectModal = vi.fn();
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: false,
       openConnectModal,
       address: null,
       isConnecting: false,
-    });
-    render(<LobbyContentBody />);
+    };
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Conectar billetera' }));
     expect(openConnectModal).toHaveBeenCalledTimes(1);
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
   it('LC.13 — connected + tier=null: click SearchButton is a no-op (button disabled)', () => {
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
-    });
-    render(<LobbyContentBody />);
+    };
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const btn = screen.getByRole('button', { name: 'Buscar oponente' });
     // Disabled when connected AND no tier selected — SearchButton disabled gate.
     expect(btn).toBeDisabled();
@@ -246,41 +242,41 @@ describe('LobbyContent — handleSearch routing', () => {
   });
 
   it('LC.14 — connected + tier selected + instant mode: pushes /matchmaking?tier=N', () => {
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
-    });
+    };
     mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?tier=1');
   });
 
   it('LC.15 — connected + tier + chess mode: pushes /matchmaking?game=3&tier=N', () => {
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
-    });
+    };
     mockSearchParamGet.mockReturnValue('1');
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('radio', { name: /Ajedrez/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?game=3&tier=1');
   });
 
   it('LC.16 — connected + tier + pong mode: pushes /matchmaking?game=4&tier=N', () => {
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
-    });
+    };
     mockSearchParamGet.mockReturnValue('1');
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     fireEvent.click(screen.getByRole('radio', { name: /Pong/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Buscar oponente' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?game=4&tier=1');
@@ -291,8 +287,12 @@ describe('LobbyContent — handleSearch routing', () => {
 
 describe('LobbyContent — IS_MOCK_MODE gate (mockStats lazy load)', () => {
   it('LC.17 — IS_MOCK_MODE=true: online indicators rendered after mock-lobby module resolves', async () => {
-    mockEnv.IS_MOCK_MODE = true;
-    render(<LobbyContentBody />);
+    const { LobbyContentBody: MockLobby } = await importWithMockMode<{
+      LobbyContentBody: typeof LobbyContentBody;
+    }>('@/lobby/ui/LobbyContentInner', true);
+    // importWithMockMode reset the registry, so the provider must come from the
+    // same reloaded graph as the component.
+    render(<MockLobby />, { wrapper: await loadWalletWrapper(walletOverrides) });
     // mockStats is loaded via dynamic import in useEffect; wait for the indicator section.
     // Timeout extended to 5000ms (Vitest default testTimeout) because the
     // default 1000ms waitFor budget is insufficient under fork-pool contention
@@ -308,8 +308,10 @@ describe('LobbyContent — IS_MOCK_MODE gate (mockStats lazy load)', () => {
   });
 
   it('LC.18 — IS_MOCK_MODE=false: useEffect early-returns, online indicators NOT rendered', async () => {
-    mockEnv.IS_MOCK_MODE = false;
-    render(<LobbyContentBody />);
+    const { LobbyContentBody: LiveLobby } = await importWithMockMode<{
+      LobbyContentBody: typeof LobbyContentBody;
+    }>('@/lobby/ui/LobbyContentInner', false);
+    render(<LiveLobby />, { wrapper: await loadWalletWrapper(walletOverrides) });
     // Give the microtask queue a tick to confirm the dynamic import did NOT fire.
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('status', { name: 'Estado del lobby' })).not.toBeInTheDocument();
@@ -320,12 +322,12 @@ describe('LobbyContent — IS_MOCK_MODE gate (mockStats lazy load)', () => {
 
 describe('LobbyContent — Suspense skeleton + remaining onClick coverage', () => {
   it('LC.19 — LobbyContent wraps LobbyContentBody in Suspense (happy path: inner resolved)', () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
   });
 
   it('LC.20 — click "Juegos rápidos" (instant) GameCard: instant onClick callback fires (covers default-mode click branch)', () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const instantCard = screen.getByRole('radio', { name: /Juegos rápidos/ });
     fireEvent.click(instantCard);
     // Mode stays 'instant' (default); the heading stays "Juegos rápidos".
@@ -339,14 +341,14 @@ describe('LobbyContent — Suspense skeleton + remaining onClick coverage', () =
 
 describe('LobbyContent — practice mode CTA', () => {
   it('LC.21 — "Practicar sin dinero" link is present and points to /practica', () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const practiceLink = screen.getByRole('link', { name: /Practicar sin dinero/i });
     expect(practiceLink).toBeInTheDocument();
     expect(practiceLink).toHaveAttribute('href', '/practica');
   });
 
   it('LC.22 — practice CTA is secondary (rendered alongside search button)', () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     // Primary CTA still present (disconnected: accessible name is the visible CTA)
     expect(screen.getByRole('button', { name: 'Conectar billetera' })).toBeInTheDocument();
     // Secondary CTA present without replacing primary
@@ -355,7 +357,7 @@ describe('LobbyContent — practice mode CTA', () => {
 
   it('LC.23 — practice CTA does not interfere with matchmaking state', () => {
     // Clicking the practice CTA must not change game mode or tier state
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const practiceLink = screen.getByRole('link', { name: /Practicar sin dinero/i });
     // Verify it is a link (not a button that fires side effects)
     expect(practiceLink.tagName).toBe('A');
@@ -374,13 +376,13 @@ describe('LobbyContent — inactive tier guard via useActiveTiers', () => {
       isLoading: false,
       error: null,
     });
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
-    });
-    render(<LobbyContentBody />);
+    };
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const radios = screen.getAllByRole('radio', { name: /Ganar/ });
     // MOCK_TIERS has 6 tiers; ids 1-3 enabled, ids 4-6 disabled
     expect(radios[0]).not.toHaveAttribute('aria-disabled', 'true');
@@ -397,14 +399,14 @@ describe('LobbyContent — inactive tier guard via useActiveTiers', () => {
       isLoading: false,
       error: null,
     });
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
-    });
+    };
     mockSearchParamGet.mockReturnValue('4'); // pre-select tier 4 (inactive)
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const btn = screen.getByRole('button', { name: 'Buscar oponente' });
     expect(btn).toBeDisabled();
   });
@@ -415,14 +417,14 @@ describe('LobbyContent — inactive tier guard via useActiveTiers', () => {
       isLoading: false,
       error: null,
     });
-    mockUseWallet.mockReturnValue({
+    walletOverrides = {
       isConnected: true,
       openConnectModal: vi.fn(),
       address: '0xabc',
       isConnecting: false,
-    });
+    };
     mockSearchParamGet.mockReturnValue('1'); // pre-select tier 1 (active)
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const btn = screen.getByRole('button', { name: 'Buscar oponente' });
     expect(btn).not.toBeDisabled();
   });
@@ -432,7 +434,7 @@ describe('LobbyContent — inactive tier guard via useActiveTiers', () => {
 
 describe('LobbyContent — useTransition for game/tier selection', () => {
   it('LC.27 — clicking a game card triggers a transition (isPending visible)', async () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     // Click chess card — this should trigger a transition
     const chessCard = screen.getByRole('radio', { name: /Ajedrez/ });
     fireEvent.click(chessCard);
@@ -441,7 +443,7 @@ describe('LobbyContent — useTransition for game/tier selection', () => {
   });
 
   it('LC.28 — isPending is NOT rendered when no transition is active', () => {
-    render(<LobbyContentBody />);
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
     // When not pending, no pending indicator should be visible
     expect(screen.queryByRole('status', { name: /actualizando/i })).not.toBeInTheDocument();
   });
@@ -463,7 +465,7 @@ describe('LobbyContent — scheduler.yield regression (production branch)', () =
       yield: vi.fn(() => Promise.resolve()),
     });
     try {
-      render(<LobbyContentBody />);
+      render(<LobbyContentBody />, { wrapper: WalletWrapper });
       const chessCard = screen.getByRole('radio', { name: /Ajedrez/ });
       fireEvent.click(chessCard);
       expect(await screen.findByRole('heading', { level: 1, name: 'Ajedrez' })).toBeInTheDocument();
@@ -477,7 +479,7 @@ describe('LobbyContent — scheduler.yield regression (production branch)', () =
       yield: vi.fn(() => Promise.resolve()),
     });
     try {
-      render(<LobbyContentBody />);
+      render(<LobbyContentBody />, { wrapper: WalletWrapper });
       const tierRadios = screen.getAllByRole('radio', { name: /Ganar/ });
       // First tier (id 1). Click it and expect aria-checked to become true.
       fireEvent.click(tierRadios[0]);

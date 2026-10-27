@@ -53,8 +53,13 @@ const DEPOSIT_PER_PLAYER = parseUnits('20', 6);
  * @param gameStartType WS message type emitted by the worker after DuelCreated.
  * @param canvasLabel aria-label of the game canvas (Pong only; null for Chess which
  *   renders a board element, not a canvas).
+ *
+ * Named `verify*` because that is what it does: it drives the flow AND asserts the
+ * outcome (on-chain winner, fee, prize, both balances). The naming convention in
+ * TESTING-GUIDELINES §T12 exists so a reader — and the hygiene gate — knows that
+ * calling this helper can fail the test.
  */
-async function runSkillDuelForfeitFlow(
+async function verifySkillDuelForfeitFlow(
   playerA: { page: import('@playwright/test').Page; player: typeof PLAYER_A },
   playerB: { page: import('@playwright/test').Page; player: typeof PLAYER_B },
   gameLabel: string,
@@ -309,7 +314,7 @@ test.describe('F2-P0 RED-9 · skill duel stitch — Pong forfeit → on-chain wi
     playerB,
   }) => {
     test.slow();
-    await runSkillDuelForfeitFlow(
+    await verifySkillDuelForfeitFlow(
       playerA,
       playerB,
       'Pong',
@@ -331,7 +336,7 @@ test.describe('F2-P0 RED-9b · skill duel stitch — Chess forfeit → on-chain 
     playerB,
   }) => {
     test.slow();
-    await runSkillDuelForfeitFlow(
+    await verifySkillDuelForfeitFlow(
       playerA,
       playerB,
       'Ajedrez',

@@ -21,15 +21,6 @@ import type { DuelResolvedDeps } from './resolved-types.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
-vi.mock('../../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
 // ── Fixtures ───────────────────────────────────────────────────────────
 
 const VALID_REQUEST_ID =

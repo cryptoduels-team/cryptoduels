@@ -112,9 +112,13 @@ describe('GameRegistry · property-based invariants', () => {
     // — getGameIcon must NOT return undefined or crash.
     fc.assert(
       fc.property(fc.integer({ min: 100, max: 1_000 }), (unknownGt) => {
-        const icon = getGameIcon(unknownGt);
-        // Fallback icon must be a function (a React component)
-        expect(typeof icon).toBe('function');
+        const icon = getGameIcon(unknownGt) as unknown as { $$typeof?: symbol };
+        // The fallback must be a RENDERABLE React component. Phosphor icons are
+        // forwardRef, which is an object carrying $$typeof — not a function, so
+        // `typeof icon === 'function'` was the wrong probe.
+        expect(typeof icon).toBe('object');
+        expect(icon).not.toBeNull();
+        expect(icon.$$typeof).toBe(Symbol.for('react.forward_ref'));
       }),
       { numRuns: 10 },
     );

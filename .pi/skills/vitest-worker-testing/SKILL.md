@@ -52,6 +52,16 @@ auto_invoke:
 
 # Vitest Worker Testing — CryptoDuels
 
+## Norma vinculante (anti-slop)
+
+La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la operativa es `.pi/skills/writing-tests/SKILL.md`; esta skill no las contradice. Principio: *ejercitar el nivel más alto que puede observar el comportamiento, con la mínima cantidad de mocks posible*.
+
+- **Nunca** `vi.mock('ioredis')`, `vi.mock('viem')`, `vi.mock('wagmi')`, de un módulo propio (`@/...`, rutas relativas) ni de `logger`. Sustituyen el producto por una afirmación sobre el producto.
+- Storage real: el tier `*.wire.test.ts` ya existe en este repo (`apps/worker/vitest.integration.config.ts`: Memurai/Redis local, servicio real en CI, DB 15, `maxWorkers: 1`, `isolate: false`). Si no puedes usar el real, la respuesta es una **costura en producción** (cliente/reloj/logger inyectados), no un fake en el test.
+- `ioredis-mock` está prohibido: reimplementa semántica que no reproduce concurrencia, pipelines ni Lua — justo lo que hay que probar en matchmaking, nonce queue e idempotencia.
+- Money paths (deposit, withdraw, creación/resolución de duelo, fee split, nonce queue) se prueban a nivel wire, con su caso de idempotencia y su caso de fallo con estado intacto.
+- Gate: `pnpm test:hygiene`; KPIs con `pnpm test:hygiene:report`.
+
 ## 1. Why Vitest over Jest/Mocha
 
 | Criterion | Vitest 5.0+ | Jest | Mocha |
@@ -105,34 +115,24 @@ npx vitest run --changed=main        # Vitest 5.0.4+: CI incremental — solo te
 npx vitest run --cache-deps          # Vitest 5.0.4: experimental cache para dependency resolution
 ```
 
-## 3. viem Mocking — Key Rules
+## 3. viem — se sustituye el wire, no el módulo (T1)
 
-viem clients are pure objects — mock them with `vi.fn()` factories, NOT `vi.mock('viem')`.
-Mocking the entire module breaks tree-shaking and type inference. Además, **viem usa un patrón
-de decorators internos** (`.extend(...)` enriquece el cliente con actions) que hace que mockear
-el módulo entero rompa la cadena de extends y tipos derivados.
+`vi.mock('viem')` está **prohibido**: sustituye el cliente que es parte del sistema bajo prueba y rompe la cadena de decorators internos (`.extend(...)`) y los tipos derivados. Lo que sí es legítimo es un **doble de transporte** en el borde: un objeto que implementa la misma superficie del cliente y devuelve respuestas de wire, inyectado como dependencia.
 
-Pattern:
+Pattern (doble de transporte, no mock de módulo):
 - `createMockPublicClient(overrides?)` → factory con `readContract`, `simulateContract`, `waitForTransactionReceipt`, `watchContractEvent`, `getBalance` todos como `vi.fn()`
 - `createMockWalletClient(overrides?)` → factory con `writeContract`, `sendTransaction`, `signMessage` como `vi.fn()`
 - Para `watchContractEvent`: capturar el callback `onLogs`, luego llamarlo para simular eventos (incluye `eventName`, `address`, `blockNumber`, `transactionHash`, `logIndex` para idempotencia)
 - Para `simulateContract`: `.mockRejectedValue(new Error('...RevertReason()'))` para probar rutas de revert
 
-### `importOriginal` obligatorio si tocas `vi.mock('viem', ...)`
+### Si necesitas respuestas controladas del RPC
 
-Cuando NECESITAS mockear el módulo (caso raro: por ejemplo para mockear `createPublicClient` factory desde wagmi-style code), Vitest lanza si accedes a un export no devuelto por la factory (antes devolvía `undefined` silenciosamente, fixeo en Vitest 4 y default en 5). Solución: spread `importOriginal()`:
+No se mockea el módulo. Dos opciones, en este orden:
 
-```typescript
-vi.mock('viem', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('viem')>();
-  return {
-    ...actual, // CRITICO: sin esto, cualquier export no listado abajo lanza
-    createPublicClient: vi.fn(() => createMockPublicClient()),
-  };
-});
-```
+1. **Fork de cadena** (anvil/Hardhat) con los contratos desplegados: el cliente viem es real y las respuestas salen de una EVM real. Es el tier exigido para money paths.
+2. **Inyectar el cliente** (costura en producción) con el doble de transporte de §3: solo para casos que un fork no puede provocar (timeout de RPC, revert raro, respuesta malformada).
 
-Mismo patrón aplica a `vi.mock('ioredis', async (importOriginal) => ({ ...await importOriginal(), Cluster: mockCluster }))`. Si omites el spread, importar `Pipeline` o cualquier otro export desde `ioredis` lanza en runtime de test.
+El spread de `importOriginal()` no es una alternativa: aunque Vitest lo permita, sigue siendo un mock de módulo y queda fuera del estándar. `ioredis` cae en la misma regla: se usa el Redis real del tier wire.
 
 ### Pre-MVP — patrón canónico para CryptoDuels
 

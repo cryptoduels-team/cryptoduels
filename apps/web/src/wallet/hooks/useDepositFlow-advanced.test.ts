@@ -21,13 +21,6 @@ vi.mock('@tanstack/react-query', () => ({
   useQueryClient: vi.fn(),
 }));
 
-vi.mock('@/contracts/addresses', () => ({
-  USDC_ADDRESS: '0x0b7007c13325c48911f73a2dad5fa5dcbf808adc' as `0x${string}`,
-  VAULT_ADDRESS: '0x1234567890123456789012345678901234567890' as `0x${string}`,
-  USDC_DECIMALS: 6,
-  CHAIN_ID: 2020,
-}));
-
 vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
   isPlayerBalanceQuery: vi.fn(() => true),
   isUsdcBalanceQuery: vi.fn(() => true),

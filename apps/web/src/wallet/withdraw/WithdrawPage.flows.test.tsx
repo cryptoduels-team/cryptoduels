@@ -18,9 +18,56 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient } from '@/shared/lib/query-client';
-import { WithdrawPage } from '@/wallet/withdraw/WithdrawPage';
+import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+import type { WalletContextValue } from '@/wallet/context/WalletContext';
+import type { WithdrawPage as WithdrawPageType } from '@/wallet/withdraw/WithdrawPage';
+
+type WithdrawPageModule = { WithdrawPage: typeof WithdrawPageType };
+
+// Loaded once for the whole file: the mode never changes here, and reloading the
+// module graph per test is the expensive part of this suite.
+let Page: typeof WithdrawPageType;
+let wrapper: ({ children }: { children: ReactNode }) => ReactNode;
+
+/**
+ * Load the page bound to the real IS_MOCK_MODE, plus a wrapper whose provider
+ * comes from the SAME module graph. Reloading to switch mode gives the page a new
+ * WalletContext, so a wrapper built from the pre-reload module would leave the
+ * context null and useWallet would throw.
+ */
+async function loadPage(mockMode: boolean) {
+  const page = await importWithMockMode<WithdrawPageModule>(
+    '@/wallet/withdraw/WithdrawPage',
+    mockMode,
+  );
+  // MockWalletProvider is mock-mode only (it imports mock-transactions, whose
+  // module-scope assertMockMode guard refuses to load in live mode). Supplying the
+  // real context is the seam the production providers fill, and it works in both
+  // branches.
+  const { WalletContext } = await import('@/wallet/context/WalletContext');
+  const walletValue: WalletContextValue = {
+    address: '0xabc1234567890abcdef1234567890abcdef12345',
+    isConnected: true,
+    balance: '100.00',
+    escrowBalance: '0.00',
+    transactions: [],
+    isConnecting: false,
+    connect: async () => {},
+    disconnect: () => {},
+    openConnectModal: () => {},
+    closeConnectModal: () => {},
+    isConnectModalOpen: false,
+  };
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={testQueryClient}>
+      <WalletContext.Provider value={walletValue}>{children}</WalletContext.Provider>
+    </QueryClientProvider>
+  );
+  return { WithdrawPage: page.WithdrawPage, wrapper };
+}
+
 import { applyWithdrawDefaults, makeFlow } from './withdraw-test-harness';
 
 const testQueryClient = makeQueryClient({
@@ -28,22 +75,13 @@ const testQueryClient = makeQueryClient({
 });
 
 // vi.hoisted to capture fns, then inline the provider wrapper.
-const { mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow, mockEnv, wrapperFn } =
-  vi.hoisted(() => {
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={testQueryClient}>
-        {/* MockWalletProvider provides WalletContext for useWallet() in WithdrawPage */}
-        <MockWalletProvider>{children}</MockWalletProvider>
-      </QueryClientProvider>
-    );
-    return {
-      mockUseAccount: vi.fn(),
-      mockUsePlayerBalance: vi.fn(),
-      mockUseWithdrawFlow: vi.fn(),
-      mockEnv: { IS_MOCK_MODE: false },
-      wrapperFn: wrapper,
-    };
-  });
+const { mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow } = vi.hoisted(() => {
+  return {
+    mockUseAccount: vi.fn(),
+    mockUsePlayerBalance: vi.fn(),
+    mockUseWithdrawFlow: vi.fn(),
+  };
+});
 
 vi.mock('wagmi', () => ({
   useAccount: mockUseAccount,
@@ -59,16 +97,6 @@ vi.mock('@/wallet/hooks/useWithdrawFlow', () => ({
   useWithdrawFlow: mockUseWithdrawFlow,
 }));
 
-vi.mock('@/shared/lib/env', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/shared/lib/env')>()),
-  get IS_MOCK_MODE() {
-    return mockEnv.IS_MOCK_MODE;
-  },
-}));
-
-// Now import MockWalletProvider.
-import { MockWalletProvider } from '@/wallet/context/MockWalletProvider';
-
 vi.mock('@/wallet/ui/AmountInput', async () => {
   const { AmountInputStub } = await import('./withdraw-test-harness');
   return { AmountInput: AmountInputStub };
@@ -79,25 +107,33 @@ vi.mock('@/wallet/ui/QuickAmountPills', async () => {
   return { QuickAmountPills: QuickAmountPillsStub };
 });
 
+beforeAll(async () => {
+  ({ WithdrawPage: Page, wrapper } = await loadPage(false));
+});
+
 beforeEach(() => {
-  applyWithdrawDefaults({ mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow, mockEnv });
+  applyWithdrawDefaults({ mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow });
 });
 
 afterEach(() => {
   vi.clearAllMocks();
 });
 
+afterAll(() => {
+  resetMockMode();
+});
+
 // === getButtonLabel state machine ===
 
 describe('WithdrawPage — getButtonLabel state machine', () => {
-  it('WP.9 — step=idle, hasAmount && !exceedsBalance: label "Retirar 50.00 USDC"', () => {
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+  it('WP.9 — step=idle, hasAmount && !exceedsBalance: label "Retirar 50.00 USDC"', async () => {
+    render(<Page />, { wrapper });
     expect(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ })).toBeInTheDocument();
   });
 
   it('WP.10 — empty amount: label collapses to "Retirar USDC" (no figure)', async () => {
     const user = userEvent.setup();
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     const input = screen.getByTestId('amount-input');
     await user.clear(input);
     expect(screen.getByRole('button', { name: 'Retirar USDC' })).toBeInTheDocument();
@@ -106,7 +142,7 @@ describe('WithdrawPage — getButtonLabel state machine', () => {
   it('WP.11 — exceedsBalance: label "Saldo insuficiente" and CTA disabled', async () => {
     const user = userEvent.setup();
     mockUsePlayerBalance.mockReturnValue({ formatted: '10.00', balance: 10_000_000n });
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     const input = screen.getByTestId('amount-input');
     await user.clear(input);
     await user.type(input, '500.00');
@@ -114,17 +150,17 @@ describe('WithdrawPage — getButtonLabel state machine', () => {
     expect(cta).toBeDisabled();
   });
 
-  it('WP.12 — step=withdrawing: label "Confirma en billetera…" + spinner + aria-busy', () => {
+  it('WP.12 — step=withdrawing: label "Confirma en billetera…" + spinner + aria-busy', async () => {
     mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'withdrawing', isBusy: true }));
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     const cta = screen.getByRole('button', { name: /Confirma en billetera/ });
     expect(cta).toHaveAttribute('aria-busy', 'true');
     expect(cta).toBeDisabled();
   });
 
-  it('WP.13 — step=confirming: label "Confirmando retiro..." + aria-busy', () => {
+  it('WP.13 — step=confirming: label "Confirmando retiro..." + aria-busy', async () => {
     mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'confirming', isBusy: true }));
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     const cta = screen.getByRole('button', { name: /Confirmando retiro/ });
     expect(cta).toHaveAttribute('aria-busy', 'true');
   });
@@ -133,7 +169,7 @@ describe('WithdrawPage — getButtonLabel state machine', () => {
     const user = userEvent.setup();
     const flow = makeFlow({ step: 'done' });
     mockUseWithdrawFlow.mockReturnValue(flow);
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     await user.click(screen.getByRole('button', { name: 'Retirado' }));
     expect(flow.reset).toHaveBeenCalledTimes(1);
     expect(flow.withdraw).not.toHaveBeenCalled();
@@ -143,7 +179,7 @@ describe('WithdrawPage — getButtonLabel state machine', () => {
     const user = userEvent.setup();
     const flow = makeFlow({ step: 'error', error: 'rpc timeout' });
     mockUseWithdrawFlow.mockReturnValue(flow);
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     await user.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(flow.reset).toHaveBeenCalledTimes(1);
     expect(flow.withdraw).not.toHaveBeenCalled();
@@ -153,15 +189,15 @@ describe('WithdrawPage — getButtonLabel state machine', () => {
 // === Error banner ===
 
 describe('WithdrawPage — error banner', () => {
-  it('WP.16 — withdrawError set: role=alert with the message rendered', () => {
+  it('WP.16 — withdrawError set: role=alert with the message rendered', async () => {
     mockUseWithdrawFlow.mockReturnValue(makeFlow({ error: 'Insufficient gas', step: 'error' }));
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('Insufficient gas');
   });
 
-  it('WP.17 — withdrawError null: no alert rendered', () => {
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+  it('WP.17 — withdrawError null: no alert rendered', async () => {
+    render(<Page />, { wrapper });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
@@ -169,21 +205,21 @@ describe('WithdrawPage — error banner', () => {
 // === Accessibility: withdraw progress live region (WCAG 2.2) ===
 
 describe('WithdrawPage — status live region', () => {
-  it('WP.17e — step=withdrawing announces progress via a polite status region', () => {
+  it('WP.17e — step=withdrawing announces progress via a polite status region', async () => {
     mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'withdrawing', isBusy: true }));
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(screen.getByRole('status')).toHaveTextContent('Confirma el retiro en tu billetera.');
   });
 
-  it('WP.17f — step=done announces completion via the status region', () => {
+  it('WP.17f — step=done announces completion via the status region', async () => {
     mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'done' }));
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(screen.getByRole('status')).toHaveTextContent('Retiro completado.');
   });
 
-  it('WP.17g — step=error is NOT echoed by the polite region (role=alert owns it)', () => {
+  it('WP.17g — step=error is NOT echoed by the polite region (role=alert owns it)', async () => {
     mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'error', error: 'rpc timeout' }));
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 });
@@ -198,7 +234,7 @@ describe('WithdrawPage — error-throw contract', () => {
     });
     mockUseWithdrawFlow.mockReturnValue(flow);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
     expect(screen.getByRole('heading', { level: 1, name: 'Retirar USDC' })).toBeInTheDocument();
     const logged = errorSpy.mock.calls[0]?.[0] as string;
@@ -215,7 +251,7 @@ describe('WithdrawPage — error-throw contract', () => {
     });
     mockUseWithdrawFlow.mockReturnValue(flow);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
     const logged = errorSpy.mock.calls[0]?.[0] as string;
     expect(logged).toContain('"action":"withdraw_page_handler_caught"');
@@ -231,8 +267,7 @@ describe('WithdrawPage — IS_MOCK_MODE branch (production-leak guard)', () => {
     const user = userEvent.setup();
     const flow = makeFlow();
     mockUseWithdrawFlow.mockReturnValue(flow);
-    mockEnv.IS_MOCK_MODE = false;
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    render(<Page />, { wrapper });
     await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
     expect(flow.withdraw).toHaveBeenCalledWith('50.00');
   });
@@ -241,8 +276,8 @@ describe('WithdrawPage — IS_MOCK_MODE branch (production-leak guard)', () => {
     const user = userEvent.setup();
     const flow = makeFlow();
     mockUseWithdrawFlow.mockReturnValue(flow);
-    mockEnv.IS_MOCK_MODE = true;
-    render(<WithdrawPage />, { wrapper: wrapperFn });
+    const { WithdrawPage: MockPage, wrapper: mockWrapper } = await loadPage(true);
+    render(<MockPage />, { wrapper: mockWrapper });
     await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
     expect(flow.withdraw).not.toHaveBeenCalled();
     expect(flow.reset).not.toHaveBeenCalled();

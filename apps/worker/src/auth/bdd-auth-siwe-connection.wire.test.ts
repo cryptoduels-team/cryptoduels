@@ -1,7 +1,7 @@
 /**
  * BDD Auth SIWE Connection — Real code tests (NOT mock-based).
  *
- * These tests exercise the REAL NonceManager (mock-redis-store) + SiweVerifier
+ * These tests exercise the REAL NonceManager (real Redis) + SiweVerifier
  * (mocked viem/siwe + Config). They are NOT BDD step definitions — they
  * verify the actual verification path.
  *
@@ -11,9 +11,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
-import { createMockRedis } from '../testing/mock-redis-store.js';
+import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { NonceManager } from './nonce.js';
 import { SiweVerifier } from './siwe.js';
+
+const available = await probeWireRedis();
+const wire = useWireRedis();
 
 // ── Mock setup via vi.hoisted ────────────────────────────────────────
 
@@ -84,19 +87,16 @@ const VALID_ADDRESS = '0x1234567890abcdef1234567890abcdef12345678';
 
 // ── Real tests ───────────────────────────────────────────────────────
 
-describe('NonceManager (real code, mock-redis-store)', () => {
+describe.skipIf(!available)('NonceManager (real code, real Redis) (wire)', () => {
   let redis: import('ioredis').Redis;
   let manager: NonceManager;
 
   beforeEach(() => {
-    redis = createMockRedis() as unknown as import('ioredis').Redis;
+    redis = wire();
     manager = new NonceManager(redis);
   });
 
-  afterEach(async () => {
-    await redis.flushall();
-    redis.disconnect();
-  });
+  afterEach(async () => {});
 
   // ── Test 1: NonceManager — generate + consume (happy path) ───────
 
@@ -120,7 +120,7 @@ describe('NonceManager (real code, mock-redis-store)', () => {
     const nonce = await manager.generate();
     await manager.consume(nonce); // consume once
 
-    // mock-redis-store: simulated "TTL expired" via direct del
+    // Simulate "TTL expired" by deleting the key, as the window closing would
     await redis.del(`siwe:nonce:${nonce}`);
 
     const consumed = await manager.consume(nonce);
@@ -128,20 +128,17 @@ describe('NonceManager (real code, mock-redis-store)', () => {
   });
 });
 
-describe('SiweVerifier (real class, mocked dependencies)', () => {
+describe.skipIf(!available)('SiweVerifier (real class, stubbed chain reads)', () => {
   let redis: import('ioredis').Redis;
   let manager: NonceManager;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    redis = createMockRedis() as unknown as import('ioredis').Redis;
+    redis = wire();
     manager = new NonceManager(redis);
   });
 
-  afterEach(async () => {
-    await redis.flushall();
-    redis.disconnect();
-  });
+  afterEach(async () => {});
 
   // ── Test 3: SiweVerifier — verify happy path (nonce + signature valid) ──
 

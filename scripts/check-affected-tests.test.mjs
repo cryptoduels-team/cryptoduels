@@ -400,10 +400,15 @@ describe('check-affected-tests — integration', () => {
   });
 
   it('INT.2 — empty stdin (no args) exits 0 with "nothing to verify"', () => {
-    // spawnSync cannot pipe stdin easily; use a separate path.
-    // We rely on the no-args path reading stdin; with no data it should
-    // treat it as empty and exit 0. Since we cannot simulate empty pipe
-    // here, we skip this sub-test and rely on the hook integration.
+    // The previous version of this test was empty, with a comment claiming
+    // spawnSync cannot pipe stdin. It can: the `input` option does exactly that,
+    // and runCli already forwards it. An empty test that always passes is the
+    // exact failure mode this suite exists to catch.
+    const { status, stdout, stderr } = runCli([], '');
+
+    assert.equal(status, 0);
+    assert.equal(stdout.trim(), 'Nothing to verify (no source files affected).');
+    assert.equal(stderr, '');
   });
 
   it('INT.3 — dry-run with --files prints plan', () => {

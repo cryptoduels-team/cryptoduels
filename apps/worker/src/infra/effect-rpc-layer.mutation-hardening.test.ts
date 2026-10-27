@@ -12,10 +12,6 @@ import type { PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getCircuitState, RpcTimeoutError, wrapWithResilience } from './effect-rpc-layer.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
-
 type RpcRequest = Parameters<PublicClient['request']>[0];
 
 function createMockClient() {

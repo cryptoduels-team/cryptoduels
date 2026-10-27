@@ -8,10 +8,6 @@ import type { Redis } from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlayerMutex } from './player-mutex.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { debug: vi.fn(), error: vi.fn() },
-}));
-
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
 /** 20-byte hex from a numeric seed — collision-free address domain (skip 0x000…). */

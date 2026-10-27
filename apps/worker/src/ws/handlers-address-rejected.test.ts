@@ -20,21 +20,6 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { handleAuthMessage } from './handlers.js';
 import type { SessionManager } from './sessions.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-  WideEvent: class WideEvent {
-    constructor(public action: string) {}
-    add() {
-      return this;
-    }
-    emit() {}
-    info() {}
-    debug() {}
-    warn() {}
-    error() {}
-  },
-}));
-
 /** Official EIP-55 vector and the same bytes with the last nibble re-cased. */
 const VALID_CHECKSUM = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed' as `0x${string}`;
 const BAD_CHECKSUM = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD' as `0x${string}`;

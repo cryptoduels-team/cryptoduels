@@ -12,10 +12,6 @@ import { Heartbeat } from './heartbeat.js';
 import type { SessionManager } from './sessions.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
 // Mirror of HEARTBEAT_INTERVAL_MS in `heartbeat.ts`. Drift breaks the timer advance assertion.
 const HEARTBEAT_INTERVAL_MS = 30_000;
 

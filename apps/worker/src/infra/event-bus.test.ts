@@ -6,17 +6,15 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1 } from '../__tests__/factories/constants.js';
-import { logger } from '../logger.js';
+import {
+  captureWideEvents,
+  type WideEventCapture,
+} from '../__tests__/factories/wide-event-capture.js';
 import { TypedEventBus } from './event-bus.js';
 
-// ── Mocks ──────────────────────────────────────────────────────────────
+let capture: WideEventCapture;
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    error: vi.fn(),
-  },
-}));
+// ── Mocks ──────────────────────────────────────────────────────────────
 
 // ── Helpers ────────────────────────────────────────────────────────────
 
@@ -35,12 +33,14 @@ describe('TypedEventBus', () => {
   let bus: TypedEventBus;
 
   beforeEach(() => {
+    capture = captureWideEvents();
     vi.useFakeTimers();
     vi.clearAllMocks();
     bus = new TypedEventBus();
   });
 
   afterEach(() => {
+    capture.stop();
     bus.removeAllListeners();
     vi.useRealTimers();
   });
@@ -86,7 +86,7 @@ describe('TypedEventBus', () => {
     expect(sub3).toHaveBeenCalledOnce();
 
     // Async error logged
-    expect(logger.error).toHaveBeenCalledWith('bus:async_subscriber_error', {
+    expect(capture.fields('error', 'bus:async_subscriber_error')).toContainEqual({
       event: 'PlayerMatched',
       error: 'async boom',
     });
@@ -112,7 +112,7 @@ describe('TypedEventBus', () => {
     expect(sub3).toHaveBeenCalledOnce();
 
     // Sync error logged
-    expect(logger.error).toHaveBeenCalledWith('bus:subscriber_error', {
+    expect(capture.fields('error', 'bus:subscriber_error')).toContainEqual({
       event: 'PlayerMatched',
       error: 'sync boom',
     });
@@ -198,7 +198,7 @@ describe('TypedEventBus', () => {
 
     expect(throwingHandler).toHaveBeenCalledOnce();
     expect(normalHandler).toHaveBeenCalledOnce();
-    expect(logger.error).toHaveBeenCalledWith('bus:subscriber_error', {
+    expect(capture.fields('error', 'bus:subscriber_error')).toContainEqual({
       event: 'PlayerMatched',
       error: 'once boom',
     });
@@ -229,7 +229,7 @@ describe('TypedEventBus', () => {
     expect(() => bus.emit('PlayerMatched', MATCH_PAYLOAD)).not.toThrow();
 
     // Logs debug about no listeners
-    expect(logger.debug).toHaveBeenCalledWith('bus:no_listeners', {
+    expect(capture.fields('debug', 'bus:no_listeners')).toContainEqual({
       event: 'PlayerMatched',
     });
   });

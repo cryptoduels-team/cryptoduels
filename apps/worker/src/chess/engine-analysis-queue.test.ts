@@ -342,7 +342,11 @@ describe('engine-analysis-queue', () => {
     });
 
     await queue.drain();
+    const afterFirstDrain = queue.stats();
     await queue.drain();
+
+    // Idempotent means the second drain changes nothing observable.
+    expect(queue.stats()).toEqual(afterFirstDrain);
   });
 
   it('concurrency cap respected: only N jobs run simultaneously', async () => {

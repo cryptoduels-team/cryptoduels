@@ -10,16 +10,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkGameEnd, endGame, endGameDraw, endGameWin } from './game-resolution.js';
 import type { ChessGameResult, ChessGameState } from './types.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
-}));
-
 const PLAYER_A = '0x0000000000000000000000000000000000000001' as `0x${string}`;
 const PLAYER_B = '0x0000000000000000000000000000000000000002' as `0x${string}`;
 

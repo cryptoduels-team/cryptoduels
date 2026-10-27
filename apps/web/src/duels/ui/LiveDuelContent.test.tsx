@@ -74,12 +74,6 @@ vi.mock('@cryptoduels/shared/types/duel', () => ({
   GameType: { COIN_FLIP: 0, DICE: 1, HIGHER_LOWER: 2, CHESS: 3, PONG: 4 },
 }));
 
-vi.mock('@/contracts/addresses', () => ({ CHAIN_ID: 2021 }));
-
-vi.mock('@/wallet/context/WalletContext', () => ({
-  useWallet: () => ({ address: walletAddressRef.current, balance: '50.00' }),
-}));
-
 vi.mock('@/shared/hooks/useWakeLock', () => ({ useWakeLock: vi.fn() }));
 vi.mock('@/shared/hooks/useMountEffect', () => ({
   useMountEffect: (cb: () => void) => {
@@ -187,11 +181,43 @@ vi.mock('@/shared/ui/ErrorBoundary', () => ({
   ),
 }));
 
-vi.mock('@/ws/WebSocketProvider', () => ({
-  useWsContext: () => wsContextRef.current,
-}));
-
+import type { ReactNode } from 'react';
 import { LiveDuelContent } from '@/duels/ui/LiveDuelContent';
+import { makeWalletValue } from '@/test/wallet-context';
+import { makeWsValue } from '@/test/ws-context';
+import { WalletContext } from '@/wallet/context/WalletContext';
+import type { WsContextValue } from '@/ws/WebSocketProvider';
+import { WsContext } from '@/ws/WebSocketProvider';
+
+// The value is computed on every render, so suites that mutate a ref between
+// renders see the change.
+function WalletWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WalletContext.Provider
+      value={makeWalletValue({ address: walletAddressRef.current, balance: '50.00' })}
+    >
+      {children}
+    </WalletContext.Provider>
+  );
+}
+
+// The suite mutates wsContextRef between renders, so the provider re-reads it.
+function WsWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WsContext.Provider value={makeWsValue(wsContextRef.current as Partial<WsContextValue>)}>
+      {children}
+    </WsContext.Provider>
+  );
+}
+
+// Pages need both contexts; nesting keeps each provider independent.
+function CombinedWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WalletWrapper>
+      <WsWrapper>{children}</WsWrapper>
+    </WalletWrapper>
+  );
+}
 
 function buildVrfPlugin(): GamePlugin {
   return {
@@ -248,7 +274,7 @@ describe('LiveDuelContent — URL param guards', () => {
   it('LDC.1 — invalid gameId/tierId triggers replace("/lobby") on mount', () => {
     validateGameIdMock.mockReturnValue(null);
     validateTierIdMock.mockReturnValue(null);
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(replaceMock).toHaveBeenCalledWith('/lobby');
     // Component returns null after redirect — no body
     expect(screen.queryByTestId('duel-nav-stub')).not.toBeInTheDocument();
@@ -259,7 +285,7 @@ describe('LiveDuelContent — wallet guard', () => {
   it('LDC.2 — wallet disconnected renders "Conecta tu billetera" + "Volver al lobby"', async () => {
     walletAddressRef.current = null;
     const user = userEvent.setup();
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByText(/Conecta tu billetera/i)).toBeInTheDocument();
     const lobbyBtn = screen.getByRole('button', { name: /Volver al lobby/i });
     await user.click(lobbyBtn);
@@ -270,7 +296,7 @@ describe('LiveDuelContent — wallet guard', () => {
 describe('LiveDuelContent — game routing', () => {
   it('LDC.3 — gamePlugin.resolutionMode="skill" renders SkillDuelContent stub', () => {
     gamePluginRef.current = buildSkillPlugin();
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByTestId('skill-duel-stub')).toHaveAttribute('data-game-id', '0');
     expect(screen.getByTestId('skill-duel-stub')).toHaveAttribute('data-tier-id', '1');
     expect(screen.queryByTestId('duel-nav-stub')).not.toBeInTheDocument();
@@ -278,7 +304,7 @@ describe('LiveDuelContent — game routing', () => {
 
   it('LDC.4 — VRF game + opponent=null renders LiveDuelFallback (loading)', () => {
     wsContextRef.current.opponent = null as unknown as `0x${string}`;
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByText(/Cargando duelo/i)).toBeInTheDocument();
   });
 });
@@ -286,12 +312,12 @@ describe('LiveDuelContent — game routing', () => {
 describe('LiveDuelContent — VRF phase rendering', () => {
   it('LDC.5 — VRF game starts in resolving phase (no choosing)', () => {
     // gameId=0 (COIN_FLIP) → resolving phase (no pre-VRF choice)
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByTestId('resolving-state-stub')).toBeInTheDocument();
   });
 
   it('LDC.6 — phase=animating after RESOLVED_WITH_ANIMATION → gamePlugin.Animation in ErrorBoundary', () => {
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     const winner = walletAddressRef.current;
     act(() => {
       resolverConfigRef.current?.onResolved({
@@ -318,7 +344,7 @@ describe('LiveDuelContent — VRF phase rendering', () => {
   });
 
   it('LDC.7 — phase=result after RESOLVED_NO_ANIMATION → ResultState stub', () => {
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     act(() => {
       resolverConfigRef.current?.onResolved({
         result: {
@@ -344,7 +370,7 @@ describe('LiveDuelContent — handlers wiring', () => {
     wsContextRef.current.dispatch = dispatchSpy;
     wsContextRef.current.send = sendSpy;
     const user = userEvent.setup();
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     act(() => {
       resolverConfigRef.current?.onResolved({
         result: {
@@ -366,7 +392,7 @@ describe('LiveDuelContent — handlers wiring', () => {
   });
 
   it('LDC.9 — onTimeout enters "Verifying…" phase (not cancelled)', () => {
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     // The on-chain resolver must receive an onTimeout callback (wired in LiveDuelContent).
     expect(typeof resolverConfigRef.current?.onTimeout).toBe('function');
     act(() => {
@@ -379,7 +405,7 @@ describe('LiveDuelContent — handlers wiring', () => {
   });
 
   it('LDC.10 — VerifyingState renders a working lobby button', async () => {
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     act(() => {
       resolverConfigRef.current?.onTimeout?.();
     });
@@ -394,12 +420,12 @@ describe('LiveDuelContent — handlers wiring', () => {
 describe('LiveDuelContent — Bot indicator + DuelNav wiring', () => {
   it('LDC.10 — ws.isOpponentBot=true shows "Jugando contra Bot" badge', () => {
     wsContextRef.current.isOpponentBot = true;
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByText(/Jugando contra Bot/i)).toBeInTheDocument();
   });
 
   it('LDC.11 — phase !== "result" sets DuelNav hideBalance=true', () => {
-    render(<LiveDuelContent />);
+    render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });
 });

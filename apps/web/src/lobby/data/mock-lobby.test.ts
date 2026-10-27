@@ -5,23 +5,25 @@
  * mock-transactions production-leak guard test from PR #343.
  */
 
-import { describe, expect, it, vi } from 'vitest';
-
-const { mockAssertMockMode } = vi.hoisted(() => ({ mockAssertMockMode: vi.fn() }));
-vi.mock('@/shared/lib/env', () => ({
-  assertMockMode: mockAssertMockMode,
-  IS_MOCK_MODE: true,
-}));
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MOCK_STATS } from '@/lobby/data/mock-lobby';
 
-describe('mock-lobby — production-leak guard regression', () => {
-  it('ML.1 — assertMockMode("mock-lobby") is invoked at module load', () => {
-    // The guard fires at module top-level when the SUT is imported. Asserting
-    // by argument-name makes the test robust to other modules sharing the spy
-    // across import graphs (the env mock is file-scoped via vi.hoisted).
-    const callArgs = mockAssertMockMode.mock.calls.map((c) => c[0]);
-    expect(callArgs).toContain('mock-lobby');
+describe('mock-lobby — production-leak guard', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('ML.1 — importing with mock mode off throws the SECURITY guard', async () => {
+    // The guard's job is to stop fake rows reaching production. Proving the spy
+    // was called only proved the call existed; this proves the import fails.
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
+    vi.resetModules();
+
+    await expect(import('@/lobby/data/mock-lobby')).rejects.toThrow(
+      /Mock code executed outside mock mode: mock-lobby/,
+    );
   });
 });
 

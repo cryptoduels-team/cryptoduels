@@ -9,10 +9,6 @@ import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import type { ChessGameManager } from './game-manager.js';
 import { OrphanHandler } from './orphan-handler.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
 const DUEL_ID = 1n;
