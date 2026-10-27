@@ -1,6 +1,6 @@
 # CryptoDuels — Estado del Código
 
-> **Clase: F (ficha técnica)** · Versión **1.1** — describe **cómo ES** el código hoy, no cómo debe ser.
+> **Clase: F (ficha técnica)** · Versión **1.2** — describe **cómo ES** el código hoy, no cómo debe ser.
 >
 > **Fecha de medición: 2026-10-27.** Si lees esto y la fecha tiene más de un mes, desconfía: pide
 > una medición nueva antes de sacar conclusiones.
@@ -176,14 +176,15 @@ muda.
 
 | Elemento | Estado |
 |---|---|
-| `next@^16.3.8` | **2 RCE críticos sin parchear.** El PR #1534 sube a `16.4.2` exacto |
+| `next` | **Parcheado en `main`.** PR #1534, mergeado 2026-10-27: `next` 16.4.2 exacto, que cubre GHSA-2464-fhr4-w9xw y GHSA-673q-mjm6-r5xr (versión parcheada oficial: 16.4.1, consultada en la API de advisories). Cero alertas abiertas de `next` en Dependabot |
 | Waypoint (login keyless) | `apps/web/src/wallet/config/wagmi.ts:210` sigue montando la rama, activable con `NEXT_PUBLIC_WAYPOINT_CLIENT_ID` (`apps/web/.env.example:22`). Su backend está **apagado** desde 2026-10-16 |
 | `apps/worker/src/auth/waypoint.ts` | Valida JWT contra ese backend apagado. Debe retirarse (ADR-0027) |
 | `abi-check.ts` (raíz) | **Eliminado.** Cuatro líneas con un error de tipos deliberado y `export const marker`, cero referencias, sin lint ni `tsc` que lo cubrieran. Su intención —que un nombre de función equivocado del ABI no compile— ya la vigila `scripts/check-abi-parity.ts` contra el contrato compilado |
 | `subgraph/src/mapping.ts:152` | **Las comisiones nunca se acumulan.** `halfFee` se calcula bajo el comentario «Track fees paid (split evenly)» y no se usa. `totalFeesPaid` aparece **una única vez** en todo el índice (línea 33, asignado a `0` al crear el jugador). Resultado: el contrato indexado expone comisiones pagadas = 0 para siempre. La comisión es la única fuente de ingreso del producto, así que cualquier métrica de volumen construida sobre el índice está mintiendo |
 | `subgraph/src/mapping.ts:139` | Riesgo latente al pulir lint: `winnerHex == player1Hex` **es correcto en AssemblyScript** y cambiarlo a `===` sería un defecto grave. `String` sobrecarga `==` con `@operator("==") __eq` (compara contenido) y usa `===` dentro solo para identidad de referencia — evidencia: `node_modules/assemblyscript/std/assembly/string.ts:109-116`. Con `===`, dos cadenas hex de igual contenido no son la misma referencia, la comparación daría `false` siempre y **todo duelo se adjudicaría al `else`, es decir al jugador 2** |
+| `.deepsec/` (workspace de escaneo) | Reducido de **19 alertas (8 high)** a **6 (1 high, 3 moderate, 2 low)** en el PR #1555: `@modelcontextprotocol/sdk` 1.32.0, `zod` 4.6.7, `undici` 7.30.1, `body-parser` 2.4.0. **Queda 1 high sin vía limpia:** `zod@3.24.4` lo exige `@vercel/sandbox@1.10.2`, que lo pinhea exacto, y la línea 1.x termina ahí; `deepsec` (2.0.10 y la última 2.3.10) pide `@vercel/sandbox: ^1.9.0`. Forzar `>=3.9.0` sería un override cross-major sobre una ruta (sandbox de Vercel) que no se puede ejercitar aquí. Se espera la migración de upstream. La excepción de cooldown expira el 2026-10-29 |
 
-Las tres primeras son **riesgos vivos**, no teoría: cualquiera puede activarse completando una
+La fila de `next` está resuelta en `main` y se conserva como registro de qué se debía cerrar. Las demás son **riesgos vivos**, no teoría: cualquiera puede activarse completando una variable de entorno que está declarada como si fuera configuración normal, o leyendo un leaderboard que hoy reporta comisiones en cero.
 variable de entorno que está declarada como si fuera configuración normal.
 
 ### Rotación de secretos: no hay procedimiento escrito
