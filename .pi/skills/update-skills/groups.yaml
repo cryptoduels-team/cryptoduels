@@ -120,6 +120,7 @@ groups:
   devops:
     description: "CI/CD, deploy, monitoring, observabilidad"
     skills:
+      - agent-harness-construction
       - deploy-ronin
       - deploy-to-vercel
       - deployment-strategies
@@ -131,6 +132,7 @@ groups:
       - performance-load-testing
       - railway-general-knowledge
       - secrets-management
+      - tgrep-exploration
       - turborepo-monorepo
 
   design:
@@ -173,9 +175,3 @@ groups:
       - typescript-expert
       - verification-before-completion
       - zod-4
-
-  tooling:
-    description: "Exploracion de codigo y herramientas del agente"
-    skills:
-      - agent-harness-construction
-      - tgrep-exploration

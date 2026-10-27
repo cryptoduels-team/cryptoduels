@@ -3,17 +3,18 @@
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group frontend y entregar un PR con los cambios.
 
-## Pre-condicion
+Este archivo es la plantilla de los 10 grupos de `groups.yaml`: los otros nueve
+solo cambian el nombre del grupo. Un arreglo aqui se replica en todos.
 
-Antes de empezar, verifica si hubo cambios relevantes en los ultimos 7 dias:
+## Entorno
 
-```bash
-git log --since='7 days ago' --oneline apps/web/ .pi/skills/ pnpm-lock.yaml
-```
+Orca abre esta automatizacion en un worktree nuevo con su propia rama: no crees
+rama, no cambies de worktree y trabaja directamente en la rama que te da.
 
-Si no hay output (ningun cambio en apps/web/, skills, o lockfile en 7 dias),
-reporta "Sin cambios detectados — grupo frontend saltado" y termina sin crear
-rama ni PR.
+No hay precondicion por commits nuestros. El refresco corre siempre: que no haya
+novedades lo decide el research de la Fase 2, no el historial del repo. Una
+libreria puede publicar una version nueva en una semana sin movimiento nuestro, y
+ese es exactamente el drift que esta automatizacion existe para detectar.
 
 ## Contexto del proyecto
 
@@ -76,7 +77,7 @@ El orquestador SOLO hace:
 ### Arquitectura de delegacion (3 capas)
 
 Capa 1 — Context Reader (1 sub-agente, al inicio):
-  Lee package.json, AGENTS.md, GGA-rules.md, zone AGENTS.md.
+  Lee package.json, AGENTS.md, GGA-rules.md.
   Devuelve resumen estructurado de 500 palabras: stack, versiones,
   convenciones clave, reglas GGA relevantes.
 
@@ -93,6 +94,12 @@ Capa 3 — Skill Updaters (1 por skill, lotes de 4 concurrentes):
 
 Flujo: Capa 1 → Capa 2 → Capa 3 → Fase 5 (git workflow).
 El orquestador encadena las capas pero NUNCA hace el trabajo de una capa.
+
+### Limite de concurrencia
+
+Nuestro proveedor de IA permite 5 ejecuciones concurrentes en total:
+orquestador + 4 sub-agentes. Ese es el techo real, no una eleccion de diseno.
+Por eso todo lote es de 4 y se espera a que termine entero antes del siguiente.
 
 ### Regla critica: NUNCA delegues todas las skills a un solo sub-agente
 
@@ -124,8 +131,6 @@ research compartida correctamente. Si haces esto, la automatizacion falla.
 
 4. Guarda el resumen del Context Reader — lo pasaras a los Skill Updaters
    en Fase 3. NO lo vuelvas a leer ni expandir.
-5. NO crees rama — Orca ya te pone en un worktree con su propia rama.
-   Trabaja directamente en la rama del worktree.
 
 ### Fase 1: Identificar familias
 
@@ -138,7 +143,7 @@ que cubren el mismo framework en distintos aspectos.
 ### Fase 2: Research delegada por familia (sub-agentes Family Researcher)
 
 Despacha 1 sub-agente "Family Researcher" por familia. Maximo 4 concurrentes
-(limite de suscripcion: 5 total = orquestador + 4 sub-agentes).
+(orquestador + 4 = el limite de 5 de nuestro proveedor de IA).
 
 Cada Family Researcher recibe:
 - Nombre de la familia y librerias subyacentes
@@ -146,18 +151,28 @@ Cada Family Researcher recibe:
 - El resumen del Context Reader (para contexto del proyecto)
 
 Cada Family Researcher hace (en su propio contexto, no en el del orquestador):
-1. Lee las skills de su familia para determinar la version actual referenciada
-2. curl `https://context7.com/api/v2/libs/search?libraryName=<libreria>` con header `Authorization: Bearer $CONTEXT7_API_KEY` → extraer libraryId con `jq -r '.results[0].id'`
-3. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Whats+new+in+<libreria>+since+<version-en-skill>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
-4. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Breaking+changes+<libreria>+<version-actual>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
-5. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Migration+guide+<libreria>+<version>` con header `Authorization: Bearer $CONTEXT7_API_KEY` (solo --deep)
-6. WebSearch: "site:github.com <org>/<repo> releases"
-7. WebSearch: "<libreria> CHANGELOG.md"
-8. WebSearch: "<libreria> deprecations" (solo --deep)
-9. WebSearch: "<libreria> breaking changes migration guide" (solo --deep)
 
-NOTA: Context7 tiene un limite de 3 calls por pregunta. Si llega al limite,
-usa solo WebSearch para esa familia. NO inventes informacion.
+**Context7 — las tres consultas obligatorias:**
+1. curl `https://context7.com/api/v2/libs/search?libraryName=<libreria>` con header `Authorization: Bearer $CONTEXT7_API_KEY` → extraer libraryId con `jq -r '.results[0].id'`
+2. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Whats+new+in+<libreria>+since+<version-en-skill>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
+3. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Breaking+changes+<libreria>+<version-actual>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
+
+**Context7 — solo con --deep (opcional):**
+4. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Migration+guide+<libreria>+<version>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
+
+**Busqueda web (SearXNG) — siempre:**
+5. WebSearch: "site:github.com <org>/<repo> releases"
+6. WebSearch: "<libreria> CHANGELOG.md"
+7. WebSearch: "<libreria> deprecations" (solo --deep)
+8. WebSearch: "<libreria> breaking changes migration guide" (solo --deep)
+
+NOTA sobre Context7: tenemos el tier gratuito, asi que la cuota se agota y no
+siempre estara disponible. Si una consulta devuelve 429, 403 o error de cuota,
+no reintentes en bucle: continua SOLO con busqueda web, que es ilimitada, y
+anota en el delta "Context7 sin cuota esta ejecucion". La busqueda web prioriza
+siempre sitios oficiales, repositorios legitimos del mantenedor y documentos
+oficiales; nunca un blog random ni un StackOverflow answer como fuente primaria.
+Nunca inventes informacion para rellenar el hueco que deja Context7.
 
 ### Regla anti-hallucination (OBLIGATORIA — pasar a cada Family Researcher)
 
@@ -192,7 +207,8 @@ libreria, y mantiene el contexto del orquestador bajo.
 ### Fase 3: Dispatch de sub-agentes por skill
 
 Por cada skill del grupo, lanza un sub-agente con la herramienta task.
-Maximo 4 sub-agentes concurrentes (limite de suscripción: 5 total).
+Maximo 4 sub-agentes concurrentes (orquestador + 4 = el limite de 5 de
+nuestro proveedor de IA).
 
 #### Mecanismo de batching (obligatorio)
 
@@ -234,15 +250,19 @@ criterio vale 25 puntos. El score es la suma. No hay interpretacion:
 
 | Criterio | Puntos | Como verificar |
 |----------|--------|----------------|
-| Version referenciada en skill == ultima estable del research | 25 | Comparar version en SKILL.md con version del delta de familia |
+| Version referenciada en skill == ultima estable del research | 25 | Localizar la version en la skill: campo `version:` del frontmatter si existe; si no, la primera version de la libreria que aparezca en el cuerpo del SKILL.md. Comparar con la version del delta de familia |
 | No hay breaking changes entre la version de la skill y la ultima | 25 | Revisar delta de familia: si hay breaking changes no mencionados, 0 |
 | No hay features nuevas relevantes a CryptoDuels sin mencionar | 25 | Revisar delta: si hay features no reflejadas en la skill, 0 |
-| Skill actualizada en los ultimos 30 dias (git log) | 25 | `git log -1 --format='%ci' -- .pi/skills/<skill>/` |
+| Skill actualizada en los ultimos 30 dias | 25 | Campo `verified:` del frontmatter si existe; si no, `git log -1 --format='%ci' -- .pi/skills/<skill>/` |
 
 Score total = suma de criterios (0-100).
 - Score 100: "Al dia" — no modificar
 - Score 75: Evaluar — un criterio falla, actualizar solo ese aspecto
 - Score <= 50: "Desactualizada" — actualizacion completa
+
+Si la skill no declara la version en ningun sitio (ni campo ni cuerpo), el
+primer criterio es [FAIL] con motivo "sin version declarada" y vale 0. No se
+inventa una version para completar la tabla.
 
 #### Plantilla de prompt para cada sub-agente
 
@@ -260,14 +280,14 @@ Actualiza la skill "<nombre-skill>" en .pi/skills/<nombre-skill>/.
 <pegar aqui el delta de familia compilado por el Family Researcher, SOLO claims [verified]>
 
 ## Si el delta es insuficiente
-Puedes hacer TU PROPIO research adicional (Context7, WebSearch) para llenar
-huecos. El orquestador NO puede hacer esto por ti — tu eres el sub-agente
-con contexto fresco. Aplica la misma regla anti-hallucination: todo claim
-debe tener URL de fuente primaria.
+Puedes hacer TU PROPIO research adicional (Context7 si tiene cuota, WebSearch
+via SearXNG siempre) para llenar huecos. El orquestador NO puede hacer esto por
+ti — tu eres el sub-agente con contexto fresco. Aplica la misma regla
+anti-hallucination: todo claim debe tener URL de fuente primaria.
 
 ## Tu tarea
 1. Lee .pi/skills/<nombre-skill>/SKILL.md y sus references/ si existen
-2. Calcula score de fresuencia con la rubrica OBJETIVA:
+2. Calcula score de frescura con la rubrica OBJETIVA:
    - Version referenciada == ultima estable? (25 pts)
    - No hay breaking changes sin mencionar? (25 pts)
    - No hay features nuevas relevantes sin mencionar? (25 pts)
@@ -319,9 +339,13 @@ Lleva un contador:
 Si mas de 5 skills fallan (error o atencion manual): ABORTA.
 
 Estado terminal en abort (OBLIGATORIO):
-1. Descarta TODOS los cambios en disco: `git checkout -- .pi/skills/ AGENTS.md`
-2. Verifica que el worktree esta limpio: `git status --porcelain`
-   Si no esta vacio, reporta "ABORT FALLO: worktree no limpio tras checkout"
+1. Descarta SOLO lo que escribio esta automatizacion: `git checkout -- .pi/skills/`
+   Nunca `git checkout -- .` y nunca toques `AGENTS.md`: es curado a mano y este
+   flujo no lo edita, asi que descartarlo solo puede destruir trabajo del director.
+2. Verifica que .pi/skills/ quedo limpio: `git status --porcelain -- .pi/skills/`
+   Si no esta vacio, reporta "ABORT FALLO: .pi/skills/ no limpio tras checkout".
+   Si `git status --porcelain` muestra cambios fuera de .pi/skills/, NO los toques:
+   reportalos como "cambios ajenos presentes" y dejales.
 3. Crea un GitHub issue con:
    - Titulo: "update-skills: frontend group batch failure (<fecha>)"
    - Body: tabla de skills fallidas con motivo de fallo
@@ -342,20 +366,28 @@ Tras completar todas las skills (sin abort):
    - `.atl/skill-registry.md` se regenera solo al arrancar Pi; para refrescarlo en caliente
      usa `/skill-registry:refresh` dentro de Pi.
    - AGENTS.md es curado a mano y NO lista skills: este flujo nunca lo edita.
-   - Si `validate:skills` falla: ABORTA, descarta cambios (git checkout -- .) y crea un issue
+   - Si `validate:skills` falla: ABORTA, descarta `.pi/skills/` y crea un issue
      "skills: validacion fallida".
-3. Si la validacion pasa:
-   a. Stage: git add .pi/skills/
-   b. Commit:
-      chore(skills): update frontend group (deep refresh <fecha>)
+3. Si 0 skills necesitan actualizacion (todas al dia o skipped): NO crees PR ni
+   commitees. Reporta "Grupo frontend al dia — <N> verificadas, <M> skipped por
+   idempotencia" y termina aqui: la Fase 6 no aplica porque no hay PR donde
+   publicar el reporte.
+4. Comprueba que no haya un PR abierto de este mismo grupo sin mergear:
+   ```bash
+   gh pr list --state open --search "update frontend group in:title"
+   ```
+   Si existe uno, NO crees otro: los dos tocan los mismos archivos y el segundo
+   no se podra mergear. Reporta "PR #<N> de este grupo sigue abierto; mergearlo
+   antes de la proxima ejecucion" y termina sin push ni PR nuevo.
+5. Stage: git add .pi/skills/
+6. Commit:
+   chore(skills): update frontend group (deep refresh <fecha>)
 
-      <tabla consolidada de skills con score antes/despues>
-   c. Push: git push origin <rama-actual-del-worktree>
-   d. Crea PR con gh:
-      - Titulo: chore(skills): update frontend group (deep refresh <fecha>)
-      - Body: incluir tabla consolidada de todas las skills
-4. Si 0 skills necesitan actualizacion (todas al dia o skipped): NO crees PR,
-   reporta "Grupo frontend al dia — <N> verificadas, <M> skipped por idempotencia"
+   <tabla consolidada de skills con score antes/despues>
+7. Push: git push origin <rama-actual-del-worktree>
+8. Crea PR con gh:
+   - Titulo: chore(skills): update frontend group (deep refresh <fecha>)
+   - Body: incluir tabla consolidada de todas las skills
 
 ### Esta es una ejecucion automatizada — NO hay entrevista interactiva.
 
@@ -368,15 +400,17 @@ Pre-responde las preguntas de alcance del skill update-skills:
 
 ---
 
-### Fase 6: Verificacion final — verify-skills (PASO FINAL OBLIGATORIO)
+### Fase 6: Verificacion final — verify-skills (PASO FINAL OBLIGATORIO si hay PR)
 
-> Este paso se ejecuta SIEMPRE, despues de la Fase 5 — tanto si se creo PR como si el grupo estaba al dia.
+> Este paso se ejecuta SOLO si la Fase 5 abrio un PR. Si el grupo estaba al dia,
+> o si ya habia un PR abierto de este grupo, la Fase 5 termino antes y aqui no
+> hay nada que hacer: un reporte sin PR no llega a nadie y se pierde con la rama.
 
 Objetivo: verificar que el contenido real de las skills actualizadas cumple lo documentado contra el codigo real del proyecto, y volcar el resultado en un reporte VERSIONADO incluido en el PR de la automatizacion.
 
 #### 6.1 Despacha hasta 5 sub-agentes "Verify Skills" (obligatorio)
 
-Dividir la verificacion en hasta 5 sub-agentes para repartir la carga. NO sumar todo a un solo sub-agente - mismo anti-patron prohibido en Fase 3 (NUNCA delegues todas las skills a un solo sub-agente). El orquestador decide la division segun cantidad de skills del grupo (leer groups.yaml): < 5 skills -> 1 sub-agente; 5-12 -> 2; 13-20 -> 3; 21-30 -> 4; > 30 -> 5. Lanzar como maximo 4 sub-agentes en paralelo (limite de suscripcion: 5 total = orquestador + 4 sub-agentes); si se necesita la division maxima, encolar los lotes. Cada sub-agente verifica un subconjunto de skills del grupo (divide la lista por porciones igualitarias) o ejecuta verify-skills inline con --no-agents sobre las porciones. Si un sub-agente falla (limite de sub-agentes, error interno, timeout): reintentalo 1 vez. Si sigue fallando, registra 'Verify-skills: fallo del sub-agente N' en el reporte final y CONTINUA — el fallo del verificador NUNCA bloquea la automatizacion ni aborta.
+Dividir la verificacion en hasta 5 sub-agentes para repartir la carga. NO sumar todo a un solo sub-agente - mismo anti-patron prohibido en Fase 3 (NUNCA delegues todas las skills a un solo sub-agente). El orquestador decide la division segun cantidad de skills del grupo (leer groups.yaml): < 5 skills -> 1 sub-agente; 5-12 -> 2; 13-20 -> 3; 21-30 -> 4; > 30 -> 5. Lanzar como maximo 4 sub-agentes en paralelo (orquestador + 4 = el limite de 5 de nuestro proveedor de IA); si se necesita la division maxima, encolar los lotes. Cada sub-agente verifica un subconjunto de skills del grupo (divide la lista por porciones igualitarias) o ejecuta verify-skills inline con --no-agents sobre las porciones. Si un sub-agente falla (limite de sub-agentes, error interno, timeout): reintentalo 1 vez. Si sigue fallando, registra 'Verify-skills: fallo del sub-agente N' en el reporte final y CONTINUA — el fallo del verificador NUNCA bloquea la automatizacion ni aborta.
 
 Prompts de los sub-agentes (uno por porcion, adaptando frontend y <lista-de-skills>):
 
@@ -398,8 +432,16 @@ Devuelve SOLO el reporte estructurado con:
 3. Si el archivo ya existe → SOBRESCRIBELO COMPLETO (contenido nuevo, sin acumular, sin fichero monolítico).
 4. Si el sub-agente devolvio ERROR o reporte vacio (0 skills, 0 reglas): NO sobrescribas el archivo existente — conserva el reporte anterior y anade al final de ese archivo la linea '- [ ] Verify-skills: fallo/resultado vacio el <fecha-actual> (revisar manualmente)'.
 5. Formato del reporte: checkboxes por item — `- [ ]` pendiente, `- [x]` verificado/resuelto. La PRIMERA linea del reporte debe declarar la fecha del run: `# Verify-skills — Grupo <grupo> (<YYYY-MM-DD>)`. Sin ella no se puede distinguir un reporte de este run del anterior, y el item 4 de este bloque conserva a proposito el reporte viejo cuando el run falla.
-6. Anade el archivo al staging y commitealo junto con la actualizacion de skills: el reporte se INCLUYE en el PR de este run. Si el reporte ya existia versionado, sobrescribelo con el contenido nuevo en el mismo commit.
-7. Al terminar, anade al reporte final de la automatizacion: "Verify-skills: reporte versionado en verify-reports/verify-frontend.md (incluido en el PR)".
+6. Commitea el reporte en el PR ya abierto:
+   ```bash
+   git add .pi/automations/verify-reports/verify-frontend.md
+   git commit -m "chore(skills): verify report for frontend group (<fecha>)"
+   git push origin <rama-actual-del-worktree>
+   ```
+   Va como commit propio, no dentro del de la Fase 5: ese commit ya existe y
+   reescribirlo exigiria un push forzado. El PR abierto se actualiza solo con el
+   push, y el reporte queda versionado dentro del PR de este run.
+7. Al terminar, anade al reporte final de la automatizacion: "Verify-skills: reporte versionado en verify-reports/verify-frontend.md (incluido en el PR #<N>)".
 
 ---
 
@@ -413,6 +455,6 @@ de todos los sub-agentes:
 | ... | ... | PASS/FAIL x4 | XX/100 | ... |
 
 Totales: N actualizadas, N al dia, N con error, N skipped.
-Estado terminal: PR #N creado | ABORTED issue #N | Sin cambios.
+Estado terminal: PR #N creado | PR #N previo abierto | ABORTED issue #N | Sin cambios.
 
 Guarda descubrimientos importantes en engram con project: 'cryptoduels'.
