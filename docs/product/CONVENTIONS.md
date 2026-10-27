@@ -1,6 +1,6 @@
 # Convenciones de Desarrollo
 
-> **Status: normative** · **Clase N** · Versión **2.0** · 2026-10-26 · Owner: director técnico
+> **Status: normative** · **Clase N** · Versión **2.1** · 2026-10-27 · Owner: director técnico
 >
 > **Regla que gobierna este documento:** una convención vive en el sitio donde se puede **hacer
 > cumplir**. Si un linter, el compilador o un test pueden comprobarla, se comprueba ahí y **no se
@@ -40,7 +40,7 @@ mirarla. Si hay discrepancia entre esta tabla y `biome.json`, gana `biome.json`.
 | Regla | Qué impide | Por qué existe |
 |---|---|---|
 | `style/noEnum` | La palabra clave `enum` | Genera código en runtime y no se puede eliminar con tree-shaking. Se usa `as const` + unión de tipos |
-| `style/useImportType` | Importar un tipo sin `import type` | Un tipo no debe sobrevivir al build; sin `import type` el bundler puede arrastrarlo |
+| `style/useImportType` | Importar un tipo sin `import type` | Un tipo no debe sobrevivir al build; sin `import type` el bundler puede arrastrarlo. **No aplica a `subgraph/**/*.ts`** (AssemblyScript), ver la nota siguiente |
 | `style/useConst` | `let` que nunca se reasigna | Intención explícita: si no cambia, no debe poder cambiar |
 | `style/noParameterAssign` | Reasignar un parámetro | Dificulta seguir el flujo y esconde un valor nuevo en el nombre de uno viejo |
 | `suspicious/noConsole` | `console.log` (se permiten `error`, `warn`, `info`) | El worker usa logging estructurado JSON. Un `console.log` suelto no llega a los dashboards. En `**/scripts/**` está desactivado a propósito: un script CLI imprime a stdout, es su trabajo |
@@ -50,6 +50,26 @@ mirarla. Si hay discrepancia entre esta tabla y `biome.json`, gana `biome.json`.
 **Nota sobre `noBarrelFile`.** Aplica solo a `**/index.ts` porque la regla, sin acotar, marca
 cualquier archivo que re-exporte algo, incluidos módulos con lógica real. Se midió: sin acotar daba
 20 falsos positivos sobre 2 barrels auténticos.
+
+**Nota sobre AssemblyScript (`subgraph/**/*.ts`).** `useImportType` está **apagada** en ese
+directorio, y no por comodidad: `asc`, el compilador de AssemblyScript, **no parsea la sintaxis de
+import de solo tipo**. Su autofix convirtió `import { Address } from '@graphprotocol/graph-ts'` en
+`import { type Address, … }` y el build del índice murió con `ERROR TS1005: '}' expected` en
+`src/mapping.ts(1,10)`. Un `import type` es TypeScript válido y AssemblyScript inválido; en este
+directorio los nombres importados se construyen en runtime.
+
+Esto pasó de verdad y llegó a `main` (PR #1551, reparado en #1553) porque ningún gate local ejecutaba
+el compilador. Las dos consecuencias normativas son ejecutables:
+
+- El `pre-push` compila el índice cuando un push toca `subgraph/**/*.ts`
+  (`pnpm --filter @cryptoduels/subgraph build`). Es el oráculo: cubre toda la familia de daños, no
+  solo los imports.
+- `scripts/check-assemblyscript-syntax.mjs` rechaza `import type` y `{ type X }` en los archivos que
+  `asc` compila, y corre en `pnpm test:hooks`.
+
+Por tanto, la regla `import type` de la tabla rige para **`packages/`, `apps/` y el TypeScript que se
+transforma con un bundler**. En `subgraph/` la norma es la inversa: **import de valor, siempre**. Si
+alguien «arregla» un import de AssemblyScript para cumplir la tabla, rompe el despliegue del índice.
 
 ### `tsconfig.json`
 
@@ -169,6 +189,14 @@ Verificar con `biome check apps packages` deja fuera `specs/` y `contracts/`, qu
 en CI. Ese error ya ocurrió una vez: una regla nueva rompió `specs/` y no se detectó hasta el CI,
 porque la verificación local usó un alcance menor.
 
+**Dos severidades distintas, y eso es una decisión de este documento.** `pnpm lint` es `biome check .`
+**sin** `--error-on-warnings`: falla por **errores**, no por los 91 avisos preexistentes medidos el
+2026-10-27 (48 `noUnusedImports`, 23 `useTemplate`, 15 `noUnusedVariables`, 11 `noNonNullAssertion`,
+8 `noExplicitAny`, 8 `useLiteralKeys`, 7 `noUnusedFunctionParameters`, 1 `noUndeclaredEnvVars`). El
+pre-commit, en cambio, corre `--error-on-warnings` **solo sobre lo stageado**. Efecto: el archivo que
+tocas sale limpio de avisos, el legado se quema de uno en uno, y ninguna reforma masiva de 91 puntos
+—varios en rutas de dinero del worker— se cuela disfrazada de cambio de lint.
+
 **Regla:** antes de dar por bueno un cambio de lint, ejecutar exactamente:
 
 ```
@@ -198,29 +226,25 @@ Reglas que **deberían** ser ejecutables y todavía no lo son. Esta lista solo p
 | Sin capas técnicas sueltas en `src/` | Test que comprueba que no existe `src/components`, `src/services`, etc. | No escrito |
 | Ningún archivo bajo `domain/` importa infraestructura | Test de imports | Depende de la migración hexagonal, que aún no empezó (`ARCHITECTURE.md`) |
 | `any` prohibido | Pasar `noExplicitAny` de `warn` a `error` | 46 usos actuales |
-| **Que el lint cubra todo el repositorio** | Cambiar `files.includes` de lista blanca a un include amplio (`**/*.{ts,tsx,js,jsx,mjs,cjs}`) más las exclusiones ya existentes | Ver abajo: destapa violaciones en archivos que hoy nadie lintea, y limpiarlas es una tarea propia |
+| **Que el lint cubra todo el repositorio** | `scripts/check-lint-scope.mjs` falla si un archivo de código no está cubierto por un patrón positivo o excluido con motivo | **Hecho en parte** (#1551): la lista se amplió y el guard existe; quedan **59 archivos fuera**, declarados con su motivo. Cubrir `e2e-integration` sigue siendo decisión del director |
 
-### El alcance del lint es una lista blanca, y eso deja huecos
+### El alcance del lint es una lista blanca: cómo se vigila hoy
 
-`biome.json` no lintea «todo menos lo excluido». Lintea **una lista explícita de directorios**
-(`apps/`, `packages/`, `contracts/`, `specs/`, `scripts/`, `skills/`, `.pi/extensions/`,
-`.pi/skills/`). Consecuencia: **un archivo fuera de esa lista nunca se comprueba, y nadie se entera.**
+`biome.json` no lintea «todo menos lo excluido». Lintea **una lista explícita de patrones**, así que
+**un archivo fuera de esa lista nunca se comprueba, y nadie se entera**. Eso sigue siendo cierto; lo
+que cambió es que ahora hay un guard que lo dice en voz alta.
 
-Probado el 2026-10-26 con un archivo sonda en un directorio nuevo (`tools/lint-scope-probe.ts`) que
-contenía un `enum` y un `let` sin reasignar, ambas violaciones de reglas ya en `error`:
+Medido el 2026-10-27 preguntando al propio biome por archivo (leer una sola lista no basta: un patrón
+positivo puede quedar anulado por una negación, y esa anulación es invisible si se consulta una lista
+cada vez): **71 archivos de código estaban fuera** antes de tocar nada; **59 siguen fuera** después de
+ampliar la lista en #1551. Están fuera con motivo registrado, no en silencio: el guard
+`scripts/check-lint-scope.mjs` falla si aparece código nuevo en un directorio que ningún patrón
+menciona, o si una exclusión pierde su motivo.
 
-```
-$ pnpm lint          # biome check .
-$ echo $?
-0                    # no detectó ninguna
-```
-
-Y hay un caso real en el repositorio: `abi-check.ts`, en **la raíz**, está trackeado y queda fuera de
-la lista. Nadie lo lintea.
-
-Por qué no está arreglado: cambiar a un include amplio **no es un cambio silencioso**. Al probarlo
-destapa violaciones en archivos que llevan sin comprobarse desde siempre; limpiarlas es una tarea
-aparte, con su propio alcance y su propia revisión.
+Qué queda fuera y por qué: las dos carpetas de `e2e-integration` (Playwright), `.deepsec/` (workspace
+de la herramienta de escaneo, con lockfile propio, fuera del alcance de biome a propósito) y salidas
+generadas (`contracts/generated`, `subgraph/generated`). La decisión de cubrir `e2e-integration` es
+del director: el guard la exige **por escrito** antes de aceptar una exclusión sin razón.
 
 Por qué importa aunque parezca pequeño: es el mismo fallo que este documento denuncia. Una regla que
 parece cubrir todo pero no cubre todo es peor que una regla ausente, porque genera confianza falsa.
@@ -245,3 +269,4 @@ que esta versión corrige.
 |---|---|---|
 | 1.0 | 2026-08-31 | Documento único con reglas de UI, TypeScript y proceso. El 80 % eran convenciones visuales. |
 | 2.0 | 2026-10-26 | Reorganizado en **tres capas** (ejecutable, documento, decisión). Siete reglas que vivían en prosa pasan a `biome.json` como `error`: `noEnum`, `useImportType`, `useConst`, `noParameterAssign`, `noConsole` (con `error`/`warn`/`info` permitidos y scripts CLI exentos), `noRestrictedImports` (sonner, lucide, fontawesome) y `noBarrelFile` acotado a `**/index.ts`. Se borran dos barrels: uno muerto (`packages/shared/src/types/index.ts`, sin ningún import) y uno con un solo consumidor, que pasa a importar del archivo fuente. Se declara la deuda de las reglas que siguen en `warn` con su contador real. Se añade la sección de deuda de automatización con lo que todavía revisa GGA y debería ser un test. |
+| 2.1 | 2026-10-27 | Se documenta la **excepción física de AssemblyScript** a `useImportType` en `subgraph/**/*.ts`, con el error real de `asc` (TS1005) y los dos verificadores que la sostienen (compile gate en `pre-push`, `check-assemblyscript-syntax.mjs` en `pnpm test:hooks`): sin esta nota, la propia tabla invitaba a «arreglar» un import y volver a romper el índice. Se fija la **política de severidad** —`pnpm lint` falla por errores, el pre-commit falla por avisos solo en lo stageado— con los 91 avisos legacy medidos y nombrados. Se reescribe la sección del alcance del lint, obsoleta: describía `abi-check.ts` como vivo (borrado en #1548) y el hueco como «no arreglado» (ampliado y vigilado desde #1551); ahora lleva las cifras medidas (71 fuera, 59 restantes) y la decisión pendiente sobre `e2e-integration`. |
