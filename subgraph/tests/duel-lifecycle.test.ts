@@ -195,3 +195,140 @@ describe('handleDuelResolved', () => {
     assert.fieldEquals('Player', player1.toHex(), 'totalWon', '0');
   });
 });
+
+// Fee accounting. These cases exist because the handler used to compute `halfFee` and never
+// accumulate it, so the indexer reported `totalFeesPaid = 0` for every player forever, while the
+// fee is the platform's only revenue. The tests pin both the accumulation and the rounding choice:
+// player 1 gets the truncated half, player 2 the remainder, so the two always sum to the emitted fee.
+describe('fee accounting on DuelResolved', () => {
+  beforeEach(() => {
+    clearStore();
+  });
+
+  afterEach(() => {
+    clearStore();
+  });
+
+  test('an even fee is attributed in exact halves', () => {
+    const player1 = Address.fromString('0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+    const player2 = Address.fromString('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+    const duelId = BigInt.fromI32(10);
+    const amount = BigInt.fromI32(10000000); // 10 USDC
+    const prize = BigInt.fromI32(19000000);
+    const fee = BigInt.fromI32(1000000); // 1 USDC, even
+    const seed = BigInt.fromI32(7);
+
+    handleDuelCreated(createDuelCreatedEvent(duelId, player1, player2, 1, 1, amount));
+    handleDuelResolved(createDuelResolvedEvent(duelId, player1, seed, 1, prize, fee));
+
+    assert.fieldEquals('Duel', duelId.toString(), 'fee', '1000000');
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '500000');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '500000');
+  });
+
+  test('an odd fee still sums to the exact fee (remainder to the last receiver)', () => {
+    const player1 = Address.fromString('0xcccccccccccccccccccccccccccccccccccccccc');
+    const player2 = Address.fromString('0xdddddddddddddddddddddddddddddddddddddddd');
+    const duelId = BigInt.fromI32(11);
+    const amount = BigInt.fromI32(10000000);
+    const prize = BigInt.fromI32(18999999);
+    const fee = BigInt.fromI32(1000001); // odd: halving both sides would lose 1 base unit
+    const seed = BigInt.fromI32(8);
+
+    handleDuelCreated(createDuelCreatedEvent(duelId, player1, player2, 1, 1, amount));
+    handleDuelResolved(createDuelResolvedEvent(duelId, player2, seed, 1, prize, fee));
+
+    // 1000001 / 2 truncates to 500000 for player 1; player 2 absorbs the remainder (500001).
+    // The sum is the emitted fee, so a report over Player totals cannot silently drift.
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '500000');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '500001');
+    assert.fieldEquals('Duel', duelId.toString(), 'fee', '1000001');
+  });
+
+  test('fees accumulate across duels instead of being overwritten', () => {
+    const player1 = Address.fromString('0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee');
+    const player2 = Address.fromString('0xffffffffffffffffffffffffffffffffffffffff');
+    const amount = BigInt.fromI32(5000000);
+
+    const first = BigInt.fromI32(12);
+    handleDuelCreated(createDuelCreatedEvent(first, player1, player2, 1, 1, amount));
+    handleDuelResolved(
+      createDuelResolvedEvent(
+        first,
+        player1,
+        BigInt.fromI32(1),
+        1,
+        BigInt.fromI32(9500000),
+        BigInt.fromI32(500000),
+      ),
+    );
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '250000');
+
+    const second = BigInt.fromI32(13);
+    handleDuelCreated(createDuelCreatedEvent(second, player1, player2, 2, 1, amount));
+    handleDuelResolved(
+      createDuelResolvedEvent(
+        second,
+        player2,
+        BigInt.fromI32(2),
+        2,
+        BigInt.fromI32(9600000),
+        BigInt.fromI32(400000),
+      ),
+    );
+
+    // 250000 + 200000, not the last value written.
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '450000');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '450000');
+    assert.fieldEquals('Player', player1.toHex(), 'totalDuels', '2');
+  });
+
+  test('a zero fee leaves the aggregate at zero', () => {
+    const player1 = Address.fromString('0x1212121212121212121212121212121212121212');
+    const player2 = Address.fromString('0x3434343434343434343434343434343434343434');
+    const duelId = BigInt.fromI32(14);
+
+    handleDuelCreated(
+      createDuelCreatedEvent(duelId, player1, player2, 3, 1, BigInt.fromI32(1000000)),
+    );
+    handleDuelResolved(
+      createDuelResolvedEvent(
+        duelId,
+        player1,
+        BigInt.fromI32(3),
+        3,
+        BigInt.fromI32(2000000),
+        BigInt.fromI32(0),
+      ),
+    );
+
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '0');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '0');
+    assert.fieldEquals('Duel', duelId.toString(), 'fee', '0');
+  });
+
+  test('resolving the same duel twice does not double the money counters', () => {
+    const player1 = Address.fromString('0x5656565656565656565656565656565656565656');
+    const player2 = Address.fromString('0x7878787878787878787878787878787878787878');
+    const duelId = BigInt.fromI32(15);
+    const amount = BigInt.fromI32(10000000);
+    const prize = BigInt.fromI32(19000000);
+    const fee = BigInt.fromI32(1000000);
+
+    handleDuelCreated(createDuelCreatedEvent(duelId, player1, player2, 1, 1, amount));
+    const resolved = createDuelResolvedEvent(duelId, player1, BigInt.fromI32(21), 1, prize, fee);
+
+    handleDuelResolved(resolved);
+    handleDuelResolved(resolved); // replay: same event delivered again
+
+    // Additive counters hold the single-resolution values, not double them.
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '500000');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '500000');
+    assert.fieldEquals('Player', player1.toHex(), 'totalDuels', '1');
+    assert.fieldEquals('Player', player1.toHex(), 'wins', '1');
+    assert.fieldEquals('Player', player1.toHex(), 'totalWon', '19000000');
+    assert.fieldEquals('Player', player2.toHex(), 'losses', '1');
+    assert.entityCount('Player', 2);
+    assert.entityCount('Duel', 1);
+  });
+});

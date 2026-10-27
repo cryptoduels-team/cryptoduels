@@ -111,6 +111,16 @@ export function handleDuelResolved(event: DuelResolved): void {
     return;
   }
 
+  // Idempotency guard: the aggregates below are additive (wins, losses, totalWon,
+  // totalFeesPaid). If a DuelResolved is ever delivered twice for the same duel — a
+  // replay during recovery, a manual re-run of a block range, or a handler added twice
+  // in the manifest — an ungarded handler would double every player's money counters.
+  // Graph Node rolls back reverted blocks, so this is defense in depth, not the normal
+  // path; on a revenue metric it is cheap enough to be worth the two lines.
+  if (duel.status == 'RESOLVED') {
+    return;
+  }
+
   duel.winner = addressToBytes(event.params.winner);
   duel.seed = event.params.seed;
   duel.prize = event.params.prize;
@@ -146,9 +156,22 @@ export function handleDuelResolved(event: DuelResolved): void {
     player2.totalWon = player2.totalWon.plus(event.params.prize);
   }
 
-  // Track fees paid (split evenly)
-  // biome-ignore lint/correctness/noUnusedVariables: DEFECT not formatting - the block promises "Track fees paid" but halfFee is never accumulated, so the indexer exposes fees = 0 forever (docs/product/CODE-STATE.md §5). Deleting this line would hide the defect.
-  const halfFee = event.params.fee.div(BigInt.fromI32(2));
+  // Fees paid: player 1 takes the truncated half, player 2 the remainder, so the two
+  // attributions always sum to the exact `fee` the contract took from the pot. Halving
+  // both sides would silently drop 1 base unit whenever `fee` is odd, and a sum that
+  // drifts from the emitted value is exactly what an accounting report must not do.
+  // The per-player number is an attribution, not platform revenue. The emitted value is
+  // also stored on the duel (`duel.fee` above), but summing it is NOT the platform total:
+  // this handler only runs for `DuelResolved`. The contract also emits `DuelExpired` /
+  // `DuelRefunded` (CryptoDuelsVault.sol:219-220, with the fee as a parameter) and
+  // `DuelResolvedByFallback` (:268), and none of those three events has a handler in
+  // subgraph.yaml, so the fees of expired and fallback-resolved duels never enter the
+  // index at all. Registered as live debt in docs/product/CODE-STATE.md section 5.
+  // No schema field was added, because a schema change forces a full reindex of Ronin.
+  const player1Fee = event.params.fee.div(BigInt.fromI32(2));
+  const player2Fee = event.params.fee.minus(player1Fee);
+  player1.totalFeesPaid = player1.totalFeesPaid.plus(player1Fee);
+  player2.totalFeesPaid = player2.totalFeesPaid.plus(player2Fee);
 
   // Track total entered (each player's wager)
   player1.totalEntered = player1.totalEntered.plus(duel.entryAmount);
