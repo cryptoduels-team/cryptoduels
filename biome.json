@@ -95,6 +95,9 @@
           "suspicious": {
             "noShadowRestrictedNames": "off",
             "noDoubleEquals": "off"
+          },
+          "style": {
+            "useImportType": "off"
           }
         }
       }

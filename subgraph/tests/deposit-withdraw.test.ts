@@ -8,7 +8,7 @@ import {
   newTypedMockEventWithParams,
   test,
 } from 'matchstick-as/assembly/index';
-import type { Deposited, Withdrawn } from '../generated/CryptoDuelsVault/CryptoDuelsVault';
+import { Deposited, Withdrawn } from '../generated/CryptoDuelsVault/CryptoDuelsVault';
 import { handleDeposited, handleWithdrawn } from '../src/mapping';
 
 // --- Helpers ---

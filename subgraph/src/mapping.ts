@@ -1,5 +1,5 @@
-import { type Address, BigInt, Bytes } from '@graphprotocol/graph-ts';
-import type {
+import { Address, BigInt, Bytes } from '@graphprotocol/graph-ts';
+import {
   Deposited,
   DuelCancelled,
   DuelCreated,

@@ -8,7 +8,7 @@ import {
   newTypedMockEventWithParams,
   test,
 } from 'matchstick-as/assembly/index';
-import type { DuelCreated, DuelResolved } from '../generated/CryptoDuelsVault/CryptoDuelsVault';
+import { DuelCreated, DuelResolved } from '../generated/CryptoDuelsVault/CryptoDuelsVault';
 import { handleDuelCreated, handleDuelResolved } from '../src/mapping';
 
 // --- Helpers ---
