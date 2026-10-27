@@ -148,6 +148,44 @@ export class DuelCancelled__Params {
   }
 }
 
+export class DuelRefunded extends ethereum.Event {
+  get params(): DuelRefunded__Params {
+    return new DuelRefunded__Params(this);
+  }
+}
+
+export class DuelRefunded__Params {
+  _event: DuelRefunded;
+
+  constructor(event: DuelRefunded) {
+    this._event = event;
+  }
+
+  get duelId(): BigInt {
+    return this._event.parameters[0].value.toBigInt();
+  }
+
+  get caller(): Address {
+    return this._event.parameters[1].value.toAddress();
+  }
+
+  get player1Refund(): BigInt {
+    return this._event.parameters[2].value.toBigInt();
+  }
+
+  get player2Refund(): BigInt {
+    return this._event.parameters[3].value.toBigInt();
+  }
+
+  get feeKept(): BigInt {
+    return this._event.parameters[4].value.toBigInt();
+  }
+
+  get bounty(): BigInt {
+    return this._event.parameters[5].value.toBigInt();
+  }
+}
+
 export class CryptoDuelsVault extends ethereum.SmartContract {
   static bind(address: Address): CryptoDuelsVault {
     return new CryptoDuelsVault("CryptoDuelsVault", address);
