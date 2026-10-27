@@ -28,17 +28,38 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
 ## Qué clase de documento es cada documento
 
-Un documento no puede ser cuatro cosas a la vez. Cuando se mezclan, nadie sabe si una frase es un
+Un documento no puede ser seis cosas a la vez. Cuando se mezclan, nadie sabe si una frase es un
 **requisito** o una **observación** — y entonces una frase vieja se lee como si fuera una norma.
-Este árbol separa **cuatro propósitos** (Divio, *The Documentation System*) y les da a cada uno un
-**contrato distinto**:
+Este árbol separa **seis propósitos** y les da a cada uno un **contrato distinto**.
 
-| Clase | Responde | ¿Lleva datos del mundo real? | ¿Quién tiene la razón cuando discrepan? |
-|---|---|---|---|
-| **N** — Norma | *¿Cómo DEBE ser?* | **No** | **El documento.** Si el código no coincide, el código está mal |
-| **F** — Ficha técnica | *¿Qué ES hoy, exactamente?* | **Sí, con fecha obligatoria** | **La realidad.** Si el dato no coincide, la ficha está vieja |
-| **R** — Recetario | *¿Cómo se hace el paso a paso?* | Cuando el paso lo exige | La realidad. Si el paso falla, el recetario está roto |
-| **D** — Decisión (ADR) | *¿Por qué se eligió esto y qué se descartó?* | Al firmar la decisión | **El ADR.** Es inmutable: se supera con otro, no se edita |
+Las cuatro primeras vienen de Divio (*The Documentation System*, hoy el marco **Diátaxis**).
+Las dos últimas vienen de **ISO 9001:2026, cláusula 7.5**, que distingue la información documental
+que se **mantiene** (políticas, procedimientos: vivos, con revisión periódica) de la que se
+**retiene** (registros: informes de auditoría, resultados de un escaneo; evidencia de que algo se
+hizo, y que **no se actualiza después de completarse**). Este árbol tenía seis documentos retenidos
+tratados como vivos — registros con fecha en el título que nadie etiquetó como tales.
+
+| Clase | Ciclo | Responde | ¿Lleva datos del mundo real? | ¿Quién tiene la razón cuando discrepan? |
+|---|---|---|---|---|
+| **N** — Norma | se mantiene | *¿Cómo DEBE ser?* | **No** | **El documento.** Si el código no coincide, el código está mal |
+| **F** — Ficha técnica | se mantiene | *¿Qué ES hoy, exactamente?* | **Sí, con fecha obligatoria** | **La realidad.** Si el dato no coincide, la ficha está vieja |
+| **R** — Recetario | se mantiene | *¿Cómo se hace el paso a paso?* | Cuando el paso lo exige | La realidad. Si el paso falla, el recetario está roto |
+| **D** — Decisión (ADR) | se retiene, inmutable | *¿Por qué se eligió esto y qué se descartó?* | Al firmar la decisión | **El ADR.** Se supera con otro, no se edita |
+| **X** — Registro | se retiene, inmutable | *¿Qué se midió o se ejecutó, y cuándo?* | **Sí: el dato es la evidencia** | **La fecha.** Un registro no se corrige: se hace otro run y se añade |
+| **T** — Plantilla | molde | *¿Cómo se escribe uno de estos?* | No | El documento que se genera a partir de ella |
+
+**Dónde se declara la clase** — y por qué no en todos los ficheros:
+
+> Una convención vive donde se puede hacer cumplir. Si la **ruta** determina la clase, la clase es
+> la ruta, y no se escribe en el fichero: `docs/adr/**` es **D** por estar ahí, `docs/constitutions/**`
+> es **N**, `docs/templates/**` es **T**. Esos 45 documentos no llevan cabecera de clase porque no
+> pueden equivocarse: mover el fichero cambia su clase, y el gate lo detecta.
+>
+> Donde la ruta **no** determina la clase, la cabecera la declara y el índice debe coincidir.
+> La ruta no basta en `product/`, `runbooks/`, `security/` y la raíz, y no es una sutileza:
+> [`runbooks/ci-runners.md`](runbooks/ci-runners.md) es una **política** (N) viviendo en la carpeta
+> de recetarios, y [`runbooks/wsl-setup.md`](runbooks/wsl-setup.md) es un **registro retirado** (X).
+> Etiquetarlos por carpeta habría sido falso en los dos casos.
 
 **La regla que hace esto útil** — y la que evita el fallo que ya ocurrió dos veces en este árbol
 (`STACK.md` listaba un paquete inexistente; `RONIN.md` daba dos versiones distintas del compilador
@@ -51,15 +72,22 @@ en el mismo archivo):
 
 **Cuándo cambia una N:** solo con un ADR nuevo. Una N no se «actualiza» porque cambió el código.
 **Cuándo se actualiza una F:** cuando cambia el dato. Se le reescribe la fecha.
+**Cuándo se toca un X:** nunca. El registro dice qué se midió el día que se midió. Si el dato cambió,
+se ejecuta de nuevo y se añade otro registro; reescribir el viejo borra la evidencia de lo que se
+sabía entonces. Lo mismo aplica a **D**.
+**Cuándo se usa una T:** copiándola. La plantilla no describe el producto: describe un documento
+futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 ### Mapa por clase
 
 | Clase | Documentos |
 |---|---|
-| **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md) |
-| **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md) |
-| **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md) |
-| **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables |
+| **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md), [`security/code-freeze`](security/code-freeze.md), [`runbooks/ci-runners`](runbooks/ci-runners.md), y las 17 constituciones de [`constitutions/`](constitutions/) (clase derivada de la ruta) |
+| **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md), [`HOOKS-INVENTORY`](HOOKS-INVENTORY.md), [`compliance`](compliance.md), [`dependencies`](dependencies.md), [`security/threat-model`](security/threat-model.md) |
+| **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md), y los 14 runbooks de incidente de [`runbooks/`](runbooks/) |
+| **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables, clase derivada de la ruta |
+| **X — Registro** | [`security/slither-triage`](security/slither-triage.md), [`security/static-analysis-2026-10-20`](security/static-analysis-2026-10-20.md), [`verify-resolution-2026-09-30`](verify-resolution-2026-09-30.md), [`dead-code-backlog`](dead-code-backlog.md), [`runbooks/ci-exit-code-channel`](runbooks/ci-exit-code-channel.md), [`runbooks/wsl-setup`](runbooks/wsl-setup.md) (retirado), [`NOTICE-alfred-dev`](NOTICE-alfred-dev.md) |
+| **T — Plantilla** | [`docs/templates/`](templates/) — 5 moldes, más [`runbooks/postmortem-template`](runbooks/postmortem-template.md) |
 
 > **La taxonomia se verifica, no se recuerda.** [`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs)
 > corre en el pre-commit y comprueba que cada documento declara su clase, que la cabecera y el
