@@ -3,6 +3,7 @@ import {
   Deposited,
   DuelCancelled,
   DuelCreated,
+  DuelRefunded,
   DuelResolved,
   Withdrawn,
 } from '../generated/CryptoDuelsVault/CryptoDuelsVault';
@@ -102,6 +103,22 @@ export function handleDuelCreated(event: DuelCreated): void {
   duel.save();
 }
 
+// --- Fee attribution helper ---
+
+// The contract takes one fee per settled pot and the index attributes it to the two
+// players, so per-player cost stays queryable. Player 1 takes the truncated half and
+// player 2 the remainder, which makes the two attributions sum to exactly the emitted
+// fee. Halving both sides would silently drop 1 base unit whenever the fee is odd, and
+// a total that drifts from the on-chain value is what an accounting report must never
+// do (rule «remainder to last», .pi/skills/money-decimal-handling/SKILL.md).
+// This is additive: callers must have proved the duel was not accounted yet.
+function accrueFees(player1: Player, player2: Player, fee: BigInt): void {
+  const player1Fee = fee.div(BigInt.fromI32(2));
+  const player2Fee = fee.minus(player1Fee);
+  player1.totalFeesPaid = player1.totalFeesPaid.plus(player1Fee);
+  player2.totalFeesPaid = player2.totalFeesPaid.plus(player2Fee);
+}
+
 // --- Handler: DuelResolved ---
 
 export function handleDuelResolved(event: DuelResolved): void {
@@ -114,7 +131,7 @@ export function handleDuelResolved(event: DuelResolved): void {
   // Idempotency guard: the aggregates below are additive (wins, losses, totalWon,
   // totalFeesPaid). If a DuelResolved is ever delivered twice for the same duel — a
   // replay during recovery, a manual re-run of a block range, or a handler added twice
-  // in the manifest — an ungarded handler would double every player's money counters.
+  // in the manifest — an unguarded handler would double every player's money counters.
   // Graph Node rolls back reverted blocks, so this is defense in depth, not the normal
   // path; on a revenue metric it is cheap enough to be worth the two lines.
   if (duel.status == 'RESOLVED') {
@@ -156,22 +173,12 @@ export function handleDuelResolved(event: DuelResolved): void {
     player2.totalWon = player2.totalWon.plus(event.params.prize);
   }
 
-  // Fees paid: player 1 takes the truncated half, player 2 the remainder, so the two
-  // attributions always sum to the exact `fee` the contract took from the pot. Halving
-  // both sides would silently drop 1 base unit whenever `fee` is odd, and a sum that
-  // drifts from the emitted value is exactly what an accounting report must not do.
-  // The per-player number is an attribution, not platform revenue. The emitted value is
-  // also stored on the duel (`duel.fee` above), but summing it is NOT the platform total:
-  // this handler only runs for `DuelResolved`. The contract also emits `DuelExpired` /
-  // `DuelRefunded` (CryptoDuelsVault.sol:219-220, with the fee as a parameter) and
-  // `DuelResolvedByFallback` (:268), and none of those three events has a handler in
-  // subgraph.yaml, so the fees of expired and fallback-resolved duels never enter the
-  // index at all. Registered as live debt in docs/product/CODE-STATE.md section 5.
-  // No schema field was added, because a schema change forces a full reindex of Ronin.
-  const player1Fee = event.params.fee.div(BigInt.fromI32(2));
-  const player2Fee = event.params.fee.minus(player1Fee);
-  player1.totalFeesPaid = player1.totalFeesPaid.plus(player1Fee);
-  player2.totalFeesPaid = player2.totalFeesPaid.plus(player2Fee);
+  // Fees: attribute the emitted fee to both players. This handler covers BOTH
+  // resolution routes, because the VRF callback and `executeFallback` both go through
+  // `_resolveDuelWithSeed`, which emits `DuelResolved` (CryptoDuelsVaultSkill.sol:131-136).
+  // The other place the vault keeps a fee is expiry, which emits no `DuelResolved`:
+  // that amount travels in `DuelRefunded.feeKept` and is booked by handleDuelRefunded.
+  accrueFees(player1, player2, event.params.fee);
 
   // Track total entered (each player's wager)
   player1.totalEntered = player1.totalEntered.plus(duel.entryAmount);
@@ -194,4 +201,41 @@ export function handleDuelCancelled(event: DuelCancelled): void {
     duel.status = 'CANCELLED';
     duel.save();
   }
+}
+
+// --- Handler: DuelRefunded (permissionless expiry refund) ---
+
+// `expireDuel()` keeps the tier fee and refunds both players: `_distributeFee(fee)` runs
+// (CryptoDuelsVault.sol:214-220), so the platform earns that fee, and `DuelExpired` (219)
+// carries no amounts at all — `DuelRefunded` (220) is the event that does. Before this
+// handler, every fee charged on an expired duel was invisible to the index, which
+// understated revenue by exactly the duels nobody bothered to resolve.
+// Deliberately NOT done here: wins/losses/totalDuels stay untouched (an expired pot has
+// no winner), and the status is not changed, because DuelStatus has no value meaning
+// "expired" — only ACTIVE, RESOLVED and CANCELLED — and writing CANCELLED would be a lie:
+// cancelling refunds the fee, expiring does not. Adding EXPIRED is a schema change, which
+// forces a full reindex, so it is left as an explicit decision in
+// docs/product/CODE-STATE.md §5.
+export function handleDuelRefunded(event: DuelRefunded): void {
+  const duel = Duel.load(event.params.duelId.toString());
+  if (duel == null) {
+    return;
+  }
+
+  // Idempotency: `duel.fee` is null until either DuelResolved or DuelRefunded books the
+  // duel, and the contract cannot do both (settlement and expiry both require status
+  // ACTIVE — `_settleDuel` reverts DuelNotSettleable, CryptoDuelsVaultSkill.sol:164), so
+  // a non-null fee means this duel is already accounted.
+  if (duel.fee !== null) {
+    return;
+  }
+
+  duel.fee = event.params.feeKept;
+
+  const player1 = loadOrCreatePlayer(duel.player1);
+  const player2 = loadOrCreatePlayer(duel.player2);
+  accrueFees(player1, player2, event.params.feeKept);
+  player1.save();
+  player2.save();
+  duel.save();
 }

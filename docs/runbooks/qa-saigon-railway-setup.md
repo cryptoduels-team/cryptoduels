@@ -58,7 +58,7 @@ El worker ya responde `healthz/readyz` (`https://worker-production-93ca.up.railw
 | `RONIN_WS_URL` | `wss://saigon-testnet.roninchain.com/ws` | opcional; si vacío, fallback HTTP poll |
 | `RONIN_WS_API_KEY` | *(si tu RPC WS requiere key)* | opcional |
 | `OPERATOR_PRIVATE_KEY` | clave privada (0x + 64 hex) del **operator** | requerido, validado por regex; debe ser un EOA del Vault |
-| `VAULT_ADDRESS` | `0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e` | **confirmado: scripts Saigon (health-check.ts, e2e-deposit-test.ts)** |
+| `VAULT_ADDRESS` | `0x7779d43095d3eee830b77aee9914e340d4253f20` | **corregido 2026-10-27:** el default viejo (`0xf46e56fd…`) no está en el registro de despliegue. Fuente de verdad: `contracts/deployments/saigon/CryptoDuelsVault_Proxy.json` + `packages/shared/src/constants/addresses.ts:44`. Volver a medir: `node -e "console.log(require('./contracts/deployments/saigon/CryptoDuelsVault_Proxy.json').address)"` |
 | `USDC_ADDRESS` | `0x067FBFf8990c58Ab90BaE3c97241C5d736053F77` | Saigon USDC |
 | `VRF_ADDRESS` | *(ver nota abajo)* | Debe ser el coordinator que usa el Vault en Saigon |
 | `PORT` | `8080` | Railway lo inyecta; el worker usa `process.env.PORT` |
