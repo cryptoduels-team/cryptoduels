@@ -1,6 +1,6 @@
 # Saigon end-to-end: what is actually verified
 
-> **Clase: R (recetario)** · **Status: historical** · Versión **1.1** · 2026-10-27
+> **Clase: R (recetario)** · **Status: historical** · Versión **1.2** · 2026-10-27
 >
 > Registro de una ejecución concreta en un vault ya retirado (`0xc1f3…`). El stack canónico vigente está en `ENVIRONMENTS.md`. No usar sus direcciones ni sus tiers (5 USDC @ 8 %) como configuración actual.
 >
@@ -505,6 +505,12 @@ today is `0x7779d43095d3eee830b77aee9914e340d4253f20`)—and what blocks a full 
 | player A | *(dirección no registrada en la medición original)* | 1.892 | 199 653 (0.1997) |
 | player B | *(dirección no registrada en la medición original)* | 0.103 | 199 699 (0.1997) |
 
+> **Corrección fechada (2026-10-27).** La frase siguiente no sigue de la propia tabla de esta
+> sección: 0.1997 USDC por jugador no llega a un tier de 5 USDC. §14, medido el mismo día con
+> otra pareja de cuentas, encontró **0 USDC** en ambas y ese sí era el bloqueo. El estado de
+> fondos de 2026-10-22 debe leerse como **no resuelto aquí**; la financiación posterior la
+> hace el script actual de intents («funds the two players»).
+
 Both hold enough for a tier-1 duel (5 USDC) many times over. The vault’s USDC is
 `0x067FBFf8990c58Ab90BaE3c97241C5d736053F77`.
 
@@ -546,3 +552,50 @@ ways to get there:
 
 Option 1 is the one that makes the pair-funded model real for every game type; option 2
 leaves half the catalogue funded by the platform.
+
+> Incorporada de la rama `ci/wire-tests` (#1518) al fusionar contra un `main` que ya tenia las
+> secciones 6 a 13; renumerada §8 → §14. **Relación con §13:** son dos parejas de cuentas
+> medidas en la misma jornada (bloque 56 712 213) que **disienten sobre el estado de fondos**
+> (§13: «fondos no son el problema» con 0.1997 USDC por jugador — contradicho por su propia
+> tabla; §14: 0 USDC medidos, y ese sí era el bloqueo). Gana §14 en coherencia interna: sus
+> números y su conclusión cuadran. Re-medir antes de citar cualquiera de las dos como actual.
+
+
+## 14. Pairing by intent on Saigon (chess), checked 2026-10-22
+
+The pairing work (ADR-0026) moves the money commitment to the players. Chess
+(`gameType 3`) is the only duel that can be proven end to end on Saigon today,
+because it needs no VRF: chance duels wait on a coordinator that does not fulfil
+on demand (see §3).
+
+**What was measured.** Read-only, against the canonical testnet vault
+`0xc36fb6069f7104447553415d73b25eb9ffde3cac`, block **56 712 213**:
+
+| Account | Address | RON | USDC | allowance to vault |
+| --- | --- | --- | --- | --- |
+| player A | `0x3Cb992c8b6EaC67A9FB808Fa031b6FE4892262cd` | 0.4939 | **0** | 0 |
+| player B | `0xEB2C935b060624245FA414d717856B20da834fDB` | 0.4946 | **0** | 0 |
+
+Reproduce it with:
+
+```
+cd contracts
+set -a && . /path/to/players.env && set +a      # PLAYER_A_PK / PLAYER_B_PK
+node --import tsx scripts/e2e/check-players-saigon.ts
+```
+
+**Blocker: no USDC.** `createDuelIntent` escrows `tier` USDC, so with a zero
+balance the intent cannot even be opened. The testnet token is an
+`ERC20PresetMinterPauser` (`0x067f…3f77`): a direct `mint` from either player
+reverts with `ERC20PresetMinterPauser: must have minter role to mint`. Only the
+holder of `MINTER_ROLE` (the operator/deployer key) can fund these accounts.
+
+**What is therefore NOT proven on chain:** the intent → join → `DuelCreated`
+sequence with two real players. It is implemented, unit and wire tested, and
+merged (#1512, #1513, #1514); the last mile needs USDC in the two accounts.
+
+**To close it:** transfer USDC (tier 1 is 5 USDC, plus headroom) from the minter
+to both addresses above, then run the chess branch of
+`scripts/e2e/duel-saigon.ts`. That script deploys its own mock coordinator, so it
+does not need `DEPLOYER_PRIVATE_KEY` only for the chess path — it needs a deploy
+key for the mock, which is why a funded-deployer path is the cheaper route.
