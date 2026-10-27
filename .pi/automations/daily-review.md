@@ -29,10 +29,10 @@ lee directamente — un sub-agente "Context Reader" los lee en Fase 0 y
 devuelve un resumen estructurado que se pasa a los demas sub-agentes:
 
 - package.json (raiz y por workspace) — dependencias y versiones pinned
-- AGENTS.md — convenciones, zonas, y tabla de skills
+- AGENTS.md — convenciones e invariantes (único archivo del repo; sin zonas ni tabla de skills)
 - GGA-rules.md — reglas de calidad obligatorias (REJECT/REQUIRE)
-- apps/web/AGENTS.md, apps/worker/AGENTS.md, contracts/AGENTS.md,
-  packages/shared/AGENTS.md — convenciones por zona
+- las skills del grupo que corresponda (`.pi/skills/<nombre>/SKILL.md`) — convenciones y
+  restricciones por zona
 
 ## Naturaleza de esta revision
 

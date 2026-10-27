@@ -134,10 +134,9 @@ jobs:
       - name: Skills layer tests
         run: pnpm run test:skills
 
-      # AGENTS.md is generated from SKILL.md frontmatter: drift there breaks the
-      # auto-invoke tables the agent reads.
-      - name: AGENTS.md in sync
-        run: node .pi/skills/skill-sync/assets/sync.mjs --check
+      # AGENTS.md is hand-curated and is NOT generated from SKILL.md frontmatter
+      # (decision 2026-10-27, odd/tasks/agents-md-consolidation.md). There is no
+      # sync step to check; the skills index lives in .atl/skill-registry.md.
 
       # The tooling behind the layer (including the validator itself) is .mjs and
       # was outside the linter until biome.json included it.

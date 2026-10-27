@@ -40,7 +40,7 @@ function trimCR(line) {
 function parseFrontmatter(content) {
   // Strip UTF-8 BOM before anchoring: files saved by Windows editors start with
   // EF BB BF and failed the /^---/ match, which made scanAllSkills skip them
-  // silently. skill-sync/assets/sync.mjs carries the same guard (its line 64).
+  // silently.
   const trimmed = crlf(content.replace(/^\uFEFF/, ''));
   const match = trimmed.match(/^---\n([\s\S]*?)\n---/);
   if (!match) return null;

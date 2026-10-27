@@ -30,7 +30,7 @@ Regla: **varios duelos afectados por la misma causa → sistémico (SEV1)** aunq
 1. **Pausar la entrada**: el propietario (multisignatura) llama a `pause()` en
    la bóveda: bloquea `createDuel()` y `deposit()`. `withdraw()` y
    `cancelDuel()` siguen funcionando para siempre (regla de "no pausar",
-   SECURITY.md + contracts/AGENTS.md).
+   SECURITY.md + las skills de contratos).
 2. **Detener al worker de alimentar la cola**: el matchmaking ya es
    fail-closed sin Redis (ADR-0008); si el incidente es del lado del worker,
    permitir que vacíe las conexiones (`drainingSeconds = 30`, Railway) en lugar

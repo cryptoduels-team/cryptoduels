@@ -206,7 +206,7 @@ Cuando se pase de testnet a mainnet **solo cambian**:
 |----------|---------|
 | `CHAIN_ID` | `2020` |
 | `RONIN_RPC_URL` | endpoint mainnet (provider dedicado) |
-| `VAULT_ADDRESS` / `USDC_ADDRESS` / `VRF_ADDRESS` | direcciones mainnet (ver `contracts/AGENTS.md` / `addresses.ts`) |
+| `VAULT_ADDRESS` / `USDC_ADDRESS` / `VRF_ADDRESS` | direcciones mainnet (ver `packages/shared/src/constants/addresses.ts`) |
 | `TESTNET_VRF_ADDRESS` | **vacía** (o no puesta) — el worker no debe llamar `fulfillPending` en mainnet |
 | `BOT_ENABLED` | `false` — gate mainnet la bloquea por política (fondos reales) |
 

@@ -46,7 +46,7 @@ El arbol de documentacion vive en `docs/` con esta estructura (reorg del
   los ADRs y el texto MIT de licencia (`NOTICE-alfred-dev.md`).
 
 El corpus documental se revisa con la skill `sync-project-docs` y las
-reglas de `skill-sync` para AGENTS.md (que NO vive en este indice).
+reglas de `skill-sync` para el indice de grupos (AGENTS.md NO vive en este indice).
 
 ## Naturaleza de esta auditoria
 

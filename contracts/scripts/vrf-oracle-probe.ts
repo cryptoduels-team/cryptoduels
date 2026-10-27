@@ -121,7 +121,7 @@ async function main() {
     `  baseFee: ${baseFee} wei, computed: ${computedGasPrice} wei, floor: ${GAS_PRICE_FLOOR} wei`,
   );
 
-  // Transaction fees are EIP-1559 — never hardcode gasPrice (contracts/AGENTS.md).
+  // Transaction fees are EIP-1559 — never hardcode gasPrice (AGENTS.md).
   const MIN_PRIORITY_FEE = parseGwei('20');
   const feeData = await publicClient.estimateFeesPerGas();
   const maxPriorityFeePerGas =

@@ -54,5 +54,4 @@ Pi carga el registro del proyecto automáticamente:
 ```bash
 pi
 # Skills del proyecto: /skill:<name> (134 disponibles)
-# Regenerar AGENTS.md: node .pi/skills/skill-sync/assets/sync.mjs
 ```

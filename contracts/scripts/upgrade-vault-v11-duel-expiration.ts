@@ -60,7 +60,7 @@ const IMPL_SLOT: Hex = toHex(BigInt(keccak256(toBytes('eip1967.proxy.implementat
 }) as Hex;
 
 const ZERO_ADDRESS: Address = '0x0000000000000000000000000000000000000000';
-const MIN_PRIORITY_FEE = parseGwei('20'); // EIP-1559 floor per contracts/AGENTS.md
+const MIN_PRIORITY_FEE = parseGwei('20'); // EIP-1559 floor per AGENTS.md
 
 /** Value reinitializeV9 seeds — must match the contract's seeding constant. */
 const EXPECTED_EXPIRATION_BLOCKS = 300n; // 10 min at the measured 2 s/block
@@ -209,7 +209,7 @@ async function main() {
   });
   console.log('  [OK] Storage layout check passed');
 
-  // EIP-1559 gas estimation — NEVER hardcode gasPrice (contracts/AGENTS.md).
+  // EIP-1559 gas estimation — NEVER hardcode gasPrice (AGENTS.md).
   const feeData = await publicClient.estimateFeesPerGas();
   const maxPriorityFeePerGas =
     feeData.maxPriorityFeePerGas > MIN_PRIORITY_FEE
