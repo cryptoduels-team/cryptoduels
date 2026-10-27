@@ -181,42 +181,42 @@ la que crea ese documento. No se enlaza antes para que este índice no tenga enl
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [security/threat-model.md](security/threat-model.md) | STRIDE sobre las 6 trust boundaries | 2026-10-25 |
-| [security/code-freeze.md](security/code-freeze.md) | Política de code freeze y gates de CI efectivos en el runner actual | 2026-09-27 |
-| [security/slither-triage.md](security/slither-triage.md) | Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-09-29 |
-| [security/static-analysis-2026-10-20.md](security/static-analysis-2026-10-20.md) | Run manual de Slither (0 hallazgos en los 5 contratos de fondos) y estado del gate de Aderyn | 2026-10-20 |
-| [compliance.md](compliance.md) | Matriz RGPD + CRA (NIS2 excluida) | 2026-10-09 |
-| [dependencies.md](dependencies.md) | Inventario y admisión de dependencias (evaluate-dependency) | 2026-10-01 |
-| [dead-code-backlog.md](dead-code-backlog.md) | Backlog triaged de código muerto apps/ (jscpd 5.4, verificado por especificador) | 2026-10-04 |
-| [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | Atribución MIT de archivos derivados de alfred-dev | 2026-09-19 |
+| [security/threat-model.md](security/threat-model.md) | **F** — STRIDE sobre las 6 trust boundaries | 2026-10-25 |
+| [security/code-freeze.md](security/code-freeze.md) | **N** — Política de code freeze y gates de CI efectivos en el runner actual | 2026-09-27 |
+| [security/slither-triage.md](security/slither-triage.md) | **X** — Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-09-29 |
+| [security/static-analysis-2026-10-20.md](security/static-analysis-2026-10-20.md) | **X** — Run manual de Slither (0 hallazgos en los 5 contratos de fondos) y estado del gate de Aderyn | 2026-10-20 |
+| [compliance.md](compliance.md) | **F** — Matriz RGPD + CRA (NIS2 excluida) | 2026-10-09 |
+| [dependencies.md](dependencies.md) | **F** — Inventario y admisión de dependencias (evaluate-dependency) | 2026-10-01 |
+| [dead-code-backlog.md](dead-code-backlog.md) | **X** — Backlog triaged de código muerto apps/ (jscpd 5.4, verificado por especificador) | 2026-10-04 |
+| [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | **X** — Atribución MIT de archivos derivados de alfred-dev | 2026-09-19 |
 
 ## ADRs — `docs/adr/` (convención `NNNN-slug.md`; históricos, no se reescriben)
 
 | Documento | Decisión | Fecha |
 |---|---|---|
-| [adr/0007-bdd-layer-boundary.md](adr/0007-bdd-layer-boundary.md) | BDD layer boundary — real vs mock steps | 2026-08-01 |
-| [adr/0008-redis-fail-closed.md](adr/0008-redis-fail-closed.md) | Fail-closed en caída de Redis | 2026-08-06 |
-| [adr/0009-effect-adoption.md](adr/0009-effect-adoption.md) | Adopción de effect — capa RPC resiliente | 2026-09-02 |
-| [adr/0010-tgrep-code-search.md](adr/0010-tgrep-code-search.md) | tgrep única vía de búsqueda textual de código | 2026-09-10 |
-| [adr/0011-codegraph-replaces-code-review-graph.md](adr/0011-codegraph-replaces-code-review-graph.md) | codegraph reemplaza a code-review-graph (CLI Python + daemon) | 2026-09-22 |
-| [adr/0012-pino-structured-logger.md](adr/0012-pino-structured-logger.md) | Pino structured logger adoption (replaces winston/console) | 2026-09-22 |
-| [adr/0013-pong-substep-velocity-scaling.md](adr/0013-pong-substep-velocity-scaling.md) | Pong substep velocity scaling (WS throughput) | 2026-09-22 |
-| [adr/0014-same-tier-matching.md](adr/0014-same-tier-matching.md) | Emparejamiento solo dentro del mismo tier | 2026-10-05 |
-| [adr/0015-no-ties-and-draw-decided.md](adr/0015-no-ties-and-draw-decided.md) | Eliminacion de empates en juegos VRF + SkillDuelDrawDecided | 2026-10-05 |
-| [adr/0016-operator-seed-path-retirement.md](adr/0016-operator-seed-path-retirement.md) | Retiro del path de semilla operatoria (fulfillExternalSeed) | 2026-10-05 |
-| [adr/0017-vrf-cutover-decision-point.md](adr/0017-vrf-cutover-decision-point.md) | Cutover VRF detenido en el punto de decisión | 2026-10-05 |
-| [adr/0018-feature-flags-deterministic-core.md](adr/0018-feature-flags-deterministic-core.md) | Feature flags: núcleo determinista propio, sin infraestructura externa | 2026-10-12 |
-| [adr/0019-logs-as-event-streams.md](adr/0019-logs-as-event-streams.md) | Logs como flujo de eventos: stdout + agregador, nunca carpetas en el repo | 2026-10-12 |
-| [adr/0020-external-skill-upstream-adoption.md](adr/0020-external-skill-upstream-adoption.md) | External skills enter the registry only through the audited upstream gate | 2026-10-12 |
-| [adr/0021-duel-expiration-and-permissionless-refunds.md](adr/0021-duel-expiration-and-permissionless-refunds.md) | Expiración on-chain de duelos y refunds permissionless | 2026-10-12 |
-| [adr/0022-player-funded-gas-and-account-abstraction.md](adr/0022-player-funded-gas-and-account-abstraction.md) | El gas y el VRF los paga el jugador; la plataforma nunca aporta cripto (errata de coste 2026-10-20) | 2026-10-20 |
-| [adr/0023-skill-duel-result-claimed-by-winner.md](adr/0023-skill-duel-result-claimed-by-winner.md) | El resultado de un skill duel lo reclama el ganador con la firma del rival (superseded por ADR-0024) | 2026-10-18 |
-| [adr/0024-skill-duel-pre-authorised-attestation.md](adr/0024-skill-duel-pre-authorised-attestation.md) | Skill duel liquidado con atestación pre-autorizada, sin firmas tras empezar | 2026-10-18 |
-| [adr/0025-retire-commit-reveal-rock-paper-scissors.md](adr/0025-retire-commit-reveal-rock-paper-scissors.md) | Rock-paper-scissors se queda sin commit-reveal: un solo camino de liquidación (VRF) | 2026-10-20 |
-| [adr/0026-matchmaking-off-chain-commit-on-chain.md](adr/0026-matchmaking-off-chain-commit-on-chain.md) | La cola de matchmaking se queda off-chain y el compromiso de dinero pasa a ser una transacción por jugador | 2026-10-21 |
-| [adr/0027-player-wallet-signing-only-mvp.md](adr/0027-player-wallet-signing-only-mvp.md) | Wallets: solo firma propia en el MVP; Waypoint retirado (venció 2026-10-16); keyless vuelve post-MVP con Privy | 2026-10-25 |
-| [adr/0028-solc-0.8.38-and-prague-evm.md](adr/0028-solc-0.8.38-and-prague-evm.md) | Compilador: solc 0.8.38 por SOL-2026-7 y EVM target `prague` medido en cabeceras; `osaka` no demostrado | 2026-10-25 |
-| [adr/0029-no-draws-in-any-game.md](adr/0029-no-draws-in-any-game.md) | Ningún duelo termina en empate: ajedrez resuelto por reloj, Pong por punto de oro con azar como último recurso, estancado por `expireDuel`; RPS retirado | 2026-10-25 |
+| [adr/0007-bdd-layer-boundary.md](adr/0007-bdd-layer-boundary.md) | **D** — BDD layer boundary — real vs mock steps | 2026-08-01 |
+| [adr/0008-redis-fail-closed.md](adr/0008-redis-fail-closed.md) | **D** — Fail-closed en caída de Redis | 2026-08-06 |
+| [adr/0009-effect-adoption.md](adr/0009-effect-adoption.md) | **D** — Adopción de effect — capa RPC resiliente | 2026-09-02 |
+| [adr/0010-tgrep-code-search.md](adr/0010-tgrep-code-search.md) | **D** — tgrep única vía de búsqueda textual de código | 2026-09-10 |
+| [adr/0011-codegraph-replaces-code-review-graph.md](adr/0011-codegraph-replaces-code-review-graph.md) | **D** — codegraph reemplaza a code-review-graph (CLI Python + daemon) | 2026-09-22 |
+| [adr/0012-pino-structured-logger.md](adr/0012-pino-structured-logger.md) | **D** — Pino structured logger adoption (replaces winston/console) | 2026-09-22 |
+| [adr/0013-pong-substep-velocity-scaling.md](adr/0013-pong-substep-velocity-scaling.md) | **D** — Pong substep velocity scaling (WS throughput) | 2026-09-22 |
+| [adr/0014-same-tier-matching.md](adr/0014-same-tier-matching.md) | **D** — Emparejamiento solo dentro del mismo tier | 2026-10-05 |
+| [adr/0015-no-ties-and-draw-decided.md](adr/0015-no-ties-and-draw-decided.md) | **D** — Eliminacion de empates en juegos VRF + SkillDuelDrawDecided | 2026-10-05 |
+| [adr/0016-operator-seed-path-retirement.md](adr/0016-operator-seed-path-retirement.md) | **D** — Retiro del path de semilla operatoria (fulfillExternalSeed) | 2026-10-05 |
+| [adr/0017-vrf-cutover-decision-point.md](adr/0017-vrf-cutover-decision-point.md) | **D** — Cutover VRF detenido en el punto de decisión | 2026-10-05 |
+| [adr/0018-feature-flags-deterministic-core.md](adr/0018-feature-flags-deterministic-core.md) | **D** — Feature flags: núcleo determinista propio, sin infraestructura externa | 2026-10-12 |
+| [adr/0019-logs-as-event-streams.md](adr/0019-logs-as-event-streams.md) | **D** — Logs como flujo de eventos: stdout + agregador, nunca carpetas en el repo | 2026-10-12 |
+| [adr/0020-external-skill-upstream-adoption.md](adr/0020-external-skill-upstream-adoption.md) | **D** — External skills enter the registry only through the audited upstream gate | 2026-10-12 |
+| [adr/0021-duel-expiration-and-permissionless-refunds.md](adr/0021-duel-expiration-and-permissionless-refunds.md) | **D** — Expiración on-chain de duelos y refunds permissionless | 2026-10-12 |
+| [adr/0022-player-funded-gas-and-account-abstraction.md](adr/0022-player-funded-gas-and-account-abstraction.md) | **D** — El gas y el VRF los paga el jugador; la plataforma nunca aporta cripto (errata de coste 2026-10-20) | 2026-10-20 |
+| [adr/0023-skill-duel-result-claimed-by-winner.md](adr/0023-skill-duel-result-claimed-by-winner.md) | **D** — El resultado de un skill duel lo reclama el ganador con la firma del rival (superseded por ADR-0024) | 2026-10-18 |
+| [adr/0024-skill-duel-pre-authorised-attestation.md](adr/0024-skill-duel-pre-authorised-attestation.md) | **D** — Skill duel liquidado con atestación pre-autorizada, sin firmas tras empezar | 2026-10-18 |
+| [adr/0025-retire-commit-reveal-rock-paper-scissors.md](adr/0025-retire-commit-reveal-rock-paper-scissors.md) | **D** — Rock-paper-scissors se queda sin commit-reveal: un solo camino de liquidación (VRF) | 2026-10-20 |
+| [adr/0026-matchmaking-off-chain-commit-on-chain.md](adr/0026-matchmaking-off-chain-commit-on-chain.md) | **D** — La cola de matchmaking se queda off-chain y el compromiso de dinero pasa a ser una transacción por jugador | 2026-10-21 |
+| [adr/0027-player-wallet-signing-only-mvp.md](adr/0027-player-wallet-signing-only-mvp.md) | **D** — Wallets: solo firma propia en el MVP; Waypoint retirado (venció 2026-10-16); keyless vuelve post-MVP con Privy | 2026-10-25 |
+| [adr/0028-solc-0.8.38-and-prague-evm.md](adr/0028-solc-0.8.38-and-prague-evm.md) | **D** — Compilador: solc 0.8.38 por SOL-2026-7 y EVM target `prague` medido en cabeceras; `osaka` no demostrado | 2026-10-25 |
+| [adr/0029-no-draws-in-any-game.md](adr/0029-no-draws-in-any-game.md) | **D** — Ningún duelo termina en empate: ajedrez resuelto por reloj, Pong por punto de oro con azar como último recurso, estancado por `expireDuel`; RPS retirado | 2026-10-25 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -224,46 +224,46 @@ la que crea ese documento. No se enlaza antes para que este índice no tenga enl
 
 | Documento | Incidente cubre | Último cambio |
 |---|---|---|
-| [runbooks/README.md](runbooks/README.md) | Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-10-14 |
-| [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | Operator wallet caída/agotada | 2026-10-22 |
-| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | Callback VRF atascado | 2026-10-14 |
-| [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | Mass cancel / incidente sistémico | 2026-10-14 |
-| [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-25 |
-| [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | Consent flip de bots | 2026-10-14 |
-| [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | Salida del shadow mode de detección de motores | — (sin prueba) |
-| [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | Provision/upgrade del binary de Stockfish | — (sin prueba) |
-| [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | Dónde viven los logs y cómo consultarlos | — |
-| [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | Envío de logs worker → Axiom (OTLP) | 2026-10-08 |
-| [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | Variables de Railway que van sealed | — |
-| [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-20 |
-| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | Setup QA Saigon/Railway | 2026-09-20 |
-| [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-19 |
-| [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-10-14 |
-| [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | Canal de exit codes en CI (gate que no puede fallar) | 2026-10-14 |
-| [runbooks/ci-runners.md](runbooks/ci-runners.md) | Política de runners de CI (schedule-only) | 2026-10-12 |
-| [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | **RETIRO (2026-09-28)** — histórico de WSL/self-hosted | 2026-10-14 |
+| [runbooks/README.md](runbooks/README.md) | **R** — Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-10-14 |
+| [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | **R** — Operator wallet caída/agotada | 2026-10-22 |
+| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado | 2026-10-14 |
+| [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-14 |
+| [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | **R** — Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-25 |
+| [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | **R** — Consent flip de bots | 2026-10-14 |
+| [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | **R** — Salida del shadow mode de detección de motores | — (sin prueba) |
+| [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | **R** — Provision/upgrade del binary de Stockfish | — (sin prueba) |
+| [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | **R** — Dónde viven los logs y cómo consultarlos | — |
+| [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | **R** — Envío de logs worker → Axiom (OTLP) | 2026-10-08 |
+| [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | **R** — Variables de Railway que van sealed | — |
+| [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | **R** — Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-20 |
+| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-09-20 |
+| [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | **R** — Cache build de Vercel envenenada (stub pnpm) | 2026-09-19 |
+| [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | **T** — Plantilla de postmortem | 2026-10-14 |
+| [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | **X** — Canal de exit codes en CI (gate que no puede fallar) | 2026-10-14 |
+| [runbooks/ci-runners.md](runbooks/ci-runners.md) | **N** — Política de runners de CI (schedule-only) | 2026-10-12 |
+| [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | **X** — registro retirado el 2026-09-28; histórico de WSL/self-hosted | 2026-10-14 |
 
 ## Hooks y tooling
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-10-20 |
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-10-20 |
 
 ## Templates — `docs/templates/`
 
 | Template | Uso | Último cambio |
 |---|---|---|
-| [templates/adr.md](templates/adr.md) | Nuevos ADRs (formato 0008, NNNN-slug) | 2026-09-19 |
-| [templates/test-plan.md](templates/test-plan.md) | Planes de test por feature/release | 2026-09-19 |
-| [templates/threat-model.md](templates/threat-model.md) | Modelos STRIDE | 2026-09-19 |
-| [templates/sbom.md](templates/sbom.md) | SBOM CycloneDX por workspace | 2026-09-19 |
-| [templates/compliance.md](templates/compliance.md) | Matrices RGPD+CRA | 2026-09-19 |
+| [templates/adr.md](templates/adr.md) | **T** — Nuevos ADRs (formato 0008, NNNN-slug) | 2026-09-19 |
+| [templates/test-plan.md](templates/test-plan.md) | **T** — Planes de test por feature/release | 2026-09-19 |
+| [templates/threat-model.md](templates/threat-model.md) | **T** — Modelos STRIDE | 2026-09-19 |
+| [templates/sbom.md](templates/sbom.md) | **T** — SBOM CycloneDX por workspace | 2026-09-19 |
+| [templates/compliance.md](templates/compliance.md) | **T** — Matrices RGPD+CRA | 2026-09-19 |
 
 ## Verificaciones — raiz de `docs/`
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [verify-resolution-2026-09-30.md](verify-resolution-2026-09-30.md) | Verificacion de resolucion de #1263 (2026-09-30) | 2026-10-01 |
+| [verify-resolution-2026-09-30.md](verify-resolution-2026-09-30.md) | **X** — Verificacion de resolucion de #1263 (2026-09-30) | 2026-10-01 |
 
 ## Stale / a vigilar
 

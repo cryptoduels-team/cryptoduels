@@ -1,5 +1,7 @@
 # Runbook: detección de motores — modo calibración (shadow)
 
+> **Clase: R (recetario)**
+
 Severidad: SEV3 (operacional) — la calibración de thresholds es un paso
 **obligatorio** antes de que la detección pueda afectar a jugadores reales.
 

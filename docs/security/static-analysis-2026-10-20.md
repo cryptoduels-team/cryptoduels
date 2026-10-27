@@ -1,5 +1,7 @@
 # Static analysis record — 2026-10-20
 
+> **Clase: X (registro)**
+>
 > **Qué es esto.** Un registro con fecha de la última ejecución manual del
 > analizador estático, porque los gates de seguridad de CI son `schedule`-only:
 > entre cron y cron no hay señal, y un merge puede pasar sin que nadie mire los
