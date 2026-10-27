@@ -25,3 +25,12 @@ next@^16.3.8
 # installed via optional platform packages; MIT, 6.3k stars, signed release.
 # Remove this entry after 2026-10-07 (7 days from publication).
 jscpd@5.4.0
+
+# body-parser@2.4.0 (published 2026-10-22) — GHSA-27r3-jxmh-p828 / CVE-2026-111881
+# (high, denial of service via a trailing boundary byte). The 2.x line offers no earlier
+# patched release: the advisory range is `>=2.0.0 <2.4.0 -> 2.4.0`, and the express 5 /
+# @vercel/sandbox chain in the .deepsec workspace requires body-parser ^2, so the 1.x
+# patch (1.20.9) is not reachable. Scope: the `.deepsec` scanning workspace and its own
+# lockfile — the app runtime never loads body-parser. Remove after 2026-10-29 (7 days
+# from publication), when the release clears the maturity window on its own.
+body-parser@>=2.4.0
