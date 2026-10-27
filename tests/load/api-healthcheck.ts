@@ -28,12 +28,17 @@ export const options = {
       tags: { test_type: 'load', endpoint: 'healthcheck' },
     },
   },
-  thresholds: [
+  // k6 evaluates thresholds from an object of metric -> expressions. The previous form used
+  // the `metric*expression` syntax deprecated since k6 0.26, and put it inside an array, so
+  // k6 would never have evaluated these thresholds at all.
+  thresholds: {
     // p95 response time must be under 500ms
-    'http_req_duration{test_type:load,endpoint:healthcheck,http_req_method:GET,http_req_url:/api/healthcheck}*p(95) < 500',
+    'http_req_duration{test_type:load,endpoint:healthcheck,http_req_method:GET,http_req_url:/api/healthcheck}':
+      ['p(95)<500'],
     // Error rate below 1 %
-    'http_req_failed{test_type:load,endpoint:healthcheck,http_req_method:GET,http_req_url:/api/healthcheck}*rate < 0.01',
-  ],
+    'http_req_failed{test_type:load,endpoint:healthcheck,http_req_method:GET,http_req_url:/api/healthcheck}':
+      ['rate<0.01'],
+  },
 };
 
 export function healthcheck(): void {

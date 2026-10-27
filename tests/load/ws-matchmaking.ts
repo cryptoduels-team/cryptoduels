@@ -32,11 +32,15 @@ export const options = {
       tags: { test_type: 'load', endpoint: 'matchmaking' },
     },
   },
-  thresholds: [
-    // Check success rate above 99 % — the ws module never emits http_req_failed,
-    // so a checks-based threshold is the only way to fail this scenario.
-    "checks{endpoint:matchmaking}": ['rate>0.99'],
-  ],
+  // This block was not valid TypeScript: a key/value pair loose inside an array, with
+  // typographic quotes as delimiters. No parser had ever read this folder - biome found it
+  // when the path entered the lint scope. Rewritten as the thresholds object k6 documents
+  // and actually evaluates.
+  thresholds: {
+    // Check success rate above 99 %: the ws module never emits http_req_failed, so
+    // a checks-based threshold is the only way to fail this scenario.
+    'checks{endpoint:matchmaking}': ['rate>0.99'],
+  },
 };
 
 /**
@@ -63,35 +67,47 @@ function sendJoinMessage(socket: { send(msg: string): void }): void {
 export function matchmaking(): void {
   let gotResponse = false;
 
-  const response = ws.connect(wsUrl, null, function (socket) {
-    socket.on('open', function () {
+  const response = ws.connect(wsUrl, null, (socket) => {
+    socket.on('open', () => {
       sendJoinMessage(socket);
     });
 
-    socket.on('message', function (message: string) {
+    socket.on('message', (message: string) => {
       // We expect queue:position_update or queue:heartbeat at minimum.
       // The message may also be an auth:challenge if auth is required —
       // this is acceptable; the connection itself succeeded.
       gotResponse = typeof message === 'string' && message.length > 0;
-      check(message, {
-        'received a server message': (msg) => typeof msg === 'string' && msg.length > 0,
-      }, { endpoint: 'matchmaking' });
+      check(
+        message,
+        {
+          'received a server message': (msg) => typeof msg === 'string' && msg.length > 0,
+        },
+        { endpoint: 'matchmaking' },
+      );
     });
 
-    socket.on('error', function (err) {
+    socket.on('error', () => {
       // Connection-level errors are captured by the http_req_failed threshold.
     });
 
-    socket.on('close', function (closeFrame) {
+    socket.on('close', () => {
       // Normal close is expected under load.
     });
   });
 
-  check(response, {
-    'connection established': (r) => r && r.connection !== undefined,
-  }, { endpoint: 'matchmaking' });
+  check(
+    response,
+    {
+      'connection established': (r) => r && r.connection !== undefined,
+    },
+    { endpoint: 'matchmaking' },
+  );
 
-  check(null, {
-    'matchmaking server responded to queue:join': () => gotResponse,
-  }, { endpoint: 'matchmaking' });
+  check(
+    null,
+    {
+      'matchmaking server responded to queue:join': () => gotResponse,
+    },
+    { endpoint: 'matchmaking' },
+  );
 }
