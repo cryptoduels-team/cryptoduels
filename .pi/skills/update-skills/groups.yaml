@@ -1,9 +1,8 @@
 # Indice de skills agrupadas por dominio para actualizacion por lotes.
-# Mantenido a mano: ningun script regenera este archivo (el audit de skill-sync solo
-# lo lee para reportar huerfanas y fantasmas; update-skills lo lee para filtrar por
-# grupo). Al crear una skill nueva, anadirla aqui al grupo que corresponda.
+# Mantenido a mano: ningun script regenera este archivo (validate:skills lo lee
+# para detectar huerfanas y fantasmas; update-skills lo filtra por grupo). Al crear una skill nueva, anadirla aqui al grupo que corresponda.
 # NO incluir aqui las skills de PIPELINE/PROCEDIMIENTO (enforce-skills, enterprise-review,
-# ship, update-skills, verify-skills, skill-sync, skill-creator, learn, sprint-journal,
+# ship, update-skills, verify-skills, skill-creator, learn, sprint-journal,
 # output-skill, sync-project-docs, write-adr, evaluate-dependency). No contienen conocimiento del stack: son formas de trabajar, y este
 # indice existe para actualizar conocimiento por lotes. Tampoco llevan rules.yaml, porque
 # no hacen afirmaciones sobre el codigo que verify-skills pueda comprobar.

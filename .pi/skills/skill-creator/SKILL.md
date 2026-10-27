@@ -81,7 +81,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | Generic | `{technology}` | `typescript-expert`, `monitoring-observability` |
 | CryptoDuels domain | `{component}` | `solidity-ronin`, `ws-protocol` |
 | Testing | `{tech}-testing` | `solidity-testing`, `e2e-testing-patterns` |
-| Meta-skill | `{action}-{target}` | `skill-creator`, `skill-sync` |
+| Meta-skill | `{action}-{target}` | `skill-creator`, `verify-skills` |
 
 ## Content Guidelines
 
@@ -100,8 +100,8 @@ DON'T:
 
 ## After Creating
 
-1. Run `/skill-sync` or `./skills/sync.sh` to update AGENTS.md
-2. Verify the skill appears in the auto-invoke tables
+1. Add the skill to `.pi/skills/update-skills/groups.yaml`
+2. Run `pnpm run validate:skills` — it fails on orphans and phantoms. AGENTS.md is hand-curated and lists no skills
 3. Test by asking the agent about a topic the skill covers
 
 ## Checklist
@@ -112,4 +112,4 @@ DON'T:
 - [ ] Frontmatter complete (name, description, trigger, scope, auto_invoke)
 - [ ] `> Verificado:` date present
 - [ ] Under 500 lines
-- [ ] Added to AGENTS.md (via skill-sync)
+- [ ] Added to `groups.yaml`, and `pnpm run validate:skills` passes

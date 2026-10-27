@@ -105,7 +105,7 @@ Run the same prompts without the skill loaded, compare pass rates.
 ## When NOT to Create Evals
 
 - Process/workflow skills (enterprise-review, ship) — these orchestrate, not generate
-- Meta-skills (enforce-skills, skill-sync) — output is coordination, not code
+- Meta-skills (enforce-skills, update-skills) — output is coordination, not code
 
 ## Severity Guidelines
 

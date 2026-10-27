@@ -304,4 +304,4 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
   are refreshed by the same skill or by `docs(chore)` cycles.
 - Página HTML nueva bajo `docs/diagrams/` → fila en la sección "Diagramas de
   flujo" + enlace en `diagrams/README.html`.
-- `AGENTS.md` (raíz y zonas) NO vive aquí: lo gestiona la skill `skill-sync`.
+- `AGENTS.md` NO vive aquí: es curado a mano y ninguna skill lo genera.

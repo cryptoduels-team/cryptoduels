@@ -24,7 +24,7 @@ Rubrica de validacion para skills generadas por `/learn`.
 | Sin directorios vacios | Cada dir tiene contenido | references/ vacio |
 
 > **Excepcion de meta-skills**: Las meta-skills (`learn`, `enforce-skills`,
-> `skill-creator`, `skill-sync`, `update-skills`) estan exentas del limite de
+> `skill-creator`, `update-skills`) estan exentas del limite de
 > 500 lineas — su complejidad de pipeline requiere mas lineas. Aplicar juicio
 > sobre si el contenido es esencial vs prescindible.
 

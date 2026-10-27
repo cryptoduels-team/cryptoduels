@@ -346,4 +346,3 @@ Si hay ≥1 VIOLATION → el Estado se muestra como `Violation!` sin importar el
 | `skill-creator` | Documenta el formato rules.yaml en su template |
 | `enforce-skills` | enforce-skills carga skills para ejecutar trabajo; verify-skills audita post-facto |
 | `enterprise-review` | Puede invocar verify-skills como paso previo a review |
-| `skill-sync` | Audita el indice de grupos (huerfanas/fantasmas). NO lo mantiene: groups.yaml se mantiene a mano |

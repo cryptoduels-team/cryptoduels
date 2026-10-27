@@ -47,7 +47,6 @@ export const PIPELINE_SKILLS = new Set([
   'ship',
   'update-skills',
   'verify-skills',
-  'skill-sync',
   'skill-creator',
   'learn',
   'sprint-journal',

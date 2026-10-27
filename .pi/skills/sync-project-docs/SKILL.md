@@ -3,9 +3,8 @@ name: sync-project-docs
 description: >-
   Keep docs/README.md as the single index of the docs/ tree with a freshness
   section listing each document's last-verified date. Scope: the docs index
-  and currency markers only — it MUST NOT touch AGENTS.md (that is
-  skill-sync's job) and MUST NOT rewrite document content beyond the currency
-  line.
+  and currency markers only — it MUST NOT touch AGENTS.md (hand-curated, owned by
+  no skill) and MUST NOT rewrite document content beyond the currency line.
 trigger: "cuando regeneres el índice de docs o marques vigencia documental"
 auto_invoke:
   - "regenerate the docs index"
@@ -28,8 +27,8 @@ document bodies except the dated currency marker.
 
 ## Hard boundary
 
-- **NEVER touches `AGENTS.md`** (root or nested) — that registry belongs to
-  the `skill-sync` skill and its sentinel block.
+- **NEVER touches `AGENTS.md`** — hand-curated invariants; no skill owns or
+  regenerates it.
 - Never restructures folders or renames files; propose moves in the report
   instead.
 
