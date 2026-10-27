@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # CryptoDuels pre-commit security chain (versioned, installed by simple-git-hooks).
 #
-# Chain: PATH bootstrap → collect_staged helper → Biome staged check →
-# supply-chain freshness gate → audit-allowlist expiry gate →
+# Chain: PATH bootstrap → collect_staged helper → staged token-budget gate →
+# Biome staged check → supply-chain freshness gate → audit-allowlist expiry gate →
 # .only/.skip/.todo policy → storage-drift gate
 # → Solhint + Aderyn → GGA review.
 #
@@ -24,6 +24,24 @@ set -euo pipefail
 # === Shell helpers ===
 # shellcheck source=./collect-staged.sh
 . "$(dirname "$0")/collect-staged.sh"
+
+# === Staged token budget gate (agent context) ===
+# A file costs an agent roughly bytes/4 tokens to read. Above 5,000 tokens
+# (20,000 bytes) it stops being read whole: the agent skims it and the rule
+# buried at line 700 stops being knowledge. Differential, same rule as the
+# F3-G7 LoC gate in pre-push: only the file THIS commit pushes across the
+# budget blocks. 223 tracked files already exceed it, so an absolute gate
+# would freeze the repo and the team would learn to bypass the hook.
+# Exempt: lockfiles, codegen/build output, captured golden fixtures, binaries,
+# minified bundles, editor leftovers. Markdown is NOT exempt.
+if command -v node >/dev/null 2>&1; then
+  if ! node scripts/hooks/check-staged-token-size.mjs; then
+    echo "Token budget gate: blocked — a staged file is too big to be read whole." >&2
+    exit 1
+  fi
+else
+  echo "Token budget gate: node not found on PATH — skipping (budget NOT enforced on this commit)." >&2
+fi
 
 # === Biome staged check ===
 # Exit code of Biome decides (not this filter).  The staged pre-filter only
