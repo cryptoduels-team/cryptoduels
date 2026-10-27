@@ -138,3 +138,13 @@ Lección que va al reglamento mental: **un hallazgo de lint en código que no se
 (2) **Mi frase «el ingreso exacto es `sum(Duel.fee)`» era falsa**: el handler solo corre para `DuelResolved`, y `DuelExpired`/`DuelRefunded` (`CryptoDuelsVault.sol:219-220`, con el fee como parámetro) y `DuelResolvedByFallback` (`:268`) **no tienen handler** en `subgraph.yaml`. El índice no ve nunca las comisiones de duelos expirados ni resueltos por fallback, así que cualquier métrica de ingreso construida sobre él está por debajo de la verdad on-chain.
 
 Queda registrado en CODE-STATE §5 como deuda con su coste estimado, en lugar de ampliar este PR en silencio. Lección para el reglamento: **verificar el arreglo de un agregado exige preguntar por todas las rutas que escriben la entidad, no solo por la que toqué.**
+
+**L29 — Dos cosas que estaban por debajo de todo: el índice escuchaba una dirección muerta, y mi claim del fallback era falso.**
+
+Al implementar la deuda A1 del verificador, tres fuentes independientes (código, registro de hardhat-deploy y la lectura en cadena de `ENVIRONMENTS.md`) dieron `0x7779d43…` como proxy vivo de Saigón, mientras `subgraph.yaml` usaba `0xf46e56fd…` — una dirección que no existe en el registro de despliegue. Es decir: **el subgraph no estaba indexando nada**, y esa es la razón por la que el defecto de comisiones de #1557 pudo vivir invisible. Un índice que no se contrasta contra la cadena no detecta sus propios agujeros.
+
+Segundo: mi afirmación de que los duelos resueltos por fallback «nunca entran en el índice» era **falsa**. `executeFallback` llama a `_resolveDuelWithSeed`, que emite `DuelResolved` (`CryptoDuelsVaultSkill.sol:131-136`). El hueco real era `DuelRefunded` (la comisión que `expireDuel` retiene, `CryptoDuelsVault.sol:214-220`). Queda corregido en código, CODE-STATE y en el PR #1558.
+
+Decisión de alcance: `DuelExpired` **no** entra aún — no hay campo honesto donde escribir la expiración y `DuelStatus` no tiene `EXPIRED`; escribir `CANCELLED` mentiría (cancelar devuelve la comisión). Lo quité del manifest y del ABI para no declarar un evento sin mapear. La ventana de coste mínimo para el enum es ahora (sin mainnet): decisión del director.
+
+Hechos de entorno aprendidos: `subgraph/build/**` está rastreado pero en `.gitignore` (se commiteó antes de la regla), así que `git add` lo rechaza y hay que `git add -f`. Y `.jscpd.json` ignora `**/*.test.ts`: mi justificación «el gate DRY rechazaría un fichero de tests nuevo» en el body de #1557 no era cierta (se corrige allí). WSL queda prohibido por el director (memoria global 6397): la ejecución de matchstick solo puede ocurrir en CI o en el Linux que él nombre.

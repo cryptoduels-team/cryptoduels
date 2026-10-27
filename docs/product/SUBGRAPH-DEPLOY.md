@@ -1,6 +1,6 @@
 # CryptoDuels Subgraph — Guía de Despliegue
 
-> **Clase: R (recetario)** · Versión **1.0** · 2026-10-26
+> **Clase: R (recetario)** · Versión **1.1** · 2026-10-27
 >
 > **Clase R:** es un recetario de despliegue. Si un paso de aquí no funciona, el recetario está
 > roto y hay que corregirlo. La clasificación está definida en
@@ -30,7 +30,7 @@ analytics. Es solo histórico (analytics), nunca estado en vivo:
 
 | Contrato | Dirección (Saigon) | startBlock |
 |----------|-------------------|------------|
-| CryptoDuelsVault (Proxy) | `0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e` | 47760690 |
+| CryptoDuelsVault (Proxy) | `0x7779d43095d3eee830b77aee9914e340d4253f20` | 56756660 |
 
 > Nota: Vault no está desplegado en mainnet Ronin aún. Usar la dirección de Saigon
 > para development. Para mainnet, actualizar el `address` en `subgraph.yaml` y el
@@ -208,7 +208,7 @@ Para prototipado rápido, Goldsky genera subgraph.yaml + schema automáticamente
 
 ```bash
 goldsky subgraph deploy cryptoduels-vault-instant/0.1.0 \
-  --from-abi 0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e \
+  --from-abi 0x7779d43095d3eee830b77aee9914e340d4253f20 \
   --chain ronin
 ```
 

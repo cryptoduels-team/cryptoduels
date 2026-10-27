@@ -6,9 +6,9 @@ dataSources:
     name: CryptoDuelsVault
     network: ronin
     source:
-      address: "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e"
+      address: "0x7779d43095d3eee830b77aee9914e340d4253f20"
       abi: CryptoDuelsVault
-      startBlock: 47760690
+      startBlock: 56756660
     mapping:
       kind: ethereum/events
       apiVersion: 0.0.10
@@ -32,4 +32,6 @@ dataSources:
           handler: handleDuelResolved
         - event: DuelCancelled(indexed uint256)
           handler: handleDuelCancelled
+        - event: DuelRefunded(indexed uint256,indexed address,uint256,uint256,uint256,uint256)
+          handler: handleDuelRefunded
       file: ./src/mapping.ts

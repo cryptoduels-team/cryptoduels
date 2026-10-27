@@ -8,8 +8,12 @@ import {
   newTypedMockEventWithParams,
   test,
 } from 'matchstick-as/assembly/index';
-import { DuelCreated, DuelResolved } from '../generated/CryptoDuelsVault/CryptoDuelsVault';
-import { handleDuelCreated, handleDuelResolved } from '../src/mapping';
+import {
+  DuelCreated,
+  DuelRefunded,
+  DuelResolved,
+} from '../generated/CryptoDuelsVault/CryptoDuelsVault';
+import { handleDuelCreated, handleDuelRefunded, handleDuelResolved } from '../src/mapping';
 
 // --- Helpers ---
 
@@ -50,6 +54,30 @@ function createDuelResolvedEvent(
 }
 
 // --- Tests ---
+
+function createDuelRefundedEvent(
+  duelId: BigInt,
+  caller: Address,
+  player1Refund: BigInt,
+  player2Refund: BigInt,
+  feeKept: BigInt,
+  bounty: BigInt,
+): DuelRefunded {
+  const params: Array<ethereum.EventParam> = new Array<ethereum.EventParam>(6);
+  params[0] = new ethereum.EventParam('duelId', ethereum.Value.fromUnsignedBigInt(duelId));
+  params[1] = new ethereum.EventParam('caller', ethereum.Value.fromAddress(caller));
+  params[2] = new ethereum.EventParam(
+    'player1Refund',
+    ethereum.Value.fromUnsignedBigInt(player1Refund),
+  );
+  params[3] = new ethereum.EventParam(
+    'player2Refund',
+    ethereum.Value.fromUnsignedBigInt(player2Refund),
+  );
+  params[4] = new ethereum.EventParam('feeKept', ethereum.Value.fromUnsignedBigInt(feeKept));
+  params[5] = new ethereum.EventParam('bounty', ethereum.Value.fromUnsignedBigInt(bounty));
+  return newTypedMockEventWithParams<DuelRefunded>(params);
+}
 
 describe('handleDuelCreated', () => {
   beforeEach(() => {
@@ -330,5 +358,126 @@ describe('fee accounting on DuelResolved', () => {
     assert.fieldEquals('Player', player2.toHex(), 'losses', '1');
     assert.entityCount('Player', 2);
     assert.entityCount('Duel', 1);
+  });
+});
+
+describe('fee accounting on DuelRefunded (expired duels)', () => {
+  beforeEach(() => {
+    clearStore();
+  });
+
+  afterEach(() => {
+    clearStore();
+  });
+
+  test('an odd fee expired keeps the exact total across both players', () => {
+    const player1 = Address.fromString('0x9090909090909090909090909090909090909090');
+    const player2 = Address.fromString('0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0');
+    const keeper = Address.fromString('0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0');
+    const duelId = BigInt.fromI32(21);
+    handleDuelCreated(
+      createDuelCreatedEvent(duelId, player1, player2, 1, 1, BigInt.fromI32(10000000)),
+    );
+
+    handleDuelRefunded(
+      createDuelRefundedEvent(
+        duelId,
+        keeper,
+        BigInt.fromI32(4999999),
+        BigInt.fromI32(4999999),
+        BigInt.fromI32(1000001), // odd fee kept by the platform
+        BigInt.fromI32(100000),
+      ),
+    );
+
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '500000');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '500001');
+    assert.fieldEquals('Duel', duelId.toString(), 'fee', '1000001');
+  });
+
+  test('a refund delivered twice does not double the fee', () => {
+    const player1 = Address.fromString('0x9090909090909090909090909090909090909090');
+    const player2 = Address.fromString('0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0');
+    const keeper = Address.fromString('0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0');
+    const duelId = BigInt.fromI32(22);
+    handleDuelCreated(
+      createDuelCreatedEvent(duelId, player1, player2, 1, 1, BigInt.fromI32(10000000)),
+    );
+    const refunded = createDuelRefundedEvent(
+      duelId,
+      keeper,
+      BigInt.fromI32(4500000),
+      BigInt.fromI32(4500000),
+      BigInt.fromI32(1000000),
+      BigInt.fromI32(0),
+    );
+
+    handleDuelRefunded(refunded);
+    handleDuelRefunded(refunded);
+
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '500000');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '500000');
+  });
+
+  test('a duel already resolved is not re-booked by a refund', () => {
+    const player1 = Address.fromString('0x9090909090909090909090909090909090909090');
+    const player2 = Address.fromString('0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0');
+    const keeper = Address.fromString('0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0');
+    const duelId = BigInt.fromI32(23);
+    handleDuelCreated(
+      createDuelCreatedEvent(duelId, player1, player2, 1, 1, BigInt.fromI32(10000000)),
+    );
+
+    handleDuelResolved(
+      createDuelResolvedEvent(
+        duelId,
+        player1,
+        BigInt.fromI32(31),
+        1,
+        BigInt.fromI32(19000000),
+        BigInt.fromI32(500000),
+      ),
+    );
+    handleDuelRefunded(
+      createDuelRefundedEvent(
+        duelId,
+        keeper,
+        BigInt.fromI32(0),
+        BigInt.fromI32(0),
+        BigInt.fromI32(9000000), // a fee that must be ignored: this duel already settled
+        BigInt.fromI32(0),
+      ),
+    );
+
+    // The resolution's attribution stands untouched.
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '250000');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '250000');
+    assert.fieldEquals('Duel', duelId.toString(), 'fee', '500000');
+    assert.fieldEquals('Duel', duelId.toString(), 'status', 'RESOLVED');
+  });
+
+  test('a zero fee expiry leaves the aggregate at zero', () => {
+    const player1 = Address.fromString('0x9090909090909090909090909090909090909090');
+    const player2 = Address.fromString('0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0');
+    const keeper = Address.fromString('0xc0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0');
+    const duelId = BigInt.fromI32(24);
+    handleDuelCreated(
+      createDuelCreatedEvent(duelId, player1, player2, 1, 1, BigInt.fromI32(10000000)),
+    );
+
+    handleDuelRefunded(
+      createDuelRefundedEvent(
+        duelId,
+        keeper,
+        BigInt.fromI32(5000000),
+        BigInt.fromI32(5000000),
+        BigInt.fromI32(0),
+        BigInt.fromI32(0),
+      ),
+    );
+
+    assert.fieldEquals('Player', player1.toHex(), 'totalFeesPaid', '0');
+    assert.fieldEquals('Player', player2.toHex(), 'totalFeesPaid', '0');
+    assert.fieldEquals('Duel', duelId.toString(), 'fee', '0');
   });
 });
