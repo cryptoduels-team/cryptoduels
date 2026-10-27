@@ -1,7 +1,7 @@
 // Game name resolution — pure function extracted from mapping.ts for testability.
 // This matches IGameResolver uint8 enum values in the contracts.
 
-export const GAME_NAMES: string[] = ["UNKNOWN", "COIN_FLIP", "DICE", "HIGHER_LOWER"]
+export const GAME_NAMES: string[] = ['UNKNOWN', 'COIN_FLIP', 'DICE', 'HIGHER_LOWER'];
 
 /**
  * Resolve a game type uint8 to its human-readable name.
@@ -10,7 +10,7 @@ export const GAME_NAMES: string[] = ["UNKNOWN", "COIN_FLIP", "DICE", "HIGHER_LOW
  */
 export function gameName(gameType: number): string {
   if (gameType >= 1 && gameType <= 3) {
-    return GAME_NAMES[gameType]
+    return GAME_NAMES[gameType];
   }
-  return "UNKNOWN"
+  return 'UNKNOWN';
 }

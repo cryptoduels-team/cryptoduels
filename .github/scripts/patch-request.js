@@ -4,8 +4,8 @@
 //
 // Usage: node patch-request.js <path-to-request-file>
 
-const fs = require('fs');
-const os = require('os');
+const fs = require('node:fs');
+const os = require('node:os');
 
 if (process.argv.length < 3) {
   console.error('Usage: node patch-request.js <request-file path>');
@@ -23,7 +23,7 @@ if (content.includes('HARDHAT_CACHE_OVERRIDE')) {
 
 const lines = content.split('\n');
 const patchedLines = [];
-const cd = os.homedir() + '/.cache/hardhat-nodejs/compilers-v3/linux/amd64';
+const cd = `${os.homedir()}/.cache/hardhat-nodejs/compilers-v3/linux/amd64`;
 let injected = false;
 
 for (let i = 0; i < lines.length; i++) {
@@ -58,7 +58,7 @@ for (let i = 0; i < lines.length; i++) {
 
 if (injected) {
   fs.writeFileSync(targetFile, patchedLines.join('\n'));
-  console.log('Injected cache-first check into ' + targetFile);
+  console.log(`Injected cache-first check into ${targetFile}`);
 } else {
   console.log('Could not find download function to inject into');
   process.exit(1);

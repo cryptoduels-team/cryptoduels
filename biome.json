@@ -87,6 +87,17 @@
           }
         }
       }
+    },
+    {
+      "includes": ["subgraph/**/*.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noShadowRestrictedNames": "off",
+            "noDoubleEquals": "off"
+          }
+        }
+      }
     }
   ],
 
@@ -120,6 +131,11 @@
       "!**/contracts/artifacts",
       "!**/contracts/cache",
       "!**/contracts/typechain-types",
+      "subgraph/**/*.{ts,tsx}",
+      "tests/**/*.{ts,js}",
+      ".github/scripts/**/*.{js,mjs}",
+      ".railway/**/*.{js,mjs}",
+      "!**/subgraph/generated",
       "!**/contracts/generated",
       "!**/coverage",
       "!**/next-env.d.ts",
