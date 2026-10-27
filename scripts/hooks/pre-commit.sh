@@ -26,14 +26,8 @@ set -euo pipefail
 . "$(dirname "$0")/collect-staged.sh"
 
 # === Staged token budget gate (agent context) ===
-# A file costs an agent roughly bytes/4 tokens to read. Above 5,000 tokens
-# (20,000 bytes) it stops being read whole: the agent skims it and the rule
-# buried at line 700 stops being knowledge. Differential, same rule as the
-# F3-G7 LoC gate in pre-push: only the file THIS commit pushes across the
-# budget blocks. 223 tracked files already exceed it, so an absolute gate
-# would freeze the repo and the team would learn to bypass the hook.
-# Exempt: lockfiles, codegen/build output, captured golden fixtures, binaries,
-# minified bundles, editor leftovers. Markdown is NOT exempt.
+# Rationale, exclusions and the differential rule live in the script's header:
+# scripts/hooks/check-staged-token-size.mjs. This block only wires it in.
 if command -v node >/dev/null 2>&1; then
   if ! node scripts/hooks/check-staged-token-size.mjs; then
     echo "Token budget gate: blocked — a staged file is too big to be read whole." >&2

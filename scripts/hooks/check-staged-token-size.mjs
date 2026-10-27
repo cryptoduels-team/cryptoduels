@@ -50,7 +50,7 @@ export const EXCLUDED_PATTERNS = Object.freeze([
   // Captured fixtures: data recorded from a run, not written.
   /(^|\/)(tests\/golden|__golden__|__snapshots__)\//,
   // Binaries: bytes/4 means nothing and no agent reads them.
-  /\.(png|jpe?g|gif|webp|avif|ico|svg|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|pdf|zip|gz|tgz|wasm|so|dll|exe|node|bin|map)$/i,
+  /\.(png|jpe?g|gif|webp|avif|ico|svg|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|pdf|zip|gz|tgz|wasm|so|dll|exe|node|bin)$/i,
   // Minified bundles.
   /\.min\.(js|css)$/,
   // Editor leftovers that should never be committed anyway.
@@ -76,6 +76,13 @@ export function isExcluded(filePath) {
  *   crossed              → new file over budget, or ≤budget → >budget now
  *   over-but-not-crossed → already over at HEAD, so this commit is not the
  *                          one that created the debt → silent
+ *
+ * `baselineBytes` has three states and they are NOT interchangeable:
+ *   - `number`    → the blob at HEAD; decides over-but-not-crossed
+ *   - `null`      → no baseline blob (new file)
+ *   - `undefined` → no baseline was looked up at all (absolute check, manual mode)
+ * Both `null` and `undefined` fall through to `crossed`; only formatBlock's
+ * message tells them apart.
  */
 export function evaluateFile({ filePath, currentBytes, baselineBytes }) {
   if (isExcluded(filePath)) {
@@ -153,20 +160,54 @@ function git(args, opts = {}) {
 
 /**
  * Staged files as `{ path, newSha, oldSha }`, read from one raw diff.
+ *
  * `--no-renames` keeps the -z layout to one path per record: a rename arrives
- * as delete + add, and deletes are filtered out.
+ * as delete + add, and deletes are filtered out upstream by `--diff-filter`.
+ *
+ * Returns `complete: false` when the stream did not parse cleanly (a non-empty
+ * field that is not a `:` header, or a trailing header with no path). The caller
+ * must warn in that case: a truncated parse that silently returns fewer entries
+ * is indistinguishable from "fewer files staged".
  */
 export function parseRawDiffZ(stdout) {
   const fields = stdout.split('\0');
   const entries = [];
+  let complete = true;
+
   for (let i = 0; i + 1 < fields.length; i += 2) {
     const header = fields[i];
     const path = fields[i + 1];
-    if (!header.startsWith(':')) break;
+    if (header === '' && path === '') break; // trailing NUL pair
+    if (!header.startsWith(':') || path === '') {
+      complete = false;
+      break;
+    }
     const [oldSha, newSha] = header.slice(1).split(' ').slice(2, 4);
     entries.push({ path, oldSha, newSha });
   }
-  return entries;
+
+  // A field left over after the pairs means a header was cut off from its path.
+  const consumed = entries.length * 2;
+  if (fields[consumed] !== undefined && fields[consumed] !== '') complete = false;
+  return { entries, complete };
+}
+
+/**
+ * Split entries into those whose current blob size is known and those it is
+ * not. Pure, so the fail-safe warning path is testable without git.
+ */
+export function partitionEntries(entries, sizes) {
+  const measured = [];
+  const unmeasured = [];
+  for (const e of entries) {
+    const currentBytes = sizes.get(e.newSha);
+    if (currentBytes === undefined) {
+      unmeasured.push(e.path);
+      continue;
+    }
+    measured.push({ entry: e, currentBytes, baselineBytes: sizes.get(e.oldSha) ?? null });
+  }
+  return { measured, unmeasured };
 }
 
 /** Blob sizes for a set of object ids, in one `cat-file` call. */
@@ -214,7 +255,12 @@ function evaluateStaged() {
     return [];
   }
 
-  const entries = parseRawDiffZ(diff.stdout);
+  const parsed = parseRawDiffZ(diff.stdout);
+  if (!parsed.complete) {
+    warnNotEnforced('could not parse the staged diff');
+    return [];
+  }
+  const { entries } = parsed;
   if (entries.length === 0) return [];
 
   const sizes = sizesFromShas(entries.flatMap((e) => [e.newSha, e.oldSha]));
@@ -223,21 +269,17 @@ function evaluateStaged() {
     return [];
   }
 
-  const results = [];
-  const unmeasured = [];
-  for (const e of entries) {
-    const currentBytes = sizes.get(e.newSha);
-    if (currentBytes === undefined) {
-      unmeasured.push(e.path);
-      continue;
-    }
-    const baselineBytes = sizes.get(e.oldSha) ?? null;
-    results.push(evaluateFile({ filePath: e.path, currentBytes, baselineBytes }));
-  }
+  const { measured, unmeasured } = partitionEntries(entries, sizes);
   if (unmeasured.length > 0) {
     warnNotEnforced(`could not measure ${unmeasured.join(', ')}`);
   }
-  return results;
+  return measured.map((m) =>
+    evaluateFile({
+      filePath: m.entry.path,
+      currentBytes: m.currentBytes,
+      baselineBytes: m.baselineBytes,
+    }),
+  );
 }
 
 /** Manual mode: every named path, absolute — no baseline, so debt is visible. */

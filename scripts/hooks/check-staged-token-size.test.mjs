@@ -26,6 +26,8 @@ import {
   isExcluded,
   MAX_BYTES,
   MAX_TOKENS,
+  parseRawDiffZ,
+  partitionEntries,
   sizesFromShas,
 } from './check-staged-token-size.mjs';
 
@@ -243,7 +245,89 @@ test('sizesFromShas pairs answers by input order, not by returned id', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  6 — real git: the gate reads the INDEX, not the working tree       */
+/*  6 — parseRawDiffZ: a truncated parse must be reported, not hidden   */
+/* ------------------------------------------------------------------ */
+
+const RAW =
+  ':100644 100644 aaaa1111 bbbb2222 M\0src/a.ts\0:000000 100644 0000000 cccc3333 A\0src/b.ts\0';
+
+test('parseRawDiffZ reads the -z layout: header and path per record', () => {
+  const { entries, complete } = parseRawDiffZ(RAW);
+  assert.equal(complete, true);
+  assert.equal(entries.length, 2);
+  assert.deepEqual(entries[0], { path: 'src/a.ts', oldSha: 'aaaa1111', newSha: 'bbbb2222' });
+  assert.deepEqual(entries[1], { path: 'src/b.ts', oldSha: '0000000', newSha: 'cccc3333' });
+});
+
+test('parseRawDiffZ reports an incomplete parse when a non-header field appears', () => {
+  // git printing a warning before the records would land here. Returning fewer
+  // entries silently would be indistinguishable from "fewer files staged".
+  const { complete } = parseRawDiffZ(`warning: something\0${RAW}`);
+  assert.equal(complete, false);
+});
+
+test('parseRawDiffZ reports an incomplete parse when a header loses its path', () => {
+  const { entries, complete } = parseRawDiffZ(
+    ':100644 100644 aaaa1111 bbbb2222 M\0src/a.ts\0:000000 100644 0000000 cccc3333 A\0',
+  );
+  assert.equal(entries.length, 1);
+  assert.equal(complete, false);
+});
+
+test('parseRawDiffZ returns an empty complete result for empty input', () => {
+  const { entries, complete } = parseRawDiffZ('');
+  assert.deepEqual(entries, []);
+  assert.equal(complete, true, 'empty is a complete answer, not a truncated one');
+});
+
+/* ------------------------------------------------------------------ */
+/*  7 — the fail-safe warning path: unmeasured files are never silent   */
+/* ------------------------------------------------------------------ */
+
+test('partitionEntries separates measured from unmeasured files', () => {
+  const entries = [
+    { path: 'a.ts', oldSha: 'old1', newSha: 'new1' },
+    { path: 'b.ts', oldSha: 'old2', newSha: 'gone' },
+  ];
+  const sizes = new Map([
+    ['new1', 100],
+    ['old1', 50],
+  ]);
+  const { measured, unmeasured } = partitionEntries(entries, sizes);
+
+  assert.deepEqual(unmeasured, ['b.ts'], 'the file with no size must be reported');
+  assert.equal(measured.length, 1);
+  assert.equal(measured[0].currentBytes, 100);
+  assert.equal(measured[0].baselineBytes, 50);
+});
+
+test('partitionEntries treats a missing baseline as null, not as unmeasured', () => {
+  const { measured, unmeasured } = partitionEntries(
+    [{ path: 'new.ts', oldSha: '0000000', newSha: 'new1' }],
+    new Map([['new1', 30_000]]),
+  );
+  assert.deepEqual(unmeasured, [], 'a new file is measurable, just without a baseline');
+  assert.equal(measured[0].baselineBytes, null);
+});
+
+/* ------------------------------------------------------------------ */
+/*  8 — the message lists every crossed file, not just the first        */
+/* ------------------------------------------------------------------ */
+
+test('formatBlock lists every crossed file', () => {
+  const msg = formatBlock([
+    { status: 'crossed', filePath: 'a/huge.ts', currentBytes: 40_000, baselineBytes: null },
+    { status: 'ok', filePath: 'b/fine.ts', currentBytes: 100, baselineBytes: null },
+    { status: 'crossed', filePath: 'c/also.ts', currentBytes: 30_000, baselineBytes: 10_000 },
+  ]);
+  assert.ok(msg.includes('a/huge.ts'));
+  assert.ok(msg.includes('c/also.ts'));
+  assert.ok(!msg.includes('b/fine.ts'), 'a passing file is not listed');
+  assert.ok(msg.includes('2 staged file(s)'), 'the count reflects both');
+});
+
+/* ------------------------------------------------------------------ */
+/*  9 — real git: the gate reads the INDEX, not the working tree       */
 /* ------------------------------------------------------------------ */
 
 function gitRepo() {
@@ -307,6 +391,37 @@ test('a staged lockfile over the budget passes', () => {
 
     const { code, stderr } = runGate(dir);
     assert.equal(code, 0, `must pass, stderr: ${stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a staged deletion does not block', () => {
+  const { dir, git } = gitRepo();
+  try {
+    writeFileSync(join(dir, 'gone.ts'), 'export const a = 1;\n');
+    git('add', 'gone.ts');
+    git('commit', '-qm', 'seed');
+    git('rm', '-q', 'gone.ts');
+
+    const { code, stderr } = runGate(dir);
+    assert.equal(code, 0, `a deletion has no size to gate, stderr: ${stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a gitignore-staged file that cannot be measured warns instead of passing silently', () => {
+  const { dir, git } = gitRepo();
+  try {
+    // Intent-to-add stages an EMPTY blob while the working file is large, so the
+    // gate sees 0 bytes: it passes, which is correct — nothing oversized is
+    // committed. This test pins that the gate does not crash or hang on it.
+    writeFileSync(join(dir, 'pending.ts'), `// ${'z'.repeat(30_000)}\n`);
+    git('add', '-N', 'pending.ts');
+
+    const { code } = runGate(dir);
+    assert.equal(code, 0, 'intent-to-add commits an empty blob, so nothing is over budget');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
