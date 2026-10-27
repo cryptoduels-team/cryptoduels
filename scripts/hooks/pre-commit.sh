@@ -112,6 +112,23 @@ if ! node scripts/check-storage-on-dep-bump.mjs; then
   exit 1
 fi
 
+# === Doc-classifier gate ===
+# The documentation taxonomy (N norma / F ficha / R recetario / D ADR) is applied
+# by hand, so it decays: a new document is born without a class, the index and the
+# header drift apart, and someone reads a photo of the code believing it is a norm.
+# That already happened here. This gate checks class, index/header agreement, and
+# that the index dates are the real last-change dates read from git.
+#
+# Only runs when a doc is staged: on a code-only commit it would add git-log
+# calls for nothing.
+DOC_FILES=$(git diff --cached --name-only --diff-filter=ACMR -- 'docs/*.md' 'docs/**/*.md')
+if [ -n "$DOC_FILES" ]; then
+  if ! node scripts/hooks/check-doc-classes.mjs; then
+    echo "Doc-classifier gate: blocked — the documentation taxonomy is incoherent. See above."
+    exit 1
+  fi
+fi
+
 # === Solhint + Aderyn: staged .sol files ===
 SOL_FILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.sol')
 if [ -n "$SOL_FILES" ]; then

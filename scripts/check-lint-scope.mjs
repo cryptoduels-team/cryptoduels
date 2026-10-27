@@ -64,9 +64,6 @@ export const LINT_SCOPE_EXCEPTIONS = {
   '.deepsec/':
     'configuracion de una herramienta externa de seguridad, no fuente del producto. biome no ' +
     'debe gobernar ficheros que otra herramienta consume tal cual.',
-  '':
-    'ficheros sueltos en la raiz. Hoy solo `abi-check.ts`, huerfano incompilable que se elimina ' +
-    'en el PR #1548; esta excepcion debe desaparecer cuando ese merge entre en main.',
 };
 
 export function isCodeFile(file) {

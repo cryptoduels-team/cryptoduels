@@ -1,5 +1,7 @@
 # Slither Triage Record
 
+> **Clase: X (registro)**
+>
 > **Status of this record (2026-09-29).** The run below predates PR #1324
 > ("feat: no ties, and the player never chooses", merged 2026-09-27), which
 > removed both files these findings pointed at: `contracts/CommitRevealResolver.sol`

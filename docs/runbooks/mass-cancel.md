@@ -1,5 +1,7 @@
 # Runbook: cancelación masiva de duelos / incidente sistémico
 
+> **Clase: R (recetario)**
+
 Severidad: SEV1 — muchos duelos en escrow deben deshacerse a la vez (bug
 del resolvedor, caída del oráculo, ataque económico, despliegue defectuoso).
 Audiencia: guardia + propietario (multisignatura). Este plan de acción es la

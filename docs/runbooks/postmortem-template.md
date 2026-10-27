@@ -1,5 +1,7 @@
 # Postmortem: <nombre corto del incidente>
 
+> **Clase: T (plantilla)**
+
 Fecha: <YYYY-MM-DD> · Autor: <nombre> · Revisores: <nombres> · Estado: DRAFT → SHIPPED
 Severidad: SEV1/SEV2 · Detección: alert / reporte de usuario / propia observación
 Impacto en fondos: <monto USDC o "none"> · Impacto en duelos: <count cancelled/affected>

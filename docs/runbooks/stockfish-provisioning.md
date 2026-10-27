@@ -1,5 +1,7 @@
 # Runbook: Stockfish engine provisioning
 
+> **Clase: R (recetario)**
+
 Severidad: SEV3 (infrastructural) — la detección de motores está desactivada por
 defecto (`ENGINE_DETECTION_ENABLED=false`).  Un fallo de provision no bloquea
 duelos ni el startup del worker.

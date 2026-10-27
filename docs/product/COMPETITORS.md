@@ -1,8 +1,12 @@
 # Competidores y oportunidades
 
-> **Snapshot de mercado**: 2026-03. Este documento es un registro histórico; re-verificar las fuentes externas antes de usarlo como datos vivos para decisiones estratégicas.
+> **Clase: F (ficha técnica)** · Versión **1.0** · **Snapshot de mercado: 2026-03** · 2026-10-26
 >
-> Currency: verified CryptoDuels claims 2026-09-16; market data snapshot 2026-03, re-verify before strategic use.
+> Este documento es un registro histórico; re-verificar las fuentes externas antes de usarlo como datos vivos para decisiones estratégicas.
+>
+> **Clase F, no norma:** es una foto del mercado en una fecha. Las afirmaciones sobre
+> CryptDuels que contiene se verificaron en 2026-09-16; los datos de mercado son de 2026-03. La
+> clasificación está definida en [`docs/README.md`](../README.md).
 
 **Nota**: Datos de mercado al 2026-03-27. Volumenes, fees y modelos pueden haber
 cambiado desde la ultima revision. Verificar fuentes antes de decisiones estrategicas.

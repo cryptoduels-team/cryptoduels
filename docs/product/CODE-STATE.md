@@ -1,8 +1,8 @@
 # CryptoDuels — Estado del Código
 
-> **Clase: F (ficha técnica)** — describe **cómo ES** el código hoy, no cómo debe ser.
+> **Clase: F (ficha técnica)** · Versión **1.1** — describe **cómo ES** el código hoy, no cómo debe ser.
 >
-> **Fecha de medición: 2026-10-26.** Si lees esto y la fecha tiene más de un mes, desconfía: pide
+> **Fecha de medición: 2026-10-27.** Si lees esto y la fecha tiene más de un mes, desconfía: pide
 > una medición nueva antes de sacar conclusiones.
 >
 > **Qué NO es este documento.** No formula reglas. La meta de la arquitectura está en
@@ -112,11 +112,63 @@ Los 11 errores de `apps/web` son todos de reglas de React 19 en código anterior
 (`useEffectEvent` llamado fuera de un Effect, funciones impuras durante el render, refs leídas
 durante el render). **El CI no ejecuta ese comando**, por eso llevan tiempo invisibles.
 
-**Hueco del alcance de Biome:** su configuración es una **lista blanca de directorios**, no «todo
-menos lo excluido». Un archivo fuera de esa lista nunca se comprueba y nada lo reporta. Probado con
-una sonda en un directorio nuevo que contenía dos violaciones: `pnpm lint` salió con código 0 sin
-detectar ninguna. Caso real en el repositorio: `abi-check.ts`, en la raíz, está versionado y **nadie
-lo lintea**.
+**Hueco del alcance de Biome.** Su configuración es una **lista blanca de directorios**
+(`files.includes`), no «todo menos lo excluido». Un archivo fuera de esa lista nunca se comprueba
+y nada lo reporta: probado con una sonda en un directorio nuevo con dos violaciones, `pnpm lint`
+salió con código 0 sin detectar ninguna.
+
+Medido el 2026-10-27, con las dos listas de `files.includes` leídas juntas: **71 archivos de código
+estaban fuera del lint antes de tocar nada**, y **59 siguen fuera** después de ampliar la lista con
+`subgraph/`, `tests/`, `.github/scripts/` y `.railway/` (los otros 12 ya entran por el PR #1551). Los 59
+restantes son las dos carpetas `e2e-integration`, la config de una herramienta externa y un huerfano en
+la raiz.
+
+La cifra anterior en este documento decia 37 y era falsa por una razón concreta: `apps/web/e2e-integration/`
+(31 ficheros) está **cubierto positivamente** por `apps/**` y luego **excluido** por
+`!**/e2e-integration`. Preguntar a biome «¿este path está ignorado?» no ve una negación que un patrón
+positivo acaba de anular. Eso es exactamente lo que hace ahora `scripts/check-lint-scope.mjs`.
+
+| Zona | Ficheros | Cómo se llegó ahí |
+|---|---|---|
+| `scripts/e2e-integration/` | 26 | excluido **a propósito** con `!**/e2e-integration` |
+| `subgraph/` | 7 | la carpeta no estaba cuando se dibujó la lista |
+| `apps/web/e2e-integration/` | 31 | lo descubrió el guard: cubierto por `apps/**` y anulado por `!**/e2e-integration`, así que el primer conteo no lo vio |
+| `tests/load/` | 2 | nunca se añadió |
+| `.github/scripts/`, `.railway/` | 1 + 1 | nunca se añadieron |
+
+El origen de la lista es **contingente, no una decisión de calidad**: la restricción la introdujo
+`889cc58a` (2026-08-20) con el mensaje *«Restrict biome.json to only scan TS/JS source»* en el mismo
+commit que formateaba *«1500+ files»*. La lista refleja lo que ya estaba formateado ese día. Por eso
+`subgraph/`, creado después (`666e95a0`), quedó fuera **sin que nadie lo decidiera**: así es como el
+código nuevo se escapa del contrato sin romper nada visible.
+
+Probado con la lista ampliada. Dos datos que corrigen la impresión fácil:
+
+- **No es deuda de «nunca se miró», pero tampoco de «código rebelde».** `@cryptoduels/subgraph` **no se
+  puede type-checkar con `tsc`**: `graph-ts` publica fuentes `.ts` que usan intrínsecos de
+  AssemblyScript (`u64`, `i32`) que `tsc` no resuelve, y su propio `moduleResolution: node` ya es
+  rechazado (TS5107). Que el paquete no tenga script `type-check` es **deliberado, no un olvido** — y su
+  verificador real ya existe: `.github/workflows/subgraph.yml` corre `graph codegen`, `graph build` y
+  `graph test`; `pnpm --filter @cryptoduels/subgraph test:node` pasa (5/5). Lo que no pasaba por ningún
+  lado era el lint. Ninguna regla `lint/*` explica más de 5 de los errores iniciales.
+
+Al excluir el código generado, quedan **8 ficheros con 15 hallazgos**, en tres cestas que no deben
+mezclarse: 3 falsos positivos de diseño (`import { BigInt } from '@graphprotocol/graph-ts'` — la API
+de graph-ts *se llama* así, va en un `overrides` con motivo, no en el código), 8 mecánicos
+(`.github/scripts/patch-request.js`, `tests/load/ws-matchmaking.ts`, un test del subgraph), y **4 en
+la contabilidad del índice** (`subgraph/src/mapping.ts`: un `==` al comparar quién ganó, una aserción
+non-null y dos variables sin usar junto al bloque que debería registrar comisiones). Los cuatro
+últimos no viajan en un PR de formato: deciden qué ve el jugador en el leaderboard.
+
+Y una trampa que hay que escribir antes de que alguien caiga: **`biome --write` sobre `subgraph/**`
+reescribe el código generado versionado** (`subgraph/generated/`), y no de forma inofensiva —
+convierte `import { BigInt }` en `import { type BigInt }`, es decir una importación de valor en
+importación de tipo, en AssemblyScript donde esos nombres se construyen en runtime. Hace falta
+`!**/subgraph/generated`; la ausencia de esa línea mientras `!**/contracts/generated` sí existe
+dice cómo se mantuvo la lista: por susto, no por criterio.
+
+Merece su propio PR. La exclusión de `e2e-integration` sigue necesitando un motivo escrito: hoy es
+muda.
 
 ---
 
@@ -127,7 +179,9 @@ lo lintea**.
 | `next@^16.3.8` | **2 RCE críticos sin parchear.** El PR #1534 sube a `16.4.2` exacto |
 | Waypoint (login keyless) | `apps/web/src/wallet/config/wagmi.ts:210` sigue montando la rama, activable con `NEXT_PUBLIC_WAYPOINT_CLIENT_ID` (`apps/web/.env.example:22`). Su backend está **apagado** desde 2026-10-16 |
 | `apps/worker/src/auth/waypoint.ts` | Valida JWT contra ese backend apagado. Debe retirarse (ADR-0027) |
-| `abi-check.ts` (raíz) | Versionado y fuera del alcance del lint |
+| `abi-check.ts` (raíz) | **Eliminado.** Cuatro líneas con un error de tipos deliberado y `export const marker`, cero referencias, sin lint ni `tsc` que lo cubrieran. Su intención —que un nombre de función equivocado del ABI no compile— ya la vigila `scripts/check-abi-parity.ts` contra el contrato compilado |
+| `subgraph/src/mapping.ts:152` | **Las comisiones nunca se acumulan.** `halfFee` se calcula bajo el comentario «Track fees paid (split evenly)» y no se usa. `totalFeesPaid` aparece **una única vez** en todo el índice (línea 33, asignado a `0` al crear el jugador). Resultado: el contrato indexado expone comisiones pagadas = 0 para siempre. La comisión es la única fuente de ingreso del producto, así que cualquier métrica de volumen construida sobre el índice está mintiendo |
+| `subgraph/src/mapping.ts:139` | Riesgo latente al pulir lint: `winnerHex == player1Hex` **es correcto en AssemblyScript** y cambiarlo a `===` sería un defecto grave. `String` sobrecarga `==` con `@operator("==") __eq` (compara contenido) y usa `===` dentro solo para identidad de referencia — evidencia: `node_modules/assemblyscript/std/assembly/string.ts:109-116`. Con `===`, dos cadenas hex de igual contenido no son la misma referencia, la comparación daría `false` siempre y **todo duelo se adjudicaría al `else`, es decir al jugador 2** |
 
 Las tres primeras son **riesgos vivos**, no teoría: cualquiera puede activarse completando una
 variable de entorno que está declarada como si fuera configuración normal.

@@ -1,5 +1,7 @@
 # Code Freeze Policy
 
+> **Clase: N (norma)**
+
 ## Overview
 
 A mandatory code freeze of **7 calendar days minimum** before any mainnet deploy

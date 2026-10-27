@@ -1,5 +1,7 @@
 # Incident Response — clasificación, escalación y catálogo de runbooks
 
+> **Clase: R (recetario)**
+
 Playbook maestro de respuesta a incidentes de CryptoDuels. Este documento es el
 punto de entrada: clasifica la severidad, asigna roles, enlaza el runbook
 ejecutable por tipo de fallo y define la cadencia de drills. El detalle

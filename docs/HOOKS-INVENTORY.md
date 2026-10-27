@@ -1,5 +1,7 @@
 # Inventario de Hooks
 
+> **Clase: F (ficha técnica)**
+>
 > Fuente única de verdad para cada hook de enforcement en este repositorio.
 > Última verificación: 2026-10-11 (layer 1: ecc-adapted-rules — config-guard,
 > no-verify-guard y evidence-gate portados de ECC; layer 1: lockfile-edit-guard

@@ -1,5 +1,7 @@
 # CI exit-code channel — a failing command must fail the step
 
+> **Clase: X (registro)**
+>
 > **ESTADO (2026-10-12): defecto histórico, entorno migrado.** El runner Windows
 > descrito abajo (`CHRISTIAN-W11`, PowerShell 5.1, shim `pnpm.cmd`) ya no existe:
 > desde 2026-09-28 todo CI corre en GitHub-hosted `ubuntu-latest`, donde el shell

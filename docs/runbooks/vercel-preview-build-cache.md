@@ -1,5 +1,7 @@
 # Runbook: caché de compilación de Vercel envenenada (stub pnpm .tools)
 
+> **Clase: R (recetario)**
+
 Severidad: SEV3 por defecto; SEV2 si bloquea la vista previa de un despliegue urgente.
 Audiencia: quien reciba la alerta. Ejecutable a las 3am: cada paso tiene un
 resultado esperado.

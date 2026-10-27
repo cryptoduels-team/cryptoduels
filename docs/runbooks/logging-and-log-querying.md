@@ -1,5 +1,7 @@
 # Logging — where logs live and how to query them
 
+> **Clase: R (recetario)**
+
 **Scope**: how structured logs are produced, where they go, and the recipes to
 read them. The decision behind this is **ADR-0019** (stdout + aggregator, never
 log folders in the repo). The logger engine is **pino** (**ADR-0012**).

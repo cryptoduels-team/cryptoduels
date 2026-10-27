@@ -1,5 +1,7 @@
 # Modelo de amenazas — Plataforma CryptoDuels
 
+> **Clase: F (ficha técnica)**
+
 Modelado: 2026-08-31 · Método: STRIDE sobre seis límites de confianza · Plantilla:
 `docs/templates/threat-model.md` · Documento consultivo — las brechas se rastrean como
 filas de checklist/issues; este archivo nunca bloquea un pipeline.

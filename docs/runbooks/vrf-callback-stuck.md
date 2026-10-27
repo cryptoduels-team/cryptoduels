@@ -1,5 +1,7 @@
 # Runbook: callback VRF atascado
 
+> **Clase: R (recetario)**
+
 Severidad: SEV2 (duelos bloqueados más allá del SLA de equidad); SEV1 si es
 sistémico (oráculo completamente caído) porque los fondos de los jugadores están
 en escrow hasta la cancelación.

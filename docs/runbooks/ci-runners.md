@@ -1,5 +1,7 @@
 # Runbook — Política de runners de CI (sesión, no sondeo)
 
+> **Clase: N (norma)**
+
 ## Política actual: todo hospedado en GitHub, cero infraestructura local
 
 **Fecha de decisión:** 2026-09-28 (tercer mensaje del director: se restaura el modelo de agosto — deploys por integraciones, no por Actions).

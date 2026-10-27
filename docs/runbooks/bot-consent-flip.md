@@ -1,5 +1,7 @@
 # Runbook — Flip `BOT_CONSENT_ENABLED=true` en producción
 
+> **Clase: R (recetario)**
+>
 > **Constitución**: `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1.8 (Property #8).
 > **Chain implementing**: PR #407 (foundation) · #408 (worker) · #409 (frontend) · #410 (hardening).
 
