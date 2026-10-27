@@ -130,7 +130,12 @@ fi
 # (scripts/check-assemblyscript-syntax.mjs) cover one damage family; the compiler
 # covers all of them, so the compiler must run before a push can publish it.
 if command -v pnpm &>/dev/null; then
-  SUBGRAPH_CHANGED="$( { git diff --name-only origin/main...HEAD -- subgraph/ 2>/dev/null; git diff --name-only HEAD -- subgraph/ 2>/dev/null; } | sort -u | grep -E '\.ts$' | head -1 )"
+  # `|| true` is load-bearing, not decoration: the script runs under `set -euo
+  # pipefail`, and a command substitution takes the pipeline's exit status. grep
+  # exits 1 when nothing matches (and gets SIGPIPE from head -1), so without it the
+  # hook died silently BEFORE any push happened — every push that did not touch
+  # subgraph/ was blocked with no message. Skipping must be loud, never fatal.
+  SUBGRAPH_CHANGED="$( { git diff --name-only origin/main...HEAD -- subgraph/ 2>/dev/null; git diff --name-only HEAD -- subgraph/ 2>/dev/null; } | sort -u | grep -E '\.ts$' | head -1 || true )"
   if [ -n "$SUBGRAPH_CHANGED" ]; then
     echo "Running AssemblyScript compile gate (subgraph touched by $SUBGRAPH_CHANGED)..."
     if ! pnpm --filter @cryptoduels/subgraph build 2>&1; then
