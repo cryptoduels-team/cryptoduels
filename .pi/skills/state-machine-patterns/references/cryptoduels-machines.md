@@ -7,10 +7,16 @@
 
 ## 1. Duel Lifecycle
 
+> **Aclaración medida 2026-10-27.** Esta sección describe la máquina **off-chain de orquestación**
+> (IDLE/MATCHED/DEPOSITED_BOTH/ACTIVE/VRF_PENDING/RESOLVED/CLAIMED/CANCELLED/REFUNDED). El **contrato**
+> usa 5 estados —`PENDING/ACTIVE/RESOLVED/CANCELLED/EXPIRED`— y su mapa real está en
+> `packages/shared/src/types/duel-state-machine.ts:15-21`. No confundir: `EXPIRED` existe on-chain
+> (ADR-0021) y en el modelo off-chain se corresponde con `REFUNDED`.
+
 ### States & Transitions
 
 ```typescript
-// packages/shared/src/duel-lifecycle.ts
+// packages/shared/src/duel-lifecycle.ts — NO EXISTE: modelo de orquestación off-chain
 
 export const DUEL_LIFECYCLE_STATES = [
   'IDLE',            // sin duelo asignado
@@ -113,7 +119,7 @@ stateDiagram-v2
 ### States & Transitions
 
 ```typescript
-// packages/shared/src/player-session.ts
+// packages/shared/src/player-session.ts — NO EXISTE: la implementación real es packages/shared/src/types/player-session-machine.ts
 
 export const PLAYER_SESSION_STATES = [
   'ANONYMOUS',     // sin wallet conectada
@@ -158,7 +164,7 @@ export const playerSessionGuards = {
 ### XState v5 Worker Implementation
 
 ```typescript
-// apps/worker/src/player/player-session-machine.ts
+// apps/worker/src/player/player-session-machine.ts — NO EXISTE: ver packages/shared/src/types/player-session-machine.ts
 import { setup, assign, createActor } from 'xstate'
 
 const playerSessionMachine = setup({
@@ -235,7 +241,7 @@ const playerSessionMachine = setup({
 ### States & Transitions
 
 ```typescript
-// packages/shared/src/vrf-request.ts
+// packages/shared/src/vrf-request.ts — NO EXISTE: la implementación real es packages/shared/src/types/vrf-request-machine.ts
 
 export const VRF_REQUEST_STATES = [
   'REQUESTED',          // requestRandomSeed enviado, requestId conocido
@@ -336,7 +342,7 @@ const vrfRequestMachine = setup({
 ### States & Transitions
 
 ```typescript
-// packages/shared/src/operator-tx.ts
+// packages/shared/src/operator-tx.ts — NO EXISTE: la implementación real es packages/shared/src/types/operator-transaction-machine.ts
 
 export const OPERATOR_TX_STATES = [
   'PENDING_NONCE',  // esperando nonce de la queue
@@ -401,7 +407,7 @@ export const operatorTxGuards = {
 ### States & Transitions (useReducer)
 
 ```typescript
-// apps/web/src/wallet/use-wallet-machine.ts
+// apps/web/src/wallet/use-wallet-machine.ts — NO EXISTE (aspiracional)
 
 type WalletState =
   | 'DISCONNECTED'
