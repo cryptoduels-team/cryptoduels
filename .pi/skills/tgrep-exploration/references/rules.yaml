@@ -13,6 +13,6 @@ rules:
   - id: tgrep-02
     type: config
     target: "AGENTS.md"
-    expect: "tgrep-exploration"
-    description: "skill must be registered in AGENTS.md auto-invoke tables"
+    expect: "tgrep"
+    description: "AGENTS.md must route textual code search to tgrep (the only textual search path)"
     severity: warn

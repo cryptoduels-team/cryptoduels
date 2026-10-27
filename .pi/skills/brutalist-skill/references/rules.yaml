@@ -94,7 +94,7 @@ rules:
     type: version
     target: "package.json"
     expect: "tailwindcss@4.2.4"
-    description: Tailwind v4 @theme inline pattern required. Project pins exact 4.2.4 (NO ^, per apps/web/AGENTS.md); v4.3+ features in SKILL.md gated on upgrade
+    description: Tailwind v4 @theme inline pattern required. Project pins exact 4.2.4 (NO ^, per AGENTS.md); v4.3+ features in SKILL.md gated on upgrade
     severity: error
 
   - id: industrial-brutalist-ui/gsap-version

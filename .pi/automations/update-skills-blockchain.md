@@ -26,10 +26,10 @@ lee directamente — un sub-agente "Context Reader" los lee en Fase 0 y
 devuelve un resumen estructurado que se pasa a los demas sub-agentes:
 
 - package.json (raiz y por workspace) — dependencias y versiones pinned
-- AGENTS.md — convenciones, zonas, y tabla de skills
+- AGENTS.md — convenciones e invariantes (único archivo del repo; sin zonas ni tabla de skills)
 - GGA-rules.md — reglas de calidad obligatorias (REJECT/REQUIRE)
-- apps/web/AGENTS.md, apps/worker/AGENTS.md, contracts/AGENTS.md,
-  packages/shared/AGENTS.md — convenciones por zona
+- las skills del grupo que corresponda (`.pi/skills/<nombre>/SKILL.md`) — convenciones y
+  restricciones por zona
 
 ## Naturaleza de esta actualizacion
 
@@ -114,8 +114,7 @@ research compartida correctamente. Si haces esto, la automatizacion falla.
    estructurado de maximo 500 palabras:
    - package.json (raiz y por workspace)
    - AGENTS.md, GGA-rules.md
-   - apps/web/AGENTS.md, apps/worker/AGENTS.md, contracts/AGENTS.md,
-     packages/shared/AGENTS.md
+   - las SKILL.md del grupo que se va a actualizar
    Formato del resumen:
    - Stack: <tecnologias con versiones pinned>
    - Convenciones: <3-5 convenciones clave>
@@ -335,18 +334,18 @@ Esto garantiza que un abort no deja estado parcial en el repo.
 
 Tras completar todas las skills (sin abort):
 
-1. Ejecuta skill-sync:
+1. Valida la capa de skills:
    ```bash
-   node .pi/skills/skill-sync/assets/sync.mjs
+   pnpm run validate:skills
    ```
-2. Verifica integridad de AGENTS.md:
-   - Cada skill en .pi/skills/ debe aparecer en AGENTS.md
-   - Comprueba la integridad con el audit de skill-sync: `node .pi/skills/skill-sync/assets/sync.mjs --check`
-   - Si el repo expone el script, ejecuta ademas `pnpm run validate:skills` (valida rules.yaml y groups.yaml)
-   - Si hay skills sin entrada o entradas sin skill: ABORTA, descarta cambios
-     (git checkout -- .), crea issue "skill-sync: AGENTS.md desincronizado"
+2. Verifica el indice de skills (no AGENTS.md):
+   - `.atl/skill-registry.md` se regenera solo al arrancar Pi; para refrescarlo en caliente
+     usa `/skill-registry:refresh` dentro de Pi.
+   - AGENTS.md es curado a mano y NO lista skills: este flujo nunca lo edita.
+   - Si `validate:skills` falla: ABORTA, descarta cambios (git checkout -- .) y crea un issue
+     "skills: validacion fallida".
 3. Si sync y validacion pasan:
-   a. Stage: git add .pi/skills/ AGENTS.md
+   a. Stage: git add .pi/skills/
    b. Commit:
       chore(skills): update blockchain group (deep refresh <fecha>)
 

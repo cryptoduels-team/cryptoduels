@@ -14,7 +14,7 @@ rules:
     type: convention
     target: "AGENTS.md"
     expect: "AGENTS"
-    description: "CryptoDuels requires AGENTS.md with conventions and skill registry"
+    description: "CryptoDuels ships a hand-curated root AGENTS.md with the non-inferable conventions"
     severity: info
 
   - id: analyze-new-repo/package-json-scripts

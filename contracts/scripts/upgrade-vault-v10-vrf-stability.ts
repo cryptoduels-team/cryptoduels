@@ -46,7 +46,7 @@ const IMPL_SLOT: Hex = toHex(BigInt(keccak256(toBytes('eip1967.proxy.implementat
   size: 32,
 }) as Hex;
 
-const MIN_PRIORITY_FEE = parseGwei('20'); // EIP-1559 floor per contracts/AGENTS.md
+const MIN_PRIORITY_FEE = parseGwei('20'); // EIP-1559 floor per AGENTS.md
 
 const UPGRADE_ABI = [
   {
@@ -174,7 +174,7 @@ async function main() {
   });
   console.log('  [OK] Storage layout check passed');
 
-  // EIP-1559 gas estimation — NEVER hardcode gasPrice (contracts/AGENTS.md).
+  // EIP-1559 gas estimation — NEVER hardcode gasPrice (AGENTS.md).
   const feeData = await publicClient.estimateFeesPerGas();
   const maxPriorityFeePerGas =
     feeData.maxPriorityFeePerGas > MIN_PRIORITY_FEE

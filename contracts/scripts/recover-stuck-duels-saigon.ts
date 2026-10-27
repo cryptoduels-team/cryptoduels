@@ -75,7 +75,7 @@ async function main() {
 
   const publicClient = createPublicClient({ chain: saigon, transport: http() });
   const walletClient = createWalletClient({ account, chain: saigon, transport: http() });
-  // EIP-1559 transaction fees — never hardcode gasPrice (contracts/AGENTS.md).
+  // EIP-1559 transaction fees — never hardcode gasPrice (AGENTS.md).
   const feeData = await publicClient.estimateFeesPerGas();
   const minPriorityFee = parseGwei('20');
   const maxPriorityFeePerGas =

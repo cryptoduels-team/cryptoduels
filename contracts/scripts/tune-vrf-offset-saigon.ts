@@ -25,7 +25,8 @@ const ABI = [
 const NEW_OFFSET_GWEI = Number(process.env.NEW_VRF_OFFSET_GWEI ?? '50');
 const newOffset = parseGwei(NEW_OFFSET_GWEI.toString());
 
-const pk = process.env.DEPLOYER_PRIVATE_KEY!;
+const pk = process.env.DEPLOYER_PRIVATE_KEY;
+if (!pk) throw new Error('Missing DEPLOYER_PRIVATE_KEY in .env');
 const account = privateKeyToAccount(pk as `0x${string}`);
 const publicClient = createPublicClient({ chain: saigon, transport: http() });
 const walletClient = createWalletClient({ account, chain: saigon, transport: http() });
@@ -43,7 +44,7 @@ if (before === newOffset) {
   process.exit(0);
 }
 
-// EIP-1559 transaction fees — never hardcode gasPrice (contracts/AGENTS.md).
+// EIP-1559 transaction fees — never hardcode gasPrice (AGENTS.md).
 const feeData = await publicClient.estimateFeesPerGas();
 const minPriorityFee = parseGwei('20');
 const maxPriorityFeePerGas =

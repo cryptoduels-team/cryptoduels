@@ -301,7 +301,7 @@ Cada hook que registró tiene un hogar explícito hoy:
 | git-conventions-guard | **Split**: push-to-main + npm/yarn → layer 1 `findBlockedCommand`; formato de mensaje de commit → layer 3 `commit-msg` (commitlint) |
 | code-hygiene | **Ported como advisory** → layer 1 `findHygieneWarnings`; el hard block de 400 líneas vive en layer 3 `pre-push` (differential, así que los violadores pre-existentes permanecen silenciosos) |
 | destructive-command-guard | **Cubierto** por `deny` de layer 2 (force-push, `reset --hard`, `clean -f`, `rm -r`, `stash drop`) más los hard denies de layer 2b (`rm -rf` sobre `/`/`~`/`.`/`..`, `reset --hard`, `clean -fd`, force-push, `chmod -R 777`) |
-| solidity-guard | **Dropped** → Aderyn (`aderyn.yml`) + Slither + `contracts/AGENTS.md` own patterns de dominio; un regex a nivel de transport es la capa incorrecta para semántica de Solidity |
+| solidity-guard | **Dropped** → Aderyn (`aderyn.yml`) + Slither + las skills de dominio (`solidity-ronin`, `contract-security`); un regex a nivel de transport es la capa incorrecta para semántica de Solidity |
 | solidity-compile-check | **Dropped** → `hardhat compile` en CI y el paso Aderyn de pre-commit |
 | format-on-save | **Dropped** → `biome check` (script de lint + CI) |
 | commit-quality | **Dropped** → chain pre-commit de layer 3 + CI |

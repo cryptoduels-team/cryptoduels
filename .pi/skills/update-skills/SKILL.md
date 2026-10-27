@@ -439,15 +439,18 @@ Tras el merge, ejecutar `verify-skills --check-only <skill-name>` para obtener u
 
 Si el delta entre auto-reportado y independiente es > 10 puntos → investigar discrepancia y ajustar. Incluir ambos scores en el reporte final.
 
-#### Step 8: Sincronizar AGENTS.md (skill-sync)
+#### Step 8: Verificar la capa de skills
 
-Tras actualizar cualquier skill, ejecutar `skill-sync` para regenerar las tablas de auto-invocacion en `AGENTS.md`. Sin esto, AGENTS.md queda desincronizado con el contenido actualizado.
+`AGENTS.md` es curado a mano y NO lista skills: no hay nada que regenerar. Lo que sí se
+verifica tras el update es la consistencia de la capa:
 
 ```bash
-node .pi/skills/skill-sync/assets/sync.mjs
+pnpm run validate:skills
+pnpm run test:skills
 ```
 
-**Quality Gate G8**: AGENTS.md debe estar sincronizado tras el update. Verificar con `--check` mode.
+**Quality Gate G8**: `validate:skills` en verde y `.atl/skill-registry.md` fresco
+(se regenera al arrancar Pi; en caliente, `/skill-registry:refresh`).
 
 ## Flags
 
@@ -486,7 +489,7 @@ y espera a que pasen. Si alguna falla, repara y repite hasta que todo pase.
 
 1. `node scripts/skills/validate-skills.mjs` — debe terminar con `OK — skills layer is consistent.`
 2. `pnpm test:skills` — cada test debe pasar (contar pass/fail al final).
-3. `node .pi/skills/skill-sync/assets/sync.mjs` — regenera `AGENTS.md`. Luego `node .pi/skills/skill-sync/assets/sync.mjs --check` debe decir `AGENTS.md is in sync.`
+3. `pnpm run validate:skills` — debe terminar en verde y sin skills huérfanas nuevas.
 
 Si alguna falla: no abras el PR. Repara la causa raiz y repite las verificaciones.
 

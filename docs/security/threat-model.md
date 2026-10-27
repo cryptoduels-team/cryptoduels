@@ -80,7 +80,7 @@ Andamiaje derivado de alfred-dev v0.7.0 (MIT) — ver docs/NOTICE-alfred-dev.md.
 | Categoría | Amenaza | Mitigación |
 |---|---|---|
 | Manipulación | resultado de WS falso vs cadena | ruta `game-result-verification`: la notificación WS es optimista, `DuelResolved` on-chain es la autoridad; discrepancia → estado verified-mismatch |
-| Suplantación | punto de RPC falso | chainId pinheado 2020 (mainnet) / 202601 (Saigon) direcciones según `contracts/AGENTS.md` |
+| Suplantación | punto de RPC falso | chainId pinheado 2020 (mainnet) / 202601 (Saigon) direcciones según `packages/shared/src/constants/addresses.ts` |
 | DoS | el resultado nunca llega | fallback de polling en el hook de verificación; el jugador siempre puede leer la cadena directamente |
 
 ## Invariantes que lo unen (`docs/product/SECURITY.md`)
