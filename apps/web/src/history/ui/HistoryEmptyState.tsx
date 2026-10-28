@@ -1,5 +1,6 @@
 import { SwordIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
+import { buttonVariants } from '@/shared/ui/button';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HistoryEmptyState() {
@@ -19,7 +20,7 @@ export function HistoryEmptyState() {
         role="status"
         aria-label="Sin duelos todavía"
       >
-        <div className="flex flex-col items-center gap-5 rounded-[calc(1.5rem-8px)] bg-background-surface px-8 py-10 shadow-[var(--shadow-inner)]">
+        <div className="flex flex-col items-center gap-5 rounded-2xl bg-background-surface px-8 py-10 shadow-[var(--shadow-inner)]">
           {/* Icon */}
           <div
             className="flex size-[72px] items-center justify-center rounded-2xl border border-border-bright bg-background-elevated"
@@ -39,10 +40,7 @@ export function HistoryEmptyState() {
           </div>
 
           {/* CTA */}
-          <Link
-            href="/lobby"
-            className="flex items-center justify-center rounded-full bg-accent px-8 py-[14px] font-display text-[15px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
+          <Link href="/lobby" className={buttonVariants({ size: 'lg', className: 'px-8' })}>
             Ir al lobby
           </Link>
 
