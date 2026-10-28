@@ -1,4 +1,5 @@
 import { ArrowsLeftRightIcon, ClockIcon, GasPumpIcon } from '@phosphor-icons/react';
+import { formatUnits, parseUnits } from 'viem';
 import { cn } from '@/shared/lib/cn';
 
 interface WithdrawSummaryCardProps {
@@ -28,6 +29,20 @@ export function WithdrawSummaryCard({
   destination,
   className,
 }: WithdrawSummaryCardProps) {
+  // What the user actually receives: the amount minus the fee. USDC has six
+  // decimals, so this goes through viem rather than subtracting strings, and
+  // the total is withheld when either side is not a figure we can vouch for
+  // (spec S5: no invented numbers).
+  let netAmount: string | undefined;
+  if (withdrawalFee !== undefined) {
+    try {
+      const net = parseUnits(amount, 6) - parseUnits(withdrawalFee, 6);
+      if (net >= 0n) netAmount = formatUnits(net, 6);
+    } catch {
+      netAmount = undefined;
+    }
+  }
+
   return (
     <div
       className={cn(
@@ -93,11 +108,11 @@ export function WithdrawSummaryCard({
           </>
         )}
 
-        {withdrawalFee !== undefined && remainingBalance !== undefined && (
+        {netAmount !== undefined && remainingBalance !== undefined && (
           <div className="flex items-center justify-between">
             <dt className="font-body text-[14px] font-semibold text-foreground">Total a recibir</dt>
             <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
-              {amount} USDC
+              {netAmount} USDC
             </dd>
           </div>
         )}
