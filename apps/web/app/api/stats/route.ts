@@ -19,10 +19,10 @@ import { NextResponse } from 'next/server';
 import { webEnv } from '@/config/env.server';
 
 interface ProductStats {
-  readonly online: number;
-  readonly queued: number;
   readonly activeDuels: number;
-  readonly resolvedDuels: number;
+  readonly escrowUsdc: number | null;
+  readonly resolvedToday: number;
+  readonly avgResolutionMs: number | null;
 }
 
 interface StatsResponse {

@@ -19,7 +19,7 @@ function jsonResponse(body: unknown, init?: ResponseInit) {
 
 const goodPayload = {
   timestamp: Date.now(),
-  stats: { online: 5, queued: 3, activeDuels: 2, resolvedDuels: 1234 },
+  stats: { activeDuels: 1284, escrowUsdc: 38420, resolvedToday: 12907, avgResolutionMs: 8400 },
 };
 
 describe('LobbyTicker', () => {
@@ -39,13 +39,15 @@ describe('LobbyTicker', () => {
     await waitFor(() => {
       expect(screen.getByRole('status', { name: 'Estado del juego en vivo' })).toBeInTheDocument();
     });
-    expect(screen.getByText('En línea')).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
-    expect(screen.getByText('En cola')).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
+    // The four figures and their order come from the master design (frame 04).
     expect(screen.getByText('En juego')).toBeInTheDocument();
-    expect(screen.getByText('Resueltos')).toBeInTheDocument();
-    expect(screen.getByText(/1\.234/)).toBeInTheDocument();
+    expect(screen.getByText('1.284')).toBeInTheDocument();
+    expect(screen.getByText('En escrow')).toBeInTheDocument();
+    expect(screen.getByText('38.420 USDC')).toBeInTheDocument();
+    expect(screen.getByText('Resueltos hoy')).toBeInTheDocument();
+    expect(screen.getByText('12.907')).toBeInTheDocument();
+    expect(screen.getByText('Media')).toBeInTheDocument();
+    expect(screen.getByText('8,4 s')).toBeInTheDocument();
   });
 
   it('LT.2 — renders nothing when the endpoint fails (no invented zero)', async () => {
@@ -59,7 +61,7 @@ describe('LobbyTicker', () => {
     await waitFor(() => {
       expect(container).toBeEmptyDOMElement();
     });
-    expect(screen.queryByText('En línea')).toBeNull();
+    expect(screen.queryByText('En juego')).toBeNull();
     // The number a fabricated ticker would show:
     expect(screen.queryByText('0')).toBeNull();
   });
@@ -70,7 +72,7 @@ describe('LobbyTicker', () => {
       vi.fn(async () =>
         jsonResponse({
           timestamp: Date.now(),
-          stats: { online: '5', queued: 3, activeDuels: 2, resolvedDuels: 1234 },
+          stats: { activeDuels: 2, escrowUsdc: 3, resolvedToday: 1234, avgResolutionMs: null },
         }),
       ),
     );

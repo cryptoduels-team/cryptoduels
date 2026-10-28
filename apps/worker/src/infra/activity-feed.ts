@@ -15,7 +15,11 @@
 
 import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
 import type { Redis } from 'ioredis';
-import { RESOLVED_DUELS_KEY } from './product-stats.js';
+import {
+  RESOLVED_DUELS_KEY,
+  RESOLVED_TODAY_TTL_SECONDS,
+  resolvedTodayKey,
+} from './product-stats.js';
 
 // ── Constants ─────────────────────────────────────────────────────────
 
@@ -57,6 +61,11 @@ export async function recordResolvedDuelActivity(
     // Same pipeline, same round-trip: the durable counter the lobby ticker
     // reads. Monotonic and multi-instance safe (product-stats.ts).
     pipe.incr(RESOLVED_DUELS_KEY);
+    // Daily figure for the ticker. EXPIRE keeps Redis from accumulating one
+    // key per day forever; two days is enough to read yesterday at midnight.
+    const todayKey = resolvedTodayKey();
+    pipe.incr(todayKey);
+    pipe.expire(todayKey, RESOLVED_TODAY_TTL_SECONDS);
     await pipe.exec();
   } catch (err) {
     logger.warn('activity-feed:record_failed', {

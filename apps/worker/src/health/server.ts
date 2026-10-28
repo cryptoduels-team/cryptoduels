@@ -17,7 +17,7 @@ import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
 import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { metrics } from '../infra/metrics.js';
-import { type ProductStats, readResolvedDuels } from '../infra/product-stats.js';
+import { type ProductStats, readResolvedToday } from '../infra/product-stats.js';
 import { handleRateLimit } from '../infra/rate-limit-gateway.js';
 import { sloStatus } from '../infra/slo.js';
 import { logger } from '../logger.js';
@@ -42,6 +42,13 @@ export interface HealthDeps {
    * landing page does not cache a stale empty 200.
    */
   getRecentActivity?: () => Promise<ResolvedDuelActivity[]>;
+  /**
+   * Optional sum of USDC locked in escrow across live duels, in whole units.
+   * Absent means the endpoint omits the escrow figure rather than inventing it.
+   */
+  getEscrowUsdc?: () => number | Promise<number>;
+  /** Optional mean resolution latency in ms; null when never measured. */
+  getAvgResolutionMs?: () => number | null | Promise<number | null>;
   /** Optional Redis instance — used by the internal rate-limit gateway. */
   redis?: Redis;
   /**
@@ -317,17 +324,17 @@ export class HealthServer {
     // snapshot, and a write after a good read must not discard fresh numbers.
     let stats: ProductStats;
     try {
-      const resolvedDuels = await readResolvedDuels(redis);
-      if (resolvedDuels === null) {
+      const resolvedToday = await readResolvedToday(redis);
+      if (resolvedToday === null) {
         res.writeHead(503, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: 'unavailable' }));
         return;
       }
       stats = {
-        online: await this.deps.getOnlineCount(),
-        queued: await this.deps.getQueueDepth(),
         activeDuels: await this.deps.getActiveDuels(),
-        resolvedDuels,
+        escrowUsdc: this.deps.getEscrowUsdc ? await this.deps.getEscrowUsdc() : null,
+        resolvedToday,
+        avgResolutionMs: this.deps.getAvgResolutionMs ? await this.deps.getAvgResolutionMs() : null,
       };
     } catch {
       if (!res.headersSent && !res.writableEnded) {

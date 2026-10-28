@@ -26,6 +26,8 @@ function createMockDeps(): HealthDeps {
     getOnlineCount: vi.fn().mockReturnValue(5),
     getQueueDepth: vi.fn().mockReturnValue(3),
     getActiveDuels: vi.fn().mockReturnValue(2),
+    getEscrowUsdc: vi.fn().mockReturnValue(38),
+    getAvgResolutionMs: vi.fn().mockReturnValue(8400),
   };
 }
 
@@ -64,10 +66,10 @@ describe('/statsz (public product counters)', () => {
     const res = await makeRequest(server, '/statsz');
     expect(res.status).toBe(200);
     expect(res.body.stats).toEqual({
-      online: 5,
-      queued: 3,
       activeDuels: 2,
-      resolvedDuels: 1234,
+      escrowUsdc: 38,
+      resolvedToday: 1234,
+      avgResolutionMs: 8400,
     });
     expect(typeof res.body.timestamp).toBe('number');
   });
@@ -123,9 +125,9 @@ describe('/statsz (public product counters)', () => {
     expect(res.body.pauseReason).toBeUndefined();
     expect(Object.keys(res.body.stats as Record<string, unknown>).sort()).toEqual([
       'activeDuels',
-      'online',
-      'queued',
-      'resolvedDuels',
+      'avgResolutionMs',
+      'escrowUsdc',
+      'resolvedToday',
     ]);
   });
 });

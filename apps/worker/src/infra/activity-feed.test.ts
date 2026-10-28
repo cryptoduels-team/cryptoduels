@@ -15,7 +15,7 @@ import {
   readRecentActivity,
   recordResolvedDuelActivity,
 } from './activity-feed.js';
-import { RESOLVED_DUELS_KEY } from './product-stats.js';
+import { RESOLVED_DUELS_KEY, RESOLVED_TODAY_TTL_SECONDS } from './product-stats.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -42,6 +42,7 @@ function makeRedisMock(): Redis & {
     lpush: vi.fn().mockReturnThis(),
     ltrim: vi.fn().mockReturnThis(),
     incr: vi.fn().mockReturnThis(),
+    expire: vi.fn().mockReturnThis(),
     exec: vi.fn().mockResolvedValue([null, null, null]),
   }));
   const lrange = vi.fn().mockResolvedValue([] as string[]);
@@ -95,6 +96,12 @@ describe('recordResolvedDuelActivity', () => {
 
     const pipe = redis.pipeline.mock.results[0].value;
     expect(pipe.incr).toHaveBeenCalledWith(RESOLVED_DUELS_KEY);
+    // Daily key for the ticker, with a TTL so Redis does not keep one key per day.
+    expect(pipe.incr).toHaveBeenCalledWith(expect.stringContaining('duels_resolved:'));
+    expect(pipe.expire).toHaveBeenCalledWith(
+      expect.stringContaining('duels_resolved:'),
+      RESOLVED_TODAY_TTL_SECONDS,
+    );
   });
 
   it('cap enforced: LTRIM keeps only top N entries', async () => {
@@ -114,6 +121,7 @@ describe('recordResolvedDuelActivity', () => {
         lpush: vi.fn().mockReturnThis(),
         ltrim: vi.fn().mockReturnThis(),
         incr: vi.fn().mockReturnThis(),
+        expire: vi.fn().mockReturnThis(),
         exec: vi.fn().mockRejectedValue(new Error('Redis connection lost')),
       })),
     };

@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 
 interface ProductStats {
-  online: number;
-  queued: number;
   activeDuels: number;
-  resolvedDuels: number;
+  escrowUsdc: number | null;
+  resolvedToday: number;
+  avgResolutionMs: number | null;
 }
 
 interface StatsPayload {
@@ -28,8 +28,24 @@ function formatCount(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/** Seconds with one decimal, es-ES comma, from milliseconds. */
+function formatSeconds(ms: number): string {
+  const seconds = ms / 1000;
+  const rounded = Math.round(seconds * 10) / 10;
+  return `${String(rounded).replace('.', ',')} s`;
+}
+
+/** Whole USDC, es-ES separators. */
+function formatUsdc(value: number): string {
+  return formatCount(Math.round(value));
+}
+
 function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isCountOrNull(value: unknown): value is number | null {
+  return value === null || isCount(value);
 }
 
 function parseStats(body: unknown): ProductStats | null {
@@ -37,18 +53,21 @@ function parseStats(body: unknown): ProductStats | null {
   const stats = (body as { stats?: unknown }).stats;
   if (!stats || typeof stats !== 'object') return null;
   const s = stats as Record<string, unknown>;
-  if (!isCount(s.online) || !isCount(s.queued) || !isCount(s.activeDuels)) return null;
-  if (!isCount(s.resolvedDuels)) return null;
+  if (!isCount(s.activeDuels) || !isCount(s.resolvedToday)) return null;
+  if (!isCountOrNull(s.escrowUsdc) || !isCountOrNull(s.avgResolutionMs)) return null;
   return {
-    online: s.online,
-    queued: s.queued,
     activeDuels: s.activeDuels,
-    resolvedDuels: s.resolvedDuels,
+    escrowUsdc: s.escrowUsdc,
+    resolvedToday: s.resolvedToday,
+    avgResolutionMs: s.avgResolutionMs,
   };
 }
 
 /**
  * Lobby ticker — live product counters.
+ *
+ * The four figures and their order come from the master design (frame 04,
+ * Ticker): EN JUEGO, EN ESCROW, RESUELTOS HOY, MEDIA.
  *
  * The design rule this respects (design/HANDOFF-v2.md §6.7): the counters come
  * from real metrics, and when they are unavailable the ticker does not render.
@@ -110,10 +129,14 @@ export function LobbyTicker() {
       role="status"
       aria-label="Estado del juego en vivo"
     >
-      <Metric label="En línea" value={stats.online} />
-      <Metric label="En cola" value={stats.queued} />
-      <Metric label="En juego" value={stats.activeDuels} />
-      <Metric label="Resueltos" value={stats.resolvedDuels} />
+      <Metric label="En juego" value={formatCount(stats.activeDuels)} />
+      {stats.escrowUsdc !== null && (
+        <Metric label="En escrow" value={`${formatUsdc(stats.escrowUsdc)} USDC`} />
+      )}
+      <Metric label="Resueltos hoy" value={formatCount(stats.resolvedToday)} />
+      {stats.avgResolutionMs !== null && (
+        <Metric label="Media" value={formatSeconds(stats.avgResolutionMs)} />
+      )}
       <span className="ml-auto font-display text-[11px] font-medium uppercase tracking-[0.12em] text-text-dimmed">
         Ronin
       </span>
@@ -121,14 +144,14 @@ export function LobbyTicker() {
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({ label, value }: { label: string; value: string }) {
   return (
     <span className="flex items-baseline gap-1.5 whitespace-nowrap">
       <span className="font-display text-[11px] font-medium uppercase tracking-[0.12em] text-text-dimmed">
         {label}
       </span>
       <span className="font-mono text-[12px] font-semibold text-text-secondary tabular-nums">
-        {formatCount(value)}
+        {value}
       </span>
     </span>
   );
