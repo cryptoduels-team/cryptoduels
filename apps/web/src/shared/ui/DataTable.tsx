@@ -19,6 +19,9 @@ import type { RowData } from '@tanstack/table-core';
 // TanStack Table v9 way to add features (engram daily-review fix).
 const DATASET_FEATURES = { ...stockFeatures, ...coreRowModelsFeature } as typeof stockFeatures;
 
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { useRef } from 'react';
+
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 interface DataTableProps<TData extends RowData> {
@@ -31,6 +34,14 @@ interface DataTableProps<TData extends RowData> {
   onPaginationChange?: OnChangeFn<PaginationState>;
   emptyMessage?: string;
   ariaLabel?: string;
+  /**
+   * Window the body instead of rendering every row. Off by default so no
+   * screen changes shape; the history screen turns it on for long lists
+   * (design/HANDOFF-v2.md 6.4: 10.000 rows, about 20 in the DOM).
+   */
+  virtualize?: boolean;
+  /** Height of the scrolling viewport when virtualize is on. */
+  viewportHeight?: number;
 }
 
 export function DataTable<TData extends RowData>({
@@ -43,7 +54,11 @@ export function DataTable<TData extends RowData>({
   onPaginationChange,
   emptyMessage = 'Sin resultados.',
   ariaLabel,
+  virtualize = false,
+  viewportHeight = 640,
 }: DataTableProps<TData>) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
   const table = useTable<typeof stockFeatures, TData>({
     features: DATASET_FEATURES,
     data,
@@ -69,56 +84,91 @@ export function DataTable<TData extends RowData>({
     autoResetPageIndex: false,
   });
 
+  const rows = table.getRowModel().rows;
+
+  const virtualizer = useVirtualizer({
+    count: virtualize ? rows.length : 0,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 56,
+    overscan: 8,
+  });
+
+  const virtualItems = virtualize ? virtualizer.getVirtualItems() : [];
+  const windowed = virtualItems.length > 0;
+  const padTop = windowed ? virtualItems[0].start : 0;
+  const padBottom = windowed
+    ? virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end
+    : 0;
+  const visibleRows = windowed ? virtualItems.map((item) => rows[item.index]) : rows;
+
   return (
     <section
       className="overflow-hidden rounded-2xl border border-history-table-border bg-history-table-bg"
       aria-label={ariaLabel ?? 'Tabla de datos'}
     >
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => (
-                <TableHead key={header.id}>
-                  {header.isPlaceholder
-                    ? null
-                    : flexRender(header.column.columnDef.header, header.getContext())}
-                </TableHead>
-              ))}
-            </TableRow>
-          ))}
-        </TableHeader>
+      <div
+        ref={scrollRef}
+        className={virtualize ? 'overflow-auto' : undefined}
+        style={virtualize ? { maxHeight: viewportHeight } : undefined}
+      >
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => (
+                  <TableHead key={header.id}>
+                    {header.isPlaceholder
+                      ? null
+                      : flexRender(header.column.columnDef.header, header.getContext())}
+                  </TableHead>
+                ))}
+              </TableRow>
+            ))}
+          </TableHeader>
 
-        <TableBody>
-          {/* D4 animation exception: no AnimatePresence here. The empty state
+          <TableBody>
+            {/* D4 animation exception: no AnimatePresence here. The empty state
               is a <TableRow>/<tr> inside <TableBody>/<tbody>. Inserting a
               motion wrapper between <tbody> and <tr> produces invalid HTML and
               causes table layout reflows. The GGA flagged this as exception-worthy
               ("dentro de <Table>"). TransactionList uses AnimatePresence for the
               equivalent swap — it works there because empty↔rows are siblings in
               a plain <div>, not constrained by table element rules. */}
-          {table.getRowModel().rows.length > 0 ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id} data-state={row.getIsSelected() ? 'selected' : undefined}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
+            {rows.length > 0 ? (
+              <>
+                {padTop > 0 && (
+                  <tr>
+                    <td colSpan={columns.length} style={{ height: padTop }} />
+                  </tr>
+                )}
+                {visibleRows.map((row) => (
+                  <TableRow key={row.id} data-state={row.getIsSelected() ? 'selected' : undefined}>
+                    {row.getVisibleCells().map((cell) => (
+                      <TableCell key={cell.id}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    ))}
+                  </TableRow>
                 ))}
+                {padBottom > 0 && (
+                  <tr>
+                    <td colSpan={columns.length} style={{ height: padBottom }} />
+                  </tr>
+                )}
+              </>
+            ) : (
+              <TableRow>
+                <TableCell
+                  colSpan={columns.length}
+                  className="py-16 text-center font-body text-[14px] text-text-muted"
+                >
+                  {emptyMessage}
+                </TableCell>
               </TableRow>
-            ))
-          ) : (
-            <TableRow>
-              <TableCell
-                colSpan={columns.length}
-                className="py-16 text-center font-body text-[14px] text-text-muted"
-              >
-                {emptyMessage}
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </section>
   );
 }
