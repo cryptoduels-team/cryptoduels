@@ -56,6 +56,20 @@ ni entra en la caché; y el endpoint del worker **no envía cabeceras CORS**, de
 ningún sitio de terceros puede rasparlo desde el navegador de un visitante. Retención:
 24 h en Redis; la página no almacena nada. Transferencia: ninguna a terceros.
 
+**Contadores de producto del landing.** Agregados del estado del producto (duelos en
+curso, jugadores en cola, duelos resueltos hoy, USDC en escrow y latencia media de
+resolución) → el worker los publica en `GET /statsz` y el frontend los lee **por el
+servidor** (`apps/web/app/api/stats`, caché de 30 s con revalidación en segundo plano)
+para el ticker del lobby y la banda de cifras de la portada. Propósito: mostrar
+actividad real en lugar de números ilustrativos. Base jurídica: interés legítimo;
+**no se trata ningún dato personal**: no hay direcciones de wallet, ni identificadores
+de jugador, ni cookies, ni fingerprinting, y el endpoint sólo devuelve recuentos y
+un total agregado. Cuando una cifra no se puede medir, la respuesta es `503` y la
+interfaz **oculta el dato en vez de pintar un cero** (la portada muestra cero sólo
+mientras el producto está en desarrollo, decisión de producto documentada).
+Retención: la caché del servidor guarda el agregado 30 s y una copia de gracia de 60 s;
+no se persiste nada por visitante. Transferencia: ninguna a terceros.
+
 ## Ley de Resiliencia Cibernética de la UE (Cyber Resilience Act)
 
 | # | Requisito | Control en CryptoDuels | Evidencia | Estado |

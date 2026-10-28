@@ -57,6 +57,23 @@ describe('GET /api/stats', () => {
     vi.resetModules();
   });
 
+  it('logs the reason when it cannot serve, so a missing ticker is traceable', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const GET = await loadRoute(undefined);
+      await GET();
+
+      expect(spy).toHaveBeenCalledTimes(1);
+      // Shape and name match the sibling /api/activity route.
+      expect(JSON.parse(String(spy.mock.calls[0]?.[0]))).toEqual({
+        action: 'api/stats:unavailable',
+        reason: 'not_configured',
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('absent WORKER_HTTP_URL → 503, no numbers', async () => {
     const GET = await loadRoute(undefined);
     const res = await GET();

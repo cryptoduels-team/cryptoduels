@@ -57,13 +57,23 @@ async function fetchStats(workerUrl: string): Promise<StatsResponse | null> {
   }
 }
 
-function unavailable() {
+/**
+ * The single failure exit. It logs, because this process is the only one that
+ * knows the counter could not be served: when the worker is unreachable the
+ * request never arrives there, so nothing on the worker side would ever say so.
+ * The ticker simply disappearing is otherwise invisible in production.
+ */
+function unavailable(reason: 'not_configured' | 'upstream_unavailable') {
+  // Same shape as the sibling /api/activity route: a route-prefixed action and
+  // the reason, nothing else. `timestamp` is required for fund-moving logs
+  // (AGENTS.md), not for a read-only metric proxy.
+  console.error(JSON.stringify({ action: 'api/stats:unavailable', reason }));
   return NextResponse.json({ error: 'unavailable' }, { status: 503 });
 }
 
 export async function GET(): Promise<NextResponse> {
   const workerUrl = getWorkerUrl();
-  if (!workerUrl) return unavailable();
+  if (!workerUrl) return unavailable('not_configured');
 
   const now = Date.now();
   if (cached && now - cached.fetchedAt < TTL_MS) {
@@ -96,5 +106,5 @@ export async function GET(): Promise<NextResponse> {
     });
   }
 
-  return unavailable();
+  return unavailable('upstream_unavailable');
 }

@@ -11,8 +11,12 @@
  *   - Counts are non-negative safe integers. A fractional, negative or
  *     oversized value is a corrupt counter, not a number to render.
  *   - `escrowUsdc` and `avgResolutionMs` are nullable because "not measured
- *     yet" and "zero" are different facts. Collapsing them would let the UI
- *     paint a confident zero it does not have (design/HANDOFF-v2.md §6.7).
+ *     yet" and "zero" are different facts. The lobby ticker treats null as
+ *     "we do not know" and hides the whole block rather than guess. The
+ *     landing page is the one place that renders zero for a null, because the
+ *     product is in development and its counters start empty; that is a
+ *     deliberate, temporary product decision, not something this schema
+ *     encourages (design/HANDOFF-v2.md §6.7).
  */
 
 import { z } from 'zod';

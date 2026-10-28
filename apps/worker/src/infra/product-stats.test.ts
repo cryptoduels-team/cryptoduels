@@ -11,7 +11,11 @@
 
 import type { Redis } from 'ioredis';
 import { describe, expect, it } from 'vitest';
-import { RESOLVED_TODAY_TTL_SECONDS, readResolvedToday, resolvedTodayKey } from './product-stats';
+import {
+  RESOLVED_TODAY_TTL_SECONDS,
+  readResolvedToday,
+  resolvedTodayKey,
+} from './product-stats.js';
 
 /** Minimal Redis stand-in: only `get` is used by the code under test. */
 function redisReturning(raw: string | null): Redis {

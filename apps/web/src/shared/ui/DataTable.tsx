@@ -134,7 +134,7 @@ export function DataTable<TData extends RowData>({
           </TableHeader>
 
           <TableBody>
-            {/* D4 animation exception: no AnimatePresence here. The empty state
+            {/* Animation exception: no AnimatePresence here. The empty state
               is a <TableRow>/<tr> inside <TableBody>/<tbody>. Inserting a
               motion wrapper between <tbody> and <tr> produces invalid HTML and
               causes table layout reflows. The GGA flagged this as exception-worthy

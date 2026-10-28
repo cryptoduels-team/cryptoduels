@@ -1,8 +1,11 @@
 /**
- * Product stats — the public counters the lobby ticker renders.
+ * Product stats — the daily resolved-duel counter and its keys.
  *
- * The four figures come from the master design (frame 04, Ticker): EN JUEGO,
- * EN ESCROW, RESUELTOS and MEDIA. Each has a real source; none is invented.
+ * This module owns one of the four figures the lobby ticker renders: RESUELTOS
+ * HOY. The other three — duels in play, queue depth, escrow and average
+ * latency — are assembled by the health endpoint from its dependency
+ * injectors, and the wire contract for all of them lives in
+ * `packages/shared/src/schemas/product-stats.ts`.
  *
  * Design rationale (scale):
  *   - `resolved` is a durable Redis counter incremented in the same pipeline
@@ -13,10 +16,6 @@
  *   - The daily variant uses a date-suffixed key with a TTL: "resueltos hoy"
  *     must reset at midnight without a cron job, and the key must expire so
  *     Redis never accumulates one key per day forever.
- *   - `escrow` is summed from the live duels' entry amounts. Reading the Vault
- *     would be a chain round-trip per ticker refresh; the worker already holds
- *     the authoritative in-memory state.
- *   - `avgResolutionMs` is the mean of the resolution-latency histogram.
  *   - Reads fail closed: a missing counter means "we do not know", which the UI
  *     must not paint as a zero (design/HANDOFF-v2.md §6.7 — an invented number
  *     on a money platform is trust debt).
