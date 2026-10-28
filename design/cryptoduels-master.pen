@@ -76,7 +76,7 @@
                   "children": [
                     {
                       "type": "rectangle",
-                      "cornerRadius": 99,
+                      "cornerRadius": "$r-pill",
                       "id": "S2loFo",
                       "name": "Dot",
                       "fill": "$brand",
@@ -23107,7 +23107,7 @@
                   "strokeWidth": 1,
                   "padding": [
                     0,
-                    32
+                    64
                   ],
                   "justifyContent": "space_between",
                   "alignItems": "center",

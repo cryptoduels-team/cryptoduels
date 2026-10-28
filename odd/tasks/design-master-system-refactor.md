@@ -61,17 +61,22 @@ gates hace imposible el primer commit. Cambiar un gate es un trabajo propio, con
 | T7 | S7e | Resolver la escala de radios: decidir si 1/2/3/4 son tokens o errores, y corregir | done |
 | T8 | S6 | Actualizar `design/HANDOFF-v2.md` y `design/README.md` con lo que cambie | done |
 | T9 | S7 | Re-medir con `design/tools/pen-audit.mjs` y probar que las cifras bajaron | done |
-| T10 | S7a | Promover a `reusable` los specimens de chips, campos, fila de tabla, toast y vacío | pending |
+| T10 | S7a | El componente repetido de verdad es la **barra de navegación**: 12 pantallas con
+la misma firma (64 de alto, padding [0,64]) frente a un maestro desincronizado (padding 32). Maestro corregido; instanciar las 12 queda como T11 | done |
+| T11 | S7a | Instanciar `Nav Bar` en las 12 pantallas (una variante de landing mide 76/80) | pending |
 
 ## Decisiones abiertas
 
-D1 — Radios fuera de escala en contenedores: `20` x13 (player/opponent/winner cards),
-`26` x3 (inner game cards), `12` x11, `8` x9 (logo-mark), `14` x2 (amount-input),
-`70` x2 (avatar circles), `99` x1 (dot). **No se tocan**: alinear 20→24 o 26→24 cambia
-píxeles que el director aprobó, y eso es rediseñar, no refactorizar. Si se quiere una
-sola escala, es una decisión explícita con su propio commit.
+D1 — **Corregido el 2026-10-28: no era un defecto de producto.** El recuento de radios fuera
+de escala (20 x13, 26 x3, 12 x11, 8 x9, 14 x2, 70 x2, 99 x1) se había medido sobre **todo**
+el documento, y casi todo estaba dentro de `99 — Archivo v1` y de `DS1 — Fundamentos`, que
+documenta la escala cruda a propósito. Acotado a las pantallas reales queda **un solo nodo**:
+un `Dot` de 10×10 en la portada, con radio 99 sobre 5 posibles, es decir ya era un círculo.
+Mapeado a `$r-pill`: **0 píxeles de diferencia** en las 20 pantallas. Lección repetida en
+esta rama: medir siempre acotado a los frames de producto, porque el archivo v1 infla
+cualquier cifra y hace parecer grave lo que no se puede tocar.
 
-D2 — `cornerRadius: 1` x63, `4` x26, `2` x18, `3` x17 **no son contenedores**: son barras
+D3 — `cornerRadius: 1` x63, `4` x26, `2` x18, `3` x17 **no son contenedores**: son barras
 de 5–6 px (`Bars`), marcas de 13–16 px y la fila de muestra de la escala en `DS1`. No
 entran en la escala global; convertirlas en tokens sería vocabulario para un solo uso.
 
@@ -123,8 +128,19 @@ los defectos»):
   b. Ese archivo **no estaba en `pnpm test:hooks`**, así que sus rojos nunca se veían.
      Cableado: la suite pasó de 370 a 423 tests, verde.
 
-L19 — `pnpm ci:local` en esta rama: 5 PASS, 3 FAIL (`web-tests`, `coverage`, `subgraph`),
-1 SKIP (`slither`). **Ninguno es de este trabajo**: el diff de la rama no toca
+L20 — D1 ejecutado y **desmentido por la medición**: al acotar a pantallas de producto, los
+radios fuera de escala eran del archivo v1 y del specimen `DS1`. Quedó 1 nodo (`Dot` 10×10,
+99→`$r-pill`, ya era un círculo) y **0 píxeles de diferencia**. El primer intento sin filtro
+tocó 46 nodos del archivo v1 — que no se edita — y el verificador de píxeles lo delató: 0
+frames cambiados, señal de que lo tocado no se estaba viendo. Revertido y rehecho.
+
+L21 — T10 replanteado por medición: promover chips, campos, filas, toast y vacío a componente
+no tenía adoptante y era el mismo teatro que los 26 CTA. Lo que sí se repite es la **barra de
+navegación**: 12 pantallas con firma idéntica (alto 64, padding [0,64]) y una 13ª con
+76/80. El maestro `Nav Bar` tenía padding 32, así que ni siquiera describía la realidad:
+corregido a [0,64]. Instanciar las 12 queda como T11, porque cada una necesita sus
+`descendants` y la verificación de píxeles ya no puede ser «idéntico» sino «idéntico salvo
+los overrides declarados». **Ninguno es de este trabajo**: el diff de la rama no toca
 `apps/`, `packages/`, `subgraph/` ni `contracts/` (comprobado con
 `git diff --name-only main...HEAD`), e incluye un `tests/game-name.test.ts` inexistente que
 rompe `subgraph`. El gate completo está rojo en la base; arreglarlo es otra rama.
@@ -200,3 +216,37 @@ L15 — Límite de los gates aprendido en esta rama: `biome.json` sí se formate
 esté en `files.includes`, y `check-lint-scope.mjs` rechaza cualquier carpeta nueva con
 código que el linter no cubra. Las dos cosas se resolvieron cubriendo `design/tools/**`,
 no añadiendo una excepción.
+
+L16 — T4 acotado tras medir: se añadió solo la familia que el producto repite de verdad
+(acción primaria a 36/44/52). Promover chips, campos, filas, toast y vacío a `reusable`
+quedó como T10: sin pantalla que los instancie y antes de decidir D2, sería vocabulario
+sin uso.
+
+L17 — Verificación de T4 sin mirar el PNG: este modelo no procesa imágenes, así que el
+chequeo se hizo con `Get` + `ctx.bounds`: 0 nodos con `problems`, sección 1456×135,
+botones 79/91/99 × 36/44/52, todos dentro del Stage (100 de alto con 24 de padding).
+
+L18 — Defectos del repo arreglados con autorización del director: INT.3/INT.4 de
+`check-file-size.test.mjs` eran change detectors sobre archivos reales (`message.ts` tiene 44
+LoC, no >400; `game-manager.ts` tiene 403, no ≤400) y se reescribieron con un fixture propio
+en `tmpdir` — 401 líneas contra 400, par de frontera. Además ese archivo **no estaba en
+`pnpm test:hooks`**, que es por lo que sus rojos no se veían: cableado, la suite pasó de 370
+a 423 tests, verde.
+
+L19 — `pnpm ci:local` en esta rama: 5 PASS, 3 FAIL (`web-tests`, `coverage`, `subgraph`),
+1 SKIP (`slither`). Ninguno es de este trabajo: el diff no toca `apps/`, `packages/`,
+`subgraph/` ni `contracts/`, e incluye un `tests/game-name.test.ts` inexistente que rompe el
+subgraph. El gate completo está rojo en la base; arreglarlo es otra rama.
+
+L20 — D1 ejecutado y **desmentido por la medición**: acotado a pantallas de producto, los
+radios fuera de escala eran del archivo v1 y del specimen `DS1`. Quedó 1 nodo (`Dot` 10×10,
+99→`$r-pill`, ya era un círculo) y **0 píxeles de diferencia**. El primer intento, sin
+filtro, tocó 46 nodos del archivo v1 —que no se edita— y el verificador de píxeles lo
+delató: 0 frames cambiados, señal de que lo tocado no se estaba viendo. Revertido y rehecho.
+
+L21 — T10 replanteado por medición: lo que se repite de verdad es la **barra de navegación**,
+12 pantallas con firma idéntica (alto 64, padding [0,64]) y una 13ª en 76/80. El maestro
+`Nav Bar` tenía padding 32, así que ni describía la realidad: corregido a [0,64] con 0
+píxeles de diferencia en las 20 pantallas. Instanciar las 12 queda como T11: cada una
+necesita sus `descendants` y el verificador ya no puede exigir «idéntico» sino «idéntico
+salvo los overrides declarados».
