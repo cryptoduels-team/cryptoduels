@@ -24,6 +24,9 @@ import { useRef } from 'react';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
+/** Rows a virtualised table fits on screen before it starts scrolling. */
+const DEFAULT_TABLE_VIEWPORT_HEIGHT = 640;
+
 interface DataTableProps<TData extends RowData> {
   columns: ColumnDef<typeof stockFeatures, TData>[];
   data: TData[];
@@ -55,7 +58,7 @@ export function DataTable<TData extends RowData>({
   emptyMessage = 'Sin resultados.',
   ariaLabel,
   virtualize = false,
-  viewportHeight = 640,
+  viewportHeight = DEFAULT_TABLE_VIEWPORT_HEIGHT,
 }: DataTableProps<TData>) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -88,6 +91,10 @@ export function DataTable<TData extends RowData>({
 
   const virtualizer = useVirtualizer({
     count: virtualize ? rows.length : 0,
+    // Without this the hook still attaches scroll and resize observers to a
+    // table that renders every row anyway - which is the default. The option
+    // exists precisely so a non-virtualised table costs nothing.
+    enabled: virtualize,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => 56,
     overscan: 8,

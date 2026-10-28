@@ -1,19 +1,7 @@
 'use client';
 
+import { type ProductStats, parseStatsResponse } from '@cryptoduels/shared/schemas/product-stats';
 import { useEffect, useRef, useState } from 'react';
-
-interface ProductStats {
-  activeDuels: number;
-  queued: number;
-  escrowUsdc: number | null;
-  resolvedToday: number;
-  avgResolutionMs: number | null;
-}
-
-interface StatsPayload {
-  timestamp: number;
-  stats: ProductStats;
-}
 
 const POLL_INTERVAL_MS = 30_000;
 
@@ -41,30 +29,6 @@ function formatUsdc(value: number): string {
   return formatCount(Math.round(value));
 }
 
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
-function isCountOrNull(value: unknown): value is number | null {
-  return value === null || isCount(value);
-}
-
-function parseStats(body: unknown): ProductStats | null {
-  if (!body || typeof body !== 'object') return null;
-  const stats = (body as { stats?: unknown }).stats;
-  if (!stats || typeof stats !== 'object') return null;
-  const s = stats as Record<string, unknown>;
-  if (!isCount(s.activeDuels) || !isCount(s.queued) || !isCount(s.resolvedToday)) return null;
-  if (!isCountOrNull(s.escrowUsdc) || !isCountOrNull(s.avgResolutionMs)) return null;
-  return {
-    activeDuels: s.activeDuels,
-    queued: s.queued,
-    escrowUsdc: s.escrowUsdc,
-    resolvedToday: s.resolvedToday,
-    avgResolutionMs: s.avgResolutionMs,
-  };
-}
-
 /**
  * Lobby ticker — live product counters.
  *
@@ -89,11 +53,11 @@ export function LobbyTicker() {
       fetch('/api/stats')
         .then((res) => {
           if (!res.ok) throw new Error('unavailable');
-          return res.json() as Promise<StatsPayload>;
+          return res.json() as Promise<unknown>;
         })
         .then((data) => {
           if (cancelled) return;
-          const parsed = parseStats(data);
+          const parsed = parseStatsResponse(data)?.stats ?? null;
           // Malformed payload hides the ticker; it never falls back to zeros.
           setStats(parsed);
         })

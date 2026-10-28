@@ -26,7 +26,10 @@ vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
 import { StatsSection } from '@/landing/StatsSection';
 
 function statsResponse(stats: Record<string, unknown>) {
-  return new Response(JSON.stringify({ timestamp: Date.now(), stats }), {
+  // A valid envelope: `queued` is required, so a stub without it would be
+  // rejected by the shared schema and the test would pass for the wrong reason.
+  const envelope = { queued: 0, ...stats };
+  return new Response(JSON.stringify({ timestamp: Date.now(), stats: envelope }), {
     headers: { 'Content-Type': 'application/json' },
   });
 }

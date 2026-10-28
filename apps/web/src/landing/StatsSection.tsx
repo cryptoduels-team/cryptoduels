@@ -16,38 +16,18 @@ import { StatsCounter } from '@/landing/LandingAnimations';
  * a measurement: funds sit in the contract, so the platform holds none.
  */
 
-interface StatsPayload {
-  resolvedToday: number;
-  avgResolutionMs: number | null;
-  escrowUsdc: number | null;
-  activeDuels: number;
-}
+import { type ProductStats, parseStatsResponse } from '@cryptoduels/shared/schemas/product-stats';
 
-const EMPTY: StatsPayload = {
+const EMPTY: ProductStats = {
   resolvedToday: 0,
   avgResolutionMs: null,
   escrowUsdc: 0,
   activeDuels: 0,
+  queued: 0,
 };
 
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
-function readStats(stats: unknown): StatsPayload | null {
-  if (!stats || typeof stats !== 'object') return null;
-  const s = stats as Record<string, unknown>;
-  if (!isCount(s.resolvedToday) || !isCount(s.activeDuels)) return null;
-  return {
-    resolvedToday: s.resolvedToday,
-    activeDuels: s.activeDuels,
-    avgResolutionMs: isCount(s.avgResolutionMs) ? s.avgResolutionMs : null,
-    escrowUsdc: isCount(s.escrowUsdc) ? s.escrowUsdc : 0,
-  };
-}
-
 export function StatsSection() {
-  const [stats, setStats] = useState<StatsPayload>(EMPTY);
+  const [stats, setStats] = useState<ProductStats>(EMPTY);
 
   useEffect(() => {
     let cancelled = false;
@@ -55,7 +35,7 @@ export function StatsSection() {
       .then((res) => (res.ok ? res.json() : null))
       .then((body: unknown) => {
         if (cancelled || !body || typeof body !== 'object') return;
-        const parsed = readStats((body as { stats?: unknown }).stats);
+        const parsed = parseStatsResponse(body)?.stats;
         if (parsed) setStats(parsed);
       })
       // A counter that is unavailable leaves the zeros in place; the rest of

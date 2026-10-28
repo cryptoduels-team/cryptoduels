@@ -35,19 +35,8 @@ export function resolvedTodayKey(now = new Date()): string {
 /** Two days: long enough to read yesterday's number, short enough to expire. */
 export const RESOLVED_TODAY_TTL_SECONDS = 2 * 24 * 60 * 60;
 
-/** Public, non-sensitive product counters served to the lobby ticker. */
-export interface ProductStats {
-  /** Duels currently in progress. */
-  readonly activeDuels: number;
-  /** Players waiting in a matchmaking queue right now. */
-  readonly queued: number;
-  /** USDC locked in escrow for those duels, or null when not reported. */
-  readonly escrowUsdc: number | null;
-  /** Duels resolved since midnight. */
-  readonly resolvedToday: number;
-  /** Mean resolution latency in milliseconds, or null when never measured. */
-  readonly avgResolutionMs: number | null;
-}
+/** Public, non-sensitive product counters. The wire contract lives in shared. */
+export type { ProductStats } from '@cryptoduels/shared/schemas/product-stats';
 
 /**
  * Read the daily resolved-duel counter.

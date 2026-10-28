@@ -35,7 +35,10 @@ export function QuickAmountPills({
             aria-pressed={isSelected}
             aria-label={`Seleccionar ${amount} USDC`}
             className={cn(
-              'font-mono font-normal',
+              // rounded-full: these are pills, as the component name says and
+              // as they rendered before the Button migration. Button ships
+              // rounded-md, so without this line the shape would regress.
+              'rounded-full font-mono font-normal',
               isSelected && 'border-accent font-semibold text-accent',
             )}
           >
