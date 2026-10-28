@@ -52,7 +52,7 @@ export function HowItWorksSection() {
             id="how-heading"
             className="font-display text-[clamp(1.5rem,2.5vw,2rem)] font-semibold tracking-[-0.5px] text-foreground"
           >
-            ¿Cómo empiezo a jugar?
+            De tu billetera al bote, en cuatro pasos.
           </h2>
         </div>
 
