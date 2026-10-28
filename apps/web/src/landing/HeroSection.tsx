@@ -51,16 +51,17 @@ export function HeroSection() {
                 id="hero-heading"
                 className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-semibold leading-none tracking-[-0.03em] text-foreground"
               >
-                Duelos por USDC.
+                Dos jugadores.
+                <br />
+                Un bote.
+                <br />
+                <span className="font-bold text-accent">Nada que confiar.</span>
               </h1>
-              <span className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] font-bold leading-none tracking-[-0.03em] text-accent">
-                Gana al instante.
-              </span>
             </div>
 
             <p className="hero-subheadline max-w-[520px] text-lg leading-relaxed text-text-secondary">
-              Duelos 1 contra 1 con resultados verificados por la blockchain. Sin ventaja de la
-              casa. Conecta, deposita y reta a oponentes en segundos.
+              Duelos 1 contra 1 con USDC real. El ganador se lleva el bote; el resultado lo firma
+              Ronin VRF y lo puedes comprobar tú. Sin casa, sin custodia, sin letra pequeña.
             </p>
 
             {/* CTA row */}
@@ -71,7 +72,7 @@ export function HeroSection() {
                 className="press-feedback group inline-flex h-14 items-center gap-3 rounded-full bg-accent px-7 font-display text-lg font-semibold text-background transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
-                Empezar a jugar
+                Entrar a la arena
                 <span
                   className="flex size-10 items-center justify-center rounded-full bg-accent-hover/80 transition-transform duration-200 group-hover:translate-x-0.5"
                   aria-hidden="true"
@@ -93,7 +94,7 @@ export function HeroSection() {
                 className="press-feedback inline-flex h-14 items-center rounded-full border border-border-bright px-7 font-display text-lg font-medium text-foreground transition-colors duration-200 hover:border-border-bright hover:bg-background-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
-                Cómo funciona
+                Ver cómo funciona
               </ScrollToButton>
             </div>
 
@@ -106,7 +107,7 @@ export function HeroSection() {
                   className="text-text-dimmed"
                   aria-hidden="true"
                 />
-                VRF verificado
+                VRF verificable
               </span>
               <span className="text-xs text-text-dimmed" aria-hidden="true">
                 ·
@@ -118,7 +119,7 @@ export function HeroSection() {
                   className="text-text-dimmed"
                   aria-hidden="true"
                 />
-                Aprobación exacta
+                Sin custodia
               </span>
               <span className="text-xs text-text-dimmed" aria-hidden="true">
                 ·
@@ -130,7 +131,7 @@ export function HeroSection() {
                   className="text-text-dimmed"
                   aria-hidden="true"
                 />
-                Liquidación instantánea
+                Retiro 24/7
               </span>
             </div>
           </div>
