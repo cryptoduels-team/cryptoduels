@@ -165,8 +165,8 @@ export function WithdrawPage() {
           Volver
         </Link>
 
-        <div className="rounded-[24px] border border-border-subtle bg-background-subtle p-1.5">
-          <div className="flex flex-col gap-5 rounded-[20px] bg-background-surface p-7">
+        <div className="rounded-3xl border border-border-subtle bg-background-subtle p-1.5">
+          <div className="flex flex-col gap-5 rounded-2xl bg-background-surface p-7">
             {/* Available row */}
             <div className="flex items-end justify-between">
               <div className="flex flex-col gap-0.5">

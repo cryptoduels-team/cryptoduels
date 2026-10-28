@@ -34,9 +34,9 @@ function GameCard({
   return (
     <div className={cn('game-card-item max-w-2xl', align === 'right' && 'ml-auto')}>
       {/* Outer bezel */}
-      <div className="rounded-[20px] border border-border bg-background-subtle p-1.5">
+      <div className="rounded-2xl border border-border bg-background-subtle p-1.5">
         {/* Inner bezel */}
-        <div className="relative rounded-[14px] border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[var(--shadow-inner)]">
+        <div className="relative rounded-2xl border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[var(--shadow-inner)]">
           {comingSoon && (
             <span className="absolute right-3 top-3 rounded-full border border-border bg-background-subtle px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-text-dimmed">
               Próximamente

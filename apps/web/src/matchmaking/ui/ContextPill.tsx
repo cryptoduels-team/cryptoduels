@@ -23,7 +23,7 @@ export function ContextPill({
   return (
     <section
       className={cn(
-        'flex h-12 w-max items-center gap-5 rounded-[24px] px-6',
+        'flex h-12 w-max items-center gap-5 rounded-3xl px-6',
         'border border-[var(--border)] bg-background-surface',
         className,
       )}

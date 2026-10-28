@@ -22,7 +22,7 @@ export function HistoryEmptyState() {
         <div className="flex flex-col items-center gap-5 rounded-[calc(1.5rem-8px)] bg-background-surface px-8 py-10 shadow-[var(--shadow-inner)]">
           {/* Icon */}
           <div
-            className="flex size-[72px] items-center justify-center rounded-[20px] border border-border-bright bg-background-elevated"
+            className="flex size-[72px] items-center justify-center rounded-2xl border border-border-bright bg-background-elevated"
             aria-hidden="true"
           >
             <SwordIcon size={36} weight="light" className="text-text-muted" />

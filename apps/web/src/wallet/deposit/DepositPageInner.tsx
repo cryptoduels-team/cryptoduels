@@ -101,8 +101,8 @@ export function DepositPageInner() {
           Volver
         </Link>
 
-        <div className="rounded-[24px] border border-border-subtle bg-background-subtle p-1.5">
-          <div className="flex flex-col gap-5 rounded-[20px] bg-background-surface p-7">
+        <div className="rounded-3xl border border-border-subtle bg-background-subtle p-1.5">
+          <div className="flex flex-col gap-5 rounded-2xl bg-background-surface p-7">
             {/* AmountInput is locked while busy so the user cannot edit the
                 value mid-2-step flow — prevents UI/on-chain desync where the
                 approval signs amount X but the displayed amount is later Y

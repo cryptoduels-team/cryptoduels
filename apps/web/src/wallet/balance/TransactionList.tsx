@@ -73,7 +73,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
             {/* aria-live="polite": screen readers announce when new transactions
                 load or the list updates while the user is on the page. */}
             <ul
-              className="overflow-hidden rounded-[16px] border border-border-subtle bg-background-sunken list-none m-0 p-0"
+              className="overflow-hidden rounded-2xl border border-border-subtle bg-background-sunken list-none m-0 p-0"
               aria-label="Transacciones recientes"
               aria-live="polite"
             >
