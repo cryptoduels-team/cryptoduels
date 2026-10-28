@@ -159,6 +159,10 @@ test('binaries, minified bundles and editor leftovers are excluded', () => {
   }
 });
 
+test('the .pen design canvas is excluded — serialized by the editor, never read whole', () => {
+  assert.equal(isExcluded('design/cryptoduels-master.pen'), true);
+});
+
 test('source code, tests and documentation are NOT excluded', () => {
   // The whole point is to gate what an agent has to read: markdown counts.
   for (const p of [

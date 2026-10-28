@@ -1,0 +1,672 @@
+{
+  "version": "2.21",
+  "children": [
+    {
+      "type": "frame",
+      "id": "DQ5JW",
+      "x": 0,
+      "y": 0,
+      "name": "CryptoDuels Components",
+      "clip": true,
+      "width": 1440,
+      "fill": "$bg",
+      "layout": "vertical",
+      "gap": 32,
+      "padding": 48,
+      "children": [
+        {
+          "type": "frame",
+          "id": "iGGDn",
+          "name": "Buttons Section",
+          "width": 1344,
+          "fill": "$section-bg",
+          "cornerRadius": 16,
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "p7XjvG",
+              "name": "Buttons Title",
+              "fill": "$text-heading",
+              "textGrowth": "fixed-width",
+              "width": 200,
+              "content": "Buttons",
+              "fontFamily": "$font-heading",
+              "fontSize": 20,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "KuC3j",
+              "name": "Buttons Row",
+              "gap": 16,
+              "children": [
+                {
+                  "id": "I3SHyU",
+                  "type": "ref",
+                  "ref": "R3MlK",
+                  "name": "Primary",
+                  "width": 200,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "T26dTG",
+                      "name": "Label",
+                      "fill": "$text-on-primary",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Primary",
+                      "fontFamily": "$font-heading",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "id": "lwdwX",
+                  "type": "ref",
+                  "ref": "xoSP6",
+                  "name": "Secondary",
+                  "width": 200,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "C1FBt",
+                      "name": "Label",
+                      "fill": "$text-heading",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Secondary",
+                      "fontFamily": "$font-heading",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "id": "y7nV0",
+                  "type": "ref",
+                  "ref": "sis1b",
+                  "name": "Ghost",
+                  "width": 200,
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "d5p56j",
+                      "name": "Label",
+                      "fill": "$text-label",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "Ghost",
+                      "fontFamily": "$font-heading",
+                      "fontSize": 16,
+                      "fontWeight": "600"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "mcW0B",
+          "name": "Input field Section",
+          "width": 1344,
+          "fill": "$section-bg",
+          "cornerRadius": 16,
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "LlwEX",
+              "name": "Input field Title",
+              "fill": "$text-heading",
+              "textGrowth": "fixed-width",
+              "width": 200,
+              "content": "Input field",
+              "fontFamily": "$font-heading",
+              "fontSize": 20,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "avfbf",
+              "name": "Input Component",
+              "width": 400,
+              "layout": "vertical",
+              "gap": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "ixM3U",
+                  "name": "Label",
+                  "fill": "$text-label",
+                  "textGrowth": "fixed-width",
+                  "width": 220,
+                  "content": "Duel entry amount",
+                  "fontFamily": "$font-body",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "ZSSbA",
+                  "name": "Input Box",
+                  "width": 400,
+                  "height": 44,
+                  "fill": "$input-bg",
+                  "cornerRadius": 12,
+                  "stroke": "$border",
+                  "strokeWidth": 1,
+                  "padding": [
+                    0,
+                    12
+                  ],
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "PqdQ0",
+                      "name": "Placeholder",
+                      "fill": "$text-muted",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "25.00 USDC",
+                      "fontFamily": "$font-mono",
+                      "fontSize": 14,
+                      "fontWeight": "normal"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "LUetq",
+          "name": "Duel card Section",
+          "width": 1344,
+          "fill": "$section-bg",
+          "cornerRadius": 16,
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "dffQG",
+              "name": "Duel card Title",
+              "fill": "$text-heading",
+              "textGrowth": "fixed-width",
+              "width": 200,
+              "content": "Duel card",
+              "fontFamily": "$font-heading",
+              "fontSize": 20,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "OON9S",
+              "name": "Duel Card",
+              "width": 400,
+              "height": 184,
+              "fill": "$section-bg",
+              "cornerRadius": 16,
+              "stroke": "$border-light",
+              "strokeWidth": 1,
+              "layout": "vertical",
+              "gap": 12,
+              "padding": 24,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "v4gKC8",
+                  "name": "Card Title",
+                  "fill": "$text-heading",
+                  "textGrowth": "fixed-width",
+                  "width": 300,
+                  "content": "Tier 3 Duel",
+                  "fontFamily": "$font-heading",
+                  "fontSize": 18,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "x05k3G",
+                  "name": "Card Prize",
+                  "fill": "$text-label",
+                  "textGrowth": "fixed-width",
+                  "width": 280,
+                  "content": "Prize pool 250.00 USDC",
+                  "fontFamily": "$font-mono",
+                  "fontSize": 14,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "frame",
+                  "id": "sOlAg",
+                  "name": "Badge - LIVE",
+                  "width": 92,
+                  "height": 26,
+                  "fill": "$badge-won-bg",
+                  "cornerRadius": 9999,
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "fVaIq",
+                      "name": "Badge Text",
+                      "fill": "$badge-won-text",
+                      "textGrowth": "fixed-width",
+                      "width": "fill_container",
+                      "content": "LIVE",
+                      "fontFamily": "$font-heading",
+                      "fontSize": 11,
+                      "fontWeight": "600"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "D4ay7z",
+          "name": "Badges Section",
+          "width": 1344,
+          "fill": "$section-bg",
+          "cornerRadius": 16,
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "EPbOG",
+              "name": "Badges Title",
+              "fill": "$text-heading",
+              "textGrowth": "fixed-width",
+              "width": 200,
+              "content": "Badges",
+              "fontFamily": "$font-heading",
+              "fontSize": 20,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "JW6gd",
+              "name": "Badges Row",
+              "gap": 12,
+              "children": [
+                {
+                  "id": "JcmLi",
+                  "type": "ref",
+                  "ref": "QD3nF",
+                  "name": "WON",
+                  "width": 116
+                },
+                {
+                  "id": "WwFHR",
+                  "type": "ref",
+                  "ref": "u6EMs",
+                  "name": "LOST",
+                  "width": 116
+                },
+                {
+                  "id": "wo2T0",
+                  "type": "ref",
+                  "ref": "OEslh",
+                  "name": "PENDING",
+                  "width": 116
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "id": "LCvqM",
+          "name": "Table header Section",
+          "width": 1344,
+          "fill": "$section-bg",
+          "cornerRadius": 16,
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 24,
+          "children": [
+            {
+              "type": "text",
+              "id": "kDK2l",
+              "name": "Table header Title",
+              "fill": "$text-heading",
+              "textGrowth": "fixed-width",
+              "width": 200,
+              "content": "Table header",
+              "fontFamily": "$font-heading",
+              "fontSize": 20,
+              "fontWeight": "600"
+            },
+            {
+              "type": "frame",
+              "id": "T9gEAR",
+              "name": "Table Header",
+              "width": 1296,
+              "height": 44,
+              "fill": "$input-bg",
+              "stroke": "$border",
+              "strokeWidth": {
+                "bottom": 1
+              },
+              "gap": 24,
+              "padding": [
+                0,
+                24
+              ],
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "rqj3p",
+                  "name": "Column DUEL ID",
+                  "fill": "$text-label",
+                  "textGrowth": "fixed-width",
+                  "width": 100,
+                  "content": "DUEL ID",
+                  "fontFamily": "$font-body",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "SyFLT",
+                  "name": "Column TIER",
+                  "fill": "$text-label",
+                  "textGrowth": "fixed-width",
+                  "width": 100,
+                  "content": "TIER",
+                  "fontFamily": "$font-body",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "okigg",
+                  "name": "Column ENTRY",
+                  "fill": "$text-label",
+                  "textGrowth": "fixed-width",
+                  "width": 100,
+                  "content": "ENTRY",
+                  "fontFamily": "$font-body",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                },
+                {
+                  "type": "text",
+                  "id": "XvaNI",
+                  "name": "Column RESULT",
+                  "fill": "$text-label",
+                  "textGrowth": "fixed-width",
+                  "width": 100,
+                  "content": "RESULT",
+                  "fontFamily": "$font-body",
+                  "fontSize": 13,
+                  "fontWeight": "normal"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "R3MlK",
+      "x": 80,
+      "y": 1360,
+      "name": "Button - Primary",
+      "reusable": true,
+      "width": 200,
+      "height": 48,
+      "fill": "$primary",
+      "cornerRadius": 12,
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "aPeKG",
+          "name": "Label",
+          "fill": "$text-on-primary",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "Button",
+          "fontFamily": "$font-heading",
+          "fontSize": 16,
+          "fontWeight": "600"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "xoSP6",
+      "x": 380,
+      "y": 1360,
+      "name": "Button - Secondary",
+      "reusable": true,
+      "width": 200,
+      "height": 48,
+      "fill": "$section-bg",
+      "cornerRadius": 12,
+      "stroke": "$border",
+      "strokeWidth": 1,
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "Ujw31",
+          "name": "Label",
+          "fill": "$text-heading",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "Button",
+          "fontFamily": "$font-heading",
+          "fontSize": 16,
+          "fontWeight": "600"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "sis1b",
+      "x": 680,
+      "y": 1360,
+      "name": "Button - Ghost",
+      "reusable": true,
+      "width": 200,
+      "height": 48,
+      "cornerRadius": 12,
+      "stroke": "$border-light",
+      "strokeWidth": 1,
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "p3hnO",
+          "name": "Label",
+          "fill": "$text-label",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "Button",
+          "fontFamily": "$font-heading",
+          "fontSize": 16,
+          "fontWeight": "600"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "QD3nF",
+      "x": 980,
+      "y": 1360,
+      "name": "Badge - WON",
+      "reusable": true,
+      "width": 116,
+      "height": 28,
+      "fill": "$badge-won-bg",
+      "cornerRadius": 9999,
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "mMTfg",
+          "name": "Label",
+          "fill": "$badge-won-text",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "WON",
+          "fontFamily": "$font-heading",
+          "fontSize": 11,
+          "fontWeight": "600"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "u6EMs",
+      "x": 1280,
+      "y": 1360,
+      "name": "Badge - LOST",
+      "reusable": true,
+      "width": 116,
+      "height": 28,
+      "fill": "$badge-lost-bg",
+      "cornerRadius": 9999,
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "KO0it",
+          "name": "Label",
+          "fill": "$badge-lost-text",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "LOST",
+          "fontFamily": "$font-heading",
+          "fontSize": 11,
+          "fontWeight": "600"
+        }
+      ]
+    },
+    {
+      "type": "frame",
+      "id": "OEslh",
+      "x": 1580,
+      "y": 1360,
+      "name": "Badge - PENDING",
+      "reusable": true,
+      "width": 116,
+      "height": 28,
+      "fill": "$section-bg",
+      "cornerRadius": 9999,
+      "justifyContent": "center",
+      "alignItems": "center",
+      "children": [
+        {
+          "type": "text",
+          "id": "sLZWY",
+          "name": "Label",
+          "fill": "$text-label",
+          "textGrowth": "fixed-width",
+          "width": "fill_container",
+          "content": "PENDING",
+          "fontFamily": "$font-heading",
+          "fontSize": 11,
+          "fontWeight": "600"
+        }
+      ]
+    }
+  ],
+  "variables": {
+    "bg": {
+      "type": "color",
+      "value": "#0a0a0a"
+    },
+    "section-bg": {
+      "type": "color",
+      "value": "#18181b"
+    },
+    "input-bg": {
+      "type": "color",
+      "value": "#131316"
+    },
+    "border": {
+      "type": "color",
+      "value": "#27272a"
+    },
+    "border-light": {
+      "type": "color",
+      "value": "#1e1e22"
+    },
+    "primary": {
+      "type": "color",
+      "value": "#10b981"
+    },
+    "text-heading": {
+      "type": "color",
+      "value": "#fafafa"
+    },
+    "text-label": {
+      "type": "color",
+      "value": "#a1a1aa"
+    },
+    "text-muted": {
+      "type": "color",
+      "value": "#71717a"
+    },
+    "text-on-primary": {
+      "type": "color",
+      "value": "#ffffff"
+    },
+    "badge-won-bg": {
+      "type": "color",
+      "value": "#064e3b"
+    },
+    "badge-won-text": {
+      "type": "color",
+      "value": "#34d399"
+    },
+    "badge-lost-bg": {
+      "type": "color",
+      "value": "#4c0519"
+    },
+    "badge-lost-text": {
+      "type": "color",
+      "value": "#fb7185"
+    },
+    "font-heading": {
+      "type": "string",
+      "value": "Outfit"
+    },
+    "font-body": {
+      "type": "string",
+      "value": "Inter"
+    },
+    "font-mono": {
+      "type": "string",
+      "value": "Geist Mono"
+    }
+  },
+  "fileToken": "bb4411bb-e4ef-4f9c-be3d-702e42b53b3e"
+}

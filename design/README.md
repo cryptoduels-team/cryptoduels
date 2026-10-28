@@ -4,7 +4,7 @@ Design files for CryptoDuels, authored in [pen.dev](https://pen.dev).
 
 | File | Purpose |
 | --- | --- |
-| `cryptoduels-master.pen` | **Master canvas (v2, "Arena & Ledger")**: design system, component library, every product screen, the public landing and mobile. The previous 21-screen master is preserved inside the same document as `99 — Archivo v1 (no editar)`. |
+| `cryptoduels-master.pen` | **Master canvas (v2, "Arena & Ledger")**: design system, component library, every product screen, the public landing and mobile. 23 frames, 34 variables, `themes: { mode: [dark, light] }`. The previous 21-screen master is preserved inside the same document as `99 — Archivo v1 (no editar)`. |
 | `HANDOFF-v2.md` | Design rationale, token → Tailwind v4 mapping, per-screen handoff and the scale decisions behind the UI. |
 | `design-system.pen` | Original v1.0.0 token reference page. Historical: superseded by `DS1 — Fundamentos`. |
 | `cryptoduels.lib.pen` | Original v1 component library. Historical: superseded by `DS2 — Componentes`. |
@@ -15,7 +15,7 @@ Design files for CryptoDuels, authored in [pen.dev](https://pen.dev).
 | --- | --- |
 | `00 — Cover` | Index and scope of the redesign. |
 | `DS1 — Fundamentos` | Color (day/night), typography, spacing, 12-column grid, radii, elevation, motion, accessibility. |
-| `DS2 — Componentes` | Buttons and states, fields, chips, tiers, game cards, player pod, Duel Ticket, nav, table, modal, toast, empty state. |
+| `DS2 — Componentes` | Buttons and states, fields, chips, tiers, game cards, player pod, Duel Ticket, nav, table, modal, toast, empty state, and `02.11 — Familias de acción` with the primary action as a real component at three sizes (S 36 / M 44 / L 52). |
 | `01 — Arena / Lobby` | Tier rail, instant queue, live activity, session stats. |
 | `02 — Matchmaking: Searching` | Queue state, rings, cancel, trust strip. |
 | `03 — Matchmaking: Match Found` | Ticket with assigned game, escrow, countdown. |
@@ -41,16 +41,22 @@ fine; hand-editing is not.
 
 ## Git policy
 
-These files are **ignored** as of 2026-10-18 (`.gitignore`: `*.pen`,
-`design/**/*.png|pdf|svg`, `/design/.atl/`). The design lives outside the
-repository; what the code depends on is the handoff and the tokens.
+The `.pen` documents are **tracked** as of 2026-10-28 (director's decision: the branch
+exists so a design refactor can be reverted). They are the source of truth for the
+design, so they belong in history. Exports stay out (`.gitignore`:
+`design/**/*.png|pdf|svg`, `/design/.atl/`).
+
+Earlier policy (2026-10-18 → 2026-10-28) kept `*.pen` ignored; the README's warning
+that "there is no review diff and no restore path" was the reason to change it.
 
 - Nothing in `apps/`, `packages/` or `contracts/` may import or read a `.pen`.
   The design is documentation, not a build input.
 - Exports (PNG/PDF/SVG) are scratch output. Never commit them.
-- Because they are untracked there is no review diff and no restore path: keep a
-  copy outside the repo and share the file itself when a design change matters.
-- `HANDOFF-v2.md` stays tracked: it is the part that a reviewer reads.
+- The canvas is exempt from the staged token-budget gate and the F3-G7 LoC gate:
+  the editor engine serializes it, and nobody reads 1.9 MB / 52k lines of JSON.
+  It is tracked to be reverted, not to be read. See `docs/HOOKS-INVENTORY.md`.
+- `HANDOFF-v2.md` is what a reviewer reads: any token, component or rule change
+  lands there in the same commit.
 
 ## Desktop app and MCP
 
@@ -84,6 +90,20 @@ in memory. Two consequences:
    ```bash
    node -e "const d=require('./cryptoduels-master.pen'); console.log(d.children.length, Object.keys(d.variables||{}).length)"
    ```
+
+## Tools
+
+`tools/pen-audit.mjs` measures the token model and proves a refactor changed no pixels:
+
+```bash
+node design/tools/pen-audit.mjs report design/cryptoduels-master.pen
+node design/tools/pen-audit.mjs fingerprint design/cryptoduels-master.pen > /tmp/before.json
+node design/tools/pen-audit.mjs compare /tmp/before.json design/cryptoduels-master.pen
+```
+
+`compare` resolves every node's fill, stroke, font and radius under its inherited theme
+and fails on any difference. It keys by node id, so it covers edits that keep node ids
+(tokens, themes, radii) and not ones that recreate subtrees (component instancing).
 
 ## CLI
 
