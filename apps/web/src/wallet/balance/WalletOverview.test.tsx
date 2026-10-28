@@ -196,6 +196,23 @@ describe('WalletOverview', () => {
   }, 20_000);
 });
 
+describe('WalletOverview — frame 07 body geometry', () => {
+  it('WO.6 — gap 18 and padding [26, 64] as the frame demands', async () => {
+    const { WalletOverviewInner: WalletOverviewInnerMock } =
+      await importWithMockMode<WalletOverviewInnerModule>(
+        '@/wallet/balance/WalletOverviewInner',
+        true,
+      );
+    const { container } = render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    const body = container.querySelector('[class*="max-w-[1280px]"]');
+    // Frame 07 Body: gap 18, padding 26 vertical and 64 horizontal at large
+    // widths; phones keep their compact padding (frame 19). jsdom does no
+    // layout, so the classes carry the contract (spec S6).
+    expect(body).not.toBeNull();
+    expect(body).toHaveClass('gap-[18px]', 'py-[26px]', 'lg:px-16');
+  }, 20_000);
+});
+
 afterAll(() => {
   resetMockMode();
 });

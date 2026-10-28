@@ -73,7 +73,7 @@ export function WalletOverviewInner() {
         withdrawalBalance={displayWithdrawal}
         blockNumber={blockNumber}
       />
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-[18px] px-6 py-6">
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-[18px] px-6 py-[26px] lg:px-16">
         {/* Head: eyebrow + heading on left, action buttons on right */}
         <div className="flex items-end justify-between">
           <div className="flex flex-col gap-2">

@@ -129,7 +129,7 @@ function LobbyContentInner() {
       {/* ──────────────────────────────────────────────────────────
           BODY — vertical, gap 22, padding [36,64], width fill
           ────────────────────────────────────────────────────────── */}
-      <main className="flex w-full flex-col gap-5.5 px-4 py-9 sm:px-8 lg:px-[60px]">
+      <main className="flex w-full flex-col gap-5.5 px-4 py-9 sm:px-8 lg:px-16">
         {/* HEAD */}
         <LobbyHead wins={mockStats?.wins} streak={mockStats?.streak} volume={mockStats?.volume} />
 

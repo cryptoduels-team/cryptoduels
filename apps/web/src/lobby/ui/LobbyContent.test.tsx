@@ -325,3 +325,13 @@ describe('LobbyContent — scheduler.yield regression', () => {
     }
   });
 });
+
+describe('LobbyContent — frame 01 body geometry', () => {
+  it('LC.14 — gap 22 and padding [36, 64] as the frame demands', () => {
+    render(<LobbyContentBody />, { wrapper: WalletWrapper });
+    // Frame 01 Body: gap 22, padding 36 vertical and 64 horizontal. jsdom
+    // does no layout, so the classes that carry the contract are what a
+    // change has to keep (spec S6: geometry, not copy).
+    expect(screen.getByRole('main')).toHaveClass('gap-5.5', 'py-9', 'lg:px-16');
+  });
+});

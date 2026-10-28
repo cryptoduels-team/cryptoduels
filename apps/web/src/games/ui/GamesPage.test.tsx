@@ -123,4 +123,12 @@ describe('GamesPage — frame 11', () => {
     // title on the left, data on the right (justify-between)
     expect(banner).toHaveClass('justify-between');
   });
+
+  it('GP.12 — body geometry matches frame 11: gap 20, padding 26/64', () => {
+    render(<GamesPage />);
+    // Frame 11 Body: gap 20, padding top 26 and sides 64. jsdom does no
+    // layout, so the classes that carry the contract are what this pins
+    // (spec S6: geometry, not copy).
+    expect(screen.getByRole('main')).toHaveClass('gap-5', 'pt-6.5', 'pl-16', 'pr-16');
+  });
 });
