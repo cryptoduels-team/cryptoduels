@@ -121,6 +121,9 @@ export function GamesSection() {
             Cuatro juegos de azar verificable y dos de habilidad. Siempre contra otra persona: la
             plataforma nunca juega contra ti.
           </p>
+          <span className="self-end text-[10px] font-medium uppercase tracking-wider text-accent/60">
+            Sin ventaja de casa · Colas separadas por familia
+          </span>
         </div>
 
         {/* Zig-zag cards */}

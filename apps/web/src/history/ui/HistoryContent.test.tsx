@@ -82,8 +82,8 @@ describe('HistoryContent — integration with segment filter', () => {
       { timeout: 5000 },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Ganados' }));
-    // Result cells with "Derrota" should NOT exist after the wins filter.
-    expect(screen.queryByText('Derrota')).not.toBeInTheDocument();
+    // Result cells with "Perdiste" should NOT exist after the wins filter.
+    expect(screen.queryByText('Perdiste')).not.toBeInTheDocument();
   });
 
   it('HC.4 — filter "Perdidos": only losing duels remain', async () => {
@@ -97,7 +97,7 @@ describe('HistoryContent — integration with segment filter', () => {
       { timeout: 5000 },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Perdidos' }));
-    expect(screen.queryByText('Victoria')).not.toBeInTheDocument();
+    expect(screen.queryByText('Ganaste')).not.toBeInTheDocument();
   });
 });
 

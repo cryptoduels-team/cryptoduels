@@ -30,30 +30,30 @@ export function TrustBanner({
   skillCount,
   custody,
   houseEdge,
+  // biome-ignore lint/correctness/noUnusedFunctionParameters: kept for games page route API compat
   lowestStake,
 }: TrustBannerProps) {
   return (
     <section
       aria-label="Por qué una sola cola"
-      className="flex w-full justify-between items-center rounded-xl bg-background-surface border-border p-5"
+      className="flex w-full justify-between items-center rounded-xl bg-background-surface border-line p-5"
     >
       {/* L — title + explanation */}
-      <div className="flex flex-col gap-1 max-w-[640px]">
-        <h2 className="font-display text-[18px] font-semibold text-foreground">
-          ¿Por qué una sola cola?
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-[16px] font-semibold text-foreground">
+          Cada resultado queda firmado on-chain.
         </h2>
-        <p className="font-body text-[12px] leading-relaxed text-text-secondary">
-          Los {chanceCount} juegos de azar comparten una sola cola, así que empatan mucho más rápido
-          que si cada uno esperara por separado. Los {skillCount} juegos de habilidad tienen la
-          suya, porque una partida de tablero no se puede sustituir por otra.
+        <p className="font-body text-[11px] text-text-muted">
+          El servidor acelera la partida; el contrato decide y paga. Puedes comprobarlo sin
+          nosotros.
         </p>
       </div>
 
       {/* R — data figures */}
       <dl className="flex gap-x-8 gap-y-4">
         <Figure label="Custodia" value={custody} />
+        <Figure label="Colas" value={String(chanceCount + skillCount)} />
         <Figure label="Ventaja de casa" value={houseEdge} />
-        <Figure label="Apuesta mínima" value={lowestStake} />
       </dl>
     </section>
   );

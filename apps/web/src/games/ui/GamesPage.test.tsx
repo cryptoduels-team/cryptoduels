@@ -90,7 +90,17 @@ describe('GamesPage — frame 11', () => {
     expect(screen.getByRole('region', { name: 'Por qué una sola cola' })).toBeInTheDocument();
     expect(screen.getByText('Ninguna')).toBeInTheDocument();
     expect(screen.getByText('0 %')).toBeInTheDocument();
-    expect(screen.getByText('desde $1')).toBeInTheDocument();
+  });
+
+  it('GP.11 — the trust banner shows the frame 11 headline and explanation', () => {
+    render(<GamesPage />);
+
+    expect(screen.getByText('Cada resultado queda firmado on-chain.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'El servidor acelera la partida; el contrato decide y paga. Puedes comprobarlo sin nosotros.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('GP.9 — the page uses a single column layout with the body containing two family sections', () => {

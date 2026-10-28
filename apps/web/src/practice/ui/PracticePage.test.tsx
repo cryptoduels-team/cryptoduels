@@ -59,9 +59,11 @@ describe('PracticePage smoke tests', () => {
     render(<PracticeContent />);
 
     const guarantees = screen.getByRole('list', { name: 'Garantías de la práctica' });
-    expect(guarantees).toHaveTextContent('Sin nada en juego');
+    expect(guarantees).toHaveTextContent('Sin USDC en juego');
     expect(guarantees).toHaveTextContent('Mismo motor que ranked');
-    expect(guarantees).toHaveTextContent('El bot no usa asistencia externa');
+    expect(guarantees).toHaveTextContent(
+      'Sin bote, sin comisión, sin historial. El bot no recibe asistencia externa.',
+    );
   });
 
   it('PP.3 — badge "Modo práctica · Sin ranked" present', () => {

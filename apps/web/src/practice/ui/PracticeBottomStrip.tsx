@@ -9,7 +9,7 @@
 import { CheckIcon } from '@phosphor-icons/react';
 
 const FACTS = [
-  'Sin nada en juego',
+  'Sin USDC en juego',
   'Mismo motor que ranked',
   'El bot no usa asistencia externa',
 ] as const;

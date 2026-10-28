@@ -132,16 +132,16 @@ describe('duel-columns — tier, rival, result, bote', () => {
     expect(screen.getByText('0xABCD...1234')).toBeInTheDocument();
   });
 
-  it('DC.9 — result="won": bote cell prefixes "+", result "Victoria"', () => {
+  it('DC.9 — result="won": bote cell prefixes "+", result "Ganaste"', () => {
     render(<TableHarness data={[makeRow({ result: 'won', amount: '9.60' })]} />);
     expect(screen.getByText('+9.60 USDC')).toBeInTheDocument();
-    expect(screen.getByText('Victoria')).toBeInTheDocument();
+    expect(screen.getByText('Ganaste')).toBeInTheDocument();
   });
 
-  it('DC.10 — result="lost": bote cell prefixes "-", result "Derrota"', () => {
+  it('DC.10 — result="lost": bote cell prefixes "-", result "Perdiste"', () => {
     render(<TableHarness data={[makeRow({ result: 'lost', amount: '5.00' })]} />);
     expect(screen.getByText('-5.00 USDC')).toBeInTheDocument();
-    expect(screen.getByText('Derrota')).toBeInTheDocument();
+    expect(screen.getByText('Perdiste')).toBeInTheDocument();
   });
 });
 

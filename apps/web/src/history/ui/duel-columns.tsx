@@ -118,15 +118,24 @@ export const duelColumns: any[] = [
     id: 'resultado',
     header: 'Resultado',
     cell: ({ row }) => {
-      const isWin = row.original.result === 'won';
+      const { result } = row.original;
+      if (result === 'won') {
+        return (
+          <span className="inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold text-win">
+            Ganaste
+          </span>
+        );
+      }
+      if (result === 'refunded') {
+        return (
+          <span className="inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold text-text-muted">
+            Reembolsado
+          </span>
+        );
+      }
       return (
-        <span
-          className={
-            'inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold ' +
-            (isWin ? 'text-win' : 'text-loss')
-          }
-        >
-          {isWin ? 'Victoria' : 'Derrota'}
+        <span className="inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold text-loss">
+          Perdiste
         </span>
       );
     },

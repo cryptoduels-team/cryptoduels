@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({
 describe('CTASection', () => {
   it('CTA.1 — renders section with aria-labelledby pointing to cta-heading', () => {
     render(<CTASection />);
-    const heading = screen.getByRole('heading', { level: 2, name: '¿Listo para competir?' });
+    const heading = screen.getByRole('heading', { level: 2, name: 'La arena está abierta.' });
     expect(heading).toHaveAttribute('id', 'cta-heading');
   });
 
@@ -28,16 +28,19 @@ describe('CTASection', () => {
     ).toBeInTheDocument();
   });
 
+  it('CTA.5 — renders eyebrow badge with season label', () => {
+    render(<CTASection />);
+    expect(screen.getByText('Temporada 01 · Abierta')).toBeInTheDocument();
+  });
+
   it('CTA.3 — renders the primary CTA button pointing to /lobby', () => {
     render(<CTASection />);
-    const button = screen.getByRole('button', { name: 'Conectar billetera' });
+    const button = screen.getByRole('button', { name: /Entrar a la arena/ });
     expect(button).toHaveAttribute('aria-busy', 'false');
   });
 
-  it('CTA.4 — renders the trust footer line', () => {
+  it('CTA.4 — renders the Ronin note below button', () => {
     render(<CTASection />);
-    expect(
-      screen.getByText('Construido en Ronin · VRF verificado · código abierto'),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/USDC en Ronin.*retiro 24\/7/)).toBeInTheDocument();
   });
 });

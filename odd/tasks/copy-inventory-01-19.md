@@ -131,33 +131,23 @@
 - Puedes cerrar la pestaña: el duelo sigue en el contrato. Al volver, el resultado estará ahí.
 - Ver el duelo on-chain
 
-## Frame 19 — 19 — Mobile: Billetera (8 de 18 faltan)
+## Frame 19 — 19 — Mobile: Billetera (3 de 18 faltan)
 
-- BILLETERA · RONIN
-- SALDO TOTAL
-- VERIFICADO
-- EN JUEGO
-- Movimientos
 - Duelo ganado
 - Duelo perdido
 - El saldo vive en el contrato. Retira aunque el backend esté caído.
 
-## Frame 01 — 01 — Arena / Lobby (1 de 18 faltan)
+## Frame 01 — 01 — Arena / Lobby (0 de 18 faltan) (antes 10)
 
-- Ajedrez
 
-## Frame 02 — 02 — Matchmaking: Searching (3 de 13 faltan)
+## Frame 02 — 02 — Matchmaking: Searching (1 de 13 faltan) (antes 5)
 
-- Volver a la arena
 - kaito.ron
-- Cambiar de tier
 
-## Frame 03 — 03 — Matchmaking: Match Found (4 de 11 faltan)
+## Frame 03 — 03 — Matchmaking: Match Found (2 de 11 faltan) (antes 5)
 
 - kaito.ron
 - sin-nombre
-- Entrar al duelo
-- Ver el duelo on-chain
 
 ## Frame 04 — 04 — Duel: Resolving (5 de 14 faltan)
 
@@ -180,51 +170,23 @@
 - SOLICITUD VRF
 - Ver el duelo
 
-## Frame 07 — 07 — Wallet: Overview (14 de 22 faltan)
+## Frame 07 — 07 — Wallet: Overview (4 de 22 faltan) (antes 14)
 
-- BILLETERA · RONIN
-- Tu saldo, sin letra pequeña.
-- El saldo vive en el contrato. El backend solo lo muestra.
-- SALDO TOTAL
-- VERIFICADO ON-CHAIN
 - EN JUEGO (ESCROW)
 - EN RETIRO
-- Ganadas
-- Win rate
-- Volumen
-- Comisiones
-- Movimientos
-- Depósitos
+- Retiros
 - USDC · Ronin
 
-## Frame 08 — 08 — Wallet: Deposit (12 de 19 faltan)
+## Frame 08 — 08 — Wallet: Deposit (4 de 19 faltan) (antes 12)
 
-- BILLETERA / DEPÓSITO
-- El saldo se acredita en el vault de Ronin, no en una base de datos.
 - Acreditado
-- RECIBIRÁS
+- SIN COMISIÓN
 - Red Ronin  ·  USDC
-- Se abrirá tu wallet para firmar. El gas de esta firma lo pagas tú.
-- Comisión de plataforma
-- Saldo actual
-- TOTAL A PAGAR
-- Vault de CryptoDuels
-- Retira cuando quieras: la función withdraw del contrato es independiente del backend.
-- Gas de red en Ronin
+- DESTINO
 
-## Frame 09 — 09 — Wallet: Withdraw (12 de 19 faltan)
+## Frame 09 — 09 — Wallet: Withdraw (2 de 19 faltan) (antes 12)
 
-- BILLETERA / RETIRO
-- Solo sale lo disponible. Lo que está en un duelo sigue bloqueado.
-- RECIBIRÁS EN TU WALLET
+- Enviado
 - Red Ronin  ·  USDC
-- Firmas desde tu wallet. El backend no puede mover tu saldo.
-- Comisión de retiro
-- Disponible tras retirar
-- TOTAL A RECIBIR
-- ORIGEN
-- Tu wallet conectada
-- El retiro se confirma en Ronin en unos segundos. Puedes comprobarlo en el explorador.
-- Gas de red en Ronin
 
-Total: 170 cadenas ausentes.
+Total: 132 cadenas ausentes.

@@ -1,160 +1,24 @@
 'use client';
 
-import type { Icon } from '@phosphor-icons/react';
-import {
-  ArrowsDownUpIcon,
-  CheckIcon,
-  CoinVerticalIcon,
-  CrownIcon,
-  DiceFiveIcon,
-  GameControllerIcon,
-} from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
-import { type RefObject, useEffect, useRef, useState } from 'react';
-import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
-import { DiceAnimation } from '@/games/dice/DiceAnimation';
-import { HigherLowerAnimation } from '@/games/higher-lower/HigherLowerAnimation';
+import { useEffect, useRef, useState } from 'react';
 import type { GameResult } from '@/games/types';
 import { usePracticeMachine } from '@/practice/hooks/usePracticeMachine';
 import type { PracticeGameId, PracticeResult } from '@/practice/types';
 import { PracticeBottomStrip } from '@/practice/ui/PracticeBottomStrip';
 import { PracticeChessGame } from '@/practice/ui/PracticeChessGame';
+import { PracticeChoosingState } from '@/practice/ui/PracticeChoosingState';
 import { PracticeContextPill } from '@/practice/ui/PracticeContextPill';
+import { PracticeInstantAnimation } from '@/practice/ui/PracticeInstantAnimation';
 import { PracticePongGame } from '@/practice/ui/PracticePongGame';
 import { PracticeResultState } from '@/practice/ui/PracticeResultState';
+import { BOT_ADDRESS, GAME_LIST, PLAYER_ADDRESS } from '@/practice/ui/practice-game-list';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
 
 interface PracticeContentProps {
   /** Optional: skip the choosing phase and go straight to this game. */
   initialGameId?: PracticeGameId;
-}
-
-// ── Game metadata (display only) ─────────────────────────────────────────────
-
-interface GameMeta {
-  id: PracticeGameId;
-  label: string;
-  Icon: Icon;
-}
-
-const GAME_LIST: GameMeta[] = [
-  { id: 'coin-flip', label: 'Cara o cruz', Icon: CoinVerticalIcon },
-  { id: 'dice', label: 'Dado', Icon: DiceFiveIcon },
-  { id: 'higher-lower', label: 'Mayor o menor', Icon: ArrowsDownUpIcon },
-  { id: 'chess', label: 'Ajedrez', Icon: CrownIcon },
-  { id: 'pong', label: 'Pong', Icon: GameControllerIcon },
-];
-
-/**
- * Synthetic player address used by instant game animations.
- * Sufficiently long to survive truncateAddress, not a real wallet address.
- */
-const PLAYER_ADDRESS = 'practice-player';
-/** Synthetic opponent address — paired with PLAYER_ADDRESS for animation IDs. */
-const BOT_ADDRESS = 'practice-machine';
-
-// ── Choosing phase ────────────────────────────────────────────────────────────
-
-function PracticeChoosingState({
-  onSelect,
-  headingRef,
-}: {
-  onSelect: (gameId: PracticeGameId) => void;
-  /** Ref to attach to the h1 heading for focus management. */
-  headingRef?: RefObject<HTMLHeadingElement | null>;
-}) {
-  return (
-    <div className="flex flex-col gap-6 w-full">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-text-muted">
-          Práctica · sin ranked
-        </span>
-        <h1
-          ref={headingRef}
-          className="font-display text-3xl font-semibold tracking-tight text-foreground"
-          tabIndex={-1}
-          id="practice-heading"
-        >
-          Calienta sin arriesgar.
-        </h1>
-        <p className="text-sm text-text-secondary">
-          El mismo motor, sin bote y sin afectar tu historial competitivo.
-        </p>
-      </div>
-
-      <ul className="flex flex-col gap-3 w-full max-w-[360px]" aria-label="Elige un juego">
-        {GAME_LIST.map(({ id, label, Icon: GameIcon }) => (
-          <li key={id}>
-            <Button
-              variant="outline"
-              onClick={() => onSelect(id)}
-              className={cn(
-                'w-full h-14 justify-start gap-3 px-5',
-                'text-base font-medium text-foreground',
-                'hover:bg-surface-elevated',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
-              )}
-            >
-              <GameIcon size={20} weight="light" aria-hidden="true" />
-              {label}
-            </Button>
-          </li>
-        ))}
-      </ul>
-
-      <ul
-        className="flex flex-col items-start gap-2 w-full max-w-[360px]"
-        aria-label="Garantías de la práctica"
-      >
-        {['Sin nada en juego', 'Mismo motor que ranked', 'El bot no usa asistencia externa'].map(
-          (promise) => (
-            <li
-              key={promise}
-              className="flex items-center gap-2 font-body text-[12px] text-text-muted"
-            >
-              <CheckIcon size={12} weight="bold" className="text-success" aria-hidden="true" />
-              {promise}
-            </li>
-          ),
-        )}
-      </ul>
-    </div>
-  );
-}
-
-// ── Playing phase — instant games ─────────────────────────────────────────────
-
-interface InstantAnimationProps {
-  gameId: PracticeGameId;
-  result: GameResult;
-  onComplete: () => void;
-}
-
-function InstantGameAnimation({ gameId, result, onComplete }: InstantAnimationProps) {
-  switch (gameId) {
-    case 'coin-flip':
-      return (
-        <CoinFlipAnimation result={result} playerAddress={PLAYER_ADDRESS} onComplete={onComplete} />
-      );
-    case 'dice':
-      return (
-        <DiceAnimation result={result} playerAddress={PLAYER_ADDRESS} onComplete={onComplete} />
-      );
-    case 'higher-lower':
-      return (
-        <HigherLowerAnimation
-          result={result}
-          playerAddress={PLAYER_ADDRESS}
-          onComplete={onComplete}
-        />
-      );
-    default:
-      // Should never reach here — instant games are coin-flip, dice, higher-lower
-      onComplete();
-      return null;
-  }
 }
 
 // ── PracticeContent — main orchestrator ──────────────────────────────────────
@@ -313,7 +177,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
       };
 
       return (
-        <InstantGameAnimation
+        <PracticeInstantAnimation
           gameId={gameId}
           result={gameResult}
           onComplete={handleAnimationComplete}
@@ -332,39 +196,100 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
     );
   }
 
-  /**
-   * Config panel content — the right-hand panel in the practice row.
-   *
-   * On choosing phase: shows a four-step explanation of how practice works.
-   * During playing/result: collapses to a minimal "back" prompt.
-   */
-  const practiceSteps = [
-    'Elige un juego de la lista.',
-    'Juega contra la máquina: sin dinero, sin ranked.',
-    'El resultado es el mismo motor que ranked.',
-    'Sin historial ni ranking afectado.',
-  ] as const;
-
   function renderConfigPanel() {
     const isChoosable = state.phase === 'choosing';
 
     return (
       <div className="flex flex-col gap-4">
+        <h2 className="font-display text-[16px] font-semibold text-foreground">
+          Configura tu práctica
+        </h2>
+
         {isChoosable ? (
           <>
-            <h2 className="font-display text-[16px] font-semibold text-foreground">
-              Cómo funciona la práctica
-            </h2>
-            <ol className="flex flex-col gap-3 text-sm text-text-secondary">
-              {practiceSteps.map((step, idx) => (
-                <li key={step} className="flex items-start gap-2">
-                  <span className="font-display text-[10px] font-semibold text-text-muted mt-[2px]">
-                    {idx + 1}.
-                  </span>
-                  <span>{step}</span>
-                </li>
+            {/* JUEGO */}
+            <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
+              JUEGO
+            </span>
+            <div className="flex flex-col gap-2 rounded-sm border border-line bg-background p-3">
+              {GAME_LIST.map(({ id, label, Icon: GameIcon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => actions.selectGame(id)}
+                  className={cn(
+                    'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm font-medium text-foreground hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  )}
+                >
+                  <GameIcon size={16} weight="light" aria-hidden="true" />
+                  {label}
+                </button>
               ))}
-            </ol>
+            </div>
+
+            {/* DIFICULTAD DEL BOT */}
+            <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
+              DIFICULTAD DEL BOT
+            </span>
+            <button
+              type="button"
+              className="flex h-9 w-fit items-center gap-2 rounded-sm border border-line bg-background px-3 text-[11px] font-normal text-text-secondary"
+            >
+              Difícil
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 12 12"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+                className="text-text-muted"
+              >
+                <path
+                  d="M3 4.5L6 7.5L9 4.5"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+
+            {/* RENDIMIENTO CONTRA ESTE BOT */}
+            <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
+              RENDIMIENTO CONTRA ESTE BOT
+            </span>
+            <div className="flex flex-col gap-2 border-b border-line pb-2">
+              <div className="flex justify-between text-[11px] text-text-secondary">
+                <span>Partidas</span>
+                <span className="font-mono tabular-nums">0</span>
+              </div>
+              <div className="flex justify-between text-[11px] text-text-secondary">
+                <span>Ganadas</span>
+                <span className="font-mono tabular-nums">0</span>
+              </div>
+              <div className="flex justify-between text-[11px] text-text-secondary">
+                <span>Racha actual</span>
+                <span className="font-mono tabular-nums">0</span>
+              </div>
+            </div>
+
+            {/* Start button */}
+            <button
+              type="button"
+              onClick={() => actions.selectGame(GAME_LIST[0].id)}
+              className={cn(
+                'h-11 w-full rounded-sm font-body text-[13px] font-semibold text-brand-ink transition-colors',
+                'bg-brand hover:bg-brand/90',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+              )}
+            >
+              Empezar práctica
+            </button>
+
+            <p className="font-body text-[9.5px] text-text-muted">
+              Sin bote, sin comisión, sin historial. El bot no recibe asistencia externa.
+            </p>
           </>
         ) : (
           <div className="flex flex-col items-center gap-3 pt-8 text-center">
@@ -394,6 +319,11 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
           aria-label="Vista previa"
           className="flex w-[780px] flex-col gap-4 rounded-xl bg-background-surface border-border p-6"
         >
+          {/* Board label */}
+          <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
+            Tablero de práctica · sin reloj
+          </span>
+
           {/* Phase content — AnimatePresence enables smooth phase transitions */}
           <AnimatePresence mode="wait">
             {state.phase === 'choosing' && (
