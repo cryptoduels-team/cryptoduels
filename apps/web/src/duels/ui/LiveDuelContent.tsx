@@ -258,7 +258,12 @@ function LiveDuelContentInner() {
         <AnimatePresence mode="wait">
           {phase === 'resolving' && (
             <m.div key="resolving" {...PHASE_PANEL_PROPS}>
-              <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />
+              <ResolvingState
+                playerAddress={address}
+                opponentAddress={opponentAddress}
+                duelId={duelId ?? undefined}
+                entryAmount={tier?.amount}
+              />
             </m.div>
           )}
 

@@ -78,3 +78,29 @@ describe('ResolvingState', () => {
     expect(screen.getByRole('group', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
   });
 });
+
+describe('ResolvingState — verifiable steps', () => {
+  it('RS.10 — shows the duel id and the escrowed amount in the timeline', () => {
+    render(
+      <ResolvingState
+        playerAddress="0xabc"
+        opponentAddress="0xdef"
+        duelId="1F4A"
+        entryAmount="5.00"
+      />,
+    );
+
+    expect(screen.getByText('Duelo creado en Ronin')).toBeInTheDocument();
+    expect(screen.getByText('duel #1F4A')).toBeInTheDocument();
+    expect(screen.getByText('5.00 USDC · 2 jugadores')).toBeInTheDocument();
+    expect(screen.getByText('Esperando callback')).toBeInTheDocument();
+  });
+
+  it('RS.11 — never shows a placeholder hash when the duel id is unknown', () => {
+    render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
+
+    expect(screen.getByText('duel en curso')).toBeInTheDocument();
+    expect(screen.getByText('2 jugadores')).toBeInTheDocument();
+    expect(screen.queryByText(/0x0{4,}/)).toBeNull();
+  });
+});

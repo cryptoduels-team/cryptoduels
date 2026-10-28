@@ -23,7 +23,14 @@
   --text-dimmed: #7E8A84;
   --text-accent: #FF6B45;
 
-  /* Accent (Emerald — wins, success, positive) */
+  /* Success (Jade — verified, confirmed, positive).
+     The master design uses a separate green for "this step is proven"
+     ($win #3DDC97) and the ember accent for "this is happening now". Both
+     live side by side in the duel timeline, so they need distinct tokens. */
+  --success: #3DDC97;
+  --success-muted: rgba(61, 220, 151, 0.16);
+
+  /* Accent (Ember — brand, actions, active states) */
   --accent: #F4552B;
   --accent-foreground: #ffffff;
   --accent-foreground-muted: rgba(255, 255, 255, 0.6);
@@ -280,6 +287,10 @@
   --text-secondary: #5f6459;
   --text-muted: #5f6459;
   --text-dimmed: #5f6459;
+  /* Jade at 5.8:1 on bone - the design's #3DDC97 is 1.55:1 on a light
+     background and would be unreadable in the day climate. */
+  --success: #0F6B41;
+  --success-muted: rgba(15, 107, 65, 0.16);
   --nav-glass: rgba(244, 240, 231, 0.82);
   --nav-border: rgba(20, 22, 15, 0.1);
 }

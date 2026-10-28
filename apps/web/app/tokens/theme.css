@@ -19,6 +19,8 @@
   --color-text-accent: var(--text-accent);
 
   --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
   --color-accent-dark: var(--accent-dark);
   --color-accent-hover: var(--accent-hover);
   --color-accent-muted: var(--accent-muted);
