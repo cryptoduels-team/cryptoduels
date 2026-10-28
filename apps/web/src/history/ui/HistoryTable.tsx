@@ -110,9 +110,7 @@ export function HistoryTable({
                   key={row.id}
                   className="h-[50px] px-4 py-0"
                   data-state={row.getIsSelected() ? 'selected' : undefined}
-                  style={
-                    isEven ? undefined : { backgroundColor: 'var(--background-surface, #0E1311)' }
-                  }
+                  style={isEven ? undefined : { backgroundColor: 'var(--background-surface)' }}
                 >
                   {row.getVisibleCells().map((cell, colIndex) => (
                     <TableCell

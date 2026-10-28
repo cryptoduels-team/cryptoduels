@@ -89,7 +89,7 @@ export function TrustSection() {
         {/* -----------------------------------------------------------
             ECONOMY / TIERS TABLE (frame 15, "Economy")
             ----------------------------------------------------------- */}
-        <div className="mb-16 rounded-xl border border-line bg-[#FBF8F1] p-9">
+        <div className="mb-16 rounded-xl border border-line bg-proof-panel p-9">
           <div className="mb-6 flex items-end justify-between">
             <div className="flex flex-col gap-2">
               <span className="text-[10px] font-normal text-brand">04 / ECONOMÍA</span>

@@ -97,7 +97,7 @@ export function WalletOverviewInner() {
           <div className="flex items-center gap-2.5">
             <a
               href="/wallet/deposit"
-              className="flex items-center justify-center rounded-md bg-brand px-5 py-2.5 font-display text-[14px] font-semibold text-brand-ink transition-colors hover:bg-[#ff6b45] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              className="flex items-center justify-center rounded-md bg-brand px-5 py-2.5 font-display text-[14px] font-semibold text-brand-ink transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
               Depositar
             </a>

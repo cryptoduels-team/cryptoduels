@@ -37,7 +37,7 @@ export function HeroTicket() {
           </span>
         </div>
 
-        <span className="flex h-6 items-center gap-1.5 rounded-full bg-[#3DDC97]/10 px-2.5">
+        <span className="flex h-6 items-center gap-1.5 rounded-full bg-success/10 px-2.5">
           <span className="inline-block h-[5px] w-[5px] rounded-full bg-win" aria-hidden="true" />
           <span className="text-[9px] font-normal text-win uppercase">RESUELTO</span>
         </span>
@@ -56,7 +56,7 @@ export function HeroTicket() {
       </div>
 
       {/* Player A (winner) */}
-      <div className="flex items-center justify-between border-b border-line bg-[#3DDC97]/5 px-6 py-[15px]">
+      <div className="flex items-center justify-between border-b border-line bg-success/5 px-6 py-[15px]">
         <div className="flex items-center gap-2.5">
           <span
             className="flex size-9 items-center justify-center rounded-full border border-win bg-ink-700"
@@ -80,7 +80,7 @@ export function HeroTicket() {
       </div>
 
       {/* Footer — escrow + prize */}
-      <div className="flex items-center justify-between bg-[#080A0A]/60 px-6 py-[14px]">
+      <div className="flex items-center justify-between bg-hero-ticket-veil/60 px-6 py-[14px]">
         <div className="flex flex-col gap-[3px]">
           <span className="text-[8px] font-normal uppercase tracking-wider text-text-muted">
             BOTE EN ESCROW

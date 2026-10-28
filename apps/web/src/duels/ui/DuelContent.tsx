@@ -58,7 +58,7 @@ function MockTicker({
         {gameName} · Tier {tierId} · {tierAmount} USDC
       </span>
       <div className="flex items-center gap-2">
-        <span className="size-[5px] rounded-full bg-[#3DDC97]" aria-hidden="true" />
+        <span className="size-[5px] rounded-full bg-success" aria-hidden="true" />
         <span className="font-display text-[9px] font-medium text-text-muted">RONIN · MOCK</span>
       </div>
     </div>

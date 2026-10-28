@@ -44,7 +44,7 @@ export function ProofCard() {
             Dados · tier $5
           </span>
         </div>
-        <span className="flex h-6 items-center gap-1.5 rounded-full bg-[#3DDC97]/10 px-2.5">
+        <span className="flex h-6 items-center gap-1.5 rounded-full bg-success/10 px-2.5">
           <CheckCircleIcon size={11} weight="fill" className="text-win" aria-hidden="true" />
           <span className="text-[8.5px] font-normal text-win uppercase">VERIFICADO</span>
         </span>
@@ -58,7 +58,7 @@ export function ProofCard() {
       <ProofRow label="BLOQUE" value="42.118.910" />
 
       {/* Result row */}
-      <div className="flex items-center justify-between bg-[#3DDC97]/5 px-6 py-[18px]">
+      <div className="flex items-center justify-between bg-success/5 px-6 py-[18px]">
         <div className="flex flex-col gap-[3px]">
           <span className="text-[8.5px] font-normal uppercase tracking-wider text-text-muted">
             RESULTADO

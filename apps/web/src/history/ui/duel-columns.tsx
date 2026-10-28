@@ -33,10 +33,10 @@ const GAME_ICON: Record<GameId, typeof CoinIcon> = {
 };
 
 const GAME_COLOR: Record<GameId, string> = {
-  'coin-flip': 'text-[var(--game-coin-flip,#3DDC97)]',
-  'dice-roll': 'text-[var(--game-dice-roll,#F5A524)]',
-  'higher-lower': 'text-[var(--game-higher-lower,#5AA2F0)]',
-  'rock-paper-scissors': 'text-[var(--game-rock-paper-scissors,#F4552B)]',
+  'coin-flip': 'text-game-coin-flip',
+  'dice-roll': 'text-game-dice-roll',
+  'higher-lower': 'text-game-higher-lower',
+  'rock-paper-scissors': 'text-game-rock-paper-scissors',
 };
 
 const col = createColumnHelper<
