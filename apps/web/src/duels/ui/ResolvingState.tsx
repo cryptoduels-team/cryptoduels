@@ -80,20 +80,23 @@ export function ResolvingState({
 
       {/* VRF status */}
       <div className="flex flex-col items-center gap-2" aria-live="polite" aria-atomic="true">
-        <p className="font-display text-[18px] font-medium text-foreground">
-          Resolviendo on-chain…
+        <p className="font-display text-[18px] font-medium text-foreground">Resolución on-chain</p>
+        <p className="font-body text-[13px] text-text-dimmed leading-relaxed">
+          {min} – {max.toLowerCase()}
+        </p>
+        <p className="font-body text-[12px] text-text-dimmed font-semibold">
+          Esperando la aleatoriedad.
         </p>
         <p className="font-body text-[13px] text-text-dimmed leading-relaxed">
-          Normalmente en{' '}
-          <span className="text-foreground">
-            {min} – {max.toLowerCase()}
-          </span>
-          .
-        </p>
-        <p className="font-body text-[12px] text-text-dimmed">
-          VRF callback pendiente — la cadena decide.
+          Ronin VRF firma la semilla. Cuando el callback confirma, el contrato calcula las dos
+          tiradas y paga al ganador.
         </p>
       </div>
+
+      {/* VRF pending badge */}
+      <span className="font-display text-[10px] font-bold uppercase tracking-[0.12em] text-text-dimmed">
+        SEMILLA VRF · PENDIENTE DE CALLBACK
+      </span>
 
       {/* Footer verification badge */}
       <div className="flex items-center gap-2 pt-2">

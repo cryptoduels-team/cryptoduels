@@ -195,4 +195,23 @@ describe('ResultState — frame 05/06 receipt', () => {
     rerender(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'lose' }} />);
     expect(screen.queryByRole('link', { name: /Retirar USDC/i })).toBeNull();
   });
+
+  it('RST.13 — no VRF request row: DuelResult carries no request id', () => {
+    render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />);
+
+    // The design prints this row; the app has no such field, so it is omitted
+    // instead of being filled with a placeholder (spec S5).
+    expect(screen.queryByText('SOLICITUD VRF')).not.toBeInTheDocument();
+  });
+
+  it('RST.14 — hides the VRF request row on fallback resolution', () => {
+    render(
+      <ResultState
+        {...baseProps}
+        result={{ ...baseResult, outcome: 'win', resolutionSource: 'fallback' }}
+      />,
+    );
+
+    expect(screen.queryByText('SOLICITUD VRF')).not.toBeInTheDocument();
+  });
 });

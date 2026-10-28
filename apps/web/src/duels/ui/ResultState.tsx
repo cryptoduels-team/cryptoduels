@@ -159,6 +159,9 @@ export function ResultState({
             value={`${result.txHash?.slice(0, 6)}…${result.txHash?.slice(-4)}`}
           />
         )}
+        {/* The design prints a VRF request row here. DuelResult carries no
+            request id, so the row is omitted rather than filled with a
+            placeholder (spec S5: no invented data). */}
       </section>
 
       {/* biome-ignore lint/a11y/useSemanticElements: action button group, not a form fieldset */}

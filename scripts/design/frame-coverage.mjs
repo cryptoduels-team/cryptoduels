@@ -31,10 +31,10 @@ const FRAME_FOLDERS = {
   '07': ['apps/web/src/wallet'],
   '08': ['apps/web/src/wallet'],
   '09': ['apps/web/src/wallet'],
-  10: ['apps/web/src/history'],
-  11: ['apps/web/src/games'],
-  12: ['apps/web/src/practice'],
-  13: ['apps/web/src/landing'],
+  10: ['apps/web/src/history', 'apps/web/app/(app)/history'],
+  11: ['apps/web/src/games', 'apps/web/app/(app)/games'],
+  12: ['apps/web/src/practice', 'apps/web/app/(app)/practica'],
+  13: ['apps/web/src/landing', 'apps/web/app/page.tsx'],
   14: ['apps/web/src/landing'],
   15: ['apps/web/src/landing'],
   16: ['apps/web/src/landing'],
@@ -62,6 +62,18 @@ function sourceOf(folders) {
   let blob = '';
   for (const folder of folders) {
     const base = join(ROOT, folder);
+    // An entry may be a folder or a single route file (page.tsx): route files
+    // carry real copy, and ignoring them made whole frames look empty.
+    let isFile = false;
+    try {
+      isFile = statSync(base).isFile();
+    } catch {
+      continue;
+    }
+    if (isFile) {
+      blob += readFileSync(base, 'utf8');
+      continue;
+    }
     let entries;
     try {
       entries = readdirSync(base, { recursive: true });
