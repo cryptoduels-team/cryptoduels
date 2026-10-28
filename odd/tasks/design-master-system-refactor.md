@@ -57,10 +57,22 @@ gates hace imposible el primer commit. Cambiar un gate es un trabajo propio, con
 | T3 | S7a, S4 | Instanciar los 7 componentes existentes en las 19 pantallas con `ref` + `descendants` | pending |
 | T4 | S7a | Añadir los maestros que faltan en `DS2` (chips de estado/tier, campos, fila de tabla, toast, vacío) | pending |
 | T5 | S7b | Eje `themes: { mode: [light, dark] }` y una sola definición de token por clima | pending |
-| T6 | S7c, S7d | Sustituir los 88 hex y las 22 fuentes literales por sus variables | pending |
-| T7 | S7e | Resolver la escala de radios: decidir si 1/2/3/4 son tokens o errores, y corregir | pending |
+| T6 | S7c, S7d | Sustituir los 88 hex y las 22 fuentes literales por sus variables | done |
+| T7 | S7e | Resolver la escala de radios: decidir si 1/2/3/4 son tokens o errores, y corregir | done |
 | T8 | S6 | Actualizar `design/HANDOFF-v2.md` y `design/README.md` con lo que cambie | pending |
 | T9 | S7 | Re-medir con `audit.mjs` y probar que las 5 cifras bajaron a lo esperado | pending |
+
+## Decisiones abiertas
+
+D1 — Radios fuera de escala en contenedores: `20` x13 (player/opponent/winner cards),
+`26` x3 (inner game cards), `12` x11, `8` x9 (logo-mark), `14` x2 (amount-input),
+`70` x2 (avatar circles), `99` x1 (dot). **No se tocan**: alinear 20→24 o 26→24 cambia
+píxeles que el director aprobó, y eso es rediseñar, no refactorizar. Si se quiere una
+sola escala, es una decisión explícita con su propio commit.
+
+D2 — `cornerRadius: 1` x63, `4` x26, `2` x18, `3` x17 **no son contenedores**: son barras
+de 5–6 px (`Bars`), marcas de 13–16 px y la fila de muestra de la escala en `DS1`. No
+entran en la escala global; convertirlas en tokens sería vocabulario para un solo uso.
 
 ## Log
 
@@ -79,3 +91,21 @@ no es la ausencia de variables, es la mezcla (S7c/S7d) y la ausencia de instanci
 
 L5 — `audit.mjs` se queda en `.tmp/pen/` (ignorado por git). Si la re-medición de T9 debe
 sobrevivir a la rama, se mueve a `design/` como herramienta rastreada.
+
+L6 — T6 ejecutado con `execute()` sobre el documento real: 110 nodos reescritos (88 color +
+22 fuente), exactamente lo que predecía la medición. Verificado en el candidato antes de
+promoverlo y de nuevo en el archivo final: 0 hex iguales a un token, 0 fuentes literales.
+Los 201 hex restantes son **variantes con alfa** (`#FFFFFF12`, `#5AA2F014`, …): el formato
+.pen solo permite opacidad por el canal alfa del hex, así que no son deuda, son la forma
+correcta de escribir opacidad.
+
+L7 — Bloqueo de gates resuelto en `e3e69714` (exención `.pen` en el gate de tokens y en
+F3-G7, con un caso de test por gate) y canvas rastreado en `7e47770a`. Sin eso la rama no
+podía tener ni un commit, que era justo el motivo por el que el director la pidió.
+
+L8 — T7 midió antes de decidir, y la hipótesis inicial era falsa: los radios `1/2/3/4` no
+son contenedores descuidados sino barras de 5–6 px, marcas de 13–16 px y una fila de
+muestra de la propia escala. El hueco real era otro: `9999` x99 frente a `$r-pill` = 999.
+Mapeados a token 195 nodos (`9999`/`999`→`$r-pill`, `24`→`$r-xl`, `16`→`$r-lg`,
+`10`→`$r-md`, `6`→`$r-sm`); el recuento de nodos no cambió (3.458) y los valores fuera de
+escala quedan como decisión abierta D1.

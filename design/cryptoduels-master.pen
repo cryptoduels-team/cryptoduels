@@ -29,7 +29,7 @@
               "name": "Wordmark",
               "fill": "$paper-ink",
               "content": "CRYPTODUELS",
-              "fontFamily": "Archivo",
+              "fontFamily": "$font-display",
               "fontSize": 22,
               "fontWeight": "800",
               "letterSpacing": -0.02
@@ -40,7 +40,7 @@
               "name": "Meta",
               "fill": "$paper-muted",
               "content": "SISTEMA DE DISEÑO  ·  v2.0  ·  2026",
-              "fontFamily": "Geist Mono",
+              "fontFamily": "$font-mono",
               "fontSize": 12,
               "fontWeight": "normal",
               "letterSpacing": 1.2
@@ -86,7 +86,7 @@
                       "name": "Eyebrow Text",
                       "fill": "$paper-ink",
                       "content": "REDISEÑO DE PRODUCTO COMPLETO",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 12,
                       "fontWeight": "normal",
                       "letterSpacing": 2
@@ -162,7 +162,7 @@
                       "name": "K",
                       "fill": "$paper-muted",
                       "content": "SUPERFICIES",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 10,
                       "fontWeight": "normal",
                       "letterSpacing": 1.4
@@ -173,7 +173,7 @@
                       "name": "V",
                       "fill": "$paper-ink",
                       "content": "24 pantallas",
-                      "fontFamily": "Archivo",
+                      "fontFamily": "$font-display",
                       "fontSize": 20,
                       "fontWeight": "600"
                     }
@@ -193,7 +193,7 @@
                       "name": "K",
                       "fill": "$paper-muted",
                       "content": "TOKENS",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 10,
                       "fontWeight": "normal",
                       "letterSpacing": 1.4
@@ -204,7 +204,7 @@
                       "name": "V",
                       "fill": "$paper-ink",
                       "content": "58 variables",
-                      "fontFamily": "Archivo",
+                      "fontFamily": "$font-display",
                       "fontSize": 20,
                       "fontWeight": "600"
                     }
@@ -224,7 +224,7 @@
                       "name": "K",
                       "fill": "$paper-muted",
                       "content": "MODOS",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 10,
                       "fontWeight": "normal",
                       "letterSpacing": 1.4
@@ -235,7 +235,7 @@
                       "name": "V",
                       "fill": "$paper-ink",
                       "content": "Día / Noche",
-                      "fontFamily": "Archivo",
+                      "fontFamily": "$font-display",
                       "fontSize": 20,
                       "fontWeight": "600"
                     }
@@ -255,7 +255,7 @@
                       "name": "K",
                       "fill": "$paper-muted",
                       "content": "ESCALA",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 10,
                       "fontWeight": "normal",
                       "letterSpacing": 1.4
@@ -266,7 +266,7 @@
                       "name": "V",
                       "fill": "$paper-ink",
                       "content": "1440 · 390",
-                      "fontFamily": "Archivo",
+                      "fontFamily": "$font-display",
                       "fontSize": 20,
                       "fontWeight": "600"
                     }
@@ -313,7 +313,7 @@
                       "name": "N",
                       "fill": "$brand",
                       "content": "01",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 11,
                       "fontWeight": "normal"
                     },
@@ -323,7 +323,7 @@
                       "name": "T",
                       "fill": "$paper-ink",
                       "content": "Fundamentos",
-                      "fontFamily": "Geist",
+                      "fontFamily": "$font-body",
                       "fontSize": 13,
                       "fontWeight": "normal"
                     }
@@ -342,7 +342,7 @@
                       "name": "N",
                       "fill": "$brand",
                       "content": "02",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 11,
                       "fontWeight": "normal"
                     },
@@ -352,7 +352,7 @@
                       "name": "T",
                       "fill": "$paper-ink",
                       "content": "Componentes",
-                      "fontFamily": "Geist",
+                      "fontFamily": "$font-body",
                       "fontSize": 13,
                       "fontWeight": "normal"
                     }
@@ -371,7 +371,7 @@
                       "name": "N",
                       "fill": "$brand",
                       "content": "03",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 11,
                       "fontWeight": "normal"
                     },
@@ -381,7 +381,7 @@
                       "name": "T",
                       "fill": "$paper-ink",
                       "content": "Producto",
-                      "fontFamily": "Geist",
+                      "fontFamily": "$font-body",
                       "fontSize": 13,
                       "fontWeight": "normal"
                     }
@@ -400,7 +400,7 @@
                       "name": "N",
                       "fill": "$brand",
                       "content": "04",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 11,
                       "fontWeight": "normal"
                     },
@@ -410,7 +410,7 @@
                       "name": "T",
                       "fill": "$paper-ink",
                       "content": "Landing",
-                      "fontFamily": "Geist",
+                      "fontFamily": "$font-body",
                       "fontSize": 13,
                       "fontWeight": "normal"
                     }
@@ -429,7 +429,7 @@
                       "name": "N",
                       "fill": "$brand",
                       "content": "05",
-                      "fontFamily": "Geist Mono",
+                      "fontFamily": "$font-mono",
                       "fontSize": 11,
                       "fontWeight": "normal"
                     },
@@ -439,7 +439,7 @@
                       "name": "T",
                       "fill": "$paper-ink",
                       "content": "Móvil",
-                      "fontFamily": "Geist",
+                      "fontFamily": "$font-body",
                       "fontSize": 13,
                       "fontWeight": "normal"
                     }
@@ -453,7 +453,7 @@
               "name": "Scope",
               "fill": "$paper-muted",
               "content": "CryptoDuels · Ronin · USDC · VRF",
-              "fontFamily": "Geist Mono",
+              "fontFamily": "$font-mono",
               "fontSize": 11,
               "fontWeight": "normal"
             }
@@ -947,7 +947,7 @@
                           "cornerRadius": "$r-md",
                           "id": "kJOfB",
                           "name": "Chip",
-                          "fill": "#080A09",
+                          "fill": "$ink-950",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$line",
@@ -1001,7 +1001,7 @@
                           "cornerRadius": "$r-md",
                           "id": "X33te",
                           "name": "Chip",
-                          "fill": "#0B0F0D",
+                          "fill": "$ink-900",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$line",
@@ -1055,7 +1055,7 @@
                           "cornerRadius": "$r-md",
                           "id": "x25Ahs",
                           "name": "Chip",
-                          "fill": "#0E1311",
+                          "fill": "$ink-850",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$line",
@@ -1109,7 +1109,7 @@
                           "cornerRadius": "$r-md",
                           "id": "jLC4G",
                           "name": "Chip",
-                          "fill": "#141A17",
+                          "fill": "$ink-800",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$line",
@@ -1163,7 +1163,7 @@
                           "cornerRadius": "$r-md",
                           "id": "c2wwm",
                           "name": "Chip",
-                          "fill": "#202824",
+                          "fill": "$line",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$line",
@@ -1217,7 +1217,7 @@
                           "cornerRadius": "$r-md",
                           "id": "wwwXT",
                           "name": "Chip",
-                          "fill": "#2F3A35",
+                          "fill": "$line-strong",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$line",
@@ -1282,7 +1282,7 @@
                       "cornerRadius": "$r-md",
                       "id": "F94XO",
                       "name": "Chip",
-                      "fill": "#F4F7F5",
+                      "fill": "$text-primary",
                       "width": "fill_container",
                       "height": 88,
                       "stroke": "$line",
@@ -1336,7 +1336,7 @@
                       "cornerRadius": "$r-md",
                       "id": "LJQ1R",
                       "name": "Chip",
-                      "fill": "#A6B0AA",
+                      "fill": "$text-secondary",
                       "width": "fill_container",
                       "height": 88,
                       "stroke": "$line",
@@ -1390,7 +1390,7 @@
                       "cornerRadius": "$r-md",
                       "id": "CPmMd",
                       "name": "Chip",
-                      "fill": "#7E8A84",
+                      "fill": "$text-muted",
                       "width": "fill_container",
                       "height": 88,
                       "stroke": "$line",
@@ -1444,7 +1444,7 @@
                       "cornerRadius": "$r-md",
                       "id": "gM3aM",
                       "name": "Chip",
-                      "fill": "#F4552B",
+                      "fill": "$brand",
                       "width": "fill_container",
                       "height": 88,
                       "stroke": "$line",
@@ -1498,7 +1498,7 @@
                       "cornerRadius": "$r-md",
                       "id": "nPAQF",
                       "name": "Chip",
-                      "fill": "#3DDC97",
+                      "fill": "$win",
                       "width": "fill_container",
                       "height": 88,
                       "stroke": "$line",
@@ -1552,7 +1552,7 @@
                       "cornerRadius": "$r-md",
                       "id": "QQ6Y5",
                       "name": "Chip",
-                      "fill": "#FF6B7A",
+                      "fill": "$loss",
                       "width": "fill_container",
                       "height": 88,
                       "stroke": "$line",
@@ -1606,7 +1606,7 @@
                       "cornerRadius": "$r-md",
                       "id": "FT9Cx",
                       "name": "Chip",
-                      "fill": "#5AA2F0",
+                      "fill": "$usdc",
                       "width": "fill_container",
                       "height": 88,
                       "stroke": "$line",
@@ -1660,7 +1660,7 @@
                       "cornerRadius": "$r-md",
                       "id": "o1Khw4",
                       "name": "Chip",
-                      "fill": "#F5A524",
+                      "fill": "$warn",
                       "width": "fill_container",
                       "height": 88,
                       "stroke": "$line",
@@ -1747,7 +1747,7 @@
                           "cornerRadius": "$r-md",
                           "id": "So1iT",
                           "name": "Chip",
-                          "fill": "#F4F0E7",
+                          "fill": "$bone",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$bone-line",
@@ -1801,7 +1801,7 @@
                           "cornerRadius": "$r-md",
                           "id": "NIheN",
                           "name": "Chip",
-                          "fill": "#EAE4D6",
+                          "fill": "$bone-2",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$bone-line",
@@ -1855,7 +1855,7 @@
                           "cornerRadius": "$r-md",
                           "id": "cGNmR",
                           "name": "Chip",
-                          "fill": "#D8D1BF",
+                          "fill": "$bone-line",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$bone-line",
@@ -1909,7 +1909,7 @@
                           "cornerRadius": "$r-md",
                           "id": "QOEhp",
                           "name": "Chip",
-                          "fill": "#14160F",
+                          "fill": "$paper-ink",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$bone-line",
@@ -1963,7 +1963,7 @@
                           "cornerRadius": "$r-md",
                           "id": "deJ8X",
                           "name": "Chip",
-                          "fill": "#5F6459",
+                          "fill": "$paper-muted",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$bone-line",
@@ -2017,7 +2017,7 @@
                           "cornerRadius": "$r-md",
                           "id": "yhpiX",
                           "name": "Chip",
-                          "fill": "#F4552B",
+                          "fill": "$brand",
                           "width": "fill_container",
                           "height": 88,
                           "stroke": "$bone-line",
@@ -2358,7 +2358,8 @@
                       "content": "Deposita USDC y compite contra otro jugador. El ganador recibe 1,90 USDC.",
                       "lineHeight": 1.6,
                       "fontFamily": "$font-body",
-                      "fontSize": 16
+                      "fontSize": 16,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -3163,7 +3164,7 @@
                           "children": [
                             {
                               "type": "rectangle",
-                              "cornerRadius": 6,
+                              "cornerRadius": "$r-sm",
                               "id": "B0IIi",
                               "name": "Sq",
                               "fill": "$ink-800",
@@ -3194,7 +3195,7 @@
                           "children": [
                             {
                               "type": "rectangle",
-                              "cornerRadius": 10,
+                              "cornerRadius": "$r-md",
                               "id": "S0wlD6",
                               "name": "Sq",
                               "fill": "$ink-800",
@@ -3225,7 +3226,7 @@
                           "children": [
                             {
                               "type": "rectangle",
-                              "cornerRadius": 16,
+                              "cornerRadius": "$r-lg",
                               "id": "M5HiNw",
                               "name": "Sq",
                               "fill": "$ink-800",
@@ -3256,7 +3257,7 @@
                           "children": [
                             {
                               "type": "rectangle",
-                              "cornerRadius": 24,
+                              "cornerRadius": "$r-xl",
                               "id": "JMMfS",
                               "name": "Sq",
                               "fill": "$ink-800",
@@ -3287,7 +3288,7 @@
                           "children": [
                             {
                               "type": "rectangle",
-                              "cornerRadius": 999,
+                              "cornerRadius": "$r-pill",
                               "id": "K0ZDQ",
                               "name": "Sq",
                               "fill": "$ink-800",
@@ -3841,7 +3842,7 @@
                   "name": "Nav Pill",
                   "height": 52,
                   "fill": "#18181bCC",
-                  "cornerRadius": 999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -3879,7 +3880,7 @@
                           "id": "4eEWe",
                           "name": "Nav Lobby Active",
                           "fill": "#10b98120",
-                          "cornerRadius": 999,
+                          "cornerRadius": "$r-pill",
                           "padding": [
                             6,
                             14
@@ -3902,7 +3903,7 @@
                           "type": "frame",
                           "id": "JZvP1",
                           "name": "Nav Wallet",
-                          "cornerRadius": 999,
+                          "cornerRadius": "$r-pill",
                           "padding": [
                             6,
                             14
@@ -3925,7 +3926,7 @@
                           "type": "frame",
                           "id": "mkeIV",
                           "name": "Nav History",
-                          "cornerRadius": 999,
+                          "cornerRadius": "$r-pill",
                           "padding": [
                             6,
                             14
@@ -3966,7 +3967,7 @@
                           "id": "Dz00b",
                           "name": "Balance Pill",
                           "fill": "#18181b",
-                          "cornerRadius": 999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -4004,7 +4005,7 @@
                           "id": "n2ZSc",
                           "name": "Address Pill",
                           "fill": "#18181b",
-                          "cornerRadius": 999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -4073,7 +4074,7 @@
                           "id": "ZBM9F",
                           "name": "Eyebrow Pill",
                           "fill": "#10b98115",
-                          "cornerRadius": 999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#10b98130",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -4177,7 +4178,7 @@
                                   "width": 52,
                                   "height": 52,
                                   "fill": "#10b98125",
-                                  "cornerRadius": 16,
+                                  "cornerRadius": "$r-lg",
                                   "justifyContent": "center",
                                   "alignItems": "center",
                                   "children": [
@@ -4241,7 +4242,7 @@
                                   "width": 32,
                                   "height": 32,
                                   "fill": "#27272a",
-                                  "cornerRadius": 999,
+                                  "cornerRadius": "$r-pill",
                                   "justifyContent": "center",
                                   "alignItems": "center",
                                   "children": [
@@ -4305,7 +4306,7 @@
                                   "width": 52,
                                   "height": 52,
                                   "fill": "#10b98115",
-                                  "cornerRadius": 16,
+                                  "cornerRadius": "$r-lg",
                                   "justifyContent": "center",
                                   "alignItems": "center",
                                   "children": [
@@ -4369,7 +4370,7 @@
                                   "width": 32,
                                   "height": 32,
                                   "fill": "#27272a",
-                                  "cornerRadius": 999,
+                                  "cornerRadius": "$r-pill",
                                   "justifyContent": "center",
                                   "alignItems": "center",
                                   "children": [
@@ -4433,7 +4434,7 @@
                                   "width": 52,
                                   "height": 52,
                                   "fill": "#10b98115",
-                                  "cornerRadius": 16,
+                                  "cornerRadius": "$r-lg",
                                   "justifyContent": "center",
                                   "alignItems": "center",
                                   "children": [
@@ -4497,7 +4498,7 @@
                                   "width": 32,
                                   "height": 32,
                                   "fill": "#27272a",
-                                  "cornerRadius": 999,
+                                  "cornerRadius": "$r-pill",
                                   "justifyContent": "center",
                                   "alignItems": "center",
                                   "children": [
@@ -4543,7 +4544,7 @@
                           "id": "dCF62",
                           "name": "Tier Eyebrow Pill",
                           "fill": "#10b98115",
-                          "cornerRadius": 999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#10b98130",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -4599,7 +4600,7 @@
                               "name": "Tier 1 USDC",
                               "width": "fill_container",
                               "fill": "#18181b",
-                              "cornerRadius": 24,
+                              "cornerRadius": "$r-xl",
                               "stroke": "#27272a",
                               "strokeWidth": 1,
                               "strokeAlignment": "inner",
@@ -4668,7 +4669,7 @@
                               "name": "Tier 5 USDC",
                               "width": "fill_container",
                               "fill": "#18181b",
-                              "cornerRadius": 24,
+                              "cornerRadius": "$r-xl",
                               "stroke": "#10b981",
                               "strokeWidth": 1,
                               "strokeAlignment": "inner",
@@ -4752,7 +4753,7 @@
                               "name": "Tier 10 USDC",
                               "width": "fill_container",
                               "fill": "#18181b",
-                              "cornerRadius": 24,
+                              "cornerRadius": "$r-xl",
                               "stroke": "#27272a",
                               "strokeWidth": 1,
                               "strokeAlignment": "inner",
@@ -4821,7 +4822,7 @@
                               "name": "Tier 25 USDC",
                               "width": "fill_container",
                               "fill": "#18181b",
-                              "cornerRadius": 24,
+                              "cornerRadius": "$r-xl",
                               "stroke": "#27272a",
                               "strokeWidth": 1,
                               "strokeAlignment": "inner",
@@ -4899,7 +4900,7 @@
                               "name": "Tier 50 USDC",
                               "width": "fill_container",
                               "fill": "#18181b",
-                              "cornerRadius": 24,
+                              "cornerRadius": "$r-xl",
                               "stroke": "#27272a",
                               "strokeWidth": 1,
                               "strokeAlignment": "inner",
@@ -4968,7 +4969,7 @@
                               "name": "Tier 100 USDC",
                               "width": "fill_container",
                               "fill": "#18181b",
-                              "cornerRadius": 24,
+                              "cornerRadius": "$r-xl",
                               "stroke": "#27272a",
                               "strokeWidth": 1,
                               "strokeAlignment": "inner",
@@ -5042,7 +5043,7 @@
                       "width": "fill_container",
                       "height": 52,
                       "fill": "#10b981",
-                      "cornerRadius": 999,
+                      "cornerRadius": "$r-pill",
                       "gap": 10,
                       "padding": [
                         0,
@@ -5068,7 +5069,7 @@
                           "width": 30,
                           "height": 30,
                           "fill": "#00000020",
-                          "cornerRadius": 999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -5336,7 +5337,7 @@
                   "width": 480,
                   "height": 52,
                   "fill": "#18181bCC",
-                  "cornerRadius": 999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -5399,7 +5400,7 @@
                   "id": "cviDm",
                   "name": "Context Pill",
                   "fill": "#18181b",
-                  "cornerRadius": 999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -5427,7 +5428,7 @@
                       "width": 4,
                       "height": 4,
                       "fill": "#3f3f46",
-                      "cornerRadius": 999
+                      "cornerRadius": "$r-pill"
                     },
                     {
                       "type": "text",
@@ -5446,14 +5447,14 @@
                       "width": 4,
                       "height": 4,
                       "fill": "#3f3f46",
-                      "cornerRadius": 999
+                      "cornerRadius": "$r-pill"
                     },
                     {
                       "type": "frame",
                       "id": "6iyS4",
                       "name": "Tier Badge",
                       "fill": "#10b98120",
-                      "cornerRadius": 999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         3,
                         10
@@ -5540,7 +5541,7 @@
                           "width": "fill_container",
                           "height": "fill_container",
                           "fill": "#18181b",
-                          "cornerRadius": 16,
+                          "cornerRadius": "$r-lg",
                           "layout": "vertical",
                           "gap": 16,
                           "padding": [
@@ -5624,7 +5625,7 @@
                           "width": "fill_container",
                           "height": "fill_container",
                           "fill": "#18181b",
-                          "cornerRadius": 16,
+                          "cornerRadius": "$r-lg",
                           "layout": "vertical",
                           "gap": 16,
                           "padding": [
@@ -5790,7 +5791,7 @@
                   "width": 480,
                   "height": 52,
                   "fill": "#18181bCC",
-                  "cornerRadius": 999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -5853,7 +5854,7 @@
                   "id": "d4BZs",
                   "name": "Context Pill",
                   "fill": "#18181b",
-                  "cornerRadius": 999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -5881,7 +5882,7 @@
                       "width": 4,
                       "height": 4,
                       "fill": "#3f3f46",
-                      "cornerRadius": 999
+                      "cornerRadius": "$r-pill"
                     },
                     {
                       "type": "text",
@@ -5900,14 +5901,14 @@
                       "width": 4,
                       "height": 4,
                       "fill": "#3f3f46",
-                      "cornerRadius": 999
+                      "cornerRadius": "$r-pill"
                     },
                     {
                       "type": "frame",
                       "id": "zNW70",
                       "name": "Tier Badge",
                       "fill": "#10b98120",
-                      "cornerRadius": 999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         3,
                         10
@@ -6000,7 +6001,7 @@
                           "width": "fill_container",
                           "height": "fill_container",
                           "fill": "#18181b",
-                          "cornerRadius": 16,
+                          "cornerRadius": "$r-lg",
                           "layout": "vertical",
                           "gap": 12,
                           "padding": [
@@ -6045,7 +6046,7 @@
                               "id": "T1Oco",
                               "name": "Winner Badge",
                               "fill": "#10b981",
-                              "cornerRadius": 999,
+                              "cornerRadius": "$r-pill",
                               "padding": [
                                 4,
                                 16
@@ -6098,7 +6099,7 @@
                           "width": "fill_container",
                           "height": "fill_container",
                           "fill": "#141417",
-                          "cornerRadius": 16,
+                          "cornerRadius": "$r-lg",
                           "layout": "vertical",
                           "gap": 12,
                           "padding": [
@@ -6199,7 +6200,7 @@
                       "id": "Rngyk",
                       "name": "Play Again Button",
                       "fill": "#10b981",
-                      "cornerRadius": 999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         14,
                         32
@@ -6222,7 +6223,7 @@
                       "type": "frame",
                       "id": "kd7eT",
                       "name": "View on Chain Button",
-                      "cornerRadius": 999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#3f3f46",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -6291,7 +6292,7 @@
                   "width": 480,
                   "height": 52,
                   "fill": "#18181bCC",
-                  "cornerRadius": 999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -6354,7 +6355,7 @@
                   "id": "FZn4h",
                   "name": "Context Pill",
                   "fill": "#18181b",
-                  "cornerRadius": 999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -6382,7 +6383,7 @@
                       "width": 4,
                       "height": 4,
                       "fill": "#3f3f46",
-                      "cornerRadius": 999
+                      "cornerRadius": "$r-pill"
                     },
                     {
                       "type": "text",
@@ -6401,14 +6402,14 @@
                       "width": 4,
                       "height": 4,
                       "fill": "#3f3f46",
-                      "cornerRadius": 999
+                      "cornerRadius": "$r-pill"
                     },
                     {
                       "type": "frame",
                       "id": "9asJ3",
                       "name": "Tier Badge",
                       "fill": "#10b98120",
-                      "cornerRadius": 999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         3,
                         10
@@ -6491,7 +6492,7 @@
                           "width": "fill_container",
                           "height": "fill_container",
                           "fill": "#18181b",
-                          "cornerRadius": 16,
+                          "cornerRadius": "$r-lg",
                           "layout": "vertical",
                           "gap": 12,
                           "padding": [
@@ -6565,7 +6566,7 @@
                           "width": "fill_container",
                           "height": "fill_container",
                           "fill": "#18181b",
-                          "cornerRadius": 16,
+                          "cornerRadius": "$r-lg",
                           "layout": "vertical",
                           "gap": 12,
                           "padding": [
@@ -6609,7 +6610,7 @@
                               "type": "frame",
                               "id": "id7Kh",
                               "name": "Winner Badge Subtle",
-                              "cornerRadius": 999,
+                              "cornerRadius": "$r-pill",
                               "stroke": "#10b98155",
                               "strokeWidth": 1,
                               "strokeAlignment": "inner",
@@ -6692,7 +6693,7 @@
                       "id": "PNWmQ",
                       "name": "Try Again Button",
                       "fill": "#10b981",
-                      "cornerRadius": 999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         14,
                         32
@@ -6715,7 +6716,7 @@
                       "type": "frame",
                       "id": "t3Kz8",
                       "name": "View on Chain Button",
-                      "cornerRadius": 999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#3f3f46",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -6774,7 +6775,7 @@
               "width": 1392,
               "height": 56,
               "fill": "#ffffff0d",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#ffffff14",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -6850,7 +6851,7 @@
                       "id": "BaEAz",
                       "name": "lobby-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -6895,7 +6896,7 @@
                       "id": "rz6xa",
                       "name": "balance-pill",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#ffffff14",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -6941,7 +6942,7 @@
               "width": 448,
               "height": 48,
               "fill": "#18181b",
-              "cornerRadius": 24,
+              "cornerRadius": "$r-xl",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -7034,7 +7035,7 @@
                   "id": "fnjYn",
                   "name": "ctx-tier",
                   "fill": "#10b98120",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#10b98140",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -7118,7 +7119,7 @@
               "width": 184,
               "height": 46,
               "fill": "#00000000",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#f43f5e80",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -7427,7 +7428,7 @@
               "width": 1392,
               "height": 56,
               "fill": "#ffffff0d",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#ffffff14",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -7503,7 +7504,7 @@
                       "id": "EJNte",
                       "name": "lobby-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -7548,7 +7549,7 @@
                       "id": "8c4dz",
                       "name": "balance-pill",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#ffffff14",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -7594,7 +7595,7 @@
               "width": 448,
               "height": 48,
               "fill": "#18181b",
-              "cornerRadius": 24,
+              "cornerRadius": "$r-xl",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -7687,7 +7688,7 @@
                   "id": "WWN0H",
                   "name": "ctx-tier",
                   "fill": "#10b98120",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#10b98140",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -8112,7 +8113,7 @@
               "width": 1392,
               "height": 56,
               "fill": "#ffffff0d",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#ffffff14",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -8188,7 +8189,7 @@
                       "id": "8UWDt",
                       "name": "nav-lobby-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -8223,7 +8224,7 @@
                       "id": "v4uqa",
                       "name": "nav-wallet-active",
                       "fill": "#10b98120",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -8248,7 +8249,7 @@
                       "id": "uQJcq",
                       "name": "nav-history-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -8283,7 +8284,7 @@
                       "id": "F5WnY",
                       "name": "balance-pill",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#ffffff14",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -8336,7 +8337,7 @@
                   "id": "JfYhX",
                   "name": "eyebrow-pill",
                   "fill": "#10b98112",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#10b98130",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -8388,7 +8389,7 @@
                       "id": "H8HUM",
                       "name": "balance-card-inner",
                       "fill": "#18181b",
-                      "cornerRadius": 16,
+                      "cornerRadius": "$r-lg",
                       "layout": "vertical",
                       "gap": 8,
                       "padding": [
@@ -8456,7 +8457,7 @@
                   "id": "TxI4j",
                   "name": "escrow-card-outer",
                   "fill": "#0f0f12",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#1e1e22",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -8552,7 +8553,7 @@
                       "id": "pSJNP",
                       "name": "deposit-btn",
                       "fill": "#10b981",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 10,
                       "padding": [
                         14,
@@ -8567,7 +8568,7 @@
                           "width": 28,
                           "height": 28,
                           "fill": "#ffffff20",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -8600,7 +8601,7 @@
                       "id": "8Kyg2",
                       "name": "withdraw-btn",
                       "fill": "#00000000",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#3f3f46",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -8618,7 +8619,7 @@
                           "width": 28,
                           "height": 28,
                           "fill": "#ffffff0d",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -8666,7 +8667,7 @@
                   "id": "YtAzg",
                   "name": "eyebrow-pill",
                   "fill": "#ffffff08",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -8707,7 +8708,7 @@
                   "name": "tx-list",
                   "width": "fill_container",
                   "fill": "#0f0f12",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#1e1e22",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -8735,7 +8736,7 @@
                           "width": 36,
                           "height": 36,
                           "fill": "#10b98115",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -8805,7 +8806,7 @@
                               "width": 8,
                               "height": 8,
                               "fill": "#10b981",
-                              "cornerRadius": 9999
+                              "cornerRadius": "$r-pill"
                             }
                           ]
                         }
@@ -8830,7 +8831,7 @@
                           "width": 36,
                           "height": 36,
                           "fill": "#10b98115",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -8916,7 +8917,7 @@
                           "width": 36,
                           "height": 36,
                           "fill": "#f43f5e10",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -9002,7 +9003,7 @@
                           "width": 36,
                           "height": 36,
                           "fill": "#10b98115",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -9088,7 +9089,7 @@
                           "width": 36,
                           "height": 36,
                           "fill": "#f43f5e10",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -9210,7 +9211,7 @@
               "width": 1392,
               "height": 56,
               "fill": "#ffffff0d",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#ffffff14",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -9286,7 +9287,7 @@
                       "id": "9HTu5",
                       "name": "nav-lobby-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -9319,7 +9320,7 @@
                       "id": "fGoJr",
                       "name": "nav-wallet-active",
                       "fill": "#10b98120",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -9343,7 +9344,7 @@
                       "id": "Ca4Mx",
                       "name": "nav-history-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -9377,7 +9378,7 @@
                       "id": "LQvZk",
                       "name": "balance-pill",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#ffffff14",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -9473,7 +9474,7 @@
                       "width": 32,
                       "height": 32,
                       "fill": "#10b981",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "justifyContent": "center",
                       "alignItems": "center",
                       "children": [
@@ -9521,7 +9522,7 @@
                       "width": 32,
                       "height": 32,
                       "fill": "#27272a",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#3f3f46",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -9560,7 +9561,7 @@
               "name": "deposit-card-outer",
               "width": 600,
               "fill": "#131316",
-              "cornerRadius": 24,
+              "cornerRadius": "$r-xl",
               "stroke": "#1e1e22",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -9656,7 +9657,7 @@
                           "id": "jGgN6",
                           "name": "pill-10",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -9683,7 +9684,7 @@
                           "id": "bnZMA",
                           "name": "pill-25",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#10b981",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -9710,7 +9711,7 @@
                           "id": "jWC1A",
                           "name": "pill-50",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -9737,7 +9738,7 @@
                           "id": "53zRI",
                           "name": "pill-100",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -9764,7 +9765,7 @@
                           "id": "rsApt",
                           "name": "pill-250",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -9848,7 +9849,7 @@
                       "name": "cta-approve",
                       "width": "fill_container",
                       "fill": "#10b981",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 10,
                       "padding": [
                         16,
@@ -9948,7 +9949,7 @@
               "width": 1392,
               "height": 56,
               "fill": "#ffffff0d",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#ffffff14",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -10023,7 +10024,7 @@
                       "id": "yFpyJ",
                       "name": "nav-lobby-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -10056,7 +10057,7 @@
                       "id": "i0zmq",
                       "name": "nav-wallet-active",
                       "fill": "#10b98120",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -10080,7 +10081,7 @@
                       "id": "uoXz2",
                       "name": "nav-history-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -10114,7 +10115,7 @@
                       "id": "cSMUp",
                       "name": "balance-pill",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#ffffff14",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -10193,7 +10194,7 @@
               "name": "withdraw-card-outer",
               "width": 600,
               "fill": "#131316",
-              "cornerRadius": 24,
+              "cornerRadius": "$r-xl",
               "stroke": "#1e1e22",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -10270,7 +10271,7 @@
                           "id": "TrL3m",
                           "name": "max-btn",
                           "fill": "#10b98118",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#10b98140",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -10345,7 +10346,7 @@
                           "id": "iu90U",
                           "name": "pill-25",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -10372,7 +10373,7 @@
                           "id": "qTMK6",
                           "name": "pill-50",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#10b981",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -10399,7 +10400,7 @@
                           "id": "dpA7u",
                           "name": "pill-100",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -10426,7 +10427,7 @@
                           "id": "B7CYc",
                           "name": "pill-250",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -10453,7 +10454,7 @@
                           "id": "4kyE4",
                           "name": "pill-all",
                           "fill": "#131316",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "stroke": "#27272a",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -10525,7 +10526,7 @@
                                   "width": 7,
                                   "height": 7,
                                   "fill": "#10b981",
-                                  "cornerRadius": 9999
+                                  "cornerRadius": "$r-pill"
                                 },
                                 {
                                   "type": "text",
@@ -10557,7 +10558,7 @@
                       "name": "cta-withdraw",
                       "width": "fill_container",
                       "fill": "#10b981",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 10,
                       "padding": [
                         16,
@@ -10751,7 +10752,7 @@
               "width": 1200,
               "height": 56,
               "fill": "#ffffff0d",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#ffffff14",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -10819,7 +10820,7 @@
                   "name": "connect-btn",
                   "height": 36,
                   "fill": "#10b981",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "padding": [
                     0,
                     20
@@ -10855,7 +10856,7 @@
                   "id": "frgUS",
                   "name": "eyebrow-pill",
                   "fill": "#10b98114",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#10b98130",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -10938,7 +10939,7 @@
                       "name": "primary-cta",
                       "height": 56,
                       "fill": "#10b981",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 12,
                       "padding": [
                         8,
@@ -10964,7 +10965,7 @@
                           "width": 40,
                           "height": 40,
                           "fill": "#0d9669",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -10987,7 +10988,7 @@
                       "name": "secondary-cta",
                       "height": 56,
                       "fill": "#00000000",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#3f3f46",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -11179,7 +11180,7 @@
                   "name": "player-a-card",
                   "width": 180,
                   "fill": "#131316",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -11198,7 +11199,7 @@
                       "width": 56,
                       "height": 56,
                       "fill": "#1e1e22",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#10b98130",
                       "strokeWidth": 2,
                       "strokeAlignment": "inner"
@@ -11230,7 +11231,7 @@
                   "width": 44,
                   "height": 44,
                   "fill": "#10b981",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#0d9669",
                   "strokeWidth": 2,
                   "strokeAlignment": "inner",
@@ -11254,7 +11255,7 @@
                   "name": "player-b-card",
                   "width": 180,
                   "fill": "#131316",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -11273,7 +11274,7 @@
                       "width": 56,
                       "height": 56,
                       "fill": "#1e1e22",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#3f3f4680",
                       "strokeWidth": 2,
                       "strokeAlignment": "inner"
@@ -11358,7 +11359,7 @@
               "width": 56,
               "height": 56,
               "fill": "#10b98118",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#10b98140",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -11463,7 +11464,7 @@
                       "id": "UpatC",
                       "name": "eyebrow-games",
                       "fill": "#10b98114",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#10b98130",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -11876,7 +11877,7 @@
                           "width": 36,
                           "height": 36,
                           "fill": "#10b981",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -11947,7 +11948,7 @@
                           "width": 36,
                           "height": 36,
                           "fill": "#10b981",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -12018,7 +12019,7 @@
                           "width": 36,
                           "height": 36,
                           "fill": "#10b981",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -12089,7 +12090,7 @@
                           "width": 36,
                           "height": 36,
                           "fill": "#10b981",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center",
                           "children": [
@@ -12149,7 +12150,7 @@
               "enabled": false,
               "width": 1280,
               "fill": "#0f0f11",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#1e1e22",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -12349,7 +12350,7 @@
                   "name": "cta-main-btn",
                   "height": 60,
                   "fill": "#10b981",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "padding": [
                     0,
                     40
@@ -12447,7 +12448,7 @@
                       "width": 28,
                       "height": 28,
                       "fill": "#18181b",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#27272a",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -12515,7 +12516,7 @@
                       "name": "Language Switcher",
                       "height": 24,
                       "fill": "#18181b",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#27272a",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -12615,7 +12616,7 @@
               "name": "stats-bar",
               "width": 1280,
               "fill": "#0f0f11",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#1e1e22",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -12803,7 +12804,7 @@
               "name": "modal-outer",
               "width": 448,
               "fill": "#131316",
-              "cornerRadius": 24,
+              "cornerRadius": "$r-xl",
               "stroke": "#1e1e22",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -12843,7 +12844,7 @@
                           "width": 32,
                           "height": 32,
                           "fill": "#27272a",
-                          "cornerRadius": 9999,
+                          "cornerRadius": "$r-pill",
                           "justifyContent": "center",
                           "alignItems": "center"
                         },
@@ -12896,7 +12897,7 @@
                               }
                             ]
                           },
-                          "cornerRadius": 6
+                          "cornerRadius": "$r-sm"
                         },
                         {
                           "type": "text",
@@ -12961,7 +12962,7 @@
                           "name": "option-ronin-wallet",
                           "width": "fill_container",
                           "fill": "#27272a",
-                          "cornerRadius": 16,
+                          "cornerRadius": "$r-lg",
                           "stroke": "#3f3f46",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -12996,7 +12997,7 @@
                                       "width": 40,
                                       "height": 40,
                                       "fill": "#1d4ed8",
-                                      "cornerRadius": 10,
+                                      "cornerRadius": "$r-md",
                                       "justifyContent": "center",
                                       "alignItems": "center",
                                       "children": [
@@ -13054,7 +13055,7 @@
                           "name": "option-waypoint",
                           "width": "fill_container",
                           "fill": "#27272a",
-                          "cornerRadius": 16,
+                          "cornerRadius": "$r-lg",
                           "stroke": "#3f3f46",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -13089,7 +13090,7 @@
                                       "width": 40,
                                       "height": 40,
                                       "fill": "#7c3aed",
-                                      "cornerRadius": 10,
+                                      "cornerRadius": "$r-md",
                                       "justifyContent": "center",
                                       "alignItems": "center",
                                       "children": [
@@ -13127,7 +13128,7 @@
                                           "id": "MyCLH",
                                           "name": "new-badge",
                                           "fill": "#10b98120",
-                                          "cornerRadius": 9999,
+                                          "cornerRadius": "$r-pill",
                                           "stroke": "#10b98140",
                                           "strokeWidth": 1,
                                           "strokeAlignment": "inner",
@@ -13185,7 +13186,7 @@
                           "name": "option-walletconnect",
                           "width": "fill_container",
                           "fill": "#1f1f22",
-                          "cornerRadius": 16,
+                          "cornerRadius": "$r-lg",
                           "stroke": "#2d2d32",
                           "strokeWidth": 1,
                           "strokeAlignment": "inner",
@@ -13220,7 +13221,7 @@
                                       "width": 40,
                                       "height": 40,
                                       "fill": "#1a3a5c",
-                                      "cornerRadius": 10,
+                                      "cornerRadius": "$r-md",
                                       "justifyContent": "center",
                                       "alignItems": "center",
                                       "children": [
@@ -13360,7 +13361,7 @@
               "width": 1392,
               "height": 56,
               "fill": "#ffffff0d",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#ffffff14",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -13436,7 +13437,7 @@
                       "id": "WPjHF",
                       "name": "nav-lobby-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -13461,7 +13462,7 @@
                       "id": "trFft",
                       "name": "nav-wallet-link",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -13486,7 +13487,7 @@
                       "id": "qwWQv",
                       "name": "nav-history-active",
                       "fill": "#10b98120",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "gap": 6,
                       "padding": [
                         8,
@@ -13521,7 +13522,7 @@
                       "id": "rbo8Q",
                       "name": "balance-pill",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#ffffff14",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -13572,7 +13573,7 @@
                   "id": "Vwkxq",
                   "name": "eyebrow-pill",
                   "fill": "#ffffff08",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -13744,7 +13745,7 @@
                   "id": "VdJEo",
                   "name": "pill-all-active",
                   "fill": "#10b98120",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#10b98150",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -13771,7 +13772,7 @@
                   "id": "KoHnI",
                   "name": "pill-wins",
                   "fill": "#18181b",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -13798,7 +13799,7 @@
                   "id": "aiFwZ",
                   "name": "pill-losses",
                   "fill": "#18181b",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -13825,7 +13826,7 @@
                   "id": "dvaP7",
                   "name": "pill-coinflip",
                   "fill": "#18181b",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -13852,7 +13853,7 @@
                   "id": "bcxhL",
                   "name": "pill-dice",
                   "fill": "#18181b",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -13879,7 +13880,7 @@
                   "id": "t0eaN",
                   "name": "pill-highlow",
                   "fill": "#18181b",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -13911,7 +13912,7 @@
               "name": "duel-table",
               "width": 1280,
               "fill": "#0f0f12",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#1e1e22",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -14079,7 +14080,7 @@
                       "name": "result-won",
                       "width": 100,
                       "fill": "#10b98118",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         4,
                         12
@@ -14216,7 +14217,7 @@
                       "name": "result-lost",
                       "width": 100,
                       "fill": "#f43f5e18",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         4,
                         12
@@ -14352,7 +14353,7 @@
                       "name": "result-won",
                       "width": 100,
                       "fill": "#10b98118",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         4,
                         12
@@ -14489,7 +14490,7 @@
                       "name": "result-won",
                       "width": 100,
                       "fill": "#10b98118",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         4,
                         12
@@ -14625,7 +14626,7 @@
                       "name": "result-lost",
                       "width": 100,
                       "fill": "#f43f5e18",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         4,
                         12
@@ -14762,7 +14763,7 @@
                       "name": "result-won",
                       "width": 100,
                       "fill": "#10b98118",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         4,
                         12
@@ -14898,7 +14899,7 @@
                       "name": "result-lost",
                       "width": 100,
                       "fill": "#f43f5e18",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         4,
                         12
@@ -15035,7 +15036,7 @@
                       "name": "result-won",
                       "width": 100,
                       "fill": "#10b98118",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         4,
                         12
@@ -15243,7 +15244,7 @@
               "width": 1392,
               "height": 56,
               "fill": "#ffffff0d",
-              "cornerRadius": 9999,
+              "cornerRadius": "$r-pill",
               "stroke": "#ffffff14",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -15319,7 +15320,7 @@
                       "id": "6RkYz",
                       "name": "nav-lobby",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         8,
                         16
@@ -15343,7 +15344,7 @@
                       "id": "cEAPT",
                       "name": "nav-wallet",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         8,
                         16
@@ -15367,7 +15368,7 @@
                       "id": "n390P",
                       "name": "nav-history-active",
                       "fill": "#10b98120",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         8,
                         16
@@ -15401,7 +15402,7 @@
                       "id": "FnGS1",
                       "name": "balance-pill",
                       "fill": "#ffffff0d",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "stroke": "#ffffff14",
                       "strokeWidth": 1,
                       "strokeAlignment": "inner",
@@ -15481,7 +15482,7 @@
                   "id": "CNCM4",
                   "name": "eyebrow-pill",
                   "fill": "#ffffff08",
-                  "cornerRadius": 9999,
+                  "cornerRadius": "$r-pill",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -15527,7 +15528,7 @@
               "name": "empty-state-outer",
               "width": 448,
               "fill": "#131316",
-              "cornerRadius": 24,
+              "cornerRadius": "$r-xl",
               "stroke": "#1e1e22",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -15607,7 +15608,7 @@
                       "id": "VmXko",
                       "name": "cta-lobby",
                       "fill": "#10b981",
-                      "cornerRadius": 9999,
+                      "cornerRadius": "$r-pill",
                       "padding": [
                         14,
                         32
@@ -15815,7 +15816,7 @@
               "width": 416,
               "height": 220,
               "fill": "#18181b",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "layout": "vertical",
@@ -15829,7 +15830,7 @@
                   "width": 40,
                   "height": 40,
                   "fill": "#064e3b",
-                  "cornerRadius": 10
+                  "cornerRadius": "$r-md"
                 },
                 {
                   "type": "text",
@@ -15878,7 +15879,7 @@
               "width": 416,
               "height": 220,
               "fill": "#18181b",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "layout": "vertical",
@@ -15892,7 +15893,7 @@
                   "width": 40,
                   "height": 40,
                   "fill": "#064e3b",
-                  "cornerRadius": 10
+                  "cornerRadius": "$r-md"
                 },
                 {
                   "type": "text",
@@ -15941,7 +15942,7 @@
               "width": 416,
               "height": 220,
               "fill": "#18181b",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "layout": "vertical",
@@ -15955,7 +15956,7 @@
                   "width": 40,
                   "height": 40,
                   "fill": "#064e3b",
-                  "cornerRadius": 10
+                  "cornerRadius": "$r-md"
                 },
                 {
                   "type": "text",
@@ -16004,7 +16005,7 @@
               "width": 416,
               "height": 220,
               "fill": "#18181b",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "layout": "vertical",
@@ -16018,7 +16019,7 @@
                   "width": 40,
                   "height": 40,
                   "fill": "#064e3b",
-                  "cornerRadius": 10
+                  "cornerRadius": "$r-md"
                 },
                 {
                   "type": "text",
@@ -16067,7 +16068,7 @@
               "width": 416,
               "height": 220,
               "fill": "#18181b",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "layout": "vertical",
@@ -16081,7 +16082,7 @@
                   "width": 40,
                   "height": 40,
                   "fill": "#064e3b",
-                  "cornerRadius": 10
+                  "cornerRadius": "$r-md"
                 },
                 {
                   "type": "text",
@@ -16130,7 +16131,7 @@
               "width": 416,
               "height": 220,
               "fill": "#18181b",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "layout": "vertical",
@@ -16144,7 +16145,7 @@
                   "width": 40,
                   "height": 40,
                   "fill": "#064e3b",
-                  "cornerRadius": 10
+                  "cornerRadius": "$r-md"
                 },
                 {
                   "type": "text",
@@ -16309,7 +16310,7 @@
               "width": 720,
               "height": 420,
               "fill": "#131316",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -16451,7 +16452,7 @@
               "width": 576,
               "height": 180,
               "fill": "#18181b",
-              "cornerRadius": 16,
+              "cornerRadius": "$r-lg",
               "stroke": "#27272a",
               "strokeWidth": 1,
               "strokeAlignment": "inner",
@@ -16752,7 +16753,7 @@
                   "width": 432,
                   "height": 200,
                   "fill": "#18181b",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -16801,7 +16802,7 @@
                   "width": 432,
                   "height": 200,
                   "fill": "#18181b",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -16850,7 +16851,7 @@
                   "width": 432,
                   "height": 200,
                   "fill": "#18181b",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -16912,7 +16913,7 @@
                   "width": 432,
                   "height": 200,
                   "fill": "#18181b",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -16961,7 +16962,7 @@
                   "width": 432,
                   "height": 200,
                   "fill": "#18181b",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -17010,7 +17011,7 @@
                   "width": 432,
                   "height": 200,
                   "fill": "#18181b",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -17997,7 +17998,7 @@
                   "width": 480,
                   "height": 320,
                   "fill": "#18181b",
-                  "cornerRadius": 16,
+                  "cornerRadius": "$r-lg",
                   "stroke": "#27272a",
                   "strokeWidth": 1,
                   "strokeAlignment": "inner",
@@ -18924,7 +18925,7 @@
                       "width": "fill_container",
                       "fill": "$ink-950",
                       "cornerRadius": "$r-md",
-                      "stroke": "#FF6B7A",
+                      "stroke": "$loss",
                       "strokeWidth": 1,
                       "layout": "vertical",
                       "gap": 10,
@@ -23168,7 +23169,8 @@
                               "fill": "$text-muted",
                               "content": "Juegos",
                               "fontFamily": "$font-body",
-                              "fontSize": 13
+                              "fontSize": 13,
+                              "fontWeight": "normal"
                             },
                             {
                               "type": "text",
@@ -23177,7 +23179,8 @@
                               "fill": "$text-muted",
                               "content": "Historial",
                               "fontFamily": "$font-body",
-                              "fontSize": 13
+                              "fontSize": 13,
+                              "fontWeight": "normal"
                             }
                           ]
                         }
@@ -23736,7 +23739,7 @@
                       "name": "Row #1F49",
                       "width": "fill_container",
                       "height": 58,
-                      "fill": "#0B0F0D",
+                      "fill": "$ink-900",
                       "stroke": "$line",
                       "strokeWidth": {
                         "bottom": 1
@@ -24132,7 +24135,7 @@
                       "name": "Row #1F47",
                       "width": "fill_container",
                       "height": 58,
-                      "fill": "#0B0F0D",
+                      "fill": "$ink-900",
                       "stroke": "$line",
                       "strokeWidth": {
                         "bottom": 1
@@ -25203,7 +25206,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -25212,7 +25216,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -25221,7 +25226,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -27125,7 +27131,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -27134,7 +27141,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -27143,7 +27151,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -28288,7 +28297,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -28297,7 +28307,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -28306,7 +28317,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -29706,7 +29718,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -29715,7 +29728,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -29724,7 +29738,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -31293,7 +31308,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -31302,7 +31318,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -31311,7 +31328,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -32206,7 +32224,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -32215,7 +32234,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -32224,7 +32244,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -33119,7 +33140,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -33128,7 +33150,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -33137,7 +33160,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -34074,7 +34098,8 @@
                               "fill": "$text-muted",
                               "content": "Duelos",
                               "fontFamily": "$font-body",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -34099,7 +34124,8 @@
                               "fill": "$text-muted",
                               "content": "Depósitos",
                               "fontFamily": "$font-body",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -34124,7 +34150,8 @@
                               "fill": "$text-muted",
                               "content": "Retiros",
                               "fontFamily": "$font-body",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         }
@@ -34749,7 +34776,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -34758,7 +34786,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -34767,7 +34796,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -36200,7 +36230,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -36209,7 +36240,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -36218,7 +36250,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -37661,7 +37694,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -37670,7 +37704,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -37679,7 +37714,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -38408,7 +38444,8 @@
                           "fill": "$text-muted",
                           "content": "Ganados",
                           "fontFamily": "$font-body",
-                          "fontSize": 11
+                          "fontSize": 11,
+                          "fontWeight": "normal"
                         }
                       ]
                     },
@@ -38433,7 +38470,8 @@
                           "fill": "$text-muted",
                           "content": "Perdidos",
                           "fontFamily": "$font-body",
-                          "fontSize": 11
+                          "fontSize": 11,
+                          "fontWeight": "normal"
                         }
                       ]
                     },
@@ -38458,7 +38496,8 @@
                           "fill": "$text-muted",
                           "content": "Reembolsos",
                           "fontFamily": "$font-body",
-                          "fontSize": 11
+                          "fontSize": 11,
+                          "fontWeight": "normal"
                         }
                       ]
                     }
@@ -38931,7 +38970,7 @@
                   "name": "Row #1F49",
                   "width": "fill_container",
                   "height": 50,
-                  "fill": "#0B0F0D",
+                  "fill": "$ink-900",
                   "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
@@ -39341,7 +39380,7 @@
                   "name": "Row #1F47",
                   "width": "fill_container",
                   "height": 50,
-                  "fill": "#0B0F0D",
+                  "fill": "$ink-900",
                   "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
@@ -39743,7 +39782,7 @@
                   "name": "Row #1F45",
                   "width": "fill_container",
                   "height": 50,
-                  "fill": "#0B0F0D",
+                  "fill": "$ink-900",
                   "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
@@ -40086,7 +40125,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -40095,7 +40135,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -40104,7 +40145,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -41852,7 +41894,8 @@
                       "fill": "$text-muted",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -41861,7 +41904,8 @@
                       "fill": "$text-muted",
                       "content": "Historial",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     },
                     {
                       "type": "text",
@@ -41870,7 +41914,8 @@
                       "fill": "$text-muted",
                       "content": "Billetera",
                       "fontFamily": "$font-body",
-                      "fontSize": 13
+                      "fontSize": 13,
+                      "fontWeight": "normal"
                     }
                   ]
                 }
@@ -42373,7 +42418,7 @@
                               "type": "rectangle",
                               "id": "B4ICI",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42381,7 +42426,7 @@
                               "type": "rectangle",
                               "id": "xgtRw",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42389,7 +42434,7 @@
                               "type": "rectangle",
                               "id": "FNbsV",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42397,7 +42442,7 @@
                               "type": "rectangle",
                               "id": "PThQY",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42405,7 +42450,7 @@
                               "type": "rectangle",
                               "id": "FneNb",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42413,7 +42458,7 @@
                               "type": "rectangle",
                               "id": "QEfFR",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42421,7 +42466,7 @@
                               "type": "rectangle",
                               "id": "JOxRl",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42429,7 +42474,7 @@
                               "type": "rectangle",
                               "id": "v5Vif",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             }
@@ -42444,7 +42489,7 @@
                               "type": "rectangle",
                               "id": "sIQWE",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42452,7 +42497,7 @@
                               "type": "rectangle",
                               "id": "ubd7S",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42460,7 +42505,7 @@
                               "type": "rectangle",
                               "id": "kMcf4",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42468,7 +42513,7 @@
                               "type": "rectangle",
                               "id": "JfIvO",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42476,7 +42521,7 @@
                               "type": "rectangle",
                               "id": "aDYHa",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42484,7 +42529,7 @@
                               "type": "rectangle",
                               "id": "s09Z5N",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42492,7 +42537,7 @@
                               "type": "rectangle",
                               "id": "DhxoO",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42500,7 +42545,7 @@
                               "type": "rectangle",
                               "id": "TCrU4",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             }
@@ -42515,7 +42560,7 @@
                               "type": "rectangle",
                               "id": "GJN1y",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42523,7 +42568,7 @@
                               "type": "rectangle",
                               "id": "H7Alj5",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42531,7 +42576,7 @@
                               "type": "rectangle",
                               "id": "NCzWf",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42539,7 +42584,7 @@
                               "type": "rectangle",
                               "id": "fBP4E",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42547,7 +42592,7 @@
                               "type": "rectangle",
                               "id": "pL5BQ",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42555,7 +42600,7 @@
                               "type": "rectangle",
                               "id": "wygmI",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42563,7 +42608,7 @@
                               "type": "rectangle",
                               "id": "qtJtm",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42571,7 +42616,7 @@
                               "type": "rectangle",
                               "id": "oEhcu",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             }
@@ -42586,7 +42631,7 @@
                               "type": "rectangle",
                               "id": "j7XBhM",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42594,7 +42639,7 @@
                               "type": "rectangle",
                               "id": "OC1Vj",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42602,7 +42647,7 @@
                               "type": "rectangle",
                               "id": "POWzn",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42610,7 +42655,7 @@
                               "type": "rectangle",
                               "id": "dIjou",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42618,7 +42663,7 @@
                               "type": "rectangle",
                               "id": "a1ZAJ0",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42636,7 +42681,7 @@
                               "type": "rectangle",
                               "id": "Hq2Pg",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42644,7 +42689,7 @@
                               "type": "rectangle",
                               "id": "NezGB",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             }
@@ -42659,7 +42704,7 @@
                               "type": "rectangle",
                               "id": "uHbwR",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42667,7 +42712,7 @@
                               "type": "rectangle",
                               "id": "MDTh2",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42675,7 +42720,7 @@
                               "type": "rectangle",
                               "id": "eI3Dp",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42693,7 +42738,7 @@
                               "type": "rectangle",
                               "id": "e57GvO",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42701,7 +42746,7 @@
                               "type": "rectangle",
                               "id": "wtkJx",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42709,7 +42754,7 @@
                               "type": "rectangle",
                               "id": "i8JBh0",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42717,7 +42762,7 @@
                               "type": "rectangle",
                               "id": "Tl53F",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             }
@@ -42732,7 +42777,7 @@
                               "type": "rectangle",
                               "id": "gK0HS",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42740,7 +42785,7 @@
                               "type": "rectangle",
                               "id": "Auo1Y",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42748,7 +42793,7 @@
                               "type": "rectangle",
                               "id": "uYKXZ",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42756,7 +42801,7 @@
                               "type": "rectangle",
                               "id": "y3Xnf",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42764,7 +42809,7 @@
                               "type": "rectangle",
                               "id": "z9hzs",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42772,7 +42817,7 @@
                               "type": "rectangle",
                               "id": "h228O",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42780,7 +42825,7 @@
                               "type": "rectangle",
                               "id": "aTFpI",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42788,7 +42833,7 @@
                               "type": "rectangle",
                               "id": "Pi4VP",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             }
@@ -42803,7 +42848,7 @@
                               "type": "rectangle",
                               "id": "cSDcJ",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42811,7 +42856,7 @@
                               "type": "rectangle",
                               "id": "x2VtUl",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42819,7 +42864,7 @@
                               "type": "rectangle",
                               "id": "wQFq1",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42827,7 +42872,7 @@
                               "type": "rectangle",
                               "id": "OwXYO",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42835,7 +42880,7 @@
                               "type": "rectangle",
                               "id": "v2bETf",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42843,7 +42888,7 @@
                               "type": "rectangle",
                               "id": "oIdeP",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42851,7 +42896,7 @@
                               "type": "rectangle",
                               "id": "k6WKj",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42859,7 +42904,7 @@
                               "type": "rectangle",
                               "id": "NUsCe",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             }
@@ -42874,7 +42919,7 @@
                               "type": "rectangle",
                               "id": "rbqca",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42882,7 +42927,7 @@
                               "type": "rectangle",
                               "id": "wwKKU",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42890,7 +42935,7 @@
                               "type": "rectangle",
                               "id": "Z8Bmf4",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42898,7 +42943,7 @@
                               "type": "rectangle",
                               "id": "PsNC6",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42906,7 +42951,7 @@
                               "type": "rectangle",
                               "id": "XDGMM",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42914,7 +42959,7 @@
                               "type": "rectangle",
                               "id": "Tesbd",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             },
@@ -42922,7 +42967,7 @@
                               "type": "rectangle",
                               "id": "cSvuv",
                               "name": "Sq",
-                              "fill": "#141A17",
+                              "fill": "$ink-800",
                               "width": 41,
                               "height": 41
                             },
@@ -42930,7 +42975,7 @@
                               "type": "rectangle",
                               "id": "drtXo",
                               "name": "Sq",
-                              "fill": "#0B0F0D",
+                              "fill": "$ink-900",
                               "width": 41,
                               "height": 41
                             }
@@ -43057,7 +43102,8 @@
                               "fill": "$text-muted",
                               "content": "Dados",
                               "fontFamily": "$font-body",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         },
@@ -43079,7 +43125,8 @@
                               "fill": "$text-muted",
                               "content": "Cara o Cruz",
                               "fontFamily": "$font-body",
-                              "fontSize": 11
+                              "fontSize": 11,
+                              "fontWeight": "normal"
                             }
                           ]
                         }
