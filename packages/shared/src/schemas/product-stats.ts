@@ -38,7 +38,7 @@ export type ProductStats = z.infer<typeof productStatsSchema>;
 
 /** Envelope returned by `/statsz` and by `/api/stats`. */
 export const statsResponseSchema = z.object({
-  timestamp: z.number().nonnegative(),
+  timestamp: z.number().int().nonnegative(),
   stats: productStatsSchema,
 });
 

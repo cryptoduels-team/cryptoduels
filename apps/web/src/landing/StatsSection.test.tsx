@@ -117,4 +117,25 @@ describe('StatsSection', () => {
     expect(screen.queryByText('12907')).toBeNull();
     expect(screen.queryByText(/NaN/)).toBeNull();
   });
+  it('SS.7 — a payload missing the required queue count is rejected, not half-rendered', async () => {
+    // Deliberately built without the helper: the helper injects `queued`, so
+    // using it here would test the stub instead of the shared schema.
+    stubFetch(
+      async () =>
+        new Response(
+          JSON.stringify({
+            timestamp: Date.now(),
+            stats: { resolvedToday: 100, activeDuels: 5, escrowUsdc: null, avgResolutionMs: null },
+          }),
+          { headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
+    render(<StatsSection />);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The schema is all-or-nothing, so nothing from that payload may render.
+    expect(screen.queryByText('100')).toBeNull();
+    expect(screen.queryByText('5')).toBeNull();
+    expect(screen.queryByText(/NaN/)).toBeNull();
+  });
 });
