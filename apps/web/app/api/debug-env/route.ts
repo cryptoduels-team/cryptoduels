@@ -8,11 +8,7 @@
 
 import { headers } from 'next/headers';
 import { webEnv } from '@/config/env.server';
-import {
-  createDistributedLimiter,
-  getClientIp,
-  toRateLimitedResponse,
-} from '@/shared/lib/rate-limit';
+import { createDistributedLimiter, getClientIp } from '@/shared/lib/rate-limit';
 
 /**
  * Debug endpoint rate-limited: 3 requests per 60s per IP.

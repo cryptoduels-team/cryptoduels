@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mockWriteContractAsync = vi.fn();
 const mockWaitForTransactionReceipt = vi.fn();
-const mockReadContract = vi.fn();
+const _mockReadContract = vi.fn();
 
 vi.mock('wagmi', () => ({
   useAccount: vi.fn(),
@@ -88,7 +88,7 @@ const TX_HASH =
 const INTENT_ID = 42n;
 const VRF_FEE = 50_000_000_000_000_000n; // 0.05 RON
 
-function createMockReceipt(duelId: bigint): TransactionReceipt {
+function createMockReceipt(_duelId: bigint): TransactionReceipt {
   return {
     blockHash:
       '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
