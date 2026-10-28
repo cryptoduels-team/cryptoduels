@@ -108,6 +108,9 @@ export function ResultState({
         />
       </section>
 
+      {/* Rule line — frame 05/06: the page states the win condition */}
+      <p className="font-body text-[12px] text-text-muted">La tirada mayor gana</p>
+
       {/* Prize / loss summary */}
       <section className="flex flex-col items-center gap-1.5" aria-label="Resumen del resultado">
         {isWin ? (
@@ -230,12 +233,20 @@ export function ResultState({
             'hover:text-text-secondary transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded',
           )}
-          aria-label="Volver al lobby"
+          aria-label="Volver a la arena"
         >
           <ArrowLeftIcon size={14} weight="light" aria-hidden="true" />
-          Volver al lobby
+          Volver a la arena
         </Link>
       </div>
+
+      {/* Closing note — the frame speaks differently on a win and on a loss:
+          a win points at money that is already theirs, a loss at the chain. */}
+      <p className="max-w-[820px] text-center font-body text-[10.5px] leading-relaxed text-text-muted">
+        {isWin
+          ? 'El pago ya está en tu saldo de juego. Retíralo cuando quieras: el contrato no depende del backend.'
+          : 'El resultado está firmado on-chain. Nada que interpretar; puedes comprobarlo tú mismo.'}
+      </p>
     </div>
   );
 }

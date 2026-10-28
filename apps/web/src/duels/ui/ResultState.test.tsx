@@ -140,9 +140,9 @@ describe('ResultState — action buttons', () => {
     expect(screen.getByRole('button', { name: /Revancha por 1\.00 USDC/i })).toBeInTheDocument();
   });
 
-  it('RST.7 — "Volver al lobby" link points to /lobby with proper aria-label', () => {
+  it('RST.7 — "Volver a la arena" link points to /lobby with proper aria-label', () => {
     render(<ResultState {...baseProps} />);
-    const lobbyLink = screen.getByRole('link', { name: /Volver al lobby/i });
+    const lobbyLink = screen.getByRole('link', { name: /Volver a la arena/i });
     expect(lobbyLink).toHaveAttribute('href', '/lobby');
   });
 });

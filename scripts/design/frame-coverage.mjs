@@ -45,6 +45,8 @@ const FRAME_FOLDERS = {
 
 const SHELL = new Set(['Nav', 'Ticker']);
 
+const norm = (text) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+
 function collectTexts(node, out) {
   // The nav and ticker are the shared shell, not this frame's own content.
   if (SHELL.has(node.name)) return out;
@@ -90,10 +92,13 @@ for (const [prefix, folders] of Object.entries(FRAME_FOLDERS)) {
   const all = [...collectTexts(frame, new Set())];
   // A string carrying a number is illustrative data from the design; the app must
   // compute it, never hardcode it, so its absence is correct.
-  const texts = all.filter((text) => !/d/.test(text));
+  const texts = all.filter((text) => !/\d/.test(text));
   const dataTexts = all.length - texts.length;
   const blob = sourceOf(folders);
-  const missing = texts.filter((text) => !blob.includes(text));
+  // JSX wraps long strings across lines and the design shouts in capitals while
+  // the repo renders sentence case, so both sides are normalised before matching.
+  const haystack = norm(blob);
+  const missing = texts.filter((text) => !haystack.includes(norm(text)));
   totalMissing += missing.length;
   const mark = missing.length === 0 ? 'OK  ' : 'GAP ';
   console.log(
