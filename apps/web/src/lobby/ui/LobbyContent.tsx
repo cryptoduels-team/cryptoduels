@@ -2,6 +2,8 @@
 
 import dynamic from 'next/dynamic';
 
+import { LobbyTicker } from './LobbyTicker';
+
 /**
  * Client-only boundary.
  *
@@ -20,5 +22,12 @@ const LobbyContentInner = dynamic(
 );
 
 export function LobbyContent() {
-  return <LobbyContentInner />;
+  return (
+    <>
+      {/* Frame order: nav (64) → ticker (34) → body. The ticker renders only
+          when the worker reports real counters (HANDOFF-v2 §6.7). */}
+      <LobbyTicker />
+      <LobbyContentInner />
+    </>
+  );
 }

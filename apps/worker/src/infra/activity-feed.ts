@@ -15,6 +15,7 @@
 
 import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
 import type { Redis } from 'ioredis';
+import { RESOLVED_DUELS_KEY } from './product-stats.js';
 
 // ── Constants ─────────────────────────────────────────────────────────
 
@@ -53,6 +54,9 @@ export async function recordResolvedDuelActivity(
     const pipe = redis.pipeline();
     pipe.lpush(ACTIVITY_KEY, JSON.stringify(entry));
     pipe.ltrim(ACTIVITY_KEY, 0, ACTIVITY_MAX_ENTRIES - 1);
+    // Same pipeline, same round-trip: the durable counter the lobby ticker
+    // reads. Monotonic and multi-instance safe (product-stats.ts).
+    pipe.incr(RESOLVED_DUELS_KEY);
     await pipe.exec();
   } catch (err) {
     logger.warn('activity-feed:record_failed', {
