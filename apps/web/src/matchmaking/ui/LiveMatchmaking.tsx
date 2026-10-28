@@ -1,7 +1,7 @@
 'use client';
 
 import { GAME_META } from '@cryptoduels/shared/constants/games';
-import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import { calculatePrize, TIERS } from '@cryptoduels/shared/constants/tiers';
 // `type GameType` import is intentionally absent: assignedGameId is already
 // narrowed by validateGameId / GameState.matchedGameType, so no `as GameType`
 // cast appears below.
@@ -86,14 +86,12 @@ function LiveMatchmakingInner() {
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  // Pot and prize from the shared tier table, not from display mock data: the
-  // pot is what both players staked and the prize is what the winner receives
-  // after the protocol fee. Computed in bigint so nothing rounds in the UI.
+  // Pot and prize come from the shared tier table through its one helper, so
+  // the UI cannot drift from the formula SPEC.md §4.1 fixes and the Vault
+  // implements. The design frames show different amounts; they are illustrative.
   const tierConfigForAmounts = tierId !== null ? TIERS.find((t) => t.id === tierId) : undefined;
   const potAmount = tierConfigForAmounts ? tierConfigForAmounts.entryAmount * 2n : undefined;
-  const prizeAmount = potAmount
-    ? potAmount - (potAmount * BigInt(tierConfigForAmounts.feeBps)) / 10_000n
-    : undefined;
+  const prizeAmount = tierConfigForAmounts ? calculatePrize(tierConfigForAmounts) : undefined;
   // Placeholder address used until the !address guard fires below. The value
   // is never reached by the render output (the guard returns earlier in the
   // commit phase). In live mode the wallet must come from useAccount() —
