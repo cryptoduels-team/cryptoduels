@@ -53,14 +53,14 @@ gates hace imposible el primer commit. Cambiar un gate es un trabajo propio, con
 | ID | Spec | Ruta | Estado |
 | --- | --- | --- | --- |
 | T1 | S3, S8 | Copia de seguridad verificada por hash antes de cualquier escritura | done |
-| T2 | S8 | Decidir y, si se autoriza, excluir `*.pen` de los dos gates en un work unit propio | pending |
+| T2 | S8 | Excluir `*.pen` de los dos gates en un work unit propio | done |
 | T3 | S7a, S4 | Instanciar los 7 componentes existentes en las 19 pantallas con `ref` + `descendants` | pending |
 | T4 | S7a | Añadir los maestros que faltan en `DS2` (chips de estado/tier, campos, fila de tabla, toast, vacío) | pending |
-| T5 | S7b | Eje `themes: { mode: [light, dark] }` y una sola definición de token por clima | pending |
+| T5 | S7b | Eje `themes: { mode: [light, dark] }` y una sola definición de token por clima | done |
 | T6 | S7c, S7d | Sustituir los 88 hex y las 22 fuentes literales por sus variables | done |
 | T7 | S7e | Resolver la escala de radios: decidir si 1/2/3/4 son tokens o errores, y corregir | done |
 | T8 | S6 | Actualizar `design/HANDOFF-v2.md` y `design/README.md` con lo que cambie | pending |
-| T9 | S7 | Re-medir con `audit.mjs` y probar que las 5 cifras bajaron a lo esperado | pending |
+| T9 | S7 | Re-medir con `design/tools/pen-audit.mjs` y probar que las cifras bajaron | pending |
 
 ## Decisiones abiertas
 
@@ -109,3 +109,24 @@ muestra de la propia escala. El hueco real era otro: `9999` x99 frente a `$r-pil
 Mapeados a token 195 nodos (`9999`/`999`→`$r-pill`, `24`→`$r-xl`, `16`→`$r-lg`,
 `10`→`$r-md`, `6`→`$r-sm`); el recuento de nodos no cambió (3.458) y los valores fuera de
 escala quedan como decisión abierta D1.
+
+L9 — T5 ejecutado en dos pasadas. Primera: 7 roles con valor por clima (`background`,
+`background-surface`, `background-card`, `background-elevated`, `text-primary`,
+`text-secondary`, `line`), 468 nodos reenlazados a rol, y `theme: light` en los 5 frames de
+clima día. Segunda: 37 nodos marcados `theme: dark` porque son islas nocturnas dentro del
+landing (el `Hero Ticket` es `$ink-900` sobre página hueso), y con el clima del frame se
+habrían vuelto texto oscuro sobre panel oscuro.
+
+L10 — El verificador falló antes que el diseño, y eso salvó el trabajo: `pen-audit.mjs`
+leía el `theme` del propio nodo e ignoraba el heredado, así que reportó 202 cambios
+falsos. Corregido, la primera pasada mostró 37 cambios REALES (las islas nocturnas).
+Resultado final medido: `compare` sobre 4.640 nodos → «every rendered value identical».
+Ese es el test que faltaba: prueba que el refactor cambió el modelo de tokens y ni un píxel.
+
+L11 — Límite conocido del verificador: `compare` clavea por **id de nodo**, así que sirve
+para T5/T6/T7 (no recrean nodos) y **no** servirá tal cual para T3, donde sustituir un
+subárbol por una instancia cambia ids. Para T3 hace falta una huella por geometría y texto.
+
+L12 — Resuelto en `design/tools/pen-audit.mjs` (rastreado): `report` mide la deuda y
+`compare` prueba que un refactor no cambió ningún valor renderizado. Es la herramienta de
+T9 y la razón por la que esta rama puede afirmar algo sin capturas de pantalla.

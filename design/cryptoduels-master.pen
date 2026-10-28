@@ -7,10 +7,13 @@
       "x": 0,
       "y": 0,
       "name": "00 — Cover",
+      "theme": {
+        "mode": "light"
+      },
       "clip": true,
       "width": 1600,
       "height": 980,
-      "fill": "$bone",
+      "fill": "$background",
       "layout": "vertical",
       "padding": 72,
       "justifyContent": "space_between",
@@ -27,7 +30,7 @@
               "type": "text",
               "id": "sUZls",
               "name": "Wordmark",
-              "fill": "$paper-ink",
+              "fill": "$text-primary",
               "content": "CRYPTODUELS",
               "fontFamily": "$font-display",
               "fontSize": 22,
@@ -38,7 +41,7 @@
               "type": "text",
               "id": "H05Jl2",
               "name": "Meta",
-              "fill": "$paper-muted",
+              "fill": "$text-secondary",
               "content": "SISTEMA DE DISEÑO  ·  v2.0  ·  2026",
               "fontFamily": "$font-mono",
               "fontSize": 12,
@@ -84,7 +87,7 @@
                       "type": "text",
                       "id": "QWCRE",
                       "name": "Eyebrow Text",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "REDISEÑO DE PRODUCTO COMPLETO",
                       "fontFamily": "$font-mono",
                       "fontSize": 12,
@@ -103,7 +106,7 @@
                       "type": "text",
                       "id": "oNVPU",
                       "name": "Headline L1",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Arena y",
                       "lineHeight": 0.88,
                       "fontFamily": "$font-display",
@@ -115,7 +118,7 @@
                       "type": "text",
                       "id": "aGb4c",
                       "name": "Headline L2",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "libro mayor.",
                       "lineHeight": 0.88,
                       "fontFamily": "$font-display",
@@ -129,7 +132,7 @@
                   "type": "text",
                   "id": "h6D2vB",
                   "name": "Subhead",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": 600,
                   "content": "Un sistema visual para duelos P2P verificables: la energía de un deporte, la disciplina de una contabilidad. Cada cifra se puede comprobar on-chain.",
@@ -160,7 +163,7 @@
                       "type": "text",
                       "id": "p8O9P",
                       "name": "K",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "SUPERFICIES",
                       "fontFamily": "$font-mono",
                       "fontSize": 10,
@@ -171,7 +174,7 @@
                       "type": "text",
                       "id": "v74Ba",
                       "name": "V",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "24 pantallas",
                       "fontFamily": "$font-display",
                       "fontSize": 20,
@@ -191,7 +194,7 @@
                       "type": "text",
                       "id": "j3uRkB",
                       "name": "K",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "TOKENS",
                       "fontFamily": "$font-mono",
                       "fontSize": 10,
@@ -202,7 +205,7 @@
                       "type": "text",
                       "id": "TRgLw",
                       "name": "V",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "58 variables",
                       "fontFamily": "$font-display",
                       "fontSize": 20,
@@ -222,7 +225,7 @@
                       "type": "text",
                       "id": "YkuT6",
                       "name": "K",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "MODOS",
                       "fontFamily": "$font-mono",
                       "fontSize": 10,
@@ -233,7 +236,7 @@
                       "type": "text",
                       "id": "myQd3",
                       "name": "V",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Día / Noche",
                       "fontFamily": "$font-display",
                       "fontSize": 20,
@@ -253,7 +256,7 @@
                       "type": "text",
                       "id": "gfHQC",
                       "name": "K",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "ESCALA",
                       "fontFamily": "$font-mono",
                       "fontSize": 10,
@@ -264,7 +267,7 @@
                       "type": "text",
                       "id": "C76p1K",
                       "name": "V",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "1440 · 390",
                       "fontFamily": "$font-display",
                       "fontSize": 20,
@@ -281,7 +284,7 @@
           "id": "tFr44",
           "name": "Cover Foot",
           "width": "fill_container",
-          "stroke": "$bone-line",
+          "stroke": "$line",
           "strokeWidth": {
             "top": 1
           },
@@ -321,7 +324,7 @@
                       "type": "text",
                       "id": "wJOKW",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Fundamentos",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
@@ -350,7 +353,7 @@
                       "type": "text",
                       "id": "BtWZf",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Componentes",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
@@ -379,7 +382,7 @@
                       "type": "text",
                       "id": "u1scVA",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Producto",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
@@ -408,7 +411,7 @@
                       "type": "text",
                       "id": "EknDt",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Landing",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
@@ -437,7 +440,7 @@
                       "type": "text",
                       "id": "cs2Ju",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Móvil",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
@@ -451,7 +454,7 @@
               "type": "text",
               "id": "OMHC0",
               "name": "Scope",
-              "fill": "$paper-muted",
+              "fill": "$text-secondary",
               "content": "CryptoDuels · Ronin · USDC · VRF",
               "fontFamily": "$font-mono",
               "fontSize": 11,
@@ -18084,7 +18087,7 @@
       "name": "DS2 — Componentes",
       "clip": true,
       "width": 1600,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "gap": 56,
       "padding": 72,
@@ -18252,7 +18255,7 @@
               "id": "EHhEq",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -18813,7 +18816,7 @@
               "id": "EiMIu",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -18833,7 +18836,7 @@
                       "id": "U6f22",
                       "name": "Amount Field",
                       "width": "fill_container",
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -18923,7 +18926,7 @@
                       "id": "HtwhD",
                       "name": "Amount Error",
                       "width": "fill_container",
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "cornerRadius": "$r-md",
                       "stroke": "$loss",
                       "strokeWidth": 1,
@@ -19023,7 +19026,7 @@
                       "name": "Search",
                       "width": "fill_container",
                       "height": 44,
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -19061,7 +19064,7 @@
                       "id": "b3SiT",
                       "name": "Segmented",
                       "width": 360,
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -19074,7 +19077,7 @@
                           "name": "Seg Todos",
                           "width": "fill_container",
                           "height": 36,
-                          "fill": "$ink-800",
+                          "fill": "$background-elevated",
                           "cornerRadius": 4,
                           "justifyContent": "center",
                           "alignItems": "center",
@@ -19211,7 +19214,7 @@
               "id": "d5nFBo",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -19467,7 +19470,7 @@
                       "id": "i26Yo",
                       "name": "Chip NUEVO",
                       "height": 26,
-                      "fill": "$ink-800",
+                      "fill": "$background-elevated",
                       "cornerRadius": "$r-pill",
                       "stroke": "#FFFFFF12",
                       "strokeWidth": 1,
@@ -19506,7 +19509,7 @@
                       "id": "O3fDW5",
                       "name": "Tier 01",
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -19544,7 +19547,7 @@
                       "id": "Wmjbt",
                       "name": "Tier 02",
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -19582,7 +19585,7 @@
                       "id": "u4uBm",
                       "name": "Tier 03",
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -19620,7 +19623,7 @@
                       "id": "ednZp",
                       "name": "Tier 04",
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -19658,7 +19661,7 @@
                       "id": "LNG0m",
                       "name": "Tier 05",
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -19696,7 +19699,7 @@
                       "id": "OBUhK",
                       "name": "Tier 06",
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -19801,7 +19804,7 @@
               "id": "W3xCMe",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -19822,7 +19825,7 @@
                       "name": "Tier Card 01",
                       "reusable": true,
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -19957,7 +19960,7 @@
                       "id": "J4FIq",
                       "name": "Tier Card 02",
                       "width": "fill_container",
-                      "fill": "$ink-800",
+                      "fill": "$background-elevated",
                       "cornerRadius": "$r-md",
                       "stroke": "$brand",
                       "strokeWidth": 1,
@@ -20092,7 +20095,7 @@
                       "id": "mLobC",
                       "name": "Tier Card 03",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -20227,7 +20230,7 @@
                       "id": "adhHf",
                       "name": "Tier Card 04",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -20362,7 +20365,7 @@
                       "id": "MdIZG",
                       "name": "Tier Card 05",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -20497,7 +20500,7 @@
                       "id": "mSMkD",
                       "name": "Tier Card 06",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -20699,7 +20702,7 @@
               "id": "euKqu",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -20719,7 +20722,7 @@
                       "id": "f0lDP0",
                       "name": "Game Card Cara o Cruz",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -20862,7 +20865,7 @@
                       "id": "KA6Ws",
                       "name": "Game Card Dados",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -21005,7 +21008,7 @@
                       "id": "bRSOU",
                       "name": "Game Card Mayor o Menor",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -21148,7 +21151,7 @@
                       "id": "g16ueT",
                       "name": "Game Card Piedra, Papel o Tijera",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -21291,7 +21294,7 @@
                       "id": "XXVLa",
                       "name": "Game Card Ajedrez",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -21434,7 +21437,7 @@
                       "id": "jWW2m",
                       "name": "Game Card Práctica",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -21644,7 +21647,7 @@
               "id": "J0B6c",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -21981,7 +21984,7 @@
               "id": "loNbT",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -22002,7 +22005,7 @@
                       "name": "Duel Ticket",
                       "reusable": true,
                       "width": 660,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-lg",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -22497,7 +22500,7 @@
                               "x": -9,
                               "y": 0,
                               "name": "Notch L",
-                              "fill": "$ink-950",
+                              "fill": "$background",
                               "width": 18,
                               "height": 18,
                               "stroke": "$line-strong",
@@ -22510,7 +22513,7 @@
                               "x": 651,
                               "y": 0,
                               "name": "Notch R",
-                              "fill": "$ink-950",
+                              "fill": "$background",
                               "width": 18,
                               "height": 18,
                               "stroke": "$line-strong",
@@ -22658,7 +22661,7 @@
                                   "name": "Clock",
                                   "width": 52,
                                   "height": 52,
-                                  "fill": "$ink-950",
+                                  "fill": "$background",
                                   "cornerRadius": "$r-pill",
                                   "stroke": "$line-strong",
                                   "strokeWidth": 1,
@@ -23083,7 +23086,7 @@
               "id": "CRoT0",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -23098,7 +23101,7 @@
                   "reusable": true,
                   "width": "fill_container",
                   "height": 64,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -23198,7 +23201,7 @@
                           "id": "aSJpq",
                           "name": "Balance",
                           "height": 34,
-                          "fill": "$ink-950",
+                          "fill": "$background",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -23366,7 +23369,7 @@
               "id": "z1d7ff",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -23380,7 +23383,7 @@
                   "name": "Table",
                   "clip": true,
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -23392,7 +23395,7 @@
                       "name": "Head Row",
                       "width": "fill_container",
                       "height": 42,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "padding": [
                         0,
                         16
@@ -23739,7 +23742,7 @@
                       "name": "Row #1F49",
                       "width": "fill_container",
                       "height": 58,
-                      "fill": "$ink-900",
+                      "fill": "$background-surface",
                       "stroke": "$line",
                       "strokeWidth": {
                         "bottom": 1
@@ -24135,7 +24138,7 @@
                       "name": "Row #1F47",
                       "width": "fill_container",
                       "height": 58,
-                      "fill": "$ink-900",
+                      "fill": "$background-surface",
                       "stroke": "$line",
                       "strokeWidth": {
                         "bottom": 1
@@ -24399,7 +24402,7 @@
               "id": "cmNEi",
               "name": "Stage",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -24433,7 +24436,7 @@
                           "name": "Modal",
                           "reusable": true,
                           "width": 440,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-lg",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -24520,7 +24523,7 @@
                                   "id": "XbEdM",
                                   "name": "Wallet Ronin Wallet",
                                   "width": "fill_container",
-                                  "fill": "$ink-900",
+                                  "fill": "$background-surface",
                                   "cornerRadius": "$r-md",
                                   "stroke": "$line",
                                   "strokeWidth": 1,
@@ -24636,7 +24639,7 @@
                                   "id": "e01hWK",
                                   "name": "Wallet Waypoint",
                                   "width": "fill_container",
-                                  "fill": "$ink-900",
+                                  "fill": "$background-surface",
                                   "cornerRadius": "$r-md",
                                   "stroke": "$line",
                                   "strokeWidth": 1,
@@ -24723,7 +24726,7 @@
                                   "id": "O8Qla0",
                                   "name": "Wallet WalletConnect",
                                   "width": "fill_container",
-                                  "fill": "$ink-900",
+                                  "fill": "$background-surface",
                                   "cornerRadius": "$r-md",
                                   "stroke": "$line",
                                   "strokeWidth": 1,
@@ -24861,7 +24864,7 @@
                           "id": "d6s3oF",
                           "name": "Toast Depósito acreditado",
                           "width": "fill_container",
-                          "fill": "$ink-800",
+                          "fill": "$background-elevated",
                           "cornerRadius": "$r-md",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -24941,7 +24944,7 @@
                           "id": "qKBY5",
                           "name": "Toast Duelo cancelado",
                           "width": "fill_container",
-                          "fill": "$ink-800",
+                          "fill": "$background-elevated",
                           "cornerRadius": "$r-md",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -25021,7 +25024,7 @@
                           "id": "JAetA",
                           "name": "Empty State",
                           "width": "fill_container",
-                          "fill": "$ink-900",
+                          "fill": "$background-surface",
                           "cornerRadius": "$r-md",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -25036,7 +25039,7 @@
                               "name": "Icon Circle",
                               "width": 52,
                               "height": 52,
-                              "fill": "$ink-850",
+                              "fill": "$background-card",
                               "cornerRadius": "$r-pill",
                               "stroke": "$line-strong",
                               "strokeWidth": 1,
@@ -25126,7 +25129,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -25245,7 +25248,7 @@
                   "id": "fXrY8",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -25349,7 +25352,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -25744,7 +25747,7 @@
                   "id": "LAYXd",
                   "name": "Tier 01",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -25829,7 +25832,7 @@
                   "id": "Yfgxn",
                   "name": "Tier 02",
                   "width": "fill_container",
-                  "fill": "$ink-800",
+                  "fill": "$background-elevated",
                   "cornerRadius": "$r-md",
                   "stroke": "$brand",
                   "strokeWidth": 1,
@@ -25914,7 +25917,7 @@
                   "id": "yFSnl",
                   "name": "Tier 03",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -25999,7 +26002,7 @@
                   "id": "GtAAD",
                   "name": "Tier 04",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -26084,7 +26087,7 @@
                   "id": "BcFKO",
                   "name": "Tier 05",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -26169,7 +26172,7 @@
                   "id": "Dqqoo",
                   "name": "Tier 06",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -26263,7 +26266,7 @@
                   "id": "a4V7TF",
                   "name": "Instant Panel",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -26352,7 +26355,7 @@
                           "name": "Game Cara o Cruz",
                           "width": "fill_container",
                           "height": 42,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -26393,7 +26396,7 @@
                           "name": "Game Dados",
                           "width": "fill_container",
                           "height": 42,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -26434,7 +26437,7 @@
                           "name": "Game Mayor o Menor",
                           "width": "fill_container",
                           "height": 42,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -26475,7 +26478,7 @@
                           "name": "Game Piedra, Papel o Tijera",
                           "width": "fill_container",
                           "height": 42,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -26712,7 +26715,7 @@
                   "id": "aXARf",
                   "name": "Live Panel",
                   "width": 420,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -27004,7 +27007,7 @@
                       "id": "HEMg9",
                       "name": "Security Note",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "gap": 8,
                       "padding": 12,
@@ -27051,7 +27054,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -27170,7 +27173,7 @@
                   "id": "JAYg0",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -27274,7 +27277,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -27656,7 +27659,7 @@
                       "id": "R9P95T",
                       "name": "You Card",
                       "width": 224,
-                      "fill": "$ink-900",
+                      "fill": "$background-surface",
                       "cornerRadius": "$r-lg",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -27799,7 +27802,7 @@
                           "x": 40,
                           "y": 40,
                           "name": "Ring 1",
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "width": 90,
                           "height": 90,
                           "stroke": "$line-strong",
@@ -27927,7 +27930,7 @@
                               "name": "Q",
                               "width": 56,
                               "height": 56,
-                              "fill": "$ink-850",
+                              "fill": "$background-card",
                               "cornerRadius": "$r-pill",
                               "stroke": "$line",
                               "strokeWidth": 1,
@@ -28217,7 +28220,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -28336,7 +28339,7 @@
                   "id": "NlCNZ",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -28440,7 +28443,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -28714,7 +28717,7 @@
               "id": "D64aym",
               "name": "Ticket",
               "width": 700,
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line-strong",
               "strokeWidth": 1,
@@ -29198,7 +29201,7 @@
                       "x": -9,
                       "y": 0,
                       "name": "NL",
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "width": 18,
                       "height": 18,
                       "stroke": "$line-strong",
@@ -29211,7 +29214,7 @@
                       "x": 691,
                       "y": 0,
                       "name": "NR2",
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "width": 18,
                       "height": 18,
                       "stroke": "$line-strong",
@@ -29638,7 +29641,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -29757,7 +29760,7 @@
                   "id": "Wmn27",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -29861,7 +29864,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -30187,7 +30190,7 @@
               "id": "j8qKEf",
               "name": "Scoreboard",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -30406,7 +30409,7 @@
                   "name": "Visual",
                   "width": 720,
                   "height": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -30478,7 +30481,7 @@
                           "name": "Die 1",
                           "width": 92,
                           "height": 92,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-md",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -30503,7 +30506,7 @@
                           "name": "Die 2",
                           "width": 92,
                           "height": 92,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-md",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -30870,7 +30873,7 @@
                   "name": "Timeline",
                   "width": "fill_container",
                   "height": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -31181,7 +31184,7 @@
                       "id": "Lfhm1",
                       "name": "Secure",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "gap": 8,
                       "padding": 10,
@@ -31228,7 +31231,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -31347,7 +31350,7 @@
                   "id": "lxgTF",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -31451,7 +31454,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -31745,7 +31748,7 @@
               "id": "Gho4Q",
               "name": "Result Strip",
               "width": 820,
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -31890,7 +31893,7 @@
               "id": "IaW7a",
               "name": "Receipt",
               "width": 820,
-              "fill": "$ink-950",
+              "fill": "$background",
               "cornerRadius": "$r-md",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -32144,7 +32147,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -32263,7 +32266,7 @@
                   "id": "CFXDf",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -32367,7 +32370,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -32661,7 +32664,7 @@
               "id": "U5gdZ",
               "name": "Result Strip",
               "width": 820,
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -32806,7 +32809,7 @@
               "id": "YYz33",
               "name": "Receipt",
               "width": 820,
-              "fill": "$ink-950",
+              "fill": "$background",
               "cornerRadius": "$r-md",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -33060,7 +33063,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -33179,7 +33182,7 @@
                   "id": "JBsjR",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -33283,7 +33286,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -33616,7 +33619,7 @@
                   "name": "Balance",
                   "width": 900,
                   "height": 232,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -33831,7 +33834,7 @@
                   "name": "Stats",
                   "width": "fill_container",
                   "height": 232,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -34014,7 +34017,7 @@
               "id": "J21PU",
               "name": "Transactions",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -34044,7 +34047,7 @@
                       "type": "frame",
                       "id": "fE5dK",
                       "name": "Tabs",
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -34056,7 +34059,7 @@
                           "id": "Ejskz",
                           "name": "Tab Todo",
                           "height": 28,
-                          "fill": "$ink-800",
+                          "fill": "$background-elevated",
                           "cornerRadius": 4,
                           "padding": [
                             0,
@@ -34178,7 +34181,7 @@
                       "name": "I",
                       "width": 32,
                       "height": 32,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-pill",
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -34301,7 +34304,7 @@
                       "name": "I",
                       "width": 32,
                       "height": 32,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-pill",
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -34424,7 +34427,7 @@
                       "name": "I",
                       "width": 32,
                       "height": 32,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-pill",
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -34547,7 +34550,7 @@
                       "name": "I",
                       "width": 32,
                       "height": 32,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-pill",
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -34696,7 +34699,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -34815,7 +34818,7 @@
                   "id": "rOPBc",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -34919,7 +34922,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -35247,7 +35250,7 @@
                           "name": "Dot",
                           "width": 20,
                           "height": 20,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-pill",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -35299,7 +35302,7 @@
                           "name": "Dot",
                           "width": 20,
                           "height": 20,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-pill",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -35346,7 +35349,7 @@
                   "id": "jKNrx",
                   "name": "Form",
                   "width": 860,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -35389,7 +35392,7 @@
                       "id": "m2fWa",
                       "name": "Field",
                       "width": "fill_container",
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -35437,7 +35440,7 @@
                           "name": "Quick 5",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -35462,7 +35465,7 @@
                           "name": "Quick 10",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-800",
+                          "fill": "$background-elevated",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -35487,7 +35490,7 @@
                           "name": "Quick 25",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -35512,7 +35515,7 @@
                           "name": "Quick 50",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -35537,7 +35540,7 @@
                           "name": "Quick 100",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -35640,7 +35643,7 @@
                       "id": "haeG0",
                       "name": "Network",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "padding": [
                         12,
@@ -35732,7 +35735,7 @@
                   "id": "lnozW",
                   "name": "Summary",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -35997,7 +36000,7 @@
                       "id": "E2ggm",
                       "name": "Secure",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "gap": 8,
                       "padding": 12,
@@ -36150,7 +36153,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -36269,7 +36272,7 @@
                   "id": "Hwq0I",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -36373,7 +36376,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -36701,7 +36704,7 @@
                           "name": "Dot",
                           "width": 20,
                           "height": 20,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-pill",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -36753,7 +36756,7 @@
                           "name": "Dot",
                           "width": 20,
                           "height": 20,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-pill",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -36800,7 +36803,7 @@
                   "id": "L5t5f4",
                   "name": "Form",
                   "width": 860,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -36843,7 +36846,7 @@
                       "id": "OMGCC",
                       "name": "Field",
                       "width": "fill_container",
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -36891,7 +36894,7 @@
                           "name": "Quick 5",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -36916,7 +36919,7 @@
                           "name": "Quick 10",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-800",
+                          "fill": "$background-elevated",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line-strong",
                           "strokeWidth": 1,
@@ -36941,7 +36944,7 @@
                           "name": "Quick 25",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -36966,7 +36969,7 @@
                           "name": "Quick 50",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -36991,7 +36994,7 @@
                           "name": "Quick 100",
                           "width": "fill_container",
                           "height": 34,
-                          "fill": "$ink-850",
+                          "fill": "$background-card",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -37094,7 +37097,7 @@
                       "id": "XHUNw",
                       "name": "Network",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "padding": [
                         12,
@@ -37196,7 +37199,7 @@
                   "id": "PuuFH",
                   "name": "Summary",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -37461,7 +37464,7 @@
                       "id": "AZgA7",
                       "name": "Secure",
                       "width": "fill_container",
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-sm",
                       "gap": 8,
                       "padding": 12,
@@ -37614,7 +37617,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -37733,7 +37736,7 @@
                   "id": "K4ksgF",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -37837,7 +37840,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -38146,7 +38149,7 @@
                   "id": "cQbax",
                   "name": "Stat DUELOS",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -38195,7 +38198,7 @@
                   "id": "haEvI",
                   "name": "Stat WIN RATE",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -38244,7 +38247,7 @@
                   "id": "BslMg",
                   "name": "Stat VOLUMEN",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -38293,7 +38296,7 @@
                   "id": "ytB9P",
                   "name": "Stat NETO",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -38353,7 +38356,7 @@
                   "name": "Search",
                   "width": 320,
                   "height": 36,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -38390,7 +38393,7 @@
                   "type": "frame",
                   "id": "r4I9r",
                   "name": "Seg",
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -38402,7 +38405,7 @@
                       "id": "bpe3i",
                       "name": "Seg Todos",
                       "height": 30,
-                      "fill": "$ink-800",
+                      "fill": "$background-elevated",
                       "cornerRadius": 4,
                       "padding": [
                         0,
@@ -38585,7 +38588,7 @@
               "name": "Table",
               "clip": true,
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-md",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -38597,7 +38600,7 @@
                   "name": "Head Row",
                   "width": "fill_container",
                   "height": 38,
-                  "fill": "$ink-850",
+                  "fill": "$background-card",
                   "padding": [
                     0,
                     16
@@ -38970,7 +38973,7 @@
                   "name": "Row #1F49",
                   "width": "fill_container",
                   "height": 50,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
@@ -39380,7 +39383,7 @@
                   "name": "Row #1F47",
                   "width": "fill_container",
                   "height": 50,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
@@ -39782,7 +39785,7 @@
                   "name": "Row #1F45",
                   "width": "fill_container",
                   "height": 50,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
@@ -40045,7 +40048,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -40164,7 +40167,7 @@
                   "id": "RNMMJ",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -40268,7 +40271,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -40607,7 +40610,7 @@
                   "id": "Z49MXI",
                   "name": "Card Cara o Cruz",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -40766,7 +40769,7 @@
                   "id": "t6kZId",
                   "name": "Card Dados",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -40925,7 +40928,7 @@
                   "id": "ggrWk",
                   "name": "Card Mayor o Menor",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -41084,7 +41087,7 @@
                   "id": "F3dYk",
                   "name": "Card Piedra, Papel o Tijera",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -41288,7 +41291,7 @@
                   "id": "T2h4B",
                   "name": "Card Ajedrez",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -41447,7 +41450,7 @@
                   "id": "GNJ1Y",
                   "name": "Card Pong",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-md",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -41657,7 +41660,7 @@
               "id": "M2EFWM",
               "name": "Trust Banner",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -41814,7 +41817,7 @@
       "clip": true,
       "width": 1440,
       "height": 900,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -41933,7 +41936,7 @@
                   "id": "cHLGD",
                   "name": "Balance",
                   "height": 34,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -42037,7 +42040,7 @@
           "name": "Ticker",
           "width": "fill_container",
           "height": 34,
-          "fill": "$ink-900",
+          "fill": "$background-surface",
           "stroke": "$line",
           "strokeWidth": {
             "bottom": 1
@@ -42338,7 +42341,7 @@
                   "id": "mHrAd",
                   "name": "Preview",
                   "width": 780,
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -42403,7 +42406,7 @@
                       "clip": true,
                       "width": 328,
                       "height": 328,
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "cornerRadius": "$r-md",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -42418,7 +42421,7 @@
                               "type": "rectangle",
                               "id": "B4ICI",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42426,7 +42429,7 @@
                               "type": "rectangle",
                               "id": "xgtRw",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42434,7 +42437,7 @@
                               "type": "rectangle",
                               "id": "FNbsV",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42442,7 +42445,7 @@
                               "type": "rectangle",
                               "id": "PThQY",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42450,7 +42453,7 @@
                               "type": "rectangle",
                               "id": "FneNb",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42458,7 +42461,7 @@
                               "type": "rectangle",
                               "id": "QEfFR",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42466,7 +42469,7 @@
                               "type": "rectangle",
                               "id": "JOxRl",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42474,7 +42477,7 @@
                               "type": "rectangle",
                               "id": "v5Vif",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             }
@@ -42489,7 +42492,7 @@
                               "type": "rectangle",
                               "id": "sIQWE",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42497,7 +42500,7 @@
                               "type": "rectangle",
                               "id": "ubd7S",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42505,7 +42508,7 @@
                               "type": "rectangle",
                               "id": "kMcf4",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42513,7 +42516,7 @@
                               "type": "rectangle",
                               "id": "JfIvO",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42521,7 +42524,7 @@
                               "type": "rectangle",
                               "id": "aDYHa",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42529,7 +42532,7 @@
                               "type": "rectangle",
                               "id": "s09Z5N",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42537,7 +42540,7 @@
                               "type": "rectangle",
                               "id": "DhxoO",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42545,7 +42548,7 @@
                               "type": "rectangle",
                               "id": "TCrU4",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             }
@@ -42560,7 +42563,7 @@
                               "type": "rectangle",
                               "id": "GJN1y",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42568,7 +42571,7 @@
                               "type": "rectangle",
                               "id": "H7Alj5",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42576,7 +42579,7 @@
                               "type": "rectangle",
                               "id": "NCzWf",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42584,7 +42587,7 @@
                               "type": "rectangle",
                               "id": "fBP4E",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42592,7 +42595,7 @@
                               "type": "rectangle",
                               "id": "pL5BQ",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42600,7 +42603,7 @@
                               "type": "rectangle",
                               "id": "wygmI",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42608,7 +42611,7 @@
                               "type": "rectangle",
                               "id": "qtJtm",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42616,7 +42619,7 @@
                               "type": "rectangle",
                               "id": "oEhcu",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             }
@@ -42631,7 +42634,7 @@
                               "type": "rectangle",
                               "id": "j7XBhM",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42639,7 +42642,7 @@
                               "type": "rectangle",
                               "id": "OC1Vj",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42647,7 +42650,7 @@
                               "type": "rectangle",
                               "id": "POWzn",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42655,7 +42658,7 @@
                               "type": "rectangle",
                               "id": "dIjou",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42663,7 +42666,7 @@
                               "type": "rectangle",
                               "id": "a1ZAJ0",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42681,7 +42684,7 @@
                               "type": "rectangle",
                               "id": "Hq2Pg",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42689,7 +42692,7 @@
                               "type": "rectangle",
                               "id": "NezGB",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             }
@@ -42704,7 +42707,7 @@
                               "type": "rectangle",
                               "id": "uHbwR",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42712,7 +42715,7 @@
                               "type": "rectangle",
                               "id": "MDTh2",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42720,7 +42723,7 @@
                               "type": "rectangle",
                               "id": "eI3Dp",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42738,7 +42741,7 @@
                               "type": "rectangle",
                               "id": "e57GvO",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42746,7 +42749,7 @@
                               "type": "rectangle",
                               "id": "wtkJx",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42754,7 +42757,7 @@
                               "type": "rectangle",
                               "id": "i8JBh0",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42762,7 +42765,7 @@
                               "type": "rectangle",
                               "id": "Tl53F",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             }
@@ -42777,7 +42780,7 @@
                               "type": "rectangle",
                               "id": "gK0HS",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42785,7 +42788,7 @@
                               "type": "rectangle",
                               "id": "Auo1Y",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42793,7 +42796,7 @@
                               "type": "rectangle",
                               "id": "uYKXZ",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42801,7 +42804,7 @@
                               "type": "rectangle",
                               "id": "y3Xnf",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42809,7 +42812,7 @@
                               "type": "rectangle",
                               "id": "z9hzs",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42817,7 +42820,7 @@
                               "type": "rectangle",
                               "id": "h228O",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42825,7 +42828,7 @@
                               "type": "rectangle",
                               "id": "aTFpI",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42833,7 +42836,7 @@
                               "type": "rectangle",
                               "id": "Pi4VP",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             }
@@ -42848,7 +42851,7 @@
                               "type": "rectangle",
                               "id": "cSDcJ",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42856,7 +42859,7 @@
                               "type": "rectangle",
                               "id": "x2VtUl",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42864,7 +42867,7 @@
                               "type": "rectangle",
                               "id": "wQFq1",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42872,7 +42875,7 @@
                               "type": "rectangle",
                               "id": "OwXYO",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42880,7 +42883,7 @@
                               "type": "rectangle",
                               "id": "v2bETf",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42888,7 +42891,7 @@
                               "type": "rectangle",
                               "id": "oIdeP",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42896,7 +42899,7 @@
                               "type": "rectangle",
                               "id": "k6WKj",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42904,7 +42907,7 @@
                               "type": "rectangle",
                               "id": "NUsCe",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             }
@@ -42919,7 +42922,7 @@
                               "type": "rectangle",
                               "id": "rbqca",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42927,7 +42930,7 @@
                               "type": "rectangle",
                               "id": "wwKKU",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42935,7 +42938,7 @@
                               "type": "rectangle",
                               "id": "Z8Bmf4",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42943,7 +42946,7 @@
                               "type": "rectangle",
                               "id": "PsNC6",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42951,7 +42954,7 @@
                               "type": "rectangle",
                               "id": "XDGMM",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42959,7 +42962,7 @@
                               "type": "rectangle",
                               "id": "Tesbd",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             },
@@ -42967,7 +42970,7 @@
                               "type": "rectangle",
                               "id": "cSvuv",
                               "name": "Sq",
-                              "fill": "$ink-800",
+                              "fill": "$background-elevated",
                               "width": 41,
                               "height": 41
                             },
@@ -42975,7 +42978,7 @@
                               "type": "rectangle",
                               "id": "drtXo",
                               "name": "Sq",
-                              "fill": "$ink-900",
+                              "fill": "$background-surface",
                               "width": 41,
                               "height": 41
                             }
@@ -43020,7 +43023,7 @@
                   "id": "xr5oT",
                   "name": "Config",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-lg",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -43054,7 +43057,7 @@
                       "id": "kHciI",
                       "name": "Games",
                       "width": "fill_container",
-                      "fill": "$ink-950",
+                      "fill": "$background",
                       "cornerRadius": "$r-sm",
                       "stroke": "$line",
                       "strokeWidth": 1,
@@ -43067,7 +43070,7 @@
                           "name": "G Ajedrez",
                           "width": "fill_container",
                           "height": 32,
-                          "fill": "$ink-800",
+                          "fill": "$background-elevated",
                           "cornerRadius": 4,
                           "justifyContent": "center",
                           "alignItems": "center",
@@ -43155,7 +43158,7 @@
                           "id": "e9S27v",
                           "name": "D Fácil",
                           "width": "fill_container",
-                          "fill": "$ink-950",
+                          "fill": "$background",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -43194,7 +43197,7 @@
                           "id": "VbDy9",
                           "name": "D Medio",
                           "width": "fill_container",
-                          "fill": "$ink-800",
+                          "fill": "$background-elevated",
                           "cornerRadius": "$r-sm",
                           "stroke": "$brand",
                           "strokeWidth": 1,
@@ -43233,7 +43236,7 @@
                           "id": "QW4uL",
                           "name": "D Difícil",
                           "width": "fill_container",
-                          "fill": "$ink-950",
+                          "fill": "$background",
                           "cornerRadius": "$r-sm",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -43564,10 +43567,13 @@
       "x": 6600,
       "y": 0,
       "name": "13 — Landing: Hero",
+      "theme": {
+        "mode": "light"
+      },
       "clip": true,
       "width": 1440,
       "height": 880,
-      "fill": "$bone",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -43610,7 +43616,7 @@
                       "type": "text",
                       "id": "r8BBdv",
                       "name": "W",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "CRYPTODUELS",
                       "fontFamily": "$font-display",
                       "fontSize": 15,
@@ -43630,7 +43636,7 @@
                       "type": "text",
                       "id": "dPXsx",
                       "name": "Link Juegos",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "Juegos",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
@@ -43640,7 +43646,7 @@
                       "type": "text",
                       "id": "Ec5jE",
                       "name": "Link Cómo funciona",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "Cómo funciona",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
@@ -43650,7 +43656,7 @@
                       "type": "text",
                       "id": "pjlqD",
                       "name": "Link Transparencia",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "Transparencia",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
@@ -43660,7 +43666,7 @@
                       "type": "text",
                       "id": "jlASg",
                       "name": "Link FAQ",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "FAQ",
                       "fontFamily": "$font-body",
                       "fontSize": 13,
@@ -43681,7 +43687,7 @@
                   "type": "text",
                   "id": "xKZcb",
                   "name": "Login",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "Iniciar sesión",
                   "fontFamily": "$font-body",
                   "fontSize": 13,
@@ -43692,7 +43698,7 @@
                   "id": "JnglB",
                   "name": "Enter",
                   "height": 38,
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "cornerRadius": "$r-sm",
                   "gap": 8,
                   "padding": [
@@ -43706,7 +43712,7 @@
                       "type": "text",
                       "id": "pV88I",
                       "name": "T",
-                      "fill": "$bone",
+                      "fill": "$background",
                       "content": "Entrar a la arena",
                       "fontFamily": "$font-body",
                       "fontSize": 12.5,
@@ -43720,7 +43726,7 @@
                       "height": 13,
                       "icon": "arrow-up-right",
                       "library": "lucide",
-                      "fill": "$bone"
+                      "fill": "$background"
                     }
                   ]
                 }
@@ -43770,7 +43776,7 @@
                       "type": "text",
                       "id": "fCRbJ",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "DUELOS P2P  ·  RONIN  ·  USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 10.5,
@@ -43789,7 +43795,7 @@
                       "type": "text",
                       "id": "v31he",
                       "name": "L",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Dos jugadores.",
                       "lineHeight": 0.92,
                       "fontFamily": "$font-display",
@@ -43801,7 +43807,7 @@
                       "type": "text",
                       "id": "eouqG",
                       "name": "L",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Un bote.",
                       "lineHeight": 0.92,
                       "fontFamily": "$font-display",
@@ -43827,7 +43833,7 @@
                   "type": "text",
                   "id": "YhjTr",
                   "name": "Sub",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": 600,
                   "content": "Duelos 1 contra 1 con USDC real. El ganador se lleva el bote; el resultado lo firma Ronin VRF y lo puedes comprobar tú. Sin casa, sin custodia, sin letra pequeña.",
@@ -43904,13 +43910,13 @@
                           "height": 13,
                           "icon": "play",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         },
                         {
                           "type": "text",
                           "id": "w60qJC",
                           "name": "T",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Ver cómo funciona",
                           "fontFamily": "$font-body",
                           "fontSize": 13.5,
@@ -43942,13 +43948,13 @@
                           "height": 13,
                           "icon": "shield-check",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         },
                         {
                           "type": "text",
                           "id": "YKlJQ",
                           "name": "T",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "Sin custodia",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -43971,13 +43977,13 @@
                           "height": 13,
                           "icon": "badge-check",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         },
                         {
                           "type": "text",
                           "id": "MjjIr",
                           "name": "T",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "VRF verificable",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -44000,13 +44006,13 @@
                           "height": 13,
                           "icon": "zap",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         },
                         {
                           "type": "text",
                           "id": "k5it6",
                           "name": "T",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "Retiro 24/7",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -44041,7 +44047,7 @@
                       "type": "text",
                       "id": "dmyM9",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "1.284 jugadores en juego ahora  ·  12.907 duelos resueltos hoy",
                       "fontFamily": "$font-mono",
                       "fontSize": 10.5,
@@ -44105,6 +44111,9 @@
                               "type": "icon",
                               "id": "oDcbt",
                               "name": "I",
+                              "theme": {
+                                "mode": "dark"
+                              },
                               "width": 15,
                               "height": 15,
                               "icon": "dices",
@@ -44115,6 +44124,9 @@
                               "type": "text",
                               "id": "hgZuI",
                               "name": "G",
+                              "theme": {
+                                "mode": "dark"
+                              },
                               "fill": "$text-secondary",
                               "content": "DADOS",
                               "fontFamily": "$font-mono",
@@ -44142,6 +44154,9 @@
                                   "type": "text",
                                   "id": "ZJkYy",
                                   "name": "T",
+                                  "theme": {
+                                    "mode": "dark"
+                                  },
                                   "fill": "$text-primary",
                                   "content": "TIER $5",
                                   "fontFamily": "$font-mono",
@@ -44553,7 +44568,7 @@
                           "x": -9,
                           "y": 0,
                           "name": "NL",
-                          "fill": "$bone",
+                          "fill": "$background",
                           "width": 18,
                           "height": 18
                         },
@@ -44564,7 +44579,7 @@
                           "x": 511,
                           "y": 0,
                           "name": "NR",
-                          "fill": "$bone",
+                          "fill": "$background",
                           "width": 18,
                           "height": 18
                         }
@@ -44574,6 +44589,9 @@
                       "type": "frame",
                       "id": "s8ZhJY",
                       "name": "Player kaito.ron",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "width": "fill_container",
                       "fill": "#3DDC9708",
                       "stroke": "$line",
@@ -44611,6 +44629,9 @@
                                   "type": "text",
                                   "id": "cVw89",
                                   "name": "M",
+                                  "theme": {
+                                    "mode": "dark"
+                                  },
                                   "fill": "$text-primary",
                                   "content": "KA",
                                   "fontFamily": "$font-mono",
@@ -44637,6 +44658,9 @@
                                       "type": "text",
                                       "id": "Y62BXm",
                                       "name": "N",
+                                      "theme": {
+                                        "mode": "dark"
+                                      },
                                       "fill": "$text-primary",
                                       "content": "kaito.ron",
                                       "fontFamily": "$font-body",
@@ -44674,6 +44698,9 @@
                           "type": "text",
                           "id": "J8qKWv",
                           "name": "Score",
+                          "theme": {
+                            "mode": "dark"
+                          },
                           "fill": "$text-primary",
                           "content": "5",
                           "lineHeight": 1,
@@ -44720,6 +44747,9 @@
                                   "type": "text",
                                   "id": "KREkC",
                                   "name": "M",
+                                  "theme": {
+                                    "mode": "dark"
+                                  },
                                   "fill": "$text-primary",
                                   "content": "SI",
                                   "fontFamily": "$font-mono",
@@ -44746,6 +44776,9 @@
                                       "type": "text",
                                       "id": "QAyzB",
                                       "name": "N",
+                                      "theme": {
+                                        "mode": "dark"
+                                      },
                                       "fill": "$text-primary",
                                       "content": "sin-nombre",
                                       "fontFamily": "$font-body",
@@ -44818,6 +44851,9 @@
                               "type": "text",
                               "id": "GGd9M",
                               "name": "V",
+                              "theme": {
+                                "mode": "dark"
+                              },
                               "fill": "$text-primary",
                               "content": "10,00 USDC",
                               "fontFamily": "$font-mono",
@@ -44928,6 +44964,9 @@
                           "type": "text",
                           "id": "ztli2",
                           "name": "V",
+                          "theme": {
+                            "mode": "dark"
+                          },
                           "fill": "$text-secondary",
                           "content": "0x7f3a…a91c",
                           "fontFamily": "$font-mono",
@@ -44957,6 +44996,9 @@
                           "type": "text",
                           "id": "hmELf",
                           "name": "V",
+                          "theme": {
+                            "mode": "dark"
+                          },
                           "fill": "$text-secondary",
                           "content": "0x91af…02bd",
                           "fontFamily": "$font-mono",
@@ -44986,6 +45028,9 @@
                           "type": "text",
                           "id": "yq21c",
                           "name": "V",
+                          "theme": {
+                            "mode": "dark"
+                          },
                           "fill": "$text-secondary",
                           "content": "42.118.910",
                           "fontFamily": "$font-mono",
@@ -45006,8 +45051,8 @@
           "name": "Band",
           "width": "fill_container",
           "height": 78,
-          "fill": "$bone-2",
-          "stroke": "$bone-line",
+          "fill": "$background-surface",
+          "stroke": "$line",
           "strokeWidth": {
             "top": 1
           },
@@ -45029,7 +45074,7 @@
                   "type": "text",
                   "id": "RVV6B",
                   "name": "K",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "content": "DUELOS RESUELTOS",
                   "fontFamily": "$font-mono",
                   "fontSize": 8.5,
@@ -45040,7 +45085,7 @@
                   "type": "text",
                   "id": "UsaP2",
                   "name": "V",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "12.907",
                   "fontFamily": "$font-mono",
                   "fontSize": 14,
@@ -45059,7 +45104,7 @@
                   "type": "text",
                   "id": "vvLQe",
                   "name": "K",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "content": "TIEMPO MEDIO",
                   "fontFamily": "$font-mono",
                   "fontSize": 8.5,
@@ -45070,7 +45115,7 @@
                   "type": "text",
                   "id": "d7Z94d",
                   "name": "V",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "8,4 s",
                   "fontFamily": "$font-mono",
                   "fontSize": 14,
@@ -45089,7 +45134,7 @@
                   "type": "text",
                   "id": "LxbrG",
                   "name": "K",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "content": "EN ESCROW AHORA",
                   "fontFamily": "$font-mono",
                   "fontSize": 8.5,
@@ -45100,7 +45145,7 @@
                   "type": "text",
                   "id": "f8SW7g",
                   "name": "V",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "38.420 USDC",
                   "fontFamily": "$font-mono",
                   "fontSize": 14,
@@ -45119,7 +45164,7 @@
                   "type": "text",
                   "id": "sA8uf",
                   "name": "K",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "content": "CUSTODIA",
                   "fontFamily": "$font-mono",
                   "fontSize": 8.5,
@@ -45130,7 +45175,7 @@
                   "type": "text",
                   "id": "Fqo3I",
                   "name": "V",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "0 USDC",
                   "fontFamily": "$font-mono",
                   "fontSize": 14,
@@ -45148,9 +45193,12 @@
       "x": 6600,
       "y": 940,
       "name": "14 — Landing: Juegos y proceso",
+      "theme": {
+        "mode": "light"
+      },
       "clip": true,
       "width": 1440,
-      "fill": "$bone",
+      "fill": "$background",
       "layout": "vertical",
       "gap": 76,
       "padding": 80,
@@ -45186,7 +45234,7 @@
                   "type": "text",
                   "id": "n7WVu",
                   "name": "H2",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "Seis formas de ganar. Una sola regla.",
                   "lineHeight": 0.98,
                   "fontFamily": "$font-display",
@@ -45198,7 +45246,7 @@
                   "type": "text",
                   "id": "MrlJk",
                   "name": "Sub",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": 640,
                   "content": "Cuatro juegos de azar verificable y dos de habilidad. Siempre contra otra persona: la plataforma nunca juega contra ti.",
@@ -45213,7 +45261,7 @@
               "type": "text",
               "id": "byDxL",
               "name": "Note",
-              "fill": "$paper-muted",
+              "fill": "$text-secondary",
               "textGrowth": "fixed-width",
               "width": 280,
               "content": "SIN VENTAJA DE CASA  ·  COLAS SEPARADAS POR FAMILIA",
@@ -45239,7 +45287,7 @@
               "width": "fill_container",
               "fill": "#FBF8F1",
               "cornerRadius": "$r-lg",
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": 1,
               "layout": "vertical",
               "gap": 12,
@@ -45294,7 +45342,7 @@
                           "type": "text",
                           "id": "lbHHW",
                           "name": "T",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "VRF",
                           "fontFamily": "$font-mono",
                           "fontSize": 8.5,
@@ -45309,7 +45357,7 @@
                   "type": "text",
                   "id": "ySV8Q",
                   "name": "N",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "Cara o Cruz",
                   "fontFamily": "$font-display",
                   "fontSize": 22,
@@ -45320,7 +45368,7 @@
                   "type": "text",
                   "id": "gxtsa",
                   "name": "D",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Eliges cara o cruz. El VRF decide; 50/50 exacto.",
@@ -45334,7 +45382,7 @@
                   "id": "YHmHz",
                   "name": "Foot",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "top": 1
                   },
@@ -45351,7 +45399,7 @@
                       "type": "text",
                       "id": "GF5FL",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "≈ 8 s · desde $1",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -45368,7 +45416,7 @@
                           "type": "text",
                           "id": "iV7QV",
                           "name": "T",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Jugar",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -45382,7 +45430,7 @@
                           "height": 11,
                           "icon": "arrow-up-right",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -45397,7 +45445,7 @@
               "width": "fill_container",
               "fill": "#FBF8F1",
               "cornerRadius": "$r-lg",
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": 1,
               "layout": "vertical",
               "gap": 12,
@@ -45452,7 +45500,7 @@
                           "type": "text",
                           "id": "XHGsT",
                           "name": "T",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "VRF",
                           "fontFamily": "$font-mono",
                           "fontSize": 8.5,
@@ -45467,7 +45515,7 @@
                   "type": "text",
                   "id": "xV47l",
                   "name": "N",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "Dados",
                   "fontFamily": "$font-display",
                   "fontSize": 22,
@@ -45478,7 +45526,7 @@
                   "type": "text",
                   "id": "r3vRe",
                   "name": "D",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Dos tiradas distintas. La más alta gana el bote.",
@@ -45492,7 +45540,7 @@
                   "id": "Gm6Gx",
                   "name": "Foot",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "top": 1
                   },
@@ -45509,7 +45557,7 @@
                       "type": "text",
                       "id": "vCrZ9",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "≈ 9 s · desde $1",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -45526,7 +45574,7 @@
                           "type": "text",
                           "id": "MFuV0",
                           "name": "T",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Jugar",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -45540,7 +45588,7 @@
                           "height": 11,
                           "icon": "arrow-up-right",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -45555,7 +45603,7 @@
               "width": "fill_container",
               "fill": "#FBF8F1",
               "cornerRadius": "$r-lg",
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": 1,
               "layout": "vertical",
               "gap": 12,
@@ -45610,7 +45658,7 @@
                           "type": "text",
                           "id": "dQSwA",
                           "name": "T",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "VRF",
                           "fontFamily": "$font-mono",
                           "fontSize": 8.5,
@@ -45625,7 +45673,7 @@
                   "type": "text",
                   "id": "Y1buL",
                   "name": "N",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "Mayor o Menor",
                   "fontFamily": "$font-display",
                   "fontSize": 22,
@@ -45636,7 +45684,7 @@
                   "type": "text",
                   "id": "VCui3",
                   "name": "D",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Números de 0 a 99, sin empates posibles.",
@@ -45650,7 +45698,7 @@
                   "id": "W3ws02",
                   "name": "Foot",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "top": 1
                   },
@@ -45667,7 +45715,7 @@
                       "type": "text",
                       "id": "hKVJL",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "≈ 8 s · desde $1",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -45684,7 +45732,7 @@
                           "type": "text",
                           "id": "r7l6x",
                           "name": "T",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Jugar",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -45698,7 +45746,7 @@
                           "height": 11,
                           "icon": "arrow-up-right",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -45722,7 +45770,7 @@
               "width": "fill_container",
               "fill": "#FBF8F1",
               "cornerRadius": "$r-lg",
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": 1,
               "layout": "vertical",
               "gap": 12,
@@ -45777,7 +45825,7 @@
                           "type": "text",
                           "id": "wsCo4",
                           "name": "T",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "VRF",
                           "fontFamily": "$font-mono",
                           "fontSize": 8.5,
@@ -45792,7 +45840,7 @@
                   "type": "text",
                   "id": "Z5z48D",
                   "name": "N",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "Piedra, Papel o Tijera",
                   "fontFamily": "$font-display",
                   "fontSize": 22,
@@ -45803,7 +45851,7 @@
                   "type": "text",
                   "id": "LgiOb",
                   "name": "D",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Elección simultánea dentro de 10 s.",
@@ -45817,7 +45865,7 @@
                   "id": "CRlfU",
                   "name": "Foot",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "top": 1
                   },
@@ -45834,7 +45882,7 @@
                       "type": "text",
                       "id": "Zk2cE",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "≈ 8 s · desde $1",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -45851,7 +45899,7 @@
                           "type": "text",
                           "id": "HEBUt",
                           "name": "T",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Jugar",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -45865,7 +45913,7 @@
                           "height": 11,
                           "icon": "arrow-up-right",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -45880,7 +45928,7 @@
               "width": "fill_container",
               "fill": "#FBF8F1",
               "cornerRadius": "$r-lg",
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": 1,
               "layout": "vertical",
               "gap": 12,
@@ -45935,7 +45983,7 @@
                           "type": "text",
                           "id": "vOYwR",
                           "name": "T",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "HABILIDAD",
                           "fontFamily": "$font-mono",
                           "fontSize": 8.5,
@@ -45950,7 +45998,7 @@
                   "type": "text",
                   "id": "TmrQM",
                   "name": "N",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "Ajedrez",
                   "fontFamily": "$font-display",
                   "fontSize": 22,
@@ -45961,7 +46009,7 @@
                   "type": "text",
                   "id": "bpVha",
                   "name": "D",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "El tablero decide. Anti-cheat y validación por el worker.",
@@ -45975,7 +46023,7 @@
                   "id": "Oc8e1",
                   "name": "Foot",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "top": 1
                   },
@@ -45992,7 +46040,7 @@
                       "type": "text",
                       "id": "xHaja",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "5–15 min · reloj 5+3",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -46009,7 +46057,7 @@
                           "type": "text",
                           "id": "ECn7i",
                           "name": "T",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Jugar",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -46023,7 +46071,7 @@
                           "height": 11,
                           "icon": "arrow-up-right",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -46038,7 +46086,7 @@
               "width": "fill_container",
               "fill": "#FBF8F1",
               "cornerRadius": "$r-lg",
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": 1,
               "layout": "vertical",
               "gap": 12,
@@ -46093,7 +46141,7 @@
                           "type": "text",
                           "id": "xfmEx",
                           "name": "T",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "HABILIDAD",
                           "fontFamily": "$font-mono",
                           "fontSize": 8.5,
@@ -46108,7 +46156,7 @@
                   "type": "text",
                   "id": "z9Yrtn",
                   "name": "N",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "Pong",
                   "fontFamily": "$font-display",
                   "fontSize": 22,
@@ -46119,7 +46167,7 @@
                   "type": "text",
                   "id": "J2DovA",
                   "name": "D",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Netcode autoritativo. Próximamente en la arena.",
@@ -46133,7 +46181,7 @@
                   "id": "VFFhP",
                   "name": "Foot",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "top": 1
                   },
@@ -46150,7 +46198,7 @@
                       "type": "text",
                       "id": "VdwmI",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "≈ 2 min · 60 Hz",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -46167,7 +46215,7 @@
                           "type": "text",
                           "id": "mTp4v",
                           "name": "T",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Jugar",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -46181,7 +46229,7 @@
                           "height": 11,
                           "icon": "arrow-up-right",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -46233,6 +46281,9 @@
                       "type": "text",
                       "id": "pVpQp",
                       "name": "H2",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-primary",
                       "content": "De tu wallet al bote, en cuatro pasos.",
                       "lineHeight": 1,
@@ -46311,6 +46362,9 @@
                       "type": "text",
                       "id": "uDfW8",
                       "name": "T",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-primary",
                       "content": "Conecta",
                       "fontFamily": "$font-display",
@@ -46379,6 +46433,9 @@
                       "type": "text",
                       "id": "x3DSY",
                       "name": "T",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-primary",
                       "content": "Deposita USDC",
                       "fontFamily": "$font-display",
@@ -46447,6 +46504,9 @@
                       "type": "text",
                       "id": "XGqFx",
                       "name": "T",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-primary",
                       "content": "Entra a la cola",
                       "fontFamily": "$font-display",
@@ -46515,6 +46575,9 @@
                       "type": "text",
                       "id": "K1vw6",
                       "name": "T",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-primary",
                       "content": "Cobra el bote",
                       "fontFamily": "$font-display",
@@ -46542,6 +46605,9 @@
               "type": "frame",
               "id": "d9jUNb",
               "name": "Proof Row",
+              "theme": {
+                "mode": "dark"
+              },
               "width": "fill_container",
               "fill": "$ink-900",
               "cornerRadius": "$r-md",
@@ -46576,6 +46642,9 @@
                       "type": "text",
                       "id": "AQljb",
                       "name": "T",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-secondary",
                       "content": "Bote 10,00 USDC  ·  VRF 0x91af…02bd  ·  Ganador +9,60 USDC  ·  Bloque 42.118.910",
                       "fontFamily": "$font-mono",
@@ -46625,9 +46694,12 @@
       "x": 6600,
       "y": 2300,
       "name": "15 — Landing: Transparencia",
+      "theme": {
+        "mode": "light"
+      },
       "clip": true,
       "width": 1440,
-      "fill": "$bone",
+      "fill": "$background",
       "layout": "vertical",
       "gap": 64,
       "padding": 80,
@@ -46664,7 +46736,7 @@
                   "type": "text",
                   "id": "P6QgA",
                   "name": "H2",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "content": "No te pedimos que confíes.",
                   "lineHeight": 0.98,
                   "fontFamily": "$font-display",
@@ -46676,7 +46748,7 @@
                   "type": "text",
                   "id": "cUKae",
                   "name": "P",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": 520,
                   "content": "Cada duelo es una transacción en Ronin. Puedes ver el bote, la semilla aleatoria, el ganador y el pago sin pasar por nuestra interfaz.",
@@ -46706,7 +46778,7 @@
                       "type": "text",
                       "id": "kyukm",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
                       "content": "El bote se bloquea antes de empezar: no puede desaparecer a mitad de partida.",
@@ -46738,7 +46810,7 @@
                       "type": "text",
                       "id": "V1PLWl",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
                       "content": "La semilla la firma el VRF; ni nosotros ni el rival podemos elegirla.",
@@ -46770,7 +46842,7 @@
                       "type": "text",
                       "id": "GIYCy",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "textGrowth": "fixed-width",
                       "width": "fill_container",
                       "content": "El pago lo ejecuta el contrato. Si el backend cae, tu saldo sigue ahí.",
@@ -46798,7 +46870,7 @@
                       "type": "text",
                       "id": "sFYi1",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Leer el contrato verificado",
                       "fontFamily": "$font-body",
                       "fontSize": 12.5,
@@ -46812,7 +46884,7 @@
                       "height": 12,
                       "icon": "arrow-up-right",
                       "library": "lucide",
-                      "fill": "$paper-ink"
+                      "fill": "$text-primary"
                     }
                   ]
                 }
@@ -46875,6 +46947,9 @@
                           "type": "text",
                           "id": "JI857",
                           "name": "T",
+                          "theme": {
+                            "mode": "dark"
+                          },
                           "fill": "$text-primary",
                           "content": "Dados  ·  tier $5",
                           "fontFamily": "$font-display",
@@ -46926,6 +47001,9 @@
                   "type": "frame",
                   "id": "jC5L4",
                   "name": "Row CONTRATO",
+                  "theme": {
+                    "mode": "dark"
+                  },
                   "width": "fill_container",
                   "stroke": "$line",
                   "strokeWidth": {
@@ -46965,6 +47043,9 @@
                   "type": "frame",
                   "id": "gokpM",
                   "name": "Row TRANSACCIÓN",
+                  "theme": {
+                    "mode": "dark"
+                  },
                   "width": "fill_container",
                   "stroke": "$line",
                   "strokeWidth": {
@@ -47004,6 +47085,9 @@
                   "type": "frame",
                   "id": "m8AeLS",
                   "name": "Row SOLICITUD VRF",
+                  "theme": {
+                    "mode": "dark"
+                  },
                   "width": "fill_container",
                   "stroke": "$line",
                   "strokeWidth": {
@@ -47031,6 +47115,9 @@
                       "type": "text",
                       "id": "IQyst",
                       "name": "V",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-secondary",
                       "content": "0x91af…02bd",
                       "fontFamily": "$font-mono",
@@ -47043,6 +47130,9 @@
                   "type": "frame",
                   "id": "SNW1s",
                   "name": "Row SEMILLA",
+                  "theme": {
+                    "mode": "dark"
+                  },
                   "width": "fill_container",
                   "stroke": "$line",
                   "strokeWidth": {
@@ -47070,6 +47160,9 @@
                       "type": "text",
                       "id": "xS5Af",
                       "name": "V",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-secondary",
                       "content": "0x8f2a…7b3d",
                       "fontFamily": "$font-mono",
@@ -47082,6 +47175,9 @@
                   "type": "frame",
                   "id": "F6tnC",
                   "name": "Row BLOQUE",
+                  "theme": {
+                    "mode": "dark"
+                  },
                   "width": "fill_container",
                   "stroke": "$line",
                   "strokeWidth": {
@@ -47109,6 +47205,9 @@
                       "type": "text",
                       "id": "h5qAYE",
                       "name": "V",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-secondary",
                       "content": "42.118.910",
                       "fontFamily": "$font-mono",
@@ -47152,6 +47251,9 @@
                           "type": "text",
                           "id": "m7Hpoa",
                           "name": "V",
+                          "theme": {
+                            "mode": "dark"
+                          },
                           "fill": "$text-primary",
                           "content": "kaito.ron 5  —  3 sin-nombre",
                           "fontFamily": "$font-mono",
@@ -47212,6 +47314,9 @@
                       "type": "text",
                       "id": "dEIaQ",
                       "name": "T",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-secondary",
                       "content": "Comprobar en el explorador de Ronin",
                       "fontFamily": "$font-body",
@@ -47222,6 +47327,9 @@
                       "type": "icon",
                       "id": "e39Mi",
                       "name": "I",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "width": 11,
                       "height": 11,
                       "icon": "external-link",
@@ -47241,7 +47349,7 @@
           "width": "fill_container",
           "fill": "#FBF8F1",
           "cornerRadius": "$r-lg",
-          "stroke": "$bone-line",
+          "stroke": "$line",
           "strokeWidth": 1,
           "layout": "vertical",
           "gap": 22,
@@ -47277,7 +47385,7 @@
                       "type": "text",
                       "id": "l41gz",
                       "name": "H3",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Cuotas claras, premios exactos.",
                       "fontFamily": "$font-display",
                       "fontSize": 30,
@@ -47290,7 +47398,7 @@
                   "type": "text",
                   "id": "viunz",
                   "name": "Note",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "content": "La comisión se calcula sobre el bote, nunca sobre tu depósito.",
                   "fontFamily": "$font-body",
                   "fontSize": 11.5,
@@ -47303,7 +47411,7 @@
               "id": "m5cgK2",
               "name": "Table Head",
               "width": "fill_container",
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": {
                 "bottom": 1
               },
@@ -47324,7 +47432,7 @@
                       "type": "text",
                       "id": "k4h0x",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "TIER",
                       "fontFamily": "$font-mono",
                       "fontSize": 8.5,
@@ -47343,7 +47451,7 @@
                       "type": "text",
                       "id": "yLoZ8",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "ENTRADA",
                       "fontFamily": "$font-mono",
                       "fontSize": 8.5,
@@ -47362,7 +47470,7 @@
                       "type": "text",
                       "id": "MzMJ0",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "COMISIÓN",
                       "fontFamily": "$font-mono",
                       "fontSize": 8.5,
@@ -47381,7 +47489,7 @@
                       "type": "text",
                       "id": "dGfZt",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "BOTE",
                       "fontFamily": "$font-mono",
                       "fontSize": 8.5,
@@ -47401,7 +47509,7 @@
                       "type": "text",
                       "id": "R87d8q",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "GANAS",
                       "fontFamily": "$font-mono",
                       "fontSize": 8.5,
@@ -47418,7 +47526,7 @@
               "name": "Row 01",
               "width": "fill_container",
               "height": 40,
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": {
                 "bottom": 1
               },
@@ -47434,7 +47542,7 @@
                       "type": "text",
                       "id": "Wg2W7",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "TIER 01",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -47453,7 +47561,7 @@
                       "type": "text",
                       "id": "TGx8O",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "1,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47471,7 +47579,7 @@
                       "type": "text",
                       "id": "vcVxi",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "5%",
                       "fontFamily": "$font-mono",
                       "fontSize": 10.5,
@@ -47489,7 +47597,7 @@
                       "type": "text",
                       "id": "mUjbK",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "2,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47508,7 +47616,7 @@
                       "type": "text",
                       "id": "z9Szvu",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "1,90 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47524,7 +47632,7 @@
               "name": "Row 02",
               "width": "fill_container",
               "height": 40,
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": {
                 "bottom": 1
               },
@@ -47540,7 +47648,7 @@
                       "type": "text",
                       "id": "FuYq6",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "TIER 02",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -47559,7 +47667,7 @@
                       "type": "text",
                       "id": "QdgE6",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "5,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47577,7 +47685,7 @@
                       "type": "text",
                       "id": "RqMYR",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "4%",
                       "fontFamily": "$font-mono",
                       "fontSize": 10.5,
@@ -47595,7 +47703,7 @@
                       "type": "text",
                       "id": "gZFyP",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "10,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47614,7 +47722,7 @@
                       "type": "text",
                       "id": "nbtW9",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "9,60 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47630,7 +47738,7 @@
               "name": "Row 03",
               "width": "fill_container",
               "height": 40,
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": {
                 "bottom": 1
               },
@@ -47646,7 +47754,7 @@
                       "type": "text",
                       "id": "toEnV",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "TIER 03",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -47665,7 +47773,7 @@
                       "type": "text",
                       "id": "Utejy",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "10,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47683,7 +47791,7 @@
                       "type": "text",
                       "id": "bQVkt",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "3,5%",
                       "fontFamily": "$font-mono",
                       "fontSize": 10.5,
@@ -47701,7 +47809,7 @@
                       "type": "text",
                       "id": "Bv46h",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "20,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47720,7 +47828,7 @@
                       "type": "text",
                       "id": "MM0rR",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "19,30 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47736,7 +47844,7 @@
               "name": "Row 04",
               "width": "fill_container",
               "height": 40,
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": {
                 "bottom": 1
               },
@@ -47752,7 +47860,7 @@
                       "type": "text",
                       "id": "esN55",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "TIER 04",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -47771,7 +47879,7 @@
                       "type": "text",
                       "id": "jwvCr",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "25,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47789,7 +47897,7 @@
                       "type": "text",
                       "id": "q6cw63",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "3%",
                       "fontFamily": "$font-mono",
                       "fontSize": 10.5,
@@ -47807,7 +47915,7 @@
                       "type": "text",
                       "id": "WupKa",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "50,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47826,7 +47934,7 @@
                       "type": "text",
                       "id": "EONBm",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "48,50 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47842,7 +47950,7 @@
               "name": "Row 05",
               "width": "fill_container",
               "height": 40,
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": {
                 "bottom": 1
               },
@@ -47858,7 +47966,7 @@
                       "type": "text",
                       "id": "W0YD9",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "TIER 05",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -47877,7 +47985,7 @@
                       "type": "text",
                       "id": "PUHVK",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "50,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47895,7 +48003,7 @@
                       "type": "text",
                       "id": "O913Lk",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "2,5%",
                       "fontFamily": "$font-mono",
                       "fontSize": 10.5,
@@ -47913,7 +48021,7 @@
                       "type": "text",
                       "id": "BmFTC",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "100,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47932,7 +48040,7 @@
                       "type": "text",
                       "id": "J9xXsk",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "97,50 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -47948,7 +48056,7 @@
               "name": "Row 06",
               "width": "fill_container",
               "height": 40,
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": {
                 "bottom": 1
               },
@@ -47964,7 +48072,7 @@
                       "type": "text",
                       "id": "NZQ5I",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "TIER 06",
                       "fontFamily": "$font-mono",
                       "fontSize": 9.5,
@@ -47983,7 +48091,7 @@
                       "type": "text",
                       "id": "qoBrs",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "100,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -48001,7 +48109,7 @@
                       "type": "text",
                       "id": "TAD7p",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "2%",
                       "fontFamily": "$font-mono",
                       "fontSize": 10.5,
@@ -48019,7 +48127,7 @@
                       "type": "text",
                       "id": "pTOi3",
                       "name": "T",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "200,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -48038,7 +48146,7 @@
                       "type": "text",
                       "id": "pSG0S",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "196,00 USDC",
                       "fontFamily": "$font-mono",
                       "fontSize": 11,
@@ -48092,6 +48200,9 @@
                       "type": "text",
                       "id": "JkTIP",
                       "name": "H3",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-primary",
                       "content": "Preparado para la avalancha.",
                       "fontFamily": "$font-display",
@@ -48143,6 +48254,9 @@
                       "type": "text",
                       "id": "gtwSX",
                       "name": "T",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-primary",
                       "content": "Colas en memoria, coordinadas por Redis",
                       "fontFamily": "$font-display",
@@ -48187,6 +48301,9 @@
                       "type": "text",
                       "id": "LmCac",
                       "name": "T",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-primary",
                       "content": "Un solo dueño por duelo",
                       "fontFamily": "$font-display",
@@ -48231,6 +48348,9 @@
                       "type": "text",
                       "id": "FRswu",
                       "name": "T",
+                      "theme": {
+                        "mode": "dark"
+                      },
                       "fill": "$text-primary",
                       "content": "Liquidación idempotente",
                       "fontFamily": "$font-display",
@@ -48264,9 +48384,12 @@
       "x": 6600,
       "y": 3700,
       "name": "16 — Landing: FAQ y cierre",
+      "theme": {
+        "mode": "light"
+      },
       "clip": true,
       "width": 1440,
-      "fill": "$bone",
+      "fill": "$background",
       "layout": "vertical",
       "gap": 64,
       "padding": [
@@ -48306,7 +48429,7 @@
                   "type": "text",
                   "id": "FiRaZ",
                   "name": "H2",
-                  "fill": "$paper-ink",
+                  "fill": "$text-primary",
                   "textGrowth": "fixed-width",
                   "width": "fill_container",
                   "content": "Lo que preguntarías antes de poner dinero.",
@@ -48320,7 +48443,7 @@
                   "type": "text",
                   "id": "UclCa",
                   "name": "P",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "textGrowth": "fixed-width",
                   "width": 360,
                   "content": "Si falta algo, escríbenos: las respuestas también están en la documentación pública.",
@@ -48340,7 +48463,7 @@
                       "type": "text",
                       "id": "NsKYC",
                       "name": "T",
-                      "fill": "$paper-ink",
+                      "fill": "$text-primary",
                       "content": "Ir a soporte",
                       "fontFamily": "$font-body",
                       "fontSize": 12.5,
@@ -48354,7 +48477,7 @@
                       "height": 12,
                       "icon": "arrow-up-right",
                       "library": "lucide",
-                      "fill": "$paper-ink"
+                      "fill": "$text-primary"
                     }
                   ]
                 }
@@ -48372,7 +48495,7 @@
                   "id": "p1TCH",
                   "name": "Q ¿La plataforma puede",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
                   },
@@ -48396,7 +48519,7 @@
                           "type": "text",
                           "id": "YTP4p",
                           "name": "Q",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
                           "content": "¿La plataforma puede quedarse con mi dinero?",
@@ -48412,7 +48535,7 @@
                           "height": 16,
                           "icon": "minus",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     },
@@ -48420,7 +48543,7 @@
                       "type": "text",
                       "id": "vvPwF",
                       "name": "A",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": 700,
                       "content": "No. El USDC vive en el contrato; el backend solo ejecuta. Puedes retirar con la función withdraw aunque nuestros servidores estén caídos.",
@@ -48436,7 +48559,7 @@
                   "id": "eSHFt",
                   "name": "Q ¿Cómo sé que el resu",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
                   },
@@ -48460,7 +48583,7 @@
                           "type": "text",
                           "id": "U7yTq",
                           "name": "Q",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
                           "content": "¿Cómo sé que el resultado no está manipulado?",
@@ -48476,7 +48599,7 @@
                           "height": 16,
                           "icon": "plus",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -48487,7 +48610,7 @@
                   "id": "OQUSc",
                   "name": "Q ¿Qué pasa si mi riva",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
                   },
@@ -48511,7 +48634,7 @@
                           "type": "text",
                           "id": "Fpf1N",
                           "name": "Q",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
                           "content": "¿Qué pasa si mi rival se desconecta?",
@@ -48527,7 +48650,7 @@
                           "height": 16,
                           "icon": "plus",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -48538,7 +48661,7 @@
                   "id": "IvnAV",
                   "name": "Q ¿Cuánto tarda un due",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
                   },
@@ -48562,7 +48685,7 @@
                           "type": "text",
                           "id": "EYQdZ",
                           "name": "Q",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
                           "content": "¿Cuánto tarda un duelo?",
@@ -48578,7 +48701,7 @@
                           "height": 16,
                           "icon": "plus",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -48589,7 +48712,7 @@
                   "id": "ITE5o",
                   "name": "Q ¿Necesito RON para j",
                   "width": "fill_container",
-                  "stroke": "$bone-line",
+                  "stroke": "$line",
                   "strokeWidth": {
                     "bottom": 1
                   },
@@ -48613,7 +48736,7 @@
                           "type": "text",
                           "id": "K3dmMY",
                           "name": "Q",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "textGrowth": "fixed-width",
                           "width": "fill_container",
                           "content": "¿Necesito RON para jugar?",
@@ -48629,7 +48752,7 @@
                           "height": 16,
                           "icon": "plus",
                           "library": "lucide",
-                          "fill": "$paper-ink"
+                          "fill": "$text-primary"
                         }
                       ]
                     }
@@ -48677,6 +48800,9 @@
                   "type": "text",
                   "id": "C1XOlR",
                   "name": "H2",
+                  "theme": {
+                    "mode": "dark"
+                  },
                   "fill": "$text-primary",
                   "content": "La arena está abierta.",
                   "lineHeight": 1,
@@ -48765,7 +48891,7 @@
           "id": "Co9U6",
           "name": "Footer",
           "width": "fill_container",
-          "stroke": "$bone-line",
+          "stroke": "$line",
           "strokeWidth": {
             "top": 1
           },
@@ -48813,7 +48939,7 @@
                           "type": "text",
                           "id": "a59ca",
                           "name": "W",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "CRYPTODUELS",
                           "fontFamily": "$font-display",
                           "fontSize": 14,
@@ -48826,7 +48952,7 @@
                       "type": "text",
                       "id": "UNI4o",
                       "name": "Tag",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "textGrowth": "fixed-width",
                       "width": 280,
                       "content": "Duelos P2P con resultado verificable. Construido sobre Ronin, con USDC y sin custodia.",
@@ -48854,7 +48980,7 @@
                           "type": "text",
                           "id": "wHFzy",
                           "name": "K",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "PRODUCTO",
                           "fontFamily": "$font-mono",
                           "fontSize": 8.5,
@@ -48865,7 +48991,7 @@
                           "type": "text",
                           "id": "r99hBv",
                           "name": "L Arena",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Arena",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -48875,7 +49001,7 @@
                           "type": "text",
                           "id": "xeIB4",
                           "name": "L Juegos",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Juegos",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -48885,7 +49011,7 @@
                           "type": "text",
                           "id": "eGeCf",
                           "name": "L Historial",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Historial",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -48895,7 +49021,7 @@
                           "type": "text",
                           "id": "j4fkZ",
                           "name": "L Billetera",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Billetera",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -48914,7 +49040,7 @@
                           "type": "text",
                           "id": "u0wqp",
                           "name": "K",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "RECURSOS",
                           "fontFamily": "$font-mono",
                           "fontSize": 8.5,
@@ -48925,7 +49051,7 @@
                           "type": "text",
                           "id": "C5erd",
                           "name": "L Transparencia",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Transparencia",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -48935,7 +49061,7 @@
                           "type": "text",
                           "id": "Wq6Wx",
                           "name": "L Contrato",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Contrato",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -48945,7 +49071,7 @@
                           "type": "text",
                           "id": "PT3WA",
                           "name": "L Estado del sistema",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Estado del sistema",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -48955,7 +49081,7 @@
                           "type": "text",
                           "id": "Z5Mkly",
                           "name": "L Documentación",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Documentación",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -48974,7 +49100,7 @@
                           "type": "text",
                           "id": "BjHLK",
                           "name": "K",
-                          "fill": "$paper-muted",
+                          "fill": "$text-secondary",
                           "content": "LEGAL",
                           "fontFamily": "$font-mono",
                           "fontSize": 8.5,
@@ -48985,7 +49111,7 @@
                           "type": "text",
                           "id": "IEXsB",
                           "name": "L Términos",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Términos",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -48995,7 +49121,7 @@
                           "type": "text",
                           "id": "vr3t5",
                           "name": "L Privacidad",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Privacidad",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -49005,7 +49131,7 @@
                           "type": "text",
                           "id": "p5Pvab",
                           "name": "L Cookies",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Cookies",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -49015,7 +49141,7 @@
                           "type": "text",
                           "id": "PAWyI",
                           "name": "L Accesibilidad",
-                          "fill": "$paper-ink",
+                          "fill": "$text-primary",
                           "content": "Accesibilidad",
                           "fontFamily": "$font-body",
                           "fontSize": 11.5,
@@ -49032,7 +49158,7 @@
               "id": "zAc8I",
               "name": "FBottom",
               "width": "fill_container",
-              "stroke": "$bone-line",
+              "stroke": "$line",
               "strokeWidth": {
                 "top": 1
               },
@@ -49049,7 +49175,7 @@
                   "type": "text",
                   "id": "NsZHm",
                   "name": "C",
-                  "fill": "$paper-muted",
+                  "fill": "$text-secondary",
                   "content": "© 2026 CryptoDuels  ·  Todos los derechos reservados",
                   "fontFamily": "$font-mono",
                   "fontSize": 9,
@@ -49066,7 +49192,7 @@
                       "type": "text",
                       "id": "nKKYS",
                       "name": "T Hecho en Ronin",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "Hecho en Ronin",
                       "fontFamily": "$font-mono",
                       "fontSize": 9,
@@ -49076,7 +49202,7 @@
                       "type": "text",
                       "id": "i6XePo",
                       "name": "T ES",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "ES",
                       "fontFamily": "$font-mono",
                       "fontSize": 9,
@@ -49086,7 +49212,7 @@
                       "type": "text",
                       "id": "t5r5Xf",
                       "name": "T X",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "X",
                       "fontFamily": "$font-mono",
                       "fontSize": 9,
@@ -49096,7 +49222,7 @@
                       "type": "text",
                       "id": "ipQJu",
                       "name": "T Discord",
-                      "fill": "$paper-muted",
+                      "fill": "$text-secondary",
                       "content": "Discord",
                       "fontFamily": "$font-mono",
                       "fontSize": 9,
@@ -49119,7 +49245,7 @@
       "clip": true,
       "width": 390,
       "height": 844,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -49180,7 +49306,7 @@
                   "id": "TqJlh",
                   "name": "Bal",
                   "height": 28,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -49340,7 +49466,7 @@
                           "id": "H4a9R",
                           "name": "Tier 01",
                           "width": "fill_container",
-                          "fill": "$ink-900",
+                          "fill": "$background-surface",
                           "cornerRadius": "$r-md",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -49428,7 +49554,7 @@
                           "id": "XMsdQ",
                           "name": "Tier 02",
                           "width": "fill_container",
-                          "fill": "$ink-800",
+                          "fill": "$background-elevated",
                           "cornerRadius": "$r-md",
                           "stroke": "$brand",
                           "strokeWidth": 1,
@@ -49525,7 +49651,7 @@
                           "id": "TjSRX",
                           "name": "Tier 03",
                           "width": "fill_container",
-                          "fill": "$ink-900",
+                          "fill": "$background-surface",
                           "cornerRadius": "$r-md",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -49613,7 +49739,7 @@
                           "id": "ONMQ3",
                           "name": "Tier 04",
                           "width": "fill_container",
-                          "fill": "$ink-900",
+                          "fill": "$background-surface",
                           "cornerRadius": "$r-md",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -49710,7 +49836,7 @@
                           "id": "jHEE4",
                           "name": "Tier 05",
                           "width": "fill_container",
-                          "fill": "$ink-900",
+                          "fill": "$background-surface",
                           "cornerRadius": "$r-md",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -49798,7 +49924,7 @@
                           "id": "LX1X6",
                           "name": "Tier 06",
                           "width": "fill_container",
-                          "fill": "$ink-900",
+                          "fill": "$background-surface",
                           "cornerRadius": "$r-md",
                           "stroke": "$line",
                           "strokeWidth": 1,
@@ -49890,7 +50016,7 @@
                   "id": "s2Ldg",
                   "name": "Live",
                   "width": "fill_container",
-                  "fill": "$ink-900",
+                  "fill": "$background-surface",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -50283,7 +50409,7 @@
       "clip": true,
       "width": 390,
       "height": 844,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -50344,7 +50470,7 @@
                   "id": "dLYjv",
                   "name": "Bal",
                   "height": 28,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -50524,7 +50650,7 @@
               "id": "M6pYqc",
               "name": "Card",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line-strong",
               "strokeWidth": 1,
@@ -50729,7 +50855,7 @@
                       "name": "Die 1",
                       "width": 64,
                       "height": 64,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -50754,7 +50880,7 @@
                       "name": "Die 2",
                       "width": 64,
                       "height": 64,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-md",
                       "stroke": "$line-strong",
                       "strokeWidth": 1,
@@ -51217,7 +51343,7 @@
               "id": "erBaD",
               "name": "Note",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-sm",
               "gap": 7,
               "padding": 10,
@@ -51442,7 +51568,7 @@
       "clip": true,
       "width": 390,
       "height": 844,
-      "fill": "$ink-950",
+      "fill": "$background",
       "layout": "vertical",
       "children": [
         {
@@ -51503,7 +51629,7 @@
                   "id": "qiKmI",
                   "name": "Bal",
                   "height": 28,
-                  "fill": "$ink-950",
+                  "fill": "$background",
                   "cornerRadius": "$r-sm",
                   "stroke": "$line",
                   "strokeWidth": 1,
@@ -51607,7 +51733,7 @@
               "id": "O6SMl",
               "name": "Balance",
               "width": "fill_container",
-              "fill": "$ink-900",
+              "fill": "$background-surface",
               "cornerRadius": "$r-lg",
               "stroke": "$line",
               "strokeWidth": 1,
@@ -51876,7 +52002,7 @@
                       "name": "I",
                       "width": 28,
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-pill",
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -51954,7 +52080,7 @@
                       "name": "I",
                       "width": 28,
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-pill",
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -52032,7 +52158,7 @@
                       "name": "I",
                       "width": 28,
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-pill",
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -52110,7 +52236,7 @@
                       "name": "I",
                       "width": 28,
                       "height": 28,
-                      "fill": "$ink-850",
+                      "fill": "$background-card",
                       "cornerRadius": "$r-pill",
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -52329,6 +52455,12 @@
       ]
     }
   ],
+  "themes": {
+    "mode": [
+      "dark",
+      "light"
+    ]
+  },
   "variables": {
     "ink-950": {
       "type": "color",
@@ -52352,7 +52484,20 @@
     },
     "line": {
       "type": "color",
-      "value": "#202824"
+      "value": [
+        {
+          "value": "#202824",
+          "theme": {
+            "mode": "dark"
+          }
+        },
+        {
+          "value": "#D8D1BF",
+          "theme": {
+            "mode": "light"
+          }
+        }
+      ]
     },
     "line-strong": {
       "type": "color",
@@ -52360,11 +52505,37 @@
     },
     "text-primary": {
       "type": "color",
-      "value": "#F4F7F5"
+      "value": [
+        {
+          "value": "#F4F7F5",
+          "theme": {
+            "mode": "dark"
+          }
+        },
+        {
+          "value": "#14160F",
+          "theme": {
+            "mode": "light"
+          }
+        }
+      ]
     },
     "text-secondary": {
       "type": "color",
-      "value": "#A6B0AA"
+      "value": [
+        {
+          "value": "#A6B0AA",
+          "theme": {
+            "mode": "dark"
+          }
+        },
+        {
+          "value": "#5F6459",
+          "theme": {
+            "mode": "light"
+          }
+        }
+      ]
     },
     "text-muted": {
       "type": "color",
@@ -52449,6 +52620,74 @@
     "r-pill": {
       "type": "number",
       "value": 999
+    },
+    "background": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#080A09",
+          "theme": {
+            "mode": "dark"
+          }
+        },
+        {
+          "value": "#F4F0E7",
+          "theme": {
+            "mode": "light"
+          }
+        }
+      ]
+    },
+    "background-surface": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0B0F0D",
+          "theme": {
+            "mode": "dark"
+          }
+        },
+        {
+          "value": "#EAE4D6",
+          "theme": {
+            "mode": "light"
+          }
+        }
+      ]
+    },
+    "background-card": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#0E1311",
+          "theme": {
+            "mode": "dark"
+          }
+        },
+        {
+          "value": "#EAE4D6",
+          "theme": {
+            "mode": "light"
+          }
+        }
+      ]
+    },
+    "background-elevated": {
+      "type": "color",
+      "value": [
+        {
+          "value": "#141A17",
+          "theme": {
+            "mode": "dark"
+          }
+        },
+        {
+          "value": "#EAE4D6",
+          "theme": {
+            "mode": "light"
+          }
+        }
+      ]
     }
   },
   "fileToken": "d3d432db-8096-40d7-9fd1-e7ff06196132"

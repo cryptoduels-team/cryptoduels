@@ -1,7 +1,8 @@
 # CryptoDuels — Design v2 · "Arena & Ledger"
 
 Documento de entrega del rediseño completo. Fuente de verdad visual:
-[`cryptoduels-master.pen`](./cryptoduels-master.pen) (23 frames, 30 variables).
+[`cryptoduels-master.pen`](./cryptoduels-master.pen) (23 frames, 34 variables, eje de temas
+`mode: [dark, light]`).
 
 ---
 
@@ -48,6 +49,19 @@ matchmaking, duelo, resultado e historial. Cambia el estado, no la forma.
 ---
 
 ## 3. Tokens
+
+**Un token por rol, dos valores por clima (2026-10-28).** El documento declara el eje
+`themes: { mode: [dark, light] }` con `dark` como valor por defecto, así que el producto
+no necesita declarar nada y el landing opta por el clima día con `theme: { mode: "light" }`
+en su frame raíz. Los siete roles con dos valores son `background`,
+`background-surface`, `background-card`, `background-elevated`, `text-primary`,
+`text-secondary` y `line`.
+
+Las tablas siguientes listan la **paleta cruda** de la que salen esos valores; los nombres
+`ink-*`, `bone-*` y `paper-*` siguen declarados porque `DS1 — Fundamentos` los muestra como
+especimen y porque `99 — Archivo v1` no se toca. En pantallas, un nodo usa el rol, nunca el
+nombre crudo. Las islas nocturnas dentro del landing (el `Hero Ticket`) declaran
+`theme: { mode: "dark" }` de forma explícita.
 
 ### 3.1 Noche (producto)
 

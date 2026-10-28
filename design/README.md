@@ -4,7 +4,7 @@ Design files for CryptoDuels, authored in [pen.dev](https://pen.dev).
 
 | File | Purpose |
 | --- | --- |
-| `cryptoduels-master.pen` | **Master canvas (v2, "Arena & Ledger")**: design system, component library, every product screen, the public landing and mobile. The previous 21-screen master is preserved inside the same document as `99 — Archivo v1 (no editar)`. |
+| `cryptoduels-master.pen` | **Master canvas (v2, "Arena & Ledger")**: design system, component library, every product screen, the public landing and mobile. 23 frames, 34 variables, `themes: { mode: [dark, light] }`. The previous 21-screen master is preserved inside the same document as `99 — Archivo v1 (no editar)`. |
 | `HANDOFF-v2.md` | Design rationale, token → Tailwind v4 mapping, per-screen handoff and the scale decisions behind the UI. |
 | `design-system.pen` | Original v1.0.0 token reference page. Historical: superseded by `DS1 — Fundamentos`. |
 | `cryptoduels.lib.pen` | Original v1 component library. Historical: superseded by `DS2 — Componentes`. |
@@ -90,6 +90,20 @@ in memory. Two consequences:
    ```bash
    node -e "const d=require('./cryptoduels-master.pen'); console.log(d.children.length, Object.keys(d.variables||{}).length)"
    ```
+
+## Tools
+
+`tools/pen-audit.mjs` measures the token model and proves a refactor changed no pixels:
+
+```bash
+node design/tools/pen-audit.mjs report design/cryptoduels-master.pen
+node design/tools/pen-audit.mjs fingerprint design/cryptoduels-master.pen > /tmp/before.json
+node design/tools/pen-audit.mjs compare /tmp/before.json design/cryptoduels-master.pen
+```
+
+`compare` resolves every node's fill, stroke, font and radius under its inherited theme
+and fails on any difference. It keys by node id, so it covers edits that keep node ids
+(tokens, themes, radii) and not ones that recreate subtrees (component instancing).
 
 ## CLI
 
