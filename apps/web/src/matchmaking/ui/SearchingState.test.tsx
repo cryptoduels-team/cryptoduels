@@ -1,74 +1,152 @@
 /**
- * SearchingState tests — elapsed timer + cancel button + IS_MOCK_MODE queue
- * count lazy load.
+ * SearchingState — the searching screen from the master design (frame 02).
+ *
+ * The rules this pins, in risk order:
+ *   1. The queue figure comes from the live stats endpoint and is a real
+ *      measurement; when the endpoint is unavailable the screen keeps working
+ *      without a number instead of showing a placeholder.
+ *   2. The clock is fed from elapsedMs and announces itself to assistive tech.
+ *   3. The screen says what is true: nothing is charged until there is a rival.
  */
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
-import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+
+function statsResponse(queued: number) {
+  return new Response(
+    JSON.stringify({
+      timestamp: Date.now(),
+      stats: { activeDuels: 3, queued, escrowUsdc: 10, resolvedToday: 2, avgResolutionMs: 8400 },
+    }),
+    { headers: { 'Content-Type': 'application/json' } },
+  );
+}
 
 afterEach(() => {
-  vi.clearAllMocks();
-  resetMockMode();
+  vi.unstubAllGlobals();
 });
 
 describe('SearchingState — render contract', () => {
-  it('SS.1 — renders status region with aria-live="polite"', () => {
+  it('SS.1 — announces the search and renders the frame 02 headline', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
     render(<SearchingState elapsedMs={5_000} onCancel={() => {}} />);
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
-    ).toBeInTheDocument();
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Buscando rival…' })).toBeInTheDocument();
+    expect(screen.getByText('Cola única · VRF')).toBeInTheDocument();
   });
 
-  it('SS.2 — renders elapsed timer formatted from elapsedMs via formatElapsedTime', () => {
+  it('SS.2 — renders the elapsed timer with its accessible label', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
     render(<SearchingState elapsedMs={5_000} onCancel={() => {}} />);
-    // formatElapsedTime(5000) → "0:05" or similar; verify the timer role with the elapsed-time aria-label.
+
     const timer = screen.getByRole('timer');
     expect(timer).toBeInTheDocument();
     expect(timer.getAttribute('aria-label')).toMatch(/Tiempo de búsqueda:/);
   });
 
-  it('SS.3 — renders cancel button with onCancel wired (fireEvent for framer-motion m.button)', () => {
-    // engram #1290: framer-motion-mocked m.button + userEvent fails to
-    // propagate click in nested context. Use fireEvent.click directly.
+  it('SS.3 — the cancel button reports the cancel', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
     const onCancel = vi.fn();
     render(<SearchingState elapsedMs={0} onCancel={onCancel} />);
+
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it('SS.4 — IS_MOCK_MODE=true: queue count loads via dynamic import + renders', async () => {
-    const { SearchingState: MockSearching } = await importWithMockMode<{
-      SearchingState: typeof SearchingState;
-    }>('@/matchmaking/ui/SearchingState', true);
-    render(<MockSearching elapsedMs={0} onCancel={() => {}} />);
-    // Timeout extended to 5000ms (Vitest default testTimeout) because the
-    // default 1000ms waitFor budget is insufficient under fork-pool contention
-    // for JIT transform + dynamic import resolution + render + effects. See
-    // engram tech-debt/flaky-dynamic-import-waitfor for the diagnostic trail.
-    await waitFor(
-      () => {
-        expect(screen.getByText(/Jugadores en cola: \d+/)).toBeInTheDocument();
-      },
-      { timeout: 5000 },
+  it('SS.4 — shows the live queue size from the stats endpoint', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(23)),
     );
-  });
-
-  it('SS.5 — IS_MOCK_MODE=false: useEffect early-returns, queue count NOT rendered', async () => {
-    const { SearchingState: LiveSearching } = await importWithMockMode<{
-      SearchingState: typeof SearchingState;
-    }>('@/matchmaking/ui/SearchingState', false);
-    render(<LiveSearching elapsedMs={0} onCancel={() => {}} />);
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText(/Jugadores en cola:/)).not.toBeInTheDocument();
-  });
-
-  it('SS.6 — renders bottom info about funds staying in balance', () => {
     render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('23 jugadores en cola')).toBeInTheDocument();
+    });
+  });
+
+  it('SS.5 — singularizes a queue of one', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(1)),
+    );
+    render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('1 jugador en cola')).toBeInTheDocument();
+    });
+  });
+
+  it('SS.6 — survives an unavailable stats endpoint without inventing a number', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ error: 'unavailable' }), { status: 503 })),
+    );
+    render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/jugadores? en cola/)).toBeNull();
+    // The search itself keeps working.
+    expect(screen.getByRole('timer')).toBeInTheDocument();
+  });
+
+  it('SS.7 — rejects a malformed queue value instead of rendering it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ timestamp: 1, stats: { queued: '23' } }), {
+            headers: { 'Content-Type': 'application/json' },
+          }),
+      ),
+    );
+    render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/en cola/)).toBeNull();
+  });
+
+  it('SS.8 — says nothing is charged until there is a rival', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+
     expect(
-      screen.getByText('Tus fondos permanecen en tu balance hasta ser emparejado'),
+      screen.getByText('Cancelar no cuesta nada. Tu saldo solo se bloquea cuando hay rival.'),
     ).toBeInTheDocument();
+  });
+
+  it('SS.9 — shows the search window counting down from the budget', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    render(<SearchingState elapsedMs={7_000} onCancel={() => {}} budgetSeconds={30} />);
+
+    expect(screen.getByText('23 s de 30 s')).toBeInTheDocument();
+  });
+
+  it('SS.10 — lists the three guarantees the frame names', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+
+    expect(screen.getByText('Bote en escrow on-chain')).toBeInTheDocument();
+    expect(screen.getByText('Juego asignado al azar')).toBeInTheDocument();
+    expect(screen.getByText('Resultado verificable por VRF')).toBeInTheDocument();
   });
 });

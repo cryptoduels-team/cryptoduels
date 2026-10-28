@@ -314,7 +314,11 @@ function LiveMatchmakingInner() {
             </m.div>
           ) : (
             <m.div key="searching" {...FADE_PROPS}>
-              <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
+              <SearchingState
+                elapsedMs={elapsedMs}
+                onCancel={handleCancel}
+                tierLabel={tierId !== null ? `Tier ${tierId}` : undefined}
+              />
             </m.div>
           )}
         </AnimatePresence>

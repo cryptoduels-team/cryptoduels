@@ -1,52 +1,137 @@
 'use client';
 
-import { XIcon } from '@phosphor-icons/react/dist/ssr';
+import { CheckIcon, XIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { formatElapsedTime } from '@/matchmaking/data/matchmaking-data';
 import { cn } from '@/shared/lib/cn';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { spring } from '@/shared/lib/motion';
+
+/**
+ * Searching screen — the composition of the master design's frame 02.
+ *
+ * What the frame asks for and where each piece comes from:
+ *   - the queue name ("Cola única · VRF") and the tier: static/tier data;
+ *   - the elapsed clock and the 30 s window: the real search timer;
+ *   - how many players are waiting: the worker's live queue size, served
+ *     through /api/stats. It used to be a mock constant, which meant the
+ *     number only ever appeared in demo builds;
+ *   - the three guarantees: statements that are true by construction
+ *     (escrowed pot, server-assigned game, VRF-verifiable result).
+ *
+ * The design also shows an average wait ("espera media 8,4 s"). The protocol
+ * has no such measurement, so it is left out rather than invented — the same
+ * rule the ticker follows (design/HANDOFF-v2.md §6.7).
+ */
 
 interface SearchingStateProps {
   elapsedMs: number;
   onCancel: () => void;
+  /** Tier line from the design, e.g. "Tier $5". */
+  tierLabel?: string;
+  /** Search window in seconds; the design shows 30. */
+  budgetSeconds?: number;
 }
 
-export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
-  const [queueCount, setQueueCount] = useState<number | null>(null);
+/** Queue size from the public stats endpoint; null while unknown or absent. */
+function useQueueSize(): number | null {
+  const [queueSize, setQueueSize] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!IS_MOCK_MODE) return;
-    import('@/matchmaking/data/mock-matchmaking').then((mod) =>
-      setQueueCount(mod.MOCK_QUEUE_COUNT),
-    );
+    let cancelled = false;
+    fetch('/api/stats')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: unknown) => {
+        if (cancelled || !body || typeof body !== 'object') return;
+        const queued = (body as { stats?: { queued?: unknown } }).stats?.queued;
+        if (typeof queued === 'number' && Number.isSafeInteger(queued) && queued >= 0) {
+          setQueueSize(queued);
+        }
+      })
+      // Fail-open to "no number": the search itself must not break because a
+      // counter is unavailable.
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  return (
-    <div className="flex flex-col items-center gap-4" role="status" aria-live="polite">
-      {/* Status text */}
-      <h2 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-foreground text-center">
-        Buscando oponente…
-      </h2>
+  return queueSize;
+}
 
-      {/* Timer + queue */}
-      <div className="flex flex-col items-center gap-1.5">
+export function SearchingState({
+  elapsedMs,
+  onCancel,
+  tierLabel,
+  budgetSeconds = 30,
+}: SearchingStateProps) {
+  const queueSize = useQueueSize();
+  const remaining = Math.max(0, budgetSeconds - Math.floor(elapsedMs / 1000));
+
+  return (
+    <div className="flex w-full flex-col items-center gap-6" role="status" aria-live="polite">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">
+          Cola única · VRF
+        </span>
+        {tierLabel && (
+          <span className="font-display text-[10px] font-medium uppercase tracking-[0.12em] text-text-muted">
+            {tierLabel}
+          </span>
+        )}
+        <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-foreground">
+          Buscando rival…
+        </h2>
+        <p className="max-w-[420px] font-body text-[13px] leading-relaxed text-text-secondary">
+          Cuando aparezca alguien del mismo tier, el duelo se crea y el bote queda bloqueado en el
+          contrato.
+        </p>
+      </div>
+
+      <div className="flex items-center gap-6">
         <span
           role="timer"
-          className="font-mono text-[24px] font-normal text-text-dimmed tabular-nums"
+          className="font-mono text-[24px] font-normal text-foreground tabular-nums"
           aria-label={`Tiempo de búsqueda: ${formatElapsedTime(elapsedMs)}`}
         >
           {formatElapsedTime(elapsedMs)}
         </span>
-        {queueCount !== null && (
-          <span className="font-body text-[14px] font-normal text-text-muted">
-            Jugadores en cola: {queueCount}
-          </span>
-        )}
+        <span className="font-display text-[24px] font-bold text-accent" aria-hidden="true">
+          VS
+        </span>
+        <span
+          aria-hidden="true"
+          className="flex h-[92px] w-[92px] items-center justify-center rounded-2xl bg-background-subtle font-display text-[40px] font-semibold text-text-muted"
+        >
+          ?
+        </span>
       </div>
 
-      {/* Cancel button */}
+      <div className="flex flex-col items-center gap-1.5 text-center">
+        {queueSize !== null && (
+          <span className="font-body text-[13px] text-text-secondary">
+            {queueSize} {queueSize === 1 ? 'jugador en cola' : 'jugadores en cola'}
+          </span>
+        )}
+        <span className="font-mono text-[11px] text-text-muted tabular-nums">
+          {remaining} s de {budgetSeconds} s
+        </span>
+      </div>
+
+      <ul className="flex flex-col items-start gap-2">
+        {['Bote en escrow on-chain', 'Juego asignado al azar', 'Resultado verificable por VRF'].map(
+          (item) => (
+            <li
+              key={item}
+              className="flex items-center gap-2 font-body text-[12px] text-text-muted"
+            >
+              <CheckIcon size={12} weight="bold" className="text-success" aria-hidden="true" />
+              {item}
+            </li>
+          ),
+        )}
+      </ul>
+
       <m.button
         type="button"
         onClick={onCancel}
@@ -63,12 +148,11 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
         aria-label="Cancelar búsqueda y volver al lobby"
       >
         <XIcon size={16} weight="light" aria-hidden="true" />
-        Cancelar
+        Cancelar búsqueda
       </m.button>
 
-      {/* Bottom info */}
-      <p className="font-body text-[12px] font-normal text-text-muted text-center max-w-xs mt-2">
-        Tus fondos permanecen en tu balance hasta ser emparejado
+      <p className="max-w-[360px] text-center font-body text-[11px] leading-relaxed text-text-muted">
+        Cancelar no cuesta nada. Tu saldo solo se bloquea cuando hay rival.
       </p>
     </div>
   );
