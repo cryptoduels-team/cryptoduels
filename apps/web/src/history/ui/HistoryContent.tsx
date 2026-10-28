@@ -96,6 +96,8 @@ export function HistoryContent() {
         pagination={table.pagination}
         onPaginationChange={handlePaginationChange}
         emptyMessage="Sin resultados para este filtro."
+        virtualize
+        viewportHeight={640}
       />
 
       {filtered.length > PAGE_SIZE && (
