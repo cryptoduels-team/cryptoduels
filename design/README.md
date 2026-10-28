@@ -41,16 +41,22 @@ fine; hand-editing is not.
 
 ## Git policy
 
-These files are **ignored** as of 2026-10-18 (`.gitignore`: `*.pen`,
-`design/**/*.png|pdf|svg`, `/design/.atl/`). The design lives outside the
-repository; what the code depends on is the handoff and the tokens.
+The `.pen` documents are **tracked** as of 2026-10-28 (director's decision: the branch
+exists so a design refactor can be reverted). They are the source of truth for the
+design, so they belong in history. Exports stay out (`.gitignore`:
+`design/**/*.png|pdf|svg`, `/design/.atl/`).
+
+Earlier policy (2026-10-18 → 2026-10-28) kept `*.pen` ignored; the README's warning
+that "there is no review diff and no restore path" was the reason to change it.
 
 - Nothing in `apps/`, `packages/` or `contracts/` may import or read a `.pen`.
   The design is documentation, not a build input.
 - Exports (PNG/PDF/SVG) are scratch output. Never commit them.
-- Because they are untracked there is no review diff and no restore path: keep a
-  copy outside the repo and share the file itself when a design change matters.
-- `HANDOFF-v2.md` stays tracked: it is the part that a reviewer reads.
+- The canvas is exempt from the staged token-budget gate and the F3-G7 LoC gate:
+  the editor engine serializes it, and nobody reads 1.9 MB / 52k lines of JSON.
+  It is tracked to be reverted, not to be read. See `docs/HOOKS-INVENTORY.md`.
+- `HANDOFF-v2.md` is what a reviewer reads: any token, component or rule change
+  lands there in the same commit.
 
 ## Desktop app and MCP
 

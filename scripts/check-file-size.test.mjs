@@ -79,6 +79,10 @@ describe('check-file-size — isExcluded', () => {
     assert.equal(isExcluded('contracts/scripts/e2e-deposit-test.ts'), true);
   });
 
+  it('exempts .pen design canvases (serialized by the editor, not authored source)', () => {
+    assert.equal(isExcluded('design/cryptoduels-master.pen'), true);
+  });
+
   it('exempts .stryker-tmp/ sandboxes', () => {
     assert.equal(isExcluded('apps/web/.stryker-tmp/sandbox-x/src/foo.tsx'), true);
   });
