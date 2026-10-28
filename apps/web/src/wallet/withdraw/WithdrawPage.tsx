@@ -17,6 +17,7 @@ import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { truncateAddress } from '@/shared/lib/format';
 import { compareUSDC, formatUSDCDisplay, isPositiveUSDC } from '@/shared/lib/usdc';
+import { Button } from '@/shared/ui/button';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
@@ -246,23 +247,20 @@ export function WithdrawPage() {
                 !address gate prevents a disconnected user from attempting a
                 withdraw; balanceLoading prevents a withdraw against a not-yet-
                 known balance. */}
-            <button
+            <Button
               type="button"
+              size="lg"
               disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}
               onClick={handleWithdraw}
-              className={cn(
-                'flex w-full items-center justify-center gap-2 rounded-full py-4',
-                'font-display text-[16px] font-bold text-accent-foreground',
-                'transition-[colors,transform] active:scale-[0.97] focus-visible:outline-none',
-                'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
-                'focus-visible:ring-offset-background-surface',
-                address && hasAmount && !exceedsBalance && !isBusy && !balanceLoading
-                  ? 'bg-accent hover:bg-accent-hover'
-                  : 'cursor-not-allowed bg-accent/40',
-                step === 'done' && 'bg-accent-dark hover:bg-accent',
-              )}
               aria-busy={isBusy}
               aria-disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}
+              className={cn(
+                'w-full',
+                address && hasAmount && !exceedsBalance && !isBusy && !balanceLoading
+                  ? ''
+                  : 'bg-accent/40',
+                step === 'done' && 'bg-accent-dark hover:bg-accent',
+              )}
             >
               {isBusy && (
                 <SpinnerGapIcon
@@ -273,7 +271,7 @@ export function WithdrawPage() {
                 />
               )}
               {getButtonLabel()}
-            </button>
+            </Button>
 
             {/* Screen-reader-only live region announcing withdraw progress. */}
             <span className="sr-only" role="status" aria-live="polite">
