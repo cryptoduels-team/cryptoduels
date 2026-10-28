@@ -67,6 +67,7 @@ describe('/statsz (public product counters)', () => {
     expect(res.status).toBe(200);
     expect(res.body.stats).toEqual({
       activeDuels: 2,
+      queued: 3,
       escrowUsdc: 38,
       resolvedToday: 1234,
       avgResolutionMs: 8400,
@@ -127,6 +128,7 @@ describe('/statsz (public product counters)', () => {
       'activeDuels',
       'avgResolutionMs',
       'escrowUsdc',
+      'queued',
       'resolvedToday',
     ]);
   });

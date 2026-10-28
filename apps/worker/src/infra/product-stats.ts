@@ -39,6 +39,8 @@ export const RESOLVED_TODAY_TTL_SECONDS = 2 * 24 * 60 * 60;
 export interface ProductStats {
   /** Duels currently in progress. */
   readonly activeDuels: number;
+  /** Players waiting in a matchmaking queue right now. */
+  readonly queued: number;
   /** USDC locked in escrow for those duels, or null when not reported. */
   readonly escrowUsdc: number | null;
   /** Duels resolved since midnight. */

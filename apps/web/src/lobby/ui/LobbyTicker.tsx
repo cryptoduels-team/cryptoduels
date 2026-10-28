@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 
 interface ProductStats {
   activeDuels: number;
+  queued: number;
   escrowUsdc: number | null;
   resolvedToday: number;
   avgResolutionMs: number | null;
@@ -53,10 +54,11 @@ function parseStats(body: unknown): ProductStats | null {
   const stats = (body as { stats?: unknown }).stats;
   if (!stats || typeof stats !== 'object') return null;
   const s = stats as Record<string, unknown>;
-  if (!isCount(s.activeDuels) || !isCount(s.resolvedToday)) return null;
+  if (!isCount(s.activeDuels) || !isCount(s.queued) || !isCount(s.resolvedToday)) return null;
   if (!isCountOrNull(s.escrowUsdc) || !isCountOrNull(s.avgResolutionMs)) return null;
   return {
     activeDuels: s.activeDuels,
+    queued: s.queued,
     escrowUsdc: s.escrowUsdc,
     resolvedToday: s.resolvedToday,
     avgResolutionMs: s.avgResolutionMs,

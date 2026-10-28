@@ -20,6 +20,7 @@ import { webEnv } from '@/config/env.server';
 
 interface ProductStats {
   readonly activeDuels: number;
+  readonly queued: number;
   readonly escrowUsdc: number | null;
   readonly resolvedToday: number;
   readonly avgResolutionMs: number | null;
@@ -66,8 +67,15 @@ function isValidResponse(body: unknown): body is StatsResponse {
   const stats = b.stats;
   if (!stats || typeof stats !== 'object') return false;
   const s = stats as Record<string, unknown>;
+  // Required: the figures the ticker always shows. Optional nulls are the
+  // honest "not measured" state for escrow and latency.
+  const optionalCount = (value: unknown) => value === null || isCount(value);
   return (
-    isCount(s.online) && isCount(s.queued) && isCount(s.activeDuels) && isCount(s.resolvedDuels)
+    isCount(s.activeDuels) &&
+    isCount(s.queued) &&
+    isCount(s.resolvedToday) &&
+    optionalCount(s.escrowUsdc) &&
+    optionalCount(s.avgResolutionMs)
   );
 }
 

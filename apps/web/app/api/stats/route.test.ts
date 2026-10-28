@@ -17,7 +17,14 @@ type GETFn = () => Promise<Response>;
 function validStats(overrides: Record<string, unknown> = {}) {
   return {
     timestamp: Date.now(),
-    stats: { online: 5, queued: 3, activeDuels: 2, resolvedDuels: 1234, ...overrides },
+    stats: {
+      activeDuels: 2,
+      queued: 3,
+      escrowUsdc: 38,
+      resolvedToday: 1234,
+      avgResolutionMs: 8400,
+      ...overrides,
+    },
   };
 }
 
@@ -66,7 +73,13 @@ describe('GET /api/stats', () => {
     expect(res.headers.get('X-Stats-Cache')).toBe('miss');
     expect(await res.json()).toEqual({
       timestamp: expect.any(Number),
-      stats: { online: 5, queued: 3, activeDuels: 2, resolvedDuels: 1234 },
+      stats: {
+        activeDuels: 2,
+        queued: 3,
+        escrowUsdc: 38,
+        resolvedToday: 1234,
+        avgResolutionMs: 8400,
+      },
     });
   });
 
@@ -106,10 +119,10 @@ describe('GET /api/stats', () => {
   });
 
   it.each([
-    ['a numeric string', { online: '5' }],
+    ['a numeric string', { queued: '5' }],
     ['a negative count', { activeDuels: -1 }],
-    ['a float', { resolvedDuels: 1.5 }],
-    ['a missing field', { queued: undefined }],
+    ['a float', { resolvedToday: 1.5 }],
+    ['a missing field', { resolvedToday: undefined }],
   ])('rejects %s in the payload and does not cache it', async (_label, overrides) => {
     const GET = await loadRoute('http://127.0.0.1:9000');
     const fn = mockFetch(async () => jsonResponse(validStats(overrides)));

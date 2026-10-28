@@ -19,7 +19,13 @@ function jsonResponse(body: unknown, init?: ResponseInit) {
 
 const goodPayload = {
   timestamp: Date.now(),
-  stats: { activeDuels: 1284, escrowUsdc: 38420, resolvedToday: 12907, avgResolutionMs: 8400 },
+  stats: {
+    activeDuels: 1284,
+    queued: 23,
+    escrowUsdc: 38420,
+    resolvedToday: 12907,
+    avgResolutionMs: 8400,
+  },
 };
 
 describe('LobbyTicker', () => {
@@ -72,7 +78,13 @@ describe('LobbyTicker', () => {
       vi.fn(async () =>
         jsonResponse({
           timestamp: Date.now(),
-          stats: { activeDuels: 2, escrowUsdc: 3, resolvedToday: 1234, avgResolutionMs: null },
+          stats: {
+            activeDuels: 2,
+            queued: 1,
+            escrowUsdc: 3,
+            resolvedToday: 1234,
+            avgResolutionMs: null,
+          },
         }),
       ),
     );

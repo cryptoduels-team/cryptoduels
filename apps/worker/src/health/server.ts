@@ -332,6 +332,7 @@ export class HealthServer {
       }
       stats = {
         activeDuels: await this.deps.getActiveDuels(),
+        queued: await this.deps.getQueueDepth(),
         escrowUsdc: this.deps.getEscrowUsdc ? await this.deps.getEscrowUsdc() : null,
         resolvedToday,
         avgResolutionMs: this.deps.getAvgResolutionMs ? await this.deps.getAvgResolutionMs() : null,
