@@ -48,9 +48,20 @@ describe('PracticePage smoke tests', () => {
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
   });
 
-  it('PP.2 — heading contains "Modo práctica"', () => {
+  it('PP.2 — heading says cooldown without risk', () => {
     render(<PracticeContent />);
-    expect(screen.getByRole('heading', { level: 1, name: /Modo práctica/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Calienta sin arriesgar.' }),
+    ).toBeInTheDocument();
+  });
+
+  it('PP.2b — states the three promises without naming the asset', () => {
+    render(<PracticeContent />);
+
+    const guarantees = screen.getByRole('list', { name: 'Garantías de la práctica' });
+    expect(guarantees).toHaveTextContent('Sin nada en juego');
+    expect(guarantees).toHaveTextContent('Mismo motor que ranked');
+    expect(guarantees).toHaveTextContent('El bot no usa asistencia externa');
   });
 
   it('PP.3 — badge "Modo práctica · Sin dinero real" present', () => {

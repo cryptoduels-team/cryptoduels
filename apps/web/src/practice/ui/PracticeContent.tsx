@@ -3,6 +3,7 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
   ArrowsDownUpIcon,
+  CheckIcon,
   CoinVerticalIcon,
   CrownIcon,
   DiceFiveIcon,
@@ -66,18 +67,27 @@ function PracticeChoosingState({
   // assignment safe without a non-null assertion.
   headingRef?: React.RefObject<HTMLHeadingElement | null>;
 }) {
+  // The design frame labels this screen with a money word we may not print:
+  // this domain forbids monetary vocabulary in production copy. The eyebrow
+  // therefore names the promise - practice never touches the ranked record -
+  // instead of the asset.
   return (
     <div className="flex flex-col items-center gap-6 py-8 w-full max-w-[480px] mx-auto">
       <div className="flex flex-col items-center gap-2 text-center">
+        <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">
+          Práctica · sin ranked
+        </span>
         <h1
           ref={headingRef}
           className="font-display text-3xl font-semibold tracking-tight text-foreground"
           tabIndex={-1}
           id="practice-heading"
         >
-          Modo práctica
+          Calienta sin arriesgar.
         </h1>
-        <p className="text-sm text-text-secondary">Juega contra la máquina sin dinero real.</p>
+        <p className="text-sm text-text-secondary">
+          El mismo motor, sin bote y sin afectar tu historial competitivo.
+        </p>
       </div>
 
       <ul className="flex flex-col gap-3 w-full" aria-label="Elige un juego">
@@ -98,6 +108,22 @@ function PracticeChoosingState({
             </Button>
           </li>
         ))}
+      </ul>
+
+      {/* The frame lists three promises here. Its first one names the asset, which
+          this domain may not print, so it states the same thing without it. */}
+      <ul className="flex flex-col items-start gap-2" aria-label="Garantías de la práctica">
+        {['Sin nada en juego', 'Mismo motor que ranked', 'El bot no usa asistencia externa'].map(
+          (promise) => (
+            <li
+              key={promise}
+              className="flex items-center gap-2 font-body text-[12px] text-text-muted"
+            >
+              <CheckIcon size={12} weight="bold" className="text-success" aria-hidden="true" />
+              {promise}
+            </li>
+          ),
+        )}
       </ul>
     </div>
   );
