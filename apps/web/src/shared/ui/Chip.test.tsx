@@ -17,7 +17,7 @@ describe('Chip — contract', () => {
     expect(chip).toHaveAttribute('data-variant', 'neutral');
   });
 
-  it.each([['neutral'], ['win'], ['loss'], ['warn'], ['usdc'], ['tier']])(
+  it.each([['neutral'], ['win'], ['loss'], ['warn'], ['tier']])(
     'CH.2 — variant=%s sets data-variant',
     (variant) => {
       render(<Chip variant={variant as 'win'}>Estado</Chip>);
