@@ -27,7 +27,7 @@ export function HeroSection() {
         aria-hidden="true"
       />
 
-      <div className="mx-auto max-w-[1400px] px-6">
+      <div className="mx-auto max-w-[1280px] px-6">
         <div className="grid grid-cols-1 gap-16 md:grid-cols-[55fr_45fr] md:items-center">
           {/* Left column */}
           <div className="flex flex-col gap-9">

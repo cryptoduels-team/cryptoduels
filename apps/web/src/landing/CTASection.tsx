@@ -26,7 +26,7 @@ export function CTASection() {
         aria-hidden="true"
       />
 
-      <div className="relative mx-auto max-w-[1400px] px-6">
+      <div className="relative mx-auto max-w-[1280px] px-6">
         <div className="flex flex-col items-center gap-7 text-center">
           <h2
             id="cta-heading"

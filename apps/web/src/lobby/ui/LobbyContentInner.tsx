@@ -88,7 +88,7 @@ function resolveTierParam(param: string | null, tiers: readonly MockTier[]): num
 function LobbyContentSkeleton() {
   return (
     <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
-      <div className="flex w-full max-w-[1320px] flex-col gap-12 lg:flex-row">
+      <div className="flex w-full max-w-[1280px] flex-col gap-12 lg:flex-row">
         {/* Left skeleton */}
         <div className="flex w-full flex-col gap-7 lg:w-[760px]">
           <div className="h-8 w-48 animate-pulse rounded bg-surface-elevated" />
@@ -198,7 +198,7 @@ function LobbyContentInner() {
 
   return (
     <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
-      <div className="flex w-full max-w-[1320px] flex-col gap-12 lg:flex-row">
+      <div className="flex w-full max-w-[1280px] flex-col gap-12 lg:flex-row">
         {/* Left column — game selection */}
         <div className="flex w-full flex-col gap-7 lg:w-[760px] lg:shrink-0">
           <div className="flex flex-col gap-3">

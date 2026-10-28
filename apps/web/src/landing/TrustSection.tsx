@@ -76,7 +76,7 @@ const EXPLORER_LINKS = [
 export function TrustSection() {
   return (
     <section aria-label="Señales de confianza" className="relative overflow-hidden py-20">
-      <div className="mx-auto max-w-[1400px] px-6">
+      <div className="mx-auto max-w-[1280px] px-6">
         {/* Section header */}
         <div className="mb-12 text-center">
           <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold tracking-tight text-foreground">

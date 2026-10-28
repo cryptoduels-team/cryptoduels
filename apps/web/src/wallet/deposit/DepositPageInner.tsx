@@ -70,7 +70,7 @@ export function DepositPageInner() {
   return (
     <div className="flex min-h-[100dvh] flex-col bg-background">
       {/* Page header */}
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center gap-1.5 px-6 pb-2 pt-[108px]">
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center gap-1.5 px-6 pb-2 pt-[108px]">
         <h1 className="font-display text-[36px] font-semibold tracking-[-0.8px] text-foreground text-center">
           Depositar USDC
         </h1>

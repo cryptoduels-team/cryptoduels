@@ -105,7 +105,7 @@ function MiniGameBadges() {
 export function GamesSection() {
   return (
     <section className="py-24" aria-labelledby="games-heading" id="juegos">
-      <div className="mx-auto max-w-[1400px] px-6">
+      <div className="mx-auto max-w-[1280px] px-6">
         {/* Header */}
         <div className="mb-12 flex flex-col gap-3">
           <EyebrowBadge>Juegos instantáneos</EyebrowBadge>

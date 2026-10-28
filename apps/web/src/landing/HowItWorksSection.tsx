@@ -45,7 +45,7 @@ function StepDivider() {
 export function HowItWorksSection() {
   return (
     <section className="py-24" aria-labelledby="how-heading" id="how-it-works">
-      <div className="mx-auto max-w-[1400px] px-6">
+      <div className="mx-auto max-w-[1280px] px-6">
         {/* Header */}
         <div className="mb-7">
           <h2
