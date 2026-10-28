@@ -2,7 +2,7 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Agentation } from 'agentation';
 import type { Viewport } from 'next';
-import { Geist, Geist_Mono, Outfit } from 'next/font/google';
+import { Archivo, Geist, Geist_Mono } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Toaster } from 'sileo';
 import { webEnv } from '@/config/env.server';
@@ -23,10 +23,11 @@ export const metadata = rootMetadata;
 /** SVG paint attributes don't support CSS var() — token: --background-surface */
 const TOASTER_FILL = '#18181b';
 
-const outfit = Outfit({
+const archivo = Archivo({
   subsets: ['latin'],
   display: 'swap',
   adjustFontFallback: true,
+  weight: ['600', '700', '800'],
   variable: '--font-display',
 });
 
@@ -62,7 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang="es"
-      className={`${outfit.variable} ${geistSans.variable} ${geistMono.variable} dark`}
+      className={`${archivo.variable} ${geistSans.variable} ${geistMono.variable} dark`}
       suppressHydrationWarning
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
