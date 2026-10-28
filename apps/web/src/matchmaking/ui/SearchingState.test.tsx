@@ -48,9 +48,23 @@ describe('SearchingState — frame 02 composition', () => {
     render(<SearchingState elapsedMs={5_000} onCancel={() => {}} tierLabel="Tier $5" />);
 
     // Back button
-    expect(screen.getByRole('link', { name: /Volver al lobby/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Volver a la arena/i })).toBeInTheDocument();
     // Tier badge
     expect(screen.getByText('Tier $5')).toBeInTheDocument();
+  });
+
+  it('SS.1b — CTA row: cancel + change-tier buttons rendered', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    const onCancel = vi.fn();
+    render(<SearchingState elapsedMs={0} onCancel={onCancel} />);
+
+    expect(screen.getByRole('button', { name: 'Cambiar de tier' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }),
+    ).toBeInTheDocument();
   });
 
   it('SS.2 — Center zone: chip "BUSCANDO RIVAL" with correct styling', () => {

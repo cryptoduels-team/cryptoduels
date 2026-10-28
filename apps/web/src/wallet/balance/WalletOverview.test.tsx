@@ -110,24 +110,38 @@ describe('WalletOverview', () => {
     expect(screen.getByText(/≈ \$0\.00 USD/)).toBeInTheDocument();
   }, 20_000);
 
-  it('WO.4 — renders the EyebrowBadge "Tu billetera" label', async () => {
+  it('WO.4 — renders the eyebrow "Billetera · Ronin" label', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
       await importWithMockMode<WalletOverviewInnerModule>(
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
-    expect(screen.getByText('Tu billetera')).toBeInTheDocument();
+    expect(screen.getByText('Billetera · Ronin')).toBeInTheDocument();
   }, 20_000);
 
-  it('WO.5 — renders Balance heading h1', async () => {
+  it('WO.5 — renders heading h1', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
       await importWithMockMode<WalletOverviewInnerModule>(
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
-    expect(screen.getByRole('heading', { level: 1, name: 'Balance' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Tu saldo, sin letra pequeña.' }),
+    ).toBeInTheDocument();
+  }, 20_000);
+
+  it('WO.5b — renders subtitle under h1', async () => {
+    const { WalletOverviewInner: WalletOverviewInnerMock } =
+      await importWithMockMode<WalletOverviewInnerModule>(
+        '@/wallet/balance/WalletOverviewInner',
+        true,
+      );
+    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    expect(
+      screen.getByText('El saldo vive en el contrato. El backend solo lo muestra.'),
+    ).toBeInTheDocument();
   }, 20_000);
 
   it('WO.6 — composes BalanceCard + EscrowCard + TransactionList (mock mode shows 8 txs, production shows empty state)', async () => {
@@ -146,8 +160,8 @@ describe('WalletOverview', () => {
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
 
-    // EscrowCard is rendered (its "En escrow" label appears)
-    expect(screen.getByText('En escrow')).toBeInTheDocument();
+    // EscrowCard is rendered (its "En juego" label appears)
+    expect(screen.getByText('En juego')).toBeInTheDocument();
 
     // TransactionList stub receives the lazily-loaded mock txs (8 items)
     await waitFor(() =>

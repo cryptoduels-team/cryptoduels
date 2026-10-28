@@ -19,9 +19,9 @@ describe('EscrowCard', () => {
     expect(screen.getByText('0.00')).toBeInTheDocument();
   });
 
-  it('EC.2 — shows "En escrow" eyebrow label (UX context)', () => {
+  it('EC.2 — shows "En juego" eyebrow label (UX context)', () => {
     render(<EscrowCard escrowBalance="0.00" />);
-    expect(screen.getByText('En escrow')).toBeInTheDocument();
+    expect(screen.getByText('En juego')).toBeInTheDocument();
   });
 
   it('EC.3 — shows USDC currency label', () => {
@@ -75,9 +75,9 @@ describe('EscrowCard', () => {
     // role="img" makes the aria-label an honored accessible name in real ATs
     // (aria-label on a roleless span is a no-op per the ARIA spec).
     expect(getByTestId('escrow-lock-state')).toHaveAttribute('role', 'img');
-    expect(getByRole('img', { name: 'Sin fondos en escrow' })).toBeInTheDocument();
+    expect(getByRole('img', { name: 'Sin fondos en juego' })).toBeInTheDocument();
     rerender(<EscrowCard escrowBalance="5.00" />);
-    expect(getByRole('img', { name: 'Fondos bloqueados en escrow' })).toBeInTheDocument();
+    expect(getByRole('img', { name: 'Fondos en juego' })).toBeInTheDocument();
   });
 
   it('EC.6 — Info icon is aria-hidden (decorative, not screen-reader content)', () => {

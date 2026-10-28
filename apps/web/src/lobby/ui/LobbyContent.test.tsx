@@ -132,7 +132,7 @@ describe('LobbyContent — initial render', () => {
   it('LC.8 — renders four game cards in the InstantPanel', () => {
     render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const buttons = screen.getAllByRole('button', {
-      name: /Cara o Cruz|Dados|Mayor o Menor|Piedra, Papel o Tijera/,
+      name: /Cara o cruz|Dados|Mayor o menor|Piedra, papel o tijera/,
     });
     expect(buttons).toHaveLength(4);
   });
@@ -158,7 +158,7 @@ describe('LobbyContent — game selection', () => {
   it('LC.11 — game cards render with aria-pressed', () => {
     render(<LobbyContentBody />, { wrapper: WalletWrapper });
     const diceCard = screen.getByRole('button', { name: /Dados/ });
-    const coinCard = screen.getByRole('button', { name: /Cara o Cruz/ });
+    const coinCard = screen.getByRole('button', { name: /Cara o cruz/ });
     // At render time the default selected game is 0 (CoinFlip), so:
     expect(coinCard).toHaveAttribute('aria-pressed', 'true');
     expect(diceCard).toHaveAttribute('aria-pressed', 'false');

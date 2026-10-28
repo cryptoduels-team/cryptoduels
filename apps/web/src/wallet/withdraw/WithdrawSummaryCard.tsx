@@ -2,12 +2,14 @@ import { ArrowsLeftRightIcon, ClockIcon, GasPumpIcon } from '@phosphor-icons/rea
 import { cn } from '@/shared/lib/cn';
 
 interface WithdrawSummaryCardProps {
-  /** Available balance for withdrawal */
-  balance: string;
   /** Amount the user is about to withdraw */
   amount: string;
-  /** Whether gas is sponsored by the platform */
-  gasSponsored?: boolean;
+  /** The platform fee for withdrawal. Undefined → row hidden. */
+  withdrawalFee?: string;
+  /** Network gas estimate. Undefined → row hidden. */
+  gasEstimate?: string;
+  /** Balance remaining after withdrawal. Undefined → row hidden. */
+  remainingBalance?: string;
   /** Destination address the withdrawal is sent to */
   destination?: string;
   className?: string;
@@ -19,9 +21,11 @@ interface WithdrawSummaryCardProps {
  * Matches Frame 09 geometry: gap 16, padding 26, r-lg card.
  */
 export function WithdrawSummaryCard({
-  balance,
   amount,
-  gasSponsored = false,
+  withdrawalFee,
+  gasEstimate,
+  remainingBalance,
+  destination,
   className,
 }: WithdrawSummaryCardProps) {
   return (
@@ -34,24 +38,33 @@ export function WithdrawSummaryCard({
       <h2 className="font-display text-[18px] font-semibold text-foreground">Resumen</h2>
 
       <dl className="flex flex-col gap-3.5">
-        <div className="flex items-center justify-between">
-          <dt className="font-body text-[13px] font-medium text-text-secondary">
-            Saldo disponible
-          </dt>
-          <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
-            {balance} USDC
-          </dd>
-        </div>
+        {/* RECIBIRÁS EN TU WALLET section */}
+        <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+          Recibirás en tu billetera
+        </dt>
 
-        <div className="h-px bg-line" aria-hidden="true" />
-
+        {/* Monto row */}
         <div className="flex items-center justify-between">
-          <dt className="font-body text-[13px] font-medium text-text-secondary">Monto a retirar</dt>
           <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
             {amount} USDC
           </dd>
         </div>
 
+        <div className="h-px bg-line" aria-hidden="true" />
+
+        {withdrawalFee !== undefined && (
+          <>
+            <div className="flex items-center justify-between">
+              <dt className="font-body text-[13px] font-medium text-text-secondary">
+                Comisión de retiro
+              </dt>
+              <dd className="font-body text-[13px] text-text-muted">{withdrawalFee}</dd>
+            </div>
+            <div className="h-px bg-line" aria-hidden="true" />
+          </>
+        )}
+
+        {/* Gas de red row */}
         <div className="flex items-center justify-between">
           <dt className="flex items-center gap-1.5 font-body text-[13px] font-medium text-text-secondary">
             <GasPumpIcon
@@ -62,11 +75,46 @@ export function WithdrawSummaryCard({
             />
             Gas de red
           </dt>
-          <dd className="font-body text-[13px] text-text-muted">
-            {gasSponsored ? 'Patrocinado' : '~0,01 RON'}
-          </dd>
+          <dd className="font-body text-[13px] text-text-muted">{gasEstimate ?? '~0,01 RON'}</dd>
         </div>
+
+        {remainingBalance !== undefined && (
+          <>
+            <div className="h-px bg-line" aria-hidden="true" />
+            <div className="flex items-center justify-between">
+              <dt className="font-body text-[13px] font-medium text-text-secondary">
+                Disponible tras retirar
+              </dt>
+              <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
+                {remainingBalance} USDC
+              </dd>
+            </div>
+            <div className="h-px bg-line" aria-hidden="true" />
+          </>
+        )}
+
+        {withdrawalFee !== undefined && remainingBalance !== undefined && (
+          <div className="flex items-center justify-between">
+            <dt className="font-body text-[14px] font-semibold text-foreground">Total a recibir</dt>
+            <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
+              {amount} USDC
+            </dd>
+          </div>
+        )}
       </dl>
+
+      {/* ORIGEN — destination */}
+      {destination && (
+        <>
+          <div className="h-px bg-line" aria-hidden="true" />
+          <div className="flex flex-col gap-0.5">
+            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+              Origen
+            </dt>
+            <dd className="font-mono text-[13px] text-foreground">Tu wallet conectada</dd>
+          </div>
+        </>
+      )}
 
       <div className="flex flex-col gap-2 pt-1">
         <div className="flex items-center gap-2">
@@ -77,7 +125,7 @@ export function WithdrawSummaryCard({
             aria-hidden="true"
           />
           <span className="font-body text-[12px] text-text-muted">
-            Normalmente completa en ~6 segundos
+            El retiro se confirma en Ronin en unos segundos. Puedes comprobarlo en el explorador.
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -88,8 +136,17 @@ export function WithdrawSummaryCard({
             aria-hidden="true"
           />
           <span className="font-body text-[12px] text-text-muted">
-            Los retiros se procesan on-chain: una sola transacción
+            Sin custodia: el contrato guarda tu USDC
           </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <GasPumpIcon
+            size={12}
+            weight="light"
+            className="shrink-0 text-text-muted"
+            aria-hidden="true"
+          />
+          <span className="font-body text-[12px] text-text-muted">Gas de red en Ronin</span>
         </div>
       </div>
     </div>

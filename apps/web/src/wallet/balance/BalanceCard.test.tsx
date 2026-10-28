@@ -39,8 +39,13 @@ describe('BalanceCard', () => {
     expect(link).toHaveAttribute('href', '/wallet/withdraw');
   });
 
-  it('BC.6 — eyebrow label "Disponible" is rendered (UX context for the balance)', () => {
+  it('BC.6 — eyebrow label "Saldo total" is rendered (UX context for the balance)', () => {
     render(<BalanceCard balance="100.00" />);
-    expect(screen.getByText('Disponible')).toBeInTheDocument();
+    expect(screen.getByText('Saldo total')).toBeInTheDocument();
+  });
+
+  it('BC.7 — "Verificado on-chain" badge is rendered below the balance', () => {
+    render(<BalanceCard balance="100.00" />);
+    expect(screen.getByText('Verificado on-chain')).toBeInTheDocument();
   });
 });

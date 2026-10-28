@@ -75,10 +75,13 @@ afterAll(() => {
 // === Render contract ===
 
 describe('DepositPage — render contract', () => {
-  it('DP.1 — renders heading "Depositar USDC" + subtitle', async () => {
+  it('DP.1 — renders eyebrow, heading "Depositar USDC" + subtitle', async () => {
     render(<DepositPageInnerLive />);
     expect(screen.getByRole('heading', { level: 1, name: 'Depositar USDC' })).toBeInTheDocument();
-    expect(screen.getByText('Dos pasos: aprueba y luego deposita')).toBeInTheDocument();
+    expect(screen.getByText('Billetera / Depósito')).toBeInTheDocument();
+    expect(
+      screen.getByText('El saldo se acredita en el vault de Ronin, no en una base de datos.'),
+    ).toBeInTheDocument();
   });
 
   it('DP.2 — renders back link to /wallet with aria-label', async () => {

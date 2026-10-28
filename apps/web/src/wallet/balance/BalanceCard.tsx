@@ -14,13 +14,18 @@ export function BalanceCard({ balance, className }: BalanceCardProps) {
       <div className="flex flex-col gap-5 px-2 py-1">
         <div className="flex flex-col gap-1">
           <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-            Disponible
+            Saldo total
           </span>
           <div className="flex items-baseline gap-3">
             <span className="font-mono text-[56px] font-bold leading-none tracking-[-0.06em] text-foreground">
               {balance}
             </span>
             <span className="font-mono text-[20px] font-semibold text-usdc">USDC</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="font-body text-[11px] font-medium uppercase tracking-[0.1em] text-win">
+              Verificado on-chain
+            </span>
           </div>
           <span className="font-body text-[13px] text-text-dimmed">≈ ${balance} USD</span>
         </div>

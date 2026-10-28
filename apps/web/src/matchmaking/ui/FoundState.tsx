@@ -8,7 +8,7 @@ import { spring } from '@/shared/lib/motion';
 /**
  * Match found screen — composition matches frame 03:
  *   Body (vertical, gap 18, padding [24,64], justify center, align center, height fill)
- *   ├── Chip "RIVAL ENCONTRADO" (height 24, padding [0,9], $r-pill, success tint)
+ *   ├── Chip "Rival encontrado" (height 24, padding [0,9], $r-pill, success tint)
  *   ├── H1 "Rival encontrado." (fontSize 48, weight 800)
  *   ├── Sub (fontSize 11.5, text-muted) — dynamic data: time to match, tier, pot
  *   ├── Ticket (w 700, $background-surface, $line-strong, $r-lg)
@@ -16,7 +16,7 @@ import { spring } from '@/shared/lib/motion';
  *   └── Note (fontSize 10.5, text-muted)
  *
  * Data sources:
- *   - Chip label: static "RIVAL ENCONTRADO"
+ *   - Chip label: static "Rival encontrado" (uppercased by CSS)
  *   - Sub: matchTimeS, tierLabel, potLabel — omitted when unknown (§S5)
  *   - Ticket: gameName, stakeLabel, potLabel, prizeLabel
  *   - Note: static copy about the duel existing on Ronin
@@ -121,7 +121,7 @@ function FoundCTAs({ onEnter, onHistory }: { onEnter?: () => void; onHistory?: (
           onClick={onHistory}
           className="h-12 rounded-md px-[18px] font-display text-[14px] font-medium transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          Ver historial
+          Ver el duelo on-chain
         </button>
       )}
       <button
@@ -129,7 +129,7 @@ function FoundCTAs({ onEnter, onHistory }: { onEnter?: () => void; onHistory?: (
         onClick={onEnter}
         className="h-13 w-32 rounded-md bg-accent px-7 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        Iniciar duelo
+        Entrar al duelo
       </button>
     </div>
   );

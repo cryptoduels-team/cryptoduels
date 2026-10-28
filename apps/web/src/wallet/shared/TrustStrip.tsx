@@ -40,7 +40,7 @@ export function TrustStrip({ className }: TrustStripProps) {
             className="shrink-0 text-text-muted"
             aria-hidden="true"
           />
-          <span>Gas patrocinado en Ronin</span>
+          <span>Gas de red en Ronin</span>
         </li>
       </ul>
     </div>

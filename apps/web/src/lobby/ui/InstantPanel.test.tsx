@@ -23,7 +23,7 @@ const DEFAULT_PROPS = {
 };
 
 describe('InstantPanel — render contract', () => {
-  it('IP.1 — renders panel head: title + subtitle + COLA ÚNICA chip', () => {
+  it('IP.1 — renders panel head: title + subtitle + Cola única chip', () => {
     render(<InstantPanel {...DEFAULT_PROPS} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Modo instantáneo' })).toBeInTheDocument();
     expect(
@@ -31,15 +31,15 @@ describe('InstantPanel — render contract', () => {
         'Una sola cola para los cuatro juegos de azar. El servidor asigna el juego.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('COLA ÚNICA')).toBeInTheDocument();
+    expect(screen.getByText('Cola única')).toBeInTheDocument();
   });
 
-  it('IP.2 — renders four game cards', () => {
+  it('IP.2 — renders game cards for all available instant games', () => {
     render(<InstantPanel {...DEFAULT_PROPS} />);
     const buttons = screen.getAllByRole('button', {
-      name: /Cara o Cruz|Dados|Mayor o Menor|Piedra, Papel o Tijera/,
+      name: /Cara o cruz|Dados|Mayor o menor|Ajedrez|Piedra, papel o tijera/,
     });
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(5);
   });
 
   it('IP.3 — renders CTA button with tier amount in label', () => {
@@ -50,13 +50,13 @@ describe('InstantPanel — render contract', () => {
 
   it('IP.4 — renders average wait time when provided', () => {
     render(<InstantPanel {...DEFAULT_PROPS} />);
-    expect(screen.getByText('ESPERA MEDIA')).toBeInTheDocument();
+    expect(screen.getByText('Espera media')).toBeInTheDocument();
     expect(screen.getByText('~12s')).toBeInTheDocument();
   });
 
   it('IP.5 — hides average wait when NOT provided', () => {
     render(<InstantPanel {...DEFAULT_PROPS} avgWaitTime={undefined} />);
-    expect(screen.queryByText('ESPERA MEDIA')).not.toBeInTheDocument();
+    expect(screen.queryByText('Espera media')).not.toBeInTheDocument();
   });
 
   it('IP.6 — renders three static steps', () => {
@@ -83,7 +83,7 @@ describe('InstantPanel — game selection', () => {
 
   it('IP.8 — selected game card has aria-pressed="true"', () => {
     render(<InstantPanel {...DEFAULT_PROPS} selectedGameId={2} />);
-    const higherLowerCard = screen.getByRole('button', { name: /Mayor o Menor/ });
+    const higherLowerCard = screen.getByRole('button', { name: /Mayor o menor/ });
     expect(higherLowerCard).toHaveAttribute('aria-pressed', 'true');
   });
 

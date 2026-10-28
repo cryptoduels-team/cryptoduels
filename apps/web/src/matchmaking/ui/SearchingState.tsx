@@ -79,7 +79,7 @@ export function SearchingState({
           href="/lobby"
           className="font-body text-[11px] text-text-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          Volver al lobby
+          Volver a la arena
         </Link>
         {tierLabel && (
           <span className="rounded-full border border-border-subtle px-3 py-1 font-mono text-[11px] text-text-secondary tabular-nums">
@@ -151,24 +151,37 @@ export function SearchingState({
         )}
       </ul>
 
-      <m.button
-        type="button"
-        onClick={onCancel}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.97 }}
-        transition={spring.press}
-        className={cn(
-          'mt-2 flex h-[46px] items-center gap-2 rounded-full px-8',
-          'bg-transparent font-display text-[15px] font-semibold text-danger',
-          'border border-[var(--danger-border-muted)]',
-          'hover:bg-danger/5 transition-colors',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-        )}
-        aria-label="Cancelar búsqueda y volver al lobby"
-      >
-        <XIcon size={16} weight="light" aria-hidden="true" />
-        Cancelar búsqueda
-      </m.button>
+      <div className="flex items-center gap-2.5">
+        <m.button
+          type="button"
+          onClick={onCancel}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.97 }}
+          transition={spring.press}
+          className={cn(
+            'flex h-[44px] items-center gap-2 rounded-sm border border-line-strong px-6 font-display text-[13px] font-medium text-text-secondary transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+          )}
+          aria-label="Cancelar búsqueda y volver al lobby"
+        >
+          <XIcon size={16} weight="light" aria-hidden="true" />
+          Cancelar búsqueda
+        </m.button>
+        {/* Both actions end the search and return to the lobby, which is where
+            the tier is picked: that is what changing tier means here. */}
+        <m.button
+          type="button"
+          onClick={onCancel}
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.97 }}
+          transition={spring.press}
+          className={cn(
+            'flex h-[44px] items-center gap-2 rounded-sm bg-accent px-6 font-display text-[13px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+          )}
+          aria-label="Cambiar de tier"
+        >
+          Cambiar de tier
+        </m.button>
+      </div>
 
       <p className="max-w-[360px] text-center font-body text-[11px] leading-relaxed text-text-muted">
         Cancelar no cuesta nada. Tu saldo solo se bloquea cuando hay rival.

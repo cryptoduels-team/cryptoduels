@@ -47,7 +47,7 @@ export function DepositPageInner() {
   // transient `useAccount().address === undefined` render. The early guard
   // inside `useDepositFlow.deposit()` still fires defensively, but the user
   // never sees the "Wallet no conectada" error path because the CTA refuses
-  // to dispatch in the first place (engram #1640 follow-up).
+  // to dispatch in the first place (recorded as engram #1640).
   const isWalletReady = !!address;
 
   // Determine visual step for StepIndicator
@@ -83,11 +83,14 @@ export function DepositPageInner() {
         {/* Head: eyebrow + h1 + subtitle on left, StepIndicator on right */}
         <div className="flex items-end justify-between">
           <div className="flex flex-col gap-2">
-            <h1 className="font-body text-[13px] font-medium text-text-secondary">
+            <span className="font-body text-[9.5px] font-medium uppercase tracking-[0.1em] text-brand">
+              Billetera / Depósito
+            </span>
+            <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
               Depositar USDC
             </h1>
             <p className="font-body text-[13px] text-text-muted">
-              Dos pasos: aprueba y luego deposita
+              El saldo se acredita en el vault de Ronin, no en una base de datos.
             </p>
           </div>
 
@@ -185,6 +188,11 @@ export function DepositPageInner() {
                 )}
                 {getButtonLabel()}
               </Button>
+
+              {/* Hint */}
+              <p className="font-body text-[11px] text-text-dimmed">
+                Se abrirá tu wallet para firmar. El gas de esta firma lo pagas tú.
+              </p>
 
               {/* Error */}
               {depositError && (

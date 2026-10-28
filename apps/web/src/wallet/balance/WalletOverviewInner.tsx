@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useAccount } from 'wagmi';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { BalanceCard } from '@/wallet/balance/BalanceCard';
 import { EscrowCard } from '@/wallet/balance/EscrowCard';
 import { StatsCard } from '@/wallet/balance/StatsCard';
@@ -71,10 +70,15 @@ export function WalletOverviewInner() {
         {/* Head: eyebrow + heading on left, action buttons on right */}
         <div className="flex items-end justify-between">
           <div className="flex flex-col gap-2">
-            <EyebrowBadge>Tu billetera</EyebrowBadge>
+            <span className="font-body text-[9.5px] font-medium uppercase tracking-[0.1em] text-brand">
+              Billetera · Ronin
+            </span>
             <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
-              Balance
+              Tu saldo, sin letra pequeña.
             </h1>
+            <p className="font-body text-[13px] text-text-muted">
+              El saldo vive en el contrato. El backend solo lo muestra.
+            </p>
           </div>
 
           {/* Action buttons — deposit (primary) and withdraw (secondary) */}

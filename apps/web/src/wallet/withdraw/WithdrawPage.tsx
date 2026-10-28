@@ -144,9 +144,14 @@ export function WithdrawPage() {
         {/* Head: eyebrow + h1 + subtitle on left */}
         <div className="flex items-end justify-between">
           <div className="flex flex-col gap-2">
-            <h1 className="font-body text-[13px] font-medium text-text-secondary">Retirar USDC</h1>
+            <span className="font-body text-[9.5px] font-medium uppercase tracking-[0.1em] text-brand">
+              Billetera / Retiro
+            </span>
+            <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
+              Retirar USDC
+            </h1>
             <p className="font-body text-[13px] text-text-muted">
-              Fondos enviados directamente a tu billetera
+              Solo sale lo disponible. Lo que está en un duelo sigue bloqueado.
             </p>
           </div>
         </div>
@@ -277,6 +282,11 @@ export function WithdrawPage() {
                 {getButtonLabel()}
               </Button>
 
+              {/* Hint */}
+              <p className="font-body text-[11px] text-text-dimmed">
+                Firmas desde tu wallet. El backend no puede mover tu saldo.
+              </p>
+
               {/* Screen-reader-only live region announcing withdraw progress. */}
               <span className="sr-only" role="status" aria-live="polite">
                 {getStatusAnnouncement()}
@@ -302,12 +312,7 @@ export function WithdrawPage() {
           </div>
 
           {/* Summary panel — gap 16, padding 26 */}
-          <WithdrawSummaryCard
-            balance={displayBalance}
-            amount={amount}
-            gasSponsored={false}
-            destination={address}
-          />
+          <WithdrawSummaryCard amount={amount} destination={address} />
         </div>
       </div>
 

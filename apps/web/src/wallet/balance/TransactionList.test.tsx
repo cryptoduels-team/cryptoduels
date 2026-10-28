@@ -45,10 +45,10 @@ describe('TransactionList — empty state', () => {
     expect(screen.queryByRole('link', { name: /Ver todo el historial/ })).not.toBeInTheDocument();
   });
 
-  it('TL.3 — empty transactions still renders the "Transacciones" h2 heading', () => {
+  it('TL.3 — empty transactions renders the "Movimientos" heading', () => {
     render(<TransactionList transactions={[]} />);
-    expect(screen.getByRole('heading', { level: 2, name: 'Transacciones' })).toBeInTheDocument();
-    expect(screen.getByText('Actividad reciente')).toBeInTheDocument();
+    expect(screen.getByText('Movimientos')).toBeInTheDocument();
+    expect(screen.getByText('Depósitos')).toBeInTheDocument();
   });
 });
 

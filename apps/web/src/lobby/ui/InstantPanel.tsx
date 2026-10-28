@@ -34,14 +34,16 @@ const GAME_ICONS: Record<number, Icon> = {
   0: CoinVerticalIcon,
   1: DiceFiveIcon,
   2: ArrowsDownUpIcon,
+  3: SwordIcon,
   5: SwordIcon,
 };
 
 const INSTANT_GAMES: { id: number; name: string }[] = [
-  { id: 0, name: 'Cara o Cruz' },
+  { id: 0, name: 'Cara o cruz' },
   { id: 1, name: 'Dados' },
-  { id: 2, name: 'Mayor o Menor' },
-  { id: 5, name: 'Piedra, Papel o Tijera' },
+  { id: 2, name: 'Mayor o menor' },
+  { id: 3, name: 'Ajedrez' },
+  { id: 5, name: 'Piedra, papel o tijera' },
 ];
 
 export function InstantPanel({
@@ -68,8 +70,8 @@ export function InstantPanel({
 
         {/* Pill chip */}
         <span className="flex h-6 items-center rounded-full px-[9px]">
-          <span className="font-display text-[9.5px] font-semibold tracking-[0.08em] text-usdc">
-            COLA ÚNICA
+          <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.08em] text-usdc">
+            Cola única
           </span>
         </span>
       </div>
@@ -102,7 +104,7 @@ export function InstantPanel({
         {avgWaitTime ? (
           <div className="flex flex-col items-end gap-0.5">
             <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.1em] text-text-muted">
-              ESPERA MEDIA
+              Espera media
             </span>
             <span className="font-display text-[12px] font-medium text-text-primary">
               {avgWaitTime}

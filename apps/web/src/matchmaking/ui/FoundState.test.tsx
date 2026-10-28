@@ -76,7 +76,7 @@ describe('FoundState — frame 03 composition', () => {
     const onEnter = vi.fn();
     render(<FoundState countdown={3} onEnter={onEnter} />);
 
-    const enterBtn = screen.getByRole('button', { name: 'Iniciar duelo' });
+    const enterBtn = screen.getByRole('button', { name: 'Entrar al duelo' });
     expect(enterBtn).toBeInTheDocument();
 
     fireEvent.click(enterBtn);
@@ -135,7 +135,7 @@ describe('FoundState — frame 03 composition', () => {
     const onHistory = vi.fn();
     render(<FoundState countdown={3} onEnter={() => {}} onHistory={onHistory} />);
 
-    const historyBtn = screen.getByRole('button', { name: 'Ver historial' });
+    const historyBtn = screen.getByRole('button', { name: 'Ver el duelo on-chain' });
     expect(historyBtn).toBeInTheDocument();
     fireEvent.click(historyBtn);
     expect(onHistory).toHaveBeenCalledTimes(1);
