@@ -197,9 +197,7 @@ describe('LiveMatchmaking — phase derivation', () => {
   it('LM.7 — default: phase=searching → SearchingState rendered', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Buscando rival…' })).toBeInTheDocument();
   });
 
   it('LM.8 — ws.matchPhase="matched" + activeDuelId: phase=found → FoundState rendered', () => {
@@ -210,7 +208,7 @@ describe('LiveMatchmaking — phase derivation', () => {
     mockWs.opponent = '0xdef0987654321fedcba0987654321fedcba09876';
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
     expect(
-      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+      screen.getByRole('heading', { level: 2, name: 'Rival encontrado.' }),
     ).toBeInTheDocument();
   });
 
@@ -376,7 +374,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
 
     // FoundState heading should appear
     expect(
-      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+      screen.getByRole('heading', { level: 2, name: 'Rival encontrado.' }),
     ).toBeInTheDocument();
 
     // BotOfferState must NOT be present
@@ -392,7 +390,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
 
     expect(
-      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+      screen.getByRole('heading', { level: 2, name: 'Rival encontrado.' }),
     ).toBeInTheDocument();
     // Skill game → neutral copy, NOT VRF
     expect(screen.getByText('Preparando duelo…')).toBeInTheDocument();

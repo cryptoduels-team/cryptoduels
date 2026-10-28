@@ -15,6 +15,7 @@
 
 import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
 import type { Redis } from 'ioredis';
+import { RESOLVED_TODAY_TTL_SECONDS, resolvedTodayKey } from './product-stats.js';
 
 // ── Constants ─────────────────────────────────────────────────────────
 
@@ -53,6 +54,11 @@ export async function recordResolvedDuelActivity(
     const pipe = redis.pipeline();
     pipe.lpush(ACTIVITY_KEY, JSON.stringify(entry));
     pipe.ltrim(ACTIVITY_KEY, 0, ACTIVITY_MAX_ENTRIES - 1);
+    // Daily figure for the ticker. EXPIRE keeps Redis from accumulating one
+    // key per day forever; two days is enough to read yesterday at midnight.
+    const todayKey = resolvedTodayKey();
+    pipe.incr(todayKey);
+    pipe.expire(todayKey, RESOLVED_TODAY_TTL_SECONDS);
     await pipe.exec();
   } catch (err) {
     logger.warn('activity-feed:record_failed', {

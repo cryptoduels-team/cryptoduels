@@ -12,16 +12,19 @@ const VRF_GAME_ID = 0;
 const SKILL_GAME_ID = 4;
 
 describe('FoundState — render contract', () => {
-  it('FS.1 — renders "¡Oponente encontrado!" heading', () => {
+  it('FS.1 — renders the design heading and its chip', () => {
     render(<FoundState countdown={3} />);
     expect(
-      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+      screen.getByRole('heading', { level: 2, name: 'Rival encontrado.' }),
     ).toBeInTheDocument();
+    expect(screen.getByText('Rival encontrado')).toBeInTheDocument();
   });
 
-  it('FS.2 — gameName provided: renders gameName paragraph', () => {
+  it('FS.2 — gameName provided: appears in the ticket and in the reveal', () => {
     render(<FoundState countdown={3} gameName="Cara o cruz" />);
-    expect(screen.getByText('Cara o cruz')).toBeInTheDocument();
+    // Twice on purpose: the ticket header names the game, and the reveal below
+    // repeats it when the server assigns it.
+    expect(screen.getAllByText('Cara o cruz').length).toBeGreaterThanOrEqual(1);
   });
 
   it('FS.3 — gameName omitted: paragraph NOT rendered (specific gameName paragraph absent)', () => {

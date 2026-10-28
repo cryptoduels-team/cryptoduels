@@ -4,16 +4,15 @@ import {
   VAULT_INTENT_READ_FRAGMENTS,
   VAULT_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAccount, usePublicClient } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
-import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { PlayerDuelPanel } from '@/lobby/ui/PlayerDuelPanel';
 import type { IntentStep } from '../machine';
 import { useCreateDuelIntent } from '../useCreateDuelIntent';
 import { useJoinIntent } from '../useJoinIntent';
-import { useOpenIntent } from '../useOpenIntent';
 import type { JoinIntentInfo } from './JoinIntentPanel';
 import { JoinIntentPanel } from './JoinIntentPanel';
 
@@ -23,21 +22,27 @@ import { JoinIntentPanel } from './JoinIntentPanel';
  * Renders the create-intent flow: selects a game/tier and fires the create
  * hook. Uses the existing `PlayerDuelPanel`.
  */
-function CreateFlow({ vrfFee }: { vrfFee: bigint }) {
+function CreateFlow({
+  vrfFee,
+  gameType,
+  tierId,
+}: {
+  vrfFee: bigint;
+  /** Game type chosen by the caller (the lobby owns this selection). */
+  gameType: number;
+  /** Tier chosen by the caller (the lobby owns this selection). */
+  tierId: number;
+}) {
   const createIntent = useCreateDuelIntent();
-  const [selectedGameType, setSelectedGameType] = useState<number>(0); // CoinFlip default
-  const [selectedTierId, setSelectedTierId] = useState<number>(1);
-
-  const tier = MOCK_TIERS.find((t) => t.id === selectedTierId) ?? MOCK_TIERS[0];
 
   function handleCreate() {
-    createIntent.create(selectedGameType, selectedTierId, vrfFee);
+    createIntent.create(gameType, tierId, vrfFee);
   }
 
   return (
     <PlayerDuelPanel
-      gameType={selectedGameType}
-      tierId={selectedTierId}
+      gameType={gameType}
+      tierId={tierId}
       step={createIntent.step as IntentStep}
       intentId={createIntent.intentId}
       error={createIntent.error}
@@ -119,7 +124,23 @@ function JoinFlow({
   if (!intentInfo) {
     return (
       <article className="w-full rounded-3xl border border-border/50 bg-surface-elevated/50 p-6 text-center text-sm text-text-secondary">
-        Leyendo intent…
+        {/* A failed read must say so and offer a way out. Leaving the player on
+            "Leyendo intent…" forever is the worst outcome: it looks like the
+            platform is working on something it already gave up on. */}
+        {fetchError ? (
+          <div className="flex flex-col items-center gap-3">
+            <p className="text-danger">{fetchError}</p>
+            <Link
+              href="/lobby"
+              className="text-accent underline-offset-2 hover:underline"
+              transitionTypes={['slide-in']}
+            >
+              Volver al lobby
+            </Link>
+          </div>
+        ) : (
+          'Leyendo intent…'
+        )}
       </article>
     );
   }
@@ -207,11 +228,19 @@ function JoinFlow({
  *
  * Mounted inside LobbyContentInner below the matchmaking search button.
  */
-export function DuelIntentSection() {
+export function DuelIntentSection({
+  gameType = 0,
+  tierId = 1,
+}: {
+  /** Selected game type; defaults to CoinFlip when the caller does not pick. */
+  gameType?: number;
+  /** Selected tier id; defaults to the entry tier. */
+  tierId?: number;
+} = {}) {
   const searchParams = useSearchParams();
   const publicClient = usePublicClient({ chainId: CHAIN_ID }) ?? null;
   const [vrfFee, setVrfFee] = useState<bigint>(50_000_000_000_000_000n); // 0.05 RON default
-  const [loaded, setLoaded] = useState(false);
+  const [_loaded, setLoaded] = useState(false);
 
   // Read vrfFeeFallback from the chain once on mount.
   // biome-ignore lint/correctness/useExhaustiveDependencies: VAULT_ADDRESS is a module-level constant
@@ -263,7 +292,7 @@ export function DuelIntentSection() {
       {hasIntent && intentId ? (
         <JoinFlow intentId={intentId} vrfFee={vrfFee} onBack={() => window.history.back()} />
       ) : (
-        <CreateFlow vrfFee={vrfFee} />
+        <CreateFlow vrfFee={vrfFee} gameType={gameType} tierId={tierId} />
       )}
     </section>
   );

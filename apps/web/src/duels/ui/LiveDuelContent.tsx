@@ -28,6 +28,8 @@ import { phaseVariants } from '@/duels/lib/phase-variants';
 import { CancelledState } from '@/duels/ui/CancelledState';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
+import { DuelScoreboard } from '@/duels/ui/DuelScoreboard';
+import { DuelTopBar } from '@/duels/ui/DuelTopBar';
 import {
   DuelConnectWalletGate,
   getGlowColor,
@@ -45,6 +47,7 @@ import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { cn } from '@/shared/lib/cn';
 import { validateDuelId, validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
+import { USDCAmount } from '@/shared/ui/USDCAmount';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { useWsContext } from '@/ws/WebSocketProvider';
 
@@ -223,7 +226,7 @@ function LiveDuelContentInner() {
       />
 
       {/* Nav — hide balance during resolving/animating to avoid spoiling the outcome */}
-      <div className="relative z-10 w-full max-w-[1392px]">
+      <div className="relative z-10 w-full max-w-[1280px]">
         <DuelNav balance={balance} hideBalance={phase !== 'result' && phase !== 'cancelled'} />
       </div>
 
@@ -236,6 +239,25 @@ function LiveDuelContentInner() {
           </span>
         </div>
       )}
+
+      {/* Duel header — the design's top row and scoreboard */}
+      <div className="relative z-10 mt-8 flex w-full max-w-[1280px] flex-col gap-4">
+        <DuelTopBar
+          duelId={duelId ?? undefined}
+          confirmed={phase !== 'resolving'}
+          live={phase === 'resolving'}
+        />
+        <DuelScoreboard
+          playerAddress={address}
+          opponentAddress={opponentAddress}
+          gameLabel={`${(gamePlugin?.name ?? 'Coin Flip').toUpperCase()} · TIER ${tierId ?? 1}`}
+          potLabel={
+            <>
+              Bote <USDCAmount amount={tier?.amount ?? '0.00'} size="sm" /> en escrow
+            </>
+          }
+        />
+      </div>
 
       {/* Context pill */}
       <div className="relative z-10 mt-8">
@@ -252,13 +274,18 @@ function LiveDuelContentInner() {
 
       {/* Phase content */}
       <div
-        className="relative z-10 mt-12 flex w-full max-w-[1392px] flex-col items-center"
+        className="relative z-10 mt-12 flex w-full max-w-[1280px] flex-col items-center"
         aria-live="polite"
       >
         <AnimatePresence mode="wait">
           {phase === 'resolving' && (
             <m.div key="resolving" {...PHASE_PANEL_PROPS}>
-              <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />
+              <ResolvingState
+                playerAddress={address}
+                opponentAddress={opponentAddress}
+                duelId={duelId ?? undefined}
+                entryAmount={tier?.amount}
+              />
             </m.div>
           )}
 

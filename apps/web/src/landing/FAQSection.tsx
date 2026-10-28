@@ -56,9 +56,9 @@ const FAQS: FAQItem[] = [
     question: '¿Cuánto cuesta participar?',
     answer: (
       <p>
-        El costo de entrada se define por el rango de habilidad. Los rangos van desde 1 USDC hasta
-        50 USDC por duelo. Sobre el premio acumulado se aplica un fee que decrece con el rango (del
-        10% en Nano al 2,5% en Champion), usado para recompensar a los jugadores de la comunidad.
+        El costo de entrada lo define el tier que eliges, no tu habilidad. Los seis tiers van desde
+        1 USDC hasta 100 USDC por jugador. La comisión se calcula sobre el bote —los dos aportes
+        juntos— y decrece con el tier: del 10 % en Nano al 2,5 % en Champion.
       </p>
     ),
   },

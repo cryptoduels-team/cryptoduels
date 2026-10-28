@@ -11,7 +11,10 @@ import { HowItWorksSection } from '@/landing/HowItWorksSection';
 describe('HowItWorksSection — header', () => {
   it('HIW.1 — renders h2 with id="how-heading" and Spanish copy', () => {
     render(<HowItWorksSection />);
-    const heading = screen.getByRole('heading', { level: 2, name: '¿Cómo empiezo a jugar?' });
+    const heading = screen.getByRole('heading', {
+      level: 2,
+      name: 'De tu billetera al bote, en cuatro pasos.',
+    });
     expect(heading).toHaveAttribute('id', 'how-heading');
   });
 

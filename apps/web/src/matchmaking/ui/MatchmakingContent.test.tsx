@@ -131,9 +131,7 @@ describe('MatchmakingContent — IS_MOCK_MODE=true searching phase', () => {
     expect(screen.getByRole('navigation', { name: 'Navegación matchmaking' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
     expect(screen.getByText('Buscando…')).toBeInTheDocument(); // opponent placeholder
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Buscando rival…' })).toBeInTheDocument();
   });
 
   it('MMC.3 — searching phase: hideBalance=true (MatchmakingNav shows "En juego…")', () => {
@@ -176,10 +174,10 @@ describe('MatchmakingContent — phase transition (searching → found)', () => 
     });
 
     expect(
-      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+      screen.getByRole('heading', { level: 2, name: 'Rival encontrado.' }),
     ).toBeInTheDocument();
     // SearchingState heading is gone.
-    expect(screen.queryByText('Buscando oponente…')).not.toBeInTheDocument();
+    expect(screen.queryByText('Buscando rival…')).not.toBeInTheDocument();
   });
 });
 

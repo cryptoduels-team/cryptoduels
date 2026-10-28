@@ -3,6 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 
+import { Button } from '@/shared/ui/button';
+
 export function CTASection() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -24,7 +26,7 @@ export function CTASection() {
         aria-hidden="true"
       />
 
-      <div className="relative mx-auto max-w-[1400px] px-6">
+      <div className="relative mx-auto max-w-[1280px] px-6">
         <div className="flex flex-col items-center gap-7 text-center">
           <h2
             id="cta-heading"
@@ -34,16 +36,17 @@ export function CTASection() {
           </h2>
 
           <p className="max-w-md text-lg text-text-muted">
-            Conecta tu billetera y juega en menos de 60 segundos.
+            Deposita USDC, elige tu entrada y compite contra otra persona. Sin custodia, sin ventaja
+            de casa.
           </p>
 
-          <button
+          <Button
             type="button"
+            size="lg"
             onClick={onConnect}
             disabled={isPending}
-            className="press-feedback inline-flex h-[60px] items-center justify-center gap-2 rounded-full bg-accent px-10 font-display text-xl font-semibold text-background transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60 min-h-11 min-w-44"
-            style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
             aria-busy={isPending}
+            className="gap-2 px-10 text-lg font-semibold"
           >
             {isPending ? (
               <>
@@ -73,7 +76,7 @@ export function CTASection() {
             ) : (
               'Conectar billetera'
             )}
-          </button>
+          </Button>
 
           <p className="text-sm text-text-dimmed">
             Construido en Ronin · VRF verificado · código abierto

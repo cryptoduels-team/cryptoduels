@@ -17,7 +17,7 @@ const chipVariants = cva(
         win: 'border-win/40 bg-win/10 text-win',
         loss: 'border-loss/40 bg-loss/10 text-loss',
         warn: 'border-warn/40 bg-warn/10 text-warn',
-        usdc: 'border-usdc/40 bg-usdc/10 text-usdc',
+
         tier: 'border-accent-border-subtle bg-accent-bg-subtle text-accent',
       },
     },
@@ -32,7 +32,7 @@ const dotVariants = cva('size-1.5 shrink-0 rounded-full', {
       win: 'bg-win',
       loss: 'bg-loss',
       warn: 'bg-warn',
-      usdc: 'bg-usdc',
+
       tier: 'bg-accent',
     },
   },

@@ -1,7 +1,9 @@
 /**
- * ChessControls tests — resign + draw-offer buttons with two-click confirm flow
- * and mock-mode branch where opponent draw offers don't accept-flow (auto-accept
- * is handled by useChessActions in mock mode).
+ * ChessControls tests — draw-offer buttons and the mock-mode branch where
+ * opponent draw offers don't accept-flow (auto-accept is handled by
+ * useChessActions in mock mode).
+ *
+ * There is no resign control: CryptoDuels has no voluntary concession.
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -9,34 +11,18 @@ import { describe, expect, it, vi } from 'vitest';
 import { ChessControls } from '@/games/chess/ChessControls';
 
 const baseProps = {
-  confirmResign: false,
   drawOffered: false,
   opponentOfferedDraw: false,
   isMockMode: false,
-  onResign: vi.fn(),
   onOfferDraw: vi.fn(),
   onAcceptDraw: vi.fn(),
 };
 
-describe('ChessControls — resign button', () => {
-  it('CC.1 — confirmResign=false: shows "Rendirse" label + aria', () => {
+describe('ChessControls — no resign control', () => {
+  it('CC.1 — renders no resign button', () => {
     render(<ChessControls {...baseProps} />);
-    expect(screen.getByRole('button', { name: 'Rendirse' })).toBeInTheDocument();
-  });
-
-  it('CC.2 — confirmResign=true: shows "Confirmar rendición" aria + danger color class', () => {
-    const { container } = render(<ChessControls {...baseProps} confirmResign />);
-    const btn = screen.getByRole('button', { name: 'Confirmar rendición' });
-    expect(btn).toBeInTheDocument();
-    expect(btn).toHaveClass('text-danger');
-    expect(container).toBeTruthy();
-  });
-
-  it('CC.3 — click on resign button invokes onResign', () => {
-    const onResign = vi.fn();
-    render(<ChessControls {...baseProps} onResign={onResign} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Rendirse' }));
-    expect(onResign).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Rendirse' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirmar rendición' })).toBeNull();
   });
 });
 

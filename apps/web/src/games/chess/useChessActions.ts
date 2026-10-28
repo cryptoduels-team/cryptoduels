@@ -19,7 +19,6 @@ interface UseChessActionsProps {
   state: ChessGameState;
   dispatch: Dispatch<ChessGameAction>;
   isPlayerTurn: boolean;
-  opponentColor: 'white' | 'black';
   playerAddress: string;
   addressForColor: (color: 'white' | 'black') => string;
   gameOverRef: MutableRefObject<boolean>;
@@ -28,7 +27,6 @@ interface UseChessActionsProps {
   drawTimerRef: MutableRefObject<ReturnType<typeof setTimeout> | null>;
   moveLogRef: MutableRefObject<MoveLogEntry[]>;
   sendMove: (uci: string, fen: string) => void;
-  sendResign: () => void;
   sendDrawOffer: () => void;
   sendDrawAccept: () => void;
   onGameOver: (result: GameResult) => void;
@@ -39,7 +37,6 @@ interface ChessActions {
   endGameFromServer: (result: GameResult, reason: string) => void;
   checkGameState: () => boolean;
   handlePieceDrop: (sourceSquare: string, targetSquare: string) => boolean;
-  handleResign: () => void;
   handleDrawOffer: () => void;
   handleDrawAccept: () => void;
 }
@@ -60,7 +57,6 @@ export function useChessActions({
   state,
   dispatch,
   isPlayerTurn,
-  opponentColor,
   playerAddress,
   addressForColor,
   gameOverRef,
@@ -69,7 +65,6 @@ export function useChessActions({
   drawTimerRef,
   moveLogRef,
   sendMove,
-  sendResign,
   sendDrawOffer,
   sendDrawAccept,
   onGameOver,
@@ -187,20 +182,6 @@ export function useChessActions({
     return true;
   }
 
-  function handleResign() {
-    if (state.gameOver) return;
-    if (!state.confirmResign) {
-      dispatch({ type: 'CONFIRM_RESIGN_TOGGLE' });
-      return;
-    }
-
-    if (!IS_MOCK_MODE) {
-      sendResign();
-    } else {
-      endGame(opponentColor, 'resign');
-    }
-  }
-
   function handleDrawOffer() {
     if (state.gameOver || state.drawOffered) return;
 
@@ -231,7 +212,6 @@ export function useChessActions({
     endGameFromServer,
     checkGameState,
     handlePieceDrop,
-    handleResign,
     handleDrawOffer,
     handleDrawAccept,
   };
