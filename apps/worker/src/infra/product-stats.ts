@@ -23,9 +23,6 @@
 
 import type { Redis } from 'ioredis';
 
-/** Redis key holding the all-time count of resolved duels. */
-export const RESOLVED_DUELS_KEY = 'cryptoduels:stats:duels_resolved';
-
 /** Redis key holding today's resolved-duel count. */
 export function resolvedTodayKey(now = new Date()): string {
   return `cryptoduels:stats:duels_resolved:${now.toISOString().slice(0, 10)}`;

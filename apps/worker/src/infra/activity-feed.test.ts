@@ -15,7 +15,7 @@ import {
   readRecentActivity,
   recordResolvedDuelActivity,
 } from './activity-feed.js';
-import { RESOLVED_DUELS_KEY, RESOLVED_TODAY_TTL_SECONDS } from './product-stats.js';
+import { RESOLVED_TODAY_TTL_SECONDS } from './product-stats.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -95,7 +95,6 @@ describe('recordResolvedDuelActivity', () => {
     await recordResolvedDuelActivity(redis, sampleEntry, logger);
 
     const pipe = redis.pipeline.mock.results[0].value;
-    expect(pipe.incr).toHaveBeenCalledWith(RESOLVED_DUELS_KEY);
     // Daily key for the ticker, with a TTL so Redis does not keep one key per day.
     expect(pipe.incr).toHaveBeenCalledWith(expect.stringContaining('duels_resolved:'));
     expect(pipe.expire).toHaveBeenCalledWith(
