@@ -42,9 +42,17 @@ export function LobbyHead({
           Elige tu entrada.
         </h1>
 
-        <p className="w-[560px] max-w-full text-[13px] leading-relaxed text-text-muted">
+        <p className="w-[560px] max-w-full text-[13px] leading-relaxed text-text-muted sm:block">
           Un rival real, un bote en escrow y un resultado que puedes verificar. Sin casa, sin
           trampa.
+        </p>
+        <p className="text-[13px] leading-relaxed text-text-muted sm:hidden">
+          Un rival real y un resultado que puedes verificar.
+        </p>
+
+        {/* Mobile-only trust note */}
+        <p className="hidden text-[12px] font-medium text-text-muted sm:block">
+          Sin cargos hasta que haya rival.
         </p>
       </div>
 

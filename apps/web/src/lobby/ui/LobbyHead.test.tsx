@@ -33,6 +33,18 @@ describe('LobbyHead — always rendered elements', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('LH.3b — renders the mobile (shorter) subtitle', () => {
+    render(<LobbyHead />);
+    expect(
+      screen.getByText('Un rival real y un resultado que puedes verificar.'),
+    ).toBeInTheDocument();
+  });
+
+  it('LH.3c — renders the mobile trust note about fees', () => {
+    render(<LobbyHead />);
+    expect(screen.getByText('Sin cargos hasta que haya rival.')).toBeInTheDocument();
+  });
 });
 
 describe('LobbyHead — session stats (conditional)', () => {

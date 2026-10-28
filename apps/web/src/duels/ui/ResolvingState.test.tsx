@@ -82,6 +82,22 @@ describe('ResolvingState', () => {
     render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
     expect(screen.getByText('SEMILLA VRF · PENDIENTE DE CALLBACK')).toBeInTheDocument();
   });
+
+  it('RS.7 — renders the VRF trust message', () => {
+    render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
+    expect(
+      screen.getByText('El contrato espera la semilla del VRF. Tú no tienes que hacer nada.'),
+    ).toBeInTheDocument();
+  });
+
+  it('RS.8 — renders the tab-close trust message', () => {
+    render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
+    expect(
+      screen.getByText(
+        'Puedes cerrar la pestaña: el duelo sigue en el contrato. Al volver, el resultado estará ahí.',
+      ),
+    ).toBeInTheDocument();
+  });
 });
 
 describe('ResolvingState — verifiable steps', () => {

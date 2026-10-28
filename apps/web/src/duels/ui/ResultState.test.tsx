@@ -106,9 +106,9 @@ describe('ResultState — txHash on-chain link', () => {
   const validHex = `0x${'a'.repeat(64)}`;
   const invalidHex = '0xtoo-short';
 
-  it('RST.3 — txHash is a 32-byte hex string renders "Ver on-chain" external link', () => {
+  it('RST.3 — txHash is a 32-byte hex string renders "Ver el duelo on-chain" external link', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, txHash: validHex }} />);
-    const link = screen.getByRole('link', { name: /Ver transacción en Ronin/i });
+    const link = screen.getByRole('link', { name: /Ver el duelo on-chain/i });
     expect(link).toHaveAttribute('href', `https://app.roninchain.com/tx/${validHex}`);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -116,12 +116,12 @@ describe('ResultState — txHash on-chain link', () => {
 
   it('RST.4 — txHash null does NOT render on-chain link', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, txHash: null }} />);
-    expect(screen.queryByRole('link', { name: /Ver transacción/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ver el duelo on-chain/i })).not.toBeInTheDocument();
   });
 
   it('RST.5 — txHash invalid format does NOT render on-chain link', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, txHash: invalidHex }} />);
-    expect(screen.queryByRole('link', { name: /Ver transacción/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ver el duelo on-chain/i })).not.toBeInTheDocument();
   });
 });
 

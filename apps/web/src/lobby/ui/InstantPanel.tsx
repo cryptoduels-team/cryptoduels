@@ -70,7 +70,7 @@ export function InstantPanel({
 
         {/* Pill chip */}
         <span className="flex h-6 items-center rounded-full px-[9px]">
-          <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.08em] text-usdc">
+          <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.08em] text-brand">
             Cola única
           </span>
         </span>

@@ -125,8 +125,7 @@ export function WalletOverviewInner() {
         <div className="flex items-center justify-center gap-2">
           <div className="size-3 shrink-0 rounded-full bg-win" aria-hidden="true" />
           <span className="font-body text-[12px] text-text-muted">
-            Puedes retirar aunque el backend esté caído: la función withdraw del contrato no depende
-            de nosotros.
+            El saldo vive en el contrato. Retira aunque el backend esté caído.
           </span>
         </div>
       </div>

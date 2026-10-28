@@ -98,6 +98,14 @@ export function ResolvingState({
         SEMILLA VRF · PENDIENTE DE CALLBACK
       </span>
 
+      {/* Trust messages (frame 18 mobile) */}
+      <p className="text-center font-body text-[12px] leading-relaxed text-text-dimmed">
+        El contrato espera la semilla del VRF. Tú no tienes que hacer nada.
+      </p>
+      <p className="text-center font-body text-[12px] leading-relaxed text-text-muted">
+        Puedes cerrar la pestaña: el duelo sigue en el contrato. Al volver, el resultado estará ahí.
+      </p>
+
       {/* Footer verification badge */}
       <div className="flex items-center gap-2 pt-2">
         <ShieldCheckIcon size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />

@@ -144,6 +144,18 @@ describe('WalletOverview', () => {
     ).toBeInTheDocument();
   }, 20_000);
 
+  it('WO.5c — renders the trust note about on-chain withdrawal', async () => {
+    const { WalletOverviewInner: WalletOverviewInnerMock } =
+      await importWithMockMode<WalletOverviewInnerModule>(
+        '@/wallet/balance/WalletOverviewInner',
+        true,
+      );
+    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    expect(
+      screen.getByText('El saldo vive en el contrato. Retira aunque el backend esté caído.'),
+    ).toBeInTheDocument();
+  }, 20_000);
+
   it('WO.6 — composes BalanceCard + EscrowCard + TransactionList (mock mode shows 8 txs, production shows empty state)', async () => {
     // Architectural decision (R3 cross-model HIGH 92%): WalletOverviewInner passes
     // the mock transactions when IS_MOCK_MODE (8 mock txs so developers see

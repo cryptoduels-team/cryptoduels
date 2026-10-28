@@ -220,10 +220,10 @@ export function ResultState({
               'hover:text-foreground hover:border-accent-border-subtle transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
             )}
-            aria-label="Ver transacción en Ronin blockchain (abre en nueva pestaña)"
+            aria-label="Ver el duelo on-chain (abre en nueva pestaña)"
           >
             <ArrowSquareOutIcon size={16} weight="light" aria-hidden="true" />
-            Ver on-chain
+            Ver el duelo on-chain
           </a>
         )}
 
