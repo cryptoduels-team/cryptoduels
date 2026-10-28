@@ -19,10 +19,12 @@ describe('CTASection', () => {
     expect(heading).toHaveAttribute('id', 'cta-heading');
   });
 
-  it('CTA.2 — renders supporting copy with 60-second hook', () => {
+  it('CTA.2 — renders the frame 16 supporting copy', () => {
     render(<CTASection />);
     expect(
-      screen.getByText('Conecta tu billetera y juega en menos de 60 segundos.'),
+      screen.getByText(
+        'Deposita USDC, elige tu entrada y compite contra otra persona. Sin custodia, sin ventaja de casa.',
+      ),
     ).toBeInTheDocument();
   });
 

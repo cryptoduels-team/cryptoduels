@@ -36,7 +36,8 @@ export function CTASection() {
           </h2>
 
           <p className="max-w-md text-lg text-text-muted">
-            Conecta tu billetera y juega en menos de 60 segundos.
+            Deposita USDC, elige tu entrada y compite contra otra persona. Sin custodia, sin ventaja
+            de casa.
           </p>
 
           <Button

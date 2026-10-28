@@ -80,10 +80,11 @@ export function TrustSection() {
         {/* Section header */}
         <div className="mb-12 text-center">
           <h2 className="font-display text-[clamp(1.75rem,3vw,2.5rem)] font-semibold tracking-tight text-foreground">
-            Construido sobre verificabilidad
+            No te pedimos que confíes.
           </h2>
           <p className="mt-3 max-w-lg mx-auto text-base text-text-secondary">
-            Cada duelo se resuelve on-chain con VRF. Verifica tú mismo en el explorador de bloques.
+            Cada duelo es una transacción en Ronin. Puedes ver el bote, la semilla aleatoria, el
+            ganador y el pago sin pasar por nuestra interfaz.
           </p>
         </div>
 
