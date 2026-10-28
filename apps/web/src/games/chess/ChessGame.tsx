@@ -76,7 +76,7 @@ export function ChessGame({
 
   /* ----------------------------- WebSocket (production) -------------------- */
 
-  const { sendMove, sendResign, sendDrawOffer, sendDrawAccept } = useChessWebSocket({
+  const { sendMove, sendDrawOffer, sendDrawAccept } = useChessWebSocket({
     duelId,
     playerAddress,
     opponentAddress,
@@ -152,7 +152,6 @@ export function ChessGame({
     state,
     dispatch,
     isPlayerTurn,
-    opponentColor,
     playerAddress,
     addressForColor,
     gameOverRef,
@@ -161,7 +160,6 @@ export function ChessGame({
     drawTimerRef,
     moveLogRef,
     sendMove,
-    sendResign,
     sendDrawOffer,
     sendDrawAccept,
     onGameOver,
@@ -259,11 +257,9 @@ export function ChessGame({
           <ChessGameOverBadge reason={state.gameOverReason} />
         ) : (
           <ChessControls
-            confirmResign={state.confirmResign}
             drawOffered={state.drawOffered}
             opponentOfferedDraw={state.opponentOfferedDraw}
             isMockMode={IS_MOCK_MODE}
-            onResign={actions.handleResign}
             onOfferDraw={actions.handleDrawOffer}
             onAcceptDraw={actions.handleDrawAccept}
           />

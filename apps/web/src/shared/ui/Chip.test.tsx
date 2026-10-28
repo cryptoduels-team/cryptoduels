@@ -6,7 +6,7 @@
  * label is always rendered as text.
  */
 import { render, screen } from '@testing-library/react';
-import { describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { Chip } from './Chip';
 

@@ -1,4 +1,4 @@
-import { createColumnHelper, type stockFeatures } from '@tanstack/react-table';
+import { type ColumnDef, createColumnHelper, type stockFeatures } from '@tanstack/react-table';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DataTable } from '@/shared/ui/DataTable';
@@ -39,7 +39,9 @@ interface Row {
 }
 
 const col = createColumnHelper<typeof stockFeatures, Row>();
-const columns = [col.accessor('name', { header: 'Nombre', cell: (info) => info.getValue() })];
+const columns: ColumnDef<typeof stockFeatures, Row>[] = [
+  col.accessor('name', { header: 'Nombre', cell: (info) => info.getValue() }),
+] as ColumnDef<typeof stockFeatures, Row>[];
 
 function makeRows(count: number): Row[] {
   return Array.from({ length: count }, (_, index) => ({ name: `Duelo ${index}` }));
