@@ -38,7 +38,10 @@ export function QuickAmountPills({
               // rounded-full: these are pills, as the component name says and
               // as they rendered before the Button migration. Button ships
               // rounded-md, so without this line the shape would regress.
-              'rounded-full font-mono font-normal',
+              // bg-background-subtle keeps the resting fill the pills had before
+              // they moved to Button: the ghost variant only styles hover, so
+              // without it an unselected amount reads as plain text.
+              'rounded-full bg-background-subtle font-mono font-normal',
               isSelected && 'border-accent font-semibold text-accent',
             )}
           >
