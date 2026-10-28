@@ -301,7 +301,10 @@ function LobbyContentInner() {
           />
 
           {/* Duel intent — create or join */}
-          <DuelIntentSection />
+          <DuelIntentSection
+            gameType={selectedMode === 'chess' ? 3 : selectedMode === 'pong' ? 4 : 0}
+            tierId={selectedTierId ?? 1}
+          />
 
           {/* Secondary CTA — practice mode */}
           <Link
