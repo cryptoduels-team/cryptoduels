@@ -25420,12 +25420,12 @@
                   "type": "frame",
                   "id": "dTBZI",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -26658,13 +26658,13 @@
                           "type": "frame",
                           "id": "e9CaP",
                           "name": "Primary",
-                          "height": 50,
+                          "height": 52,
                           "fill": "$brand",
                           "cornerRadius": "$r-sm",
                           "gap": 10,
                           "padding": [
                             0,
-                            26
+                            28
                           ],
                           "justifyContent": "center",
                           "alignItems": "center",
@@ -27345,12 +27345,12 @@
                   "type": "frame",
                   "id": "F7BG5D",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -28511,12 +28511,12 @@
                   "type": "frame",
                   "id": "MbFFS",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -29682,13 +29682,13 @@
                   "type": "frame",
                   "id": "MdnRN",
                   "name": "Primary",
-                  "height": 48,
+                  "height": 52,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "gap": 8,
                   "padding": [
                     0,
-                    24
+                    28
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -29932,12 +29932,12 @@
                   "type": "frame",
                   "id": "pCzXN",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -31522,12 +31522,12 @@
                   "type": "frame",
                   "id": "eLni2",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -32161,13 +32161,13 @@
                   "type": "frame",
                   "id": "oJmu6",
                   "name": "Primary",
-                  "height": 48,
+                  "height": 52,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "gap": 8,
                   "padding": [
                     0,
-                    24
+                    28
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -32438,12 +32438,12 @@
                   "type": "frame",
                   "id": "k9t3NW",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -33077,13 +33077,13 @@
                   "type": "frame",
                   "id": "Y4krwI",
                   "name": "Primary",
-                  "height": 48,
+                  "height": 52,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "gap": 8,
                   "padding": [
                     0,
-                    24
+                    28
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -33354,12 +33354,12 @@
                   "type": "frame",
                   "id": "zi9Ie",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -33678,12 +33678,12 @@
                       "type": "frame",
                       "id": "BgPPS",
                       "name": "Deposit",
-                      "height": 40,
+                      "height": 44,
                       "fill": "$brand",
                       "cornerRadius": "$r-sm",
                       "padding": [
                         0,
-                        18
+                        24
                       ],
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -34990,12 +34990,12 @@
                   "type": "frame",
                   "id": "xCWQX",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -35813,10 +35813,14 @@
                       "id": "B1Ndn",
                       "name": "CTA",
                       "width": "fill_container",
-                      "height": 50,
+                      "height": 52,
                       "fill": "$brand",
                       "cornerRadius": "$r-sm",
                       "gap": 10,
+                      "padding": [
+                        0,
+                        28
+                      ],
                       "justifyContent": "center",
                       "alignItems": "center",
                       "children": [
@@ -36444,12 +36448,12 @@
                   "type": "frame",
                   "id": "QTK3Z",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -37277,10 +37281,14 @@
                       "id": "W0WX8",
                       "name": "CTA",
                       "width": "fill_container",
-                      "height": 50,
+                      "height": 52,
                       "fill": "$brand",
                       "cornerRadius": "$r-sm",
                       "gap": 10,
+                      "padding": [
+                        0,
+                        28
+                      ],
                       "justifyContent": "center",
                       "alignItems": "center",
                       "children": [
@@ -37908,12 +37916,12 @@
                   "type": "frame",
                   "id": "fqwkg",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -40339,12 +40347,12 @@
                   "type": "frame",
                   "id": "jjcWI",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -42108,12 +42116,12 @@
                   "type": "frame",
                   "id": "f8GCu",
                   "name": "Deposit",
-                  "height": 34,
+                  "height": 36,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "padding": [
                     0,
-                    14
+                    18
                   ],
                   "justifyContent": "center",
                   "alignItems": "center",
@@ -43530,10 +43538,14 @@
                       "id": "vbCf8",
                       "name": "Start",
                       "width": "fill_container",
-                      "height": 46,
+                      "height": 44,
                       "fill": "$brand",
                       "cornerRadius": "$r-sm",
                       "gap": 8,
+                      "padding": [
+                        0,
+                        24
+                      ],
                       "justifyContent": "center",
                       "alignItems": "center",
                       "children": [
@@ -43984,7 +43996,7 @@
                       "gap": 10,
                       "padding": [
                         0,
-                        26
+                        28
                       ],
                       "justifyContent": "center",
                       "alignItems": "center",
@@ -48963,7 +48975,7 @@
                   "type": "frame",
                   "id": "PoY4L",
                   "name": "Primary",
-                  "height": 54,
+                  "height": 52,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "gap": 10,
@@ -50336,10 +50348,14 @@
                   "id": "QTUwp",
                   "name": "CTA",
                   "width": "fill_container",
-                  "height": 50,
+                  "height": 52,
                   "fill": "$brand",
                   "cornerRadius": "$r-sm",
                   "gap": 8,
+                  "padding": [
+                    0,
+                    28
+                  ],
                   "justifyContent": "center",
                   "alignItems": "center",
                   "children": [
@@ -52019,9 +52035,13 @@
                       "id": "uKpEL",
                       "name": "Dep",
                       "width": "fill_container",
-                      "height": 40,
+                      "height": 44,
                       "fill": "$brand",
                       "cornerRadius": "$r-sm",
+                      "padding": [
+                        0,
+                        24
+                      ],
                       "justifyContent": "center",
                       "alignItems": "center",
                       "children": [

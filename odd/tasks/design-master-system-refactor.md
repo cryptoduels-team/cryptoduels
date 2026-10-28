@@ -250,3 +250,10 @@ L21 — T10 replanteado por medición: lo que se repite de verdad es la **barra 
 píxeles de diferencia en las 20 pantallas. Instanciar las 12 queda como T11: cada una
 necesita sus `descendants` y el verificador ya no puede exigir «idéntico» sino «idéntico
 salvo los overrides declarados».
+
+L22 — D2 aplicado con autorización explícita, y con el verificador reorientado: como los
+píxeles **deben** cambiar, el criterio ya no es «idéntico» sino «idéntico más lo declarado
+y sin recortes nuevos». Resultado: 16 de 20 frames cambian y los problemas de layout de
+pantalla siguen siendo los mismos 12, así que la normalización no rompió nada. Los PNG
+quedan en `design/.tmp/pen/pix-d2/` porque este modelo no ve imágenes: la revisión estética
+es del director, y revertir es un commit.
