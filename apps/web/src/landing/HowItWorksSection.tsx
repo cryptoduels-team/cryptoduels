@@ -17,7 +17,7 @@ function Step({ number, icon, title, description }: StepProps) {
         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent"
         aria-label={`Paso ${number}`}
       >
-        <span className="font-display text-[15px] font-bold text-white">{number}</span>
+        <span className="font-display text-[15px] font-bold text-accent-foreground">{number}</span>
       </div>
 
       {/* Icon */}
