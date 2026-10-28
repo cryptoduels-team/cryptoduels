@@ -2,6 +2,7 @@
 
 import type { FilterId } from '@/history/data/types';
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
 
 interface FilterOption {
   id: FilterId;
@@ -33,28 +34,21 @@ export function FilterBar({ activeFilter, onFilterChange }: FilterBarProps) {
       {FILTER_OPTIONS.map((option) => {
         const isActive = activeFilter === option.id;
         return (
-          <button
+          <Button
             key={option.id}
             type="button"
+            size="sm"
+            variant={isActive ? 'outline' : 'ghost'}
             onClick={() => onFilterChange(option.id)}
             aria-pressed={isActive}
             className={cn(
-              'press-feedback rounded-full px-4 py-[7px]',
-              'font-body text-[13px] transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-              isActive
-                ? [
-                    'bg-[var(--accent-bg-subtle)] border border-[var(--accent-border-translucent)]',
-                    'font-semibold text-accent',
-                  ]
-                : [
-                    'bg-background-surface border border-border',
-                    'font-medium text-text-muted hover:text-text-secondary hover:border-border-bright',
-                  ],
+              'font-normal',
+              isActive &&
+                'border-accent-border-subtle bg-accent-bg-subtle font-semibold text-accent',
             )}
           >
             {option.label}
-          </button>
+          </Button>
         );
       })}
     </div>
