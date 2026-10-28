@@ -113,6 +113,22 @@ chequeo visual se hizo con `Get` + `ctx.bounds`: 0 nodos con `problems`, secció
 botones 79/91/99 × 36/44/52, todos dentro del Stage (100 de alto con 24 de padding). Los
 docs de pen.dev recomiendan justamente eso antes que una captura.
 
+L18 — Defectos del repo arreglados de paso, con autorización del director («procede… con
+los defectos»):
+  a. `check-file-size.test.mjs` INT.3/INT.4 eran **change detectors** sobre archivos reales:
+     INT.3 exigía que `message.ts` pasara de 400 LoC (hoy tiene 44) e INT.4 que
+     `game-manager.ts` no las pasara (hoy tiene 403). Reescritos con un fixture propio en
+     `tmpdir` (401 líneas vs 400): el test posee el número y ya no puede envejecer. Par de
+     frontera: mismo fixture, una línea de diferencia, resultados opuestos.
+  b. Ese archivo **no estaba en `pnpm test:hooks`**, así que sus rojos nunca se veían.
+     Cableado: la suite pasó de 370 a 423 tests, verde.
+
+L19 — `pnpm ci:local` en esta rama: 5 PASS, 3 FAIL (`web-tests`, `coverage`, `subgraph`),
+1 SKIP (`slither`). **Ninguno es de este trabajo**: el diff de la rama no toca
+`apps/`, `packages/`, `subgraph/` ni `contracts/` (comprobado con
+`git diff --name-only main...HEAD`), e incluye un `tests/game-name.test.ts` inexistente que
+rompe `subgraph`. El gate completo está rojo en la base; arreglarlo es otra rama.
+
 L1 (2026-10-28) — Petición original del director: ver S1.
 
 L2 — Respuesta del director al cuestionario de alcance: refactorizar el `.pen` como design
