@@ -28,7 +28,7 @@ describe('Button — render contract', () => {
     },
   );
 
-  it.each([['xs'], ['sm'], ['lg'], ['icon'], ['icon-xs'], ['icon-sm'], ['icon-lg']])(
+  it.each([['xs'], ['sm'], ['md'], ['lg'], ['icon'], ['icon-xs'], ['icon-sm'], ['icon-lg']])(
     'BT.3 — size=%s sets data-size',
     (size) => {
       render(<Button size={size as 'sm'}>x</Button>);
