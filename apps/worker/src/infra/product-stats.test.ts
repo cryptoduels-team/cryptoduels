@@ -12,6 +12,7 @@
 import type { Redis } from 'ioredis';
 import { describe, expect, it } from 'vitest';
 import {
+  escrowFromDuels,
   RESOLVED_TODAY_TTL_SECONDS,
   readResolvedToday,
   resolvedTodayKey,
@@ -66,5 +67,17 @@ describe('readResolvedToday', () => {
 
   it('PS.10 — a non-numeric counter is rejected', async () => {
     await expect(readResolvedToday(redisReturning('not-a-number'), NOW)).resolves.toBeNull();
+  });
+});
+
+describe('escrowFromDuels', () => {
+  it('PS.11 — counts both stakes of every duel, not one', () => {
+    // The Vault does totalEscrow += amount * 2, so a 5 USDC tier locks 10.
+    const duels = [{ entryAmount: 5_000000n }, { entryAmount: 1_000000n }];
+    expect(escrowFromDuels(duels)).toBe(12);
+  });
+
+  it('PS.12 — no duels means nothing locked, which is a real zero', () => {
+    expect(escrowFromDuels([])).toBe(0);
   });
 });

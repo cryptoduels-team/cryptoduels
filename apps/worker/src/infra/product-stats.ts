@@ -51,3 +51,20 @@ export async function readResolvedToday(redis: Redis, now = new Date()): Promise
   if (!Number.isSafeInteger(value) || value < 0) return null;
   return value;
 }
+
+/**
+ * USDC locked in escrow across the live duels, in whole USDC.
+ *
+ * Each active duel holds **both** stakes, not one: the Vault does
+ * `totalEscrow += amount * 2` on creation and the pot is `amount * 2`, while
+ * `entryAmount` is what a single player put in. Summing it once would advertise
+ * half the money actually locked — a duel of 1.000 USDC reported as 500.
+ *
+ * The whole-unit truncation is deliberate: the ticker renders whole USDC, and a
+ * figure that caches a fractional remainder it never shows would be noise.
+ */
+export function escrowFromDuels(duels: Iterable<{ entryAmount: bigint }>): number {
+  let total = 0n;
+  for (const duel of duels) total += duel.entryAmount * 2n;
+  return Number(total / 1_000_000n);
+}
