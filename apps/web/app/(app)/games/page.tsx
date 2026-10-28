@@ -1,56 +1,85 @@
+import { GAME_META, type GameMeta } from '@cryptoduels/shared/constants/games';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Metadata } from 'next';
+import { GamesFamily } from '@/games/ui/GamesFamily';
+import { GamesQueueNote } from '@/games/ui/GamesQueueNote';
+import { Chip } from '@/shared/ui/Chip';
 
 export const metadata: Metadata = {
   title: 'Juegos',
 };
 
+/**
+ * Games — the composition of the master design's frame 11.
+ *
+ * The cards come from GAME_META and the stake line from TIERS, so the page
+ * cannot drift from the registry: it used to be written by hand with five
+ * games and no durations, which is how the sixth one went missing.
+ *
+ * Two claims from the frame are deliberately absent. The measured average wait
+ * ("8,4 s en los últimos 7 días") has no counterpart in the app - the metric we
+ * keep is resolution latency, not matchmaking wait - and the queue count ("5")
+ * does not match how queues are actually sharded. Neither is invented here.
+ */
+
+const ALL_GAMES: readonly GameMeta[] = Object.values(GAME_META);
+const SKILL_TYPES: readonly number[] = SKILL_GAME_TYPES;
+
+const chanceGames = ALL_GAMES.filter((game) => !SKILL_TYPES.includes(game.id));
+const skillGames = ALL_GAMES.filter((game) => SKILL_TYPES.includes(game.id));
+
+/** "≈ 8 s" under a minute, "≈ 2 min" above it. */
+function formatDuration(seconds: number): string {
+  return seconds < 60 ? `≈ ${seconds} s` : `≈ ${Math.round(seconds / 60)} min`;
+}
+
+const lowestStake = `desde $${Number(TIERS[0].entryAmount) / 1_000_000}`;
+
 export default function GamesPage() {
   return (
-    <div className="px-8 pt-8">
-      <h1 className="font-display text-4xl font-semibold tracking-tighter">Juegos</h1>
-      <p className="mt-4 max-w-2xl text-text-secondary leading-relaxed">
-        En CryptoDuels cada duelo termina siempre con un ganador y un perdedor. Nunca hay tablas ni
-        empate. Los fondos siempre van al ganador.
-      </p>
-      <dl className="mt-8 grid gap-6 sm:grid-cols-2">
-        <div className="rounded-xl border border-border bg-background-surface p-5">
-          <dt className="font-display text-lg font-semibold text-foreground">Cara o cruz</dt>
-          <dd className="mt-1 text-sm text-text-muted">
-            Cuando el duelo se crea, la función aleatoria verificable (VRF) asigna a cada jugador su
-            valor. Nadie elige nada — los valores son siempre distintos. El resultado se decide al
-            instante.
-          </dd>
+    <div className="mx-auto w-full max-w-[1280px] px-6 py-10 lg:px-8">
+      <header className="flex max-w-[720px] flex-col gap-3">
+        <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">
+          Juegos · {ALL_GAMES.length} modos
+        </span>
+        <h1 className="font-display text-[40px] font-semibold leading-[1.1] tracking-[-0.02em] text-foreground">
+          Azar verificable. Habilidad real.
+        </h1>
+        <p className="font-body text-[13px] leading-relaxed text-text-secondary">
+          Los juegos de azar comparten cola; los de habilidad tienen la suya. Siempre contra otra
+          persona, nunca contra la casa.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Chip variant="win">Sin ventaja de casa</Chip>
+          <Chip variant="tier">Azar verificable</Chip>
         </div>
-        <div className="rounded-xl border border-border bg-background-surface p-5">
-          <dt className="font-display text-lg font-semibold text-foreground">Dados</dt>
-          <dd className="mt-1 text-sm text-text-muted">
-            Cada jugador recibe un dado por la VRF. Si ambos salen iguales, la VRF asigna un nuevo
-            par de valores — hasta que los valores son distintos. Un duelo siempre tiene un ganador.
-          </dd>
-        </div>
-        <div className="rounded-xl border border-border bg-background-surface p-5">
-          <dt className="font-display text-lg font-semibold text-foreground">Mayor/menor</dt>
-          <dd className="mt-1 text-sm text-text-muted">
-            La VRF asigna un número a cada jugador. Los valores son siempre distintos. Quien tenga
-            el número más alto gana.
-          </dd>
-        </div>
-        <div className="rounded-xl border border-border bg-background-surface p-5">
-          <dt className="font-display text-lg font-semibold text-foreground">Ajedrez</dt>
-          <dd className="mt-1 text-sm text-text-muted">
-            Se aplican las reglas del ajedrez. Si la partida termina en tablas, la función aleatoria
-            verificable (VRF) decide al ganador.
-          </dd>
-        </div>
-        <div className="rounded-xl border border-border bg-background-surface p-5">
-          <dt className="font-display text-lg font-semibold text-foreground">Pong</dt>
-          <dd className="mt-1 text-sm text-text-muted">
-            El primero en llegar a 5 puntos gana. Si el reloj se agota y hay empate, comienza la
-            muerte súbita: la pelota se acelera sin límite. Si tres minutos de muerte súbita no
-            deciden nada, la VRF decide al ganador.
-          </dd>
-        </div>
-      </dl>
+      </header>
+
+      <div className="mt-10 flex flex-col gap-12">
+        <GamesFamily
+          title="Azar verificable"
+          rule="Cola única · el servidor asigna el juego al emparejar"
+          games={chanceGames}
+          formatDuration={formatDuration}
+          stakeLabel={lowestStake}
+        />
+        <GamesFamily
+          title="Habilidad"
+          rule="Cola por juego · el resultado lo decide el tablero"
+          games={skillGames}
+          formatDuration={formatDuration}
+          stakeLabel={lowestStake}
+        />
+      </div>
+
+      <GamesQueueNote
+        chanceCount={chanceGames.length}
+        skillCount={skillGames.length}
+        custody="Ninguna"
+        houseEdge="0 %"
+        lowestStake={lowestStake}
+      />
     </div>
   );
 }

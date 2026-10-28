@@ -1,0 +1,95 @@
+/**
+ * Games page (frame 11) — the page derives its cards from the shared game
+ * registry, so these tests pin the two things that can silently go wrong:
+ *
+ *   1. A game missing from the page. The page used to be written by hand with
+ *      five games; the registry has six.
+ *   2. A number on screen that no measurement backs. The frame prints an
+ *      average wait that the app does not track.
+ */
+
+import { GAME_META } from '@cryptoduels/shared/constants/games';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+import GamesPage from '../../../app/(app)/games/page';
+
+const ALL_NAMES = Object.values(GAME_META).map((game) => game.name);
+
+describe('GamesPage — frame 11', () => {
+  it('GP.1 — renders every game the registry knows about', () => {
+    render(<GamesPage />);
+
+    expect(ALL_NAMES).toHaveLength(6);
+    for (const name of ALL_NAMES) {
+      expect(screen.getAllByText(name).length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('GP.2 — states the mode count from the registry, not a hardcoded number', () => {
+    render(<GamesPage />);
+
+    expect(screen.getByText(`Juegos · ${ALL_NAMES.length} modos`)).toBeInTheDocument();
+  });
+
+  it('GP.3 — splits chance from skill', () => {
+    render(<GamesPage />);
+
+    expect(screen.getByRole('region', { name: 'Azar verificable' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Habilidad' })).toBeInTheDocument();
+  });
+
+  it('GP.4 — the chance family holds the four instant games and the skill family the two others', () => {
+    render(<GamesPage />);
+
+    const chance = screen.getByRole('region', { name: 'Azar verificable' });
+    const skill = screen.getByRole('region', { name: 'Habilidad' });
+
+    expect(chance.querySelectorAll('article')).toHaveLength(4);
+    expect(skill.querySelectorAll('article')).toHaveLength(2);
+  });
+
+  it('GP.5 — each card states a real duration and the lowest stake', () => {
+    render(<GamesPage />);
+
+    // Cara o cruz is 8 s and chess 120 s in the registry; the stake starts at $1.
+    // Registry durations: 8, 9, 8, 120, 120, 8 seconds. The stake starts at $1.
+    expect(screen.getAllByText(/≈ 8 s · tier desde \$1/).length).toBe(3);
+    expect(screen.getAllByText(/≈ 9 s · tier desde \$1/).length).toBe(1);
+    expect(screen.getAllByText(/≈ 2 min · tier desde \$1/).length).toBe(2);
+  });
+
+  it('GP.6 — every card offers a way into the arena', () => {
+    render(<GamesPage />);
+
+    const ctaLabels = screen.getAllByRole('link', { name: /^Jugar / });
+    expect(ctaLabels).toHaveLength(6);
+    for (const link of ctaLabels) {
+      expect(link).toHaveAttribute('href', '/lobby');
+    }
+  });
+
+  it('GP.7 — never prints the average wait the frame shows without a source', () => {
+    const { container } = render(<GamesPage />);
+
+    expect(container.textContent).not.toMatch(/8,4\s*s/);
+    expect(container.textContent).not.toMatch(/últimos 7 días/);
+  });
+
+  it('GP.8 — the closing block states the figures the product can defend', () => {
+    render(<GamesPage />);
+
+    expect(screen.getByRole('region', { name: 'Por qué una sola cola' })).toBeInTheDocument();
+    expect(screen.getByText('Ninguna')).toBeInTheDocument();
+    expect(screen.getByText('0 %')).toBeInTheDocument();
+    expect(screen.getByText('desde $1')).toBeInTheDocument();
+  });
+});
