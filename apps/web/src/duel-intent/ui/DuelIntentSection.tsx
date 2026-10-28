@@ -4,6 +4,7 @@ import {
   VAULT_INTENT_READ_FRAGMENTS,
   VAULT_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAccount, usePublicClient } from 'wagmi';
@@ -66,7 +67,7 @@ function JoinFlow({
   const { address } = useAccount();
   const publicClient = usePublicClient({ chainId: CHAIN_ID }) ?? null;
   const [intentInfo, setIntentInfo] = useState<JoinIntentInfo | null>(null);
-  const [_fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const joinIntent = useJoinIntent(intentId, vrfFee);
 
   // Read the intent once on mount (and when dependencies change).
@@ -123,7 +124,23 @@ function JoinFlow({
   if (!intentInfo) {
     return (
       <article className="w-full rounded-3xl border border-border/50 bg-surface-elevated/50 p-6 text-center text-sm text-text-secondary">
-        Leyendo intent…
+        {/* A failed read must say so and offer a way out. Leaving the player on
+            "Leyendo intent…" forever is the worst outcome: it looks like the
+            platform is working on something it already gave up on. */}
+        {fetchError ? (
+          <div className="flex flex-col items-center gap-3">
+            <p className="text-danger">{fetchError}</p>
+            <Link
+              href="/lobby"
+              className="text-accent underline-offset-2 hover:underline"
+              transitionTypes={['slide-in']}
+            >
+              Volver al lobby
+            </Link>
+          </div>
+        ) : (
+          'Leyendo intent…'
+        )}
       </article>
     );
   }

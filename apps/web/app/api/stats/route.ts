@@ -15,21 +15,10 @@
  * (design/HANDOFF-v2.md §6.7).
  */
 
+import type { StatsResponse } from '@cryptoduels/shared/schemas/product-stats';
+import { parseStatsResponse } from '@cryptoduels/shared/schemas/product-stats';
 import { NextResponse } from 'next/server';
 import { webEnv } from '@/config/env.server';
-
-interface ProductStats {
-  readonly activeDuels: number;
-  readonly queued: number;
-  readonly escrowUsdc: number | null;
-  readonly resolvedToday: number;
-  readonly avgResolutionMs: number | null;
-}
-
-interface StatsResponse {
-  readonly timestamp: number;
-  readonly stats: ProductStats;
-}
 
 interface CacheEntry {
   readonly data: StatsResponse;
@@ -49,36 +38,6 @@ function getWorkerUrl(): string | undefined {
   return url.endsWith('/') ? url.slice(0, -1) : url;
 }
 
-function isCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
-}
-
-/**
- * Strict shape validation before anything is cached or served. Every field is
- * a non-negative integer: a string or a negative number reaching the ticker
- * would either render `NaN` or claim a state the platform cannot be in.
- */
-function isValidResponse(body: unknown): body is StatsResponse {
-  if (!body || typeof body !== 'object') return false;
-  const b = body as Record<string, unknown>;
-  if (typeof b.timestamp !== 'number' || !Number.isFinite(b.timestamp) || b.timestamp < 0) {
-    return false;
-  }
-  const stats = b.stats;
-  if (!stats || typeof stats !== 'object') return false;
-  const s = stats as Record<string, unknown>;
-  // Required: the figures the ticker always shows. Optional nulls are the
-  // honest "not measured" state for escrow and latency.
-  const optionalCount = (value: unknown) => value === null || isCount(value);
-  return (
-    isCount(s.activeDuels) &&
-    isCount(s.queued) &&
-    isCount(s.resolvedToday) &&
-    optionalCount(s.escrowUsdc) &&
-    optionalCount(s.avgResolutionMs)
-  );
-}
-
 async function fetchStats(workerUrl: string): Promise<StatsResponse | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
@@ -90,7 +49,7 @@ async function fetchStats(workerUrl: string): Promise<StatsResponse | null> {
     });
     if (!res.ok) return null;
     const body: unknown = await res.json();
-    return isValidResponse(body) ? body : null;
+    return parseStatsResponse(body);
   } catch {
     return null;
   } finally {
