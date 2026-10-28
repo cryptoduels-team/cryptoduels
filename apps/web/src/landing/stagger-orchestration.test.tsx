@@ -59,15 +59,18 @@ describe('Stagger orchestration — real GamesSection', () => {
 
   it('SO.1 — renders a labelled section with its heading', () => {
     render(<GamesSection />);
-    const heading = screen.getByRole('heading', { level: 2, name: '¿A qué puedo jugar?' });
+    const heading = screen.getByRole('heading', {
+      level: 2,
+      name: 'Seis formas de ganar. Una sola regla.',
+    });
     expect(heading).toHaveAttribute('id', 'games-heading');
-    const section = screen.getByRole('region', { name: '¿A qué puedo jugar?' });
+    const section = screen.getByRole('region', { name: 'Seis formas de ganar. Una sola regla.' });
     expect(section).toHaveAttribute('aria-labelledby', 'games-heading');
   });
 
   it('SO.2 — renders all 3 game cards with their headings', () => {
     render(<GamesSection />);
-    expect(screen.getByRole('heading', { level: 3, name: 'Juegos rápidos' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Azar verificable' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Ajedrez' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Pong' })).toBeInTheDocument();
   });

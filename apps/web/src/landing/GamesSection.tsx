@@ -5,6 +5,7 @@ import {
   DiceFiveIcon,
   GameControllerIcon,
   LightningIcon,
+  ScissorsIcon,
   TimerIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
@@ -85,6 +86,7 @@ function MiniGameBadges() {
     { icon: CoinVerticalIcon, label: 'Cara o cruz' },
     { icon: DiceFiveIcon, label: 'Dados' },
     { icon: ArrowsDownUpIcon, label: 'Mayor/menor' },
+    { icon: ScissorsIcon, label: 'Piedra, papel o tijera' },
   ];
 
   return (
@@ -108,13 +110,17 @@ export function GamesSection() {
       <div className="mx-auto max-w-[1280px] px-6">
         {/* Header */}
         <div className="mb-12 flex flex-col gap-3">
-          <EyebrowBadge>Juegos instantáneos</EyebrowBadge>
+          <EyebrowBadge>Los juegos</EyebrowBadge>
           <h2
             id="games-heading"
             className="font-display text-[clamp(1.75rem,3.5vw,2.625rem)] font-semibold tracking-[-0.025em] text-foreground"
           >
-            ¿A qué puedo jugar?
+            Seis formas de ganar. Una sola regla.
           </h2>
+          <p className="max-w-[640px] text-base leading-relaxed text-text-secondary">
+            Cuatro juegos de azar verificable y dos de habilidad. Siempre contra otra persona: la
+            plataforma nunca juega contra ti.
+          </p>
         </div>
 
         {/* Zig-zag cards */}
@@ -126,8 +132,8 @@ export function GamesSection() {
           <GameCard
             align="left"
             icon={<LightningIcon size={22} weight="light" aria-hidden="true" />}
-            title="Juegos rápidos"
-            description="Cara o cruz, dados y mayor/menor. El juego se elige al azar al emparejarte. Duelos instantáneos con USDC."
+            title="Azar verificable"
+            description="Cara o cruz, dados, mayor/menor y piedra, papel o tijera. Comparten una sola cola y el servidor asigna el juego al emparejarte."
             duration="~8 segundos"
           >
             <MiniGameBadges />
