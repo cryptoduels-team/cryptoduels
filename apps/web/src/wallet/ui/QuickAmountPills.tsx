@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
 
 interface QuickAmountPillsProps {
   amounts: readonly number[];
@@ -25,24 +26,21 @@ export function QuickAmountPills({
         const isSelected = selected === amountStr || selected === String(amount);
 
         return (
-          <button
+          <Button
             key={amount}
             type="button"
+            size="sm"
+            variant={isSelected ? 'outline' : 'ghost'}
             onClick={() => onSelect(amountStr)}
-            className={cn(
-              'rounded-full px-4 py-2',
-              'font-mono text-[13px]',
-              'bg-background-subtle transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-              isSelected
-                ? 'border border-accent font-semibold text-accent'
-                : 'border border-border font-medium text-text-secondary hover:border-border-bright',
-            )}
             aria-pressed={isSelected}
             aria-label={`Seleccionar ${amount} USDC`}
+            className={cn(
+              'font-mono font-normal',
+              isSelected && 'border-accent font-semibold text-accent',
+            )}
           >
             {amount}
-          </button>
+          </Button>
         );
       })}
     </fieldset>
