@@ -9,6 +9,9 @@
   --background-surface: #0B0F0D;
   --background-elevated: #202824;
   --background-subtle: #0E1311;
+  /* Avatar surface - the design's $ink-700. The border token carries the same
+     value but a border colour is not a surface; the duel avatar needs one. */
+  --background-avatar: #1B2320;
 
   /* Borders */
   --border: #202824;
@@ -278,6 +281,7 @@
 [data-theme='day'] {
   --background: #f4f0e7;
   --background-subtle: #eae4d6;
+  --background-avatar: #1B2320;
   --background-surface: #eae4d6;
   --background-elevated: #f4f0e7;
   --border: #d8d1bf;
