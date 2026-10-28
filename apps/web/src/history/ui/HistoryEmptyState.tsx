@@ -1,3 +1,9 @@
+/**
+ * Empty state for the history page — shown when the user has no duels yet.
+ * Contains the full page layout (header + card) because this component is
+ * rendered independently by HistoryContent when duels.length === 0.
+ */
+
 import { SwordIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { buttonVariants } from '@/shared/ui/button';

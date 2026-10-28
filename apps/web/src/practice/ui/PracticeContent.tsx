@@ -11,13 +11,14 @@ import {
 } from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useRef, useState } from 'react';
 import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
 import { DiceAnimation } from '@/games/dice/DiceAnimation';
 import { HigherLowerAnimation } from '@/games/higher-lower/HigherLowerAnimation';
 import type { GameResult } from '@/games/types';
 import { usePracticeMachine } from '@/practice/hooks/usePracticeMachine';
 import type { PracticeGameId, PracticeResult } from '@/practice/types';
+import { PracticeBottomStrip } from '@/practice/ui/PracticeBottomStrip';
 import { PracticeChessGame } from '@/practice/ui/PracticeChessGame';
 import { PracticeContextPill } from '@/practice/ui/PracticeContextPill';
 import { PracticePongGame } from '@/practice/ui/PracticePongGame';
@@ -61,20 +62,13 @@ function PracticeChoosingState({
   headingRef,
 }: {
   onSelect: (gameId: PracticeGameId) => void;
-  // React 19's `useRef<T>(null)` returns `RefObject<T | null>` (the
-  // initial-value type is preserved in the ref type, unlike React 18 which
-  // collapsed it to `RefObject<T>`). Match the caller's type to keep
-  // assignment safe without a non-null assertion.
-  headingRef?: React.RefObject<HTMLHeadingElement | null>;
+  /** Ref to attach to the h1 heading for focus management. */
+  headingRef?: RefObject<HTMLHeadingElement | null>;
 }) {
-  // The design frame labels this screen with a money word we may not print:
-  // this domain forbids monetary vocabulary in production copy. The eyebrow
-  // therefore names the promise - practice never touches the ranked record -
-  // instead of the asset.
   return (
-    <div className="flex flex-col items-center gap-6 py-8 w-full max-w-[480px] mx-auto">
+    <div className="flex flex-col gap-6 w-full">
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">
+        <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-text-muted">
           Práctica · sin ranked
         </span>
         <h1
@@ -90,7 +84,7 @@ function PracticeChoosingState({
         </p>
       </div>
 
-      <ul className="flex flex-col gap-3 w-full" aria-label="Elige un juego">
+      <ul className="flex flex-col gap-3 w-full max-w-[360px]" aria-label="Elige un juego">
         {GAME_LIST.map(({ id, label, Icon: GameIcon }) => (
           <li key={id}>
             <Button
@@ -110,9 +104,10 @@ function PracticeChoosingState({
         ))}
       </ul>
 
-      {/* The frame lists three promises here. Its first one names the asset, which
-          this domain may not print, so it states the same thing without it. */}
-      <ul className="flex flex-col items-start gap-2" aria-label="Garantías de la práctica">
+      <ul
+        className="flex flex-col items-start gap-2 w-full max-w-[360px]"
+        aria-label="Garantías de la práctica"
+      >
         {['Sin nada en juego', 'Mismo motor que ranked', 'El bot no usa asistencia externa'].map(
           (promise) => (
             <li
@@ -337,37 +332,108 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
     );
   }
 
+  /**
+   * Config panel content — the right-hand panel in the practice row.
+   *
+   * On choosing phase: shows a four-step explanation of how practice works.
+   * During playing/result: collapses to a minimal "back" prompt.
+   */
+  const practiceSteps = [
+    'Elige un juego de la lista.',
+    'Juega contra la máquina: sin dinero, sin ranked.',
+    'El resultado es el mismo motor que ranked.',
+    'Sin historial ni ranking afectado.',
+  ] as const;
+
+  function renderConfigPanel() {
+    const isChoosable = state.phase === 'choosing';
+
+    return (
+      <div className="flex flex-col gap-4">
+        {isChoosable ? (
+          <>
+            <h2 className="font-display text-[16px] font-semibold text-foreground">
+              Cómo funciona la práctica
+            </h2>
+            <ol className="flex flex-col gap-3 text-sm text-text-secondary">
+              {practiceSteps.map((step, idx) => (
+                <li key={step} className="flex items-start gap-2">
+                  <span className="font-display text-[10px] font-semibold text-text-muted mt-[2px]">
+                    {idx + 1}.
+                  </span>
+                  <span>{step}</span>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          <div className="flex flex-col items-center gap-3 pt-8 text-center">
+            <p className="font-body text-[12px] text-text-muted">Juega para calentar.</p>
+            <button
+              type="button"
+              onClick={handleRestart}
+              className="text-xs text-text-secondary hover:text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Volver a elegir juego
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div
-      className="flex flex-col items-center gap-6 px-4 py-8 min-h-[100dvh]"
-      aria-live="polite"
-      aria-atomic="false"
-    >
+    <div className="flex min-h-[100dvh] flex-col" aria-live="polite" aria-atomic="false">
       {/* Persistent badge — visible in all phases */}
       <PracticeContextPill className="self-center" />
 
-      {/* Phase content — AnimatePresence enables smooth phase transitions */}
-      <AnimatePresence mode="wait">
-        {state.phase === 'choosing' && (
-          <div key="choosing" className="w-full">
-            <PracticeChoosingState onSelect={handleGameSelect} headingRef={choosingHeadingRef} />
-          </div>
-        )}
+      {/* Row — frame 12: two panels side by side */}
+      <div className="flex flex-1 w-full gap-4 p-6.5 pl-16 pr-16 pb-10 items-start">
+        {/* Preview panel — fixed width, game content lives here */}
+        <section
+          aria-label="Vista previa"
+          className="flex w-[780px] flex-col gap-4 rounded-xl bg-background-surface border-border p-6"
+        >
+          {/* Phase content — AnimatePresence enables smooth phase transitions */}
+          <AnimatePresence mode="wait">
+            {state.phase === 'choosing' && (
+              <div key="choosing" className="w-full">
+                <PracticeChoosingState
+                  onSelect={handleGameSelect}
+                  headingRef={choosingHeadingRef}
+                />
+              </div>
+            )}
 
-        {state.phase === 'playing' && (
-          <div key={`playing-${state.gameId}`} className="w-full">
-            {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- in-component render helper; React Compiler inlines it (no new identity per render); non-money-path practice screen */}
-            {renderPlayingPhase()}
-          </div>
-        )}
+            {state.phase === 'playing' && (
+              <div key={`playing-${state.gameId}`} className="w-full">
+                {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- in-component render helper; React Compiler inlines it (no new identity per render); non-money-path practice screen */}
+                {renderPlayingPhase()}
+              </div>
+            )}
 
-        {state.phase === 'result' && (
-          <div key={`result-${animationDone ? 'screen' : 'anim'}`} className="w-full">
-            {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- in-component render helper; React Compiler inlines it; non-money-path practice screen */}
-            {renderResultOrAnimation()}
-          </div>
-        )}
-      </AnimatePresence>
+            {state.phase === 'result' && (
+              <div key={`result-${animationDone ? 'screen' : 'anim'}`} className="w-full">
+                {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- in-component render helper; React Compiler inlines it; non-money-path practice screen */}
+                {renderResultOrAnimation()}
+              </div>
+            )}
+          </AnimatePresence>
+        </section>
+
+        {/* Config panel — fill remaining width, settings/goals live here */}
+        <section
+          aria-label="Configuración"
+          className="flex flex-1 flex-col gap-4 rounded-xl bg-background-surface border-border p-6"
+        >
+          {renderConfigPanel()}
+        </section>
+      </div>
+
+      {/* Bottom Strip — three facts with check icons */}
+      <div className="pl-16 pr-16 pb-6.5">
+        <PracticeBottomStrip />
+      </div>
     </div>
   );
 }

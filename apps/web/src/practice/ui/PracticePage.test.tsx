@@ -64,10 +64,10 @@ describe('PracticePage smoke tests', () => {
     expect(guarantees).toHaveTextContent('El bot no usa asistencia externa');
   });
 
-  it('PP.3 — badge "Modo práctica · Sin dinero real" present', () => {
+  it('PP.3 — badge "Modo práctica · Sin ranked" present', () => {
     render(<PracticeContent />);
     expect(screen.getByRole('status')).toHaveTextContent('Modo práctica');
-    expect(screen.getByRole('status')).toHaveTextContent('Sin dinero real');
+    expect(screen.getByRole('status')).toHaveTextContent('Sin ranked');
   });
 
   it('PP.4 — no wallet connection prompt shown', () => {

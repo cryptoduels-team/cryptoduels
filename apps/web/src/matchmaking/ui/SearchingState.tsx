@@ -2,6 +2,7 @@
 
 import { CheckIcon, XIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { formatElapsedTime } from '@/matchmaking/data/matchmaking-data';
 import { cn } from '@/shared/lib/cn';
@@ -31,6 +32,8 @@ interface SearchingStateProps {
   tierLabel?: string;
   /** Search window in seconds; the design shows 30. */
   budgetSeconds?: number;
+  /** Assigned game, when the caller already knows it. */
+  gameName?: string;
 }
 
 /** Queue size from the public stats endpoint; null while unknown or absent. */
@@ -70,21 +73,32 @@ export function SearchingState({
 
   return (
     <div className="flex w-full flex-col items-center gap-6" role="status" aria-live="polite">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">
-          Cola única · VRF
-        </span>
+      {/* Top Row (frame 02): back to the lobby and the tier in play. */}
+      <div className="flex w-full items-center justify-between">
+        <Link
+          href="/lobby"
+          className="font-body text-[11px] text-text-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          Volver al lobby
+        </Link>
         {tierLabel && (
-          <span className="font-display text-[10px] font-medium uppercase tracking-[0.12em] text-text-muted">
+          <span className="rounded-full border border-border-subtle px-3 py-1 font-mono text-[11px] text-text-secondary tabular-nums">
             {tierLabel}
           </span>
         )}
-        <h2 className="font-display text-[28px] font-semibold tracking-[-0.02em] text-foreground">
+      </div>
+
+      <div className="flex flex-col items-center gap-2 text-center">
+        <span className="rounded-full border border-border-subtle bg-background-subtle px-3 py-1">
+          <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">
+            Buscando rival
+          </span>
+        </span>
+        <h1 className="font-display text-[46px] font-extrabold leading-none tracking-[-0.02em] text-foreground">
           Buscando rival…
-        </h2>
+        </h1>
         <p className="max-w-[420px] font-body text-[13px] leading-relaxed text-text-secondary">
-          Cuando aparezca alguien del mismo tier, el duelo se crea y el bote queda bloqueado en el
-          contrato.
+          Cuando aparezca alguien del mismo tier, el duelo se crea y el bote queda bloqueado.
         </p>
       </div>
 
@@ -105,7 +119,9 @@ export function SearchingState({
         >
           ?
         </span>
+        <span className="font-body text-[11px] text-text-muted">Tú</span>
       </div>
+      <span className="font-body text-[12px] text-text-muted">Buscando…</span>
 
       <div className="flex flex-col items-center gap-1.5 text-center">
         {queueSize !== null && (
@@ -118,7 +134,10 @@ export function SearchingState({
         </span>
       </div>
 
-      <ul className="flex flex-col items-start gap-2">
+      <ul
+        style={{ borderTop: '1px solid var(--line)' }}
+        className="flex w-full flex-col items-start gap-2 pt-4"
+      >
         {['Bote en escrow on-chain', 'Juego asignado al azar', 'Resultado verificable por VRF'].map(
           (item) => (
             <li

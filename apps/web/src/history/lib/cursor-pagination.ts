@@ -109,7 +109,7 @@ export function paginateByCursor<T>(
   items: readonly T[],
   cursor: string | null,
   limit: number,
-  lastId: string | null = null,
+  _lastId: string | null = null,
 ): PaginateResult<T> {
   // Clamp limit to [1, 100].
   const clampedLimit = Math.max(1, Math.min(100, limit));

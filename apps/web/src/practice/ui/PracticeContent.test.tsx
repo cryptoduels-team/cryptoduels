@@ -1,7 +1,7 @@
 /**
  * PracticeContent tests — practice mode orchestrator.
  *
- * AC#2: PracticeContextPill (badge "Modo práctica · Sin dinero real") visible in all phases.
+ * AC#2: PracticeContextPill (badge "Modo práctica · Sin ranked") visible in all phases.
  * AC#5: Works without wallet connected (synthetic player).
  * AC#8: aria-live="polite" on phase container; focus management.
  *
@@ -137,7 +137,7 @@ describe('PracticeContent — choosing phase', () => {
     render(<PracticeContent />);
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Modo práctica');
-    expect(screen.getByRole('status')).toHaveTextContent('Sin dinero real');
+    expect(screen.getByRole('status')).toHaveTextContent('Sin ranked');
   });
 
   it('PC.3 — phase container has aria-live="polite" for phase change announcement', () => {
@@ -341,5 +341,81 @@ describe('PracticeContent — focus management on phase transitions (H1)', () =>
       name: 'Calienta sin arriesgar.',
     });
     expect(choosingHeading).toHaveFocus();
+  });
+});
+
+// ── Frame 12 composition tests ─────────────────────────────────────────────
+
+describe('PracticeContent — frame 12 composition (PC)', () => {
+  it('PC.21 — renders a two-column row (preview + config panel)', () => {
+    render(<PracticeContent />);
+
+    // Two panels: Preview (fixed width) and Config (fill)
+    const preview = document.querySelector('[aria-label="Vista previa"]');
+    const config = document.querySelector('[aria-label="Configuración"]');
+    expect(preview).not.toBeNull();
+    expect(config).not.toBeNull();
+  });
+
+  it('PC.22 — preview panel is fixed-width, config panel is fill', () => {
+    render(<PracticeContent />);
+
+    const preview = document.querySelector('section[aria-label="Vista previa"]');
+    const config = document.querySelector('section[aria-label="Configuración"]');
+
+    // Preview has a fixed width class
+    expect(preview?.className).toContain('w-[780px]');
+    // Config uses flex-1 (fills remaining space)
+    expect(config).toHaveClass('flex-1');
+  });
+
+  it('PC.23 — bottom strip shows three facts', () => {
+    render(<PracticeContent />);
+
+    // The bottom strip contains the three facts. These texts also appear in
+    // the choosing-phase promises list, so we expect them at least twice.
+    expect(screen.getAllByText('Sin nada en juego').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Mismo motor que ranked').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('El bot no usa asistencia externa').length).toBeGreaterThanOrEqual(
+      2,
+    );
+
+    // Verify the bottom strip specifically has them (via the container div)
+    const bottomStrip = document.querySelector('[class*="border-t border-border"]');
+    expect(bottomStrip?.textContent).toContain('Sin nada en juego');
+    expect(bottomStrip?.textContent).toContain('Mismo motor que ranked');
+    expect(bottomStrip?.textContent).toContain('El bot no usa asistencia externa');
+  });
+
+  it('PC.24 — config panel shows four-step explanation in choosing phase', () => {
+    render(<PracticeContent />);
+
+    const configPanel = document.querySelector('section[aria-label="Configuración"]');
+    expect(configPanel).not.toBeNull();
+
+    // Title
+    expect(configPanel?.querySelector('h2')?.textContent).toContain('Cómo funciona la práctica');
+
+    // All four steps present
+    expect(configPanel).toHaveTextContent('Elige un juego de la lista.');
+    expect(configPanel).toHaveTextContent('Juega contra la máquina');
+    expect(configPanel).toHaveTextContent('El resultado es el mismo motor que ranked.');
+    expect(configPanel).toHaveTextContent('Sin historial ni ranking afectado.');
+  });
+
+  it('PC.25 — choosing phase copy (not bottom strip) contains zero monetary vocabulary', () => {
+    render(<PracticeContent />);
+
+    // The choosing phase content — not the bottom strip — must never contain
+    // money terminology. The bottom strip contains "Sin nada en juego" per
+    // frame 12 spec (which is the truth claim), but the game-selection
+    // copy must not invent or reference money.
+    const choosingPanel = document.querySelector('section[aria-label="Vista previa"]');
+    expect(choosingPanel).not.toBeNull();
+
+    const forbidden = [/USDC/i, /apuesta/i, /casino/i, /premio/i, /comisión/i];
+    for (const pattern of forbidden) {
+      expect(choosingPanel?.textContent).not.toMatch(pattern);
+    }
   });
 });

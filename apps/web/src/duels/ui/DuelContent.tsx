@@ -38,6 +38,34 @@ function DuelFallback() {
 }
 
 /**
+ * Ticker bar for mock mode — game + tier info.
+ */
+function MockTicker({
+  gameName,
+  tierId,
+  tierAmount,
+}: {
+  gameName: string;
+  tierId: number;
+  tierAmount: string;
+}) {
+  return (
+    <div
+      className="flex h-8 w-full items-center justify-between bg-surface px-16"
+      style={{ border: '1px solid var(--line)' }}
+    >
+      <span className="font-display text-[9px] font-medium uppercase tracking-[0.12em] text-text-muted">
+        {gameName} · Tier {tierId} · {tierAmount} USDC
+      </span>
+      <div className="flex items-center gap-2">
+        <span className="size-[5px] rounded-full bg-[#3DDC97]" aria-hidden="true" />
+        <span className="font-display text-[9px] font-medium text-text-muted">RONIN · MOCK</span>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Wraps the inner duel content in a `<Suspense>` boundary so that
  * `useSearchParams()` (called inside `MockDuelContent`) does not force a full
  * client-side bailout (Next.js 16 App Router requirement). The page-level
@@ -149,7 +177,6 @@ function MockVrfDuel({
   onPlayAgain,
   pinPhase,
 }: MockVrfDuelProps) {
-  const GameIcon = getGameIcon(gameId);
   const tierAmount = tier?.amount ?? '0.00';
 
   const { phase, result, gameResult, handleAnimationComplete } = useMockDuelMachine({
@@ -167,13 +194,8 @@ function MockVrfDuel({
   const glowColor = getGlowColor(phase, isWin);
 
   return (
-    <div
-      className={cn(
-        'relative flex min-h-[100dvh] flex-col items-center',
-        'bg-background px-6 pt-6 pb-12',
-      )}
-    >
-      {/* Background radial glow */}
+    <div className={cn('relative flex min-h-[100dvh] flex-col items-center', 'bg-background px-6')}>
+      {/* Background radial glow — stays fixed, content scrolls over it */}
       <div
         className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[800ms] ease-out"
         aria-hidden="true"
@@ -185,16 +207,22 @@ function MockVrfDuel({
         }}
       />
 
-      {/* Nav — hide balance during resolving/animating to avoid spoiling the outcome */}
-      <div className="relative z-10 w-full max-w-[1280px]">
+      {/* Shell: Nav + Ticker */}
+      <div className="relative z-10 flex w-full max-w-[1280px] flex-col gap-0">
         <DuelNav balance={balance} hideBalance={phase !== 'result'} />
+        <MockTicker
+          gameName={gamePlugin?.name ?? 'Coin Flip'}
+          tierId={tierId}
+          tierAmount={tierAmount}
+        />
       </div>
 
-      {/* Context pill */}
+      {/* Context pill — the frame's own element; it already existed before this
+          frame was rebuilt, so it is reused instead of being re-drawn. */}
       <div className="relative z-10 mt-8">
         <DuelContextPill
           gameName={gamePlugin?.name ?? 'Coin Flip'}
-          GameIcon={GameIcon}
+          GameIcon={getGameIcon(gameId)}
           phase={phase}
           outcome={result?.outcome}
           entryAmount={tierAmount}
@@ -203,9 +231,10 @@ function MockVrfDuel({
         />
       </div>
 
-      {/* Phase content — aria-live notifies screen readers of phase transitions */}
+      {/* Body — scrollable frame content */}
       <div
-        className="relative z-10 mt-12 flex w-full max-w-[1280px] flex-col items-center"
+        className="relative z-10 flex w-full max-w-[1280px] flex-col gap-4"
+        style={{ minHeight: 'calc(100dvh - 98px)' }}
         aria-live="polite"
       >
         {/*
@@ -228,6 +257,7 @@ function MockVrfDuel({
               <ResolvingState
                 playerAddress={playerAddress}
                 opponentAddress={MOCK_OPPONENT_ADDRESS}
+                entryAmount={tierAmount}
               />
             </m.div>
           )}

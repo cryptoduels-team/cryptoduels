@@ -1,33 +1,71 @@
+/**
+ * Stat cards for the history screen — 4 cards matching frame 10 geometry.
+ *
+ * Frame 10 card layout (vertical, gap 4, padding [14, 18]):
+ * - Label: 8.5 px, muted
+ * - Value: 22 px, 500 weight, primary (or win green for positive net)
+ * - Sublabel: 9.5 px, muted
+ *
+ * Fill = background-surface, stroke = line, radius = r-md.
+ * Handoff §4.4: radio 10 px → rounded-md (Tailwind default 10px).
+ */
+
 import type { HistoryStats } from '@/history/data/types';
+
+interface StatCardProps {
+  label: string;
+  value: string;
+  sublabel: string;
+  /** When truthy, the value text uses the win accent color. */
+  accent?: boolean;
+}
+
+function StatCard({ label, value, sublabel, accent }: StatCardProps) {
+  return (
+    <div className="flex flex-col gap-1 rounded-md border border-line bg-surface px-[18px] py-3.5">
+      <span className="font-body text-[8.5px] font-normal uppercase tracking-[0.08em] text-text-muted">
+        {label}
+      </span>
+      <span
+        className={
+          accent
+            ? 'font-mono text-[22px] font-medium tabular-nums text-win'
+            : 'font-mono text-[22px] font-medium tabular-nums text-foreground'
+        }
+      >
+        {value}
+      </span>
+      <span className="font-body text-[9.5px] font-normal text-text-muted">{sublabel}</span>
+    </div>
+  );
+}
 
 interface StatsRowProps {
   stats: HistoryStats;
 }
 
 export function StatsRow({ stats }: StatsRowProps) {
+  // Derive the volume value from the raw stats (S5: never invent numbers).
+  const volumeValue =
+    stats.volumeNet !== undefined && stats.volumeNet !== 0
+      ? stats.volumeNet > 0
+        ? `+${stats.volumeUsdc}`
+        : stats.volumeUsdc
+      : stats.volumeUsdc;
+
+  const netLabel =
+    stats.volumeNet && stats.volumeNet > 0
+      ? `+${stats.volumeNet.toFixed(2)} USDC`
+      : stats.volumeNet
+        ? `${stats.volumeNet.toFixed(2)} USDC`
+        : '0,00 USDC';
+
   return (
-    <section
-      className="flex items-center gap-0 font-mono text-[15px]"
-      aria-label="Estadísticas de duelos"
-    >
-      {/* Total duels */}
-      <span className="font-bold text-foreground pr-4">{stats.totalDuels} Duelos</span>
-
-      {/* Divider */}
-      <span className="h-5 w-px bg-border-bright shrink-0" aria-hidden="true" />
-
-      {/* W–L record */}
-      <span className="flex items-center gap-1 px-4">
-        <span className="font-bold text-accent">{stats.wins}W</span>
-        <span className="text-text-dimmed">–</span>
-        <span className="font-bold text-danger">{stats.losses}L</span>
-      </span>
-
-      {/* Divider */}
-      <span className="h-5 w-px bg-border-bright shrink-0" aria-hidden="true" />
-
-      {/* Win rate */}
-      <span className="font-semibold text-accent pl-4">% victorias: {stats.winRate}</span>
+    <section className="grid grid-cols-4 gap-3" aria-label="Estadísticas de duelos">
+      <StatCard label="DUELOS" value={String(stats.totalDuels)} sublabel="últimos 30 días" />
+      <StatCard label="WIN RATE" value={stats.winRate} sublabel={`${stats.wins} ganados`} accent />
+      <StatCard label="VOLUMEN" value={volumeValue} sublabel="USDC movidos" />
+      <StatCard label="NETO" value={netLabel} sublabel="USDC" accent />
     </section>
   );
 }

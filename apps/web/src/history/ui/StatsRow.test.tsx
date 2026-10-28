@@ -1,6 +1,6 @@
 /**
- * StatsRow tests — render the totalDuels / wins / losses / winRate from the
- * `stats` prop. Pure presentational.
+ * StatsRow tests — 4 stat cards matching frame 10 geometry.
+ * Each card shows label, value, and sublabel.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -13,6 +13,8 @@ const STATS: HistoryStats = {
   wins: 28,
   losses: 19,
   winRate: '59.6%',
+  volumeNet: 0,
+  volumeUsdc: '0,00',
 };
 
 describe('StatsRow', () => {
@@ -21,19 +23,65 @@ describe('StatsRow', () => {
     expect(screen.getByRole('region', { name: 'Estadísticas de duelos' })).toBeInTheDocument();
   });
 
-  it('SR.2 — renders totalDuels, wins, losses, winRate from the stats prop', () => {
+  it('SR.2 — renders 4 stat cards: DUELOS, WIN RATE, VOLUMEN, NETO', () => {
     render(<StatsRow stats={STATS} />);
-    expect(screen.getByText('47 Duelos')).toBeInTheDocument();
-    expect(screen.getByText('28W')).toBeInTheDocument();
-    expect(screen.getByText('19L')).toBeInTheDocument();
-    expect(screen.getByText('% victorias: 59.6%')).toBeInTheDocument();
+    expect(screen.getByText('DUELOS')).toBeInTheDocument();
+    expect(screen.getByText('WIN RATE')).toBeInTheDocument();
+    expect(screen.getByText('VOLUMEN')).toBeInTheDocument();
+    expect(screen.getByText('NETO')).toBeInTheDocument();
   });
 
-  it('SR.3 — re-renders when stats prop changes', () => {
+  it('SR.3 — DUELOS card shows totalDuels + "últimos 30 días"', () => {
+    render(<StatsRow stats={STATS} />);
+    expect(screen.getByText('47')).toBeInTheDocument();
+    expect(screen.getByText('últimos 30 días')).toBeInTheDocument();
+  });
+
+  it('SR.4 — WIN RATE card shows winRate + wins count', () => {
+    render(<StatsRow stats={STATS} />);
+    expect(screen.getByText('59.6%')).toBeInTheDocument();
+    expect(screen.getByText('28 ganados')).toBeInTheDocument();
+  });
+
+  it('SR.5 — re-renders when stats prop changes', () => {
     const { rerender } = render(<StatsRow stats={STATS} />);
-    expect(screen.getByText('47 Duelos')).toBeInTheDocument();
-    rerender(<StatsRow stats={{ totalDuels: 100, wins: 60, losses: 40, winRate: '60.0%' }} />);
-    expect(screen.getByText('100 Duelos')).toBeInTheDocument();
-    expect(screen.getByText('60.0%', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('47')).toBeInTheDocument();
+    rerender(
+      <StatsRow
+        stats={{
+          totalDuels: 100,
+          wins: 60,
+          losses: 40,
+          winRate: '60,0%',
+          volumeNet: 10,
+          volumeUsdc: '10,00',
+        }}
+      />,
+    );
+    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.getByText(/\d+ ganados/)).toBeInTheDocument();
+    expect(screen.getByText('60,0%')).toBeInTheDocument();
+  });
+
+  it('SR.6 — volumeNet > 0: NETO card shows positive value with win color', () => {
+    const posStats: HistoryStats = {
+      ...STATS,
+      volumeNet: 312.4,
+      volumeUsdc: '2.846,00',
+    };
+    render(<StatsRow stats={posStats} />);
+    // Positive value rendered with "USDC" suffix from the code.
+    expect(screen.getByText(/312.40/)).toBeInTheDocument();
+  });
+
+  it('SR.7 — volumeNet < 0: NETO card shows negative value', () => {
+    const negStats: HistoryStats = {
+      ...STATS,
+      volumeNet: -50,
+      volumeUsdc: '1.200,00',
+    };
+    render(<StatsRow stats={negStats} />);
+    // Negative value.
+    expect(screen.getByText(/-50.00/)).toBeInTheDocument();
   });
 });
