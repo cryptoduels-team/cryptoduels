@@ -84,7 +84,12 @@ export function WalletOverviewInner() {
               Tu saldo, sin letra pequeña.
             </h1>
             <p className="font-body text-[13px] text-text-muted">
-              El saldo vive en el contrato. El backend solo lo muestra.
+              <span className="sm:hidden">
+                El saldo vive en el contrato. Retira aunque el backend esté caído.
+              </span>
+              <span className="hidden sm:block">
+                El saldo vive en el contrato. El backend solo lo muestra.
+              </span>
             </p>
           </div>
 

@@ -32,9 +32,9 @@ describe('TrustSection — head', () => {
     expect(screen.getByText(/El pago lo ejecuta el contrato/)).toBeInTheDocument();
   });
 
-  it('TS.5 — renders "Ver el contrato" link', () => {
+  it('TS.5 — renders "Leer el contrato verificado" link', () => {
     render(<TrustSection />);
-    expect(screen.getByText('Ver el contrato')).toBeInTheDocument();
+    expect(screen.getByText('Leer el contrato verificado')).toBeInTheDocument();
   });
 
   it('TS.5b — renders actor-facing guarantee heading', () => {

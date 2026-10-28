@@ -74,7 +74,7 @@ export function TrustSection() {
                 rel="noopener noreferrer"
                 className="mt-1 flex w-fit items-center gap-2 text-[12.5px] font-medium text-foreground underline-offset-2 transition-colors hover:underline"
               >
-                Ver el contrato
+                Leer el contrato verificado
                 <ArrowSquareOutIcon size={12} weight="thin" aria-hidden="true" />
               </Link>
             </div>
