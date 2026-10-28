@@ -174,7 +174,7 @@ describe('MatchmakingContent — phase transition (searching → found)', () => 
     });
 
     expect(
-      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+      screen.getByRole('heading', { level: 2, name: 'Rival encontrado.' }),
     ).toBeInTheDocument();
     // SearchingState heading is gone.
     expect(screen.queryByText('Buscando rival…')).not.toBeInTheDocument();
