@@ -15,7 +15,7 @@ Design files for CryptoDuels, authored in [pen.dev](https://pen.dev).
 | --- | --- |
 | `00 — Cover` | Index and scope of the redesign. |
 | `DS1 — Fundamentos` | Color (day/night), typography, spacing, 12-column grid, radii, elevation, motion, accessibility. |
-| `DS2 — Componentes` | Buttons and states, fields, chips, tiers, game cards, player pod, Duel Ticket, nav, table, modal, toast, empty state. |
+| `DS2 — Componentes` | Buttons and states, fields, chips, tiers, game cards, player pod, Duel Ticket, nav, table, modal, toast, empty state, and `02.11 — Familias de acción` with the primary action as a real component at three sizes (S 36 / M 44 / L 52). |
 | `01 — Arena / Lobby` | Tier rail, instant queue, live activity, session stats. |
 | `02 — Matchmaking: Searching` | Queue state, rings, cancel, trust strip. |
 | `03 — Matchmaking: Match Found` | Ticket with assigned game, escrow, countdown. |

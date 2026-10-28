@@ -25117,6 +25117,131 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "T3UOc",
+          "name": "02.11 Familias de acción",
+          "width": "fill_container",
+          "layout": "vertical",
+          "gap": 18,
+          "children": [
+            {
+              "type": "frame",
+              "id": "W4ETua",
+              "name": "Sec Head",
+              "gap": 12,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "text",
+                  "id": "tPEPB",
+                  "name": "Sec Title",
+                  "fill": "$text-secondary",
+                  "content": "02.11 — Familias de acción",
+                  "fontFamily": "$font-body",
+                  "fontSize": 13,
+                  "fontWeight": "600"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "Ahc3s",
+              "name": "Stage",
+              "fill": "$background-surface",
+              "cornerRadius": "$r-lg",
+              "gap": 24,
+              "padding": 24,
+              "alignItems": "center",
+              "children": [
+                {
+                  "type": "frame",
+                  "id": "I3Nor",
+                  "name": "Button/Primary S",
+                  "reusable": true,
+                  "height": 36,
+                  "fill": "$brand",
+                  "cornerRadius": "$r-sm",
+                  "gap": 8,
+                  "padding": [
+                    0,
+                    18
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "G2nbg",
+                      "name": "Label",
+                      "fill": "$brand-ink",
+                      "content": "Acción",
+                      "fontFamily": "$font-body",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "pB4On",
+                  "name": "Button/Primary M",
+                  "reusable": true,
+                  "height": 44,
+                  "fill": "$brand",
+                  "cornerRadius": "$r-sm",
+                  "gap": 8,
+                  "padding": [
+                    0,
+                    24
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "WZm4P",
+                      "name": "Label",
+                      "fill": "$brand-ink",
+                      "content": "Acción",
+                      "fontFamily": "$font-body",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    }
+                  ]
+                },
+                {
+                  "type": "frame",
+                  "id": "F9hjU",
+                  "name": "Button/Primary L",
+                  "reusable": true,
+                  "height": 52,
+                  "fill": "$brand",
+                  "cornerRadius": "$r-sm",
+                  "gap": 8,
+                  "padding": [
+                    0,
+                    28
+                  ],
+                  "justifyContent": "center",
+                  "alignItems": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "id": "G96cZA",
+                      "name": "Label",
+                      "fill": "$brand-ink",
+                      "content": "Acción",
+                      "fontFamily": "$font-body",
+                      "fontSize": 13,
+                      "fontWeight": "600"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     },

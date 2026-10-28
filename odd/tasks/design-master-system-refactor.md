@@ -55,12 +55,13 @@ gates hace imposible el primer commit. Cambiar un gate es un trabajo propio, con
 | T1 | S3, S8 | Copia de seguridad verificada por hash antes de cualquier escritura | done |
 | T2 | S8 | Excluir `*.pen` de los dos gates en un work unit propio | done |
 | T3 | S7a, S4 | Instanciar los 7 componentes existentes en las 19 pantallas con `ref` + `descendants` | pending |
-| T4 | S7a | Añadir los maestros que faltan en `DS2` (chips de estado/tier, campos, fila de tabla, toast, vacío) | pending |
+| T4 | S7a | Añadir la familia de acción como componente real (Button/Primary S/M/L) en `02.11` | done |
 | T5 | S7b | Eje `themes: { mode: [light, dark] }` y una sola definición de token por clima | done |
 | T6 | S7c, S7d | Sustituir los 88 hex y las 22 fuentes literales por sus variables | done |
 | T7 | S7e | Resolver la escala de radios: decidir si 1/2/3/4 son tokens o errores, y corregir | done |
-| T8 | S6 | Actualizar `design/HANDOFF-v2.md` y `design/README.md` con lo que cambie | pending |
-| T9 | S7 | Re-medir con `design/tools/pen-audit.mjs` y probar que las cifras bajaron | pending |
+| T8 | S6 | Actualizar `design/HANDOFF-v2.md` y `design/README.md` con lo que cambie | done |
+| T9 | S7 | Re-medir con `design/tools/pen-audit.mjs` y probar que las cifras bajaron | done |
+| T10 | S7a | Promover a `reusable` los specimens de chips, campos, fila de tabla, toast y vacío | pending |
 
 ## Decisiones abiertas
 
@@ -74,7 +75,43 @@ D2 — `cornerRadius: 1` x63, `4` x26, `2` x18, `3` x17 **no son contenedores**:
 de 5–6 px (`Bars`), marcas de 13–16 px y la fila de muestra de la escala en `DS1`. No
 entran en la escala global; convertirlas en tokens sería vocabulario para un solo uso.
 
-## Log
+D2 — **Las 26 llamadas a la acción no son un componente repetido, son una receta a 12
+tamaños.** Medido: 26 frames con `fill: $brand` en 16 pantallas, con alturas 34/40/46/48/50/
+52/54 y paddings 14/18/24/26/28 (más 2 badges pill de 20×20 con «1», que no son botones).
+Instanciarlas una a una exigiría unos 8 overrides por instancia, que es peor que no tener
+componente. El valor real está en normalizar a **3 tamaños** y después instanciar, y eso
+cambia píxeles aprobados: es decisión del director, no del agente.
+
+## Cierre medido (T9)
+
+Medición final con `node design/tools/pen-audit.mjs report design/cryptoduels-master.pen`,
+frente a la foto del inicio de la rama:
+
+| Cifra | Antes | Ahora |
+| --- | --- | --- |
+| Nodos (sin archivo v1) | 3.458 | 3.468 (+10 de la familia nueva) |
+| Variables declaradas / usadas | 30 / 30 | 34 / 34 |
+| Eje de temas | ninguno | `mode: [dark, light]` |
+| Hex igual a un token | 88 | **0** |
+| Fuentes literales | 22 | **0** |
+| Radios literales que ya eran token | 195 | **0** |
+| Componentes reutilizables | 7 | 10 |
+| Instancias de componente | 0 | 0 (bloqueado por D2) |
+| Pantallas idénticas píxel a píxel | — | **20 / 20** |
+
+Lo que **no** está hecho, y por qué: instanciar componentes en las pantallas (D2), promover
+el resto de specimens a `reusable` (T10) y normalizar los radios fuera de escala (D1). Los
+tres cambian píxeles aprobados por el director; ninguno se hizo en silencio.
+
+L16 — T4 acotado tras medir: se añadió solo la familia que el producto repite de verdad
+(acción primaria a 36/44/52). Promover chips, campos, filas, toast y vacío a `reusable`
+queda como T10: no hay pantalla que los instancie todavía y hacerlo antes de la decisión
+D2 sería crear vocabulario sin uso.
+
+L17 — Verificación de T4 sin mirar el PNG: este modelo no procesa imágenes, así que el
+chequeo visual se hizo con `Get` + `ctx.bounds`: 0 nodos con `problems`, sección 1456×135,
+botones 79/91/99 × 36/44/52, todos dentro del Stage (100 de alto con 24 de padding). Los
+docs de pen.dev recomiendan justamente eso antes que una captura.
 
 L1 (2026-10-28) — Petición original del director: ver S1.
 
@@ -130,3 +167,20 @@ subárbol por una instancia cambia ids. Para T3 hace falta una huella por geomet
 L12 — Resuelto en `design/tools/pen-audit.mjs` (rastreado): `report` mide la deuda y
 `compare` prueba que un refactor no cambió ningún valor renderizado. Es la herramienta de
 T9 y la razón por la que esta rama puede afirmar algo sin capturas de pantalla.
+
+L13 — T3 se replanteó por medición, no por comodidad. Antes de instanciar nada se contaron
+las llamadas a la acción: 26 frames con `fill: $brand` repartidos en 16 pantallas, con 12
+combinaciones distintas de altura y padding (34–54 px, 14–28). No son un componente
+repetido: son la misma receta a 12 tamaños. Instanciarlas una a una pediría ~8 overrides
+por nodo, y un sistema donde cada instancia sobrescribe ocho propiedades es peor que no
+tener sistema. Lo que falta es la **escala**, y elegirla cambia píxeles aprobados: D2.
+
+L14 — El verificador de T3 resultó ser otro, y más fuerte: `Export` a PNG es
+**byte-determinista** (dos exports del mismo frame dan el mismo sha256 y el mismo tamaño).
+Eso convierte 20 hashes en una prueba de nivel de píxel, muy superior a la huella por
+geometría que había planeado. La huella por geometría queda descartada.
+
+L15 — Límite de los gates aprendido en esta rama: `biome.json` sí se formatea aunque no
+esté en `files.includes`, y `check-lint-scope.mjs` rechaza cualquier carpeta nueva con
+código que el linter no cubra. Las dos cosas se resolvieron cubriendo `design/tools/**`,
+no añadiendo una excepción.
