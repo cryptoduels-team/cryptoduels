@@ -96,8 +96,8 @@ describe('duel-columns — game cell (known gameId)', () => {
   });
 
   it('DC.4 — gameId="dice-roll": renders gameName', () => {
-    render(<TableHarness data={[makeRow({ gameId: 'dice-roll', gameName: 'Dice Roll' })]} />);
-    expect(screen.getByText('Dice Roll')).toBeInTheDocument();
+    render(<TableHarness data={[makeRow({ gameId: 'dice-roll', gameName: 'Lanza dados' })]} />);
+    expect(screen.getByText('Lanza dados')).toBeInTheDocument();
   });
 
   it('DC.5 — gameId="higher-lower": renders gameName "Mayor o menor"', () => {
@@ -105,6 +105,15 @@ describe('duel-columns — game cell (known gameId)', () => {
       <TableHarness data={[makeRow({ gameId: 'higher-lower', gameName: 'Mayor o menor' })]} />,
     );
     expect(screen.getByText('Mayor o menor')).toBeInTheDocument();
+  });
+
+  it('DC.5b — gameId="rock-paper-scissors": renders gameName "Piedra, papel o tijera"', () => {
+    render(
+      <TableHarness
+        data={[makeRow({ gameId: 'rock-paper-scissors', gameName: 'Piedra, papel o tijera' })]}
+      />,
+    );
+    expect(screen.getByText('Piedra, papel o tijera')).toBeInTheDocument();
   });
 
   it('DC.6 — unknown gameId falls back to Question icon + renders name', () => {
