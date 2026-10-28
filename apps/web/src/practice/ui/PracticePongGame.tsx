@@ -12,19 +12,18 @@ import {
   SERVE_PAUSE_MS,
 } from '@cryptoduels/shared/games/pong/physics';
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { getBotTargetY } from '@/games/pong/PongBot';
 import { PongCanvas } from '@/games/pong/PongCanvas';
 import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { mapPongResult } from '@/games/pong/resolver';
+import { usePongA11ySnapshot } from '@/games/pong/usePongA11ySnapshot';
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
 import { usePongInput } from '@/games/pong/usePongInput';
 import type { CanvasTokens } from '@/games/shared/canvas-tokens';
 import type { PracticeResult } from '@/practice/types';
 
 /** 1 Hz throttle for screen-reader updates. */
-const A11Y_POLL_INTERVAL_MS = 1000;
-
 interface PracticePongGameProps {
   onGameOver: (result: PracticeResult) => void;
 }
@@ -119,23 +118,7 @@ export function PracticePongGame({ onGameOver }: PracticePongGameProps) {
 
   const [gameOver, setGameOver] = useState(false);
   const [pendingResult, setPendingResult] = useState<ReturnType<typeof mapPongResult> | null>(null);
-  const [a11ySnapshot, setA11ySnapshot] = useState({
-    p1: 0,
-    p2: 0,
-    secondsLeft: 0,
-    suddenDeath: false,
-  });
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const s = stateRef.current;
-      if (gameOverRef.current) return;
-      const secondsLeft = Math.max(0, Math.ceil(s.timeRemainingMs / 1000));
-      const suddenDeath = secondsLeft === 0 && s.score.p1 === s.score.p2;
-      setA11ySnapshot({ p1: s.score.p1, p2: s.score.p2, secondsLeft, suddenDeath });
-    }, A11Y_POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, []);
+  const a11ySnapshot = usePongA11ySnapshot(stateRef, gameOverRef);
 
   function endGame(winner: 'p1' | 'p2') {
     if (gameOverRef.current) return;

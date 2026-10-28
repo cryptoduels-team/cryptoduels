@@ -14,6 +14,7 @@ import { drawFrame } from '@/games/pong/drawFrame';
 import { PongCanvas } from '@/games/pong/PongCanvas';
 import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { mapPongResult } from '@/games/pong/resolver';
+import { usePongA11ySnapshot } from '@/games/pong/usePongA11ySnapshot';
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
 import { usePongInput } from '@/games/pong/usePongInput';
 import type { GameResult } from '@/games/types';
@@ -25,7 +26,6 @@ assertMockMode('PongGameMock');
 type BotTargetFn = (ballY: number, currentY: number, dtMs: number) => number;
 
 /** 1 Hz throttle for screen-reader updates. */
-const A11Y_POLL_INTERVAL_MS = 1000;
 interface PongGameMockProps {
   duelId: string;
   /** Mirrors PongGameProps: hex-literal addresses keep the mock a drop-in
@@ -81,25 +81,7 @@ export function PongGameMock({
   // Mirrors the on-screen score, time remaining, and sudden-death flag in an
   // aria-live region — WCAG 2.2 SC 1.3.1 + 4.1.3 (canvas pixels are invisible
   // to assistive tech otherwise).
-  const [a11ySnapshot, setA11ySnapshot] = useState({
-    p1: 0,
-    p2: 0,
-    secondsLeft: 0,
-    suddenDeath: false,
-  });
-
-  // 1 Hz a11y poll — read stateRef and republish a snapshot for screen readers.
-  // Throttled to once per second to avoid speech-synthesis spam and re-renders.
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const s = stateRef.current;
-      if (gameOverRef.current) return;
-      const secondsLeft = Math.max(0, Math.ceil(s.timeRemainingMs / 1000));
-      const suddenDeath = secondsLeft === 0 && s.score.p1 === s.score.p2;
-      setA11ySnapshot({ p1: s.score.p1, p2: s.score.p2, secondsLeft, suddenDeath });
-    }, A11Y_POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, []);
+  const a11ySnapshot = usePongA11ySnapshot(stateRef, gameOverRef);
 
   // Lazily load mock bot — avoids importing bot module in any non-mock bundle.
   useEffect(() => {
