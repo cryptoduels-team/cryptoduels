@@ -112,6 +112,10 @@ export function WithdrawSummaryCard({
               Origen
             </dt>
             <dd className="font-mono text-[13px] text-foreground">Tu wallet conectada</dd>
+            <dt className="pt-2 font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+              Red
+            </dt>
+            <dd className="font-body text-[13px] font-medium text-foreground">Red Ronin · USDC</dd>
           </div>
         </>
       )}

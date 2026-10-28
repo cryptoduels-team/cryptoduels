@@ -55,7 +55,7 @@ export function HowItWorksSection() {
             De tu wallet al bote, en cuatro pasos.
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-text-dimmed">
-            Cada paso deja una transacción. Nada ocurre &quot;detrás del telón&quot;.
+            Cada paso deja una transacción. Nada ocurre "detrás del telón".
           </p>
         </div>
 

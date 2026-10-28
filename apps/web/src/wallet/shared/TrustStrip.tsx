@@ -9,7 +9,7 @@ interface TrustStripProps {
  * Bottom fact strip — shared by deposit and withdraw pages.
  *
  * Matches Frame 08/09 geometry: padding [16, 0, 0, 0], top border,
- * three fact items with gap 7, space_between.
+ * four fact items with gap 7, space_between.
  */
 export function TrustStrip({ className }: TrustStripProps) {
   return (
@@ -41,6 +41,18 @@ export function TrustStrip({ className }: TrustStripProps) {
             aria-hidden="true"
           />
           <span>Gas de red en Ronin</span>
+        </li>
+        <li className="flex items-center gap-2">
+          <LockOpenIcon
+            size={14}
+            weight="fill"
+            className="shrink-0 text-text-muted"
+            aria-hidden="true"
+          />
+          <span className="text-[11px]">
+            Puedes retirar aunque el backend esté caído: la función withdraw del contrato no depende
+            de nosotros.
+          </span>
         </li>
       </ul>
     </div>

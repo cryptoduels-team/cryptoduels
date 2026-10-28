@@ -68,22 +68,27 @@ describe('Stagger orchestration — real GamesSection', () => {
     expect(section).toHaveAttribute('aria-labelledby', 'games-heading');
   });
 
-  it('SO.2 — renders all 3 game cards with their headings', () => {
+  it('SO.2 — renders all 6 game cards with their headings', () => {
     render(<GamesSection />);
-    expect(screen.getByRole('heading', { level: 3, name: 'Azar verificable' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Cara o cruz' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Dados' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Mayor o menor' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Piedra, papel o tijera' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Ajedrez' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Pong' })).toBeInTheDocument();
   });
 
-  it('SO.3 — renders exactly 3 stagger targets (.game-card-item)', () => {
+  it('SO.3 — renders exactly 6 stagger targets (.game-card-item)', () => {
     const { container } = render(<GamesSection />);
-    expect(container.querySelectorAll('.game-card-item')).toHaveLength(3);
+    expect(container.querySelectorAll('.game-card-item')).toHaveLength(6);
   });
 
-  it('SO.4 — animates the 3 rendered cards with stagger 0.2 via gsap.fromTo', () => {
+  it('SO.4 — animates the 6 rendered cards with stagger 0.2 via gsap.fromTo', () => {
     const { container } = render(<GamesSection />);
     const cards = Array.from(container.querySelectorAll('.game-card-item'));
-    expect(cards).toHaveLength(3);
+    expect(cards).toHaveLength(6);
 
     expect(fromToSpy).toHaveBeenCalledTimes(1);
     const [targets, fromVars, toVars] = fromToSpy.mock.calls[0];

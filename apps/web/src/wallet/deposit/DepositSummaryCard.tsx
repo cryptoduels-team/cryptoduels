@@ -113,9 +113,25 @@ export function DepositSummaryCard({
               Vault de CryptoDuels
             </dt>
             <dd className="font-mono text-[13px] text-foreground">{destination}</dd>
+            <dt className="pt-2 font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+              Red
+            </dt>
+            <dd className="font-body text-[13px] font-medium text-foreground">Red Ronin · USDC</dd>
           </div>
         </>
       )}
+
+      <div className="flex flex-col gap-2 pt-1">
+        <div className="flex items-center gap-2">
+          <TagIcon
+            size={12}
+            weight="light"
+            className="shrink-0 text-text-muted"
+            aria-hidden="true"
+          />
+          <span className="font-body text-[12px] text-text-muted">SIN COMISIÓN</span>
+        </div>
+      </div>
 
       <div className="flex flex-col gap-2 pt-1">
         <div className="flex items-center gap-2">

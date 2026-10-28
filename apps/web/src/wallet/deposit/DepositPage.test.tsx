@@ -172,13 +172,22 @@ describe('DepositPage — StepIndicator visualStep', () => {
     expect(items[0]).toHaveTextContent('Depositar');
   });
 
-  it('DP.10 — step=done: visualStep=2', async () => {
+  it('DP.10 — step=deposit-confirming: visualStep=3 (third step aria-current)', async () => {
+    mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'deposit-confirming' }));
+    render(<DepositPageInnerLive />);
+    const items = screen
+      .getByRole('list', { name: 'Pasos del depósito' })
+      .querySelectorAll('li[aria-current="step"]');
+    expect(items[0]).toHaveTextContent('Acreditado');
+  });
+
+  it('DP.10b — step=done: visualStep=3, same as deposit-confirming', async () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'done' }));
     render(<DepositPageInnerLive />);
     const items = screen
       .getByRole('list', { name: 'Pasos del depósito' })
       .querySelectorAll('li[aria-current="step"]');
-    expect(items[0]).toHaveTextContent('Depositar');
+    expect(items[0]).toHaveTextContent('Acreditado');
   });
 });
 

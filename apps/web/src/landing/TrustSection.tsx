@@ -63,16 +63,21 @@ export function TrustSection() {
               ))}
             </ul>
 
-            {/* Link */}
-            <Link
-              href="https://github.com/cryptoduels/contracts"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex w-fit items-center gap-2 text-[12.5px] font-medium text-foreground underline-offset-2 transition-colors hover:underline"
-            >
-              Leer el contrato verificado
-              <ArrowSquareOutIcon size={12} weight="thin" aria-hidden="true" />
-            </Link>
+            {/* Frame 14 actor-facing guarantee */}
+            <div className="pt-2">
+              <p className="font-display text-[18px] font-semibold text-foreground">
+                Lo que ve el jugador, no lo que prometemos.
+              </p>
+              <Link
+                href="https://github.com/cryptoduels/contracts"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 flex w-fit items-center gap-2 text-[12.5px] font-medium text-foreground underline-offset-2 transition-colors hover:underline"
+              >
+                Ver el contrato
+                <ArrowSquareOutIcon size={12} weight="thin" aria-hidden="true" />
+              </Link>
+            </div>
           </div>
 
           {/* Right — ProofCard */}

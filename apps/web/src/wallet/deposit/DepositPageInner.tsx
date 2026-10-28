@@ -51,7 +51,9 @@ export function DepositPageInner() {
   const isWalletReady = !!address;
 
   // Determine visual step for StepIndicator
-  const visualStep: 1 | 2 = isDepositStep || step === 'done' ? 2 : 1;
+  // Step 3 ("Acreditado") shows after deposit-confirming or done.
+  const visualStep: 1 | 2 | 3 =
+    step === 'deposit-confirming' || step === 'done' ? 3 : isDepositStep ? 2 : 1;
 
   // Display wallet USDC balance (2-decimal fixed format for consistency).
   const walletBalanceDisplay = usdcBalance !== undefined ? `${formatUSDC(usdcBalance)} USDC` : '--';

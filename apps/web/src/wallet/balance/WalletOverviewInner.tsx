@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useAccount } from 'wagmi';
+import { useAccount, useBlockNumber } from 'wagmi';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { BalanceCard } from '@/wallet/balance/BalanceCard';
 import { EscrowCard } from '@/wallet/balance/EscrowCard';
 import { StatsCard } from '@/wallet/balance/StatsCard';
 import { TransactionList } from '@/wallet/balance/TransactionList';
+import { WalletTicker } from '@/wallet/balance/WalletTicker';
 import { WithdrawBalanceCard } from '@/wallet/balance/WithdrawBalanceCard';
 import type { Transaction } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
@@ -63,9 +64,15 @@ export function WalletOverviewInner() {
   const displayBalance = IS_MOCK_MODE ? '250.00' : balance;
   const displayEscrow = '0.00';
   const displayWithdrawal = '0.00';
+  const { data: blockNumber } = useBlockNumber({ watch: true });
 
   return (
     <div className="min-h-[100dvh] bg-background">
+      <WalletTicker
+        escrowBalance={displayEscrow}
+        withdrawalBalance={displayWithdrawal}
+        blockNumber={blockNumber}
+      />
       <div className="mx-auto flex max-w-[1280px] flex-col gap-[18px] px-6 py-6">
         {/* Head: eyebrow + heading on left, action buttons on right */}
         <div className="flex items-end justify-between">
@@ -125,7 +132,8 @@ export function WalletOverviewInner() {
         <div className="flex items-center justify-center gap-2">
           <div className="size-3 shrink-0 rounded-full bg-win" aria-hidden="true" />
           <span className="font-body text-[12px] text-text-muted">
-            El saldo vive en el contrato. Retira aunque el backend esté caído.
+            Puedes retirar aunque el backend esté caído: la función withdraw del contrato no depende
+            de nosotros.
           </span>
         </div>
       </div>

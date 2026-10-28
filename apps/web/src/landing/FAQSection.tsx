@@ -63,6 +63,16 @@ const FAQS: FAQItem[] = [
       </p>
     ),
   },
+  {
+    question: '¿Qué billetera puedo usar?',
+    answer: (
+      <p>
+        Conecta tu billetera en un clic con Ronin Wallet, MetaMask o cualquier billetera compatible
+        con la red Ronin. Para una experiencia más sencilla, Waypoint (Ronin Stash) permite
+        registrarte con email o redes sociales sin instalar nada.
+      </p>
+    ),
+  },
 ];
 
 export function FAQSection() {

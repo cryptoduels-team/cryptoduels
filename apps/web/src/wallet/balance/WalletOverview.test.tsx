@@ -29,6 +29,7 @@ const { mockHookReturn } = vi.hoisted(() => ({
 
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as const }),
+  useBlockNumber: () => ({ data: undefined, isLoading: false }),
 }));
 
 vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
@@ -152,8 +153,21 @@ describe('WalletOverview', () => {
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
     expect(
-      screen.getByText('El saldo vive en el contrato. Retira aunque el backend esté caído.'),
+      screen.getByText(
+        'Puedes retirar aunque el backend esté caído: la función withdraw del contrato no depende de nosotros.',
+      ),
     ).toBeInTheDocument();
+  }, 20_000);
+
+  it('WO.5d — renders the Ticker with "EN JUEGO (ESCROW)" and "EN RETIRO" labels', async () => {
+    const { WalletOverviewInner: WalletOverviewInnerMock } =
+      await importWithMockMode<WalletOverviewInnerModule>(
+        '@/wallet/balance/WalletOverviewInner',
+        true,
+      );
+    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    expect(screen.getByText('EN JUEGO (ESCROW)')).toBeInTheDocument();
+    expect(screen.getByText('EN RETIRO')).toBeInTheDocument();
   }, 20_000);
 
   it('WO.6 — composes BalanceCard + EscrowCard + TransactionList (mock mode shows 8 txs, production shows empty state)', async () => {
