@@ -43,13 +43,13 @@ arreglo de las divergencias con los mejores estándares de diseño del proyecto.
 
 | ID | Fase | Ruta / alcance | Estado |
 |---|---|---|---|
-| T0 | Toolchain: export PNG de los 20 frames vía MCP + servidor local + screenshots con agent-browser (1440×900 / 390×844, clima día/noche) | `.tmp/pen-frames/`, `.tmp/app-frames/` | pendiente |
-| T1 | Auditar frame 00 (Cover): inspección visual y clasificación con evidencia (S6) | `P39jep` | pendiente |
-| T2 | Auditoría visual + arreglo frames 01–06 (lobby, matchmaking ×3, duelo ×3) vs `/(app)/lobby`, `/(matchmaking)/*` | rutas T1–T6 | pendiente |
-| T3 | Auditoría visual + arreglo frames 07–12 (wallet ×3, history, games, practice) | rutas T7–T12 | pendiente |
-| T4 | Auditoría visual + arreglo frames 13–16 (landing) | `/` | pendiente |
-| T5 | Auditoría visual + arreglo frames 17–19 (móvil 390×844) | lobby/duel/wallet `<640` | pendiente |
-| T6 | Gates finales: suites web completas, tsc, lint, coverage ≥8, contratos, GGA por commit; reporte con antes/después | repo | pendiente |
+| T0 | Toolchain: export PNG de los 20 frames vía MCP + servidor local + screenshots Playwright (1440×900 / 390×844, clima día/noche) | `.tmp/pen-frames/`, `.tmp/app-frames/` | ✅ hecho (L2) |
+| T1 | Auditar frame 00 (Cover): inspección visual y clasificación con evidencia (S6) | `P39jep` | ✅ hecho (L3: portada-documento, no es pantalla) |
+| T2 | Auditoría visual + arreglo frames 01–06 (lobby, matchmaking ×3, duelo ×3) | nav/shell `0d6ff6e6` · cola única+mm/duel `3adf4946` | ✅ hecho (W1+W5) |
+| T3 | Auditoría visual + arreglo frames 07–12 (wallet ×3, history, games, practice) | wallet `e2e1b63e` · history/games/practice `21d0107e` | ✅ hecho (W3 adoptada + W4) |
+| T4 | Auditoría visual + arreglo frames 13–16 (landing) | día `0d74afab` · footer/contrato `1d48d76a` | ✅ hecho (W2+W2b+D) |
+| T5 | Frames 17–19 (móvil 390×844) + directiva PPT fuera de toda la UI | `3adf4946`, `5e013b4d`, `5c5c4bd8` | ✅ hecho (W5+PPT) |
+| T6 | Gates finales + reporte antes/después | web 293/2596 · worker 288/2941 · contracts 710 · tsc 0 · DRY 0 · coverage 8 | ✅ hecho (L10); push/PR = decisión del director |
 
 ## Log
 
@@ -85,7 +85,7 @@ Verificación por ola: suites enfocadas + tsc + biome (worker) → re-screenshot
 - **07 vs iKvf8** (`07-wallet-populated.png`): nav conectada ✓ y tira plataforma ✓; la tira de USUARIO del header (EN JUEGO (CUSTODIA)/EN RETIRO) sigue presente = la que W3 retira; 4 cards sueltas vs diseño 2 columnas con tiles internos; «Últimos 30 días» solo 1 fila (GANADAS) vs 4 del diseño; Movimientos 2 pestañas vs 4; filas sin sub-línea ni hash (diseño: icono+título+sub+importe+fecha+hash).
 - **10 vs DY5Hf** (`10-history-populated.png`): estructura ✓✓ (4 stats, filtros, 8 columnas, footer «virtualizado, no paginado» + Cargar más). Deltas W4: eyebrow «HISTORIAL · 248 DUELOS» blanco vs accent del diseño; columna RIVAL vacía/desalineada en filas (el mock no provee rival o la celda cae mal); RESULTADO texto plano vs pills GANASTE/PERDISTE/REEMBOLSADO; VOLUMEN «+2.846,00» con + de más (diseño «2.846,00»); el mock de historial incluye PPT (retirado, L6); nombre «Lanza dados» vs «Dados» (revisar GAME_META vs diseño).
 - W4 (history/games/practice) recibirá estos deltas como su spec; el PPT del mock y cualquier dato retirado se alinea con SPEC §5.
-L9 (directiva del director, 2026-10-29): «elimina de la UI lo de piedra, papel o tijera». Auditoría completa
+**L9.** (directiva del director, 2026-10-29): «elimina de la UI lo de piedra, papel o tijera». Auditoría completa
 tras el arreglo del lobby: PPT seguía ofreciéndose en /games (GAME_META enumerado sin filtro) y en la landing
 (card hardcodeada), y se citaba en el FAQ. Aplicado el patrón de GAMES.md («retirado del producto, sigue en el
 código»): flag `retired: true` en GAME_META + filtro en las superficies de listado; FAQ sin PPT; mock de duelo
@@ -95,3 +95,5 @@ sin la partida RPS. Además, renombrado del registro a los nombres del diseño e
 clones detectó 3 duplicados del commit wallet), 5c5c4bd8 (nombres del registro + FAQ). Verificación: suite web
 completa 293/2596 verde, tsc 0, DRY 0 clones nuevos, cobertura 8/20 OK (los strings de PPT del inventario del
 diseño salen de la copia por directiva del director: desviación documentada frente al frame).
+
+**L10.** Cierre del goal (`dae86ae2`): migración completa y verificada por visión en vivo contra los exports del MCP de Pen (lobby, /games, landing, wallet, estados poblados). Unidades commiteadas: W1 `0d6ff6e6` (nav/shell), W2+W2b `0d74afab` (landing día), C `794e585a` (e2e lobby), D `1d48d76a` (footer real + barra contrato frame14), E `e2e1b63e` (wallet), F `21d0107e` (history/games/practice), G `3adf4946` (cola única lobby + matchmaking/duel), `5e013b4d`+`5c5c4bd8` (PPT fuera + nombres registro), `e8ab4aac` (DRY). Gates finales: web 293/2596, worker 288/2941, contracts 710, tsc web+worker 0, lint 0 errores, DRY 0 clones nuevos, frame-coverage 8/20 OK. Pendiente de decisión del director: push de la rama y PR/merge (CI en rojo por billing, no por código).
