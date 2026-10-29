@@ -55,16 +55,15 @@ describe('GamesSection — header', () => {
 });
 
 describe('GamesSection — game cards', () => {
-  it('GS.2 — renders all 6 GameCards with their titles', () => {
+  it('GS.2 — renders the 5 playable GameCards; PPT is retired and never offered', () => {
     render(<GamesSection />);
     expect(screen.getByRole('heading', { level: 3, name: 'Cara o cruz' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Dados' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Mayor o menor' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'Piedra, papel o tijera' }),
-    ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Ajedrez' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Pong' })).toBeInTheDocument();
+    // SPEC 5 / GAMES.md: retired 2026-10-25 - the landing never offers it.
+    expect(screen.queryByText('Piedra, papel o tijera')).not.toBeInTheDocument();
   });
 
   it('GS.3 — Chess and Pong cards expose "Próximamente" on badges and duration labels', () => {
@@ -77,8 +76,8 @@ describe('GamesSection — game cards', () => {
 
   it('GS.4 — instant game cards show ~8-9s durations', () => {
     render(<GamesSection />);
-    // Three instant games share the ~8s duration, one shows ~9s.
-    expect(screen.getAllByText('≈ 8 s · desde $1')).toHaveLength(3);
+    // Two instant games share the ~8s duration, one shows ~9s.
+    expect(screen.getAllByText('≈ 8 s · desde $1')).toHaveLength(2);
     expect(screen.getByText('≈ 9 s · desde $1')).toBeInTheDocument();
   });
 
@@ -93,11 +92,11 @@ describe('GamesSection — game cards', () => {
 });
 
 describe('GamesSection — grid layout', () => {
-  it('GS.6 — renders 6 game cards in a DOM grid (no ScrollReveal needed)', () => {
+  it('GS.6 — renders 5 game cards in a DOM grid (no ScrollReveal needed)', () => {
     const { container } = render(<GamesSection />);
     // Independent source: DOM query of the rendered cards.
     const cards = Array.from(container.querySelectorAll('.game-card-item'));
-    expect(cards).toHaveLength(6);
+    expect(cards).toHaveLength(5);
 
     // The game cards render in a CSS grid; no GSAP animation is required.
     // fromToSpy should not have been called (games no longer use ScrollReveal).

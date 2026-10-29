@@ -6,6 +6,9 @@ export interface GameMeta {
   readonly slug: string;
   readonly description: string;
   readonly durationSeconds: number;
+  /** Retired games stay in the registry (on-chain history resolves them)
+   *  but no UI may list them as playable (docs/product/GAMES.md). */
+  readonly retired?: boolean;
 }
 
 export const GAME_META: Record<GT, GameMeta> = Object.freeze({
@@ -50,6 +53,7 @@ export const GAME_META: Record<GT, GameMeta> = Object.freeze({
     slug: 'rock-paper-scissors',
     description: 'El sistema asigna piedra, papel o tijera. El ganador se decide con la semilla.',
     durationSeconds: 8,
+    retired: true,
   },
 } as const satisfies Record<GT, GameMeta>);
 

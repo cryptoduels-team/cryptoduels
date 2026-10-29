@@ -4,7 +4,6 @@ import {
   DiceFiveIcon,
   GameControllerIcon,
   LightningIcon,
-  ScissorsIcon,
   TimerIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
@@ -97,13 +96,6 @@ export function GamesSection() {
             icon={<ArrowsDownUpIcon size={22} weight="light" aria-hidden="true" />}
             title="Mayor o menor"
             description="Números de 0 a 99, sin empates posibles."
-            duration="≈ 8 s · desde $1"
-          />
-
-          <GameCard
-            icon={<ScissorsIcon size={22} weight="light" aria-hidden="true" />}
-            title="Piedra, papel o tijera"
-            description="Elección simultánea dentro de 10 s."
             duration="≈ 8 s · desde $1"
           />
 

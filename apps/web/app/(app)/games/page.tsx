@@ -49,7 +49,9 @@ export const metadata: Metadata = {
  * does not match how queues are actually sharded. Neither is invented here.
  */
 
-const ALL_GAMES: readonly GameMeta[] = Object.values(GAME_META);
+/** Only playable games reach the page: retired ones stay in the registry
+ *  for on-chain history but are never offered (docs/product/GAMES.md). */
+const ALL_GAMES: readonly GameMeta[] = Object.values(GAME_META).filter((game) => !game.retired);
 const SKILL_TYPES: readonly number[] = SKILL_GAME_TYPES;
 
 const chanceGames = ALL_GAMES.filter((game) => !SKILL_TYPES.includes(game.id));
