@@ -102,6 +102,10 @@ function LiveMatchmakingInner() {
   // A real server error always wins over the local sentinel (Fix 3).
   const [pendingTimedOut, setPendingTimedOut] = useState(false);
 
+  // Time spent in search before being matched (set by the server).
+  // Omitted when the server did not provide it (§S5).
+  const [matchTimeS, setMatchTimeS] = useState<number | undefined>(undefined);
+
   const phase = derivePhase({
     lastError: ws.lastError ?? (pendingTimedOut ? PENDING_TIMEOUT_CODE : null),
     activeDuelId: ws.activeDuelId,
@@ -144,6 +148,7 @@ function LiveMatchmakingInner() {
   // to satisfy nextjs-no-client-side-redirect (engram #1734 Layer 21).
   // Analytics: fire `duel_created` once when the client learns a duel is matched.
   const isMatchFound = phase === 'found';
+
   const countdown = useCountdown(isMatchFound, COUNTDOWN_SECONDS, () => {
     // Fire duel_created in the navigation callback (outside render body).
     if (assignedGameId !== null) {
@@ -183,6 +188,14 @@ function LiveMatchmakingInner() {
   // WS hiccups don't reset time — matchPhase survives reconnects.
   const elapsedTimerActive = phase === 'searching' && ws.matchPhase === 'searching';
   const elapsedMs = useElapsedTimer(elapsedTimerActive);
+
+  // Capture match time on the transition to 'found'. Declared here because it
+  // reads elapsedMs, which only exists once the timer hook above has run.
+  useEffect(() => {
+    if (phase === 'found') {
+      setMatchTimeS(elapsedMs / 1000);
+    }
+  }, [phase, elapsedMs]);
 
   // Mount: redirect if no tier; cleanup sends queue:leave on unmount (unless
   // handleCancel / countdown navigation cleared joinedRef first).
@@ -285,8 +298,8 @@ function LiveMatchmakingInner() {
         opponentAddress={opponentAddress}
       />
 
-      {/* State content */}
-      <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
+      {/* Body — matches frame 02/03 composition, padding [20,64,24,64] */}
+      <div className="relative z-10 flex w-full flex-1 flex-col items-center gap-4 px-[64px] pt-[20px] pb-[24px]">
         <AnimatePresence mode="wait">
           {isError ? (
             <m.div key="error" {...FADE_PROPS} className="flex flex-col items-center gap-4">
@@ -314,6 +327,7 @@ function LiveMatchmakingInner() {
                 stakeLabel={tier?.amount ? `${tier.amount}` : undefined}
                 potLabel={potAmount ? `${formatUnits(potAmount, 6)} USDC` : undefined}
                 prizeLabel={prizeAmount ? `${formatUnits(prizeAmount, 6)} USDC` : undefined}
+                matchTimeS={matchTimeS}
               />
             </m.div>
           ) : isConfirming ? (

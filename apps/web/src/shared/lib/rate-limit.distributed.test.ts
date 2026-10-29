@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createDistributedLimiter, createSlidingWindowLimiter } from './rate-limit';
+import { createDistributedLimiter } from './rate-limit';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -24,7 +24,7 @@ function mockFetch(status: number, body: unknown): void {
 /**
  * Stubs fetch to resolve after a configurable delay.
  */
-function mockFetchDelayed(status: number, body: unknown, delayMs: number): void {
+function _mockFetchDelayed(status: number, body: unknown, delayMs: number): void {
   const mockFn = vi
     .fn()
     .mockImplementation(
@@ -56,7 +56,7 @@ describe('HMAC signature', () => {
     let capturedBody = '';
     let capturedHeaders = {} as Record<string, string>;
 
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
       capturedBody = (init.body as string) ?? '';
       const h = init.headers as Record<string, string>;
       capturedHeaders = h;
@@ -90,7 +90,7 @@ describe('HMAC signature', () => {
     vi.stubEnv('WORKER_INTERNAL_URL', 'http://localhost:9000');
     vi.stubEnv('INTERNAL_RATE_LIMIT_SECRET', 's');
 
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
       const h = init.headers as Record<string, string>;
       const ts = Number(h['x-internal-timestamp']);
       const now = Math.floor(Date.now() / 1_000);
@@ -327,7 +327,7 @@ describe('no secret key leakage', () => {
     vi.stubEnv('NODE_ENV', 'test');
 
     let capturedBody = '';
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
       capturedBody = (init.body as string) ?? '';
       return new Response(
         JSON.stringify({ allowed: true, remaining: 5, retryAfterMs: Date.now() }),
@@ -347,7 +347,7 @@ describe('no secret key leakage', () => {
     vi.stubEnv('NODE_ENV', 'test');
 
     let capturedBody = '';
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
       capturedBody = (init.body as string) ?? '';
       return new Response(
         JSON.stringify({ allowed: true, remaining: 5, retryAfterMs: Date.now() }),
@@ -373,7 +373,7 @@ describe('no secret key leakage', () => {
     vi.stubEnv('NODE_ENV', 'test');
 
     let capturedUrl = '';
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    vi.stubGlobal('fetch', async (url: string, _init: RequestInit) => {
       capturedUrl = url;
       return new Response(
         JSON.stringify({ allowed: true, remaining: 5, retryAfterMs: Date.now() }),

@@ -174,6 +174,13 @@ export function DuelPlayerCard({
           ) : null}
         </AnimatePresence>
 
+        {/* Label under the result value */}
+        {!isResolving && (
+          <span className="font-display text-[9px] font-medium uppercase tracking-[0.12em] text-text-dimmed">
+            {isYou ? 'tu tirada' : 'su tirada'}
+          </span>
+        )}
+
         {/* Address + label */}
         <AddressDisplay address={address} label={label} isYou={isYou} />
 

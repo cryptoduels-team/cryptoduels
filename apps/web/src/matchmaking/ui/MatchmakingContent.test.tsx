@@ -125,13 +125,13 @@ describe('MatchmakingContent — tierId validation', () => {
 });
 
 describe('MatchmakingContent — IS_MOCK_MODE=true searching phase', () => {
-  it('MMC.2 — valid tier: renders MatchmakingNav + ContextPill + PlayerVsPlayer (searching) + SearchingState', () => {
+  it('MMC.2 — valid tier: renders MatchmakingNav + ContextPill + SearchingState with Arena', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
     expect(screen.getByRole('navigation', { name: 'Navegación matchmaking' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
-    expect(screen.getByText('Buscando…')).toBeInTheDocument(); // opponent placeholder
-    expect(screen.getByRole('heading', { level: 2, name: 'Buscando rival…' })).toBeInTheDocument();
+    // Arena inside SearchingState: "Buscando…" opponent placeholder
+    expect(screen.getByText('Buscando…')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Buscando rival…' })).toBeInTheDocument();
   });
 
   it('MMC.3 — searching phase: hideBalance=true (MatchmakingNav shows "En juego…")', () => {
@@ -246,8 +246,8 @@ describe('MatchmakingContent — fallback paths', () => {
     };
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
-    // Page still renders — fallback player address is used.
-    expect(screen.getByRole('region', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
+    // Page still renders — SearchingState with arena renders.
+    expect(screen.getByText('Buscando…')).toBeInTheDocument();
   });
 
   it('MMC.11b — cancel button during searching phase: router.push("/lobby")', () => {

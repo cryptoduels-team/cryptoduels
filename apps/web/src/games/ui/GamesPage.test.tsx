@@ -90,6 +90,45 @@ describe('GamesPage — frame 11', () => {
     expect(screen.getByRole('region', { name: 'Por qué una sola cola' })).toBeInTheDocument();
     expect(screen.getByText('Ninguna')).toBeInTheDocument();
     expect(screen.getByText('0 %')).toBeInTheDocument();
-    expect(screen.getByText('desde $1')).toBeInTheDocument();
+  });
+
+  it('GP.11 — the trust banner shows the frame 11 headline and explanation', () => {
+    render(<GamesPage />);
+
+    expect(screen.getByText('Cada resultado queda firmado on-chain.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'El servidor acelera la partida; el contrato decide y paga. Puedes comprobarlo sin nosotros.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('GP.9 — the page uses a single column layout with the body containing two family sections', () => {
+    render(<GamesPage />);
+
+    // Two families with their names
+    expect(screen.getByRole('region', { name: 'Azar verificable' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Habilidad' })).toBeInTheDocument();
+    // Both families appear as <section> elements in a column
+    const sections = screen.getAllByRole('region');
+    // Should have: Azar verificable, Habilidad, Por qué una sola cola
+    expect(sections.filter((s) => s.tagName === 'SECTION')).toHaveLength(3);
+  });
+
+  it('GP.10 — trust banner is a horizontal card, not a stacked block', () => {
+    render(<GamesPage />);
+
+    const banner = screen.getByRole('region', { name: 'Por qué una sola cola' });
+    // Frame 11 shows the trust banner with a horizontal layout:
+    // title on the left, data on the right (justify-between)
+    expect(banner).toHaveClass('justify-between');
+  });
+
+  it('GP.12 — body geometry matches frame 11: gap 20, padding 26/64', () => {
+    render(<GamesPage />);
+    // Frame 11 Body: gap 20, padding top 26 and sides 64. jsdom does no
+    // layout, so the classes that carry the contract are what this pins
+    // (spec S6: geometry, not copy).
+    expect(screen.getByRole('main')).toHaveClass('gap-5', 'pt-6.5', 'pl-16', 'pr-16');
   });
 });

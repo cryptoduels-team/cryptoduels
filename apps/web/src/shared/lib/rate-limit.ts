@@ -176,7 +176,14 @@ export function toRateLimitedResponse(result: RateLimitResult): [Response, Respo
  * @param defaultIp - Fallback IP (default: '127.0.0.1').
  */
 export function getClientIp(headers: AnyHeaders, defaultIp = '127.0.0.1'): string {
-  const xff = getHeader(headers, 'x-forwarded-for') ?? getHeader(headers, 'X-Forwarded-For');
+  // Vercel's edge rewrites x-forwarded-for to the real client IP (anti-spoof,
+  // vercel.com/docs/headers/request-headers) and x-vercel-forwarded-for is its
+  // copy that an outer proxy cannot overwrite — prefer it. Plain XFF stays as
+  // the fallback for local dev and non-Vercel hosts.
+  const xff =
+    getHeader(headers, 'x-vercel-forwarded-for') ??
+    getHeader(headers, 'x-forwarded-for') ??
+    getHeader(headers, 'X-Forwarded-For');
   if (typeof xff === 'string' && xff.length > 0) {
     const first = xff.split(',')[0];
     return first ? first.trim() : defaultIp;

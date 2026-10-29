@@ -1,4 +1,15 @@
-import type { Icon } from '@phosphor-icons/react';
+/**
+ * Column definitions for the duel history table — 8 columns in frame 10 order.
+ *
+ * Frame 10 columns: DUELO · JUEGO · TIER · RIVAL · RESULTADO · BOTE ·
+ *   TRANSACCIÓN · FECHA
+ *
+ * Column widths (px): 110 · 170 · 70 · 150 · 130 · 110 · 160 · auto
+ * (enforced by HistoryTable, not here — columnDef only carries the label).
+ *
+ * Handoff §9: tabla semántica, encabezados anunciados con `<th>`.
+ */
+
 import {
   ArrowSquareOutIcon,
   CoinIcon,
@@ -7,79 +18,138 @@ import {
   QuestionIcon,
   TrendUpIcon,
 } from '@phosphor-icons/react/dist/ssr';
-import { type ColumnDef, createColumnHelper, type stockFeatures } from '@tanstack/react-table';
-import type { DuelRecord, GameId } from '@/history/data/types';
-import { cn } from '@/shared/lib/cn';
+import { createColumnHelper, type stockFeatures } from '@tanstack/react-table';
+import type { GameId } from '@/history/data/types';
 
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
-const GAME_ICON_MAP: Record<GameId, Icon> = {
+// ── Icons ──
+
+const GAME_ICON: Record<GameId, typeof CoinIcon> = {
   'coin-flip': CoinIcon,
   'dice-roll': DiceFiveIcon,
   'higher-lower': TrendUpIcon,
   'rock-paper-scissors': HandPeaceIcon,
 };
 
-const GAME_ICON_COLOR: Record<GameId, string> = {
+const GAME_COLOR: Record<GameId, string> = {
   'coin-flip': 'text-game-coin-flip',
   'dice-roll': 'text-game-dice-roll',
   'higher-lower': 'text-game-higher-lower',
   'rock-paper-scissors': 'text-game-rock-paper-scissors',
 };
 
-const col = createColumnHelper<typeof stockFeatures, DuelRecord>();
+const col = createColumnHelper<
+  typeof stockFeatures,
+  {
+    gameId: GameId;
+    gameName: string;
+    id: string;
+    tier: number;
+    opponentShort: string;
+    result: string;
+    amount: string;
+    txHash: string;
+    relativeTime: string;
+  }
+>();
 
-// biome-ignore lint/suspicious/noExplicitAny: see DataTable.tsx — TanStack Table v9 requires `any` in TValue for heterogeneous column arrays (mixed accessor value types).
-export const duelColumns: ColumnDef<typeof stockFeatures, DuelRecord, any>[] = [
+// ── Column definitions ──
+
+// biome-ignore lint/suspicious/noExplicitAny: see DataTable.tsx — TanStack Table v9 requires `any` in TValue for heterogeneous column arrays.
+export const duelColumns: any[] = [
+  // 1 · DUELO — game id
+  col.display({
+    id: 'duelId',
+    header: 'Duelo',
+    cell: ({ row }) => (
+      <span className="font-mono text-[13px] tabular-nums text-text-secondary">{`#${row.original.id}`}</span>
+    ),
+  }),
+
+  // 2 · JUEGO — icon + name
   col.display({
     id: 'game',
     header: 'Juego',
     cell: ({ row }) => {
       const { gameId, gameName } = row.original;
-      const GameIcon = GAME_ICON_MAP[gameId];
-      const iconColor = GAME_ICON_COLOR[gameId];
-      if (!GameIcon) {
-        console.warn(JSON.stringify({ action: 'unknown_game_id', gameId, timestamp: Date.now() }));
+      const Icon = GAME_ICON[gameId];
+      if (!Icon) {
         return (
           <div className="flex items-center gap-2">
-            <QuestionIcon
-              size={16}
-              weight="light"
-              className="text-text-dimmed"
-              aria-hidden="true"
-            />
+            <QuestionIcon size={16} weight="light" className="text-text-muted" aria-hidden="true" />
             <span className="font-body text-[13px] font-medium text-foreground/90">{gameName}</span>
           </div>
         );
       }
       return (
-        <div className="flex items-center gap-2">
-          <GameIcon size={16} weight="light" className={iconColor} aria-hidden="true" />
+        <div className="flex items-center gap-[7px]">
+          <Icon size={16} weight="light" className={GAME_COLOR[gameId]} aria-hidden="true" />
           <span className="font-body text-[13px] font-medium text-foreground/90">{gameName}</span>
         </div>
       );
     },
   }),
 
-  col.accessor('opponentShort', {
-    id: 'opponent',
-    header: 'Oponente',
-    cell: ({ getValue }) => (
-      <span className="font-mono text-[13px] text-text-secondary">{getValue()}</span>
+  // 3 · TIER
+  col.display({
+    id: 'tier',
+    header: 'Tier',
+    cell: ({ row }) => (
+      <span className="font-body text-[13px] font-medium text-foreground/90">
+        {row.original.tier}
+      </span>
     ),
   }),
 
-  col.accessor('amount', {
-    id: 'entryAmount',
-    header: 'Importe',
+  // 4 · RIVAL
+  col.display({
+    id: 'rival',
+    header: 'Rival',
+    cell: ({ row }) => (
+      <span className="font-mono text-[13px] text-text-secondary">
+        {row.original.opponentShort}
+      </span>
+    ),
+  }),
+
+  // 5 · RESULTADO
+  col.display({
+    id: 'resultado',
+    header: 'Resultado',
+    cell: ({ row }) => {
+      const { result } = row.original;
+      if (result === 'won') {
+        return (
+          <span className="inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold text-win">
+            Ganaste
+          </span>
+        );
+      }
+      if (result === 'refunded') {
+        return (
+          <span className="inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold text-text-muted">
+            Reembolsado
+          </span>
+        );
+      }
+      return (
+        <span className="inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold text-loss">
+          Perdiste
+        </span>
+      );
+    },
+  }),
+
+  // 6 · BOTE
+  col.display({
+    id: 'bote',
+    header: 'Bote',
     cell: ({ row }) => {
       const isWin = row.original.result === 'won';
       return (
         <span
-          className={cn(
-            'font-mono text-[13px] font-semibold',
-            isWin ? 'text-accent' : 'text-danger',
-          )}
+          className={`font-mono text-[13px] font-semibold tabular-nums ${isWin ? 'text-win' : 'text-loss'}`}
         >
           {isWin ? '+' : '-'}
           {row.original.amount} USDC
@@ -88,60 +158,35 @@ export const duelColumns: ColumnDef<typeof stockFeatures, DuelRecord, any>[] = [
     },
   }),
 
-  col.accessor('result', {
-    id: 'result',
-    header: 'Resultado',
-    cell: ({ getValue }) => {
-      const isWin = getValue() === 'won';
-      return (
-        <span
-          className={cn(
-            'inline-flex w-[88px] items-center justify-center rounded-full py-1',
-            'font-body text-[12px] font-semibold',
-            isWin
-              ? 'bg-[var(--history-result-won-bg)] text-accent'
-              : 'bg-[var(--history-result-lost-bg)] text-danger',
-          )}
-        >
-          {isWin ? 'Victoria' : 'Derrota'}
-        </span>
-      );
-    },
-  }),
-
-  col.accessor('relativeTime', {
-    id: 'resolvedAt',
-    header: 'Fecha',
-    cell: ({ getValue }) => (
-      <span className="font-body text-[13px] text-text-dimmed">{getValue()}</span>
-    ),
-  }),
-
+  // 7 · TRANSACCIÓN — explorer link
   col.display({
-    id: 'tx',
-    header: 'Verificar',
+    id: 'transaccion',
+    header: 'Transacción',
     cell: ({ row }) => {
-      const { txHash, gameName, relativeTime } = row.original;
-      const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(txHash ?? '');
-      if (!isValidTxHash) return null;
-      const explorerUrl = `${RONIN_EXPLORER_BASE}/${txHash}`;
+      const { txHash } = row.original;
+      const valid = /^0x[\da-fA-F]{64}$/.test(txHash ?? '');
+      if (!valid) return null;
       return (
         <a
-          href={explorerUrl}
+          href={`${RONIN_EXPLORER_BASE}/${txHash}`}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(
-            'inline-flex items-center gap-1',
-            'font-body text-[12px] text-text-dimmed',
-            'hover:text-text-secondary transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:rounded-sm',
-          )}
-          aria-label={`Ver transacción en explorador — ${gameName} ${relativeTime}`}
+          className="inline-flex items-center gap-1 font-body text-[12px] text-text-dimmed hover:text-text-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:rounded-sm"
+          aria-label={`Ver transacción en explorador`}
         >
           <ArrowSquareOutIcon size={14} weight="light" aria-hidden="true" />
           Ver
         </a>
       );
     },
+  }),
+
+  // 8 · FECHA
+  col.display({
+    id: 'fecha',
+    header: 'Fecha',
+    cell: ({ row }) => (
+      <span className="font-body text-[13px] text-text-dimmed">{row.original.relativeTime}</span>
+    ),
   }),
 ];

@@ -41,6 +41,52 @@ describe('Footer — nav links', () => {
     expect(screen.queryByRole('link', { name: 'Documentación' })).not.toBeInTheDocument();
   });
 
+  it('FT.3b — renders footer product column with Historial link', () => {
+    render(<Footer />);
+    expect(screen.getByRole('link', { name: 'Historial' })).toHaveAttribute('href', '/history');
+  });
+
+  it('FT.3c — renders footer resources column with Transparencia link', () => {
+    render(<Footer />);
+    expect(screen.getByRole('link', { name: 'Transparencia' })).toHaveAttribute(
+      'href',
+      '/transparency',
+    );
+  });
+
+  it('FT.3d — renders footer legal column with Estado del sistema, Cookies, Accesibilidad', () => {
+    render(<Footer />);
+    expect(screen.getByRole('link', { name: 'Estado del sistema' })).toHaveAttribute(
+      'href',
+      '/status',
+    );
+    expect(screen.getByRole('link', { name: 'Cookies' })).toHaveAttribute(
+      'href',
+      '/privacy#cookies',
+    );
+    expect(screen.getByRole('link', { name: 'Accesibilidad' })).toHaveAttribute(
+      'href',
+      '/accessibility',
+    );
+  });
+
+  it('FT.3e — renders footer bottom row with copyright, Discord, Privacidad, Términos', () => {
+    render(<Footer />);
+    expect(
+      screen.getByText('© 2026 CryptoDuels · Todos los derechos reservados'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Hecho en Ronin')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Discord' })).toHaveAttribute(
+      'href',
+      'https://discord.com/invite/cryptoduels',
+    );
+    expect(screen.getByRole('link', { name: 'Discord' })).toHaveAttribute(
+      'rel',
+      'noopener noreferrer',
+    );
+    expect(screen.getByRole('link', { name: 'Discord' })).toHaveAttribute('target', '_blank');
+  });
+
   it('FT.4 — renders external links to GitHub and Twitter with rel="noopener noreferrer"', () => {
     render(<Footer />);
     const github = screen.getByRole('link', { name: 'GitHub' });
@@ -54,9 +100,11 @@ describe('Footer — nav links', () => {
     expect(twitter).toHaveAttribute('target', '_blank');
   });
 
-  it('FT.5 — exposes nav with aria-label "Pie de página"', () => {
+  it('FT.5 — exposes nav for footer columns', () => {
     render(<Footer />);
-    expect(screen.getByRole('navigation', { name: 'Pie de página' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('navigation', { name: 'Navegación del pie de página' }),
+    ).toBeInTheDocument();
   });
 
   it('FT.6 — renders legal links to /privacy and /terms', () => {

@@ -117,6 +117,7 @@ export async function verifyStockfishBinary(path: string): Promise<boolean> {
       resolve(false);
     }, 2_000);
 
+    // nosemgrep:javascript.lang.security.detect-child-process.detect-child-process — STOCKFISH_PATH is operator deployment config; spawn runs without a shell with empty args, never user-controlled
     const proc = spawn(path, [], {
       stdio: ['pipe', 'pipe', 'ignore'],
     });
@@ -232,6 +233,7 @@ export function probeStockfish(stockfishPath: string, cpuinfo?: string): ProbeRe
  */
 function verifyStockfishBinarySync(path: string): boolean {
   try {
+    // nosemgrep:javascript.lang.security.detect-child-process.detect-child-process — STOCKFISH_PATH is operator deployment config; spawnSync runs without a shell with empty args, never user-controlled
     const result = spawnSync(path, [], {
       stdio: ['pipe', 'pipe', 'ignore'],
       timeout: 2_000,

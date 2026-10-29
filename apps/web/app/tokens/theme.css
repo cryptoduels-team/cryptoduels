@@ -111,6 +111,8 @@
   --color-game-dice-roll: var(--game-dice-roll);
   --color-game-higher-lower: var(--game-higher-lower);
   --color-game-rock-paper-scissors: var(--game-rock-paper-scissors);
+  --color-hero-ticket-veil: var(--hero-ticket-veil);
+  --color-proof-panel: var(--proof-panel);
 
   /* History table tokens */
   --color-history-table-bg: var(--history-table-bg);

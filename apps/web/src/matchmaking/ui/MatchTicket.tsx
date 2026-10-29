@@ -42,7 +42,7 @@ export function MatchTicket({
   return (
     <section
       aria-label="Ticket del duelo"
-      className="flex w-full max-w-[560px] flex-col overflow-hidden rounded-2xl bg-background-surface"
+      className="flex w-[700px] max-w-full flex-col overflow-hidden rounded-2xl bg-background-surface"
     >
       <header className="flex items-center justify-between gap-4 px-[22px] py-[14px]">
         <div className="flex items-center gap-2.5">

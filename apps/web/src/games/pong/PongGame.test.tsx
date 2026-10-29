@@ -202,17 +202,17 @@ function makeFakeCtx() {
 }
 
 const fakeTokens: CanvasTokens = {
-  background: '#000',
-  backgroundSubtle: '#111',
-  surfaceElevated: '#222',
-  foreground: '#fff',
-  accent: '#a78bfa',
-  danger: '#ef4444',
-  textDimmed: '#666',
-  textSecondary: '#999',
-  borderSubtle: '#333',
-  backgroundElevated: '#27272a',
-  backgroundSurface: '#18181b',
+  background: 'black',
+  backgroundSubtle: 'slateblue',
+  surfaceElevated: 'teal',
+  foreground: 'white',
+  accent: 'violet',
+  danger: 'tomato',
+  textDimmed: 'gray',
+  textSecondary: 'lightgray',
+  borderSubtle: 'dimgray',
+  backgroundElevated: 'olive',
+  backgroundSurface: 'maroon',
 };
 
 function makeFakeState(overrides: Record<string, unknown> = {}) {
@@ -367,7 +367,7 @@ describe('PongGameMock — mock bot dynamic import failure', () => {
     // The dynamic import rejection propagates to its .catch over an
     // indeterminate number of microtasks. Poll for the structured failure log
     // instead of guessing a fixed number of `await Promise.resolve()` flushes
-    // (engram #1764 — the fixed-flush version flaked order-dependently).
+    // (engram 1764 — the fixed-flush version flaked order-dependently).
     const log = await vi.waitFor(() => {
       const found = errSpy.mock.calls
         .map((c) => {

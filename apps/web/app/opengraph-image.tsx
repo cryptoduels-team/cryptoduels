@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { BRAND_DARK, BRAND_FG_MUTED, BRAND_WHITE } from './_constants/branding';
 
 export const alt = 'CryptoDuels — Duelos P2P en Ronin';
 export const size = {
@@ -12,8 +13,8 @@ export default async function Image() {
     <div
       style={{
         fontSize: 64,
-        background: '#0a0a0a',
-        color: '#ffffff',
+        background: BRAND_DARK,
+        color: BRAND_WHITE,
         width: '100%',
         height: '100%',
         display: 'flex',
@@ -24,7 +25,7 @@ export default async function Image() {
       }}
     >
       <div style={{ fontSize: 72, fontWeight: 700 }}>CryptoDuels</div>
-      <div style={{ fontSize: 32, color: '#888' }}>Duelos P2P en Ronin</div>
+      <div style={{ fontSize: 32, color: BRAND_FG_MUTED }}>Duelos P2P en Ronin</div>
     </div>,
     { ...size },
   );

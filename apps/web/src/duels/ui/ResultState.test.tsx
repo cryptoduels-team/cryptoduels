@@ -106,9 +106,9 @@ describe('ResultState — txHash on-chain link', () => {
   const validHex = `0x${'a'.repeat(64)}`;
   const invalidHex = '0xtoo-short';
 
-  it('RST.3 — txHash is a 32-byte hex string renders "Ver on-chain" external link', () => {
+  it('RST.3 — txHash is a 32-byte hex string renders "Ver el duelo on-chain" external link', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, txHash: validHex }} />);
-    const link = screen.getByRole('link', { name: /Ver transacción en Ronin/i });
+    const link = screen.getByRole('link', { name: /Ver el duelo on-chain/i });
     expect(link).toHaveAttribute('href', `https://app.roninchain.com/tx/${validHex}`);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -116,12 +116,12 @@ describe('ResultState — txHash on-chain link', () => {
 
   it('RST.4 — txHash null does NOT render on-chain link', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, txHash: null }} />);
-    expect(screen.queryByRole('link', { name: /Ver transacción/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ver el duelo on-chain/i })).not.toBeInTheDocument();
   });
 
   it('RST.5 — txHash invalid format does NOT render on-chain link', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, txHash: invalidHex }} />);
-    expect(screen.queryByRole('link', { name: /Ver transacción/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ver el duelo on-chain/i })).not.toBeInTheDocument();
   });
 });
 
@@ -140,9 +140,9 @@ describe('ResultState — action buttons', () => {
     expect(screen.getByRole('button', { name: /Revancha por 1\.00 USDC/i })).toBeInTheDocument();
   });
 
-  it('RST.7 — "Volver al lobby" link points to /lobby with proper aria-label', () => {
+  it('RST.7 — "Volver a la arena" link points to /lobby with proper aria-label', () => {
     render(<ResultState {...baseProps} />);
-    const lobbyLink = screen.getByRole('link', { name: /Volver al lobby/i });
+    const lobbyLink = screen.getByRole('link', { name: /Volver a la arena/i });
     expect(lobbyLink).toHaveAttribute('href', '/lobby');
   });
 });
@@ -194,5 +194,24 @@ describe('ResultState — frame 05/06 receipt', () => {
 
     rerender(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'lose' }} />);
     expect(screen.queryByRole('link', { name: /Retirar USDC/i })).toBeNull();
+  });
+
+  it('RST.13 — no VRF request row: DuelResult carries no request id', () => {
+    render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />);
+
+    // The design prints this row; the app has no such field, so it is omitted
+    // instead of being filled with a placeholder (spec S5).
+    expect(screen.queryByText('SOLICITUD VRF')).not.toBeInTheDocument();
+  });
+
+  it('RST.14 — hides the VRF request row on fallback resolution', () => {
+    render(
+      <ResultState
+        {...baseProps}
+        result={{ ...baseResult, outcome: 'win', resolutionSource: 'fallback' }}
+      />,
+    );
+
+    expect(screen.queryByText('SOLICITUD VRF')).not.toBeInTheDocument();
   });
 });

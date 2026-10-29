@@ -75,10 +75,13 @@ afterAll(() => {
 // === Render contract ===
 
 describe('DepositPage — render contract', () => {
-  it('DP.1 — renders heading "Depositar USDC" + subtitle', async () => {
+  it('DP.1 — renders eyebrow, heading "Depositar USDC" + subtitle', async () => {
     render(<DepositPageInnerLive />);
     expect(screen.getByRole('heading', { level: 1, name: 'Depositar USDC' })).toBeInTheDocument();
-    expect(screen.getByText('Dos pasos: aprueba y luego deposita')).toBeInTheDocument();
+    expect(screen.getByText('Billetera / depósito')).toBeInTheDocument();
+    expect(
+      screen.getByText('El saldo se acredita en el vault de Ronin, no en una base de datos.'),
+    ).toBeInTheDocument();
   });
 
   it('DP.2 — renders back link to /wallet with aria-label', async () => {
@@ -169,13 +172,22 @@ describe('DepositPage — StepIndicator visualStep', () => {
     expect(items[0]).toHaveTextContent('Depositar');
   });
 
-  it('DP.10 — step=done: visualStep=2', async () => {
+  it('DP.10 — step=deposit-confirming: visualStep=3 (third step aria-current)', async () => {
+    mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'deposit-confirming' }));
+    render(<DepositPageInnerLive />);
+    const items = screen
+      .getByRole('list', { name: 'Pasos del depósito' })
+      .querySelectorAll('li[aria-current="step"]');
+    expect(items[0]).toHaveTextContent('Acreditado');
+  });
+
+  it('DP.10b — step=done: visualStep=3, same as deposit-confirming', async () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'done' }));
     render(<DepositPageInnerLive />);
     const items = screen
       .getByRole('list', { name: 'Pasos del depósito' })
       .querySelectorAll('li[aria-current="step"]');
-    expect(items[0]).toHaveTextContent('Depositar');
+    expect(items[0]).toHaveTextContent('Acreditado');
   });
 });
 

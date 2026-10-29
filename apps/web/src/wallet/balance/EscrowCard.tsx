@@ -30,7 +30,7 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
             data-testid="escrow-lock-state"
             data-state={hasEscrow ? 'active' : 'inactive'}
             role="img"
-            aria-label={hasEscrow ? 'Fondos bloqueados en escrow' : 'Sin fondos en escrow'}
+            aria-label={hasEscrow ? 'Fondos en juego' : 'Sin fondos en juego'}
           >
             <LockSimpleIcon
               size={14}
@@ -40,7 +40,7 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
           </span>
           <div className="flex flex-col gap-0.5">
             <span className="font-body text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              En escrow
+              En juego
             </span>
             <div className="flex items-baseline gap-2" aria-live="polite" aria-atomic="true">
               <span className="font-mono text-[22px] font-semibold leading-none text-text-dimmed">

@@ -40,13 +40,20 @@ export function TransactionList({ transactions, className }: TransactionListProp
     <div className={cn('flex flex-col gap-5', className)}>
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div className="flex flex-col gap-1">
-          <span className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-            Actividad reciente
-          </span>
-          <h2 className="font-display text-[26px] font-semibold tracking-[-0.3px] text-foreground">
-            Transacciones
-          </h2>
+        <span className="font-display text-[17px] font-semibold text-foreground">Movimientos</span>
+        <div className="flex gap-1 rounded-md bg-background p-0.5">
+          <button
+            type="button"
+            className="rounded-sm bg-background-surface px-3 py-1.5 font-body text-[12px] font-medium text-foreground transition-colors"
+          >
+            Todos
+          </button>
+          <button
+            type="button"
+            className="rounded-sm px-3 py-1.5 font-body text-[12px] font-medium text-text-muted transition-colors hover:text-foreground"
+          >
+            Depósitos
+          </button>
         </div>
       </div>
 

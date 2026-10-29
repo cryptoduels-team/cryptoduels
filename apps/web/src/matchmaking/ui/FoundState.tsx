@@ -5,6 +5,23 @@ import { AnimatePresence, m } from 'motion/react';
 import { MatchTicket } from '@/matchmaking/ui/MatchTicket';
 import { spring } from '@/shared/lib/motion';
 
+/**
+ * Match found screen — composition matches frame 03:
+ *   Body (vertical, gap 18, padding [24,64], justify center, align center, height fill)
+ *   ├── Chip "Rival encontrado" (height 24, padding [0,9], $r-pill, success tint)
+ *   ├── H1 "Rival encontrado." (fontSize 48, weight 800)
+ *   ├── Sub (fontSize 11.5, text-muted) — dynamic data: time to match, tier, pot
+ *   ├── Ticket (w 700, $background-surface, $line-strong, $r-lg)
+ *   ├── CTAs (gap 10, align center)
+ *   └── Note (fontSize 10.5, text-muted)
+ *
+ * Data sources:
+ *   - Chip label: static "Rival encontrado" (uppercased by CSS)
+ *   - Sub: matchTimeS, tierLabel, potLabel — omitted when unknown (§S5)
+ *   - Ticket: gameName, stakeLabel, potLabel, prizeLabel
+ *   - Note: static copy about the duel existing on Ronin
+ */
+
 interface FoundStateProps {
   countdown: number;
   gameName?: string;
@@ -18,6 +35,113 @@ interface FoundStateProps {
   prizeLabel?: string;
   /** Stake chip for the ticket header. */
   stakeLabel?: string;
+  /** Time to find this match, in seconds (e.g. 7.2). Omitted when unknown. */
+  matchTimeS?: number;
+}
+
+/** Chip — the proof-of-life eyebrow. */
+function FoundChip() {
+  return (
+    <span className="flex h-6 w-max items-center gap-1.5 rounded-full px-[9px] border border-[rgba(255,255,255,0.07)] bg-[rgba(61,220,151,0.08)]">
+      <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+      <span className="font-display text-[9.5px] font-medium uppercase tracking-[0.12em] text-success">
+        Rival encontrado
+      </span>
+    </span>
+  );
+}
+
+/** Sub line — dynamic metadata about the match. */
+function FoundSub({
+  matchTimeS,
+  tierLabel,
+  potLabel,
+}: {
+  matchTimeS?: number;
+  tierLabel?: string;
+  potLabel?: string;
+}) {
+  const parts: string[] = [];
+
+  if (matchTimeS !== undefined) {
+    parts.push(`Emparejado en ${matchTimeS.toFixed(1).replace('.', ',')} s`);
+  }
+  if (tierLabel) {
+    parts.push(tierLabel);
+  }
+  if (potLabel) {
+    parts.push(`${potLabel} bloqueado en el contrato`);
+  }
+
+  if (parts.length === 0) return null;
+
+  return (
+    <p className="max-w-[460px] text-center font-body text-[11.5px] text-text-muted">
+      {parts.join(' · ')}
+    </p>
+  );
+}
+
+/** CTA buttons row — "Iniciar duelo" + "Ver historial". */
+export function PulseRings() {
+  return (
+    <div
+      className="pointer-events-none absolute inset-0 flex items-center justify-center"
+      aria-hidden="true"
+    >
+      {/* Inner ring — 200px */}
+      <span
+        className="absolute rounded-full border animate-pulse-ring-inner"
+        style={{
+          width: 200,
+          height: 200,
+          borderColor: 'var(--accent-ring-outer)',
+          boxShadow: '0 0 40px var(--accent-ring-outer-glow)',
+        }}
+      />
+      {/* Outer ring — 280px */}
+      <span
+        className="absolute rounded-full border animate-pulse-ring-outer"
+        style={{
+          width: 280,
+          height: 280,
+          borderColor: 'var(--accent-glow-strong)',
+        }}
+      />
+    </div>
+  );
+}
+
+function FoundCTAs({ onEnter, onHistory }: { onEnter?: () => void; onHistory?: () => void }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      {onHistory && (
+        <button
+          type="button"
+          onClick={onHistory}
+          className="h-12 rounded-md px-[18px] font-display text-[14px] font-medium transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          Ver el duelo on-chain
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onEnter}
+        className="h-13 w-32 rounded-md bg-accent px-7 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        Entrar al duelo
+      </button>
+    </div>
+  );
+}
+
+/** Note — static copy explaining on-chain existence. */
+function FoundNote() {
+  return (
+    <p className="font-body text-[10.5px] text-text-muted">
+      El duelo ya existe en Ronin. Si no entras, se resuelve igualmente cuando llega el VRF.
+    </p>
+  );
 }
 
 export function FoundState({
@@ -28,39 +152,36 @@ export function FoundState({
   potLabel,
   prizeLabel,
   stakeLabel,
-}: FoundStateProps) {
+  matchTimeS,
+  onEnter,
+  onHistory,
+}: FoundStateProps & { onEnter?: () => void; onHistory?: () => void }) {
   const isSkillGame =
     gameId !== undefined && (SKILL_GAME_TYPES as readonly number[]).includes(gameId);
   return (
-    <div className="flex flex-col items-center gap-4" role="status" aria-live="assertive">
-      {/* Eyebrow — the design's proof-of-life chip */}
-      <span className="flex h-6 items-center gap-1.5 rounded-full bg-success/10 px-[9px]">
-        <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-        <span className="font-display text-[9.5px] font-medium uppercase tracking-[0.12em] text-success">
-          Rival encontrado
-        </span>
-      </span>
+    <div
+      className="flex w-full flex-col items-center gap-[18px]"
+      role="status"
+      aria-live="assertive"
+    >
+      {/* Chip */}
+      <FoundChip />
 
-      {/* Match found heading */}
+      {/* H1 */}
       <m.h2
         initial={{ opacity: 0, scale: 0.85, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={spring.bouncy}
-        className="font-display text-[36px] font-semibold tracking-[-0.02em] text-foreground text-center"
+        className="font-display text-[48px] font-extrabold tracking-[-0.02em] text-foreground text-center"
         style={{ textShadow: '0 0 32px var(--accent-text-glow)' }}
       >
         Rival encontrado.
       </m.h2>
 
-      {(tierLabel || potLabel) && (
-        <p className="max-w-[460px] text-center font-body text-[11.5px] text-text-muted">
-          {[tierLabel, potLabel && `${potLabel} bloqueado en el contrato`]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-      )}
+      {/* Sub */}
+      <FoundSub matchTimeS={matchTimeS} tierLabel={tierLabel} potLabel={potLabel} />
 
-      {/* The receipt: game, stake, pot and prize, with the countdown inside */}
+      {/* Ticket */}
       <MatchTicket
         gameName={gameName ?? 'Duelo'}
         stakeLabel={stakeLabel}
@@ -101,7 +222,7 @@ export function FoundState({
         </div>
 
         {/* VRF row */}
-        <div className="flex items-center gap-2 mt-2">
+        <div className="mt-2 flex items-center gap-2">
           {/* Spinner */}
           <span
             className="inline-block size-3 rounded-full border-[1.5px] border-[var(--accent-border-translucent)] border-t-accent animate-spin"
@@ -112,36 +233,12 @@ export function FoundState({
           </span>
         </div>
       </MatchTicket>
-    </div>
-  );
-}
 
-/* Pulse rings rendered separately in MatchmakingContent as decorative background */
-export function PulseRings() {
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 flex items-center justify-center"
-      aria-hidden="true"
-    >
-      {/* Inner ring — 200px */}
-      <span
-        className="absolute rounded-full border animate-pulse-ring-inner"
-        style={{
-          width: 200,
-          height: 200,
-          borderColor: 'var(--accent-ring-outer)',
-          boxShadow: '0 0 40px var(--accent-ring-outer-glow)',
-        }}
-      />
-      {/* Outer ring — 280px */}
-      <span
-        className="absolute rounded-full border animate-pulse-ring-outer"
-        style={{
-          width: 280,
-          height: 280,
-          borderColor: 'var(--accent-glow-strong)',
-        }}
-      />
+      {/* CTAs */}
+      <FoundCTAs onEnter={onEnter} onHistory={onHistory} />
+
+      {/* Note */}
+      <FoundNote />
     </div>
   );
 }

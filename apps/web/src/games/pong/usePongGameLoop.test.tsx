@@ -194,17 +194,17 @@ beforeEach(() => {
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
   Object.defineProperty(window, 'devicePixelRatio', { value: 1, configurable: true });
   tokensSpy.mockReturnValue({
-    background: '#0a0a0a',
-    foreground: '#fff',
-    accent: '#7fff00',
-    danger: '#ff4444',
-    textDimmed: '#888',
-    surfaceElevated: '#1a1a1a',
-    backgroundElevated: '#151515',
-    backgroundSurface: '#0f0f0f',
-    backgroundSubtle: '#111',
-    textSecondary: '#ccc',
-    borderSubtle: '#222',
+    background: 'black',
+    foreground: 'white',
+    accent: 'lime',
+    danger: 'red',
+    textDimmed: 'gray',
+    surfaceElevated: 'teal',
+    backgroundElevated: 'olive',
+    backgroundSurface: 'maroon',
+    backgroundSubtle: 'slateblue',
+    textSecondary: 'lightgray',
+    borderSubtle: 'dimgray',
   });
 });
 

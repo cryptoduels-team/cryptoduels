@@ -1,6 +1,5 @@
 import {
   ArrowsDownUpIcon,
-  CoinVerticalIcon,
   CrownIcon,
   DiceFiveIcon,
   GameControllerIcon,
@@ -81,29 +80,6 @@ function GameCard({
   );
 }
 
-function MiniGameBadges() {
-  const games = [
-    { icon: CoinVerticalIcon, label: 'Cara o cruz' },
-    { icon: DiceFiveIcon, label: 'Dados' },
-    { icon: ArrowsDownUpIcon, label: 'Mayor/menor' },
-    { icon: ScissorsIcon, label: 'Piedra, papel o tijera' },
-  ];
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      {games.map(({ icon: Icon, label }) => (
-        <span
-          key={label}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background-subtle px-2.5 py-1 text-xs text-text-muted"
-        >
-          <Icon size={14} weight="light" aria-hidden="true" />
-          {label}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 export function GamesSection() {
   return (
     <section className="py-24" aria-labelledby="games-heading" id="juegos">
@@ -121,6 +97,9 @@ export function GamesSection() {
             Cuatro juegos de azar verificable y dos de habilidad. Siempre contra otra persona: la
             plataforma nunca juega contra ti.
           </p>
+          <span className="self-end text-[10px] font-medium uppercase tracking-wider text-accent/60">
+            Sin ventaja de casa · Colas separadas por familia
+          </span>
         </div>
 
         {/* Zig-zag cards */}
@@ -132,27 +111,49 @@ export function GamesSection() {
           <GameCard
             align="left"
             icon={<LightningIcon size={22} weight="light" aria-hidden="true" />}
-            title="Azar verificable"
-            description="Cara o cruz, dados, mayor/menor y piedra, papel o tijera. Comparten una sola cola y el servidor asigna el juego al emparejarte."
-            duration="~8 segundos"
-          >
-            <MiniGameBadges />
-          </GameCard>
+            title="Cara o cruz"
+            description="Eliges cara o cruz. El VRF decide; 50/50 exacto."
+            duration="≈ 8 s · desde $1"
+          />
 
           <GameCard
             align="right"
+            icon={<DiceFiveIcon size={22} weight="light" aria-hidden="true" />}
+            title="Dados"
+            description="Dos tiradas distintas. La más alta gana el bote."
+            duration="≈ 9 s · desde $1"
+          />
+
+          <GameCard
+            align="left"
+            icon={<ArrowsDownUpIcon size={22} weight="light" aria-hidden="true" />}
+            title="Mayor o menor"
+            description="Números de 0 a 99, sin empates posibles."
+            duration="≈ 8 s · desde $1"
+          />
+
+          <GameCard
+            align="right"
+            icon={<ScissorsIcon size={22} weight="light" aria-hidden="true" />}
+            title="Piedra, papel o tijera"
+            description="Tu elección contra la de otro jugador. En empate, se reintenta la ronda."
+            duration="≈ 8 s · desde $1"
+          />
+
+          <GameCard
+            align="left"
             icon={<CrownIcon size={22} weight="light" aria-hidden="true" />}
             title="Ajedrez"
-            description="Estrategia pura contra otro jugador. El que gane, cobra."
+            description="Estrategia pura contra otro jugador. El tablero decide. Anti-cheat y validación por el worker."
             duration="Próximamente"
             comingSoon
           />
 
           <GameCard
-            align="left"
+            align="right"
             icon={<GameControllerIcon size={22} weight="light" aria-hidden="true" />}
             title="Pong"
-            description="Reflejos contra reflejos en tiempo real. El primero en llegar a 5, gana. Si se agota el tiempo, muerte súbita con pelota acelerada. Si tres minutos no deciden, la VRF decide al ganador."
+            description="Netcode autoritativo. Próximamente en la arena."
             duration="Próximamente"
             comingSoon
           />

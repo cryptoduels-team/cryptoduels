@@ -1,19 +1,20 @@
 'use client';
 
 import { GAME_META } from '@cryptoduels/shared/constants/games';
+import { calculatePrize, TIERS } from '@cryptoduels/shared/constants/tiers';
 import { GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useRef, useState } from 'react';
-import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { formatUnits } from 'viem';
+import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
 import { MatchmakingNav } from '@/matchmaking/ui/MatchmakingNav';
-import { PlayerVsPlayer } from '@/matchmaking/ui/PlayerVsPlayer';
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { cn } from '@/shared/lib/cn';
@@ -90,7 +91,12 @@ function MockMatchmakingContent() {
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  const playerAddress = address ?? MOCK_PLAYER_ADDRESS;
+  const _playerAddress = address ?? MOCK_PLAYER_ADDRESS;
+
+  // Pot and prize from the shared tier table.
+  const tierConfigForAmounts = tierId !== null ? TIERS.find((t) => t.id === tierId) : undefined;
+  const potAmount = tierConfigForAmounts ? tierConfigForAmounts.entryAmount * 2n : undefined;
+  const prizeAmount = tierConfigForAmounts ? calculatePrize(tierConfigForAmounts) : undefined;
 
   const [phase, setPhase] = useState<Phase>('searching');
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -153,13 +159,23 @@ function MockMatchmakingContent() {
     };
   });
 
+  const isFound = phase === 'found';
+  const [matchTimeS, setMatchTimeS] = useState<number | undefined>(undefined);
+
+  // Capture match time on transition to found. Both hooks stay above the early
+  // return below: a hook declared after a conditional return changes order
+  // between renders, which is exactly what React forbids.
+  useEffect(() => {
+    if (phase === 'found') {
+      setMatchTimeS(elapsedMs / 1000);
+    }
+  }, [phase, elapsedMs]);
+
   if (tierId === null) return null;
 
   function handleCancel() {
     push('/lobby');
   }
-
-  const isFound = phase === 'found';
 
   return (
     <div
@@ -200,24 +216,17 @@ function MockMatchmakingContent() {
         />
       </div>
 
-      <div className="relative z-10 mt-8">
-        <ContextPill
-          gameName={assignedGameName}
-          GameIcon={AssignedGameIcon}
-          entryAmount={tier?.amount ?? '0.00'}
-          tierLabel={`Tier ${tierId}`}
-        />
-      </div>
+      <div className="relative z-10 flex w-full flex-1 flex-col items-center px-[64px] pt-[20px] pb-[24px]">
+        {/* Context pill — same as live mode (always shown) */}
+        <div className="mb-2 mt-2">
+          <ContextPill
+            gameName={assignedGameName}
+            GameIcon={AssignedGameIcon}
+            entryAmount={tier?.amount ?? '0.00'}
+            tierLabel={`Tier ${tierId}`}
+          />
+        </div>
 
-      <div className="relative z-10 mt-12">
-        <PlayerVsPlayer
-          playerAddress={playerAddress}
-          opponentAddress={isFound ? MOCK_OPPONENT_ADDRESS : undefined}
-          phase={phase}
-        />
-      </div>
-
-      <div className="relative z-10 mt-8 flex flex-col items-center" aria-live="polite">
         <AnimatePresence mode="wait">
           {isFound ? (
             <m.div
@@ -226,7 +235,17 @@ function MockMatchmakingContent() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
-              <FoundState countdown={countdown} gameName={assignedGameName} />
+              <FoundState
+                countdown={countdown}
+                gameName={assignedGameName}
+                tierLabel={tierId !== null ? `Tier ${tierId}` : undefined}
+                stakeLabel={tier?.amount ? `${tier.amount}` : undefined}
+                potLabel={potAmount !== undefined ? `${formatUnits(potAmount, 6)} USDC` : undefined}
+                prizeLabel={
+                  prizeAmount !== undefined ? `${formatUnits(prizeAmount, 6)} USDC` : undefined
+                }
+                matchTimeS={matchTimeS}
+              />
             </m.div>
           ) : (
             <m.div
@@ -235,7 +254,12 @@ function MockMatchmakingContent() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
-              <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
+              <SearchingState
+                elapsedMs={elapsedMs}
+                onCancel={handleCancel}
+                tierLabel={tierId !== null ? `Tier ${tierId}` : undefined}
+                gameName={assignedGameName}
+              />
             </m.div>
           )}
         </AnimatePresence>

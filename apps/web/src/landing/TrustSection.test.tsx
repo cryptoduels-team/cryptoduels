@@ -1,43 +1,97 @@
 /**
- * TrustSection — the three trust cues and the asymmetric bento that frames them.
+ * TrustSection — the full transparency section (frame 15).
  *
- * Why the LAYOUT is asserted, not just the text: the bento exists to avoid the
- * generic three-equal-columns fingerprint (anti-pattern
- * `redesign-skill/no-3-equal-card-rows`). The only other guard is the landing
- * screenshot, whose `maxDiffPixels: 300` budget a regression back to three equal
- * cards can slip under — so the structural intent is pinned here.
+ * Tests cover the new structure: head+proof grid, economy tier table, and
+ * scale facts.
  */
+
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TrustSection } from '@/landing/TrustSection';
 
-const GRID_SELECTOR = 'section[aria-label="Señales de confianza"] > div > div.grid';
-
-describe('TrustSection', () => {
-  it('TS.1 — renders the three trust cues, VRF first', () => {
+describe('TrustSection — head', () => {
+  it('TS.1 — renders eyebrow "03 / TRANSPARENCIA"', () => {
     render(<TrustSection />);
-    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(headings.slice(0, 3)).toEqual(['VRF verificado', 'Código abierto', 'Ronin L2']);
+    expect(screen.getByText('03 / TRANSPARENCIA')).toBeInTheDocument();
   });
 
-  it('TS.2 — the grid is asymmetric from md upward, never three equal columns', () => {
-    const { container } = render(<TrustSection />);
-    const grid = container.querySelector(GRID_SELECTOR);
-    expect(grid).not.toBeNull();
-    expect(grid?.className).toContain('md:grid-cols-2');
-    expect(grid?.className).toContain('lg:grid-cols-[1.6fr_1fr]');
-    expect(grid?.className).not.toContain('grid-cols-3');
+  it('TS.2 — renders the h2 headline', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('No te pedimos que confíes.')).toBeInTheDocument();
   });
 
-  it('TS.3 — only the first card spans columns and rows (the VRF anchor)', () => {
-    const { container } = render(<TrustSection />);
-    const cards = [...(container.querySelector(GRID_SELECTOR)?.children ?? [])];
-    expect(cards).toHaveLength(3);
-    expect(cards[0].className).toContain('md:col-span-2');
-    expect(cards[0].className).toContain('lg:row-span-2');
-    for (const card of cards.slice(1)) {
-      expect(card.className).not.toContain('row-span-2');
-      expect(card.className).not.toContain('col-span-2');
-    }
+  it('TS.3 — renders the paragraph description', () => {
+    render(<TrustSection />);
+    expect(screen.getByText(/Cada duelo es una transacción en Ronin/)).toBeInTheDocument();
+  });
+
+  it('TS.4 — renders all three trust bullets', () => {
+    render(<TrustSection />);
+    expect(screen.getByText(/El bote se bloquea antes de empezar/)).toBeInTheDocument();
+    expect(screen.getByText(/La semilla la firma el VRF/)).toBeInTheDocument();
+    expect(screen.getByText(/El pago lo ejecuta el contrato/)).toBeInTheDocument();
+  });
+
+  it('TS.5 — renders "Leer el contrato verificado" link', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('Leer el contrato verificado')).toBeInTheDocument();
+  });
+
+  it('TS.5b — renders actor-facing guarantee heading', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('Lo que ve el jugador, no lo que prometemos.')).toBeInTheDocument();
+  });
+});
+
+describe('TrustSection — proof card', () => {
+  it('TS.6 — renders proof card header', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('RECIBO DE DUELO · #1F4A')).toBeInTheDocument();
+  });
+
+  it('TS.7 — renders proof card rows', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('CONTRATO')).toBeInTheDocument();
+    expect(screen.getByText('SOLICITUD VRF')).toBeInTheDocument();
+  });
+
+  it('TS.8 — renders proof result', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('RESULTADO')).toBeInTheDocument();
+    expect(screen.getByText('PAGO AL GANADOR')).toBeInTheDocument();
+  });
+});
+
+describe('TrustSection — economy / tiers', () => {
+  it('TS.9 — renders economy eyebrow and heading', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('04 / ECONOMÍA')).toBeInTheDocument();
+    expect(screen.getByText('Cuotas claras, premios exactos.')).toBeInTheDocument();
+  });
+
+  it('TS.10 — renders economy note', () => {
+    render(<TrustSection />);
+    expect(screen.getByText(/La comisión se calcula sobre el bote/)).toBeInTheDocument();
+  });
+
+  it('TS.11 — renders tier rows', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('TIER 01')).toBeInTheDocument();
+    expect(screen.getByText('TIER 06')).toBeInTheDocument();
+  });
+});
+
+describe('TrustSection — scale / facts', () => {
+  it('TS.12 — renders scale eyebrow and heading', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('05 / ESCALA')).toBeInTheDocument();
+    expect(screen.getByText('Preparado para la avalancha.')).toBeInTheDocument();
+  });
+
+  it('TS.13 — renders all facts', () => {
+    render(<TrustSection />);
+    expect(screen.getByText('Colas en memoria, coordinadas por Redis')).toBeInTheDocument();
+    expect(screen.getByText('Un solo dueño por duelo')).toBeInTheDocument();
+    expect(screen.getByText('Liquidación idempotente')).toBeInTheDocument();
   });
 });

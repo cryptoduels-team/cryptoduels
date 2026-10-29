@@ -13,7 +13,7 @@ describe('HowItWorksSection — header', () => {
     render(<HowItWorksSection />);
     const heading = screen.getByRole('heading', {
       level: 2,
-      name: 'De tu billetera al bote, en cuatro pasos.',
+      name: 'De tu wallet al bote, en cuatro pasos.',
     });
     expect(heading).toHaveAttribute('id', 'how-heading');
   });
@@ -27,10 +27,10 @@ describe('HowItWorksSection — header', () => {
 describe('HowItWorksSection — steps', () => {
   it('HIW.3 — renders all 4 step titles in order', () => {
     render(<HowItWorksSection />);
-    expect(screen.getByText('Conectar')).toBeInTheDocument();
-    expect(screen.getByText('Depositar')).toBeInTheDocument();
-    expect(screen.getByText('Competir')).toBeInTheDocument();
-    expect(screen.getByText('Ganar')).toBeInTheDocument();
+    expect(screen.getByText('Conecta')).toBeInTheDocument();
+    expect(screen.getByText('Deposita USDC')).toBeInTheDocument();
+    expect(screen.getByText('Entra a la cola')).toBeInTheDocument();
+    expect(screen.getByText('Cobra el bote')).toBeInTheDocument();
   });
 
   it('HIW.4 — renders 4 step number badges with aria-label "Paso N"', () => {
@@ -43,10 +43,18 @@ describe('HowItWorksSection — steps', () => {
 
   it('HIW.5 — renders step descriptions verbatim', () => {
     render(<HowItWorksSection />);
-    expect(screen.getByText('Vincula tu billetera Ronin')).toBeInTheDocument();
-    expect(screen.getByText('Añade USDC a tu balance')).toBeInTheDocument();
-    expect(screen.getByText('Elige un juego, encuentra oponente')).toBeInTheDocument();
-    expect(screen.getByText('Cobra tu bote')).toBeInTheDocument();
+    expect(
+      screen.getByText('Ronin Wallet o Waypoint. Firmas un mensaje; no cedes tus llaves.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('El saldo entra al vault. Retiras cuando quieras, sin permiso.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Eliges tier. El matchmaking empareja por FIFO en milisegundos.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('El VRF resuelve, el contrato paga. El recibo queda en tu historial.'),
+    ).toBeInTheDocument();
   });
 
   it('HIW.6 — ol carries aria-label "Pasos para empezar"', () => {

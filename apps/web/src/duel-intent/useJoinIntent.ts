@@ -128,6 +128,12 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
         return;
       }
 
+      if (intentId === undefined) {
+        dispatch({ type: 'SET_FAILED', error: 'Falta el identificador del intent.' });
+        inFlightRef.current = false;
+        return;
+      }
+
       // Pre-conditions — these revert on-chain too, but we catch them
       // client-side so the user sees a clear message without burning gas.
       if (!intent.open) {
@@ -169,7 +175,7 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
           address: VAULT_ADDRESS,
           abi: VAULT_INTENT_ABI,
           functionName: 'joinDuel',
-          args: [intentId!],
+          args: [intentId],
           chainId: CHAIN_ID,
           value,
         });

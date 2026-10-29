@@ -52,8 +52,11 @@ export function HowItWorksSection() {
             id="how-heading"
             className="font-display text-[clamp(1.5rem,2.5vw,2rem)] font-semibold tracking-[-0.5px] text-foreground"
           >
-            De tu billetera al bote, en cuatro pasos.
+            De tu wallet al bote, en cuatro pasos.
           </h2>
+          <p className="mt-2 text-sm leading-relaxed text-text-dimmed">
+            Cada paso deja una transacción. Nada ocurre "detrás del telón".
+          </p>
         </div>
 
         {/* Steps — horizontal on desktop, vertical on mobile */}
@@ -64,29 +67,29 @@ export function HowItWorksSection() {
           <Step
             number="1"
             icon={<WalletIcon size={20} weight="light" />}
-            title="Conectar"
-            description="Vincula tu billetera Ronin"
+            title="Conecta"
+            description="Ronin Wallet o Waypoint. Firmas un mensaje; no cedes tus llaves."
           />
           <StepDivider />
           <Step
             number="2"
             icon={<ArrowDownIcon size={20} weight="light" />}
-            title="Depositar"
-            description="Añade USDC a tu balance"
+            title="Deposita USDC"
+            description="El saldo entra al vault. Retiras cuando quieras, sin permiso."
           />
           <StepDivider />
           <Step
             number="3"
             icon={<SwordIcon size={20} weight="light" />}
-            title="Competir"
-            description="Elige un juego, encuentra oponente"
+            title="Entra a la cola"
+            description="Eliges tier. El matchmaking empareja por FIFO en milisegundos."
           />
           <StepDivider />
           <Step
             number="4"
             icon={<TrophyIcon size={20} weight="light" />}
-            title="Ganar"
-            description="Cobra tu bote"
+            title="Cobra el bote"
+            description="El VRF resuelve, el contrato paga. El recibo queda en tu historial."
           />
         </ol>
       </div>

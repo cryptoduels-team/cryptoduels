@@ -5,6 +5,8 @@ import {
   ShieldCheckIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
+import { HeroReceipt } from '@/landing/HeroReceipt';
+import { HeroTicket } from '@/landing/HeroTicket';
 import { ScrollToButton } from '@/landing/ScrollToButton';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
@@ -136,63 +138,10 @@ export function HeroSection() {
             </div>
           </div>
 
-          {/* Right visual — two player cards with VS and prize tag */}
-          <div
-            className="hero-visual hidden md:flex md:flex-col md:items-center md:justify-center md:gap-6"
-            aria-hidden="true"
-          >
-            {/* Glow */}
-            <div
-              className="animate-glow-pulse pointer-events-none absolute rounded-full"
-              style={{
-                width: 480,
-                height: 480,
-                background:
-                  'radial-gradient(circle, var(--accent-glow-medium) 0%, transparent 70%)',
-              }}
-            />
-
-            {/* Duel card cluster — horizontal row */}
-            <div className="relative flex items-center gap-4">
-              {/* Player A */}
-              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
-                <div className="size-14 rounded-full border-2 border-accent/30 bg-background-elevated" />
-                <span className="font-mono text-[11px] text-text-muted">0x4f2a…</span>
-                <span className="font-display text-[15px] font-semibold text-foreground">
-                  5.00 USDC
-                </span>
-              </div>
-
-              {/* VS circle */}
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-accent/40 bg-accent">
-                <span className="font-display text-[13px] font-bold text-background">VS</span>
-              </div>
-
-              {/* Player B */}
-              <div className="flex w-[180px] flex-col items-center gap-3 rounded-2xl border border-border bg-background-surface px-5 py-6">
-                <div className="size-14 rounded-full border-2 border-border-bright bg-background-elevated" />
-                <span className="font-mono text-[11px] text-text-muted">0x8b1c…</span>
-                <span className="font-display text-[15px] font-semibold text-foreground">
-                  5.00 USDC
-                </span>
-              </div>
-            </div>
-
-            {/* Prize tag — separate row below the cards */}
-            <div
-              className="flex w-[200px] flex-col items-center gap-1 rounded-xl border border-accent/25 bg-accent-muted/30 px-6 py-3.5"
-              style={{ boxShadow: 'var(--accent-glow-shadow)' }}
-            >
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-accent/50">
-                Bote
-              </span>
-              <span
-                className="font-display text-[28px] font-bold leading-none tracking-[-0.5px] text-accent"
-                style={{ textShadow: 'var(--accent-glow-text)' }}
-              >
-                9.60 USDC
-              </span>
-            </div>
+          {/* Right visual — static product illustration (ticket + receipt) */}
+          <div className="hero-visual hidden md:flex md:flex-col md:gap-3" aria-hidden="true">
+            <HeroTicket />
+            <HeroReceipt />
           </div>
         </div>
       </div>

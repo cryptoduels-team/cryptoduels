@@ -29,6 +29,7 @@ const { mockHookReturn } = vi.hoisted(() => ({
 
 vi.mock('wagmi', () => ({
   useAccount: () => ({ address: '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as const }),
+  useBlockNumber: () => ({ data: undefined, isLoading: false }),
 }));
 
 vi.mock('@/wallet/hooks/usePlayerBalance', () => ({
@@ -110,24 +111,63 @@ describe('WalletOverview', () => {
     expect(screen.getByText(/≈ \$0\.00 USD/)).toBeInTheDocument();
   }, 20_000);
 
-  it('WO.4 — renders the EyebrowBadge "Tu billetera" label', async () => {
+  it('WO.4 — renders the eyebrow "Billetera · Ronin" label', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
       await importWithMockMode<WalletOverviewInnerModule>(
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
-    expect(screen.getByText('Tu billetera')).toBeInTheDocument();
+    expect(screen.getByText('Billetera · Ronin')).toBeInTheDocument();
   }, 20_000);
 
-  it('WO.5 — renders Balance heading h1', async () => {
+  it('WO.5 — renders heading h1', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
       await importWithMockMode<WalletOverviewInnerModule>(
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
-    expect(screen.getByRole('heading', { level: 1, name: 'Balance' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Tu saldo, sin letra pequeña.' }),
+    ).toBeInTheDocument();
+  }, 20_000);
+
+  it('WO.5b — renders subtitle under h1', async () => {
+    const { WalletOverviewInner: WalletOverviewInnerMock } =
+      await importWithMockMode<WalletOverviewInnerModule>(
+        '@/wallet/balance/WalletOverviewInner',
+        true,
+      );
+    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    expect(
+      screen.getByText('El saldo vive en el contrato. El backend solo lo muestra.'),
+    ).toBeInTheDocument();
+  }, 20_000);
+
+  it('WO.5c — renders the trust note about on-chain withdrawal', async () => {
+    const { WalletOverviewInner: WalletOverviewInnerMock } =
+      await importWithMockMode<WalletOverviewInnerModule>(
+        '@/wallet/balance/WalletOverviewInner',
+        true,
+      );
+    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    expect(
+      screen.getByText(
+        'Puedes retirar aunque el backend esté caído: la función withdraw del contrato no depende de nosotros.',
+      ),
+    ).toBeInTheDocument();
+  }, 20_000);
+
+  it('WO.5d — renders the Ticker with "En juego (custodia)" and "En retiro" labels', async () => {
+    const { WalletOverviewInner: WalletOverviewInnerMock } =
+      await importWithMockMode<WalletOverviewInnerModule>(
+        '@/wallet/balance/WalletOverviewInner',
+        true,
+      );
+    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    expect(screen.getByText('En juego (custodia)')).toBeInTheDocument();
+    expect(screen.getByText('En retiro')).toBeInTheDocument();
   }, 20_000);
 
   it('WO.6 — composes BalanceCard + EscrowCard + TransactionList (mock mode shows 8 txs, production shows empty state)', async () => {
@@ -146,13 +186,30 @@ describe('WalletOverview', () => {
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
 
-    // EscrowCard is rendered (its "En escrow" label appears)
-    expect(screen.getByText('En escrow')).toBeInTheDocument();
+    // EscrowCard is rendered (its "En juego" label appears)
+    expect(screen.getByText('En juego')).toBeInTheDocument();
 
     // TransactionList stub receives the lazily-loaded mock txs (8 items)
     await waitFor(() =>
       expect(screen.getByTestId('tx-list')).toHaveAttribute('data-tx-count', '8'),
     );
+  }, 20_000);
+});
+
+describe('WalletOverview — frame 07 body geometry', () => {
+  it('WO.6 — gap 18 and padding [26, 64] as the frame demands', async () => {
+    const { WalletOverviewInner: WalletOverviewInnerMock } =
+      await importWithMockMode<WalletOverviewInnerModule>(
+        '@/wallet/balance/WalletOverviewInner',
+        true,
+      );
+    const { container } = render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    const body = container.querySelector('[class*="max-w-[1280px]"]');
+    // Frame 07 Body: gap 18, padding 26 vertical and 64 horizontal at large
+    // widths; phones keep their compact padding (frame 19). jsdom does no
+    // layout, so the classes carry the contract (spec S6).
+    expect(body).not.toBeNull();
+    expect(body).toHaveClass('gap-[18px]', 'py-[26px]', 'lg:px-16');
   }, 20_000);
 });
 

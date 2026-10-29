@@ -1,7 +1,7 @@
 /**
  * PracticeContent tests — practice mode orchestrator.
  *
- * AC#2: PracticeContextPill (badge "Modo práctica · Sin dinero real") visible in all phases.
+ * AC#2: PracticeContextPill (badge "Modo práctica · Sin ranked") visible in all phases.
  * AC#5: Works without wallet connected (synthetic player).
  * AC#8: aria-live="polite" on phase container; focus management.
  *
@@ -9,7 +9,7 @@
  * to keep tests fast and focused on the orchestration logic.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
@@ -114,6 +114,12 @@ vi.mock('@/practice/ui/PracticePongGame', () => ({
 
 import { PracticeContent } from '@/practice/ui/PracticeContent';
 
+/** Get a game button from the game selection list (not the config panel). */
+function getGameButton(name: string | RegExp): HTMLElement {
+  const gameList = screen.getByRole('list', { name: /Elige un juego/i });
+  return within(gameList).getByRole('button', { name });
+}
+
 beforeEach(() => {
   mockOnRestartRef.fn.mockReset();
   mockOnExitRef.fn.mockReset();
@@ -137,7 +143,7 @@ describe('PracticeContent — choosing phase', () => {
     render(<PracticeContent />);
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Modo práctica');
-    expect(screen.getByRole('status')).toHaveTextContent('Sin dinero real');
+    expect(screen.getByRole('status')).toHaveTextContent('Sin ranked');
   });
 
   it('PC.3 — phase container has aria-live="polite" for phase change announcement', () => {
@@ -159,7 +165,7 @@ describe('PracticeContent — choosing phase', () => {
 describe('PracticeContent — coin-flip game flow', () => {
   it('PC.5 — selecting coin-flip → shows coin flip animation', async () => {
     render(<PracticeContent />);
-    const coinFlipBtn = screen.getByRole('button', { name: /Cara o cruz/i });
+    const coinFlipBtn = getGameButton(/Cara o cruz/i);
     fireEvent.click(coinFlipBtn);
     await waitFor(() => {
       expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument();
@@ -168,7 +174,7 @@ describe('PracticeContent — coin-flip game flow', () => {
 
   it('PC.6 — badge visible in playing phase (coin-flip)', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Cara o cruz/i }));
+    fireEvent.click(getGameButton(/Cara o cruz/i));
     await waitFor(() => {
       expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument();
     });
@@ -177,7 +183,7 @@ describe('PracticeContent — coin-flip game flow', () => {
 
   it('PC.7 — animation complete → shows result screen with "Jugar otra vez"', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Cara o cruz/i }));
+    fireEvent.click(getGameButton(/Cara o cruz/i));
     await waitFor(() => {
       expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument();
     });
@@ -189,7 +195,7 @@ describe('PracticeContent — coin-flip game flow', () => {
 
   it('PC.8 — badge visible in result phase', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Cara o cruz/i }));
+    fireEvent.click(getGameButton(/Cara o cruz/i));
     await waitFor(() => expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument());
     fireEvent.click(screen.getByText('animation-complete'));
     await waitFor(() =>
@@ -202,7 +208,7 @@ describe('PracticeContent — coin-flip game flow', () => {
 describe('PracticeContent — dice game flow', () => {
   it('PC.9 — selecting dice → shows dice animation', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Dado/i }));
+    fireEvent.click(getGameButton(/Dado/i));
     await waitFor(() => {
       expect(screen.getByTestId('dice-animation')).toBeInTheDocument();
     });
@@ -212,7 +218,7 @@ describe('PracticeContent — dice game flow', () => {
 describe('PracticeContent — higher-lower game flow', () => {
   it('PC.10 — selecting mayor-o-menor → shows higher-lower animation', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Mayor o menor/i }));
+    fireEvent.click(getGameButton(/Mayor o menor/i));
     await waitFor(() => {
       expect(screen.getByTestId('higher-lower-animation')).toBeInTheDocument();
     });
@@ -222,7 +228,7 @@ describe('PracticeContent — higher-lower game flow', () => {
 describe('PracticeContent — chess game flow', () => {
   it('PC.11 — selecting chess → mounts PracticeChessGame', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Ajedrez/i }));
+    fireEvent.click(getGameButton(/Ajedrez/i));
     await waitFor(() => {
       expect(screen.getByTestId('practice-chess-game')).toBeInTheDocument();
     });
@@ -230,7 +236,7 @@ describe('PracticeContent — chess game flow', () => {
 
   it('PC.12 — chess game-over → shows result screen', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Ajedrez/i }));
+    fireEvent.click(getGameButton(/Ajedrez/i));
     await waitFor(() => expect(screen.getByTestId('practice-chess-game')).toBeInTheDocument());
     fireEvent.click(screen.getByText('chess-game-over'));
     await waitFor(() =>
@@ -242,7 +248,7 @@ describe('PracticeContent — chess game flow', () => {
 describe('PracticeContent — pong game flow', () => {
   it('PC.13 — selecting pong → mounts PracticePongGame', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Pong/i }));
+    fireEvent.click(getGameButton(/Pong/i));
     await waitFor(() => {
       expect(screen.getByTestId('practice-pong-game')).toBeInTheDocument();
     });
@@ -250,7 +256,7 @@ describe('PracticeContent — pong game flow', () => {
 
   it('PC.14 — pong game-over → shows result screen', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Pong/i }));
+    fireEvent.click(getGameButton(/Pong/i));
     await waitFor(() => expect(screen.getByTestId('practice-pong-game')).toBeInTheDocument());
     fireEvent.click(screen.getByText('pong-game-over'));
     await waitFor(() =>
@@ -262,7 +268,7 @@ describe('PracticeContent — pong game flow', () => {
 describe('PracticeContent — restart and exit', () => {
   it('PC.15 — "Jugar otra vez" → returns to choosing phase', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Cara o cruz/i }));
+    fireEvent.click(getGameButton(/Cara o cruz/i));
     await waitFor(() => expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument());
     fireEvent.click(screen.getByText('animation-complete'));
     await waitFor(() =>
@@ -276,7 +282,7 @@ describe('PracticeContent — restart and exit', () => {
 
   it('PC.16 — rival is never "Oponente" — always "Máquina"', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Cara o cruz/i }));
+    fireEvent.click(getGameButton(/Cara o cruz/i));
     await waitFor(() => expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument());
     fireEvent.click(screen.getByText('animation-complete'));
     await waitFor(() =>
@@ -311,21 +317,25 @@ describe('PracticeContent — optional initialGameId prop', () => {
 describe('PracticeContent — focus management on phase transitions (H1)', () => {
   it('PC.19 — focus moves to result heading after coin-flip animation completes', async () => {
     render(<PracticeContent />);
-    fireEvent.click(screen.getByRole('button', { name: /Cara o cruz/i }));
+    fireEvent.click(getGameButton(/Cara o cruz/i));
     await waitFor(() => expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument());
     fireEvent.click(screen.getByText('animation-complete'));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Jugar otra vez/i })).toBeInTheDocument();
     });
     // The result heading (h2 with outcome text) must receive focus
-    const resultHeading = screen.getByRole('heading', { level: 2 });
+    // The result heading is the h2 with outcome text (e.g. 'Ganaste', 'Perdiste').
+    const resultHeading = screen.getByRole('heading', {
+      level: 2,
+      name: /Ganaste|Perdiste|Tablas/,
+    });
     expect(resultHeading).toHaveFocus();
   });
 
   it('PC.20 — focus moves to choosing heading when restarting from result phase', async () => {
     render(<PracticeContent />);
     // Go through a full game → result → restart
-    fireEvent.click(screen.getByRole('button', { name: /Cara o cruz/i }));
+    fireEvent.click(getGameButton(/Cara o cruz/i));
     await waitFor(() => expect(screen.getByTestId('coin-flip-animation')).toBeInTheDocument());
     fireEvent.click(screen.getByText('animation-complete'));
     await waitFor(() =>
@@ -341,5 +351,112 @@ describe('PracticeContent — focus management on phase transitions (H1)', () =>
       name: 'Calienta sin arriesgar.',
     });
     expect(choosingHeading).toHaveFocus();
+  });
+});
+
+// ── Frame 12 composition tests ─────────────────────────────────────────────
+
+describe('PracticeContent — frame 12 composition (PC)', () => {
+  it('PC.21 — renders a two-column row (preview + config panel)', () => {
+    render(<PracticeContent />);
+
+    // Two panels: Preview (fixed width) and Config (fill)
+    const preview = document.querySelector('[aria-label="Vista previa"]');
+    const config = document.querySelector('[aria-label="Configuración"]');
+    expect(preview).not.toBeNull();
+    expect(config).not.toBeNull();
+  });
+
+  it('PC.22 — preview panel is fixed-width, config panel is fill', () => {
+    render(<PracticeContent />);
+
+    const preview = document.querySelector('section[aria-label="Vista previa"]');
+    const config = document.querySelector('section[aria-label="Configuración"]');
+
+    // Preview has a fixed width class
+    expect(preview?.className).toContain('w-[780px]');
+    // Config uses flex-1 (fills remaining space)
+    expect(config).toHaveClass('flex-1');
+  });
+
+  it('PC.23 — bottom strip shows three facts', () => {
+    render(<PracticeContent />);
+
+    // The bottom strip contains the three facts. These texts also appear in
+    // the choosing-phase guarantees list, so we expect them at least twice
+    // (except "El bot no usa asistencia externa" which is in the bottom strip
+    // only — the guarantees list uses "El bot no recibe asistencia externa").
+    expect(screen.getAllByText('Sin USDC en juego').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Mismo motor que ranked').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('El bot no usa asistencia externa').length).toBeGreaterThanOrEqual(
+      1,
+    );
+
+    // Verify the bottom strip specifically has them (via the container div)
+    const bottomStrip = document.querySelector('[class*="border-t border-border"]');
+    expect(bottomStrip?.textContent).toContain('Sin USDC en juego');
+    expect(bottomStrip?.textContent).toContain('Mismo motor que ranked');
+    expect(bottomStrip?.textContent).toContain('El bot no usa asistencia externa');
+  });
+
+  it('PC.24 — config panel shows configuration UI in choosing phase', () => {
+    render(<PracticeContent />);
+
+    const configPanel = document.querySelector('section[aria-label="Configuración"]');
+    expect(configPanel).not.toBeNull();
+
+    // Title
+    expect(configPanel?.querySelector('h2')?.textContent).toContain('Configura tu práctica');
+
+    // Labels and options present
+    expect(configPanel).toHaveTextContent('JUEGO');
+    expect(configPanel).toHaveTextContent('DIFICULTAD DEL BOT');
+    expect(configPanel).toHaveTextContent('Difícil');
+    expect(configPanel).toHaveTextContent('RENDIMIENTO CONTRA ESTE BOT');
+    expect(configPanel).toHaveTextContent('Partidas');
+    expect(configPanel).toHaveTextContent('Ganadas');
+    expect(configPanel).toHaveTextContent('Racha actual');
+    expect(configPanel).toHaveTextContent('Empezar práctica');
+    expect(configPanel).toHaveTextContent(
+      'Sin bote, sin comisión, sin historial. El bot no recibe asistencia externa.',
+    );
+  });
+
+  it('PC.25 — game selection buttons contain zero monetary vocabulary', () => {
+    render(<PracticeContent />);
+
+    // The game selection buttons must never contain money terminology.
+    // (The guarantees list below them is allowed to state practice-mode facts.)
+    const gameList = document.querySelector('[aria-label="Elige un juego"]');
+    expect(gameList).not.toBeNull();
+
+    const forbidden = [/apuesta/i, /casino/i, /premio/i, /comisión/i, /USDC/i];
+    for (const pattern of forbidden) {
+      expect(gameList?.textContent).not.toMatch(pattern);
+    }
+  });
+
+  it('PC.26 — frame 12: eyebrow "PRÁCTICA · SIN USDC" and chip "NO CUENTA PARA RANKED" present', () => {
+    render(<PracticeContent />);
+
+    expect(screen.getByText('PRÁCTICA · SIN USDC')).toBeInTheDocument();
+    expect(screen.getByText('NO CUENTA PARA RANKED')).toBeInTheDocument();
+  });
+
+  it('PC.27 — frame 12: board label "Tablero de práctica · sin reloj" present', () => {
+    render(<PracticeContent />);
+
+    expect(screen.getByText('Tablero de práctica · sin reloj')).toBeInTheDocument();
+  });
+
+  it('PC.28 — frame 12: choosing phase has h1, sub, and guarantees', () => {
+    render(<PracticeContent />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Calienta sin arriesgar.' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('El mismo motor, sin bote y sin afectar tu historial competitivo.'),
+    ).toBeInTheDocument();
   });
 });

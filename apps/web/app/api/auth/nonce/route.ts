@@ -1,11 +1,7 @@
 import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { generateSiweNonce } from 'viem/siwe';
-import {
-  createDistributedLimiter,
-  getClientIp,
-  toRateLimitedResponse,
-} from '@/shared/lib/rate-limit';
+import { createDistributedLimiter, getClientIp } from '@/shared/lib/rate-limit';
 
 /**
  * SIWE nonce endpoint.

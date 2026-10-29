@@ -59,10 +59,10 @@ describe('ResolvingState', () => {
 
   it('RS.3 — renders VRF on-chain status with aria-live="polite" and time range', () => {
     const { container } = render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
-    expect(screen.getByText('Resolviendo on-chain…')).toBeInTheDocument();
+    expect(screen.getByText('Resolución on-chain')).toBeInTheDocument();
     // Shows realistic waiting range from settlement-expectations
     expect(screen.getByText(/menos de 15 minutos/)).toBeInTheDocument();
-    expect(screen.getByText(/cadena decide/i)).toBeInTheDocument();
+    expect(screen.getByText(/Esperando la aleatoriedad/)).toBeInTheDocument();
     // aria-live="polite" lives on the wrapper div.
     const status = container.querySelector('[aria-live="polite"]')!;
     expect(status).toHaveAttribute('aria-atomic', 'true');
@@ -76,6 +76,27 @@ describe('ResolvingState', () => {
   it('RS.5 — renders group region "Jugadores enfrentados"', () => {
     render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
     expect(screen.getByRole('group', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
+  });
+
+  it('RS.6 — renders the VRF pending badge', () => {
+    render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
+    expect(screen.getByText('SEMILLA VRF · PENDIENTE DE CALLBACK')).toBeInTheDocument();
+  });
+
+  it('RS.7 — renders the VRF trust message', () => {
+    render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
+    expect(
+      screen.getByText('El contrato espera la semilla del VRF. Tú no tienes que hacer nada.'),
+    ).toBeInTheDocument();
+  });
+
+  it('RS.8 — renders the tab-close trust message', () => {
+    render(<ResolvingState playerAddress="0xabc" opponentAddress="0xdef" />);
+    expect(
+      screen.getByText(
+        'Puedes cerrar la pestaña: el duelo sigue en el contrato. Al volver, el resultado estará ahí.',
+      ),
+    ).toBeInTheDocument();
   });
 });
 

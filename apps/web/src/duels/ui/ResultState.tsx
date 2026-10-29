@@ -108,6 +108,9 @@ export function ResultState({
         />
       </section>
 
+      {/* Rule line — frame 05/06: the page states the win condition */}
+      <p className="font-body text-[12px] text-text-muted">La tirada mayor gana</p>
+
       {/* Prize / loss summary */}
       <section className="flex flex-col items-center gap-1.5" aria-label="Resumen del resultado">
         {isWin ? (
@@ -156,6 +159,9 @@ export function ResultState({
             value={`${result.txHash?.slice(0, 6)}…${result.txHash?.slice(-4)}`}
           />
         )}
+        {/* The design prints a VRF request row here. DuelResult carries no
+            request id, so the row is omitted rather than filled with a
+            placeholder (spec S5: no invented data). */}
       </section>
 
       {/* biome-ignore lint/a11y/useSemanticElements: action button group, not a form fieldset */}
@@ -214,10 +220,10 @@ export function ResultState({
               'hover:text-foreground hover:border-accent-border-subtle transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
             )}
-            aria-label="Ver transacción en Ronin blockchain (abre en nueva pestaña)"
+            aria-label="Ver el duelo on-chain (abre en nueva pestaña)"
           >
             <ArrowSquareOutIcon size={16} weight="light" aria-hidden="true" />
-            Ver on-chain
+            Ver el duelo on-chain
           </a>
         )}
 
@@ -230,12 +236,20 @@ export function ResultState({
             'hover:text-text-secondary transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded',
           )}
-          aria-label="Volver al lobby"
+          aria-label="Volver a la arena"
         >
           <ArrowLeftIcon size={14} weight="light" aria-hidden="true" />
-          Volver al lobby
+          Volver a la arena
         </Link>
       </div>
+
+      {/* Closing note — the frame speaks differently on a win and on a loss:
+          a win points at money that is already theirs, a loss at the chain. */}
+      <p className="max-w-[820px] text-center font-body text-[10.5px] leading-relaxed text-text-muted">
+        {isWin
+          ? 'El pago ya está en tu saldo de juego. Retíralo cuando quieras: el contrato no depende del backend.'
+          : 'El resultado está firmado on-chain. Nada que interpretar; puedes comprobarlo tú mismo.'}
+      </p>
     </div>
   );
 }
