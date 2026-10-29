@@ -2,7 +2,7 @@
 
 import { GAME_META } from '@cryptoduels/shared/constants/games';
 import { calculatePrize, TIERS } from '@cryptoduels/shared/constants/tiers';
-import { GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
+import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -130,10 +130,10 @@ function MockMatchmakingContent() {
       if (isSkillGame && preselectedGameId !== null) {
         chosenGame = preselectedGameId;
       } else {
-        chosenGame =
-          INSTANT_GAME_TYPES[cryptoRandomInt(INSTANT_GAME_TYPES.length)] ??
-          INSTANT_GAME_TYPES[0] ??
-          GameType.COIN_FLIP;
+        // L6: the queue only assigns active instant games (0/1/2). PPT (5)
+        // was retired 2026-10-25, and skill games have separate queues.
+        const ACTIVE_INSTANT = [GameType.COIN_FLIP, GameType.DICE, GameType.HIGHER_LOWER];
+        chosenGame = ACTIVE_INSTANT[cryptoRandomInt(ACTIVE_INSTANT.length)] ?? GameType.COIN_FLIP;
       }
       setAssignedGameId(chosenGame);
       setPhase('found');

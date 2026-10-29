@@ -9,7 +9,6 @@ import { useMockDuelMachine } from '@/duels/hooks/useMockDuelMachine';
 import { phaseVariants } from '@/duels/lib/phase-variants';
 import type { DuelPhase } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
-import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
 import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
@@ -22,6 +21,8 @@ import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
+import { FloatingNav } from '@/shared/ui/FloatingNav';
+import { PlatformStats } from '@/shared/ui/PlatformStats';
 import { useWallet } from '@/wallet/context/WalletContext';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
@@ -38,32 +39,9 @@ function DuelFallback() {
 }
 
 /**
- * Ticker bar for mock mode — game + tier info.
+ * Shell: FloatingNav + PlatformStats (product shell) replaces the old
+ * DuelNav + MockTicker compact navigation.
  */
-function MockTicker({
-  gameName,
-  tierId,
-  tierAmount,
-}: {
-  gameName: string;
-  tierId: number;
-  tierAmount: string;
-}) {
-  return (
-    <div
-      className="flex h-8 w-full items-center justify-between bg-surface px-16"
-      style={{ border: '1px solid var(--line)' }}
-    >
-      <span className="font-display text-[9px] font-medium uppercase tracking-[0.12em] text-text-muted">
-        {gameName} · Tier {tierId} · {tierAmount} USDC
-      </span>
-      <div className="flex items-center gap-2">
-        <span className="size-[5px] rounded-full bg-success" aria-hidden="true" />
-        <span className="font-display text-[9px] font-medium text-text-muted">RONIN · MOCK</span>
-      </div>
-    </div>
-  );
-}
 
 /**
  * Wraps the inner duel content in a `<Suspense>` boundary so that
@@ -207,14 +185,10 @@ function MockVrfDuel({
         }}
       />
 
-      {/* Shell: Nav + Ticker */}
-      <div className="relative z-10 flex w-full max-w-[1280px] flex-col gap-0">
-        <DuelNav balance={balance} hideBalance={phase !== 'result'} />
-        <MockTicker
-          gameName={gamePlugin?.name ?? 'Coin Flip'}
-          tierId={tierId}
-          tierAmount={tierAmount}
-        />
+      {/* Shell: FloatingNav + PlatformStats (product nav) */}
+      <div className="relative z-10 w-full max-w-[1280px]">
+        <FloatingNav variant="authenticated" balance={balance} address={playerAddress} />
+        <PlatformStats />
       </div>
 
       {/* Context pill — the frame's own element; it already existed before this

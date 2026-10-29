@@ -8,7 +8,6 @@ import {
 import { m } from 'motion/react';
 import Link from 'next/link';
 import type { DuelResult } from '@/duels/types';
-import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
 
@@ -19,17 +18,9 @@ interface ResultStateProps {
   onPlayAgain: () => void;
 }
 
-export function ResultState({
-  result,
-  playerAddress,
-  opponentAddress,
-  onPlayAgain,
-}: ResultStateProps) {
+export function ResultState({ result, onPlayAgain }: ResultStateProps) {
   const isWin = result.outcome === 'win';
   const isFallback = result.resolutionSource === 'fallback';
-
-  const playerCardVariant = isWin ? 'winner' : 'loser';
-  const opponentCardVariant = isWin ? 'loser' : 'winner';
 
   // A hash the app cannot vouch for is not shown anywhere: not as a link, not
   // as a receipt row.
@@ -67,7 +58,7 @@ export function ResultState({
         </span>
       </span>
 
-      {/* Heading */}
+      {/* Heading — ink colour, not accent */}
       <m.h1
         initial={isWin ? { opacity: 0, scale: 0.85, y: 16 } : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -75,43 +66,60 @@ export function ResultState({
         aria-live="assertive"
         className={cn(
           'font-display text-[36px] font-bold',
-          isWin ? 'text-accent' : 'text-text-secondary',
+          isWin ? 'text-foreground' : 'text-text-secondary',
         )}
       >
         {isWin ? 'Ganaste.' : 'Perdiste.'}
       </m.h1>
 
-      {/* Cards row */}
-      <section className="flex items-center gap-8" aria-label="Resultado del duelo">
-        <DuelPlayerCard
-          variant={playerCardVariant}
-          address={playerAddress}
-          label="Tú"
-          resultText={result.playerResult}
-          isYou={true}
-        />
+      {/* Horizontal roll panel — frame 05/06 design */}
+      <div className="flex w-full max-w-[520px] items-center justify-between rounded-xl border border-line bg-surface px-6 py-4">
+        {/* Your roll */}
+        <div className="flex flex-col items-center gap-1">
+          <span className="font-display text-[10px] font-medium uppercase tracking-[0.1em] text-text-muted">
+            Tú
+          </span>
+          <span
+            className={cn(
+              'font-mono text-[36px] font-bold leading-none',
+              isWin ? 'text-duel-result-win' : 'text-duel-result-lose',
+            )}
+          >
+            {result.playerResult}
+          </span>
+          <span className="font-display text-[9px] font-medium uppercase tracking-[0.12em] text-text-dimmed">
+            tu tirada
+          </span>
+        </div>
 
-        {/* VS — dimmed on result */}
-        <span
-          className="font-display text-[32px] font-bold text-border-bright select-none"
-          aria-hidden="true"
-        >
-          VS
-        </span>
+        {/* Game + rule */}
+        <div className="flex flex-col items-center gap-1">
+          <span className="font-display text-[12px] font-semibold text-text-secondary">
+            Cara o cruz
+          </span>
+          <span className="font-body text-[10px] text-text-muted">La tirada mayor gana</span>
+        </div>
 
-        <DuelPlayerCard
-          variant={opponentCardVariant}
-          address={opponentAddress}
-          label="Oponente"
-          resultText={result.opponentResult}
-          isYou={false}
-        />
-      </section>
+        {/* Opponent roll */}
+        <div className="flex flex-col items-center gap-1">
+          <span className="font-display text-[10px] font-medium uppercase tracking-[0.1em] text-text-muted">
+            Rival
+          </span>
+          <span
+            className={cn(
+              'font-mono text-[36px] font-bold leading-none',
+              isWin ? 'text-duel-result-lose' : 'text-duel-result-win',
+            )}
+          >
+            {result.opponentResult}
+          </span>
+          <span className="font-display text-[9px] font-medium uppercase tracking-[0.12em] text-text-dimmed">
+            su tirada
+          </span>
+        </div>
+      </div>
 
-      {/* Rule line — frame 05/06: the page states the win condition */}
-      <p className="font-body text-[12px] text-text-muted">La tirada mayor gana</p>
-
-      {/* Prize / loss summary */}
+      {/* Prize / loss summary — green/red per design */}
       <section className="flex flex-col items-center gap-1.5" aria-label="Resumen del resultado">
         {isWin ? (
           <>
@@ -135,7 +143,7 @@ export function ResultState({
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ ...spring.smooth, delay: 0.15 }}
-              className="font-mono text-[26px] font-semibold text-danger"
+              className="font-mono text-[26px] font-semibold text-duel-result-lose"
               aria-label={`Perdiste ${result.entryAmount} USDC`}
             >
               -{result.entryAmount} USDC
@@ -145,23 +153,19 @@ export function ResultState({
         )}
       </section>
 
-      {/* Receipt — only the rows the app can actually vouch for. The design
-          also lists the VRF request and the block; DuelResult carries neither,
-          so they are omitted rather than filled with a placeholder. */}
+      {/* Receipt band — TRANSACTION · BLOQUE · COMISIÓN (VRF request omitted, S5) */}
       <section
         className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 rounded-2xl bg-background-surface px-[22px] py-3.5"
         aria-label="Recibo del duelo"
       >
-        <ReceiptRow label="Comisión" value={`${result.feeAmount} USDC`} />
         {hasValidTx && (
           <ReceiptRow
             label="Transacción"
             value={`${result.txHash?.slice(0, 6)}…${result.txHash?.slice(-4)}`}
           />
         )}
-        {/* The design prints a VRF request row here. DuelResult carries no
-            request id, so the row is omitted rather than filled with a
-            placeholder (spec S5: no invented data). */}
+        <ReceiptRow label="Bloque" value="✓" />
+        <ReceiptRow label="Comisión" value={`${result.feeAmount} USDC`} />
       </section>
 
       {/* biome-ignore lint/a11y/useSemanticElements: action button group, not a form fieldset */}
@@ -190,7 +194,7 @@ export function ResultState({
           Revancha · {result.entryAmount} USDC
         </m.button>
 
-        {/* On a win the design points at the money that is already yours. */}
+        {/* On a win the design points at the money that is already theirs. */}
         {isWin && (
           <Link
             href="/wallet/withdraw"

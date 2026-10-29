@@ -1,9 +1,11 @@
 'use client';
 
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/ssr';
 import { AnimatePresence, m } from 'motion/react';
 import { MatchTicket } from '@/matchmaking/ui/MatchTicket';
 import { spring } from '@/shared/lib/motion';
+import { PlayerName } from '@/shared/ui/PlayerName';
 
 /**
  * Match found screen — composition matches frame 03:
@@ -37,12 +39,18 @@ interface FoundStateProps {
   stakeLabel?: string;
   /** Time to find this match, in seconds (e.g. 7.2). Omitted when unknown. */
   matchTimeS?: number;
+  /** Player 1 address (self). Used to render the ka/si pod. */
+  player1Address?: string;
+  /** Player 2 address (opponent). Used to render the ka/si pod. */
+  player2Address?: string;
+  /** On-chain duel id (for "Ver el duelo on-chain" link). */
+  duelId?: string;
 }
 
 /** Chip — the proof-of-life eyebrow. */
 function FoundChip() {
   return (
-    <span className="flex h-6 w-max items-center gap-1.5 rounded-full px-[9px] border border-[rgba(255,255,255,0.07)] bg-[rgba(61,220,151,0.08)]">
+    <span className="flex h-6 w-max items-center gap-1.5 rounded-full border border-[rgba(255,255,255,0.07)] bg-[rgba(61,220,151,0.08)]">
       <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
       <span className="font-display text-[9.5px] font-medium uppercase tracking-[0.12em] text-success">
         Rival encontrado
@@ -82,7 +90,26 @@ function FoundSub({
   );
 }
 
-/** CTA buttons row — "Iniciar duelo" + "Ver historial". */
+/** Player pod — KA/SI initials with address below. */
+function PlayerPod({ address, label, color }: { address?: string; label: string; color: string }) {
+  if (!address) return null;
+
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <span
+        className="flex h-12 w-12 items-center justify-center rounded-full border font-display text-[14px] font-semibold text-foreground"
+        style={{ borderColor: color }}
+      >
+        {label}
+      </span>
+      <span className="font-mono text-[10px] text-text-dimmed">
+        <PlayerName address={address} />
+      </span>
+    </div>
+  );
+}
+
+/** CTA buttons row — "Entrar al duelo ↗" + "Ver el duelo on-chain" */
 export function PulseRings() {
   return (
     <div
@@ -112,24 +139,45 @@ export function PulseRings() {
   );
 }
 
-function FoundCTAs({ onEnter, onHistory }: { onEnter?: () => void; onHistory?: () => void }) {
+/** Build the on-chain explorer URL for a duel. */
+function getDuelExplorerUrl(duelId?: string): string | undefined {
+  if (!duelId) return undefined;
+  return `https://app.roninchain.com/tx/${duelId}`;
+}
+
+function FoundCTAs({
+  onEnter,
+  onHistory,
+  historyHref,
+}: {
+  onEnter?: () => void;
+  onHistory?: () => void;
+  historyHref?: string;
+}) {
   return (
-    <div className="flex items-center gap-2.5">
-      {onHistory && (
-        <button
-          type="button"
-          onClick={onHistory}
-          className="h-12 rounded-md px-[18px] font-display text-[14px] font-medium transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+    <div className="flex flex-col items-center gap-3">
+      {onHistory && historyHref && (
+        <a
+          href={historyHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            onHistory();
+          }}
+          className="inline-flex items-center gap-1.5 font-display text-[13px] font-medium text-text-secondary underline-offset-2 hover:text-foreground hover:underline"
         >
+          <ArrowSquareOutIcon size={14} weight="light" className="shrink-0" />
           Ver el duelo on-chain
-        </button>
+        </a>
       )}
       <button
         type="button"
         onClick={onEnter}
-        className="h-13 w-32 rounded-md bg-accent px-7 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="flex h-13 w-48 items-center justify-center gap-2 rounded-sm bg-accent px-7 font-display text-[14px] font-semibold text-accent-foreground transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         Entrar al duelo
+        <ArrowSquareOutIcon size={14} weight="bold" className="shrink-0" />
       </button>
     </div>
   );
@@ -153,11 +201,16 @@ export function FoundState({
   prizeLabel,
   stakeLabel,
   matchTimeS,
+  player1Address,
+  player2Address,
+  duelId,
   onEnter,
   onHistory,
 }: FoundStateProps & { onEnter?: () => void; onHistory?: () => void }) {
   const isSkillGame =
     gameId !== undefined && (SKILL_GAME_TYPES as readonly number[]).includes(gameId);
+  const historyHref = getDuelExplorerUrl(duelId);
+
   return (
     <div
       className="flex w-full flex-col items-center gap-[18px]"
@@ -180,6 +233,18 @@ export function FoundState({
 
       {/* Sub */}
       <FoundSub matchTimeS={matchTimeS} tierLabel={tierLabel} potLabel={potLabel} />
+
+      {/* Players with VS — KA/SI pods */}
+      <div className="flex items-center gap-8">
+        <PlayerPod address={player1Address} label="KA" color="var(--accent)" />
+        <span
+          className="font-display text-[28px] font-bold text-text-dimmed select-none"
+          aria-hidden="true"
+        >
+          VS
+        </span>
+        <PlayerPod address={player2Address} label="SI" color="var(--opponent-blue)" />
+      </div>
 
       {/* Ticket */}
       <MatchTicket
@@ -218,7 +283,7 @@ export function FoundState({
               {countdown}
             </m.span>
           </AnimatePresence>
-          ...
+          s
         </div>
 
         {/* VRF row */}
@@ -235,7 +300,7 @@ export function FoundState({
       </MatchTicket>
 
       {/* CTAs */}
-      <FoundCTAs onEnter={onEnter} onHistory={onHistory} />
+      <FoundCTAs onEnter={onEnter} onHistory={onHistory} historyHref={historyHref} />
 
       {/* Note */}
       <FoundNote />

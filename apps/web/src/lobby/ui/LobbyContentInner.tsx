@@ -11,6 +11,7 @@ import { InstantPanel } from '@/lobby/ui/InstantPanel';
 import type { LiveDuelRow } from '@/lobby/ui/LiveDuelPanel';
 import { LiveDuelPanel } from '@/lobby/ui/LiveDuelPanel';
 import { LobbyHead } from '@/lobby/ui/LobbyHead';
+import { SkillSelector } from '@/lobby/ui/SkillSelector';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { useWallet } from '@/wallet/context/WalletContext';
 
@@ -69,7 +70,6 @@ function LobbyContentInner() {
     selectedTierId,
     (_current, next: number | null) => next,
   );
-  const [selectedGameId, setSelectedGameId] = useState<number>(0);
   const [mockStats, setMockStats] = useState<{
     wins: number;
     streak: number;
@@ -99,15 +99,6 @@ function LobbyContentInner() {
       });
   }, []);
 
-  // D5: scheduler.yield — game selection yields to keep INP < 200ms
-  function handleSelectGame(gameId: number) {
-    yieldSchedule((id: number) => {
-      startTransition(() => {
-        setSelectedGameId(id);
-      });
-    }, gameId);
-  }
-
   // D5: scheduler.yield — tier selection yields to keep INP < 200ms
   function handleSelectTier(tierId: number) {
     yieldSchedule((id: number) => {
@@ -125,6 +116,15 @@ function LobbyContentInner() {
     }
     if (selectedTierId === null) return;
     push(`/matchmaking?tier=${selectedTierId}`);
+  }
+
+  function handleSkillNavigate(gameId: number, tierId: number | null) {
+    if (!isConnected) {
+      openConnectModal();
+      return;
+    }
+    if (tierId === null) return;
+    push(`/matchmaking?game=${gameId}&tier=${tierId}`);
   }
 
   const canSearch = selectedTierId !== null && !inactiveTierIds.has(selectedTierId);
@@ -155,17 +155,24 @@ function LobbyContentInner() {
             canSearch={canSearch}
             isConnected={isConnected}
             avgWaitTime={mockStats?.avgWaitTime}
-            onSelectGame={handleSelectGame}
-            selectedGameId={selectedGameId}
           />
 
           <LiveDuelPanel duels={mockStats?.duels} />
         </div>
       </main>
 
-      {/* Duel intent — create or join */}
+      {/* Skill selector — chess/pong, separate queue per game */}
+      <section className="px-4 sm:px-8 lg:px-[60px]">
+        <SkillSelector
+          onNavigate={handleSkillNavigate}
+          selectedTierId={selectedTierId}
+          disabled={inactiveTierIds.size > 0}
+        />
+      </section>
+
+      {/* Duel intent — create or join (gameType from skill selector, or 0 for instant) */}
       <section className="mt-6 px-4 sm:px-8 lg:px-[60px]">
-        <DuelIntentSection gameType={selectedGameId} tierId={selectedTierId ?? 1} />
+        <DuelIntentSection gameType={0} tierId={selectedTierId ?? 1} />
       </section>
 
       {/* Practice CTA */}

@@ -9,9 +9,8 @@ test.describe('Lobby page', () => {
     await connectWallet(page);
   });
 
-  test('loads with game cards and tier grid', async ({ page }) => {
-    // Game cards visible
-    await expect(page.getByRole('radio', { name: /juegos rápidos/i })).toBeVisible();
+  test('loads with skill game radios and tier grid', async ({ page }) => {
+    // Skill selector radios visible (Ajedrez + Pong)
     await expect(page.getByRole('radio', { name: /ajedrez/i })).toBeVisible();
     await expect(page.getByRole('radio', { name: /pong/i })).toBeVisible();
 
@@ -19,22 +18,22 @@ test.describe('Lobby page', () => {
     await expect(page.getByRole('radiogroup', { name: /selecciona tu tarifa/i })).toBeVisible();
   });
 
-  test('default mode is instant — shows correct title and eyebrow', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Juegos rápidos', level: 1 })).toBeVisible();
-    await expect(page.getByText('DUELOS INSTANTÁNEOS')).toBeVisible();
+  test('default mode is instant — shows correct title and subtitle', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Modo instantáneo', level: 2 })).toBeVisible();
   });
 
-  test('clicking Ajedrez switches to chess mode', async ({ page }) => {
+  test('clicking Ajedrez selects it in the skill selector', async ({ page }) => {
     await page.getByRole('radio', { name: /ajedrez/i }).click();
 
-    await expect(page.getByRole('heading', { name: 'Ajedrez', level: 1 })).toBeVisible();
-    await expect(page.getByText('DUELOS DE HABILIDAD')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /ajedrez/i })).toBeChecked();
+    // CTA should appear when a skill game is selected
+    await expect(page.getByRole('button', { name: /buscar duelo/i })).toBeVisible();
   });
 
-  test('clicking Pong switches to pong mode', async ({ page }) => {
+  test('clicking Pong selects it in the skill selector', async ({ page }) => {
     await page.getByRole('radio', { name: /pong/i }).click();
 
-    await expect(page.getByRole('heading', { name: 'Pong', level: 1 })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /pong/i })).toBeChecked();
   });
 
   test('tier grid shows 6 tiers', async ({ page }) => {
