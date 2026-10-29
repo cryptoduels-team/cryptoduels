@@ -185,6 +185,14 @@ describe('getClientIp', () => {
     expect(ip).toBe('1.2.3.4');
   });
 
+  it('prefers x-vercel-forwarded-for over client-controlled x-forwarded-for', () => {
+    const ip = getClientIp({
+      'x-vercel-forwarded-for': '9.9.9.9',
+      'x-forwarded-for': '1.2.3.4, 5.6.7.8',
+    });
+    expect(ip).toBe('9.9.9.9');
+  });
+
   it('handles case-insensitive header', () => {
     const ip = getClientIp({ 'X-Forwarded-For': '10.0.0.1' });
     expect(ip).toBe('10.0.0.1');
