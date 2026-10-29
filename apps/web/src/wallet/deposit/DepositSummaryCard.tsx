@@ -2,6 +2,7 @@
 
 import { ShieldCheckIcon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
+import { SummaryRows, SummaryTotal } from '@/wallet/shared/SummaryRows';
 
 interface DepositSummaryCardProps {
   /** The amount the user is about to deposit */
@@ -34,60 +35,22 @@ export function DepositSummaryCard({
       <h2 className="font-display text-[18px] font-semibold text-foreground">Resumen</h2>
 
       <dl className="flex flex-col gap-3.5">
-        {/* Monto */}
-        <div className="flex items-center justify-between">
-          <dt className="font-body text-[13px] font-medium text-text-secondary">Monto</dt>
-          <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-            {amount} USDC
-          </dd>
-        </div>
+        <SummaryRows
+          rows={[
+            { label: 'Monto', value: `${amount} USDC` },
+            // Comisión de plataforma — always visible (zero today)
+            { label: 'Comisión de plataforma', value: '0,00 USDC' },
+            // Gas de red — sponsored
+            { label: 'Gas de red', value: '0,01 RON' },
+            currentBalance !== undefined
+              ? { label: 'Saldo actual', value: `${currentBalance} USDC` }
+              : null,
+          ]}
+        />
 
         <div className="h-px bg-line" aria-hidden="true" />
 
-        {/* Comisión de plataforma — always visible (zero today) */}
-        <div className="flex items-center justify-between">
-          <dt className="font-body text-[13px] font-medium text-text-secondary">
-            Comisión de plataforma
-          </dt>
-          <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-            0,00 USDC
-          </dd>
-        </div>
-
-        <div className="h-px bg-line" aria-hidden="true" />
-
-        {/* Gas de red — sponsored */}
-        <div className="flex items-center justify-between">
-          <dt className="font-body text-[13px] font-medium text-text-secondary">Gas de red</dt>
-          <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-            0,01 RON
-          </dd>
-        </div>
-
-        {/* Saldo actual */}
-        {currentBalance !== undefined && (
-          <>
-            <div className="h-px bg-line" aria-hidden="true" />
-            <div className="flex items-center justify-between">
-              <dt className="font-body text-[13px] font-medium text-text-secondary">
-                Saldo actual
-              </dt>
-              <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-                {currentBalance} USDC
-              </dd>
-            </div>
-          </>
-        )}
-
-        <div className="h-px bg-line" aria-hidden="true" />
-
-        {/* TOTAL A PAGAR */}
-        <div className="flex items-center justify-between">
-          <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-            TOTAL A PAGAR
-          </dt>
-          <dd className="font-mono text-[20px] font-bold text-foreground">{amount} USDC</dd>
-        </div>
+        <SummaryTotal label="TOTAL A PAGAR" value={`${amount} USDC`} />
 
         {currentBalance !== undefined && <div className="h-px bg-line" aria-hidden="true" />}
       </dl>

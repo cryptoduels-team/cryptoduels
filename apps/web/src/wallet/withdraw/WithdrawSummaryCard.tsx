@@ -3,6 +3,7 @@
 import { ClockIcon, GasPumpIcon } from '@phosphor-icons/react';
 import { formatUnits, parseUnits } from 'viem';
 import { cn } from '@/shared/lib/cn';
+import { SummaryRows, SummaryTotal } from '@/wallet/shared/SummaryRows';
 
 interface WithdrawSummaryCardProps {
   /** Amount the user is about to withdraw */
@@ -55,70 +56,33 @@ export function WithdrawSummaryCard({
       <h2 className="font-display text-[18px] font-semibold text-foreground">Resumen</h2>
 
       <dl className="flex flex-col gap-3.5">
-        {/* Monto */}
-        <div className="flex items-center justify-between">
-          <dt className="font-body text-[13px] font-medium text-text-secondary">Monto</dt>
-          <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-            {amount} USDC
-          </dd>
-        </div>
+        <SummaryRows
+          rows={[
+            { label: 'Monto', value: `${amount} USDC` },
+            { label: 'Comisión de retiro', value: `${withdrawalFee ?? '0,00'} USDC` },
+            {
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <GasPumpIcon
+                    size={14}
+                    weight="light"
+                    className="shrink-0 text-text-muted"
+                    aria-hidden="true"
+                  />
+                  Gas de red
+                </span>
+              ),
+              value: `${gasEstimate ?? '0,01 RON'}`,
+            },
+            remainingBalance !== undefined
+              ? { label: 'Disponible tras retirar', value: `${remainingBalance} USDC` }
+              : null,
+          ]}
+        />
 
         <div className="h-px bg-line" aria-hidden="true" />
 
-        {/* Comisión de retiro */}
-        <div className="flex items-center justify-between">
-          <dt className="font-body text-[13px] font-medium text-text-secondary">
-            Comisión de retiro
-          </dt>
-          <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-            {withdrawalFee ?? '0,00'} USDC
-          </dd>
-        </div>
-
-        <div className="h-px bg-line" aria-hidden="true" />
-
-        {/* Gas de red */}
-        <div className="flex items-center justify-between">
-          <dt className="font-body text-[13px] font-medium text-text-secondary">
-            <span className="inline-flex items-center gap-1.5">
-              <GasPumpIcon
-                size={14}
-                weight="light"
-                className="shrink-0 text-text-muted"
-                aria-hidden="true"
-              />
-              Gas de red
-            </span>
-          </dt>
-          <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-            {gasEstimate ?? '0,01 RON'}
-          </dd>
-        </div>
-
-        {/* Disponible tras retirar */}
-        {remainingBalance !== undefined && (
-          <>
-            <div className="h-px bg-line" aria-hidden="true" />
-            <div className="flex items-center justify-between">
-              <dt className="font-body text-[13px] font-medium text-text-secondary">
-                Disponible tras retirar
-              </dt>
-              <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-                {remainingBalance} USDC
-              </dd>
-            </div>
-          </>
-        )}
-
-        <div className="h-px bg-line" aria-hidden="true" />
-
-        {/* TOTAL A RECIBIR */}
-        <div className="flex items-center justify-between">
-          <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-            TOTAL A RECIBIR
-          </dt>
-          <dd className="font-mono text-[20px] font-bold text-win">{netAmount ?? amount} USDC</dd>
-        </div>
+        <SummaryTotal label="TOTAL A RECIBIR" value={`${netAmount ?? amount} USDC`} accent />
 
         {remainingBalance !== undefined && <div className="h-px bg-line" aria-hidden="true" />}
       </dl>

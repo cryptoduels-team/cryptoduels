@@ -1,8 +1,7 @@
 'use client';
 
-import { ArrowLeftIcon, SpinnerGapIcon } from '@phosphor-icons/react';
+import { SpinnerGapIcon } from '@phosphor-icons/react';
 import { AnimatePresence, m } from 'motion/react';
-import Link from 'next/link';
 import { useId, useState } from 'react';
 import { formatUnits, parseUnits } from 'viem';
 import { useAccount } from 'wagmi';
@@ -15,6 +14,8 @@ import { Button } from '@/shared/ui/button';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
+import { FlowBackLink } from '@/wallet/shared/FlowBackLink';
+import { StepBadge } from '@/wallet/shared/StepBadge';
 import { TrustStrip } from '@/wallet/shared/TrustStrip';
 import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
@@ -160,20 +161,7 @@ export function WithdrawPage() {
           {/* Form panel — gap 18, padding 26, r-lg card */}
           <div className="flex-1">
             <div className="flex flex-col gap-4.5 rounded-xl border border-line bg-background-surface p-6.5">
-              {/* Back link */}
-              <Link
-                href="/wallet"
-                className={cn(
-                  'flex items-center gap-1.5',
-                  'font-body text-[13px] font-medium text-text-muted',
-                  'transition-colors hover:text-text-secondary',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-                )}
-                aria-label="Volver a billetera"
-              >
-                <ArrowLeftIcon size={14} weight="light" aria-hidden="true" />
-                Volver
-              </Link>
+              <FlowBackLink />
 
               {/* Amount input — label "MONTO EN USDC", available balance in top-right */}
               <AmountInput
@@ -334,24 +322,5 @@ export function WithdrawPage() {
       {/* Bottom trust strip */}
       <TrustStrip />
     </div>
-  );
-}
-
-function StepBadge({ active, done, label }: { active: boolean; done: boolean; label: string }) {
-  // `data-state` provides a semantic hook for tests so they don't query the
-  // implementation-coupled className (R3 cross-model MEDIUM — engram #1264).
-  // The visual classes follow the state; tests assert state directly.
-  const state: 'done' | 'active' | 'inactive' = done ? 'done' : active ? 'active' : 'inactive';
-  const cls =
-    state === 'done'
-      ? 'text-text-accent font-medium'
-      : state === 'active'
-        ? 'text-accent font-medium'
-        : 'text-text-dimmed';
-  return (
-    <span data-state={state} className={cn('font-body text-[13px]', cls)}>
-      {done ? '\u2713 ' : ''}
-      {label}
-    </span>
   );
 }
