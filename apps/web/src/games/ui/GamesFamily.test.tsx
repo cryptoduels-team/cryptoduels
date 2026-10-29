@@ -23,15 +23,12 @@ vi.mock('next/link', () => ({
 
 const COIN_FLIP = Object.values(GAME_META).filter((game) => game.slug === 'coin-flip');
 
-const formatDuration = (seconds: number) => `${seconds} s`;
-
 function renderFamily() {
   return render(
     <GamesFamily
       title="Azar verificable"
       rule="Cola única · el servidor asigna el juego"
       games={COIN_FLIP}
-      formatDuration={formatDuration}
       stakeLabel="desde $1"
     />,
   );
@@ -53,6 +50,6 @@ describe('GamesFamily', () => {
       'href',
       '/lobby',
     );
-    expect(screen.getByText('8 s · tier desde $1')).toBeInTheDocument();
+    expect(screen.getByText('≈ 8 s · tier desde $1')).toBeInTheDocument();
   });
 });

@@ -29,11 +29,6 @@ const SKILL_TYPES: readonly number[] = SKILL_GAME_TYPES;
 const chanceGames = ALL_GAMES.filter((game) => !SKILL_TYPES.includes(game.id));
 const skillGames = ALL_GAMES.filter((game) => SKILL_TYPES.includes(game.id));
 
-/** "≈ 8 s" under a minute, "≈ 2 min" above it. */
-function formatDuration(seconds: number): string {
-  return seconds < 60 ? `≈ ${seconds} s` : `≈ ${Math.round(seconds / 60)} min`;
-}
-
 const lowestStake = `desde $${Number(TIERS[0].entryAmount) / 1_000_000}`;
 
 export default function GamesPage() {
@@ -63,7 +58,6 @@ export default function GamesPage() {
           title="Azar verificable"
           rule="Cola única · el servidor asigna el juego al emparejar"
           games={chanceGames}
-          formatDuration={formatDuration}
           stakeLabel={lowestStake}
         />
 
@@ -72,7 +66,6 @@ export default function GamesPage() {
           title="Habilidad"
           rule="Cola por juego · el resultado lo decide el tablero"
           games={skillGames}
-          formatDuration={formatDuration}
           stakeLabel={lowestStake}
         />
 
