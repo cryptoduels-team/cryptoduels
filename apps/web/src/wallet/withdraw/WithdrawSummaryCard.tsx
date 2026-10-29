@@ -35,9 +35,12 @@ export function WithdrawSummaryCard({
   // What the user actually receives: the amount minus the fee. USDC has six
   // decimals, so this goes through viem rather than subtracting strings, and
   // the total is withheld when either side is not a figure we can vouch for
-  // (spec S5: no invented numbers).
+  // (spec S5: no invented numbers). No fee prop at all → the net is the
+  // amount itself.
   let netAmount: string | undefined;
-  if (withdrawalFee !== undefined) {
+  if (withdrawalFee === undefined) {
+    netAmount = amount;
+  } else {
     try {
       const net = parseUnits(amount, 6) - parseUnits(withdrawalFee, 6);
       if (net >= 0n) netAmount = formatUnits(net, 6);
@@ -80,9 +83,15 @@ export function WithdrawSummaryCard({
           ]}
         />
 
-        <div className="h-px bg-line" aria-hidden="true" />
-
-        <SummaryTotal label="TOTAL A RECIBIR" value={`${netAmount ?? amount} USDC`} accent />
+        {/* TOTAL A RECIBIR — withheld when the net cannot be vouched for
+            (fee unparseable or fee ≥ amount): never show a knowingly-wrong
+            figure (S5). */}
+        {netAmount !== undefined && (
+          <>
+            <div className="h-px bg-line" aria-hidden="true" />
+            <SummaryTotal label="TOTAL A RECIBIR" value={`${netAmount} USDC`} accent />
+          </>
+        )}
 
         {remainingBalance !== undefined && <div className="h-px bg-line" aria-hidden="true" />}
       </dl>

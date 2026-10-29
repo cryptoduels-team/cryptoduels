@@ -27,17 +27,15 @@ describe('WithdrawSummaryCard — total after fee', () => {
     expect(screen.getByText('24.5 USDC')).toBeInTheDocument();
   });
 
-  it('WS.3 — fee above the amount: the total shows the full amount (safe fallback)', () => {
+  it('WS.3 — fee above the amount: the total is WITHHELD (never a wrong figure)', () => {
     render(<WithdrawSummaryCard amount="25.00" withdrawalFee="30.00" remainingBalance="40.00" />);
-    expect(screen.getByText('TOTAL A RECIBIR')).toBeInTheDocument();
-    // When fee > amount, netAmount is undefined → falls back to gross amount
-    const matches = screen.getAllByText('25.00 USDC');
-    expect(matches.length).toBeGreaterThanOrEqual(1);
+    // fee > amount → netAmount undefined → the summary shows no total at all
+    expect(screen.queryByText('TOTAL A RECIBIR')).not.toBeInTheDocument();
   });
 
-  it('WS.4 — unparseable figures: the total shows the full amount (safe fallback)', () => {
+  it('WS.4 — unparseable figures: the total is WITHHELD (never a wrong figure)', () => {
     render(<WithdrawSummaryCard amount="25.00" withdrawalFee="nada" remainingBalance="40.00" />);
-    expect(screen.getByText('TOTAL A RECIBIR')).toBeInTheDocument();
+    expect(screen.queryByText('TOTAL A RECIBIR')).not.toBeInTheDocument();
     const matches = screen.getAllByText('25.00 USDC');
     expect(matches.length).toBeGreaterThanOrEqual(1);
   });

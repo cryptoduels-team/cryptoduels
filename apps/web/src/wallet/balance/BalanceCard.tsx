@@ -6,17 +6,21 @@ import { DoubleBezelCard } from '@/shared/ui/DoubleBezelCard';
 interface BalanceCardProps {
   balance: string;
   available: string;
-  escrow: string;
-  withdrawal: string;
+  /** Unwired sources: the tiles render only when a real value exists
+   *  (S5 — a zero tile next to a real total reads as misinformation). */
+  escrow?: string;
+  withdrawal?: string;
   className?: string;
 }
 
 /**
  * Main balance card — shows total balance with internal breakdown tiles.
  *
- * Matches Frame 07: large total, ≈USD equivalent, on-chain badge,
- * three internal tiles (DISPONIBLE / EN JUEGO (CUSTODIA) / EN RETIRO).
- * Action buttons live in the header (WalletOverviewInner), not inside this card.
+ * Matches Frame 07: large total, ≈USD equivalent, on-chain badge, and the
+ * DISPONIBLE tile. The EN JUEGO (CUSTODIA) / EN RETIRO tiles render only
+ * when the caller passes a real source; with none wired they are omitted
+ * rather than shown as zeros. Action buttons live in the header
+ * (WalletOverviewInner), not inside this card.
  */
 export function BalanceCard({
   balance,
@@ -42,7 +46,7 @@ export function BalanceCard({
           <span className="font-body text-[13px] text-text-dimmed">≈ ${balance} USD</span>
         </div>
 
-        {/* Breakdown tiles — three columns inside the card */}
+        {/* Breakdown tiles — DISPONIBLE always; the others only with a source */}
         <div className="flex gap-3">
           {/* DISPONIBLE */}
           <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
@@ -57,29 +61,33 @@ export function BalanceCard({
             </div>
           </div>
 
-          {/* EN JUEGO (CUSTODIA) */}
-          <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
-            <span className="font-body text-[9px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-              EN JUEGO (CUSTODIA)
-            </span>
-            <div className="mt-0.5 flex items-baseline gap-1">
-              <span className="font-mono text-[16px] font-semibold text-warning">{escrow}</span>
-              <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
-            </div>
-          </div>
-
-          {/* EN RETIRO */}
-          <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
-            <span className="font-body text-[9px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-              EN RETIRO
-            </span>
-            <div className="mt-0.5 flex items-baseline gap-1">
-              <span className="font-mono text-[16px] font-semibold text-text-dimmed">
-                {withdrawal}
+          {/* EN JUEGO (CUSTODIA) — renders only with a real source */}
+          {escrow !== undefined && (
+            <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
+              <span className="font-body text-[9px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
+                EN JUEGO (CUSTODIA)
               </span>
-              <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
+              <div className="mt-0.5 flex items-baseline gap-1">
+                <span className="font-mono text-[16px] font-semibold text-warning">{escrow}</span>
+                <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* EN RETIRO — renders only with a real source */}
+          {withdrawal !== undefined && (
+            <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
+              <span className="font-body text-[9px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
+                EN RETIRO
+              </span>
+              <div className="mt-0.5 flex items-baseline gap-1">
+                <span className="font-mono text-[16px] font-semibold text-text-dimmed">
+                  {withdrawal}
+                </span>
+                <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </DoubleBezelCard>

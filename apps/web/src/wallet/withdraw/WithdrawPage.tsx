@@ -12,6 +12,7 @@ import { truncateAddress } from '@/shared/lib/format';
 import { compareUSDC, formatUSDCDisplay, isPositiveUSDC } from '@/shared/lib/usdc';
 import { Button } from '@/shared/ui/button';
 import { useWallet } from '@/wallet/context/WalletContext';
+import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
 import { FlowBackLink } from '@/wallet/shared/FlowBackLink';
@@ -177,7 +178,7 @@ export function WithdrawPage() {
               {/* Quick amount pills — design: 5 / 10 / 25 / 50 / 100 */}
               <div className="flex items-center justify-between">
                 <QuickAmountPills
-                  amounts={[5, 10, 25, 50, 100]}
+                  amounts={WITHDRAW_QUICK_AMOUNTS}
                   selected={amount}
                   onSelect={setAmount}
                   disabled={isBusy}

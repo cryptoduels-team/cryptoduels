@@ -79,8 +79,9 @@ describe('WalletOverview', () => {
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
 
-    // 250.00 appears in the BalanceCard.
-    expect(screen.getByText('250.00')).toBeInTheDocument();
+    // 250.00 appears in the BalanceCard (total + the DISPONIBLE tile
+    // that mirrors the same read while escrow stays unwired).
+    expect(screen.getAllByText('250.00').length).toBeGreaterThanOrEqual(1);
   }, 20_000);
 
   it('WO.2 — real mode uses hook formatted balance', async () => {
@@ -92,7 +93,8 @@ describe('WalletOverview', () => {
       );
     render(<WalletOverviewInnerLive />, { wrapper: testWrapper });
 
-    expect(screen.getByText('42.50')).toBeInTheDocument();
+    // Total + DISPONIBLE mirror the same read
+    expect(screen.getAllByText('42.50').length).toBeGreaterThanOrEqual(1);
   }, 20_000);
 
   it('WO.3 — real mode with "0.00" hook value renders consistent zero balance', async () => {
@@ -190,8 +192,10 @@ describe('WalletOverview', () => {
 
     // BalanceCard renders internal breakdown tiles
     expect(screen.getByText('DISPONIBLE')).toBeInTheDocument();
-    expect(screen.getByText('EN JUEGO (CUSTODIA)')).toBeInTheDocument();
-    expect(screen.getByText('EN RETIRO')).toBeInTheDocument();
+    // Tiles without a real source are OMITTED (S5): no fabricated zeros next
+    // to a real total.
+    expect(screen.queryByText('EN JUEGO (CUSTODIA)')).not.toBeInTheDocument();
+    expect(screen.queryByText('EN RETIRO')).not.toBeInTheDocument();
 
     // StatsCard renders the 30-day stats header
     expect(screen.getByText('Últimos 30 días')).toBeInTheDocument();

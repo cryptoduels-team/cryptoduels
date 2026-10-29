@@ -59,10 +59,13 @@ export function WalletOverviewInner() {
 
   // In mock mode, display static mock data. Hook guarantees '0.00' for zero/undefined.
   const displayBalance = IS_MOCK_MODE ? '250.00' : balance;
-  // §6.7: unavailable figures stay zero — there is no escrow read and no
-  // withdrawal saga on this screen; wire a real source when one exists,
-  // never a made-up figure.
-  const displayAvailable = '0.00';
+  // The breakdown tiles are honest by omission (S5): with no on-chain escrow
+  // read and no withdrawal saga, DISPONIBLE mirrors the same balance read and
+  // the EN JUEGO / EN RETIRO tiles stay unwired — BalanceCard renders them
+  // only when a real source is passed (never a made-up figure next to a real
+  // total). The ticker keeps the pre-existing zero strip (not introduced
+  // here).
+  const displayAvailable = displayBalance;
   const displayEscrow = '0.00';
   const displayWithdrawal = '0.00';
   const { data: blockNumber } = useBlockNumber({ watch: true });
@@ -114,12 +117,7 @@ export function WalletOverviewInner() {
         {/* Cards: balance card (with internal tiles) + stats, gap 16 */}
         <div className="flex flex-col gap-4 lg:flex-row">
           {/* Balance card — left side, flex-1 */}
-          <BalanceCard
-            balance={displayBalance}
-            available={displayAvailable}
-            escrow={displayEscrow}
-            withdrawal={displayWithdrawal}
-          />
+          <BalanceCard balance={displayBalance} available={displayAvailable} />
 
           {/* Stats panel — right side, auto-width */}
           <StatsCard

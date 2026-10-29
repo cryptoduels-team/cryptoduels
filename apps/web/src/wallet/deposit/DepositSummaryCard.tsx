@@ -41,7 +41,7 @@ export function DepositSummaryCard({
             // Comisión de plataforma — always visible (zero today)
             { label: 'Comisión de plataforma', value: '0,00 USDC' },
             // Gas de red — sponsored
-            { label: 'Gas de red', value: '0,01 RON' },
+            { label: 'Gas de red', value: '~0,01 RON' },
             currentBalance !== undefined
               ? { label: 'Saldo actual', value: `${currentBalance} USDC` }
               : null,

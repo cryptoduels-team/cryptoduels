@@ -1,54 +1,38 @@
-/**
- * BalanceCard tests — render shape + internal breakdown tiles.
- *
- * Pure UI component. Renders balance value + 3 internal tiles
- * (DISPONIBLE / EN JUEGO (CUSTODIA) / EN RETIRO) + ≈ USD equivalent.
- * No navigation links — those live in the wallet header (WalletOverviewInner).
- */
-
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { BalanceCard } from '@/wallet/balance/BalanceCard';
 
-describe('BalanceCard', () => {
-  it('BC.1 — renders the balance value passed via prop', () => {
-    render(<BalanceCard balance="250.00" available="200.00" escrow="30.00" withdrawal="20.00" />);
-    expect(screen.getByText('250.00')).toBeInTheDocument();
-  });
+import { BalanceCard } from './BalanceCard';
 
-  it('BC.2 — shows "SALDO TOTAL" eyebrow label', () => {
-    render(<BalanceCard balance="100.00" available="80.00" escrow="10.00" withdrawal="10.00" />);
+/**
+ * BalanceCard breakdown tiles — fund-adjacent honesty contract (JD-1).
+ *
+ * A zero tile next to a real total reads as misinformation: the EN JUEGO
+ * (CUSTODIA) / EN RETIRO tiles render ONLY when the caller passes a real
+ * source; DISPONIBLE mirrors the balance read.
+ */
+describe('BalanceCard — breakdown tiles', () => {
+  it('BC.1 — renders the total and the DISPONIBLE tile', () => {
+    render(<BalanceCard balance="250.00" available="250.00" />);
+
     expect(screen.getByText('SALDO TOTAL')).toBeInTheDocument();
-  });
-
-  it('BC.3 — shows the ≈ USD equivalent label (1:1 USDC = USD assumption)', () => {
-    render(<BalanceCard balance="42.50" available="40.00" escrow="2.00" withdrawal="0.50" />);
-    expect(screen.getByText(/≈ \$42\.50 USD/)).toBeInTheDocument();
-  });
-
-  it('BC.4 — renders three internal breakdown tiles', () => {
-    render(<BalanceCard balance="100.00" available="80.00" escrow="10.00" withdrawal="10.00" />);
     expect(screen.getByText('DISPONIBLE')).toBeInTheDocument();
+    expect(screen.getAllByText('250.00').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('BC.2 — omits EN JUEGO and EN RETIRO when no source is wired', () => {
+    render(<BalanceCard balance="250.00" available="250.00" />);
+
+    expect(screen.queryByText('EN JUEGO (CUSTODIA)')).not.toBeInTheDocument();
+    expect(screen.queryByText('EN RETIRO')).not.toBeInTheDocument();
+  });
+
+  it('BC.3 — renders the source-backed tiles when values are provided', () => {
+    render(<BalanceCard balance="250.00" available="30.00" escrow="220.00" withdrawal="15.00" />);
+
     expect(screen.getByText('EN JUEGO (CUSTODIA)')).toBeInTheDocument();
+    expect(screen.getByText('220.00')).toBeInTheDocument();
     expect(screen.getByText('EN RETIRO')).toBeInTheDocument();
-  });
-
-  it('BC.5 — available tile renders the passed available value', () => {
-    render(<BalanceCard balance="100.00" available="80.00" escrow="10.00" withdrawal="10.00" />);
-    expect(screen.getByText('80.00')).toBeInTheDocument();
-  });
-
-  it('BC.6 — escrow tile renders the passed escrow value', () => {
-    render(<BalanceCard balance="100.00" available="80.00" escrow="10.00" withdrawal="10.00" />);
-    // The balance card also shows "100.00" in the main balance — check the escrow tile specifically
-    // by looking for "EN JUEGO (CUSTODIA)" first, then verifying 10.00 appears nearby.
-    const escrowHeading = screen.getByText('EN JUEGO (CUSTODIA)');
-    expect(escrowHeading.parentElement?.parentElement?.textContent).toContain('10.00');
-  });
-
-  it('BC.7 — withdrawal tile renders the passed withdrawal value', () => {
-    render(<BalanceCard balance="100.00" available="80.00" escrow="10.00" withdrawal="10.00" />);
-    const withdrawHeading = screen.getByText('EN RETIRO');
-    expect(withdrawHeading.parentElement?.parentElement?.textContent).toContain('10.00');
+    expect(screen.getByText('15.00')).toBeInTheDocument();
+    expect(screen.getByText('30.00')).toBeInTheDocument();
   });
 });

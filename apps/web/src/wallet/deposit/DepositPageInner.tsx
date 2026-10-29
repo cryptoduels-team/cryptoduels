@@ -4,8 +4,7 @@ import { SpinnerGapIcon } from '@phosphor-icons/react';
 import { useId, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { formatUSDC } from '@/shared/lib/format';
-import { formatUSDCDisplay, isPositiveUSDC } from '@/shared/lib/usdc';
+import { compareUSDC, formatUSDCDisplay, isPositiveUSDC } from '@/shared/lib/usdc';
 import { Button } from '@/shared/ui/button';
 import { DEPOSIT_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { DepositSummaryCard } from '@/wallet/deposit/DepositSummaryCard';
@@ -39,9 +38,10 @@ export function DepositPageInner() {
   const errorId = useId();
   const [amount, setAmount] = useState('10.00');
   const depositFlow = useDepositFlow();
-  const { step, error: depositError, isBusy, deposit, reset, usdcBalance, address } = depositFlow;
+  const { step, error: depositError, isBusy, deposit, reset, address } = depositFlow;
 
-  const hasAmount = amount !== '' && isPositiveUSDC(amount);
+  // The UI claims MÍNIMO 1,00 — the CTA must enforce it, not just print it.
+  const hasAmount = amount !== '' && isPositiveUSDC(amount) && compareUSDC(amount, '1') >= 0;
   const isApproveStep = step === 'approving' || step === 'approve-confirming';
   const isDepositStep = step === 'depositing' || step === 'deposit-confirming';
   // Wallet-connected gate: prevents the click handler from racing with a
@@ -55,10 +55,6 @@ export function DepositPageInner() {
   // Step 3 ("Acreditado") shows after deposit-confirming or done.
   const visualStep: 1 | 2 | 3 =
     step === 'deposit-confirming' || step === 'done' ? 3 : isDepositStep ? 2 : 1;
-
-  // Display wallet USDC balance (2-decimal fixed format for consistency).
-  const _walletBalanceDisplay =
-    usdcBalance !== undefined ? `${formatUSDC(usdcBalance)} USDC` : '--';
 
   // @security Deposit flow: exact USDC approval (never unlimited) followed by
   // vault deposit. Amount validated by isPositiveUSDC before enabling the button.
