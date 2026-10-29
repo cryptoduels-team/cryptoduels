@@ -86,7 +86,7 @@ export function DepositPageInner() {
         <div className="flex items-end justify-between">
           <div className="flex flex-col gap-2">
             <span className="font-body text-[9.5px] font-medium uppercase tracking-[0.1em] text-brand">
-              Billetera / Depósito
+              Billetera / depósito
             </span>
             <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
               Depositar USDC

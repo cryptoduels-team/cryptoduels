@@ -121,7 +121,7 @@ describe('WithdrawPage — render contract', () => {
   it('WP.1 — renders heading "Retirar USDC" + eyebrow + subtitle', () => {
     render(<Page />, { wrapper });
     expect(screen.getByRole('heading', { level: 1, name: 'Retirar USDC' })).toBeInTheDocument();
-    expect(screen.getByText('Billetera / Retiro')).toBeInTheDocument();
+    expect(screen.getByText('Billetera / retiro')).toBeInTheDocument();
     expect(
       screen.getByText('Solo sale lo disponible. Lo que está en un duelo sigue bloqueado.'),
     ).toBeInTheDocument();
