@@ -56,7 +56,7 @@ export function WalletTicker({
               ·
             </span>
             <span className="font-body text-[9px] font-medium text-text-muted">
-              Bloque {Number(blockNumber).toLocaleString('es-ES')}
+              Bloque {blockNumber.toLocaleString('es-ES')}
             </span>
           </>
         )}

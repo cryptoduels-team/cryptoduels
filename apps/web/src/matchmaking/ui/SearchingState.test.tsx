@@ -149,6 +149,18 @@ describe('SearchingState — frame 02 composition', () => {
     ).toBeInTheDocument();
   });
 
+  it('SS.8 — the tier-change CTA also leaves the search through onCancel', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    const onCancel = vi.fn();
+    render(<SearchingState elapsedMs={0} onCancel={onCancel} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar de tier' }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it('SS.8 — Trust Strip: three guarantee items with top border', () => {
     vi.stubGlobal(
       'fetch',

@@ -62,6 +62,10 @@ export function WalletOverviewInner() {
 
   // In mock mode, display static mock data. Hook guarantees '0.00' for zero/undefined.
   const displayBalance = IS_MOCK_MODE ? '250.00' : balance;
+  // Escrow and in-flight withdrawal have no read on this screen yet (no vault
+  // escrow hook, no saga state), so they show the sanctioned zero for
+  // unavailable figures (§6.7) rather than a made-up number. When a real
+  // source lands, wire it here — these must never become invented data.
   const displayEscrow = '0.00';
   const displayWithdrawal = '0.00';
   const { data: blockNumber } = useBlockNumber({ watch: true });
