@@ -149,7 +149,7 @@ describe('SearchingState — frame 02 composition', () => {
     ).toBeInTheDocument();
   });
 
-  it('SS.8 — the tier-change CTA also leaves the search through onCancel', () => {
+  it('SS.9 — the tier-change CTA also leaves the search through onCancel', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => statsResponse(0)),

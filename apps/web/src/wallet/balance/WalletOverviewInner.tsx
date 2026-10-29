@@ -20,7 +20,6 @@ import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
  * - Head: space_between, alignItems end; left = eyebrow + h1, right = action buttons
  * - Cards: gap 16 — three balance cards (available, escrow, withdrawal) + stats
  * - Transactions: gap 12, padding 24, r-lg card
- * - Security: gap 8, centered trust note
  */
 export function WalletOverviewInner() {
   // Mock-mode transaction history mirrors the balance placeholder above: the
@@ -62,10 +61,9 @@ export function WalletOverviewInner() {
 
   // In mock mode, display static mock data. Hook guarantees '0.00' for zero/undefined.
   const displayBalance = IS_MOCK_MODE ? '250.00' : balance;
-  // Escrow and in-flight withdrawal have no read on this screen yet (no vault
-  // escrow hook, no saga state), so they show the sanctioned zero for
-  // unavailable figures (§6.7) rather than a made-up number. When a real
-  // source lands, wire it here — these must never become invented data.
+  // §6.7: unavailable figures stay zero — there is no escrow read and no
+  // withdrawal saga on this screen; wire a real source when one exists,
+  // never a made-up figure.
   const displayEscrow = '0.00';
   const displayWithdrawal = '0.00';
   const { data: blockNumber } = useBlockNumber({ watch: true });

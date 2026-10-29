@@ -37,5 +37,6 @@ describe('WithdrawSummaryCard — total after fee', () => {
   it('WS.5 — a fee equal to the amount shows an honest zero total', () => {
     render(<WithdrawSummaryCard amount="25.00" withdrawalFee="25.00" remainingBalance="40.00" />);
     expect(screen.getByText('Total a recibir')).toBeInTheDocument();
+    expect(screen.getByText('0 USDC')).toBeInTheDocument();
   });
 });

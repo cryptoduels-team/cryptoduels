@@ -20,9 +20,7 @@ export interface HistoryStats {
   wins: number;
   losses: number;
   winRate: string; // e.g. "59.6%"
-  // Display-only local aggregate: never serialized as money over the wire and
-  // always 0 in production because the product does not track net volume
-  // (§6.7: unavailable figures stay zero); only mock data gives it a value.
+  // §6.7: unavailable figures stay zero; only mock data gives this a value.
   volumeNet: number; // Net USDC (+/-)
   volumeUsdc: string; // Total USDC moved
 }

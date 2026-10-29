@@ -45,6 +45,9 @@ describe('GamesFamily', () => {
 
   it('GF.2 — each game renders name, rule line and a labelled link', () => {
     renderFamily();
+    // Pin the fixture itself: a second registry game reusing this slug would
+    // otherwise change what the assertions below are looking at.
+    expect(COIN_FLIP).toHaveLength(1);
     expect(screen.getByRole('heading', { name: 'Cara o cruz' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Jugar Cara o cruz en la arena' })).toHaveAttribute(
       'href',

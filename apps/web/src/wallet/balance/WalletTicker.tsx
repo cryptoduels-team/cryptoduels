@@ -32,14 +32,14 @@ export function WalletTicker({
       <div className="flex items-center gap-7">
         <div className="flex items-center gap-2">
           <span className="font-body text-[9px] font-medium uppercase tracking-[0.1em] text-text-muted">
-            EN JUEGO (ESCROW)
+            En juego (custodia)
           </span>
           <span className="font-mono text-[10px] font-medium text-foreground">{escrowBalance}</span>
         </div>
         <div className="size-[1px] shrink-0 bg-line-strong" aria-hidden="true" />
         <div className="flex items-center gap-2">
           <span className="font-body text-[9px] font-medium uppercase tracking-[0.1em] text-text-muted">
-            EN RETIRO
+            En retiro
           </span>
           <span className="font-mono text-[10px] font-medium text-foreground">
             {withdrawalBalance}

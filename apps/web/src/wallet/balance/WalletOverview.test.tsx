@@ -159,15 +159,15 @@ describe('WalletOverview', () => {
     ).toBeInTheDocument();
   }, 20_000);
 
-  it('WO.5d — renders the Ticker with "EN JUEGO (ESCROW)" and "EN RETIRO" labels', async () => {
+  it('WO.5d — renders the Ticker with "En juego (custodia)" and "En retiro" labels', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
       await importWithMockMode<WalletOverviewInnerModule>(
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
-    expect(screen.getByText('EN JUEGO (ESCROW)')).toBeInTheDocument();
-    expect(screen.getByText('EN RETIRO')).toBeInTheDocument();
+    expect(screen.getByText('En juego (custodia)')).toBeInTheDocument();
+    expect(screen.getByText('En retiro')).toBeInTheDocument();
   }, 20_000);
 
   it('WO.6 — composes BalanceCard + EscrowCard + TransactionList (mock mode shows 8 txs, production shows empty state)', async () => {
