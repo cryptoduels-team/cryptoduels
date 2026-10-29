@@ -31,12 +31,12 @@ const STEP_LABELS: Record<DepositStep, string> = {
  * Deposit page inner — matches Frame 08 geometry:
  * - Body: vertical, gap 20, padding [26, 64]
  * - Head: space_between, alignItems end; left = eyebrow + h1 + subtitle, right = StepIndicator
- * - Row: Form (860px, gap 18, padding 26) + Summary (gap 16, padding 26)
+ * - Row: Form (flex-1, gap 18, padding 26) + Summary (gap 16, padding 26)
  * - Bottom: TrustStrip (padding [16, 0, 0, 0], top border, space_between)
  */
 export function DepositPageInner() {
   const errorId = useId();
-  const [amount, setAmount] = useState('50.00');
+  const [amount, setAmount] = useState('10.00');
   const depositFlow = useDepositFlow();
   const { step, error: depositError, isBusy, deposit, reset, usdcBalance, address } = depositFlow;
 
@@ -56,7 +56,8 @@ export function DepositPageInner() {
     step === 'deposit-confirming' || step === 'done' ? 3 : isDepositStep ? 2 : 1;
 
   // Display wallet USDC balance (2-decimal fixed format for consistency).
-  const walletBalanceDisplay = usdcBalance !== undefined ? `${formatUSDC(usdcBalance)} USDC` : '--';
+  const _walletBalanceDisplay =
+    usdcBalance !== undefined ? `${formatUSDC(usdcBalance)} USDC` : '--';
 
   // @security Deposit flow: exact USDC approval (never unlimited) followed by
   // vault deposit. Amount validated by isPositiveUSDC before enabling the button.
@@ -75,7 +76,7 @@ export function DepositPageInner() {
     if (step === 'error') return 'Reintentar';
     if (isBusy) return STEP_LABELS[step];
     if (!isWalletReady) return 'Conectar billetera primero';
-    return hasAmount ? `Aprobar ${formatUSDCDisplay(amount)} USDC` : 'Aprobar USDC';
+    return hasAmount ? `Depositar ${formatUSDCDisplay(amount)} USDC` : 'Depositar USDC';
   }
 
   return (
@@ -96,12 +97,16 @@ export function DepositPageInner() {
             </p>
           </div>
 
-          <StepIndicator currentStep={visualStep} />
+          <StepIndicator
+            currentStep={visualStep}
+            labels={['Monto', 'Firma', 'Acreditado']}
+            ariaLabel="Pasos del depósito"
+          />
         </div>
 
         {/* Row: Form + Summary side by side */}
         <div className="flex flex-col gap-4 lg:flex-row">
-          {/* Form panel — matches Frame 08: 860px on desktop, gap 18, padding 26 */}
+          {/* Form panel — flex-1, gap 18, padding 26 */}
           <div className="flex-1">
             <div className="flex flex-col gap-4.5 rounded-xl border border-line bg-background-surface p-6.5">
               {/* Back link */}
@@ -119,24 +124,48 @@ export function DepositPageInner() {
                 Volver
               </Link>
 
-              {/* Amount input */}
+              {/* Amount input — label "MONTO EN USDC", min sublabel */}
               <AmountInput
                 value={amount}
                 onChange={setAmount}
-                label="Cantidad"
-                sublabel={`Balance billetera: ${walletBalanceDisplay}`}
+                label="MONTO EN USDC"
+                sublabel="MÍNIMO 1,00"
                 disabled={isBusy}
                 errorId={depositError ? `${errorId}-deposit-error` : undefined}
                 invalid={!!depositError}
               />
 
-              {/* Quick amount pills */}
+              {/* Quick amount pills — design: 5 / 10 / 25 / 50 / 100 */}
               <QuickAmountPills
                 amounts={DEPOSIT_QUICK_AMOUNTS}
                 selected={amount}
                 onSelect={setAmount}
                 disabled={isBusy}
               />
+
+              {/* Recibirás section — "RECIBIRÁS … SIN COMISIÓN" */}
+              <div className="flex items-center justify-between">
+                <div className="flex flex-col gap-1">
+                  <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
+                    Recibirás
+                  </span>
+                  <span className="font-mono text-[20px] font-semibold text-win">
+                    {amount} USDC
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-win/10 px-2 py-0.5 font-body text-[10px] font-semibold uppercase tracking-[0.1em] text-win">
+                    Sin comisión
+                  </span>
+                </div>
+              </div>
+
+              {/* Network info — "Red Ronin · USDC" */}
+              <div className="flex items-center gap-3 rounded-lg px-4 py-3 bg-background-sunken border border-line">
+                <span className="font-body text-[12px] font-medium text-text-dimmed shrink-0">
+                  Red Ronin · USDC
+                </span>
+              </div>
 
               {/* 2-step inline progress (only visible during transaction) */}
               {isBusy && (
@@ -210,12 +239,8 @@ export function DepositPageInner() {
             </div>
           </div>
 
-          {/* Summary panel — matches Frame 08: gap 16, padding 26 */}
-          <DepositSummaryCard
-            amount={amount}
-            gasSponsored={true}
-            destination={isWalletReady ? address : undefined}
-          />
+          {/* Summary panel — gap 16, padding 26 */}
+          <DepositSummaryCard amount={amount} destination={isWalletReady ? address : undefined} />
         </div>
       </div>
 

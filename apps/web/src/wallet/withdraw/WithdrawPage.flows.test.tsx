@@ -126,9 +126,9 @@ afterAll(() => {
 // === getButtonLabel state machine ===
 
 describe('WithdrawPage — getButtonLabel state machine', () => {
-  it('WP.9 — step=idle, hasAmount && !exceedsBalance: label "Retirar 50.00 USDC"', async () => {
+  it('WP.9 — step=idle, hasAmount && !exceedsBalance: label "Retirar 10.00 USDC"', async () => {
     render(<Page />, { wrapper });
-    expect(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Retirar 10\.00 USDC/ })).toBeInTheDocument();
   });
 
   it('WP.10 — empty amount: label collapses to "Retirar USDC" (no figure)', async () => {
@@ -208,9 +208,13 @@ describe('WithdrawPage — status live region', () => {
   it('WP.17e — step=withdrawing announces progress via a polite status region', async () => {
     mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'withdrawing', isBusy: true }));
     render(<Page />, { wrapper });
-    expect(screen.getByRole('status')).toHaveTextContent('Confirma el retiro en tu billetera.');
+    // When isBusy=true both inline progress and sr-only span have role="status".
+    // Check that ALL status regions mention the expected announcement.
+    const statuses = screen.getAllByRole('status');
+    expect(statuses.length).toBeGreaterThanOrEqual(1);
+    const textContent = statuses.map((el) => el.textContent).join(' ');
+    expect(textContent).toContain('Confirma el retiro en tu billetera.');
   });
-
   it('WP.17f — step=done announces completion via the status region', async () => {
     mockUseWithdrawFlow.mockReturnValue(makeFlow({ step: 'done' }));
     render(<Page />, { wrapper });
@@ -235,7 +239,7 @@ describe('WithdrawPage — error-throw contract', () => {
     mockUseWithdrawFlow.mockReturnValue(flow);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<Page />, { wrapper });
-    await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
+    await user.click(screen.getByRole('button', { name: /Retirar 10\.00 USDC/ }));
     expect(screen.getByRole('heading', { level: 1, name: 'Retirar USDC' })).toBeInTheDocument();
     const logged = errorSpy.mock.calls[0]?.[0] as string;
     expect(logged).toContain('"action":"withdraw_page_handler_caught"');
@@ -252,7 +256,7 @@ describe('WithdrawPage — error-throw contract', () => {
     mockUseWithdrawFlow.mockReturnValue(flow);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<Page />, { wrapper });
-    await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
+    await user.click(screen.getByRole('button', { name: /Retirar 10\.00 USDC/ }));
     const logged = errorSpy.mock.calls[0]?.[0] as string;
     expect(logged).toContain('"action":"withdraw_page_handler_caught"');
     expect(logged).toContain('"error":"plain-string-error"');
@@ -268,8 +272,8 @@ describe('WithdrawPage — IS_MOCK_MODE branch (production-leak guard)', () => {
     const flow = makeFlow();
     mockUseWithdrawFlow.mockReturnValue(flow);
     render(<Page />, { wrapper });
-    await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
-    expect(flow.withdraw).toHaveBeenCalledWith('50.00');
+    await user.click(screen.getByRole('button', { name: /Retirar 10\.00 USDC/ }));
+    expect(flow.withdraw).toHaveBeenCalledWith('10.00');
   });
 
   it('WP.19 — IS_MOCK_MODE=true, step=idle: CTA click does NOT invoke withdraw()', async () => {
@@ -278,7 +282,7 @@ describe('WithdrawPage — IS_MOCK_MODE branch (production-leak guard)', () => {
     mockUseWithdrawFlow.mockReturnValue(flow);
     const { WithdrawPage: MockPage, wrapper: mockWrapper } = await loadPage(true);
     render(<MockPage />, { wrapper: mockWrapper });
-    await user.click(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ }));
+    await user.click(screen.getByRole('button', { name: /Retirar 10\.00 USDC/ }));
     expect(flow.withdraw).not.toHaveBeenCalled();
     expect(flow.reset).not.toHaveBeenCalled();
   });

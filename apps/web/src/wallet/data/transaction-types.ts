@@ -18,5 +18,5 @@ export interface Transaction {
   txHash: string;
 }
 
-export const DEPOSIT_QUICK_AMOUNTS = [10, 25, 50, 100, 250] as const;
-export const WITHDRAW_QUICK_AMOUNTS = [25, 50, 100, 250] as const;
+export const DEPOSIT_QUICK_AMOUNTS = [5, 10, 25, 50, 100] as const;
+export const WITHDRAW_QUICK_AMOUNTS = [5, 10, 25, 50, 100] as const;

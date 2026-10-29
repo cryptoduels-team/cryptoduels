@@ -13,7 +13,6 @@ import { truncateAddress } from '@/shared/lib/format';
 import { compareUSDC, formatUSDCDisplay, isPositiveUSDC } from '@/shared/lib/usdc';
 import { Button } from '@/shared/ui/button';
 import { useWallet } from '@/wallet/context/WalletContext';
-import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
 import { TrustStrip } from '@/wallet/shared/TrustStrip';
@@ -25,7 +24,7 @@ import { WithdrawSummaryCard } from '@/wallet/withdraw/WithdrawSummaryCard';
  * Withdraw page — matches Frame 09 geometry:
  * - Body: vertical, gap 20, padding [26, 64]
  * - Head: space_between, alignItems end; left = eyebrow + h1 + subtitle, right = StepIndicator
- * - Row: Form (860px, gap 18, padding 26) + Summary (gap 16, padding 26)
+ * - Row: Form (flex-1, gap 18, padding 26) + Summary (gap 16, padding 26)
  * - Bottom: TrustStrip (padding [16, 0, 0, 0], top border, space_between)
  *
  * @security Withdraw flow: sends USDC from vault to connected wallet.
@@ -49,7 +48,7 @@ export function WithdrawPage() {
   const displayBalance = isMockBalance ? wallet.balance : onChainBalance;
   const balance = isMockBalance ? parseUnits(wallet.balance, USDC_DECIMALS) : onChainBalanceRaw;
   const { step, error: withdrawError, isBusy, withdraw, reset } = useWithdrawFlow();
-  const [amount, setAmount] = useState('50.00');
+  const [amount, setAmount] = useState('10.00');
 
   // `displayBalance` is truncated to 2 decimals for a clean headline. The Max
   // button and the exceeds-balance guard must use the FULL 6-decimal value so
@@ -176,21 +175,26 @@ export function WithdrawPage() {
                 Volver
               </Link>
 
-              {/* Available balance row */}
-              <div className="flex items-end justify-between">
-                <div className="flex flex-col gap-1">
-                  <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-                    Disponible para retirar
-                  </span>
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-[26px] font-bold leading-none text-foreground">
-                      {displayBalance}
-                    </span>
-                    <span className="font-mono text-[14px] font-semibold text-text-muted">
-                      USDC
-                    </span>
-                  </div>
-                </div>
+              {/* Amount input — label "MONTO EN USDC", available balance in top-right */}
+              <AmountInput
+                value={amount}
+                onChange={setAmount}
+                label="MONTO EN USDC"
+                sublabel={balanceLoading ? 'Cargando...' : `DISPONIBLE ${displayBalance} USDC`}
+                disabled={isBusy}
+                errorId={withdrawError ? `${errorId}-withdraw-error` : undefined}
+                invalid={!!withdrawError}
+              />
+
+              {/* Quick amount pills — design: 5 / 10 / 25 / 50 / 100 */}
+              <div className="flex items-center justify-between">
+                <QuickAmountPills
+                  amounts={[5, 10, 25, 50, 100]}
+                  selected={amount}
+                  onSelect={setAmount}
+                  disabled={isBusy}
+                />
+                {/* Max button preserved (S9: extra deliberate) — not in design but existing behavior */}
                 <button
                   type="button"
                   onClick={handleMax}
@@ -211,51 +215,60 @@ export function WithdrawPage() {
                 </button>
               </div>
 
-              {/* Amount input */}
-              <AmountInput
-                value={amount}
-                onChange={setAmount}
-                disabled={isBusy}
-                errorId={withdrawError ? `${errorId}-withdraw-error` : undefined}
-                invalid={!!withdrawError}
-              />
-
-              {/* Quick amount pills */}
-              <QuickAmountPills
-                amounts={WITHDRAW_QUICK_AMOUNTS}
-                selected={amount}
-                onSelect={setAmount}
-                disabled={isBusy}
-              />
-
-              {/* Destination */}
-              <div
-                className={cn(
-                  'flex items-center gap-3 rounded-lg px-4 py-3.5',
-                  'bg-amount-input-bg border border-amount-input-border',
-                )}
-              >
-                <span className="font-body text-[12px] font-medium text-text-dimmed shrink-0">
-                  Para
-                </span>
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={cn(
-                        'size-1.5 rounded-full',
-                        address ? 'bg-brand' : 'bg-text-dimmed',
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="font-mono text-[13px] font-medium text-foreground/90">
-                      {address ? truncateAddress(address) : 'Sin billetera conectada'}
-                    </span>
-                  </div>
-                  <span className="font-body text-[11px] text-text-dimmed">
-                    {address ? 'Billetera conectada' : 'Conecta tu billetera para retirar'}
+              {/* Recibirás section — "RECIBIRÁS EN TU WALLET · GAS DE RED" */}
+              <div className="flex items-center justify-between">
+                <div className="flex flex-col gap-1">
+                  <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
+                    Recibirás en tu wallet
+                  </span>
+                  <span className="font-mono text-[20px] font-semibold text-win">
+                    {amount} USDC
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-foreground/5 px-2 py-0.5 font-body text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
+                    Gas de red
                   </span>
                 </div>
               </div>
+
+              {/* Network info + destination */}
+              <div
+                className={cn(
+                  'flex items-center gap-3 rounded-lg px-4 py-3 bg-background-sunken border border-line',
+                )}
+              >
+                <span className="font-body text-[12px] font-medium text-text-dimmed shrink-0">
+                  Red Ronin · USDC
+                </span>
+                <span className="ml-auto font-mono text-[12px] text-text-dimmed shrink-0">
+                  {address ? truncateAddress(address) : '—'}
+                </span>
+              </div>
+
+              {/* 2-step inline progress (only visible during transaction) */}
+              {isBusy && (
+                <div
+                  className="flex items-center gap-3 text-sm"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                >
+                  <StepBadge
+                    active={step === 'withdrawing'}
+                    done={step === 'confirming' || step === 'done'}
+                    label="1. Aprobar"
+                  />
+                  <span className="text-xs text-text-dimmed" aria-hidden="true">
+                    —
+                  </span>
+                  <StepBadge
+                    active={step === 'confirming'}
+                    done={step === 'done'}
+                    label="2. Enviar"
+                  />
+                </div>
+              )}
 
               {/* CTA */}
               <Button
@@ -321,5 +334,24 @@ export function WithdrawPage() {
       {/* Bottom trust strip */}
       <TrustStrip />
     </div>
+  );
+}
+
+function StepBadge({ active, done, label }: { active: boolean; done: boolean; label: string }) {
+  // `data-state` provides a semantic hook for tests so they don't query the
+  // implementation-coupled className (R3 cross-model MEDIUM — engram #1264).
+  // The visual classes follow the state; tests assert state directly.
+  const state: 'done' | 'active' | 'inactive' = done ? 'done' : active ? 'active' : 'inactive';
+  const cls =
+    state === 'done'
+      ? 'text-text-accent font-medium'
+      : state === 'active'
+        ? 'text-accent font-medium'
+        : 'text-text-dimmed';
+  return (
+    <span data-state={state} className={cn('font-body text-[13px]', cls)}>
+      {done ? '\u2713 ' : ''}
+      {label}
+    </span>
   );
 }

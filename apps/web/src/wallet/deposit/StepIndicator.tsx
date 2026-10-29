@@ -1,21 +1,31 @@
+'use client';
+
 import { CheckIcon } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 
 interface StepIndicatorProps {
   currentStep: 1 | 2 | 3;
+  /** Labels for each step; when omitted defaults to deposit labels. */
+  labels?: [string, string, string];
+  /** ARIA label for the stepper */
+  ariaLabel?: string;
 }
 
-export function StepIndicator({ currentStep }: StepIndicatorProps) {
+export function StepIndicator({
+  currentStep,
+  labels,
+  ariaLabel = 'Pasos del depósito',
+}: StepIndicatorProps) {
+  // Default deposit labels (backward compat with existing calls)
+  const stepLabels: [string, string, string] = labels ?? ['Aprobar', 'Depositar', 'Acreditado'];
+
   // Connectors light up when both adjacent steps are done.
-  const connector1Active = currentStep >= 2; // done at step 2 and 3
+  const connector1Active = currentStep >= 2;
   const connector2Active = currentStep === 3;
 
   return (
-    <ol
-      className="flex items-center justify-center gap-0 list-none m-0 p-0"
-      aria-label="Pasos del depósito"
-    >
-      {/* Step 1 — Approve */}
+    <ol className="flex items-center justify-center gap-0 list-none m-0 p-0" aria-label={ariaLabel}>
+      {/* Step 1 */}
       <li className="flex items-center gap-2" aria-current={currentStep === 1 ? 'step' : undefined}>
         <span
           className="flex size-8 items-center justify-center rounded-full bg-wallet-step-active"
@@ -24,7 +34,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
           <CheckIcon size={16} weight="bold" className="text-white" />
         </span>
         <span className="font-body text-[13px] font-semibold text-wallet-step-text-active">
-          Aprobar
+          {stepLabels[0]}
         </span>
       </li>
 
@@ -40,7 +50,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
         />
       </li>
 
-      {/* Step 2 — Deposit */}
+      {/* Step 2 */}
       <li className="flex items-center gap-2" aria-current={currentStep === 2 ? 'step' : undefined}>
         <span
           className={cn(
@@ -63,7 +73,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
             currentStep >= 2 ? 'text-wallet-step-text-active' : 'text-wallet-step-text-inactive',
           )}
         >
-          Depositar
+          {stepLabels[1]}
         </span>
       </li>
 
@@ -79,7 +89,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
         />
       </li>
 
-      {/* Step 3 — Acreditado (credit confirmed) */}
+      {/* Step 3 */}
       <li className="flex items-center gap-2" aria-current={currentStep === 3 ? 'step' : undefined}>
         <span
           className={cn(
@@ -102,7 +112,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
             currentStep >= 3 ? 'text-wallet-step-text-active' : 'text-wallet-step-text-inactive',
           )}
         >
-          Acreditado
+          {stepLabels[2]}
         </span>
       </li>
     </ol>

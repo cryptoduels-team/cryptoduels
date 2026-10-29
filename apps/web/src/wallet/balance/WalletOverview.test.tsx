@@ -79,8 +79,7 @@ describe('WalletOverview', () => {
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
 
-    // 250.00 appears in the BalanceCard. (Note: a "0.00" also appears in EscrowCard;
-    // we assert the specific mock balance is rendered.)
+    // 250.00 appears in the BalanceCard.
     expect(screen.getByText('250.00')).toBeInTheDocument();
   }, 20_000);
 
@@ -159,18 +158,18 @@ describe('WalletOverview', () => {
     ).toBeInTheDocument();
   }, 20_000);
 
-  it('WO.5d — renders the Ticker with "En juego (custodia)" and "En retiro" labels', async () => {
+  it('WO.5d — renders the Ticker with "En juego" and "En retiro" labels', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
       await importWithMockMode<WalletOverviewInnerModule>(
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
-    expect(screen.getByText('En juego (custodia)')).toBeInTheDocument();
+    expect(screen.getByText(/En juego/)).toBeInTheDocument();
     expect(screen.getByText('En retiro')).toBeInTheDocument();
   }, 20_000);
 
-  it('WO.6 — composes BalanceCard + EscrowCard + TransactionList (mock mode shows 8 txs, production shows empty state)', async () => {
+  it('WO.6 — composes BalanceCard + StatsCard + TransactionList (mock mode shows 8 txs, production shows empty state)', async () => {
     // Architectural decision (R3 cross-model HIGH 92%): WalletOverviewInner passes
     // the mock transactions when IS_MOCK_MODE (8 mock txs so developers see
     // activity during local dev). Production mode passes [] (empty state with
@@ -186,8 +185,16 @@ describe('WalletOverview', () => {
       );
     render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
 
-    // EscrowCard is rendered (its "En juego" label appears)
-    expect(screen.getByText('En juego')).toBeInTheDocument();
+    // BalanceCard renders "SALDO TOTAL" and the total balance
+    expect(screen.getByText('SALDO TOTAL')).toBeInTheDocument();
+
+    // BalanceCard renders internal breakdown tiles
+    expect(screen.getByText('DISPONIBLE')).toBeInTheDocument();
+    expect(screen.getByText('EN JUEGO (CUSTODIA)')).toBeInTheDocument();
+    expect(screen.getByText('EN RETIRO')).toBeInTheDocument();
+
+    // StatsCard renders the 30-day stats header
+    expect(screen.getByText('Últimos 30 días')).toBeInTheDocument();
 
     // TransactionList stub receives the lazily-loaded mock txs (8 items)
     await waitFor(() =>
@@ -197,7 +204,7 @@ describe('WalletOverview', () => {
 });
 
 describe('WalletOverview — frame 07 body geometry', () => {
-  it('WO.6 — gap 18 and padding [26, 64] as the frame demands', async () => {
+  it('WO.6b — gap 18 and padding [26, 64] as the frame demands', async () => {
     const { WalletOverviewInner: WalletOverviewInnerMock } =
       await importWithMockMode<WalletOverviewInnerModule>(
         '@/wallet/balance/WalletOverviewInner',

@@ -1,44 +1,35 @@
+'use client';
+
 import { InfoIcon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 
 interface StatsCardProps {
   /** Total games won (past period) */
   wins?: number;
-  /** Win rate as a percentage string (e.g. "67%") */
+  /** Total games played in the period — enables the "X de Y" format */
+  duels?: number;
+  /** Win rate as a percentage string (e.g. "66,7%") */
   winRate?: string;
   /** Total trading volume in USDC */
   volume?: string;
   /** Total platform fees paid in USDC */
   fees?: string;
-  /** Number of duels played this period (legacy, kept for compat) */
-  duelsToday?: number;
-  /** Total games lost (legacy, kept for compat) */
-  losses?: number;
-  /** Current tier label (legacy, kept for compat) */
-  tier?: string;
   className?: string;
 }
 
 /**
- * Stats panel shown alongside balance cards on wallet overview.
+ * Stats panel — "Últimos 30 días" section.
  *
- * Matches Frame 07 geometry: gap 14, padding 24, r-lg (rounded-xl),
- * background-surface card with line border.
+ * Matches Frame 07 geometry: gap 20, padding 24, r-xl card.
+ * Shows four rows: Ganadas, Tasa de victorias, Volumen, Comisiones.
+ * "Ganadas" renders as "X de Y" (e.g. "12 de 18") when both wins and duels
+ * are provided; falls back to plain wins when only wins is given.
  */
-export function StatsCard({
-  wins,
-  winRate,
-  volume,
-  fees,
-  duelsToday,
-  losses,
-  tier,
-  className,
-}: StatsCardProps) {
+export function StatsCard({ wins, duels, winRate, volume, fees, className }: StatsCardProps) {
   return (
     <div
       className={cn(
-        'flex flex-col gap-3.5 rounded-xl border border-line bg-background-surface p-6',
+        'flex flex-col gap-5 rounded-xl border border-line bg-background-surface p-6',
         className,
       )}
     >
@@ -47,79 +38,59 @@ export function StatsCard({
         <InfoIcon size={16} weight="light" className="text-text-muted" aria-hidden="true" />
       </div>
 
-      <dl className="grid grid-cols-2 gap-y-3 gap-x-6">
+      <div className="flex flex-col gap-3.5">
+        {/* Ganadas — "X de Y" format when both wins and duels are given */}
         {wins !== undefined && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              Ganadas
-            </dt>
-            <dd className="font-mono text-[18px] font-semibold tabular-nums text-win">{wins}</dd>
+          <div className="flex items-center justify-between">
+            <span className="font-body text-[13px] text-text-secondary">Ganadas</span>
+            {duels !== undefined ? (
+              <span className="font-mono text-[13px] font-semibold tabular-nums text-win">
+                {wins} de {duels}
+              </span>
+            ) : (
+              <span className="font-mono text-[13px] font-semibold tabular-nums text-win">
+                {wins}
+              </span>
+            )}
           </div>
         )}
 
+        <div className="h-px bg-line" aria-hidden="true" />
+
+        {/* Win rate */}
         {winRate !== undefined && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              Tasa de victorias
-            </dt>
-            <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
+          <div className="flex items-center justify-between">
+            <span className="font-body text-[13px] text-text-secondary">Tasa de victorias</span>
+            <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
               {winRate}
-            </dd>
+            </span>
           </div>
         )}
 
+        <div className="h-px bg-line" aria-hidden="true" />
+
+        {/* Volumen */}
         {volume !== undefined && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              Volumen
-            </dt>
-            <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
-              {volume}
-            </dd>
+          <div className="flex items-center justify-between">
+            <span className="font-body text-[13px] text-text-secondary">Volumen</span>
+            <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
+              {volume} USDC
+            </span>
           </div>
         )}
 
+        <div className="h-px bg-line" aria-hidden="true" />
+
+        {/* Comisiones */}
         {fees !== undefined && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              Comisiones
-            </dt>
-            <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
-              {fees}
-            </dd>
+          <div className="flex items-center justify-between">
+            <span className="font-body text-[13px] text-text-secondary">Comisiones</span>
+            <span className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
+              {fees} USDC
+            </span>
           </div>
         )}
-
-        {/* Legacy rows — render only when no new-row props are provided */}
-        {wins === undefined && duelsToday !== undefined && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              Duelos hoy
-            </dt>
-            <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
-              {duelsToday}
-            </dd>
-          </div>
-        )}
-
-        {wins === undefined && losses !== undefined && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              Derrotas
-            </dt>
-            <dd className="font-mono text-[18px] font-semibold tabular-nums text-loss">{losses}</dd>
-          </div>
-        )}
-
-        {wins === undefined && tier !== undefined && (
-          <div className="flex flex-col gap-0.5">
-            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-              Rango
-            </dt>
-            <dd className="font-display text-[18px] font-semibold text-foreground">{tier}</dd>
-          </div>
-        )}
-      </dl>
+      </div>
     </div>
   );
 }
