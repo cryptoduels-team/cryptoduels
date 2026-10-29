@@ -53,7 +53,7 @@ export function AmountInputStub({
   return (
     <input
       data-testid="amount-input"
-      aria-label="Cantidad"
+      aria-label="Monto en USDC"
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />

@@ -6,6 +6,10 @@ export interface GameMeta {
   readonly slug: string;
   readonly description: string;
   readonly durationSeconds: number;
+  /** Retired games stay in the registry (on-chain history resolves them)
+   *  but no UI may list them as playable (docs/product/GAMES.md).
+   *  Presence-only: `retired: true` — there is no "un-retire" flag. */
+  readonly retired?: true;
 }
 
 export const GAME_META: Record<GT, GameMeta> = Object.freeze({
@@ -18,14 +22,14 @@ export const GAME_META: Record<GT, GameMeta> = Object.freeze({
   },
   [GT.DICE]: {
     id: GT.DICE,
-    name: 'Lanza dados',
+    name: 'Dados',
     slug: 'dice-roll',
     description: 'Lanza el dado. El número más alto gana.',
     durationSeconds: 9,
   },
   [GT.HIGHER_LOWER]: {
     id: GT.HIGHER_LOWER,
-    name: 'Mayor/menor',
+    name: 'Mayor o menor',
     slug: 'higher-lower',
     description: 'Saca un número del 1–100. El más alto gana.',
     durationSeconds: 8,
@@ -50,8 +54,18 @@ export const GAME_META: Record<GT, GameMeta> = Object.freeze({
     slug: 'rock-paper-scissors',
     description: 'El sistema asigna piedra, papel o tijera. El ganador se decide con la semilla.',
     durationSeconds: 8,
+    retired: true,
   },
 } as const satisfies Record<GT, GameMeta>);
+
+/** Ids a player may start a duel for: retired games are excluded at every
+ *  offering boundary (listing, URL validation), while display/resolution of
+ *  historical duels still resolves them (docs/product/GAMES.md). */
+export const PLAYABLE_GAME_IDS: readonly GT[] = Object.freeze(
+  Object.values(GAME_META)
+    .filter((game) => !game.retired)
+    .map((game) => game.id),
+);
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */
 export const GAME_LABELS: Record<GT, string> = Object.freeze(

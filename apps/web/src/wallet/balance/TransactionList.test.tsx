@@ -3,12 +3,12 @@
  * tanstack react-table integration. Uses REAL useReactTable (NOT mocked); pass
  * fixture, let the table do its thing, assert DOM result.
  *
- * Couples with transaction-columns via column defs. Both files are cohesive
- * (PR-coupled). transaction-columns is tested THROUGH this component because
- * the cell renderers are not exported standalone.
+ * Cell rendering lives inline in TransactionList (the old TanStack
+ * transaction-columns module is gone); these tests pin the rendered rows.
  */
 
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { TransactionList } from '@/wallet/balance/TransactionList';
 import type { Transaction } from '@/wallet/data/transaction-types';
@@ -45,10 +45,42 @@ describe('TransactionList — empty state', () => {
     expect(screen.queryByRole('link', { name: /Ver todo el historial/ })).not.toBeInTheDocument();
   });
 
-  it('TL.3 — empty transactions renders the "Movimientos" heading', () => {
+  it('TL.3 — empty transactions renders the "Movimientos" heading + 4 tabs', () => {
     render(<TransactionList transactions={[]} />);
     expect(screen.getByText('Movimientos')).toBeInTheDocument();
+    expect(screen.getByText('Todo')).toBeInTheDocument();
+    expect(screen.getByText('Duelos')).toBeInTheDocument();
     expect(screen.getByText('Depósitos')).toBeInTheDocument();
+    expect(screen.getByText('Retiros')).toBeInTheDocument();
+  });
+});
+
+describe('TransactionList — tab filtering', () => {
+  it('TL.TF.1 — the Duelos tab shows only win/loss rows; Todo restores all', async () => {
+    const user = userEvent.setup();
+    const fixture: Transaction[] = [
+      makeTx({ id: 'tx-dep', type: 'deposit', description: 'Depósito', txHash: VALID_TX_HASH }),
+      makeTx({ id: 'tx-win', type: 'win', description: 'Duelo ganado', txHash: VALID_TX_HASH }),
+      makeTx({ id: 'tx-ret', type: 'withdraw', description: 'Retiro', txHash: VALID_TX_HASH }),
+    ];
+    render(<TransactionList transactions={fixture} />);
+
+    await user.click(screen.getByRole('button', { name: 'Duelos' }));
+    expect(screen.getByText('Duelo ganado')).toBeInTheDocument();
+    expect(screen.queryByText('Depósito')).not.toBeInTheDocument();
+    expect(screen.queryByText('Retiro')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Todo' }));
+    expect(screen.getByText('Depósito')).toBeInTheDocument();
+    expect(screen.getByText('Retiro')).toBeInTheDocument();
+  });
+
+  it('TL.TF.2 — an empty filter shows the empty state, not a bordered void', async () => {
+    const user = userEvent.setup();
+    render(<TransactionList transactions={[makeTx({ type: 'deposit', txHash: VALID_TX_HASH })]} />);
+
+    await user.click(screen.getByRole('button', { name: 'Duelos' }));
+    expect(screen.getByText('Sin transacciones aún')).toBeInTheDocument();
   });
 });
 

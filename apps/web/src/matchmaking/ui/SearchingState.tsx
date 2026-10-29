@@ -34,6 +34,8 @@ interface SearchingStateProps {
   budgetSeconds?: number;
   /** Assigned game, when the caller already knows it. */
   gameName?: string;
+  /** Average wait time from stats (may be absent — S5: no invented data). */
+  avgWaitTime?: string | null;
 }
 
 /** Queue size from the public stats endpoint; null while unknown or absent. */
@@ -67,13 +69,14 @@ export function SearchingState({
   onCancel,
   tierLabel,
   budgetSeconds = 30,
+  avgWaitTime,
 }: SearchingStateProps) {
   const queueSize = useQueueSize();
   const remaining = Math.max(0, budgetSeconds - Math.floor(elapsedMs / 1000));
 
   return (
     <div className="flex w-full flex-col items-center gap-6" role="status" aria-live="polite">
-      {/* Top Row (frame 02): back to the lobby and the tier in play. */}
+      {/* Top Row (frame 02): back to the lobby, tier badge, and queue badges */}
       <div className="flex w-full items-center justify-between">
         <Link
           href="/lobby"
@@ -81,19 +84,20 @@ export function SearchingState({
         >
           Volver a la arena
         </Link>
-        {tierLabel && (
-          <span className="rounded-full border border-border-subtle px-3 py-1 font-mono text-[11px] text-text-secondary tabular-nums">
-            {tierLabel}
+        <div className="flex items-center gap-2">
+          {/* Queue badges */}
+          <span className="rounded-full border border-border-subtle bg-background-subtle px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-text-muted">
+            COLA ÚNICA · VRF
           </span>
-        )}
+          {tierLabel && (
+            <span className="rounded-full border border-border-subtle bg-background-subtle px-3 py-1 font-mono text-[11px] text-text-secondary tabular-nums">
+              {tierLabel}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col items-center gap-2 text-center">
-        <span className="rounded-full border border-border-subtle bg-background-subtle px-3 py-1">
-          <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">
-            Buscando rival
-          </span>
-        </span>
         <h1 className="font-display text-[46px] font-extrabold leading-none tracking-[-0.02em] text-foreground">
           Buscando rival…
         </h1>
@@ -105,7 +109,7 @@ export function SearchingState({
       <div className="flex items-center gap-6">
         <span
           role="timer"
-          className="font-mono text-[24px] font-normal text-foreground tabular-nums"
+          className="font-mono text-[32px] font-bold text-foreground tabular-nums"
           aria-label={`Tiempo de búsqueda: ${formatElapsedTime(elapsedMs)}`}
         >
           {formatElapsedTime(elapsedMs)}
@@ -123,14 +127,20 @@ export function SearchingState({
       </div>
       <span className="font-body text-[12px] text-text-muted">Buscando…</span>
 
+      {/* Timer details: remaining + budget + optional avg wait */}
       <div className="flex flex-col items-center gap-1.5 text-center">
-        {queueSize !== null && (
+        {avgWaitTime ? (
           <span className="font-body text-[13px] text-text-secondary">
+            espera media {avgWaitTime}
+          </span>
+        ) : null}
+        {queueSize !== null && (
+          <span className="font-body text-[12px] text-text-muted">
             {queueSize} {queueSize === 1 ? 'jugador en cola' : 'jugadores en cola'}
           </span>
         )}
         <span className="font-mono text-[11px] text-text-muted tabular-nums">
-          {remaining} s de {budgetSeconds} s
+          {remaining}s de {budgetSeconds}s
         </span>
       </div>
 

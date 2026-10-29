@@ -1,50 +1,62 @@
 'use client';
 
-import type { Icon } from '@phosphor-icons/react';
-import { ArrowsDownUpIcon, CoinVerticalIcon, DiceFiveIcon, SwordIcon } from '@phosphor-icons/react';
+import { GameType } from '@cryptoduels/shared/types/duel';
+import { ArrowsDownUpIcon, CoinVerticalIcon, DiceFiveIcon } from '@phosphor-icons/react';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
 
 /**
- * Instant Panel — instant game mode selection + CTA.
+ * Instant Panel — decorative display of instant (azar) games + search CTA.
+ *
+ * The panel shows the active instant games as non-interactive chips.
+ * The player does NOT select a game here: the unique queue decides.
+ * Per SPEC §5, only the 3 active instant games render (PPT retirado, Ajedrez = habilidad).
  *
  * Layout: vertical, gap 16, padding 24, surface background, line border, r-lg radius.
- *   - Panel head: title + subtitle + pill chip
- *   - Games row: four game cards (42px high, 14×14 icons)
- *   - CTA row: primary button + average wait
+ *   - Panel head: title + subtitle
+ *   - Games row: three game chips (non-interactive, decorative)
+ *   - CTA row: search button + average wait
  *   - Steps: three numbered steps above top border
  *
- * Spec: S4 (Body → Main Row → Instant Panel)
+ * Spec: S4 (Body → Main Row → Instant Panel), L6 (queue rule)
  */
 
 interface InstantPanelProps {
+  /** Selected tier amount to display on CTA. */
   selectedTierAmount: string;
+  /** Called when the search CTA is clicked. */
   onSearch: () => void;
+  /** Whether the search button should be disabled. */
   canSearch: boolean;
+  /** Whether the wallet is connected. */
   isConnected: boolean;
+  /** Average wait time from stats. */
   avgWaitTime?: string | null;
-  onSelectGame: (id: number) => void;
-  selectedGameId: number;
 }
 
-/** Icon map for the four instant games. */
-const GAME_ICONS: Record<number, Icon> = {
-  0: CoinVerticalIcon,
-  1: DiceFiveIcon,
-  2: ArrowsDownUpIcon,
-  3: SwordIcon,
-  5: SwordIcon,
+/** Icon map for the three active instant games. */
+// Keys use the GameType enum (value import) so a renumbering breaks loudly;
+// the map stays number-keyed because callers hold numeric ids.
+const GAME_ICONS: Record<number, typeof CoinVerticalIcon> = {
+  [GameType.COIN_FLIP]: CoinVerticalIcon,
+  [GameType.DICE]: DiceFiveIcon,
+  [GameType.HIGHER_LOWER]: ArrowsDownUpIcon,
 };
 
 const INSTANT_GAMES: { id: number; name: string }[] = [
   { id: 0, name: 'Cara o cruz' },
   { id: 1, name: 'Dados' },
   { id: 2, name: 'Mayor o menor' },
-  { id: 3, name: 'Ajedrez' },
-  { id: 5, name: 'Piedra, papel o tijera' },
 ];
+
+/** Steps — static copy, always renders. */
+const STEPS = [
+  { number: '01', text: 'Deposita USDC' },
+  { number: '02', text: 'Entra a la cola' },
+  { number: '03', text: 'Cobra el bote' },
+] as const;
 
 export function InstantPanel({
   selectedTierAmount,
@@ -52,8 +64,6 @@ export function InstantPanel({
   canSearch,
   isConnected,
   avgWaitTime,
-  onSelectGame,
-  selectedGameId,
 }: InstantPanelProps) {
   return (
     <div className="flex flex-1 flex-col gap-4 rounded-xl border border-line bg-surface p-6">
@@ -64,31 +74,16 @@ export function InstantPanel({
             Modo instantáneo
           </h2>
           <p className="text-[11.5px] leading-relaxed text-text-muted">
-            Una sola cola para los cuatro juegos de azar. El servidor asigna el juego.
+            Una sola cola para los juegos de azar. El servidor asigna el juego.
           </p>
         </div>
-
-        {/* Pill chip */}
-        <span className="flex h-6 items-center rounded-full px-[9px]">
-          <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.08em] text-brand">
-            Cola única
-          </span>
-        </span>
       </div>
 
-      {/* Games row */}
+      {/* Games row — decorative chips, no interaction */}
       <div className="flex w-full gap-2">
         {INSTANT_GAMES.map((game) => {
           const Icon = GAME_ICONS[game.id] ?? CoinVerticalIcon;
-          return (
-            <GameMiniCard
-              key={game.id}
-              name={game.name}
-              Icon={Icon}
-              isSelected={selectedGameId === game.id}
-              onClick={() => onSelectGame(game.id)}
-            />
-          );
+          return <GameChip key={game.id} name={game.name} Icon={Icon} />;
         })}
       </div>
 
@@ -129,41 +124,18 @@ export function InstantPanel({
   );
 }
 
-/** Steps — static copy, always renders. */
-const STEPS = [
-  { number: '01', text: 'Deposita USDC' },
-  { number: '02', text: 'Entra a la cola' },
-  { number: '03', text: 'Cobra el bote' },
-] as const;
-
-function GameMiniCard({
-  name,
-  Icon,
-  isSelected,
-  onClick,
-}: {
-  name: string;
-  Icon: Icon;
-  isSelected: boolean;
-  onClick: () => void;
-}) {
+function GameChip({ name, Icon }: { name: string; Icon: typeof CoinVerticalIcon }) {
   return (
-    <m.button
-      type="button"
-      onClick={onClick}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.97 }}
-      transition={spring.press}
+    <div
       className={cn(
-        'flex h-[42px] flex-1 items-center gap-2 rounded-sm border px-3 transition-colors duration-200',
-        isSelected ? 'border-brand/60 bg-elevated' : 'border-line bg-card hover:border-line-strong',
+        'flex h-[42px] flex-1 items-center gap-2 rounded-sm border border-line bg-card px-3',
       )}
-      aria-pressed={isSelected}
+      role="img"
       aria-label={name}
     >
       <Icon size={14} weight="light" className="shrink-0 text-text-secondary" />
       <span className="font-display text-[11px] text-text-secondary">{name}</span>
-    </m.button>
+    </div>
   );
 }
 

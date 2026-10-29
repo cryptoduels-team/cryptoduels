@@ -1,4 +1,10 @@
-import { ArrowDownIcon, SwordIcon, TrophyIcon, WalletIcon } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowDownIcon,
+  ArrowSquareOutIcon,
+  SwordIcon,
+  TrophyIcon,
+  WalletIcon,
+} from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
 
 interface StepProps {
@@ -48,9 +54,10 @@ export function HowItWorksSection() {
       <div className="mx-auto max-w-[1280px] px-6">
         {/* Header */}
         <div className="mb-7">
+          <span className="text-[10.5px] font-normal text-accent">02 / El proceso</span>
           <h2
             id="how-heading"
-            className="font-display text-[clamp(1.5rem,2.5vw,2rem)] font-semibold tracking-[-0.5px] text-foreground"
+            className="mt-2 font-display text-[clamp(1.5rem,2.5vw,2rem)] font-semibold tracking-[-0.5px] text-foreground"
           >
             De tu wallet al bote, en cuatro pasos.
           </h2>
@@ -92,6 +99,28 @@ export function HowItWorksSection() {
             description="El VRF resuelve, el contrato paga. El recibo queda en tu historial."
           />
         </ol>
+
+        {/* Contract bar — frame 14: panel with the verified-contract link. No
+            hashes shown: they belong to real transactions, not to copy (S5). */}
+        <div className="mt-10 flex flex-col items-start gap-3 rounded-md border border-border bg-card px-6 py-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-1">
+            <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-text-dimmed">
+              Contrato verificado
+            </span>
+            <p className="text-[13px] leading-relaxed text-text-secondary">
+              El vault que custodia el bote y el VRF que resuelve, verificados en el explorador.
+            </p>
+          </div>
+          <a
+            href="https://github.com/cryptoduels/contracts"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-fit items-center gap-2 rounded-md border border-border px-4 py-2 text-[13px] font-medium text-foreground underline-offset-2 transition-colors hover:bg-background-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Ver el contrato
+            <ArrowSquareOutIcon size={12} weight="thin" aria-hidden="true" />
+          </a>
+        </div>
       </div>
     </section>
   );

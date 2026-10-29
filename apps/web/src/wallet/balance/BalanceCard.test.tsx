@@ -1,51 +1,38 @@
-/**
- * BalanceCard tests — render shape + accessibility links.
- *
- * Pure UI component. Renders balance string + 2 navigation Links (Depositar
- * to /wallet/deposit, Retirar to /wallet/withdraw). No internal logic to test
- * beyond DOM structure + ARIA attributes.
- */
-
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { BalanceCard } from '@/wallet/balance/BalanceCard';
 
-describe('BalanceCard', () => {
-  it('BC.1 — renders the balance value passed via prop', () => {
-    render(<BalanceCard balance="250.00" />);
-    expect(screen.getByText('250.00')).toBeInTheDocument();
+import { BalanceCard } from './BalanceCard';
+
+/**
+ * BalanceCard breakdown tiles — fund-adjacent honesty contract (JD-1).
+ *
+ * A zero tile next to a real total reads as misinformation: the EN JUEGO
+ * (CUSTODIA) / EN RETIRO tiles render ONLY when the caller passes a real
+ * source; DISPONIBLE mirrors the balance read.
+ */
+describe('BalanceCard — breakdown tiles', () => {
+  it('BC.1 — renders the total and the DISPONIBLE tile', () => {
+    render(<BalanceCard balance="250.00" available="250.00" />);
+
+    expect(screen.getByText('SALDO TOTAL')).toBeInTheDocument();
+    expect(screen.getByText('DISPONIBLE')).toBeInTheDocument();
+    expect(screen.getAllByText('250.00').length).toBeGreaterThanOrEqual(2);
   });
 
-  it('BC.2 — shows the USDC currency label next to the balance', () => {
-    render(<BalanceCard balance="100.00" />);
-    expect(screen.getByText('USDC')).toBeInTheDocument();
+  it('BC.2 — omits EN JUEGO and EN RETIRO when no source is wired', () => {
+    render(<BalanceCard balance="250.00" available="250.00" />);
+
+    expect(screen.queryByText('EN JUEGO (CUSTODIA)')).not.toBeInTheDocument();
+    expect(screen.queryByText('EN RETIRO')).not.toBeInTheDocument();
   });
 
-  it('BC.3 — shows the ≈ USD equivalent label (1:1 USDC = USD assumption)', () => {
-    render(<BalanceCard balance="42.50" />);
-    // The component renders "≈ ${balance} USD" — verifies user sees the dollar parity context.
-    expect(screen.getByText(/≈ \$42\.50 USD/)).toBeInTheDocument();
-  });
+  it('BC.3 — renders the source-backed tiles when values are provided', () => {
+    render(<BalanceCard balance="250.00" available="30.00" escrow="220.00" withdrawal="15.00" />);
 
-  it('BC.4 — Depositar link routes to /wallet/deposit with descriptive aria-label', () => {
-    render(<BalanceCard balance="100.00" />);
-    const link = screen.getByRole('link', { name: 'Ir a depositar USDC' });
-    expect(link).toHaveAttribute('href', '/wallet/deposit');
-  });
-
-  it('BC.5 — Retirar link routes to /wallet/withdraw with descriptive aria-label', () => {
-    render(<BalanceCard balance="100.00" />);
-    const link = screen.getByRole('link', { name: 'Ir a retirar USDC' });
-    expect(link).toHaveAttribute('href', '/wallet/withdraw');
-  });
-
-  it('BC.6 — eyebrow label "Saldo total" is rendered (UX context for the balance)', () => {
-    render(<BalanceCard balance="100.00" />);
-    expect(screen.getByText('Saldo total')).toBeInTheDocument();
-  });
-
-  it('BC.7 — "Verificado on-chain" badge is rendered below the balance', () => {
-    render(<BalanceCard balance="100.00" />);
-    expect(screen.getByText('Verificado on-chain')).toBeInTheDocument();
+    expect(screen.getByText('EN JUEGO (CUSTODIA)')).toBeInTheDocument();
+    expect(screen.getByText('220.00')).toBeInTheDocument();
+    expect(screen.getByText('EN RETIRO')).toBeInTheDocument();
+    expect(screen.getByText('15.00')).toBeInTheDocument();
+    expect(screen.getByText('30.00')).toBeInTheDocument();
   });
 });

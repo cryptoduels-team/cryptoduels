@@ -161,6 +161,19 @@ describe('MatchmakingContent — skill game preselection', () => {
     // game name that's not the "Juego aleatorio" fallback.
     expect(screen.queryByText('Juego aleatorio')).not.toBeInTheDocument();
   });
+
+  it('MMC.5b — ?game=5 (PPT, retired): the start boundary drops the preselection', () => {
+    // Retired games can never start a duel (docs/product/GAMES.md); the
+    // matchmaking boundary filters them even when the URL carries the id.
+    mockSearchParamGet.mockImplementation((key) => {
+      if (key === 'tier') return '1';
+      if (key === 'game') return '5';
+      return null;
+    });
+    render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
+    // isSkillGame=false → assignedGameId stays null → instant queue decides.
+    expect(screen.queryByText('Piedra, papel o tijera')).not.toBeInTheDocument();
+  });
 });
 
 describe('MatchmakingContent — phase transition (searching → found)', () => {

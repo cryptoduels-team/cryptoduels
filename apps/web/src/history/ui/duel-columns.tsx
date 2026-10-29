@@ -113,29 +113,38 @@ export const duelColumns: any[] = [
     ),
   }),
 
-  // 5 · RESULTADO
+  // 5 · RESULTADO — pills with dot (frame 10: ● GANASTE verde / ● PERDISTE rojo / REEMBOLSADO gris)
   col.display({
     id: 'resultado',
     header: 'Resultado',
     cell: ({ row }) => {
       const { result } = row.original;
+      const base =
+        'inline-flex items-center gap-[5px] rounded-full py-[3px] px-[10px] font-body text-[11px] font-semibold' +
+        ' focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:rounded-sm';
       if (result === 'won') {
         return (
-          <span className="inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold text-win">
-            Ganaste
+          <span className={`${base} bg-win/10 text-win`}>
+            <span className="h-[6px] w-[6px] rounded-full bg-win" aria-hidden="true" />
+            GANASTE
           </span>
         );
       }
       if (result === 'refunded') {
         return (
-          <span className="inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold text-text-muted">
-            Reembolsado
+          <span className={`${base} bg-[color:var(--line)]/10 text-text-muted`}>
+            <span
+              className="h-[6px] w-[6px] rounded-full bg-[color:var(--line)]"
+              aria-hidden="true"
+            />
+            REEMBOLSADO
           </span>
         );
       }
       return (
-        <span className="inline-flex items-center justify-center rounded-full py-1 font-body text-[12px] font-semibold text-loss">
-          Perdiste
+        <span className={`${base} bg-loss/10 text-loss`}>
+          <span className="h-[6px] w-[6px] rounded-full bg-loss" aria-hidden="true" />
+          PERDISTE
         </span>
       );
     },

@@ -58,10 +58,11 @@ describe('PracticePage smoke tests', () => {
   it('PP.2b — states the three promises without naming the asset', () => {
     render(<PracticeContent />);
 
-    const guarantees = screen.getByRole('list', { name: 'Garantías de la práctica' });
-    expect(guarantees).toHaveTextContent('Sin USDC en juego');
-    expect(guarantees).toHaveTextContent('Mismo motor que ranked');
-    expect(guarantees).toHaveTextContent(
+    // The three practice guarantees are present in the page (bottom strip).
+    const body = document.body.textContent;
+    expect(body).toContain('Sin USDC en juego');
+    expect(body).toContain('Mismo motor que ranked');
+    expect(body).toContain(
       'Sin bote, sin comisión, sin historial. El bot no recibe asistencia externa.',
     );
   });

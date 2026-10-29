@@ -2,32 +2,41 @@
 
 import { useRoutePrefetch } from '@/shared/hooks/useRoutePrefetch';
 import { FloatingNav } from '@/shared/ui/FloatingNav';
+import { PlatformStats } from '@/shared/ui/PlatformStats';
 import { useWalletOptional } from '@/wallet/context/WalletContext';
 
-export function StickyFloatingNav() {
-  // Provider-optional by design: inside the (app) route group WalletShell
-  // supplies real wallet state; on the landing (no web3 providers, SEO) the
-  // nav degrades to a navigation-only CTA instead of a dead connect button.
-  //
-  // No fabricated fallbacks: balance/address are only consumed when
-  // isConnected is true, so their absence while disconnected is never masked
-  // with placeholder values (R3-balance-default).
+/**
+ * Sticky nav shell — reads wallet state, delegates to FloatingNav with the
+ * correct variant (public | authenticated | landing), and appends the platform
+ * stats strip on product routes only.
+ */
+export function StickyFloatingNav({ landing }: { landing?: boolean }) {
   const wallet = useWalletOptional();
   useRoutePrefetch();
 
+  const variant: 'authenticated' | 'public' | 'landing' = landing
+    ? 'landing'
+    : wallet?.isConnected
+      ? 'authenticated'
+      : 'public';
+
   return (
     /* pointer-events-none: prevents sticky band from blocking page content.
-       FloatingNav restores pointer-events-auto on its <nav> element.
-       Full-width bar, not a floating pill: the design's Nav Bar is 64px tall
-       with 64px side padding (frame DS2/02.8). */
+       FloatingNav restores pointer-events-auto on its <nav> element. */
     <div className="pointer-events-none sticky top-0 z-40">
       <FloatingNav
-        variant={wallet?.isConnected ? 'authenticated' : 'public'}
-        balance={wallet?.isConnected ? wallet.balance : undefined}
-        address={wallet?.isConnected ? (wallet.address ?? undefined) : undefined}
-        onConnectClick={wallet?.openConnectModal}
-        onDisconnectClick={wallet?.isConnected ? wallet.disconnect : undefined}
+        variant={variant}
+        balance={landing ? undefined : wallet?.isConnected ? wallet.balance : undefined}
+        address={
+          landing ? undefined : wallet?.isConnected ? (wallet.address ?? undefined) : undefined
+        }
+        onConnectClick={landing ? undefined : wallet?.openConnectModal}
+        onDisconnectClick={
+          landing ? undefined : wallet?.isConnected ? wallet.disconnect : undefined
+        }
       />
+      {/* Platform stats strip — below nav on product routes only */}
+      {!landing && <PlatformStats />}
     </div>
   );
 }

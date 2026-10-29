@@ -23,7 +23,7 @@ describe('StatsRow', () => {
     expect(screen.getByRole('region', { name: 'Estadísticas de duelos' })).toBeInTheDocument();
   });
 
-  it('SR.2 — renders 4 stat cards: DUELOS, Tasa de victorias, VOLUMEN, NETO', () => {
+  it('SR.2 — renders 4 stat cards: DUELOS, TASA DE VICTORIAS, VOLUMEN, NETO', () => {
     render(<StatsRow stats={STATS} />);
     expect(screen.getByText('DUELOS')).toBeInTheDocument();
     expect(screen.getByText('Tasa de victorias')).toBeInTheDocument();
@@ -83,5 +83,17 @@ describe('StatsRow', () => {
     render(<StatsRow stats={negStats} />);
     // Negative value.
     expect(screen.getByText(/-50.00/)).toBeInTheDocument();
+  });
+
+  it('SR.8 — volumeUsdc: never has a "+" prefix (design frame 10)', () => {
+    const posStats: HistoryStats = {
+      ...STATS,
+      volumeNet: 312.4,
+      volumeUsdc: '2.846,00',
+    };
+    render(<StatsRow stats={posStats} />);
+    // Volume card shows "2.846,00" NOT "+2.846,00".
+    expect(screen.queryByText(/\+2\.846/)).not.toBeInTheDocument();
+    expect(screen.getByText('2.846,00')).toBeInTheDocument();
   });
 });

@@ -29,7 +29,11 @@ const TRUST_BULLETS = [
  */
 export function TrustSection() {
   return (
-    <section aria-label="Transparencia" className="relative overflow-hidden py-16">
+    <section
+      id="transparency"
+      aria-label="Transparencia"
+      className="relative overflow-hidden py-16"
+    >
       <div className="mx-auto max-w-[1280px] px-6">
         {/* -----------------------------------------------------------
             HEAD + PROOF CARD (frame 15, "Head")

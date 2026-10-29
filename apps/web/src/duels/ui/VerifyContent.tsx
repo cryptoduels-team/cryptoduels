@@ -91,7 +91,7 @@ function VerifyDuel({ duelId }: { duelId: bigint }) {
         </div>
         <div>
           <span className="text-text-secondary">Game Type:</span>{' '}
-          <span>{gameType === 0 ? 'Cara o Cruz' : gameType === 1 ? 'Dados' : 'Mayor o Menor'}</span>
+          <span>{gameType === 0 ? 'Cara o cruz' : gameType === 1 ? 'Dados' : 'Mayor o menor'}</span>
         </div>
         <div>
           <span className="text-text-secondary">Status:</span>{' '}

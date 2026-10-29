@@ -195,6 +195,9 @@ export function useWithdrawFlow() {
       // Schedule delayed invalidation to reconcile with fresh RPC data
       scheduleDelayedInvalidation(address);
     } catch (err: unknown) {
+      // Same structured-log contract as the deposit flow: the UI message is a
+      // last-resort fallback, the audit trail lives in this log.
+      console.error(JSON.stringify({ event: 'ui:withdraw_flow_error', error: String(err) }));
       const msg = parseWithdrawError(err);
       dispatchError(msg);
     }

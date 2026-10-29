@@ -1,6 +1,9 @@
-import { ArrowsLeftRightIcon, ClockIcon, GasPumpIcon } from '@phosphor-icons/react';
+'use client';
+
+import { ClockIcon, GasPumpIcon } from '@phosphor-icons/react';
 import { formatUnits, parseUnits } from 'viem';
 import { cn } from '@/shared/lib/cn';
+import { SummaryRows, SummaryTotal } from '@/wallet/shared/SummaryRows';
 
 interface WithdrawSummaryCardProps {
   /** Amount the user is about to withdraw */
@@ -17,9 +20,9 @@ interface WithdrawSummaryCardProps {
 }
 
 /**
- * Withdraw cost summary — shows destination and costs.
- *
- * Matches Frame 09 geometry: gap 16, padding 26, r-lg card.
+ * Withdraw cost summary — matches Frame 09 design:
+ * Monto · Comisión de retiro · Gas de red ·
+ * Disponible tras retirar · TOTAL A RECIBIR · ORIGEN + note.
  */
 export function WithdrawSummaryCard({
   amount,
@@ -32,9 +35,12 @@ export function WithdrawSummaryCard({
   // What the user actually receives: the amount minus the fee. USDC has six
   // decimals, so this goes through viem rather than subtracting strings, and
   // the total is withheld when either side is not a figure we can vouch for
-  // (spec S5: no invented numbers).
+  // (spec S5: no invented numbers). No fee prop at all → the net is the
+  // amount itself.
   let netAmount: string | undefined;
-  if (withdrawalFee !== undefined) {
+  if (withdrawalFee === undefined) {
+    netAmount = amount;
+  } else {
     try {
       const net = parseUnits(amount, 6) - parseUnits(withdrawalFee, 6);
       if (net >= 0n) netAmount = formatUnits(net, 6);
@@ -46,127 +52,86 @@ export function WithdrawSummaryCard({
   return (
     <div
       className={cn(
-        'flex flex-col gap-4 rounded-xl border border-line bg-background-surface p-6.5',
+        'flex flex-col gap-5 rounded-xl border border-line bg-background-surface p-6.5',
         className,
       )}
     >
       <h2 className="font-display text-[18px] font-semibold text-foreground">Resumen</h2>
 
       <dl className="flex flex-col gap-3.5">
-        {/* RECIBIRÁS EN TU WALLET section */}
-        <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-          Recibirás en tu billetera
-        </dt>
+        <SummaryRows
+          rows={[
+            { label: 'Monto', value: `${amount} USDC` },
+            { label: 'Comisión de retiro', value: `${withdrawalFee ?? '0,00'} USDC` },
+            {
+              label: (
+                <span className="inline-flex items-center gap-1.5">
+                  <GasPumpIcon
+                    size={14}
+                    weight="light"
+                    className="shrink-0 text-text-muted"
+                    aria-hidden="true"
+                  />
+                  Gas de red
+                </span>
+              ),
+              value: `${gasEstimate ?? '0,01 RON'}`,
+            },
+            remainingBalance !== undefined
+              ? { label: 'Disponible tras retirar', value: `${remainingBalance} USDC` }
+              : null,
+          ]}
+        />
 
-        {/* Monto row */}
-        <div className="flex items-center justify-between">
-          <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
-            {amount} USDC
-          </dd>
-        </div>
-
-        <div className="h-px bg-line" aria-hidden="true" />
-
-        {withdrawalFee !== undefined && (
+        {/* TOTAL A RECIBIR — withheld when the net cannot be vouched for
+            (fee unparseable or fee ≥ amount): never show a knowingly-wrong
+            figure (S5). */}
+        {netAmount !== undefined && (
           <>
-            <div className="flex items-center justify-between">
-              <dt className="font-body text-[13px] font-medium text-text-secondary">
-                Comisión de retiro
-              </dt>
-              <dd className="font-body text-[13px] text-text-muted">{withdrawalFee}</dd>
-            </div>
             <div className="h-px bg-line" aria-hidden="true" />
+            <SummaryTotal label="TOTAL A RECIBIR" value={`${netAmount} USDC`} accent />
           </>
         )}
 
-        {/* Gas de red row */}
-        <div className="flex items-center justify-between">
-          <dt className="flex items-center gap-1.5 font-body text-[13px] font-medium text-text-secondary">
-            <GasPumpIcon
-              size={14}
-              weight="light"
-              className="shrink-0 text-text-muted"
-              aria-hidden="true"
-            />
-            Gas de red
-          </dt>
-          <dd className="font-body text-[13px] text-text-muted">{gasEstimate ?? '~0,01 RON'}</dd>
-        </div>
-
-        {remainingBalance !== undefined && (
-          <>
-            <div className="h-px bg-line" aria-hidden="true" />
-            <div className="flex items-center justify-between">
-              <dt className="font-body text-[13px] font-medium text-text-secondary">
-                Disponible tras retirar
-              </dt>
-              <dd className="font-mono text-[13px] font-semibold tabular-nums text-foreground">
-                {remainingBalance} USDC
-              </dd>
-            </div>
-            <div className="h-px bg-line" aria-hidden="true" />
-          </>
-        )}
-
-        {netAmount !== undefined && remainingBalance !== undefined && (
-          <div className="flex items-center justify-between">
-            <dt className="font-body text-[14px] font-semibold text-foreground">Total a recibir</dt>
-            <dd className="font-mono text-[18px] font-semibold tabular-nums text-foreground">
-              {netAmount} USDC
-            </dd>
-          </div>
-        )}
+        {remainingBalance !== undefined && <div className="h-px bg-line" aria-hidden="true" />}
       </dl>
 
       {/* ORIGEN — destination */}
       {destination && (
         <>
-          <div className="h-px bg-line" aria-hidden="true" />
           <div className="flex flex-col gap-0.5">
-            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-              Origen
+            <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
+              ORIGEN
             </dt>
-            <dd className="font-mono text-[13px] text-foreground">Tu wallet conectada</dd>
-            <dt className="pt-2 font-body text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-              Red
-            </dt>
-            <dd className="font-body text-[13px] font-medium text-foreground">Red Ronin · USDC</dd>
+            <dd className="font-body text-[13px] font-semibold text-foreground">
+              Tu wallet conectada
+            </dd>
+            <dd className="flex items-center gap-1.5">
+              <span className="font-mono text-[13px] text-link">
+                {destination.slice(0, 6)}…{destination.slice(-4)}
+              </span>
+              <span className="text-text-dimmed" aria-hidden="true">
+                ·
+              </span>
+              <span className="font-body text-[11px] font-medium text-link">Ronin</span>
+            </dd>
           </div>
+
+          <div className="h-px bg-line" aria-hidden="true" />
         </>
       )}
 
-      <div className="flex flex-col gap-2 pt-1">
-        <div className="flex items-center gap-2">
-          <ClockIcon
-            size={14}
-            weight="light"
-            className="shrink-0 text-text-muted"
-            aria-hidden="true"
-          />
-          <span className="font-body text-[12px] text-text-muted">
-            El retiro se confirma en Ronin en unos segundos. Puedes comprobarlo en el explorador.
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <ArrowsLeftRightIcon
-            size={14}
-            weight="light"
-            className="shrink-0 text-text-muted"
-            aria-hidden="true"
-          />
-          <span className="font-body text-[12px] text-text-muted">
-            Sin custodia: el contrato guarda tu USDC
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <GasPumpIcon
-            size={12}
-            weight="light"
-            className="shrink-0 text-text-muted"
-            aria-hidden="true"
-          />
-          <span className="font-body text-[12px] text-text-muted">Gas de red en Ronin</span>
-        </div>
+      {/* Note: "El retiro se confirma…" */}
+      <div className="flex items-start gap-2 rounded-lg bg-background-sunken px-3 py-2.5">
+        <ClockIcon
+          size={14}
+          weight="fill"
+          className="shrink-0 text-text-muted mt-0.5"
+          aria-hidden="true"
+        />
+        <span className="font-body text-[12px] text-text-muted">
+          El retiro se confirma en Ronin en unos segundos. Puedes comprobarlo en el explorador.
+        </span>
       </div>
     </div>
   );

@@ -19,13 +19,20 @@ interface GamesFamilyProps {
   /** How this family is queued, e.g. "Cola única · el servidor asigna el juego". */
   rule: string;
   games: readonly GameMeta[];
-  /** Formats a duration in seconds for the card meta line. */
-  formatDuration: (seconds: number) => string;
   /** Lowest stake available, e.g. "desde $1". */
   stakeLabel: string;
 }
 
-export function GamesFamily({ title, rule, games, formatDuration, stakeLabel }: GamesFamilyProps) {
+/**
+ * "≈ 8 s" under a minute, "≈ 2 min" above it. Lives here, not in the page:
+ * the page is a server component and RSC forbids passing functions as props
+ * to client components (that crash was invisible to jsdom unit tests).
+ */
+function formatDuration(seconds: number): string {
+  return seconds < 60 ? `≈ ${seconds} s` : `≈ ${Math.round(seconds / 60)} min`;
+}
+
+export function GamesFamily({ title, rule, games, stakeLabel }: GamesFamilyProps) {
   return (
     <section aria-label={title} className="flex flex-col gap-3">
       {/* Label row — frame 11: space-between, eyebrow + description */}

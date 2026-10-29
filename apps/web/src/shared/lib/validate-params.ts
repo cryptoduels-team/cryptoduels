@@ -32,7 +32,9 @@ const CANONICAL_NON_NEGATIVE_INT = /^(0|[1-9]\d{0,19})$/;
 const CANONICAL_POSITIVE_INT = /^[1-9]\d{0,19}$/;
 
 /**
- * Validate a raw URL `game` param against the plugin registry.
+ * Validate a raw URL `game` param against the plugin registry only —
+ * retirement is gated at the matchmaking boundary so historical duel
+ * lookups (which need the id to pick the resolver plugin) keep working.
  *
  * The narrow `GameType` return type lets the validation propagate outward —
  * downstream consumers (URL builders, navigation, components) receive a value
@@ -45,6 +47,9 @@ export function validateGameId(raw: string | null): GameType | null {
   if (raw === null || raw === '') return null;
   if (!CANONICAL_NON_NEGATIVE_INT.test(raw)) return null;
   const id = Number(raw);
+  // Registry-only validation: historical duel lookups may reference retired
+  // games (the resolver needs the id to pick the plugin). Starting a NEW duel
+  // for a retired game is blocked at the matchmaking boundary instead.
   if (!getGame(id)) return null;
   // Single, validated cast at the boundary: `getGame(id)` confirmed `id`
   // is a registered game type. Callers receive a narrowed type, no further

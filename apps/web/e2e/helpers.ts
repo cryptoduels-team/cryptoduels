@@ -24,7 +24,7 @@ export async function startDuel(
 
   // The lobby CTA is "Conectar billetera" until the mock wallet connects:
   // click the connect CTA on the lobby page before anything that expects
-  // the "Buscar oponente" search button.
+  // the search CTA ("Buscar duelo · N USDC", InstantPanel).
   await connectWallet(page);
 
   // Select game mode
@@ -45,7 +45,7 @@ export async function startDuel(
   await tierGrid.getByRole('radio').nth(tierIndex).click();
 
   // Click search
-  await page.getByRole('button', { name: /buscar oponente/i }).click();
+  await page.getByRole('button', { name: /buscar duelo/i }).click();
 
   // Wait for matchmaking page
   await page.waitForURL('**/matchmaking**');

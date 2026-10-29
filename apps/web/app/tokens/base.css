@@ -284,11 +284,14 @@
    lives in the night palette and the visitor-facing pages opt in with
    data-theme="day" on their root element (design/HANDOFF-v2.md §3.2). */
 [data-theme='day'] {
+  /* ===== Core surfaces & text — from HANDOFF §3.2 ===== */
   --background: #f4f0e7;
   --background-subtle: #eae4d6;
   --background-avatar: #1B2320;
   --background-surface: #eae4d6;
   --background-elevated: #f4f0e7;
+  /* Card: bone-2 surface, same as background-surface for day. */
+  --background-card: #eae4d6;
   --border: #d8d1bf;
   --border-subtle: #e2dcca;
   --border-bright: #c9c1ac;
@@ -296,10 +299,25 @@
   --text-secondary: #5f6459;
   --text-muted: #5f6459;
   --text-dimmed: #5f6459;
-  /* Jade at 5.8:1 on bone - the design's #3DDC97 is 1.55:1 on a light
-     background and would be unreadable in the day climate. */
+  /* Jade at 5.8:1 on bone — design's #3DDC97 is 1.55:1 on light.
+     Win also adjusted: #3DDC97 on bone is below AA; using a darker jade.
+     (Same derivation as --success.) */
+  --win: #0F6B41;
   --success: #0F6B41;
   --success-muted: rgba(15, 107, 65, 0.16);
+  /* Line tokens — bone-line for borders in day climate */
+  --line: #d8d1bf;
+  --line-strong: #c9c1ac;
+  /* Nav tokens — day cream glass */
   --nav-glass: rgba(244, 240, 231, 0.82);
   --nav-border: rgba(20, 22, 15, 0.1);
+  /* Accent glows — lighter opacities so they don't overwhelm day background */
+  --accent-glow-medium: rgba(244, 85, 43, 0.06);
+  --accent-glow-soft: rgba(244, 85, 43, 0.03);
+  /* Shadow for inset panels on light background */
+  --shadow-inner: inset 0 1px 0 rgba(20, 22, 15, 0.06);
+  /* Proof panel — warm paper tone for receipt card on day */
+  --proof-panel: #fbf8f1;
+  /* Hero ticket veil — near-ink on cream for contrast */
+  --hero-ticket-veil: #0a0a0a;
 }

@@ -22,7 +22,6 @@ export function LobbyHead({
   streak?: number;
   volume?: string;
 }) {
-  const _hasStats = wins !== undefined && streak !== undefined && volume !== undefined;
   return (
     <div className="flex w-full items-end justify-between gap-6">
       {/* Left: eyebrow + title + subtitle */}

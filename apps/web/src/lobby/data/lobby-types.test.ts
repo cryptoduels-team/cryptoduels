@@ -5,8 +5,9 @@ import { MOCK_GAMES, MOCK_TIERS } from './lobby-types';
 describe('MOCK_GAMES', () => {
   const gameMetaValues = Object.values(GAME_META);
 
-  it('covers every game defined in GAME_META', () => {
-    expect(MOCK_GAMES).toHaveLength(gameMetaValues.length);
+  it('covers every PLAYABLE game (retired ones stay out of lobby data)', () => {
+    const playableCount = gameMetaValues.filter((game) => !game.retired).length;
+    expect(MOCK_GAMES).toHaveLength(playableCount);
   });
 
   it('each game has required fields derived from GAME_META', () => {

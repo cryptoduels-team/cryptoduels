@@ -4,8 +4,8 @@
  * MockVrfDuel (choosing / resolving / result / animating) and the action
  * wiring (onPlayAgain → router.push).
  *
- * The redirect regression path is covered separately in
- * DuelContent.redirect.test.tsx. This file focuses on the happy paths.
+ * After L7 the shell uses FloatingNav + PlatformStats (product nav)
+ * instead of DuelNav + MockTicker. Tests mock the product nav stubs.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -86,20 +86,19 @@ vi.mock('@/matchmaking/data/matchmaking-data', () => ({
 }));
 
 vi.mock('@/duels/hooks/useMockDuelMachine', async (importOriginal) => ({
-  // Spread the real module so exports added later (chooserOverrideFromKey) stay
-  // available to the component under test instead of breaking this suite.
   ...(await importOriginal<typeof import('@/duels/hooks/useMockDuelMachine')>()),
   useMockDuelMachine: () => machineRef.current,
 }));
 
-vi.mock('@/duels/ui/DuelNav', () => ({
-  DuelNav: ({ balance, hideBalance }: { balance: string; hideBalance: boolean }) => (
-    <nav
-      data-testid="duel-nav-stub"
-      data-balance={balance}
-      data-hide-balance={hideBalance ? 'true' : 'false'}
-    />
+// After L7: FloatingNav + PlatformStats replace DuelNav + MockTicker
+vi.mock('@/shared/ui/FloatingNav', () => ({
+  FloatingNav: ({ balance }: { balance?: string }) => (
+    <nav data-testid="floating-nav-stub" data-balance={balance ?? ''} />
   ),
+}));
+
+vi.mock('@/shared/ui/PlatformStats', () => ({
+  PlatformStats: () => <div data-testid="platform-stats-stub" />,
 }));
 
 vi.mock('@/duels/ui/DuelContextPill', () => ({
@@ -168,8 +167,6 @@ import { DuelContent } from '@/duels/ui/DuelContent';
 import { makeWalletValue } from '@/test/wallet-context';
 import { WalletContext } from '@/wallet/context/WalletContext';
 
-// The value is computed on every render, so suites that mutate a ref between
-// renders see the change.
 function WalletWrapper({ children }: { children: ReactNode }) {
   return (
     <WalletContext.Provider
@@ -240,9 +237,7 @@ afterEach(() => {
 });
 
 describe('DuelContent — IS_MOCK_MODE branch', () => {
-  it('DUC.1 — IS_MOCK_MODE=false renders LiveDuelContent dynamic stub (no MockDuelContent)', async () => {
-    // Mock mode is a module-level constant, so selecting the live branch means
-    // stubbing the env and loading a fresh copy of the module.
+  it('DUC.1 — IS_MOCK_MODE=false renders LiveDuelContent dynamic stub', async () => {
     vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
     vi.resetModules();
 
@@ -250,23 +245,22 @@ describe('DuelContent — IS_MOCK_MODE branch', () => {
     render(<LiveContent />, { wrapper: WalletWrapper });
 
     expect(screen.getByTestId('live-duel-content-stub')).toBeInTheDocument();
-    expect(screen.queryByTestId('duel-nav-stub')).not.toBeInTheDocument();
   });
 });
 
 describe('DuelContent — game routing (skill vs vrf)', () => {
-  it('DUC.2 — gamePlugin.resolutionMode="skill" renders SkillDuelContent (no MockVrfDuel)', () => {
+  it('DUC.2 — gamePlugin.resolutionMode="skill" renders SkillDuelContent', () => {
     gamePluginRef.current = buildSkillPlugin();
     render(<DuelContent />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('skill-duel-stub')).toBeInTheDocument();
     expect(screen.getByTestId('skill-duel-stub')).toHaveAttribute('data-game-id', '0');
     expect(screen.getByTestId('skill-duel-stub')).toHaveAttribute('data-tier-id', '1');
-    expect(screen.queryByTestId('duel-nav-stub')).not.toBeInTheDocument();
   });
 
-  it('DUC.3 — gamePlugin.resolutionMode="vrf" renders MockVrfDuel (DuelNav + ContextPill)', () => {
+  it('DUC.3 — gamePlugin.resolutionMode="vrf" renders MockVrfDuel (FloatingNav + ContextPill)', () => {
     render(<DuelContent />, { wrapper: WalletWrapper });
-    expect(screen.getByTestId('duel-nav-stub')).toBeInTheDocument();
+    expect(screen.getByTestId('floating-nav-stub')).toBeInTheDocument();
+    expect(screen.getByTestId('platform-stats-stub')).toBeInTheDocument();
     expect(screen.getByTestId('context-pill-stub')).toBeInTheDocument();
     expect(screen.queryByTestId('skill-duel-stub')).not.toBeInTheDocument();
   });
@@ -314,29 +308,13 @@ describe('DuelContent — phase rendering branches', () => {
   });
 });
 
-describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
-  it('DUC.7 — phase !== "result" sets DuelNav hideBalance=true', () => {
-    machineRef.current.phase = 'resolving';
+describe('DuelContent — product shell wiring', () => {
+  it('DUC.7 — FloatingNav receives balance from wallet', () => {
     render(<DuelContent />, { wrapper: WalletWrapper });
-    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
+    expect(screen.getByTestId('floating-nav-stub')).toHaveAttribute('data-balance', '50.00');
   });
 
-  it('DUC.8 — phase === "result" sets DuelNav hideBalance=false', () => {
-    machineRef.current.phase = 'result';
-    machineRef.current.result = {
-      outcome: 'win',
-      prizeAmount: '1.94',
-      feeAmount: '0.06',
-      entryAmount: '1.00',
-      playerResult: 'CARA',
-      opponentResult: 'CRUZ',
-      txHash: null,
-    };
-    render(<DuelContent />, { wrapper: WalletWrapper });
-    expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'false');
-  });
-
-  it('DUC.9 — DuelContextPill receives outcome + prizeAmount when result is win', () => {
+  it('DUC.8 — DuelContextPill receives outcome + prizeAmount when result is win', () => {
     machineRef.current.phase = 'result';
     machineRef.current.result = {
       outcome: 'win',
@@ -354,7 +332,7 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
     expect(pill).toHaveAttribute('data-entry', '1.00');
   });
 
-  it('DUC.10 — gamePlugin falsy → DuelContextPill receives default name "Coin Flip"', () => {
+  it('DUC.9 — gamePlugin falsy → DuelContextPill receives default name "Coin Flip"', () => {
     gamePluginRef.current = null;
     render(<DuelContent />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('context-pill-stub')).toHaveAttribute('data-game-name', 'Coin Flip');

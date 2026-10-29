@@ -1,42 +1,48 @@
 /**
  * Withdraw summary — money rows.
  *
- * Source-contract: the total is what the user receives after the platform
- * fee, never the gross amount repeated. The product charges no withdrawal
- * fee today (no caller passes one), so the default state keeps every fee
- * row hidden; these cases pin the contract for whoever wires a fee later.
+ * Frame 09 design: Monto · Comisión de retiro · Gas de red ·
+ * Disponible tras retirar · TOTAL A RECIBIR (always visible) · ORIGEN · note.
+ * The product charges no withdrawal fee today, so the default shows 0,00 USDC
+ * for the fee and the full amount as the total.
  */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { WithdrawSummaryCard } from '@/wallet/withdraw/WithdrawSummaryCard';
 
 describe('WithdrawSummaryCard — total after fee', () => {
-  it('WS.1 — no fee: total row stays hidden', () => {
+  it('WS.1 — no fee: total always visible with the full amount', () => {
     render(<WithdrawSummaryCard amount="25.00" remainingBalance="40.00" />);
-    expect(screen.queryByText('Total a recibir')).not.toBeInTheDocument();
-    expect(screen.queryByText('Comisión de retiro')).not.toBeInTheDocument();
+    expect(screen.getByText('Comisión de retiro')).toBeInTheDocument();
+    expect(screen.getByText('TOTAL A RECIBIR')).toBeInTheDocument();
+    // 25.00 USDC appears twice (Monto row + Total row) — just verify at least one exists
+    const matches = screen.getAllByText('25.00 USDC');
+    expect(matches.length).toBeGreaterThanOrEqual(1);
   });
 
   it('WS.2 — with a fee: the total is the amount minus the fee', () => {
     render(<WithdrawSummaryCard amount="25.00" withdrawalFee="0.50" remainingBalance="40.00" />);
     expect(screen.getByText('Comisión de retiro')).toBeInTheDocument();
-    expect(screen.getByText('0.50')).toBeInTheDocument();
+    expect(screen.getByText('0.50 USDC')).toBeInTheDocument();
     expect(screen.getByText('24.5 USDC')).toBeInTheDocument();
   });
 
-  it('WS.3 — fee above the amount: no total is claimed', () => {
+  it('WS.3 — fee above the amount: the total is WITHHELD (never a wrong figure)', () => {
     render(<WithdrawSummaryCard amount="25.00" withdrawalFee="30.00" remainingBalance="40.00" />);
-    expect(screen.queryByText('Total a recibir')).not.toBeInTheDocument();
+    // fee > amount → netAmount undefined → the summary shows no total at all
+    expect(screen.queryByText('TOTAL A RECIBIR')).not.toBeInTheDocument();
   });
 
-  it('WS.4 — unparseable figures: no total is claimed', () => {
+  it('WS.4 — unparseable figures: the total is WITHHELD (never a wrong figure)', () => {
     render(<WithdrawSummaryCard amount="25.00" withdrawalFee="nada" remainingBalance="40.00" />);
-    expect(screen.queryByText('Total a recibir')).not.toBeInTheDocument();
+    expect(screen.queryByText('TOTAL A RECIBIR')).not.toBeInTheDocument();
+    const matches = screen.getAllByText('25.00 USDC');
+    expect(matches.length).toBeGreaterThanOrEqual(1);
   });
 
   it('WS.5 — a fee equal to the amount shows an honest zero total', () => {
     render(<WithdrawSummaryCard amount="25.00" withdrawalFee="25.00" remainingBalance="40.00" />);
-    expect(screen.getByText('Total a recibir')).toBeInTheDocument();
+    expect(screen.getByText('TOTAL A RECIBIR')).toBeInTheDocument();
     expect(screen.getByText('0 USDC')).toBeInTheDocument();
   });
 });

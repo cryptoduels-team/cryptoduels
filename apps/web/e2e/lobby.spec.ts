@@ -9,9 +9,8 @@ test.describe('Lobby page', () => {
     await connectWallet(page);
   });
 
-  test('loads with game cards and tier grid', async ({ page }) => {
-    // Game cards visible
-    await expect(page.getByRole('radio', { name: /juegos rápidos/i })).toBeVisible();
+  test('loads with skill game radios and tier grid', async ({ page }) => {
+    // Skill selector radios visible (Ajedrez + Pong)
     await expect(page.getByRole('radio', { name: /ajedrez/i })).toBeVisible();
     await expect(page.getByRole('radio', { name: /pong/i })).toBeVisible();
 
@@ -19,22 +18,22 @@ test.describe('Lobby page', () => {
     await expect(page.getByRole('radiogroup', { name: /selecciona tu tarifa/i })).toBeVisible();
   });
 
-  test('default mode is instant — shows correct title and eyebrow', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: 'Juegos rápidos', level: 1 })).toBeVisible();
-    await expect(page.getByText('DUELOS INSTANTÁNEOS')).toBeVisible();
+  test('default mode is instant — shows correct title and subtitle', async ({ page }) => {
+    await expect(page.getByRole('heading', { name: 'Modo instantáneo', level: 2 })).toBeVisible();
   });
 
-  test('clicking Ajedrez switches to chess mode', async ({ page }) => {
+  test('clicking Ajedrez selects it in the skill selector', async ({ page }) => {
     await page.getByRole('radio', { name: /ajedrez/i }).click();
 
-    await expect(page.getByRole('heading', { name: 'Ajedrez', level: 1 })).toBeVisible();
-    await expect(page.getByText('DUELOS DE HABILIDAD')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /ajedrez/i })).toBeChecked();
+    // CTA should appear when a skill game is selected
+    await expect(page.getByRole('button', { name: /buscar duelo/i })).toBeVisible();
   });
 
-  test('clicking Pong switches to pong mode', async ({ page }) => {
+  test('clicking Pong selects it in the skill selector', async ({ page }) => {
     await page.getByRole('radio', { name: /pong/i }).click();
 
-    await expect(page.getByRole('heading', { name: 'Pong', level: 1 })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /pong/i })).toBeChecked();
   });
 
   test('tier grid shows 6 tiers', async ({ page }) => {
@@ -55,7 +54,7 @@ test.describe('Lobby page', () => {
   });
 
   test('selecting a tier enables the search button', async ({ page }) => {
-    const searchBtn = page.getByRole('button', { name: /buscar oponente/i });
+    const searchBtn = page.getByRole('button', { name: /buscar duelo/i });
     await expect(searchBtn).toBeDisabled();
 
     // Click the first tier (1 USDC)
@@ -66,14 +65,14 @@ test.describe('Lobby page', () => {
   });
 
   test('search button is disabled when no tier is selected', async ({ page }) => {
-    const searchBtn = page.getByRole('button', { name: /buscar oponente/i });
+    const searchBtn = page.getByRole('button', { name: /buscar duelo/i });
     await expect(searchBtn).toBeDisabled();
   });
 
   test('URL param ?tier=N pre-selects the correct tier', async ({ page }) => {
     await page.goto('/lobby?tier=3');
-    // The pre-selection matters for the search CTA, which only carries the
-    // "Buscar oponente" name once the mock wallet is connected.
+    // The pre-selection matters for the search CTA ("Buscar duelo · N USDC"),
+    // which the mock wallet appends its tier amount to.
     await connectWallet(page);
 
     // Tier 3 (10 USDC) should be selected — aria-pressed=true
@@ -83,7 +82,7 @@ test.describe('Lobby page', () => {
     await expect(selectedTier).toContainText('10.00');
 
     // Search button should be enabled since tier is pre-selected
-    await expect(page.getByRole('button', { name: /buscar oponente/i })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /buscar duelo/i })).toBeEnabled();
   });
 
   test('search navigates to /matchmaking?tier=N in instant mode', async ({ page }) => {
@@ -91,7 +90,7 @@ test.describe('Lobby page', () => {
     const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
     await tierGrid.getByRole('radio').first().click();
 
-    await page.getByRole('button', { name: /buscar oponente/i }).click();
+    await page.getByRole('button', { name: /buscar duelo/i }).click();
 
     await page.waitForURL('**/matchmaking?tier=1');
   });
@@ -102,7 +101,7 @@ test.describe('Lobby page', () => {
     const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
     await tierGrid.getByRole('radio').first().click();
 
-    await page.getByRole('button', { name: /buscar oponente/i }).click();
+    await page.getByRole('button', { name: /buscar duelo/i }).click();
 
     await page.waitForURL('**/matchmaking?game=3&tier=1');
   });
@@ -113,7 +112,7 @@ test.describe('Lobby page', () => {
     const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
     await tierGrid.getByRole('radio').first().click();
 
-    await page.getByRole('button', { name: /buscar oponente/i }).click();
+    await page.getByRole('button', { name: /buscar duelo/i }).click();
 
     await page.waitForURL('**/matchmaking?game=4&tier=1');
   });

@@ -48,9 +48,8 @@ const FAQS: FAQItem[] = [
     question: '¿Cuánto tarda un duelo?',
     answer: (
       <p>
-        Los juegos instantáneos (cara o cruz, dados, mayor/menor, piedra papel tijera) se resuelven
-        en 8-9 segundos. El ajedrez dura entre 5 y 15 minutos. Pong, próximamente, será de ~2
-        minutos.
+        Los juegos instantáneos (cara o cruz, dados, mayor o menor) se resuelven en 8-9 segundos. El
+        ajedrez dura entre 5 y 15 minutos. Pong, próximamente, será de ~2 minutos.
       </p>
     ),
   },

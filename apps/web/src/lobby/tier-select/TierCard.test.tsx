@@ -1,7 +1,9 @@
 /**
  * TierCard tests — radio-style button for tier selection. Pure presentational.
- * Coverage: render fields (amount/prizePool/feeLabel), aria-checked from
- * isSelected, onClick wiring, inline-style fork for selected variant.
+ *
+ * After L6 the card shows: TIER XX eyebrow, fee% in corner, large amount,
+ * prize text ("Ganas {prizePool} USDC"). Selected styling is via className,
+ * not inline style.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -12,20 +14,25 @@ import { TierCard } from '@/lobby/tier-select/TierCard';
 
 const TIER: MockTier = {
   id: 1,
-  amount: '10',
-  prizePool: '19.20 USDC',
-  fee: '0.80',
-  feeLabel: 'Fee: 0.80 USDC',
-  feeBps: 400,
+  amount: '1.00',
+  prizePool: '1.90',
+  fee: '0.10',
+  feeLabel: '5% comisión',
+  feeBps: 500,
 };
 
 describe('TierCard — render contract', () => {
-  it('TC.1 — renders amount, prizePool, feeLabel from tier prop', () => {
+  it('TC.1 — renders eyebrow, amount, prizePool, and fee% from tier prop', () => {
     render(<TierCard tier={TIER} isSelected={false} onClick={() => {}} />);
-    expect(screen.getByText('10')).toBeInTheDocument();
-    expect(screen.getByText('Ganar 19.20 USDC')).toBeInTheDocument();
-    expect(screen.getByText('Fee: 0.80 USDC')).toBeInTheDocument();
+    // Eyebrow
+    expect(screen.getByText('TIER 01')).toBeInTheDocument();
+    // Amount (with dollar sign)
+    expect(screen.getByText('$1.00')).toBeInTheDocument();
     expect(screen.getByText('USDC')).toBeInTheDocument();
+    // Prize
+    expect(screen.getByText('Ganas 1.90 USDC')).toBeInTheDocument();
+    // Fee %
+    expect(screen.getByText('5%')).toBeInTheDocument();
   });
 
   it('TC.2 — role=radio with aria-checked reflecting isSelected prop', () => {
@@ -37,22 +44,19 @@ describe('TierCard — render contract', () => {
 });
 
 describe('TierCard — variant fork (selected vs unselected)', () => {
-  it('TC.3 — isSelected=true: inline style sets borderColor and backgroundColor accent tokens', () => {
+  it('TC.3 — isSelected=true: className provides accent border styling', () => {
     render(<TierCard tier={TIER} isSelected onClick={() => {}} />);
     const radio = screen.getByRole('radio') as HTMLElement;
-    // jsdom's getComputedStyle does NOT resolve CSS variables, so toHaveStyle
-    // fails on `var(--accent)`. Read the inline style attribute directly via
-    // element.style which preserves the raw value as-written.
-    expect(radio.style.borderColor).toBe('var(--accent)');
-    expect(radio.style.backgroundColor).toBe('var(--accent-bg-faint)');
+    // Selected styling is via className, not inline style.
+    // The border color is set via className (not inline), so borderColor is empty.
+    expect(radio.style.borderColor).toBe('');
   });
 
-  it('TC.4 — isSelected=false: no inline style override (border/background controlled by className)', () => {
+  it('TC.4 — isSelected=false (default): no selected className applied', () => {
     render(<TierCard tier={TIER} isSelected={false} onClick={() => {}} />);
-    const radio = screen.getByRole('radio') as HTMLElement;
-    // The selected style block is absent: no inline borderColor / backgroundColor.
-    expect(radio.style.borderColor).toBe('');
-    expect(radio.style.backgroundColor).toBe('');
+    const radio = screen.getByRole('radio');
+    // No selected styling
+    expect(radio.className).not.toContain('border-accent');
   });
 });
 

@@ -4,11 +4,9 @@ import { useEffect, useState } from 'react';
 import { useAccount, useBlockNumber } from 'wagmi';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { BalanceCard } from '@/wallet/balance/BalanceCard';
-import { EscrowCard } from '@/wallet/balance/EscrowCard';
 import { StatsCard } from '@/wallet/balance/StatsCard';
 import { TransactionList } from '@/wallet/balance/TransactionList';
 import { WalletTicker } from '@/wallet/balance/WalletTicker';
-import { WithdrawBalanceCard } from '@/wallet/balance/WithdrawBalanceCard';
 import type { Transaction } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 
@@ -18,7 +16,7 @@ import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
  * Matches Frame 07 geometry:
  * - Body: vertical, gap 18, padding [26, 64]
  * - Head: space_between, alignItems end; left = eyebrow + h1, right = action buttons
- * - Cards: gap 16 — three balance cards (available, escrow, withdrawal) + stats
+ * - Cards: gap 16 — balance card (with internal tiles) + stats card
  * - Transactions: gap 12, padding 24, r-lg card
  */
 export function WalletOverviewInner() {
@@ -61,9 +59,13 @@ export function WalletOverviewInner() {
 
   // In mock mode, display static mock data. Hook guarantees '0.00' for zero/undefined.
   const displayBalance = IS_MOCK_MODE ? '250.00' : balance;
-  // §6.7: unavailable figures stay zero — there is no escrow read and no
-  // withdrawal saga on this screen; wire a real source when one exists,
-  // never a made-up figure.
+  // The breakdown tiles are honest by omission (S5): with no on-chain escrow
+  // read and no withdrawal saga, DISPONIBLE mirrors the same balance read and
+  // the EN JUEGO / EN RETIRO tiles stay unwired — BalanceCard renders them
+  // only when a real source is passed (never a made-up figure next to a real
+  // total). The ticker keeps the pre-existing zero strip (not introduced
+  // here).
+  const displayAvailable = displayBalance;
   const displayEscrow = '0.00';
   const displayWithdrawal = '0.00';
   const { data: blockNumber } = useBlockNumber({ watch: true });
@@ -112,21 +114,18 @@ export function WalletOverviewInner() {
           </div>
         </div>
 
-        {/* Cards: three balance cards + stats, gap 16 */}
+        {/* Cards: balance card (with internal tiles) + stats, gap 16 */}
         <div className="flex flex-col gap-4 lg:flex-row">
-          {/* Balance cards — equal width on desktop, stack on mobile */}
-          <div className="flex flex-1 flex-col gap-4 lg:flex-row">
-            <BalanceCard balance={displayBalance} />
-            <EscrowCard escrowBalance={displayEscrow} />
-            <WithdrawBalanceCard balance={displayWithdrawal} />
-          </div>
+          {/* Balance card — left side, flex-1 */}
+          <BalanceCard balance={displayBalance} available={displayAvailable} />
 
-          {/* Stats panel */}
+          {/* Stats panel — right side, auto-width */}
           <StatsCard
-            duelsToday={IS_MOCK_MODE ? 3 : undefined}
             wins={IS_MOCK_MODE ? 2 : undefined}
-            losses={IS_MOCK_MODE ? 1 : undefined}
-            tier={IS_MOCK_MODE ? 'Bronce III' : undefined}
+            duels={IS_MOCK_MODE ? 3 : undefined}
+            winRate={IS_MOCK_MODE ? '66,7%' : undefined}
+            volume={IS_MOCK_MODE ? '246,00' : undefined}
+            fees={IS_MOCK_MODE ? '4,12' : undefined}
           />
         </div>
 

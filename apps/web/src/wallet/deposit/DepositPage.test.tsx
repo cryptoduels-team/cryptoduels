@@ -4,7 +4,7 @@
  * → depositing → deposit-confirming → done | error from any step) and the
  * StepIndicator visual progress. Tests cover:
  *
- *  - Render contract (heading, subtitle, back link, AmountInput sublabel).
+ *  - Render contract (heading, subtitle, back link, AmountInput label="MONTO EN USDC").
  *  - walletBalanceDisplay formatting (usdcBalance → "X USDC" | undefined → "--").
  *  - visualStep mapping (1 for idle/approve, 2 for deposit/done).
  *  - StepBadge inline progress visibility (only when isBusy).
@@ -13,6 +13,8 @@
  *  - reset() called at step=done | step=error; deposit() at idle.
  *  - IS_MOCK_MODE production-leak guard (engram pattern).
  *  - depositError → role=alert.
+ *  - Quick amount pills [5, 10, 25, 50, 100] per design.
+ *  - Stepper labels [Monto, Firma, Acreditado] per design.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -92,54 +94,40 @@ describe('DepositPage — render contract', () => {
     );
   });
 
-  it('DP.3 — initial amount "50.00" rendered in the real AmountInput (aria-label="Monto en USDC")', async () => {
+  it('DP.3 — initial amount "10.00" rendered in the real AmountInput (aria-label="Monto en USDC")', async () => {
     render(<DepositPageInnerLive />);
-    expect(screen.getByLabelText('Monto en USDC')).toHaveValue('50.00');
+    expect(screen.getByLabelText('Monto en USDC')).toHaveValue('10.00');
   });
 
-  it('DP.4 — AmountInput renders label "Cantidad" with htmlFor association to the input', async () => {
+  it('DP.4 — AmountInput renders label "MONTO EN USDC" with htmlFor association to the input', async () => {
     render(<DepositPageInnerLive />);
     // The real AmountInput uses <label htmlFor="amount-input"> + <input id="amount-input">.
     // Asserting via byText AND via the labelable association catches a future
     // regression that drops either side of the wiring.
-    expect(screen.getByText('Cantidad')).toBeInTheDocument();
+    expect(screen.getByText('MONTO EN USDC')).toBeInTheDocument();
     // The id="amount-input" is the default in AmountInput.
-    const label = screen.getByText('Cantidad') as HTMLLabelElement;
+    const label = screen.getByText('MONTO EN USDC') as HTMLLabelElement;
     expect(label.htmlFor).toBe('amount-input');
+  });
+
+  it('DP.4b — AmountInput renders sublabel "MÍNIMO 1,00"', async () => {
+    render(<DepositPageInnerLive />);
+    expect(screen.getByText('MÍNIMO 1,00')).toBeInTheDocument();
   });
 });
 
 // === walletBalanceDisplay formatting ===
 
-describe('DepositPage — walletBalanceDisplay', () => {
-  it('DP.5 — usdcBalance defined → sublabel shows formatted "X.YY USDC" (2-decimal fixed)', async () => {
-    // 100 USDC = 100_000_000n with 6 decimals
+describe('DepositPage — AmountInput sublabel', () => {
+  it('DP.5 — sublabel shows "MÍNIMO 1,00" as the design mandates', () => {
+    render(<DepositPageInnerLive />);
+    expect(screen.getByText('MÍNIMO 1,00')).toBeInTheDocument();
+  });
+
+  it('DP.6 — sublabel does NOT include wallet balance (design has no balance sublabel)', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 100_000_000n }));
     render(<DepositPageInnerLive />);
-    expect(screen.getByText('Balance billetera: 100.00 USDC')).toBeInTheDocument();
-  });
-
-  it('DP.6 — usdcBalance undefined → sublabel shows "--" fallback', async () => {
-    mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: undefined }));
-    render(<DepositPageInnerLive />);
-    expect(screen.getByText('Balance billetera: --')).toBeInTheDocument();
-  });
-
-  it('DP.6b — usdcBalance=0n (no funds) → sublabel "0.00 USDC" (consistent 2-decimal display)', async () => {
-    mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 0n }));
-    render(<DepositPageInnerLive />);
-    expect(screen.getByText('Balance billetera: 0.00 USDC')).toBeInTheDocument();
-  });
-
-  it('DP.6c — usdcBalance=1n (1 micro-USDC dust) → "0.00 USDC" (formatUSDC truncates sub-cent to safe zero)', async () => {
-    // formatUSDC truncates to 2 decimals (NOT rounds). 1n micro-USDC is below
-    // 2-decimal precision → displayed as "0.00". This is intentional: showing
-    // dust precision in the deposit CTA adds noise (user cannot deposit 1
-    // micro-USDC anyway). Consistent with the conservative-truncation contract
-    // documented in shared/lib/format.ts formatUSDC JSDoc.
-    mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 1n }));
-    render(<DepositPageInnerLive />);
-    expect(screen.getByText('Balance billetera: 0.00 USDC')).toBeInTheDocument();
+    expect(screen.queryByText('Balance billetera: 100.00 USDC')).not.toBeInTheDocument();
   });
 });
 
@@ -151,7 +139,8 @@ describe('DepositPage — StepIndicator visualStep', () => {
     const indicator = screen.getByRole('list', { name: 'Pasos del depósito' });
     const items = indicator.querySelectorAll('li[aria-current="step"]');
     expect(items).toHaveLength(1);
-    expect(items[0]).toHaveTextContent('Aprobar');
+    // Frame 08: step 1 label is "Monto" (not the old "Aprobar")
+    expect(items[0]).toHaveTextContent('Monto');
   });
 
   it('DP.8 — step=approving: still visualStep=1', async () => {
@@ -160,7 +149,7 @@ describe('DepositPage — StepIndicator visualStep', () => {
     const items = screen
       .getByRole('list', { name: 'Pasos del depósito' })
       .querySelectorAll('li[aria-current="step"]');
-    expect(items[0]).toHaveTextContent('Aprobar');
+    expect(items[0]).toHaveTextContent('Monto');
   });
 
   it('DP.9 — step=depositing: visualStep=2 (second step aria-current)', async () => {
@@ -169,7 +158,8 @@ describe('DepositPage — StepIndicator visualStep', () => {
     const items = screen
       .getByRole('list', { name: 'Pasos del depósito' })
       .querySelectorAll('li[aria-current="step"]');
-    expect(items[0]).toHaveTextContent('Depositar');
+    // Frame 08: step 2 label is "Firma" (not the old "Depositar")
+    expect(items[0]).toHaveTextContent('Firma');
   });
 
   it('DP.10 — step=deposit-confirming: visualStep=3 (third step aria-current)', async () => {
@@ -226,16 +216,17 @@ describe('DepositPage — inline progress badges', () => {
 // === getButtonLabel state machine ===
 
 describe('DepositPage — getButtonLabel state machine', () => {
-  it('DP.14 — idle hasAmount: label "Aprobar 50.00 USDC"', async () => {
+  it('DP.14 — idle hasAmount: label "Depositar 10.00 USDC"', async () => {
     render(<DepositPageInnerLive />);
-    expect(screen.getByRole('button', { name: /Aprobar 50\.00 USDC/ })).toBeInTheDocument();
+    // Frame 08: CTA reads "Depositar X USDC" (not the old "Aprobar X USDC")
+    expect(screen.getByRole('button', { name: /Depositar 10\.00 USDC/ })).toBeInTheDocument();
   });
 
-  it('DP.15 — empty amount: label "Aprobar USDC" + CTA disabled', async () => {
+  it('DP.15 — empty amount: label "Depositar USDC" + CTA disabled', async () => {
     const user = userEvent.setup();
     render(<DepositPageInnerLive />);
     await user.clear(screen.getByLabelText('Monto en USDC'));
-    const cta = screen.getByRole('button', { name: 'Aprobar USDC' });
+    const cta = screen.getByRole('button', { name: 'Depositar USDC' });
     expect(cta).toBeDisabled();
   });
 
@@ -378,8 +369,8 @@ describe('DepositPage — IS_MOCK_MODE branch', () => {
     const flow = makeFlow();
     mockUseDepositFlow.mockReturnValue(flow);
     render(<DepositPageInnerLive />);
-    await user.click(screen.getByRole('button', { name: /Aprobar 50\.00 USDC/ }));
-    expect(flow.deposit).toHaveBeenCalledWith('50.00');
+    await user.click(screen.getByRole('button', { name: /Depositar 10\.00 USDC/ }));
+    expect(flow.deposit).toHaveBeenCalledWith('10.00');
   });
 
   it('DP.26 — IS_MOCK_MODE=true, idle: CTA click does NOT invoke deposit()', async () => {
@@ -389,7 +380,7 @@ describe('DepositPage — IS_MOCK_MODE branch', () => {
     const { DepositPageInner: DepositPageInnerMock } =
       await importWithMockMode<DepositPageInnerModule>('@/wallet/deposit/DepositPageInner', true);
     render(<DepositPageInnerMock />);
-    await user.click(screen.getByRole('button', { name: /Aprobar 50\.00 USDC/ }));
+    await user.click(screen.getByRole('button', { name: /Depositar 10\.00 USDC/ }));
     expect(flow.deposit).not.toHaveBeenCalled();
     expect(flow.reset).not.toHaveBeenCalled();
   });

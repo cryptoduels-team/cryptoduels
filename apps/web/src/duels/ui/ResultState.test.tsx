@@ -1,9 +1,9 @@
 /**
  * ResultState — outcome rendering, prize summary, txHash gate, action wiring.
  *
- * Stubs DuelPlayerCard (the heavy child) by intercepting via vi.mock so the test
- * asserts the variant prop ResultState passes, not the card's internal markup.
- * Framer-motion stubs come from the global alias in vitest.config.ts.
+ * After L6/05/06 the component uses a horizontal roll panel instead of
+ * DuelPlayerCard. Tests verify the roll panel, heading, amount colour, and
+ * all action buttons.
  *
  * Draw test removed: per-product-rule draws are impossible.
  */
@@ -27,30 +27,6 @@ vi.mock('next/link', () => ({
   ),
 }));
 
-vi.mock('@/duels/ui/DuelPlayerCard', () => ({
-  DuelPlayerCard: ({
-    variant,
-    address,
-    label,
-    resultText,
-    isYou,
-  }: {
-    variant: string;
-    address: string;
-    label: string;
-    resultText: string;
-    isYou: boolean;
-  }) => (
-    <div
-      data-testid={`player-card-${label}`}
-      data-variant={variant}
-      data-address={address}
-      data-result={resultText}
-      data-is-you={isYou ? 'true' : 'false'}
-    />
-  ),
-}));
-
 import { ResultState } from '@/duels/ui/ResultState';
 
 const baseResult = {
@@ -61,6 +37,8 @@ const baseResult = {
   playerResult: 'HEADS',
   opponentResult: 'TAILS',
   txHash: null as string | null,
+  gameName: 'Cara o cruz',
+  tierName: '1',
 };
 
 const baseProps = {
@@ -79,7 +57,7 @@ afterEach(() => {
 });
 
 describe('ResultState — outcome heading branches', () => {
-  it('RST.1 — outcome=win renders the win heading + prize, player card variant=winner', () => {
+  it('RST.1 — outcome=win renders the win heading (ink) + green prize', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Ganaste.' })).toBeInTheDocument();
     expect(screen.getByText('Duelo resuelto · ganado')).toBeInTheDocument();
@@ -87,18 +65,27 @@ describe('ResultState — outcome heading branches', () => {
     expect(screen.getByText(/acreditados en tu saldo/i)).toBeInTheDocument();
     expect(screen.getByText('Comisión')).toBeInTheDocument();
     expect(screen.getByText('0.06 USDC')).toBeInTheDocument();
-    expect(screen.getByTestId('player-card-Tú')).toHaveAttribute('data-variant', 'winner');
-    expect(screen.getByTestId('player-card-Oponente')).toHaveAttribute('data-variant', 'loser');
   });
 
-  it('RST.2 — outcome=lose renders the lose heading + deduction, player card variant=loser', () => {
+  it('RST.2 — outcome=lose renders the lose heading (ink) + red deduction', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'lose' }} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Perdiste.' })).toBeInTheDocument();
     expect(screen.getByText('Duelo resuelto · perdido')).toBeInTheDocument();
     expect(screen.getByLabelText(/Perdiste 1\.00 USDC/i)).toBeInTheDocument();
     expect(screen.getByText(/cobrados del bote/i)).toBeInTheDocument();
-    expect(screen.getByTestId('player-card-Tú')).toHaveAttribute('data-variant', 'loser');
-    expect(screen.getByTestId('player-card-Oponente')).toHaveAttribute('data-variant', 'winner');
+  });
+});
+
+describe('ResultState — horizontal roll panel', () => {
+  it('RST.8 — the horizontal panel shows player roll, rival roll, and game info', () => {
+    render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />);
+    // Both rolls visible as text (not via aria-label)
+    expect(screen.getByText('HEADS')).toBeInTheDocument();
+    expect(screen.getByText('TAILS')).toBeInTheDocument();
+    // Game name visible
+    expect(screen.getByText('Cara o cruz')).toBeInTheDocument();
+    // Rule visible
+    expect(screen.getByText(/La tirada mayor gana/)).toBeInTheDocument();
   });
 });
 
@@ -148,13 +135,6 @@ describe('ResultState — action buttons', () => {
 });
 
 describe('ResultState — frame 05/06 receipt', () => {
-  it('RST.8 — both rolls reach their own card', () => {
-    render(<ResultState {...baseProps} />);
-
-    expect(screen.getByTestId('player-card-Tú')).toHaveAttribute('data-result', 'HEADS');
-    expect(screen.getByTestId('player-card-Oponente')).toHaveAttribute('data-result', 'TAILS');
-  });
-
   it('RST.9 — the receipt always states the fee', () => {
     render(<ResultState {...baseProps} />);
 

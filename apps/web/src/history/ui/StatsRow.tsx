@@ -45,10 +45,9 @@ interface StatsRowProps {
 }
 
 export function StatsRow({ stats }: StatsRowProps) {
-  // Derive the volume value from the raw stats (S5: never invent numbers).
-  // The + only highlights a positive net; direction itself lives on NETO.
-  const volumeValue =
-    stats.volumeNet && stats.volumeNet > 0 ? `+${stats.volumeUsdc}` : stats.volumeUsdc;
+  // Frame 10: volume shows the absolute amount moved (no sign prefix).
+  // The direction is shown separately on the NETO card.
+  const volumeValue = stats.volumeUsdc;
 
   const netLabel = stats.volumeNet
     ? stats.volumeNet > 0

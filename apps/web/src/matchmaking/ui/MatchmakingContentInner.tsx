@@ -2,7 +2,7 @@
 
 import { GAME_META } from '@cryptoduels/shared/constants/games';
 import { calculatePrize, TIERS } from '@cryptoduels/shared/constants/tiers';
-import { GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
+import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -81,14 +81,18 @@ function MockMatchmakingContent() {
   const { address, balance } = useWallet();
 
   const tierId = validateTierId(searchParams.get('tier'));
+  // START boundary: matchmaking can begin a duel for this game, so retired
+  // games are filtered here (lookup contexts keep the full registry).
   const preselectedGameId = validateGameId(searchParams.get('game'));
+  const playablePreselectedGameId =
+    preselectedGameId !== null && !GAME_META[preselectedGameId]?.retired ? preselectedGameId : null;
   // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widening to
   // `readonly number[]` lets `.includes()` accept the broader GameType union
   // returned by validateGameId. The membership check is the only logic that
   // needs the cast — assignedGameId stays narrowly typed below.
   const isSkillGame =
-    preselectedGameId !== null &&
-    (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
+    playablePreselectedGameId !== null &&
+    (SKILL_GAME_TYPES as readonly number[]).includes(playablePreselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const _playerAddress = address ?? MOCK_PLAYER_ADDRESS;
@@ -102,7 +106,7 @@ function MockMatchmakingContent() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
   const [assignedGameId, setAssignedGameId] = useState<GameType | null>(
-    isSkillGame ? preselectedGameId : null,
+    isSkillGame ? playablePreselectedGameId : null,
   );
 
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -130,10 +134,10 @@ function MockMatchmakingContent() {
       if (isSkillGame && preselectedGameId !== null) {
         chosenGame = preselectedGameId;
       } else {
-        chosenGame =
-          INSTANT_GAME_TYPES[cryptoRandomInt(INSTANT_GAME_TYPES.length)] ??
-          INSTANT_GAME_TYPES[0] ??
-          GameType.COIN_FLIP;
+        // L6: the queue only assigns active instant games (0/1/2). PPT (5)
+        // was retired 2026-10-25, and skill games have separate queues.
+        const ACTIVE_INSTANT = [GameType.COIN_FLIP, GameType.DICE, GameType.HIGHER_LOWER];
+        chosenGame = ACTIVE_INSTANT[cryptoRandomInt(ACTIVE_INSTANT.length)] ?? GameType.COIN_FLIP;
       }
       setAssignedGameId(chosenGame);
       setPhase('found');

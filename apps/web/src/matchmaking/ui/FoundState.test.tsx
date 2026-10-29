@@ -131,13 +131,21 @@ describe('FoundState — frame 03 composition', () => {
     }
   });
 
-  it('FS.14 — FoundCTAs: optional history button when onHistory provided', () => {
+  it('FS.14 — FoundCTAs: optional history link when onHistory and duelId provided', () => {
     const onHistory = vi.fn();
-    render(<FoundState countdown={3} onEnter={() => {}} onHistory={onHistory} />);
+    render(
+      <FoundState
+        countdown={3}
+        onEnter={() => {}}
+        onHistory={onHistory}
+        duelId="0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890"
+      />,
+    );
 
-    const historyBtn = screen.getByRole('button', { name: 'Ver el duelo on-chain' });
-    expect(historyBtn).toBeInTheDocument();
-    fireEvent.click(historyBtn);
+    const historyLink = screen.getByRole('link', { name: 'Ver el duelo on-chain' });
+    expect(historyLink).toBeInTheDocument();
+    // Since we mocked Link, fireEvent.click works on the anchor element.
+    fireEvent.click(historyLink);
     expect(onHistory).toHaveBeenCalledTimes(1);
   });
 });

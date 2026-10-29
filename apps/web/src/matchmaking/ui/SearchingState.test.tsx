@@ -67,19 +67,15 @@ describe('SearchingState — frame 02 composition', () => {
     ).toBeInTheDocument();
   });
 
-  it('SS.2 — Center zone: chip "BUSCANDO RIVAL" with correct styling', () => {
+  it('SS.2 — Center zone: headline "Buscando rival…"', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => statsResponse(0)),
     );
     render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
 
-    // Chip text
-    expect(screen.getByText('Buscando rival')).toBeInTheDocument();
-    // Outer pill container has rounded-full class (the text span is inner)
-    const chipText = screen.getByText('Buscando rival');
-    const pill = chipText.closest('span')?.parentElement;
-    expect(pill?.className).toContain('rounded-full');
+    // The chip wrapper was removed (L6): text lives in the H1 heading now.
+    expect(screen.getByRole('heading', { level: 1, name: 'Buscando rival…' })).toBeInTheDocument();
   });
 
   it('SS.3 — Center zone: H1 headline "Buscando rival…"', () => {

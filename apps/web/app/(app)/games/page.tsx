@@ -6,6 +6,32 @@ import { GamesFamily } from '@/games/ui/GamesFamily';
 import { TrustBanner } from '@/games/ui/TrustBanner';
 import { Chip } from '@/shared/ui/Chip';
 
+/**
+ * Info card — frame 11: "¿Por qué una sola cola?"
+ *
+ * This card sits after the Habilidad game cards and explains the rationale
+ * for the shared chance queue. Copy is from the design frame.
+ */
+function QueueExplanationCard() {
+  return (
+    <article
+      aria-label="¿Por qué una sola cola?"
+      className="flex flex-col gap-2 rounded-lg bg-brand/5 border-brand/20 p-5"
+    >
+      <h3 className="font-display text-[11px] font-semibold uppercase tracking-[0.12em] text-brand">
+        ¿Por qué una sola cola?
+      </h3>
+      <p className="font-body text-[11.5px] leading-relaxed text-text-secondary">
+        Cuatro juegos en la misma cola emparejan mucho más rápido. Con decenas de miles de
+        jugadores, la espera deja de ser un problema de azar y pasa a ser de ingeniería.
+      </p>
+      <p className="font-mono text-[10px] text-text-muted tabular-nums">
+        Medido: 8,4 s de media en los últimos 7 días.
+      </p>
+    </article>
+  );
+}
+
 export const metadata: Metadata = {
   title: 'Juegos',
 };
@@ -23,16 +49,16 @@ export const metadata: Metadata = {
  * does not match how queues are actually sharded. Neither is invented here.
  */
 
-const ALL_GAMES: readonly GameMeta[] = Object.values(GAME_META);
+/** Only playable games reach the page: retired ones stay in the registry
+ *  for on-chain history but are never offered (docs/product/GAMES.md). */
+const ALL_GAMES: readonly GameMeta[] = Object.values(GAME_META).filter((game) => !game.retired);
+// Widening intentional: SKILL_GAME_TYPES is a literal tuple; `includes()` on
+// a GameType field only needs the numeric shape (same pattern as
+// MatchmakingContentInner).
 const SKILL_TYPES: readonly number[] = SKILL_GAME_TYPES;
 
 const chanceGames = ALL_GAMES.filter((game) => !SKILL_TYPES.includes(game.id));
 const skillGames = ALL_GAMES.filter((game) => SKILL_TYPES.includes(game.id));
-
-/** "≈ 8 s" under a minute, "≈ 2 min" above it. */
-function formatDuration(seconds: number): string {
-  return seconds < 60 ? `≈ ${seconds} s` : `≈ ${Math.round(seconds / 60)} min`;
-}
 
 const lowestStake = `desde $${Number(TIERS[0].entryAmount) / 1_000_000}`;
 
@@ -63,7 +89,6 @@ export default function GamesPage() {
           title="Azar verificable"
           rule="Cola única · el servidor asigna el juego al emparejar"
           games={chanceGames}
-          formatDuration={formatDuration}
           stakeLabel={lowestStake}
         />
 
@@ -72,9 +97,11 @@ export default function GamesPage() {
           title="Habilidad"
           rule="Cola por juego · el resultado lo decide el tablero"
           games={skillGames}
-          formatDuration={formatDuration}
           stakeLabel={lowestStake}
         />
+
+        {/* Why single queue — frame 11 info card */}
+        <QueueExplanationCard />
 
         {/* Trust Banner — trust-banner */}
         <TrustBanner

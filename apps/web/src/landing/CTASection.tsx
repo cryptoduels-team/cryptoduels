@@ -19,7 +19,7 @@ export function CTASection() {
 
   return (
     <section
-      className="relative overflow-hidden rounded-3xl bg-ink-950 px-6 py-12"
+      className="relative overflow-hidden rounded-md bg-ink-950 px-6 py-12"
       aria-labelledby="cta-heading"
     >
       <div className="mx-auto max-w-[1280px]">
@@ -45,7 +45,7 @@ export function CTASection() {
               onClick={onConnect}
               disabled={isPending}
               aria-busy={isPending}
-              className="gap-2.5 px-7 text-base font-semibold"
+              className="gap-2.5 rounded-md px-7 text-base font-semibold"
             >
               {isPending ? (
                 <>

@@ -1,20 +1,41 @@
-import { ArrowCircleDownIcon, ArrowCircleUpIcon } from '@phosphor-icons/react/dist/ssr';
-import Link from 'next/link';
+'use client';
+
 import { cn } from '@/shared/lib/cn';
 import { DoubleBezelCard } from '@/shared/ui/DoubleBezelCard';
 
 interface BalanceCardProps {
   balance: string;
+  available: string;
+  /** Unwired sources: the tiles render only when a real value exists
+   *  (S5 — a zero tile next to a real total reads as misinformation). */
+  escrow?: string;
+  withdrawal?: string;
   className?: string;
 }
 
-export function BalanceCard({ balance, className }: BalanceCardProps) {
+/**
+ * Main balance card — shows total balance with internal breakdown tiles.
+ *
+ * Matches Frame 07: large total, ≈USD equivalent, on-chain badge, and the
+ * DISPONIBLE tile. The EN JUEGO (CUSTODIA) / EN RETIRO tiles render only
+ * when the caller passes a real source; with none wired they are omitted
+ * rather than shown as zeros. Action buttons live in the header
+ * (WalletOverviewInner), not inside this card.
+ */
+export function BalanceCard({
+  balance,
+  available,
+  escrow,
+  withdrawal,
+  className,
+}: BalanceCardProps) {
   return (
     <DoubleBezelCard outerClassName={cn('rounded-2xl', className)}>
-      <div className="flex flex-col gap-5 px-2 py-1">
+      <div className="flex flex-col gap-4 px-2 py-1">
+        {/* Total balance */}
         <div className="flex flex-col gap-1">
           <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-            Saldo total
+            SALDO TOTAL
           </span>
           <div className="flex items-baseline gap-3">
             <span className="font-mono text-[56px] font-bold leading-none tracking-[-0.06em] text-foreground">
@@ -22,50 +43,51 @@ export function BalanceCard({ balance, className }: BalanceCardProps) {
             </span>
             <span className="font-mono text-[20px] font-semibold text-usdc">USDC</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="font-body text-[11px] font-medium uppercase tracking-[0.1em] text-win">
-              Verificado on-chain
-            </span>
-          </div>
           <span className="font-body text-[13px] text-text-dimmed">≈ ${balance} USD</span>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Link
-            href="/wallet/deposit"
-            className={cn(
-              'flex flex-1 items-center justify-center gap-2.5',
-              'rounded-full bg-accent py-3.5 px-7',
-              'font-display text-[15px] font-semibold text-accent-foreground',
-              'transition-colors hover:bg-accent-hover focus-visible:outline-none',
-              'focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
-              'focus-visible:ring-offset-background-surface',
-            )}
-            aria-label="Ir a depositar USDC"
-          >
-            <span className="flex size-7 items-center justify-center rounded-full bg-white/20">
-              <ArrowCircleDownIcon size={16} weight="fill" className="text-white" />
+        {/* Breakdown tiles — DISPONIBLE always; the others only with a source */}
+        <div className="flex gap-3">
+          {/* DISPONIBLE */}
+          <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
+            <span className="font-body text-[9px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
+              DISPONIBLE
             </span>
-            Depositar
-          </Link>
+            <div className="mt-0.5 flex items-baseline gap-1">
+              <span className="font-mono text-[16px] font-semibold text-foreground">
+                {available}
+              </span>
+              <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
+            </div>
+          </div>
 
-          <Link
-            href="/wallet/withdraw"
-            className={cn(
-              'flex flex-1 items-center justify-center gap-2.5',
-              'rounded-full border border-border-bright bg-transparent py-3.5 px-7',
-              'font-display text-[15px] font-semibold text-text-secondary',
-              'transition-colors hover:border-border-bright/80 hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-              'focus-visible:ring-offset-2 focus-visible:ring-offset-background-surface',
-            )}
-            aria-label="Ir a retirar USDC"
-          >
-            <span className="flex size-7 items-center justify-center rounded-full bg-white/5">
-              <ArrowCircleUpIcon size={16} weight="light" className="text-text-secondary" />
-            </span>
-            Retirar
-          </Link>
+          {/* EN JUEGO (CUSTODIA) — renders only with a real source */}
+          {escrow !== undefined && (
+            <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
+              <span className="font-body text-[9px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
+                EN JUEGO (CUSTODIA)
+              </span>
+              <div className="mt-0.5 flex items-baseline gap-1">
+                <span className="font-mono text-[16px] font-semibold text-warning">{escrow}</span>
+                <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
+              </div>
+            </div>
+          )}
+
+          {/* EN RETIRO — renders only with a real source */}
+          {withdrawal !== undefined && (
+            <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
+              <span className="font-body text-[9px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
+                EN RETIRO
+              </span>
+              <div className="mt-0.5 flex items-baseline gap-1">
+                <span className="font-mono text-[16px] font-semibold text-text-dimmed">
+                  {withdrawal}
+                </span>
+                <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </DoubleBezelCard>

@@ -30,7 +30,7 @@ describe('useWallet', () => {
   it('throws when used outside WalletShell', () => {
     expect(() => {
       renderHook(() => useWallet());
-    }).toThrow('useWallet must be used inside WalletShell');
+    }).toThrow('useWallet debe usarse dentro de WalletShell');
   });
 
   it('returns context value when wrapped in provider', () => {

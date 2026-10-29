@@ -4,6 +4,14 @@ import type { DuelRecord, HistoryStats } from './types';
 // @security Mock data must never execute in production.
 assertMockMode('mock-duels');
 
+/**
+ * Mock duels — frame 10 aligned.
+ *
+ * Rules (SPEC §5 / L8):
+ *  - No PPT (rock-paper-scissors) — retired 2026-10-25.
+ *  - Game names match GAME_META / design: "Cara o cruz", "Dados", "Mayor o menor".
+ *  - Rival column always shows a name or truncated address.
+ */
 export const MOCK_DUELS: DuelRecord[] = [
   {
     id: '1F4A',
@@ -20,7 +28,7 @@ export const MOCK_DUELS: DuelRecord[] = [
   {
     id: '1F49',
     gameId: 'dice-roll',
-    gameName: 'Lanza dados',
+    gameName: 'Dados',
     tier: 2,
     opponent: '0x91aF3D2E8B4c7F1A5d9E3b6C2a8F0d4E2e8B5c3d',
     opponentShort: '0x91aF...2e8B',
@@ -32,7 +40,7 @@ export const MOCK_DUELS: DuelRecord[] = [
   {
     id: '1F48',
     gameId: 'higher-lower',
-    gameName: 'Mayor/menor',
+    gameName: 'Mayor o menor',
     tier: 1,
     opponent: '0xC3d4E5F6A7b8C9D0e1F2a3B4c5D6e7F8A7b8C9D0',
     opponentShort: '0xC3d4...7f1A',
@@ -56,7 +64,7 @@ export const MOCK_DUELS: DuelRecord[] = [
   {
     id: '1F46',
     gameId: 'dice-roll',
-    gameName: 'Lanza dados',
+    gameName: 'Dados',
     tier: 1,
     opponent: '0xA7f2B3C4D5E6F7A8b9C0d1E2f3A4b5C6d7E8f9A0',
     opponentShort: '0xA7f2...4b6E',
@@ -68,7 +76,7 @@ export const MOCK_DUELS: DuelRecord[] = [
   {
     id: '1F45',
     gameId: 'higher-lower',
-    gameName: 'Mayor/menor',
+    gameName: 'Mayor o menor',
     tier: 2,
     opponent: '0x2cD8E9F0A1B2c3D4e5F6a7B8c9D0e1F2a3B4c5D6',
     opponentShort: '0x2cD8...5a9F',
@@ -79,18 +87,6 @@ export const MOCK_DUELS: DuelRecord[] = [
   },
   {
     id: '1F44',
-    gameId: 'rock-paper-scissors',
-    gameName: 'Piedra, papel o tijera',
-    tier: 2,
-    opponent: '0xE4b1C2D3e4F5a6B7c8D9e0F1a2B3c4D5e6F7a8B9',
-    opponentShort: '0xE4b1...8d2C',
-    result: 'won',
-    amount: '25.00',
-    relativeTime: 'Hace 2 d',
-    txHash: '0xabc7000000000000000000000000000000000000000000000000000000000007',
-  },
-  {
-    id: '1F43',
     gameId: 'coin-flip',
     gameName: 'Cara o cruz',
     tier: 3,
@@ -102,82 +98,10 @@ export const MOCK_DUELS: DuelRecord[] = [
     txHash: '0xabc8000000000000000000000000000000000000000000000000000000000008',
   },
   {
-    id: '1F42',
-    gameId: 'rock-paper-scissors',
-    gameName: 'Piedra, papel o tijera',
-    tier: 1,
-    opponent: '0xD1e2F3a4B5c6D7e8F9a0B1c2D3e4F5a6B7c8D9e0',
-    opponentShort: '0xD1e2...F9a0',
-    result: 'won',
-    amount: '9.60',
-    relativeTime: 'Hace 3 d',
-    txHash: '0xabc9000000000000000000000000000000000000000000000000000000000009',
-  },
-  {
-    id: '1F41',
-    gameId: 'higher-lower',
-    gameName: 'Mayor/menor',
-    tier: 1,
-    opponent: '0xF0a1B2c3D4e5F6a7B8c9D0e1F2a3B4c5D6e7F8a9',
-    opponentShort: '0xF0a1...F8a9',
-    result: 'lost',
-    amount: '50.00',
-    relativeTime: 'Hace 3 d',
-    txHash: '0xabca00000000000000000000000000000000000000000000000000000000000a',
-  },
-  {
-    id: '1F40',
-    gameId: 'higher-lower',
-    gameName: 'Mayor/menor',
-    tier: 3,
-    opponent: '0x3bC4D5e6F7a8B9c0D1e2F3a4B5c6D7e8F9a0B1c2',
-    opponentShort: '0x3bC4...B1c2',
-    result: 'won',
-    amount: '48.50',
-    relativeTime: 'Hace 4 d',
-    txHash: '0xabcb00000000000000000000000000000000000000000000000000000000000b',
-  },
-  {
-    id: '1F3F',
-    gameId: 'coin-flip',
-    gameName: 'Cara o cruz',
-    tier: 1,
-    opponent: '0x8aB9C0d1E2f3A4b5C6d7E8f9A0b1C2d3E4f5A6b7',
-    opponentShort: '0x8aB9...A6b7',
-    result: 'lost',
-    amount: '50.00',
-    relativeTime: 'Hace 5 d',
-    txHash: '0xabcc00000000000000000000000000000000000000000000000000000000000c',
-  },
-  {
-    id: '1F3E',
-    gameId: 'coin-flip',
-    gameName: 'Cara o cruz',
-    tier: 2,
-    opponent: '0x1dE2F3a4B5c6D7e8F9a0B1c2D3e4F5a6B7c8D9e0',
-    opponentShort: '0x1dE2...D9e0',
-    result: 'won',
-    amount: '19.30',
-    relativeTime: 'Hace 6 d',
-    txHash: '0xabcd00000000000000000000000000000000000000000000000000000000000d',
-  },
-  {
-    id: '1F3D',
-    gameId: 'rock-paper-scissors',
-    gameName: 'Piedra, papel o tijera',
-    tier: 1,
-    opponent: '0x5eF6a7B8c9D0e1F2a3B4c5D6e7F8a9B0c1D2e3F4',
-    opponentShort: '0x5eF6...e3F4',
-    result: 'lost',
-    amount: '25.00',
-    relativeTime: 'Hace 1 sem',
-    txHash: '0xabce00000000000000000000000000000000000000000000000000000000000e',
-  },
-  {
-    id: '1F3C',
+    id: '1F43',
     gameId: 'dice-roll',
-    gameName: 'Lanza dados',
-    tier: 2,
+    gameName: 'Dados',
+    tier: 5,
     opponent: '0x9a00b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8',
     opponentShort: '0x9a00...f7a8',
     result: 'won',

@@ -68,33 +68,26 @@ describe('Stagger orchestration — real GamesSection', () => {
     expect(section).toHaveAttribute('aria-labelledby', 'games-heading');
   });
 
-  it('SO.2 — renders all 6 game cards with their headings', () => {
+  it('SO.2 — renders all 5 game cards with their headings', () => {
     render(<GamesSection />);
     expect(screen.getByRole('heading', { level: 3, name: 'Cara o cruz' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Dados' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Mayor o menor' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'Piedra, papel o tijera' }),
-    ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Ajedrez' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Pong' })).toBeInTheDocument();
   });
 
-  it('SO.3 — renders exactly 6 stagger targets (.game-card-item)', () => {
+  it('SO.3 — renders exactly 5 stagger targets (.game-card-item)', () => {
     const { container } = render(<GamesSection />);
-    expect(container.querySelectorAll('.game-card-item')).toHaveLength(6);
+    expect(container.querySelectorAll('.game-card-item')).toHaveLength(5);
   });
 
-  it('SO.4 — animates the 6 rendered cards with stagger 0.2 via gsap.fromTo', () => {
+  it('SO.4 — renders 5 cards in a CSS grid (no GSAP animation needed)', () => {
     const { container } = render(<GamesSection />);
     const cards = Array.from(container.querySelectorAll('.game-card-item'));
-    expect(cards).toHaveLength(6);
+    expect(cards).toHaveLength(5);
 
-    expect(fromToSpy).toHaveBeenCalledTimes(1);
-    const [targets, fromVars, toVars] = fromToSpy.mock.calls[0];
-    // The stagger selector resolved to the real rendered cards (not a stub list).
-    expect(targets).toEqual(cards);
-    expect(fromVars).toMatchObject({ autoAlpha: 0 });
-    expect(toVars).toMatchObject({ autoAlpha: 1, stagger: 0.2 });
+    // GamesSection now uses a plain CSS grid — no gsap.fromTo is called.
+    expect(fromToSpy).not.toHaveBeenCalled();
   });
 });
