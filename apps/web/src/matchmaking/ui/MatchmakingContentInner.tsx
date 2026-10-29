@@ -85,7 +85,7 @@ function MockMatchmakingContent() {
   // games are filtered here (lookup contexts keep the full registry).
   const preselectedGameId = validateGameId(searchParams.get('game'));
   const playablePreselectedGameId =
-    preselectedGameId !== null && !GAME_META[preselectedGameId].retired ? preselectedGameId : null;
+    preselectedGameId !== null && !GAME_META[preselectedGameId]?.retired ? preselectedGameId : null;
   // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widening to
   // `readonly number[]` lets `.includes()` accept the broader GameType union
   // returned by validateGameId. The membership check is the only logic that

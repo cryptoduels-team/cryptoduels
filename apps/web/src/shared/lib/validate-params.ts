@@ -32,7 +32,9 @@ const CANONICAL_NON_NEGATIVE_INT = /^(0|[1-9]\d{0,19})$/;
 const CANONICAL_POSITIVE_INT = /^[1-9]\d{0,19}$/;
 
 /**
- * Validate a raw URL `game` param against the plugin registry.
+ * Validate a raw URL `game` param against the plugin registry only —
+ * retirement is gated at the matchmaking boundary so historical duel
+ * lookups (which need the id to pick the resolver plugin) keep working.
  *
  * The narrow `GameType` return type lets the validation propagate outward —
  * downstream consumers (URL builders, navigation, components) receive a value

@@ -11,6 +11,14 @@ const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
 const TABS = ['Todo', 'Duelos', 'Depósitos', 'Retiros'] as const;
 
+/** Tab → transaction types. Todo shows everything (null = no filter). */
+const TAB_TYPES: Record<(typeof TABS)[number], readonly TransactionType[] | null> = {
+  Todo: null,
+  Duelos: ['win', 'loss'],
+  Depósitos: ['deposit'],
+  Retiros: ['withdraw'],
+};
+
 // Subtle fade applied only to opacity — no transform, no bounce. Data tables
 // are information-dense UI; 150 ms ease-out is the minimum perceivable cue
 // that the content changed without being distracting.
@@ -37,14 +45,6 @@ function EmptyState() {
 export function TransactionList({ transactions, className }: TransactionListProps) {
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>(TABS[0]);
 
-  // Tab → transaction-type filter. Duel rows are wins and losses; deposits
-  // and withdrawals map to their own types.
-  const TAB_TYPES: Record<(typeof TABS)[number], readonly TransactionType[] | null> = {
-    Todo: null,
-    Duelos: ['win', 'loss'],
-    Depósitos: ['deposit'],
-    Retiros: ['withdraw'],
-  };
   const activeTypes = TAB_TYPES[activeTab];
   const visible = activeTypes
     ? transactions.filter((tx) => activeTypes.includes(tx.type))
@@ -76,7 +76,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
 
       {/* List — AnimatePresence fades empty↔rows on swap (opacity only). */}
       <AnimatePresence mode="wait" initial={false}>
-        {transactions.length === 0 ? (
+        {visible.length === 0 ? (
           <m.div
             key="empty"
             initial={{ opacity: 0 }}

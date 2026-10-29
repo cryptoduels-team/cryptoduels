@@ -50,7 +50,11 @@ export function PlatformStats() {
         const parsed = parseStatsResponse(body)?.stats;
         if (parsed) setStats(parsed);
       })
-      .catch(() => {});
+      .catch(() => {
+        // Non-critical fetch: the strip falls back to zeros by design (S5);
+        // the warning keeps the failure visible instead of a silent catch.
+        console.warn('[platform-stats] /api/stats unreachable, using zeros');
+      });
 
     // Listen for block updates via storage events (cross-tab sync)
     const onStorage = (e: StorageEvent) => {
