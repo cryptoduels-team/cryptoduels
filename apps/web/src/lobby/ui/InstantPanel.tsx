@@ -83,7 +83,6 @@ export function InstantPanel({
           return (
             <GameMiniCard
               key={game.id}
-              id={game.id}
               name={game.name}
               Icon={Icon}
               isSelected={selectedGameId === game.id}
@@ -138,13 +137,11 @@ const STEPS = [
 ] as const;
 
 function GameMiniCard({
-  id: _id,
   name,
   Icon,
   isSelected,
   onClick,
 }: {
-  id: number;
   name: string;
   Icon: Icon;
   isSelected: boolean;

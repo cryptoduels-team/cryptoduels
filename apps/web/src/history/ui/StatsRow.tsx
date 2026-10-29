@@ -46,24 +46,25 @@ interface StatsRowProps {
 
 export function StatsRow({ stats }: StatsRowProps) {
   // Derive the volume value from the raw stats (S5: never invent numbers).
+  // The + only highlights a positive net; direction itself lives on NETO.
   const volumeValue =
-    stats.volumeNet !== undefined && stats.volumeNet !== 0
-      ? stats.volumeNet > 0
-        ? `+${stats.volumeUsdc}`
-        : stats.volumeUsdc
-      : stats.volumeUsdc;
+    stats.volumeNet && stats.volumeNet > 0 ? `+${stats.volumeUsdc}` : stats.volumeUsdc;
 
-  const netLabel =
-    stats.volumeNet && stats.volumeNet > 0
+  const netLabel = stats.volumeNet
+    ? stats.volumeNet > 0
       ? `+${stats.volumeNet.toFixed(2)} USDC`
-      : stats.volumeNet
-        ? `${stats.volumeNet.toFixed(2)} USDC`
-        : '0,00 USDC';
+      : `${stats.volumeNet.toFixed(2)} USDC`
+    : '0,00 USDC';
 
   return (
     <section className="grid grid-cols-4 gap-3" aria-label="Estadísticas de duelos">
       <StatCard label="DUELOS" value={String(stats.totalDuels)} sublabel="últimos 30 días" />
-      <StatCard label="WIN RATE" value={stats.winRate} sublabel={`${stats.wins} ganados`} accent />
+      <StatCard
+        label="Tasa de victorias"
+        value={stats.winRate}
+        sublabel={`${stats.wins} ganados`}
+        accent
+      />
       <StatCard label="VOLUMEN" value={volumeValue} sublabel="USDC movidos" />
       <StatCard label="NETO" value={netLabel} sublabel="USDC" accent />
     </section>

@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mockWriteContractAsync = vi.fn();
 const mockWaitForTransactionReceipt = vi.fn();
-const _mockReadContract = vi.fn();
 
 vi.mock('wagmi', () => ({
   useAccount: vi.fn(),
@@ -157,6 +156,26 @@ describe('useJoinIntent', () => {
     expect(result.current.duelId).toBeUndefined();
     expect(result.current.error).toBeNull();
     expect(result.current.isBusy).toBe(false);
+  });
+
+  it('guard: an undefined intentId fails before any wallet call', async () => {
+    setupMocks();
+    const { result } = renderHook(() => useJoinIntent(undefined, VRF_FEE));
+
+    await act(async () => {
+      await result.current.join({
+        player1: OPPONENT,
+        amount: 1_000_000n,
+        expiresAt: BigInt(Math.floor(Date.now() / 1000)) + 60n,
+        tier: 1,
+        gameType: 0,
+        open: true,
+      });
+    });
+
+    expect(result.current.step).toBe('failed');
+    expect(result.current.error).toBe('Falta el identificador del intent.');
+    expect(mockWriteContractAsync).not.toHaveBeenCalled();
   });
 
   it('success path: sets open and exposes duelId from DuelCreated', async () => {

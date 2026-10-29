@@ -234,6 +234,8 @@ function MockVrfDuel({
       {/* Body — scrollable frame content */}
       <div
         className="relative z-10 flex w-full max-w-[1280px] flex-col gap-4"
+        // 98px = duel nav + mock ticker + the page's top rhythm; if either
+        // chrome changes height, this number has to move with it.
         style={{ minHeight: 'calc(100dvh - 98px)' }}
         aria-live="polite"
       >

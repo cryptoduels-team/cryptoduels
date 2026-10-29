@@ -23,10 +23,10 @@ describe('StatsRow', () => {
     expect(screen.getByRole('region', { name: 'Estadísticas de duelos' })).toBeInTheDocument();
   });
 
-  it('SR.2 — renders 4 stat cards: DUELOS, WIN RATE, VOLUMEN, NETO', () => {
+  it('SR.2 — renders 4 stat cards: DUELOS, Tasa de victorias, VOLUMEN, NETO', () => {
     render(<StatsRow stats={STATS} />);
     expect(screen.getByText('DUELOS')).toBeInTheDocument();
-    expect(screen.getByText('WIN RATE')).toBeInTheDocument();
+    expect(screen.getByText('Tasa de victorias')).toBeInTheDocument();
     expect(screen.getByText('VOLUMEN')).toBeInTheDocument();
     expect(screen.getByText('NETO')).toBeInTheDocument();
   });
@@ -37,7 +37,7 @@ describe('StatsRow', () => {
     expect(screen.getByText('últimos 30 días')).toBeInTheDocument();
   });
 
-  it('SR.4 — WIN RATE card shows winRate + wins count', () => {
+  it('SR.4 — Tasa de victorias card shows winRate + wins count', () => {
     render(<StatsRow stats={STATS} />);
     expect(screen.getByText('59.6%')).toBeInTheDocument();
     expect(screen.getByText('28 ganados')).toBeInTheDocument();

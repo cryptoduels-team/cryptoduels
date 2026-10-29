@@ -82,15 +82,21 @@ function LobbyContentInner() {
 
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
-    import('@/lobby/data/mock-lobby').then((mod) => {
-      setMockStats({
-        wins: mod.MOCK_STATS.wins,
-        streak: 3,
-        volume: mod.MOCK_STATS.earnings,
-        avgWaitTime: mod.MOCK_STATS.avgWaitTime,
-        duels: [],
+    import('@/lobby/data/mock-lobby')
+      .then((mod) => {
+        setMockStats({
+          wins: mod.MOCK_STATS.wins,
+          streak: 3,
+          volume: mod.MOCK_STATS.earnings,
+          avgWaitTime: mod.MOCK_STATS.avgWaitTime,
+          duels: [],
+        });
+      })
+      .catch(() => {
+        // Mock-only stats: the lobby renders without them. Silence is
+        // deliberate — noConsole bans console in web and a missing stat row
+        // is the visible signal in mock mode.
       });
-    });
   }, []);
 
   // D5: scheduler.yield — game selection yields to keep INP < 200ms
