@@ -21,14 +21,14 @@ export const GAME_META: Record<GT, GameMeta> = Object.freeze({
   },
   [GT.DICE]: {
     id: GT.DICE,
-    name: 'Lanza dados',
+    name: 'Dados',
     slug: 'dice-roll',
     description: 'Lanza el dado. El número más alto gana.',
     durationSeconds: 9,
   },
   [GT.HIGHER_LOWER]: {
     id: GT.HIGHER_LOWER,
-    name: 'Mayor/menor',
+    name: 'Mayor o menor',
     slug: 'higher-lower',
     description: 'Saca un número del 1–100. El más alto gana.',
     durationSeconds: 8,

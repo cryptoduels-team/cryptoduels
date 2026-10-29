@@ -55,7 +55,7 @@ test.describe('Landing page', () => {
       timeout: 8000,
     });
     await expect(gamesSection.getByText('Dados', { exact: true })).toBeVisible({ timeout: 8000 });
-    await expect(gamesSection.getByText('Mayor/menor', { exact: true })).toBeVisible({
+    await expect(gamesSection.getByText('Mayor o menor', { exact: true })).toBeVisible({
       timeout: 8000,
     });
 
