@@ -2,15 +2,12 @@
  * StickyFloatingNav — regression tests for rendering OUTSIDE a wallet provider.
  *
  * Production regression (2026-10-01): commit 1118a0a0 moved WalletShell out of
- * the root layout into the (app)/(matchmaking) route groups
- * (no-web3-providers-on-landing), but the landing still renders
- * LandingNav -> StickyFloatingNav. useWallet() threw during SSR of "/" and
- * Vercel served HTTP 500.
+ * the root layout into the (app) route groups (no-web3-providers-on-landing),
+ * but the landing still renders LandingNav -> StickyFloatingNav. useWallet()
+ * threw during SSR of "/" and Vercel served HTTP 500.
  *
  * Contract: StickyFloatingNav must degrade gracefully without a provider —
  * no wallet CTA that requires the modal, navigation-only CTA instead.
- * The throwing useWallet() guard stays for components that legitimately
- * require the provider (duels, lobby, withdraw).
  *
  * Unlike StickyFloatingNav.test.tsx, these tests use the REAL WalletContext
  * module (no provider) — that is what makes them catch the regression.
@@ -49,10 +46,16 @@ describe('StickyFloatingNav — outside wallet provider (landing SSR)', () => {
     expect(cta).toHaveAttribute('href', '/lobby');
   });
 
-  it('renders the main nav links (lobby, wallet, history)', () => {
+  it('renders the product nav links (Arena, Juegos, Historial, Billetera)', () => {
     render(<StickyFloatingNav />);
-    expect(screen.getByRole('link', { name: 'Lobby' })).toHaveAttribute('href', '/lobby');
-    expect(screen.getByRole('link', { name: 'Billetera' })).toHaveAttribute('href', '/wallet');
+    expect(screen.getByRole('link', { name: 'Arena' })).toHaveAttribute('href', '/lobby');
+    expect(screen.getByRole('link', { name: 'Juegos' })).toHaveAttribute('href', '/games');
     expect(screen.getByRole('link', { name: 'Historial' })).toHaveAttribute('href', '/history');
+    expect(screen.getByRole('link', { name: 'Billetera' })).toHaveAttribute('href', '/wallet');
+  });
+
+  it('renders the logo with CRYPTODUELS text', () => {
+    render(<StickyFloatingNav />);
+    expect(screen.getByText('CRYPTODUELS')).toBeInTheDocument();
   });
 });
