@@ -135,6 +135,7 @@ export function DepositPageInner() {
                 amounts={DEPOSIT_QUICK_AMOUNTS}
                 selected={amount}
                 onSelect={setAmount}
+                disabled={isBusy}
               />
 
               {/* 2-step inline progress (only visible during transaction) */}

@@ -144,6 +144,44 @@ describe('RnsAddressInput', () => {
   // A: Debounce coalesces keystrokes into one resolution
   // -----------------------------------------------------------------------
 
+  it('holds back a second resolution while the user keeps typing within the debounce window', async () => {
+    const onChange = vi.fn();
+    configureResolution('0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef');
+
+    render(<RnsAddressInput value="" onChange={onChange} label="Test label" />);
+    const input = screen.getByRole('textbox');
+
+    const resolutionNames = () => {
+      const names = new Set<string>();
+      for (const c of vi.mocked(useReadContract).mock.calls) {
+        const opts = (c?.[0] ?? {}) as { args?: unknown[]; query?: { enabled?: boolean } };
+        if (opts.args && opts.args.length > 0 && opts.query?.enabled !== false) {
+          names.add(String(opts.args[0]));
+        }
+      }
+      return names;
+    };
+
+    await act(async () => {
+      fireEvent.input(input, { target: { value: 'al.ron' } });
+      vi.advanceTimersByTime(350);
+    });
+    expect(resolutionNames().size).toBe(1);
+
+    // Typing again inside the 300 ms window must not arm a new on-chain call.
+    await act(async () => {
+      fireEvent.input(input, { target: { value: 'alice.ron' } });
+      vi.advanceTimersByTime(50);
+    });
+    expect(resolutionNames().size).toBe(1);
+
+    // Once quiet for 300 ms, exactly the final name is resolved.
+    await act(async () => {
+      vi.advanceTimersByTime(350);
+    });
+    expect(resolutionNames().size).toBe(2);
+  });
+
   it('coalesces rapid keystrokes into a single resolution call', async () => {
     const onChange = vi.fn();
     // Resolve to a valid address.

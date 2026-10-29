@@ -215,6 +215,7 @@ export function WithdrawPage() {
               <AmountInput
                 value={amount}
                 onChange={setAmount}
+                disabled={isBusy}
                 errorId={withdrawError ? `${errorId}-withdraw-error` : undefined}
                 invalid={!!withdrawError}
               />
@@ -224,6 +225,7 @@ export function WithdrawPage() {
                 amounts={WITHDRAW_QUICK_AMOUNTS}
                 selected={amount}
                 onSelect={setAmount}
+                disabled={isBusy}
               />
 
               {/* Destination */}
