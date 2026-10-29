@@ -114,10 +114,10 @@ vi.mock('@/practice/ui/PracticePongGame', () => ({
 
 import { PracticeContent } from '@/practice/ui/PracticeContent';
 
-/** Get a game button from the game selection list (not the config panel). */
+/** Get a game button from the segmented game selector (tablist). */
 function getGameButton(name: string | RegExp): HTMLElement {
-  const gameList = screen.getByRole('list', { name: /Elige un juego/i });
-  return within(gameList).getByRole('button', { name });
+  const tablist = screen.getByRole('tablist', { name: /Seleccionar juego/i });
+  return within(tablist).getByRole('tab', { name });
 }
 
 beforeEach(() => {
@@ -133,10 +133,10 @@ afterEach(() => {
 // ── choosing phase (initial) ───────────────────────────────────────────────
 
 describe('PracticeContent — choosing phase', () => {
-  it('PC.1 — renders in choosing phase with game selection list', () => {
+  it('PC.1 — renders in choosing phase with game selector (segmented tabs)', () => {
     render(<PracticeContent />);
-    // Should show game options
-    expect(screen.getByRole('list', { name: /Elige un juego/i })).toBeInTheDocument();
+    // Should show game tabs (segmented control, not a list)
+    expect(screen.getByRole('tablist', { name: /Seleccionar juego/i })).toBeInTheDocument();
   });
 
   it('PC.2 — PracticeContextPill badge visible in choosing phase', () => {
@@ -408,10 +408,20 @@ describe('PracticeContent — frame 12 composition (PC)', () => {
     // Title
     expect(configPanel?.querySelector('h2')?.textContent).toContain('Configura tu práctica');
 
-    // Labels and options present
+    // Segmented game selector present
     expect(configPanel).toHaveTextContent('JUEGO');
+    expect(screen.getByText('JUEGO')).toBeInTheDocument();
+
+    // Difficulty toggles present (3 buttons with labels)
     expect(configPanel).toHaveTextContent('DIFICULTAD DEL BOT');
-    expect(configPanel).toHaveTextContent('Difícil');
+    expect(screen.getByText('Fácil')).toBeInTheDocument();
+    expect(screen.getByText('Medio')).toBeInTheDocument();
+    expect(screen.getByText('Difícil')).toBeInTheDocument();
+    expect(screen.getByText('ELO 900')).toBeInTheDocument();
+    expect(screen.getByText('ELO 1400')).toBeInTheDocument();
+    expect(screen.getByText('ELO 1900')).toBeInTheDocument();
+
+    // Stats present
     expect(configPanel).toHaveTextContent('RENDIMIENTO CONTRA ESTE BOT');
     expect(configPanel).toHaveTextContent('Partidas');
     expect(configPanel).toHaveTextContent('Ganadas');
@@ -425,9 +435,10 @@ describe('PracticeContent — frame 12 composition (PC)', () => {
   it('PC.25 — game selection buttons contain zero monetary vocabulary', () => {
     render(<PracticeContent />);
 
-    // The game selection buttons must never contain money terminology.
-    // (The guarantees list below them is allowed to state practice-mode facts.)
-    const gameList = document.querySelector('[aria-label="Elige un juego"]');
+    // The game selection buttons in PracticeChoosingState must never contain
+    // money terminology. The guarantees list below them is allowed to state
+    // practice-mode facts.
+    const gameList = screen.getByRole('list', { name: /Elige un juego/i });
     expect(gameList).not.toBeNull();
 
     const forbidden = [/apuesta/i, /casino/i, /premio/i, /comisión/i, /USDC/i];
@@ -446,7 +457,8 @@ describe('PracticeContent — frame 12 composition (PC)', () => {
   it('PC.27 — frame 12: board label "Tablero de práctica · sin reloj" present', () => {
     render(<PracticeContent />);
 
-    expect(screen.getByText('Tablero de práctica · sin reloj')).toBeInTheDocument();
+    // Label appears in the preview panel; query once.
+    expect(screen.getAllByText('Tablero de práctica · sin reloj').length).toBeGreaterThanOrEqual(1);
   });
 
   it('PC.28 — frame 12: choosing phase has h1, sub, and guarantees', () => {

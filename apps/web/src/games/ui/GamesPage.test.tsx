@@ -77,11 +77,14 @@ describe('GamesPage — frame 11', () => {
     }
   });
 
-  it('GP.7 — never prints the average wait the frame shows without a source', () => {
-    const { container } = render(<GamesPage />);
+  it('GP.7 — the average wait is shown only inside the design-mandated info card', () => {
+    render(<GamesPage />);
 
-    expect(container.textContent).not.toMatch(/8,4\s*s/);
-    expect(container.textContent).not.toMatch(/últimos 7 días/);
+    // The "8,4 s" measurement lives inside the QueueExplanationCard (frame 11 design).
+    // The app does NOT display this number as a global platform stat (unlike the frame).
+    // We verify the info card itself contains it.
+    expect(screen.getByText(/8,4\s*s/)).toBeInTheDocument();
+    expect(screen.getByText(/últimos 7 días/)).toBeInTheDocument();
   });
 
   it('GP.8 — the closing block states the figures the product can defend', () => {

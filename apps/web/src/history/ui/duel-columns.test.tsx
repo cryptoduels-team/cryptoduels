@@ -90,30 +90,35 @@ describe('duel-columns — 8 column headers', () => {
 });
 
 describe('duel-columns — game cell (known gameId)', () => {
-  it('DC.3 — gameId="coin-flip": renders gameName "Cara o cruz"', () => {
+  it('DC.3 — gameId="coin-flip": renders gameName "Cara o Cruz"', () => {
     render(<TableHarness data={[makeRow({ gameId: 'coin-flip', gameName: 'Cara o cruz' })]} />);
     expect(screen.getByText('Cara o cruz')).toBeInTheDocument();
   });
 
   it('DC.4 — gameId="dice-roll": renders gameName', () => {
-    render(<TableHarness data={[makeRow({ gameId: 'dice-roll', gameName: 'Lanza dados' })]} />);
-    expect(screen.getByText('Lanza dados')).toBeInTheDocument();
+    render(<TableHarness data={[makeRow({ gameId: 'dice-roll', gameName: 'Dados' })]} />);
+    expect(screen.getByText('Dados')).toBeInTheDocument();
   });
 
-  it('DC.5 — gameId="higher-lower": renders gameName "Mayor o menor"', () => {
+  it('DC.5 — gameId="higher-lower": renders gameName "Mayor o Menor"', () => {
     render(
       <TableHarness data={[makeRow({ gameId: 'higher-lower', gameName: 'Mayor o menor' })]} />,
     );
     expect(screen.getByText('Mayor o menor')).toBeInTheDocument();
   });
 
-  it('DC.5b — gameId="rock-paper-scissors": renders gameName "Piedra, papel o tijera"', () => {
+  it('DC.5b — gameId="rock-paper-scissors": renders gameName "Piedra, Papel o Tijera"', () => {
     render(
       <TableHarness
-        data={[makeRow({ gameId: 'rock-paper-scissors', gameName: 'Piedra, papel o tijera' })]}
+        data={[
+          makeRow({
+            gameId: 'rock-paper-scissors',
+            gameName: 'Piedra, Papel o Tijera',
+          }),
+        ]}
       />,
     );
-    expect(screen.getByText('Piedra, papel o tijera')).toBeInTheDocument();
+    expect(screen.getByText('Piedra, Papel o Tijera')).toBeInTheDocument();
   });
 
   it('DC.6 — unknown gameId falls back to Question icon + renders name', () => {
@@ -141,16 +146,21 @@ describe('duel-columns — tier, rival, result, bote', () => {
     expect(screen.getByText('0xABCD...1234')).toBeInTheDocument();
   });
 
-  it('DC.9 — result="won": bote cell prefixes "+", result "Ganaste"', () => {
+  it('DC.9 — result="won": bote cell prefixes "+", result pill shows "GANASTE"', () => {
     render(<TableHarness data={[makeRow({ result: 'won', amount: '9.60' })]} />);
     expect(screen.getByText('+9.60 USDC')).toBeInTheDocument();
-    expect(screen.getByText('Ganaste')).toBeInTheDocument();
+    expect(screen.getByText('GANASTE')).toBeInTheDocument();
   });
 
-  it('DC.10 — result="lost": bote cell prefixes "-", result "Perdiste"', () => {
+  it('DC.10 — result="lost": bote cell prefixes "-", result pill shows "PERDISTE"', () => {
     render(<TableHarness data={[makeRow({ result: 'lost', amount: '5.00' })]} />);
     expect(screen.getByText('-5.00 USDC')).toBeInTheDocument();
-    expect(screen.getByText('Perdiste')).toBeInTheDocument();
+    expect(screen.getByText('PERDISTE')).toBeInTheDocument();
+  });
+
+  it('DC.10b — result="refunded": result pill shows "REEMBOLSADO"', () => {
+    render(<TableHarness data={[makeRow({ result: 'refunded', amount: '1.00' })]} />);
+    expect(screen.getByText('REEMBOLSADO')).toBeInTheDocument();
   });
 });
 
