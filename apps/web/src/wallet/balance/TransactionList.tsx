@@ -5,7 +5,7 @@ import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { cn } from '@/shared/lib/cn';
-import type { Transaction } from '@/wallet/data/transaction-types';
+import type { Transaction, TransactionType } from '@/wallet/data/transaction-types';
 
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
@@ -36,6 +36,19 @@ function EmptyState() {
  */
 export function TransactionList({ transactions, className }: TransactionListProps) {
   const [activeTab, setActiveTab] = useState<(typeof TABS)[number]>(TABS[0]);
+
+  // Tab → transaction-type filter. Duel rows are wins and losses; deposits
+  // and withdrawals map to their own types.
+  const TAB_TYPES: Record<(typeof TABS)[number], readonly TransactionType[] | null> = {
+    Todo: null,
+    Duelos: ['win', 'loss'],
+    Depósitos: ['deposit'],
+    Retiros: ['withdraw'],
+  };
+  const activeTypes = TAB_TYPES[activeTab];
+  const visible = activeTypes
+    ? transactions.filter((tx) => activeTypes.includes(tx.type))
+    : transactions;
 
   return (
     <div className={cn('flex flex-col gap-5', className)}>
@@ -88,7 +101,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
               aria-label="Transacciones recientes"
               aria-live="polite"
             >
-              {transactions.map((tx, index) => {
+              {visible.map((tx, index) => {
                 const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(tx.txHash ?? '');
                 const explorerUrl = isValidTxHash
                   ? `${RONIN_EXPLORER_BASE}/${tx.txHash}`

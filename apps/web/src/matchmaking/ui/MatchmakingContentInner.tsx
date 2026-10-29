@@ -81,14 +81,18 @@ function MockMatchmakingContent() {
   const { address, balance } = useWallet();
 
   const tierId = validateTierId(searchParams.get('tier'));
+  // START boundary: matchmaking can begin a duel for this game, so retired
+  // games are filtered here (lookup contexts keep the full registry).
   const preselectedGameId = validateGameId(searchParams.get('game'));
+  const playablePreselectedGameId =
+    preselectedGameId !== null && !GAME_META[preselectedGameId].retired ? preselectedGameId : null;
   // SKILL_GAME_TYPES is a literal-tuple readonly [3, 4]; widening to
   // `readonly number[]` lets `.includes()` accept the broader GameType union
   // returned by validateGameId. The membership check is the only logic that
   // needs the cast — assignedGameId stays narrowly typed below.
   const isSkillGame =
-    preselectedGameId !== null &&
-    (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
+    playablePreselectedGameId !== null &&
+    (SKILL_GAME_TYPES as readonly number[]).includes(playablePreselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
   const _playerAddress = address ?? MOCK_PLAYER_ADDRESS;
@@ -102,7 +106,7 @@ function MockMatchmakingContent() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
   const [assignedGameId, setAssignedGameId] = useState<GameType | null>(
-    isSkillGame ? preselectedGameId : null,
+    isSkillGame ? playablePreselectedGameId : null,
   );
 
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);

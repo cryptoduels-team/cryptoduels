@@ -39,6 +39,7 @@ export function SkillSelector({ onNavigate, selectedTierId, disabled }: SkillSel
   }
 
   const hasSelection = selectedGameId !== null;
+  const selectedGameName = SKILL_GAMES.find((g) => g.id === selectedGameId)?.name ?? 'Ajedrez';
 
   return (
     <div className="flex flex-col gap-3">
@@ -92,7 +93,7 @@ export function SkillSelector({ onNavigate, selectedTierId, disabled }: SkillSel
               'pointer-events-none cursor-not-allowed opacity-50',
           )}
         >
-          {`Buscar duelo · ${SKILL_GAMES.find((g) => g.id === selectedGameId)?.name ?? 'Ajedrez'}`}
+          {`Buscar duelo · ${selectedGameName}`}
           <ArrowRightIcon size={16} weight="bold" className="shrink-0" />
         </button>
       )}

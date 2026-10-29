@@ -24,10 +24,10 @@ describe('DepositSummaryCard', () => {
   });
 
   it('DSC.2 — the total is neutral ink, never the win-green (deposits pay, they do not win)', () => {
-    render(<DepositSummaryCard amount="10.00" />);
+    const { container } = render(<DepositSummaryCard amount="10.00" />);
 
-    const totalRow = screen.getByText('TOTAL A PAGAR').closest('div');
-    expect(totalRow?.querySelector('.text-win')).toBeNull();
+    // The whole summary must stay neutral-ink for a deposit (no win-green)
+    expect(container.querySelector('.text-win')).toBeNull();
   });
 
   it('DSC.3 — Saldo actual row only renders when a balance is provided', () => {

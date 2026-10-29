@@ -18,10 +18,10 @@ describe('FlowBackLink', () => {
   });
 
   it('FBL.2 — shows the Volver text and keeps the arrow decorative', () => {
-    render(<FlowBackLink />);
+    const { container } = render(<FlowBackLink />);
 
     expect(screen.getByText('Volver')).toBeInTheDocument();
-    const svg = document.querySelector('svg');
+    const svg = container.querySelector('svg');
     expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 });

@@ -38,10 +38,9 @@ describe('SummaryRows', () => {
       </dl>,
     );
 
-    expect(screen.queryByText('Saldo actual')).not.toBeInTheDocument();
-    // Two rendered rows = two row wrappers
-    const wrappers = container.querySelectorAll('dl > div > div');
-    expect(wrappers.length).toBeGreaterThanOrEqual(2);
+    // Exactly two dt/dd pairs survived the null in the middle
+    expect(container.querySelectorAll('dt')).toHaveLength(2);
+    expect(container.querySelectorAll('dd')).toHaveLength(2);
   });
 
   it('SRW.3 — dividers appear only between rendered rows, never around nulls or edges', () => {

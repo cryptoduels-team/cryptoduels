@@ -1,4 +1,3 @@
-import { PLAYABLE_GAME_IDS } from '@cryptoduels/shared/constants/games';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { getGame } from '@/games/registry';
 
@@ -46,10 +45,10 @@ export function validateGameId(raw: string | null): GameType | null {
   if (raw === null || raw === '') return null;
   if (!CANONICAL_NON_NEGATIVE_INT.test(raw)) return null;
   const id = Number(raw);
+  // Registry-only validation: historical duel lookups may reference retired
+  // games (the resolver needs the id to pick the plugin). Starting a NEW duel
+  // for a retired game is blocked at the matchmaking boundary instead.
   if (!getGame(id)) return null;
-  // Retired games stay resolvable for historical duels but can never start a
-  // new one (docs/product/GAMES.md) - reject them at the URL boundary.
-  if (!(PLAYABLE_GAME_IDS as readonly number[]).includes(id)) return null;
   // Single, validated cast at the boundary: `getGame(id)` confirmed `id`
   // is a registered game type. Callers receive a narrowed type, no further
   // casts needed.

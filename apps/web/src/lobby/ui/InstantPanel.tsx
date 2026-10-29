@@ -82,7 +82,7 @@ export function InstantPanel({
       {/* Games row — decorative chips, no interaction */}
       <div className="flex w-full gap-2">
         {INSTANT_GAMES.map((game) => {
-          const Icon = GAME_ICONS[game.id];
+          const Icon = GAME_ICONS[game.id] ?? CoinVerticalIcon;
           return <GameChip key={game.id} name={game.name} Icon={Icon} />;
         })}
       </div>
