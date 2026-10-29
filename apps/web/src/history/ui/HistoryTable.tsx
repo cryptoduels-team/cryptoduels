@@ -3,6 +3,10 @@
  * alternating-row styling, footer row.
  *
  * Handoff §9: tabla semántica (`<table>`), no divs; encabezados anunciados.
+ *
+ * Virtualization: when enabled, the body is windowed via @tanstack/react-virtual.
+ * The scroll container is the tbody — virtualizer measures it to compute the
+ * visible window. Footer stays below in <table>.
  */
 
 import {
@@ -15,6 +19,8 @@ import {
   stockFeatures,
   useTable,
 } from '@tanstack/react-table';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { useRef } from 'react';
 import {
   Table,
   TableBody,
@@ -40,6 +46,14 @@ interface HistoryTableProps {
   pagination: PaginationState;
   onPaginationChange?: OnChangeFn<PaginationState>;
   emptyMessage?: string;
+  /**
+   * Window the body instead of rendering every row. Off by default.
+   * Turn on for large lists (design HANDOFF-v2 §6.4: 10 000 rows,
+   * about 20 in the DOM).
+   */
+  virtualize?: boolean;
+  /** Height of the virtualized viewport (default 640px). */
+  viewportHeight?: number;
 }
 
 export function HistoryTable({
@@ -53,6 +67,8 @@ export function HistoryTable({
   pagination,
   onPaginationChange,
   emptyMessage = 'Sin resultados.',
+  virtualize = false,
+  viewportHeight = 640,
 }: HistoryTableProps) {
   const table = useTable({
     features: stockFeatures,
@@ -72,6 +88,28 @@ export function HistoryTable({
   });
 
   const rows = table.getRowModel().rows;
+
+  // Virtualization only: the body is windowed when virtualize is true.
+  // When off, every row renders normally (no scroll element, no spacers).
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const bodyStyle = virtualize
+    ? { height: 51 * rows.length, overflow: 'auto' as const, maxHeight: viewportHeight }
+    : undefined;
+
+  const virtualizer = useVirtualizer({
+    count: virtualize ? rows.length : 0,
+    enabled: virtualize,
+    getScrollElement: () => bodyRef.current,
+    estimateSize: () => 51,
+    overscan: 5,
+  });
+
+  const virtualItems = virtualizer.getVirtualItems();
+  const padTop = virtualItems[0]?.start ?? 0;
+  const padBottom = virtualizer.getTotalSize() - (virtualItems.at(-1)?.end ?? 0);
+  const visibleEntries = virtualItems
+    .map((item) => ({ row: rows[item.index], index: item.index }))
+    .filter((entry): entry is { row: (typeof rows)[number]; index: number } => entry.row != null);
 
   return (
     <section
@@ -101,29 +139,69 @@ export function HistoryTable({
         </TableHeader>
 
         {/* Body */}
-        <TableBody>
+        <TableBody ref={bodyRef} style={bodyStyle}>
           {rows.length > 0 ? (
-            rows.map((row, rowIndex) => {
-              const isEven = rowIndex % 2 === 0;
-              return (
-                <TableRow
-                  key={row.id}
-                  className="h-[50px] px-4 py-0"
-                  data-state={row.getIsSelected() ? 'selected' : undefined}
-                  style={isEven ? undefined : { backgroundColor: 'var(--background-surface)' }}
-                >
-                  {row.getVisibleCells().map((cell, colIndex) => (
-                    <TableCell
-                      key={cell.id}
-                      className="px-4 py-0"
-                      style={COL_WIDTHS[colIndex] ? { width: COL_WIDTHS[colIndex] } : undefined}
+            virtualize ? (
+              <>
+                {/* Spacer row for top offset */}
+                {padTop > 0 && (
+                  <tr>
+                    <td colSpan={columnDefinitions.length} style={{ height: padTop }} />
+                  </tr>
+                )}
+                {/* Virtualized window — rows outside viewport are omitted from DOM */}
+                {visibleEntries.map(({ row, index }) => {
+                  const isEven = index % 2 === 0;
+                  return (
+                    <TableRow
+                      key={row.id}
+                      className="h-[50px] px-4 py-0"
+                      data-state={row.getIsSelected() ? 'selected' : undefined}
+                      style={isEven ? undefined : { backgroundColor: 'var(--background-surface)' }}
                     >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              );
-            })
+                      {row.getVisibleCells().map((cell, colIndex) => (
+                        <TableCell
+                          key={cell.id}
+                          className="px-4 py-0"
+                          style={COL_WIDTHS[colIndex] ? { width: COL_WIDTHS[colIndex] } : undefined}
+                        >
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  );
+                })}
+                {/* Spacer row for bottom offset */}
+                {padBottom > 0 && (
+                  <tr>
+                    <td colSpan={columnDefinitions.length} style={{ height: padBottom }} />
+                  </tr>
+                )}
+              </>
+            ) : (
+              /* Non-virtualized: render every row normally */
+              rows.map((row, rowIndex) => {
+                const isEven = rowIndex % 2 === 0;
+                return (
+                  <TableRow
+                    key={row.id}
+                    className="h-[50px] px-4 py-0"
+                    data-state={row.getIsSelected() ? 'selected' : undefined}
+                    style={isEven ? undefined : { backgroundColor: 'var(--background-surface)' }}
+                  >
+                    {row.getVisibleCells().map((cell, colIndex) => (
+                      <TableCell
+                        key={cell.id}
+                        className="px-4 py-0"
+                        style={COL_WIDTHS[colIndex] ? { width: COL_WIDTHS[colIndex] } : undefined}
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                );
+              })
+            )
           ) : (
             <TableRow>
               <TableCell

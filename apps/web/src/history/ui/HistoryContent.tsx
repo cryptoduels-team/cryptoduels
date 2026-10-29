@@ -21,7 +21,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { PaginationState, SortingState, Updater } from '@tanstack/react-table';
-import { useEffect, useReducer } from 'react';
+import { useReducer } from 'react';
 import type { FilterId } from '@/history/data/types';
 import { applyFilter, applySearch } from '@/history/lib/filters';
 import { fetchHistory, HISTORY_QUERY_KEY } from '@/history/lib/history-query';
@@ -37,27 +37,23 @@ import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
 import { HistoryTable } from '@/history/ui/HistoryTable';
 import { StatsRow } from '@/history/ui/StatsRow';
 
+/**
+ * HANDOFF §6.4: windowing starts paying for itself once the list outgrows
+ * the viewport; below it the full render is cheaper than virtualizer setup.
+ */
+const VIRTUALIZE_THRESHOLD = 50;
+
 export function HistoryContent() {
   const historyQuery = useQuery({ queryKey: HISTORY_QUERY_KEY, queryFn: fetchHistory });
   const [table, dispatchTable] = useReducer(tableReducer, EMPTY_TABLE_STATE);
-
-  useEffect(() => {
-    if (historyQuery.isError) {
-      // Without surfacing this the page would show an empty state with no trace.
-      console.error(
-        JSON.stringify({ action: 'history:load-failed', error: String(historyQuery.error) }),
-      );
-    }
-  }, [historyQuery.isError, historyQuery.error]);
 
   const duels = historyQuery.data?.duels ?? EMPTY_DATA_STATE.duels;
   const stats = historyQuery.data?.stats ?? EMPTY_DATA_STATE.stats;
   const filtered = applyFilter(duels, table.activeFilter);
   const searched = applySearch(filtered, table.search);
-  const paginated = searched.slice(
-    table.pagination.pageIndex * PAGE_SIZE,
-    (table.pagination.pageIndex + 1) * PAGE_SIZE,
-  );
+  // The whole filtered list reaches the table: HANDOFF §6.4 virtualizes the
+  // history (10 000 rows, ~20 in the DOM), so windowing replaces page slicing.
+  const paginated = searched;
 
   if (historyQuery.isPending) {
     return null;
@@ -153,6 +149,7 @@ export function HistoryContent() {
       {/* ── Table + Footer (frame 10: semantic <table>) ── */}
       <HistoryTable
         data={paginated}
+        virtualize={searched.length > VIRTUALIZE_THRESHOLD}
         columnDefinitions={duelColumns}
         rowCount={rowCount}
         sorting={table.sorting}
