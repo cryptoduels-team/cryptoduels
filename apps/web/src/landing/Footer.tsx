@@ -12,7 +12,8 @@ const FOOTER_PRODUCT = [
 const FOOTER_RESOURCES = [
   { label: 'Transparencia', href: '#transparency' },
   { label: 'Contrato', href: 'https://github.com/cryptoduels/contracts', target: '_blank' },
-  { label: 'Estado', href: '/status' },
+  // No status page exists yet; the health endpoint is the real system status.
+  { label: 'Estado del sistema', href: '/api/healthcheck', target: '_blank' },
   { label: 'Documentación', href: 'https://docs.cryptoduels.com' },
 ];
 
@@ -20,7 +21,7 @@ const FOOTER_LEGAL = [
   { label: 'Términos', href: '/terms' },
   { label: 'Privacidad', href: '/privacy' },
   { label: 'Cookies', href: '/privacy#cookies' },
-  { label: 'Accesibilidad', href: '/accessibility' },
+  { label: 'Accesibilidad', href: '/accesibilidad' },
 ];
 
 function FooterCol({

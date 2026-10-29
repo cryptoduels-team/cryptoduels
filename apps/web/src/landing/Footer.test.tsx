@@ -47,7 +47,7 @@ describe('Footer — product columns', () => {
     expect(screen.getByRole('link', { name: 'Billetera' })).toHaveAttribute('href', '/wallet');
   });
 
-  it('FT.3c — renders Recursos column with Transparencia, Contrato, Estado, Documentación', () => {
+  it('FT.3c — renders Recursos column with Transparencia, Contrato, Estado del sistema, Documentación', () => {
     render(<Footer />);
     expect(screen.getByRole('link', { name: 'Transparencia' })).toHaveAttribute(
       'href',
@@ -57,7 +57,11 @@ describe('Footer — product columns', () => {
       'href',
       'https://github.com/cryptoduels/contracts',
     );
-    expect(screen.getByRole('link', { name: 'Estado' })).toHaveAttribute('href', '/status');
+    // No status page exists yet; the health endpoint IS the real status.
+    expect(screen.getByRole('link', { name: 'Estado del sistema' })).toHaveAttribute(
+      'href',
+      '/api/healthcheck',
+    );
     expect(screen.getByRole('link', { name: 'Documentación' })).toHaveAttribute(
       'href',
       'https://docs.cryptoduels.com',
@@ -74,7 +78,7 @@ describe('Footer — product columns', () => {
     );
     expect(screen.getByRole('link', { name: 'Accesibilidad' })).toHaveAttribute(
       'href',
-      '/accessibility',
+      '/accesibilidad',
     );
   });
 
