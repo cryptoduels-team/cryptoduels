@@ -8,7 +8,6 @@ import {
   TimerIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
-import { ScrollReveal } from '@/landing/ScrollReveal';
 import { cn } from '@/shared/lib/cn';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
@@ -17,62 +16,38 @@ interface GameCardProps {
   title: string;
   description: string;
   duration: string;
-  align: 'left' | 'right';
   comingSoon?: boolean;
-  children?: ReactNode;
 }
 
-function GameCard({
-  icon,
-  title,
-  description,
-  duration,
-  align,
-  comingSoon = false,
-  children,
-}: GameCardProps) {
+function GameCard({ icon, title, description, duration, comingSoon = false }: GameCardProps) {
   return (
-    <div className={cn('game-card-item max-w-2xl', align === 'right' && 'ml-auto')}>
-      {/* Outer bezel */}
-      <div className="rounded-2xl border border-border bg-background-subtle p-1.5">
-        {/* Inner bezel */}
-        <div className="relative rounded-2xl border border-border-subtle bg-background-subtle px-[18px] py-4 shadow-[var(--shadow-inner)]">
-          {comingSoon && (
-            <span className="absolute right-3 top-3 rounded-full border border-border bg-background-subtle px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-text-dimmed">
-              Próximamente
-            </span>
+    <div className="game-card-item flex flex-col gap-3 rounded-md border border-border bg-background-subtle p-5 shadow-[var(--shadow-inner)]">
+      {comingSoon && (
+        <span className="self-end rounded-full border border-border bg-background-subtle px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-text-dimmed">
+          Próximamente
+        </span>
+      )}
+
+      <div className="flex items-start gap-5">
+        {/* Icon wrap */}
+        <div
+          className={cn(
+            'flex size-12 shrink-0 items-center justify-center rounded-md bg-accent/[0.08] text-accent',
+            comingSoon && 'opacity-70',
           )}
+        >
+          {icon}
+        </div>
 
-          <div className="flex items-start gap-5">
-            {/* Icon wrap */}
-            {/* Attenuate the visual only: whole-card opacity pushes text below WCAG AA. */}
-            <div
-              className={cn(
-                'flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent/[0.08] text-accent',
-                comingSoon && 'opacity-70',
-              )}
-            >
-              {icon}
-            </div>
+        <div className="flex flex-col gap-2.5 min-w-0">
+          <h3 className="font-display text-[22px] font-semibold leading-none tracking-[-0.3px] text-foreground">
+            {title}
+          </h3>
+          <p className="text-sm leading-relaxed text-text-muted">{description}</p>
 
-            <div className="flex flex-col gap-2.5 min-w-0">
-              <h3 className="font-display text-[22px] font-semibold leading-none tracking-[-0.3px] text-foreground">
-                {title}
-              </h3>
-              <p className="text-sm leading-relaxed text-text-muted">{description}</p>
-
-              {children}
-
-              <div className="flex items-center gap-2">
-                <TimerIcon
-                  size={13}
-                  weight="light"
-                  className="text-text-dimmed"
-                  aria-hidden="true"
-                />
-                <span className="font-mono text-xs text-text-dimmed">{duration}</span>
-              </div>
-            </div>
+          <div className="flex items-center gap-2">
+            <TimerIcon size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+            <span className="font-mono text-xs text-text-dimmed">{duration}</span>
           </div>
         </div>
       </div>
@@ -86,7 +61,7 @@ export function GamesSection() {
       <div className="mx-auto max-w-[1280px] px-6">
         {/* Header */}
         <div className="mb-12 flex flex-col gap-3">
-          <EyebrowBadge>Los juegos</EyebrowBadge>
+          <EyebrowBadge>01 / Los juegos</EyebrowBadge>
           <h2
             id="games-heading"
             className="font-display text-[clamp(1.75rem,3.5vw,2.625rem)] font-semibold tracking-[-0.025em] text-foreground"
@@ -102,22 +77,16 @@ export function GamesSection() {
           </span>
         </div>
 
-        {/* Zig-zag cards */}
-        <ScrollReveal
-          className="flex flex-col gap-4"
-          staggerSelector=".game-card-item"
-          stagger={0.2}
-        >
+        {/* 2×3 grid of game cards */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <GameCard
-            align="left"
             icon={<LightningIcon size={22} weight="light" aria-hidden="true" />}
             title="Cara o cruz"
-            description="Eliges cara o cruz. El VRF decide; 50/50 exacto."
+            description="El VRF decide; 50/50 exacto."
             duration="≈ 8 s · desde $1"
           />
 
           <GameCard
-            align="right"
             icon={<DiceFiveIcon size={22} weight="light" aria-hidden="true" />}
             title="Dados"
             description="Dos tiradas distintas. La más alta gana el bote."
@@ -125,7 +94,6 @@ export function GamesSection() {
           />
 
           <GameCard
-            align="left"
             icon={<ArrowsDownUpIcon size={22} weight="light" aria-hidden="true" />}
             title="Mayor o menor"
             description="Números de 0 a 99, sin empates posibles."
@@ -133,31 +101,28 @@ export function GamesSection() {
           />
 
           <GameCard
-            align="right"
             icon={<ScissorsIcon size={22} weight="light" aria-hidden="true" />}
             title="Piedra, papel o tijera"
-            description="Tu elección contra la de otro jugador. En empate, se reintenta la ronda."
+            description="Elección simultánea dentro de 10 s."
             duration="≈ 8 s · desde $1"
           />
 
           <GameCard
-            align="left"
             icon={<CrownIcon size={22} weight="light" aria-hidden="true" />}
             title="Ajedrez"
-            description="Estrategia pura contra otro jugador. El tablero decide. Anti-cheat y validación por el worker."
-            duration="Próximamente"
+            description="El tablero decide. Anti-cheat y validación por el worker."
+            duration="5-15 min · reloj 5+"
             comingSoon
           />
 
           <GameCard
-            align="right"
             icon={<GameControllerIcon size={22} weight="light" aria-hidden="true" />}
             title="Pong"
             description="Netcode autoritativo. Próximamente en la arena."
             duration="Próximamente"
             comingSoon
           />
-        </ScrollReveal>
+        </div>
       </div>
     </section>
   );

@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <LandingSmoothProvider>
-      <div data-theme="day">
+      <div data-theme="day" className="min-h-[100dvh] bg-background text-foreground">
         <LandingNav />
         <main className="mx-auto max-w-7xl">
           <HeroReveal>

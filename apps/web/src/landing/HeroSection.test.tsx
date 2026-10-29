@@ -10,9 +10,9 @@ import { describe, expect, it } from 'vitest';
 import { HeroSection } from '@/landing/HeroSection';
 
 describe('HeroSection — headline + eyebrow', () => {
-  it('HS.1 — renders eyebrow "En vivo en Ronin"', () => {
+  it('HS.1 — renders eyebrow "■ DUELOS P2P · RONIN · USDC"', () => {
     render(<HeroSection />);
-    expect(screen.getByText('En vivo en Ronin')).toBeInTheDocument();
+    expect(screen.getByText('DUELOS P2P · RONIN · USDC')).toBeInTheDocument();
   });
 
   it('HS.2 — renders the h1 with id=hero-heading and the design headline', () => {

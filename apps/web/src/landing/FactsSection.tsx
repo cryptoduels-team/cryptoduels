@@ -33,6 +33,7 @@ const FACTS = [
 export function FactsSection() {
   return (
     <section
+      id="facts"
       aria-label="Escala"
       className="flex w-full flex-col gap-6 rounded-xl border-0 bg-ink-950 px-10 py-[40px]"
     >

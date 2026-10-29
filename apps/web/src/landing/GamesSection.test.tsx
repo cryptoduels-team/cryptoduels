@@ -45,7 +45,7 @@ import { GamesSection } from '@/landing/GamesSection';
 describe('GamesSection — header', () => {
   it('GS.1 — renders eyebrow + h2 with id="games-heading"', () => {
     render(<GamesSection />);
-    expect(screen.getByText('Los juegos')).toBeInTheDocument();
+    expect(screen.getByText(/01 \/ Los juegos/)).toBeInTheDocument();
     const heading = screen.getByRole('heading', {
       level: 2,
       name: 'Seis formas de ganar. Una sola regla.',
@@ -67,12 +67,12 @@ describe('GamesSection — game cards', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Pong' })).toBeInTheDocument();
   });
 
-  it('GS.3 — Chess and Pong cards expose "Próximamente" — 2 badges + 2 duration labels = 4 occurrences', () => {
+  it('GS.3 — Chess and Pong cards expose "Próximamente" on badges and duration labels', () => {
     render(<GamesSection />);
     // "Próximamente" appears in (a) the corner badge of each coming-soon card
-    // and (b) the duration label (same string passed as `duration` prop).
-    // 2 coming-soon cards × 2 locations each = 4 nodes total.
-    expect(screen.getAllByText('Próximamente')).toHaveLength(4);
+    // and (b) the duration label for Pong (Chess duration is "5-15 min · reloj 5+").
+    // 2 badges + 1 Pong duration = 3 nodes total.
+    expect(screen.getAllByText('Próximamente')).toHaveLength(3);
   });
 
   it('GS.4 — instant game cards show ~8-9s durations', () => {
@@ -84,9 +84,7 @@ describe('GamesSection — game cards', () => {
 
   it('GS.5 — renders game descriptions from frame', () => {
     render(<GamesSection />);
-    expect(
-      screen.getByText('Eliges cara o cruz. El VRF decide; 50/50 exacto.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('El VRF decide; 50/50 exacto.')).toBeInTheDocument();
     expect(
       screen.getByText('Dos tiradas distintas. La más alta gana el bote.'),
     ).toBeInTheDocument();
@@ -94,18 +92,15 @@ describe('GamesSection — game cards', () => {
   });
 });
 
-describe('GamesSection — stagger target resolution', () => {
-  it('GS.6 — ScrollReveal resolves the actually rendered cards through gsap.utils.toArray', () => {
-    fromToSpy.mockClear();
+describe('GamesSection — grid layout', () => {
+  it('GS.6 — renders 6 game cards in a DOM grid (no ScrollReveal needed)', () => {
     const { container } = render(<GamesSection />);
-    // Independent source: DOM query of the rendered cards, not the gsap path.
+    // Independent source: DOM query of the rendered cards.
     const cards = Array.from(container.querySelectorAll('.game-card-item'));
     expect(cards).toHaveLength(6);
 
-    // The stagger wiring must animate the real DOM nodes. A toArray stub that
-    // returns [] makes ScrollReveal skip gsap.fromTo entirely — silent pass.
-    expect(fromToSpy).toHaveBeenCalledTimes(1);
-    const [targets] = fromToSpy.mock.calls[0];
-    expect(targets).toEqual(cards);
+    // The game cards render in a CSS grid; no GSAP animation is required.
+    // fromToSpy should not have been called (games no longer use ScrollReveal).
+    expect(fromToSpy).not.toHaveBeenCalled();
   });
 });

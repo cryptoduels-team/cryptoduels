@@ -48,9 +48,10 @@ export function HowItWorksSection() {
       <div className="mx-auto max-w-[1280px] px-6">
         {/* Header */}
         <div className="mb-7">
+          <span className="text-[10.5px] font-normal text-accent">02 / El proceso</span>
           <h2
             id="how-heading"
-            className="font-display text-[clamp(1.5rem,2.5vw,2rem)] font-semibold tracking-[-0.5px] text-foreground"
+            className="mt-2 font-display text-[clamp(1.5rem,2.5vw,2rem)] font-semibold tracking-[-0.5px] text-foreground"
           >
             De tu wallet al bote, en cuatro pasos.
           </h2>

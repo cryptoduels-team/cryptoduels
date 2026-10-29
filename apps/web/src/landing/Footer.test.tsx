@@ -1,14 +1,14 @@
 /**
- * Footer tests — landing footer with brand, theme/language toggles, and link nav.
- * Covers brand block, internal links (Juegos, Documentación), external links
- * (GitHub, Twitter), and presence of ThemeToggle + LanguageSwitcher renders.
+ * Footer tests — frame 16 redesign.
+ *
+ * Covers brand (CRYPTODUELS), three columns (Producto/Recursos/Legal),
+ * social links (X, Discord), copyright line, and "Hecho en Ronin".
  */
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-// Stub the two interactive widgets — they have their own dedicated tests and
-// pull window.matchMedia + storage / radix internals that aren't relevant here.
+// Stub the two interactive widgets — they have their own dedicated tests.
 vi.mock('@/shared/ui/ThemeToggle', () => ({
   ThemeToggle: () => <button type="button" data-testid="theme-toggle-stub" aria-label="Tema" />,
 }));
@@ -19,10 +19,11 @@ vi.mock('@/shared/ui/LanguageSwitcher', () => ({
 import { Footer } from '@/landing/Footer';
 
 describe('Footer — brand block', () => {
-  it('FT.1 — renders brand name and copyright year 2026', () => {
+  it('FT.1 — renders CRYPTODUELS brand and 2026 copyright', () => {
     render(<Footer />);
-    expect(screen.getByText('CryptoDuels')).toBeInTheDocument();
-    expect(screen.getByText('© 2026 CryptoDuels')).toBeInTheDocument();
+    expect(screen.getByText('CRYPTODUELS')).toBeInTheDocument();
+    // The bottom row uses "© 2026 · Todos los derechos reservados".
+    expect(screen.getByText('© 2026 · Todos los derechos reservados')).toBeInTheDocument();
   });
 
   it('FT.2 — renders ThemeToggle and LanguageSwitcher widgets', () => {
@@ -30,36 +31,43 @@ describe('Footer — brand block', () => {
     expect(screen.getByTestId('theme-toggle-stub')).toBeInTheDocument();
     expect(screen.getByTestId('language-switcher-stub')).toBeInTheDocument();
   });
+
+  it('FT.2b — renders brand tagline', () => {
+    render(<Footer />);
+    expect(screen.getByText('Duelos P2P con resultado verificable.')).toBeInTheDocument();
+  });
 });
 
-describe('Footer — nav links', () => {
-  it('FT.3 — renders internal link to /lobby; no dead /docs link (route does not exist)', () => {
+describe('Footer — product columns', () => {
+  it('FT.3 — renders Producto column with Arena, Juegos, Historial, Billetera', () => {
     render(<Footer />);
-    expect(screen.getByRole('link', { name: 'Juegos' })).toHaveAttribute('href', '/lobby');
-    // Regression: the footer used to link /docs, a route that has never existed
-    // — every landing visit prefetched it and logged a 404 in production.
-    expect(screen.queryByRole('link', { name: 'Documentación' })).not.toBeInTheDocument();
-  });
-
-  it('FT.3b — renders footer product column with Historial link', () => {
-    render(<Footer />);
+    expect(screen.getByRole('link', { name: 'Arena' })).toHaveAttribute('href', '/lobby');
+    expect(screen.getByRole('link', { name: 'Juegos' })).toHaveAttribute('href', '#juegos');
     expect(screen.getByRole('link', { name: 'Historial' })).toHaveAttribute('href', '/history');
+    expect(screen.getByRole('link', { name: 'Billetera' })).toHaveAttribute('href', '/wallet');
   });
 
-  it('FT.3c — renders footer resources column with Transparencia link', () => {
+  it('FT.3c — renders Recursos column with Transparencia, Contrato, Estado, Documentación', () => {
     render(<Footer />);
     expect(screen.getByRole('link', { name: 'Transparencia' })).toHaveAttribute(
       'href',
-      '/transparency',
+      '#transparency',
+    );
+    expect(screen.getByRole('link', { name: 'Contrato' })).toHaveAttribute(
+      'href',
+      'https://github.com/cryptoduels/contracts',
+    );
+    expect(screen.getByRole('link', { name: 'Estado' })).toHaveAttribute('href', '/status');
+    expect(screen.getByRole('link', { name: 'Documentación' })).toHaveAttribute(
+      'href',
+      'https://docs.cryptoduels.com',
     );
   });
 
-  it('FT.3d — renders footer legal column with Estado del sistema, Cookies, Accesibilidad', () => {
+  it('FT.3d — renders Legal column with Términos, Privacidad, Cookies, Accesibilidad', () => {
     render(<Footer />);
-    expect(screen.getByRole('link', { name: 'Estado del sistema' })).toHaveAttribute(
-      'href',
-      '/status',
-    );
+    expect(screen.getByRole('link', { name: 'Términos' })).toHaveAttribute('href', '/terms');
+    expect(screen.getByRole('link', { name: 'Privacidad' })).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: 'Cookies' })).toHaveAttribute(
       'href',
       '/privacy#cookies',
@@ -70,46 +78,45 @@ describe('Footer — nav links', () => {
     );
   });
 
-  it('FT.3e — renders footer bottom row with copyright, Discord, Privacidad, Términos', () => {
-    render(<Footer />);
-    expect(
-      screen.getByText('© 2026 CryptoDuels · Todos los derechos reservados'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Hecho en Ronin')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Discord' })).toHaveAttribute(
-      'href',
-      'https://discord.com/invite/cryptoduels',
-    );
-    expect(screen.getByRole('link', { name: 'Discord' })).toHaveAttribute(
-      'rel',
-      'noopener noreferrer',
-    );
-    expect(screen.getByRole('link', { name: 'Discord' })).toHaveAttribute('target', '_blank');
-  });
-
-  it('FT.4 — renders external links to GitHub and Twitter with rel="noopener noreferrer"', () => {
-    render(<Footer />);
-    const github = screen.getByRole('link', { name: 'GitHub' });
-    expect(github).toHaveAttribute('href', 'https://github.com/cryptoduels');
-    expect(github).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(github).toHaveAttribute('target', '_blank');
-
-    const twitter = screen.getByRole('link', { name: 'Twitter / X' });
-    expect(twitter).toHaveAttribute('href', 'https://x.com/cryptoduels');
-    expect(twitter).toHaveAttribute('rel', 'noopener noreferrer');
-    expect(twitter).toHaveAttribute('target', '_blank');
-  });
-
-  it('FT.5 — exposes nav for footer columns', () => {
+  it('FT.3e — has labelled nav for footer columns', () => {
     render(<Footer />);
     expect(
       screen.getByRole('navigation', { name: 'Navegación del pie de página' }),
     ).toBeInTheDocument();
   });
+});
 
-  it('FT.6 — renders legal links to /privacy and /terms', () => {
+describe('Footer — social links', () => {
+  it('FT.4 — renders X link', () => {
     render(<Footer />);
-    expect(screen.getByRole('link', { name: 'Privacidad' })).toHaveAttribute('href', '/privacy');
-    expect(screen.getByRole('link', { name: 'Términos' })).toHaveAttribute('href', '/terms');
+    const xLink = screen.getByRole('link', { name: 'X' });
+    expect(xLink).toHaveAttribute('href', 'https://x.com/cryptoduels');
+    expect(xLink).toHaveAttribute('target', '_blank');
+    expect(xLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('FT.5 — renders Discord link (bottom row)', () => {
+    render(<Footer />);
+    const discordLink = screen.getByRole('link', { name: 'Discord' });
+    expect(discordLink).toHaveAttribute('href', 'https://discord.com/invite/cryptoduels');
+    expect(discordLink).toHaveAttribute('target', '_blank');
+    expect(discordLink).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+});
+
+describe('Footer — no duplicates', () => {
+  it('FT.7 — X and Discord appear only once each (bottom row)', () => {
+    render(<Footer />);
+    expect(screen.getAllByRole('link', { name: 'X' })).toHaveLength(1);
+    expect(screen.getAllByRole('link', { name: 'Discord' })).toHaveLength(1);
+  });
+});
+
+describe('Footer — bottom row', () => {
+  it('FT.6 — renders copyright, Hecho en Ronin, language tag, Discord, X', () => {
+    render(<Footer />);
+    expect(screen.getByText('© 2026 · Todos los derechos reservados')).toBeInTheDocument();
+    expect(screen.getByText('Hecho en Ronin')).toBeInTheDocument();
+    // The bottom row has: copyright · Hecho en Ronin · ES · Discord · X
   });
 });

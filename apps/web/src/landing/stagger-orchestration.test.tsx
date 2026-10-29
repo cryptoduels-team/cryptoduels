@@ -85,16 +85,12 @@ describe('Stagger orchestration — real GamesSection', () => {
     expect(container.querySelectorAll('.game-card-item')).toHaveLength(6);
   });
 
-  it('SO.4 — animates the 6 rendered cards with stagger 0.2 via gsap.fromTo', () => {
+  it('SO.4 — renders 6 cards in a CSS grid (no GSAP animation needed)', () => {
     const { container } = render(<GamesSection />);
     const cards = Array.from(container.querySelectorAll('.game-card-item'));
     expect(cards).toHaveLength(6);
 
-    expect(fromToSpy).toHaveBeenCalledTimes(1);
-    const [targets, fromVars, toVars] = fromToSpy.mock.calls[0];
-    // The stagger selector resolved to the real rendered cards (not a stub list).
-    expect(targets).toEqual(cards);
-    expect(fromVars).toMatchObject({ autoAlpha: 0 });
-    expect(toVars).toMatchObject({ autoAlpha: 1, stagger: 0.2 });
+    // GamesSection now uses a plain CSS grid — no gsap.fromTo is called.
+    expect(fromToSpy).not.toHaveBeenCalled();
   });
 });
