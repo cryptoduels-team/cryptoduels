@@ -45,7 +45,6 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   const { state, actions } = usePracticeMachine();
   const router = useRouter();
 
-  // For instant games: track whether the animation has finished playing.
   // When state.phase === 'result' but animationDone === false → show animation.
   // When animationDone === true → show PracticeResultState.
   const [animationDone, setAnimationDone] = useState(false);
@@ -55,7 +54,6 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   type Difficulty = 'easy' | 'medium' | 'hard';
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
 
-  // Result heading ref — focus is moved here on entering result phase.
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
   const choosingHeadingRef = useRef<HTMLHeadingElement>(null);
   // Guard: skip the initial mount fire for the choosing focus effect.
@@ -63,7 +61,6 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   // (i.e., after a restart), not on first render.
   const hasMountedRef = useRef(false);
 
-  // On mount or when initialGameId is set, auto-select the game.
   // `actions` is referentially stable (see usePracticeMachine — useRef lazy
   // init) so listing it in deps is safe and honest.
   useEffect(() => {
@@ -150,7 +147,6 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
       !animationDone && (gameId === 'coin-flip' || gameId === 'dice' || gameId === 'higher-lower');
 
     if (needsAnimation) {
-      // Build a GameResult-compatible object from PracticeResult
       // Instant games set playerResult / opponentResult as the display values
       const gameResult: GameResult = {
         winnerId: result.outcome === 'win' ? PLAYER_ADDRESS : BOT_ADDRESS,
@@ -193,7 +189,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
           <>
             {/* JUEGO — segmented control (frame 12) */}
             <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-              JUEGO
+              Juego
             </span>
             <div
               className="flex rounded-sm border border-line bg-background p-[3px]"
@@ -226,7 +222,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
 
             {/* DIFICULTAD DEL BOT — 3 toggles (frame 12) */}
             <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-              DIFICULTAD DEL BOT
+              Dificultad del bot
             </span>
             <div className="flex gap-2">
               {[
@@ -258,7 +254,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
 
             {/* RENDIMIENTO CONTRA ESTE BOT */}
             <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-              RENDIMIENTO CONTRA ESTE BOT
+              Rendimiento contra este bot
             </span>
             <div className="flex flex-col gap-2 border-b border-line pb-2">
               <div className="flex justify-between text-[11px] text-text-secondary">
@@ -310,12 +306,11 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
     );
   }
 
-  /** Determine the game label for the board preview badge. */
   function previewGameLabel(): string {
     const game = 'gameId' in state ? (state as { gameId: PracticeGameId }).gameId : undefined;
-    if (game === 'chess' || game === 'pong') return 'AJEDREZ';
-    if (game === 'dice') return 'DADOS';
-    if (game === 'coin-flip') return 'CARA O CRUZ';
+    if (game === 'chess' || game === 'pong') return 'Ajedrez';
+    if (game === 'dice') return 'Dados';
+    if (game === 'coin-flip') return 'Cara o cruz';
     return '';
   }
 
@@ -331,7 +326,6 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
           aria-label="Vista previa"
           className="flex w-[780px] flex-col gap-4 rounded-xl bg-background-surface border-border p-6"
         >
-          {/* Board preview — always present in choosing phase (frame 12) */}
           {state.phase === 'choosing' && (
             <>
               <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
@@ -347,7 +341,6 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
             </>
           )}
 
-          {/* Phase content — AnimatePresence enables smooth phase transitions */}
           <AnimatePresence mode="wait">
             {state.phase === 'choosing' && (
               <div key="choosing" className="w-full">

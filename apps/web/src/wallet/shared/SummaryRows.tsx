@@ -66,14 +66,3 @@ export function SummaryTotal({
     </div>
   );
 }
-
-export function SummaryPanelHead({ label, title }: { label: string; title: string }) {
-  return (
-    <>
-      <dt className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-        {label}
-      </dt>
-      <dd className="font-body text-[13px] font-semibold text-foreground">{title}</dd>
-    </>
-  );
-}

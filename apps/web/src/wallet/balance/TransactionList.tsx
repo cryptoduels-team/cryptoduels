@@ -179,10 +179,10 @@ export function TransactionList({ transactions, className }: TransactionListProp
                         {tx.description}
                       </span>
                       {/* Sub-line: game type + tier (when available) */}
-                      {'gameType' in tx && tx.gameType ? (
+                      {tx.gameType ? (
                         <span className="truncate font-body text-[12px] text-text-dimmed">
-                          {String(tx.gameType)}
-                          {'tier' in tx && tx.tier ? ` · ${String(tx.tier)}` : null}
+                          {tx.gameType}
+                          {tx.tier ? ` · ${tx.tier}` : null}
                         </span>
                       ) : (
                         <span className="font-body text-[12px] text-text-dimmed">
@@ -213,7 +213,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
                     )}
 
                     {/* Date/time */}
-                    {'gameType' in tx && tx.gameType ? (
+                    {tx.gameType ? (
                       <span className="font-body text-[12px] text-text-dimmed shrink-0">
                         {tx.relativeTime}
                       </span>

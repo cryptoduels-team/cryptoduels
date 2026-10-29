@@ -1,5 +1,6 @@
 'use client';
 
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { ArrowsDownUpIcon, CoinVerticalIcon, DiceFiveIcon } from '@phosphor-icons/react';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
@@ -36,10 +37,12 @@ interface InstantPanelProps {
 }
 
 /** Icon map for the three active instant games. */
+// Keys use the GameType enum (value import) so a renumbering breaks loudly;
+// the map stays number-keyed because callers hold numeric ids.
 const GAME_ICONS: Record<number, typeof CoinVerticalIcon> = {
-  0: CoinVerticalIcon,
-  1: DiceFiveIcon,
-  2: ArrowsDownUpIcon,
+  [GameType.COIN_FLIP]: CoinVerticalIcon,
+  [GameType.DICE]: DiceFiveIcon,
+  [GameType.HIGHER_LOWER]: ArrowsDownUpIcon,
 };
 
 const INSTANT_GAMES: { id: number; name: string }[] = [

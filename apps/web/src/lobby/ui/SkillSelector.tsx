@@ -92,7 +92,7 @@ export function SkillSelector({ onNavigate, selectedTierId, disabled }: SkillSel
               'pointer-events-none cursor-not-allowed opacity-50',
           )}
         >
-          Buscar duelo · Ajedrez
+          {`Buscar duelo · ${SKILL_GAMES.find((g) => g.id === selectedGameId)?.name ?? 'Ajedrez'}`}
           <ArrowRightIcon size={16} weight="bold" className="shrink-0" />
         </button>
       )}

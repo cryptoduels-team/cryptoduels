@@ -71,7 +71,7 @@ export function PlatformStats() {
     try {
       const bc = new BroadcastChannel('platform-stats');
       bc.onmessage = (evt) => {
-        if (evt.data?.type === 'block-number') {
+        if (evt.data?.type === 'block-number' && typeof evt.data.number === 'number') {
           setBlockNumber(evt.data.number);
         }
       };

@@ -7,8 +7,9 @@ export interface GameMeta {
   readonly description: string;
   readonly durationSeconds: number;
   /** Retired games stay in the registry (on-chain history resolves them)
-   *  but no UI may list them as playable (docs/product/GAMES.md). */
-  readonly retired?: boolean;
+   *  but no UI may list them as playable (docs/product/GAMES.md).
+   *  Presence-only: `retired: true` — there is no "un-retire" flag. */
+  readonly retired?: true;
 }
 
 export const GAME_META: Record<GT, GameMeta> = Object.freeze({
@@ -56,6 +57,15 @@ export const GAME_META: Record<GT, GameMeta> = Object.freeze({
     retired: true,
   },
 } as const satisfies Record<GT, GameMeta>);
+
+/** Ids a player may start a duel for: retired games are excluded at every
+ *  offering boundary (listing, URL validation), while display/resolution of
+ *  historical duels still resolves them (docs/product/GAMES.md). */
+export const PLAYABLE_GAME_IDS: readonly GT[] = Object.freeze(
+  Object.values(GAME_META)
+    .filter((game) => !game.retired)
+    .map((game) => game.id),
+);
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */
 export const GAME_LABELS: Record<GT, string> = Object.freeze(

@@ -52,6 +52,9 @@ export const metadata: Metadata = {
 /** Only playable games reach the page: retired ones stay in the registry
  *  for on-chain history but are never offered (docs/product/GAMES.md). */
 const ALL_GAMES: readonly GameMeta[] = Object.values(GAME_META).filter((game) => !game.retired);
+// Widening intentional: SKILL_GAME_TYPES is a literal tuple; `includes()` on
+// a GameType field only needs the numeric shape (same pattern as
+// MatchmakingContentInner).
 const SKILL_TYPES: readonly number[] = SKILL_GAME_TYPES;
 
 const chanceGames = ALL_GAMES.filter((game) => !SKILL_TYPES.includes(game.id));

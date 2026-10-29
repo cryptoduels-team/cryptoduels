@@ -409,11 +409,11 @@ describe('PracticeContent — frame 12 composition (PC)', () => {
     expect(configPanel?.querySelector('h2')?.textContent).toContain('Configura tu práctica');
 
     // Segmented game selector present
-    expect(configPanel).toHaveTextContent('JUEGO');
-    expect(screen.getByText('JUEGO')).toBeInTheDocument();
+    expect(configPanel).toHaveTextContent('Juego');
+    expect(screen.getByText('Juego')).toBeInTheDocument();
 
     // Difficulty toggles present (3 buttons with labels)
-    expect(configPanel).toHaveTextContent('DIFICULTAD DEL BOT');
+    expect(configPanel).toHaveTextContent('Dificultad del bot');
     expect(screen.getByText('Fácil')).toBeInTheDocument();
     expect(screen.getByText('Medio')).toBeInTheDocument();
     expect(screen.getByText('Difícil')).toBeInTheDocument();
@@ -422,7 +422,7 @@ describe('PracticeContent — frame 12 composition (PC)', () => {
     expect(screen.getByText('ELO 1900')).toBeInTheDocument();
 
     // Stats present
-    expect(configPanel).toHaveTextContent('RENDIMIENTO CONTRA ESTE BOT');
+    expect(configPanel).toHaveTextContent('Rendimiento contra este bot');
     expect(configPanel).toHaveTextContent('Partidas');
     expect(configPanel).toHaveTextContent('Ganadas');
     expect(configPanel).toHaveTextContent('Racha actual');
