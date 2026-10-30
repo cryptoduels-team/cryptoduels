@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "./tokens/base.css";
 @import "./tokens/theme.css";
+@import "./tokens/pen-tokens.css";
 
 /* GSAP ScrollSmoother: initial viewport-height baseline.
    The inline style on the wrapper div is authoritative; this

@@ -1,0 +1,64 @@
+# Estado del bucle — implementación del Pen master
+
+Estado de cada frame de `design/cryptoduels-master.pen`.
+Reglas del bucle: `design/LOOP-PROMPT.md`. Procedimiento: `design/IMPLEMENTATION-PROCEDURE.md`.
+
+## Contrato de tokens
+
+`tokens: done` — verificado.
+
+`scripts/design/gen-tokens.mjs` genera `design/tokens.json` y
+`apps/web/app/tokens/pen-tokens.css` desde el `.pen`.
+`scripts/design/check-tokens.mjs` es el gate (drift + uso) y está en `pnpm ci:local`
+como `check:tokens`; su suite propia es `pnpm test:design-tokens`.
+
+Defecto que esto cierra, medido: **175 usos de clase** referenciaban un token de color
+que `@theme` no declaraba — `border-line` 38, `text-text-primary` 24, `text-win` 20,
+`text-brand` 13, `ring-brand` 12, `bg-line` 10, `bg-brand` 6, `bg-win` 5, `bg-ink-950` 5,
+`text-loss` 4, `border-line-strong` 3, y el resto repartido. Tras generar, el CSS
+compilado contiene las reglas y el gate da 0 violaciones.
+
+Regla del generador: un alias solo se toma cuando el nombre está en `PREFERRED_ALIAS`
+y los valores coinciden en los dos climas, o la desviación está declarada en
+`DAY_DEVIATIONS` con su motivo. Cualquier otro caso se emite como literal. Adivinar el
+alias es lo que produjo `--color-line: var(--background-elevated)`, que es crema en el
+clima día mientras el pen pide `#D8D1BF`.
+
+## Frames
+
+Una fila por frame de pantalla. `00 — Cover` es un documento (sin ruta, decisión S5) y
+`DS1`, `DS2`, `99 — Archivo` son páginas de sistema: no se implementan como pantalla.
+
+Nota: `main` ya contiene una implementación parcial de 01–19 (PR #1571). Por eso todos
+empiezan en `pending`: el trabajo es contrastar contra el export y **completar el delta**,
+no empezar de cero. Un frame solo pasa a `done` cuando su export está commiteado, el
+`frame-coverage` lo confirma y sus tests fijan las reglas del frame.
+
+| Frame | Nombre | id | estado | commit / evidencia |
+| --- | --- | --- | --- | --- |
+| 01 | Arena / Lobby | `o92dU` | pending | — |
+| 02 | Matchmaking: Searching | `tiBf9` | pending | — |
+| 03 | Matchmaking: Match Found | `SeaX1` | pending | — |
+| 04 | Duel: Resolving | `Yx86E` | pending | — |
+| 05 | Duel: Win | `G3p47g` | pending | — |
+| 06 | Duel: Lose | `E8UfHf` | pending | — |
+| 07 | Wallet: Overview | `iKvf8` | pending | — |
+| 08 | Wallet: Deposit | `R2OVcd` | pending | — |
+| 09 | Wallet: Withdraw | `G6tNd` | pending | — |
+| 10 | Duel History | `DY5Hf` | pending | — |
+| 11 | Games | `L9XF6` | pending | — |
+| 12 | Practice | `xCQTT` | pending | — |
+| 13 | Landing: Hero | `fxlFu` | pending | — |
+| 14 | Landing: Juegos y proceso | `J3rfkN` | pending | — |
+| 15 | Landing: Transparencia | `e0nTR` | pending | — |
+| 16 | Landing: FAQ y cierre | `HG1PK` | pending | — |
+| 17 | Mobile: Lobby | `OCA1M` | pending | — |
+| 18 | Mobile: Duelo en vivo | `ileZK` | pending | — |
+| 19 | Mobile: Billetera | `VRKZI` | pending | — |
+
+## Registro
+
+- **Iteración 0 (contrato de tokens)** — `tokens: pending` → `done`.
+  Generador + gate + 20 tests + `design/tokens.json` + `pen-tokens.css`.
+  Gate RED 175 violaciones → GREEN 0. Suite web 298/2619, tsc 0, lint 0 errores.
+  Ningún frame tocado: la precondición lo prohibía.
