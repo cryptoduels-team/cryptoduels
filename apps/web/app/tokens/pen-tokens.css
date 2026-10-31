@@ -17,20 +17,6 @@
   --paper-muted: #5f6459;
 }
 
-[data-theme='day'] {
-  --ink-950: #080a09;
-  --ink-900: #0b0f0d;
-  --ink-850: #0e1311;
-  --ink-800: #141a17;
-  --ink-700: #1b2320;
-  --brand-ink: #120603;
-  --bone: #f4f0e7;
-  --bone-2: #eae4d6;
-  --bone-line: #d8d1bf;
-  --paper-ink: #14160f;
-  --paper-muted: #5f6459;
-}
-
 @theme inline {
   --color-ink-950: var(--ink-950);
   --color-ink-900: var(--ink-900);

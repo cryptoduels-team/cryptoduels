@@ -240,7 +240,11 @@ export function buildPenCss(tokens, baseVars, existingColors, dayVars = baseVars
   if (rootLines.length > 0) {
     css += `:root {\n${rootLines.join('\n')}\n}\n\n`;
   }
-  if (dayLines.length > 0) {
+  // A fixed ink is the same colour in both climates, so redeclaring it under
+  // [data-theme='day'] adds a block that duplicates :root byte for byte. Emit
+  // it only when at least one literal actually changes in the day climate.
+  const dayDiffers = dayLines.some((line, i) => line !== rootLines[i]);
+  if (dayLines.length > 0 && dayDiffers) {
     css += `[data-theme='day'] {\n${dayLines.join('\n')}\n}\n\n`;
   }
   if (themeLines.length > 0) {
