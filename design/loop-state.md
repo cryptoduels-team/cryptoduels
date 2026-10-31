@@ -36,7 +36,7 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
 
 | Frame | Nombre | id | estado | commit / evidencia |
 | --- | --- | --- | --- | --- |
-| 01 | Arena / Lobby | `o92dU` | pending | — |
+| 01 | Arena / Lobby | `o92dU` | done | export `design/exports/01-lobby.html`; badge COLA ÚNICA + copy; IP.10–IP.11; 13/15 copia (2 desviaciones de producto) |
 | 02 | Matchmaking: Searching | `tiBf9` | pending | — |
 | 03 | Matchmaking: Match Found | `SeaX1` | pending | — |
 | 04 | Duel: Resolving | `Yx86E` | pending | — |
@@ -62,3 +62,16 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
   Generador + gate + 20 tests + `design/tokens.json` + `pen-tokens.css`.
   Gate RED 175 violaciones → GREEN 0. Suite web 298/2619, tsc 0, lint 0 errores.
   Ningún frame tocado: la precondición lo prohibía.
+
+- **Iteración 1 — frame 01 Arena / Lobby** — `pending` → `done`.
+  Delta real sobre lo ya implementado en PR #1571: el frame pide en el panel head
+  el badge `COLA ÚNICA` junto al título, y el subtítulo dice «los cuatro juegos de
+  azar». Añadido el badge (`<span>`, no un control) y corregido el subtítulo a
+  «tres juegos», porque PPT está retirado (SPEC §5): el frame cuenta cuatro, el
+  producto tiene tres, y manda el producto.
+  Tests: IP.1 actualizado al copy correcto, IP.10 (badge presente) e IP.11 (badge no
+  es un botón) nuevos, observados en RED antes de implementar.
+  `frame-coverage` 13/15: las 2 ausencias restantes son exactamente esas dos
+  desviaciones de producto (la frase de cuatro juegos y «Piedra, Papel o Tijera»).
+  Verificado en vivo con el servidor de desarrollo: panel, badge y subtítulo presentes.
+  Evidencia: export `design/exports/01-lobby.html` (markup real del frame, capas nombradas).
