@@ -32,7 +32,13 @@ const FRAME_FOLDERS = {
   '08': ['apps/web/src/wallet'],
   '09': ['apps/web/src/wallet'],
   10: ['apps/web/src/history', 'apps/web/app/(app)/history'],
-  11: ['apps/web/src/games', 'apps/web/app/(app)/games'],
+  11: [
+    'apps/web/src/games',
+    'apps/web/app/(app)/games',
+    // The game cards' names and descriptions are the shared GAME_META constants,
+    // not local copy: the same strings render on /games and /practice.
+    'packages/shared/src/constants',
+  ],
   12: ['apps/web/src/practice', 'apps/web/app/(app)/practica'],
   13: ['apps/web/src/landing', 'apps/web/app/page.tsx'],
   14: ['apps/web/src/landing'],

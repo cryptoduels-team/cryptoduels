@@ -24,7 +24,8 @@ export const GAME_META: Record<GT, GameMeta> = Object.freeze({
     id: GT.DICE,
     name: 'Dados',
     slug: 'dice-roll',
-    description: 'Lanza el dado. El número más alto gana.',
+    // Frame 11's card copy: the rule in one sentence, same as the design.
+    description: 'Dos tiradas distintas. La más alta se lleva el bote.',
     durationSeconds: 9,
   },
   [GT.HIGHER_LOWER]: {

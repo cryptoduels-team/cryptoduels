@@ -32,7 +32,7 @@ type Phase = 'searching' | 'found';
 function MatchmakingFallback() {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-background">
-      <p className="font-display text-[16px] text-text-secondary">Cargando matchmaking…</p>
+      <p className="font-display text-[16px] text-text-secondary">Cargando la arena…</p>
     </div>
   );
 }
@@ -263,7 +263,6 @@ function MockMatchmakingContent() {
                 elapsedMs={elapsedMs}
                 onCancel={handleCancel}
                 tierLabel={tierId !== null ? `Tier ${tierId}` : undefined}
-                gameName={assignedGameName}
                 playerAddress={_playerAddress as `0x${string}`}
                 stakedAmount={
                   tier?.amount

@@ -121,7 +121,7 @@ describe('SearchingState — frame 02 composition', () => {
         onCancel={() => {}}
         playerAddress="0xabcdef0123456789abcdef0123456789abcdef01"
         stakedAmount="5,00"
-        tierId={1}
+        tierLabel="Tier 1"
       />,
     );
 

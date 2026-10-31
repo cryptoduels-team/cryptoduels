@@ -46,7 +46,7 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
 | 08 | Wallet: Deposit | `R2OVcd` | done | 17/17 copia, sin delta |
 | 09 | Wallet: Withdraw | `G6tNd` | done | 16/16 copia, sin delta |
 | 10 | Duel History | `DY5Hf` | done | export `design/exports/10-duel-history.html`; 15/20 copia — ver desviaciones |
-| 11 | Games | `L9XF6` | done | export `design/exports/11-games.html`; 13/19 copia — ver desviaciones |
+| 11 | Games | `L9XF6` | done | export `design/exports/11-games.html`; 17/19 copia — ver desviaciones |
 | 12 | Practice | `xCQTT` | done | export `design/exports/12-practice.html`; 18/18 copia |
 | 13 | Landing: Hero | `fxlFu` | done | export `design/exports/13-landing-hero.html`; 20/20 copia |
 | 14 | Landing: Juegos y proceso | `J3rfkN` | done | export `design/exports/14-landing-process.html`; 20/21 copia — PPT retirado |
@@ -114,9 +114,11 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
   | `kaito.ron`, `takeshi.ron`, `sin-nombre` | relleno del lienzo, no datos del producto (S5) |
   | `Piedra, Papel o Tijera` (frames 01, 11, 14) | PPT retirado (SPEC §5, GAMES.md) |
   | `Cara o Cruz`, `Mayor o Menor`, `WIN RATE` | mayúsculas de titulación inglesa; AGENTS.md manda sentence case y UI en español |
+  | `Chess.js valida cada movimiento; el worker firma el resultado. Anti-cheat` | el worker **no** firma el resultado: copiarla sería una afirmación falsa sobre fondos. Decisión de producto pendiente |
+  | `Netcode autoritativo en el worker. Próximamente en la arena.` | Pong ya está en la app; «próximamente» no describe su estado. Decisión de producto pendiente |
   | `SOLICITUD VRF` (frames 05, 06) | `DuelResult` no lleva id de solicitud; se omite en vez de rellenarlo (S5, test RST.13) |
   | `Resolviendo.` | la app usa `Resolviendo…` porque el estado es pendiente |
-  | `Dos tiradas distintas. La más alta se lleva el bote.` | la app dice «gana el bote»; misma regla, verbo más claro |
+  | `Dos tiradas distintas. La más alta se lleva el bote.` | **implementado**: era la descripción de Dados en `GAME_META`; ahora dice lo que el frame pide |
 
   Geometría: los 19 frames ya están cubiertos por `width-guard.test.tsx` y los
   contratos de `pen-frame-contract.mjs` desde #1571; el export añade la capa que
@@ -127,3 +129,17 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
 19 de 19 frames de pantalla `done`. Contrato de tokens `done`. Iteraciones
 ejecutadas: 1 de tokens + 1 por frame con delta real (01, 02, 07) + verificación
 del resto contra su export.
+
+## Decisiones de producto pendientes (una cada una, no bloquean el resto)
+
+El frame 11 escribe dos descripciones que el producto no puede sostener hoy. Copiarlas
+sin decidir sería inventar afirmaciones sobre un producto con fondos reales:
+
+1. **Ajedrez** — el frame dice «Chess.js valida cada movimiento; el worker firma el
+   resultado. Anti-cheat». Chess.js sí valida; **firmar el resultado, no**: no hay
+   `signMessage` ni `signTypedData` en `apps/worker/src/duels`. O se implementa la firma,
+   o la tarjeta sigue con «Estrategia pura. 1 minuto por jugador.».
+2. **Pong** — el frame dice «Netcode autoritativo en el worker. Próximamente en la
+   arena». Pong ya está en la app (`PongGameProduction`), así que «próximamente» no
+   describe su estado. Falta decidir si la tarjeta anuncia lanzamiento o describe lo que
+   ya hay.
