@@ -26,10 +26,10 @@ export function HistoryEmptyState() {
         role="status"
         aria-label="Sin duelos todavía"
       >
-        <div className="flex flex-col items-center gap-5 rounded-2xl bg-background-surface px-8 py-10 shadow-[var(--shadow-inner)]">
+        <div className="flex flex-col items-center gap-5 rounded-lg bg-background-surface px-8 py-10 shadow-[var(--shadow-inner)]">
           {/* Icon */}
           <div
-            className="flex size-[72px] items-center justify-center rounded-2xl border border-border-bright bg-background-elevated"
+            className="flex size-[72px] items-center justify-center rounded-lg border border-border-bright bg-background-elevated"
             aria-hidden="true"
           >
             <SwordIcon size={36} weight="light" className="text-text-muted" />

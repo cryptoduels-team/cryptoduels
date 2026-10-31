@@ -59,6 +59,11 @@ vi.mock('@/matchmaking/lib/build-duel-url', () => ({
   generateRandomKeyHex: vi.fn(() => 'abcd1234'),
 }));
 
+// useRnsNameForAddress calls tanto-widget → wagmi which needs WagmiProvider.
+vi.mock('@/wallet/hooks/useRnsNameForAddress', () => ({
+  useRnsNameForAddress: () => ({ data: undefined, isLoading: false }),
+}));
+
 import type { MatchmakingContentInner as InnerType } from '@/matchmaking/ui/MatchmakingContentInner';
 import { loadWalletWrapper } from '@/test/wallet-context';
 import type { WalletContextValue } from '@/wallet/context/WalletContext';
@@ -129,8 +134,8 @@ describe('MatchmakingContent — IS_MOCK_MODE=true searching phase', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
     expect(screen.getByRole('navigation', { name: 'Navegación matchmaking' })).toBeInTheDocument();
-    // Arena inside SearchingState: "Buscando…" opponent placeholder
-    expect(screen.getByText('Buscando…')).toBeInTheDocument();
+    // Arena inside SearchingState: "Buscando oponente" label
+    expect(screen.getByText('Buscando oponente')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Buscando rival…' })).toBeInTheDocument();
   });
 
@@ -180,7 +185,7 @@ describe('MatchmakingContent — phase transition (searching → found)', () => 
   it('MMC.6 — advance MOCK_SEARCH_DURATION_MS (5s): phase transitions to "found", FoundState rendered', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
-    expect(screen.getByText('Buscando…')).toBeInTheDocument(); // initial state
+    expect(screen.getByText('Buscando oponente')).toBeInTheDocument(); // initial state
 
     act(() => {
       vi.advanceTimersByTime(5_000);
@@ -260,7 +265,7 @@ describe('MatchmakingContent — fallback paths', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
     // Page still renders — SearchingState with arena renders.
-    expect(screen.getByText('Buscando…')).toBeInTheDocument();
+    expect(screen.getByText('Buscando oponente')).toBeInTheDocument();
   });
 
   it('MMC.11b — cancel button during searching phase: router.push("/lobby")', () => {

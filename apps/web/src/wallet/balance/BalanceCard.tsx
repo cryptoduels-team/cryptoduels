@@ -17,7 +17,7 @@ interface BalanceCardProps {
  * Main balance card — shows total balance with internal breakdown tiles.
  *
  * Matches Frame 07: large total, ≈USD equivalent, on-chain badge, and the
- * DISPONIBLE tile. The EN JUEGO (CUSTODIA) / EN RETIRO tiles render only
+ * DISPONIBLE tile. The EN JUEGO (ESCROW) / EN RETIRO tiles render only
  * when the caller passes a real source; with none wired they are omitted
  * rather than shown as zeros. Action buttons live in the header
  * (WalletOverviewInner), not inside this card.
@@ -30,13 +30,18 @@ export function BalanceCard({
   className,
 }: BalanceCardProps) {
   return (
-    <DoubleBezelCard outerClassName={cn('rounded-2xl', className)}>
+    <DoubleBezelCard outerClassName={cn('rounded-lg', className)}>
       <div className="flex flex-col gap-4 px-2 py-1">
-        {/* Total balance */}
         <div className="flex flex-col gap-1">
-          <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-            SALDO TOTAL
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
+              SALDO TOTAL
+            </span>
+            {/* Frame 07: the read comes from the contract, so the claim is free and true. */}
+            <span className="rounded-[3px] border border-success/30 bg-success/10 px-1.5 py-px font-mono text-[8.5px] tracking-[0.06em] text-success">
+              VERIFICADO ON-CHAIN
+            </span>
+          </div>
           <div className="flex items-baseline gap-3">
             <span className="font-mono text-[56px] font-bold leading-none tracking-[-0.06em] text-foreground">
               {balance}
@@ -48,7 +53,6 @@ export function BalanceCard({
 
         {/* Breakdown tiles — DISPONIBLE always; the others only with a source */}
         <div className="flex gap-3">
-          {/* DISPONIBLE */}
           <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
             <span className="font-body text-[9px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
               DISPONIBLE
@@ -61,11 +65,11 @@ export function BalanceCard({
             </div>
           </div>
 
-          {/* EN JUEGO (CUSTODIA) — renders only with a real source */}
+          {/* EN JUEGO (ESCROW) — renders only with a real source */}
           {escrow !== undefined && (
             <div className="flex-1 rounded-lg border border-line bg-background-sunken px-3 py-2.5">
               <span className="font-body text-[9px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-                EN JUEGO (CUSTODIA)
+                EN JUEGO (ESCROW)
               </span>
               <div className="mt-0.5 flex items-baseline gap-1">
                 <span className="font-mono text-[16px] font-semibold text-warning">{escrow}</span>

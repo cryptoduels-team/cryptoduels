@@ -50,6 +50,11 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => ({ get: mockSearchParamGet }),
 }));
 
+// useRnsNameForAddress calls tanto-widget → wagmi which needs WagmiProvider.
+vi.mock('@/wallet/hooks/useRnsNameForAddress', () => ({
+  useRnsNameForAddress: () => ({ data: undefined, isLoading: false }),
+}));
+
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
 import { makeWsValue } from '@/test/ws-context';

@@ -23,6 +23,14 @@
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// UseRnsNameForAddress must be mocked before SearchingState is imported,
+// because the hook calls tanto-widget → wagmi → useConfig, which needs
+// WagmiProvider in tests.
+vi.mock('@/wallet/hooks/useRnsNameForAddress', () => ({
+  useRnsNameForAddress: () => ({ data: undefined, isLoading: false }),
+}));
+
 import { SearchingState } from '@/matchmaking/ui/SearchingState';
 
 function statsResponse(queued: number) {
@@ -102,21 +110,30 @@ describe('SearchingState — frame 02 composition', () => {
     ).toBeInTheDocument();
   });
 
-  it('SS.5 — Center zone: Arena with VS circles and countdown timer', () => {
+  it('SS.5 — Center zone: Arena with VS, player pod and opponent slot', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => statsResponse(0)),
     );
-    render(<SearchingState elapsedMs={5_000} onCancel={() => {}} />);
+    render(
+      <SearchingState
+        elapsedMs={5_000}
+        onCancel={() => {}}
+        playerAddress="0xabcdef0123456789abcdef0123456789abcdef01"
+        stakedAmount="5,00"
+        tierLabel="Tier 1"
+      />,
+    );
 
     // Timer role
     const timer = screen.getByRole('timer');
     expect(timer).toBeInTheDocument();
     // VS text
     expect(screen.getByText('VS')).toBeInTheDocument();
-    // "Tú" label (the small label below the player circle, not the circle content)
-    expect(screen.getAllByText('Tú').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Buscando…')).toBeInTheDocument();
+    // "TÚ" chip inside the player pod
+    expect(screen.getByText('TÚ')).toBeInTheDocument();
+    // Opponent slot label
+    expect(screen.getByText('Buscando oponente')).toBeInTheDocument();
   });
 
   it('SS.6 — Center zone: Cancel CTA button', () => {
@@ -231,6 +248,80 @@ describe('SearchingState — frame 02 composition', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText(/en cola/)).toBeNull();
+  });
+
+  // ────────────────────────────────────────────────────────────────────
+  // Delta frame-02: eyebrow, player pod, timer format, opponent label
+  // ────────────────────────────────────────────────────────────────────
+
+  it('SS.14 — Eyebrow: "BUSCANDO RIVAL" chip rendered before H1', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+
+    // The eyebrow text must be in the DOM (it sits between Top Row and H1).
+    expect(screen.getByText('BUSCANDO RIVAL')).toBeInTheDocument();
+  });
+
+  it('SS.15 — Player pod: shows truncated address when address prop is provided', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    render(
+      <SearchingState
+        elapsedMs={0}
+        onCancel={() => {}}
+        playerAddress="0x7f3a0c48e7b1249d3e1d48f6a4b8c7d9e0f1a91c"
+      />,
+    );
+
+    expect(screen.getByText('0x7f3a…a91c')).toBeInTheDocument();
+  });
+
+  it('SS.15b — Player pod: no invented name when playerName prop is absent', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    render(
+      <SearchingState
+        elapsedMs={0}
+        onCancel={() => {}}
+        playerAddress="0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+      />,
+    );
+
+    // We provide an address but no name — no invented / fabricated name may
+    // appear in the player pod. Assert that a plausible fake name is absent
+    // while the truncated address IS present (the fallback when no name).
+    expect(screen.queryByText('Jugador 0xdead')).not.toBeInTheDocument();
+    // The truncated address should be the fallback.
+    expect(screen.getByText('0xdead…beef')).toBeInTheDocument();
+  });
+
+  it('SS.16 — Timer: mm:ss format + "de N s" budget line', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    // 7 s elapsed → "00:07" and budget line "de 30 s"
+    render(<SearchingState elapsedMs={7_000} onCancel={() => {}} budgetSeconds={30} />);
+
+    expect(screen.getByText('00:07')).toBeInTheDocument();
+    expect(screen.getByText('de 30 s')).toBeInTheDocument();
+  });
+
+  it('SS.17 — Opponent pod: "Buscando oponente" text rendered', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => statsResponse(0)),
+    );
+    render(<SearchingState elapsedMs={0} onCancel={() => {}} />);
+
+    expect(screen.getByText('Buscando oponente')).toBeInTheDocument();
   });
 
   it('SS.13 — No hex literals: uses CSS variables and Tailwind tokens', () => {

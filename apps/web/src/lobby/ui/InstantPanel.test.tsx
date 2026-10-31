@@ -28,8 +28,20 @@ describe('InstantPanel — render contract', () => {
     render(<InstantPanel {...DEFAULT_PROPS} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Modo instantáneo' })).toBeInTheDocument();
     expect(
-      screen.getByText('Una sola cola para los juegos de azar. El servidor asigna el juego.'),
+      screen.getByText('Una sola cola para los tres juegos de azar. El servidor asigna el juego.'),
     ).toBeInTheDocument();
+  });
+
+  it('IP.10 — panel head carries the frame’s single-queue badge', () => {
+    // Frame 01 “Chip COLA ÚNICA”: the head states the rule the panel obeys, so
+    // a reader does not have to infer it from the three chips below.
+    render(<InstantPanel {...DEFAULT_PROPS} />);
+    expect(screen.getByText('COLA ÚNICA')).toBeInTheDocument();
+  });
+
+  it('IP.11 — the single-queue badge is a label, not a control', () => {
+    render(<InstantPanel {...DEFAULT_PROPS} />);
+    expect(screen.queryByRole('button', { name: /COLA ÚNICA/ })).not.toBeInTheDocument();
   });
 
   it('IP.2 — renders game chips for the three active instant games', () => {

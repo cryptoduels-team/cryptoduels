@@ -66,7 +66,7 @@ export function InstantPanel({
   avgWaitTime,
 }: InstantPanelProps) {
   return (
-    <div className="flex flex-1 flex-col gap-4 rounded-xl border border-line bg-surface p-6">
+    <div className="flex flex-1 flex-col gap-4 rounded-lg border border-line bg-surface p-6">
       {/* Panel head */}
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-1">
@@ -74,9 +74,14 @@ export function InstantPanel({
             Modo instantáneo
           </h2>
           <p className="text-[11.5px] leading-relaxed text-text-muted">
-            Una sola cola para los juegos de azar. El servidor asigna el juego.
+            Una sola cola para los tres juegos de azar. El servidor asigna el juego.
           </p>
         </div>
+        {/* Frame 01 “Chip COLA ÚNICA”. The count is three, not the frame's four:
+            PPT is retired (SPEC §5), so the badge and the chips tell the same story. */}
+        <span className="shrink-0 rounded-full bg-usdc/10 px-[9px] py-[6px] font-mono text-[9.5px] tracking-[0.8px] text-usdc">
+          COLA ÚNICA
+        </span>
       </div>
 
       {/* Games row — decorative chips, no interaction */}

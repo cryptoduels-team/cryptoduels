@@ -60,7 +60,7 @@ export function RockPaperScissorsVisual({
   return (
     <m.div
       aria-hidden="true"
-      className="relative flex flex-col items-center justify-center rounded-2xl select-none"
+      className="relative flex flex-col items-center justify-center rounded-lg select-none"
       style={{
         width: 120,
         height: 100,
@@ -94,7 +94,7 @@ export function RockPaperScissorsVisual({
       {/* Subtle scramble indicator when not revealed */}
       {!isRevealed && (
         <m.div
-          className="absolute inset-0 rounded-2xl pointer-events-none"
+          className="absolute inset-0 rounded-lg pointer-events-none"
           style={{
             border: '1px solid var(--accent-border-translucent)',
           }}

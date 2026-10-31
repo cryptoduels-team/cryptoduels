@@ -37,7 +37,7 @@ export function ChessBoardPreview({ gameLabel = 'Ajedrez' }: ChessBoardPreviewPr
   return (
     <div
       aria-hidden="true"
-      className="relative flex aspect-square w-full max-w-[240px] self-center rounded-lg border border-line/40 bg-black p-[3%]"
+      className="relative flex aspect-square w-full max-w-[240px] self-center rounded-lg border border-line/40 bg-background p-[3%]"
     >
       <div className="grid h-full w-full grid-cols-8 grid-rows-8 overflow-hidden rounded-sm">
         {Array.from({ length: 64 }, (_, index) => {
