@@ -110,7 +110,7 @@ export function DataTable<TData extends RowData>({
 
   return (
     <section
-      className="overflow-hidden rounded-2xl border border-history-table-border bg-history-table-bg"
+      className="overflow-hidden rounded-lg border border-history-table-border bg-history-table-bg"
       aria-label={ariaLabel ?? 'Tabla de datos'}
     >
       <div

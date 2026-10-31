@@ -82,7 +82,7 @@
 
   /* Nav */
   --nav-border: rgba(255, 255, 255, 0.06);
-  --nav-glass: rgba(24, 24, 27, 0.8);
+  --nav-glass: rgba(8, 10, 9, 0.8);
 
   /* Modal */
   --modal-overlay: rgba(0, 0, 0, 0.8);
@@ -127,7 +127,7 @@
   --amount-input-border: #202824;
 
   /* Stats Bar */
-  --stats-bar-bg: #0f0f10;
+  --stats-bar-bg: #0B0F0D;
   --stats-bar-border: #0B0F0D;
 
   /* Lobby game card */
@@ -163,7 +163,7 @@
   --history-result-lost-bg: rgba(255, 107, 122, 0.094);
 
   /* Duel resolution */
-  --duel-card-bg: #141417;
+  --duel-card-bg: #141A17;
   --duel-card-inner-bg: #0B0F0D;
   --duel-card-border-neutral: rgba(63, 63, 70, 0.4);
   --duel-card-border-winner: rgba(244, 85, 43, 1);

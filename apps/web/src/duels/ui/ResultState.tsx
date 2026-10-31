@@ -155,7 +155,7 @@ export function ResultState({ result, onPlayAgain }: ResultStateProps) {
 
       {/* Receipt band — TRANSACTION · BLOQUE · COMISIÓN (VRF request omitted, S5) */}
       <section
-        className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 rounded-2xl bg-background-surface px-[22px] py-3.5"
+        className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 rounded-lg bg-background-surface px-[22px] py-3.5"
         aria-label="Recibo del duelo"
       >
         {hasValidTx && (

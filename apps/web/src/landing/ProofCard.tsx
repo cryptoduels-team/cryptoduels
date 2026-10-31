@@ -31,7 +31,7 @@ function ProofRow({ label, value }: ProofRowProps) {
 export function ProofCard() {
   return (
     <div
-      className="flex w-full flex-col rounded-2xl border border-black/20 bg-ink-950"
+      className="flex w-full flex-col rounded-xl border border-black/20 bg-ink-950"
       aria-hidden="true"
     >
       {/* Header */}

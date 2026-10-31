@@ -30,7 +30,7 @@ export function BalanceCard({
   className,
 }: BalanceCardProps) {
   return (
-    <DoubleBezelCard outerClassName={cn('rounded-2xl', className)}>
+    <DoubleBezelCard outerClassName={cn('rounded-lg', className)}>
       <div className="flex flex-col gap-4 px-2 py-1">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
