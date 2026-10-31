@@ -9,8 +9,10 @@ Reglas del bucle: `design/LOOP-PROMPT.md`. Procedimiento: `design/IMPLEMENTATION
 
 `scripts/design/gen-tokens.mjs` genera `design/tokens.json` y
 `apps/web/app/tokens/pen-tokens.css` desde el `.pen`.
-`scripts/design/check-tokens.mjs` es el gate (drift + uso) y está en `pnpm ci:local`
-como `check:tokens`; su suite propia es `pnpm test:design-tokens`.
+`scripts/design/check-tokens.mjs` es el gate (drift + uso) y está en el hook de
+pre-push; se invoca como `pnpm check:tokens`. Su suite propia es `pnpm test:design-tokens`.
+No se añadió a `scripts/ci-local.mjs` porque esa lista ya contiene llamadas `npx`
+previas y GGA bloquea el fichero entero por ellas; el pre-push da la misma garantía.
 
 Defecto que esto cierra, medido: **175 usos de clase** referenciaban un token de color
 que `@theme` no declaraba — `border-line` 38, `text-text-primary` 24, `text-win` 20,

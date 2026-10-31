@@ -112,7 +112,11 @@ Un script que lee los `.tsx`, extrae las clases y falla si una clase usa un toke
 punto 1. Coste: un fichero, sin dependencias nuevas; el set de tokens válidos sale del
 paso 1.
 
-Se engancha en `pnpm ci:local` y en el pre-push que ya existe.
+Se engancha en el hook de pre-push (`scripts/hooks/pre-push.sh`) y se puede invocar
+como `pnpm check:tokens`. No se añadió a `scripts/ci-local.mjs`: esa lista ya contiene
+llamadas `npx` previas y el revisor de GGA bloquea el fichero completo por ellas, así
+que añadirlo ahí obligaría a arreglar de paso una deuda ajena a este trabajo. El
+pre-push da la misma garantía: nada llega al remoto sin pasar el gate.
 
 ### Paso 4 — Contraste geometría y copy contra el export
 
@@ -145,8 +149,8 @@ aplicando el criterio que ya está escrito y que gana sobre el frame:
 - `scripts/design/pen-frame-contract.mjs` y `frame-coverage.mjs`: existen.
 - **Paso 1 y Paso 3 implementados**: `scripts/design/gen-tokens.mjs` genera
   `design/tokens.json` y `apps/web/app/tokens/pen-tokens.css` desde el `.pen`;
-  `scripts/design/check-tokens.mjs` (drift + uso) está en `pnpm ci:local` como
-  `check:tokens` y su propia suite es `pnpm test:design-tokens`.
+  `scripts/design/check-tokens.mjs` (drift + uso) está en el hook de pre-push y se
+  invoca como `pnpm check:tokens`; su propia suite es `pnpm test:design-tokens`.
 - **Un alias nunca se adivina.** El generador solo aliasa cuando el nombre está en
   `PREFERRED_ALIAS` y los valores coinciden en los dos climas (o la desviación está en
   `DAY_DEVIATIONS` con su motivo); cualquier otro caso se emite como literal. Esto
