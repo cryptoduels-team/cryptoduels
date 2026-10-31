@@ -66,7 +66,7 @@ export function InstantPanel({
   avgWaitTime,
 }: InstantPanelProps) {
   return (
-    <div className="flex flex-1 flex-col gap-4 rounded-xl border border-line bg-surface p-6">
+    <div className="flex flex-1 flex-col gap-4 rounded-lg border border-line bg-surface p-6">
       {/* Panel head */}
       <div className="flex items-center justify-between">
         <div className="flex flex-col gap-1">

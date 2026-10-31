@@ -155,3 +155,28 @@ sin decidir sería inventar afirmaciones sobre un producto con fondos reales:
    app muestra NETO. `HistoryStats` no agrega fees (`volumeNet`, `volumeUsdc`), así que
    poner «Comisiones» exigiría añadir el cálculo al pipeline de estadísticas, no copiar
    una etiqueta. Hasta que se decida, la tarjeta sigue siendo NETO, que sí está calculado.
+
+## Cierre de las decisiones de producto
+
+Las tres se resolvieron contra el código y los docs, no por criterio propio. Dos se
+implementaron porque el producto sí puede sostenerlas; la tercera se descarta porque
+no existe la fuente.
+
+1. **Ajedrez — implementado con la frase corregida.** `GAMES.md` §5 y
+   `apps/worker/src/chess/resolver.ts:176` confirman dos de las tres afirmaciones del
+   frame: chess.js valida, y el resultado se liquida on-chain con `resolveSkillDuel`
+   y el `replayHash`. La tercera era falsa: no hay firma del worker en ese camino. La
+   tarjeta dice ahora «Chess.js valida cada movimiento. El resultado se liquida
+   on-chain con el replay.»
+2. **Pong — implementado.** Pong está en `PLAYABLE_GAME_IDS` y jugable desde
+   `/practica`; `GAMES.md` §6 describe su netcode autoritativo y su física determinista
+   a 60 Hz. «Próximamente» era falso. La tarjeta dice «Netcode autoritativo en el
+   worker. Física determinista a 60 Hz.»
+3. **Comisiones — descartada, no pendiente.** `HistoryStats` no puede calcularla y el
+   worker **no tiene endpoint de historial** (`/api/duels/history` no existe en
+   `apps/worker/src`): las cuatro tarjetas del historial se alimentan de
+   `MOCK_HISTORY_STATS` en todo entorno. Copiar «Comisiones» sería inventar un número
+   sobre dinero. La tarjeta sigue siendo NETO.
+
+Nota para el director: esa última revelación es más grave que la etiqueta. El historial
+no tiene datos reales detrás. Merece su propia tarea, no un cambio de copy.

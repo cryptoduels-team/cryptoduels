@@ -39,14 +39,20 @@ export const GAME_META: Record<GT, GameMeta> = Object.freeze({
     id: GT.CHESS,
     name: 'Ajedrez',
     slug: 'chess',
-    description: 'Estrategia pura. 1 minuto por jugador.',
+    // Frame 11's card copy, corrected: the worker validates with chess.js and
+    // settles on-chain via resolveSkillDuel with the replay hash. It does not
+    // sign the result — claiming that would be false about a money path.
+    description: 'Chess.js valida cada movimiento. El resultado se liquida on-chain con el replay.',
     durationSeconds: 120,
   },
   [GT.PONG]: {
     id: GT.PONG,
     name: 'Pong',
     slug: 'pong',
-    description: 'Reflejos contra reflejos en tiempo real.',
+    // Frame 11 says "Próximamente en la arena"; Pong already ships (it is in
+    // PLAYABLE_GAME_IDS and playable from /practica), so the card describes
+    // what exists instead of announcing it.
+    description: 'Netcode autoritativo en el worker. Física determinista a 60 Hz.',
     durationSeconds: 120,
   },
   [GT.ROCK_PAPER_SCISSORS]: {

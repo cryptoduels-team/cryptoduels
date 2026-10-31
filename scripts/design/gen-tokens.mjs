@@ -282,64 +282,186 @@ export function checkDrift(rootPath = root) {
 }
 
 /**
- * Check B (usage): scan .tsx files for token-referencing classes.
- * Returns [{ file, line, clazz }] for every unique violation.
+ * Non-colour suffixes that share a prefix with colour utilities but are
+ * not colour tokens themselves (e.g. ring-inset, text-sm, border-2, etc).
+ * Kept in one set so the gate can skip them in a single lookup.
+ */
+const NON_COLOR_SUFFIXES = new Set([
+  'collapse',
+  'dashed',
+  'dotted',
+  'inset',
+  'offset-2',
+  'hidden',
+  'none',
+  'x',
+  'y',
+  'y-0',
+  'b-0',
+  'b',
+  't',
+  'l',
+  'r',
+  '0',
+  '2',
+  '4',
+  'left',
+  'center',
+  'right',
+  'balance',
+  'pretty',
+  'xs',
+  'sm',
+  'base',
+  'lg',
+  'xl',
+  '2xl',
+  '3xl',
+  '4xl',
+  '5xl',
+  '6xl',
+  'cover',
+  'contain',
+  'fixed',
+  'local',
+  'scroll',
+  'clip-text',
+  'origin-border',
+  'md',
+  'inner',
+  'auto',
+  '1',
+]);
+
+/**
+ * CSS colour keywords that Tailwind v4 accepts in any colour utility
+ * (bg-, text-, border-, etc.) but which are NOT represented as
+ * --color-* tokens in theme.css.  Kept here so the gate does not
+ * report them as missing.
+ */
+const CSS_COLOR_KEYWORDS = new Set(['transparent', 'current', 'currentColor', 'inherit']);
+
+/**
+ * Check B (usage): scan .tsx files for colour-referencing classes.
+ *
+ * Candidate tokens = every --color-<name> from:
+ *   1. apps/web/app/tokens/theme.css          (project tokens)
+ *   2. apps/web/app/tokens/pen-tokens.css     (generated from pen master)
+ *   3. apps/web/node_modules/tailwindcss/theme.css (Tailwind default palette, ~288)
+ *
+ * Every class matching ^(bg|text|border|...)-(.+)$ is checked against the
+ * declared set.  A suffix without --color-<suffix> is a violation.
  */
 export function checkUsage(rootPath = root) {
-  const tokens = parsePen(join(rootPath, 'design/cryptoduels-master.pen'));
-  const baseVars = parseBaseCss(join(rootPath, 'apps/web/app/tokens/base.css'));
-  const existingColors = readDeclaredColorNames(join(rootPath, 'apps/web/app/tokens/theme.css'));
+  const declared = new Set();
+  const contentRe = /(--color-[\w-]+)\s*:/g;
 
-  // Candidate token names
-  const candidates = new Set();
-  for (const name of Object.keys(tokens)) candidates.add(name);
-  for (const name of Object.keys(baseVars)) candidates.add(name.replace(/^--/, ''));
+  // 1. theme.css (project tokens)
+  const themePath = join(rootPath, 'apps/web/app/tokens/theme.css');
+  if (existsSync(themePath)) {
+    for (const m of readFileSync(themePath, 'utf8').matchAll(contentRe)) {
+      declared.add(m[1]);
+    }
+  }
 
-  // Declared color names
-  const declared = new Set(existingColors);
+  // 2. pen-tokens.css (generated)
   const penCssPath = join(rootPath, 'apps/web/app/tokens/pen-tokens.css');
   if (existsSync(penCssPath)) {
     const penContent = readFileSync(penCssPath, 'utf8');
     if (penContent) {
-      for (const m of penContent.matchAll(/(--color-[\w-]+)\s*:/g)) {
+      for (const m of penContent.matchAll(contentRe)) {
         declared.add(m[1]);
       }
     }
   }
 
+  // 3. Tailwind's default palette (~288 entries)
+  const twPath = join(rootPath, 'apps/web/node_modules/tailwindcss/theme.css');
+  if (!existsSync(twPath)) {
+    throw new Error(
+      'Check B cannot proceed: apps/web/node_modules/tailwindcss/theme.css not found — ' +
+        'run `pnpm install` to install Tailwind before re-running this gate.',
+    );
+  }
+  for (const m of readFileSync(twPath, 'utf8').matchAll(contentRe)) {
+    declared.add(m[1]);
+  }
+
   checkUsage._declaredCount = declared.size;
 
-  // Scan .tsx files
-  const srcFiles = findTsx(join(rootPath, 'apps/web/src'));
-  const appFiles = findTsx(join(rootPath, 'apps/web/app'));
-  const allFiles = [...new Set([...srcFiles, ...appFiles])];
+  // Custom shadow names from base.css (e.g. glow, hover) — not colour tokens.
+  const shadowNames = new Set();
+  const shadowPath = join(rootPath, 'apps/web/app/tokens/base.css');
+  if (existsSync(shadowPath)) {
+    for (const m of readFileSync(shadowPath, 'utf8').matchAll(/(--shadow-[\w-]+)\s*:/g)) {
+      shadowNames.add(m[1].replace(/^--shadow-/, ''));
+    }
+  }
 
+  // ── Scan .tsx files ──
+  const classRe =
+    /^(bg|text|border|fill|stroke|ring|from|via|to|divide|outline|decoration|caret|accent|shadow)-(.+)$/;
   const violations = [];
   const seen = new Set();
-  const classPattern =
-    /^(bg|text|border|fill|stroke|ring|from|via|to|divide|outline|decoration|caret|accent|shadow)-(.+)$/;
 
-  for (const file of allFiles) {
-    const content = readFileSync(file, 'utf8');
-    const lines = content.split('\n');
+  for (const file of [
+    ...findTsx(join(rootPath, 'apps/web/src')),
+    ...findTsx(join(rootPath, 'apps/web/app')),
+  ]) {
+    const lines = readFileSync(file, 'utf8').split('\n');
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+      // Only extract classes from lines that carry a className/class assignment.
+      // Lines that are just test descriptions, comments, or other text are skipped.
+      if (
+        !/[cC]lass[Nn]ame|class:|className\(|[cC]lass\{/.test(line) &&
+        // Also skip lines that are clearly test descriptions or comments
+        (line.trim().startsWith('it(') ||
+          line.trim().startsWith('expect(') ||
+          line.trim().startsWith('//') ||
+          line.trim().startsWith('/*') ||
+          line.trim().startsWith('*'))
+      )
+        continue;
       const strings = extractClassStrings(line);
       for (const raw of strings) {
-        const classes = raw.split(/\s+/);
-        for (const cls of classes) {
+        for (const cls of raw.split(/\s+/)) {
           // Strip variant prefix (last :)
-          const parts = cls.split(':');
-          const base = parts[parts.length - 1];
+          const base = cls.split(':').pop();
           // Strip opacity suffix (/...)
           const baseNoOp = base.split('/')[0];
-          // Skip invalid
-          if (/[[$]/.test(baseNoOp) || baseNoOp.startsWith('-')) continue;
-          // Match known prefix
-          const m = baseNoOp.match(classPattern);
+          // Strip trailing punctuation from class names
+          const cleaned = baseNoOp.replace(/[,;:}\])]+$/, '');
+          if (/[[$]/.test(cleaned) || cleaned.startsWith('-') || cleaned === '') continue;
+
+          // ring-offset-* is a special utility (ring-offset-color) — check the
+          // colour suffix directly (ring-offset-background → background).
+          const ringOffsetMatch = /^ring-offset-(.+)$/.exec(cleaned);
+          if (ringOffsetMatch) {
+            const name = ringOffsetMatch[1];
+            if (!NON_COLOR_SUFFIXES.has(name) && !CSS_COLOR_KEYWORDS.has(name)) {
+              if (!declared.has(`--color-${name}`)) {
+                const key = `${file}:${i + 1}:${cls}`;
+                if (!seen.has(key)) {
+                  seen.add(key);
+                  violations.push({ file, line: i + 1, clazz: cls });
+                }
+              }
+            }
+            continue;
+          }
+
+          const m = cleaned.match(classRe);
           if (!m) continue;
-          const name = m[2];
-          if (!candidates.has(name)) continue;
+          let name = m[2];
+          // Handle direction-prefixed compounds (border-t-accent → t-accent → accent)
+          const dirMatch = /^([tblrx]-)(.+)$/.exec(name);
+          if (dirMatch) name = dirMatch[2];
+          if (NON_COLOR_SUFFIXES.has(name)) continue;
+          // shadow-sm, shadow-glow, etc. are shadow names, not colour tokens
+          if (m[1] === 'shadow' && shadowNames.has(name)) continue;
+          // Built-in CSS colour keywords accepted by any colour utility
+          if (CSS_COLOR_KEYWORDS.has(name)) continue;
           if (!declared.has(`--color-${name}`)) {
             const key = `${file}:${i + 1}:${cls}`;
             if (!seen.has(key)) {

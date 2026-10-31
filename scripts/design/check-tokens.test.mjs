@@ -30,12 +30,15 @@ function setup(root, opts = {}) {
     baseContent = ':root { }',
     penContent = JSON.stringify({ variables: {} }),
     srcContent = '',
+    twContent = '@theme default {\n  --color-red-500: oklch(63.7% 0.237 25.331);\n}',
   } = opts;
   mkdirSync(join(root, 'apps', 'web', 'app', 'tokens'), { recursive: true });
   mkdirSync(join(root, 'apps', 'web', 'src'), { recursive: true });
+  mkdirSync(join(root, 'apps', 'web', 'node_modules', 'tailwindcss'), { recursive: true });
   mkdirSync(join(root, 'design'), { recursive: true });
   writeFileSync(join(root, 'apps', 'web', 'app', 'tokens', 'theme.css'), themeContent);
   writeFileSync(join(root, 'apps', 'web', 'app', 'tokens', 'base.css'), baseContent);
+  writeFileSync(join(root, 'apps', 'web', 'node_modules', 'tailwindcss', 'theme.css'), twContent);
   writeFileSync(join(root, 'design', 'cryptoduels-master.pen'), penContent);
   if (srcContent) {
     writeFileSync(join(root, 'apps', 'web', 'src', 'foo.tsx'), srcContent);
@@ -203,6 +206,86 @@ describe('checkUsage', () => {
     );
 
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reports a class whose suffix has no --color-* anywhere (bg-surface)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cd-tokens-'));
+    setup(dir, {
+      themeContent: '@theme inline {}',
+      srcContent: 'export default function Foo() { return <div className="bg-surface">hi</div>; }',
+    });
+
+    const viols = checkUsage(dir);
+    assert.ok(
+      viols.some((v) => v.clazz === 'bg-surface'),
+      'bg-surface should be reported',
+    );
+
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('does not report a class from Tailwind default palette (bg-red-500)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cd-tokens-'));
+    setup(dir, {
+      srcContent: 'export default function Foo() { return <div className="bg-red-500">hi</div>; }',
+    });
+
+    const viols = checkUsage(dir);
+    assert.equal(viols.length, 0, 'bg-red-500 should not be reported (Tailwind default)');
+
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('does not report non-colour utilities that share a prefix (ring-inset, text-sm, border-2, divide-x)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cd-tokens-'));
+    setup(dir, {
+      themeContent: '@theme inline {}',
+      baseContent: ':root { }',
+      penContent: JSON.stringify({ variables: { brand: { type: 'color', value: '#f4552b' } } }),
+      srcContent:
+        'export default function Foo() { return <div className="ring-inset text-sm border-2 divide-x">hi</div>; }',
+    });
+
+    const viols = checkUsage(dir);
+    const names = viols.map((v) => v.clazz);
+    assert.ok(!names.includes('ring-inset'), 'ring-inset should be ignored');
+    assert.ok(!names.includes('text-sm'), 'text-sm should be ignored');
+    assert.ok(!names.includes('border-2'), 'border-2 should be ignored');
+    assert.ok(!names.includes('divide-x'), 'divide-x should be ignored');
+
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('reports a variant- and opacity-prefixed dead class (hover:bg-ghost/50)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cd-tokens-'));
+    setup(dir, {
+      themeContent: '@theme inline {}',
+      baseContent: ':root { }',
+      penContent: JSON.stringify({ variables: { ghost: { type: 'color', value: '#abcdef' } } }),
+      srcContent:
+        'export default function Foo() { return <div className="hover:bg-ghost/50">hi</div>; }',
+    });
+
+    const viols = checkUsage(dir);
+    assert.ok(
+      viols.some((v) => v.clazz === 'hover:bg-ghost/50'),
+      'hover:bg-ghost/50 should be detected',
+    );
+
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('the real repo passes (zero violations after adding the 9 tokens)', () => {
+    // After adding the 9 missing tokens to theme.css, the gate should report
+    // zero violations on the actual repository source tree.
+    assert.doesNotThrow(() => {
+      const viols = checkUsage();
+      assert.equal(
+        viols.length,
+        0,
+        `expected 0 violations but got ${viols.length}: ${viols.map((v) => v.clazz).join(', ')}`,
+      );
+    });
   });
 });
 
