@@ -23,7 +23,7 @@ try {
 }
 
 // --- Check B: usage ---
-const violations = checkUsage(root);
+const { violations, declaredCount } = checkUsage(root);
 
 if (violations.length > 0) {
   const grouped = new Map();
@@ -43,5 +43,5 @@ if (violations.length > 0) {
   process.exit(1);
 }
 
-console.log(`token contract OK: ${checkUsage._declaredCount} color tokens declared, 0 violations`);
+console.log(`token contract OK: ${declaredCount} color tokens declared, 0 violations`);
 process.exit(0);

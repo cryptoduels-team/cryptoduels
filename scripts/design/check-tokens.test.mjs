@@ -128,7 +128,7 @@ describe('checkUsage', () => {
       srcContent: 'export default function Foo() { return <div className="text-ok">hi</div>; }',
     });
 
-    const viols = checkUsage(dir);
+    const { violations: viols } = checkUsage(dir);
     assert.equal(viols.length, 0);
 
     rmSync(dir, { recursive: true, force: true });
@@ -143,7 +143,7 @@ describe('checkUsage', () => {
       srcContent: 'export default function Foo() { return <div className="text-ghost">hi</div>; }',
     });
 
-    const viols = checkUsage(dir);
+    const { violations: viols } = checkUsage(dir);
     assert.ok(viols.length > 0, 'expected violation for undeclared token');
     assert.equal(viols[0].clazz, 'text-ghost');
 
@@ -160,7 +160,7 @@ describe('checkUsage', () => {
         'export default function Foo() { return <div className="text-sm border-2 bg-none text-brand">hi</div>; }',
     });
 
-    const viols = checkUsage(dir);
+    const { violations: viols } = checkUsage(dir);
     const names = viols.map((v) => v.clazz);
     assert.ok(names.includes('text-brand'), 'text-brand should be reported');
     assert.ok(!names.includes('text-sm'), 'text-sm should be ignored');
@@ -180,7 +180,7 @@ describe('checkUsage', () => {
         'export default function Foo() { return <div className="hover:text-brand">hi</div>; }',
     });
 
-    const viols = checkUsage(dir);
+    const { violations: viols } = checkUsage(dir);
     assert.ok(
       viols.some((v) => v.clazz === 'hover:text-brand'),
       'hover:text-brand should be detected',
@@ -199,7 +199,7 @@ describe('checkUsage', () => {
         'export default function Foo() { return <div className="border-line/50">hi</div>; }',
     });
 
-    const viols = checkUsage(dir);
+    const { violations: viols } = checkUsage(dir);
     assert.ok(
       viols.some((v) => v.clazz.includes('border-line')),
       'border-line/50 should be detected',
@@ -215,7 +215,7 @@ describe('checkUsage', () => {
       srcContent: 'export default function Foo() { return <div className="bg-surface">hi</div>; }',
     });
 
-    const viols = checkUsage(dir);
+    const { violations: viols } = checkUsage(dir);
     assert.ok(
       viols.some((v) => v.clazz === 'bg-surface'),
       'bg-surface should be reported',
@@ -230,7 +230,7 @@ describe('checkUsage', () => {
       srcContent: 'export default function Foo() { return <div className="bg-red-500">hi</div>; }',
     });
 
-    const viols = checkUsage(dir);
+    const { violations: viols } = checkUsage(dir);
     assert.equal(viols.length, 0, 'bg-red-500 should not be reported (Tailwind default)');
 
     rmSync(dir, { recursive: true, force: true });
@@ -246,7 +246,7 @@ describe('checkUsage', () => {
         'export default function Foo() { return <div className="ring-inset text-sm border-2 divide-x">hi</div>; }',
     });
 
-    const viols = checkUsage(dir);
+    const { violations: viols } = checkUsage(dir);
     const names = viols.map((v) => v.clazz);
     assert.ok(!names.includes('ring-inset'), 'ring-inset should be ignored');
     assert.ok(!names.includes('text-sm'), 'text-sm should be ignored');
@@ -266,7 +266,7 @@ describe('checkUsage', () => {
         'export default function Foo() { return <div className="hover:bg-ghost/50">hi</div>; }',
     });
 
-    const viols = checkUsage(dir);
+    const { violations: viols } = checkUsage(dir);
     assert.ok(
       viols.some((v) => v.clazz === 'hover:bg-ghost/50'),
       'hover:bg-ghost/50 should be detected',
@@ -279,7 +279,7 @@ describe('checkUsage', () => {
     // After adding the 9 missing tokens to theme.css, the gate should report
     // zero violations on the actual repository source tree.
     assert.doesNotThrow(() => {
-      const viols = checkUsage();
+      const { violations: viols } = checkUsage();
       assert.equal(
         viols.length,
         0,

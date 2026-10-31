@@ -13,6 +13,16 @@
      value but a border colour is not a surface; the duel avatar needs one. */
   --background-avatar: #1B2320;
 
+  /* Bare aliases for JS readers. An inline style or getPropertyValue() resolves
+     `var(--x)` against :root, not against @theme's --color-* namespace, so an
+     alias declared only as --color-surface-elevated leaves
+     `style={{ background: 'var(--surface-elevated)' }}` empty and the browser
+     drops the declaration silently. These two names are the ones the canvas and
+     the practice board read; both forward to the canonical token, so the day
+     climate still applies through --background-elevated. */
+  --surface-elevated: var(--background-elevated);
+  --brand: var(--accent);
+
   /* Borders */
   --border: #202824;
   --border-subtle: #1B2320;
@@ -34,8 +44,7 @@
   --success-muted: rgba(61, 220, 151, 0.16);
 
   /* Accent (Ember — brand, actions, active states) */
-  --accent: #F4552B;
-  --accent-foreground: #ffffff;
+  --accent: #F4552B;  --accent-foreground: #ffffff;
   --accent-foreground-muted: rgba(255, 255, 255, 0.6);
   --accent-dark: #F4552B;
   --accent-hover: #FF6B45;
@@ -259,6 +268,9 @@
   --radius-md: 0.625rem;
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
+  /* Off the design's ladder (1/2/3/4/6/10/16/24): no frame uses 32px. Kept
+     because Tailwind ships it and removing it would be a silent break for any
+     future caller; do not reach for it — the design stops at 24. */
   --radius-2xl: 2rem;
   --radius-full: 9999px;
 

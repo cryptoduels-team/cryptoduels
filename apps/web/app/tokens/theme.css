@@ -127,6 +127,7 @@
   --color-link: var(--text-accent);
   --color-text-soft: var(--text-secondary);
 
+
   /* History table tokens */
   --color-history-table-bg: var(--history-table-bg);
   --color-history-table-border: var(--history-table-border);

@@ -391,8 +391,6 @@ export function checkUsage(rootPath = root) {
     declared.add(m[1]);
   }
 
-  checkUsage._declaredCount = declared.size;
-
   // Custom shadow names from base.css (e.g. glow, hover) — not colour tokens.
   const shadowNames = new Set();
   const shadowPath = join(rootPath, 'apps/web/app/tokens/base.css');
@@ -478,7 +476,7 @@ export function checkUsage(rootPath = root) {
     }
   }
 
-  return violations;
+  return { violations, declaredCount: declared.size };
 }
 
 /**
