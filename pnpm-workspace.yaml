@@ -74,8 +74,11 @@ overrides:
   "hono": ">=4.13.11"
   # GHSA-q3jh-wrc6-jgq8 + GHSA-8r9p-f939-6h3c (HIGH): 1.16.0 leaks credential
   # headers (array-form bypass, regex escaping). Fixed in the 1.16.1 patch.
+  # GHSA-mrwp-f3q8-3g9p (HIGH): 1.16.1 itself is still affected — cross-realm
+  # sensitiveHeaders arrays are discarded and custom credentials can follow
+  # redirects. Patched in 1.16.2, so the floor moves with it.
   # Reached only through the wallet SDK's axios stack.
-  "follow-redirects": ">=1.16.1"
+  "follow-redirects@<1.16.2": ">=1.16.2"
   # GHSA-mrhx-c7xc-m3w5 (HIGH): zod exhausts memory validating oversized
   # constrained collections. Patched only in >=4.6.6 and no zod 3.x backport
   # exists. Every consumer in this tree declares zod as a *peer* with the range
@@ -112,10 +115,14 @@ overrides:
   # GHSA-p6vx-979v-rg4c (CRITICAL): seroval fromJSON() Promise thenable
   # assimilation invokes plugin-produced callables (bypass of GHSA-mv8w-475r-vwqw),
   # affected >=0.12.0 <=1.6.0; GHSA-jp82-f5mq-hwhp (HIGH): memory exhaustion via
-  # unchecked TypedArray length, affected <=1.6.2. Patched union floor: 1.6.3.
-  # Dev-only surface today (solid-js chain under @tanstack/query-devtools).
+  # unchecked TypedArray length, affected <=1.6.2. GHSA-f86p-h4j2-7qgj (moderate):
+  # code injection through a typed array's constructor, affected >=1.6.0 <1.6.11;
+  # GHSA-9wx9-5pv9-3349 (moderate): script injection through RegExp sources,
+  # affected >=1.5.5 <1.6.10. Patched union floor: 1.6.11.
+  # Surface: solid-js chain under @tanstack/react-query-devtools — declared in
+  # apps/web dependencies, so the prod audit sees it (not dev-only).
   # Range-scoped so unaffected consumers keep their own resolution.
-  "seroval@<1.6.3": ">=1.6.3"
+  "seroval@<1.6.11": ">=1.6.11"
   # GHSA-68fv-2mgg-jv7q (HIGH): source-map-js event-loop DoS via indexed
   # source-map section offsets, affected >=1.0.0 <1.2.2. Transitive via
   # postcss under next (build tooling). Same-major patch.

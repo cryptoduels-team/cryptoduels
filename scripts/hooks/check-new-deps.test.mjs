@@ -484,6 +484,34 @@ test('classifyAuditOutcome — findings on stdout → blocked', async () => {
 });
 
 /* ------------------------------------------------------------------ */
+/*  28b — classifyAuditOutcome: only sub-threshold severities → clean  */
+/* ------------------------------------------------------------------ */
+
+/*
+ * `pnpm audit --prod --audit-level high` still PRINTS moderate and low
+ * findings; it only changes the exit code. Matching the bare word
+ * "vulnerability" therefore blocks a tree the gate was never asked to
+ * reject, and the message blames a fresh dependency that does not exist.
+ * Observed on main: two pre-existing moderates (minimatch, glob) blocked
+ * every commit while `--audit-level high` reported none.
+ */
+test('classifyAuditOutcome — moderate-only report is not a high finding', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { classifyAuditOutcome } = m;
+  const result = classifyAuditOutcome({
+    stdout:
+      '┌─────┐\n│ moderate │ minimatch has potential denial of service via globparts amplification │\n│ moderate │ Glob: AbortSignal cancellation bypass │\n\nSeverity: 2 moderate\n2 vulnerabilities found\n',
+    stderr: '',
+    message: 'Command failed: pnpm audit --prod --audit-level high',
+  });
+  assert.equal(
+    result,
+    'clean',
+    'a report whose highest severity is below the requested level must not block',
+  );
+});
+
+/* ------------------------------------------------------------------ */
 /*  28 — classifyAuditOutcome: no vulnerabilities → clean             */
 /* ------------------------------------------------------------------ */
 
