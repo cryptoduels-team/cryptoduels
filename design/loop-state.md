@@ -42,9 +42,9 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
 | 04 | Duel: Resolving | `Yx86E` | done | export `design/exports/04-duel-resolving.html`; 12/13 copia — misma ausencia |
 | 05 | Duel: Win | `G3p47g` | pending | — |
 | 06 | Duel: Lose | `E8UfHf` | pending | — |
-| 07 | Wallet: Overview | `iKvf8` | pending | — |
-| 08 | Wallet: Deposit | `R2OVcd` | pending | — |
-| 09 | Wallet: Withdraw | `G6tNd` | pending | — |
+| 07 | Wallet: Overview | `iKvf8` | done | export `design/exports/07-wallet-overview.html`; badge VERIFICADO ON-CHAIN + ESCROW; 16/16 copia |
+| 08 | Wallet: Deposit | `R2OVcd` | done | 17/17 copia, sin delta |
+| 09 | Wallet: Withdraw | `G6tNd` | done | 16/16 copia, sin delta |
 | 10 | Duel History | `DY5Hf` | pending | — |
 | 11 | Games | `L9XF6` | pending | — |
 | 12 | Practice | `xCQTT` | pending | — |
@@ -95,3 +95,11 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
   Evidencia: exports commiteados; `frame-coverage` 03 = 10/11 y 04 = 12/13, y en los dos
   la única ausencia es esa. Tests que fijan las reglas de las dos pantallas:
   `FoundState.test.tsx` + `ResolvingState.test.tsx`, 24/24 en verde.
+
+- **Iteración 5 — frame 07 Wallet: Overview** — `pending` → `done`.
+  Delta: badge `VERIFICADO ON-CHAIN` junto a SALDO TOTAL y rename de la tile
+  `EN JUEGO (CUSTODIA)` → `EN JUEGO (ESCROW)`. El rename no es cosmético: SPEC.md
+  §Terminología define `Escrow` como el estado real y el frame usa esa palabra;
+  dos nombres para el mismo estado es cómo un lector empieza a adivinar.
+  Tests BC.3 (nuevo nombre) y BC.4 (badge) en RED antes de implementar.
+  `frame-coverage` 16/16. Gates: web 298/2627, tsc 0, lint 0 errores, tokens 0.
