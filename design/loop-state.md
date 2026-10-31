@@ -118,11 +118,17 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
   | `Netcode autoritativo en el worker. Próximamente en la arena.` | Pong ya está en la app; «próximamente» no describe su estado. Decisión de producto pendiente |
   | `SOLICITUD VRF` (frames 05, 06) | `DuelResult` no lleva id de solicitud; se omite en vez de rellenarlo (S5, test RST.13) |
   | `Resolviendo.` | la app usa `Resolviendo…` porque el estado es pendiente |
+  | `Aleatoriedad solicitada · VRF` (frame 18) | la app ya muestra las dos partes en la misma fila (`Aleatoriedad solicitada` + `VRF · Ronin`); unirlas con `·` sería duplicar el render solo para igualar un separador |
+  | `Comisiones` (frame 10) | `HistoryStats` no calcula comisiones: tiene `volumeNet` y `volumeUsdc`, no un agregado de fees. La tarjeta muestra NETO, que sí está calculado. Decisión de producto pendiente |
   | `Dos tiradas distintas. La más alta se lleva el bote.` | **implementado**: era la descripción de Dados en `GAME_META`; ahora dice lo que el frame pide |
 
   Geometría: los 19 frames ya están cubiertos por `width-guard.test.tsx` y los
   contratos de `pen-frame-contract.mjs` desde #1571; el export añade la capa que
   faltaba, la especificación que un revisor compara.
+
+  Suite por dominio que fija las reglas de estos frames: duels 127 tests,
+  landing 146, matchmaking 106, lobby 94, history 56, practice 56, wallet 56,
+  games 14.
 
 ## LOOP COMPLETE
 
@@ -143,3 +149,7 @@ sin decidir sería inventar afirmaciones sobre un producto con fondos reales:
    arena». Pong ya está en la app (`PongGameProduction`), así que «próximamente» no
    describe su estado. Falta decidir si la tarjeta anuncia lanzamiento o describe lo que
    ya hay.
+3. **Historial — «Comisiones»** — el frame 10 pone una tarjeta de comisiones pagadas; la
+   app muestra NETO. `HistoryStats` no agrega fees (`volumeNet`, `volumeUsdc`), así que
+   poner «Comisiones» exigiría añadir el cálculo al pipeline de estadísticas, no copiar
+   una etiqueta. Hasta que se decida, la tarjeta sigue siendo NETO, que sí está calculado.
