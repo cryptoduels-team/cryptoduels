@@ -1,12 +1,18 @@
 export type GameId = 'coin-flip' | 'dice-roll' | 'higher-lower' | 'rock-paper-scissors';
-type DuelResult = 'won' | 'lost' | 'refunded';
-export type FilterId = 'all' | 'wins' | 'losses' | 'refunds' | GameId;
+type DuelResult = 'won' | 'lost';
+export type FilterId =
+  | 'all'
+  | 'wins'
+  | 'losses'
+  | 'coin-flip'
+  | 'dice-roll'
+  | 'higher-lower'
+  | 'rock-paper-scissors';
 
 export interface DuelRecord {
   id: string;
   gameId: GameId;
   gameName: string;
-  tier: number;
   opponent: string; // Full address (0x...)
   opponentShort: string; // Truncated (0xB2e1...4c7D)
   result: DuelResult;
@@ -20,7 +26,4 @@ export interface HistoryStats {
   wins: number;
   losses: number;
   winRate: string; // e.g. "59.6%"
-  // §6.7: unavailable figures stay zero; only mock data gives this a value.
-  volumeNet: number; // Net USDC (+/-)
-  volumeUsdc: string; // Total USDC moved
 }

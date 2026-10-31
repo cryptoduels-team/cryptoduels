@@ -53,17 +53,17 @@ const mockSend = vi.fn();
 
 vi.mock('@/games/shared/canvas-tokens', () => ({
   getCanvasTokens: vi.fn(() => ({
-    background: 'black',
-    backgroundSubtle: 'slateblue',
-    surfaceElevated: 'teal',
-    foreground: 'white',
-    accent: 'red',
-    danger: 'red',
-    textDimmed: 'gray',
-    textSecondary: 'lightgray',
-    borderSubtle: 'dimgray',
-    backgroundElevated: 'olive',
-    backgroundSurface: 'maroon',
+    background: '#000',
+    backgroundSubtle: '#111',
+    surfaceElevated: '#222',
+    foreground: '#fff',
+    accent: '#f00',
+    danger: '#f00',
+    textDimmed: '#888',
+    textSecondary: '#999',
+    borderSubtle: '#333',
+    backgroundElevated: '#444',
+    backgroundSurface: '#555',
   })),
 }));
 

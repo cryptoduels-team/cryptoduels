@@ -1,7 +1,14 @@
 'use client';
 
-import { SpinnerGapIcon } from '@phosphor-icons/react';
+import {
+  ArrowLeftIcon,
+  ArrowsLeftRightIcon,
+  ClockIcon,
+  GasPumpIcon,
+  SpinnerGapIcon,
+} from '@phosphor-icons/react';
 import { AnimatePresence, m } from 'motion/react';
+import Link from 'next/link';
 import { useId, useState } from 'react';
 import { formatUnits, parseUnits } from 'viem';
 import { useAccount } from 'wagmi';
@@ -15,24 +22,9 @@ import { useWallet } from '@/wallet/context/WalletContext';
 import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
-import { FlowBackLink } from '@/wallet/shared/FlowBackLink';
-import { StepBadge } from '@/wallet/shared/StepBadge';
-import { TrustStrip } from '@/wallet/shared/TrustStrip';
 import { AmountInput } from '@/wallet/ui/AmountInput';
 import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
-import { WithdrawSummaryCard } from '@/wallet/withdraw/WithdrawSummaryCard';
 
-/**
- * Withdraw page — matches Frame 09 geometry:
- * - Body: vertical, gap 20, padding [26, 64]
- * - Head: space_between, alignItems end; left = eyebrow + h1 + subtitle, right = StepIndicator
- * - Row: Form (flex-1, gap 18, padding 26) + Summary (gap 16, padding 26)
- * - Bottom: TrustStrip (padding [16, 0, 0, 0], top border, space_between)
- *
- * @security Withdraw flow: sends USDC from vault to connected wallet.
- * Amount validated by isPositiveUSDC and compared against on-chain vault balance.
- * Excess-balance check prevents submitting invalid withdrawal amounts.
- */
 export function WithdrawPage() {
   const errorId = useId();
   const { address } = useAccount();
@@ -50,7 +42,7 @@ export function WithdrawPage() {
   const displayBalance = isMockBalance ? wallet.balance : onChainBalance;
   const balance = isMockBalance ? parseUnits(wallet.balance, USDC_DECIMALS) : onChainBalanceRaw;
   const { step, error: withdrawError, isBusy, withdraw, reset } = useWithdrawFlow();
-  const [amount, setAmount] = useState('10.00');
+  const [amount, setAmount] = useState('50.00');
 
   // `displayBalance` is truncated to 2 decimals for a clean headline. The Max
   // button and the exceeds-balance guard must use the FULL 6-decimal value so
@@ -80,6 +72,9 @@ export function WithdrawPage() {
     if (step === 'error') reset();
   }
 
+  // @security Withdraw flow: sends USDC from vault to connected wallet.
+  // Amount validated by isPositiveUSDC and compared against on-chain vault balance.
+  // Excess-balance check prevents submitting invalid withdrawal amounts.
   async function handleWithdraw() {
     if (step === 'done' || step === 'error') {
       reset();
@@ -139,189 +134,208 @@ export function WithdrawPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-background">
-      {/* Body: gap 20, padding [26, 64] */}
-      <div className="mx-auto flex max-w-[1280px] flex-col gap-5 px-6 py-6">
-        {/* Head: eyebrow + h1 + subtitle on left */}
-        <div className="flex items-end justify-between">
-          <div className="flex flex-col gap-2">
-            <span className="font-body text-[9.5px] font-medium uppercase tracking-[0.1em] text-brand">
-              Billetera / retiro
-            </span>
-            <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
-              Retirar USDC
-            </h1>
-            <p className="font-body text-[13px] text-text-muted">
-              Solo sale lo disponible. Lo que está en un duelo sigue bloqueado.
-            </p>
-          </div>
-        </div>
-
-        {/* Row: Form + Summary side by side */}
-        <div className="flex flex-col gap-4 lg:flex-row">
-          {/* Form panel — gap 18, padding 26, r-lg card */}
-          <div className="flex-1">
-            <div className="flex flex-col gap-4.5 rounded-xl border border-line bg-background-surface p-6.5">
-              <FlowBackLink />
-
-              {/* Amount input — label "MONTO EN USDC", available balance in top-right */}
-              <AmountInput
-                value={amount}
-                onChange={setAmount}
-                label="MONTO EN USDC"
-                sublabel={balanceLoading ? 'Cargando...' : `DISPONIBLE ${displayBalance} USDC`}
-                disabled={isBusy}
-                errorId={withdrawError ? `${errorId}-withdraw-error` : undefined}
-                invalid={!!withdrawError}
-              />
-
-              {/* Quick amount pills — design: 5 / 10 / 25 / 50 / 100 */}
-              <div className="flex items-center justify-between">
-                <QuickAmountPills
-                  amounts={WITHDRAW_QUICK_AMOUNTS}
-                  selected={amount}
-                  onSelect={setAmount}
-                  disabled={isBusy}
-                />
-                {/* Max button preserved (S9: extra deliberate) — not in design but existing behavior */}
-                <button
-                  type="button"
-                  onClick={handleMax}
-                  disabled={balanceLoading}
-                  aria-disabled={balanceLoading}
-                  className={cn(
-                    'rounded-md px-3.5 py-2',
-                    'font-body text-[12px] font-semibold text-brand',
-                    'bg-brand/[0.094] border border-brand/25',
-                    'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
-                    balanceLoading
-                      ? 'cursor-not-allowed opacity-50'
-                      : 'hover:bg-brand/[0.14] active:scale-[0.95]',
-                  )}
-                  aria-label="Seleccionar monto máximo disponible"
-                >
-                  Máximo
-                </button>
-              </div>
-
-              {/* Recibirás section — "RECIBIRÁS EN TU WALLET · GAS DE RED" */}
-              <div className="flex items-center justify-between">
-                <div className="flex flex-col gap-1">
-                  <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">
-                    Recibirás en tu wallet
-                  </span>
-                  <span className="font-mono text-[20px] font-semibold text-win">
-                    {amount} USDC
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="rounded-full bg-foreground/5 px-2 py-0.5 font-body text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">
-                    Gas de red
-                  </span>
-                </div>
-              </div>
-
-              {/* Network info + destination */}
-              <div
-                className={cn(
-                  'flex items-center gap-3 rounded-lg px-4 py-3 bg-background-sunken border border-line',
-                )}
-              >
-                <span className="font-body text-[12px] font-medium text-text-dimmed shrink-0">
-                  Red Ronin · USDC
-                </span>
-                <span className="ml-auto font-mono text-[12px] text-text-dimmed shrink-0">
-                  {address ? truncateAddress(address) : '—'}
-                </span>
-              </div>
-
-              {/* 2-step inline progress (only visible during transaction) */}
-              {isBusy && (
-                <div
-                  className="flex items-center gap-3 text-sm"
-                  role="status"
-                  aria-live="polite"
-                  aria-atomic="true"
-                >
-                  <StepBadge
-                    active={step === 'withdrawing'}
-                    done={step === 'confirming' || step === 'done'}
-                    label="1. Aprobar"
-                  />
-                  <span className="text-xs text-text-dimmed" aria-hidden="true">
-                    —
-                  </span>
-                  <StepBadge
-                    active={step === 'confirming'}
-                    done={step === 'done'}
-                    label="2. Enviar"
-                  />
-                </div>
-              )}
-
-              {/* CTA */}
-              <Button
-                type="button"
-                size="lg"
-                disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}
-                onClick={handleWithdraw}
-                aria-busy={isBusy}
-                aria-disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}
-                className={cn(
-                  'w-full',
-                  address && hasAmount && !exceedsBalance && !isBusy && !balanceLoading
-                    ? ''
-                    : 'bg-accent/40',
-                  step === 'done' && 'bg-accent-dark hover:bg-accent',
-                )}
-              >
-                {isBusy && (
-                  <SpinnerGapIcon
-                    size={16}
-                    weight="bold"
-                    className="animate-spin"
-                    aria-hidden="true"
-                  />
-                )}
-                {getButtonLabel()}
-              </Button>
-
-              {/* Hint */}
-              <p className="font-body text-[11px] text-text-dimmed">
-                Firmas desde tu wallet. El backend no puede mover tu saldo.
-              </p>
-
-              {/* Screen-reader-only live region announcing withdraw progress. */}
-              <span className="sr-only" role="status" aria-live="polite">
-                {getStatusAnnouncement()}
-              </span>
-
-              {/* Error */}
-              <AnimatePresence>
-                {withdrawError && (
-                  <m.p
-                    key="withdraw-error"
-                    id={`${errorId}-withdraw-error`}
-                    role="alert"
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    className="font-body text-[13px] text-danger-hover"
-                  >
-                    {withdrawError}
-                  </m.p>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-
-          {/* Summary panel — gap 16, padding 26 */}
-          <WithdrawSummaryCard amount={amount} destination={address} />
-        </div>
+    <div className="flex min-h-[100dvh] flex-col bg-background">
+      {/* Page header */}
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col items-center gap-1.5 px-6 pb-2 pt-[108px]">
+        <h1 className="font-display text-[36px] font-semibold tracking-[-0.8px] text-foreground text-center">
+          Retirar USDC
+        </h1>
+        <p className="font-body text-[15px] text-text-secondary text-center">
+          Fondos enviados directamente a tu billetera
+        </p>
       </div>
 
-      {/* Bottom trust strip */}
-      <TrustStrip />
+      {/* Spacer matching deposit step indicator height */}
+      <div className="h-[64px]" aria-hidden="true" />
+
+      {/* Card */}
+      <div className="mx-auto w-full max-w-[600px] px-4 pb-16 pt-0">
+        {/* Back link */}
+        <Link
+          href="/wallet"
+          className={cn(
+            'mb-4 flex items-center gap-1.5',
+            'font-body text-[13px] font-medium text-text-muted',
+            'transition-colors hover:text-text-secondary',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+          )}
+          aria-label="Volver a billetera"
+        >
+          <ArrowLeftIcon size={14} weight="light" aria-hidden="true" />
+          Volver
+        </Link>
+
+        <div className="rounded-3xl border border-border-subtle bg-background-subtle p-1.5">
+          <div className="flex flex-col gap-5 rounded-2xl bg-background-surface p-7">
+            {/* Available row */}
+            <div className="flex items-end justify-between">
+              <div className="flex flex-col gap-0.5">
+                <span className="font-body text-[10px] font-semibold uppercase tracking-[0.1em] text-text-dimmed">
+                  Disponible para retirar
+                </span>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-[26px] font-bold leading-none text-foreground">
+                    {displayBalance}
+                  </span>
+                  <span className="font-mono text-[14px] font-semibold text-text-muted">USDC</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleMax}
+                disabled={balanceLoading}
+                aria-disabled={balanceLoading}
+                className={cn(
+                  'rounded-full px-3.5 py-1.5',
+                  'font-body text-[12px] font-semibold text-accent',
+                  'bg-accent/[0.094] border border-accent/25',
+                  'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                  balanceLoading
+                    ? 'cursor-not-allowed opacity-50'
+                    : 'hover:bg-accent/[0.14] active:scale-[0.95]',
+                )}
+                aria-label="Seleccionar monto máximo disponible"
+              >
+                Max
+              </button>
+            </div>
+
+            <AmountInput
+              value={amount}
+              onChange={setAmount}
+              errorId={withdrawError ? `${errorId}-withdraw-error` : undefined}
+              invalid={!!withdrawError}
+            />
+
+            <QuickAmountPills
+              amounts={WITHDRAW_QUICK_AMOUNTS}
+              selected={amount}
+              onSelect={setAmount}
+            />
+
+            {/* Destination */}
+            <div
+              className={cn(
+                'flex items-center gap-3 rounded-[12px] px-4 py-3.5',
+                'bg-amount-input-bg border border-border-subtle',
+              )}
+            >
+              <span className="font-body text-[12px] font-medium text-text-dimmed shrink-0">
+                Para
+              </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={cn(
+                      'size-1.5 rounded-full',
+                      address ? 'bg-accent' : 'bg-text-dimmed',
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span className="font-mono text-[13px] font-medium text-foreground/90">
+                    {address ? truncateAddress(address) : 'Sin billetera conectada'}
+                  </span>
+                </div>
+                <span className="font-body text-[11px] text-text-dimmed">
+                  {address ? 'Billetera conectada' : 'Conecta tu billetera para retirar'}
+                </span>
+              </div>
+            </div>
+
+            {/* CTA — disabled when no address (no destination), no amount,
+                excess balance, balance still loading, or hook is busy. The
+                !address gate prevents a disconnected user from attempting a
+                withdraw; balanceLoading prevents a withdraw against a not-yet-
+                known balance. */}
+            <Button
+              type="button"
+              size="lg"
+              disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}
+              onClick={handleWithdraw}
+              aria-busy={isBusy}
+              aria-disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}
+              className={cn(
+                'w-full',
+                address && hasAmount && !exceedsBalance && !isBusy && !balanceLoading
+                  ? ''
+                  : 'bg-accent/40',
+                step === 'done' && 'bg-accent-dark hover:bg-accent',
+              )}
+            >
+              {isBusy && (
+                <SpinnerGapIcon
+                  size={16}
+                  weight="bold"
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
+              )}
+              {getButtonLabel()}
+            </Button>
+
+            {/* Screen-reader-only live region announcing withdraw progress. */}
+            <span className="sr-only" role="status" aria-live="polite">
+              {getStatusAnnouncement()}
+            </span>
+
+            {/* Error */}
+            <AnimatePresence>
+              {withdrawError && (
+                <m.p
+                  key="withdraw-error"
+                  id={`${errorId}-withdraw-error`}
+                  role="alert"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  className="text-center font-body text-[13px] text-danger-hover"
+                >
+                  {withdrawError}
+                </m.p>
+              )}
+            </AnimatePresence>
+
+            <div className="h-px bg-border-subtle" aria-hidden="true" />
+
+            {/* Notes */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5">
+                <ArrowsLeftRightIcon
+                  size={12}
+                  weight="light"
+                  className="shrink-0 text-text-dimmed"
+                  aria-hidden="true"
+                />
+                <span className="font-body text-[11px] text-text-dimmed">
+                  Los retiros se procesan on-chain: una sola transacción
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <GasPumpIcon
+                  size={12}
+                  weight="light"
+                  className="shrink-0 text-text-dimmed"
+                  aria-hidden="true"
+                />
+                <span className="font-body text-[11px] text-text-dimmed">
+                  Gas pagado por tu billetera en RON
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <ClockIcon
+                  size={12}
+                  weight="light"
+                  className="shrink-0 text-text-dimmed"
+                  aria-hidden="true"
+                />
+                <span className="font-body text-[11px] text-text-dimmed">
+                  Normalmente completa en ~6 segundos
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -426,11 +426,15 @@ function classifyAuditOutcome(input) {
   if (/no known vulnerabilities|found\s*0\s*vulnerabilit/i.test(stdout)) {
     return 'clean';
   }
-  // Vulnerabilities reported on stdout → block ("high" is already covered
-  // by the "vulnerabilit" keyword above; no need for a separate word check
-  // that could false-block on unrelated "high" occurrences).
+  // A report whose worst severity is below the requested level is not a block.
+  // `pnpm audit --audit-level high` still PRINTS moderate and low findings and
+  // only changes the exit code, so matching the bare word "vulnerability"
+  // rejected trees the gate was never asked to reject — and blamed a fresh
+  // dependency that did not exist. Observed on main: two pre-existing moderates
+  // (minimatch, glob) blocked every commit while no high finding was reported.
   if (/vulnerabilit/i.test(stdout)) {
-    return 'blocked';
+    const hasHighOrCritical = /\b(high|critical)\b/i.test(stdout);
+    return hasHighOrCritical ? 'blocked' : 'clean';
   }
   // Everything else (empty stdout, ERR_PNPM_*, ENOTFOUND, timeouts) — fail open
   return 'unavailable';

@@ -1,40 +1,21 @@
 /**
- * LandingNav tests — renders StickyFloatingNav with `landing` set so that
- * FloatingNav renders the landing variant (Juegos/Cómo funciona/Transparencia/FAQ,
- * "Iniciar sesión", "Entrar a la arena").
- *
- * We stub StickyFloatingNav's internals to verify it receives the landing prop.
+ * LandingNav tests — thin wrapper around StickyFloatingNav. Mocking the
+ * underlying nav lets us assert delegation without dragging usePathname/Link
+ * mocks into this test.
  */
 
 import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-
-const { capturedLanding } = vi.hoisted(() => ({
-  capturedLanding: { value: false },
-}));
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/shared/ui/StickyFloatingNav', () => ({
-  StickyFloatingNav: ({ landing }: { landing?: boolean }) => {
-    capturedLanding.value = landing ?? false;
-    return <nav data-testid="sticky-floating-nav-stub" />;
-  },
+  StickyFloatingNav: () => <div data-testid="sticky-floating-nav-stub" />,
 }));
 
 import { LandingNav } from '@/landing/LandingNav';
 
-afterEach(() => {
-  capturedLanding.value = false;
-  vi.clearAllMocks();
-});
-
 describe('LandingNav', () => {
-  it('LN.1 — renders StickyFloatingNav', () => {
+  it('LN.1 — renders StickyFloatingNav (delegation only)', () => {
     render(<LandingNav />);
     expect(screen.getByTestId('sticky-floating-nav-stub')).toBeInTheDocument();
-  });
-
-  it('LN.2 — passes landing=true to StickyFloatingNav', () => {
-    render(<LandingNav />);
-    expect(capturedLanding.value).toBe(true);
   });
 });

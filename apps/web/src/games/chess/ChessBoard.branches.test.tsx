@@ -42,8 +42,8 @@ const baseProps = {
 beforeEach(() => {
   capturedOptions.current = null;
   tokensSpy.mockReturnValue({
-    backgroundElevated: 'olive',
-    backgroundSurface: 'maroon',
+    backgroundElevated: '#27272a',
+    backgroundSurface: '#18181b',
   });
 });
 

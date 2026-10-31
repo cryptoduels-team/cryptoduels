@@ -33,7 +33,7 @@ export function DuelTimeline({ steps, note }: DuelTimelineProps) {
   return (
     <section
       aria-labelledby="duel-timeline-title"
-      className="flex w-full flex-col gap-4 rounded-lg border border-border bg-background-surface p-5"
+      className="flex w-full flex-col gap-4 rounded-2xl border border-border bg-background-surface p-5"
     >
       <h2
         id="duel-timeline-title"

@@ -68,7 +68,7 @@ export function AmountInput({
 
       <div
         className={cn(
-          'flex items-center gap-3 rounded-lg px-5 py-4',
+          'flex items-center gap-3 rounded-2xl px-5 py-4',
           'bg-amount-input-bg',
           'border border-amount-input-border',
           'focus-within:border-border-bright',

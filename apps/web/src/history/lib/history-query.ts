@@ -35,7 +35,7 @@ export interface HistoryPayload {
 export function emptyHistory(): HistoryPayload {
   return {
     duels: [],
-    stats: { totalDuels: 0, wins: 0, losses: 0, winRate: '0%', volumeNet: 0, volumeUsdc: '0,00' },
+    stats: { totalDuels: 0, wins: 0, losses: 0, winRate: '0%' },
   };
 }
 

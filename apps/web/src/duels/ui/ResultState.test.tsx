@@ -1,9 +1,9 @@
 /**
  * ResultState — outcome rendering, prize summary, txHash gate, action wiring.
  *
- * After L6/05/06 the component uses a horizontal roll panel instead of
- * DuelPlayerCard. Tests verify the roll panel, heading, amount colour, and
- * all action buttons.
+ * Stubs DuelPlayerCard (the heavy child) by intercepting via vi.mock so the test
+ * asserts the variant prop ResultState passes, not the card's internal markup.
+ * Framer-motion stubs come from the global alias in vitest.config.ts.
  *
  * Draw test removed: per-product-rule draws are impossible.
  */
@@ -27,6 +27,30 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+vi.mock('@/duels/ui/DuelPlayerCard', () => ({
+  DuelPlayerCard: ({
+    variant,
+    address,
+    label,
+    resultText,
+    isYou,
+  }: {
+    variant: string;
+    address: string;
+    label: string;
+    resultText: string;
+    isYou: boolean;
+  }) => (
+    <div
+      data-testid={`player-card-${label}`}
+      data-variant={variant}
+      data-address={address}
+      data-result={resultText}
+      data-is-you={isYou ? 'true' : 'false'}
+    />
+  ),
+}));
+
 import { ResultState } from '@/duels/ui/ResultState';
 
 const baseResult = {
@@ -37,8 +61,6 @@ const baseResult = {
   playerResult: 'HEADS',
   opponentResult: 'TAILS',
   txHash: null as string | null,
-  gameName: 'Cara o cruz',
-  tierName: '1',
 };
 
 const baseProps = {
@@ -57,7 +79,7 @@ afterEach(() => {
 });
 
 describe('ResultState — outcome heading branches', () => {
-  it('RST.1 — outcome=win renders the win heading (ink) + green prize', () => {
+  it('RST.1 — outcome=win renders the win heading + prize, player card variant=winner', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Ganaste.' })).toBeInTheDocument();
     expect(screen.getByText('Duelo resuelto · ganado')).toBeInTheDocument();
@@ -65,27 +87,18 @@ describe('ResultState — outcome heading branches', () => {
     expect(screen.getByText(/acreditados en tu saldo/i)).toBeInTheDocument();
     expect(screen.getByText('Comisión')).toBeInTheDocument();
     expect(screen.getByText('0.06 USDC')).toBeInTheDocument();
+    expect(screen.getByTestId('player-card-Tú')).toHaveAttribute('data-variant', 'winner');
+    expect(screen.getByTestId('player-card-Oponente')).toHaveAttribute('data-variant', 'loser');
   });
 
-  it('RST.2 — outcome=lose renders the lose heading (ink) + red deduction', () => {
+  it('RST.2 — outcome=lose renders the lose heading + deduction, player card variant=loser', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'lose' }} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Perdiste.' })).toBeInTheDocument();
     expect(screen.getByText('Duelo resuelto · perdido')).toBeInTheDocument();
     expect(screen.getByLabelText(/Perdiste 1\.00 USDC/i)).toBeInTheDocument();
     expect(screen.getByText(/cobrados del bote/i)).toBeInTheDocument();
-  });
-});
-
-describe('ResultState — horizontal roll panel', () => {
-  it('RST.8 — the horizontal panel shows player roll, rival roll, and game info', () => {
-    render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />);
-    // Both rolls visible as text (not via aria-label)
-    expect(screen.getByText('HEADS')).toBeInTheDocument();
-    expect(screen.getByText('TAILS')).toBeInTheDocument();
-    // Game name visible
-    expect(screen.getByText('Cara o cruz')).toBeInTheDocument();
-    // Rule visible
-    expect(screen.getByText(/La tirada mayor gana/)).toBeInTheDocument();
+    expect(screen.getByTestId('player-card-Tú')).toHaveAttribute('data-variant', 'loser');
+    expect(screen.getByTestId('player-card-Oponente')).toHaveAttribute('data-variant', 'winner');
   });
 });
 
@@ -93,9 +106,9 @@ describe('ResultState — txHash on-chain link', () => {
   const validHex = `0x${'a'.repeat(64)}`;
   const invalidHex = '0xtoo-short';
 
-  it('RST.3 — txHash is a 32-byte hex string renders "Ver el duelo on-chain" external link', () => {
+  it('RST.3 — txHash is a 32-byte hex string renders "Ver on-chain" external link', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, txHash: validHex }} />);
-    const link = screen.getByRole('link', { name: /Ver el duelo on-chain/i });
+    const link = screen.getByRole('link', { name: /Ver transacción en Ronin/i });
     expect(link).toHaveAttribute('href', `https://app.roninchain.com/tx/${validHex}`);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -103,12 +116,12 @@ describe('ResultState — txHash on-chain link', () => {
 
   it('RST.4 — txHash null does NOT render on-chain link', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, txHash: null }} />);
-    expect(screen.queryByRole('link', { name: /Ver el duelo on-chain/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ver transacción/i })).not.toBeInTheDocument();
   });
 
   it('RST.5 — txHash invalid format does NOT render on-chain link', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, txHash: invalidHex }} />);
-    expect(screen.queryByRole('link', { name: /Ver el duelo on-chain/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ver transacción/i })).not.toBeInTheDocument();
   });
 });
 
@@ -127,14 +140,21 @@ describe('ResultState — action buttons', () => {
     expect(screen.getByRole('button', { name: /Revancha por 1\.00 USDC/i })).toBeInTheDocument();
   });
 
-  it('RST.7 — "Volver a la arena" link points to /lobby with proper aria-label', () => {
+  it('RST.7 — "Volver al lobby" link points to /lobby with proper aria-label', () => {
     render(<ResultState {...baseProps} />);
-    const lobbyLink = screen.getByRole('link', { name: /Volver a la arena/i });
+    const lobbyLink = screen.getByRole('link', { name: /Volver al lobby/i });
     expect(lobbyLink).toHaveAttribute('href', '/lobby');
   });
 });
 
 describe('ResultState — frame 05/06 receipt', () => {
+  it('RST.8 — both rolls reach their own card', () => {
+    render(<ResultState {...baseProps} />);
+
+    expect(screen.getByTestId('player-card-Tú')).toHaveAttribute('data-result', 'HEADS');
+    expect(screen.getByTestId('player-card-Oponente')).toHaveAttribute('data-result', 'TAILS');
+  });
+
   it('RST.9 — the receipt always states the fee', () => {
     render(<ResultState {...baseProps} />);
 
@@ -174,24 +194,5 @@ describe('ResultState — frame 05/06 receipt', () => {
 
     rerender(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'lose' }} />);
     expect(screen.queryByRole('link', { name: /Retirar USDC/i })).toBeNull();
-  });
-
-  it('RST.13 — no VRF request row: DuelResult carries no request id', () => {
-    render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />);
-
-    // The design prints this row; the app has no such field, so it is omitted
-    // instead of being filled with a placeholder (spec S5).
-    expect(screen.queryByText('SOLICITUD VRF')).not.toBeInTheDocument();
-  });
-
-  it('RST.14 — hides the VRF request row on fallback resolution', () => {
-    render(
-      <ResultState
-        {...baseProps}
-        result={{ ...baseResult, outcome: 'win', resolutionSource: 'fallback' }}
-      />,
-    );
-
-    expect(screen.queryByText('SOLICITUD VRF')).not.toBeInTheDocument();
   });
 });

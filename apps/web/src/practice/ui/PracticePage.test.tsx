@@ -58,19 +58,16 @@ describe('PracticePage smoke tests', () => {
   it('PP.2b — states the three promises without naming the asset', () => {
     render(<PracticeContent />);
 
-    // The three practice guarantees are present in the page (bottom strip).
-    const body = document.body.textContent;
-    expect(body).toContain('Sin USDC en juego');
-    expect(body).toContain('Mismo motor que ranked');
-    expect(body).toContain(
-      'Sin bote, sin comisión, sin historial. El bot no recibe asistencia externa.',
-    );
+    const guarantees = screen.getByRole('list', { name: 'Garantías de la práctica' });
+    expect(guarantees).toHaveTextContent('Sin nada en juego');
+    expect(guarantees).toHaveTextContent('Mismo motor que ranked');
+    expect(guarantees).toHaveTextContent('El bot no usa asistencia externa');
   });
 
-  it('PP.3 — badge "Modo práctica · Sin ranked" present', () => {
+  it('PP.3 — badge "Modo práctica · Sin dinero real" present', () => {
     render(<PracticeContent />);
     expect(screen.getByRole('status')).toHaveTextContent('Modo práctica');
-    expect(screen.getByRole('status')).toHaveTextContent('Sin ranked');
+    expect(screen.getByRole('status')).toHaveTextContent('Sin dinero real');
   });
 
   it('PP.4 — no wallet connection prompt shown', () => {

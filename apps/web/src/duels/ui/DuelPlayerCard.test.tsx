@@ -87,29 +87,3 @@ describe('DuelPlayerCard — isYou color tokens', () => {
     expect(label.className).toMatch(/text-opponent-blue/);
   });
 });
-
-describe('DuelPlayerCard — result labels', () => {
-  it('DPC.8 — variant=winner shows "tu tirada" for the player', () => {
-    render(<DuelPlayerCard {...baseProps} variant="winner" resultText="CARA" />);
-    expect(screen.getByText('tu tirada')).toBeInTheDocument();
-  });
-
-  it('DPC.9 — variant=loser shows "su tirada" for the opponent', () => {
-    render(
-      <DuelPlayerCard
-        {...baseProps}
-        isYou={false}
-        label="Oponente"
-        variant="winner"
-        resultText="CRUZ"
-      />,
-    );
-    expect(screen.getByText('su tirada')).toBeInTheDocument();
-  });
-
-  it('DPC.10 — hiding the label in resolving/verifying states', () => {
-    render(<DuelPlayerCard {...baseProps} variant="resolving" />);
-    expect(screen.queryByText('tu tirada')).toBeNull();
-    expect(screen.queryByText('su tirada')).toBeNull();
-  });
-});

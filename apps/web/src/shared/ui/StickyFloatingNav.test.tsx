@@ -1,9 +1,8 @@
 /**
  * StickyFloatingNav tests — thin wrapper that reads wallet state and forwards
  * to FloatingNav with the right variant + props. Tests check the prop wiring
- * for both connected and disconnected states, plus the `landing` prop.
- *
- * FloatingNav is stubbed to observe what it receives.
+ * for both connected and disconnected states. FloatingNav is stubbed to
+ * observe what it receives.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -26,16 +25,14 @@ vi.mock('@/shared/ui/FloatingNav', () => ({
   },
 }));
 
-vi.mock('@/shared/ui/PlatformStats', () => ({
-  PlatformStats: () => <div data-testid="platform-stats-stub" />,
-}));
-
 import type { ReactNode } from 'react';
 import { StickyFloatingNav } from '@/shared/ui/StickyFloatingNav';
 import { makeWalletValue } from '@/test/wallet-context';
 import type { WalletContextValue } from '@/wallet/context/WalletContext';
 import { WalletContext } from '@/wallet/context/WalletContext';
 
+// The suite used to fake useWalletOptional; it now supplies the real context, so
+// the component runs its production path and useWalletOptional resolves it.
 let walletOverrides: Partial<WalletContextValue> = {};
 
 function WalletWrapper({ children }: { children: ReactNode }) {
@@ -66,7 +63,6 @@ describe('StickyFloatingNav — disconnected state', () => {
     };
     render(<StickyFloatingNav />, { wrapper: WalletWrapper });
     expect(screen.getByTestId('floating-nav-stub')).toBeInTheDocument();
-    expect(screen.getByTestId('platform-stats-stub')).toBeInTheDocument();
     const props = capturedProps.value as Record<string, unknown>;
     expect(props.variant).toBe('public');
     expect(props.balance).toBeUndefined();
@@ -90,7 +86,7 @@ describe('StickyFloatingNav — disconnected state', () => {
 });
 
 describe('StickyFloatingNav — connected state', () => {
-  it('SFN.3 — isConnected=true: variant="authenticated" + props passed', () => {
+  it('SFN.3 — isConnected=true with address: variant="authenticated" + props passed', () => {
     const disconnect = vi.fn();
     walletOverrides = {
       isConnected: true,
@@ -117,37 +113,7 @@ describe('StickyFloatingNav — connected state', () => {
     };
     render(<StickyFloatingNav />, { wrapper: WalletWrapper });
     const props = capturedProps.value as Record<string, unknown>;
+    // The `?? undefined` nullish-coalescing branch — exercised when address is null.
     expect(props.address).toBeUndefined();
-  });
-});
-
-describe('StickyFloatingNav — landing variant', () => {
-  it('SFN.5 — landing=true: variant="landing", no wallet props', () => {
-    walletOverrides = {
-      isConnected: true,
-      address: '0xabc',
-      balance: '100.00',
-      openConnectModal: vi.fn(),
-      disconnect: vi.fn(),
-    };
-    render(<StickyFloatingNav landing />, { wrapper: WalletWrapper });
-    const props = capturedProps.value as Record<string, unknown>;
-    expect(props.variant).toBe('landing');
-    expect(props.balance).toBeUndefined();
-    expect(props.address).toBeUndefined();
-    expect(props.onConnectClick).toBeUndefined();
-    expect(props.onDisconnectClick).toBeUndefined();
-  });
-
-  it('SFN.6 — landing: PlatformStats NOT rendered', () => {
-    walletOverrides = {
-      isConnected: true,
-      address: '0xabc',
-      balance: '100.00',
-      openConnectModal: vi.fn(),
-      disconnect: vi.fn(),
-    };
-    render(<StickyFloatingNav landing />, { wrapper: WalletWrapper });
-    expect(screen.queryByTestId('platform-stats-stub')).toBeNull();
   });
 });

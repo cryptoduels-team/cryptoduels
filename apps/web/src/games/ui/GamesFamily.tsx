@@ -19,34 +19,25 @@ interface GamesFamilyProps {
   /** How this family is queued, e.g. "Cola única · el servidor asigna el juego". */
   rule: string;
   games: readonly GameMeta[];
+  /** Formats a duration in seconds for the card meta line. */
+  formatDuration: (seconds: number) => string;
   /** Lowest stake available, e.g. "desde $1". */
   stakeLabel: string;
 }
 
-/**
- * "≈ 8 s" under a minute, "≈ 2 min" above it. Lives here, not in the page:
- * the page is a server component and RSC forbids passing functions as props
- * to client components (that crash was invisible to jsdom unit tests).
- */
-function formatDuration(seconds: number): string {
-  return seconds < 60 ? `≈ ${seconds} s` : `≈ ${Math.round(seconds / 60)} min`;
-}
-
-export function GamesFamily({ title, rule, games, stakeLabel }: GamesFamilyProps) {
+export function GamesFamily({ title, rule, games, formatDuration, stakeLabel }: GamesFamilyProps) {
   return (
-    <section aria-label={title} className="flex flex-col gap-3">
-      {/* Label row — frame 11: space-between, eyebrow + description */}
-      <div className="flex w-full justify-between">
+    <section aria-label={title} className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
         <h2 className="font-display text-[18px] font-semibold text-foreground">{title}</h2>
         <p className="font-body text-[11.5px] text-text-muted">{rule}</p>
       </div>
 
-      {/* Card row — frame 11: gap 12, responsive grid */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {games.map((game) => (
           <article
             key={game.id}
-            className="flex flex-col gap-3 rounded-lg bg-card border-border p-5"
+            className="flex flex-col gap-3 rounded-2xl bg-background-surface p-5"
           >
             <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
               {title}

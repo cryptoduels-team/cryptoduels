@@ -17,24 +17,10 @@ export function applyFilter(duels: readonly DuelRecord[], filter: FilterId): Due
       return duels.filter((d) => d.result === 'won');
     case 'losses':
       return duels.filter((d) => d.result === 'lost');
-    case 'refunds':
-      return []; // No refunds exist yet; keeps the branch safe for future data.
     case 'coin-flip':
     case 'dice-roll':
     case 'higher-lower':
     case 'rock-paper-scissors':
       return duels.filter((d) => d.gameId === filter);
   }
-}
-
-/**
- * Client-side search: matches on txHash (prefix) and opponentShort.
- * Case-insensitive substring matching.
- */
-export function applySearch(duels: DuelRecord[], search: string): DuelRecord[] {
-  if (!search) return [...duels];
-  const q = search.toLowerCase();
-  return duels.filter(
-    (d) => d.txHash.toLowerCase().includes(q) || d.opponentShort.toLowerCase().includes(q),
-  );
 }

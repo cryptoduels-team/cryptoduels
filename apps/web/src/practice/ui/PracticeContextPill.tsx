@@ -31,7 +31,7 @@ export function PracticeContextPill({ className }: PracticeContextPillProps) {
       )}
     >
       <SealCheckIcon size={14} weight="light" aria-hidden="true" />
-      <span>Modo práctica · Sin ranked</span>
+      <span>Modo práctica · Sin dinero real</span>
     </div>
   );
 }

@@ -69,7 +69,7 @@ describe('walletWrapper', () => {
     // The guard is the reason a test must wrap the component, not mock the hook.
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      expect(() => render(<Probe />)).toThrow(/useWallet debe usarse dentro de WalletShell/);
+      expect(() => render(<Probe />)).toThrow(/useWallet must be used inside WalletShell/);
     } finally {
       quiet.mockRestore();
     }

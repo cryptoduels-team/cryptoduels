@@ -118,13 +118,10 @@ afterAll(() => {
 // === Render contract ===
 
 describe('WithdrawPage — render contract', () => {
-  it('WP.1 — renders heading "Retirar USDC" + eyebrow + subtitle', () => {
+  it('WP.1 — renders heading "Retirar USDC" + subtitle', () => {
     render(<Page />, { wrapper });
     expect(screen.getByRole('heading', { level: 1, name: 'Retirar USDC' })).toBeInTheDocument();
-    expect(screen.getByText('Billetera / retiro')).toBeInTheDocument();
-    expect(
-      screen.getByText('Solo sale lo disponible. Lo que está en un duelo sigue bloqueado.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Fondos enviados directamente a tu billetera')).toBeInTheDocument();
   });
 
   it('WP.2 — renders back link to /wallet with aria-label', () => {
@@ -133,23 +130,23 @@ describe('WithdrawPage — render contract', () => {
     expect(back).toHaveAttribute('href', '/wallet');
   });
 
-  it('WP.3 — initial amount is "10.00" passed into the AmountInput', () => {
+  it('WP.3 — initial amount is "50.00" passed into the AmountInput', () => {
     render(<Page />, { wrapper });
-    expect(screen.getByTestId('amount-input')).toHaveValue('10.00');
+    expect(screen.getByTestId('amount-input')).toHaveValue('50.00');
   });
 
-  it('WP.4 — connected address rendered as truncated 0xabc1...2345 format', () => {
+  it('WP.4 — connected address rendered as truncated 0xabcd…2345 format', () => {
     render(<Page />, { wrapper });
-    // Address appears in the network row and the summary ORIGEN section.
-    // Query near "Red Ronin" to be specific.
-    expect(screen.getByText('0xabc1...2345')).toBeInTheDocument();
+    expect(screen.getByText(/0xabc1/)).toBeInTheDocument();
   });
 
-  it('WP.5 — no address connected → CTA disabled (cannot withdraw without wallet)', () => {
+  it('WP.5 — no address connected → "Sin billetera conectada" + helper text + CTA disabled', () => {
     mockUseAccount.mockReturnValue({ address: undefined });
-    mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', balance: 100_000_000n });
     render(<Page />, { wrapper });
-    expect(screen.getByRole('button', { name: /Retirar 10\.00 USDC/ })).toBeDisabled();
+    expect(screen.getByText('Sin billetera conectada')).toBeInTheDocument();
+    expect(screen.getByText('Conecta tu billetera para retirar')).toBeInTheDocument();
+    expect(screen.queryByText('0x0000...0000')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Retirar 50\.00 USDC/ })).toBeDisabled();
   });
 });
 
@@ -159,7 +156,7 @@ describe('WithdrawPage — balance display', () => {
   it('WP.6 — balance "100.00" rendered verbatim in available row', () => {
     mockUsePlayerBalance.mockReturnValue({ formatted: '100.00' });
     render(<Page />, { wrapper });
-    // Balance appears in the sublabel (AmountInput test suite covers this); stub doesn't render label.
+    expect(screen.getByText('100.00')).toBeInTheDocument();
   });
 
   it('WP.7 — balance "0" (no funds) rendered + Max click sets amount to "0" + CTA "Retirar USDC" disabled', async () => {
@@ -205,8 +202,7 @@ describe('WithdrawPage — Max button', () => {
     mockUsePlayerBalance.mockReturnValue({ formatted: '250.50', balance: 250_500_000n });
     render(<Page />, { wrapper });
 
-    // New default amount is 10.00 (was 50.00) per design.
-    expect(screen.getByTestId('amount-input')).toHaveValue('10.00');
+    expect(screen.getByTestId('amount-input')).toHaveValue('50.00');
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
     // Max preserves 2-decimal USDC display: '250.50' (trailing zero kept)
     expect(screen.getByTestId('amount-input')).toHaveValue('250.50');
@@ -226,8 +222,7 @@ describe('WithdrawPage — Max button', () => {
     const user = userEvent.setup();
     mockUsePlayerBalance.mockReturnValue({ formatted: '47.23', balance: 47_234_521n });
     render(<Page />, { wrapper });
-    // Display balance 47.23 rendered in sublabel (AmountInput test suite covers this)
-    expect(screen.getByTestId('amount-input')).toHaveValue('10.00');
+    expect(screen.getByText('47.23')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Seleccionar monto máximo disponible' }));
     expect(screen.getByTestId('amount-input')).toHaveValue('47.234521');
   });
