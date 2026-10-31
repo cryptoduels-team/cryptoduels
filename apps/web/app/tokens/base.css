@@ -28,6 +28,15 @@
   --border-subtle: #1B2320;
   --border-bright: #2F3A35;
 
+  /* Bare line aliases. `--color-line` is the Tailwind spelling and maps to
+     --border, so `border-line` works in both climates. `var(--line)` read
+     directly from an inline style or getPropertyValue() does NOT go through
+     @theme: it needs the bare name at :root. Without this, SearchingState's
+     trust strip and the history REFUNDED badge lost their border in the dark
+     climate, which is the app default. Same value as --color-line by design. */
+  --line: var(--border);
+  --line-strong: var(--border-bright);
+
   /* Text — muted/dimmed must hold WCAG AA (≥4.5:1) on their lightest composite
      background (background-subtle #0E1311), not only on --background. */
   --text-primary: #F4F7F5;

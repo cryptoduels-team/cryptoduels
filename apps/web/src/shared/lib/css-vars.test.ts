@@ -43,6 +43,25 @@ function declaredNames(): Set<string> {
   return names;
 }
 
+/**
+ * Names declared at top level, i.e. usable without a theme attribute.
+ *
+ * A token declared only inside `[data-theme='day']` passes a naive "is it
+ * declared somewhere" check and still resolves to nothing in the dark climate,
+ * which is the default for every route outside the landing page. `--line` lived
+ * exactly there while `--color-line` mapped to --border, so `border-line` worked
+ * and `var(--line)` did not.
+ */
+function rootDeclaredNames(): Set<string> {
+  const names = new Set<string>();
+  const themeBlocks = /\[data-theme[^{]*\{[\s\S]*?\n\}/g;
+  for (const file of TOKEN_FILES) {
+    const withoutThemeBlocks = readFileSync(file, 'utf8').replace(themeBlocks, '');
+    for (const m of withoutThemeBlocks.matchAll(/(--[\w-]+)\s*:/g)) names.add(m[1]);
+  }
+  return names;
+}
+
 /** `var(--name)` references in the component and app source. */
 function referencedNames(): Map<string, string> {
   const refs = new Map<string, string>();
@@ -65,6 +84,20 @@ describe('CSS custom properties — every reference is declared', () => {
       .map(([name, file]) => `${name} (${file})`);
 
     expect(missing, `undeclared custom properties:\n${missing.join('\n')}`).toEqual([]);
+  });
+
+  it('CV.3 — a property read from JS is declared outside any theme block', () => {
+    // Declaring a token only under [data-theme='day'] satisfies CV.1 and still
+    // leaves every dark-climate consumer resolving it to nothing.
+    const atRoot = rootDeclaredNames();
+    const themeOnly = [...referencedNames().entries()]
+      .filter(([name]) => !atRoot.has(name))
+      .map(([name, file]) => `${name} (${file})`);
+
+    expect(
+      themeOnly,
+      `custom properties only declared inside a theme block:\n${themeOnly.join('\n')}`,
+    ).toEqual([]);
   });
 
   it('CV.2 — the two JS-read aliases resolve to a canonical token', () => {
