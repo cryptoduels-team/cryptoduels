@@ -61,6 +61,11 @@ vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
   return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234abcd1234') };
 });
 
+// useRnsNameForAddress calls tanto-widget → wagmi which needs WagmiProvider.
+vi.mock('@/wallet/hooks/useRnsNameForAddress', () => ({
+  useRnsNameForAddress: () => ({ data: undefined, isLoading: false }),
+}));
+
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
 import { makeWsValue } from '@/test/ws-context';

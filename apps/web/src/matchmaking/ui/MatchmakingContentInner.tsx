@@ -19,6 +19,7 @@ import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { formatUSDC } from '@/shared/lib/format';
 import { cryptoRandomInt } from '@/shared/lib/random';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -263,6 +264,12 @@ function MockMatchmakingContent() {
                 onCancel={handleCancel}
                 tierLabel={tierId !== null ? `Tier ${tierId}` : undefined}
                 gameName={assignedGameName}
+                playerAddress={_playerAddress as `0x${string}`}
+                stakedAmount={
+                  tier?.amount
+                    ? formatUSDC(BigInt(Math.round(parseFloat(tier.amount) * 1_000_000)))
+                    : undefined
+                }
               />
             </m.div>
           )}

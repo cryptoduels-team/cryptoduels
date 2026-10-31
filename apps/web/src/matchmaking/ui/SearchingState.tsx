@@ -4,9 +4,9 @@ import { CheckIcon, XIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { formatElapsedTime } from '@/matchmaking/data/matchmaking-data';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
+import { useRnsNameForAddress } from '@/wallet/hooks/useRnsNameForAddress';
 
 /**
  * Searching screen — the composition of the master design's frame 02.
@@ -32,13 +32,60 @@ interface SearchingStateProps {
   tierLabel?: string;
   /** Search window in seconds; the design shows 30. */
   budgetSeconds?: number;
-  /** Assigned game, when the caller already knows it. */
-  gameName?: string;
+  /** Player wallet address (from useAccount / useWallet). */
+  playerAddress?: `0x${string}`;
+  /** Staked / entry amount for display (from the tier). */
+  stakedAmount?: string;
   /** Average wait time from stats (may be absent — S5: no invented data). */
   avgWaitTime?: string | null;
 }
 
-/** Queue size from the public stats endpoint; null while unknown or absent. */
+/** Extract initials from a display name (RNS name like "kaito.ron" → "KA"). */
+function initialsFrom(name: string): string {
+  const base = name.endsWith('.ron') ? name.slice(0, -4) : name;
+  const parts = base.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  return parts[0] ? parts[0].slice(0, 2).toUpperCase() : '';
+}
+
+/** Player's own pod — avatar + name + "TÚ" chip + address + stake. */
+function PlayerPod({ address, stakedAmount }: { address: `0x${string}`; stakedAmount?: string }) {
+  const { data: rnsName } = useRnsNameForAddress({ address });
+  const displayName = rnsName || '';
+  const initial = rnsName ? initialsFrom(rnsName) : address.slice(2, 4).toUpperCase();
+
+  return (
+    <div className="flex flex-col gap-2">
+      {/* Avatar circle */}
+      <div className="flex h-[56px] w-[56px] items-center justify-center rounded-full border-[2px] border-accent bg-background-subtle text-foreground">
+        <span className="font-mono text-[16px] font-medium">{initial}</span>
+      </div>
+      {/* Name row */}
+      <div className="flex items-center gap-1.5">
+        {displayName && (
+          <span className="font-body text-[14px] font-medium text-foreground">{displayName}</span>
+        )}
+        <span className="rounded-[3px] border border-border-subtle bg-accent-bg-faint px-1.5 py-px font-mono text-[9.5px] font-medium text-accent tracking-[0.08em]">
+          TÚ
+        </span>
+      </div>
+      {/* Truncated address */}
+      <span className="font-mono text-[10px] text-text-muted">
+        {address.slice(0, 6)}…{address.slice(-4)}
+      </span>
+      {/* Staked amount */}
+      {stakedAmount ? (
+        <span className="font-mono text-[10px] text-text-secondary">
+          {stakedAmount} USDC en juego
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Queue size from the public stats endpoint. */
 function useQueueSize(): number | null {
   const [queueSize, setQueueSize] = useState<number | null>(null);
 
@@ -53,8 +100,6 @@ function useQueueSize(): number | null {
           setQueueSize(queued);
         }
       })
-      // Fail-open to "no number": the search itself must not break because a
-      // counter is unavailable.
       .catch(() => {});
     return () => {
       cancelled = true;
@@ -69,14 +114,20 @@ export function SearchingState({
   onCancel,
   tierLabel,
   budgetSeconds = 30,
+  playerAddress,
+  stakedAmount,
   avgWaitTime,
 }: SearchingStateProps) {
   const queueSize = useQueueSize();
-  const remaining = Math.max(0, budgetSeconds - Math.floor(elapsedMs / 1000));
+  // Timer shows elapsed time in mm:ss (the design shows 00:07 at 7 s elapsed).
+  const totalSeconds = Math.floor(elapsedMs / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const timeStr = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 
   return (
     <div className="flex w-full flex-col items-center gap-6" role="status" aria-live="polite">
-      {/* Top Row (frame 02): back to the lobby, tier badge, and queue badges */}
+      {/* Top Row: back button + queue/tier badges */}
       <div className="flex w-full items-center justify-between">
         <Link
           href="/lobby"
@@ -85,7 +136,6 @@ export function SearchingState({
           Volver a la arena
         </Link>
         <div className="flex items-center gap-2">
-          {/* Queue badges */}
           <span className="rounded-full border border-border-subtle bg-background-subtle px-3 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-text-muted">
             COLA ÚNICA · VRF
           </span>
@@ -97,7 +147,13 @@ export function SearchingState({
         </div>
       </div>
 
-      <div className="flex flex-col items-center gap-2 text-center">
+      {/* Center zone */}
+      <div className="flex flex-col items-center gap-4 text-center">
+        {/* Eyebrow: BUSCANDO RIVAL chip */}
+        <span className="flex h-[24px] items-center gap-1.5 rounded-full border border-border-subtle bg-accent-bg-subtle px-3 font-mono text-[9.5px] font-medium text-accent tracking-[0.08em]">
+          <span className="h-[6px] w-[6px] shrink-0 rounded-full bg-accent" />
+          BUSCANDO RIVAL
+        </span>
         <h1 className="font-display text-[46px] font-extrabold leading-none tracking-[-0.02em] text-foreground">
           Buscando rival…
         </h1>
@@ -106,44 +162,63 @@ export function SearchingState({
         </p>
       </div>
 
-      <div className="flex items-center gap-6">
-        <span
-          role="timer"
-          className="font-mono text-[32px] font-bold text-foreground tabular-nums"
-          aria-label={`Tiempo de búsqueda: ${formatElapsedTime(elapsedMs)}`}
-        >
-          {formatElapsedTime(elapsedMs)}
-        </span>
-        <span className="font-display text-[24px] font-bold text-accent" aria-hidden="true">
-          VS
-        </span>
-        <span
-          aria-hidden="true"
-          className="flex h-[92px] w-[92px] items-center justify-center rounded-2xl bg-background-subtle font-display text-[40px] font-semibold text-text-muted"
-        >
-          ?
-        </span>
-        <span className="font-body text-[11px] text-text-muted">Tú</span>
-      </div>
-      <span className="font-body text-[12px] text-text-muted">Buscando…</span>
-
-      {/* Timer details: remaining + budget + optional avg wait */}
-      <div className="flex flex-col items-center gap-1.5 text-center">
-        {avgWaitTime ? (
-          <span className="font-body text-[13px] text-text-secondary">
-            espera media {avgWaitTime}
-          </span>
-        ) : null}
-        {queueSize !== null && (
-          <span className="font-body text-[12px] text-text-muted">
-            {queueSize} {queueSize === 1 ? 'jugador en cola' : 'jugadores en cola'}
+      {/* Arena: player pod — VS rings — opponent slot */}
+      <div className="flex w-full max-w-[780px] items-center justify-between gap-0">
+        {/* Player pod */}
+        {playerAddress ? (
+          <PlayerPod address={playerAddress} stakedAmount={stakedAmount} />
+        ) : (
+          <span className="flex h-[170px] w-[224px] items-center justify-center font-body text-[14px] text-text-muted">
+            Conecta tu billetera
           </span>
         )}
-        <span className="font-mono text-[11px] text-text-muted tabular-nums">
-          {remaining}s de {budgetSeconds}s
-        </span>
+
+        {/* VS rings */}
+        <div className="relative h-[170px] w-[170px] shrink-0">
+          <div className="absolute left-0 top-0 h-[170px] w-[170px] rounded-full border border-border-subtle" />
+          <div className="absolute left-[20px] top-[20px] h-[130px] w-[130px] rounded-full border border-border-subtle" />
+          <div className="absolute left-[40px] top-[40px] h-[90px] w-[90px] rounded-full border border-border-subtle bg-background-elevated" />
+          <span className="absolute left-[73px] top-[72px] font-mono text-[11px] tracking-[0.12em] text-text-secondary">
+            VS
+          </span>
+        </div>
+
+        {/* Opponent slot */}
+        <div className="relative flex h-[170px] w-[224px] flex-col items-center justify-center gap-2.5">
+          <span className="flex h-[56px] w-[56px] items-center justify-center rounded-full border border-border bg-background-elevated font-display text-[24px] font-semibold text-text-muted">
+            ?
+          </span>
+          <span className="font-body text-[14px] font-medium text-text-secondary">
+            Buscando oponente
+          </span>
+          {queueSize !== null && (
+            <span className="font-mono text-[10px] text-text-muted tabular-nums">
+              {queueSize} {queueSize === 1 ? 'jugador en cola' : 'jugadores en cola'}
+            </span>
+          )}
+        </div>
       </div>
 
+      {/* Timer row */}
+      <div className="flex items-end gap-3">
+        <span
+          role="timer"
+          className="font-mono text-[40px] font-medium tracking-[-0.01em] text-foreground"
+          aria-label={`Tiempo de búsqueda: ${timeStr}`}
+        >
+          {timeStr}
+        </span>
+        <div className="flex flex-col items-start gap-0.5">
+          <span className="font-mono text-[9px] font-normal tracking-[0.08em] uppercase text-text-muted">
+            de {budgetSeconds} s
+          </span>
+          {avgWaitTime ? (
+            <span className="font-body text-[10px] text-success">espera media {avgWaitTime}</span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Trust strip */}
       <ul
         style={{ borderTop: '1px solid var(--line)' }}
         className="flex w-full flex-col items-start gap-2 pt-4"
@@ -161,6 +236,7 @@ export function SearchingState({
         )}
       </ul>
 
+      {/* CTAs */}
       <div className="flex items-center gap-2.5">
         <m.button
           type="button"
@@ -176,8 +252,6 @@ export function SearchingState({
           <XIcon size={16} weight="light" aria-hidden="true" />
           Cancelar búsqueda
         </m.button>
-        {/* Both actions end the search and return to the lobby, which is where
-            the tier is picked: that is what changing tier means here. */}
         <m.button
           type="button"
           onClick={onCancel}

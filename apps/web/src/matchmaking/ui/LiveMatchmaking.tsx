@@ -25,6 +25,7 @@ import { SearchingState } from '@/matchmaking/ui/SearchingState';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { trackEvent } from '@/shared/lib/analytics';
 import { cn } from '@/shared/lib/cn';
+import { formatUSDC } from '@/shared/lib/format';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import { useWallet } from '@/wallet/context/WalletContext';
 import type { WsConnectionState } from '@/ws/hooks/useWebSocket';
@@ -344,6 +345,12 @@ function LiveMatchmakingInner() {
                 elapsedMs={elapsedMs}
                 onCancel={handleCancel}
                 tierLabel={tierId !== null ? `Tier ${tierId}` : undefined}
+                playerAddress={playerAddress}
+                stakedAmount={
+                  tier?.amount
+                    ? formatUSDC(BigInt(Math.round(parseFloat(tier.amount) * 1_000_000)))
+                    : undefined
+                }
               />
             </m.div>
           )}

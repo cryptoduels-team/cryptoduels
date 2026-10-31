@@ -37,8 +37,8 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
 | Frame | Nombre | id | estado | commit / evidencia |
 | --- | --- | --- | --- | --- |
 | 01 | Arena / Lobby | `o92dU` | done | export `design/exports/01-lobby.html`; badge COLA ÚNICA + copy; IP.10–IP.11; 13/15 copia (2 desviaciones de producto) |
-| 02 | Matchmaking: Searching | `tiBf9` | pending | — |
-| 03 | Matchmaking: Match Found | `SeaX1` | pending | — |
+| 02 | Matchmaking: Searching | `tiBf9` | done | export `design/exports/02-matchmaking-searching.html`; pod propio + eyebrow + timer mm:ss; 13/13 copia |
+| 03 | Matchmaking: Match Found | `SeaX1` | in progress | export `design/exports/03-matchmaking-found.html`; falta «sin-nombre» (10/11) |
 | 04 | Duel: Resolving | `Yx86E` | pending | — |
 | 05 | Duel: Win | `G3p47g` | pending | — |
 | 06 | Duel: Lose | `E8UfHf` | pending | — |
@@ -75,3 +75,13 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
   desviaciones de producto (la frase de cuatro juegos y «Piedra, Papel o Tijera»).
   Verificado en vivo con el servidor de desarrollo: panel, badge y subtítulo presentes.
   Evidencia: export `design/exports/01-lobby.html` (markup real del frame, capas nombradas).
+
+- **Iteración 2 — frame 02 Matchmaking: Searching** — `pending` → `done`.
+  Delta: eyebrow `BUSCANDO RIVAL`, pod del jugador real (iniciales, `useRnsNameForAddress`,
+  `TÚ`, dirección truncada, monto en juego), temporizador en `mm:ss` con `de 30 s` debajo,
+  y `Buscando oponente` bajo el hueco del rival.
+  Sin datos inventados: `kaito.ron` es el marcador de posición del diseño, no un dato del
+  producto; cuando RNS no resuelve se muestra solo la dirección.
+  Sustituidos los `var(--…)` arbitrarios por los tokens `@theme` que ya existen.
+  Tests SS.14–SS.17 en RED antes de implementar. `frame-coverage` 13/13.
+  Gates: web 298/2626, tsc 0, lint 0 errores, tokens 0 violaciones.
