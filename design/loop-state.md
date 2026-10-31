@@ -38,8 +38,8 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
 | --- | --- | --- | --- | --- |
 | 01 | Arena / Lobby | `o92dU` | done | export `design/exports/01-lobby.html`; badge COLA ÚNICA + copy; IP.10–IP.11; 13/15 copia (2 desviaciones de producto) |
 | 02 | Matchmaking: Searching | `tiBf9` | done | export `design/exports/02-matchmaking-searching.html`; pod propio + eyebrow + timer mm:ss; 13/13 copia |
-| 03 | Matchmaking: Match Found | `SeaX1` | in progress | export `design/exports/03-matchmaking-found.html`; falta «sin-nombre» (10/11) |
-| 04 | Duel: Resolving | `Yx86E` | pending | — |
+| 03 | Matchmaking: Match Found | `SeaX1` | done | export `design/exports/03-matchmaking-found.html`; 10/11 copia — la única ausencia es el relleno del diseño, no copy |
+| 04 | Duel: Resolving | `Yx86E` | done | export `design/exports/04-duel-resolving.html`; 12/13 copia — misma ausencia |
 | 05 | Duel: Win | `G3p47g` | pending | — |
 | 06 | Duel: Lose | `E8UfHf` | pending | — |
 | 07 | Wallet: Overview | `iKvf8` | pending | — |
@@ -85,3 +85,13 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
   Sustituidos los `var(--…)` arbitrarios por los tokens `@theme` que ya existen.
   Tests SS.14–SS.17 en RED antes de implementar. `frame-coverage` 13/13.
   Gates: web 298/2626, tsc 0, lint 0 errores, tokens 0 violaciones.
+
+- **Iteraciones 3 y 4 — frames 03 y 04** — `pending` → `done`, delta cero.
+  Ambos frames están ya completos en lo que el producto necesita: solo les falta la
+  cadena `sin-nombre`, que es el **relleno del propio lienzo** (igual que `kaito.ron`),
+  no copy del producto. `PlayerName` cae a la dirección truncada cuando no hay nombre
+  RNS, que es la conducta correcta: mostrar «sin nombre» encima de la dirección sería
+  peor producto, y fabricar un nombre violaría S5.
+  Evidencia: exports commiteados; `frame-coverage` 03 = 10/11 y 04 = 12/13, y en los dos
+  la única ausencia es esa. Tests que fijan las reglas de las dos pantallas:
+  `FoundState.test.tsx` + `ResolvingState.test.tsx`, 24/24 en verde.
