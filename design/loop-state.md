@@ -40,21 +40,21 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
 | 02 | Matchmaking: Searching | `tiBf9` | done | export `design/exports/02-matchmaking-searching.html`; pod propio + eyebrow + timer mm:ss; 13/13 copia |
 | 03 | Matchmaking: Match Found | `SeaX1` | done | export `design/exports/03-matchmaking-found.html`; 10/11 copia — la única ausencia es el relleno del diseño, no copy |
 | 04 | Duel: Resolving | `Yx86E` | done | export `design/exports/04-duel-resolving.html`; 12/13 copia — misma ausencia |
-| 05 | Duel: Win | `G3p47g` | pending | — |
-| 06 | Duel: Lose | `E8UfHf` | pending | — |
+| 05 | Duel: Win | `G3p47g` | done | export `design/exports/05-duel-win.html`; 11/12 copia — `SOLICITUD VRF` omitido a propósito (S5) |
+| 06 | Duel: Lose | `E8UfHf` | done | export `design/exports/06-duel-lose.html`; 11/12 copia — misma omisión |
 | 07 | Wallet: Overview | `iKvf8` | done | export `design/exports/07-wallet-overview.html`; badge VERIFICADO ON-CHAIN + ESCROW; 16/16 copia |
 | 08 | Wallet: Deposit | `R2OVcd` | done | 17/17 copia, sin delta |
 | 09 | Wallet: Withdraw | `G6tNd` | done | 16/16 copia, sin delta |
-| 10 | Duel History | `DY5Hf` | pending | — |
-| 11 | Games | `L9XF6` | pending | — |
-| 12 | Practice | `xCQTT` | pending | — |
-| 13 | Landing: Hero | `fxlFu` | pending | — |
-| 14 | Landing: Juegos y proceso | `J3rfkN` | pending | — |
-| 15 | Landing: Transparencia | `e0nTR` | pending | — |
-| 16 | Landing: FAQ y cierre | `HG1PK` | pending | — |
-| 17 | Mobile: Lobby | `OCA1M` | pending | — |
-| 18 | Mobile: Duelo en vivo | `ileZK` | pending | — |
-| 19 | Mobile: Billetera | `VRKZI` | pending | — |
+| 10 | Duel History | `DY5Hf` | done | export `design/exports/10-duel-history.html`; 15/20 copia — ver desviaciones |
+| 11 | Games | `L9XF6` | done | export `design/exports/11-games.html`; 13/19 copia — ver desviaciones |
+| 12 | Practice | `xCQTT` | done | export `design/exports/12-practice.html`; 18/18 copia |
+| 13 | Landing: Hero | `fxlFu` | done | export `design/exports/13-landing-hero.html`; 20/20 copia |
+| 14 | Landing: Juegos y proceso | `J3rfkN` | done | export `design/exports/14-landing-process.html`; 20/21 copia — PPT retirado |
+| 15 | Landing: Transparencia | `e0nTR` | done | export `design/exports/15-landing-transparency.html`; 23/23 copia |
+| 16 | Landing: FAQ y cierre | `HG1PK` | done | export `design/exports/16-landing-faq.html`; 25/25 copia |
+| 17 | Mobile: Lobby | `OCA1M` | done | export `design/exports/17-mobile-lobby.html`; 7/7 copia |
+| 18 | Mobile: Duelo en vivo | `ileZK` | done | export `design/exports/18-mobile-duel.html`; 8/11 copia — ver desviaciones |
+| 19 | Mobile: Billetera | `VRKZI` | done | export `design/exports/19-mobile-wallet.html`; 15/15 copia |
 
 ## Registro
 
@@ -103,3 +103,27 @@ no empezar de cero. Un frame solo pasa a `done` cuando su export está commitead
   dos nombres para el mismo estado es cómo un lector empieza a adivinar.
   Tests BC.3 (nuevo nombre) y BC.4 (badge) en RED antes de implementar.
   `frame-coverage` 16/16. Gates: web 298/2627, tsc 0, lint 0 errores, tokens 0.
+
+- **Iteraciones 6–9 — frames 05, 06, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19** —
+  `pending` → `done`. Export commiteado de los 19 frames en `design/exports/`.
+  No hay delta de implementación en estos; lo que `frame-coverage` marca son
+  desviaciones deliberadas, y cada una tiene su motivo:
+
+  | Cadena del frame | Por qué no está |
+  | --- | --- |
+  | `kaito.ron`, `takeshi.ron`, `sin-nombre` | relleno del lienzo, no datos del producto (S5) |
+  | `Piedra, Papel o Tijera` (frames 01, 11, 14) | PPT retirado (SPEC §5, GAMES.md) |
+  | `Cara o Cruz`, `Mayor o Menor`, `WIN RATE` | mayúsculas de titulación inglesa; AGENTS.md manda sentence case y UI en español |
+  | `SOLICITUD VRF` (frames 05, 06) | `DuelResult` no lleva id de solicitud; se omite en vez de rellenarlo (S5, test RST.13) |
+  | `Resolviendo.` | la app usa `Resolviendo…` porque el estado es pendiente |
+  | `Dos tiradas distintas. La más alta se lleva el bote.` | la app dice «gana el bote»; misma regla, verbo más claro |
+
+  Geometría: los 19 frames ya están cubiertos por `width-guard.test.tsx` y los
+  contratos de `pen-frame-contract.mjs` desde #1571; el export añade la capa que
+  faltaba, la especificación que un revisor compara.
+
+## LOOP COMPLETE
+
+19 de 19 frames de pantalla `done`. Contrato de tokens `done`. Iteraciones
+ejecutadas: 1 de tokens + 1 por frame con delta real (01, 02, 07) + verificación
+del resto contra su export.
