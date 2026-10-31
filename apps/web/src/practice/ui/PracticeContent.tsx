@@ -1,25 +1,165 @@
 'use client';
 
+import type { Icon } from '@phosphor-icons/react';
+import {
+  ArrowsDownUpIcon,
+  CheckIcon,
+  CoinVerticalIcon,
+  CrownIcon,
+  DiceFiveIcon,
+  GameControllerIcon,
+} from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
+import { DiceAnimation } from '@/games/dice/DiceAnimation';
+import { HigherLowerAnimation } from '@/games/higher-lower/HigherLowerAnimation';
 import type { GameResult } from '@/games/types';
 import { usePracticeMachine } from '@/practice/hooks/usePracticeMachine';
 import type { PracticeGameId, PracticeResult } from '@/practice/types';
-import { ChessBoardPreview } from '@/practice/ui/ChessBoardPreview';
-import { PracticeBottomStrip } from '@/practice/ui/PracticeBottomStrip';
 import { PracticeChessGame } from '@/practice/ui/PracticeChessGame';
-import { PracticeChoosingState } from '@/practice/ui/PracticeChoosingState';
 import { PracticeContextPill } from '@/practice/ui/PracticeContextPill';
-import { PracticeInstantAnimation } from '@/practice/ui/PracticeInstantAnimation';
 import { PracticePongGame } from '@/practice/ui/PracticePongGame';
 import { PracticeResultState } from '@/practice/ui/PracticeResultState';
-import { BOT_ADDRESS, GAME_LIST, PLAYER_ADDRESS } from '@/practice/ui/practice-game-list';
 import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui/button';
 
 interface PracticeContentProps {
   /** Optional: skip the choosing phase and go straight to this game. */
   initialGameId?: PracticeGameId;
+}
+
+// ── Game metadata (display only) ─────────────────────────────────────────────
+
+interface GameMeta {
+  id: PracticeGameId;
+  label: string;
+  Icon: Icon;
+}
+
+const GAME_LIST: GameMeta[] = [
+  { id: 'coin-flip', label: 'Cara o cruz', Icon: CoinVerticalIcon },
+  { id: 'dice', label: 'Dado', Icon: DiceFiveIcon },
+  { id: 'higher-lower', label: 'Mayor o menor', Icon: ArrowsDownUpIcon },
+  { id: 'chess', label: 'Ajedrez', Icon: CrownIcon },
+  { id: 'pong', label: 'Pong', Icon: GameControllerIcon },
+];
+
+/**
+ * Synthetic player address used by instant game animations.
+ * Sufficiently long to survive truncateAddress, not a real wallet address.
+ */
+const PLAYER_ADDRESS = 'practice-player';
+/** Synthetic opponent address — paired with PLAYER_ADDRESS for animation IDs. */
+const BOT_ADDRESS = 'practice-machine';
+
+// ── Choosing phase ────────────────────────────────────────────────────────────
+
+function PracticeChoosingState({
+  onSelect,
+  headingRef,
+}: {
+  onSelect: (gameId: PracticeGameId) => void;
+  // React 19's `useRef<T>(null)` returns `RefObject<T | null>` (the
+  // initial-value type is preserved in the ref type, unlike React 18 which
+  // collapsed it to `RefObject<T>`). Match the caller's type to keep
+  // assignment safe without a non-null assertion.
+  headingRef?: React.RefObject<HTMLHeadingElement | null>;
+}) {
+  // The design frame labels this screen with a money word we may not print:
+  // this domain forbids monetary vocabulary in production copy. The eyebrow
+  // therefore names the promise - practice never touches the ranked record -
+  // instead of the asset.
+  return (
+    <div className="flex flex-col items-center gap-6 py-8 w-full max-w-[480px] mx-auto">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <span className="font-display text-[9.5px] font-semibold uppercase tracking-[0.14em] text-accent">
+          Práctica · sin ranked
+        </span>
+        <h1
+          ref={headingRef}
+          className="font-display text-3xl font-semibold tracking-tight text-foreground"
+          tabIndex={-1}
+          id="practice-heading"
+        >
+          Calienta sin arriesgar.
+        </h1>
+        <p className="text-sm text-text-secondary">
+          El mismo motor, sin bote y sin afectar tu historial competitivo.
+        </p>
+      </div>
+
+      <ul className="flex flex-col gap-3 w-full" aria-label="Elige un juego">
+        {GAME_LIST.map(({ id, label, Icon: GameIcon }) => (
+          <li key={id}>
+            <Button
+              variant="outline"
+              onClick={() => onSelect(id)}
+              className={cn(
+                'w-full h-14 justify-start gap-3 px-5',
+                'text-base font-medium text-foreground',
+                'hover:bg-surface-elevated',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
+              )}
+            >
+              <GameIcon size={20} weight="light" aria-hidden="true" />
+              {label}
+            </Button>
+          </li>
+        ))}
+      </ul>
+
+      {/* The frame lists three promises here. Its first one names the asset, which
+          this domain may not print, so it states the same thing without it. */}
+      <ul className="flex flex-col items-start gap-2" aria-label="Garantías de la práctica">
+        {['Sin nada en juego', 'Mismo motor que ranked', 'El bot no usa asistencia externa'].map(
+          (promise) => (
+            <li
+              key={promise}
+              className="flex items-center gap-2 font-body text-[12px] text-text-muted"
+            >
+              <CheckIcon size={12} weight="bold" className="text-success" aria-hidden="true" />
+              {promise}
+            </li>
+          ),
+        )}
+      </ul>
+    </div>
+  );
+}
+
+// ── Playing phase — instant games ─────────────────────────────────────────────
+
+interface InstantAnimationProps {
+  gameId: PracticeGameId;
+  result: GameResult;
+  onComplete: () => void;
+}
+
+function InstantGameAnimation({ gameId, result, onComplete }: InstantAnimationProps) {
+  switch (gameId) {
+    case 'coin-flip':
+      return (
+        <CoinFlipAnimation result={result} playerAddress={PLAYER_ADDRESS} onComplete={onComplete} />
+      );
+    case 'dice':
+      return (
+        <DiceAnimation result={result} playerAddress={PLAYER_ADDRESS} onComplete={onComplete} />
+      );
+    case 'higher-lower':
+      return (
+        <HigherLowerAnimation
+          result={result}
+          playerAddress={PLAYER_ADDRESS}
+          onComplete={onComplete}
+        />
+      );
+    default:
+      // Should never reach here — instant games are coin-flip, dice, higher-lower
+      onComplete();
+      return null;
+  }
 }
 
 // ── PracticeContent — main orchestrator ──────────────────────────────────────
@@ -45,15 +185,12 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   const { state, actions } = usePracticeMachine();
   const router = useRouter();
 
+  // For instant games: track whether the animation has finished playing.
   // When state.phase === 'result' but animationDone === false → show animation.
   // When animationDone === true → show PracticeResultState.
   const [animationDone, setAnimationDone] = useState(false);
 
-  // Difficulty — purely visual in the current practice flow (no logic wired).
-  // Kept local so the practice machine stays unchanged (S9).
-  type Difficulty = 'easy' | 'medium' | 'hard';
-  const [difficulty, setDifficulty] = useState<Difficulty>('medium');
-
+  // Result heading ref — focus is moved here on entering result phase.
   const resultHeadingRef = useRef<HTMLHeadingElement>(null);
   const choosingHeadingRef = useRef<HTMLHeadingElement>(null);
   // Guard: skip the initial mount fire for the choosing focus effect.
@@ -61,6 +198,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
   // (i.e., after a restart), not on first render.
   const hasMountedRef = useRef(false);
 
+  // On mount or when initialGameId is set, auto-select the game.
   // `actions` is referentially stable (see usePracticeMachine — useRef lazy
   // init) so listing it in deps is safe and honest.
   useEffect(() => {
@@ -138,6 +276,28 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
     actions.restart();
   }
 
+  // Determine what to render in the playing phase
+  function renderPlayingPhase() {
+    if (state.phase !== 'playing') return null;
+    const { gameId } = state;
+
+    if (gameId === 'chess') {
+      return <PracticeChessGame onGameOver={handleInteractiveGameOver} />;
+    }
+    if (gameId === 'pong') {
+      return <PracticePongGame onGameOver={handleInteractiveGameOver} />;
+    }
+
+    // Instant games: state has already transitioned to 'result' by the time
+    // we re-render (resolveInstantGame dispatches synchronously via useReducer).
+    // This branch renders a loading placeholder if the reducer hasn't processed yet.
+    return (
+      <div className="flex items-center justify-center py-16">
+        <span className="text-sm text-text-muted">Resolviendo…</span>
+      </div>
+    );
+  }
+
   function renderResultOrAnimation() {
     if (state.phase !== 'result') return null;
     const { result, gameId } = state;
@@ -147,6 +307,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
       !animationDone && (gameId === 'coin-flip' || gameId === 'dice' || gameId === 'higher-lower');
 
     if (needsAnimation) {
+      // Build a GameResult-compatible object from PracticeResult
       // Instant games set playerResult / opponentResult as the display values
       const gameResult: GameResult = {
         winnerId: result.outcome === 'win' ? PLAYER_ADDRESS : BOT_ADDRESS,
@@ -157,7 +318,7 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
       };
 
       return (
-        <PracticeInstantAnimation
+        <InstantGameAnimation
           gameId={gameId}
           result={gameResult}
           onComplete={handleAnimationComplete}
@@ -176,219 +337,37 @@ export function PracticeContent({ initialGameId }: PracticeContentProps) {
     );
   }
 
-  function renderConfigPanel() {
-    const isChoosable = state.phase === 'choosing';
-
-    return (
-      <div className="flex flex-col gap-4">
-        <h2 className="font-display text-[16px] font-semibold text-foreground">
-          Configura tu práctica
-        </h2>
-
-        {isChoosable ? (
-          <>
-            {/* JUEGO — segmented control (frame 12) */}
-            <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-              Juego
-            </span>
-            <div
-              className="flex rounded-sm border border-line bg-background p-[3px]"
-              role="tablist"
-              aria-label="Seleccionar juego"
-            >
-              {GAME_LIST.map(({ id, label }) => {
-                const active = 'gameId' in state && state.gameId === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => actions.selectGame(id)}
-                    role="tab"
-                    aria-selected={active}
-                    className={cn(
-                      'flex flex-1 items-center justify-center rounded-sm px-2 py-2 text-[12px] font-medium',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:rounded-sm',
-                      'transition-colors',
-                      active
-                        ? 'bg-elevated text-foreground'
-                        : 'text-text-secondary hover:text-foreground',
-                    )}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* DIFICULTAD DEL BOT — 3 toggles (frame 12) */}
-            <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-              Dificultad del bot
-            </span>
-            <div className="flex gap-2">
-              {[
-                { value: 'easy' as const, label: 'Fácil', elo: 900 },
-                { value: 'medium' as const, label: 'Medio', elo: 1_400 },
-                { value: 'hard' as const, label: 'Difícil', elo: 1_900 },
-              ].map(({ value, label, elo }) => {
-                const active = difficulty === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setDifficulty(value)}
-                    className={cn(
-                      'flex flex-1 flex-col items-center rounded-sm border px-2 py-2 text-center',
-                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:rounded-sm',
-                      'transition-colors',
-                      active
-                        ? 'border-brand bg-elevated text-foreground'
-                        : 'border-line bg-background text-text-secondary hover:text-foreground',
-                    )}
-                  >
-                    <span className="text-[12px] font-medium">{label}</span>
-                    <span className="font-mono text-[10px] tabular-nums">ELO {elo}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* RENDIMIENTO CONTRA ESTE BOT */}
-            <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-              Rendimiento contra este bot
-            </span>
-            <div className="flex flex-col gap-2 border-b border-line pb-2">
-              <div className="flex justify-between text-[11px] text-text-secondary">
-                <span>Partidas</span>
-                <span className="font-mono tabular-nums">34</span>
-              </div>
-              <div className="flex justify-between text-[11px] text-text-secondary">
-                <span>Ganadas</span>
-                <span className="font-mono tabular-nums">
-                  14 <span className="text-text-muted">(41%)</span>
-                </span>
-              </div>
-              <div className="flex justify-between text-[11px] text-text-secondary">
-                <span>Racha actual</span>
-                <span className="font-mono tabular-nums text-win">+2</span>
-              </div>
-            </div>
-
-            {/* Start button */}
-            <button
-              type="button"
-              onClick={() => actions.selectGame(GAME_LIST[0].id)}
-              className={cn(
-                'h-11 w-full rounded-sm font-body text-[13px] font-semibold text-brand-ink transition-colors',
-                'bg-brand hover:bg-brand/90',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-              )}
-            >
-              Empezar práctica
-            </button>
-
-            <p className="font-body text-[9.5px] text-text-muted">
-              Sin bote, sin comisión, sin historial. El bot no recibe asistencia externa.
-            </p>
-          </>
-        ) : (
-          <div className="flex flex-col items-center gap-3 pt-8 text-center">
-            <p className="font-body text-[12px] text-text-muted">Juega para calentar.</p>
-            <button
-              type="button"
-              onClick={handleRestart}
-              className="text-xs text-text-secondary hover:text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              Volver a elegir juego
-            </button>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  function previewGameLabel(): string {
-    const game = 'gameId' in state ? (state as { gameId: PracticeGameId }).gameId : undefined;
-    if (game === 'chess' || game === 'pong') return 'Ajedrez';
-    if (game === 'dice') return 'Dados';
-    if (game === 'coin-flip') return 'Cara o cruz';
-    return '';
-  }
-
   return (
-    <div className="flex min-h-[100dvh] flex-col" aria-live="polite" aria-atomic="false">
+    <div
+      className="flex flex-col items-center gap-6 px-4 py-8 min-h-[100dvh]"
+      aria-live="polite"
+      aria-atomic="false"
+    >
       {/* Persistent badge — visible in all phases */}
       <PracticeContextPill className="self-center" />
 
-      {/* Row — frame 12: two panels side by side */}
-      <div className="flex flex-1 w-full gap-4 p-6.5 pl-16 pr-16 pb-10 items-start">
-        {/* Preview panel — fixed width, board preview + game content */}
-        <section
-          aria-label="Vista previa"
-          className="flex w-[780px] flex-col gap-4 rounded-xl bg-background-surface border-border p-6"
-        >
-          {state.phase === 'choosing' && (
-            <>
-              <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-                Tablero de práctica · sin reloj
-              </span>
-              <ChessBoardPreview gameLabel={previewGameLabel()} />
-              <div className="flex justify-between px-1">
-                <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-                  Tablero de práctica · sin reloj
-                </span>
-                <span className="font-body text-[10px] text-text-muted">Blancas juegan</span>
-              </div>
-            </>
-          )}
+      {/* Phase content — AnimatePresence enables smooth phase transitions */}
+      <AnimatePresence mode="wait">
+        {state.phase === 'choosing' && (
+          <div key="choosing" className="w-full">
+            <PracticeChoosingState onSelect={handleGameSelect} headingRef={choosingHeadingRef} />
+          </div>
+        )}
 
-          <AnimatePresence mode="wait">
-            {state.phase === 'choosing' && (
-              <div key="choosing" className="w-full">
-                <PracticeChoosingState
-                  onSelect={handleGameSelect}
-                  headingRef={choosingHeadingRef}
-                />
-              </div>
-            )}
+        {state.phase === 'playing' && (
+          <div key={`playing-${state.gameId}`} className="w-full">
+            {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- in-component render helper; React Compiler inlines it (no new identity per render); non-money-path practice screen */}
+            {renderPlayingPhase()}
+          </div>
+        )}
 
-            {state.phase === 'playing' && (
-              <div key={`playing-${state.gameId}`} className="w-full">
-                {state.gameId === 'chess' ? (
-                  <PracticeChessGame onGameOver={handleInteractiveGameOver} />
-                ) : state.gameId === 'pong' ? (
-                  <PracticePongGame onGameOver={handleInteractiveGameOver} />
-                ) : (
-                  // Instant games: state has already transitioned to 'result' by the time
-                  // we re-render (resolveInstantGame dispatches synchronously via useReducer).
-                  // This branch renders a loading placeholder if the reducer hasn't processed yet.
-                  <div className="flex items-center justify-center py-16">
-                    <span className="text-sm text-text-muted">Resolviendo…</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {state.phase === 'result' && (
-              <div key={`result-${animationDone ? 'screen' : 'anim'}`} className="w-full">
-                {renderResultOrAnimation()}
-              </div>
-            )}
-          </AnimatePresence>
-        </section>
-
-        {/* Config panel — fill remaining width, settings/goals live here */}
-        <section
-          aria-label="Configuración"
-          className="flex flex-1 flex-col gap-4 rounded-xl bg-background-surface border-border p-6"
-        >
-          {renderConfigPanel()}
-        </section>
-      </div>
-
-      {/* Bottom Strip — three facts with check icons */}
-      <div className="pl-16 pr-16 pb-6.5">
-        <PracticeBottomStrip />
-      </div>
+        {state.phase === 'result' && (
+          <div key={`result-${animationDone ? 'screen' : 'anim'}`} className="w-full">
+            {/* react-doctor-disable-next-line react-doctor/no-render-in-render -- in-component render helper; React Compiler inlines it; non-money-path practice screen */}
+            {renderResultOrAnimation()}
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

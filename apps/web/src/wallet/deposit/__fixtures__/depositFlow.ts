@@ -7,13 +7,17 @@
  */
 
 import { vi } from 'vitest';
-// Same type object the hook uses - importing it means fixtures can never
-// drift from production steps.
-import type { DepositStep } from '@/wallet/hooks/useDepositFlow';
 import { BUSY_STEPS } from '@/wallet/hooks/useDepositFlow';
 
-// Same shape as the hook's state - DepositStep is re-exported by the hook so
-// fixtures can never drift from production steps.
+type DepositStep =
+  | 'idle'
+  | 'checking'
+  | 'approving'
+  | 'approve-confirming'
+  | 'depositing'
+  | 'deposit-confirming'
+  | 'done'
+  | 'error';
 
 export interface FlowState {
   step: DepositStep;

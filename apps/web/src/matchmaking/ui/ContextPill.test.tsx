@@ -26,7 +26,7 @@ describe('ContextPill', () => {
   it('CP.3 — renders entry amount + tier label verbatim', () => {
     render(
       <ContextPill
-        gameName="Dados"
+        gameName="Lanza dados"
         entryAmount="25"
         tierLabel="Tarifa Premium"
         GameIcon={CoinIcon}

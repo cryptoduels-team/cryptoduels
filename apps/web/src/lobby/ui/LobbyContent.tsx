@@ -21,19 +21,12 @@ const LobbyContentInner = dynamic(
   },
 );
 
-/**
- * LobbyContent — the three-band composition from frame 01:
- *   1. Nav (64px) — StickyFloatingNav handles the 64px nav bar
- *   2. Ticker (34px) — LobbyTicker renders only when real counters exist
- *   3. Body — LobbyContentInner
- */
 export function LobbyContent() {
   return (
     <>
-      {/* Nav is handled by StickyFloatingNav in AppShell (64px, padding [0,64]) */}
-      {/* Ticker — 34px, renders only when real counters exist (HANDOFF-v2 §6.7) */}
+      {/* Frame order: nav (64) → ticker (34) → body. The ticker renders only
+          when the worker reports real counters (HANDOFF-v2 §6.7). */}
       <LobbyTicker />
-      {/* Body — full lobby content */}
       <LobbyContentInner />
     </>
   );

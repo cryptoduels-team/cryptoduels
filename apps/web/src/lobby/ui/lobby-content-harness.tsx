@@ -1,0 +1,88 @@
+/**
+ * Shared harness for the LobbyContent test suites.
+ *
+ * The mocks here must load BEFORE the component modules under test, so every
+ * suite imports this file first. Splitting the original single suite in two
+ * (core wiring vs. mode-specific branches) left both files needing the same
+ * 70 lines of setup; duplicating them would trip the DRY gate and drift apart.
+ *
+ * `vi.mock` and `vi.hoisted` are module-scoped: they register when this module
+ * evaluates, which happens at the importing suite's first import statement.
+ */
+
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, type Mock, vi } from 'vitest';
+
+// === Mocks ===
+
+const hoisted = vi.hoisted(() => ({
+  mockRouter: { push: vi.fn() },
+  mockSearchParamGet: vi.fn(),
+  mockUseActiveTiers: vi.fn(),
+}));
+
+// Explicit annotations: the inferred type of vi.fn() leaks a vitest-internal
+// symbol, which TS refuses to emit from a declaration file boundary.
+export const mockRouter: { push: Mock } = hoisted.mockRouter;
+export const mockSearchParamGet: Mock = hoisted.mockSearchParamGet;
+export const mockUseActiveTiers: Mock = hoisted.mockUseActiveTiers;
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => mockRouter,
+  useSearchParams: () => ({ get: mockSearchParamGet }),
+}));
+
+vi.mock('@/lobby/hooks/useActiveTiers', () => ({
+  useActiveTiers: (...args: unknown[]) => mockUseActiveTiers(...args),
+}));
+
+vi.mock('wagmi', () => ({
+  usePublicClient: () => null,
+  useAccount: () => ({ address: null, isConnected: false }),
+  useWriteContract: () => ({}),
+}));
+
+import { makeWalletValue } from '@/test/wallet-context';
+import type { WalletContextValue } from '@/wallet/context/WalletContext';
+import { WalletContext } from '@/wallet/context/WalletContext';
+
+// Each test sets the wallet it needs, then renders. The wrapper reads the current
+// overrides, so the real context carries the value — no module mock involved.
+export let walletOverrides: Partial<WalletContextValue> = {};
+
+/** Replace the wallet overrides for the next render. */
+export function setWalletOverrides(next: Partial<WalletContextValue>): void {
+  walletOverrides = next;
+}
+
+export function WalletWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WalletContext.Provider value={makeWalletValue(walletOverrides)}>
+      {children}
+    </WalletContext.Provider>
+  );
+}
+
+import { resetMockMode } from '@/test/mock-mode';
+
+beforeEach(() => {
+  mockRouter.push.mockReset();
+  walletOverrides = {
+    isConnected: false,
+    openConnectModal: vi.fn(),
+    address: null,
+    isConnecting: false,
+  };
+  mockSearchParamGet.mockReturnValue(null);
+  // Default: no inactive tiers (fail-open)
+  mockUseActiveTiers.mockReturnValue({
+    inactiveTierIds: new Set<number>(),
+    isLoading: false,
+    error: null,
+  });
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+  resetMockMode();
+});

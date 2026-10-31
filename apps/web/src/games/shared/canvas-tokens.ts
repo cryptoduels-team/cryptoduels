@@ -24,7 +24,7 @@ export interface CanvasTokens {
 
 export function getCanvasTokens(): CanvasTokens {
   const s = getComputedStyle(document.documentElement);
-  const v = (name: string) => s.getPropertyValue(name).trim() || 'black';
+  const v = (name: string) => s.getPropertyValue(name).trim() || '#000';
   return {
     background: v('--background'),
     backgroundSubtle: v('--background-subtle'),

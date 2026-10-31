@@ -29,23 +29,19 @@ function getPracticeProductionFiles(): string[] {
  * in the practice domain's production code.
  *
  * Case-insensitive check to catch typos and mixed casing.
- *
- * Note: 'USDC' and 'comisión' are excluded here because they appear only
- * in practice-mode descriptive text that explicitly states the mode IS NOT
- * using money (frame 12 design spec: "PRÁCTICA · SIN USDC", "Sin bote, sin
- * comisión, sin historial.", "Sin USDC en juego"). These are factual
- * clarifications, not casino/money semantics.
- * 'bet' is excluded because it causes false-positive substring matches in
- * common className names (justify-between, text-secondary, etc.).
  */
 const FORBIDDEN_STRINGS: string[] = [
+  'USDC',
   'txHash',
   'txhash',
   'entrada',
   'premio',
+  'comisión',
+  'comision',
   'apuesta',
   'casino',
   'gamble',
+  'bet',
   'stake',
   'wagered',
   'wager',
@@ -109,14 +105,7 @@ describe('practice domain — no casino or money strings', () => {
           return !t.startsWith('//') && !t.startsWith('*') && !t.startsWith('/*');
         })
         .join('\n');
-      // USDC is allowed in specific practice-mode descriptive strings
-      // (frame 12 spec: "PRÁCTICA · SIN USDC", "Sin USDC en juego").
-      // All other uses of USDC are forbidden.
-      const allowedPatterns = [/PRÁCTICA · SIN USDC/, /Sin USDC en juego/];
-      const isAllowed = allowedPatterns.some((p) => p.test(nonCommentLines));
-      if (!isAllowed) {
-        expect(nonCommentLines, `USDC found in ${file}`).not.toContain('USDC');
-      }
+      expect(nonCommentLines, `USDC found in ${file}`).not.toContain('USDC');
     }
   });
 
@@ -140,11 +129,11 @@ describe('practice domain — no casino or money strings', () => {
 // ── Planted-violation tests — confirm the detector actually fires ───────────
 
 describe('practice domain — casino-string barrier self-validation (planted violations)', () => {
-  it('CPV.1 — detectCasinoStrings catches casino in code line', () => {
-    const source = `const result = casino(seed);`;
+  it('CPV.1 — detectCasinoStrings catches USDC in code line', () => {
+    const source = `const prize = 'USDC';`;
     const violations = detectCasinoStrings(source);
     expect(violations.length).toBeGreaterThan(0);
-    expect(violations[0]).toMatch(/casino/);
+    expect(violations[0]).toMatch(/USDC/);
   });
 
   it('CPV.2 — detectCasinoStrings catches gamble in code line', () => {

@@ -174,11 +174,6 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
         />
       </div>
 
-      {/* Turn indicator — frame 12: whose side to play */}
-      <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-        Blancas juegan
-      </span>
-
       <ChessBoard
         position={state.fen}
         onPieceDrop={handlePieceDrop}

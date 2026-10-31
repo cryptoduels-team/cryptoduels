@@ -59,11 +59,6 @@ vi.mock('@/matchmaking/lib/build-duel-url', () => ({
   generateRandomKeyHex: vi.fn(() => 'abcd1234'),
 }));
 
-// useRnsNameForAddress calls tanto-widget → wagmi which needs WagmiProvider.
-vi.mock('@/wallet/hooks/useRnsNameForAddress', () => ({
-  useRnsNameForAddress: () => ({ data: undefined, isLoading: false }),
-}));
-
 import type { MatchmakingContentInner as InnerType } from '@/matchmaking/ui/MatchmakingContentInner';
 import { loadWalletWrapper } from '@/test/wallet-context';
 import type { WalletContextValue } from '@/wallet/context/WalletContext';
@@ -130,13 +125,13 @@ describe('MatchmakingContent — tierId validation', () => {
 });
 
 describe('MatchmakingContent — IS_MOCK_MODE=true searching phase', () => {
-  it('MMC.2 — valid tier: renders MatchmakingNav + ContextPill + SearchingState with Arena', () => {
+  it('MMC.2 — valid tier: renders MatchmakingNav + ContextPill + PlayerVsPlayer (searching) + SearchingState', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
     expect(screen.getByRole('navigation', { name: 'Navegación matchmaking' })).toBeInTheDocument();
-    // Arena inside SearchingState: "Buscando oponente" label
-    expect(screen.getByText('Buscando oponente')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Buscando rival…' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
+    expect(screen.getByText('Buscando…')).toBeInTheDocument(); // opponent placeholder
+    expect(screen.getByRole('heading', { level: 2, name: 'Buscando rival…' })).toBeInTheDocument();
   });
 
   it('MMC.3 — searching phase: hideBalance=true (MatchmakingNav shows "En juego…")', () => {
@@ -166,26 +161,13 @@ describe('MatchmakingContent — skill game preselection', () => {
     // game name that's not the "Juego aleatorio" fallback.
     expect(screen.queryByText('Juego aleatorio')).not.toBeInTheDocument();
   });
-
-  it('MMC.5b — ?game=5 (PPT, retired): the start boundary drops the preselection', () => {
-    // Retired games can never start a duel (docs/product/GAMES.md); the
-    // matchmaking boundary filters them even when the URL carries the id.
-    mockSearchParamGet.mockImplementation((key) => {
-      if (key === 'tier') return '1';
-      if (key === 'game') return '5';
-      return null;
-    });
-    render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
-    // isSkillGame=false → assignedGameId stays null → instant queue decides.
-    expect(screen.queryByText('Piedra, papel o tijera')).not.toBeInTheDocument();
-  });
 });
 
 describe('MatchmakingContent — phase transition (searching → found)', () => {
   it('MMC.6 — advance MOCK_SEARCH_DURATION_MS (5s): phase transitions to "found", FoundState rendered', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
-    expect(screen.getByText('Buscando oponente')).toBeInTheDocument(); // initial state
+    expect(screen.getByText('Buscando…')).toBeInTheDocument(); // initial state
 
     act(() => {
       vi.advanceTimersByTime(5_000);
@@ -264,8 +246,8 @@ describe('MatchmakingContent — fallback paths', () => {
     };
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<MatchmakingContentInner />, { wrapper: WalletWrapper });
-    // Page still renders — SearchingState with arena renders.
-    expect(screen.getByText('Buscando oponente')).toBeInTheDocument();
+    // Page still renders — fallback player address is used.
+    expect(screen.getByRole('region', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
   });
 
   it('MMC.11b — cancel button during searching phase: router.push("/lobby")', () => {

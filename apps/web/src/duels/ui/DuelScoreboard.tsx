@@ -68,7 +68,7 @@ export function DuelScoreboard({
   clockLabel,
 }: DuelScoreboardProps) {
   return (
-    <div className="flex w-full flex-col items-stretch gap-6 rounded-lg bg-background-surface px-[26px] py-[18px] lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex w-full flex-col items-stretch gap-6 rounded-2xl bg-background-surface px-[26px] py-[18px] lg:flex-row lg:items-center lg:justify-between">
       <Player side="left" address={playerAddress} name={playerName} />
 
       <div className="flex flex-col items-center gap-1">

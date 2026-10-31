@@ -1,7 +1,6 @@
 'use client';
 
 import { createContext, useContext } from 'react';
-import type { Transaction } from '@/wallet/data/transaction-types';
 
 /**
  * Unified wallet context — shared between mock and real providers.
@@ -16,7 +15,7 @@ export interface WalletContextValue {
   isConnected: boolean;
   balance: string;
   escrowBalance: string;
-  transactions: Transaction[];
+  transactions: unknown[];
   isConnecting: boolean;
   connect: () => Promise<void>;
   disconnect: () => void;
@@ -31,7 +30,7 @@ export function useWallet(): WalletContextValue {
   const ctx = useContext(WalletContext);
   if (!ctx) {
     throw new Error(
-      'useWallet debe usarse dentro de WalletShell (MockWalletProvider o Web3Provider)',
+      'useWallet must be used inside WalletShell (MockWalletProvider or Web3Provider)',
     );
   }
   return ctx;

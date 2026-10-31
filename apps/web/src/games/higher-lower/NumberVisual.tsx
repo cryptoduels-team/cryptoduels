@@ -66,7 +66,7 @@ export function NumberVisual({ value, isRevealed, comparison = 'idle' }: NumberV
   return (
     <m.div
       aria-hidden="true"
-      className="relative flex items-center justify-center rounded-lg select-none"
+      className="relative flex items-center justify-center rounded-2xl select-none"
       style={{
         width: 120,
         height: 100,
@@ -100,7 +100,7 @@ export function NumberVisual({ value, isRevealed, comparison = 'idle' }: NumberV
       {/* Subtle scramble indicator when not revealed */}
       {!isRevealed && (
         <m.div
-          className="absolute inset-0 rounded-lg pointer-events-none"
+          className="absolute inset-0 rounded-2xl pointer-events-none"
           style={{
             border: '1px solid var(--accent-border-translucent)',
           }}

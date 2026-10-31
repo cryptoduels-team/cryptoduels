@@ -121,15 +121,9 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
       if (inFlightRef.current) return;
       inFlightRef.current = true;
 
-      if (!address || !VAULT_ADDRESS || !publicClient) {
+      if (!address || !VAULT_ADDRESS || !publicClient || intentId === undefined) {
         dispatch({ type: 'RESET' });
         dispatch({ type: 'SET_FAILED', error: 'Wallet no conectada o RPC no disponible.' });
-        inFlightRef.current = false;
-        return;
-      }
-
-      if (intentId === undefined) {
-        dispatch({ type: 'SET_FAILED', error: 'Falta el identificador del intent.' });
         inFlightRef.current = false;
         return;
       }

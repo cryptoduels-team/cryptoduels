@@ -9,6 +9,7 @@ import { useMockDuelMachine } from '@/duels/hooks/useMockDuelMachine';
 import { phaseVariants } from '@/duels/lib/phase-variants';
 import type { DuelPhase } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
+import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
 import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
@@ -21,8 +22,6 @@ import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
-import { FloatingNav } from '@/shared/ui/FloatingNav';
-import { PlatformStats } from '@/shared/ui/PlatformStats';
 import { useWallet } from '@/wallet/context/WalletContext';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
@@ -37,11 +36,6 @@ function DuelFallback() {
     </div>
   );
 }
-
-/**
- * Shell: FloatingNav + PlatformStats (product shell) replaces the old
- * DuelNav + MockTicker compact navigation.
- */
 
 /**
  * Wraps the inner duel content in a `<Suspense>` boundary so that
@@ -155,6 +149,7 @@ function MockVrfDuel({
   onPlayAgain,
   pinPhase,
 }: MockVrfDuelProps) {
+  const GameIcon = getGameIcon(gameId);
   const tierAmount = tier?.amount ?? '0.00';
 
   const { phase, result, gameResult, handleAnimationComplete } = useMockDuelMachine({
@@ -172,8 +167,13 @@ function MockVrfDuel({
   const glowColor = getGlowColor(phase, isWin);
 
   return (
-    <div className={cn('relative flex min-h-[100dvh] flex-col items-center', 'bg-background px-6')}>
-      {/* Background radial glow — stays fixed, content scrolls over it */}
+    <div
+      className={cn(
+        'relative flex min-h-[100dvh] flex-col items-center',
+        'bg-background px-6 pt-6 pb-12',
+      )}
+    >
+      {/* Background radial glow */}
       <div
         className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[800ms] ease-out"
         aria-hidden="true"
@@ -185,18 +185,16 @@ function MockVrfDuel({
         }}
       />
 
-      {/* Shell: FloatingNav + PlatformStats (product nav) */}
+      {/* Nav — hide balance during resolving/animating to avoid spoiling the outcome */}
       <div className="relative z-10 w-full max-w-[1280px]">
-        <FloatingNav variant="authenticated" balance={balance} address={playerAddress} />
-        <PlatformStats />
+        <DuelNav balance={balance} hideBalance={phase !== 'result'} />
       </div>
 
-      {/* Context pill — the frame's own element; it already existed before this
-          frame was rebuilt, so it is reused instead of being re-drawn. */}
+      {/* Context pill */}
       <div className="relative z-10 mt-8">
         <DuelContextPill
           gameName={gamePlugin?.name ?? 'Coin Flip'}
-          GameIcon={getGameIcon(gameId)}
+          GameIcon={GameIcon}
           phase={phase}
           outcome={result?.outcome}
           entryAmount={tierAmount}
@@ -205,12 +203,9 @@ function MockVrfDuel({
         />
       </div>
 
-      {/* Body — scrollable frame content */}
+      {/* Phase content — aria-live notifies screen readers of phase transitions */}
       <div
-        className="relative z-10 flex w-full max-w-[1280px] flex-col gap-4"
-        // 98px = duel nav + mock ticker + the page's top rhythm; if either
-        // chrome changes height, this number has to move with it.
-        style={{ minHeight: 'calc(100dvh - 98px)' }}
+        className="relative z-10 mt-12 flex w-full max-w-[1280px] flex-col items-center"
         aria-live="polite"
       >
         {/*
@@ -233,7 +228,6 @@ function MockVrfDuel({
               <ResolvingState
                 playerAddress={playerAddress}
                 opponentAddress={MOCK_OPPONENT_ADDRESS}
-                entryAmount={tierAmount}
               />
             </m.div>
           )}

@@ -17,7 +17,7 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'tx-2',
     type: 'win',
-    description: 'Duelo ganado',
+    description: 'Victoria: Cara o cruz',
     amount: '9.60',
     relativeTime: 'Hace 3 horas',
     status: 'confirmed',
@@ -26,7 +26,7 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'tx-3',
     type: 'loss',
-    description: 'Duelo perdido',
+    description: 'Derrota: Dados',
     amount: '5.00',
     relativeTime: 'Hace 5 horas',
     status: 'confirmed',
@@ -35,7 +35,7 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'tx-4',
     type: 'win',
-    description: 'Duelo ganado',
+    description: 'Victoria: Mayor o menor',
     amount: '19.30',
     relativeTime: 'Hace 1 día',
     status: 'confirmed',
@@ -62,7 +62,7 @@ export const MOCK_TRANSACTIONS: Transaction[] = [
   {
     id: 'tx-7',
     type: 'win',
-    description: 'Duelo ganado',
+    description: 'Victoria: Dados',
     amount: '48.50',
     relativeTime: 'Hace 4 días',
     status: 'confirmed',

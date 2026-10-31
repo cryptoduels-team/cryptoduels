@@ -5,7 +5,7 @@ import type * as React from 'react';
 import { cn } from '@/shared/lib/cn';
 
 const buttonVariants = cva(
-  "press-feedback inline-flex shrink-0 items-center justify-center gap-2 rounded-sm text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "press-feedback inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -20,16 +20,16 @@ const buttonVariants = cva(
       },
       size: {
         default: 'h-9 px-4 py-2 has-[>svg]:px-3',
-        xs: "h-6 gap-1 rounded-sm px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: 'h-9 gap-1.5 rounded-sm px-4 has-[>svg]:px-3',
+        xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
+        sm: 'h-9 gap-1.5 rounded-md px-4 has-[>svg]:px-3',
         // The three sizes follow the system's ladder 36 / 44 / 52, and md is the
         // design's minimum touch height (design/HANDOFF-v2.md §3.4). `default`
         // keeps its old 36px height so the many unmigrated screens do not shift;
         // sm and lg move, and only one call site uses either today.
-        md: 'h-11 rounded-sm px-6 has-[>svg]:px-4',
-        lg: 'h-13 rounded-sm px-7 has-[>svg]:px-5',
+        md: 'h-11 rounded-md px-6 has-[>svg]:px-4',
+        lg: 'h-13 rounded-md px-7 has-[>svg]:px-5',
         icon: 'size-9',
-        'icon-xs': "size-6 rounded-sm [&_svg:not([class*='size-'])]:size-3",
+        'icon-xs': "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         'icon-sm': 'size-8',
         'icon-lg': 'size-10',
       },

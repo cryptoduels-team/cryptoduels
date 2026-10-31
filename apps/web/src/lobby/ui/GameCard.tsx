@@ -65,7 +65,7 @@ export function GameCard({
           {/* Icon container */}
           <div
             className={cn(
-              'flex h-14 w-14 shrink-0 items-center justify-center rounded-lg transition-colors duration-200',
+              'flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-colors duration-200',
               isActive
                 ? 'bg-[var(--game-card-icon-bg-active)]'
                 : 'bg-[var(--game-card-icon-bg-default)]',

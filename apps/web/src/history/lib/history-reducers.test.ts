@@ -14,7 +14,6 @@ const SAMPLE_DUELS: DuelRecord[] = [
     id: 'd1',
     gameId: 'coin-flip',
     gameName: 'Cara o cruz',
-    tier: 3,
     opponent: '0x0000000000000000000000000000000000000001',
     opponentShort: '0x0000…0001',
     result: 'won',
@@ -29,8 +28,6 @@ const SAMPLE_STATS: HistoryStats = {
   wins: 1,
   losses: 0,
   winRate: '100%',
-  volumeNet: 0,
-  volumeUsdc: '0,00',
 };
 
 describe('dataReducer', () => {
@@ -52,7 +49,7 @@ describe('dataReducer', () => {
     const next = dataReducer(EMPTY_DATA_STATE, {
       type: 'LOADED',
       duels: [],
-      stats: { totalDuels: 0, wins: 0, losses: 0, winRate: '0%', volumeNet: 0, volumeUsdc: '0,00' },
+      stats: { totalDuels: 0, wins: 0, losses: 0, winRate: '0%' },
     });
     expect(next.loaded).toBe(true);
     expect(next.duels).toEqual([]);
@@ -68,12 +65,11 @@ describe('dataReducer', () => {
 });
 
 describe('tableReducer', () => {
-  it('initial state: filter=all, empty sorting, page 0 size 8, empty search', () => {
+  it('initial state: filter=all, empty sorting, page 0 size 8', () => {
     expect(EMPTY_TABLE_STATE.activeFilter).toBe('all');
     expect(EMPTY_TABLE_STATE.sorting).toEqual([]);
     expect(EMPTY_TABLE_STATE.pagination.pageIndex).toBe(0);
     expect(EMPTY_TABLE_STATE.pagination.pageSize).toBe(8);
-    expect(EMPTY_TABLE_STATE.search).toBe('');
   });
 
   it('SET_FILTER updates filter AND resets pagination to page 0', () => {
@@ -134,10 +130,5 @@ describe('tableReducer', () => {
       type: 'UNKNOWN',
     } as unknown as TableAction);
     expect(next).toBe(EMPTY_TABLE_STATE);
-  });
-
-  it('SET_SEARCH updates the search string', () => {
-    const next = tableReducer(EMPTY_TABLE_STATE, { type: 'SET_SEARCH', search: 'abc' });
-    expect(next.search).toBe('abc');
   });
 });

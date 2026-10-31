@@ -30,7 +30,6 @@ const ALLOWED_FILES = new Set([
   'matchmaking/ui/MatchmakingNav.tsx',
   'duels/ui/DuelNav.tsx',
   'wallet/balance/BalanceCard.tsx',
-  'lobby/ui/InstantPanel.tsx',
   'shared/ui/USDCAmount.tsx',
   'shared/ui/USDCAmount.test.tsx',
   'shared/ui/USDCAmount.brand-scope.test.tsx',

@@ -62,11 +62,6 @@ vi.mock('@/matchmaking/lib/build-duel-url', async (orig) => {
   return { ...real, generateRandomKeyHex: vi.fn(() => 'abcd1234abcd1234') };
 });
 
-// useRnsNameForAddress calls tanto-widget → wagmi which needs WagmiProvider.
-vi.mock('@/wallet/hooks/useRnsNameForAddress', () => ({
-  useRnsNameForAddress: () => ({ data: undefined, isLoading: false }),
-}));
-
 import type { ReactNode } from 'react';
 import { LiveMatchmaking } from '@/matchmaking/ui/LiveMatchmaking';
 import { makeWsValue } from '@/test/ws-context';
@@ -202,7 +197,7 @@ describe('LiveMatchmaking — phase derivation', () => {
   it('LM.7 — default: phase=searching → SearchingState rendered', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
-    expect(screen.getByRole('heading', { level: 1, name: 'Buscando rival…' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Buscando rival…' })).toBeInTheDocument();
   });
 
   it('LM.8 — ws.matchPhase="matched" + activeDuelId: phase=found → FoundState rendered', () => {

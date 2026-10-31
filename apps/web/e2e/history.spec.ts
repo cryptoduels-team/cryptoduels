@@ -78,9 +78,9 @@ test.describe('History page', () => {
     await expect(page.getByText('Higher / Lower')).toHaveCount(0);
   });
 
-  test('filter by "Dados" shows only dice-roll duels', async ({ page }) => {
+  test('filter by "Lanza dados" shows only dice-roll duels', async ({ page }) => {
     const filterGroup = page.getByRole('toolbar', { name: 'Filtrar duelos' });
-    await filterGroup.getByRole('button', { name: 'Dados' }).click();
+    await filterGroup.getByRole('button', { name: 'Lanza dados' }).click();
 
     const diceRollCells = page.getByText('Dice Roll');
     const count = await diceRollCells.count();
@@ -90,9 +90,9 @@ test.describe('History page', () => {
     await expect(page.getByText('Higher / Lower')).toHaveCount(0);
   });
 
-  test('filter by "Mayor o menor" shows only higher-lower duels', async ({ page }) => {
+  test('filter by "Mayor/menor" shows only higher-lower duels', async ({ page }) => {
     const filterGroup = page.getByRole('toolbar', { name: 'Filtrar duelos' });
-    await filterGroup.getByRole('button', { name: 'Mayor o menor' }).click();
+    await filterGroup.getByRole('button', { name: 'Mayor/menor' }).click();
 
     const hlCells = page.getByText('Higher / Lower');
     const count = await hlCells.count();
