@@ -15,6 +15,8 @@ Una plataforma P2P de duelos con USDC sobre Ronin. Dos jugadores con la misma en
 un juego; el ganador recibe el bote menos la comisión. Los fondos viven en un contrato; el
 resultado de los juegos de azar lo produce un oráculo y lo calcula el contrato.
 
+El emparejamiento no pasa por un servidor: el jugador publica un intent en cadena con `createDuelIntent`, y cuando otro lo acepta con `joinDuel` el contrato crea el duelo. Un intent abierto caduca solo (`expireDuelIntent`) y su dueño puede retirarlo (`cancelDuelIntent`).
+
 La plataforma es **intermediaria, no casa**: no apuesta, no cubre pérdidas, no paga premios de su
 bolsillo, y no aporta cripto en ningún flujo de mainnet.
 

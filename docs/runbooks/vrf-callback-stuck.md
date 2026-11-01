@@ -2,6 +2,13 @@
 
 > **Clase: R (recetario)**
 
+> **Premisa corregida (2026-11-01).** Este runbook describe un callback VRF. El árbol de
+> contratos ya **no tiene ninguno**: `rawFulfillRandomWords` y `fulfillRandomWords` no existen
+> en `contracts/`. La resolución llega como evento que indexa el worker, y la vía permissionless
+> es el par `announceFallback`/`executeFallback` del reaper (`duel-reaper-fallback.ts`), que emite
+> `DuelResolvedByFallback(duelId, seed)`. Los pasos de abajo describen el modelo anterior: se
+> conservan como historia, no como procedimiento.
+
 Severidad: SEV2 (duelos bloqueados más allá del SLA de equidad); SEV1 si es
 sistémico (oráculo completamente caído) porque los fondos de los jugadores están
 en escrow hasta la cancelación.

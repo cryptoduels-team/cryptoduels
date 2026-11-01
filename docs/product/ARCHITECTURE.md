@@ -146,7 +146,7 @@ no de suponer que la abstracción de cuenta ya funciona. El estado medido del En
 | **Vault** | Escrow USDC, VRF, fees, pausable | [VAULT-CONSTITUTION.md](../constitutions/VAULT-CONSTITUTION.md) |
 | **GameResolver** | Seed → winner (stateless) | [RESOLVER-CONSTITUTION.md](../constitutions/RESOLVER-CONSTITUTION.md) |
 | **Skill duels (Chess, Pong)** | El worker aplica las reglas del juego y el Vault liquida on-chain vía `resolveSkillDuel` (replayHash registrado) | [CHESS-CONSTITUTION.md](../constitutions/CHESS-CONSTITUTION.md), `apps/worker/src/games/` |
-| **Matchmaking** | Colas Redis por tier, pairing FIFO | [MATCHMAKING-CONSTITUTION.md](../constitutions/MATCHMAKING-CONSTITUTION.md) |
+| **Matchmaking** | Intent path en cadena (`createDuelIntent` → `joinDuel`) y colas Redis por tier con pairing FIFO para el camino del operador | [MATCHMAKING-CONSTITUTION.md](../constitutions/MATCHMAKING-CONSTITUTION.md) |
 | **EventListener** | Subscripción eventos on-chain | [LISTENER-CONSTITUTION.md](../constitutions/LISTENER-CONSTITUTION.md) |
 | **Processor** | Procesa DuelResolved, actualiza estado | [PROCESSOR-CONSTITUTION.md](../constitutions/PROCESSOR-CONSTITUTION.md) |
 | **NonceQueue** | Cola serializada para operator tx | [NONCE-QUEUE-CONSTITUTION.md](../constitutions/NONCE-QUEUE-CONSTITUTION.md) |
