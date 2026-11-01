@@ -3,6 +3,7 @@
 > **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del orquestador del lifecycle
 > **Currency**: verified against codebase 2026-09-16. ✅ All SUTs exist, circuit breaker config (threshold:3, cooldownMs:30000) verified, compensation pipeline verified, property test files verified, 7 invariants present. Fixed: SAGA_TIMEOUT_MS value (45s → 120s configurable), timeout mechanism (Promise.race → withAbortTimeout/AbortController). All structural claims checked. `match → createDuel → compensación`.
+> ⚠️ **Alcance (2026-11-01)**: esta constitución cubre el camino del **operador**. El camino por intents (`createDuelIntent` → `joinDuel`) crea el duelo **en cadena sin pasar por esta saga**, así que no está cubierto aquí ni reclama estarlo.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
 >

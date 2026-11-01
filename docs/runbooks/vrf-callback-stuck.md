@@ -2,12 +2,16 @@
 
 > **Clase: R (recetario)**
 
-> **Premisa corregida (2026-11-01).** Este runbook describe un callback VRF. El árbol de
-> contratos ya **no tiene ninguno**: `rawFulfillRandomWords` y `fulfillRandomWords` no existen
-> en `contracts/`. La resolución llega como evento que indexa el worker, y la vía permissionless
+> **Premisa corregida (2026-11-01).** Este runbook describe un callback VRF. El callback existe, pero
+> **no se llama como en el patrón de Chainlink**: es `_fulfillRandomSeed(reqHash, randomSeed)`
+> (`CryptoDuelsVault.sol:317`), heredado del consumidor VRF del vendor. Buscar
+> `rawFulfillRandomWords`/`fulfillRandomWords` no encuentra nada y lleva a concluir que no hay
+> callback: es un falso negativo por nombre. La resolución llega como evento que indexa el worker, y la vía permissionless
 > es el par `announceFallback`/`executeFallback` del reaper (`duel-reaper-fallback.ts`), que emite
-> `DuelResolvedByFallback(duelId, seed)`. Los pasos de abajo describen el modelo anterior: se
-> conservan como historia, no como procedimiento.
+> `DuelResolvedByFallback(duelId, seed)`. Los pasos de abajo siguen siendo válidos para el
+> **camino del azar**. Lo que cambió: en un duelo de **habilidad** el callback no resuelve, solo
+> guarda el seed (`drawSeedStored` + `DuelSeedStored`) para poder desempatar, de modo que un
+> callback atascado ahí no bloquea el resultado — lo bloquea la falta de atestación del operador.
 
 Severidad: SEV2 (duelos bloqueados más allá del SLA de equidad); SEV1 si es
 sistémico (oráculo completamente caído) porque los fondos de los jugadores están

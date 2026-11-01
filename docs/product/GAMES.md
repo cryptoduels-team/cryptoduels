@@ -431,3 +431,20 @@ Los juegos multi-turno requieren un patrón diferente: escrow sin VRF, backend g
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa. Catálogo de seis juegos y desarrollo de cada uno. |
 | 1.1 | 2026-10-25 | Añade la sección **«Sin empates»**, que gobierna todos los juegos: fundamento económico, compatibilidad con las Leyes FIDE, descarte razonado de Armageddon por incompatibilidad con el techo de 90 s, y el mecanismo de cada juego (Pong: punto de oro + azar; Ajedrez: gana quien tenga más reloj; estancado: `expireDuel`). Corrige la duración del ajedrez (decía «5-60 min»; es 60 s de reloj). Retira RPS del catálogo a `histórico`. Aclara que el loop de Pong despierta a 125 Hz y avanza a 60 Hz. |
+
+---
+
+## Resolución on-chain de un duelo (verificado 2026-11-01)
+
+Hay **dos entradas de resolución** y una sola contabilidad de premio.
+
+| Camino | Entrada | Quién decide el ganador |
+|---|---|---|
+| **Azar** | `_fulfillRandomSeed(reqHash, randomSeed)` (`CryptoDuelsVault.sol:317`) | El contrato: `IGameResolver.resolve(gameType, seed)` es `pure` y determinista, así que el mismo seed da siempre el mismo ganador |
+| **Habilidad** | `settleSkillDuel(duelId, winner, replayHash, attestation)` | El operador, con una firma EIP-712 sobre `(duelId, winner, replayHash)` que el contrato verifica contra `ATTESTOR_ROLE` |
+
+En habilidad el seed **no decide**: se guarda (`drawSeedStored` + `DuelSeedStored`) solo para poder resolver un empate. Las dos rutas liquidan por el mismo `_settleDuel`, así que premio y comisión se calculan igual.
+
+La clasificación (azar o habilidad) se **congela al emparejar** (`SKILL_AT_MATCH` / `FEE_BPS_AT_MATCH` en el struct del duelo): cambiar `setSkillGameType` de un juego no puede reclasificar un duelo vivo.
+
+Si la resolución no llega, el duelo no queda atrapado: `expireDuel` es permissionless pasados `duelExpirationBlocks` (300 bloques), y el reaper tiene el par `announceFallback`/`executeFallback`, que emite `DuelResolvedByFallback`.

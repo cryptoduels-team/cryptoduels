@@ -309,3 +309,14 @@ Ver [GGA-rules.md](../../GGA-rules.md) §Seguridad para volume caps y key rotati
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa: invariantes de contrato, edge cases, modelo de confianza, anti-cheat, colusión, WS y operator wallet. |
 | 1.1 | 2026-10-26 | Añade **`INV-NoDraw`** como invariante de seguridad: ningún duelo termina con ganador nulo, con el mecanismo de desempate por juego y la razón económica. Corrige **`INV-OrphanBothDisconnectedDraw`**: ambos desconectados ya no resuelve como empate por acuerdo (era un vector de colusión) sino por la regla del reloj. Corrige **`INV-StructFieldsAlignment`**: el `struct Duel` tiene **12 campos** y la constante `DUEL_FIELD` cubre 8; los índices 8-11 (`drawSeed`, `drawSeedStored`, `feeBpsAtMatch`, `skillAtMatch`) quedan sin centinela, documentado como deuda. |
+
+---
+
+## Superficie de intents y expiración (verificado 2026-11-01)
+
+El camino de emparejamiento por intents añade superficie que este documento no cubría:
+
+- `createDuelIntent(gameType, tierId)` bloquea el importe al crear el intent y emite `DuelIntentCreated` con su `expiresAt` (`INTENT_TTL`).
+- `joinDuel(intentId)` crea el duelo y emite `DuelIntentConsumed`; `cancelDuelIntent` y `expireDuelIntent` son la salida del dueño y la salida permissionless, con `DuelIntentCancelled` / `DuelIntentExpired`.
+- El estado `EXPIRED` del duelo y `expireDuel` permissionless ya están descritos arriba; el intent tiene su propio par de salidas, así que ninguna de las dos entidades puede quedarse sin camino de salida.
+- La clasificación del juego se congela al emparejar: `setSkillGameType` no reclasifica duelos vivos.
