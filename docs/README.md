@@ -135,7 +135,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-10-26 |
 | [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos, hueco real del lint. Medido y fechado | 2026-10-27 |
 | [product/DEPLOY-SAIGON.md](product/DEPLOY-SAIGON.md) | **R** — desplegar, configurar tipos de juego, verificar, límites conocidos del pipeline | 2026-10-26 |
-| [product/STACK.md](product/STACK.md) | **F** — stack y dependencias por workspace, leídas de los `package.json` | 2026-10-26 |
+| [product/STACK.md](product/STACK.md) | **F** — stack y dependencias por workspace, leídas de los `package.json` | 2026-11-01 |
 | [product/ECONOMY.md](product/ECONOMY.md) | **N** — tiers, escalera de fees, reparto, quién paga qué, reembolso, coste marginal medido | 2026-10-26 |
 | [product/GAMES.md](product/GAMES.md) | **N** — reglas de juego, animaciones, plugin system, anti-cheat | 2026-10-26 |
 | [product/RONIN.md](product/RONIN.md) | **F** — ecosistema Ronin (post-L2), SDKs, gas, account abstraction, direcciones | 2026-10-26 |
@@ -200,7 +200,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [security/code-freeze.md](security/code-freeze.md) | **N** — Política de code freeze y gates de CI efectivos en el runner actual | 2026-10-27 |
 | [security/slither-triage.md](security/slither-triage.md) | **X** — Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-10-27 |
 | [security/static-analysis-2026-10-20.md](security/static-analysis-2026-10-20.md) | **X** — Run manual de Slither (0 hallazgos en los 5 contratos de fondos) y estado del gate de Aderyn | 2026-10-27 |
-| [compliance.md](compliance.md) | **F** — Matriz RGPD + CRA (NIS2 excluida) | 2026-10-27 |
+| [compliance.md](compliance.md) | **F** — Matriz RGPD + CRA (NIS2 excluida) | 2026-11-01 |
 | [dependencies.md](dependencies.md) | **F** — Inventario y admisión de dependencias (evaluate-dependency) | 2026-10-27 |
 | [dead-code-backlog.md](dead-code-backlog.md) | **X** — Backlog triaged de código muerto apps/ (jscpd 5.4, verificado por especificador) | 2026-10-27 |
 | [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | **X** — Atribución MIT de archivos derivados de alfred-dev | 2026-10-27 |
@@ -262,7 +262,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-10-27 |
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | **F** — Estado actual de enforcement hooks | 2026-11-01 |
 
 ## Templates — `docs/templates/`
 
