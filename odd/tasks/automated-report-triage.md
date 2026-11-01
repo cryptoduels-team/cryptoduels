@@ -71,3 +71,15 @@ revisión real, no se toca a mano).
 L6. T4/T5: #1504 cerrado como run vacío; los 4 memory-review cerrados como informes
 de higiene ya aplicada. #1496, #1481 y #1482 esperan la misma pasada file:line;
 no se cierran a ciegas aunque tengan semanas de antigüedad.
+
+L7. T6 aplicado: sección «Cierre del reporte anterior» en daily-review.md,
+memory-review.md y weekly-docs-audit.md — cerrar el reporte previo con evidencia
+antes de abrir el nuevo, y no abrir issue si el run no produce contenido.
+
+L8. T4 verificado contra el árbol: **#1481 refutado** — `handleAnnounce` y
+`handleExecute` (duel-reaper-fallback.ts:225-260 y :315-356) sólo devuelven
+`{kind:'resolve'}` con `receipt.status === 'success'`; con timeout devuelven
+`{kind:'wait'}` y no reconcilian, así que el defecto de fondos que describía no
+existe en el código actual. **#1482 C-01 resuelto**: SECURITY.md:70 ya documenta
+`EXPIRED` (errata del 2026-10-25). **#1496 H3 refutado**: el test de commit-reveal
+no existe (ADR-0025 retiró commit-reveal).

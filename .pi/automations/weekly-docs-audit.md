@@ -252,3 +252,12 @@ Si no hubo actividad relevante (pre-condicion fallida), reportar:
 Sin actividad relevante en los ultimos 7 dias.
 Siguiente ejecucion: domingo a las 20:00
 ```
+
+## Cierre del reporte anterior
+
+Antes de abrir el issue de este run, cierra el issue del run anterior de esta misma
+serie con un comentario que nombre la evidencia: qué hallazgos quedaron resueltos y
+con qué prueba (comando y salida, o run de CI). Un reporte nunca se cierra por
+antigüedad ni por promesa. Si el run no produce contenido, no abras issue: registra el
+fallo y termina. Un backlog de reportes abiertos es un fallo de esta automatización,
+no del repositorio.
