@@ -15,6 +15,7 @@ import { AnimatePresence } from 'motion/react';
 import { useRef, useState } from 'react';
 import { getBotTargetY } from '@/games/pong/PongBot';
 import { PongCanvas } from '@/games/pong/PongCanvas';
+import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
 import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { mapPongResult } from '@/games/pong/resolver';
 import { usePongA11ySnapshot } from '@/games/pong/usePongA11ySnapshot';
@@ -24,6 +25,8 @@ import type { CanvasTokens } from '@/games/shared/canvas-tokens';
 import type { PracticeResult } from '@/practice/types';
 
 /** 1 Hz throttle for screen-reader updates. */
+const _A11Y_POLL_INTERVAL_MS = 1000;
+
 interface PracticePongGameProps {
   onGameOver: (result: PracticeResult) => void;
 }
@@ -112,13 +115,15 @@ export function PracticePongGame({ onGameOver }: PracticePongGameProps) {
   const serveTimerRef = useRef(SERVE_PAUSE_MS);
   const gameOverRef = useRef(false);
   const resultSentRef = useRef(false);
+  const forfeitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Practice mode always uses PongBot directly (no dynamic import / mock guard needed)
   const botFnRef = useRef<typeof getBotTargetY>(getBotTargetY);
 
   const [gameOver, setGameOver] = useState(false);
   const [pendingResult, setPendingResult] = useState<ReturnType<typeof mapPongResult> | null>(null);
-  const a11ySnapshot = usePongA11ySnapshot(stateRef, gameOverRef);
+  const [confirmForfeit, setConfirmForfeit] = useState(false);
+  const a11ySnapshot = usePongA11ySnapshot({ stateRef, gameOverRef, forfeitTimeoutRef });
 
   function endGame(winner: 'p1' | 'p2') {
     if (gameOverRef.current) return;
@@ -162,6 +167,17 @@ export function PracticePongGame({ onGameOver }: PracticePongGameProps) {
     endGame,
   });
 
+  function handleForfeit() {
+    if (!confirmForfeit) {
+      setConfirmForfeit(true);
+      if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
+      forfeitTimeoutRef.current = setTimeout(() => setConfirmForfeit(false), 3000);
+      return;
+    }
+    if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
+    endGame('p2'); // forfeit → bot wins
+  }
+
   return (
     <section className="flex flex-col items-center gap-4" aria-label="Juego de Pong">
       <PongCanvas canvasRef={canvasRef} />
@@ -175,8 +191,10 @@ export function PracticePongGame({ onGameOver }: PracticePongGameProps) {
       </div>
 
       <AnimatePresence mode="wait">
-        {gameOver && (
+        {gameOver ? (
           <PongResultBadge pendingResult={pendingResult} playerAddress={PLAYER_ADDRESS} />
+        ) : (
+          <PongForfeitButton confirmForfeit={confirmForfeit} onForfeit={handleForfeit} />
         )}
       </AnimatePresence>
     </section>

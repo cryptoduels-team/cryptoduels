@@ -3,10 +3,10 @@
  *
  * Mocks all heavy sub-components to keep tests fast and focused on:
  * - Mounts without crashing (no WebSocket, no wallet)
- * - Renders no voluntary resign control
+ * - Calls onGameOver when the player resigns
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
@@ -28,7 +28,19 @@ vi.mock('@/games/chess/ClockRow', () => ({
 }));
 
 vi.mock('@/games/chess/ChessControls', () => ({
-  ChessControls: () => <div data-testid="chess-controls" />,
+  ChessControls: ({
+    onResign,
+    confirmResign,
+  }: {
+    onResign: () => void;
+    confirmResign: boolean;
+  }) => (
+    <div data-testid="chess-controls">
+      <button type="button" onClick={onResign}>
+        {confirmResign ? 'confirm-resign' : 'resign'}
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('@/games/chess/ChessGameOverBadge', () => ({
@@ -53,12 +65,24 @@ describe('PracticeChessGame', () => {
     expect(screen.getByTestId('chess-controls')).toBeInTheDocument();
   });
 
-  it('PCG.2 — no voluntary resign control is rendered', () => {
+  it('PCG.2 — two-step resign: first click arms confirmation, second click calls onGameOver with loss', async () => {
     const onGameOver = vi.fn();
     render(<PracticeChessGame onGameOver={onGameOver} />);
 
-    expect(screen.queryByRole('button', { name: /resign|rendirse/i })).toBeNull();
+    // First click: confirmation armed — button label changes to "confirm-resign"
+    fireEvent.click(screen.getByRole('button', { name: /^resign$/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /confirm-resign/i })).toBeInTheDocument();
+    });
+    // onGameOver not called yet
     expect(onGameOver).not.toHaveBeenCalled();
+
+    // Second click: confirms — game ends with loss
+    fireEvent.click(screen.getByRole('button', { name: /confirm-resign/i }));
+    await waitFor(() => {
+      expect(onGameOver).toHaveBeenCalledOnce();
+    });
+    expect(onGameOver).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'loss' }));
   });
 
   it('PCG.3 — rival label is "Máquina", not "Oponente"', () => {

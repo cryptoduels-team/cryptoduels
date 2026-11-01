@@ -6,11 +6,16 @@ import { AnimatePresence, m } from 'motion/react';
 import { useRef, useState } from 'react';
 import { PongCanvas } from '@/games/pong/PongCanvas';
 import { PongDisconnectBanner } from '@/games/pong/PongDisconnectBanner';
+import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
 import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { usePongInput } from '@/games/pong/usePongInput';
 import { usePongProductionState } from '@/games/pong/usePongProductionState';
 import type { GameResult } from '@/games/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { spring } from '@/shared/lib/motion';
+
+/** ms the forfeit confirm button stays active before auto-dismissing. */
+const FORFEIT_CONFIRM_TIMEOUT_MS = 3000;
 
 export interface PongGameProductionProps {
   duelId: string;
@@ -30,8 +35,10 @@ export function PongGameProduction({
 }: PongGameProductionProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const keysDownRef = useRef(new Set<string>());
+  const [confirmForfeit, setConfirmForfeit] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [pendingResult, setPendingResult] = useState<GameResult | null>(null);
+  const forfeitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // @security: optimistic result from WS — authoritative settlement is on-chain.
   // apps/web/src/duels/DuelPage.tsx verifies DuelResolved event before releasing funds.
@@ -41,7 +48,7 @@ export function PongGameProduction({
     onGameOver(result);
   }
 
-  const { mouseYRef, onPaddleTarget } = usePongProductionState({
+  const { mouseYRef, onPaddleTarget, onResign } = usePongProductionState({
     canvasRef,
     keysDownRef,
     duelId,
@@ -54,6 +61,30 @@ export function PongGameProduction({
   // Wire input — mutations land on mouseYRef + keysDownRef; onPaddleTarget
   // triggers the 30Hz throttled dispatch to the server in production mode.
   usePongInput({ canvasRef, mouseYRef, keysDownRef, onPaddleTarget });
+
+  // R2 review: clear the forfeit confirmation timer on unmount (parity with
+  // PongGameMock's useMountEffect cleanup) so a mid-forfeit navigation cannot
+  // fire setConfirmForfeit on an unmounted component.
+  useMountEffect(() => {
+    return () => {
+      if (forfeitTimerRef.current) clearTimeout(forfeitTimerRef.current);
+    };
+  });
+
+  function handleForfeit() {
+    if (!confirmForfeit) {
+      setConfirmForfeit(true);
+      if (forfeitTimerRef.current) clearTimeout(forfeitTimerRef.current);
+      forfeitTimerRef.current = setTimeout(
+        () => setConfirmForfeit(false),
+        FORFEIT_CONFIRM_TIMEOUT_MS,
+      );
+      return;
+    }
+    if (forfeitTimerRef.current) clearTimeout(forfeitTimerRef.current);
+    setConfirmForfeit(false);
+    onResign();
+  }
 
   return (
     <m.section
@@ -68,11 +99,17 @@ export function PongGameProduction({
       <PongDisconnectBanner />
 
       <AnimatePresence mode="wait">
-        {gameOver && (
+        {gameOver ? (
           <PongResultBadge
             key="result"
             pendingResult={pendingResult}
             playerAddress={playerAddress}
+          />
+        ) : (
+          <PongForfeitButton
+            key="forfeit"
+            confirmForfeit={confirmForfeit}
+            onForfeit={handleForfeit}
           />
         )}
       </AnimatePresence>

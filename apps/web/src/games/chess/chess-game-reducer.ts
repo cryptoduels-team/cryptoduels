@@ -62,6 +62,8 @@ export interface ChessGameState {
   gameOverReason: ChessGameOverReason | null;
   /** Result payload forwarded to the parent's onGameOver callback. */
   pendingResult: GameResult | null;
+  /** "Click resign once → confirm" two-step UX flag. */
+  confirmResign: boolean;
   /** Local player has just sent a draw offer; UI disables the button. */
   drawOffered: boolean;
   /** Opponent has offered a draw; UI swaps Offer → Accept. */
@@ -74,6 +76,7 @@ export const initialChessGameState: ChessGameState = {
   gameOver: false,
   gameOverReason: null,
   pendingResult: null,
+  confirmResign: false,
   drawOffered: false,
   opponentOfferedDraw: false,
 };
@@ -82,18 +85,20 @@ export type ChessGameAction =
   | { type: 'MOVE_APPLIED'; fen: string; lastMove: { from: string; to: string } }
   | { type: 'FEN_RESYNCED'; fen: string }
   | { type: 'GAME_OVER'; reason: ChessGameOverReason; result: GameResult }
+  | { type: 'CONFIRM_RESIGN_TOGGLE' }
   | { type: 'DRAW_OFFERED' }
   | { type: 'OPPONENT_OFFERED_DRAW' };
 
 export function chessGameReducer(state: ChessGameState, action: ChessGameAction): ChessGameState {
   switch (action.type) {
     case 'MOVE_APPLIED':
-      // Any successful move clears stale draw confirmations — committing a move
-      // means the player chose to keep playing.
+      // Any successful move clears stale resign/draw confirmations — committing
+      // a move means the player chose to keep playing.
       return {
         ...state,
         fen: action.fen,
         lastMove: action.lastMove,
+        confirmResign: false,
         drawOffered: false,
         opponentOfferedDraw: false,
       };
@@ -105,6 +110,7 @@ export function chessGameReducer(state: ChessGameState, action: ChessGameAction)
       return {
         ...state,
         fen: action.fen,
+        confirmResign: false,
         drawOffered: false,
         opponentOfferedDraw: false,
       };
@@ -120,6 +126,8 @@ export function chessGameReducer(state: ChessGameState, action: ChessGameAction)
         gameOverReason: action.reason,
         pendingResult: action.result,
       };
+    case 'CONFIRM_RESIGN_TOGGLE':
+      return { ...state, confirmResign: !state.confirmResign };
     case 'DRAW_OFFERED':
       return { ...state, drawOffered: true };
     case 'OPPONENT_OFFERED_DRAW':

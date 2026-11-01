@@ -17,10 +17,8 @@ export function StickyFloatingNav() {
 
   return (
     /* pointer-events-none: prevents sticky band from blocking page content.
-       FloatingNav restores pointer-events-auto on its <nav> element.
-       Full-width bar, not a floating pill: the design's Nav Bar is 64px tall
-       with 64px side padding (frame DS2/02.8). */
-    <div className="pointer-events-none sticky top-0 z-40">
+       FloatingNav restores pointer-events-auto on its <nav> element. */
+    <div className="pointer-events-none sticky top-0 z-40 flex justify-center px-4 pt-0">
       <FloatingNav
         variant={wallet?.isConnected ? 'authenticated' : 'public'}
         balance={wallet?.isConnected ? wallet.balance : undefined}

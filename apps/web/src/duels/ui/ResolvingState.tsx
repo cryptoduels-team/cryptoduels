@@ -1,60 +1,19 @@
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
 import { normalSettlementRange } from '@/duels/settlement-expectations';
 import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
-import { type DuelStep, DuelTimeline } from '@/duels/ui/DuelTimeline';
 
 interface ResolvingStateProps {
   playerAddress: string;
   opponentAddress: string;
-  /** On-chain duel id - shown as the verifiable reference for the first step. */
-  duelId?: string;
-  /** Entry amount per player, in USDC units as a display string. */
-  entryAmount?: string;
 }
 
-export function ResolvingState({
-  playerAddress,
-  opponentAddress,
-  duelId,
-  entryAmount,
-}: ResolvingStateProps) {
+export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStateProps) {
   const { min, max } = normalSettlementRange();
-
-  // The steps the design lists, filled only with what we actually know. A
-  // transaction hash we do not have is not shown at all: an invented hash
-  // would look verifiable and be a lie (HANDOFF-v2 §6.7).
-  const steps: DuelStep[] = [
-    {
-      label: 'Duelo creado en Ronin',
-      detail: duelId ? `duel #${duelId}` : 'duel en curso',
-      state: 'done',
-    },
-    {
-      label: 'Bote bloqueado en escrow',
-      detail: entryAmount ? `${entryAmount} USDC · 2 jugadores` : '2 jugadores',
-      state: 'done',
-    },
-    {
-      label: 'Aleatoriedad solicitada',
-      detail: 'VRF · Ronin',
-      state: 'done',
-    },
-    {
-      label: 'Esperando callback',
-      detail: `${min} · confirmación de bloque`,
-      state: 'active',
-    },
-  ];
 
   return (
     <div className="flex w-full flex-col items-center gap-8">
       {/* Heading */}
       <h1 className="font-display text-[36px] font-semibold text-foreground">Resolviendo…</h1>
-
-      {/* Verifiable steps — the design's answer to "why is this taking time?" */}
-      <div className="w-full max-w-[420px]">
-        <DuelTimeline steps={steps} />
-      </div>
 
       {/* Cards row */}
       {/* biome-ignore lint/a11y/useSemanticElements: flex container grouping related cards, not a fieldset */}

@@ -6,7 +6,6 @@ import { InfoIcon } from '@phosphor-icons/react';
 import { formatUnits } from 'viem';
 import { useAccount } from 'wagmi';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
 import { isSkillGameFromSnapshot } from '../skill-classification';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -145,16 +144,22 @@ export function JoinIntentPanel({
 
       {/* CTA — hidden if the connected player is the owner */}
       {address && address.toLowerCase() !== intent.player1.toLowerCase() && (
-        <Button
+        <button
           type="button"
-          size="lg"
           onClick={onJoin}
           disabled={isBusy}
-          className="mt-4 w-full"
+          className={cn(
+            'mt-4 flex w-full h-[48px] items-center justify-center gap-2 rounded-full',
+            'bg-accent font-display text-[15px] font-semibold text-accent-foreground',
+            'hover:bg-accent/90 active:scale-[0.98]',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+            'transition-[transform,background-color] duration-150',
+            'disabled:cursor-not-allowed disabled:opacity-50',
+          )}
           aria-label="Unirse al duelo"
         >
           {isBusy ? 'Uniendo…' : 'Unirse al duelo'}
-        </Button>
+        </button>
       )}
 
       {isBusy && (

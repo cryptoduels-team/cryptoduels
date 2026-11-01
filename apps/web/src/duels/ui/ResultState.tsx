@@ -31,10 +31,6 @@ export function ResultState({
   const playerCardVariant = isWin ? 'winner' : 'loser';
   const opponentCardVariant = isWin ? 'loser' : 'winner';
 
-  // A hash the app cannot vouch for is not shown anywhere: not as a link, not
-  // as a receipt row.
-  const hasValidTx = /^0x[\da-fA-F]{64}$/.test(result.txHash ?? '');
-
   return (
     <div className="flex w-full flex-col items-center gap-8">
       {/* Fallback resolution badge */}
@@ -50,23 +46,6 @@ export function ResultState({
         </m.span>
       )}
 
-      {/* Eyebrow — the design's outcome line. The word carries the state, so
-          colour is never the only signal (HANDOFF-v2 §9). */}
-      <span className="flex h-6 items-center gap-1.5 rounded-full bg-success/10 px-[9px]">
-        <span
-          className={cn('size-1.5 rounded-full', isWin ? 'bg-success' : 'bg-danger')}
-          aria-hidden="true"
-        />
-        <span
-          className={cn(
-            'font-display text-[9.5px] font-medium uppercase tracking-[0.12em]',
-            isWin ? 'text-success' : 'text-danger',
-          )}
-        >
-          {isWin ? 'Duelo resuelto · ganado' : 'Duelo resuelto · perdido'}
-        </span>
-      </span>
-
       {/* Heading */}
       <m.h1
         initial={isWin ? { opacity: 0, scale: 0.85, y: 16 } : { opacity: 0, scale: 0.95 }}
@@ -78,7 +57,7 @@ export function ResultState({
           isWin ? 'text-accent' : 'text-text-secondary',
         )}
       >
-        {isWin ? 'Ganaste.' : 'Perdiste.'}
+        {isWin ? '¡Ganaste!' : 'Perdiste'}
       </m.h1>
 
       {/* Cards row */}
@@ -121,7 +100,7 @@ export function ResultState({
             >
               +{result.prizeAmount} USDC
             </m.p>
-            <p className="font-body text-[14px] text-text-muted">acreditados en tu saldo</p>
+            <p className="font-body text-[14px] text-text-muted">Añadido a tu balance</p>
             <p className="font-body text-[12px] text-text-dimmed tabular-nums">
               Comisión: {result.feeAmount} USDC
             </p>
@@ -137,27 +116,12 @@ export function ResultState({
             >
               -{result.entryAmount} USDC
             </m.p>
-            <p className="font-body text-[14px] text-text-muted">cobrados del bote</p>
+            <p className="font-body text-[14px] text-text-muted">Deducido de tu balance</p>
           </>
         )}
       </section>
 
-      {/* Receipt — only the rows the app can actually vouch for. The design
-          also lists the VRF request and the block; DuelResult carries neither,
-          so they are omitted rather than filled with a placeholder. */}
-      <section
-        className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 rounded-2xl bg-background-surface px-[22px] py-3.5"
-        aria-label="Recibo del duelo"
-      >
-        <ReceiptRow label="Comisión" value={`${result.feeAmount} USDC`} />
-        {hasValidTx && (
-          <ReceiptRow
-            label="Transacción"
-            value={`${result.txHash?.slice(0, 6)}…${result.txHash?.slice(-4)}`}
-          />
-        )}
-      </section>
-
+      {/* Action buttons */}
       {/* biome-ignore lint/a11y/useSemanticElements: action button group, not a form fieldset */}
       <div
         className="flex flex-wrap items-center justify-center gap-3"
@@ -178,31 +142,14 @@ export function ResultState({
             'transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           )}
-          aria-label={`Revancha por ${result.entryAmount} USDC`}
+          aria-label="Jugar de nuevo"
         >
           <ArrowsClockwiseIcon size={16} weight="light" aria-hidden="true" />
-          Revancha · {result.entryAmount} USDC
+          Jugar de nuevo
         </m.button>
 
-        {/* On a win the design points at the money that is already yours. */}
-        {isWin && (
-          <Link
-            href="/wallet/withdraw"
-            className={cn(
-              'flex items-center gap-2 rounded-full px-7 py-3.5',
-              'font-display text-[15px] font-medium text-text-secondary',
-              'border border-[var(--border-bright)]',
-              'hover:text-foreground hover:border-accent-border-subtle transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-            )}
-            aria-label="Retirar USDC a tu billetera"
-          >
-            Retirar USDC
-          </Link>
-        )}
-
         {/* Secondary: view on-chain — only rendered when txHash is a valid hex */}
-        {hasValidTx && (
+        {/^0x[\da-fA-F]{64}$/.test(result.txHash ?? '') && (
           <a
             href={`https://app.roninchain.com/tx/${result.txHash}`}
             target="_blank"
@@ -236,17 +183,6 @@ export function ResultState({
           Volver al lobby
         </Link>
       </div>
-    </div>
-  );
-}
-
-function ReceiptRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-[3px]">
-      <span className="font-display text-[8.5px] font-medium uppercase tracking-[0.12em] text-text-muted">
-        {label}
-      </span>
-      <span className="font-mono text-[11px] text-text-secondary tabular-nums">{value}</span>
     </div>
   );
 }

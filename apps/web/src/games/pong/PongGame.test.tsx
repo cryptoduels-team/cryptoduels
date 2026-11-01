@@ -1,11 +1,11 @@
 /**
  * PongGame tests — composition root. We mock all sub-hooks + sub-components
  * so we can drive `endGame` from the test (via the captured config of
- * usePongGameLoop) and verify the result mapping.
+ * usePongGameLoop) and verify the result mapping + forfeit flow.
  */
 
 import type { PongState } from '@cryptoduels/shared/games/pong/physics';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CanvasTokens } from '@/games/shared/canvas-tokens';
 
@@ -37,6 +37,25 @@ vi.mock('@/games/pong/usePongGameLoop', () => ({
 
 vi.mock('@/games/pong/PongCanvas', () => ({
   PongCanvas: () => <canvas data-testid="pong-canvas-stub" />,
+}));
+
+vi.mock('@/games/pong/PongForfeitButton', () => ({
+  PongForfeitButton: ({
+    confirmForfeit,
+    onForfeit,
+  }: {
+    confirmForfeit: boolean;
+    onForfeit: () => void;
+  }) => (
+    <button
+      type="button"
+      data-testid="forfeit-stub"
+      data-confirm={confirmForfeit ? 'true' : 'false'}
+      onClick={onForfeit}
+    >
+      forfeit
+    </button>
+  ),
 }));
 
 vi.mock('@/games/pong/PongResultBadge', () => ({
@@ -96,12 +115,13 @@ beforeAll(async () => {
 });
 
 describe('PongGame — composition contract', () => {
-  it('PG.1 — renders semantic section + canvas stub (gameOver=false)', async () => {
+  it('PG.1 — renders semantic section + canvas stub + forfeit button (gameOver=false)', async () => {
     await act(async () => {
       render(<PongGame {...baseProps} playerSide="first" />);
     });
     expect(screen.getByRole('region', { name: 'Juego de Pong' })).toBeInTheDocument();
     expect(screen.getByTestId('pong-canvas-stub')).toBeInTheDocument();
+    expect(screen.getByTestId('forfeit-stub')).toBeInTheDocument();
     expect(screen.queryByTestId('result-badge-stub')).not.toBeInTheDocument();
   });
 
@@ -151,7 +171,7 @@ describe('PongGame — endGame mapping', () => {
     expect(onGameOver).toHaveBeenCalledTimes(1);
   });
 
-  it('PG.6 — after gameOver: badge appears', async () => {
+  it('PG.6 — after gameOver: badge replaces forfeit button', async () => {
     await act(async () => {
       render(<PongGame {...baseProps} playerSide="first" />);
     });
@@ -159,6 +179,50 @@ describe('PongGame — endGame mapping', () => {
       gameLoopCfgRef.current?.endGame('p1');
     });
     expect(screen.getByTestId('result-badge-stub')).toBeInTheDocument();
+    expect(screen.queryByTestId('forfeit-stub')).not.toBeInTheDocument();
+  });
+});
+
+describe('PongGame — forfeit flow', () => {
+  it('PG.7 — first click: confirmForfeit=true, no endGame', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
+    const btn = screen.getByTestId('forfeit-stub');
+    expect(btn).toHaveAttribute('data-confirm', 'false');
+    act(() => {
+      fireEvent.click(btn);
+    });
+    expect(screen.getByTestId('forfeit-stub')).toHaveAttribute('data-confirm', 'true');
+  });
+
+  it('PG.8 — second click: forfeit commits → endGame fires opponent victory', async () => {
+    const onGameOver = vi.fn();
+    await act(async () => {
+      render(<PongGame {...baseProps} onGameOver={onGameOver} playerSide="first" />);
+    });
+    act(() => {
+      fireEvent.click(screen.getByTestId('forfeit-stub'));
+    });
+    act(() => {
+      fireEvent.click(screen.getByTestId('forfeit-stub'));
+    });
+    expect(onGameOver).toHaveBeenCalledTimes(1);
+    expect(onGameOver.mock.calls[0][0].winnerId).toBe(baseProps.opponentAddress);
+  });
+
+  it('PG.9 — forfeit confirm timeout (3s) reverts confirmForfeit to false', async () => {
+    await act(async () => {
+      render(<PongGame {...baseProps} playerSide="first" />);
+    });
+    act(() => {
+      fireEvent.click(screen.getByTestId('forfeit-stub'));
+    });
+    expect(screen.getByTestId('forfeit-stub')).toHaveAttribute('data-confirm', 'true');
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(screen.getByTestId('forfeit-stub')).toHaveAttribute('data-confirm', 'false');
   });
 });
 
@@ -307,6 +371,9 @@ describe('PongGame — T22b selector tests', () => {
     vi.doMock('@/games/pong/usePongGameLoop', () => ({ usePongGameLoop: vi.fn() }));
     vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
     vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
+    vi.doMock('@/games/pong/PongForfeitButton', () => ({
+      PongForfeitButton: () => <button type="button" />,
+    }));
     vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
     const { PongGame: PongGameSelector } = await import('./PongGame');
     const { unmount } = render(<PongGameSelector {...baseProps} playerSide="first" />);
@@ -336,6 +403,11 @@ describe('PongGameProduction — T22b smoke', () => {
     }));
     vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
     vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
+    vi.doMock('@/games/pong/PongForfeitButton', () => ({
+      PongForfeitButton: ({ onForfeit }: { confirmForfeit: boolean; onForfeit: () => void }) => (
+        <button type="button" onClick={onForfeit} />
+      ),
+    }));
     vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
     const { PongGameProduction } = await import('./PongGameProduction');
     const { unmount } = render(<PongGameProduction {...baseProps} playerSide="first" />);
@@ -355,6 +427,9 @@ describe('PongGameMock — mock bot dynamic import failure', () => {
     vi.doMock('@/games/pong/usePongGameLoop', () => ({ usePongGameLoop: vi.fn() }));
     vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
     vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
+    vi.doMock('@/games/pong/PongForfeitButton', () => ({
+      PongForfeitButton: () => <button type="button" />,
+    }));
     vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
     // Re-import PongGameMock with the failing bot module. Real timers — we need
     // the microtask queue for the dynamic import's catch to run.

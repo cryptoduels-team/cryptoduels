@@ -21,13 +21,8 @@ const buttonVariants = cva(
       size: {
         default: 'h-9 px-4 py-2 has-[>svg]:px-3',
         xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: 'h-9 gap-1.5 rounded-md px-4 has-[>svg]:px-3',
-        // The three sizes follow the system's ladder 36 / 44 / 52, and md is the
-        // design's minimum touch height (design/HANDOFF-v2.md §3.4). `default`
-        // keeps its old 36px height so the many unmigrated screens do not shift;
-        // sm and lg move, and only one call site uses either today.
-        md: 'h-11 rounded-md px-6 has-[>svg]:px-4',
-        lg: 'h-13 rounded-md px-7 has-[>svg]:px-5',
+        sm: 'h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5',
+        lg: 'h-10 rounded-md px-6 has-[>svg]:px-4',
         icon: 'size-9',
         'icon-xs': "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         'icon-sm': 'size-8',

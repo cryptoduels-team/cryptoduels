@@ -5,66 +5,56 @@
 
 :root {
   /* Backgrounds */
-  --background: #080A09;
-  --background-surface: #0B0F0D;
-  --background-elevated: #202824;
-  --background-subtle: #0E1311;
-  /* Avatar surface - the design's $ink-700. The border token carries the same
-     value but a border colour is not a surface; the duel avatar needs one. */
-  --background-avatar: #1B2320;
+  --background: #0a0a0a;
+  --background-surface: #18181b;
+  --background-elevated: #27272a;
+  --background-subtle: #131316;
 
   /* Borders */
-  --border: #202824;
-  --border-subtle: #1B2320;
-  --border-bright: #2F3A35;
+  --border: #27272a;
+  --border-subtle: #1e1e22;
+  --border-bright: #3f3f46;
 
   /* Text — muted/dimmed must hold WCAG AA (≥4.5:1) on their lightest composite
-     background (background-subtle #0E1311), not only on --background. */
-  --text-primary: #F4F7F5;
-  --text-secondary: #A6B0AA;
-  --text-muted: #7E8A84;
-  --text-dimmed: #7E8A84;
-  --text-accent: #FF6B45;
+     background (background-subtle #131316), not only on --background. */
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #8e8e93;
+  --text-dimmed: #85858d;
+  --text-accent: #34d399;
 
-  /* Success (Jade — verified, confirmed, positive).
-     The master design uses a separate green for "this step is proven"
-     ($win #3DDC97) and the ember accent for "this is happening now". Both
-     live side by side in the duel timeline, so they need distinct tokens. */
-  --success: #3DDC97;
-  --success-muted: rgba(61, 220, 151, 0.16);
-
-  /* Accent (Ember — brand, actions, active states) */
-  --accent: #F4552B;
+  /* Accent (Emerald — wins, success, positive) */
+  --accent: #10b981;
   --accent-foreground: #ffffff;
   --accent-foreground-muted: rgba(255, 255, 255, 0.6);
-  --accent-dark: #F4552B;
-  --accent-hover: #FF6B45;
-  --accent-muted: rgba(244, 85, 43, 0.16);
-  --accent-glow: rgba(244, 85, 43, 0.15);
-  --accent-glow-hover: rgba(244, 85, 43, 0.12);
+  --accent-dark: #059669;
+  --accent-hover: #34d399;
+  --accent-muted: #064e3b;
+  --accent-glow: rgba(16, 185, 129, 0.15);
+  --accent-glow-hover: rgba(16, 185, 129, 0.12);
 
   /* Accent decorative (glows, borders at opacity) */
-  --accent-border-subtle: rgba(244, 85, 43, 0.19);
-  --accent-bg-subtle: rgba(244, 85, 43, 0.08);
-  --accent-glow-strong: rgba(244, 85, 43, 0.1);
-  --accent-glow-medium: rgba(244, 85, 43, 0.08);
-  --accent-glow-soft: rgba(244, 85, 43, 0.05);
-  --accent-glow-shadow: 0 0 24px rgba(244, 85, 43, 0.15);
-  --accent-glow-text: 0 0 24px rgba(244, 85, 43, 0.33);
-  --accent-bg-faint: rgba(244, 85, 43, 0.08);
-  --accent-text-glow: rgba(244, 85, 43, 0.33);
-  --accent-border-translucent: rgba(244, 85, 43, 0.4);
-  --accent-ring-outer: rgba(244, 85, 43, 0.18);
-  --accent-ring-outer-glow: rgba(244, 85, 43, 0.13);
+  --accent-border-subtle: rgba(16, 185, 129, 0.19);
+  --accent-bg-subtle: rgba(16, 185, 129, 0.08);
+  --accent-glow-strong: rgba(16, 185, 129, 0.1);
+  --accent-glow-medium: rgba(16, 185, 129, 0.08);
+  --accent-glow-soft: rgba(16, 185, 129, 0.05);
+  --accent-glow-shadow: 0 0 24px rgba(16, 185, 129, 0.15);
+  --accent-glow-text: 0 0 24px rgba(16, 185, 129, 0.33);
+  --accent-bg-faint: rgba(16, 185, 129, 0.08);
+  --accent-text-glow: rgba(16, 185, 129, 0.33);
+  --accent-border-translucent: rgba(16, 185, 129, 0.4);
+  --accent-ring-outer: rgba(16, 185, 129, 0.18);
+  --accent-ring-outer-glow: rgba(16, 185, 129, 0.13);
   --inset-highlight: rgba(255, 255, 255, 0.05);
 
   /* Danger (Rose — losses, errors) */
-  --danger: #FF6B7A;
+  --danger: #f43f5e;
   --danger-hover: #fb7185;
   --danger-muted: #4c0519;
 
   /* Warning (Amber) */
-  --warning: #F5A524;
+  --warning: #f59e0b;
   --warning-muted: #451a03;
 
   /* USDC Brand — asset-identity token. Use ONLY where USDC appears as a
@@ -73,7 +63,7 @@
      (text-foreground / text-text-muted) instead. This prevents a second
      accent from competing with the single-emerald accent system. */
   /* WCAG AA for normal-size text on the dark surfaces: the official USDC blue
-     (#2775ca) reaches only 3.78:1 on background-surface #0B0F0D, below the 4.5:1
+     (#2775ca) reaches only 3.78:1 on background-surface #18181b, below the 4.5:1
      floor, and the label is used at 11-16px across the nav, tier cards and wallet
      cards. This is the closest lighter tint of the same hue that clears it (4.92:1),
      so one token keeps every usage compliant instead of a parallel "bright" token. */
@@ -91,8 +81,8 @@
     rgba(16, 185, 129, 0.08) 0%,
     transparent 100%
   );
-  --modal-outer: #0E1311;
-  --modal-inner: #0B0F0D;
+  --modal-outer: #131316;
+  --modal-inner: #18181b;
 
   /* Wallet option accents */
   --wallet-ronin: #1d4ed8;
@@ -100,95 +90,95 @@
   --wallet-waypoint: #7c3aed;
   --wallet-waypoint-icon-bg: #7c3aed;
   --wallet-walletconnect: #1a3a5c;
-  --wallet-walletconnect-icon: #5AA2F0;
+  --wallet-walletconnect-icon: #3b82f6;
 
   /* Wallet option muted state (WalletConnect / disabled appearance) */
   --wallet-option-muted-bg: #1f1f22;
   --wallet-option-muted-border: #2d2d32;
 
   /* Wallet screens */
-  --background-sunken: #080A09;
-  --wallet-step-active: #F4552B;
-  --wallet-step-inactive: #202824;
-  --wallet-step-inactive-border: #2F3A35;
-  --wallet-step-line-active: #F4552B;
-  --wallet-step-line-inactive: #202824;
-  --wallet-step-text-active: #F4552B;
+  --background-sunken: #0f0f12;
+  --wallet-step-active: #10b981;
+  --wallet-step-inactive: #27272a;
+  --wallet-step-inactive-border: #3f3f46;
+  --wallet-step-line-active: #10b981;
+  --wallet-step-line-inactive: #27272a;
+  --wallet-step-text-active: #10b981;
   --wallet-step-text-inactive: #52525b;
-  --tx-deposit: #F4552B;
-  --tx-deposit-bg: rgba(244, 85, 43, 0.082);
-  --tx-withdraw: #FF6B7A;
-  --tx-withdraw-bg: rgba(255, 107, 122, 0.063);
-  --tx-win: #F4552B;
-  --tx-win-bg: rgba(244, 85, 43, 0.082);
-  --tx-loss: #FF6B7A;
-  --tx-loss-bg: rgba(255, 107, 122, 0.063);
-  --amount-input-bg: #080A09;
-  --amount-input-border: #202824;
+  --tx-deposit: #10b981;
+  --tx-deposit-bg: rgba(16, 185, 129, 0.082);
+  --tx-withdraw: #f43f5e;
+  --tx-withdraw-bg: rgba(244, 63, 94, 0.063);
+  --tx-win: #10b981;
+  --tx-win-bg: rgba(16, 185, 129, 0.082);
+  --tx-loss: #f43f5e;
+  --tx-loss-bg: rgba(244, 63, 94, 0.063);
+  --amount-input-bg: #0f0f12;
+  --amount-input-border: #27272a;
 
   /* Stats Bar */
   --stats-bar-bg: #0f0f10;
-  --stats-bar-border: #0B0F0D;
+  --stats-bar-border: #18181b;
 
   /* Lobby game card */
-  --game-card-icon-bg-active: rgba(244, 85, 43, 0.145);
-  --game-card-icon-bg-default: rgba(244, 85, 43, 0.082);
+  --game-card-icon-bg-active: rgba(16, 185, 129, 0.145);
+  --game-card-icon-bg-default: rgba(16, 185, 129, 0.082);
 
   /* Matchmaking */
-  --opponent-blue: #5AA2F0;
-  --opponent-blue-glow: rgba(90, 162, 240, 0.2);
-  --opponent-blue-glow-strong: rgba(90, 162, 240, 0.33);
+  --opponent-blue: #3b82f6;
+  --opponent-blue-glow: rgba(59, 130, 246, 0.2);
+  --opponent-blue-glow-strong: rgba(59, 130, 246, 0.33);
   --opponent-bg: #0f1a1f;
   --searching-bg: #0f1a15;
-  --danger-border-muted: rgba(255, 107, 122, 0.5);
-  --matchmaking-glow-searching: rgba(244, 85, 43, 0.08);
-  --matchmaking-glow-found: rgba(244, 85, 43, 0.133);
+  --danger-border-muted: rgba(244, 63, 94, 0.5);
+  --matchmaking-glow-searching: rgba(16, 185, 129, 0.08);
+  --matchmaking-glow-found: rgba(16, 185, 129, 0.133);
 
   /* Game type colors */
-  --game-coin-flip: #F5A524;
+  --game-coin-flip: #f59e0b;
   --game-dice-roll: #8b5cf6;
-  --game-higher-lower: #5AA2F0;
-  --game-rock-paper-scissors: #FF6B7A;
+  --game-higher-lower: #3b82f6;
+  --game-rock-paper-scissors: #f43f5e;
 
   /* History table */
-  --history-table-bg: #080A09;
-  --history-table-border: #1B2320;
+  --history-table-bg: #0f0f12;
+  --history-table-border: #1e1e22;
   --history-row-alt: rgba(255, 255, 255, 0.016);
-  --history-result-won-bg: rgba(244, 85, 43, 0.094);
-  --history-result-lost-bg: rgba(255, 107, 122, 0.094);
+  --history-result-won-bg: rgba(16, 185, 129, 0.094);
+  --history-result-lost-bg: rgba(244, 63, 94, 0.094);
 
   /* Duel resolution */
   --duel-card-bg: #141417;
-  --duel-card-inner-bg: #0B0F0D;
+  --duel-card-inner-bg: #18181b;
   --duel-card-border-neutral: rgba(63, 63, 70, 0.4);
-  --duel-card-border-winner: rgba(244, 85, 43, 1);
+  --duel-card-border-winner: rgba(16, 185, 129, 1);
   --duel-card-border-loser: rgba(39, 39, 42, 1);
-  --duel-card-border-resolving-player: rgba(244, 85, 43, 0.4);
+  --duel-card-border-resolving-player: rgba(16, 185, 129, 0.4);
   --duel-card-border-resolving-opponent: rgba(39, 116, 202, 0.4);
-  --duel-card-glow-winner: rgba(244, 85, 43, 0.25);
-  --duel-result-win: #FF6B45;
+  --duel-card-glow-winner: rgba(16, 185, 129, 0.25);
+  --duel-result-win: #34d399;
   --duel-result-lose: #71717a;
-  --duel-badge-winner-bg: rgba(244, 85, 43, 0.15);
-  --duel-badge-winner-border: rgba(244, 85, 43, 0.3);
+  --duel-badge-winner-bg: rgba(16, 185, 129, 0.15);
+  --duel-badge-winner-border: rgba(16, 185, 129, 0.3);
   --duel-badge-loser-bg: rgba(113, 113, 122, 0.1);
   --duel-badge-loser-border: rgba(113, 113, 122, 0.2);
-  --duel-glow-win: rgba(244, 85, 43, 0.12);
-  --duel-glow-lose: rgba(255, 107, 122, 0.06);
+  --duel-glow-win: rgba(16, 185, 129, 0.12);
+  --duel-glow-lose: rgba(244, 63, 94, 0.06);
   --duel-glow-draw: rgba(161, 161, 170, 0.1);
-  --duel-result-draw: #A6B0AA;
+  --duel-result-draw: #a1a1aa;
   --duel-badge-draw-bg: rgba(161, 161, 170, 0.1);
   --duel-badge-draw-border: rgba(161, 161, 170, 0.2);
   --duel-card-border-draw: rgba(161, 161, 170, 0.5);
 
   /* Coin Flip game visual */
-  --coin-heads-bg: #F4552B;
-  --coin-heads-border: #F4552B;
-  --coin-tails-bg: #5AA2F0;
+  --coin-heads-bg: #10b981;
+  --coin-heads-border: #059669;
+  --coin-tails-bg: #3b82f6;
   --coin-tails-border: #2563eb;
   --coin-edge: #a3a3a3;
   --coin-shadow: rgba(0, 0, 0, 0.3);
-  --coin-heads-glow: rgba(244, 85, 43, 0.55);
-  --coin-tails-glow: rgba(90, 162, 240, 0.55);
+  --coin-heads-glow: rgba(16, 185, 129, 0.55);
+  --coin-tails-glow: rgba(59, 130, 246, 0.55);
   --coin-face-text: rgba(255, 255, 255, 0.9);
   --coin-face-subtext: rgba(255, 255, 255, 0.55);
   --coin-inset-highlight: rgba(255, 255, 255, 0.25);
@@ -197,8 +187,8 @@
   --coin-text-shadow: rgba(0, 0, 0, 0.4);
 
   /* === Dice (game-specific, not in platform palette) === */
-  --dice-glow-win: rgba(244, 85, 43, 0.55);
-  --dice-glow-lose: rgba(255, 107, 122, 0.4);
+  --dice-glow-win: rgba(16, 185, 129, 0.55);
+  --dice-glow-lose: rgba(244, 63, 94, 0.4);
   --dice-face-highlight: rgba(255, 255, 255, 0.06);
   --dice-dot-shadow: rgba(0, 0, 0, 0.15);
 
@@ -208,16 +198,16 @@
    * instead of pure black. This avoids a flat grey cast while keeping the
    * multi-layer depth illusion intact — the chromatic shift toward the accent
    * hue is imperceptible at these opacities but eliminates zero-chroma black. */
-  --shadow-sm: 0 1px 2px rgba(244, 85, 43, 0.06), 0 1px 3px rgba(2, 16, 11, 0.18);
+  --shadow-sm: 0 1px 2px rgba(16, 185, 129, 0.06), 0 1px 3px rgba(2, 16, 11, 0.18);
   --shadow-md:
     0 2px 4px rgba(16, 185, 129, 0.04), 0 4px 8px rgba(2, 16, 11, 0.12),
     0 8px 16px rgba(2, 16, 11, 0.14);
   --shadow-lg:
     0 4px 8px rgba(16, 185, 129, 0.06), 0 8px 16px rgba(2, 16, 11, 0.1),
     0 16px 32px rgba(2, 16, 11, 0.12), 0 32px 64px rgba(2, 16, 11, 0.14);
-  --shadow-hover: 0 4px 8px rgba(244, 85, 43, 0.05), 0 8px 24px rgba(2, 16, 11, 0.15);
-  --shadow-glow-accent: 0 0 24px rgba(244, 85, 43, 0.4);
-  --shadow-glow-danger: 0 0 20px rgba(255, 107, 122, 0.15);
+  --shadow-hover: 0 4px 8px rgba(16, 185, 129, 0.05), 0 8px 24px rgba(2, 16, 11, 0.15);
+  --shadow-glow-accent: 0 0 24px rgba(16, 185, 129, 0.4);
+  --shadow-glow-danger: 0 0 20px rgba(244, 63, 94, 0.15);
   --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
   /* Easing curves — for CSS-only transitions where springs aren't available */
@@ -263,7 +253,7 @@
   --primary: var(--accent);
   /* White over the emerald accent fails WCAG AA for small text (2.54:1);
      near-black over the same accent is 7.4:1. */
-  --primary-foreground: #080A09;
+  --primary-foreground: #0a0a0a;
   --secondary: var(--background-elevated);
   --secondary-foreground: var(--text-primary);
   --muted: var(--background-subtle);
@@ -273,28 +263,19 @@
   --input: var(--border);
   --ring: var(--accent);
 
-}
-
-/* Day climate (landing only). Same token names, second value set: the product
-   lives in the night palette and the visitor-facing pages opt in with
-   data-theme="day" on their root element (design/HANDOFF-v2.md §3.2). */
-[data-theme='day'] {
-  --background: #f4f0e7;
-  --background-subtle: #eae4d6;
-  --background-avatar: #1B2320;
-  --background-surface: #eae4d6;
-  --background-elevated: #f4f0e7;
-  --border: #d8d1bf;
-  --border-subtle: #e2dcca;
-  --border-bright: #c9c1ac;
-  --text-primary: #14160f;
-  --text-secondary: #5f6459;
-  --text-muted: #5f6459;
-  --text-dimmed: #5f6459;
-  /* Jade at 5.8:1 on bone - the design's #3DDC97 is 1.55:1 on a light
-     background and would be unreadable in the day climate. */
-  --success: #0F6B41;
-  --success-muted: rgba(15, 107, 65, 0.16);
-  --nav-glass: rgba(244, 240, 231, 0.82);
-  --nav-border: rgba(20, 22, 15, 0.1);
+  /* oklch color space — perceptually uniform reference values (hevd-04)
+     These are reference values for future migration. Active tokens use
+     the @theme inline aliases in theme.css which reference the hex values above. */
+  --color-oklch-background: oklch(0.11 0.003 0);
+  --color-oklch-surface: oklch(0.2 0.004 0);
+  --color-oklch-elevated: oklch(0.27 0.004 0);
+  --color-oklch-text-primary: oklch(0.98 0.003 0);
+  --color-oklch-text-secondary: oklch(0.68 0.01 0);
+  --color-oklch-text-muted: oklch(0.55 0.01 0);
+  --color-oklch-accent: oklch(0.74 0.17 162);
+  --color-oklch-accent-dark: oklch(0.58 0.14 162);
+  --color-oklch-danger: oklch(0.62 0.24 12);
+  --color-oklch-warning: oklch(0.78 0.16 70);
+  --color-oklch-usdc: oklch(0.58 0.16 250);
+  --color-oklch-border: oklch(0.27 0.004 0);
 }

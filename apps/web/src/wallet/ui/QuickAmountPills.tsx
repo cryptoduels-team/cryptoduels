@@ -1,7 +1,6 @@
 'use client';
 
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
 
 interface QuickAmountPillsProps {
   amounts: readonly number[];
@@ -26,27 +25,24 @@ export function QuickAmountPills({
         const isSelected = selected === amountStr || selected === String(amount);
 
         return (
-          <Button
+          <button
             key={amount}
             type="button"
-            size="sm"
-            variant={isSelected ? 'outline' : 'ghost'}
             onClick={() => onSelect(amountStr)}
+            className={cn(
+              'rounded-full px-4 py-2',
+              'font-mono text-[13px]',
+              'bg-background-subtle transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+              isSelected
+                ? 'border border-accent font-semibold text-accent'
+                : 'border border-border font-medium text-text-secondary hover:border-border-bright',
+            )}
             aria-pressed={isSelected}
             aria-label={`Seleccionar ${amount} USDC`}
-            className={cn(
-              // rounded-full: these are pills, as the component name says and
-              // as they rendered before the Button migration. Button ships
-              // rounded-md, so without this line the shape would regress.
-              // bg-background-subtle keeps the resting fill the pills had before
-              // they moved to Button: the ghost variant only styles hover, so
-              // without it an unselected amount reads as plain text.
-              'rounded-full border border-border bg-background-subtle font-mono font-normal',
-              isSelected && 'border-accent font-semibold text-accent',
-            )}
           >
             {amount}
-          </Button>
+          </button>
         );
       })}
     </fieldset>

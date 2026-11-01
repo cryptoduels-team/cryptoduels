@@ -23,24 +23,22 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <LandingSmoothProvider>
-      <div data-theme="day">
-        <LandingNav />
-        <main className="mx-auto max-w-7xl">
-          <HeroReveal>
-            <HeroSection />
-          </HeroReveal>
-          <GamesSection />
-          <ScrollReveal staggerSelector=".step-item" stagger={0.15}>
-            <HowItWorksSection />
-          </ScrollReveal>
-          <StatsSection />
-          <TrustSection />
-          {isWebFlagEnabled('activity-feed', undefined, true) && <LiveActivityFeed />}
-          <FAQSection />
-          <CTASection />
-        </main>
-        <Footer />
-      </div>
+      <LandingNav />
+      <main className="mx-auto max-w-7xl">
+        <HeroReveal>
+          <HeroSection />
+        </HeroReveal>
+        <GamesSection />
+        <ScrollReveal staggerSelector=".step-item" stagger={0.15}>
+          <HowItWorksSection />
+        </ScrollReveal>
+        <StatsSection />
+        <TrustSection />
+        {isWebFlagEnabled('activity-feed', undefined, true) && <LiveActivityFeed />}
+        <FAQSection />
+        <CTASection />
+      </main>
+      <Footer />
     </LandingSmoothProvider>
   );
 }
