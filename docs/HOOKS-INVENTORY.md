@@ -3,10 +3,10 @@
 > **Clase: F (ficha técnica)**
 >
 > Fuente única de verdad para cada hook de enforcement en este repositorio.
-> Última verificación: 2026-10-28 (canvas `.pen` exento de los gates de tokens y de
-> LoC; layer 3: staged token-budget gate añadido al pre-commit; layer 1:
-> ecc-adapted-rules — config-guard, no-verify-guard y evidence-gate portados de ECC;
-> layer 1: lockfile-edit-guard desde 2026-09-30).
+> Última verificación: 2026-10-27 (layer 3: staged token-budget gate añadido al
+> pre-commit; layer 1: ecc-adapted-rules — config-guard,
+> no-verify-guard y evidence-gate portados de ECC; layer 1: lockfile-edit-guard
+> desde 2026-09-30).
 
 ## Qué cuenta como un hook
 
@@ -169,7 +169,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 
 1. **PATH bootstrap** — `scripts/hooks/path-bootstrap.sh`. Fallback al registry de Windows si `node` no está en PATH.
 2. **collect_staged helper** — `scripts/hooks/collect-staged.sh`. Copia archivos staged al directorio destino preservando estructura de directorios (evita colisiones de basename en scans posteriores).
-3. **Staged token-budget gate** — `scripts/hooks/check-staged-token-size.mjs`. Un archivo cuesta a un agente aproximadamente `bytes / 4` tokens leerlo, así que por encima de 5.000 tokens (20.000 bytes) deja de leerse entero: el agente lo hojea y la regla enterrada en la línea 700 deja de ser conocimiento. **Differential, misma regla que F3-G7**: solo bloquea el archivo que **este** commit empuja a través del presupuesto. 223 archivos rastreados ya lo superan (docs, skills, fixtures), así que un gate absoluto congelaría el repo y el equipo aprendería a saltárselo. Exentos: lockfiles, codegen y output de build, fixtures golden capturados, binarios, bundles minificados, restos de editor y canvas `.pen` (el motor del editor los serializa; nadie lee 1,9 MB de JSON: se rastrean para poder revertir, no para leerlos). **Markdown NO está exento**: la documentación es justo lo que un agente debe leer entera. El mensaje de error incluye los pasos de división, porque un gate que dice «demasiado grande» sin decir cómo dividir no enseña nada. Manual: `pnpm check:token-size <path…>` reporta de forma absoluta todo lo que ya está por encima.
+3. **Staged token-budget gate** — `scripts/hooks/check-staged-token-size.mjs`. Un archivo cuesta a un agente aproximadamente `bytes / 4` tokens leerlo, así que por encima de 5.000 tokens (20.000 bytes) deja de leerse entero: el agente lo hojea y la regla enterrada en la línea 700 deja de ser conocimiento. **Differential, misma regla que F3-G7**: solo bloquea el archivo que **este** commit empuja a través del presupuesto. 223 archivos rastreados ya lo superan (docs, skills, fixtures), así que un gate absoluto congelaría el repo y el equipo aprendería a saltárselo. Exentos: lockfiles, codegen y output de build, fixtures golden capturados, binarios, bundles minificados y restos de editor. **Markdown NO está exento**: la documentación es justo lo que un agente debe leer entera. El mensaje de error incluye los pasos de división, porque un gate que dice «demasiado grande» sin decir cómo dividir no enseña nada. Manual: `pnpm check:token-size <path…>` reporta de forma absoluta todo lo que ya está por encima.
 4. **Biome staged check** — `biome check --staged` sobre archivos staged filtrados por extensión (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.json`, `.jsonc`, `.css`). Sin `eval`, el exit code de Biome decide. Warnings pasan (no es bloqueante). Si `pnpm` no está en PATH → skip + warn.
 5. **Supply-chain freshness gate** — `scripts/hooks/check-new-deps.mjs`. Bloquea commits que añaden o bump dependencies con versiones publicadas hace menos de 7 días. Exceptions file: `scripts/hooks/dependency-exceptions.txt`. Si el lockfile está staged → `pnpm audit --prod --audit-level high`.
 6. **Build-scripts allowlist gate** — `scripts/hooks/check-build-scripts-allowlist.mjs`. Bloquea dependencias con lifecycle scripts (install/postinstall) que no estén en `onlyBuiltDependencies` (pnpm 10.6+/12+). Fail-open si `node` falta.
@@ -184,7 +184,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 **pre-push** (`scripts/hooks/pre-push.sh`):
 
 1. **PATH bootstrap** — `scripts/hooks/path-bootstrap.sh`.
-2. **F3-G7 file-size gate** — `scripts/check-file-size.mjs`. Differential: solo bloquea cuando el push mueve un archivo a través del threshold de 400 LoC. Pre-existing violators permanecen silenciosos (fail-hard). El canvas `.pen` está exento (2026-10-28): lo serializa el motor del editor, no se autora ni se lee como fuente.
+2. **F3-G7 file-size gate** — `scripts/check-file-size.mjs`. Differential: solo bloquea cuando el push mueve un archivo a través del threshold de 400 LoC. Pre-existing violators permanecen silenciosos (fail-hard).
 3. **Skills-layer gate** — `scripts/hooks/skills-gate-lib.sh` (`skills_layer_gate` + `push_touches_skills_layer`). Solo corre cuando el push toca una ruta de la capa de skills (`.pi/skills/`, `scripts/skills/`, `skills/`, `AGENTS.md`, `package.json`, `pnpm-lock.yaml`, `biome.json`, `.github/workflows/skills.yml` — idéntico al `paths:` del CI `skills.yml`). Cuando aplica, corre cuatro pasos en secuencia y se detiene en el primer fallo: (1) `pnpm run validate:skills` — schema/frontmatter; (2) `pnpm run test:skills` — tests de la capa; (3) `pnpm exec biome check scripts/skills skills` — linter del tooling; (4) `node scripts/skills/check-rules.mjs --baseline-from-ref <ref> --require-baseline` — reglas retargeteadas. Fail-closed: cualquier validador que falle → bloquea. Fail-open: si `pnpm` no está en PATH → WARNING y continúa (política consistente con los otros gates del hook). Baseline: remote sha para updates, `origin/main` para new branches; si `origin/main` no es resoluble → usa `HEAD` (gate barato, fail-safe). Condicional: si el push no toca rutas de skills, skip inmediato sin coste. Coste cuando aplica: 18,5 s medidos (2026-10-20).
 
 4. **Type-check gate** — `pnpm type-check`. Bloquea regressiones de tipo antes del push. Si `pnpm` no está en PATH → skip + warn.

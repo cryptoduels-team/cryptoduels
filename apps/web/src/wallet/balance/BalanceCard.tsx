@@ -10,7 +10,7 @@ interface BalanceCardProps {
 
 export function BalanceCard({ balance, className }: BalanceCardProps) {
   return (
-    <DoubleBezelCard outerClassName={cn('rounded-2xl', className)}>
+    <DoubleBezelCard outerClassName={cn('rounded-[20px]', className)}>
       <div className="flex flex-col gap-5 px-2 py-1">
         <div className="flex flex-col gap-1">
           <span className="font-body text-[11px] font-semibold uppercase tracking-[0.12em] text-text-dimmed">

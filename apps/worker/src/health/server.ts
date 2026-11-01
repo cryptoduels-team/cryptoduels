@@ -17,7 +17,6 @@ import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
 import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { metrics } from '../infra/metrics.js';
-import { type ProductStats, readResolvedToday } from '../infra/product-stats.js';
 import { handleRateLimit } from '../infra/rate-limit-gateway.js';
 import { sloStatus } from '../infra/slo.js';
 import { logger } from '../logger.js';
@@ -42,13 +41,6 @@ export interface HealthDeps {
    * landing page does not cache a stale empty 200.
    */
   getRecentActivity?: () => Promise<ResolvedDuelActivity[]>;
-  /**
-   * Optional sum of USDC locked in escrow across live duels, in whole units.
-   * Absent means the endpoint omits the escrow figure rather than inventing it.
-   */
-  getEscrowUsdc?: () => number | Promise<number>;
-  /** Optional mean resolution latency in ms; null when never measured. */
-  getAvgResolutionMs?: () => number | null | Promise<number | null>;
   /** Optional Redis instance — used by the internal rate-limit gateway. */
   redis?: Redis;
   /**
@@ -132,9 +124,6 @@ export class HealthServer {
           // Awaited: a rejection here must land in the outer catch, not become an
           // unhandled rejection from a fire-and-forget call.
           await this.handleActivity(res);
-          break;
-        case '/statsz':
-          await this.handleStats(res);
           break;
         case '/internal/rate-limit':
           await this.handleRateLimitInternal(req, res);
@@ -300,58 +289,6 @@ export class HealthServer {
       // /api/activity, which is not a cross-origin request and needs no header.
     });
     res.end(JSON.stringify({ timestamp: Date.now(), feed }));
-  }
-
-  /**
-   * GET /statsz — public product counters for the lobby ticker.
-   *
-   * Serves only aggregate numbers: connected players, queue depth, duels in
-   * progress and duels resolved. Deliberately narrower than /readyz, which
-   * carries internal health checks and must not be public.
-   *
-   * Fails closed (503) when the resolved counter is missing, because the ticker
-   * must not paint a fabricated zero (design/HANDOFF-v2.md §6.7).
-   */
-  private async handleStats(res: ServerResponse): Promise<void> {
-    const redis = this.deps.redis;
-    if (!redis) {
-      res.writeHead(503, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'unavailable' }));
-      return;
-    }
-
-    // Read first, then write: a failing read must not look like a successful
-    // snapshot, and a write after a good read must not discard fresh numbers.
-    let stats: ProductStats;
-    try {
-      const resolvedToday = await readResolvedToday(redis);
-      if (resolvedToday === null) {
-        res.writeHead(503, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'unavailable' }));
-        return;
-      }
-      stats = {
-        activeDuels: await this.deps.getActiveDuels(),
-        queued: await this.deps.getQueueDepth(),
-        escrowUsdc: this.deps.getEscrowUsdc ? await this.deps.getEscrowUsdc() : null,
-        resolvedToday,
-        avgResolutionMs: this.deps.getAvgResolutionMs ? await this.deps.getAvgResolutionMs() : null,
-      };
-    } catch {
-      if (!res.headersSent && !res.writableEnded) {
-        res.writeHead(503, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'unavailable' }));
-      }
-      return;
-    }
-
-    res.writeHead(200, {
-      'Content-Type': 'application/json',
-      // Short public cache: the lobby ticker may be fetched by every visitor,
-      // and these numbers do not need sub-15s freshness.
-      'Cache-Control': 'public, max-age=15',
-    });
-    res.end(JSON.stringify({ timestamp: Date.now(), stats }));
   }
 
   /**

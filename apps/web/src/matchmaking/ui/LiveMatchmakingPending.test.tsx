@@ -205,7 +205,7 @@ describe('LiveMatchmaking — pending timeout', () => {
 
     // Should be in found state, not error
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Rival encontrado.' }),
+      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
     ).toBeInTheDocument();
   });
 

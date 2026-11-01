@@ -89,7 +89,7 @@ export function ConnectWalletModal({
         >
           {/* Outer bezel */}
           <div
-            className="rounded-3xl border border-[var(--border-subtle)] p-2"
+            className="rounded-[24px] border border-[var(--border-subtle)] p-2"
             style={{ backgroundColor: 'var(--modal-outer)' }}
           >
             {/* Inner card */}

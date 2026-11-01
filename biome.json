@@ -69,7 +69,7 @@
       }
     },
     {
-      "includes": ["**/scripts/**", "scripts/**", "**/skills/**", "skills/**", "design/tools/**"],
+      "includes": ["**/scripts/**", "scripts/**", "**/skills/**", "skills/**"],
       "linter": {
         "rules": {
           "suspicious": {
@@ -124,7 +124,6 @@
       "specs/**/*.ts",
       "scripts/**/*.{ts,js,mjs}",
       "skills/**/*.mjs",
-      "design/tools/**/*.mjs",
       ".pi/extensions/**/*.ts",
       ".pi/skills/**/*.mjs",
       "!**/.next",

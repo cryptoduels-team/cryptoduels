@@ -199,7 +199,7 @@ export function SkillDuelContent({
       />
 
       {/* Nav — hide balance during active gameplay to avoid spoiling the outcome */}
-      <div className="relative z-10 w-full max-w-[1280px]">
+      <div className="relative z-10 w-full max-w-[1392px]">
         <DuelNav balance={balance} hideBalance={phase === 'playing'} />
       </div>
 
@@ -218,7 +218,7 @@ export function SkillDuelContent({
 
       {/* Phase content */}
       <div
-        className="relative z-10 mt-12 flex w-full max-w-[1280px] flex-col items-center"
+        className="relative z-10 mt-12 flex w-full max-w-[1392px] flex-col items-center"
         aria-live="polite"
       >
         <AnimatePresence mode="wait">

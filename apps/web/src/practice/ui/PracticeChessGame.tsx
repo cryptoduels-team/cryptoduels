@@ -54,6 +54,7 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
   const resultSentRef = useRef(false);
   // Two-step resign: mirrors PracticePongGame's confirmForfeit pattern.
   // First click arms the confirmation (3 s auto-cancel); second click executes endGame.
+  const resignTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function endGame(winner: 'white' | 'black' | null) {
     if (gameOverRef.current) return;
@@ -137,6 +138,14 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
     onTimeout: (winner: 'white' | 'black' | null) => endGame(winner),
   });
 
+  // Cleanup resign confirmation timeout on unmount
+  // react-doctor-disable-next-line react-doctor/exhaustive-deps -- cleanup-only unmount effect; resignTimeoutRef is a ref, legitimately excluded from deps
+  useEffect(() => {
+    return () => {
+      if (resignTimeoutRef.current) clearTimeout(resignTimeoutRef.current);
+    };
+  }, []);
+
   function handlePieceDrop(sourceSquare: string, targetSquare: string): boolean {
     if (!isPlayerTurn || state.gameOver) return false;
 
@@ -155,6 +164,25 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
     });
     checkGameState();
     return true;
+  }
+
+  function handleResign() {
+    if (!state.confirmResign) {
+      // First click: arm confirmation — mirrors PracticePongGame's two-step forfeit.
+      dispatch({ type: 'CONFIRM_RESIGN_TOGGLE' });
+      if (resignTimeoutRef.current) clearTimeout(resignTimeoutRef.current);
+      resignTimeoutRef.current = setTimeout(() => {
+        dispatch({ type: 'CONFIRM_RESIGN_TOGGLE' });
+        resignTimeoutRef.current = null;
+      }, 3000);
+      return;
+    }
+    // Second click: confirmed — cancel timeout and execute resign.
+    if (resignTimeoutRef.current) {
+      clearTimeout(resignTimeoutRef.current);
+      resignTimeoutRef.current = null;
+    }
+    endGame(opponentColor);
   }
 
   return (
@@ -196,9 +224,11 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
           <ChessGameOverBadge reason={state.gameOverReason} />
         ) : (
           <ChessControls
+            confirmResign={state.confirmResign}
             drawOffered={false}
             opponentOfferedDraw={false}
             isMockMode={true}
+            onResign={handleResign}
             onOfferDraw={() => {}}
             onAcceptDraw={() => {}}
           />

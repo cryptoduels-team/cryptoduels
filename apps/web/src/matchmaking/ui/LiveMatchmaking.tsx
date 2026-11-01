@@ -1,7 +1,6 @@
 'use client';
 
 import { GAME_META } from '@cryptoduels/shared/constants/games';
-import { calculatePrize, TIERS } from '@cryptoduels/shared/constants/tiers';
 // `type GameType` import is intentionally absent: assignedGameId is already
 // narrowed by validateGameId / GameState.matchedGameType, so no `as GameType`
 // cast appears below.
@@ -9,7 +8,6 @@ import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { formatUnits } from 'viem';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
@@ -86,12 +84,6 @@ function LiveMatchmakingInner() {
     (SKILL_GAME_TYPES as readonly number[]).includes(preselectedGameId);
 
   const tier = tierId !== null ? getTierById(tierId) : undefined;
-  // Pot and prize come from the shared tier table through its one helper, so
-  // the UI cannot drift from the formula SPEC.md §4.1 fixes and the Vault
-  // implements. The design frames show different amounts; they are illustrative.
-  const tierConfigForAmounts = tierId !== null ? TIERS.find((t) => t.id === tierId) : undefined;
-  const potAmount = tierConfigForAmounts ? tierConfigForAmounts.entryAmount * 2n : undefined;
-  const prizeAmount = tierConfigForAmounts ? calculatePrize(tierConfigForAmounts) : undefined;
   // Placeholder address used until the !address guard fires below. The value
   // is never reached by the render output (the guard returns earlier in the
   // commit phase). In live mode the wallet must come from useAccount() —
@@ -112,7 +104,7 @@ function LiveMatchmakingInner() {
   // fires setPendingTimedOut(true) → re-derive phase as 'confirming'. The effect
   // dep is ws.matchPhase (not derived phase) so the effect doesn't re-run
   // when pendingTimedOut flips and changes the derived phase.
-  // react-doctor-disable-next-line react-doctor/no-cascading-set-state -- one boolean, set in mutually exclusive branches, never a cascade
+  // react-doctor-disable-next-line react-doctor/no-cascading-set-state -- single boolean state (pendingTimedOut); the setter runs in mutually-exclusive branches (reset on phase change vs. one-shot timeout), never a cascade. useReducer for one boolean would be over-engineering.
   useEffect(() => {
     if (ws.matchPhase !== 'pending') {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- single boolean reset on phase exit; mutually-exclusive branches, non-looping; canonical effect-sync pattern
@@ -310,10 +302,6 @@ function LiveMatchmakingInner() {
                 countdown={countdown}
                 gameName={assignedGameName}
                 gameId={assignedGameId ?? undefined}
-                tierLabel={tierId !== null ? `Tier ${tierId}` : undefined}
-                stakeLabel={tier?.amount ? `${tier.amount}` : undefined}
-                potLabel={potAmount ? `${formatUnits(potAmount, 6)} USDC` : undefined}
-                prizeLabel={prizeAmount ? `${formatUnits(prizeAmount, 6)} USDC` : undefined}
               />
             </m.div>
           ) : isConfirming ? (
@@ -326,11 +314,7 @@ function LiveMatchmakingInner() {
             </m.div>
           ) : (
             <m.div key="searching" {...FADE_PROPS}>
-              <SearchingState
-                elapsedMs={elapsedMs}
-                onCancel={handleCancel}
-                tierLabel={tierId !== null ? `Tier ${tierId}` : undefined}
-              />
+              <SearchingState elapsedMs={elapsedMs} onCancel={handleCancel} />
             </m.div>
           )}
         </AnimatePresence>

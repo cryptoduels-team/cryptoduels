@@ -29,16 +29,10 @@ vi.mock('@/contracts/addresses', () => ({
   VAULT_ADDRESS: '0xc36fb6069f7104447553415d73b25eb9ffde3cac',
 }));
 
-const capturedPanelProps: { current: Record<string, unknown> } = { current: {} };
 vi.mock('@/lobby/ui/PlayerDuelPanel', () => ({
-  PlayerDuelPanel: vi.fn((props: Record<string, unknown>) => {
-    capturedPanelProps.current = props;
-    return React.createElement('article', {
-      'data-testid': 'player-duel-panel',
-      _tierId: props.tierId,
-      _gameType: props.gameType,
-    });
-  }),
+  PlayerDuelPanel: vi.fn((props: Record<string, unknown>) =>
+    React.createElement('article', { 'data-testid': 'player-duel-panel', ...props }),
+  ),
 }));
 
 vi.mock('@/lobby/data/lobby-types', () => ({
@@ -56,7 +50,6 @@ vi.mock('@phosphor-icons/react', async () => {
   return { ...actual, InfoIcon: wrap('info') };
 });
 
-const mockCreate = vi.fn();
 const mockJoinJoin = vi.fn();
 const mockJoinReset = vi.fn();
 vi.mock('../useJoinIntent', () => ({
@@ -78,7 +71,7 @@ vi.mock('../useCreateDuelIntent', () => ({
     intentId: undefined,
     expiresAt: undefined,
     error: null,
-    create: mockCreate,
+    create: vi.fn(),
     reset: vi.fn(),
     isBusy: false,
     canRetry: true,
@@ -189,30 +182,5 @@ describe('DuelIntentSection', () => {
 
     // No join button should be present.
     expect(screen.queryByRole('button', { name: /unirse al duelo/i })).not.toBeInTheDocument();
-  });
-});
-
-describe('DuelIntentSection — tier and game propagation', () => {
-  it('DI.20 — passes the tier and game type it receives to the create panel', async () => {
-    mockSearchParamGet.mockReturnValue(null);
-
-    render(<DuelIntentSection tierId={4} gameType={3} />);
-
-    await screen.findByTestId('player-duel-panel');
-    expect(capturedPanelProps.current.tierId).toBe(4);
-    expect(capturedPanelProps.current.gameType).toBe(3);
-  });
-
-  it('DI.21 — creates the intent for the chosen tier, not the default one', async () => {
-    mockSearchParamGet.mockReturnValue(null);
-
-    render(<DuelIntentSection tierId={5} gameType={2} />);
-
-    await screen.findByTestId('player-duel-panel');
-    const onCreate = capturedPanelProps.current.onCreate as () => void;
-    expect(typeof onCreate).toBe('function');
-    onCreate();
-
-    expect(mockCreate).toHaveBeenCalledWith(2, 5, expect.anything());
   });
 });

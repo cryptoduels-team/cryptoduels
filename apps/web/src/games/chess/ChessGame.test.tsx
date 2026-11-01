@@ -159,9 +159,13 @@ describe('ChessGame — composition contract', () => {
 });
 
 describe('ChessGame — useChessActions wiring', () => {
-  it('CG.6 — playerSide=first wires playerAddress to useChessActions', () => {
+  it('CG.6 — playerSide=first wires playerColor=white + opponentColor=black to useChessActions', () => {
     render(<ChessGame {...baseProps} playerSide="first" />);
-    const config = actionsSpy.mock.calls.at(-1)?.[0] as { playerAddress: string };
+    const config = actionsSpy.mock.calls.at(-1)?.[0] as {
+      opponentColor: string;
+      playerAddress: string;
+    };
+    expect(config.opponentColor).toBe('black');
     expect(config.playerAddress).toBe(baseProps.playerAddress);
   });
 

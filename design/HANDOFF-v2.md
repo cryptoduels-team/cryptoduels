@@ -1,8 +1,7 @@
 # CryptoDuels — Design v2 · "Arena & Ledger"
 
 Documento de entrega del rediseño completo. Fuente de verdad visual:
-[`cryptoduels-master.pen`](./cryptoduels-master.pen) (23 frames, 34 variables, eje de temas
-`mode: [dark, light]`).
+[`cryptoduels-master.pen`](./cryptoduels-master.pen) (23 frames, 30 variables).
 
 ---
 
@@ -49,19 +48,6 @@ matchmaking, duelo, resultado e historial. Cambia el estado, no la forma.
 ---
 
 ## 3. Tokens
-
-**Un token por rol, dos valores por clima (2026-10-28).** El documento declara el eje
-`themes: { mode: [dark, light] }` con `dark` como valor por defecto, así que el producto
-no necesita declarar nada y el landing opta por el clima día con `theme: { mode: "light" }`
-en su frame raíz. Los siete roles con dos valores son `background`,
-`background-surface`, `background-card`, `background-elevated`, `text-primary`,
-`text-secondary` y `line`.
-
-Las tablas siguientes listan la **paleta cruda** de la que salen esos valores; los nombres
-`ink-*`, `bone-*` y `paper-*` siguen declarados porque `DS1 — Fundamentos` los muestra como
-especimen y porque `99 — Archivo v1` no se toca. En pantallas, un nodo usa el rol, nunca el
-nombre crudo. Las islas nocturnas dentro del landing (el `Hero Ticket`) declaran
-`theme: { mode: "dark" }` de forma explícita.
 
 ### 3.1 Noche (producto)
 
@@ -226,25 +212,6 @@ cards; game cards; player pod; Duel Ticket; nav; tabla; modal; toast; vacío.
 
 Regla de estado: **color + texto**, nunca solo color. Un chip de "GANASTE" lleva
 punto verde y palabra; una captura en blanco y negro sigue siendo legible.
-
-### Estado de la biblioteca (2026-10-28)
-
-**10 componentes reutilizables, 0 instancias.** Los maestros existen (botones, tier card,
-player pod, Duel Ticket, nav bar, modal y la familia `Button/Primary` S/M/L añadida en
-`02.11 — Familias de acción`), pero las pantallas siguen dibujando su propia versión.
-Eso no es un descuido pendiente de barrer: medido, las 26 llamadas a la acción de las 16
-pantallas usan **12 combinaciones distintas de altura y padding** (34–54 px, 14–28).
-Instanciarlas una a una pediría unos ocho overrides por nodo; el paso que falta es
-**normalizar la escala** y después instanciar, y eso cambia píxeles aprobados.
-
-La escala propuesta, que la sección `02.11` ya materializa: **36 / 44 / 52 px**. El 44 no
-es un número elegido a gusto: es la altura táctil mínima que fija §3.4, así que el tamaño
-mediano debe ser el mínimo usable y el pequeño queda para secundarias de escritorio.
-
-**La regla que hace útil la biblioteca:** un componente se instancia con `ref` y se ajusta
-con `descendants`; una instancia que necesita ocho overrides no es una instancia, es una
-copia con ceremonia. Si un botón necesita otro tamaño, entra un tamaño en la escala, no un
-override.
 
 ---
 

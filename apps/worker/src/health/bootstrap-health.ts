@@ -12,8 +12,6 @@ import type { Config } from '../config.js';
 import type { DuelStateManager } from '../duels/state.js';
 import { readRecentActivity } from '../infra/activity-feed.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
-import { metrics } from '../infra/metrics.js';
-import { escrowFromDuels } from '../infra/product-stats.js';
 import { redisHealthCheck } from '../infra/redis.js';
 import { MatchmakingPauseController } from '../matchmaking/pause-controller.js';
 import type { SessionManager } from '../ws/sessions.js';
@@ -41,14 +39,6 @@ export function bootstrapHealthServer(deps: {
     getOnlineCount: () => deps.sessions.onlineCount,
     getQueueDepth: () => deps.matchmaking.getTotalWaiting(),
     getActiveDuels: () => deps.duelState.getActiveDuels().length,
-    // Escrow is summed from the live duels the worker already tracks: reading
-    // the Vault would be a chain round-trip per ticker refresh for a number the
-    // authoritative in-memory state already knows.
-    getEscrowUsdc: () => escrowFromDuels(deps.duelState.getActiveDuels()),
-    getAvgResolutionMs: () => {
-      const snap = metrics.duelResolutionLatency.toJSON();
-      return snap.count > 0 ? snap.mean : null;
-    },
     checkRedis: deps.redis ? redisHealthCheck : undefined,
     getRecentActivity: deps.redis ? () => readRecentActivity(deps.redis as Redis) : undefined,
     isMatchmakingPaused: () => pauseController.isPaused(),

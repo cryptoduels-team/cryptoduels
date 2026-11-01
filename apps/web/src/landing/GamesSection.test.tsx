@@ -1,7 +1,7 @@
 /**
  * GamesSection tests — zig-zag layout of 3 GameCards: instant games, Chess, Pong.
  * Covers section header, all 3 cards present, "Próximamente" badge on coming-soon
- * cards, MiniGameBadges (the four chance games), and durations.
+ * cards, MiniGameBadges (Cara o cruz / Dados / Mayor/menor), and durations.
  *
  * GamesSection renders its cards through ScrollReveal (GSAP). Real GSAP would
  * apply autoAlpha:0 to the cards on mount, hiding them from accessibility
@@ -45,11 +45,8 @@ import { GamesSection } from '@/landing/GamesSection';
 describe('GamesSection — header', () => {
   it('GS.1 — renders eyebrow + h2 with id="games-heading"', () => {
     render(<GamesSection />);
-    expect(screen.getByText('Los juegos')).toBeInTheDocument();
-    const heading = screen.getByRole('heading', {
-      level: 2,
-      name: 'Seis formas de ganar. Una sola regla.',
-    });
+    expect(screen.getByText('Juegos instantáneos')).toBeInTheDocument();
+    const heading = screen.getByRole('heading', { level: 2, name: '¿A qué puedo jugar?' });
     expect(heading).toHaveAttribute('id', 'games-heading');
   });
 });
@@ -57,7 +54,7 @@ describe('GamesSection — header', () => {
 describe('GamesSection — game cards', () => {
   it('GS.2 — renders all 3 GameCards with their titles', () => {
     render(<GamesSection />);
-    expect(screen.getByRole('heading', { level: 3, name: 'Azar verificable' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Juegos rápidos' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Ajedrez' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Pong' })).toBeInTheDocument();
   });
@@ -70,17 +67,16 @@ describe('GamesSection — game cards', () => {
     expect(screen.getAllByText('Próximamente')).toHaveLength(4);
   });
 
-  it('GS.4 — Azar verificable card shows ~8 seconds duration', () => {
+  it('GS.4 — Juegos rápidos card shows ~8 seconds duration', () => {
     render(<GamesSection />);
     expect(screen.getByText('~8 segundos')).toBeInTheDocument();
   });
 });
 
 describe('GamesSection — MiniGameBadges', () => {
-  it('GS.5 — renders the four chance-game badges', () => {
+  it('GS.5 — renders Cara o cruz, Dados, Mayor/menor mini badges', () => {
     render(<GamesSection />);
     expect(screen.getByText('Cara o cruz')).toBeInTheDocument();
-    expect(screen.getByText('Piedra, papel o tijera')).toBeInTheDocument();
     expect(screen.getByText('Dados')).toBeInTheDocument();
     expect(screen.getByText('Mayor/menor')).toBeInTheDocument();
   });
