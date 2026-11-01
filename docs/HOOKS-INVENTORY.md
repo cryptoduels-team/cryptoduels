@@ -42,6 +42,7 @@ y el único con un hard file-size gate.
 | no-verify-guard | `bash` | block | `git --no-verify` (commit/merge/push) y overrides `git -c core.hooksPath=` (formas separada y adjunta) — la capa 3 no se salta |
 | evidence-gate | `bash` (destructivo) + tracking de `read`/`grep`/`glob` | block | `rm` de paths fuente no leídos (dirs generados exentos), `git restore`/`git checkout --` de cambios no leídos, y descartes repo-wide (`git reset --hard`, `git clean -f…`) sin ninguna lectura previa en sesión |
 | code-hygiene | `write`, `edit` (content) | warn | `console.log`, `debugger`, `forwardRef`, `TODO` sin issue ref, archivo cruzando 400 líneas |
+| search-guard | `bash` | block + warn | **grep recursivo**: bloquea `grep -r`/`-R`/`--recursive` nombrando tgrep/rg/git grep como reemplazo. **Avisa** cuando `tgrep` responde desde un índice sin servidor vigilando (resultados silenciosamente viejos) o sin índice |
 
 Ambos guards de seguridad **fallan closed**: si el propio guard lanza, la tool call
 se bloquea en lugar de permitirse.
@@ -86,6 +87,26 @@ real es layer 3 + CI: el lockfile pasa por `pnpm install --frozen-lockfile` en
 todos los workflows, y `pre-push` cubre el file-size gate. La capa de
 conocimiento (regla en `AGENTS.md`) y `.gitattributes` (`linguist-generated`,
 diffs plegados en PR) completan el paquete.
+
+**search-guard (2026-11-01, medido).** Reglas puras en `hooks-guard/search-rules.ts`,
+cableadas en `index.ts`. Nace de una comparación medida en este árbol (3 151 archivos,
+mejor de 3 ejecuciones): `tgrep` 27-36 ms, `rg` 38-42 ms, `git grep` 46-47 ms y
+`grep -r` **29 545 ms** — recorre `node_modules`, `.git`, `.tgrep` y `.next`.
+Por eso se bloquea **solo la forma recursiva**: `grep` en tubería, `rg`, `tgrep` y
+`git grep` quedan permitidos, porque cada uno cubre un caso que los otros no
+(rutas ocultas o ignoradas, `--no-index` cuando no hay servidor, y "qué está
+rastreado por git" respectivamente). Bloquear el binario entero habría dejado sin
+salida de emergencia al propio agente.
+
+El aviso de frescura existe por una medición concreta: con un índice construido y
+**sin servidor**, un token añadido después de indexar **no aparece** y la búsqueda
+sale con éxito. Un "no hay coincidencias" falso es peor que uno lento. El aviso se
+emite como máximo una vez por minuto (la sonda `tgrep status` cuesta 28 ms) y
+nombra la continuación ejecutable: `tgrep serve .` o `rg`.
+
+Limitaciones, igual que el resto de esta capa: no resuelve alias, funciones ni
+expansiones (`$CMD -r`, `bash -c "grep -r ..."`), y solo mira la palabra de comando
+literal de cada segmento.
 
 ### Layer 2 — tabla de permisos (extensión global)
 

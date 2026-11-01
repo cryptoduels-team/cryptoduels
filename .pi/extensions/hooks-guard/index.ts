@@ -60,6 +60,7 @@ import {
   findUngatedDestructive,
 } from './ecc-adapted-rules.ts';
 import { findLockfileMutation, isGeneratedLockfilePath } from './lockfile-rules.ts';
+import { findRecursiveGrep, namesTgrep, tgrepFreshnessWarning } from './search-rules.ts';
 
 interface ContentRule {
   pattern: RegExp;
@@ -356,9 +357,16 @@ export default function hooksGuard(pi: PiExtensionApi): void {
           return { block: true, reason: `hooks-guard: ${blocked}` };
         }
         const ungated = findUngatedDestructive(command, sessionReads);
-        return ungated === undefined
-          ? undefined
-          : { block: true, reason: `hooks-guard: ${ungated}` };
+        if (ungated !== undefined) return { block: true, reason: `hooks-guard: ${ungated}` };
+        const recursiveGrep = findRecursiveGrep(command);
+        if (recursiveGrep !== undefined) {
+          return { block: true, reason: `hooks-guard: ${recursiveGrep}` };
+        }
+        if (namesTgrep(command)) {
+          const stale = tgrepFreshnessWarning();
+          if (stale !== undefined) ctx.ui?.notify(stale, 'warning');
+        }
+        return undefined;
       } catch (error) {
         // Security guards fail closed: an unusable guard must not become a bypass.
         return { block: true, reason: `hooks-guard failed closed: ${String(error)}` };

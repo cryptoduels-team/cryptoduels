@@ -14,8 +14,10 @@ Monorepo P2P de duelos con USDC sobre Ronin (L2, OP Stack). Terminología de dom
 
 ## Búsqueda y exploración
 
-- Búsqueda textual: `tgrep` (índice en `.tgrep/`; `tgrep serve .` da consultas de ~30 ms).
-  Nada de `grep`/`rg` ad-hoc sobre el árbol.
+- Búsqueda textual: primero `tgrep` (índice en `.tgrep/`; medido 27-36 ms). `rg` sigue permitido para
+  rutas ocultas o ignoradas y cuando no hay servidor de tgrep (medido 38-42 ms); `git grep` para "qué está
+  rastreado por git". **`grep -r` recursivo lo bloquea `hooks-guard`** (medido 29 545 ms en este árbol): no es
+  un problema de estilo, es un recorrido de `node_modules`, `.git` y `.next`.
 - Preguntas estructurales (quién llama a qué, radio de impacto): `codegraph`.
 
 ## Invariantes no inferibles
