@@ -523,3 +523,12 @@ saltada" y terminar.
 Totales: N clusters, N memories, N reviewed, N superseded, N conflicts,
 N duplicates, N human review, N conflicts scan (auto N / pending N)
 Estado terminal: Issue #N creado | Sin cambios (memoria al dia) | ABORTED.
+
+## Cierre del reporte anterior
+
+Antes de abrir el issue de este run, cierra el issue del run anterior de esta misma
+serie con un comentario que nombre la evidencia: qué hallazgos quedaron resueltos y
+con qué prueba (comando y salida, o run de CI). Un reporte nunca se cierra por
+antigüedad ni por promesa. Si el run no produce contenido, no abras issue: registra el
+fallo y termina. Un backlog de reportes abiertos es un fallo de esta automatización,
+no del repositorio.

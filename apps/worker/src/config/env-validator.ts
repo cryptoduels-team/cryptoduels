@@ -103,8 +103,6 @@ function buildConfig() {
      * Default false. Set only in .env.integration.
      */
     siweVerboseAuthLog: raw.SIWE_VERBOSE_AUTH_LOG === 'true',
-    /** Waypoint Client ID from Developer Console. Undefined = Waypoint auth disabled. */
-    waypointClientId: raw.WAYPOINT_CLIENT_ID || undefined,
     nodeEnv: raw.NODE_ENV,
 
     /** Allowed origins for WebSocket upgrade (supports *.suffix patterns for Vercel previews) */

@@ -101,7 +101,6 @@ function buildConfig(overrides: Partial<Config> = {}): Config {
     vrfAddress: '0x000000000000000000000000000000000000dead' as `0x${string}`,
     siweDomains: FAKE_ORIGIN_VALIDATOR,
     siweVerboseAuthLog: false,
-    waypointClientId: undefined,
     nodeEnv: 'test',
     allowedOrigins: FAKE_ORIGIN_VALIDATOR,
     drainingSeconds: 30,
