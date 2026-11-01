@@ -85,16 +85,6 @@ describe('QuickAmountPills', () => {
     expect(screen.getByRole('group', { name: 'Montos rápidos' })).toBeInTheDocument();
   });
 
-  it('QP.11 — disabled pills ignore clicks (mid-flight guard)', () => {
-    const onSelect = vi.fn();
-    render(<QuickAmountPills amounts={AMOUNTS} selected="" onSelect={onSelect} disabled />);
-
-    const pill = screen.getByRole('button', { name: 'Seleccionar 10 USDC' });
-    expect(pill).toBeDisabled();
-    fireEvent.click(pill);
-    expect(onSelect).not.toHaveBeenCalled();
-  });
-
   it('QP.10 — only one pill is pressed at a time when selected matches exactly one amount', () => {
     render(<QuickAmountPills amounts={AMOUNTS} selected="25.00" onSelect={() => {}} />);
 

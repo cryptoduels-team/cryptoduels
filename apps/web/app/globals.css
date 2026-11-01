@@ -2,7 +2,6 @@
 @import "tw-animate-css";
 @import "./tokens/base.css";
 @import "./tokens/theme.css";
-@import "./tokens/pen-tokens.css";
 
 /* GSAP ScrollSmoother: initial viewport-height baseline.
    The inline style on the wrapper div is authoritative; this
@@ -186,9 +185,7 @@
    elements and disable backdrop-filter for solid backgrounds. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    /* Same ink as the rest of the nav glass — this is the opaque variant, not a
-       second colour. */
-    --nav-glass: rgba(8, 10, 9, 0.95);
+    --nav-glass: rgba(24, 24, 27, 0.95);
     --modal-overlay: rgba(0, 0, 0, 0.95);
   }
   .backdrop-blur-sm,

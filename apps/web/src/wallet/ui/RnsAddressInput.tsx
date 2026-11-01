@@ -137,10 +137,6 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
   // Nonce: advancing it invalidates stale reads from useRnsResolve.
   const nonceRef = useRef(0);
 
-  // Debounced query name: set only when the 300 ms window settles, so
-  // keystrokes never arm an on-chain call on their own.
-  const [queryName, setQueryName] = useState<string | null>(null);
-
   // Mounted guard: prevent stale writes on unmount.
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -164,7 +160,7 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
   // ── Resolution hook ────────────────────────────────────────────────
 
   const resolution = useRnsResolve(
-    state === 'resolving' ? queryName : null,
+    state === 'resolving' ? inputValue.trim() : null,
     chainId,
     nonceRef.current,
   );
@@ -173,10 +169,6 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
   useEffect(() => {
     if (!mountedRef.current) return;
     if (state !== 'resolving') return;
-    // No debounced query armed yet: the idle/mock read is not a result.
-    if (queryName === null) return;
-    // A newer name is still settling: its result must not exit 'resolving'.
-    if (debounceTimerRef.current !== null) return;
 
     if (resolution.isLoading) {
       setState('resolving');
@@ -191,7 +183,7 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
 
     setState('resolved');
     setResolvedAddress(resolution.data);
-  }, [resolution.data, resolution.isLoading, resolution.isError, state, queryName]);
+  }, [resolution.data, resolution.isLoading, resolution.isError, state]);
 
   // Call onChange when a resolution completes (resolved address changed from null).
   useEffect(() => {
@@ -245,12 +237,10 @@ export function RnsAddressInput(props: RnsAddressInputProps) {
     if (looksLikeRnsName(trimmed)) {
       setState('resolving');
       setCustomError(null);
+      nonceRef.current++;
 
       debounceTimerRef.current = setTimeout(() => {
         debounceTimerRef.current = null;
-        if (!mountedRef.current) return;
-        nonceRef.current++;
-        setQueryName(trimmed);
       }, 300);
       return;
     }

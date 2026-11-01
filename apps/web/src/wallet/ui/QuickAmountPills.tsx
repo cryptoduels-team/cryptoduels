@@ -8,8 +8,6 @@ interface QuickAmountPillsProps {
   selected: string;
   onSelect: (amount: string) => void;
   className?: string;
-  /** Mid-flight guard: freezes every pill while the parent tx is busy. */
-  disabled?: boolean;
 }
 
 export function QuickAmountPills({
@@ -17,7 +15,6 @@ export function QuickAmountPills({
   selected,
   onSelect,
   className,
-  disabled = false,
 }: QuickAmountPillsProps) {
   return (
     <fieldset
@@ -37,7 +34,6 @@ export function QuickAmountPills({
             onClick={() => onSelect(amountStr)}
             aria-pressed={isSelected}
             aria-label={`Seleccionar ${amount} USDC`}
-            disabled={disabled}
             className={cn(
               // rounded-full: these are pills, as the component name says and
               // as they rendered before the Button migration. Button ships
