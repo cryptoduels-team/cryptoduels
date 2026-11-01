@@ -427,14 +427,11 @@ function classifyAuditOutcome(input) {
     return 'clean';
   }
   // A report whose worst severity is below the requested level is not a block.
-  // `pnpm audit --audit-level high` still PRINTS moderate and low findings and
-  // only changes the exit code, so matching the bare word "vulnerability"
-  // rejected trees the gate was never asked to reject — and blamed a fresh
-  // dependency that did not exist. Observed on main: two pre-existing moderates
-  // (minimatch, glob) blocked every commit while no high finding was reported.
+  // `pnpm audit --audit-level high` still PRINTS moderate findings and only
+  // changes the exit code, so matching the bare word rejected trees the gate
+  // was never asked to reject.
   if (/vulnerabilit/i.test(stdout)) {
-    const hasHighOrCritical = /\b(high|critical)\b/i.test(stdout);
-    return hasHighOrCritical ? 'blocked' : 'clean';
+    return /\b(high|critical)\b/i.test(stdout) ? 'blocked' : 'clean';
   }
   // Everything else (empty stdout, ERR_PNPM_*, ENOTFOUND, timeouts) — fail open
   return 'unavailable';

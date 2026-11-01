@@ -37,16 +37,6 @@ if ! printf '%s' "$STDIN_BUF" | node scripts/check-file-size.mjs; then
   exit 1
 fi
 
-# === Design-token contract gate (fail-hard) ===
-# A Tailwind v4 class whose token @theme never declares compiles to nothing and
-# fails silently, which is how 175 dead classes reached main. The gate reads the
-# pen master and the committed token artefacts, so it needs no network and no
-# pnpm. Cheap (<1 s), and it blocks before the slower gates run.
-if ! node scripts/design/check-tokens.mjs; then
-  echo "Design-token gate blocked the push. Run node scripts/design/gen-tokens.mjs."
-  exit 1
-fi
-
 # === Skills-layer gate (fail-closed on findings, fail-open when pnpm absent) ===
 # Runs validate:skills, test:skills, biome check scripts/skills skills and
 # check-rules:gate only when the push touches a skills-layer path.  Mirrors

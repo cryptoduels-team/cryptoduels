@@ -13,29 +13,10 @@
      value but a border colour is not a surface; the duel avatar needs one. */
   --background-avatar: #1B2320;
 
-  /* Bare aliases for JS readers. An inline style or getPropertyValue() resolves
-     `var(--x)` against :root, not against @theme's --color-* namespace, so an
-     alias declared only as --color-surface-elevated leaves
-     `style={{ background: 'var(--surface-elevated)' }}` empty and the browser
-     drops the declaration silently. These two names are the ones the canvas and
-     the practice board read; both forward to the canonical token, so the day
-     climate still applies through --background-elevated. */
-  --surface-elevated: var(--background-elevated);
-  --brand: var(--accent);
-
   /* Borders */
   --border: #202824;
   --border-subtle: #1B2320;
   --border-bright: #2F3A35;
-
-  /* Bare line aliases. `--color-line` is the Tailwind spelling and maps to
-     --border, so `border-line` works in both climates. `var(--line)` read
-     directly from an inline style or getPropertyValue() does NOT go through
-     @theme: it needs the bare name at :root. Without this, SearchingState's
-     trust strip and the history REFUNDED badge lost their border in the dark
-     climate, which is the app default. Same value as --color-line by design. */
-  --line: var(--border);
-  --line-strong: var(--border-bright);
 
   /* Text — muted/dimmed must hold WCAG AA (≥4.5:1) on their lightest composite
      background (background-subtle #0E1311), not only on --background. */
@@ -53,7 +34,8 @@
   --success-muted: rgba(61, 220, 151, 0.16);
 
   /* Accent (Ember — brand, actions, active states) */
-  --accent: #F4552B;  --accent-foreground: #ffffff;
+  --accent: #F4552B;
+  --accent-foreground: #ffffff;
   --accent-foreground-muted: rgba(255, 255, 255, 0.6);
   --accent-dark: #F4552B;
   --accent-hover: #FF6B45;
@@ -100,7 +82,7 @@
 
   /* Nav */
   --nav-border: rgba(255, 255, 255, 0.06);
-  --nav-glass: rgba(8, 10, 9, 0.8);
+  --nav-glass: rgba(24, 24, 27, 0.8);
 
   /* Modal */
   --modal-overlay: rgba(0, 0, 0, 0.8);
@@ -145,7 +127,7 @@
   --amount-input-border: #202824;
 
   /* Stats Bar */
-  --stats-bar-bg: #0B0F0D;
+  --stats-bar-bg: #0f0f10;
   --stats-bar-border: #0B0F0D;
 
   /* Lobby game card */
@@ -168,11 +150,6 @@
   --game-higher-lower: #5AA2F0;
   --game-rock-paper-scissors: #FF6B7A;
 
-  /* Frame artwork surfaces: constant across modes, they belong to the
-     illustration, not to the theme's background scale. */
-  --hero-ticket-veil: #080A0A;
-  --proof-panel: #FBF8F1;
-
   /* History table */
   --history-table-bg: #080A09;
   --history-table-border: #1B2320;
@@ -181,7 +158,7 @@
   --history-result-lost-bg: rgba(255, 107, 122, 0.094);
 
   /* Duel resolution */
-  --duel-card-bg: #141A17;
+  --duel-card-bg: #141417;
   --duel-card-inner-bg: #0B0F0D;
   --duel-card-border-neutral: rgba(63, 63, 70, 0.4);
   --duel-card-border-winner: rgba(244, 85, 43, 1);
@@ -269,17 +246,10 @@
   --hover-exit-duration: 200ms;
 
   /* Border Radii */
-  /* Radii mirror the pen's ladder exactly: r-sm 6, r-md 10, r-lg 16, r-xl 24.
-     r-md was 12px, two pixels over the design; across the frames 10px is used
-     35 times and 6px (r-sm) 96 times, so both steps have to land where the
-     design puts them. */
   --radius-sm: 0.375rem;
-  --radius-md: 0.625rem;
+  --radius-md: 0.75rem;
   --radius-lg: 1rem;
   --radius-xl: 1.5rem;
-  /* Off the design's ladder (1/2/3/4/6/10/16/24): no frame uses 32px. Kept
-     because Tailwind ships it and removing it would be a silent break for any
-     future caller; do not reach for it — the design stops at 24. */
   --radius-2xl: 2rem;
   --radius-full: 9999px;
 
@@ -309,14 +279,11 @@
    lives in the night palette and the visitor-facing pages opt in with
    data-theme="day" on their root element (design/HANDOFF-v2.md §3.2). */
 [data-theme='day'] {
-  /* ===== Core surfaces & text — from HANDOFF §3.2 ===== */
   --background: #f4f0e7;
   --background-subtle: #eae4d6;
   --background-avatar: #1B2320;
   --background-surface: #eae4d6;
   --background-elevated: #f4f0e7;
-  /* Card: bone-2 surface, same as background-surface for day. */
-  --background-card: #eae4d6;
   --border: #d8d1bf;
   --border-subtle: #e2dcca;
   --border-bright: #c9c1ac;
@@ -324,25 +291,10 @@
   --text-secondary: #5f6459;
   --text-muted: #5f6459;
   --text-dimmed: #5f6459;
-  /* Jade at 5.8:1 on bone — design's #3DDC97 is 1.55:1 on light.
-     Win also adjusted: #3DDC97 on bone is below AA; using a darker jade.
-     (Same derivation as --success.) */
-  --win: #0F6B41;
+  /* Jade at 5.8:1 on bone - the design's #3DDC97 is 1.55:1 on a light
+     background and would be unreadable in the day climate. */
   --success: #0F6B41;
   --success-muted: rgba(15, 107, 65, 0.16);
-  /* Line tokens — bone-line for borders in day climate */
-  --line: #d8d1bf;
-  --line-strong: #c9c1ac;
-  /* Nav tokens — day cream glass */
   --nav-glass: rgba(244, 240, 231, 0.82);
   --nav-border: rgba(20, 22, 15, 0.1);
-  /* Accent glows — lighter opacities so they don't overwhelm day background */
-  --accent-glow-medium: rgba(244, 85, 43, 0.06);
-  --accent-glow-soft: rgba(244, 85, 43, 0.03);
-  /* Shadow for inset panels on light background */
-  --shadow-inner: inset 0 1px 0 rgba(20, 22, 15, 0.06);
-  /* Proof panel — warm paper tone for receipt card on day */
-  --proof-panel: #fbf8f1;
-  /* Hero ticket veil — near-ink on cream for contrast */
-  --hero-ticket-veil: #0a0a0a;
 }

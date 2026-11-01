@@ -111,22 +111,6 @@
   --color-game-dice-roll: var(--game-dice-roll);
   --color-game-higher-lower: var(--game-higher-lower);
   --color-game-rock-paper-scissors: var(--game-rock-paper-scissors);
-  --color-hero-ticket-veil: var(--hero-ticket-veil);
-  --color-proof-panel: var(--proof-panel);
-
-  /* Code's own colour vocabulary — aliases the canonical tokens so the
-     components can use the names they already reference (surface*, elevated,
-     border-default/hover, link, text-soft, warning-subtle). */
-  --color-surface: var(--background-surface);
-  --color-surface-elevated: var(--background-elevated);
-  --color-surface-subtle: var(--background-subtle);
-  --color-elevated: var(--background-elevated);
-  --color-warning-subtle: var(--warning-muted);
-  --color-border-default: var(--border);
-  --color-border-hover: var(--border-bright);
-  --color-link: var(--text-accent);
-  --color-text-soft: var(--text-secondary);
-
 
   /* History table tokens */
   --color-history-table-bg: var(--history-table-bg);
