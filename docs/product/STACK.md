@@ -1,6 +1,6 @@
 # CryptoDuels — Stack Tecnológico
 
-> **Status: normative** · **Clase F** · Versión **2.0** · 2026-10-26
+> **Status: normative** · **Clase F** · Versión **2.1** · 2026-11-01
 >
 > **Cómo se verifica este documento.** Toda versión de aquí se lee de un `package.json` real, no se
 > copia de la versión anterior del documento. El comando de verificación está al final, en
@@ -20,31 +20,32 @@
 | **Deploy** | `hardhat-deploy` v2 (que **es** rocketh) | **^2.0.26** | Ver «La confusión hardhat-deploy / rocketh» |
 | **VRF** | Ronin VRF nativo | — | Aleatoriedad verificable, on-chain |
 | **USDC** | CCIP Bridged (`0x0b70…8adc`) | — | Moneda de juego |
-| **Frontend** | Next.js (App Router) | **^16.3.8** | Aplicación web. Ver «Deuda de seguridad activa» |
+| **Frontend** | Next.js (App Router) | **16.4.3** | Aplicación web. Ver «Deuda de seguridad activa» |
 | **UI** | Tailwind CSS | **4.2.4** (pinned) | Estilos |
-| **UI primitives** | `radix-ui` + shadcn/ui | **^1.6.7** | Componentes headless |
+| **UI primitives** | `radix-ui` + shadcn/ui | **^1.8.1** | Componentes headless |
 | **Iconos** | `@phosphor-icons/react` | **^2.1.0** | Prohibido Lucide y FontAwesome — lo bloquea el lint |
-| **Animaciones (juego)** | `motion` + `tw-animate-css` | **^13.4.0** / **^1.2.0** | Juegos y transiciones CSS |
+| **Animaciones (juego)** | `motion` + `tw-animate-css` | **^14.8.0** / **^1.2.0** | Juegos y transiciones CSS |
 | **Animaciones (landing)** | GSAP + `@gsap/react` | **^3.15.0** / **^2.1.2** | Scroll de landing page |
 | **Wallet** | `@sky-mavis/tanto-widget` | **^0.0.5** | Ronin Wallet (EIP-6963) + WalletConnect. **Sin keyless** — ADR-0027 |
 | **Web3** | Wagmi v2 + viem | **^2** / **^2.56.7** | Interacción blockchain |
 | **Backend** | Node.js worker | — | Matchmaking, WS, operador |
 | **WebSockets** | `ws` | **^8.21.3** | Comunicación tiempo real |
 | **Auth** | SIWE (EIP-4361) + `jose` | viem/siwe + **^6.2.12** | Firma server-side (EOA + EIP-1271) y JWT de sesión |
-| **Estado** | `xstate` | **^5.33.2** | Máquinas de estado — **en el worker, no en `shared`** |
-| **Logging** | `pino` + `pino-opentelemetry-transport` | **^10.3.1** / **^4.0.2** | Wide events JSON, OTLP |
+| **Estado** | `xstate` | **^5.33.3** | Máquinas de estado — **en el worker, no en `shared`** |
+| **Logging** | `pino` + `pino-opentelemetry-transport` | **^10.4.0** / **^4.0.2** | Wide events JSON, OTLP |
 | **Resiliencia** | `effect` | **4.0.0-rc.115** (pin exacto) | Circuit breaker, retry, timeout — ADR-0009 |
 | **Hosting frontend** | Vercel | — | Deploy y CDN. **Plan Pro obligatorio** (Hobby prohíbe uso comercial) |
 | **Hosting backend** | Railway | — | Worker persistente. Plan Hobby |
 | **Testnet** | Ronin Saigon (202601) | — | Desarrollo y QA |
 | **Verificación** | Sourcify (Ronin) | — | Verificación de contratos |
-| **Monorepo** | Turborepo + pnpm | **^2.10.13** / **pnpm 12.5.1** | Orquestación de builds |
+| **Monorepo** | Turborepo + pnpm | **^2.11.10** / **pnpm 12.5.1** | Orquestación de builds |
 | **Lint/format** | Biome | **^2.5.14** (2.5.14 instalado) | Raíz **y** `apps/web`. Ver «Lint: dos herramientas, a propósito» |
 | **Lenguaje** | TypeScript | **~6.0.3** | Todos los workspaces |
 
-> **Deuda de seguridad activa.** `next@^16.3.8` tiene **2 RCE críticos** sin parchear. El PR **#1534**
-> los corrige subiendo a `16.4.2` exacto. Hasta que ese PR entre en `main`, esta fila es una
-> vulnerabilidad conocida, no un dato neutro.
+> **Deuda de seguridad cerrada.** El pin exacto `next@16.4.2` que exigía la corrección de los 2 RCE
+> críticos de `16.3.8` (#1534) se sustituyó por `16.4.3`, que mantiene el parche y ya está fuera de la
+> ventana de maduración. La fila de arriba no es una vulnerabilidad conocida; queda como registro de
+> que el pin temporal se retiró.
 
 ---
 
@@ -181,17 +182,17 @@ cryptoduels/
 
 | Paquete | Versión | Propósito |
 |---|---|---|
-| `turbo` | ^2.10.13 | Orquestación de builds |
+| `turbo` | ^2.11.10 | Orquestación de builds |
 | `@biomejs/biome` | ^2.5.14 | Linter + formatter |
 | `@commitlint/cli` + `config-conventional` | ^21.2.2 | Gate de Conventional Commits |
 | `simple-git-hooks` | ^2.14.0 | Hooks locales (pre-commit, pre-push, commit-msg, post-merge) |
-| `@cucumber/cucumber` | ^13.2.1 | Runner BDD (`pnpm test:bdd`) |
-| `jscpd` | 5.4.0 | Gate DRY (`pnpm test:dry`) + dead-code + clones semánticos |
-| `vite` | ^8.3.0 | Base de los runners de test |
-| `tsx` | ^4.23.13 | Ejecución TypeScript en scripts |
-| `railway` | ^3.11.0 | CLI de deploy del worker |
+| `@cucumber/cucumber` | ^13.3.0 | Runner BDD (`pnpm test:bdd`) |
+| `jscpd` | 5.4.2 | Gate DRY (`pnpm test:dry`) + dead-code + clones semánticos |
+| `vite` | ^8.3.5 | Base de los runners de test |
+| `tsx` | ^4.23.15 | Ejecución TypeScript en scripts |
+| `railway` | ^3.16.0 | CLI de deploy del worker |
 | `yaml` | ^2.9.1 | Lectura de configuración (skills) |
-| `nanoid` | ^6.0.1 | IDs |
+| `nanoid` | ^6.0.2 | IDs |
 | `typescript` | ~6.0.3 | Compartido |
 | `pnpm` (packageManager) | **12.5.1** | Gestor de paquetes |
 
@@ -225,33 +226,33 @@ cryptoduels/
 | Paquete | Versión | Propósito |
 |---|---|---|
 | **Framework** | | |
-| `next` | **^16.3.8** | Framework web. Ver «Deuda de seguridad activa» |
+| `next` | **16.4.3** | Framework web. Ver «Deuda de seguridad activa» |
 | `react` / `react-dom` | ^19.3.0 | UI |
 | **Estilos y UI** | | |
 | `tailwindcss` | 4.2.4 (pinned) | Estilos |
 | `@tailwindcss/postcss` | ^4.3.3 | Integración PostCSS |
 | `tw-animate-css` | ^1.2.0 | Transiciones CSS |
-| `radix-ui` | ^1.6.7 | Primitivos headless (base de shadcn/ui) |
+| `radix-ui` | ^1.8.1 | Primitivos headless (base de shadcn/ui) |
 | `class-variance-authority` | ^0.7.1 | Estilos por variantes |
 | `clsx` | ^2.1.0 | Class names condicionales |
 | `tailwind-merge` | ^3.7.0 | Deduplicación de clases |
 | `cmdk` | ^1.1.1 | Command palette |
 | `@phosphor-icons/react` | ^2.1.0 | Iconos. **Prohibido Lucide/FontAwesome** (lint) |
 | **Animaciones** | | |
-| `motion` | ^13.4.0 | Animaciones de juego y transiciones |
+| `motion` | ^14.8.0 | Animaciones de juego y transiciones |
 | `gsap` | ^3.15.0 | Landing page, scroll |
 | `@gsap/react` | ^2.1.2 | Integración GSAP + React |
 | **Datos y estado** | | |
 | `@tanstack/react-query` | ^5.103.1 | Cache de queries |
 | `@tanstack/react-query-devtools` | ^5.103.1 | DevTools |
-| `@tanstack/react-table` | ^9.2.4 | Tablas |
+| `@tanstack/react-table` | ^9.3.1 | Tablas |
 | `@tanstack/react-virtual` | ^3.14.12 | Listas virtualizadas |
 | **Web3** | | |
 | `wagmi` | ^2 | Hooks Web3 |
 | `viem` | ^2.56.7 | Interacción blockchain |
 | `@sky-mavis/tanto-widget` | ^0.0.5 | Wallet Ronin. Keyless retirado — ADR-0027 |
 | **Feedback** | | |
-| `sileo` | ^0.1.5 | Toasts. **Prohibido sonner** (lint) |
+| `sileo` | ^0.1.6 | Toasts. **Prohibido sonner** (lint) |
 | **Juegos** | | |
 | `chess.js` | ^1.4.0 | Motor de ajedrez (validación, estado) |
 | `react-chessboard` | ^5.12.1 | Tablero visual |
@@ -262,21 +263,21 @@ cryptoduels/
 | `serwist` + `@serwist/next` | ^9.5.12 | Service Worker |
 | **Tooling** | | |
 | `babel-plugin-react-compiler` | ^1.0.0 | React Compiler (auto-memo) |
-| `@next/bundle-analyzer` | ^16.3.5 | Análisis de bundle |
-| `agentation` | ^3.0.1 | Toolbar de anotaciones visuales |
+| `@next/bundle-analyzer` | ^16.4.3 | Análisis de bundle |
+| `agentation` | ^3.1.2 | Toolbar de anotaciones visuales |
 | `eslint` + `eslint-config-next` | ^9.39.5 / ^16.3.5 | Lint propio del frontend |
-| `undici` | ^7.29.1 | Cliente HTTP |
+| `undici` | ^7.30.1 | Cliente HTTP |
 | **Testing** | | |
-| `vitest` | **^5.0.1** | Test runner |
-| `@vitest/coverage-v8` | ^5.0.1 | Cobertura |
+| `vitest` | **^5.0.5** | Test runner |
+| `@vitest/coverage-v8` | ^5.0.5 | Cobertura |
 | `@testing-library/react` | ^16.3.3 | Testing de componentes |
 | `@testing-library/jest-dom` | ^7.0.1 | Matchers de DOM |
-| `@testing-library/user-event` | ^14.6.7 | Interacciones |
-| `jsdom` | ^30.1.0 | DOM virtual |
-| `@vitejs/plugin-react` | ^6.1.1 | Plugin Vite para React |
+| `@testing-library/user-event` | ^14.6.8 | Interacciones |
+| `jsdom` | ^30.1.3 | DOM virtual |
+| `@vitejs/plugin-react` | ^6.1.2 | Plugin Vite para React |
 | `@playwright/test` + `@axe-core/playwright` | ^1.63.0 / ^4.13.0 | E2E + accesibilidad |
 | `@stryker-mutator/core` + `vitest-runner` | ^10.0.0 | Mutation testing |
-| `fast-check` | ^4.10.1 | Property-based testing |
+| `fast-check` | ^4.10.2 | Property-based testing |
 
 > **No planificado**: error tracking externo (Sentry y similares), descartado por decisión del
 > director (2026-09-20). La observabilidad de errores se cubre con logs estructurados (wide events)
@@ -290,34 +291,34 @@ cryptoduels/
 | `ioredis` | ^6.0.0 | Redis (colas, sesiones, rate limiting) |
 | `viem` | ^2.56.7 | Contratos + SIWE (`viem/siwe`) |
 | `jose` | ^6.2.12 | JWT de sesión. **Waypoint retirado** — `auth/waypoint.ts` valida contra un backend apagado y debe retirarse (ADR-0027) |
-| `zod` | ^4.6 | Validación en fronteras |
-| `p-limit` | ^7.3.2 | Concurrencia acotada |
-| `pino` | ^10.3.1 | Logger JSON estructurado (redacción de dos capas) |
+| `zod` | ^4.6.7 | Validación en fronteras |
+| `p-limit` | ^7.3.3 | Concurrencia acotada |
+| `pino` | ^10.4.0 | Logger JSON estructurado (redacción de dos capas) |
 | `pino-opentelemetry-transport` | ^4.0.2 | Export OTLP |
-| `pino-pretty` | 13.1.3 | Salida legible en desarrollo |
+| `pino-pretty` | 13.2.0 | Salida legible en desarrollo |
 | `effect` | **4.0.0-rc.115** (pin exacto) | Resiliencia RPC/operator — ADR-0009 |
-| `xstate` | ^5.33.2 | Máquinas de estado del dominio |
+| `xstate` | ^5.33.3 | Máquinas de estado del dominio |
 | `chess.js` | ^1.4.0 | Motor de ajedrez server-side |
-| `dotenv` | ^18.0.0 | Variables de entorno |
-| `tsx` | ^4.23.13 | Ejecución TypeScript en desarrollo |
-| `tsup` | ^8.5.1 | Bundling de producción |
-| `vitest` | **^5.0.1** | Testing (`--pool=forks`) |
-| `@vitest/coverage-v8` | ^5.0.1 | Cobertura |
+| `dotenv` | ^18.0.9 | Variables de entorno |
+| `tsx` | ^4.23.15 | Ejecución TypeScript en desarrollo |
+| `tsup` | ^9.0.0 | Bundling de producción |
+| `vitest` | **^5.0.5** | Testing (`--pool=forks`) |
+| `@vitest/coverage-v8` | ^5.0.5 | Cobertura |
 | `@stryker-mutator/core` + `vitest-runner` | ^10.0.0 | Mutation testing |
-| `fast-check` | ^4.10.1 | Property-based testing |
-| `@types/ws` | ^8.5.0 | Tipos de `ws` |
-| `@types/node` | ^22.20.3 | Tipos de Node |
+| `fast-check` | ^4.10.2 | Property-based testing |
+| `@types/ws` | ^8.18.2 | Tipos de `ws` |
+| `@types/node` | ^22.20.5 | Tipos de Node |
 
 ### Shared (`packages/shared/`)
 
 | Paquete | Versión | Propósito |
 |---|---|---|
-| `zod` | ^4.6 | Schemas transversales |
+| `zod` | ^4.6.7 | Schemas transversales |
 | `viem` | ^2.56.7 | Tipos de cadena/dirección |
-| `nanoid` | 6.0.1 | IDs en schemas |
-| `vitest` | ^5.0.1 | Testing |
-| `fast-check` | ^4.10.1 | Property-based testing |
-| `@vitest/coverage-v8` | ^5.0.1 | Cobertura |
+| `nanoid` | 6.0.2 | IDs en schemas |
+| `vitest` | ^5.0.5 | Testing |
+| `fast-check` | ^4.10.2 | Property-based testing |
+| `@vitest/coverage-v8` | ^5.0.5 | Cobertura |
 | `typescript` | ~6.0.3 | Tipos compartidos |
 
 > **Solo tipos, constantes y validación transversal.** Las dependencias de runtime existen
@@ -393,3 +394,4 @@ arriba, la fila se borra.
 |---|---|---|
 | 1.0 | 2026-10-05 | Tabla de stack con nota admitiendo sus propias discrepancias. |
 | 2.0 | 2026-10-26 | **Reconciliado contra los cinco `package.json`.** **11 versiones** corregidas (pnpm, vitest, hardhat, biome, turbo, viem, react-query, motion, next, jsdom, fast-check) y **2 errores estructurales**: eliminado `ulidx`, que no existe en el repositorio; `xstate` movido de `shared` a `apps/worker`, donde realmente está, con el motivo. Aclarada la falsa contradicción `hardhat-deploy`/`rocketh`: `hardhat-deploy` v2 **es** rocketh. Añadida la sección de lint con dos herramientas (Biome en la raíz, ESLint en `apps/web`) y la deuda del alcance en lista blanca. Separadas las features de Next.js que el código **usa** de las que solo están **disponibles**, con evidencia. Añadida la deuda de seguridad activa de `next@^16.3.8` (2 RCE, PR #1534). Añadido el comando de verificación. |
+| 2.1 | 2026-11-01 | **39 filas de versión releídas de los `package.json`** tras el lote de dependencias. Cambios que no son números: `next` pasa de `^16.3.8` al pin `16.4.3`, que mantiene el parche de los 2 RCE y cierra la deuda de seguridad; `motion` sube a `^14.8.0` (sin cambios de API rotos, según su guía oficial); `vitest` 5.0.5 y `turbo` 2.11.10 alinean todos los workspaces. Corrección de paso: dos filas decían `zod ^4.6` cuando el manifiesto ya declaraba `^4.6.7`. **No** se movieron `viem`, `effect`, `hardhat`, `rocketh`, `jose`, `ws` ni `@biomejs/biome`: sus releases resolubles no habían pasado la ventana de 7 días del gate de suministro. |
