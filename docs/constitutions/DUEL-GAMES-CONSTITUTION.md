@@ -267,3 +267,12 @@ Estas no se ven afectadas por la extracción dado que la superficie del hook no 
 - **Decodificación parcial** — viem devuelve un log con algunos campos `args` en `undefined` cuando hay una incompatibilidad parcial de ABI/firma de evento. El verifier DEBE saltar en vez de lanzar.
 - **Case-folding** — Poner en lowercase ambos lados antes de la igualdad. Canónico para direcciones EVM.
 - **REWRITE-mirror** — Patrón: documento de constitución + N pruebas de propiedad sobre SUT colaborativos, que espeja una constitución existente. P4.3 espeja P4.2 / P4.1 / P3.4.
+---
+
+## Nota de verificación (2026-11-01)
+
+Este documento describe el camino del azar (VRF + `GameResolver`) y los mappers de habilidad por separado. Lo que cambió y conviene fijar:
+
+- Azar: `_fulfillRandomSeed(reqHash, randomSeed)` → `_resolveDuelWithSeed` → `IGameResolver.resolve(gameType, seed)` (`pure`, determinista). `GameResolverDeterminism` sigue siendo la propiedad que lo cubre.
+- Habilidad: `settleSkillDuel(duelId, winner, replayHash, attestation)`, con firma EIP-712 verificada contra `ATTESTOR_ROLE`; el seed solo se guarda para desempatar.
+- Ambos caminos liquidan por `_settleDuel` (mismo cálculo de premio y comisión) pero **no** emiten el mismo evento: `DuelResolved` en azar, `SkillDuelResolved` en habilidad. Un índice que solo escuche `DuelResolved` se pierde la mitad.
