@@ -24,11 +24,11 @@ run). Los que compartan raíz se cierran con un solo arreglo.
 
 | ID | Spec | Qué | Ruta | Commit |
 |---|---|---|---|---|
-| T1 | S1,S5 | Cerrar #1470 (group-orphan) con evidencia: ya registrado y CI verde | close | — |
-| T2 | S1,S5 | Triar los 9 findings de #1537 (Daily Review 2026-10-25) file:line contra main | inline | — |
-| T3 | S1,S5 | Triar los 16 findings de #1536 (Docs Audit 2026-10-25) file:line | inline | — |
-| T4 | S1,S5 | Decidir #1496, #1481, #1482, #1504 contra el árbol actual | close/comment | — |
-| T5 | S1,S5 | Decidir los 4 memory-review (#1549, #1484, #1468, #1384) | close/comment | — |
+| T1 | S1,S5 | #1470 cerrado con evidencia (validate:skills OK, groups.yaml:76/123, CI verde) | close | — |
+| T2 | S1,S5 | #1537 triado y cerrado: 8 resueltos/refutados, M3 arreglado (Waypoint muerto) | inline | 295abc11 |
+| T3 | S1,S5 | #1536 triado: H3/H4 refrescados, 5 resueltos, M8 refutado; M1-M7+L3 abiertos | inline | 2de7da1e |
+| T4 | S1,S5 | #1504 cerrado (run vacío). #1496, #1481, #1482 PENDIENTES de verificación | close/comment | — |
+| T5 | S1,S5 | Cerrados los 4 memory-review como informes de higiene | close/comment | — |
 | T6 | S1 | Causa raíz: cada automatización cierra su reporte anterior al abrir uno nuevo | docs | — |
 
 ## Log
@@ -54,3 +54,20 @@ L3. T1 verificado: `pnpm run validate:skills` → «OK — skills layer is consi
 `agent-harness-construction` en `devops` (groups.yaml:123). El job «Skills Layer»
 de skills.yml está en success (2026-11-01T21:58Z). #1470 queda cerrado por
 evidencia, no por promesa.
+
+L4. T2: #1537 verificado file:line. H1 (forge test corre en contracts-tests.yml:136),
+H2 (foundry.toml:17 prague), H3 (readDuelScanWindow en el hook) resueltos; M5
+REFUTADO (fetchContractEventsChunks trocea); M3 real: waypoint.ts sin importadores
+fuera de su test y ADR-0027 retira Waypoint → módulo, test, campo y env borrados.
+tsc limpio + worker 2917 tests. Cerrado.
+
+L5. T3: #1536 verificado. H1/H2 ya resueltos (check-doc-classes verde e indexados),
+L1/L4 resueltos por el trabajo de dependencias de hoy, H3/H4 refrescados con
+verificación de símbolos (commit 2de7da1e), M8 REFUTADO (README:238 es prosa, :242
+es la fila). Queda ABIERTO: M1-M7 (la ruta de intents no está en 7 documentos) y L3
+(compliance.md revisado 2026-08-31; esa fecha la mueve compliance-check tras
+revisión real, no se toca a mano).
+
+L6. T4/T5: #1504 cerrado como run vacío; los 4 memory-review cerrados como informes
+de higiene ya aplicada. #1496, #1481 y #1482 esperan la misma pasada file:line;
+no se cierran a ciegas aunque tengan semanas de antigüedad.
