@@ -61,13 +61,6 @@ rules:
     description: "No usar @sky-mavis/tanto-connect — API antigua, usar tanto-widget"
     severity: warn
 
-  - id: ronin-waypoint-integration/no-audience-skip
-    type: pattern
-    target: "apps/worker/src/auth/waypoint.ts"
-    expect: "audience"
-    description: "jwtVerify MUST pass audience: clientId — omitting audience would accept any Waypoint JWT"
-    severity: error
-
   # --- Pattern rules ---
   - id: ronin-waypoint-integration/keyless-config
     type: pattern

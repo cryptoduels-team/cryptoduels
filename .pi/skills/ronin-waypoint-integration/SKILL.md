@@ -63,7 +63,7 @@ metadata:
 > - **Privy docs**: https://docs.privy.io/wallets/global-wallets/overview
 >
 > **Estado actual de CryptoDuels:**
-> - El código sigue usando **Waypoint legacy** (JWKS remoto, RSA/RS256) — `apps/worker/src/auth/waypoint.ts`
+> - **Waypoint está retirado y su validador ya no existe en el árbol.** ADR-0027 pospone el acceso keyless y lo hará con Privy directo; el `WaypointValidator` que vivía en `apps/worker/src/auth/waypoint.ts` se borró el 2026-11-01 por ser código muerto (sin importadores). Lo que sigue en esta skill es **referencia de patrón**, no código implementado.
 > - tanto-widget v0.0.5 (NPM) no integra Stash/Privy nativamente aún
 > - JWKS endpoint/issuer NO cambiarán automáticamente — el provider Stash/Privy
 >   **NO expone un endpoint OIDC/JWKS público** (actúa como auth provider OAuth-compliant
