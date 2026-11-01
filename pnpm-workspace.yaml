@@ -113,9 +113,25 @@ overrides:
   # assimilation invokes plugin-produced callables (bypass of GHSA-mv8w-475r-vwqw),
   # affected >=0.12.0 <=1.6.0; GHSA-jp82-f5mq-hwhp (HIGH): memory exhaustion via
   # unchecked TypedArray length, affected <=1.6.2. Patched union floor: 1.6.3.
+  # GHSA-f86p-h4j2-7qgj (moderate): code injection through a typed array's own
+  # constructor property, affected >=1.6.0 <1.6.11; GHSA-9wx9-5pv9-3349
+  # (moderate): script injection through RegExp sources in serialized output,
+  # affected >=1.5.5 <1.6.10. Union floor raised 1.6.3 -> 1.6.11 (2026-11-01).
   # Dev-only surface today (solid-js chain under @tanstack/query-devtools).
   # Range-scoped so unaffected consumers keep their own resolution.
-  "seroval@<1.6.3": ">=1.6.3"
+  "seroval@<1.6.11": ">=1.6.11"
+  # GHSA-3g3m-2fjr-6pw4 (moderate): glob AbortSignal cancellation bypass allows
+  # post-timeout filesystem traversal, affected >=9.0.0 <=14.0.1. Reached ONLY
+  # through @serwist/build, which pins `glob: 13.0.6` exactly (measured
+  # 2026-11-01, @serwist/build 9.5.12 and 9.5.13), so no range bump can reach a
+  # patched release. Selector is the exact pinned version, which leaves the two
+  # graph-cli selectors above (glob 10.x/11.x) and glob 7.2.3 (gluegun) alone.
+  # glob 14.0.2 also depends on `minimatch ^11.0.0`, which resolves
+  # GHSA-g3hv-75wg-m249 (minimatch < 11.0.1) in the same move. This is a major
+  # jump inside a build-time serwist chain that only globs static assets, so it
+  # must be re-verified with `pnpm --filter web build` (serwist runs there).
+  # Drop this override when @serwist/build stops pinning glob 13.0.6.
+  "glob@13.0.6": "^14.0.2"
   # GHSA-68fv-2mgg-jv7q (HIGH): source-map-js event-loop DoS via indexed
   # source-map section offsets, affected >=1.0.0 <1.2.2. Transitive via
   # postcss under next (build tooling). Same-major patch.
