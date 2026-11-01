@@ -29,7 +29,6 @@ const mockConfig: Config = {
     fromEnv: () => ({ validateOrigin: () => true }),
   } as unknown as import('../auth/origin-validator.js').OriginValidator,
   siweVerboseAuthLog: false,
-  waypointClientId: undefined,
   nodeEnv: 'test',
   allowedOrigins: {
     validateOrigin: () => true,

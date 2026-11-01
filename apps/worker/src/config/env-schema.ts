@@ -102,7 +102,6 @@ export const envSchema = z.object({
   SIWE_DOMAINS: stripOptionalQuotes.default('cryptoduels.gg,*.vercel.app'),
   SIWE_DOMAIN: stripOptionalQuotes.default(''),
   SIWE_VERBOSE_AUTH_LOG: stripOptionalQuotes.default('false'),
-  WAYPOINT_CLIENT_ID: stripOptionalQuotes.optional(),
   NODE_ENV: stripOptionalQuotes.default('development'),
 
   // Origins
