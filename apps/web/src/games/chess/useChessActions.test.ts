@@ -9,7 +9,7 @@
  *
  * Covers: endGame (with anti-cheat alert), endGameFromServer (canonical +
  * drift), checkGameState (checkmate/stalemate/draw), handlePieceDrop (mock +
- * production paths + illegal move throw guard),
+ * production paths + illegal move throw guard), handleResign (two-click flow,
  * mock vs production), handleDrawOffer (mock auto-accept after 1s), handleDrawAccept,
  * double-fire absorption with structured log.
  */
@@ -113,6 +113,7 @@ function setupHook(opts: HookSetup = {}) {
       state,
       dispatch,
       isPlayerTurn: opts.isPlayerTurn ?? true,
+      opponentColor: 'black',
       playerAddress: '0xwhite',
       addressForColor: addressForColor.current,
       gameOverRef,
@@ -121,6 +122,7 @@ function setupHook(opts: HookSetup = {}) {
       drawTimerRef,
       moveLogRef,
       sendMove,
+      sendResign,
       sendDrawOffer,
       sendDrawAccept,
       onGameOver,
@@ -352,6 +354,36 @@ describe('useChessActions — handlePieceDrop (production mode)', () => {
     expect(h.sendMove).toHaveBeenCalledTimes(1);
     expect(h.sendMove.mock.calls[0][0]).toBe('e2e4');
     expect(h.preMoveFenRef.current).toBeTruthy();
+  });
+});
+
+describe('useChessActions — handleResign', () => {
+  it('UCA.15 — first call: dispatches CONFIRM_RESIGN_TOGGLE, does NOT send', () => {
+    const h = setupHook({ isMockMode: false });
+    act(() => h.actions.handleResign());
+    expect(h.state.confirmResign).toBe(true);
+    expect(h.sendResign).not.toHaveBeenCalled();
+  });
+
+  it('UCA.16 — confirmed + production: sends resign to server', () => {
+    const h = setupHook({ isMockMode: false, initialState: { confirmResign: true } });
+    act(() => h.actions.handleResign());
+    expect(h.sendResign).toHaveBeenCalledTimes(1);
+  });
+
+  it('UCA.17 — confirmed + mock mode: triggers local endGame with opponent as winner', () => {
+    const h = setupHook({ isMockMode: true, initialState: { confirmResign: true } });
+    act(() => h.actions.handleResign());
+    expect(h.onGameOver).toHaveBeenCalledTimes(1);
+    const result = h.onGameOver.mock.calls[0][0];
+    expect(result.winnerId).toBe('0xblack'); // opponentColor
+    expect(result.winnerDisplay).toBe('Rival se rindió');
+  });
+
+  it('UCA.18 — gameOver state: handleResign is a no-op', () => {
+    const h = setupHook({ initialState: { gameOver: true } });
+    act(() => h.actions.handleResign());
+    expect(h.sendResign).not.toHaveBeenCalled();
   });
 });
 

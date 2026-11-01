@@ -336,10 +336,7 @@ describe('PracticeContent — focus management on phase transitions (H1)', () =>
       expect(screen.getByRole('list', { name: /Elige un juego/i })).toBeInTheDocument(),
     );
     // After restart, focus must be on the choosing heading (h1)
-    const choosingHeading = screen.getByRole('heading', {
-      level: 1,
-      name: 'Calienta sin arriesgar.',
-    });
+    const choosingHeading = screen.getByRole('heading', { level: 1, name: /Modo práctica/i });
     expect(choosingHeading).toHaveFocus();
   });
 });

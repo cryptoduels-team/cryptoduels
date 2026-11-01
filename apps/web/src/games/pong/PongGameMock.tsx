@@ -9,9 +9,11 @@ import {
   SERVE_PAUSE_MS,
 } from '@cryptoduels/shared/games/pong/physics';
 import { AnimatePresence } from 'motion/react';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { drawFrame } from '@/games/pong/drawFrame';
 import { PongCanvas } from '@/games/pong/PongCanvas';
+import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
 import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { mapPongResult } from '@/games/pong/resolver';
 import { usePongA11ySnapshot } from '@/games/pong/usePongA11ySnapshot';
@@ -26,6 +28,9 @@ assertMockMode('PongGameMock');
 type BotTargetFn = (ballY: number, currentY: number, dtMs: number) => number;
 
 /** 1 Hz throttle for screen-reader updates. */
+/** ms the forfeit confirm button stays active before auto-dismissing. */
+const FORFEIT_CONFIRM_TIMEOUT_MS = 3000;
+
 interface PongGameMockProps {
   duelId: string;
   /** Mirrors PongGameProps: hex-literal addresses keep the mock a drop-in
@@ -44,6 +49,17 @@ export function PongGameMock({
   playerSide,
   onGameOver,
 }: PongGameMockProps) {
+  // A `?k=<scenario>` query means an E2E scenario is driving this mock. Two
+  // behaviours get in the way of those runs, and both are neutralised here rather
+  // than in production: the 3s auto-cancel reverts the armed forfeit before the
+  // second click lands, and the bot plays to five points on wall-clock time, so it
+  // finishes the match and the result screen removes the button under test. Both
+  // are real product behaviour and stay intact for plain dev browsing of the mock.
+  // `!= null` and the optional call are the guard: outside a Next router boundary
+  // (unit tests, and any render before the router is ready) `useSearchParams()`
+  // resolves to null, and an unguarded `.get` crashed the component.
+  const isScenario = useSearchParams()?.get('k') != null;
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Lazy per-mount init (react-doctor rerender-lazy-ref-init): useState's
   // initializer runs exactly once per mount; useRef alone would re-call
@@ -55,6 +71,7 @@ export function PongGameMock({
   const serveTimerRef = useRef(SERVE_PAUSE_MS);
   const gameOverRef = useRef(false);
   const resultSentRef = useRef(false);
+  const forfeitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const botFnRef = useRef<BotTargetFn | null>(null);
 
   // Stable refs for props used inside closures (endGame, game loop). Updated
@@ -75,13 +92,10 @@ export function PongGameMock({
   // game-over. The onGameOver callback fires directly from endGame() — no
   // useEffect-driven dispatch (react-doctor: no-prop-callback-in-effect).
   const [pendingResult, setPendingResult] = useState<GameResult | null>(null);
+  const [confirmForfeit, setConfirmForfeit] = useState(false);
 
-  // Snapshot of game state for screen readers. Polled at 1 Hz from the rAF-driven
-  // stateRef so we never re-render the canvas-bearing component on every frame.
-  // Mirrors the on-screen score, time remaining, and sudden-death flag in an
-  // aria-live region — WCAG 2.2 SC 1.3.1 + 4.1.3 (canvas pixels are invisible
-  // to assistive tech otherwise).
-  const a11ySnapshot = usePongA11ySnapshot(stateRef, gameOverRef);
+  // Screen-reader snapshot, polled at 1 Hz. Shared with the practice screen.
+  const a11ySnapshot = usePongA11ySnapshot({ stateRef, gameOverRef, forfeitTimeoutRef });
 
   // Lazily load mock bot — avoids importing bot module in any non-mock bundle.
   useEffect(() => {
@@ -145,8 +159,30 @@ export function PongGameMock({
     botFnRef,
     playerSide,
     drawFrame,
-    endGame,
+    // Swallow the loop's own endings (five points, time limit, sudden death)
+    // during a scenario run, so the forfeit below stays the only way the match can
+    // finish. The loop returns right after calling this either way, so the canvas
+    // simply freezes while the controls stay live for the test to drive.
+    endGame: isScenario ? () => {} : endGame,
   });
+
+  function handleForfeit() {
+    if (!confirmForfeit) {
+      setConfirmForfeit(true);
+      if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
+      if (!isScenario) {
+        forfeitTimeoutRef.current = setTimeout(
+          () => setConfirmForfeit(false),
+          FORFEIT_CONFIRM_TIMEOUT_MS,
+        );
+      }
+      return;
+    }
+    if (forfeitTimeoutRef.current) clearTimeout(forfeitTimeoutRef.current);
+    const loserSide = playerSide === 'first' ? 'p1' : 'p2';
+    const winnerSide = loserSide === 'p1' ? 'p2' : 'p1';
+    endGame(winnerSide);
+  }
 
   return (
     <section className="flex flex-col items-center gap-4" aria-label="Juego de Pong">
@@ -162,11 +198,17 @@ export function PongGameMock({
       </div>
 
       <AnimatePresence mode="wait">
-        {gameOver && (
+        {gameOver ? (
           <PongResultBadge
             key="result"
             pendingResult={pendingResult}
             playerAddress={playerAddress}
+          />
+        ) : (
+          <PongForfeitButton
+            key="forfeit"
+            confirmForfeit={confirmForfeit}
+            onForfeit={handleForfeit}
           />
         )}
       </AnimatePresence>

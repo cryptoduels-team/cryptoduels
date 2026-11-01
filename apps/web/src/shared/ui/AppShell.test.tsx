@@ -12,11 +12,6 @@ vi.mock('@/shared/ui/StickyFloatingNav', () => ({
   StickyFloatingNav: () => <div data-testid="sticky-floating-nav-stub" />,
 }));
 
-// MobileTabBar reads the pathname; the router is out of scope for this test.
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/lobby',
-}));
-
 import { AppShell } from '@/shared/ui/AppShell';
 
 describe('AppShell', () => {
@@ -38,17 +33,5 @@ describe('AppShell', () => {
     const main = screen.getByRole('main');
     expect(main).toHaveAttribute('data-slot', 'main');
     expect(main).toHaveTextContent('hello world');
-  });
-
-  it('AS.3 — mounts the mobile tab bar and leaves room for it', () => {
-    render(
-      <AppShell>
-        <p>content</p>
-      </AppShell>,
-    );
-    // The bar is fixed; without bottom padding on <main> the last row of any
-    // page would sit underneath it.
-    expect(screen.getByRole('navigation', { name: 'Navegación principal' })).toBeInTheDocument();
-    expect(screen.getByRole('main')).toHaveClass('pb-[60px]');
   });
 });

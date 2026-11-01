@@ -8,7 +8,6 @@ import { formatUnits, parseUnits } from 'viem';
 import { useAccount } from 'wagmi';
 import { MOCK_TIERS, type MockTier } from '@/lobby/data/lobby-types';
 import { cn } from '@/shared/lib/cn';
-import { Button } from '@/shared/ui/button';
 import type { IntentStep } from '../../duel-intent/machine';
 import { useCancelIntent } from '../../duel-intent/useCancelIntent';
 import { useOpenIntent } from '../../duel-intent/useOpenIntent';
@@ -196,18 +195,24 @@ export function PlayerDuelPanel({
         )}
 
         {/* CTA */}
-        <Button
+        <button
           type="button"
-          size="lg"
           onClick={onCreate}
           disabled={isBusy || !address}
-          className="mt-4 w-full"
+          className={cn(
+            'mt-4 flex w-full h-[48px] items-center justify-center gap-2 rounded-full',
+            'bg-accent font-display text-[15px] font-semibold text-accent-foreground',
+            'hover:bg-accent/90 active:scale-[0.98]',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+            'transition-[transform,background-color] duration-150',
+            'disabled:cursor-not-allowed disabled:opacity-50',
+          )}
           aria-label="Crear intención de duelo"
         >
           {isBusy
             ? 'Firmando…'
             : `Crear intención de duelo${!address ? ' (conecta la wallet)' : ''}`}
-        </Button>
+        </button>
 
         {isBusy && (
           <p className="mt-2 text-center text-[12px] text-text-dimmed">
@@ -265,20 +270,25 @@ export function PlayerDuelPanel({
 
         {/* Cancel button (only for the owner, only when open) */}
         {open && (
-          <Button
+          <button
             type="button"
-            variant="outline"
-            size="md"
             onClick={() => {
               if (intentId) cancelIntent.cancel(intentId);
             }}
             disabled={cancelIntent.isPending}
-            className="mt-3 w-full"
+            className={cn(
+              'mt-3 flex w-full h-[44px] items-center justify-center gap-2 rounded-full text-sm font-medium',
+              'border border-border bg-transparent text-text-secondary',
+              'hover:bg-surface-elevated hover:text-foreground',
+              'active:scale-[0.98] transition-[transform,background-color,color]',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
+              'disabled:cursor-not-allowed disabled:opacity-50',
+            )}
             aria-label="Cancelar intención de duelo"
           >
             <XCircleIcon size={16} weight="light" aria-hidden="true" />
             {cancelIntent.isPending ? 'Cancelando…' : 'Cancelar intención'}
-          </Button>
+          </button>
         )}
       </article>
     );
@@ -307,17 +317,22 @@ export function PlayerDuelPanel({
         </p>
       )}
 
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="md"
         onClick={onCreate}
         disabled={isBusy}
-        className="mt-3 w-full"
+        className={cn(
+          'mt-3 flex w-full h-[44px] items-center justify-center gap-2 rounded-full',
+          'bg-accent/10 font-display text-[14px] font-medium text-accent',
+          'hover:bg-accent/20 active:scale-[0.98]',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
+          'transition-[transform,background-color] duration-150',
+          'disabled:cursor-not-allowed disabled:opacity-50',
+        )}
         aria-label="Intentar de nuevo"
       >
         Intentar de nuevo
-      </Button>
+      </button>
     </article>
   );
 }

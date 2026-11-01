@@ -17,7 +17,7 @@ function Step({ number, icon, title, description }: StepProps) {
         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent"
         aria-label={`Paso ${number}`}
       >
-        <span className="font-display text-[15px] font-bold text-accent-foreground">{number}</span>
+        <span className="font-display text-[15px] font-bold text-white">{number}</span>
       </div>
 
       {/* Icon */}
@@ -45,14 +45,14 @@ function StepDivider() {
 export function HowItWorksSection() {
   return (
     <section className="py-24" aria-labelledby="how-heading" id="how-it-works">
-      <div className="mx-auto max-w-[1280px] px-6">
+      <div className="mx-auto max-w-[1400px] px-6">
         {/* Header */}
         <div className="mb-7">
           <h2
             id="how-heading"
             className="font-display text-[clamp(1.5rem,2.5vw,2rem)] font-semibold tracking-[-0.5px] text-foreground"
           >
-            De tu billetera al bote, en cuatro pasos.
+            ¿Cómo empiezo a jugar?
           </h2>
         </div>
 

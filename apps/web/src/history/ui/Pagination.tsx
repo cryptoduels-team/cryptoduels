@@ -2,7 +2,7 @@
 
 import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { computePaginationDisplay } from '@/history/lib/pagination-math';
-import { Button } from '@/shared/ui/button';
+import { cn } from '@/shared/lib/cn';
 
 interface PaginationProps {
   currentPage: number;
@@ -25,29 +25,41 @@ export function Pagination({ currentPage, totalItems, pageSize, onPageChange }: 
       </span>
 
       <div className="flex items-center gap-2">
-        <Button
+        <button
           type="button"
-          size="md"
-          variant="outline"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={!canGoPrev}
           aria-label="Página anterior"
+          className={cn(
+            'flex items-center gap-1.5 rounded-lg border px-4 py-2',
+            'font-body text-[13px] font-medium transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+            canGoPrev
+              ? 'border-border bg-background-surface text-text-secondary hover:border-border-bright hover:text-foreground'
+              : 'border-border-subtle bg-background-subtle text-text-dimmed cursor-not-allowed',
+          )}
         >
           <CaretLeftIcon size={14} weight="light" aria-hidden="true" />
           Anterior
-        </Button>
+        </button>
 
-        <Button
+        <button
           type="button"
-          size="md"
-          variant="outline"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={!canGoNext}
           aria-label="Página siguiente"
+          className={cn(
+            'flex items-center gap-1.5 rounded-lg border px-4 py-2',
+            'font-body text-[13px] font-medium transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+            canGoNext
+              ? 'border-border bg-background-surface text-text-secondary hover:border-border-bright hover:text-foreground'
+              : 'border-border-subtle bg-background-subtle text-text-dimmed cursor-not-allowed',
+          )}
         >
           Siguiente
           <CaretRightIcon size={14} weight="light" aria-hidden="true" />
-        </Button>
+        </button>
       </div>
     </nav>
   );

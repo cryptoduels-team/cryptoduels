@@ -76,9 +76,6 @@ export const EXCLUDED_PATTERNS = Object.freeze([
   /(^|\/)typechain(-types)?\//,
   /(^|\/)artifacts\//,
   /(^|\/)cache\//,
-  // pen.dev canvases: serialized by the editor engine, never authored or read
-  // as source. Tracked for rollback safety.
-  /\.pen$/,
   // hardhat-deploy emits the JSON deployment artifacts here on every
   // network deploy — bytecode + abi + linkReferences blow past 400 LoC by
   // design and are not source code.

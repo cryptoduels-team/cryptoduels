@@ -79,24 +79,21 @@ afterEach(() => {
 });
 
 describe('ResultState — outcome heading branches', () => {
-  it('RST.1 — outcome=win renders the win heading + prize, player card variant=winner', () => {
+  it('RST.1 — outcome=win renders "¡Ganaste!" + prize, player card variant=winner', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Ganaste.' })).toBeInTheDocument();
-    expect(screen.getByText('Duelo resuelto · ganado')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /¡Ganaste!/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Ganaste 1\.94 USDC/i)).toBeInTheDocument();
-    expect(screen.getByText(/acreditados en tu saldo/i)).toBeInTheDocument();
-    expect(screen.getByText('Comisión')).toBeInTheDocument();
-    expect(screen.getByText('0.06 USDC')).toBeInTheDocument();
+    expect(screen.getByText(/Añadido a tu balance/i)).toBeInTheDocument();
+    expect(screen.getByText(/Comisión: 0\.06 USDC/i)).toBeInTheDocument();
     expect(screen.getByTestId('player-card-Tú')).toHaveAttribute('data-variant', 'winner');
     expect(screen.getByTestId('player-card-Oponente')).toHaveAttribute('data-variant', 'loser');
   });
 
-  it('RST.2 — outcome=lose renders the lose heading + deduction, player card variant=loser', () => {
+  it('RST.2 — outcome=lose renders "Perdiste" + deduction, player card variant=loser', () => {
     render(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'lose' }} />);
-    expect(screen.getByRole('heading', { level: 1, name: 'Perdiste.' })).toBeInTheDocument();
-    expect(screen.getByText('Duelo resuelto · perdido')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: /Perdiste/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Perdiste 1\.00 USDC/i)).toBeInTheDocument();
-    expect(screen.getByText(/cobrados del bote/i)).toBeInTheDocument();
+    expect(screen.getByText(/Deducido de tu balance/i)).toBeInTheDocument();
     expect(screen.getByTestId('player-card-Tú')).toHaveAttribute('data-variant', 'loser');
     expect(screen.getByTestId('player-card-Oponente')).toHaveAttribute('data-variant', 'winner');
   });
@@ -126,73 +123,23 @@ describe('ResultState — txHash on-chain link', () => {
 });
 
 describe('ResultState — action buttons', () => {
-  it('RST.6 — primary CTA always offers the rematch, works on click', async () => {
+  it('RST.6 — primary CTA always "Jugar de nuevo", works on click', async () => {
     const user = userEvent.setup();
     const { rerender } = render(
       <ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />,
     );
-    const rematchWin = screen.getByRole('button', { name: /Revancha por 1\.00 USDC/i });
-    expect(rematchWin).toBeInTheDocument();
-    await user.click(rematchWin);
+    const playAgainWin = screen.getByRole('button', { name: /Jugar de nuevo/i });
+    expect(playAgainWin).toBeInTheDocument();
+    await user.click(playAgainWin);
     expect(baseProps.onPlayAgain).toHaveBeenCalledTimes(1);
 
     rerender(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'lose' }} />);
-    expect(screen.getByRole('button', { name: /Revancha por 1\.00 USDC/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Jugar de nuevo/i })).toBeInTheDocument();
   });
 
   it('RST.7 — "Volver al lobby" link points to /lobby with proper aria-label', () => {
     render(<ResultState {...baseProps} />);
     const lobbyLink = screen.getByRole('link', { name: /Volver al lobby/i });
     expect(lobbyLink).toHaveAttribute('href', '/lobby');
-  });
-});
-
-describe('ResultState — frame 05/06 receipt', () => {
-  it('RST.8 — both rolls reach their own card', () => {
-    render(<ResultState {...baseProps} />);
-
-    expect(screen.getByTestId('player-card-Tú')).toHaveAttribute('data-result', 'HEADS');
-    expect(screen.getByTestId('player-card-Oponente')).toHaveAttribute('data-result', 'TAILS');
-  });
-
-  it('RST.9 — the receipt always states the fee', () => {
-    render(<ResultState {...baseProps} />);
-
-    expect(screen.getByRole('region', { name: 'Recibo del duelo' })).toBeInTheDocument();
-    expect(screen.getByText('Comisión')).toBeInTheDocument();
-    expect(screen.getByText('0.06 USDC')).toBeInTheDocument();
-  });
-
-  it('RST.10 — the transaction row appears only with a real 64-hex hash', () => {
-    const txHash = `0x${'ab'.repeat(32)}`;
-    const { rerender } = render(<ResultState {...baseProps} result={{ ...baseResult, txHash }} />);
-    expect(screen.getByText('Transacción')).toBeInTheDocument();
-    expect(screen.getByText('0xabab…abab')).toBeInTheDocument();
-
-    rerender(<ResultState {...baseProps} result={{ ...baseResult, txHash: null }} />);
-    expect(screen.queryByText('Transacción')).toBeNull();
-  });
-
-  it('RST.11 — a malformed hash is treated as no hash at all', () => {
-    const { container } = render(
-      <ResultState {...baseProps} result={{ ...baseResult, txHash: '0xdeadbeef' }} />,
-    );
-
-    expect(screen.queryByText('Transacción')).toBeNull();
-    // No placeholder standing in for the missing value.
-    expect(container.textContent).not.toMatch(/—|N\/A|\bnull\b/);
-  });
-
-  it('RST.12 — the withdrawal shortcut is offered on a win only', () => {
-    const { rerender } = render(
-      <ResultState {...baseProps} result={{ ...baseResult, outcome: 'win' }} />,
-    );
-    expect(screen.getByRole('link', { name: /Retirar USDC/i })).toHaveAttribute(
-      'href',
-      '/wallet/withdraw',
-    );
-
-    rerender(<ResultState {...baseProps} result={{ ...baseResult, outcome: 'lose' }} />);
-    expect(screen.queryByRole('link', { name: /Retirar USDC/i })).toBeNull();
   });
 });

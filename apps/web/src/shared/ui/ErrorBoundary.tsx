@@ -1,7 +1,6 @@
 'use client';
 
 import { catchError, type ErrorInfo } from 'next/error';
-import { Button } from '@/shared/ui/button';
 
 interface ErrorBoundaryOwnProps {
   title?: string;
@@ -16,9 +15,13 @@ function ErrorFallback({ title }: ErrorBoundaryOwnProps, { retry }: ErrorInfo) {
       <p className="font-display text-lg font-semibold text-foreground">
         {title ?? 'Algo salió mal'}
       </p>
-      <Button type="button" size="sm" onClick={retry}>
+      <button
+        type="button"
+        onClick={retry}
+        className="rounded-full bg-accent px-6 py-2 text-sm font-medium text-background hover:bg-accent-hover transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
         Reintentar
-      </Button>
+      </button>
     </div>
   );
 }

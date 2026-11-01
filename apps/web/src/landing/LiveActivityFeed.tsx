@@ -187,7 +187,7 @@ export function LiveActivityFeed() {
 
   return (
     <section aria-label="Actividad reciente" className="relative overflow-hidden py-12">
-      <div className="mx-auto max-w-[1280px] px-6">
+      <div className="mx-auto max-w-[1400px] px-6">
         {/* Section header */}
         <div className="mb-6 text-center">
           <h2 className="font-display text-[clamp(1.5rem,3vw,2rem)] font-semibold tracking-tight text-foreground">

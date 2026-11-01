@@ -53,10 +53,6 @@ export const EXCLUDED_PATTERNS = Object.freeze([
   /\.(png|jpe?g|gif|webp|avif|ico|svg|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|pdf|zip|gz|tgz|wasm|so|dll|exe|node|bin)$/i,
   // Minified bundles.
   /\.min\.(js|css)$/,
-  // pen.dev canvases: the editor engine serializes them and agents edit them
-  // through its API, never by reading 1.9 MB of JSON. Tracked for rollback
-  // safety, not for reading.
-  /\.pen$/,
   // Editor leftovers that should never be committed anyway.
   /\.(bak|orig|rej)$/,
 ]);

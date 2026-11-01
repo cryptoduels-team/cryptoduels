@@ -66,7 +66,7 @@ export function MatchmakingHeader({
       )}
 
       {/* Nav */}
-      <div className="relative z-10 w-full max-w-[1280px]">
+      <div className="relative z-10 w-full max-w-[1392px]">
         <MatchmakingNav
           balance={balance}
           hideBalance={phase === 'searching' || phase === 'found' || phase === 'matching'}

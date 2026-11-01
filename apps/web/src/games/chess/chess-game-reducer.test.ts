@@ -21,14 +21,16 @@ describe('chessGameReducer', () => {
     expect(initialChessGameState.gameOverReason).toBeNull();
     expect(initialChessGameState.pendingResult).toBeNull();
     expect(initialChessGameState.lastMove).toBeNull();
+    expect(initialChessGameState.confirmResign).toBe(false);
     expect(initialChessGameState.drawOffered).toBe(false);
     expect(initialChessGameState.opponentOfferedDraw).toBe(false);
   });
 
-  it('MOVE_APPLIED stores fen + lastMove and clears draw confirmations', () => {
+  it('MOVE_APPLIED stores fen + lastMove and clears resign/draw confirmations', () => {
     const seeded: ChessGameState = {
       ...initialChessGameState,
       fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+      confirmResign: true,
       drawOffered: true,
       opponentOfferedDraw: true,
     };
@@ -41,6 +43,7 @@ describe('chessGameReducer', () => {
 
     expect(next.fen).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
     expect(next.lastMove).toEqual({ from: 'e2', to: 'e4' });
+    expect(next.confirmResign).toBe(false);
     expect(next.drawOffered).toBe(false);
     expect(next.opponentOfferedDraw).toBe(false);
   });
@@ -50,6 +53,7 @@ describe('chessGameReducer', () => {
       ...initialChessGameState,
       fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1',
       lastMove: { from: 'e2', to: 'e4' },
+      confirmResign: true,
       drawOffered: true,
       opponentOfferedDraw: true,
     };
@@ -61,6 +65,7 @@ describe('chessGameReducer', () => {
 
     expect(next.fen).toBe('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
     expect(next.lastMove).toEqual({ from: 'e2', to: 'e4' }); // preserved
+    expect(next.confirmResign).toBe(false);
     expect(next.drawOffered).toBe(false);
     expect(next.opponentOfferedDraw).toBe(false);
   });
@@ -93,6 +98,14 @@ describe('chessGameReducer', () => {
     expect(second).toBe(after); // referential equality — no needless re-render
   });
 
+  it('CONFIRM_RESIGN_TOGGLE flips the confirmation flag', () => {
+    const after = chessGameReducer(initialChessGameState, { type: 'CONFIRM_RESIGN_TOGGLE' });
+    expect(after.confirmResign).toBe(true);
+
+    const back = chessGameReducer(after, { type: 'CONFIRM_RESIGN_TOGGLE' });
+    expect(back.confirmResign).toBe(false);
+  });
+
   it('DRAW_OFFERED sets drawOffered to true (cannot un-offer)', () => {
     const after = chessGameReducer(initialChessGameState, { type: 'DRAW_OFFERED' });
     expect(after.drawOffered).toBe(true);
@@ -118,6 +131,7 @@ describe('chessGameReducer', () => {
     const beforeSnapshot = JSON.stringify(before);
 
     chessGameReducer(before, { type: 'GAME_OVER', reason: 'checkmate', result: SAMPLE_RESULT });
+    chessGameReducer(before, { type: 'CONFIRM_RESIGN_TOGGLE' });
     chessGameReducer(before, { type: 'DRAW_OFFERED' });
 
     expect(JSON.stringify(before)).toBe(beforeSnapshot);

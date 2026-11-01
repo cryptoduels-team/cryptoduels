@@ -18,7 +18,7 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
   return (
     <div
       className={cn(
-        'rounded-2xl border border-border-subtle p-1',
+        'rounded-[16px] border border-border-subtle p-1',
         'bg-background-sunken',
         className,
       )}

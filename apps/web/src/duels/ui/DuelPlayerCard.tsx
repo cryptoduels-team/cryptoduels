@@ -121,7 +121,7 @@ export function DuelPlayerCard({
   return (
     <article
       aria-label={`Tarjeta de ${label}${resultText ? `: ${resultText}` : ''}`}
-      className="rounded-2xl p-1"
+      className="rounded-[20px] p-1"
       style={{
         width: 280,
         height: 320,
@@ -134,7 +134,7 @@ export function DuelPlayerCard({
     >
       {/* Inner card */}
       <div
-        className="flex h-full w-full flex-col items-center justify-center gap-4 rounded-2xl px-5 py-6"
+        className="flex h-full w-full flex-col items-center justify-center gap-4 rounded-[16px] px-5 py-6"
         style={{ background: innerBg }}
       >
         {/* Resolving ↔ Result: AnimatePresence for smooth variant transitions */}

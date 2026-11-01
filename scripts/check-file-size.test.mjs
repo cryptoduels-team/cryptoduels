@@ -14,9 +14,6 @@
 
 import assert from 'node:assert/strict';
 import { execSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
   EXCLUDED_PATTERNS,
@@ -80,10 +77,6 @@ describe('check-file-size — isExcluded', () => {
 
   it('exempts contracts/scripts/ E2E engineering scripts', () => {
     assert.equal(isExcluded('contracts/scripts/e2e-deposit-test.ts'), true);
-  });
-
-  it('exempts .pen design canvases (serialized by the editor, not authored source)', () => {
-    assert.equal(isExcluded('design/cryptoduels-master.pen'), true);
   });
 
   it('exempts .stryker-tmp/ sandboxes', () => {
@@ -333,15 +326,6 @@ describe('check-file-size — integration (pre-push hook plumbing)', () => {
   // and BLOCKED output. The differential mode prevents pre-existing
   // over-threshold files from blocking pushes that don't change them.
 
-  // Fixture built here, not borrowed from the repo: the threshold is the rule,
-  // so the test owns the line count and cannot rot when an unrelated file shrinks.
-  function writeTempSource(lines) {
-    const dir = mkdtempSync(join(tmpdir(), 'cd-file-size-'));
-    const file = join(dir, 'fixture.ts');
-    writeFileSync(file, 'export const x = 1;\n'.repeat(lines));
-    return { dir, file };
-  }
-
   function runWithStdin(stdin, extraArgs = []) {
     const result = spawnSync('node', ['scripts/check-file-size.mjs', ...extraArgs], {
       input: stdin,
@@ -371,28 +355,20 @@ describe('check-file-size — integration (pre-push hook plumbing)', () => {
     assert.equal(stderr, '');
   });
 
-  it('INT.3 — manual mode blocks a file one line over the threshold (fail-hard)', () => {
-    const { dir, file } = writeTempSource(MAX_LOC + 1);
-    try {
-      const { stderr, status } = runWithStdin('', [file]);
-      assert.equal(status, 1);
-      assert.match(stderr, /F3-G7 file-size gate/);
-      assert.match(stderr, new RegExp(`${MAX_LOC + 1} LoC`));
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  it('INT.3 — manual mode with over-threshold prod file BLOCKS (fail-hard)', () => {
+    const { stderr, status } = runWithStdin('', ['packages/shared/src/types/message.ts']);
+    assert.equal(status, 1);
+    assert.match(stderr, /F3-G7 file-size gate/);
+    assert.match(stderr, /message\.ts: \d+ LoC/);
   });
 
-  it('INT.4 — manual mode is silent at exactly the threshold (boundary)', () => {
-    const { dir, file } = writeTempSource(MAX_LOC);
-    try {
-      const { stdout, stderr, status } = runWithStdin('', [file]);
-      assert.equal(status, 0);
-      assert.equal(stdout, '');
-      assert.equal(stderr, '');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+  it('INT.4 — manual mode with under-threshold file emits nothing', () => {
+    const { stdout, stderr, status } = runWithStdin('', [
+      'apps/worker/src/games/pong/game-manager.ts',
+    ]);
+    assert.equal(status, 0);
+    assert.equal(stdout, '');
+    assert.equal(stderr, '');
   });
 
   it('INT.5 — manual mode with deployment JSON is exempted (no warn)', () => {

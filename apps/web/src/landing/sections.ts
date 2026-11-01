@@ -12,7 +12,7 @@
  *
  * NOT applicable (not cached):
  * - LiveActivityFeed   → real-time chain events (client island, polls every 20 s)
- * - StatsSection       → live counters from /api/stats, so not cacheable
+ * - StatsSection       → demo data, but not cacheable (would mislead)
  * - Wallet-adjacent UI → per-user data
  */
 
