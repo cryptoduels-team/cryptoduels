@@ -153,11 +153,11 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Dominio | Último cambio |
 |---|---|---|
-| **N** — [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-10-22 |
+| **N** — [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-11-01 |
 | **N** — [constitutions/RESOLVER-CONSTITUTION.md](constitutions/RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-10-14 |
 | **N** — [constitutions/SIWE-CONSTITUTION.md](constitutions/SIWE-CONSTITUTION.md) | worker/auth | 2026-10-14 |
 | **N** — [constitutions/SCHEMAS-CONSTITUTION.md](constitutions/SCHEMAS-CONSTITUTION.md) | shared/schemas | 2026-10-14 |
-| **N** — [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-10-14 |
+| **N** — [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-11-01 |
 | **N** — [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-10-14 |
 | **N** — [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-10-14 |
 | **N** — [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-10-22 |
