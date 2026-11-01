@@ -34,3 +34,12 @@ jscpd@5.4.0
 # lockfile — the app runtime never loads body-parser. Remove after 2026-10-29 (7 days
 # from publication), when the release clears the maturity window on its own.
 body-parser@>=2.4.0
+
+# minimatch@11.0.1 (published 2026-10-27T22:26Z) — GHSA-g3hv-75wg-m249 (moderate, denial of
+# service via globparts amplification). The patched range starts at 11.0.1 and the 10.x line
+# has no fix: `deepsec@2.0.10` declares `minimatch ^10.0.0`, so an override to 11.x is the only
+# reachable patch. Scope: the isolated `.deepsec` scanning workspace — a dev-only tool whose
+# bundle never reaches an app runtime, and its main path is re-verified with `deepsec scan`
+# after the bump. Remove after 2026-11-03 (7 days from publication), when 11.0.1 clears the
+# maturity window on its own and the line can go.
+minimatch@>=11.0.1
