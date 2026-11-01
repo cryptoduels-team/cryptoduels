@@ -50,7 +50,11 @@ overrides:
   "elliptic": ">=6.6.1"
   # Floor must not sit below a manifest range: an override replaces the declared
   # specifier, so a lower floor makes an apps/web `undici@^7.29.1` bump silently inert.
-  "undici": "^7.29.1"
+  # Raised to ^7.30.1 (2026-11-01): four HIGH + four moderate advisories in the dev
+  # chain (graph-cli and @actions/http-client, both of which reach it through
+  # hardhat reporters) are only patched from 7.30.1; the previous ^7.29.1 floor
+  # kept resolving 7.29.1 and quietly cancelled the apps/web bump that asked for more.
+  "undici": "^7.30.1"
   # Do NOT re-add a scoped floor for hardhat-utils. An override replaces the
   # declared specifier, so "@nomicfoundation/hardhat-utils>undici": "^6.28.0"
   # silently forced undici 6 onto hardhat-utils 4.2.0, which requires ^7.29.0
@@ -67,7 +71,10 @@ overrides:
   # Overrides replace the declared specifier for every importer, so this floor must be
   # >= the root devDependency range: a lower floor silently masks a root `vite@^8.3.0`
   # bump and installs an older vite that the manifest forbids. 8.0.5 was the CVE fix line.
-  "vite": "^8.3.0"
+  # Raised to ^8.3.5 (2026-11-01): one HIGH, four moderate and one low advisory are
+  # patched from 8.3.3. The floor was still ^8.3.0 while the manifests asked for
+  # ^8.3.5, so the override won and the installed vite stayed vulnerable.
+  "vite": "^8.3.5"
   "axios": "^1.15.1"
   # GHSA-5r4p-p66f-jhc7 (moderate): hono < 4.13.11. Transitive via
   # wagmi > @wagmi/connectors > porto.
@@ -84,9 +91,16 @@ overrides:
   # major they reject. The app's own zod is already 4.6.7.
   "zod": ">=4.6.6"
   "postcss": "^8.5.23"
-  "qs": "^6.16.0"
+  # GHSA-6pq8-jhm2-2vcw (moderate): qs <= 6.16.0, reached through typed-rest-client.
+  # The upper bound is deliberate: 6.16.2 and 6.17.1 both existed and were 5 and 3
+  # days old, inside the repo's 7-day window, so the floor selects exactly the
+  # minimum patched release (6.16.1, 17 days old) instead of floating into them.
+  "qs": ">=6.16.1 <6.16.2"
   "uuid": "^14.0.0"
-  "fast-uri": ">=4.1.2"
+  # GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr, GHSA-xhq7-xmqj-769h,
+  # GHSA-333x-w4r6-6crp (2 moderate, 2 low): fast-uri < 4.2.3, reached through
+  # ajv 8.20.0. 4.2.3 is the minimum patched release and was 12 days old.
+  "fast-uri": ">=4.2.3"
   "socket.io-parser": ">=4.2.7"
   # Same rule as undici/vite: keep the floor at the worker's declared range.
   "ws": "^8.21.3"
@@ -151,7 +165,14 @@ overrides:
   # `^11.1.0` is the minimal fix inside graph-cli's own major;
   # validated with `graph codegen` + `graph build` + subgraph node tests.
   "glob@>=10.2.0 <10.5.0": "^10.5.0" # GHSA-5j98-mcp5-4vw2 / CVE-2025-64756 second affected range (patched 10.5.0); preventive — no consumer resolves glob 10.2–10.4 today, keeping the override set aligned with the advisory's full affected matrix
-  "glob@>=11.0.0 <11.1.0": "^11.1.0"
+  "glob@>=11.0.0 <11.1.0": "^14.0.2"
+  # GHSA-3g3m-2fjr-6pw4 (moderate): glob <= 14.0.1, DoS via globparts amplification.
+  # graph-cli 0.98.1 declares glob 11.0.3, which the selector above now takes straight
+  # to 14 instead of stopping at 11.1.0. glob 14 also brings minimatch 11, clearing
+  # the same-topic minimatch advisory for this chain. Re-verified with the subgraph
+  # build and its test suite.
+  "glob@11.1.0": "^14.0.2"
+  "minimatch": ">=11.0.1"
   # GHSA-v56q-mh7h-f735 + GHSA-wf6x-7x77-mvgw + GHSA-xvcm-6775-5m9r (high):
   # prototype pollution + DoS. Single union selector because overlap
   # precedence is undocumented (pnpm.io/settings/dependency-resolution).
