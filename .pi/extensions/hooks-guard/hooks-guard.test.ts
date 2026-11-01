@@ -415,6 +415,24 @@ describe('extension wiring', () => {
     assert.equal(result?.block, true);
   });
 
+  test('blocks a recursive grep and names the alternatives', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'grep -rn createDuelIntent .' } },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+    assert.match(String(result?.reason), /tgrep/);
+  });
+
+  test('leaves rg, git grep and a piped grep alone', async () => {
+    const { handlers, ctx } = harness();
+    for (const command of ['rg -n x', 'git grep -n x', 'echo x | grep x']) {
+      const result = await handlers[0]?.({ toolName: 'bash', input: { command } }, ctx);
+      assert.equal(result?.block, undefined, command);
+    }
+  });
+
   test('blocks a write to .env', async () => {
     const { handlers, ctx } = harness();
     const result = await handlers[0]?.(
