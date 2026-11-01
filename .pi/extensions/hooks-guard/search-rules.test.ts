@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { findRecursiveGrep, namesTgrep, tgrepFreshnessWarning } from './search-rules.ts';
+import { findRecursiveGrep, searchesWithTgrep, tgrepFreshnessWarning } from './search-rules.ts';
 
 describe('findRecursiveGrep', () => {
   test('blocks the repo-wide recursive forms', () => {
@@ -57,20 +57,25 @@ describe('findRecursiveGrep', () => {
   });
 });
 
-describe('namesTgrep', () => {
-  test('detects a tgrep invocation in any position of a chain', () => {
-    assert.equal(namesTgrep('tgrep -F createDuelIntent .'), true);
-    assert.equal(namesTgrep('tgrep serve .'), true);
-    assert.equal(namesTgrep('cd apps && tgrep -n foo'), true);
-    assert.equal(namesTgrep('/c/Users/chris/.pi/agent/bin/tgrep status .'), true);
+describe('searchesWithTgrep', () => {
+  test('detects a tgrep search in any position of a chain', () => {
+    assert.equal(searchesWithTgrep('tgrep -F createDuelIntent .'), true);
+    assert.equal(searchesWithTgrep('cd apps && tgrep -n foo'), true);
+    assert.equal(searchesWithTgrep('/c/Users/chris/.pi/agent/bin/tgrep createDuelIntent .'), true);
+  });
+
+  test('lifecycle subcommands are not searches worth warning about', () => {
+    assert.equal(searchesWithTgrep('tgrep serve .'), false);
+    assert.equal(searchesWithTgrep('tgrep index .'), false);
+    assert.equal(searchesWithTgrep('tgrep status .'), false);
   });
 
   test('does not fire when tgrep is only an argument or a quoted word', () => {
-    assert.equal(namesTgrep('rg -F tgrep .'), false);
-    assert.equal(namesTgrep('echo tgrep'), false);
-    assert.equal(namesTgrep('git log --grep tgrep'), false);
-    assert.equal(namesTgrep('pnpm tgrep'), false);
-    assert.equal(namesTgrep(''), false);
+    assert.equal(searchesWithTgrep('rg -F tgrep .'), false);
+    assert.equal(searchesWithTgrep('echo tgrep'), false);
+    assert.equal(searchesWithTgrep('git log --grep tgrep'), false);
+    assert.equal(searchesWithTgrep('pnpm tgrep'), false);
+    assert.equal(searchesWithTgrep(''), false);
   });
 });
 

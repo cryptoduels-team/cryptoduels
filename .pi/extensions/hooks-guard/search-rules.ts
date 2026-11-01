@@ -143,12 +143,21 @@ export function findRecursiveGrep(command: string): string | undefined {
 /*  tgrep — detect the invocations whose freshness must be checked      */
 /* ------------------------------------------------------------------ */
 
-/** True when any segment of the line invokes tgrep as the command word. */
-export function namesTgrep(command: string): boolean {
+/** Lifecycle subcommands act on the index, so freshness is their job, not a warning. */
+const TGREP_LIFECYCLE = new Set(['serve', 'index', 'status', 'shared', 'count-files', 'help']);
+
+/**
+ * True when any segment runs a tgrep *search* — the case whose freshness is worth
+ * checking. `tgrep serve .` and friends are excluded: warning "no server, run
+ * tgrep serve ." while the operator is starting that very server is pure noise.
+ */
+export function searchesWithTgrep(command: string): boolean {
   if (command === '') return false;
   return splitSegments(command).some((tokens) => {
     const word = commandWord(tokens);
-    return word === 'tgrep' || word === 'tgrep.exe';
+    if (word !== 'tgrep' && word !== 'tgrep.exe') return false;
+    const subcommand = tokens.slice(1).find((t) => !t.quoted && !t.value.startsWith('-'));
+    return subcommand === undefined || !TGREP_LIFECYCLE.has(subcommand.value.toLowerCase());
   });
 }
 

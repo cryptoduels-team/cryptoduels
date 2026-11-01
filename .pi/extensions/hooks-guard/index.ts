@@ -60,7 +60,7 @@ import {
   findUngatedDestructive,
 } from './ecc-adapted-rules.ts';
 import { findLockfileMutation, isGeneratedLockfilePath } from './lockfile-rules.ts';
-import { findRecursiveGrep, namesTgrep, tgrepFreshnessWarning } from './search-rules.ts';
+import { findRecursiveGrep, searchesWithTgrep, tgrepFreshnessWarning } from './search-rules.ts';
 
 interface ContentRule {
   pattern: RegExp;
@@ -362,7 +362,7 @@ export default function hooksGuard(pi: PiExtensionApi): void {
         if (recursiveGrep !== undefined) {
           return { block: true, reason: `hooks-guard: ${recursiveGrep}` };
         }
-        if (namesTgrep(command)) {
+        if (searchesWithTgrep(command)) {
           const stale = tgrepFreshnessWarning();
           if (stale !== undefined) ctx.ui?.notify(stale, 'warning');
         }
