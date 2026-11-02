@@ -61,9 +61,7 @@ export function makeRandomnessPort(overrides?: Partial<RandomnessPort>): Randomn
   return {
     estimateFee: vi.fn().mockResolvedValue(100_000_000_000_000n),
     fulfillPending: vi.fn().mockResolvedValue(TX_HASH),
-    waitForReceipt: vi
-      .fn()
-      .mockResolvedValue({ status: 'success' as const, blockNumber: 100n, logs: [] }),
+    waitForReceipt: vi.fn().mockResolvedValue({ status: 'success' as const, blockNumber: 100n }),
     ...overrides,
   } as RandomnessPort;
 }

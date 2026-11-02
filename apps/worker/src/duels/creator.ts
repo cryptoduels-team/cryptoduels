@@ -25,7 +25,6 @@ import type {
 import { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';
 
 export { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';
-export type { AnnounceFallbackResult, EmergencyCancelResult, ExecuteFallbackResult };
 
 /** 3-second block propagation wait before fulfillPending. */
 const BLOCK_PROPAGATION_WAIT_MS = 3_000;

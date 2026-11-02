@@ -89,6 +89,10 @@ test demuestre que puede fallar sin bloquear CI mientras no exista todavía ning
 
 Un módulo sin ese test verde no está migrado, diga lo que diga su estructura de carpetas.
 
+**Alcance deliberado del gate**: hoy solo vigila `domain/`. Las demás capas se incorporan cuando
+cada módulo tenga su capa `application/` (olas T5-T6); hasta entonces, agregar `application/` al
+gate obligaría a inventar una carpeta para satisfacerlo.
+
 ### 4. Puertos: nombres y alcance
 
 Se usan los nombres que fija `ARCHITECTURE.md:222` (`VaultPort`, `RandomnessPort`, `ClockPort`,
