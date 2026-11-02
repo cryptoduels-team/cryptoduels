@@ -50,7 +50,7 @@ ese número para sus tests; si no lo baja, la migración no compró nada.
 | T5a | `matchmaking/domain/`: **una** regla pura (`bot-network-gate`) | S2 | `apps/worker/src/matchmaking/domain/` | **T5a** |
 | T5b | `chess/` | S2 | `apps/worker/src/chess/` | pendiente |
 | T5c | `events/` | S2 | `apps/worker/src/events/` | pendiente |
-| T6 | Frontend (`apps/web`): casos de uso fuera de los hooks de wagmi | S2 | `apps/web/src/wallet`, `duel-intent`, `duels` | pendiente |
+| T6 | `wallet/application/`: casos de uso de depósito y retiro (`preflightGuard`, `computeNextDepositStep`) | S3 | `apps/web/src/wallet/application/` | PR #1596 |
 
 ## Log
 
@@ -146,3 +146,21 @@ determinista, no deserializa, no orquesta) y el gate aprende una regla nueva: `n
 prohibido en `domain/`, igual que el reloj. Una regla que saca un número aleatorio no se puede
 razonar ni reproducir; se inyecta. T5a termina con **1 regla** en `domain/` y el gate en
 **3 archivos / 0 violaciones** (1 de matchmaking + 2 de duels).
+
+**L22** (2026-11-02, T6) — El frontend estrena `application/` con **caso de uso**, no con reglas:
+`preflightGuard` decide si el flujo puede empezar y `computeNextDepositStep` decide aprobar o
+depositar. Los hooks se quedan con wagmi, el reducer, los efectos y el analytics: son el adaptador.
+Los dos flujos ya tenían una máquina de estados pura en `lib/`; lo que faltaba era la función que
+decide **qué evento despachar**, no solo cómo transiciona.
+
+**L23** (2026-11-02, T6) — Coste declarado: sacar el guard fuera del hook rompe el *narrowing*, así
+que el hook lleva dos aserciones justo debajo del guard que las prueba. La alternativa limpia es que
+el guard devuelva una unión discriminada con los valores ya estrechados.
+
+**L24** (2026-11-02, T6) — Verificación: web **273 archivos / 2381 tests**, 19 tests nuevos en
+`application/`, tsc y biome limpios, file-size limpio.
+
+**L25** (2026-11-02, copy) — GGA bloqueó por texto de UI en inglés. Unificado en toda la app:
+«Billetera no conectada» en los tres hooks de `duel-intent` (con sus dos aserciones) y en el
+comentario de `deposit-machine.ts`. El `console.error` de `useDepositFlow.ts` quedó fuera de este
+cambio: es preexistente y merece su propio arreglo con el logger estructurado.
