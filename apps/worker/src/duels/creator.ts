@@ -113,6 +113,8 @@ export class DuelCreator {
           const at = this.vrfWaiters.indexOf(grant);
           if (at === -1) return; // the lock arrived first; the timer is only late
           this.vrfWaiters.splice(at, 1);
+          // A waiter giving up is an ops signal: the holder is stuck.
+          logger.warn('vrf:lock_timeout', { action: 'vrf_lock', timeoutMs: this.vrfLockTimeoutMs });
           reject(new VrfLockTimeoutError(this.vrfLockTimeoutMs));
         },
         () => {}, // sleep cancelled — the waiter keeps its place
