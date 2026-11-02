@@ -42,6 +42,7 @@ jobs:
     uses: ./.github/workflows/_policy-guard.yml
 
   test:
+    if: github.event_name == 'schedule'
     name: Contract Tests
     runs-on: ubuntu-latest
     timeout-minutes: 15

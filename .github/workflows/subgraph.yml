@@ -40,6 +40,7 @@ jobs:
     uses: ./.github/workflows/_policy-guard.yml
 
   subgraph:
+    if: github.event_name == 'schedule'
     name: Subgraph CI
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -92,6 +93,7 @@ jobs:
         working-directory: subgraph
 
   graph-test-linux:
+    if: github.event_name == 'schedule'
     name: Subgraph test (Linux, matchstick)
     runs-on: ubuntu-latest
     timeout-minutes: 15

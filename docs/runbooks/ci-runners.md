@@ -35,10 +35,35 @@ volver a comprobarlo gastaría minutos para nada.
 con el número real. La marcha atrás es devolver este job a
 `if: github.event_name == 'schedule'`.
 
+### Corrección (2026-11-01): la política no estaba aplicada
+
+Medido con la API de facturación: **772 minutos el 2026-11-01**, el 39 % de los
+2 000 del plan Free en el primer día del periodo (octubre: 2 359; septiembre:
+2 259 — los dos por encima del límite). La causa no era la cadencia sino su
+implementación: siete workflows ejecutaban el trabajo real en cada
+`pull_request` y en cada `push` — `web-smoke` (151 min de pared ese día),
+`contracts-tests` (78), `unit-tests` (76), `subgraph` (20),
+`security-audit` (16), `slither` (10) y `e2e`. Además **`unit-tests` y
+`web-smoke` no tenían trigger `schedule`**: no corrían en el sweep, solo en PR.
+
+Corregido el mismo día: guarda `if: github.event_name == 'schedule'` en los jobs
+reales de los siete, trigger `schedule` en los dos que no lo tenían (minutos 15 y
+09) y `policy-guard` en ambos. Los gates baratos (`skills`, `env-sync`,
+`dry-gate`, `workflows-lint`) siguen corriendo en PR **a propósito**: cuestan
+entre 0 y 16 min de pared al día y son exactamente los que detectaron dos
+defectos reales el 2026-11-01 — `actionlint` cazó el falso positivo SC2016 y
+`skills` es el gate que denuncia una regla de `rules.yaml` apuntando a un
+archivo borrado.
+
+**Lección**: una política escrita en prosa no se aplica sola. La verificación es
+`gh api repos/…/actions/runs` agrupado por `event`: si un job tiene minutos en
+`pull_request`, la guarda falta, diga lo que diga este documento.
+
 | Workflow | Minuto UTC |
 |---|---|
 | type-check | 02 |
 | aderyn | 11 |
+| unit-tests | 15 |
 | bdd | 13 |
 | bdd-mutation | 17 |
 | contracts-tests | 19 |
@@ -52,6 +77,7 @@ con el número real. La marcha atrás es devolver este job a
 | slither | 53 |
 | subgraph | 59 |
 | workflows-lint | 05 |
+| web-smoke | 09 |
 
 ### Push / PR runs: visible como skipped
 
@@ -61,7 +87,7 @@ Los triggers `push` y `pull_request` se mantienen para que los intentos fuera de
 
 Un `workflow_dispatch` activa el job `policy-guard` que termina con `exit 1` y un mensaje indicando cómo ejecutar fuera de cadencia. Costo: ~1 min de runner time, solo si alguien intenta manualmente.
 
-El guardián vive en un único workflow reutilable `.github/workflows/_policy-guard.yml` (fuente única de verdad) que todas las 15 gates invocan con `uses:`. Su mensaje de rechazo incluye la razón de cuota (2,236 min usados en septiembre 2026 sobre los 2,000 del Free plan) y enlaza a esta runbook. El workflow reutilable declara explícitamente `permissions: contents: read`. El nombre visible del job (`CI policy block (schedule only)`) se mantiene en el callable, no en los llamadores.
+El guardián vive en un único workflow reutilable `.github/workflows/_policy-guard.yml` (fuente única de verdad) que todas las gates invocan con `uses:`. Su mensaje de rechazo incluye la razón de cuota (2,236 min usados en septiembre 2026 sobre los 2,000 del Free plan) y enlaza a esta runbook. El workflow reutilable declara explícitamente `permissions: contents: read`. El nombre visible del job (`CI policy block (schedule only)`) se mantiene en el callable, no en los llamadores.
 
 ### Riesgo aceptado: latencia de verificación (decisión del director, 2026-09-28)
 

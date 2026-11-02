@@ -255,7 +255,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | **R** — Cache build de Vercel envenenada (stub pnpm) | 2026-10-27 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | **T** — Plantilla de postmortem | 2026-10-27 |
 | [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | **X** — Canal de exit codes en CI (gate que no puede fallar) | 2026-10-27 |
-| [runbooks/ci-runners.md](runbooks/ci-runners.md) | **N** — Política de runners de CI (schedule-only) | 2026-10-27 |
+| [runbooks/ci-runners.md](runbooks/ci-runners.md) | **N** — Política de runners de CI (schedule-only) | 2026-11-01 |
 | [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | **X** — registro retirado el 2026-09-28; histórico de WSL/self-hosted | 2026-10-27 |
 
 ## Hooks y tooling
