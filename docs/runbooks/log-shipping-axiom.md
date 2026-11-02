@@ -153,8 +153,27 @@ Verify the token, the dataset and the domain together before touching Vercel:
 curl -i -X POST https://eu-central-1.aws.edge.axiom.co/v1/logs   -H 'content-type: application/json'   -H 'authorization: Bearer <TOKEN>'   -H 'x-axiom-dataset: cryptoduels-web'   -d '{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"timeUnixNano":"1","severityNumber":9,"body":{"stringValue":"verify:smoke"}}]}]}]}'
 ```
 
-`200` means all three are right; `401` means the token cannot ingest into that
-dataset; `404` means the dataset is not in that edge deployment.
+`200` means all three are right; `404` means the dataset is not in that edge
+deployment.
+
+### The three `401`s, and what each one means
+
+Axiom names the problem, and the names are not interchangeable (verified
+2026-11-02 against `eu-central-1`):
+
+| Message | What it means | Fix |
+|---|---|---|
+| `auth token not provided` | No `authorization` entry reached Axiom | Check the header spec; `/api/log` answers `500` before calling out when the entry is missing, so seeing this means the value arrived empty |
+| `token not supported` | **The token does not start with `xaat-`** | It is a Personal Access Token (`xapt-`) or a mangled value. Ingest only accepts **API tokens** |
+| `token invalid` | Right shape, no such token | Revoked, deleted, or from another organization |
+
+The prefix is what decides the first two: a made-up `xaat-` value answers
+`token invalid`, while `xapt-` and any other string answer `token not
+supported`. So `not supported` is a statement about the *kind* of credential,
+not about whether it exists.
+
+Create the token from the dataset itself — dataset → **API Tokens** — rather
+than from the organization's Personal Access Tokens page.
 
 Without the endpoint the route answers `204` and forwards nothing: local
 development and previews need no vendor account.
