@@ -14,6 +14,7 @@ import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
+import { SkillGameTypeCache } from './domain/skill-classification.js';
 import {
   type AnnounceFallbackResult,
   announceFallback,
@@ -26,8 +27,6 @@ import {
   resolveDrawSeed,
   resolveSkillDuel,
 } from './duel-operator.js';
-import { SkillGameTypeCache } from './skill-classification.js';
-import { SKILL_GAME_TYPE_ABI } from './skill-game-type-abi.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
 import {
   VrfFulfillRevertedError,

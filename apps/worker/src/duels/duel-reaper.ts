@@ -15,49 +15,20 @@
  * - Matchmaking state cleanup
  */
 
-import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator } from './creator.js';
-import { attemptEmergencyCancel, attemptExpire } from './duel-reaper-attempts.js';
+import { peekSkillGameType, type SkillGameTypeCache } from './domain/skill-classification.js';
 import {
-  EMPTY_BYTES32,
   isSkillGameType,
-  maybeLogRefundOverdue,
-  maybeLogVrfOverdue,
   readExpirationWindow,
   validateReaperConfig,
 } from './duel-reaper-config.js';
-import { settleInstantDuel } from './duel-reaper-fallback.js';
-import {
-  clearMatchmaking as _clearMatchmaking,
-  notifyPlayers,
-  selfHealExpiredDuel,
-} from './duel-reaper-ops.js';
 import { handleStaleDuel } from './duel-reaper-stale.js';
-import {
-  createRecoveryTracker,
-  type RecoveryTracker,
-  selfHealResolvedDuel,
-} from './self-heal-resolved.js';
-import {
-  classifyFromSnapshot,
-  peekSkillGameType,
-  SKILL_SNAPSHOT_UNSET,
-  type SkillGameTypeCache,
-} from './skill-classification.js';
-import { SKILL_GAME_TYPE_ABI } from './skill-game-type-abi.js';
+import { createRecoveryTracker, type RecoveryTracker } from './self-heal-resolved.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
-
-/**
- * Mirror of the contract's `MIN_DUEL_EXPIRATION_BLOCKS` (300 blocks = 10 minutes
- * at the measured 2 s/block). A duel younger than this cannot be refunded under
- * any legal configuration, so the reaper skips the window read entirely.
- */
-const EXPIRATION_FLOOR_BLOCKS = 300n;
 
 export class DuelReaper {
   /** Resolution-event recovery budget, scoped to this reaper. */

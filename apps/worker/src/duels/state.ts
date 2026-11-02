@@ -16,9 +16,9 @@ import type { Redis } from 'ioredis';
 import { withJitter } from '../infra/jitter.js';
 import { metrics } from '../infra/metrics.js';
 import { logger } from '../logger.js';
+import { canTransition, transition } from './domain/duel-state-machine.js';
 import { drawSeedKey, PENDING_DRAW_TTL_SECONDS } from './duel-draw-seed-key.js';
 import { scanRedisPendingDrawSeeds as _scanRedisPendingDrawSeeds } from './duel-draw-seed-recovery.js';
-import { canTransition, transition } from './duel-state-machine.js';
 
 /** Convert WorkerDuelStatus string to its on-chain numeric value. */
 function statusToNumber(status: WorkerDuelStatus): DuelStatus {
