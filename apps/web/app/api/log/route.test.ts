@@ -116,13 +116,15 @@ describe('POST /api/log', () => {
     expect((await POST(request)).status).toBe(400);
   });
 
-  it('LG.7 — a vendor outage still answers 204: telemetry is not a user error', async () => {
+  it('LG.7 — a vendor outage is visible to the operator, not to the player', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('vendor down')));
     const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: HEADER_SPEC });
 
     const response = await POST(postJson(VALID, '203.0.113.11'));
 
-    expect(response.status).toBe(204);
+    // 5xx, not 204: the client ignores it either way, and Vercel keeps the status
+    // line. Losing every log quietly is how an observability outage hides.
+    expect(response.status).toBe(502);
   });
 
   it('LG.8 — a flood from one address is cut off', async () => {
@@ -136,5 +138,64 @@ describe('POST /api/log', () => {
 
     expect(statuses.slice(0, 30).every((status) => status === 204)).toBe(true);
     expect(statuses[30]).toBe(429);
+  });
+
+  it('LG.9 — numbers and booleans reach the envelope as the right OTLP variants', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: HEADER_SPEC });
+
+    await POST(
+      postJson({
+        event: 'ui:deposit_flow_error',
+        level: 'error',
+        fields: { attempt: 2, latency: 0.125, retried: true },
+      }),
+    );
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const sent = JSON.parse(String(init.body)) as {
+      resourceLogs: { scopeLogs: { logRecords: { attributes: unknown[] }[] }[] }[];
+    };
+    const attributes = sent.resourceLogs[0].scopeLogs[0].logRecords[0].attributes;
+    expect(attributes).toContainEqual({ key: 'attempt', value: { intValue: '2' } });
+    expect(attributes).toContainEqual({ key: 'latency', value: { doubleValue: 0.125 } });
+    expect(attributes).toContainEqual({ key: 'retried', value: { boolValue: true } });
+  });
+
+  it('LG.10 — a vendor refusal is not mistaken for success', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+    const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: HEADER_SPEC });
+
+    // A 401 here means the token is wrong and every event is being dropped.
+    expect((await POST(postJson(VALID, '203.0.113.12'))).status).toBe(502);
+  });
+
+  it('LG.11 — a configured route without a credential fails loudly instead of dropping events', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: 'dataset=only-a-dataset' });
+
+    expect((await POST(postJson(VALID, '203.0.113.13'))).status).toBe(500);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('LG.12 — another site may not spend our log quota', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: HEADER_SPEC });
+    const request = new Request('https://cryptoduels.example/api/log', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-forwarded-for': '203.0.113.14',
+        'x-forwarded-host': 'cryptoduels.example',
+        origin: 'https://evil.example',
+      },
+      body: JSON.stringify(VALID),
+    });
+
+    expect((await POST(request)).status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -12,12 +12,19 @@ import { createDistributedLimiter, getClientIp } from '@/shared/lib/rate-limit';
  * Without `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` the route is a no-op that answers
  * 204 — local development and previews need no vendor account.
  *
- * Telemetry never becomes a user-facing failure: malformed, oversized or
- * over-quota events are dropped silently, and a vendor outage still answers 204.
+ * The player never sees a failure here: the client fires and forgets. But the
+ * *operator* must be able to see one, so a misconfiguration or a vendor refusal
+ * answers 5xx instead of a silent 204. That status line in the Vercel log is the
+ * only signal that logs are being lost, and losing them quietly is how an
+ * observability outage hides.
  */
 
 /** A 4 KB event is already generous; anything larger is not ours. */
 const MAX_BODY_BYTES = 4_096;
+/** Long enough for `error.cause.context`, short enough to stay OTLP-friendly. */
+const MAX_FIELD_KEY = 64;
+/** The vendor gets two seconds; a slow log is not worth a slow response. */
+const OTEL_TIMEOUT_MS = 2_000;
 
 /** 30 events per minute per IP: enough to describe a failing flow, not to flood. */
 const limiter = createDistributedLimiter({ limit: 30, windowMs: 60_000, name: 'weblog' });
@@ -33,12 +40,28 @@ const entrySchema = z
       .regex(/^[A-Za-z0-9:_.-]+$/, 'event names are letters, digits and : _ . -'),
     level: z.enum(['error', 'warn', 'info']).default('error'),
     fields: z
-      .record(z.string().max(32), z.union([z.string().max(512), z.number(), z.boolean()]))
+      .record(
+        z.string().max(MAX_FIELD_KEY),
+        z.union([z.string().max(512), z.number(), z.boolean()]),
+      )
       .default({}),
   })
   .strict();
 
 type Entry = z.infer<typeof entrySchema>;
+
+/** OTLP `AnyValue`: exactly one variant, never an open record. */
+type OtlpAnyValue =
+  | { stringValue: string }
+  | { intValue: string }
+  | { doubleValue: number }
+  | { boolValue: boolean };
+
+/** Nothing here is cacheable: a cached 429 would bypass the limiter, a cached
+ * 204 would swallow the next event. */
+function answer(status: number): NextResponse {
+  return new NextResponse(null, { status, headers: { 'cache-control': 'no-store' } });
+}
 
 /** `k=v,k=v` from the environment into header pairs. */
 function parseHeaderSpec(spec: string | undefined): Record<string, string> {
@@ -55,7 +78,7 @@ function parseHeaderSpec(spec: string | undefined): Record<string, string> {
 }
 
 /** OTLP AnyValue for a primitive. */
-function anyValue(value: string | number | boolean): Record<string, unknown> {
+function anyValue(value: string | number | boolean): OtlpAnyValue {
   if (typeof value === 'boolean') return { boolValue: value };
   if (typeof value === 'number') {
     return Number.isInteger(value) ? { intValue: String(value) } : { doubleValue: value };
@@ -96,42 +119,65 @@ function otlpBody(entry: Entry): string {
   });
 }
 
+/** Same-origin only: without this, any page can spend our log quota.
+ *
+ * Browsers always send `Origin` on a cross-origin POST, so an absent header is a
+ * same-origin navigation-free request (or a test), and an empty one is treated as
+ * absent rather than trusted.
+ */
+function isSameOrigin(request: Request): boolean {
+  const origin = request.headers.get('origin');
+  if (!origin) return true;
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host');
+  if (!host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   const endpoint = process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT;
-  if (!endpoint) return new NextResponse(null, { status: 204 });
+  if (!endpoint) return answer(204);
 
-  // Read from the request itself: no request-scope context needed, so the
-  // route is testable as a plain function.
+  if (!isSameOrigin(request)) return answer(403);
+
   const ip = getClientIp(request.headers);
   const quota = await limiter.limit(`weblog:${ip}`);
-  if (!quota.success) return new NextResponse(null, { status: 429 });
+  if (!quota.success) return answer(429);
 
   const raw = await request.text();
-  if (raw.length > MAX_BODY_BYTES) return new NextResponse(null, { status: 413 });
+  if (raw.length > MAX_BODY_BYTES) return answer(413);
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return new NextResponse(null, { status: 400 });
+    return answer(400);
   }
 
   const entry = entrySchema.safeParse(parsed);
-  if (!entry.success) return new NextResponse(null, { status: 400 });
+  if (!entry.success) return answer(400);
+
+  // A missing credential is a misconfiguration, not an outage: say so once here
+  // instead of letting every event die against the vendor and stay silent.
+  const authHeaders = parseHeaderSpec(process.env.OTEL_EXPORTER_OTLP_LOGS_HEADERS);
+  if (!authHeaders.authorization) return answer(500);
 
   try {
-    await fetch(endpoint, {
+    const response = await fetch(endpoint, {
       method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...parseHeaderSpec(process.env.OTEL_EXPORTER_OTLP_LOGS_HEADERS),
-      },
+      headers: { 'content-type': 'application/json', ...authHeaders },
       body: otlpBody(entry.data),
-      signal: AbortSignal.timeout(2_000),
+      signal: AbortSignal.timeout(OTEL_TIMEOUT_MS),
     });
+    if (!response.ok) return answer(502);
   } catch {
-    // The vendor being down is not the player's problem.
+    // The vendor being down is not the player's problem, but the 502 below is
+    // how the operator learns about it.
+    return answer(502);
   }
 
-  return new NextResponse(null, { status: 204 });
+  return answer(204);
 }

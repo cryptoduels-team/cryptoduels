@@ -28,8 +28,10 @@ const ENDPOINT = '/api/log';
 export function logEvent(event: string, fields: LogFields = {}, level: LogLevel = 'error'): void {
   try {
     const present = Object.fromEntries(
-      Object.entries(fields).filter(([, value]) => value !== undefined),
-    ) as Record<string, string | number | boolean>;
+      Object.entries(fields).filter(
+        (entry): entry is [string, string | number | boolean] => entry[1] !== undefined,
+      ),
+    );
     const body = JSON.stringify({ event, fields: present, level });
 
     if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {

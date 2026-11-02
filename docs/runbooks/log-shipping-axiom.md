@@ -129,8 +129,25 @@ record with the credential held server-side.
 | `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | `authorization=Bearer <token>,x-<vendor>-dataset=cryptoduels-web` | **seal it** in Vercel; never in the repo |
 
 Without the endpoint the route answers `204` and forwards nothing: local
-development and previews need no vendor account. The route refuses bodies over
-4 KB, more than 30 events per minute per address, and any event name outside
-letters, digits and `: _ . -`. Everything it refuses is silent, because
-telemetry never becomes a user-facing error.
+development and previews need no vendor account.
+
+| Status | Meaning | Who notices |
+|---|---|---|
+| `204` | forwarded, or nothing to forward | nobody |
+| `403` | another origin tried to post | operator, in the Vercel log |
+| `413` / `400` | body over 4 KB / not a valid event | operator |
+| `429` | over 30 events a minute for that address | operator |
+| `500` | endpoint set but `authorization` missing from the header spec | **misconfiguration — fix the variable** |
+| `502` | the vendor refused or timed out | operator |
+
+The player never sees any of it: the client fires and forgets. The statuses exist
+because dropping every event quietly is how an observability outage hides — a
+`500` or `502` in the Vercel log is the only signal that logs are being lost.
+
+**Known limit**: without `WORKER_INTERNAL_URL` and `INTERNAL_RATE_LIMIT_SECRET`
+the limiter falls back to in-memory, so each instance allows its own 30/min. On
+previews that multiplies by instance count; production uses the distributed one.
+
+Event names are letters, digits and `: _ . -`; field keys are capped at 64
+characters and values at 512.
 
