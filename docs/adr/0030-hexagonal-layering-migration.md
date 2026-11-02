@@ -130,8 +130,9 @@ decisión es `pong-reason.ts`, que **no pertenece a este módulo**: es una regla
 vive aquí por historia. Moverla toca el dueño de `games/pong/` y es una decisión aparte, no una
 tarea de esta migración.
 
-Consecuencia práctica: `check:layers` reporta 5 archivos y siempre serán pocos. Un número bajo es
-el resultado correcto, no una migración incompleta.
+Consecuencia práctica: `check:layers` cuenta hoy 3 archivos y contará 5 cuando entre
+`chess/domain`; siempre serán pocos, y ese número bajo es el resultado correcto, no una migración
+incompleta.
 
 ### 4. Puertos: nombres y alcance
 
