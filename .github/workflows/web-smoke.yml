@@ -34,6 +34,9 @@
 name: Web Smoke
 
 on:
+  schedule:
+    # Minute 09 of the */4 cadence family (docs/runbooks/ci-runners.md).
+    - cron: '09 3 */4 * *'
   pull_request:
     branches: [main]
     paths:
@@ -68,7 +71,12 @@ permissions:
   contents: read
 
 jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
   smoke:
+    if: github.event_name == 'schedule'
     name: Prod build + SSR 200 (landing + control route)
     runs-on: ubuntu-latest
     timeout-minutes: 10

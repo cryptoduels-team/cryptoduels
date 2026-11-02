@@ -2,6 +2,9 @@ name: Unit Tests (worker + shared)
 run-name: Unit Tests — ${{ github.ref_name }}
 
 on:
+  schedule:
+    # Minute 15 of the */4 cadence family (docs/runbooks/ci-runners.md). Until 2026-11-01 this workflow had no schedule at all, so it only ever ran on PR/push.
+    - cron: '15 3 */4 * *'
   pull_request:
     branches: [main]
     paths:
@@ -44,7 +47,12 @@ permissions:
   contents: read
 
 jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
   unit-tests:
+    if: github.event_name == 'schedule'
     name: Unit + Golden Tests (worker, shared)
     runs-on: ubuntu-latest
     timeout-minutes: 20
