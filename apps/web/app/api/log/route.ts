@@ -140,6 +140,28 @@ function isSameOrigin(request: Request): boolean {
   }
 }
 
+/**
+ * The vendor's own explanation, reduced to the field that names the problem.
+ *
+ * Axiom distinguishes "auth token not provided", "token not supported" (wrong
+ * kind of token) and "token invalid" (right shape, no such token) — three
+ * different fixes behind one 401. Only the message is kept: never echo a
+ * response body back to a caller.
+ */
+async function upstreamReason(response: Response): Promise<string> {
+  try {
+    const text = await response.text();
+    const parsed: unknown = JSON.parse(text);
+    const message =
+      typeof parsed === 'object' && parsed !== null && 'message' in parsed
+        ? String((parsed as { message: unknown }).message)
+        : '';
+    return message.replace(/[^A-Za-z0-9 :.,'-]/g, '').slice(0, 120) || 'unspecified';
+  } catch {
+    return 'unreadable';
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   const endpoint = process.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT;
   if (!endpoint) return answer(204);
@@ -175,7 +197,12 @@ export async function POST(request: Request): Promise<Response> {
       body: otlpBody(entry.data),
       signal: AbortSignal.timeout(OTEL_TIMEOUT_MS),
     });
-    if (!response.ok) return answer(502, { 'x-log-upstream-status': String(response.status) });
+    if (!response.ok) {
+      return answer(502, {
+        'x-log-upstream-status': String(response.status),
+        'x-log-upstream-reason': await upstreamReason(response),
+      });
+    }
   } catch (error) {
     // The vendor being down is not the player's problem, but the 502 below is
     // how the operator learns about it. The header separates "the vendor said
