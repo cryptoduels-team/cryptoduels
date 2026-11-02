@@ -9,6 +9,9 @@
 import type { PublicClient, WalletClient } from 'viem';
 import { vi } from 'vitest';
 import type { Config } from '../config.js';
+import type { ClockPort } from './ports/clock-port.js';
+import type { RandomnessPort } from './ports/randomness-port.js';
+import type { VaultPort } from './ports/vault-port.js';
 
 export const PLAYER1 = '0x1111111111111111111111111111111111111111' as const;
 export const PLAYER2 = '0x2222222222222222222222222222222222222222' as const;
@@ -38,6 +41,40 @@ export function makeCfg(overrides?: Partial<Config>): Config {
   } as Config;
 }
 
+// ── Port fakes (replace viem mocks) ───────────────────────────────────
+
+export function makeVaultPort(overrides?: Partial<VaultPort>): VaultPort {
+  return {
+    createDuel: vi.fn().mockResolvedValue(TX_HASH),
+    resolveSkillDuel: vi.fn().mockResolvedValue(TX_HASH),
+    cancelDuel: vi.fn().mockResolvedValue(TX_HASH),
+    emergencyCancel: vi.fn().mockResolvedValue({ status: 'sent' as const, txHash: TX_HASH }),
+    announceFallback: vi.fn().mockResolvedValue({ status: 'sent' as const, txHash: TX_HASH }),
+    executeFallback: vi.fn().mockResolvedValue({ status: 'sent' as const, txHash: TX_HASH }),
+    requestDrawSeed: vi.fn().mockResolvedValue(TX_HASH),
+    resolveDrawSeed: vi.fn().mockResolvedValue(TX_HASH),
+    ...overrides,
+  } as VaultPort;
+}
+
+export function makeRandomnessPort(overrides?: Partial<RandomnessPort>): RandomnessPort {
+  return {
+    estimateFee: vi.fn().mockResolvedValue(100_000_000_000_000n),
+    fulfillPending: vi.fn().mockResolvedValue(TX_HASH),
+    waitForReceipt: vi.fn().mockResolvedValue({ status: 'success' as const, blockNumber: 100n }),
+    ...overrides,
+  } as RandomnessPort;
+}
+
+export function makeClockPort(): ClockPort {
+  return {
+    now: vi.fn().mockReturnValue(Date.now()),
+    sleep: vi.fn().mockResolvedValue(undefined),
+  } as ClockPort;
+}
+
+// ── Legacy helpers — kept for files that still reference them ──────────
+
 export function makePublicClient(overrides?: Record<string, unknown>): PublicClient {
   return {
     getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 20_000_000_000n }),
@@ -64,8 +101,8 @@ export function makeNonceQueue() {
 export type MockNonceQueue = ReturnType<typeof makeNonceQueue>;
 
 export interface Deps {
-  publicClient: PublicClient;
-  walletClient: WalletClient;
-  nonceQueue: MockNonceQueue;
+  vault: VaultPort;
+  randomness: RandomnessPort;
+  clock: ClockPort;
   cfg: Config;
 }

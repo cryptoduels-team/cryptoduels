@@ -1,0 +1,120 @@
+# Hexagonal layering: de la norma escrita a las capas reales
+
+La decisión está tomada desde el 2026-10-26 (`ARCHITECTURE.md` §«Arquitectura hexagonal») y nunca se
+ejecutó. Esta feature la ejecuta por módulos, empezando por `apps/worker/src/duels/`, con un contrato
+de capas verificable antes de declarar cualquier módulo migrado.
+
+## Specs
+
+**S1 — Qué se refactoriza y qué se combina.** «quiero refactorizar la estructura del proyecto. Ya
+tenemos Screaming Architecture desde la base, pero hay que combinarla con arquitectura hexagonal».
+
+**S2 — La norma vigente manda, no se reinventa.** `docs/product/ARCHITECTURE.md:211` §«Arquitectura
+hexagonal — decisión: se aplica a todo el proyecto» fija cuatro capas (`domain/`, `application/`,
+`ports/`, `adapters/`), su regla de dependencia y el orden de migración por módulos: «`duels/`,
+después `matchmaking/`, `chess/`, `events/`, y el frontend al final». Cada módulo migrado tiene su
+propio PR con la suite completa en verde.
+
+**S3 — Antes de código, el contrato.** «Empezamos por la ola 0 (escribo el ADR con el contrato de
+capas y el plan por olas, sin tocar una línea de código)» — aceptado por el director: «sí, acepto tu
+propuesta. Procede.»
+
+**S4 — El criterio de "hecho" es un test, no una opinión.** `ARCHITECTURE.md:279`: «ningún archivo
+bajo `domain/` importa `viem`, `ioredis`, `ws`, `next` ni `express`. Eso es comprobable con un test de
+imports y debe existir antes de declarar un módulo migrado. Sin ese test, la arquitectura es una
+intención, no una garantía.»
+
+**S5 — No se cambia comportamiento.** `ARCHITECTURE.md:262`: «El comportamiento del sistema. Es una
+reorganización, no un rediseño: los mismos flujos, los mismos tests, los mismos resultados. Si una
+migración cambia el comportamiento, es un bug de la migración, no un efecto deseado.»
+
+**S6 — Fuera de alcance, declarado.** `contracts/` (Solidity con UUPS: hexagonal no aplica) y
+`packages/shared` como destino de lógica de dominio (`AGENTS.md`: solo tipos, constantes, schemas y
+state machines compartidas).
+
+**S7 — Rama propia.** «Y crea una rama específica para esto sobre la que trabajar» —
+`refactor/hexagonal-layering`.
+
+**S8 — El ROI se mide en mocks de infraestructura, no en carpetas.** Hoy 18 archivos de test hacen
+`vi.mock('viem')` y 6 `vi.mock('ioredis')` porque no hay puerto que inyectar. Un módulo migrado baja
+ese número para sus tests; si no lo baja, la migración no compró nada.
+
+## Tasks
+
+| ID | Tarea | Specs | Ruta | Commit |
+|---|---|---|---|---|
+| T1 | ADR-0030 con el contrato de capas, el orden por módulos y el criterio de hecho | S2 S3 S4 S5 S6 | `docs/adr/0030-hexagonal-layering-migration.md` | pendiente |
+| T2 | Test de imports que prohíbe infraestructura bajo `domain/` (falla si aparece) | S4 | `scripts/check-layer-imports.mjs` + `.test.mjs`, cableado en `ci:local` y Hooks Guard | **627b4389** |
+| T3 | `duels/domain/`: las reglas que ya eran puras se mudan sin cambiar comportamiento | S1 S2 S5 | `apps/worker/src/duels/domain/` (`duel-state-machine.ts`, `skill-classification.ts` + tests) | **be820796** |
+| T4 | Puertos `VaultPort`, `RandomnessPort`, `ClockPort` + adaptadores viem/sistema y cableado en `bootstrap.ts` | S2 S8 | `apps/worker/src/duels/ports/`, `apps/worker/src/duels/adapters/` | **e116af95** |
+| T5 | `matchmaking/`, `chess/`, `events/` por el mismo patrón | S2 | respectivos módulos | pendiente |
+| T6 | Frontend (`apps/web`): casos de uso fuera de los hooks de wagmi | S2 | `apps/web/src/wallet`, `duel-intent`, `duels` | pendiente |
+
+## Log
+
+**L1** (2026-11-01, director) — «Bien, se avecina un cambio importante que quiero que analices primero:
+quiero refactorizar la estructura del proyecto. Ya tenemos Screaming Architecture desde la base, pero
+hay que combinarla con arquitectura hexagonal. ¿Qué te parece?»
+
+**L2** (2026-11-01, director) — «sí, acepto tu propuesta. Procede. Y crea una rama específica para
+esto sobre la que trabajar».
+
+**L3** (2026-11-01, loader) — El diagnóstico no había que inventarlo: `ARCHITECTURE.md:211` ya declara
+la decisión (2026-10-26) y `CODE-STATE.md:63` la mide («Estado: no iniciada», 0 capas, 20 de 26
+archivos de `duels/` importan `viem` o `ioredis`). Memoria #6385 confirma el orden acordado y que el
+test de imports no existe porque las capas tampoco. `clean-architecture` aporta la regla de no-barrels
+y el `Humble Object`; `dependency-injection-node` aporta el patrón ya usado en el repo
+(`redis ? RedisImpl : InMemoryImpl` en `bootstrap.ts:113`).
+
+**L4** (2026-11-01, loader) — El precedente interno es el argumento más fuerte: `IMatchmakingQueue`
+tiene dos implementaciones reales y sus tests no mockean nada (ADR-0007 lo llama el estándar de oro).
+La migración replica un patrón probado en este repositorio, no importa uno ajeno.
+
+**L5** (2026-11-01, T2) — Gate escrito y verificado: 13 tests (7 de reglas puras + 1 de recorrido + 2
+end-to-end que ejecutan el CLI real sobre un árbol temporal), `pnpm run check:layers` sale 0 sobre el
+árbol real informando *«0 domain source files found»*, y `ci-local --list` muestra la etapa `layers`.
+Tolerancia deliberada: `new Date(valor)` y `Date.parse(valor)` son parseo, no lectura de reloj.
+
+**L6** (2026-11-01, hallazgo) — `pnpm test:hygiene` está **rojo sobre main** por
+`apps/worker/src/matchmaking/queue-reconcile.test.ts` (forbidden-mock 0 → 2: mockea el logger y
+`viem`). No lo causa esta rama y el gate no corre en CI, solo a mano. Es evidencia directa de T5 y
+el primer candidato al migrar `matchmaking/`: el test pide la costura que hoy no existe.
+
+**L7** (2026-11-01, T3) — Delegado a un worker: 4 archivos movidos con `git mv` (renames al 100 %, la
+historia sobrevive), 4 consumidores recableados con ruta explícita. Verificado por el padre:
+`vitest run src/duels` → **302/302**; `tsc --noEmit` limpio; `check:layers` → **2 archivos, 0
+violaciones** (el gate deja de ser vacuo); biome sin errores.
+
+**L8** (2026-11-01, T3) — **No se movió todo lo que parecía candidato, y es deliberado**:
+`duel-draw-seed-key.ts` es el layout de claves de Redis (infraestructura disfrazada de constante),
+`skill-game-type-abi.ts` es formato de cable del contrato, `duel-reaper-ops.ts` loguea y
+`duel-reaper-config.ts` importa viem. Mover cualquiera de ellos habría creado una capa `domain/`
+que conoce Redis o el ABI: una capa con el nombre equivocado.
+
+**L9** (2026-11-01, T3) — El hook de pre-commit rechaza ficheros no limpios, y eso destapó **once
+imports muertos y una constante muerta** que quedaron en `duel-reaper.ts` cuando el flujo stale se
+extrajo a `duel-reaper-stale.ts`. Se eliminaron en el mismo commit: código sin llamadores, sin
+comportamiento. Notable: la deuda llevaba ahí desde esa extracción y nadie la vio porque el lint solo
+corre sobre lo que se toca.
+
+**L10** (2026-11-01, T3) — `biome check --write` **no** arregla `noUnusedImports` (exige
+`--unsafe`), y `--unsafe` reescribe además el nombre de la constante muerta a `_EXPIRATION_FLOOR_BLOCKS`.
+Se prefirió borrar la constante muerta a quedarse con un nombre con underscore.
+
+**L11** (2026-11-01, T4) — El director eligió el **hexágono pleno**: el puerto expone operaciones
+del vault, no llamadas de viem. `DuelCreator` ya no importa viem en absoluto (413 → 356 líneas) y
+recibe tres puertos. Verificado por el padre: **2918 passed / 4 skipped** (2922 en total, +1 test
+nuevo), `tsc --noEmit` limpio, gate 2 archivos/0 violaciones, biome sin errores en lo tocado.
+
+**L12** (2026-11-01, T4) — **Dos regresiones que los tests no detectaban y se vieron en revisión**:
+(1) el primer corte puso `simulateContract` FUERA del callback de la cola de nonces y perdió el
+nonce, rompiendo la capa 2 de INV-NonceQueueSerialization (`DUELS-CONSTITUTION` §3: simulate y write
+deben ver el mismo nonce, atómicamente); (2) se perdió la línea de log `duel:tx_sent`. Ambas
+restauradas, y la primera queda **pinneada por un test nuevo** (`adapters/viem-vault-adapter.test.ts`)
+que se comprobó que falla al reintroducir el fallo. Lección: 2900 tests en verde no prueban que una
+migración sea inocua si ninguno mira el orden simular/escribir.
+
+**L13** (2026-11-01, T4) — Un `as any` apareció en la ruta del dinero para pasar el recibo a
+`warnOnStuckRefunds`/`warnOnRandomnessFailed`. Se eliminó moviendo esas alertas **dentro del
+adaptador** que produce el recibo: quien tiene el recibo lo inspecciona, y el puerto sigue sin
+conocer viem.

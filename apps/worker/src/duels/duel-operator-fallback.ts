@@ -5,35 +5,17 @@
  * Pattern copied verbatim from `emergencyCancel` (same nonce queue, retry, logging).
  */
 
-import type { PublicClient, WalletClient } from 'viem';
-import type { Config } from '../config.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
-import type { NonceQueue } from '../operator/nonce-queue.js';
+import type { OperatorDeps } from './operator-deps.js';
+import type { AnnounceFallbackResult, ExecuteFallbackResult } from './ports/vault-port.js';
 
-/** Discriminated result from announceFallback. */
-export type AnnounceFallbackResult =
-  | { status: 'sent'; txHash: string }
-  | { status: 'already_announced'; revealAt?: bigint }
-  | { status: 'too_early' }
-  | { status: 'already_handled' }
-  | { status: 'not_for_skill_games' };
-
-/** Discriminated result from executeFallback. */
-export type ExecuteFallbackResult =
-  | { status: 'sent'; txHash: string }
-  | { status: 'already_handled' }
-  | { status: 'not_ready' }
-  | { status: 'reveal_expired' };
-
-interface OperatorDeps {
-  publicClient: PublicClient;
-  walletClient: WalletClient;
-  nonceQueue: NonceQueue;
-  cfg: Config;
-  account: WalletClient['account'] & {};
-}
+// Re-export for existing importers (duel-operator.ts re-exports these).
+export type {
+  AnnounceFallbackResult,
+  ExecuteFallbackResult,
+} from './ports/vault-port.js';
 
 // ── announceFallback ────────────────────────────────────────────────
 

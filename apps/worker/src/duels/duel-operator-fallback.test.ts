@@ -1,12 +1,4 @@
-/**
- * Tests for duel-operator-fallback.ts — announceFallback and executeFallback.
- *
- * Covers all status branches, nonce-key uniqueness, wideLogger output,
- * retry with backoff on transient reverts, and permanent-revert handling.
- */
-
-import type { PublicClient, WalletClient } from 'viem';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import { TX_HASH, VAULT_ADDRESS } from './creator-test-helpers.js';
@@ -34,7 +26,6 @@ import {
   makeNonceQueue,
   makePublicClient,
   makeWalletClient,
-  OPERATOR_ACCOUNT,
 } from './creator-test-helpers.js';
 
 // ── announceFallback ────────────────────────────────────────────────

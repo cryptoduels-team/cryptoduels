@@ -7,6 +7,15 @@ import {
 } from '../../../specs/support/bdd-auth-fixtures.js';
 import { NonceManager } from '../src/auth/nonce.js';
 import type { Config } from '../src/config.js';
+import { systemClock } from '../src/duels/adapters/system-clock.js';
+import {
+  type RandomnessAdapterDeps,
+  ViemRandomnessAdapter,
+} from '../src/duels/adapters/viem-randomness-adapter.js';
+import {
+  type VaultAdapterDeps,
+  ViemVaultAdapter,
+} from '../src/duels/adapters/viem-vault-adapter.js';
 import { DuelCreator } from '../src/duels/creator.js';
 // ── Capa 1 testable services (same-process BDD infrastructure) ───────────────
 import { TypedEventBus } from '../src/infra/event-bus.js';
@@ -123,20 +132,37 @@ function _notImplemented(name: string): never {
 export function bootBDDWorker(): BDDWorker {
   const matchmaking = new MatchmakingQueue();
 
-  const duelCreator = new DuelCreator(
-    mockWalletClient(),
+  const bddCfg = {
+    vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
+    vrfAddress: '0x4444444444444444444444444444444444444444' as `0x${string}`,
+    testnetVrfAddress: '',
+    chainId: 2020,
+    roninRpcUrl: 'https://rpc.example.com',
+  } as Config;
+  const bddPublicClient = mockPublicClient();
+  const bddWalletClient = mockWalletClient();
+  const bddNonceQueue = new NonceQueue(
     mockPublicClient(),
-    new NonceQueue(
-      mockPublicClient(),
-      '0x0000000000000000000000000000000000000000' as `0x${string}`,
-    ),
-    {
-      vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
-      vrfAddress: '0x4444444444444444444444444444444444444444' as `0x${string}`,
-      testnetVrfAddress: '',
-      chainId: 2020,
-      roninRpcUrl: 'https://rpc.example.com',
-    } as Config,
+    '0x0000000000000000000000000000000000000000' as `0x${string}`,
+  );
+
+  const duelCreator = new DuelCreator(
+    new ViemVaultAdapter({
+      publicClient: bddPublicClient,
+      walletClient: bddWalletClient,
+      nonceQueue: bddNonceQueue,
+      cfg: bddCfg,
+      account: bddWalletClient.account,
+    } as unknown as VaultAdapterDeps),
+    new ViemRandomnessAdapter({
+      publicClient: bddPublicClient,
+      walletClient: bddWalletClient,
+      nonceQueue: bddNonceQueue,
+      cfg: bddCfg,
+      account: bddWalletClient.account,
+    } as unknown as RandomnessAdapterDeps),
+    systemClock,
+    bddCfg,
   );
 
   // Capa 1: same-process testable services (order: session → delivery → duelState → bus)

@@ -27,6 +27,15 @@
 import { encodeAbiParameters, encodeEventTopics } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
+import { systemClock } from '../../duels/adapters/system-clock.js';
+import {
+  type RandomnessAdapterDeps,
+  ViemRandomnessAdapter,
+} from '../../duels/adapters/viem-randomness-adapter.js';
+import {
+  type VaultAdapterDeps,
+  ViemVaultAdapter,
+} from '../../duels/adapters/viem-vault-adapter.js';
 import { DuelCreator } from '../../duels/creator.js';
 import {
   TX_HASH as CREATOR_TX_HASH,
@@ -274,11 +283,21 @@ describe('DuelCreator.fulfillPendingVrf — public recovery method', () => {
 
   function makeCreator(cfgOverrides: Parameters<typeof makeCfg>[0]) {
     const nonceQueue = makeNonceQueue();
+    const publicClient = makePublicClient();
+    const walletClient = makeWalletClient();
+    const cfg = makeCfg(cfgOverrides);
+    const deps = {
+      publicClient,
+      walletClient,
+      nonceQueue,
+      cfg,
+      account: walletClient.account,
+    };
     const creator = new DuelCreator(
-      makeWalletClient(),
-      makePublicClient(),
-      nonceQueue as never,
-      makeCfg(cfgOverrides),
+      new ViemVaultAdapter(deps as unknown as VaultAdapterDeps),
+      new ViemRandomnessAdapter(deps as unknown as RandomnessAdapterDeps),
+      systemClock,
+      cfg,
     );
     return { creator, nonceQueue };
   }

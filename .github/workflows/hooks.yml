@@ -87,5 +87,8 @@ jobs:
       - name: Railway IaC drift guard
         run: node scripts/check-railway-iac.mjs
 
+      - name: Hexagonal layer gate (ADR-0030)
+        run: pnpm run check:layers
+
       - name: Hook tests (git hooks + Pi guards)
         run: pnpm run test:hooks

@@ -3,40 +3,31 @@
  *
  * Uses the NonceQueue to serialize transactions and prevent nonce collisions.
  * VRF payment is sent via msg.value (Ronin VRF has no subscription model).
+ *
+ * Ports own the viem call surface; the creator orchestrates domain logic
+ * (skill check, VRF lock, fee estimation, fulfillment deduplication).
  */
 
 import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
-import type { PublicClient, TransactionReceipt, WalletClient } from 'viem';
-import { parseAbi } from 'viem';
 import type { Config } from '../config.js';
 import { FundAction } from '../events/fund-action.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
-import { vaultAbi } from '../operator/abi.js';
-import type { NonceQueue } from '../operator/nonce-queue.js';
-import {
-  type AnnounceFallbackResult,
-  announceFallback,
-  cancelDuel,
-  type EmergencyCancelResult,
-  type ExecuteFallbackResult,
-  emergencyCancel,
-  executeFallback,
-  requestDrawSeed,
-  resolveDrawSeed,
-  resolveSkillDuel,
-} from './duel-operator.js';
-import { SkillGameTypeCache } from './skill-classification.js';
-import { SKILL_GAME_TYPE_ABI } from './skill-game-type-abi.js';
-import { estimateVrfFee } from './vrf-fee-estimator.js';
-import {
-  VrfFulfillRevertedError,
-  warnOnRandomnessFailed,
-  warnOnStuckRefunds,
-} from './vrf-fulfill-observability.js';
+import { SkillGameTypeCache } from './domain/skill-classification.js';
+import type { ClockPort } from './ports/clock-port.js';
+import type { RandomnessPort } from './ports/randomness-port.js';
+import type {
+  AnnounceFallbackResult,
+  EmergencyCancelResult,
+  ExecuteFallbackResult,
+  VaultPort,
+} from './ports/vault-port.js';
+import { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';
 
 export { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';
-export type { AnnounceFallbackResult, EmergencyCancelResult, ExecuteFallbackResult };
+
+/** 3-second block propagation wait before fulfillPending. */
+const BLOCK_PROPAGATION_WAIT_MS = 3_000;
 
 /** Check if a game type is a skill game (no VRF needed). */
 const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
@@ -60,14 +51,14 @@ export class DuelCreator {
   private fulfilledTxHashes = new Set<string>();
 
   constructor(
-    private readonly walletClient: WalletClient,
-    private readonly publicClient: PublicClient,
-    private readonly nonceQueue: NonceQueue,
+    private readonly vault: VaultPort,
+    private readonly randomness: RandomnessPort,
+    private readonly clock: ClockPort,
     private readonly cfg: Config,
     skillTypes?: Pick<SkillGameTypeCache, 'resolve'>,
   ) {
     // Built in the body: field initialisers run before the constructor's parameter
-    // properties exist, so `this.publicClient` would still be undefined.
+    // properties exist, so `this.cfg` would still be undefined.
     //
     // With nothing injected the creator keeps its previous behaviour, the local list
     // with no chain call, so existing fixtures are unaffected. The bootstrap injects
@@ -79,7 +70,7 @@ export class DuelCreator {
           isSkillGameType: async (gameType) => isSkillGame(gameType as GameType),
         },
         5 * 60_000,
-        Date.now,
+        this.clock.now.bind(this.clock),
         (gameType) => isSkillGame(gameType as GameType),
       );
   }
@@ -90,24 +81,6 @@ export class DuelCreator {
   /** Resolve one game type, recording nothing: callers log the decision themselves. */
   private async skillDuel(gameType: GameType): Promise<boolean> {
     return (await this.skillTypes.resolve(gameType)).isSkill;
-  }
-
-  /** Operator account — throws if walletClient has no account configured. */
-  private get account() {
-    const acct = this.walletClient.account;
-    if (!acct) throw new Error('DuelCreator: walletClient has no account');
-    return acct;
-  }
-
-  /** Shared deps object passed to operator helpers in duel-operator.ts. */
-  private get operatorDeps() {
-    return {
-      publicClient: this.publicClient,
-      walletClient: this.walletClient,
-      nonceQueue: this.nonceQueue,
-      cfg: this.cfg,
-      account: this.account,
-    };
   }
 
   /**
@@ -160,13 +133,11 @@ export class DuelCreator {
     gameType: GameType,
     tierId: number,
   ): Promise<`0x${string}`> {
-    const duelKey = `createDuel:${player1}:${player2}:${Date.now()}`;
-    const startTime = Date.now();
+    const duelKey = `createDuel:${player1}:${player2}:${this.clock.now()}`;
+    const startTime = this.clock.now();
 
     // Skill games skip VRF — no fee needed (contract skips VRF request)
-    const vrfFee = (await this.skillDuel(gameType))
-      ? 0n
-      : await estimateVrfFee(this.publicClient, this.cfg);
+    const vrfFee = (await this.skillDuel(gameType)) ? 0n : await this.randomness.estimateFee();
 
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('duel:creating', {
@@ -178,32 +149,13 @@ export class DuelCreator {
       vrfFee: vrfFee.toString(),
     });
 
-    const txHash = await this.nonceQueue.enqueue(duelKey, async (nonce) => {
-      // Simulate first to catch reverts without wasting gas
-      const { request } = await this.publicClient.simulateContract({
-        address: this.cfg.vaultAddress,
-        abi: vaultAbi,
-        functionName: 'createDuel',
-        args: [player1, player2, gameType, tierId],
-        value: vrfFee,
-        account: this.account,
-        nonce,
-      });
-
-      const hash = await this.walletClient.writeContract(request);
-
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.info('duel:tx_sent', {
-        action: FundAction.duel_creation,
-        txHash: hash,
-        player1,
-        player2,
-        gameType,
-        tierId,
-        nonce,
-      });
-
-      return hash;
+    const txHash = await this.vault.createDuel({
+      player1,
+      player2,
+      gameType,
+      tierId,
+      value: vrfFee,
+      txKey: duelKey,
     });
 
     // Wide event log — one canonical line for the entire operator tx lifecycle
@@ -213,7 +165,7 @@ export class DuelCreator {
       // Stryker disable next-line UnaryOperator: placeholder sentinel — real nonce assigned inside NonceQueue
       nonce: -1,
       hash: txHash,
-      durationMs: Date.now() - startTime,
+      durationMs: this.clock.now() - startTime,
       success: true,
     });
 
@@ -226,9 +178,9 @@ export class DuelCreator {
       !(await this.skillDuel(gameType))
     ) {
       try {
-        await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
+        await this.randomness.waitForReceipt(txHash, 30_000);
         // Wait for block propagation — fulfillPending needs the pending request visible.
-        await new Promise((r) => setTimeout(r, 3_000));
+        await this.clock.sleep(BLOCK_PROPAGATION_WAIT_MS);
         await this.fulfillPendingVrfLocked(txHash);
       } catch (err) {
         throw new DuelTxHashError(txHash, { cause: err });
@@ -248,8 +200,8 @@ export class DuelCreator {
 
     const release = await this.acquireVrfLock();
     try {
-      await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
-      await new Promise((r) => setTimeout(r, 3_000));
+      await this.randomness.waitForReceipt(txHash, 30_000);
+      await this.clock.sleep(BLOCK_PROPAGATION_WAIT_MS);
       await this.fulfillPendingVrfLocked(txHash);
     } finally {
       release();
@@ -289,18 +241,7 @@ export class DuelCreator {
 
       let fulfillHash: `0x${string}`;
       try {
-        fulfillHash = await this.nonceQueue.enqueue(attemptKey, async (nonce) => {
-          // Simulate first to catch reverts before wasting gas/nonce
-          const { request } = await this.publicClient.simulateContract({
-            address: this.cfg.testnetVrfAddress as `0x${string}`,
-            abi: parseAbi(['function fulfillPending() external']),
-            functionName: 'fulfillPending',
-            account: this.account,
-            nonce,
-          });
-          const hash = await this.walletClient.writeContract(request);
-          return hash;
-        });
+        fulfillHash = await this.randomness.fulfillPending(attemptKey);
       } catch (err) {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.error('vrf:fulfill_pending_failed', {
@@ -311,15 +252,12 @@ export class DuelCreator {
         return; // unknown outcome → fail-open
       }
 
-      let receipt: TransactionReceipt;
+      let receipt: import('./ports/vault-port.js').TxReceipt;
       try {
         // @security Wait for fulfillPending to be mined — the DuelResolved event
         // is emitted in this tx, so the event listener needs the receipt before
         // it can detect it.
-        receipt = await this.publicClient.waitForTransactionReceipt({
-          hash: fulfillHash,
-          timeout: 30_000,
-        });
+        receipt = await this.randomness.waitForReceipt(fulfillHash, 30_000);
       } catch (receiptErr) {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.warn('vrf:fulfill_pending_receipt_failed', {
@@ -348,8 +286,6 @@ export class DuelCreator {
       }
 
       this.fulfilledTxHashes.add(createDuelTxHash);
-      warnOnStuckRefunds(fulfillHash, receipt);
-      warnOnRandomnessFailed(fulfillHash, receipt);
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.info('vrf:fulfill_pending_mined', {
         action: 'vrf_fulfill',
@@ -369,31 +305,31 @@ export class DuelCreator {
     winner: 1 | 2,
     replayHash: `0x${string}`,
   ): Promise<`0x${string}`> {
-    return resolveSkillDuel(this.operatorDeps, duelId, winner, replayHash);
+    return this.vault.resolveSkillDuel(duelId, winner, replayHash);
   }
 
   async emergencyCancel(duelId: bigint): Promise<EmergencyCancelResult> {
-    return emergencyCancel(this.operatorDeps, duelId);
+    return this.vault.emergencyCancel(duelId);
   }
 
   async announceFallback(duelId: bigint): Promise<AnnounceFallbackResult> {
-    return announceFallback(this.operatorDeps, duelId);
+    return this.vault.announceFallback(duelId);
   }
 
   async executeFallback(duelId: bigint): Promise<ExecuteFallbackResult> {
-    return executeFallback(this.operatorDeps, duelId);
+    return this.vault.executeFallback(duelId);
   }
 
   async cancelDuel(duelId: bigint): Promise<`0x${string}`> {
-    return cancelDuel(this.operatorDeps, duelId);
+    return this.vault.cancelDuel(duelId);
   }
 
   async requestDrawSeed(duelId: bigint, vrfFee: bigint): Promise<`0x${string}`> {
-    return requestDrawSeed(this.operatorDeps, duelId, vrfFee);
+    return this.vault.requestDrawSeed(duelId, vrfFee);
   }
 
   async resolveDrawSeed(duelId: bigint, replayHash: `0x${string}`): Promise<`0x${string}`> {
-    return resolveDrawSeed(this.operatorDeps, duelId, replayHash);
+    return this.vault.resolveDrawSeed(duelId, replayHash);
   }
 }
 

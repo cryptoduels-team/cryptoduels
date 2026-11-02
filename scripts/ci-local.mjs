@@ -12,6 +12,13 @@ const cwd = process.cwd();
 const stages = [
   { name: 'type-check', cwd: '.', cmd: 'pnpm -w turbo run type-check', linux: false, skipIf: null },
   { name: 'lint', cwd: '.', cmd: 'pnpm biome check .', linux: false, skipIf: null },
+  {
+    name: 'layers',
+    cwd: '.',
+    cmd: 'node scripts/check-layer-imports.mjs',
+    linux: false,
+    skipIf: null,
+  },
   { name: 'web-tests', cwd: '.', cmd: 'pnpm --filter web test:run', linux: false, skipIf: null },
   {
     name: 'worker-tests',

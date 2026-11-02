@@ -14,8 +14,9 @@ import type { PublicClient } from 'viem';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, DUEL_RESOLVED_EVENT, vaultAbi } from '../operator/abi.js';
-import type { DuelCreator, EmergencyCancelResult } from './creator.js';
+import type { DuelCreator } from './creator.js';
 import { reapDuel } from './duel-reaper-ops.js';
+import type { EmergencyCancelResult } from './ports/vault-port.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
 /** Dependencies required by reaper attempt methods. */

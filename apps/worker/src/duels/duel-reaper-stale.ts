@@ -14,6 +14,7 @@ import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js'
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator } from './creator.js';
+import { classifyFromSnapshot, SKILL_SNAPSHOT_UNSET } from './domain/skill-classification.js';
 import { attemptEmergencyCancel, attemptExpire } from './duel-reaper-attempts.js';
 import {
   EMPTY_BYTES32,
@@ -28,7 +29,6 @@ import {
   selfHealExpiredDuel,
 } from './duel-reaper-ops.js';
 import { type RecoveryTracker, selfHealResolvedDuel } from './self-heal-resolved.js';
-import { classifyFromSnapshot, SKILL_SNAPSHOT_UNSET } from './skill-classification.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
 /**
