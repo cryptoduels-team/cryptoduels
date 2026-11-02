@@ -132,6 +132,7 @@ tarea de esta migración.
 
 Consecuencia práctica: `check:layers` reporta 5 archivos y siempre serán pocos. Un número bajo es
 el resultado correcto, no una migración incompleta.
+
 ### 4. Puertos: nombres y alcance
 
 Se usan los nombres que fija `ARCHITECTURE.md:222` (`VaultPort`, `RandomnessPort`, `ClockPort`,
