@@ -59,8 +59,11 @@ type OtlpAnyValue =
 
 /** Nothing here is cacheable: a cached 429 would bypass the limiter, a cached
  * 204 would swallow the next event. */
-function answer(status: number): NextResponse {
-  return new NextResponse(null, { status, headers: { 'cache-control': 'no-store' } });
+function answer(status: number, extra: Record<string, string> = {}): NextResponse {
+  return new NextResponse(null, {
+    status,
+    headers: { 'cache-control': 'no-store', ...extra },
+  });
 }
 
 /** `k=v,k=v` from the environment into header pairs. */
@@ -172,11 +175,16 @@ export async function POST(request: Request): Promise<Response> {
       body: otlpBody(entry.data),
       signal: AbortSignal.timeout(OTEL_TIMEOUT_MS),
     });
-    if (!response.ok) return answer(502);
-  } catch {
+    if (!response.ok) return answer(502, { 'x-log-upstream-status': String(response.status) });
+  } catch (error) {
     // The vendor being down is not the player's problem, but the 502 below is
-    // how the operator learns about it.
-    return answer(502);
+    // how the operator learns about it. The header separates "the vendor said
+    // no" from "we never got an answer", which are different people's problems:
+    // a 401 is a wrong token, a timeout is our budget.
+    return answer(502, {
+      'x-log-upstream-status':
+        error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network',
+    });
   }
 
   return answer(204);
