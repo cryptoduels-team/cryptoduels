@@ -7,6 +7,7 @@ import { useAccount, usePublicClient, useReadContract, useWriteContract } from '
 import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { trackEvent } from '@/shared/lib/analytics';
+import { logEvent } from '@/shared/lib/log-event';
 import { computeNextDepositStep, preflightGuard } from '@/wallet/application/deposit-use-case';
 import {
   isAllowanceQuery,
@@ -237,9 +238,7 @@ export function useDepositFlow() {
         depositReceipt = await rpc.waitForTransactionReceipt({ hash: depositTxHash });
       } catch (depositErr) {
         // Log full error for debugging — parseWriteError strips detail
-        console.error(
-          JSON.stringify({ event: 'ui:deposit_step_failed', error: String(depositErr) }),
-        );
+        logEvent('ui:deposit_step_failed', { error: String(depositErr) });
         throw depositErr;
       }
 
@@ -258,12 +257,10 @@ export function useDepositFlow() {
             break;
           }
         } catch (parseErr) {
-          // Not a vault event — skip. In dev: log to catch ABI mismatches early.
-          if (process.env.NODE_ENV === 'development') {
-            console.error(
-              JSON.stringify({ event: 'vault_log_parse_error', error: String(parseErr) }),
-            );
-          }
+          // Not a vault event — skip, but report it: a receipt we cannot decode
+          // is how an ABI mismatch announces itself, and that is worth knowing in
+          // production too.
+          logEvent('vault_log_parse_error', { error: String(parseErr) }, 'warn');
         }
       }
 
@@ -288,20 +285,15 @@ export function useDepositFlow() {
           chainId: CHAIN_ID,
         });
       } catch (err) {
-        console.error(
-          JSON.stringify({
-            event: 'deposit:approve_revoke_failed',
-            playerId: playerAddress,
-            error: String(err),
-            timestamp: new Date().toISOString(),
-          }),
-        );
+        // The record carries its own timestamp; adding one here would be a
+        // second, weaker clock.
+        logEvent('deposit:approve_revoke_failed', { playerId: playerAddress, error: String(err) });
       }
 
       // Schedule delayed invalidation to reconcile with fresh RPC data
       scheduleDelayedInvalidation(playerAddress);
     } catch (err: unknown) {
-      console.error(JSON.stringify({ event: 'ui:deposit_flow_error', error: String(err) }));
+      logEvent('ui:deposit_flow_error', { error: String(err) });
       const msg = parseWriteError(err);
       dispatchError(msg);
     }
