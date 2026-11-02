@@ -261,7 +261,7 @@ describe('useDepositFlow', () => {
 
       expect(result.current.step).toBe('error');
       expect(result.current.error).toBe(
-        'Configuración incompleta: dirección de contrato no configurada',
+        'Configuración incompleta: dirección del USDC no configurada',
       );
     } finally {
       Object.defineProperty(addressesMock, 'USDC_ADDRESS', {
@@ -293,7 +293,7 @@ describe('useDepositFlow', () => {
 
       expect(result.current.step).toBe('error');
       expect(result.current.error).toBe(
-        'Configuración incompleta: dirección de contrato no configurada',
+        'Configuración incompleta: dirección del Vault no configurada',
       );
     } finally {
       Object.defineProperty(addressesMock, 'VAULT_ADDRESS', {

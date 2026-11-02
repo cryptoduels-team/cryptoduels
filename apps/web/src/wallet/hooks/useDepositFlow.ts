@@ -173,18 +173,15 @@ export function useDepositFlow() {
       usdcAddress: USDC_ADDRESS,
       vaultAddress: VAULT_ADDRESS,
       usdcBalance,
-      currentAllowance,
       amount,
     });
-    if (guard !== null) {
-      dispatchError(guard);
+    if (!guard.ok) {
+      dispatchError(guard.error);
       return;
     }
 
-    // Guard returned null → all preconditions satisfied.
-    // TypeScript can't infer the narrowing from a separate function, so assert.
-    const playerAddress = address as `0x${string}`;
-    const rpc = publicClient as NonNullable<typeof publicClient>;
+    const playerAddress = guard.address;
+    const rpc = guard.publicClient;
 
     dispatch({ type: 'START' } as DepositEvent);
 

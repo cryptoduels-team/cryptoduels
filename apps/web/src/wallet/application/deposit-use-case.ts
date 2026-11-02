@@ -1,60 +1,71 @@
 /**
- * Deposit flow use case — pure decision functions.
+ * Deposit flow use case.
  *
- * Encapsulates the deposit flow's preconditions and step decision
- * without knowing about wagmi, React, or the state machine.
- * The hook (adapter) calls these to determine WHAT to do next,
- * then performs the action with wagmi + dispatches the state machine.
+ * Two decisions live here, both pure: whether the flow may start, and whether
+ * the next step is the approval or the deposit itself. The hook keeps wagmi, the
+ * reducer, the effects and the query client — that is the adapter.
  */
 
-// ── Types ───────────────────────────────────────────────────────────────────
+import { vaultPreflight } from './preflight';
 
-/** Facts required by the deposit flow preflight and step decision. */
-export interface DepositPreconditions {
+/** Which action follows the preflight — a decision, not an effect. */
+export type NextDepositStep = 'approve' | 'deposit';
+
+/** Either the reason to stop, or the facts that were proven, narrowed. */
+export type DepositPreflight<Client> =
+  | { ok: false; error: string }
+  | {
+      ok: true;
+      address: `0x${string}`;
+      publicClient: Client;
+      vaultAddress: `0x${string}`;
+      usdcAddress: `0x${string}`;
+    };
+
+/** Facts the deposit flow must satisfy before it may touch the chain. */
+export interface DepositPreconditions<Client> {
   address: `0x${string}` | undefined;
-  publicClient: unknown;
+  publicClient: Client | undefined;
   usdcAddress: `0x${string}` | undefined;
   vaultAddress: `0x${string}` | undefined;
   usdcBalance: bigint | undefined;
-  currentAllowance?: bigint;
   amount: bigint;
 }
 
-/** Result of the deposit preflight check. `null` means all good. */
-export type PreflightGuardResult = string | null;
-
-/** Which action to take after preflight — a decision, not an effect. */
-export type NextDepositStep = 'approve' | 'deposit';
-
-// ── Preflight guard (pure — no I/O, no clock, no side effects) ──────────────
-
 /**
- * Validate preconditions and return the first blocking error message,
- * or `null` when all conditions are satisfied.
+ * Decide whether the deposit flow may proceed.
  *
- * This is a pure decision function: given facts (address, client, config,
- * balance), it deterministically decides whether the flow may proceed.
+ * The shared vault checks come first, then the two things only a deposit needs:
+ * a USDC address to approve, and enough balance to cover the amount. The balance
+ * check is a courtesy — the chain is the authority — but it saves a wallet
+ * prompt that was always going to fail.
  */
-export function preflightGuard(facts: DepositPreconditions): PreflightGuardResult {
-  if (!facts.address) return 'Billetera no conectada';
-  if (!facts.publicClient) {
-    return 'Error de conexión con la red. Recarga la página e intenta de nuevo.';
-  }
-  if (!facts.usdcAddress || !facts.vaultAddress) {
-    return 'Configuración incompleta: dirección de contrato no configurada';
+export function preflightGuard<Client>(
+  facts: DepositPreconditions<Client>,
+): DepositPreflight<Client> {
+  const base = vaultPreflight({
+    address: facts.address,
+    publicClient: facts.publicClient,
+    vaultAddress: facts.vaultAddress,
+  });
+  if (!base.ok) return base;
+
+  if (!facts.usdcAddress) {
+    return { ok: false, error: 'Configuración incompleta: dirección del USDC no configurada' };
   }
   if (facts.usdcBalance !== undefined && facts.amount > facts.usdcBalance) {
-    return 'Saldo USDC insuficiente';
+    return { ok: false, error: 'Saldo USDC insuficiente' };
   }
-  return null;
+
+  return { ...base, usdcAddress: facts.usdcAddress };
 }
 
-// ── Step decision (pure — deterministic, no side effects) ───────────────────
-
 /**
- * Determine the next action step given current state and allowance.
+ * Determine the next action step given the allowance.
  *
  * Returns `'approve'` when the allowance is insufficient, `'deposit'` otherwise.
+ * Approvals are exact, never unlimited, so an insufficient allowance always
+ * means one more signature.
  */
 export function computeNextDepositStep(
   currentAllowance: bigint | undefined,

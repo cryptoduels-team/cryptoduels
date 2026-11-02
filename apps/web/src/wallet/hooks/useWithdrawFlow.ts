@@ -114,14 +114,14 @@ export function useWithdrawFlow() {
     if (WITHDRAW_BUSY_STEPS.has(state.step)) return;
 
     // Use-case preflight: pure decision about whether the flow may proceed
-    const guard = preflightGuard({ address, publicClient, vaultAddress: VAULT_ADDRESS });
-    if (guard !== null) {
-      dispatchError(guard);
+    const preflight = preflightGuard({ address, publicClient, vaultAddress: VAULT_ADDRESS });
+    if (!preflight.ok) {
+      dispatchError(preflight.error);
       return;
     }
 
-    const playerAddress = address as `0x${string}`;
-    const rpc = publicClient as NonNullable<typeof publicClient>;
+    const playerAddress = preflight.address;
+    const rpc = preflight.publicClient;
 
     const amount = parseUnits(amountStr, USDC_DECIMALS);
 

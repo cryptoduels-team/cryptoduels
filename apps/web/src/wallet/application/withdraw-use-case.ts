@@ -1,40 +1,26 @@
 /**
- * Withdraw flow use case — pure decision functions.
+ * Withdraw flow use case.
  *
- * Encapsulates the withdraw flow's preconditions without knowing about
- * wagmi, React, or the state machine. The hook (adapter) calls this
- * to determine WHAT to do next, then performs the action with wagmi
- * + dispatches the state machine.
+ * The decision of whether the flow may start lives here, not in the hook: the
+ * hook keeps wagmi, the reducer and the effects, which is what an adapter is.
  */
 
-// ── Types ───────────────────────────────────────────────────────────────────
+import { type VaultPreflight, vaultPreflight } from './preflight';
 
-/** Facts required by the withdraw flow preflight. */
-export interface WithdrawPreconditions {
-  address: `0x${string}` | undefined;
-  publicClient: unknown;
-  vaultAddress: `0x${string}` | undefined;
-}
-
-/** Result of the withdraw preflight check. `null` means all good. */
-export type PreflightGuardResult = string | null;
-
-// ── Preflight guard (pure — no I/O, no clock, no side effects) ──────────────
+/** Everything the withdraw flow needs before it may touch the chain. */
+export type WithdrawPreflight<Client> = VaultPreflight<Client>;
 
 /**
- * Validate preconditions and return the first blocking error message,
- * or `null` when all conditions are satisfied.
+ * Decide whether the withdraw flow may proceed.
  *
- * This is a pure decision function: given facts (address, client, config),
- * it deterministically decides whether the flow may proceed.
+ * Withdrawing needs nothing beyond the shared vault preconditions: the contract
+ * enforces the balance, and asking the wallet to sign is the honest way to learn
+ * whether it will succeed.
  */
-export function preflightGuard(facts: WithdrawPreconditions): PreflightGuardResult {
-  if (!facts.address) return 'Billetera no conectada';
-  if (!facts.publicClient) {
-    return 'Error de conexión con la red. Recarga la página e intenta de nuevo.';
-  }
-  if (!facts.vaultAddress) {
-    return 'Configuración incompleta: dirección Vault no configurada';
-  }
-  return null;
+export function preflightGuard<Client>(facts: {
+  address: `0x${string}` | undefined;
+  publicClient: Client | undefined;
+  vaultAddress: `0x${string}` | undefined;
+}): WithdrawPreflight<Client> {
+  return vaultPreflight(facts);
 }
