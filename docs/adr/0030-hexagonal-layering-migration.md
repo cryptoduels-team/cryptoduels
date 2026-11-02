@@ -109,6 +109,29 @@ vivieron un rato en `domain/` de `matchmaking/` y volvieron a su sitio.
 cada módulo tenga su capa `application/` (olas T5-T6); hasta entonces, agregar `application/` al
 gate obligaría a inventar una carpeta para satisfacerlo.
 
+### 3-ter. Mapa de módulos: quién tiene reglas y quién no
+
+El orden de migración (§5) recorre módulos, pero no todos tienen algo que promover. Este mapa
+evita que la próxima ola fabrique una carpeta `domain/` para cumplir la lista:
+
+| Módulo | Capa `domain/` | Qué hay dentro | Por qué |
+|---|---|---|---|
+| `duels/` | sí (2) | máquina de estados, clasificación habilidad/azar | deciden y no esperan a nadie |
+| `matchmaking/` | sí (1) | `bot-network-gate` | decide si el bot puede jugar |
+| `chess/` | sí (2) | `engine-metrics`, `engine-side-attribution` | el veredicto anti-cheat es una decisión pura |
+| `events/` | **no** | — | ver abajo |
+
+**`events/` no tiene regla que promover, y eso es un hallazgo, no una deuda.** Su contenido es:
+`listener.ts` y `listener-recovery-strategy.ts` (hablan con el RPC), `processor.ts` (enruta y
+mantiene el estado de deduplicación), `*-handlers.ts` (producen efectos: notifican, resuelven),
+`processed-events.ts` (una clase con un `Set` acotado: estado, no regla), `block-sweeper.ts`
+(troceado de rangos con callback), `event-replay.ts` (Effect + logger). Lo único puro y con forma de
+decisión es `pong-reason.ts`, que **no pertenece a este módulo**: es una regla de `games/pong/` que
+vive aquí por historia. Moverla toca el dueño de `games/pong/` y es una decisión aparte, no una
+tarea de esta migración.
+
+Consecuencia práctica: `check:layers` reporta 5 archivos y siempre serán pocos. Un número bajo es
+el resultado correcto, no una migración incompleta.
 ### 4. Puertos: nombres y alcance
 
 Se usan los nombres que fija `ARCHITECTURE.md:222` (`VaultPort`, `RandomnessPort`, `ClockPort`,
