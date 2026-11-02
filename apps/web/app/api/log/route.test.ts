@@ -1,0 +1,140 @@
+/**
+ * POST /api/log — the one place the web app holds the Axiom credential.
+ *
+ * The route is public by necessity, so every test below is about what it refuses
+ * to do: forward without configuration, forward garbage, forward a flood, or turn
+ * a vendor outage into a user-facing error.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+type POSTFn = (request: Request) => Promise<Response>;
+
+const ENDPOINT = 'https://eu-central-1.aws.edge.example/v1/logs';
+const HEADER_SPEC = 'authorization=Bearer secret-token,x-example-dataset=cryptoduels-web';
+
+async function loadRoute(env: { endpoint?: string; headerSpec?: string } = {}): Promise<POSTFn> {
+  vi.resetModules();
+  vi.stubEnv('OTEL_EXPORTER_OTLP_LOGS_ENDPOINT', env.endpoint as string | undefined);
+  vi.stubEnv('OTEL_EXPORTER_OTLP_LOGS_HEADERS', env.headerSpec as string | undefined);
+  const mod = (await import('./route')) as { POST: POSTFn };
+  return mod.POST;
+}
+
+function postJson(body: unknown, ip = '203.0.113.7'): Request {
+  return new Request('https://cryptoduels.example/api/log', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+    body: JSON.stringify(body),
+  });
+}
+
+const VALID = { event: 'ui:deposit_flow_error', level: 'error', fields: { error: 'boom' } };
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('POST /api/log', () => {
+  it('LG.1 — without an endpoint it answers 204 and forwards nothing', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const POST = await loadRoute();
+
+    const response = await POST(postJson(VALID));
+
+    expect(response.status).toBe(204);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('LG.2 — a configured route forwards the event as an OTLP log record', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: HEADER_SPEC });
+
+    const response = await POST(postJson(VALID));
+
+    expect(response.status).toBe(204);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(ENDPOINT);
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer secret-token');
+    expect((init.headers as Record<string, string>)['x-example-dataset']).toBe('cryptoduels-web');
+
+    const sent = JSON.parse(String(init.body)) as {
+      resourceLogs: { scopeLogs: { logRecords: Record<string, unknown>[] }[] }[];
+    };
+    const record = sent.resourceLogs[0].scopeLogs[0].logRecords[0];
+    expect(record.body).toEqual({ stringValue: 'ui:deposit_flow_error' });
+    expect(record.severityNumber).toBe(17);
+    expect(record.attributes).toContainEqual({
+      key: 'event',
+      value: { stringValue: 'ui:deposit_flow_error' },
+    });
+  });
+
+  it('LG.3 — an event name with characters we do not allow is refused', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const POST = await loadRoute({ endpoint: ENDPOINT });
+
+    const response = await POST(postJson({ event: 'has spaces and <tags>', fields: {} }));
+
+    expect(response.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('LG.4 — extra top-level keys are refused, not silently dropped', async () => {
+    const POST = await loadRoute({ endpoint: ENDPOINT });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+
+    const response = await POST(postJson({ ...VALID, secret: 'leak' }));
+
+    expect(response.status).toBe(400);
+  });
+
+  it('LG.5 — a body over the size cap is refused before parsing', async () => {
+    const POST = await loadRoute({ endpoint: ENDPOINT });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+
+    const response = await POST(
+      postJson({ event: 'ui:deposit_flow_error', fields: { error: 'x'.repeat(5_000) } }),
+    );
+
+    expect(response.status).toBe(413);
+  });
+
+  it('LG.6 — malformed JSON is refused', async () => {
+    const POST = await loadRoute({ endpoint: ENDPOINT });
+    const request = new Request('https://cryptoduels.example/api/log', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' },
+      body: '{not json',
+    });
+
+    expect((await POST(request)).status).toBe(400);
+  });
+
+  it('LG.7 — a vendor outage still answers 204: telemetry is not a user error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('vendor down')));
+    const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: HEADER_SPEC });
+
+    const response = await POST(postJson(VALID, '203.0.113.11'));
+
+    expect(response.status).toBe(204);
+  });
+
+  it('LG.8 — a flood from one address is cut off', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+    const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: HEADER_SPEC });
+
+    const statuses: number[] = [];
+    for (let i = 0; i < 31; i++) {
+      statuses.push((await POST(postJson(VALID, '198.51.100.5'))).status);
+    }
+
+    expect(statuses.slice(0, 30).every((status) => status === 204)).toBe(true);
+    expect(statuses[30]).toBe(429);
+  });
+});

@@ -113,8 +113,24 @@ Delete or empty `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` and redeploy. Shipping stops;
 stdout and the optional `WORKER_LOG_FILE` tee keep working. Nothing else in the
 logger changes.
 
-## Web (Vercel) — not covered here
+## Web (Vercel) — through our own route
 
 Vercel **Drains require a Pro plan** ($20/user/mo); the Hobby plan keeps runtime
-logs for 1 hour only. To ship web logs without Pro, the web app would emit OTLP
-directly from a server context — a separate change with its own decision.
+logs for 1 hour only. So the browser does not talk to Axiom — it cannot, because
+that would put the OTLP token in every visitor's DevTools.
+
+`logEvent(event, fields, level)` (`apps/web/src/shared/lib/log-event.ts`) posts to
+`/api/log`, and the route (`apps/web/app/api/log/route.ts`) forwards one OTLP log
+record with the credential held server-side.
+
+| Variable | Value | Notes |
+|---|---|---|
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://<edge-domain>/v1/logs` | **server-only**, never `NEXT_PUBLIC_` |
+| `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | `authorization=Bearer <token>,x-<vendor>-dataset=cryptoduels-web` | **seal it** in Vercel; never in the repo |
+
+Without the endpoint the route answers `204` and forwards nothing: local
+development and previews need no vendor account. The route refuses bodies over
+4 KB, more than 30 events per minute per address, and any event name outside
+letters, digits and `: _ . -`. Everything it refuses is silent, because
+telemetry never becomes a user-facing error.
+
