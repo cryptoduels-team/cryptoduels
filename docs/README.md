@@ -233,6 +233,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0028-solc-0.8.38-and-prague-evm.md](adr/0028-solc-0.8.38-and-prague-evm.md) | **D** — Compilador: solc 0.8.38 por SOL-2026-7 y EVM target `prague` medido en cabeceras; `osaka` no demostrado | 2026-10-25 |
 | [adr/0029-no-draws-in-any-game.md](adr/0029-no-draws-in-any-game.md) | **D** — Ningún duelo termina en empate: ajedrez resuelto por reloj, Pong por punto de oro con azar como último recurso, estancado por `expireDuel`; RPS retirado | 2026-10-25 |
 | [adr/0030-hexagonal-layering-migration.md](adr/0030-hexagonal-layering-migration.md) | **D** — Contrato de la migración hexagonal: capas dentro de cada módulo, test de imports como criterio de hecho, orden `duels/`→`matchmaking/`→`chess/`→`events/`→frontend, `contracts/` fuera | 2026-11-01 |
+| [adr/0031-hexagonal-scope-and-admission.md](adr/0031-hexagonal-scope-and-admission.md) | **D** — Alcance real del hexágono: 11 de 236 archivos en capas, screaming completa, criterio de admisión operativo, `infra/` declarada como capa de adaptadores | 2026-11-02 |
 
 ## Runbooks — `docs/runbooks/`
 
