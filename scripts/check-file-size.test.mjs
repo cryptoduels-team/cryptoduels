@@ -315,6 +315,24 @@ describe('check-file-size — parsePrePushStdin', () => {
   });
 });
 
+describe('check-file-size — isExcluded: test infrastructure', () => {
+  // GGA-rules.md and the clean-code skill both exempt test infrastructure by
+  // name. These patterns are what makes that sentence true in code.
+  it('exempts the worker test-support directory', () => {
+    assert.equal(isExcluded('apps/worker/test-support/mock-redis-store.ts'), true);
+    assert.equal(isExcluded('apps/worker/test-support/redis-wire.ts'), true);
+  });
+
+  it('exempts the worker tests directory', () => {
+    assert.equal(isExcluded('apps/worker/tests/bdd-helpers.ts'), true);
+  });
+
+  it('does not exempt a lookalike prefix', () => {
+    assert.equal(isExcluded('apps/worker/test-support-extra/thing.ts'), false);
+    assert.equal(isExcluded('apps/worker/tests-legacy/thing.ts'), false);
+  });
+});
+
 describe('check-file-size — integration (pre-push hook plumbing)', () => {
   // Live-spawn integration: invoke the script as a child process with a
   // simulated pre-push stdin and assert on the rendered failure. Covers the
@@ -355,17 +373,18 @@ describe('check-file-size — integration (pre-push hook plumbing)', () => {
     assert.equal(stderr, '');
   });
 
+  // These fixtures are real files, so they must be re-checked whenever those
+  // files change size. The previous pair (message.ts over, game-manager.ts
+  // under) silently inverted when one was split and the other grew past 400.
   it('INT.3 — manual mode with over-threshold prod file BLOCKS (fail-hard)', () => {
-    const { stderr, status } = runWithStdin('', ['packages/shared/src/types/message.ts']);
+    const { stderr, status } = runWithStdin('', ['apps/worker/src/games/pong/game-manager.ts']);
     assert.equal(status, 1);
     assert.match(stderr, /F3-G7 file-size gate/);
-    assert.match(stderr, /message\.ts: \d+ LoC/);
+    assert.match(stderr, /game-manager\.ts: \d+ LoC/);
   });
 
   it('INT.4 — manual mode with under-threshold file emits nothing', () => {
-    const { stdout, stderr, status } = runWithStdin('', [
-      'apps/worker/src/games/pong/game-manager.ts',
-    ]);
+    const { stdout, stderr, status } = runWithStdin('', ['apps/worker/src/games/pong/resolver.ts']);
     assert.equal(status, 0);
     assert.equal(stdout, '');
     assert.equal(stderr, '');
