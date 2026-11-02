@@ -175,6 +175,10 @@ export function collectDomainFiles(root) {
 function main() {
   const args = process.argv.slice(2);
   const rootIndex = args.indexOf('--root');
+  if (rootIndex >= 0 && args[rootIndex + 1] === undefined) {
+    console.error('layer gate: --root needs a directory argument');
+    return 2;
+  }
   const root = resolve(rootIndex >= 0 ? args[rootIndex + 1] : process.cwd());
 
   const files = collectDomainFiles(root);
@@ -188,7 +192,6 @@ function main() {
   const violations = files.flatMap((file) =>
     findViolations({ path: toPosix(relative(root, file)), source: readFileSync(file, 'utf8') }),
   );
-
   if (violations.length === 0) {
     console.log(`layer gate: ${files.length} domain source files checked, 0 violations`);
     return 0;
@@ -205,6 +208,5 @@ function main() {
   return 1;
 }
 
-const isEntryPoint =
-  process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isEntryPoint = resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isEntryPoint) process.exitCode = main();

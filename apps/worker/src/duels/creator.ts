@@ -14,14 +14,14 @@ import { FundAction } from '../events/fund-action.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import { SkillGameTypeCache } from './domain/skill-classification.js';
+import type { ClockPort } from './ports/clock-port.js';
+import type { RandomnessPort } from './ports/randomness-port.js';
 import type {
   AnnounceFallbackResult,
   EmergencyCancelResult,
   ExecuteFallbackResult,
-} from './duel-operator.js';
-import type { ClockPort } from './ports/clock-port.js';
-import type { RandomnessPort } from './ports/randomness-port.js';
-import type { VaultPort } from './ports/vault-port.js';
+  VaultPort,
+} from './ports/vault-port.js';
 import { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';
 
 export { VrfFulfillRevertedError } from './vrf-fulfill-observability.js';

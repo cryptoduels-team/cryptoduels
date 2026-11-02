@@ -8,6 +8,11 @@
  * Result types (`EmergencyCancelResult`, `AnnounceFallbackResult`,
  * `ExecuteFallbackResult`) are defined here and re-exported from their
  * former home modules so existing importers keep working.
+ *
+ * `TxReceipt` deliberately carries only what the application reads. The raw
+ * receipt and its logs stay inside the adapter that produced it: a port that
+ * exposes `logs` as `unknown[]` is a type-level lie, and nothing above the
+ * adapter needs them.
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
@@ -46,7 +51,6 @@ export interface CreateDuelCommand {
 export interface TxReceipt {
   status: 'success' | 'reverted';
   blockNumber: bigint;
-  logs: readonly unknown[];
 }
 
 // ── Port interface ─────────────────────────────────────────────────────

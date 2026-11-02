@@ -1,27 +1,18 @@
 /**
  * Operator transaction helpers — skill resolution, draw-seed workflow.
  *
- * Pure functions that accept dependencies explicitly; DuelCreator composes them.
+ * Functions that take their dependencies explicitly; DuelCreator composes them.
+ * They are not pure: each one logs, queues a nonce and writes to the chain.
  * Cancel operations (emergencyCancel, cancelDuel) are extracted to
  * duel-operator-cancel.ts to keep each file under 400 lines.
  * Two-step fallback operations (announceFallback, executeFallback) are
  * extracted to duel-operator-fallback.ts.
  */
 
-import type { PublicClient, WalletClient } from 'viem';
-import type { Config } from '../config.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
-import type { NonceQueue } from '../operator/nonce-queue.js';
-
-interface OperatorDeps {
-  publicClient: PublicClient;
-  walletClient: WalletClient;
-  nonceQueue: NonceQueue;
-  cfg: Config;
-  account: WalletClient['account'] & {};
-}
+import type { OperatorDeps } from './operator-deps.js';
 
 export async function resolveSkillDuel(
   deps: OperatorDeps,

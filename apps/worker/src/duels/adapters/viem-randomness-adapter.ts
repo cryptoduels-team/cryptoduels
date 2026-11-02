@@ -6,25 +6,18 @@
  * and implements `fulfillPending` / `waitForReceipt` using viem directly.
  */
 
-import type { PublicClient, WalletClient } from 'viem';
 import { parseAbi } from 'viem';
-import type { Config } from '../../config.js';
+import type { OperatorDeps } from '../operator-deps.js';
 import type { RandomnessPort } from '../ports/randomness-port.js';
 import type { TxReceipt } from '../ports/vault-port.js';
 import { estimateVrfFee } from '../vrf-fee-estimator.js';
 import { warnOnRandomnessFailed, warnOnStuckRefunds } from '../vrf-fulfill-observability.js';
 
 /**
- * Dependencies that the randomness adapter needs at construction.
+ * Dependencies that the randomness adapter needs at construction; the single
+ * declaration lives in `../operator-deps.ts`.
  */
-export interface RandomnessAdapterDeps {
-  publicClient: PublicClient;
-  walletClient: WalletClient;
-  nonceQueue: import('../../operator/nonce-queue.js').NonceQueue;
-  cfg: Config;
-  /** Operator account — the wallet client MUST have one configured. */
-  account: WalletClient['account'] & {};
-}
+export type RandomnessAdapterDeps = OperatorDeps;
 
 /** ABI fragment for fulfillPending on the testnet VRF coordinator. */
 const FULFILL_PENDING_ABI = parseAbi(['function fulfillPending() external']);
@@ -77,6 +70,6 @@ export class ViemRandomnessAdapter implements RandomnessPort {
       warnOnRandomnessFailed(hash, receipt);
     }
 
-    return receipt as unknown as TxReceipt;
+    return receipt;
   }
 }

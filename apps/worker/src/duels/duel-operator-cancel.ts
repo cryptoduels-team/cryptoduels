@@ -7,25 +7,14 @@
  * duel-operator-fallback.ts.
  */
 
-import type { PublicClient, WalletClient } from 'viem';
-import type { Config } from '../config.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
-import type { NonceQueue } from '../operator/nonce-queue.js';
-
+import type { OperatorDeps } from './operator-deps.js';
 import type { EmergencyCancelResult } from './ports/vault-port.js';
 
 // Re-export for existing importers (duel-operator.ts re-exports these).
 export type { EmergencyCancelResult } from './ports/vault-port.js';
-
-interface OperatorDeps {
-  publicClient: PublicClient;
-  walletClient: WalletClient;
-  nonceQueue: NonceQueue;
-  cfg: Config;
-  account: WalletClient['account'] & {};
-}
 
 /** Revert reasons that will never succeed on retry — stop immediately. */
 const PERMANENT_REVERTS = [

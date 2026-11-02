@@ -186,7 +186,7 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     expect(randomness.fulfillPending).toHaveBeenCalledTimes(2);
   });
 
-  it('G7.3 — VRF lock timeout → second duel proceeds anyway (deadlock prevention)', async () => {
+  it('G7.3 — VRF lock has NO timeout: a stuck duel blocks the next one (known gap)', async () => {
     // Simulate first duel that hangs (never resolves)
     const vault = createMockVault();
     const randomness = createMockRandomness();

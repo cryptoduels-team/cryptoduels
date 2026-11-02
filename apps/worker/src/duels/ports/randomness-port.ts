@@ -16,15 +16,14 @@ export interface RandomnessPort {
 
   /**
    * Fulfill a pending VRF request for a previously submitted duel.
-   * `txKey` is the nonce-key used by the original `createDuel` call.
+   * `txKey` is the nonce-queue key, not the duel's identity: it only exists so
+   * concurrent fulfillments serialize on distinct queue entries.
    */
   fulfillPending(txKey: string): Promise<`0x${string}`>;
 
   /**
-   * Wait for a transaction receipt.
-   * The returned TxReceipt is compatible with both the port interface and
-   * viem's TransactionReceipt at runtime (the adapter passes through the
-   * full viem object, enabling observability functions to scan its logs).
+   * Wait for a transaction receipt. Only `status` and `blockNumber` cross the
+   * boundary; the adapter inspects the raw receipt (and its logs) itself.
    */
   waitForReceipt(hash: `0x${string}`, timeoutMs: number): Promise<TxReceipt>;
 }

@@ -167,6 +167,55 @@ describe('the gate can fail — end to end', () => {
     }
   });
 
+  it('reports every violation across files, not just the first one', () => {
+    const root = mkdtempSync(join(tmpdir(), 'layer-gate-multi-'));
+    try {
+      mkdirSync(join(root, 'duels/domain'), { recursive: true });
+      writeFileSync(
+        join(root, 'duels/domain/one.ts'),
+        ["import { readFileSync } from 'node:fs';", 'export const r = readFileSync;', ''].join(
+          '\n',
+        ),
+      );
+      writeFileSync(
+        join(root, 'duels/domain/two.ts'),
+        ['export const now = () => Date.now();', 'export const env = process.env;', ''].join('\n'),
+      );
+
+      try {
+        execFileSync('node', ['scripts/check-layer-imports.mjs', '--root', root], {
+          encoding: 'utf8',
+          stdio: 'pipe',
+        });
+        assert.fail('should have exited 1');
+      } catch (error) {
+        const failure = /** @type {{status: number, stdout: string, stderr: string}} */ (error);
+        const output = `${failure.stdout}${failure.stderr}`;
+        assert.equal(failure.status, 1);
+        assert.match(output, /duels\/domain\/one\.ts/);
+        assert.match(output, /duels\/domain\/two\.ts/);
+        assert.match(output, /clock-read/);
+        assert.match(output, /environment-read/);
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses --root with no directory instead of crashing', () => {
+    try {
+      execFileSync('node', ['scripts/check-layer-imports.mjs', '--root'], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      });
+      assert.fail('should have exited 2');
+    } catch (error) {
+      const failure = /** @type {{status: number, stdout: string, stderr: string}} */ (error);
+      assert.equal(failure.status, 2);
+      assert.match(`${failure.stdout}${failure.stderr}`, /--root needs a directory/);
+    }
+  });
+
   it('exits 0 on a tree with no domain directories, and says how many files it saw', () => {
     const root = mkdtempSync(join(tmpdir(), 'layer-gate-empty-'));
     try {

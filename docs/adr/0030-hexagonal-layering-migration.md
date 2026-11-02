@@ -77,8 +77,12 @@ adapters  →  importa ports y domain; es el único que toca viem, ioredis, ws, 
 ### 3. El test de imports es la definición de "hecho"
 
 `ARCHITECTURE.md:279` lo exige y este ADR lo convierte en puerta: **ningún archivo bajo `domain/`
-importa `viem`, `ioredis`, `ws`, `next`, `express`, `node:fs`, `process.env` ni lee el reloj**.
+importa `viem`, `ioredis`, `ws`, `next`, `express`, `node:fs`, `node:child_process`, lee el reloj
+(`Date.now()`, `new Date()` sin argumentos, `performance.now()`) ni lee `process.env`**.
 Se verifica con un test que recorre los archivos de `domain/` y falla listando las rutas infractoras.
+La implementación (`scripts/check-layer-imports.mjs`) aplica tres reglas: `infrastructure-import`
+sobre siete especificadores, `clock-read` y `environment-read`. Las tres son comprobaciones
+separadas: `process.env` no es un especificador y el reloj tampoco.
 Ese test se escribe **antes** que la primera capa (tarea T2), con un detector puro acompañado de
 fixtures: un fixture con `from ('viem')` debe ser rechazado y uno limpio debe pasar, de modo que el
 test demuestre que puede fallar sin bloquear CI mientras no exista todavía ninguna carpeta `domain/`.

@@ -7,12 +7,9 @@
  * `duel-operator-fallback.ts`.
  */
 
-import type { PublicClient, WalletClient } from 'viem';
-import type { Config } from '../../config.js';
 import { FundAction } from '../../events/fund-action.js';
 import { logger } from '../../logger.js';
 import { vaultAbi } from '../../operator/abi.js';
-import type { NonceQueue } from '../../operator/nonce-queue.js';
 import {
   announceFallback,
   cancelDuel,
@@ -22,6 +19,7 @@ import {
   resolveDrawSeed,
   resolveSkillDuel,
 } from '../duel-operator.js';
+import type { OperatorDeps } from '../operator-deps.js';
 import type {
   AnnounceFallbackResult,
   CreateDuelCommand,
@@ -32,29 +30,10 @@ import type {
 
 /**
  * Dependencies that the vault adapter needs at construction.
- * Mirrors the shape the old `creator.ts` extracted into `operatorDeps`.
+ * Mirrors the shape the old `creator.ts` extracted into `operatorDeps`; the
+ * single declaration lives in `../operator-deps.ts`.
  */
-export interface VaultAdapterDeps {
-  publicClient: PublicClient;
-  walletClient: WalletClient;
-  nonceQueue: NonceQueue;
-  cfg: Config;
-  /** Operator account — the wallet client MUST have one configured. */
-  account: WalletClient['account'] & {};
-}
-
-/**
- * Shape expected by the pure operator helpers (duel-operator*.ts).
- * Defined here structurally — the helpers use structural typing so
- * we don't need to import their private `OperatorDeps` type.
- */
-interface AdapterOperatorDeps {
-  publicClient: PublicClient;
-  walletClient: WalletClient;
-  nonceQueue: NonceQueue;
-  cfg: Config;
-  account: WalletClient['account'] & {};
-}
+export type VaultAdapterDeps = OperatorDeps;
 
 /**
  * Viem-backed implementation of `VaultPort`.
@@ -63,20 +42,14 @@ interface AdapterOperatorDeps {
  *  1. nonceQueue.enqueue(key, nonce => simulateContract(...))
  *  2. walletClient.writeContract(request)
  *
- * The remaining operations delegate to the pure helper functions,
+ * The remaining operations delegate to the operator helper functions,
  * which are tested independently and therefore not re-tested here.
  */
 export class ViemVaultAdapter implements VaultPort {
-  private readonly deps: AdapterOperatorDeps;
+  private readonly deps: OperatorDeps;
 
   constructor(deps: VaultAdapterDeps) {
-    this.deps = {
-      publicClient: deps.publicClient,
-      walletClient: deps.walletClient,
-      nonceQueue: deps.nonceQueue,
-      cfg: deps.cfg,
-      account: deps.account,
-    };
+    this.deps = deps;
   }
 
   async createDuel(cmd: CreateDuelCommand): Promise<`0x${string}`> {
