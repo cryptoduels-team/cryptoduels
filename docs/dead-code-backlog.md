@@ -189,7 +189,7 @@ Lección registrada: la verificación por especificador necesita shell=off
 | Item | Estado |
 |---|---|
 | Batch shared (19 pares own-test, 38 archivos, ~541 líneas) | ✅ ejecutado (c5099528) |
-| src/testing/find-message.ts | ⛔ CONSERVADO — infra de test usada por suites del worker |
+| packages/shared/src/testing/find-message.ts | ⛔ CONSERVADO — infra de test usada por suites del worker |
 | Bucket C (7: format.ts, schemas/file.ts, constants/games, tiers, pong constants/physics, ws-error-codes) | ⛔ NO borrar |
 | Verificación | tsc limpio ×3 (shared/web/worker) · build verde · web 2018 + worker 2495 + shared 467 tests · DRY gate GREEN |
 

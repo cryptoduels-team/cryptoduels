@@ -5,7 +5,8 @@
  * Backed by plain Maps — no network, no Lua engine, no fengari globals.
  *
  * Usage:
- *   import { createMockRedis } from './test-support/mock-redis-store.js';
+ *   import { createMockRedis } from '../../test-support/mock-redis-store.js';
+ *   // (shown from apps/worker/src/<module>/ -- adjust the depth)
  *   const redis = createMockRedis();
  */
 

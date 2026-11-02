@@ -190,7 +190,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [testing/TESTING-GUIDELINES.md](testing/TESTING-GUIDELINES.md) | **N** — estándar de tests del repo (anti-slop: pocos, mayormente integración) | 2026-10-27 |
+| [testing/TESTING-GUIDELINES.md](testing/TESTING-GUIDELINES.md) | **N** — estándar de tests del repo (anti-slop: pocos, mayormente integración) | 2026-11-02 |
 
 ## Seguridad y cumplimiento
 

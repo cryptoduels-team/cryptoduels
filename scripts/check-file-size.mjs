@@ -65,6 +65,11 @@ export const EXCLUDED_PATTERNS = Object.freeze([
   // contracts/scripts/ holds standalone Hardhat scripts that are not shipped
   // to the frontend or worker; they're allowed to grow.
   /^contracts\/scripts\//,
+  // Test infrastructure: the 400-line cap protects shipped code paths, and
+  // both GGA-rules.md and the clean-code skill exempt these by name. Without
+  // this pattern the rule was prose only -- the gate still capped them.
+  /(^|\/)test-support\//,
+  /^apps\/worker\/tests\//,
   // Ephemeral / generated — should be gitignored already, but defence in
   // depth in case a stray commit slips through.
   /(^|\/)\.stryker-tmp\//,
