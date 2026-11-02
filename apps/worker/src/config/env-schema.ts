@@ -136,6 +136,11 @@ export const envSchema = z.object({
   // VRF timeout monitor
   VAULT_DEPLOY_BLOCK: intField(0),
   VRF_TIMEOUT_MS: intField(300000),
+  /** Maximum time in milliseconds to wait for the VRF lock before throwing
+   * a timeout error.  Default: 30 000 (30 s).  Prevents a hung
+   * holder from blocking all future duels.
+   */
+  VRF_LOCK_TIMEOUT_MS: intField(30_000),
   VRF_CHECK_INTERVAL_MS: intField(60000),
 
   // RPC polling

@@ -37,6 +37,7 @@ export function makeCfg(overrides?: Partial<Config>): Config {
     vrfAutoFulfillQa: false,
     chainId: 2020,
     roninRpcUrl: 'https://rpc.example.com',
+    vrfLockTimeoutMs: 30_000,
     ...overrides,
   } as Config;
 }
@@ -69,7 +70,12 @@ export function makeRandomnessPort(overrides?: Partial<RandomnessPort>): Randomn
 export function makeClockPort(): ClockPort {
   return {
     now: vi.fn().mockReturnValue(Date.now()),
-    sleep: vi.fn().mockResolvedValue(undefined),
+    sleep: vi.fn().mockImplementation(
+      (ms: number) =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, ms);
+        }),
+    ),
   } as ClockPort;
 }
 
