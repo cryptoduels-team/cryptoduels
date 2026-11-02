@@ -20,7 +20,7 @@ import { FencingToken } from './concurrency/fencing-token.js';
 import { startRpcGuards } from './config/rpc-guards.js';
 import { verifyAndWatchVaultTimeoutAlignment } from './config/vault-timeout-alignment.js';
 import { config } from './config.js';
-import { SystemClock } from './duels/adapters/system-clock.js';
+import { systemClock } from './duels/adapters/system-clock.js';
 import { ViemRandomnessAdapter } from './duels/adapters/viem-randomness-adapter.js';
 import { ViemVaultAdapter } from './duels/adapters/viem-vault-adapter.js';
 import { DuelCreator } from './duels/creator.js';
@@ -190,7 +190,7 @@ export async function main(): Promise<void> {
     cfg: config,
     account: clients.operatorAccount,
   });
-  const clock = new SystemClock();
+  const clock = systemClock;
 
   const duelCreator = new DuelCreator(vaultAdapter, randomnessAdapter, clock, config);
 

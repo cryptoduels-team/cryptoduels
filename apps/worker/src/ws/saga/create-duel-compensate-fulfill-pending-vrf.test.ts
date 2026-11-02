@@ -27,7 +27,7 @@
 import { encodeAbiParameters, encodeEventTopics } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
-import { SystemClock } from '../../duels/adapters/system-clock.js';
+import { systemClock } from '../../duels/adapters/system-clock.js';
 import {
   type RandomnessAdapterDeps,
   ViemRandomnessAdapter,
@@ -296,7 +296,7 @@ describe('DuelCreator.fulfillPendingVrf — public recovery method', () => {
     const creator = new DuelCreator(
       new ViemVaultAdapter(deps as unknown as VaultAdapterDeps),
       new ViemRandomnessAdapter(deps as unknown as RandomnessAdapterDeps),
-      new SystemClock(),
+      systemClock,
       cfg,
     );
     return { creator, nonceQueue };

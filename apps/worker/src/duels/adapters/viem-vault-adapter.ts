@@ -46,11 +46,7 @@ export type VaultAdapterDeps = OperatorDeps;
  * which are tested independently and therefore not re-tested here.
  */
 export class ViemVaultAdapter implements VaultPort {
-  private readonly deps: OperatorDeps;
-
-  constructor(deps: VaultAdapterDeps) {
-    this.deps = deps;
-  }
+  constructor(private readonly deps: VaultAdapterDeps) {}
 
   async createDuel(cmd: CreateDuelCommand): Promise<`0x${string}`> {
     // The simulate MUST live inside the enqueue callback: the whole point of the

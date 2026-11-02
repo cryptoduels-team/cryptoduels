@@ -7,7 +7,7 @@ import {
 } from '../../../specs/support/bdd-auth-fixtures.js';
 import { NonceManager } from '../src/auth/nonce.js';
 import type { Config } from '../src/config.js';
-import { SystemClock } from '../src/duels/adapters/system-clock.js';
+import { systemClock } from '../src/duels/adapters/system-clock.js';
 import {
   type RandomnessAdapterDeps,
   ViemRandomnessAdapter,
@@ -161,7 +161,7 @@ export function bootBDDWorker(): BDDWorker {
       cfg: bddCfg,
       account: bddWalletClient.account,
     } as unknown as RandomnessAdapterDeps),
-    new SystemClock(),
+    systemClock,
     bddCfg,
   );
 

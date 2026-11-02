@@ -31,11 +31,7 @@ const FULFILL_PENDING_ABI = parseAbi(['function fulfillPending() external']);
  * for the port interface), enabling observability functions to scan its logs.
  */
 export class ViemRandomnessAdapter implements RandomnessPort {
-  private readonly deps: RandomnessAdapterDeps;
-
-  constructor(deps: RandomnessAdapterDeps) {
-    this.deps = deps;
-  }
+  constructor(private readonly deps: RandomnessAdapterDeps) {}
 
   async estimateFee(): Promise<bigint> {
     return estimateVrfFee(this.deps.publicClient, this.deps.cfg);
