@@ -22,3 +22,4 @@ aderyn-results.json
 foundry/echidna-corpus/*
 !foundry/echidna-corpus/.gitkeep
 foundry/echidna-results.txt
+lcov.info
