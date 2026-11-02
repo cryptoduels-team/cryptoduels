@@ -14,11 +14,10 @@ import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
 
-/** Discriminated result from emergencyCancel — avoids '0x' sentinel ambiguity. */
-export type EmergencyCancelResult =
-  | { status: 'sent'; txHash: string }
-  | { status: 'already_handled' }
-  | { status: 'too_early' };
+import type { EmergencyCancelResult } from './ports/vault-port.js';
+
+// Re-export for existing importers (duel-operator.ts re-exports these).
+export type { EmergencyCancelResult } from './ports/vault-port.js';
 
 interface OperatorDeps {
   publicClient: PublicClient;

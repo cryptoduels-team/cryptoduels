@@ -20,6 +20,9 @@ import { FencingToken } from './concurrency/fencing-token.js';
 import { startRpcGuards } from './config/rpc-guards.js';
 import { verifyAndWatchVaultTimeoutAlignment } from './config/vault-timeout-alignment.js';
 import { config } from './config.js';
+import { SystemClock } from './duels/adapters/system-clock.js';
+import { ViemRandomnessAdapter } from './duels/adapters/viem-randomness-adapter.js';
+import { ViemVaultAdapter } from './duels/adapters/viem-vault-adapter.js';
 import { DuelCreator } from './duels/creator.js';
 import { DrawSeedServiceImpl } from './duels/draw-seed-service.js';
 import { reconcileDuelState } from './duels/reconcile.js';
@@ -172,12 +175,24 @@ export async function main(): Promise<void> {
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
   const duelState = new DuelStateManager();
-  const duelCreator = new DuelCreator(
-    clients.walletClient,
-    clients.publicClient,
+  // Vault and randomness adapters implement the port interfaces.
+  const vaultAdapter = new ViemVaultAdapter({
+    publicClient: clients.publicClient,
+    walletClient: clients.walletClient,
     nonceQueue,
-    config,
-  );
+    cfg: config,
+    account: clients.operatorAccount,
+  });
+  const randomnessAdapter = new ViemRandomnessAdapter({
+    publicClient: clients.publicClient,
+    walletClient: clients.walletClient,
+    nonceQueue,
+    cfg: config,
+    account: clients.operatorAccount,
+  });
+  const clock = new SystemClock();
+
+  const duelCreator = new DuelCreator(vaultAdapter, randomnessAdapter, clock, config);
 
   // ── Draw-seed service (shared by chess + pong) ───────────────────
   const drawSeedService: DrawSeedService = new DrawSeedServiceImpl({

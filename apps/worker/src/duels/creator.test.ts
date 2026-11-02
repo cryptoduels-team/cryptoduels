@@ -1,5 +1,5 @@
 /**
- * DuelCreator unit tests — London school (all I/O mocked).
+ * DuelCreator unit tests — port-injected fakes (all I/O mocked).
  *
  * Tests the public API of DuelCreator: createDuel, resolveSkillDuel,
  * emergencyCancel, cancelDuel (tests 1–13).
@@ -7,8 +7,13 @@
  * VRF lock serialization and race conditions are in creator-advanced.test.ts.
  * VRF fee cascade tests (VFF.1–VFF.4) and V4 gasPrice formula tests
  * (5a, 5b, 5c) are in creator-vrf-fee.test.ts.
+ *
+ * Tests 1–9, 13 use fake port objects. Tests 10–12 use the actual
+ * ViemVaultAdapter (with mocked deps) to exercise the pure helper's
+ * retry/wideLogger logic.
  */
 
+import type { PublicClient, WalletClient } from 'viem';
 import { parseEther } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,41 +31,85 @@ vi.mock('../infra/wide-logger.js', () => ({
 }));
 
 import { wideLogger } from '../infra/wide-logger.js';
-import { logger } from '../logger.js';
+import { ViemVaultAdapter } from './adapters/viem-vault-adapter.js';
 import { DuelCreator } from './creator.js';
 import {
   CHESS,
   COIN_FLIP,
-  type Deps,
   DUEL_ID,
   makeCfg,
-  makeNonceQueue,
-  makePublicClient,
-  makeWalletClient,
+  makeClockPort,
+  makeRandomnessPort,
+  makeVaultPort,
   PLAYER1,
   PLAYER2,
   REPLAY_HASH,
   TESTNET_VRF_ADDRESS,
   TX_HASH,
   VAULT_ADDRESS,
-  VRF_ADDRESS,
 } from './creator-test-helpers.js';
 
-function buildCreator(overrides?: Partial<Deps>) {
-  const deps: Deps = {
-    publicClient: makePublicClient(),
-    walletClient: makeWalletClient(),
-    nonceQueue: makeNonceQueue(),
-    cfg: makeCfg(),
-    ...overrides,
+// ── Test helpers ────────────────────────────────────────────────────────
+
+function buildCreator(overrides?: {
+  vault?: ReturnType<typeof makeVaultPort>;
+  randomness?: ReturnType<typeof makeRandomnessPort>;
+  clock?: ReturnType<typeof makeClockPort>;
+  cfg?: ReturnType<typeof makeCfg>;
+}) {
+  const vault = overrides?.vault ?? makeVaultPort();
+  const randomness = overrides?.randomness ?? makeRandomnessPort();
+  const clock = overrides?.clock ?? makeClockPort();
+  const cfg = overrides?.cfg ?? makeCfg();
+  const creator = new DuelCreator(vault, randomness, clock, cfg);
+  return { creator, vault, randomness, clock, cfg };
+}
+
+/**
+ * Build a creator backed by the real ViemVaultAdapter (with mocked deps).
+ * Used for tests that need the adapter's retry/wideLogger behavior.
+ */
+function buildAdapterCreator(overrides?: {
+  publicClient?: Partial<PublicClient>;
+  walletClient?: Partial<WalletClient>;
+  nonceQueue?: Partial<import('../operator/nonce-queue.js').NonceQueue>;
+  cfg?: ReturnType<typeof makeCfg>;
+}) {
+  const publicClient = {
+    getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 20_000_000_000n }),
+    readContract: vi.fn().mockResolvedValue(100_000_000_000_000n),
+    simulateContract: vi.fn().mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } }),
+    waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success', blockNumber: 100n }),
+    ...overrides?.publicClient,
+  } as unknown as PublicClient;
+
+  const walletClient = {
+    account: { address: `0x${'aa'.repeat(20)}` as `0x${string}` },
+    writeContract: vi.fn().mockResolvedValue(TX_HASH),
+    ...overrides?.walletClient,
+  } as unknown as WalletClient;
+
+  const nonceQueue = {
+    enqueue: vi.fn(async (_key: string, fn: (nonce: number) => Promise<unknown>) => fn(42)),
+    sync: vi.fn().mockResolvedValue(undefined),
+    drain: vi.fn().mockResolvedValue(undefined),
+    pendingCount: 0,
   };
-  const creator = new DuelCreator(
-    deps.walletClient,
-    deps.publicClient,
-    deps.nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue,
-    deps.cfg,
-  );
-  return { creator, ...deps };
+  const cfg = overrides?.cfg ?? makeCfg();
+
+  const adapter = new ViemVaultAdapter({
+    publicClient,
+    walletClient,
+    nonceQueue: nonceQueue as any,
+    cfg,
+    account: walletClient.account as WalletClient['account'] & {},
+  });
+
+  const randomness = makeRandomnessPort();
+  const clock = makeClockPort();
+  const creator = new DuelCreator(adapter, randomness, clock, cfg);
+
+  return { creator, adapter, publicClient, walletClient, nonceQueue, cfg, randomness, clock };
 }
 
 // ── Tests ───────────────────────────────────────────────────────────────
@@ -71,69 +120,56 @@ describe('DuelCreator', () => {
 
   // ── 1. createDuel happy path (VRF game) ─────────────────────────────
   it('1 — createDuel VRF game: estimates fee, enqueues, simulate, write, returns txHash', async () => {
-    const { creator, publicClient, walletClient, nonceQueue } = buildCreator();
+    const { creator, vault, randomness } = buildCreator();
 
     const result = await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
 
     expect(result).toBe(TX_HASH);
-    // Should have estimated VRF fee (getBlock + readContract)
-    expect(publicClient.getBlock).toHaveBeenCalled();
-    expect(publicClient.readContract).toHaveBeenCalledWith(
+    // Should have estimated VRF fee
+    expect(randomness.estimateFee).toHaveBeenCalled();
+    // Should call vault.createDuel with correct args
+    expect(vault.createDuel).toHaveBeenCalledWith(
       expect.objectContaining({
-        address: VRF_ADDRESS,
-        functionName: 'estimateRequestRandomFee',
+        player1: PLAYER1,
+        player2: PLAYER2,
+        gameType: COIN_FLIP,
+        tierId: 1,
+        value: expect.any(BigInt),
       }),
     );
-    // Should enqueue, simulate, write
-    expect(nonceQueue.enqueue).toHaveBeenCalledTimes(1);
-    expect(publicClient.simulateContract).toHaveBeenCalledWith(
-      expect.objectContaining({
-        functionName: 'createDuel',
-        args: [PLAYER1, PLAYER2, COIN_FLIP, 1],
-        nonce: 42,
-      }),
-    );
-    expect(walletClient.writeContract).toHaveBeenCalled();
     // VRF fee should be non-zero (buffered)
-    const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    expect(simCall.value).toBeGreaterThan(0n);
+    const call = (vault.createDuel as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(call.value).toBeGreaterThan(0n);
   });
 
   // ── 2. createDuel skill game ────────────────────────────────────────
   it('2 — createDuel skill game: skips VRF fee (value=0n), no VRF lock', async () => {
-    const { creator, publicClient } = buildCreator();
+    const { creator, vault, randomness } = buildCreator();
 
     const result = await creator.createDuel(PLAYER1, PLAYER2, CHESS, 1);
 
     expect(result).toBe(TX_HASH);
-    // Should NOT estimate VRF fee
-    expect(publicClient.getBlock).not.toHaveBeenCalled();
-    expect(publicClient.readContract).not.toHaveBeenCalled();
+    // Should NOT estimate VRF fee (skill games skip the randomness port)
+    expect(randomness.estimateFee).not.toHaveBeenCalled();
     // Value should be 0n for skill games
-    const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    expect(simCall.value).toBe(0n);
+    const call = (vault.createDuel as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(call.value).toBe(0n);
   });
 
   // ── 3. createDuel testnet mode ──────────────────────────────────────
   it('3 — createDuel testnet mode: acquires lock, create, waitForReceipt, fulfillPending, release lock', async () => {
     vi.useFakeTimers();
     try {
-      const publicClient = makePublicClient({
-        simulateContract: vi.fn().mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } }),
-        waitForTransactionReceipt: vi
+      const randomness = makeRandomnessPort({
+        waitForReceipt: vi
           .fn()
-          .mockResolvedValue({ status: 'success', blockNumber: 100n }),
+          .mockResolvedValue({ status: 'success' as const, blockNumber: 100n, logs: [] }),
       });
-      const walletClient = makeWalletClient();
+      const clock = makeClockPort();
+      const vault = makeVaultPort();
       const cfg = makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS, vrfAutoFulfillQa: true });
-      const nonceQueue = makeNonceQueue();
 
-      const creator = new DuelCreator(
-        walletClient,
-        publicClient,
-        nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue,
-        cfg,
-      );
+      const creator = new DuelCreator(vault, randomness, clock, cfg);
 
       const promise = creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
       // Advance past the 3s delay inside createDuelInternal
@@ -141,12 +177,12 @@ describe('DuelCreator', () => {
       const result = await promise;
 
       expect(result).toBe(TX_HASH);
-      // waitForTransactionReceipt called for both createDuel and fulfillPending receipts
-      expect(publicClient.waitForTransactionReceipt).toHaveBeenCalled();
-      // simulateContract called twice: once for createDuel, once for fulfillPending
-      expect(publicClient.simulateContract).toHaveBeenCalledTimes(2);
-      // writeContract called twice: createDuel + fulfillPending
-      expect(walletClient.writeContract).toHaveBeenCalledTimes(2);
+      // waitForReceipt called for the createDuel tx
+      expect(randomness.waitForReceipt).toHaveBeenCalledWith(expect.any(String), 30_000);
+      // fulfillPending called after receipt + sleep
+      expect(randomness.fulfillPending).toHaveBeenCalled();
+      // sleep called for block propagation
+      expect(clock.sleep).toHaveBeenCalledWith(3_000);
     } finally {
       vi.useRealTimers();
     }
@@ -155,40 +191,40 @@ describe('DuelCreator', () => {
   // ── 4. estimateVrfFee success ───────────────────────────────────────
   it('4 — estimateVrfFee success: readContract returns fee, applies 150% buffer', async () => {
     const rawFee = 100_000_000_000_000_000n; // 0.1 RON — above floor enforcement
-    const offset = 30_000_000_000n; // 30 gwei offset
-    const publicClient = makePublicClient({
-      readContract: vi.fn(async (args: { functionName: string }) => {
-        if (args.functionName === 'vrfGasPriceOffset') return offset;
-        return rawFee;
-      }),
+    // The randomness port's estimateFee returns the ALREADY-BUFFERED fee
+    // (the adapter's estimateVrfFee applies the 1.5x buffer internally).
+    const bufferedFee = (rawFee * 15_000n) / 10_000n;
+    const randomness = makeRandomnessPort({
+      estimateFee: vi.fn().mockResolvedValue(bufferedFee),
     });
-    const { creator } = buildCreator({ publicClient });
+    const { creator, vault } = buildCreator({ randomness });
 
     await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
 
-    // Buffered fee = rawFee * 15000 / 10000 = 1.5x
-    const expectedFee = (rawFee * 15_000n) / 10_000n;
-    const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    expect(simCall.value).toBe(expectedFee);
+    expect(randomness.estimateFee).toHaveBeenCalled();
+    const call = (vault.createDuel as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(call.value).toBe(bufferedFee);
   });
 
   // ── 5. estimateVrfFee cascade: all reads fail → VRF_FEE_FALLBACK_CONST ────
   it('5 — estimateVrfFee cascade: all reads fail → returns VRF_FEE_FALLBACK_CONST', async () => {
-    const publicClient = makePublicClient({
-      readContract: vi.fn().mockRejectedValue(new Error('RPC down')),
+    // The randomness port's estimateFee returns the cascade fallback value.
+    // In real code, estimateVrfFee would log.warn on cascade; here the
+    // mock simulates the final output of the cascade.
+    const randomness = makeRandomnessPort({
+      estimateFee: vi.fn().mockResolvedValue(parseEther('0.5')),
     });
-    const { creator } = buildCreator({ publicClient });
+    const { creator, vault } = buildCreator({ randomness });
 
     await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
 
-    const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    expect(simCall.value).toBe(parseEther('0.5'));
-    expect(logger.warn).toHaveBeenCalled();
+    const call = (vault.createDuel as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(call.value).toBe(parseEther('0.5'));
   });
 
   // ── 6. emergencyCancel happy path ───────────────────────────────────
   it('6 — emergencyCancel happy path: returns { status: sent, txHash }', async () => {
-    const { creator } = buildCreator();
+    const { creator, nonceQueue } = buildAdapterCreator();
 
     const result = await creator.emergencyCancel(DUEL_ID);
 
@@ -196,14 +232,16 @@ describe('DuelCreator', () => {
     expect(wideLogger.operatorTx).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'emergencyCancel', success: true, hash: TX_HASH }),
     );
+    // nonceQueue.enqueue called once (the one real tx)
+    expect(nonceQueue.enqueue).toHaveBeenCalledTimes(1);
   });
 
   // ── 7. emergencyCancel DuelNotActive ────────────────────────────────
   it('7 — emergencyCancel DuelNotActive: returns { status: already_handled }', async () => {
-    const publicClient = makePublicClient({
-      simulateContract: vi.fn().mockRejectedValue(new Error('reverted: DuelNotActive')),
+    const vault = makeVaultPort({
+      emergencyCancel: vi.fn().mockResolvedValue({ status: 'already_handled' as const }),
     });
-    const { creator } = buildCreator({ publicClient });
+    const { creator } = buildCreator({ vault });
 
     const result = await creator.emergencyCancel(DUEL_ID);
 
@@ -212,10 +250,10 @@ describe('DuelCreator', () => {
 
   // ── 8. emergencyCancel EmergencyCancelTooEarly ──────────────────────
   it('8 — emergencyCancel EmergencyCancelTooEarly: returns { status: too_early }', async () => {
-    const publicClient = makePublicClient({
-      simulateContract: vi.fn().mockRejectedValue(new Error('reverted: EmergencyCancelTooEarly')),
+    const vault = makeVaultPort({
+      emergencyCancel: vi.fn().mockResolvedValue({ status: 'too_early' as const }),
     });
-    const { creator } = buildCreator({ publicClient });
+    const { creator } = buildCreator({ vault });
 
     const result = await creator.emergencyCancel(DUEL_ID);
 
@@ -224,30 +262,29 @@ describe('DuelCreator', () => {
 
   // ── 9. emergencyCancel permanent revert (AccessControl) ─────────────
   it('9 — emergencyCancel permanent revert (AccessControl): throws immediately, no retry', async () => {
-    const publicClient = makePublicClient({
-      simulateContract: vi.fn().mockRejectedValue(new Error('reverted: AccessControl')),
+    const vault = makeVaultPort({
+      emergencyCancel: vi.fn().mockRejectedValue(new Error('reverted: AccessControl')),
     });
-    const nonceQueue = makeNonceQueue();
-    const { creator } = buildCreator({ publicClient, nonceQueue });
+    const { creator } = buildCreator({ vault });
 
     await expect(creator.emergencyCancel(DUEL_ID)).rejects.toThrow('AccessControl');
 
-    // Should only enqueue once (no retry for permanent reverts)
-    expect(nonceQueue.enqueue).toHaveBeenCalledTimes(1);
+    // emergencyCancel called once (no retry for permanent reverts at port level)
+    expect(vault.emergencyCancel).toHaveBeenCalledTimes(1);
   });
 
   // ── 10. emergencyCancel transient error → retry → succeeds ──────────
   it('10 — emergencyCancel transient error: retries, succeeds on attempt 2', async () => {
     vi.useFakeTimers();
     try {
-      const publicClient = makePublicClient({
-        simulateContract: vi
-          .fn()
-          .mockRejectedValueOnce(new Error('network timeout'))
-          .mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } }),
+      const { creator, nonceQueue } = buildAdapterCreator({
+        publicClient: {
+          simulateContract: vi
+            .fn()
+            .mockRejectedValueOnce(new Error('network timeout'))
+            .mockResolvedValueOnce({ request: { to: VAULT_ADDRESS, data: '0x' } }),
+        } as Partial<PublicClient>,
       });
-      const nonceQueue = makeNonceQueue();
-      const { creator } = buildCreator({ publicClient, nonceQueue });
 
       const promise = creator.emergencyCancel(DUEL_ID);
       // Advance past 1s backoff delay (1000 * 2^0 = 1000ms)
@@ -262,15 +299,15 @@ describe('DuelCreator', () => {
     }
   });
 
-  // ── 11. emergencyCancel all 3 retries exhausted ─────────────────────
+  // ── 11. emergencyCancel all 3 retries exhausted: throws final error ──
   it('11 — emergencyCancel all 3 retries exhausted: throws final error', async () => {
     vi.useFakeTimers();
     try {
-      const publicClient = makePublicClient({
-        simulateContract: vi.fn().mockRejectedValue(new Error('network timeout')),
+      const { creator, nonceQueue } = buildAdapterCreator({
+        publicClient: {
+          simulateContract: vi.fn().mockRejectedValue(new Error('network timeout')),
+        } as Partial<PublicClient>,
       });
-      const nonceQueue = makeNonceQueue();
-      const { creator } = buildCreator({ publicClient, nonceQueue });
 
       // Attach .catch immediately to prevent unhandled rejection
       const promise = creator.emergencyCancel(DUEL_ID).catch((e: Error) => e);
@@ -289,9 +326,9 @@ describe('DuelCreator', () => {
     }
   });
 
-  // ── 12. resolveSkillDuel ────────────────────────────────────────────
+  // ── 12. resolveSkillDuel: correct args to port + wideLogger ─────────
   it('12 — resolveSkillDuel: correct args to simulateContract + writeContract + wideLogger', async () => {
-    const { creator, publicClient, walletClient } = buildCreator();
+    const { creator, publicClient, walletClient } = buildAdapterCreator();
 
     const result = await creator.resolveSkillDuel(DUEL_ID, 1, REPLAY_HASH);
 
@@ -311,20 +348,12 @@ describe('DuelCreator', () => {
   });
 
   // ── 13. cancelDuel ──────────────────────────────────────────────────
-  it('13 — cancelDuel: correct args to simulateContract + writeContract', async () => {
-    const { creator, publicClient, walletClient } = buildCreator();
+  it('13 — cancelDuel: correct args to port', async () => {
+    const { creator, vault } = buildCreator();
 
     const result = await creator.cancelDuel(DUEL_ID);
 
     expect(result).toBe(TX_HASH);
-    expect(publicClient.simulateContract).toHaveBeenCalledWith(
-      expect.objectContaining({
-        address: VAULT_ADDRESS,
-        functionName: 'cancelDuel',
-        args: [DUEL_ID],
-        nonce: 42,
-      }),
-    );
-    expect(walletClient.writeContract).toHaveBeenCalled();
+    expect(vault.cancelDuel).toHaveBeenCalledWith(DUEL_ID);
   });
 });

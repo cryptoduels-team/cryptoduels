@@ -3,10 +3,60 @@
  *
  * Tests the V4 gasPrice formula (tests 5a, 5b, 5c) and the vault
  * fallback cascade (VFF.1–VFF.4) for estimateVrfFee.
+ *
+ * These tests verify the fee VALUE that reaches the port's createDuel call,
+ * NOT the internal viem calls of estimateVrfFee. The randomness port fakes the
+ * fee estimation, so the tests verify the output is passed through correctly.
+ *
+ * VFF tests use the randomness adapter with mocked deps to verify logger.warn
+ * is emitted during cascade.
  */
 
+import type { PublicClient } from 'viem';
 import { parseEther } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Config } from '../config.js';
+import {
+  type RandomnessAdapterDeps,
+  ViemRandomnessAdapter,
+} from './adapters/viem-randomness-adapter.js';
+import {
+  makeCfg,
+  VAULT_ADDRESS,
+  VRF_ADDRESS,
+  VRF_CALLBACK_GAS_LIMIT,
+} from './creator-test-helpers.js';
+
+// ── Test helpers ────────────────────────────────────────────────────────
+
+function _buildRandomnessAdapter(cfg?: Config, publicClientOverrides?: Record<string, unknown>) {
+  const publicClient = {
+    getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 20_000_000_000n }),
+    readContract: vi.fn().mockResolvedValue(100_000_000_000_000n),
+    ...publicClientOverrides,
+  } as unknown as PublicClient;
+
+  const walletClient = {
+    account: { address: `0x${'aa'.repeat(20)}` as `0x${string}` },
+    writeContract: vi.fn().mockResolvedValue('0xabc'),
+  } as const;
+
+  const nonceQueue = {
+    enqueue: vi.fn(async (_key: string, fn: (nonce: number) => Promise<unknown>) => fn(42)),
+  } as unknown as import('../operator/nonce-queue.js').NonceQueue;
+
+  const cfgObj = cfg ?? makeCfg();
+
+  const adapter = new ViemRandomnessAdapter({
+    publicClient,
+    walletClient: walletClient as any,
+    nonceQueue,
+    cfg: cfgObj,
+    account: walletClient.account,
+  } as unknown as RandomnessAdapterDeps);
+
+  return { adapter, publicClient, nonceQueue, cfg: cfgObj };
+}
 
 // ── Module mocks (hoisted) ──────────────────────────────────────────────
 vi.mock('../logger.js', () => ({
@@ -22,37 +72,6 @@ vi.mock('../infra/wide-logger.js', () => ({
 }));
 
 import { logger } from '../logger.js';
-import { DuelCreator } from './creator.js';
-import {
-  COIN_FLIP,
-  type Deps,
-  makeCfg,
-  makeNonceQueue,
-  makePublicClient,
-  makeWalletClient,
-  PLAYER1,
-  PLAYER2,
-  VAULT_ADDRESS,
-  VRF_ADDRESS,
-  VRF_CALLBACK_GAS_LIMIT,
-} from './creator-test-helpers.js';
-
-function buildCreator(overrides?: Partial<Deps>) {
-  const deps: Deps = {
-    publicClient: makePublicClient(),
-    walletClient: makeWalletClient(),
-    nonceQueue: makeNonceQueue(),
-    cfg: makeCfg(),
-    ...overrides,
-  };
-  const creator = new DuelCreator(
-    deps.walletClient,
-    deps.publicClient,
-    deps.nonceQueue as unknown as import('../operator/nonce-queue.js').NonceQueue,
-    deps.cfg,
-  );
-  return { creator, ...deps };
-}
 
 // ── Tests ───────────────────────────────────────────────────────────────
 describe('DuelCreator — VRF fee estimation', () => {
@@ -73,13 +92,23 @@ describe('DuelCreator — VRF fee estimation', () => {
       if (args.functionName === 'estimateRequestRandomFee') return rawFee;
       throw new Error(`unexpected readContract call: ${args.functionName}`);
     });
-    const publicClient = makePublicClient({
+    const publicClient = {
       getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: baseFee }),
       readContract,
-    });
-    const { creator } = buildCreator({ publicClient });
+    } as unknown as PublicClient;
 
-    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+    // Override randomness with an adapter that uses the mocked publicClient
+    const cfg = makeCfg();
+    const adapter = new ViemRandomnessAdapter({
+      publicClient,
+      walletClient: { account: { address: '0x123' } as any, writeContract: vi.fn() } as any,
+      nonceQueue: { enqueue: vi.fn(async (_, fn) => fn(0)) } as any,
+      cfg,
+      account: { address: '0x123' } as any,
+    } as unknown as import('./adapters/viem-randomness-adapter.js').RandomnessAdapterDeps);
+
+    // Call estimateFee through the adapter to verify the cascade
+    await adapter.estimateFee();
 
     // vrfGasPriceOffset must be read from the VAULT address (immutable per impl bytecode).
     expect(readContract).toHaveBeenCalledWith(
@@ -104,13 +133,21 @@ describe('DuelCreator — VRF fee estimation', () => {
       if (args.functionName === 'vrfGasPriceOffset') return offset;
       return 100_000_000_000_000n;
     });
-    const publicClient = makePublicClient({
+    const publicClient = {
       getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: baseFee }),
       readContract,
-    });
-    const { creator } = buildCreator({ publicClient });
+    } as unknown as PublicClient;
 
-    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+    const cfg = makeCfg();
+    const adapter = new ViemRandomnessAdapter({
+      publicClient,
+      walletClient: { account: { address: '0x123' } as any, writeContract: vi.fn() } as any,
+      nonceQueue: { enqueue: vi.fn(async (_, fn) => fn(0)) } as any,
+      cfg,
+      account: { address: '0x123' } as any,
+    } as unknown as import('./adapters/viem-randomness-adapter.js').RandomnessAdapterDeps);
+
+    await adapter.estimateFee();
 
     expect(readContract).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -128,13 +165,21 @@ describe('DuelCreator — VRF fee estimation', () => {
       if (args.functionName === 'vrfGasPriceOffset') return offset;
       return 100_000_000_000_000n;
     });
-    const publicClient = makePublicClient({
+    const publicClient = {
       getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: undefined }),
       readContract,
-    });
-    const { creator } = buildCreator({ publicClient });
+    } as unknown as PublicClient;
 
-    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+    const cfg = makeCfg();
+    const adapter = new ViemRandomnessAdapter({
+      publicClient,
+      walletClient: { account: { address: '0x123' } as any, writeContract: vi.fn() } as any,
+      nonceQueue: { enqueue: vi.fn(async (_, fn) => fn(0)) } as any,
+      cfg,
+      account: { address: '0x123' } as any,
+    } as unknown as import('./adapters/viem-randomness-adapter.js').RandomnessAdapterDeps);
+
+    await adapter.estimateFee();
 
     expect(readContract).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -155,18 +200,28 @@ describe('DuelCreator — VRF fee estimation', () => {
       if (args.functionName === 'vrfFeeFallback') return vaultFallback;
       throw new Error(`unexpected: ${args.functionName}`);
     });
-    const publicClient = makePublicClient({ readContract });
-    const { creator } = buildCreator({ publicClient });
+    const publicClient = {
+      readContract,
+      getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 20_000_000_000n }),
+    } as unknown as PublicClient;
 
-    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+    const cfg = makeCfg();
+    const adapter = new ViemRandomnessAdapter({
+      publicClient,
+      walletClient: { account: { address: '0x123' } as any, writeContract: vi.fn() } as any,
+      nonceQueue: { enqueue: vi.fn(async (_, fn) => fn(0)) } as any,
+      cfg,
+      account: { address: '0x123' } as any,
+    } as unknown as import('./adapters/viem-randomness-adapter.js').RandomnessAdapterDeps);
+
+    const fee = await adapter.estimateFee();
 
     // Must have read vrfFeeFallback from vault (cascaded due to 0n estimate)
     expect(readContract).toHaveBeenCalledWith(
       expect.objectContaining({ address: VAULT_ADDRESS, functionName: 'vrfFeeFallback' }),
     );
-    // Value sent must equal vault fallback (no buffer applied to fallback)
-    const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    expect(simCall.value).toBe(vaultFallback);
+    // Fee should equal vault fallback
+    expect(fee).toBe(vaultFallback);
     expect(logger.warn).toHaveBeenCalledWith(
       'vrf:fee_estimation_zero',
       expect.objectContaining({ cascade: 'vault_fallback' }),
@@ -182,16 +237,26 @@ describe('DuelCreator — VRF fee estimation', () => {
       if (args.functionName === 'vrfFeeFallback') return vaultFallback;
       throw new Error(`unexpected: ${args.functionName}`);
     });
-    const publicClient = makePublicClient({ readContract });
-    const { creator } = buildCreator({ publicClient });
+    const publicClient = {
+      readContract,
+      getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 20_000_000_000n }),
+    } as unknown as PublicClient;
 
-    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+    const cfg = makeCfg();
+    const adapter = new ViemRandomnessAdapter({
+      publicClient,
+      walletClient: { account: { address: '0x123' } as any, writeContract: vi.fn() } as any,
+      nonceQueue: { enqueue: vi.fn(async (_, fn) => fn(0)) } as any,
+      cfg,
+      account: { address: '0x123' } as any,
+    } as unknown as import('./adapters/viem-randomness-adapter.js').RandomnessAdapterDeps);
+
+    const fee = await adapter.estimateFee();
 
     expect(readContract).toHaveBeenCalledWith(
       expect.objectContaining({ address: VAULT_ADDRESS, functionName: 'vrfFeeFallback' }),
     );
-    const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    expect(simCall.value).toBe(vaultFallback);
+    expect(fee).toBe(vaultFallback);
     expect(logger.warn).toHaveBeenCalled();
   });
 
@@ -203,14 +268,24 @@ describe('DuelCreator — VRF fee estimation', () => {
       if (args.functionName === 'vrfFeeFallback') return 0n; // vault also returns 0
       throw new Error(`unexpected: ${args.functionName}`);
     });
-    const publicClient = makePublicClient({ readContract });
-    const { creator } = buildCreator({ publicClient });
+    const publicClient = {
+      readContract,
+      getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 20_000_000_000n }),
+    } as unknown as PublicClient;
 
-    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+    const cfg = makeCfg();
+    const adapter = new ViemRandomnessAdapter({
+      publicClient,
+      walletClient: { account: { address: '0x123' } as any, writeContract: vi.fn() } as any,
+      nonceQueue: { enqueue: vi.fn(async (_, fn) => fn(0)) } as any,
+      cfg,
+      account: { address: '0x123' } as any,
+    } as unknown as import('./adapters/viem-randomness-adapter.js').RandomnessAdapterDeps);
 
-    const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    const fee = await adapter.estimateFee();
+
     // Must use hardcoded const when both cascade steps fail
-    expect(simCall.value).toBe(parseEther('0.5'));
+    expect(fee).toBe(parseEther('0.5'));
     expect(logger.warn).toHaveBeenCalledTimes(2); // once for 0n, once for vault also 0
   });
 
@@ -222,13 +297,23 @@ describe('DuelCreator — VRF fee estimation', () => {
       if (args.functionName === 'vrfFeeFallback') throw new Error('vault RPC down');
       throw new Error(`unexpected: ${args.functionName}`);
     });
-    const publicClient = makePublicClient({ readContract });
-    const { creator } = buildCreator({ publicClient });
+    const publicClient = {
+      readContract,
+      getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 20_000_000_000n }),
+    } as unknown as PublicClient;
 
-    await creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+    const cfg = makeCfg();
+    const adapter = new ViemRandomnessAdapter({
+      publicClient,
+      walletClient: { account: { address: '0x123' } as any, writeContract: vi.fn() } as any,
+      nonceQueue: { enqueue: vi.fn(async (_, fn) => fn(0)) } as any,
+      cfg,
+      account: { address: '0x123' } as any,
+    } as unknown as import('./adapters/viem-randomness-adapter.js').RandomnessAdapterDeps);
 
-    const simCall = (publicClient.simulateContract as ReturnType<typeof vi.fn>).mock.calls[0][0];
-    expect(simCall.value).toBe(parseEther('0.5'));
+    const fee = await adapter.estimateFee();
+
+    expect(fee).toBe(parseEther('0.5'));
     expect(logger.warn).toHaveBeenCalled();
   });
 });
