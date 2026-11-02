@@ -164,13 +164,24 @@ describe('POST /api/log', () => {
     expect(attributes).toContainEqual({ key: 'retried', value: { boolValue: true } });
   });
 
-  it('LG.10 — a vendor refusal is not mistaken for success', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+  it('LG.10 — a vendor refusal is not mistaken for success, and says why', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ code: 401, message: 'token not supported' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        }),
+      ),
+    );
     const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: HEADER_SPEC });
 
     // A 401 here means the token is wrong and every event is being dropped.
     const response = await POST(postJson(VALID, '203.0.113.12'));
     expect(response.status).toBe(502);
+    // Three different fixes hide behind one 401: the vendor's own words tell
+    // them apart.
+    expect(response.headers.get('x-log-upstream-reason')).toBe('token not supported');
     // The header is how an operator tells "the vendor said no" from "we never
     // got an answer": a 401 is a wrong token, a timeout is our budget.
     expect(response.headers.get('x-log-upstream-status')).toBe('401');
