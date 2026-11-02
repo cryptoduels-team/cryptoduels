@@ -50,7 +50,7 @@ ese número para sus tests; si no lo baja, la migración no compró nada.
 | T5a | `matchmaking/domain/`: **una** regla pura (`bot-network-gate`) | S2 | `apps/worker/src/matchmaking/domain/` | **T5a** |
 | T5b | `chess/domain/`: las dos reglas del veredicto anti-cheat (`engine-metrics`, `engine-side-attribution`) | S2 | `apps/worker/src/chess/domain/` | **680680d3** |
 | T5c | `events/`: **evaluado y descartado** — el módulo no tiene regla que promover; ver ADR §3-ter | S2 | `apps/worker/src/events/` | sin cambios (decisión) |
-| T6 | Frontend (`apps/web`): casos de uso fuera de los hooks de wagmi | S2 | `apps/web/src/wallet`, `duel-intent`, `duels` | pendiente |
+| T6 | `wallet/application/`: casos de uso de depósito y retiro (`preflightGuard`, `computeNextDepositStep`) | S3 | `apps/web/src/wallet/application/` | PR #1596 |
 
 ## Log
 
@@ -173,3 +173,20 @@ es otra conversación.
 **L21** (2026-11-02, T5c) — Consecuencia escrita en el ADR **§3-ter (mapa de módulos)**: qué módulo
 tiene `domain/`, qué contiene y por qué. Sirve para que la próxima ola no fabrique una carpeta vacía
 para tachar la lista. `check:layers` seguirá diciendo **5 archivos** y ese número bajo es el correcto.
+**L22** (2026-11-02, T6) — El frontend estrena `application/` con **caso de uso**, no con reglas:
+`preflightGuard` decide si el flujo puede empezar y `computeNextDepositStep` decide aprobar o
+depositar. Los hooks se quedan con wagmi, el reducer, los efectos y el analytics: son el adaptador.
+Los dos flujos ya tenían una máquina de estados pura en `lib/`; lo que faltaba era la función que
+decide **qué evento despachar**, no solo cómo transiciona.
+
+**L23** (2026-11-02, T6) — Coste declarado: sacar el guard fuera del hook rompe el *narrowing*, así
+que el hook lleva dos aserciones justo debajo del guard que las prueba. La alternativa limpia es que
+el guard devuelva una unión discriminada con los valores ya estrechados.
+
+**L24** (2026-11-02, T6) — Verificación: web **273 archivos / 2381 tests**, 19 tests nuevos en
+`application/`, tsc y biome limpios, file-size limpio.
+
+**L25** (2026-11-02, copy) — GGA bloqueó por texto de UI en inglés. Unificado en toda la app:
+«Billetera no conectada» en los tres hooks de `duel-intent` (con sus dos aserciones) y en el
+comentario de `deposit-machine.ts`. El `console.error` de `useDepositFlow.ts` quedó fuera de este
+cambio: es preexistente y merece su propio arreglo con el logger estructurado.

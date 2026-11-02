@@ -7,6 +7,7 @@ import { useAccount, usePublicClient, useReadContract, useWriteContract } from '
 import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { trackEvent } from '@/shared/lib/analytics';
+import { computeNextDepositStep, preflightGuard } from '@/wallet/application/deposit-use-case';
 import {
   isAllowanceQuery,
   isPlayerBalanceQuery,
@@ -162,47 +163,34 @@ export function useDepositFlow() {
     // wallet — the flow would then send a SECOND deposit. The machine's transition
     // map already rejects the duplicate START; this stops the I/O before it starts.
     if (BUSY_STEPS.has(state.step)) return;
-    if (!address) {
-      console.error(JSON.stringify({ event: 'ui:deposit_no_wallet' }));
-      dispatchError('Wallet no conectada');
-      return;
-    }
-    if (!publicClient) {
-      console.error(JSON.stringify({ event: 'ui:deposit_no_public_client' }));
-      dispatchError('Error de conexión con la red. Recarga la página e intenta de nuevo.');
-      return;
-    }
-    if (!USDC_ADDRESS || !VAULT_ADDRESS) {
-      console.error(
-        JSON.stringify({
-          event: 'ui:deposit_missing_config',
-          usdc: !!USDC_ADDRESS,
-          vault: !!VAULT_ADDRESS,
-        }),
-      );
-      dispatchError('Configuración incompleta: dirección de contrato no configurada');
-      return;
-    }
 
     const amount = parseUnits(amountStr, USDC_DECIMALS);
 
-    // Pre-flight: balance check
-    // wagmi v2 useReadContract returns unknown; balanceOf always yields bigint
-    if (usdcBalance !== undefined && amount > (usdcBalance as bigint)) {
-      dispatchError('Saldo USDC insuficiente');
+    // Use-case preflight: pure decision about whether the flow may proceed
+    const guard = preflightGuard({
+      address,
+      publicClient,
+      usdcAddress: USDC_ADDRESS,
+      vaultAddress: VAULT_ADDRESS,
+      usdcBalance,
+      amount,
+    });
+    if (!guard.ok) {
+      dispatchError(guard.error);
       return;
     }
+
+    const playerAddress = guard.address;
+    const rpc = guard.publicClient;
 
     dispatch({ type: 'START' } as DepositEvent);
 
     try {
       // Re-fetch allowance right before acting (avoid stale cache)
       const { data: freshAllowance } = await refetchAllowance();
-      const needsApprove =
-        // wagmi v2 refetch returns unknown; allowance always yields bigint
-        freshAllowance === undefined || (freshAllowance as bigint) < amount;
+      const nextStep = computeNextDepositStep(freshAllowance as bigint | undefined, amount);
 
-      if (needsApprove) {
+      if (nextStep === 'approve') {
         // Step 1: Approve exact amount — NEVER MaxUint256
         dispatch({ type: 'NEEDS_APPROVAL' } as DepositEvent);
         const approveTxHash = await writeApprove({
@@ -213,13 +201,13 @@ export function useDepositFlow() {
           chainId: CHAIN_ID,
         });
         dispatch({ type: 'APPROVE_SUBMITTED', approveTxHash } as DepositEvent);
-        await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
+        await rpc.waitForTransactionReceipt({ hash: approveTxHash });
 
         // After approve confirms, optimistically update allowance so deposit step
         // doesn't re-read a stale zero from RPC
         queryClient.setQueriesData<bigint>(
           {
-            predicate: (query) => isAllowanceQuery(query.queryKey, address),
+            predicate: (query) => isAllowanceQuery(query.queryKey, playerAddress),
           },
           () => amount,
         );
@@ -230,12 +218,12 @@ export function useDepositFlow() {
       dispatch({ type: 'DEPOSITING' } as DepositEvent);
       let depositReceipt: TransactionReceipt;
       try {
-        await publicClient.simulateContract({
+        await rpc.simulateContract({
           address: VAULT_ADDRESS,
           abi: vaultAbi,
           functionName: 'deposit',
           args: [amount],
-          account: address,
+          account: playerAddress,
         });
 
         const depositTxHash = await writeDeposit({
@@ -246,7 +234,7 @@ export function useDepositFlow() {
           chainId: CHAIN_ID,
         });
         dispatch({ type: 'DEPOSIT_SUBMITTED', depositTxHash } as DepositEvent);
-        depositReceipt = await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
+        depositReceipt = await rpc.waitForTransactionReceipt({ hash: depositTxHash });
       } catch (depositErr) {
         // Log full error for debugging — parseWriteError strips detail
         console.error(
@@ -288,7 +276,7 @@ export function useDepositFlow() {
       });
 
       // Apply optimistic cache updates from event data
-      applyOptimisticUpdate(address, confirmedAmount);
+      applyOptimisticUpdate(playerAddress, confirmedAmount);
 
       // Revoke residual approval — silent, never blocks the flow
       try {
@@ -303,7 +291,7 @@ export function useDepositFlow() {
         console.error(
           JSON.stringify({
             event: 'deposit:approve_revoke_failed',
-            playerId: address,
+            playerId: playerAddress,
             error: String(err),
             timestamp: new Date().toISOString(),
           }),
@@ -311,7 +299,7 @@ export function useDepositFlow() {
       }
 
       // Schedule delayed invalidation to reconcile with fresh RPC data
-      scheduleDelayedInvalidation(address);
+      scheduleDelayedInvalidation(playerAddress);
     } catch (err: unknown) {
       console.error(JSON.stringify({ event: 'ui:deposit_flow_error', error: String(err) }));
       const msg = parseWriteError(err);

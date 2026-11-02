@@ -403,7 +403,7 @@ describe('useJoinIntent', () => {
     });
 
     expect(result.current.step).toBe('failed');
-    expect(result.current.error).toContain('Wallet no conectada');
+    expect(result.current.error).toContain('Billetera no conectada');
     expect(mockWriteContractAsync).not.toHaveBeenCalled();
   });
 

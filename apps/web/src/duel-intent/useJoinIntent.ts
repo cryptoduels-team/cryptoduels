@@ -123,7 +123,7 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
 
       if (!address || !VAULT_ADDRESS || !publicClient || intentId === undefined) {
         dispatch({ type: 'RESET' });
-        dispatch({ type: 'SET_FAILED', error: 'Wallet no conectada o RPC no disponible.' });
+        dispatch({ type: 'SET_FAILED', error: 'Billetera no conectada o RPC no disponible.' });
         inFlightRef.current = false;
         return;
       }

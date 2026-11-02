@@ -43,7 +43,7 @@ export function useCancelIntent(): CancelIntentResult {
   const cancel = useCallback(
     async (intentId: bigint) => {
       if (!address || !VAULT_ADDRESS || !publicClient) {
-        setError('Wallet no conectada o RPC no disponible.');
+        setError('Billetera no conectada o RPC no disponible.');
         return;
       }
 
