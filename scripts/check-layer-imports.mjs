@@ -37,6 +37,9 @@ export const FORBIDDEN_SPECIFIERS = [
   'express',
   'node:fs',
   'node:child_process',
+  // randomness is a boundary like the clock: a rule that draws a random number
+  // cannot be reasoned about or replayed. Inject it, do not import it.
+  'node:crypto',
 ];
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.js', '.mjs']);

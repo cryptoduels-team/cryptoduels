@@ -13,7 +13,7 @@
 import type { z } from 'zod';
 import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
-import { resolveBotEnabled } from '../matchmaking/bot-network-gate.js';
+import { resolveBotEnabled } from '../matchmaking/domain/bot-network-gate.js';
 import { envSchema, parseSafeInt } from './env-schema.js';
 import {
   optional,

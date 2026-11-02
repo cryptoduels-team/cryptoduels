@@ -47,7 +47,9 @@ ese número para sus tests; si no lo baja, la migración no compró nada.
 | T2 | Test de imports que prohíbe infraestructura bajo `domain/` (falla si aparece) | S4 | `scripts/check-layer-imports.mjs` + `.test.mjs`, cableado en `ci:local` y Hooks Guard | **627b4389** |
 | T3 | `duels/domain/`: las reglas que ya eran puras se mudan sin cambiar comportamiento | S1 S2 S5 | `apps/worker/src/duels/domain/` (`duel-state-machine.ts`, `skill-classification.ts` + tests) | **be820796** |
 | T4 | Puertos `VaultPort`, `RandomnessPort`, `ClockPort` + adaptadores viem/sistema y cableado en `bootstrap.ts` | S2 S8 | `apps/worker/src/duels/ports/`, `apps/worker/src/duels/adapters/` | **e116af95** |
-| T5 | `matchmaking/`, `chess/`, `events/` por el mismo patrón | S2 | respectivos módulos | pendiente |
+| T5a | `matchmaking/domain/`: **una** regla pura (`bot-network-gate`) | S2 | `apps/worker/src/matchmaking/domain/` | **T5a** |
+| T5b | `chess/` | S2 | `apps/worker/src/chess/` | pendiente |
+| T5c | `events/` | S2 | `apps/worker/src/events/` | pendiente |
 | T6 | Frontend (`apps/web`): casos de uso fuera de los hooks de wagmi | S2 | `apps/web/src/wallet`, `duel-intent`, `duels` | pendiente |
 
 ## Log
@@ -118,3 +120,29 @@ migración sea inocua si ninguno mira el orden simular/escribir.
 `warnOnStuckRefunds`/`warnOnRandomnessFailed`. Se eliminó moviendo esas alertas **dentro del
 adaptador** que produce el recibo: quien tiene el recibo lo inspecciona, y el puerto sigue sin
 conocer viem.
+
+**L14** (2026-11-01, T5a) — Rama propia (`refactor/matchmaking-domain`, apilada sobre la de duels)
+porque el ADR exige un módulo por PR. Se movieron cinco módulos de reglas: el worker intentó seis y
+`congestion.ts` lo **rechazó el propio gate** porque lee `Date.now()` en la línea 23 — el guardián
+funcionó como debía y dejó fuera lo que no es dominio. Verificado por el padre: **2918 passed / 4
+skipped**, 338/338 en `src/matchmaking`, `tsc` limpio, gate **7 archivos / 0 violaciones** (5 nuevos
++ los 2 de duels).
+
+**L15** (2026-11-01, T5a) — Lo que **no** se movió y es la decisión importante: `queue.ts` y
+`redis-queue.ts` son dos IMPLEMENTACIONES de `IMatchmakingQueue`, es decir adaptadores, no dominio.
+Moverlas habría tocado 70 archivos sin ganar una sola regla. El layout de claves y los scripts Lua
+tampoco: el formato de almacenamiento no es política.
+
+**L16** (2026-11-02, T5a) — **El review del PR #1592 corrigió el alcance de esta ola**: la primera
+versión movió CINCO archivos a `domain/` y solo uno era una regla. Los otros cuatro no lo eran y
+volvieron a `matchmaking/`: `bot-recovery-timeout.ts` (mecanismo `withTimeout` + `TimeoutError`),
+`pause-controller.ts` (clase con estado mutable y logging: servicio de aplicación),
+`redis-queue-grace.ts` (parser del JSON que vive en Redis: formato de almacenamiento) e
+`instant-game-picker.ts` (política con `crypto.randomInt`: aleatoriedad no inyectada). El gate
+pasaba en verde porque comprueba imports, no propósito.
+
+**L17** (2026-11-02, T5a) — Consecuencia: se añade al ADR el **criterio de admisión** (decide, es
+determinista, no deserializa, no orquesta) y el gate aprende una regla nueva: `node:crypto` está
+prohibido en `domain/`, igual que el reloj. Una regla que saca un número aleatorio no se puede
+razonar ni reproducir; se inyecta. T5a termina con **1 regla** en `domain/` y el gate en
+**3 archivos / 0 violaciones** (1 de matchmaking + 2 de duels).

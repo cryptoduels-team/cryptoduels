@@ -89,6 +89,22 @@ test demuestre que puede fallar sin bloquear CI mientras no exista todavía ning
 
 Un módulo sin ese test verde no está migrado, diga lo que diga su estructura de carpetas.
 
+### 3-bis. Qué es una regla (criterio de admisión en `domain/`)
+
+El gate comprueba **imports**, no **propósito**, y esa diferencia se cobró una corrección: la
+primera versión de la ola T5 metió cinco archivos en `matchmaking/domain/` y solo uno era una
+regla. Para que no vuelva a pasar, el criterio es explícito. Un archivo pertenece a `domain/` si y
+solo si:
+
+1. **Decide** algo —«¿es válido?», «¿qué corresponde?»— y no solo **hace** algo.
+2. Es **determinista**: mismas entradas, misma salida. Sin reloj, sin aleatoriedad, sin estado.
+3. No **deserializa** ni serializa formatos de almacenamiento o de cable: eso es el borde.
+4. No **orquesta**: no guarda colecciones mutables, no espera, no loguea decisiones ajenas.
+
+Lo que NO es una regla, aunque no importe infraestructura: un `withTimeout` (mecanismo), un
+`parseXxx(raw)` (formato de almacenamiento), un `XxxController` con estado (servicio de
+aplicación), un selector que llama a `crypto.randomInt` (política con aleatoriedad). Los cuatro
+vivieron un rato en `domain/` de `matchmaking/` y volvieron a su sitio.
 **Alcance deliberado del gate**: hoy solo vigila `domain/`. Las demás capas se incorporan cuando
 cada módulo tenga su capa `application/` (olas T5-T6); hasta entonces, agregar `application/` al
 gate obligaría a inventar una carpeta para satisfacerlo.
