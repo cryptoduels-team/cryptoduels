@@ -45,7 +45,7 @@ ese número para sus tests; si no lo baja, la migración no compró nada.
 |---|---|---|---|---|
 | T1 | ADR-0030 con el contrato de capas, el orden por módulos y el criterio de hecho | S2 S3 S4 S5 S6 | `docs/adr/0030-hexagonal-layering-migration.md` | pendiente |
 | T2 | Test de imports que prohíbe infraestructura bajo `domain/` (falla si aparece) | S4 | `scripts/check-layer-imports.mjs` + `.test.mjs`, cableado en `ci:local` y Hooks Guard | **627b4389** |
-| T3 | `duels/domain/`: extraer reglas puras (máquina de estados, premio, expiración) sin tocar comportamiento | S1 S2 S5 | `apps/worker/src/duels/domain/` | pendiente |
+| T3 | `duels/domain/`: las reglas que ya eran puras se mudan sin cambiar comportamiento | S1 S2 S5 | `apps/worker/src/duels/domain/` (`duel-state-machine.ts`, `skill-classification.ts` + tests) | **be820796** |
 | T4 | Puertos `VaultPort`, `RandomnessPort`, `ClockPort` + adaptadores viem/sistema; `dc` composition root | S2 S8 | `apps/worker/src/duels/ports/`, `apps/worker/src/duels/adapters/` | pendiente |
 | T5 | `matchmaking/`, `chess/`, `events/` por el mismo patrón | S2 | respectivos módulos | pendiente |
 | T6 | Frontend (`apps/web`): casos de uso fuera de los hooks de wagmi | S2 | `apps/web/src/wallet`, `duel-intent`, `duels` | pendiente |
@@ -79,3 +79,24 @@ Tolerancia deliberada: `new Date(valor)` y `Date.parse(valor)` son parseo, no le
 `apps/worker/src/matchmaking/queue-reconcile.test.ts` (forbidden-mock 0 → 2: mockea el logger y
 `viem`). No lo causa esta rama y el gate no corre en CI, solo a mano. Es evidencia directa de T5 y
 el primer candidato al migrar `matchmaking/`: el test pide la costura que hoy no existe.
+
+**L7** (2026-11-01, T3) — Delegado a un worker: 4 archivos movidos con `git mv` (renames al 100 %, la
+historia sobrevive), 4 consumidores recableados con ruta explícita. Verificado por el padre:
+`vitest run src/duels` → **302/302**; `tsc --noEmit` limpio; `check:layers` → **2 archivos, 0
+violaciones** (el gate deja de ser vacuo); biome sin errores.
+
+**L8** (2026-11-01, T3) — **No se movió todo lo que parecía candidato, y es deliberado**:
+`duel-draw-seed-key.ts` es el layout de claves de Redis (infraestructura disfrazada de constante),
+`skill-game-type-abi.ts` es formato de cable del contrato, `duel-reaper-ops.ts` loguea y
+`duel-reaper-config.ts` importa viem. Mover cualquiera de ellos habría creado una capa `domain/`
+que conoce Redis o el ABI: una capa con el nombre equivocado.
+
+**L9** (2026-11-01, T3) — El hook de pre-commit rechaza ficheros no limpios, y eso destapó **once
+imports muertos y una constante muerta** que quedaron en `duel-reaper.ts` cuando el flujo stale se
+extrajo a `duel-reaper-stale.ts`. Se eliminaron en el mismo commit: código sin llamadores, sin
+comportamiento. Notable: la deuda llevaba ahí desde esa extracción y nadie la vio porque el lint solo
+corre sobre lo que se toca.
+
+**L10** (2026-11-01, T3) — `biome check --write` **no** arregla `noUnusedImports` (exige
+`--unsafe`), y `--unsafe` reescribe además el nombre de la constante muerta a `_EXPIRATION_FLOOR_BLOCKS`.
+Se prefirió borrar la constante muerta a quedarse con un nombre con underscore.
