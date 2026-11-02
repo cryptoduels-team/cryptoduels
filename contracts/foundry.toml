@@ -53,10 +53,12 @@ skip = []
 
 # Coverage targets — self-security-audit/config/coverage-target.
 # >= 95% lines, >= 90% branches on Vault and GameResolver.
-# Enforced via `forge coverage --report lcov --ir-minimum`
-# and CI gating (see https://book.getfoundry.sh/reference/forge/forge-coverage).
-# Target: 95 lines / 90 branches (Vault + GameResolver only).
-# The coverage thresholds are enforced in CI (contracts-tests.yml) via:
-#   forge coverage --report lcov --summary 95 lines 90 branches
-# and the `forge coverage` output is checked by a CI script that fails
-# if the coverage for the two main contracts falls below 95/90.
+#
+# `--ir-minimum` is not optional here. Instrumentation pushes the vault past the
+# stack limit even with via_ir, and the run fails to compile without it, so
+# `test:coverage` passes it explicitly (forge coverage has no profile-level
+# equivalent). Cost: about 37 s for the whole suite.
+#
+# These thresholds are a target, NOT a gate. forge 1.8.3 has no --fail-under
+# flag, no coverage step exists in .github/workflows/contracts-tests.yml, and
+# nothing parses the LCOV. Verified 2026-11-02; automating it is tracked debt.

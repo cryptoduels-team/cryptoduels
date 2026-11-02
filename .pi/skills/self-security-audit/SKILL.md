@@ -204,7 +204,7 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 | `slither-analysis` | 0 HIGH+ unjustified | `slither . --fail-high` en CI |
 | `aderyn-analysis` | 0 HIGH+ unjustified | `aderyn .` exit code |
 | `contract-invariant-testing` | 4/4 invariantes Vault verificadas | Foundry + Medusa passing reports |
-| `solidity-testing` | ≥ 95% lines, ≥ 90% branches | `forge coverage --report summary` |
+| `solidity-testing` | ≥ 95% lines, ≥ 90% branches | `forge coverage --report summary --ir-minimum` |
 | `defi-security` | OWASP SC 2026 1-10 verificados | `references/manual-review-checklist.md` checked |
 | `blockchain-game-security` | Full-stack threat model documentado | `docs/product/SECURITY.md` updated |
 | `siwe-authentication` | Replay protection + nonce queue verified | Vitest passing + integration test |
