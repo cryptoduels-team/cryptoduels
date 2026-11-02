@@ -8,8 +8,8 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import type { EngineDetectionConfig } from './domain/engine-metrics.js';
 import { AnalysisTimeoutError, analyzeGameWithEngine } from './engine-analysis.js';
-import type { EngineDetectionConfig } from './engine-metrics.js';
 import type { IStockfishProcess } from './stockfish-process.js';
 
 // ── Test configuration (not the production EngineDetectionConfig) ────────

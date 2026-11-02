@@ -48,7 +48,7 @@ ese número para sus tests; si no lo baja, la migración no compró nada.
 | T3 | `duels/domain/`: las reglas que ya eran puras se mudan sin cambiar comportamiento | S1 S2 S5 | `apps/worker/src/duels/domain/` (`duel-state-machine.ts`, `skill-classification.ts` + tests) | **be820796** |
 | T4 | Puertos `VaultPort`, `RandomnessPort`, `ClockPort` + adaptadores viem/sistema y cableado en `bootstrap.ts` | S2 S8 | `apps/worker/src/duels/ports/`, `apps/worker/src/duels/adapters/` | **e116af95** |
 | T5a | `matchmaking/domain/`: **una** regla pura (`bot-network-gate`) | S2 | `apps/worker/src/matchmaking/domain/` | **T5a** |
-| T5b | `chess/` | S2 | `apps/worker/src/chess/` | pendiente |
+| T5b | `chess/domain/`: las dos reglas del veredicto anti-cheat (`engine-metrics`, `engine-side-attribution`) | S2 | `apps/worker/src/chess/domain/` | pendiente de PR |
 | T5c | `events/` | S2 | `apps/worker/src/events/` | pendiente |
 | T6 | Frontend (`apps/web`): casos de uso fuera de los hooks de wagmi | S2 | `apps/web/src/wallet`, `duel-intent`, `duels` | pendiente |
 
@@ -146,3 +146,18 @@ determinista, no deserializa, no orquesta) y el gate aprende una regla nueva: `n
 prohibido en `domain/`, igual que el reloj. Una regla que saca un número aleatorio no se puede
 razonar ni reproducir; se inyecta. T5a termina con **1 regla** en `domain/` y el gate en
 **3 archivos / 0 violaciones** (1 de matchmaking + 2 de duels).
+
+**L18** (2026-11-02, T5b) — `chess/` estrena `domain/` con **dos** reglas, elegidas con el criterio de
+§3-bis y no por «importa infraestructura o no»: `engine-metrics.ts` (`computeMoveMetrics` +
+`evaluateEngineDetection`: el veredicto de doble señal stdCPL + CV) y `engine-side-attribution.ts`
+(`firstMover`, `splitBySide`: qué lado es dueño de cada ply). Las dos deciden, son deterministas y no
+esperan a nadie. Verificado: `src/chess` 239/239, worker 2918 passed, gate **5 archivos / 0
+violaciones** (2 de duels + 2 de chess + 1 de matchmaking).
+
+**L19** (2026-11-02, T5b) — **Refutado el hallazgo de semgrep de `stockfish-provisioning.ts`**
+(el que quedó registrado como deuda en #6480). Traza completa: `process.env.STOCKFISH_PATH`
+(`env-schema.ts:184`, default `''`) → `env-validator.ts:268` → `config.stockfishPath` →
+`bootstrap-chess.ts` → `probeStockfish` → `spawnSync(path, [], …)`. Las dos llamadas usan **array de
+argumentos y ningún `shell: true`**, y el path lo pone el operador en el despliegue, no un jugador.
+No hay vector alcanzable: sería explotable solo si alguien pusiera `shell: true` **y** el jugador
+controlara `STOCKFISH_PATH`. Se documenta el veredicto; no se cambia el código.

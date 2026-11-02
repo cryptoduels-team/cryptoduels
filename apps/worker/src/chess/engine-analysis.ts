@@ -64,13 +64,13 @@ import {
   type EngineDetectionVerdict,
   evaluateEngineDetection,
   type MoveMetrics,
-} from './engine-metrics.js';
+} from './domain/engine-metrics.js';
 import {
   computeSideMetrics,
   EMPTY_SIDE_METRICS,
   firstMover,
   splitBySide,
-} from './engine-side-attribution.js';
+} from './domain/engine-side-attribution.js';
 import type { IStockfishProcess } from './stockfish-process.js';
 import { computeLossesCp, pickFinalScore } from './uci-response-parser.js';
 
