@@ -172,6 +172,11 @@ function buildConfig() {
 
     /** VRF timeout in milliseconds -- duels older than this are considered stale (default: 5 min) */
     vrfTimeoutMs: raw.VRF_TIMEOUT_MS,
+    /** Maximum time in ms to wait for the VRF lock before throwing
+     * {@link VrfLockTimeoutError}.  Prevents a hung holder from blocking
+     * all future duels.  Default: 30 s.
+     */
+    vrfLockTimeoutMs: raw.VRF_LOCK_TIMEOUT_MS,
     /** Interval between VRF timeout checks in milliseconds (default: 1 min) */
     vrfCheckIntervalMs: raw.VRF_CHECK_INTERVAL_MS,
 

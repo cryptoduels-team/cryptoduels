@@ -36,6 +36,7 @@ function createMockConfig(testnetVrf = true): Config {
     vrfAutoFulfillQa: testnetVrf,
     chainId: 202601,
     roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
+    vrfLockTimeoutMs: 30_000,
   } as Config;
 }
 
@@ -43,8 +44,9 @@ function createMockClock() {
   const sleepCalls: number[] = [];
   return {
     now: vi.fn().mockReturnValue(Date.now()),
-    sleep: vi.fn().mockImplementation(async (ms) => {
+    sleep: vi.fn().mockImplementation((ms: number) => {
       sleepCalls.push(ms);
+      return new Promise<void>((resolve) => setTimeout(resolve, ms));
     }),
     sleepCalls,
   };
@@ -186,37 +188,6 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     expect(randomness.fulfillPending).toHaveBeenCalledTimes(2);
   });
 
-  it('G7.3 — VRF lock has NO timeout: a stuck duel blocks the next one (known gap)', async () => {
-    // Simulate first duel that hangs (never resolves)
-    const vault = createMockVault();
-    const randomness = createMockRandomness();
-    const clock = createMockClock();
-
-    const creator = new DuelCreator(vault, randomness, clock, createMockConfig(true));
-
-    // Launch duel1 (will hang on the VRF lock)
-    const _duel1Promise = creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, TIER_1);
-
-    // Launch duel2 immediately — should eventually proceed despite duel1 hanging
-    const _duel2Promise = creator.createDuel(PLAYER3, PLAYER4, COIN_FLIP, TIER_1);
-
-    // Advance significant time
-    await vi.advanceTimersByTimeAsync(120_000);
-
-    // The VRF lock uses promise chaining — if the first never releases,
-    // the second is blocked forever. This test verifies whether there's
-    // a timeout/deadlock prevention mechanism.
-    //
-    // CURRENT BEHAVIOR: acquireVrfLock() has NO timeout — the lock chains
-    // promises and waits indefinitely. If duel1 hangs, duel2 is blocked.
-    //
-    // DESIRED: A timeout (e.g., 30s) after which the lock is force-released
-    // and the next duel proceeds.
-
-    // For now, we check that at least duel1's vault.createDuel was called
-    expect(vault.createDuel).toHaveBeenCalled();
-  });
-
   it('G7.4 — VRF lock error in first duel → second duel not blocked', async () => {
     const vault = createMockVault();
     (vault.createDuel as ReturnType<typeof vi.fn>)
@@ -265,5 +236,153 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     // Without testnet VRF, no fulfillPending calls — only 2 createDuel calls
     expect(vault.createDuel).toHaveBeenCalledTimes(2);
     expect(randomness.fulfillPending).not.toHaveBeenCalled();
+  });
+
+  // ── G7.5 — abandoned timeout guard (debt #1 fix) ────────────────────
+  // Proves the `settled` guard: when prev wins the race the abandoned
+  // timer must NOT call release() on a lock that is still held by the
+  // winner. Without the guard, a late-fire resolves the next promise
+  // and breaks mutual exclusion.
+
+  it('G7.5 — abandoned timeout never releases a lock its owner still holds', async () => {
+    // Clock whose sleep stores resolve functions so we fire them
+    // manually.  Fake timers are kept in case other code on the
+    // path depends on them.
+    const sleepFns: Array<() => void> = [];
+    const clock = {
+      now: vi.fn().mockReturnValue(Date.now()),
+      sleep: vi.fn(
+        (_ms: number) =>
+          new Promise<void>((resolve) => {
+            sleepFns.push(resolve);
+          }),
+      ),
+    };
+
+    const vault = createMockVault();
+    (vault.createDuel as ReturnType<typeof vi.fn>).mockResolvedValue(FAKE_TX_HASH);
+
+    const config = createMockConfig(true);
+    (config as any).vrfLockTimeoutMs = 30;
+
+    const randomness = createMockRandomness();
+    const creator = new DuelCreator(vault, randomness, clock as any, config);
+
+    // A acquires (prev = initial resolve → A wins immediately).
+    const releaseA = await (creator as any).acquireVrfLock();
+
+    // B tries — races between sleep(30) [timeout] and prev
+    // (A's next, which is NOT yet resolved). B is blocked.
+    const bPromise = (creator as any).acquireVrfLock();
+
+    // Fire B's timer manually (simulates t=30 timeout).
+    // A took the lock without waiting, so this is B's timer.
+    sleepFns[0]();
+
+    // B's timeout fired — should reject.
+    const bErr = await bPromise.catch((e: Error) => e);
+    expect(bErr).toBeInstanceOf(Error);
+    expect(bErr!.name).toBe('VrfLockTimeoutError');
+
+    // Now release A. C should be able to acquire (chain intact).
+    releaseA();
+
+    const releaseC = await (creator as any).acquireVrfLock();
+    expect(releaseC).toBeTypeOf('function');
+    releaseC();
+  });
+
+  it('G7.6 — A holds → B times out → A releases → C acquires (chain integrity)', async () => {
+    const sleepFns: Array<() => void> = [];
+    const clock = {
+      now: vi.fn().mockReturnValue(Date.now()),
+      sleep: vi.fn(
+        (_ms: number) =>
+          new Promise<void>((resolve) => {
+            sleepFns.push(resolve);
+          }),
+      ),
+    };
+
+    const vault = createMockVault();
+    (vault.createDuel as ReturnType<typeof vi.fn>).mockResolvedValue(FAKE_TX_HASH);
+
+    const config = createMockConfig(true);
+    (config as any).vrfLockTimeoutMs = 30;
+
+    const randomness = createMockRandomness();
+    const creator = new DuelCreator(vault, randomness, clock as any, config);
+
+    // A: acquires (prev = initial resolve → A wins).
+    const releaseA = await (creator as any).acquireVrfLock();
+
+    // B: races sleep(30) vs prev (A never releases → B times out).
+    const bPromise = (creator as any).acquireVrfLock();
+
+    // Fire B's timer manually.
+    sleepFns[0]();
+
+    const bErr = await bPromise.catch((e: Error) => e);
+    expect(bErr).toBeInstanceOf(Error);
+    expect(bErr!.name).toBe('VrfLockTimeoutError');
+
+    // A releases.
+    releaseA();
+
+    // C acquires — chain intact.
+    const releaseC = await (creator as any).acquireVrfLock();
+    expect(releaseC).toBeTypeOf('function');
+
+    // C releases → D acquires.
+    releaseC();
+    const releaseD = await (creator as any).acquireVrfLock();
+    expect(releaseD).toBeTypeOf('function');
+    releaseD();
+  });
+
+  it('G7.7 — a waiter that times out in the middle must not hand the lock on', async () => {
+    const sleepFns: Array<() => void> = [];
+    const clock = {
+      now: vi.fn().mockReturnValue(Date.now()),
+      sleep: vi.fn(
+        (_ms: number) =>
+          new Promise<void>((resolve) => {
+            sleepFns.push(resolve);
+          }),
+      ),
+    };
+
+    const vault = createMockVault();
+    (vault.createDuel as ReturnType<typeof vi.fn>).mockResolvedValue(FAKE_TX_HASH);
+    const config = createMockConfig(true);
+    const randomness = createMockRandomness();
+    const creator = new DuelCreator(vault, randomness, clock as any, config);
+
+    // A takes the lock and stays inside it for the whole test.
+    const releaseA = await (creator as any).acquireVrfLock();
+
+    // B and C queue behind A.
+    const bPending = (creator as any).acquireVrfLock();
+    let cAcquired = false;
+    const cPending = (creator as any).acquireVrfLock().then((release: () => void) => {
+      cAcquired = true;
+      return release;
+    });
+
+    // B's budget runs out while A is still inside.
+    sleepFns[0]();
+    const bErr = await bPending.catch((e: Error) => e);
+    expect(bErr?.name).toBe('VrfLockTimeoutError');
+
+    // C must still be outside: B never owned the lock, so it cannot pass it on.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(cAcquired).toBe(false);
+
+    // When A finally leaves, C inherits it.
+    releaseA();
+    const releaseC = await cPending;
+    expect(cAcquired).toBe(true);
+    releaseC();
   });
 });

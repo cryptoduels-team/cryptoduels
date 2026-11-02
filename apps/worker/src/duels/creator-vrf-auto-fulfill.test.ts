@@ -34,6 +34,9 @@ function createMockConfig(flags: { testnetVrf: boolean; autoFulfill?: boolean })
     vrfAddress: '0x000000000000000000000000000000000000000f' as `0x${string}`,
     testnetVrfAddress: flags.testnetVrf ? TESTNET_VRF_ADDRESS : '',
     vrfAutoFulfillQa: flags.autoFulfill ?? false,
+    chainId: 202601,
+    roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
+    vrfLockTimeoutMs: 30_000,
   } as unknown as Config;
 }
 
@@ -41,8 +44,9 @@ function _createMockClock(): { clock: ReturnType<typeof makeClockPort>; sleepCal
   const sleepCalls: number[] = [];
   const clock = {
     ...makeClockPort(),
-    sleep: vi.fn().mockImplementation(async (ms) => {
+    sleep: vi.fn().mockImplementation((ms: number) => {
       sleepCalls.push(ms);
+      return new Promise<void>((resolve) => setTimeout(resolve, ms));
     }),
   };
   return { clock, sleepCalls };

@@ -347,13 +347,6 @@ describe('DuelCreator', () => {
     );
   });
 
-  // ── 13. cancelDuel ──────────────────────────────────────────────────
-  it('13 — cancelDuel: correct args to port', async () => {
-    const { creator, vault } = buildCreator();
-
-    const result = await creator.cancelDuel(DUEL_ID);
-
-    expect(result).toBe(TX_HASH);
-    expect(vault.cancelDuel).toHaveBeenCalledWith(DUEL_ID);
-  });
+  // ── 13. cancelDuel — removed: no callers in the repo (debt #2).
+  // The VaultPort.cancelDuel and ViemVaultAdapter.cancelDuel remain.
 });

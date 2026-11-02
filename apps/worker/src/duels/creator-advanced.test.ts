@@ -33,7 +33,6 @@ import {
   PLAYER1,
   PLAYER2,
   TESTNET_VRF_ADDRESS,
-  TX_HASH,
 } from './creator-test-helpers.js';
 
 function buildCreator(overrides?: Partial<Deps>) {
@@ -136,21 +135,9 @@ describe('DuelCreator — advanced', () => {
     expect(r2).toEqual({ status: 'already_handled' });
   });
 
-  // ── 18. Race: cancel and VRF in rapid succession ──────────────────────
-  it('18 — race: cancelDuel succeeds then emergencyCancel sees DuelNotActive', async () => {
-    const vault = makeVaultPort({
-      cancelDuel: vi.fn().mockResolvedValue(TX_HASH),
-      emergencyCancel: vi.fn().mockResolvedValue({ status: 'already_handled' as const }),
-    });
-    const { creator } = buildCreator({ vault });
-
-    const cancelResult = await creator.cancelDuel(DUEL_ID);
-    expect(cancelResult).toBe(TX_HASH);
-
-    const emergResult = await creator.emergencyCancel(DUEL_ID);
-    expect(emergResult).toEqual({ status: 'already_handled' });
-  });
-
+  // ── 18. Race: cancel and VRF in rapid succession ──
+  // Removed: DuelCreator.cancelDuel was deleted (debt #2 — no callers).
+  // The VaultPort.cancelDuel and ViemVaultAdapter.cancelDuel remain intact.
   // ── 19. emergencyCancel too_early then later already_handled ──────────
   it('19 — emergencyCancel too_early first, then already_handled after duel resolves', async () => {
     const vault = makeVaultPort({

@@ -40,7 +40,14 @@ export class DuelCreator {
   // fulfillPendingVrf sequence on testnet. Without this, consecutive duels (~30s apart)
   // can interleave their VRF pending requests, causing fulfillPending() reverts.
   // Production VRF (Ronin Coordinator) fulfills asynchronously — no lock needed.
-  private vrfLock: Promise<void> = Promise.resolve();
+  private vrfHeld = false;
+  /** Waiters in arrival order; a timed-out waiter leaves the queue. */
+  private readonly vrfWaiters: Array<() => void> = [];
+  /** Timeout for acquiring the VRF lock. If a holder never releases within this
+   * window, the next waiter throws `VrfLockTimeoutError` instead of waiting
+   * forever (hung RPC → stuck duel blocks all future duels). Default: 30 s.
+   */
+  private readonly vrfLockTimeoutMs: number;
 
   /**
    * createDuel txHashes already fulfilled by this instance — at-most-once
@@ -73,6 +80,7 @@ export class DuelCreator {
         this.clock.now.bind(this.clock),
         (gameType) => isSkillGame(gameType as GameType),
       );
+    this.vrfLockTimeoutMs = this.cfg.vrfLockTimeoutMs;
   }
 
   /** Skill or chance for a game type the creator is about to open a duel for. */
@@ -84,17 +92,49 @@ export class DuelCreator {
   }
 
   /**
-   * Acquire the VRF lock. Returns a release function.
-   * Callers queue behind the current holder via promise chaining.
+   * Acquire the VRF lock; returns its release function.
+   *
+   * A waiter that exhausts its budget leaves the queue and throws
+   * `VrfLockTimeoutError`: it must not hand the lock on, because it never owned
+   * it — that would let the next caller run while the holder is still inside.
    */
-  private acquireVrfLock(): Promise<() => void> {
-    let release!: () => void;
-    const next = new Promise<void>((resolve) => {
-      release = resolve;
+  private async acquireVrfLock(): Promise<() => void> {
+    if (!this.vrfHeld) {
+      this.vrfHeld = true;
+      return this.buildVrfRelease();
+    }
+
+    return new Promise<() => void>((resolve, reject) => {
+      const grant = () => resolve(this.buildVrfRelease());
+      this.vrfWaiters.push(grant);
+
+      void this.clock.sleep(this.vrfLockTimeoutMs).then(
+        () => {
+          const at = this.vrfWaiters.indexOf(grant);
+          if (at === -1) return; // the lock arrived first; the timer is only late
+          this.vrfWaiters.splice(at, 1);
+          // A waiter giving up is an ops signal: the holder is stuck.
+          logger.warn('vrf:lock_timeout', { action: 'vrf_lock', timeoutMs: this.vrfLockTimeoutMs });
+          reject(new VrfLockTimeoutError(this.vrfLockTimeoutMs));
+        },
+        () => {}, // sleep cancelled — the waiter keeps its place
+      );
     });
-    const prev = this.vrfLock;
-    this.vrfLock = next;
-    return prev.then(() => release);
+  }
+
+  /** Release function for one acquisition. Hands the lock straight to the next
+   * waiter, or frees it when nobody is queued. Idempotent: a second call is a
+   * no-op instead of releasing somebody else's lock.
+   */
+  private buildVrfRelease(): () => void {
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const nextGrant = this.vrfWaiters.shift();
+      if (nextGrant) nextGrant();
+      else this.vrfHeld = false;
+    };
   }
 
   async createDuel(
@@ -320,10 +360,6 @@ export class DuelCreator {
     return this.vault.executeFallback(duelId);
   }
 
-  async cancelDuel(duelId: bigint): Promise<`0x${string}`> {
-    return this.vault.cancelDuel(duelId);
-  }
-
   async requestDrawSeed(duelId: bigint, vrfFee: bigint): Promise<`0x${string}`> {
     return this.vault.requestDrawSeed(duelId, vrfFee);
   }
@@ -345,5 +381,19 @@ export class DuelTxHashError extends Error {
     super('createDuel failed after tx was submitted', options);
     this.name = 'DuelTxHashError';
     this.txHash = txHash;
+  }
+}
+
+/**
+ * Error thrown when a waiter cannot acquire the VRF lock within the
+ * configured timeout.  The lock chain is NOT corrupted — the next
+ * caller can still acquire it.
+ */
+export class VrfLockTimeoutError extends Error {
+  readonly timeoutMs: number;
+  constructor(timeoutMs: number) {
+    super(`VRF lock not acquired within ${timeoutMs} ms`);
+    this.name = 'VrfLockTimeoutError';
+    this.timeoutMs = timeoutMs;
   }
 }

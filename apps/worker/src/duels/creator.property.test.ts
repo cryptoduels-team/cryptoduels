@@ -99,11 +99,10 @@ afterEach(() => {
 // concurrent writes collide on the same nonce → revert cascade.
 
 describe('INV-NonceQueueSerialization — every public tx method enqueues before writing', () => {
-  type Method = 'createDuel' | 'resolveSkillDuel' | 'cancelDuel' | 'emergencyCancel';
+  type Method = 'createDuel' | 'resolveSkillDuel' | 'emergencyCancel';
   const methodArb: fc.Arbitrary<Method> = fc.constantFrom(
     'createDuel',
     'resolveSkillDuel',
-    'cancelDuel',
     'emergencyCancel',
   );
   // R1 fix H1: enumerate ALL 5 game types (was 0..3, missing PONG=4).
@@ -121,9 +120,6 @@ describe('INV-NonceQueueSerialization — every public tx method enqueues before
           case 'resolveSkillDuel':
             await creator.resolveSkillDuel(DUEL_ID, 1, REPLAY_HASH);
             break;
-          case 'cancelDuel':
-            await creator.cancelDuel(DUEL_ID);
-            break;
           case 'emergencyCancel':
             // Default mocks → vault.emergencyCancel returns { status: 'sent' }.
             await creator.emergencyCancel(DUEL_ID);
@@ -138,9 +134,6 @@ describe('INV-NonceQueueSerialization — every public tx method enqueues before
             break;
           case 'resolveSkillDuel':
             expect(vault.resolveSkillDuel).toHaveBeenCalled();
-            break;
-          case 'cancelDuel':
-            expect(vault.cancelDuel).toHaveBeenCalled();
             break;
           case 'emergencyCancel':
             expect(vault.emergencyCancel).toHaveBeenCalled();
