@@ -37,11 +37,17 @@ retention. Decision: ADR-0019 (stdout + aggregator). Logger engine: ADR-0012.
    - US East 1 (AWS): `us-east-1.aws.edge.axiom.co`
    - EU Central 1 (AWS): `eu-central-1.aws.edge.axiom.co`
 
+   The domain is the *base* domain from that list, not something the Console
+   prints for you under a separate heading. On an organization whose default edge
+   deployment is EU Central 1, the Console's *Endpoints* panel answers that
+   endpoints are not available in the default region — it only exists for
+   deployments other than the default. Read the value from the list above.
+
 ## Railway variables (worker service)
 
 | Variable | Value | Secret? |
 |---|---|---|
-| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://<EDGE_DOMAIN>/v1/logs` (e.g. `https://us-east-1.aws.edge.axiom.co/v1/logs`) | no |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://<EDGE_DOMAIN>/v1/logs` (this org: `https://eu-central-1.aws.edge.axiom.co/v1/logs`) | no |
 | `OTEL_EXPORTER_OTLP_LOGS_PROTOCOL` | `http/protobuf` (default) | no |
 | `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | `authorization=Bearer <API_TOKEN>,x-axiom-dataset=<DATASET>` | **YES — seal it** |
 | `OTEL_RESOURCE_ATTRIBUTES` | `service.name=worker,service.version=<git sha>,deployment.environment=production` | no |
@@ -125,8 +131,49 @@ record with the credential held server-side.
 
 | Variable | Value | Notes |
 |---|---|---|
-| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://<edge-domain>/v1/logs` | **server-only**, never `NEXT_PUBLIC_` |
-| `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | `authorization=Bearer <token>,x-<vendor>-dataset=cryptoduels-web` | **seal it** in Vercel; never in the repo |
+| `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | `https://eu-central-1.aws.edge.axiom.co/v1/logs` | **server-only**, never `NEXT_PUBLIC_` |
+| `OTEL_EXPORTER_OTLP_LOGS_HEADERS` | `authorization=Bearer <token>,x-axiom-dataset=cryptoduels-web` | **seal it** in Vercel; never in the repo |
+
+**The ingest domain comes from Axiom's docs, not from the Console.** The Console's
+*Endpoints* panel only appears for an edge deployment other than the
+organization's default, so on this organization (default: EU Central 1) it says
+the endpoints are unavailable. The published table is:
+
+| Edge deployment | Base domain for ingest |
+|---|---|
+| US East 1 (AWS) | `us-east-1.aws.edge.axiom.co` |
+| EU Central 1 (AWS) | `eu-central-1.aws.edge.axiom.co` |
+
+`api.axiom.co` is the base domain for every *other* API (query, management), not
+for ingest. Pointing ingest there fails and surfaces as a `502` from `/api/log`.
+
+Verify the token, the dataset and the domain together before touching Vercel:
+
+```bash
+curl -i -X POST https://eu-central-1.aws.edge.axiom.co/v1/logs   -H 'content-type: application/json'   -H 'authorization: Bearer <TOKEN>'   -H 'x-axiom-dataset: cryptoduels-web'   -d '{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"timeUnixNano":"1","severityNumber":9,"body":{"stringValue":"verify:smoke"}}]}]}]}'
+```
+
+`200` means all three are right; `404` means the dataset is not in that edge
+deployment.
+
+### The three `401`s, and what each one means
+
+Axiom names the problem, and the names are not interchangeable (verified
+2026-11-02 against `eu-central-1`):
+
+| Message | What it means | Fix |
+|---|---|---|
+| `auth token not provided` | No `authorization` entry reached Axiom | Check the header spec; `/api/log` answers `500` before calling out when the entry is missing, so seeing this means the value arrived empty |
+| `token not supported` | **The token does not start with `xaat-`** | It is a Personal Access Token (`xapt-`) or a mangled value. Ingest only accepts **API tokens** |
+| `token invalid` | Right shape, no such token | Revoked, deleted, or from another organization |
+
+The prefix is what decides the first two: a made-up `xaat-` value answers
+`token invalid`, while `xapt-` and any other string answer `token not
+supported`. So `not supported` is a statement about the *kind* of credential,
+not about whether it exists.
+
+Create the token from the dataset itself — dataset → **API Tokens** — rather
+than from the organization's Personal Access Tokens page.
 
 Without the endpoint the route answers `204` and forwards nothing: local
 development and previews need no vendor account.
