@@ -48,8 +48,8 @@ ese número para sus tests; si no lo baja, la migración no compró nada.
 | T3 | `duels/domain/`: las reglas que ya eran puras se mudan sin cambiar comportamiento | S1 S2 S5 | `apps/worker/src/duels/domain/` (`duel-state-machine.ts`, `skill-classification.ts` + tests) | **be820796** |
 | T4 | Puertos `VaultPort`, `RandomnessPort`, `ClockPort` + adaptadores viem/sistema y cableado en `bootstrap.ts` | S2 S8 | `apps/worker/src/duels/ports/`, `apps/worker/src/duels/adapters/` | **e116af95** |
 | T5a | `matchmaking/domain/`: **una** regla pura (`bot-network-gate`) | S2 | `apps/worker/src/matchmaking/domain/` | **T5a** |
-| T5b | `chess/domain/`: las dos reglas del veredicto anti-cheat (`engine-metrics`, `engine-side-attribution`) | S2 | `apps/worker/src/chess/domain/` | pendiente de PR |
-| T5c | `events/` | S2 | `apps/worker/src/events/` | pendiente |
+| T5b | `chess/domain/`: las dos reglas del veredicto anti-cheat (`engine-metrics`, `engine-side-attribution`) | S2 | `apps/worker/src/chess/domain/` | **680680d3** |
+| T5c | `events/`: **evaluado y descartado** — el módulo no tiene regla que promover; ver ADR §3-ter | S2 | `apps/worker/src/events/` | sin cambios (decisión) |
 | T6 | Frontend (`apps/web`): casos de uso fuera de los hooks de wagmi | S2 | `apps/web/src/wallet`, `duel-intent`, `duels` | pendiente |
 
 ## Log
@@ -161,3 +161,15 @@ violaciones** (2 de duels + 2 de chess + 1 de matchmaking).
 argumentos y ningún `shell: true`**, y el path lo pone el operador en el despliegue, no un jugador.
 No hay vector alcanzable: sería explotable solo si alguien pusiera `shell: true` **y** el jugador
 controlara `STOCKFISH_PATH`. Se documenta el veredicto; no se cambia el código.
+**L20** (2026-11-02, T5c) — **`events/` se evalúa y se descarta, con evidencia.** El orden de
+migración pedía una ola aquí, pero el módulo no tiene ninguna regla que promover: `listener.ts` y
+`listener-recovery-strategy.ts` hablan con el RPC, `processor.ts` enruta y guarda el estado de
+deduplicación, los `*-handlers.ts` producen efectos, `processed-events.ts` es una clase con un `Set`
+acotado (estado, no regla), `block-sweeper.ts` trocea rangos con callback y `event-replay.ts` usa
+Effect + logger. Lo único puro con forma de decisión es `pong-reason.ts`, y **no es de este módulo**:
+es una regla de `games/pong/` que vive aquí por historia; moverla decide el dueño de `games/pong/` y
+es otra conversación.
+
+**L21** (2026-11-02, T5c) — Consecuencia escrita en el ADR **§3-ter (mapa de módulos)**: qué módulo
+tiene `domain/`, qué contiene y por qué. Sirve para que la próxima ola no fabrique una carpeta vacía
+para tachar la lista. `check:layers` seguirá diciendo **5 archivos** y ese número bajo es el correcto.
