@@ -46,7 +46,7 @@ const stages = [
   {
     name: 'subgraph',
     cwd: 'subgraph',
-    cmd: 'npx graph codegen && npx graph build && node --import tsx --test tests/game-name.test.ts',
+    cmd: 'npx graph codegen && npx graph build && node --import tsx --test tests-node/game-name.test.ts',
     linux: false,
     skipIf: null,
   },
