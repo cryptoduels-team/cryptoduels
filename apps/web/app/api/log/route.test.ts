@@ -125,6 +125,7 @@ describe('POST /api/log', () => {
     // 5xx, not 204: the client ignores it either way, and Vercel keeps the status
     // line. Losing every log quietly is how an observability outage hides.
     expect(response.status).toBe(502);
+    expect(response.headers.get('x-log-upstream-status')).toBe('network');
   });
 
   it('LG.8 — a flood from one address is cut off', async () => {
@@ -168,7 +169,11 @@ describe('POST /api/log', () => {
     const POST = await loadRoute({ endpoint: ENDPOINT, headerSpec: HEADER_SPEC });
 
     // A 401 here means the token is wrong and every event is being dropped.
-    expect((await POST(postJson(VALID, '203.0.113.12'))).status).toBe(502);
+    const response = await POST(postJson(VALID, '203.0.113.12'));
+    expect(response.status).toBe(502);
+    // The header is how an operator tells "the vendor said no" from "we never
+    // got an answer": a 401 is a wrong token, a timeout is our budget.
+    expect(response.headers.get('x-log-upstream-status')).toBe('401');
   });
 
   it('LG.11 — a configured route without a credential fails loudly instead of dropping events', async () => {
