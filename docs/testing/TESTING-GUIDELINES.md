@@ -61,7 +61,10 @@ holds state we depend on (Redis client, viem `publicClient`, DB, queues).
   `vi.mock('../logger.js')`, `vi.mock('@/matchmaking/data/matchmaking-data')`, any `vi.mock` whose id resolves inside
   `apps/*/src` or `packages/*/src`.
 - Allowed, and preferred: a **wire-level test** against real infrastructure (`*.wire.test.ts`), or a fake at the
-  transport edge (`test/fakes/eip1193.ts` implementing `request()`, an `undici` `MockAgent`, an `fs` temp dir).
+  transport edge (an EIP-1193 `request()` fake, an `undici` `MockAgent`, an `fs` temp dir).
+  Worker doubles and the wire harness live in `apps/worker/test-support/` — a sibling of `src/`,
+  never inside it: `src/` is production code, and doubles kept there get measured as production
+  (see #1602, where that cost five points of coverage for six weeks).
 - Corollary from Primo: *"Nunca mockear el storage: o usás una DB de verdad, o reescribís la función para que sea
   pura."* If you cannot use the real thing, the answer is a **seam in production code** (injected client/clock/logger),
   not a fake in the test. The seam is a real design improvement: it is what lets the same code run against Memurai,
