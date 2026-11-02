@@ -17,5 +17,6 @@ export interface OperatorDeps {
   walletClient: WalletClient;
   nonceQueue: NonceQueue;
   cfg: Config;
+  /** Operator account. The wallet client MUST have one configured. */
   account: WalletClient['account'] & {};
 }
