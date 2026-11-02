@@ -9,7 +9,7 @@
  */
 
 import type { PauseReason } from '@cryptoduels/shared/types/watchdog';
-import { logger } from '../logger.js';
+import { logger } from '../../logger.js';
 
 export class MatchmakingPauseController {
   private readonly reasons = new Set<PauseReason>();

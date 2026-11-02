@@ -9,7 +9,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import { queueGameSuffix } from './instant-game-picker.js';
+import { queueGameSuffix } from './domain/instant-game-picker.js';
 
 /** Redis key prefix shared by all matchmaking keys — follows cryptoduels:{scope}:{id} convention. */
 export const PREFIX = 'cryptoduels:mm';

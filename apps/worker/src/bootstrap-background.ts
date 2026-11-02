@@ -15,7 +15,7 @@ import { OrphanDuelKeeper } from './duels/orphan-duel-keeper.js';
 import type { DuelStateManager } from './duels/state.js';
 import type { IMatchmakingQueue } from './infra/interfaces.js';
 import { logger } from './logger.js';
-import type { MatchmakingPauseController } from './matchmaking/pause-controller.js';
+import type { MatchmakingPauseController } from './matchmaking/domain/pause-controller.js';
 import {
   createPendingMatchSweeper,
   PENDING_SWEEP_INTERVAL_MS,

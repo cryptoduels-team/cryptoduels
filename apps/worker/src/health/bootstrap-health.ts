@@ -13,7 +13,7 @@ import type { DuelStateManager } from '../duels/state.js';
 import { readRecentActivity } from '../infra/activity-feed.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { redisHealthCheck } from '../infra/redis.js';
-import { MatchmakingPauseController } from '../matchmaking/pause-controller.js';
+import { MatchmakingPauseController } from '../matchmaking/domain/pause-controller.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { HealthServer } from './server.js';
 

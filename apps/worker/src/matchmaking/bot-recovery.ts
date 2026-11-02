@@ -34,8 +34,8 @@ import {
   setBotDisabled,
   tryAcquireCooldown,
 } from './bot-recovery-shared-state.js';
-import { isTimeoutError } from './bot-recovery-timeout.js';
 import { getBotWalletClient, resetBotWalletClient } from './bot-recovery-wallet.js';
+import { isTimeoutError } from './domain/bot-recovery-timeout.js';
 
 // ── Recovery constants ──────────────────────────────────────────────
 

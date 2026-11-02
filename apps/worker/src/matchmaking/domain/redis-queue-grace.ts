@@ -9,7 +9,7 @@
  * orchestrator class.
  */
 
-import { logger } from '../logger.js';
+import { logger } from '../../logger.js';
 
 /** Grace period data stored as JSON string with TTL. */
 export interface GraceData {

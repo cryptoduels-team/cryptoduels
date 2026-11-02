@@ -17,7 +17,7 @@ import {
   RPC_CALL_TIMEOUT_MS,
   SCAN_GLOBAL_TIMEOUT_MS,
   withTimeout,
-} from './bot-recovery-timeout.js';
+} from './domain/bot-recovery-timeout.js';
 
 /** How many recent duels to inspect per scan pass. */
 export const SCAN_WINDOW_SIZE = 20;
