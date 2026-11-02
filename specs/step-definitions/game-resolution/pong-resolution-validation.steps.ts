@@ -17,7 +17,7 @@
 import { FIELD_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { PongGameManager } from '../../../apps/worker/src/games/pong/game-manager.js';
-import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
+import { createMockFn } from '../../../apps/worker/test-support/mock-fn.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import {
   ADDRESS_P1,

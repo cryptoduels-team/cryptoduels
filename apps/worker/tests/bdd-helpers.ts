@@ -38,11 +38,12 @@ import { TestableVault } from '../src/testable-vault.js';
 import type { DeliveryManager } from '../src/ws/delivery-manager.js';
 import type { SessionManager } from '../src/ws/sessions.js';
 import { MockCreateDuelSaga } from './bdd-mock-saga.js';
+
 // ── EventListener + MockPublicClient (Capa 4: on-chain event subscription) ─
 
 import { EventListener } from '../src/events/listener.js';
 import { InMemoryCheckpointStore } from '../src/infra/interfaces.js';
-import { MockPublicClient } from '../src/testing/mock-public-client.js';
+import { MockPublicClient } from '../test-support/mock-public-client.js';
 
 // ── BDD client helpers (viem mocks, tiers, players, SIWE stub) ────────────
 

@@ -8,8 +8,8 @@
 
 import type { Redis } from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { probeWireRedis, useWireRedis } from '../../test-support/redis-wire.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
-import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { MatchmakingQueue } from './queue.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 

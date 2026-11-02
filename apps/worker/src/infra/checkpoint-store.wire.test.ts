@@ -9,8 +9,9 @@
  *
  * Run: pnpm wire:redis start && pnpm --filter worker test:integration
  */
+
 import { describe, expect, it } from 'vitest';
-import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
+import { probeWireRedis, useWireRedis } from '../../test-support/redis-wire.js';
 import { RedisCheckpointStore } from './checkpoint-store.js';
 
 const CHECKPOINT_KEY = 'worker:lastProcessedBlock';

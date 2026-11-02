@@ -10,8 +10,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { probeWireRedis, useWireRedis } from '../../test-support/redis-wire.js';
 import type { Config } from '../config.js';
-import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { NonceManager } from './nonce.js';
 import { SiweVerifier } from './siwe.js';
 

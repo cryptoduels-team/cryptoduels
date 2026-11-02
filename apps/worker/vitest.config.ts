@@ -32,11 +32,10 @@ export default defineConfig({
         '**/*.property.test.ts',
         '**/*.wire.test.ts',
         '**/types.ts',
-        // Test doubles and harnesses. `src/test/**` was here, a folder that does
-        // not exist: the doubles live in `src/testing/` and were being counted as
-        // production, which is where the five missing points of coverage went.
-        // Measuring a mock tells you nothing about the code it stands in for.
-        'src/testing/**',
+        // Test doubles and harnesses. Moved from `src/testing/` to `test-support/`
+        // so they are excluded from production coverage. Measuring a mock tells
+        // you nothing about the code it stands in for.
+        'test-support/**',
         // Test factories (live under src/__tests__/ but are test infra, not production)
         'src/__tests__/**',
         // Composition root — orchestrates wiring of Redis/RPC/HTTP/WS. Its

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
+import { probeWireRedis, useWireRedis } from '../../test-support/redis-wire.js';
 import {
   clearInflight,
   type InflightEntry,

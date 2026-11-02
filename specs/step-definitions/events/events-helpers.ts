@@ -6,7 +6,7 @@
  * events-when.ts, and reorg-steps-detection-fallback.ts.
  */
 
-import type { MockLogEntry } from '../../../apps/worker/src/testing/mock-public-client.js';
+import type { MockLogEntry } from '../../../apps/worker/test-support/mock-public-client.js';
 import { VAULT_ADDRESS } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 

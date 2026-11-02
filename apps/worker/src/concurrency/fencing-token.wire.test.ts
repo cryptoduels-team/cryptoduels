@@ -8,8 +8,9 @@
  *
  * Run: pnpm wire:redis start && pnpm --filter worker test:integration
  */
+
 import { describe, expect, it } from 'vitest';
-import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
+import { probeWireRedis, useWireRedis } from '../../test-support/redis-wire.js';
 import { FencingToken } from './fencing-token.js';
 
 const available = await probeWireRedis();

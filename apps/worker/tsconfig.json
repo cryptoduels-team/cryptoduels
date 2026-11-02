@@ -13,7 +13,7 @@
     "tsBuildInfoFile": "./dist/.tsbuildinfo"
   },
   "references": [{ "path": "../../packages/shared" }],
-  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"],
+  "include": ["src/**/*.ts", "tests/**/*.ts", "test-support/**/*.ts", "scripts/**/*.ts"],
   "files": ["../../specs/support/bdd-auth-fixtures.ts", "../../specs/support/bdd-auth-state.ts"],
   "exclude": ["node_modules", "dist"]
 }
