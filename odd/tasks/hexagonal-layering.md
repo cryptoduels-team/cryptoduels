@@ -49,7 +49,7 @@ ese número para sus tests; si no lo baja, la migración no compró nada.
 | T4 | Puertos `VaultPort`, `RandomnessPort`, `ClockPort` + adaptadores viem/sistema y cableado en `bootstrap.ts` | S2 S8 | `apps/worker/src/duels/ports/`, `apps/worker/src/duels/adapters/` | **e116af95** |
 | T5a | `matchmaking/domain/`: **una** regla pura (`bot-network-gate`) | S2 | `apps/worker/src/matchmaking/domain/` | **T5a** |
 | T5b | `chess/` | S2 | `apps/worker/src/chess/` | pendiente |
-| T5c | `events/` | S2 | `apps/worker/src/events/` | pendiente |
+| T5c | `events/`: **evaluado y descartado** — el módulo no tiene regla que promover; ver ADR §3-ter | S2 | `apps/worker/src/events/` | sin cambios (decisión) |
 | T6 | `wallet/application/`: casos de uso de depósito y retiro (`preflightGuard`, `computeNextDepositStep`) | S3 | `apps/web/src/wallet/application/` | PR #1596 |
 
 ## Log
@@ -147,6 +147,18 @@ prohibido en `domain/`, igual que el reloj. Una regla que saca un número aleato
 razonar ni reproducir; se inyecta. T5a termina con **1 regla** en `domain/` y el gate en
 **3 archivos / 0 violaciones** (1 de matchmaking + 2 de duels).
 
+**L20** (2026-11-02, T5c) — **`events/` se evalúa y se descarta, con evidencia.** El orden de
+migración pedía una ola aquí, pero el módulo no tiene ninguna regla que promover: `listener.ts` y
+`listener-recovery-strategy.ts` hablan con el RPC, `processor.ts` enruta y guarda el estado de
+deduplicación, los `*-handlers.ts` producen efectos, `processed-events.ts` es una clase con un `Set`
+acotado (estado, no regla), `block-sweeper.ts` trocea rangos con callback y `event-replay.ts` usa
+Effect + logger. Lo único puro con forma de decisión es `pong-reason.ts`, y **no es de este módulo**:
+es una regla de `games/pong/` que vive aquí por historia; moverla decide el dueño de `games/pong/` y
+es otra conversación.
+
+**L21** (2026-11-02, T5c) — Consecuencia escrita en el ADR **§3-ter (mapa de módulos)**: qué módulo
+tiene `domain/`, qué contiene y por qué. Sirve para que la próxima ola no fabrique una carpeta vacía
+para tachar la lista. `check:layers` seguirá diciendo **5 archivos** y ese número bajo es el correcto.
 **L22** (2026-11-02, T6) — El frontend estrena `application/` con **caso de uso**, no con reglas:
 `preflightGuard` decide si el flujo puede empezar y `computeNextDepositStep` decide aprobar o
 depositar. Los hooks se quedan con wagmi, el reducer, los efectos y el analytics: son el adaptador.
