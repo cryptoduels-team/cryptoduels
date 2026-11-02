@@ -46,7 +46,7 @@ ese número para sus tests; si no lo baja, la migración no compró nada.
 | T1 | ADR-0030 con el contrato de capas, el orden por módulos y el criterio de hecho | S2 S3 S4 S5 S6 | `docs/adr/0030-hexagonal-layering-migration.md` | pendiente |
 | T2 | Test de imports que prohíbe infraestructura bajo `domain/` (falla si aparece) | S4 | `scripts/check-layer-imports.mjs` + `.test.mjs`, cableado en `ci:local` y Hooks Guard | **627b4389** |
 | T3 | `duels/domain/`: las reglas que ya eran puras se mudan sin cambiar comportamiento | S1 S2 S5 | `apps/worker/src/duels/domain/` (`duel-state-machine.ts`, `skill-classification.ts` + tests) | **be820796** |
-| T4 | Puertos `VaultPort`, `RandomnessPort`, `ClockPort` + adaptadores viem/sistema; `dc` composition root | S2 S8 | `apps/worker/src/duels/ports/`, `apps/worker/src/duels/adapters/` | pendiente |
+| T4 | Puertos `VaultPort`, `RandomnessPort`, `ClockPort` + adaptadores viem/sistema y cableado en `bootstrap.ts` | S2 S8 | `apps/worker/src/duels/ports/`, `apps/worker/src/duels/adapters/` | **e116af95** |
 | T5 | `matchmaking/`, `chess/`, `events/` por el mismo patrón | S2 | respectivos módulos | pendiente |
 | T6 | Frontend (`apps/web`): casos de uso fuera de los hooks de wagmi | S2 | `apps/web/src/wallet`, `duel-intent`, `duels` | pendiente |
 
@@ -100,3 +100,21 @@ corre sobre lo que se toca.
 **L10** (2026-11-01, T3) — `biome check --write` **no** arregla `noUnusedImports` (exige
 `--unsafe`), y `--unsafe` reescribe además el nombre de la constante muerta a `_EXPIRATION_FLOOR_BLOCKS`.
 Se prefirió borrar la constante muerta a quedarse con un nombre con underscore.
+
+**L11** (2026-11-01, T4) — El director eligió el **hexágono pleno**: el puerto expone operaciones
+del vault, no llamadas de viem. `DuelCreator` ya no importa viem en absoluto (413 → 356 líneas) y
+recibe tres puertos. Verificado por el padre: **2918 passed / 4 skipped** (2922 en total, +1 test
+nuevo), `tsc --noEmit` limpio, gate 2 archivos/0 violaciones, biome sin errores en lo tocado.
+
+**L12** (2026-11-01, T4) — **Dos regresiones que los tests no detectaban y se vieron en revisión**:
+(1) el primer corte puso `simulateContract` FUERA del callback de la cola de nonces y perdió el
+nonce, rompiendo la capa 2 de INV-NonceQueueSerialization (`DUELS-CONSTITUTION` §3: simulate y write
+deben ver el mismo nonce, atómicamente); (2) se perdió la línea de log `duel:tx_sent`. Ambas
+restauradas, y la primera queda **pinneada por un test nuevo** (`adapters/viem-vault-adapter.test.ts`)
+que se comprobó que falla al reintroducir el fallo. Lección: 2900 tests en verde no prueban que una
+migración sea inocua si ninguno mira el orden simular/escribir.
+
+**L13** (2026-11-01, T4) — Un `as any` apareció en la ruta del dinero para pasar el recibo a
+`warnOnStuckRefunds`/`warnOnRandomnessFailed`. Se eliminó moviendo esas alertas **dentro del
+adaptador** que produce el recibo: quien tiene el recibo lo inspecciona, y el puerto sigue sin
+conocer viem.
