@@ -276,8 +276,8 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     const bPromise = (creator as any).acquireVrfLock();
 
     // Fire B's timer manually (simulates t=30 timeout).
-    // sleepFns[0] is A's sleep (unused), sleepFns[1] is B's sleep.
-    sleepFns[1]();
+    // A took the lock without waiting, so this is B's timer.
+    sleepFns[0]();
 
     // B's timeout fired — should reject.
     const bErr = await bPromise.catch((e: Error) => e);
@@ -320,7 +320,7 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     const bPromise = (creator as any).acquireVrfLock();
 
     // Fire B's timer manually.
-    sleepFns[1]();
+    sleepFns[0]();
 
     const bErr = await bPromise.catch((e: Error) => e);
     expect(bErr).toBeInstanceOf(Error);
@@ -338,5 +338,51 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     const releaseD = await (creator as any).acquireVrfLock();
     expect(releaseD).toBeTypeOf('function');
     releaseD();
+  });
+
+  it('G7.7 — a waiter that times out in the middle must not hand the lock on', async () => {
+    const sleepFns: Array<() => void> = [];
+    const clock = {
+      now: vi.fn().mockReturnValue(Date.now()),
+      sleep: vi.fn(
+        (_ms: number) =>
+          new Promise<void>((resolve) => {
+            sleepFns.push(resolve);
+          }),
+      ),
+    };
+
+    const vault = createMockVault();
+    (vault.createDuel as ReturnType<typeof vi.fn>).mockResolvedValue(FAKE_TX_HASH);
+    const config = createMockConfig(true);
+    const randomness = createMockRandomness();
+    const creator = new DuelCreator(vault, randomness, clock as any, config);
+
+    // A takes the lock and stays inside it for the whole test.
+    const releaseA = await (creator as any).acquireVrfLock();
+
+    // B and C queue behind A.
+    const bPending = (creator as any).acquireVrfLock();
+    let cAcquired = false;
+    const cPending = (creator as any).acquireVrfLock().then((release: () => void) => {
+      cAcquired = true;
+      return release;
+    });
+
+    // B's budget runs out while A is still inside.
+    sleepFns[0]();
+    const bErr = await bPending.catch((e: Error) => e);
+    expect(bErr?.name).toBe('VrfLockTimeoutError');
+
+    // C must still be outside: B never owned the lock, so it cannot pass it on.
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(cAcquired).toBe(false);
+
+    // When A finally leaves, C inherits it.
+    releaseA();
+    const releaseC = await cPending;
+    expect(cAcquired).toBe(true);
+    releaseC();
   });
 });

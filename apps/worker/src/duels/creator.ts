@@ -40,7 +40,9 @@ export class DuelCreator {
   // fulfillPendingVrf sequence on testnet. Without this, consecutive duels (~30s apart)
   // can interleave their VRF pending requests, causing fulfillPending() reverts.
   // Production VRF (Ronin Coordinator) fulfills asynchronously — no lock needed.
-  private vrfLock: Promise<void> = Promise.resolve();
+  private vrfHeld = false;
+  /** Waiters in arrival order; a timed-out waiter leaves the queue. */
+  private readonly vrfWaiters: Array<() => void> = [];
   /** Timeout for acquiring the VRF lock. If a holder never releases within this
    * window, the next waiter throws `VrfLockTimeoutError` instead of waiting
    * forever (hung RPC → stuck duel blocks all future duels). Default: 30 s.
@@ -90,31 +92,47 @@ export class DuelCreator {
   }
 
   /**
-   * Acquire the VRF lock. Returns a release function.
-   * Callers queue behind the current holder via promise chaining.
-   * Times out after `vrfLockTimeoutMs`; the waiter throws
-   * a timeout error without corrupting the lock chain.
+   * Acquire the VRF lock; returns its release function.
+   *
+   * A waiter that exhausts its budget leaves the queue and throws
+   * `VrfLockTimeoutError`: it must not hand the lock on, because it never owned
+   * it — that would let the next caller run while the holder is still inside.
    */
   private async acquireVrfLock(): Promise<() => void> {
-    let release!: () => void;
-    const next = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const prev = this.vrfLock;
-    this.vrfLock = next;
+    if (!this.vrfHeld) {
+      this.vrfHeld = true;
+      return this.buildVrfRelease();
+    }
 
-    let settled = false;
-    const timeoutPromise = this.clock.sleep(this.vrfLockTimeoutMs).then(() => {
-      if (settled) return;
-      settled = true;
-      release();
-      throw new VrfLockTimeoutError(this.vrfLockTimeoutMs);
+    return new Promise<() => void>((resolve, reject) => {
+      const grant = () => resolve(this.buildVrfRelease());
+      this.vrfWaiters.push(grant);
+
+      void this.clock.sleep(this.vrfLockTimeoutMs).then(
+        () => {
+          const at = this.vrfWaiters.indexOf(grant);
+          if (at === -1) return; // the lock arrived first; the timer is only late
+          this.vrfWaiters.splice(at, 1);
+          reject(new VrfLockTimeoutError(this.vrfLockTimeoutMs));
+        },
+        () => {}, // sleep cancelled — the waiter keeps its place
+      );
     });
-    const acquired = prev.then(() => {
-      settled = true;
-      return release;
-    });
-    return Promise.race([timeoutPromise, acquired]) as Promise<() => void>;
+  }
+
+  /** Release function for one acquisition. Hands the lock straight to the next
+   * waiter, or frees it when nobody is queued. Idempotent: a second call is a
+   * no-op instead of releasing somebody else's lock.
+   */
+  private buildVrfRelease(): () => void {
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const nextGrant = this.vrfWaiters.shift();
+      if (nextGrant) nextGrant();
+      else this.vrfHeld = false;
+    };
   }
 
   async createDuel(
