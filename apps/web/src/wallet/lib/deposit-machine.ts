@@ -51,7 +51,7 @@ export const BUSY_STEPS: ReadonlySet<DepositStep> = new Set([
  * Typed event union derived from every setState call site in useDepositFlow.
  *
  * setState enumeration (in execution order during deposit()):
- *   1. setState({ step: 'error', error: 'Wallet no conectada' })           — no wallet
+ *   1. setState({ step: 'error', error: 'Billetera no conectada' })           — no wallet
  *   2. setState({ step: 'error', error: 'Error de conexión...' })          — no RPC
  *   3. setState({ step: 'error', error: 'Configuración incompleta...' })   — missing addr
  *   4. setState({ step: 'error', error: 'Saldo insuficiente' })            — pre-flight
