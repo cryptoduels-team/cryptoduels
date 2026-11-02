@@ -1,5 +1,5 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import { queueGameSuffix } from './domain/instant-game-picker.js';
+import { queueGameSuffix } from './instant-game-picker.js';
 
 /**
  * Build queue key from tier and game type. `undefined` gameType maps to the shared "instant"

@@ -16,14 +16,14 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BOT } from '../../__tests__/factories/constants.js';
+import { BOT } from '../__tests__/factories/constants.js';
 
-import { makeRecoveryDeps } from '../../__tests__/factories/recovery-deps.js';
+import { makeRecoveryDeps } from '../__tests__/factories/recovery-deps.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
   resetBotRecoveryState,
-} from '../bot-recovery.js';
+} from './bot-recovery.js';
 
 // ── Local aliases ────────────────────────────────────────────────────
 

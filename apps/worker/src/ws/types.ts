@@ -82,7 +82,7 @@ export interface HandlerDeps {
   /** Called after saga compensation re-queues players — used to reschedule bot matches */
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
   /** Optional matchmaking pause controller for autonomous queue pause/resume */
-  readonly pauseController?: import('../matchmaking/domain/pause-controller.js').MatchmakingPauseController;
+  readonly pauseController?: import('../matchmaking/pause-controller.js').MatchmakingPauseController;
   /** Fencing token for SIWE re-validation deduplication. */
   readonly fencingToken?: FencingToken;
   /** Called after SIWE auth succeeds (e.g. to arm a revalidation timer). */

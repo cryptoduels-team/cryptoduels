@@ -14,7 +14,7 @@ import type { BackgroundServicesDeps } from './bootstrap-background.js';
 import { startBackgroundServices } from './bootstrap-background.js';
 import { DuelReaper } from './duels/duel-reaper.js';
 import type { DuelStateManager } from './duels/state.js';
-import { MatchmakingPauseController } from './matchmaking/domain/pause-controller.js';
+import { MatchmakingPauseController } from './matchmaking/pause-controller.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { SessionManager } from './ws/sessions.js';
 

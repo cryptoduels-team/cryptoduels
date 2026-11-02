@@ -17,7 +17,7 @@ import type {
   PlayerEntry,
 } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { pickRandomInstantGame } from './domain/instant-game-picker.js';
+import { pickRandomInstantGame } from './instant-game-picker.js';
 import { queueKey } from './queue-keys.js';
 
 /** How long a disconnected player holds their queue position (ms) */

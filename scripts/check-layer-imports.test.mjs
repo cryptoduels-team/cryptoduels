@@ -141,6 +141,22 @@ describe('collectDomainFiles', () => {
   });
 });
 
+describe('randomness is a boundary, not a rule (ADR-0030)', () => {
+  it('flags node:crypto inside domain/', () => {
+    const violations = findViolations({
+      path: 'matchmaking/domain/picker.ts',
+      source: [
+        "import crypto from 'node:crypto';",
+        'export const pick = () => crypto.randomInt(3);',
+        '',
+      ].join('\n'),
+    });
+    assert.equal(violations.length, 1);
+    assert.equal(violations[0].rule, 'infrastructure-import');
+    assert.match(violations[0].detail, /node:crypto/);
+  });
+});
+
 describe('the gate can fail — end to end', () => {
   it('exits 1 and lists the file when a domain file imports viem', () => {
     const root = mkdtempSync(join(tmpdir(), 'layer-gate-e2e-'));

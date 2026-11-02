@@ -40,8 +40,7 @@ import {
   parseStoredGameType,
   pickRandomInstantGame,
   queueGameSuffix,
-} from './domain/instant-game-picker.js';
-import { parseGraceData } from './domain/redis-queue-grace.js';
+} from './instant-game-picker.js';
 import { PENDING_KEY_PREFIX, PENDING_MATCH_TTL_MS } from './pending-match.js';
 import { PENDING_SWEEP_KEY } from './pending-sweep.js';
 import { expireStaleQueueEntries } from './queue-timeout.js';
@@ -49,6 +48,7 @@ import {
   ensureCommandsRegistered,
   type RedisWithMatchmakingCommands,
 } from './redis-queue-commands.js';
+import { parseGraceData } from './redis-queue-grace.js';
 import {
   DUEL_KEY,
   DUEL_KEY_PREFIX,

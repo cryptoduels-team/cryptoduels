@@ -4,7 +4,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { logger } from '../../logger.js';
+import { logger } from '../logger.js';
 import { MatchmakingPauseController } from './pause-controller.js';
 
 describe('MatchmakingPauseController', () => {
