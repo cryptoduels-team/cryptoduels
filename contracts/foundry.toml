@@ -59,6 +59,10 @@ skip = []
 # `test:coverage` passes it explicitly (forge coverage has no profile-level
 # equivalent). Cost: about 37 s for the whole suite.
 #
+# Read the numbers as a trend, not as a byte-exact measure of what ships: the
+# coverage build uses minimum optimization, while production compiles with
+# via_ir and optimizer_runs = 200.
+#
 # These thresholds are a target, NOT a gate. forge 1.8.3 has no --fail-under
 # flag, no coverage step exists in .github/workflows/contracts-tests.yml, and
 # nothing parses the LCOV. Verified 2026-11-02; automating it is tracked debt.
