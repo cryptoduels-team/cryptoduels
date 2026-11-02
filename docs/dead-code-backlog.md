@@ -150,7 +150,7 @@ node scripts/deadcode-triage.mjs > triage.json
 | `apps/web/src/shared/ui/table.tsx` | SKILL.md.bak, apps/web/src/shared/ui/DataTable.tsx |
 | `apps/worker/src/events/effect-listener-resilience.ts` | apps/worker/src/events/event-replay.ts, apps/worker/src/events/listener.ts |
 | `apps/worker/src/infra/redis.ts` | apps/worker/src/bootstrap.ts, apps/worker/src/health/bootstrap-health.ts |
-| `apps/worker/src/matchmaking/bot-network-gate.ts` | apps/worker/src/config/env-validator.ts |
+| `apps/worker/src/matchmaking/domain/bot-network-gate.ts` | apps/worker/src/config/env-validator.ts |
 | `apps/worker/src/matchmaking/bot.ts` | apps/worker/src/bootstrap.ts, apps/worker/src/chess/bootstrap-chess.ts, apps/worker/src/games/pong/bootstrap.ts |
 | `apps/worker/src/operator/rbf.ts` | apps/worker/src/operator/effect-operator-resilience.ts |
 | `apps/worker/src/ws/schemas.ts` | apps/worker/src/ws/auth-handlers.ts, apps/worker/src/ws/handlers.ts |

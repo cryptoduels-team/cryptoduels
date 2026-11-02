@@ -202,7 +202,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [security/static-analysis-2026-10-20.md](security/static-analysis-2026-10-20.md) | **X** — Run manual de Slither (0 hallazgos en los 5 contratos de fondos) y estado del gate de Aderyn | 2026-10-27 |
 | [compliance.md](compliance.md) | **F** — Matriz RGPD + CRA (NIS2 excluida) | 2026-11-01 |
 | [dependencies.md](dependencies.md) | **F** — Inventario y admisión de dependencias (evaluate-dependency) | 2026-11-01 |
-| [dead-code-backlog.md](dead-code-backlog.md) | **X** — Backlog triaged de código muerto apps/ (jscpd 5.4, verificado por especificador) | 2026-10-27 |
+| [dead-code-backlog.md](dead-code-backlog.md) | **X** — Backlog triaged de código muerto apps/ (jscpd 5.4, verificado por especificador) | 2026-11-02 |
 | [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | **X** — Atribución MIT de archivos derivados de alfred-dev | 2026-10-27 |
 
 ## ADRs — `docs/adr/` (convención `NNNN-slug.md`; históricos, no se reescriben)
