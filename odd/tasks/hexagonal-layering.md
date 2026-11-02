@@ -44,7 +44,7 @@ ese número para sus tests; si no lo baja, la migración no compró nada.
 | ID | Tarea | Specs | Ruta | Commit |
 |---|---|---|---|---|
 | T1 | ADR-0030 con el contrato de capas, el orden por módulos y el criterio de hecho | S2 S3 S4 S5 S6 | `docs/adr/0030-hexagonal-layering-migration.md` | pendiente |
-| T2 | Test de imports que prohíbe infraestructura bajo `domain/` (falla si aparece) | S4 | `apps/worker/src/**/domain/` + `scripts/check-layer-imports.mjs` | pendiente |
+| T2 | Test de imports que prohíbe infraestructura bajo `domain/` (falla si aparece) | S4 | `scripts/check-layer-imports.mjs` + `.test.mjs`, cableado en `ci:local` y Hooks Guard | **627b4389** |
 | T3 | `duels/domain/`: extraer reglas puras (máquina de estados, premio, expiración) sin tocar comportamiento | S1 S2 S5 | `apps/worker/src/duels/domain/` | pendiente |
 | T4 | Puertos `VaultPort`, `RandomnessPort`, `ClockPort` + adaptadores viem/sistema; `dc` composition root | S2 S8 | `apps/worker/src/duels/ports/`, `apps/worker/src/duels/adapters/` | pendiente |
 | T5 | `matchmaking/`, `chess/`, `events/` por el mismo patrón | S2 | respectivos módulos | pendiente |
@@ -69,3 +69,13 @@ y el `Humble Object`; `dependency-injection-node` aporta el patrón ya usado en 
 **L4** (2026-11-01, loader) — El precedente interno es el argumento más fuerte: `IMatchmakingQueue`
 tiene dos implementaciones reales y sus tests no mockean nada (ADR-0007 lo llama el estándar de oro).
 La migración replica un patrón probado en este repositorio, no importa uno ajeno.
+
+**L5** (2026-11-01, T2) — Gate escrito y verificado: 13 tests (7 de reglas puras + 1 de recorrido + 2
+end-to-end que ejecutan el CLI real sobre un árbol temporal), `pnpm run check:layers` sale 0 sobre el
+árbol real informando *«0 domain source files found»*, y `ci-local --list` muestra la etapa `layers`.
+Tolerancia deliberada: `new Date(valor)` y `Date.parse(valor)` son parseo, no lectura de reloj.
+
+**L6** (2026-11-01, hallazgo) — `pnpm test:hygiene` está **rojo sobre main** por
+`apps/worker/src/matchmaking/queue-reconcile.test.ts` (forbidden-mock 0 → 2: mockea el logger y
+`viem`). No lo causa esta rama y el gate no corre en CI, solo a mano. Es evidencia directa de T5 y
+el primer candidato al migrar `matchmaking/`: el test pide la costura que hoy no existe.
