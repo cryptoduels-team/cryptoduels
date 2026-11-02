@@ -36,7 +36,7 @@ export function DepositPageInner() {
   // Wallet-connected gate: prevents the click handler from racing with a
   // transient `useAccount().address === undefined` render. The early guard
   // inside `useDepositFlow.deposit()` still fires defensively, but the user
-  // never sees the "Wallet no conectada" error path because the CTA refuses
+  // never sees the "Billetera no conectada" error path because the CTA refuses
   // to dispatch in the first place (engram #1640 follow-up).
   const isWalletReady = !!address;
 

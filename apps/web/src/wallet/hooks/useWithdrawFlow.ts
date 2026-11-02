@@ -7,6 +7,7 @@ import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { trackEvent } from '@/shared/lib/analytics';
+import { preflightGuard } from '@/wallet/application/withdraw-use-case';
 import { isPlayerBalanceQuery, isUsdcBalanceQuery } from '@/wallet/hooks/usePlayerBalance';
 import { parseWithdrawError } from '@/wallet/lib/parse-errors';
 import {
@@ -111,39 +112,16 @@ export function useWithdrawFlow() {
     // button's disabled state lands a render late, and a second in-flight call
     // would send a second withdrawal.
     if (WITHDRAW_BUSY_STEPS.has(state.step)) return;
-    if (!address) {
-      console.error(
-        JSON.stringify({
-          action: 'withdraw:no_wallet_address',
-          error: 'no-wallet-address',
-          reason: 'wallet not connected',
-        }),
-      );
-      dispatchError('Billetera no conectada');
+
+    // Use-case preflight: pure decision about whether the flow may proceed
+    const guard = preflightGuard({ address, publicClient, vaultAddress: VAULT_ADDRESS });
+    if (guard !== null) {
+      dispatchError(guard);
       return;
     }
-    if (!publicClient) {
-      console.error(
-        JSON.stringify({
-          action: 'withdraw:public_client_undefined',
-          error: 'public-client-undefined',
-          reason: 'Wagmi provider not ready (often Tanto Widget getProvider failure)',
-        }),
-      );
-      dispatchError('Error de conexión con la red. Recarga la página e intenta de nuevo.');
-      return;
-    }
-    if (!VAULT_ADDRESS) {
-      console.error(
-        JSON.stringify({
-          action: 'withdraw:vault_address_empty',
-          error: 'vault-address-empty',
-          reason: 'env var NEXT_PUBLIC_VAULT_ADDRESS not set',
-        }),
-      );
-      dispatchError('Configuración incompleta: dirección Vault no configurada');
-      return;
-    }
+
+    const playerAddress = address as `0x${string}`;
+    const rpc = publicClient as NonNullable<typeof publicClient>;
 
     const amount = parseUnits(amountStr, USDC_DECIMALS);
 
@@ -159,7 +137,7 @@ export function useWithdrawFlow() {
       });
 
       dispatch({ type: 'TX_SUBMITTED', txHash } as WithdrawEvent);
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+      const receipt = await rpc.waitForTransactionReceipt({ hash: txHash });
 
       // Parse Withdrawn event from receipt logs — source of truth
       let confirmedAmount = amount; // fallback to requested amount
@@ -190,10 +168,10 @@ export function useWithdrawFlow() {
       });
 
       // Apply optimistic cache updates from event data
-      applyOptimisticUpdate(address, confirmedAmount);
+      applyOptimisticUpdate(playerAddress, confirmedAmount);
 
       // Schedule delayed invalidation to reconcile with fresh RPC data
-      scheduleDelayedInvalidation(address);
+      scheduleDelayedInvalidation(playerAddress);
     } catch (err: unknown) {
       const msg = parseWithdrawError(err);
       dispatchError(msg);

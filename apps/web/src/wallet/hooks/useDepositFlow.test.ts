@@ -223,7 +223,7 @@ describe('useDepositFlow', () => {
     });
 
     expect(result.current.step).toBe('error');
-    expect(result.current.error).toBe('Wallet no conectada');
+    expect(result.current.error).toBe('Billetera no conectada');
   });
 
   it('error: publicClient undefined', async () => {
