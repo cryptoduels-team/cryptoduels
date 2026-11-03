@@ -213,7 +213,11 @@ cadena de texto apareciera en un fichero que Vercel ignora.
 2024-11-19 con un framework soportado la tienen **activa por defecto**, y este proyecto
 se creó el **2026-03-29**.
 
-Regla reescrita: pasa a `type: convention`, `severity: info`, apuntando a
-`.vercel/project.json`, y su descripción dice que **no se puede verificar desde el
-repo** y que se mire el dashboard. Una regla que no puede comprobar lo que afirma no
-debe fingir que lo hace.
+Regla reescrita: pasa a `type: convention`, `severity: info`, y su descripción dice
+que **no se puede verificar desde el repo** y que se mire el dashboard.
+
+**Primer intento fallido, y por qué importa**: la apunté a `.vercel/project.json`,
+validó en local y **falló en CI**: ese fichero está en `.gitignore`, así que en el
+runner no existe. Es el clásico «funciona en mi máquina» — el gate local pasó porque
+yo tengo el fichero, CI no. Corregido apuntando a `apps/web/next.config.mjs`, que sí
+está versionado.

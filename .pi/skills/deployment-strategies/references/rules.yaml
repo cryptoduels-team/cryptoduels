@@ -10,12 +10,12 @@ rules:
     description: "withdraw() and cancelDuel() must NEVER be pausable — NEVER-PAUSE invariant"
     severity: error
 
-  - id: deployment-strategies/config-skew-protection
+  - id: deployment-strategies/convention-skew-protection-dashboard
     type: convention
-    target: ".vercel/project.json"
-    expect: "projectId"
-    description: "Vercel Skew Protection cannot be verified from the repo — it is a dashboard setting (Settings > Advanced). Projects created after 2024-11-19 with a supported framework (Next.js included) have it on by default; this project was created 2026-03-29, so it is active. Check the dashboard, not a file. The old rule pointed at vercel.toml with a skewProtection key, which Vercel never read: the file sat outside rootDirectory and the key does not exist in any Vercel config format."
-    note: "Retargeted 2026-11-03 after vercel.toml was deleted as dead configuration. A repo rule cannot assert a dashboard toggle."
+    target: "apps/web/next.config.mjs"
+    expect: "nextConfig"
+    description: "Skew Protection is a Vercel DASHBOARD setting (Settings > Advanced), NOT a repo file — verify it in the dashboard, never here. Projects created after 2024-11-19 with a supported framework (Next.js included) have it on by default; this project was created 2026-03-29. The old rule pointed at vercel.toml with a skewProtection key: the file sat outside rootDirectory so Vercel never read it, and skewProtection is not a key in any Vercel config format. Deleting the file in #1611 exposed that the rule was checking a string, not a setting."
+    note: "Retargeted 2026-11-03. A repo rule cannot assert a dashboard toggle; the target here only anchors the rule to an existing file so the gate stays honest."
     severity: info
 
   - id: deployment-strategies/config-drain-seconds
