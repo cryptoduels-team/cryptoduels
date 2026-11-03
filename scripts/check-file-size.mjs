@@ -29,6 +29,7 @@ import {
   filesInRef,
   locAtSha,
   locInWorkingTree,
+  refExists,
 } from './file-size-baseline.mjs';
 import { PIPELINE_SKILLS } from './skills/validate-skills.mjs';
 
@@ -212,9 +213,61 @@ function formatBlock(results) {
  * Hook mode — parse the pre-push protocol from stdin and accumulate
  * per-ref evaluations. Returns the flat result list.
  */
+/**
+ * Report refs whose line counts could not be read. Silence here means the gate
+ * exits 0 having measured nothing, which is indistinguishable from "all good".
+ */
+function formatUnmeasured(unmeasured) {
+  if (!unmeasured || unmeasured.length === 0) return null;
+  const lines = [
+    '',
+    'WARNING: F3-G7 file-size gate could not measure every file in this push',
+    '       These refs exist but their blob sizes were unreadable. Files behind',
+    '       them were NOT checked — this is not a pass.',
+    '',
+  ];
+  for (const u of unmeasured) {
+    const short = u.sha.slice(0, 7);
+    lines.push(`  - ${u.ref} (${short}): ${u.count} file(s) unmeasured — ${u.reason}`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+/**
+ * Report pre-existing violations the ratchet tolerates.
+ *
+ * The gate is differential on purpose: it blocks files that CROSS the limit in
+ * this push, not the ones that were already over it. Silence is what makes that
+ * policy rot — a file at 405 lines is invisible forever, and nobody learns it
+ * exists until they touch it. A warning keeps the policy and removes the blind
+ * spot.
+ */
+function formatTolerated(results) {
+  const tolerated = results.filter((r) => r.status === 'over-but-not-crossed');
+  if (tolerated.length === 0) return null;
+  const lines = [
+    '',
+    `NOTE: F3-G7 file-size gate — ${tolerated.length} file(s) were already over their limit`,
+
+    '       These are NOT blocking: the gate is differential and only fails on a',
+    '       push that moves a file across its threshold. Split them when you touch',
+    '       them; that is the only moment the ratchet lets you shrink the count.',
+    '',
+  ];
+  for (const r of tolerated) {
+    const threshold = getThreshold(r.filePath);
+    const limit = threshold === Infinity ? '∞' : threshold;
+    lines.push(`  - ${r.filePath}: ${r.currentLoc} LoC (limit ${limit})`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
 function evaluatePrePush(stdin) {
   const refs = parsePrePushStdin(stdin);
   const results = [];
+  const unmeasured = [];
   for (const ref of refs) {
     if (ref.isDelete) continue;
     let changed;
@@ -227,16 +280,41 @@ function evaluatePrePush(stdin) {
     }
     if (changed.length === 0) continue;
     const currentLocs = batchLocAtSha(ref.localSha, changed);
+    // A null here means the push tip could not be read. That is never legitimate:
+    // the commit exists, we are pushing it. Saying nothing would report success
+    // for files that were never measured.
+    if (currentLocs.measurementFailed) {
+      unmeasured.push({
+        ref: ref.localRef,
+        sha: ref.localSha,
+        count: changed.length,
+        reason: currentLocs.failureReason,
+      });
+    }
     const baselineSha = ref.isNewBranch ? defaultRemoteHead() : ref.remoteSha;
     const baselineLocs = batchLocAtSha(baselineSha, changed);
+    // A null baseline is only legitimate when the baseline ref does not exist
+    // yet (a brand-new branch with no origin/main to compare against). When the
+    // ref does exist, a failed read hides every file behind "no baseline".
+    if (baselineLocs.measurementFailed && refExists(baselineSha)) {
+      unmeasured.push({
+        ref: ref.localRef,
+        sha: baselineSha,
+        count: changed.length,
+        reason: baselineLocs.failureReason,
+      });
+    }
     for (const path of changed) {
       const currentLoc = currentLocs.get(path);
-      if (currentLoc === null) continue;
+      // `undefined` means the parser never reached this path (a desynced or
+      // truncated stream). Treating it as a number made every file look like it
+      // had crossed the threshold; treating it as null keeps it unmeasured.
+      if (currentLoc === null || currentLoc === undefined) continue;
       const baselineLoc = baselineLocs.get(path) ?? null;
       results.push(evaluateFile({ filePath: path, currentLoc, baselineLoc }));
     }
   }
-  return results;
+  return { results, unmeasured };
 }
 
 /**
@@ -299,11 +377,19 @@ async function main() {
       results = evaluateFallback();
     }
   }
-  const block = formatBlock(results);
+  // evaluatePrePush returns { results, unmeasured }; the other two modes return
+  // a bare array. Normalise so one branch does not hide the other's shape.
+  const unmeasured = Array.isArray(results) ? [] : (results.unmeasured ?? []);
+  const evaluated = Array.isArray(results) ? results : results.results;
+  const block = formatBlock(evaluated);
   if (block !== null) {
     process.stderr.write(block);
     process.exit(1);
   }
+  const warning = formatUnmeasured(unmeasured);
+  if (warning !== null) process.stderr.write(warning);
+  const tolerated = formatTolerated(evaluated);
+  if (tolerated !== null) process.stderr.write(tolerated);
   process.exit(0);
 }
 

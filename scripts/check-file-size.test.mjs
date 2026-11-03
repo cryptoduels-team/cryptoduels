@@ -333,6 +333,46 @@ describe('check-file-size — isExcluded: test infrastructure', () => {
   });
 });
 
+describe('check-file-size — a gate that could not measure says so', () => {
+  it('UNM.1 — a missing baseline ref is legitimate; an unreadable one is not', async () => {
+    const { refExists } = await import('./file-size-baseline.mjs');
+    // A brand-new branch has no origin/main to compare against, and that is fine.
+    // A ref that DOES resolve but whose blobs cannot be read is a broken gate, and
+    // before this change both cases looked identical: silent, and reported as a pass.
+    assert.equal(refExists('origin/main'), true);
+    assert.equal(refExists('refs/heads/does-not-exist-' + Date.now()), false);
+  });
+
+  it('UNM.2 — a full-tree batch is measured, not truncated', async () => {
+    const { batchLocAtSha, filesInRef } = await import('./file-size-baseline.mjs');
+    // The bug this pins: spawnSync caps stdout at 1 MB by default. A real push
+    // measures ~1,800 files, git emits ~15 MB of blob content, the child is
+    // SIGTERM-ed mid-stream and every later path parses as undefined. The caller
+    // read undefined as "not null, so fine" and skipped it. One file here is not
+    // enough to reproduce it; the whole tree is.
+    const paths = filesInRef('HEAD').filter((f) => /^(apps|packages|contracts|scripts)\//.test(f));
+    assert.ok(paths.length > 1000, `expected a large tree, got ${paths.length} files`);
+    const result = batchLocAtSha('HEAD', paths);
+    assert.equal(result.measurementFailed, undefined);
+    const unmeasured = paths.filter((f) => typeof result.get(f) !== 'number');
+    assert.deepEqual(
+      unmeasured,
+      [],
+      `${unmeasured.length} of ${paths.length} paths were never measured`,
+    );
+  });
+
+  it('UNM.3 — a real ref measures every path it is given', async () => {
+    const { batchLocAtSha } = await import('./file-size-baseline.mjs');
+    const paths = ['package.json', 'apps/worker/src/logger.ts'];
+    const result = batchLocAtSha('HEAD', paths);
+    assert.equal(result.measurementFailed, undefined);
+    for (const path of paths) {
+      assert.equal(typeof result.get(path), 'number', path + ' was not measured');
+    }
+  });
+});
+
 describe('check-file-size — integration (pre-push hook plumbing)', () => {
   // Live-spawn integration: invoke the script as a child process with a
   // simulated pre-push stdin and assert on the rendered failure. Covers the
@@ -360,17 +400,23 @@ describe('check-file-size — integration (pre-push hook plumbing)', () => {
     assert.equal(stderr, '');
   });
 
-  it('INT.2 — new-branch protocol uses remote head as baseline, stays silent on pre-existing violators (differential)', () => {
+  it('INT.2 — new-branch protocol uses the remote head as baseline and does not block on inherited violations', () => {
     // Simulate a new-branch push: localSha is a real commit, remoteSha is
-    // 40 zeros (branch does not exist remotely yet). The differential
-    // baseline fix means pre-existing files in origin/main (message.ts,
-    // CryptoDuelsVault.sol) are over-but-not-crossed, not crossed-threshold,
-    // so a new branch does not get blocked by inherited violations.
+    // 40 zeros (branch does not exist remotely yet). The differential baseline
+    // means files already over the limit in origin/main are
+    // over-but-not-crossed, not crossed-threshold, so a new branch is not
+    // blocked by inherited violations.
+    //
+    // This test used to assert `stderr === ''`. That assertion encoded the
+    // defect: those violations were invisible as well as non-blocking, so a
+    // file at 431 lines was never mentioned anywhere. The contract is "reported
+    // and not blocking", which is what is asserted now.
     const localSha = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
     const line = `refs/heads/test ${localSha} refs/heads/test ${'0'.repeat(40)}\n`;
     const { stderr, status } = runWithStdin(line);
     assert.equal(status, 0);
-    assert.equal(stderr, '');
+    assert.doesNotMatch(stderr, /BLOCKED/);
+    assert.match(stderr, /file\(s\) were already over their limit/);
   });
 
   // These fixtures are real files, so they must be re-checked whenever those

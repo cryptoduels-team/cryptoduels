@@ -74,10 +74,21 @@ export function batchLocAtSha(sha, paths) {
   try {
     const proc = spawnSync('git', ['cat-file', '--batch'], {
       input,
-      encoding: 'buffer',
+      // No `encoding`: spawnSync defaults to Buffer, which is what the byte-level
+      // parser below needs. Passing the string 'buffer' throws 'Unknown encoding'
+      // on Node 24, and the catch below turned that into a silent no-op gate.
+      //
+      // maxBuffer is explicit because the default is 1 MB: a real push measures
+      // ~1,800 files and git emits ~15 MB of blob content. Without this the child
+      // is SIGTERM-ed mid-stream, the parser desyncs, and every later path reads
+      // as undefined -- which the caller used to treat as "fine".
+      maxBuffer: 512 * 1024 * 1024,
       timeout: 30_000,
     });
     const buf = proc.stdout;
+    if (proc.signal || proc.status !== 0) {
+      throw new Error(`git cat-file --batch exited with ${proc.signal ?? proc.status}`);
+    }
     if (!Buffer.isBuffer(buf) || buf.length === 0) {
       for (const p of paths) result.set(p, null);
       return result;
@@ -131,10 +142,34 @@ export function batchLocAtSha(sha, paths) {
       result.set(filePath, n);
       pos = contentEnd;
     }
-  } catch {
+  } catch (err) {
+    // Every path becomes null, and the caller skips nulls. That shape is right
+    // for "cannot determine", but it must not be silent: a gate that could not
+    // measure must say so, or it reports success for work it never did. The
+    // caller decides whether silence is legitimate (a ref that does not exist
+    // yet) or a defect (a ref that exists and could not be read).
     for (const p of paths) result.set(p, null);
+    result.measurementFailed = true;
+    result.failureReason = err instanceof Error ? err.message : String(err);
   }
   return result;
+}
+
+/**
+ * Whether a ref resolves to a commit. Used to tell a legitimate empty baseline
+ * (a branch that does not exist yet) from a failed measurement (a ref that
+ * exists and could not be read).
+ */
+export function refExists(ref) {
+  if (!ref) return false;
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+      stdio: 'ignore',
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Files changed between two refs, excluding deletes. */
