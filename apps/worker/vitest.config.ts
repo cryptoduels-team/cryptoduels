@@ -75,7 +75,29 @@ export default defineConfig({
             '**/*.property.test.ts',
             // Runs in the `worker-leak-exempt` project — see file header.
             'src/concurrency/p-limit-usage.test.ts',
+            // Runs in the `worker-golden` project — see its comment below.
+            'tests/golden/**',
           ],
+          detectAsyncLeaks: true,
+          setupFiles: ['./test/setup.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'worker-golden',
+          pool: 'forks',
+          environment: 'node',
+          globals: false,
+          include: ['tests/golden/**/*.test.ts'],
+          exclude: ['**/node_modules/**', '**/dist/**'],
+          // These replay a captured on-chain event batch through the real
+          // EventProcessor and compare against pinned golden JSON. Each file
+          // takes ~0.5 s alone but the whole suite is CPU-bound and runs
+          // alongside `web` and `contracts` (hardhat + forge) in
+          // `turbo run test:coverage`, where the default 5 s test timeout was
+          // being blown intermittently on `main` too. 20 s matches the wire
+          // tier, which has the same shape of cost.
+          testTimeout: 20_000,
           detectAsyncLeaks: true,
           setupFiles: ['./test/setup.ts'],
         },

@@ -46,6 +46,13 @@ export function HeroReveal({ children }: HeroRevealProps) {
   useEffect(() => {
     if (gsapReady) return;
     let active = true;
+    // The retry loop sleeps between attempts. Without this handle the timer
+    // outlives the component: the worker closes while the loop is still
+    // sleeping, and the loop then resumes and logs into a torn-down channel
+    // (`EnvironmentTeardownError: Closing rpc while "onUserConsoleLog" was
+    // pending`). Clearing it on unmount is the standard React cleanup and the
+    // same "no dangling timer" invariant the saga code holds itself to.
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const maxAttempts = 3;
     (async () => {
       for (let attempt = 1; active && attempt <= maxAttempts; attempt++) {
@@ -55,6 +62,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
         try {
           await initGsap();
         } catch (error) {
+          if (!active) return;
           console.warn(
             JSON.stringify({
               action: 'hero_gsap_retry_failed',
@@ -69,7 +77,9 @@ export function HeroReveal({ children }: HeroRevealProps) {
           return;
         }
         if (attempt < maxAttempts) {
-          await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+          await new Promise((resolve) => {
+            retryTimer = setTimeout(resolve, 250 * attempt);
+          });
         }
       }
       // Retry exhausted without the plugin: the char entrance stays off for
@@ -87,6 +97,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
     })();
     return () => {
       active = false;
+      if (retryTimer !== undefined) clearTimeout(retryTimer);
     };
   }, [gsapReady]);
 
