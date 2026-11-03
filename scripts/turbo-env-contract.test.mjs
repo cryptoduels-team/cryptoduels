@@ -99,7 +99,19 @@ describe('turbo env contract', () => {
       dead,
       [],
       `these globalPassThroughEnv entries are neither read in source nor registered as ` +
-        `tooling-consumed, so the contract claims something nothing uses: ${dead.join(', ')}`,
+        `tooling-consumed, so the contract claims something nothing uses: ${dead.join(', ')}. ` +
+        `If a tool reads it rather than our code, add it to CONSUMED_BY_TOOLING with the reason.`,
+    );
+  });
+
+  it('TE.5 — every tooling allowlist entry states a reason', () => {
+    const unreasoned = Object.entries(CONSUMED_BY_TOOLING)
+      .filter(([, reason]) => typeof reason !== 'string' || reason.trim().length < 20)
+      .map(([name]) => name);
+    assert.deepEqual(
+      unreasoned,
+      [],
+      `an allowlist entry without a written reason is a silent suppression: ${unreasoned.join(', ')}`,
     );
   });
 

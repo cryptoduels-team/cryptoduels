@@ -166,8 +166,7 @@
       ],
       "cache": false,
       "env": [
-        "PLAYWRIGHT_PROD",
-        "PLAYWRIGHT_BASE_URL"
+        "PLAYWRIGHT_PROD"
       ]
     }
   }

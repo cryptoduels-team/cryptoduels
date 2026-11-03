@@ -221,3 +221,63 @@ validó en local y **falló en CI**: ese fichero está en `.gitignore`, así que
 runner no existe. Es el clásico «funciona en mi máquina» — el gate local pasó porque
 yo tengo el fichero, CI no. Corregido apuntando a `apps/web/next.config.mjs`, que sí
 está versionado.
+
+## Review R1 + R2 (enterprise-review agnóstico, 6 agentes read-only)
+
+**R1** — 6 agentes en paralelo. 3 hallazgos reales aplicados, 4 rechazados con evidencia.
+
+Aplicados:
+1. **HIGH — nada guardaba el contrato.** Nuevo `scripts/turbo-env-contract.test.mjs`
+   con TE.1–TE.5, cableado en `pnpm test:hooks`. TE.3 encontró de inmediato
+   `ENABLE_EXPERIMENTAL_COREPACK`, que Corepack lee durante `pnpm install` y nuestro
+   código nunca toca → allowlist con razón escrita.
+2. **MEDIUM — un task de test cuyo resultado depende de una variable debe hashearla.**
+   Medido: cambiar `REDIS_URL` entre dos runs daba `Cached: 2 cached, 2 total`; los
+   wire tests no se re-ejecutaban. Sin `REDIS_URL` se **saltan**; con él **corren**.
+   Un skip cacheado se lee igual que un pass.
+3. **MEDIUM — `pnpm test:e2e` estaba roto**: `package.json` llama a
+   `turbo run test:e2e` y la tarea no existía («Could not find task test:e2e»).
+
+Rechazados con evidencia (verificado contra el árbol, no aceptado del agente):
+- «globs redundantes en el override de scripts» → quitar `**/scripts/**` produce 3
+  diagnósticos nuevos: es load-bearing.
+- «entradas muertas en passThroughEnv» → las 30 se leen; verificado con `git grep`.
+- «la inferencia de framework no aplica a tareas no-build» → `NEXT_PUBLIC_X` **sí**
+  se infiere para `web#test:run`. Medido.
+- «`biome.jsonc` en el task doc» → no existe tal mención.
+
+**R2** — 4 agentes. Encontró una **regresión que yo introduje en R1**:
+
+Mover las 5 variables de `globalPassThroughEnv` a `env` de los tasks de test arregló
+la caché de tests pero **rompió `turbo run dev`**: el modo estricto elimina las
+variables no declaradas, así que el worker arrancaba sin `CHAIN_ID`, `REDIS_URL` ni
+`RONIN_RPC_URL`. Verificado: `worker#dev` reportaba `env: []` y `passThrough: null`.
+
+**El error era la regla, no solo el cambio.** TE.2 afirmaba «ninguna variable está a
+la vez hasheada y en pass-through», lo que prohibía la forma que **sí** es correcta:
+disponible globalmente, hasheada solo donde la salida depende de ella. Medido que
+ambas cosas se sostienen a la vez: con `CHAIN_ID` en las dos listas, `dev` la recibe
+**y** `test:run` sigue dando hashes distintos para `CHAIN_ID=a` y `CHAIN_ID=b`.
+
+Solución: las variables vuelven a `globalPassThroughEnv` y siguen en el `env` de los
+tasks de test. TE.2 ahora comprueba la contradicción que existe de verdad: una
+variable en `env` **y** `passThroughEnv` del **mismo** task.
+
+**R2 también encontró un BLOCKER de verdad**: `turbo.json` **no estaba** en el
+`paths:` filter de `.github/workflows/hooks.yml`, así que `pnpm test:hooks` —y con
+él TE.1–TE.5— nunca se ejecutaba en CI precisamente cuando se tocaba `turbo.json`.
+El guard habría sido decoración local. Añadido `turbo.json` y el propio fichero de
+test al filter.
+
+Y dos MEDIUM más: `isReadSomewhere` no miraba `.mts/.cts/.cjs` (falso positivo
+latente), y su `catch` se tragaba cualquier error de git como «no encontrado» —
+ahora solo el exit 1 es «no hay coincidencia» y cualquier otro falla con un mensaje
+que nombra el problema. TE.5 impide que la allowlist crezca sin razón escrita.
+
+**`PLAYWRIGHT_BASE_URL` retirado de `test:e2e`**: solo lo lee
+`playwright.live.config.ts`, que `test:e2e` no carga.
+
+**Fallo de `ci:local` en coverage**: `MMC.1` (`MatchmakingContent.test.tsx`) agotó su
+timeout de 20 s bajo carga. Es el flake preexistente ya documentado, no una
+regresión de este PR — el mismo test pasa aislado y en dos ejecuciones seguidas de
+`test:coverage`.
