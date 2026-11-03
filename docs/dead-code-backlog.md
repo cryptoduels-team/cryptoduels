@@ -137,12 +137,12 @@ node scripts/deadcode-triage.mjs > triage.json
 | `apps/worker/src/games/pong/clock-ticker.ts` | apps/worker/src/chess/bootstrap-chess.ts, specs/step-definitions/game-resolution/pong-ticker.steps.ts |
 | `apps/worker/src/infra/backoff.ts` | specs/step-definitions/matchmaking/matchmaking-c3-reconnect.ts |
 | `apps/worker/src/infra/redis-pubsub.ts` | specs/step-definitions/events/pubsub-broadcast.steps.ts, specs/step-definitions/events/pubsub-sharding.steps.ts |
-| `apps/worker/src/testing/mock-fn.ts` | apps/worker/src/testing/mock-redis-lua.ts, specs/step-definitions/game-resolution/pong-resolution-game.steps.ts, specs/step-definitions/game-resolution/pong-resolution-validation.steps.ts |
-| `apps/worker/src/testing/mock-redis-commands.ts` | apps/worker/src/testing/mock-redis-store.ts |
-| `apps/worker/src/testing/mock-redis-events.ts` | apps/worker/src/testing/mock-redis-store.ts |
-| `apps/worker/src/testing/mock-redis-lua.ts` | apps/worker/src/testing/mock-redis-store.ts |
-| `apps/worker/src/testing/mock-redis-pipeline.ts` | apps/worker/src/testing/mock-redis-store.ts |
-| `apps/worker/src/testing/mock-redis-store.ts` | apps/worker/src/testing/mock-redis-commands.ts, apps/worker/src/testing/mock-redis-lua.ts |
+| `apps/worker/test-support/mock-fn.ts` | apps/worker/test-support/mock-redis-lua.ts, specs/step-definitions/game-resolution/pong-resolution-game.steps.ts, specs/step-definitions/game-resolution/pong-resolution-validation.steps.ts |
+| `apps/worker/test-support/mock-redis-commands.ts` | apps/worker/test-support/mock-redis-store.ts |
+| `apps/worker/test-support/mock-redis-events.ts` | apps/worker/test-support/mock-redis-store.ts |
+| `apps/worker/test-support/mock-redis-lua.ts` | apps/worker/test-support/mock-redis-store.ts |
+| `apps/worker/test-support/mock-redis-pipeline.ts` | apps/worker/test-support/mock-redis-store.ts |
+| `apps/worker/test-support/mock-redis-store.ts` | apps/worker/test-support/mock-redis-commands.ts, apps/worker/test-support/mock-redis-lua.ts |
 | `apps/web/src/history/lib/history-reducers.ts` | apps/web/src/history/ui/HistoryContent.tsx |
 | `apps/web/src/practice/types.ts` | SKILL.md.bak, apps/web/app/(app)/practica/page.tsx, apps/web/src/duels/data/mock-duel.ts |
 | `apps/web/src/shared/lib/format.ts` | apps/web/src/games/chess/ChessGame.tsx, apps/web/src/matchmaking/ui/PlayerVsPlayer.tsx, apps/web/src/shared/hooks/useBatchRnsNames.ts |
@@ -189,7 +189,7 @@ Lección registrada: la verificación por especificador necesita shell=off
 | Item | Estado |
 |---|---|
 | Batch shared (19 pares own-test, 38 archivos, ~541 líneas) | ✅ ejecutado (c5099528) |
-| src/testing/find-message.ts | ⛔ CONSERVADO — infra de test usada por suites del worker |
+| packages/shared/src/testing/find-message.ts | ⛔ CONSERVADO — infra de test usada por suites del worker |
 | Bucket C (7: format.ts, schemas/file.ts, constants/games, tiers, pong constants/physics, ws-error-codes) | ⛔ NO borrar |
 | Verificación | tsc limpio ×3 (shared/web/worker) · build verde · web 2018 + worker 2495 + shared 467 tests · DRY gate GREEN |
 

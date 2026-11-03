@@ -18,7 +18,7 @@
 
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import { DEFAULT_CONFIRMATION_MARGIN } from '../../../apps/worker/src/events/listener-recovery-strategy.js';
-import type { MockLogEntry } from '../../../apps/worker/src/testing/mock-public-client.js';
+import type { MockLogEntry } from '../../../apps/worker/test-support/mock-public-client.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { _getEventListener, _getMockClient, _makeBackfillLog } from './events-helpers.js';
 

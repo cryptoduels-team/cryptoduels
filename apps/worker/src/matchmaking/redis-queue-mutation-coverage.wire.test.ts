@@ -14,7 +14,7 @@
 import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
+import { probeWireRedis, useWireRedis } from '../../test-support/redis-wire.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 import { GRACE_PERIOD_SECONDS } from './redis-queue-keys.js';
 

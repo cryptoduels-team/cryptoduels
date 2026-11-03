@@ -30,8 +30,8 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 import type { Redis } from 'ioredis';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { probeWireRedis, useWireRedis } from '../../test-support/redis-wire.js';
 import type { MatchResult } from '../infra/interfaces.js';
-import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 
 const available = await probeWireRedis();

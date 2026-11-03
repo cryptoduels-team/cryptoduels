@@ -13,10 +13,11 @@
  *
  * Run: pnpm wire:redis start && pnpm --filter worker test:integration
  */
+
 import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { describe, expect, it } from 'vitest';
-import { probeWireRedis, useWireRedis } from '../testing/redis-wire.js';
+import { probeWireRedis, useWireRedis } from '../../test-support/redis-wire.js';
 import { MatchmakingQueue } from './queue.js';
 import { reconcileQueues } from './queue-reconcile.js';
 import { PLAYER_KEY } from './redis-queue-keys.js';

@@ -9,10 +9,11 @@
  *
  * Run: pnpm wire:redis start && pnpm --filter worker test:integration
  */
+
 import type { Redis } from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { probeWireRedis, useWireRedis } from '../../../test-support/redis-wire.js';
 import { COIN_FLIP, TIER_1 } from '../../__tests__/factories/constants.js';
-import { probeWireRedis, useWireRedis } from '../../testing/redis-wire.js';
 import { createDuelSaga, resetProcessedEventKeys } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 

@@ -14,7 +14,7 @@
 import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMockRedis } from '../testing/mock-redis-store.js';
+import { createMockRedis } from '../../test-support/mock-redis-store.js';
 import { MatchmakingQueue } from './queue.js';
 import { reconcileQueues } from './queue-reconcile.js';
 import { addrAAA, addrBBB, addrCCC } from './test-addresses.js';

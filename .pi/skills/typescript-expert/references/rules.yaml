@@ -64,7 +64,7 @@ rules:
     type: anti-pattern
     target: "apps/web/src/**/*.ts|packages/shared/src/**/*.ts"
     expect: ": any[^a-z]"
-    description: "Implicit any is banned in production code — use unknown or specific types. Test-infra (apps/worker/src/testing/**) and biome-ignored suppressions are allowed."
+    description: "Implicit any is banned in production code — use unknown or specific types. Test-infra (apps/worker/test-support/**) and biome-ignored suppressions are allowed."
     severity: error
 
   - id: typescript-expert/turborepo-buildinfo

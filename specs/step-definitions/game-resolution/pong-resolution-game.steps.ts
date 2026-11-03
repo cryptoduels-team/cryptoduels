@@ -28,7 +28,7 @@ import {
 } from '../../../apps/worker/src/games/pong/game-manager.js';
 import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
 import type { PongGameState } from '../../../apps/worker/src/games/pong/types.js';
-import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
+import { createMockFn } from '../../../apps/worker/test-support/mock-fn.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import {
   ADDRESS_P1,
