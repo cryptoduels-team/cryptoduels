@@ -150,7 +150,6 @@
         "contracts/hardhat.config.ts",
         "contracts/deploy/**",
         "contracts/rocketh/**",
-        "contracts/scripts/**",
         "contracts/test/**"
       ],
       "linter": {
