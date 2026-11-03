@@ -60,7 +60,7 @@ afterEach(() => {
   // Real gsap drives a requestAnimationFrame ticker. When the worker closes
   // with a tween still live, gsap emits its "GSAP target not found" warning
   // into a channel that is already torn down, which vitest reports as
-  //   EnvironmentTeardownError: Closing rpc while "onUserConsoleLog" was pending
+  //   EnvironmentTeardownError: [vitest-worker]: Closing rpc while "onUserConsoleLog" was pending
   // This file mounts the real gsap on purpose (gsap-patterns.test.tsx covers
   // the internals), so it owns the ticker: killing the global timeline and
   // sleeping the ticker is the documented way to leave no work behind.
@@ -365,7 +365,7 @@ describe('HeroReveal', () => {
     // The retry loop sleeps 250ms then 500ms between attempts. That timer used
     // to outlive the component: the worker closed while the loop was still
     // sleeping, and gsap then logged into a torn-down channel, surfacing as
-    //   EnvironmentTeardownError: Closing rpc while "onUserConsoleLog" was pending
+    //   EnvironmentTeardownError: [vitest-worker]: Closing rpc while "onUserConsoleLog" was pending
     // Asserting on clearTimeout pins the cause rather than a symptom -- a
     // global timer count is noisy because gsap keeps a ticker of its own.
     const clearSpy = vi.spyOn(globalThis, 'clearTimeout');

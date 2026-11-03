@@ -126,7 +126,7 @@
       }
     },
     {
-      "includes": ["**/*.wire.test.ts"],
+      "includes": ["apps/worker/**/*.wire.test.ts"],
       "linter": {
         "rules": {
           "correctness": {

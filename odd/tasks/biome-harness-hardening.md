@@ -9,7 +9,7 @@ Cerrar la brecha entre el lint que tenemos y el lint que la guía 2026 exige: **
 - **S3**: las dependencias circulares deben ser visibles. El escáner de proyecto de Biome encuentra **27**; `check:layers` no las ve porque solo vigila imports de `domain/` hacia fuera.
 - **S4**: los imports deprecados deben ser visibles. `MutableRefObject` está deprecado en React 19 (`RefObject` ya es mutable).
 - **S5**: los domains `next`, `react` y `playwright` deben estar activos, con override para los hooks de vitest en `*.wire.test.ts`, que el domain de React confunde con hooks de React.
-- **S6**: las reglas del domain `project` que no aplican a este árbol se apagan **con razón escrita**: `useImportExtensions` (3.975 violaciones; los imports van sin extensión a propósito), `noUnresolvedImports` (el escáner no sigue los re-exports de tipos de React), `noPrivateImports`.
+- **S6**: las reglas del domain `project` que no aplican a este árbol se apagan **con razón escrita**: `useImportExtensions` (3.955 violaciones; los imports van sin extensión a propósito), `noUnresolvedImports` (el escáner no sigue los re-exports de tipos de React), `noPrivateImports`.
 - **S7**: los `noUndeclaredEnvVars` quedan en `warn` con la deuda contada: **64 variables leídas y no declaradas en ningún task de `turbo.json`**, 18 de ellas en código de app. Declararlas cambia el comportamiento de la caché de Turbo y merece su propia medición.
 
 ## Tasks

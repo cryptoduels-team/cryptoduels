@@ -49,10 +49,11 @@ export function HeroReveal({ children }: HeroRevealProps) {
     // The retry loop sleeps between attempts. Without this handle the timer
     // outlives the component: the worker closes while the loop is still
     // sleeping, and the loop then resumes and logs into a torn-down channel
-    // (`EnvironmentTeardownError: Closing rpc while "onUserConsoleLog" was
+    // (`EnvironmentTeardownError: [vitest-worker]: Closing rpc while "onUserConsoleLog" was
     // pending`). Clearing it on unmount is the standard React cleanup and the
     // same "no dangling timer" invariant the saga code holds itself to.
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let wakeRetry: (() => void) | undefined;
     const maxAttempts = 3;
     (async () => {
       for (let attempt = 1; active && attempt <= maxAttempts; attempt++) {
@@ -77,7 +78,8 @@ export function HeroReveal({ children }: HeroRevealProps) {
           return;
         }
         if (attempt < maxAttempts) {
-          await new Promise((resolve) => {
+          await new Promise<void>((resolve) => {
+            wakeRetry = resolve;
             retryTimer = setTimeout(resolve, 250 * attempt);
           });
         }
@@ -98,6 +100,10 @@ export function HeroReveal({ children }: HeroRevealProps) {
     return () => {
       active = false;
       if (retryTimer !== undefined) clearTimeout(retryTimer);
+      // Clearing the timer alone leaves the await above pending forever: the
+      // resolve callback never runs and the loop never reaches its `active`
+      // check. Wake it so the frame can finish and be collected.
+      wakeRetry?.();
     };
   }, [gsapReady]);
 

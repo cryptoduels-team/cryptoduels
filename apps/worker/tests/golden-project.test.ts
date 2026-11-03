@@ -36,6 +36,8 @@ describe('worker-golden project', () => {
       'worker-golden project has no include array — the project cannot discover anything',
     ).toBeTruthy();
 
+    // Narrowing for TypeScript: toBeTruthy() above does not narrow.
+    if (!match) throw new Error('worker-golden has no include array');
     const glob = match[1];
     expect(
       glob,
