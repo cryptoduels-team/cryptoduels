@@ -224,7 +224,7 @@ function formatBlock(results) {
  * Report refs whose line counts could not be read. Silence here means the gate
  * exits 0 having measured nothing, which is indistinguishable from "all good".
  */
-function formatUnmeasured(unmeasured) {
+export function formatUnmeasured(unmeasured) {
   if (!unmeasured || unmeasured.length === 0) return null;
   const lines = [
     '',
@@ -250,7 +250,7 @@ function formatUnmeasured(unmeasured) {
  * exists until they touch it. A warning keeps the policy and removes the blind
  * spot.
  */
-function formatTolerated(results) {
+export function formatTolerated(results) {
   const tolerated = results.filter((r) => r.status === 'over-but-not-crossed');
   if (tolerated.length === 0) return null;
   const lines = [
@@ -283,41 +283,55 @@ function evaluatePrePush(stdin) {
         /^(apps|packages|contracts|scripts)\//.test(p),
       );
     } else {
+      // A remote sha that does not resolve locally (pruned ref, shallow clone,
+      // fork workflow) makes `git diff` exit 128, which the helper turns into an
+      // empty list -- indistinguishable from "nothing changed". Report it instead
+      // of skipping the ref: a gate that measured nothing must not look green.
+      if (!refExists(ref.remoteSha)) {
+        unmeasured.push({
+          ref: ref.localRef,
+          sha: ref.remoteSha,
+          count: 0,
+          reason: 'the remote ref does not resolve locally, so the diff could not be computed',
+        });
+        continue;
+      }
       changed = filesChangedBetween(ref.remoteSha, ref.localSha);
     }
     if (changed.length === 0) continue;
-    const currentLocs = batchLocAtSha(ref.localSha, changed);
-    // A null here means the push tip could not be read. That is never legitimate:
-    // the commit exists, we are pushing it. Saying nothing would report success
-    // for files that were never measured.
-    if (currentLocs.measurementFailed) {
+    const currentMeasure = batchLocAtSha(ref.localSha, changed);
+    // The push tip could not be read. That is never legitimate: the commit
+    // exists, we are pushing it. Saying nothing would report success for files
+    // that were never measured.
+    if (currentMeasure.measurementFailed) {
       unmeasured.push({
         ref: ref.localRef,
         sha: ref.localSha,
         count: changed.length,
-        reason: currentLocs.failureReason,
+        reason: currentMeasure.failureReason,
       });
     }
     const baselineSha = ref.isNewBranch ? defaultRemoteHead() : ref.remoteSha;
-    const baselineLocs = batchLocAtSha(baselineSha, changed);
+    const baselineMeasure = batchLocAtSha(baselineSha, changed);
     // A null baseline is only legitimate when the baseline ref does not exist
     // yet (a brand-new branch with no origin/main to compare against). When the
     // ref does exist, a failed read hides every file behind "no baseline".
-    if (baselineLocs.measurementFailed && refExists(baselineSha)) {
+    if (baselineMeasure.measurementFailed && refExists(baselineSha)) {
       unmeasured.push({
         ref: ref.localRef,
         sha: baselineSha,
         count: changed.length,
-        reason: baselineLocs.failureReason,
+        reason: baselineMeasure.failureReason,
       });
     }
     for (const path of changed) {
-      const currentLoc = currentLocs.get(path);
-      // `undefined` means the parser never reached this path (a desynced or
-      // truncated stream). Treating it as a number made every file look like it
-      // had crossed the threshold; treating it as null keeps it unmeasured.
+      const currentLoc = currentMeasure.locs.get(path);
+      // Both mean unmeasured, for different reasons: `null` is "not present at
+      // that sha"; `undefined` is "the parser never reached this path" (a desynced
+      // or truncated stream). Reading `undefined` as a number made every file look
+      // like it had crossed the threshold.
       if (currentLoc === null || currentLoc === undefined) continue;
-      const baselineLoc = baselineLocs.get(path) ?? null;
+      const baselineLoc = baselineMeasure.locs.get(path) ?? null;
       results.push(evaluateFile({ filePath: path, currentLoc, baselineLoc }));
     }
   }
@@ -330,6 +344,21 @@ function evaluatePrePush(stdin) {
  */
 function evaluateFallback() {
   const base = defaultRemoteHead();
+  // Without this guard a clone that has never fetched the base branch measures
+  // nothing and exits 0, which reads as "every file is fine".
+  if (!refExists(base)) {
+    return {
+      results: [],
+      unmeasured: [
+        {
+          ref: base,
+          sha: base,
+          count: 0,
+          reason: 'the base ref does not resolve locally (never fetched?), so nothing was measured',
+        },
+      ],
+    };
+  }
   const changed = filesChangedBetween(base, 'HEAD');
   return changed
     .map((path) => {
@@ -343,13 +372,14 @@ function evaluateFallback() {
 
 /** Manual mode — evaluate the given paths against the working tree LoC. */
 function evaluateManual(paths) {
-  return paths
+  const results = paths
     .map((path) => {
       const currentLoc = locInWorkingTree(path);
       if (currentLoc === null) return null;
       return evaluateFile({ filePath: path, currentLoc, baselineLoc: null });
     })
     .filter(Boolean);
+  return { results, unmeasured: [] };
 }
 
 /**
@@ -384,10 +414,8 @@ async function main() {
       results = evaluateFallback();
     }
   }
-  // evaluatePrePush returns { results, unmeasured }; the other two modes return
-  // a bare array. Normalise so one branch does not hide the other's shape.
-  const unmeasured = Array.isArray(results) ? [] : (results.unmeasured ?? []);
-  const evaluated = Array.isArray(results) ? results : results.results;
+  // All three modes return { results, unmeasured }: one shape, no guessing.
+  const { results: evaluated, unmeasured } = results;
   const block = formatBlock(evaluated);
   if (block !== null) {
     process.stderr.write(block);

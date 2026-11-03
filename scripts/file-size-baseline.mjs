@@ -66,8 +66,9 @@ export function locInWorkingTree(filePath) {
  * Returns a Map<filePath, number | null> (null = file did not exist at sha).
  */
 export function batchLocAtSha(sha, paths) {
-  const result = new Map();
-  if (paths.length === 0) return result;
+  const locs = new Map();
+  const outcome = { locs, measurementFailed: false, failureReason: '' };
+  if (paths.length === 0) return outcome;
   // git cat-file --batch expects '<object>' per line — use '<sha>:<path>' so
   // it resolves the path at the given commit instead of treating it as a raw SHA.
   const input = `${paths.map((p) => `${sha}:${p}`).join('\n')}\n`;
@@ -90,8 +91,8 @@ export function batchLocAtSha(sha, paths) {
       throw new Error(`git cat-file --batch exited with ${proc.signal ?? proc.status}`);
     }
     if (!Buffer.isBuffer(buf) || buf.length === 0) {
-      for (const p of paths) result.set(p, null);
-      return result;
+      for (const p of paths) locs.set(p, null);
+      return outcome;
     }
     // Parse with raw byte offsets: split on 0x0a (newline) to find header lines,
     // then skip exactly `size` bytes of content. File content can contain lines
@@ -112,7 +113,7 @@ export function batchLocAtSha(sha, paths) {
         const colonIdx = header.indexOf(':');
         const filePath =
           colonIdx === -1 ? header.slice(0, -8) : header.substring(colonIdx + 1, header.length - 8);
-        result.set(filePath, null);
+        locs.set(filePath, null);
         continue;
       }
       // Object header: '<sha> <type> <size>'
@@ -128,7 +129,7 @@ export function batchLocAtSha(sha, paths) {
       if (type !== 'blob' || Number.isNaN(size) || size === 0) {
         // Non-blob, unparseable, or empty file — skip or record zero.
         if (!Number.isNaN(size) && size > 0) pos += size;
-        if (type === 'blob') result.set(filePath, 0);
+        if (type === 'blob') locs.set(filePath, 0);
         continue;
       }
       // Read exactly `size` bytes of content and count LF bytes.
@@ -139,7 +140,7 @@ export function batchLocAtSha(sha, paths) {
       }
       // Trailing content without final newline still counts as a line.
       if (size > 0 && buf[contentEnd - 1] !== LF) n++;
-      result.set(filePath, n);
+      locs.set(filePath, n);
       pos = contentEnd;
     }
   } catch (err) {
@@ -148,11 +149,11 @@ export function batchLocAtSha(sha, paths) {
     // measure must say so, or it reports success for work it never did. The
     // caller decides whether silence is legitimate (a ref that does not exist
     // yet) or a defect (a ref that exists and could not be read).
-    for (const p of paths) result.set(p, null);
-    result.measurementFailed = true;
-    result.failureReason = err instanceof Error ? err.message : String(err);
+    for (const p of paths) locs.set(p, null);
+    outcome.measurementFailed = true;
+    outcome.failureReason = err instanceof Error ? err.message : String(err);
   }
-  return result;
+  return outcome;
 }
 
 /**
