@@ -281,3 +281,40 @@ que nombra el problema. TE.5 impide que la allowlist crezca sin razón escrita.
 timeout de 20 s bajo carga. Es el flake preexistente ya documentado, no una
 regresión de este PR — el mismo test pasa aislado y en dos ejecuciones seguidas de
 `test:coverage`.
+
+## Review R3 (Polish + Senior Gate)
+
+**code-reviewer** (9 preguntas por archivo): 1 MEDIUM + 4 LOW. Verificados:
+
+- **MEDIUM «changelog bloat en turborepo-monorepo/SKILL.md»** → **preexistente**, no
+  introducido por este PR (`git diff main...HEAD | grep "Novedades"` → 0 coincidencias).
+  Fuera de alcance; no se toca.
+- **LOW «`contracts/scripts/**` redundante en el override nuevo»** → **real y
+  aplicado**. `**/scripts/**` ya lo cubre; verificado quitándolo y volviendo a correr
+  biome (0 diagnósticos).
+- **LOW «`env` en `test:e2e` con `cache: false` no hace nada»** → **falso**. En modo
+  estricto `env` controla **disponibilidad**, no solo el hash:
+  `playwright.config.ts:63` lee `PLAYWRIGHT_PROD` para elegir `start` vs `dev`.
+  Load-bearing.
+- **LOW «el ejemplo de `vercel.toml` contradice la nota»** → la nota ya precede al
+  bloque y dice explícitamente que va dentro de `apps/web/`, nunca en la raíz.
+  Redundante añadir más.
+- **LOW «223 líneas en este documento»** → es el registro ODD del feature; su función
+  es registrar. No se recorta.
+
+**code-simplifier** (R2 había medido 30 spawns de `git grep`): implementado en
+`8982e950`. `git grep -o` con un `-e` por nombre devuelve **qué** variables
+matchearon en **una** invocación: **1756 ms → 387 ms** (4,5×), y TE.3 sigue poniéndose
+rojo con una variable inventada. El agente de R3 se quedó en bucle en este punto
+(170 turnos) y se canceló: el trabajo ya estaba hecho y verificado.
+
+## Exit condition
+
+**CLEARED** — 0 BLOCKER y 0 HIGH sin resolver tras R1+R2+R3.
+
+Queda **un HIGH aceptado con justificación**, no silenciado: R2 pidió un test que
+verifique que toda tarea `cache:false`/`persistent:true` recibe todas las variables
+que su árbol de `dependsOn` lee. Eso exige saber qué ficheros ejecuta cada tarea, y
+Turbo no expone ese mapeo de forma simple. TE.3 cubre el caso inverso (una
+declaración muerta) y la rotura real de `dev` se detectó midiendo, no con un test.
+Decisión del director en el cierre.
