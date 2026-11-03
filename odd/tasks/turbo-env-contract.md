@@ -90,3 +90,42 @@ depende de ellas, por eso `passThroughEnv` es la declaración honesta y no `env`
 **L5** (la skill tenía razón y el repo no): `.pi/skills/turborepo-monorepo/SKILL.md`
 §3 ya documentaba `"globalEnv": ["NODE_ENV", "CI"]`. El `turbo.json` del repo no lo
 tenía. La documentación era correcta; el código estaba mal.
+
+**L6** (Remote Cache: la duda que quedaba, comprobada): **no está activo.** Cuatro
+evidencias:
+- `turbo.json` no declara `remoteCache`.
+- Ni el repo, ni los workflows, ni las variables de Vercel contienen `TURBO_TOKEN`
+  ni `TURBO_TEAM` (0 coincidencias en las tres).
+- El comando de build de Vercel es `next build` dentro de `apps/web`
+  (`framework: nextjs`, `buildCommand: null`), no `turbo build`: **Turbo no está en
+  el camino de build de producción**.
+- Los workflows cachean `.turbo/logs/` (artefacto de diagnóstico), nunca
+  `.turbo/cache/`.
+
+Consecuencia: la medición local es la historia completa. No hay caché compartido
+entre preview y producción.
+
+**L7** (el caché local sí era el riesgo real): `.turbo/cache` tiene **2 928
+entradas y 5,2 GB**, la más antigua del **2026-09-14**. Todas se escribieron sin
+`NODE_ENV` ni `CI` en el hash, así que un build hecho con `NODE_ENV=development`
+podía servirse cuando se pedía producción. Al entrar ambas variables en
+`globalEnv`, el hash cambia y **todas esas entradas quedan huérfanas**: no hay
+que purgar nada, dejan de ser alcanzables.
+
+**L8** (prueba de que el hash importa de verdad): dos builds completos de
+`apps/web` con el mismo árbol, cambiando solo `NODE_ENV`:
+
+| `NODE_ENV` | hash del contenido de `.next` (469 archivos `.js`) |
+|---|---|
+| `production` | `ebb520329b6bf902ed519b5b15939b0d` |
+| `development` | `f76da178472645ad4d0584bd385fd8e3` |
+
+Salidas distintas. `apps/web/next.config.mjs:67` desactiva el service worker con
+`NODE_ENV === 'development'`, así que el build de desarrollo ni siquiera genera
+`public/sw.js`. Servir el artefacto equivocado no es cosmético: es publicar una
+app sin service worker creyendo que lo tiene.
+
+**L9** (menor, fuera de alcance): `.vercel/project.json` local declara
+`nodeVersion: "22.x"` mientras el dashboard de Vercel dice **24.x** y el repo
+declara `engines.node: "24.x"`. El fichero local está desactualizado; no se toca
+aquí.
