@@ -144,7 +144,9 @@ Habilitarlo: Dashboard → Project → Functions tab → activar Fluid Compute. 
 
 A partir de @vercel/next@4.20.5, los límites de `maxConcurrency` definidos en `vercel.toml` (o `now.json`) se propagan automaticamente a cada grupo Lambda generado por las rutas de Next.js. No necesitas configurar concurrencia por ruta — Vercel la deriva automaticamente de tu configuracion global.
 
-Configuración recomendada para CryptoDuels en `vercel.toml` (raiz del monorepo o `apps/web/`):
+> **CryptoDuels no usa `vercel.toml`.** El `rootDirectory` del proyecto es `apps/web`, y Vercel lee la configuración de dentro de ese directorio — un `vercel.toml` en la raíz del monorepo se ignora en silencio. Se borró en #1611 por ser configuración muerta. Si necesitas estas opciones, el fichero va **dentro de `apps/web/`** (`vercel.json` o `vercel.toml`), nunca en la raíz.
+
+Configuración recomendada (dentro de `apps/web/`, no en la raíz):
 ```toml
 [build]
 maxConcurrency = 20  # default Vercel, suficiente para WS-heavy + API on-chain

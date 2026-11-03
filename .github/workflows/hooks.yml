@@ -13,6 +13,8 @@ on:
       - 'scripts/hooks/**'
       - '.commitlintrc.json'
       - 'biome.json'
+      - 'turbo.json'
+      - 'scripts/turbo-env-contract.test.mjs'
       - 'package.json'
       - '.github/workflows/hooks.yml'
   push:
@@ -23,6 +25,8 @@ on:
       - 'scripts/hooks/**'
       - '.commitlintrc.json'
       - 'biome.json'
+      - 'turbo.json'
+      - 'scripts/turbo-env-contract.test.mjs'
       - 'package.json'
       - '.github/workflows/hooks.yml'
   workflow_dispatch:

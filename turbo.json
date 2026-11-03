@@ -1,12 +1,40 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalEnv": [
+    "NODE_ENV",
+    "CI"
+  ],
   "globalPassThroughEnv": [
     "BDD_CUCUMBER_TIMEOUT_MS",
     "EXPECT_PORT",
     "EXPECT_INSTRUCTION",
     "ENABLE_EXPERIMENTAL_COREPACK",
     "MEMURAI_HOME",
-    "REDIS_PORT"
+    "REDIS_PORT",
+    "RONIN_MAX_BLOCK_RANGE",
+    "RONIN_MAX_BLOCK_RANGE_PRE_L2",
+    "RONIN_MAX_BLOCK_RANGE_POST_L2",
+    "DUEL_EXPIRATION_BLOCKS",
+    "ORPHAN_KEEPER_INTERVAL_MS",
+    "ORPHAN_KEEPER_SCAN_WINDOW",
+    "METRICS_TOKEN",
+    "OPERATOR_PRIVATE_KEY",
+    "WORKER_LOG_FILE",
+    "WORKER_LOG_LEVEL",
+    "WORKER_INTERNAL_URL",
+    "INTERNAL_RATE_LIMIT_SECRET",
+    "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
+    "OTEL_EXPORTER_OTLP_LOGS_HEADERS",
+    "ALLOW_INTEGRATION_MODE",
+    "APP_VERSION",
+    "GIT_SHA",
+    "RAILWAY_REGION",
+    "REDIS_URL",
+    "CHAIN_ID",
+    "RONIN_RPC_URL",
+    "RUN_LOAD",
+    "PLAYWRIGHT_PROD",
+    "PLAYWRIGHT_BASE_URL"
   ],
   "tasks": {
     "build": {
@@ -45,11 +73,25 @@
     "test": {
       "dependsOn": [
         "^build"
+      ],
+      "env": [
+        "REDIS_URL",
+        "CHAIN_ID",
+        "RONIN_RPC_URL",
+        "RUN_LOAD",
+        "PLAYWRIGHT_PROD"
       ]
     },
     "test:run": {
       "dependsOn": [
         "^build"
+      ],
+      "env": [
+        "REDIS_URL",
+        "CHAIN_ID",
+        "RONIN_RPC_URL",
+        "RUN_LOAD",
+        "PLAYWRIGHT_PROD"
       ]
     },
     "test:coverage": {
@@ -58,6 +100,13 @@
       ],
       "outputs": [
         "coverage/**"
+      ],
+      "env": [
+        "REDIS_URL",
+        "CHAIN_ID",
+        "RONIN_RPC_URL",
+        "RUN_LOAD",
+        "PLAYWRIGHT_PROD"
       ]
     },
     "lint": {},
@@ -89,13 +138,36 @@
       "dependsOn": [
         "^build"
       ],
-      "cache": true
+      "cache": true,
+      "env": [
+        "REDIS_URL",
+        "CHAIN_ID",
+        "RONIN_RPC_URL",
+        "RUN_LOAD",
+        "PLAYWRIGHT_PROD"
+      ]
     },
     "test:property": {
       "dependsOn": [
         "^build"
       ],
-      "outputs": []
+      "outputs": [],
+      "env": [
+        "REDIS_URL",
+        "CHAIN_ID",
+        "RONIN_RPC_URL",
+        "RUN_LOAD",
+        "PLAYWRIGHT_PROD"
+      ]
+    },
+    "test:e2e": {
+      "dependsOn": [
+        "^build"
+      ],
+      "cache": false,
+      "env": [
+        "PLAYWRIGHT_PROD"
+      ]
     }
   }
 }

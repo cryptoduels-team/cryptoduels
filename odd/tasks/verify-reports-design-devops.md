@@ -55,7 +55,8 @@ backend and blockchain from the previous PR #1248 run, done last).
       observability rules scoped N/A (project has no Sentry).
 - [x] WP-B1 (web cheap, TDD where testable): skip-link in layout; trust-cue
       explorer link; --motion- tokens in CSS; ViewTransition landing
-      (next.config + transitionTypes); skew protection in vercel.toml.
+      (next.config + transitionTypes); skew protection is a Vercel dashboard
+      setting, not a repo file (see odd/tasks/turbo-env-contract.md L14).
 - [x] WP-B2 (devops cheap): .github/PULL_REQUEST_TEMPLATE.md (test plan +
       rollback plan sections); .github/workflows/secret-scan.yml (gitleaks);
       root .env.example; dependabot github-actions ecosystem; packageManager
