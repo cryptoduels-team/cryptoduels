@@ -66,6 +66,13 @@ export const EXCLUDED_PATTERNS = Object.freeze([
   // contracts/scripts/ holds standalone Hardhat scripts that are not shipped
   // to the frontend or worker; they're allowed to grow.
   /^contracts\/scripts\//,
+  // Repo-root scripts/ is the same case, and both GGA-rules.md and the
+  // clean-code skill list `scripts/` next to `contracts/scripts/` in the
+  // "NOT gated" clause. The pattern was missing, so the gate capped them
+  // anyway -- found when this very file crossed 400 while making the gate
+  // honest. One-off operational scripts lose readability when split; they
+  // are not shipped code paths, which is what the cap protects.
+  /^scripts\//,
   // Test infrastructure: the 400-line cap protects shipped code paths, and
   // both GGA-rules.md and the clean-code skill exempt these by name. Without
   // this pattern the rule was prose only -- the gate still capped them.

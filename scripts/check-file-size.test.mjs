@@ -327,6 +327,14 @@ describe('check-file-size — isExcluded: test infrastructure', () => {
     assert.equal(isExcluded('apps/worker/tests/bdd-helpers.ts'), true);
   });
 
+  it('exempts repo-root scripts, as GGA-rules.md and clean-code declare', () => {
+    assert.equal(isExcluded('scripts/check-file-size.mjs'), true);
+    assert.equal(isExcluded('scripts/hooks/pre-push.sh'), true);
+    // Anchored to the repo root: a workspace-level scripts/ dir is shipped
+    // code and stays capped.
+    assert.equal(isExcluded('apps/worker/src/scripts/thing.ts'), false);
+  });
+
   it('does not exempt a lookalike prefix', () => {
     assert.equal(isExcluded('apps/worker/test-support-extra/thing.ts'), false);
     assert.equal(isExcluded('apps/worker/tests-legacy/thing.ts'), false);
