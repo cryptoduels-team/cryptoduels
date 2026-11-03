@@ -129,3 +129,50 @@ app sin service worker creyendo que lo tiene.
 `nodeVersion: "22.x"` mientras el dashboard de Vercel dice **24.x** y el repo
 declara `engines.node: "24.x"`. El fichero local está desactualizado; no se toca
 aquí.
+
+**L10** (intento de deploy real, y lo que destapó): el deploy desde esta máquina
+**no se pudo completar**, por dos limitaciones del entorno y ninguna del código:
+
+- `vercel deploy` muere **en silencio** al empaquetar el tarball (exit 0, sin URL,
+  sin deployment creado, verificado contra la API: el más reciente sigue siendo de
+  hace 2 h).
+- `vercel build` **sí llega al final del build** y falla en el último paso, el
+  symlink de deduplicación de funciones serverless:
+  `EPERM: operation not permitted, symlink 'games.func' -> 'history.func'`.
+  Windows sin Developer Mode no permite `symlink()` — comprobado a mano con
+  `fs.symlinkSync`. Por eso `vercel deploy --prebuilt` también falla.
+
+**Lo que el intento sí verificó** (que era el objetivo): el build de Vercel corrió
+**hasta el final** — `✓ Compiled successfully in 10.2s` y
+`✓ Generating static pages (28/28)` — y **no menciona turbo ni una sola vez**:
+
+```
+Running "pnpm run build"
+$ next build
+```
+
+**L11** (hallazgo nuevo, y del tipo que este programa persigue): **`vercel.toml` en
+la raíz es configuración muerta.** Declara
+
+```toml
+[build]
+command = "npx turbo build --filter=web"
+[build.environment]
+NODE_VERSION = "22"
+```
+
+y **no se aplica ninguna de las dos cosas**, porque `rootDirectory` es `apps/web`:
+Vercel lee la configuración de dentro del directorio raíz del proyecto, no de la
+raíz del monorepo. El build real usa el script `build` de `apps/web/package.json`
+(`next build`). Es un fichero que promete algo que no hace — exactamente el defecto
+que `#1608` y `#1609` cerraron en otros sitios.
+
+**L12** (resuelve la duda de `NODE_VERSION`): el `NODE_VERSION = "22"` de
+`vercel.toml` tampoco aplica, y además Vercel lo dice explícitamente:
+
+> Warning: Due to `"engines": { "node": "24.x" }` in your `package.json` file, the
+> Node.js Version defined in your Project Settings ("22.x") will not apply, Node.js
+> Version "24.x" will be used instead.
+
+`engines` gana sobre el dashboard y sobre el `vercel.toml`. La observación de L9
+queda cerrada: no hay desajuste real de versión de Node en producción.
