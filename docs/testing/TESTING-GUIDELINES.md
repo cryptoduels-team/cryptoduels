@@ -65,6 +65,10 @@ holds state we depend on (Redis client, viem `publicClient`, DB, queues).
   Worker doubles and the wire harness live in `apps/worker/test-support/` — a sibling of `src/`,
   never inside it: `src/` is production code, and doubles kept there get measured as production
   (see #1602, where that cost five points of coverage for six weeks).
+  Assertion helpers are the other case: `packages/shared/src/testing/find-message.ts`
+  stays where it is, because it does not re-implement infrastructure — it reads our
+  own output. A double stands in for something outside the system; a helper operates
+  on what the system produced. Only the first one distorts coverage.
 - Corollary from Primo: *"Nunca mockear el storage: o usás una DB de verdad, o reescribís la función para que sea
   pura."* If you cannot use the real thing, the answer is a **seam in production code** (injected client/clock/logger),
   not a fake in the test. The seam is a real design improvement: it is what lets the same code run against Memurai,

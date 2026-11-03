@@ -29,6 +29,7 @@ import {
   filesInRef,
   locAtSha,
   locInWorkingTree,
+  refExists,
 } from './file-size-baseline.mjs';
 import { PIPELINE_SKILLS } from './skills/validate-skills.mjs';
 
@@ -65,6 +66,13 @@ export const EXCLUDED_PATTERNS = Object.freeze([
   // contracts/scripts/ holds standalone Hardhat scripts that are not shipped
   // to the frontend or worker; they're allowed to grow.
   /^contracts\/scripts\//,
+  // Repo-root scripts/ is the same case, and both GGA-rules.md and the
+  // clean-code skill list `scripts/` next to `contracts/scripts/` in the
+  // "NOT gated" clause. The pattern was missing, so the gate capped them
+  // anyway -- found when this very file crossed 400 while making the gate
+  // honest. One-off operational scripts lose readability when split; they
+  // are not shipped code paths, which is what the cap protects.
+  /^scripts\//,
   // Test infrastructure: the 400-line cap protects shipped code paths, and
   // both GGA-rules.md and the clean-code skill exempt these by name. Without
   // this pattern the rule was prose only -- the gate still capped them.
@@ -212,9 +220,61 @@ function formatBlock(results) {
  * Hook mode — parse the pre-push protocol from stdin and accumulate
  * per-ref evaluations. Returns the flat result list.
  */
+/**
+ * Report refs whose line counts could not be read. Silence here means the gate
+ * exits 0 having measured nothing, which is indistinguishable from "all good".
+ */
+export function formatUnmeasured(unmeasured) {
+  if (!unmeasured || unmeasured.length === 0) return null;
+  const lines = [
+    '',
+    'WARNING: F3-G7 file-size gate could not measure every file in this push',
+    '       These refs exist but their blob sizes were unreadable. Files behind',
+    '       them were NOT checked — this is not a pass.',
+    '',
+  ];
+  for (const u of unmeasured) {
+    const short = u.sha.slice(0, 7);
+    lines.push(`  - ${u.ref} (${short}): ${u.count} file(s) unmeasured — ${u.reason}`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+/**
+ * Report pre-existing violations the ratchet tolerates.
+ *
+ * The gate is differential on purpose: it blocks files that CROSS the limit in
+ * this push, not the ones that were already over it. Silence is what makes that
+ * policy rot — a file at 405 lines is invisible forever, and nobody learns it
+ * exists until they touch it. A warning keeps the policy and removes the blind
+ * spot.
+ */
+export function formatTolerated(results) {
+  const tolerated = results.filter((r) => r.status === 'over-but-not-crossed');
+  if (tolerated.length === 0) return null;
+  const lines = [
+    '',
+    `NOTE: F3-G7 file-size gate — ${tolerated.length} file(s) were already over their limit`,
+
+    '       These are NOT blocking: the gate is differential and only fails on a',
+    '       push that moves a file across its threshold. Split them when you touch',
+    '       them; that is the only moment the ratchet lets you shrink the count.',
+    '',
+  ];
+  for (const r of tolerated) {
+    const threshold = getThreshold(r.filePath);
+    const limit = threshold === Infinity ? '∞' : threshold;
+    lines.push(`  - ${r.filePath}: ${r.currentLoc} LoC (limit ${limit})`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
 function evaluatePrePush(stdin) {
   const refs = parsePrePushStdin(stdin);
   const results = [];
+  const unmeasured = [];
   for (const ref of refs) {
     if (ref.isDelete) continue;
     let changed;
@@ -223,20 +283,59 @@ function evaluatePrePush(stdin) {
         /^(apps|packages|contracts|scripts)\//.test(p),
       );
     } else {
+      // A remote sha that does not resolve locally (pruned ref, shallow clone,
+      // fork workflow) makes `git diff` exit 128, which the helper turns into an
+      // empty list -- indistinguishable from "nothing changed". Report it instead
+      // of skipping the ref: a gate that measured nothing must not look green.
+      if (!refExists(ref.remoteSha)) {
+        unmeasured.push({
+          ref: ref.localRef,
+          sha: ref.remoteSha,
+          count: 0,
+          reason: 'the remote ref does not resolve locally, so the diff could not be computed',
+        });
+        continue;
+      }
       changed = filesChangedBetween(ref.remoteSha, ref.localSha);
     }
     if (changed.length === 0) continue;
-    const currentLocs = batchLocAtSha(ref.localSha, changed);
+    const currentMeasure = batchLocAtSha(ref.localSha, changed);
+    // The push tip could not be read. That is never legitimate: the commit
+    // exists, we are pushing it. Saying nothing would report success for files
+    // that were never measured.
+    if (currentMeasure.measurementFailed) {
+      unmeasured.push({
+        ref: ref.localRef,
+        sha: ref.localSha,
+        count: changed.length,
+        reason: currentMeasure.failureReason,
+      });
+    }
     const baselineSha = ref.isNewBranch ? defaultRemoteHead() : ref.remoteSha;
-    const baselineLocs = batchLocAtSha(baselineSha, changed);
+    const baselineMeasure = batchLocAtSha(baselineSha, changed);
+    // A null baseline is only legitimate when the baseline ref does not exist
+    // yet (a brand-new branch with no origin/main to compare against). When the
+    // ref does exist, a failed read hides every file behind "no baseline".
+    if (baselineMeasure.measurementFailed && refExists(baselineSha)) {
+      unmeasured.push({
+        ref: ref.localRef,
+        sha: baselineSha,
+        count: changed.length,
+        reason: baselineMeasure.failureReason,
+      });
+    }
     for (const path of changed) {
-      const currentLoc = currentLocs.get(path);
-      if (currentLoc === null) continue;
-      const baselineLoc = baselineLocs.get(path) ?? null;
+      const currentLoc = currentMeasure.locs.get(path);
+      // Both mean unmeasured, for different reasons: `null` is "not present at
+      // that sha"; `undefined` is "the parser never reached this path" (a desynced
+      // or truncated stream). Reading `undefined` as a number made every file look
+      // like it had crossed the threshold.
+      if (currentLoc === null || currentLoc === undefined) continue;
+      const baselineLoc = baselineMeasure.locs.get(path) ?? null;
       results.push(evaluateFile({ filePath: path, currentLoc, baselineLoc }));
     }
   }
-  return results;
+  return { results, unmeasured };
 }
 
 /**
@@ -245,6 +344,21 @@ function evaluatePrePush(stdin) {
  */
 function evaluateFallback() {
   const base = defaultRemoteHead();
+  // Without this guard a clone that has never fetched the base branch measures
+  // nothing and exits 0, which reads as "every file is fine".
+  if (!refExists(base)) {
+    return {
+      results: [],
+      unmeasured: [
+        {
+          ref: base,
+          sha: base,
+          count: 0,
+          reason: 'the base ref does not resolve locally (never fetched?), so nothing was measured',
+        },
+      ],
+    };
+  }
   const changed = filesChangedBetween(base, 'HEAD');
   return changed
     .map((path) => {
@@ -258,13 +372,14 @@ function evaluateFallback() {
 
 /** Manual mode — evaluate the given paths against the working tree LoC. */
 function evaluateManual(paths) {
-  return paths
+  const results = paths
     .map((path) => {
       const currentLoc = locInWorkingTree(path);
       if (currentLoc === null) return null;
       return evaluateFile({ filePath: path, currentLoc, baselineLoc: null });
     })
     .filter(Boolean);
+  return { results, unmeasured: [] };
 }
 
 /**
@@ -299,11 +414,17 @@ async function main() {
       results = evaluateFallback();
     }
   }
-  const block = formatBlock(results);
+  // All three modes return { results, unmeasured }: one shape, no guessing.
+  const { results: evaluated, unmeasured } = results;
+  const block = formatBlock(evaluated);
   if (block !== null) {
     process.stderr.write(block);
     process.exit(1);
   }
+  const warning = formatUnmeasured(unmeasured);
+  if (warning !== null) process.stderr.write(warning);
+  const tolerated = formatTolerated(evaluated);
+  if (tolerated !== null) process.stderr.write(tolerated);
   process.exit(0);
 }
 

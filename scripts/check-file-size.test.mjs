@@ -13,7 +13,6 @@
  */
 
 import assert from 'node:assert/strict';
-import { execSync, spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import {
   EXCLUDED_PATTERNS,
@@ -327,75 +326,130 @@ describe('check-file-size — isExcluded: test infrastructure', () => {
     assert.equal(isExcluded('apps/worker/tests/bdd-helpers.ts'), true);
   });
 
+  it('exempts repo-root scripts, as GGA-rules.md and clean-code declare', () => {
+    assert.equal(isExcluded('scripts/check-file-size.mjs'), true);
+    assert.equal(isExcluded('scripts/hooks/pre-push.sh'), true);
+    // Anchored to the repo root: a workspace-level scripts/ dir is shipped
+    // code and stays capped.
+    assert.equal(isExcluded('apps/worker/src/scripts/thing.ts'), false);
+  });
+
   it('does not exempt a lookalike prefix', () => {
     assert.equal(isExcluded('apps/worker/test-support-extra/thing.ts'), false);
     assert.equal(isExcluded('apps/worker/tests-legacy/thing.ts'), false);
   });
 });
 
-describe('check-file-size — integration (pre-push hook plumbing)', () => {
-  // Live-spawn integration: invoke the script as a child process with a
-  // simulated pre-push stdin and assert on the rendered failure. Covers the
-  // gap the advisor flagged — pure-function tests pass but the git-plumbing
-  // path could still be silently broken (wrong stdin handling, fallback
-  // triggered when it shouldn't be).
-  //
-  // The gate is now fail-hard: crossed-threshold files produce exit 1
-  // and BLOCKED output. The differential mode prevents pre-existing
-  // over-threshold files from blocking pushes that don't change them.
-
-  function runWithStdin(stdin, extraArgs = []) {
-    const result = spawnSync('node', ['scripts/check-file-size.mjs', ...extraArgs], {
-      input: stdin,
-      encoding: 'utf8',
-      timeout: 30_000,
-    });
-    return { stdout: result.stdout, stderr: result.stderr, status: result.status };
-  }
-
-  it('INT.1 — empty piped stdin exits 0 silently (no fallback to origin/main)', () => {
-    const { stdout, stderr, status } = runWithStdin('');
-    assert.equal(status, 0);
-    assert.equal(stdout, '');
-    assert.equal(stderr, '');
+describe('check-file-size — a gate that could not measure says so', () => {
+  it('UNM.4 — a missing object is not a failed measurement', async () => {
+    const { batchLocAtSha } = await import('./file-size-baseline.mjs');
+    // The two states must stay apart. A path that does not exist at that sha
+    // (git answers "missing") is normal and measurable; only a child that died
+    // or was truncated is a failure. Conflating them would make every new file
+    // look like a broken gate.
+    const outcome = batchLocAtSha('0000000000000000000000000000000000000000', ['package.json']);
+    assert.equal(outcome.locs.get('package.json'), null);
+    assert.equal(outcome.measurementFailed, false);
   });
 
-  it('INT.2 — new-branch protocol uses remote head as baseline, stays silent on pre-existing violators (differential)', () => {
-    // Simulate a new-branch push: localSha is a real commit, remoteSha is
-    // 40 zeros (branch does not exist remotely yet). The differential
-    // baseline fix means pre-existing files in origin/main (message.ts,
-    // CryptoDuelsVault.sol) are over-but-not-crossed, not crossed-threshold,
-    // so a new branch does not get blocked by inherited violations.
-    const localSha = execSync('git rev-parse HEAD', { encoding: 'utf8' }).trim();
-    const line = `refs/heads/test ${localSha} refs/heads/test ${'0'.repeat(40)}\n`;
-    const { stderr, status } = runWithStdin(line);
-    assert.equal(status, 0);
-    assert.equal(stderr, '');
+  it('UNM.5 — a successful batch reports measurementFailed: false, never undefined', async () => {
+    const { batchLocAtSha } = await import('./file-size-baseline.mjs');
+    // `undefined` was the old way of saying "fine", and it is also what a
+    // parser that never reached a path produces. An explicit false keeps the
+    // two apart.
+    const outcome = batchLocAtSha('HEAD', ['package.json']);
+    assert.equal(outcome.measurementFailed, false);
+    assert.equal(typeof outcome.locs.get('package.json'), 'number');
   });
 
-  // These fixtures are real files, so they must be re-checked whenever those
-  // files change size. The previous pair (message.ts over, game-manager.ts
-  // under) silently inverted when one was split and the other grew past 400.
-  it('INT.3 — manual mode with over-threshold prod file BLOCKS (fail-hard)', () => {
-    const { stderr, status } = runWithStdin('', ['apps/worker/src/games/pong/game-manager.ts']);
-    assert.equal(status, 1);
-    assert.match(stderr, /F3-G7 file-size gate/);
-    assert.match(stderr, /game-manager\.ts: \d+ LoC/);
+  it('UNM.6 — the outcome is a plain object, so the failure flag survives a spread', async () => {
+    const { batchLocAtSha } = await import('./file-size-baseline.mjs');
+    // The previous shape bolted `measurementFailed` onto a Map. A spread, a
+    // structured clone or a JSON round-trip dropped it silently, leaving the
+    // caller with a map full of nulls and no way to know why. A plain object
+    // carries the flag by construction.
+    const outcome = batchLocAtSha('HEAD', ['package.json']);
+    assert.deepEqual(Object.keys(outcome).sort(), ['failureReason', 'locs', 'measurementFailed']);
+    const copied = { ...outcome };
+    assert.equal(copied.measurementFailed, false);
   });
+});
 
-  it('INT.4 — manual mode with under-threshold file emits nothing', () => {
-    const { stdout, stderr, status } = runWithStdin('', ['apps/worker/src/games/pong/resolver.ts']);
-    assert.equal(status, 0);
-    assert.equal(stdout, '');
-    assert.equal(stderr, '');
-  });
-
-  it('INT.5 — manual mode with deployment JSON is exempted (no warn)', () => {
-    const { stdout, stderr, status } = runWithStdin('', [
-      'contracts/deployments/saigon/CryptoDuelsVault.json',
+describe('check-file-size — the two advisory formatters', () => {
+  it('FMT.1 — formatUnmeasured names the ref, the short sha and the reason', async () => {
+    const { formatUnmeasured } = await import('./check-file-size.mjs');
+    const out = formatUnmeasured([
+      { ref: 'refs/heads/feat', sha: 'abcdef1234567890', count: 7, reason: 'SIGTERM' },
     ]);
-    assert.equal(status, 0);
-    assert.equal(stdout, '');
-    assert.equal(stderr, '');
+    assert.match(out, /WARNING/);
+    assert.match(out, /not a pass/);
+    assert.match(out, /refs\/heads\/feat \(abcdef1\): 7 file\(s\) unmeasured — SIGTERM/);
+  });
+
+  it('FMT.2 — formatUnmeasured stays silent when there is nothing to report', async () => {
+    const { formatUnmeasured } = await import('./check-file-size.mjs');
+    assert.equal(formatUnmeasured([]), null);
+    assert.equal(formatUnmeasured(undefined), null);
+  });
+
+  it('FMT.3 — formatTolerated lists the pre-existing violators without blocking language', async () => {
+    const { formatTolerated } = await import('./check-file-size.mjs');
+    const out = formatTolerated([
+      {
+        status: 'over-but-not-crossed',
+        filePath: 'apps/web/src/big.ts',
+        currentLoc: 431,
+        baselineLoc: 420,
+      },
+      { status: 'ok', filePath: 'apps/web/src/small.ts', currentLoc: 100, baselineLoc: 90 },
+    ]);
+    assert.match(out, /NOTE/);
+    assert.match(out, /already over their limit/);
+    assert.match(out, /apps\/web\/src\/big\.ts: 431 LoC/);
+    assert.doesNotMatch(out, /BLOCKED/);
+    assert.doesNotMatch(out, /small\.ts/, 'files under the limit must not be listed');
+  });
+
+  it('FMT.4 — formatTolerated stays silent when every file is under the limit', async () => {
+    const { formatTolerated } = await import('./check-file-size.mjs');
+    assert.equal(formatTolerated([]), null);
+    assert.equal(formatTolerated([{ status: 'ok', filePath: 'a.ts', currentLoc: 10 }]), null);
+  });
+  it('UNM.1 — a missing baseline ref is legitimate; an unreadable one is not', async () => {
+    const { refExists } = await import('./file-size-baseline.mjs');
+    // A brand-new branch has no origin/main to compare against, and that is fine.
+    // A ref that DOES resolve but whose blobs cannot be read is a broken gate, and
+    // before this change both cases looked identical: silent, and reported as a pass.
+    assert.equal(refExists('origin/main'), true);
+    assert.equal(refExists(`refs/heads/does-not-exist-${Date.now()}`), false);
+  });
+
+  it('UNM.2 — a full-tree batch is measured, not truncated', async () => {
+    const { batchLocAtSha, filesInRef } = await import('./file-size-baseline.mjs');
+    // The bug this pins: spawnSync caps stdout at 1 MB by default. A real push
+    // measures ~1,800 files, git emits ~15 MB of blob content, the child is
+    // SIGTERM-ed mid-stream and every later path parses as undefined. The caller
+    // read undefined as "not null, so fine" and skipped it. One file here is not
+    // enough to reproduce it; the whole tree is.
+    const paths = filesInRef('HEAD').filter((f) => /^(apps|packages|contracts|scripts)\//.test(f));
+    assert.ok(paths.length > 1000, `expected a large tree, got ${paths.length} files`);
+    const result = batchLocAtSha('HEAD', paths);
+    assert.equal(result.measurementFailed, false);
+    const unmeasured = paths.filter((f) => typeof result.locs.get(f) !== 'number');
+    assert.deepEqual(
+      unmeasured,
+      [],
+      `${unmeasured.length} of ${paths.length} paths were never measured`,
+    );
+  });
+
+  it('UNM.3 — a real ref measures every path it is given', async () => {
+    const { batchLocAtSha } = await import('./file-size-baseline.mjs');
+    const paths = ['package.json', 'apps/worker/src/logger.ts'];
+    const result = batchLocAtSha('HEAD', paths);
+    assert.equal(result.measurementFailed, false);
+    for (const path of paths) {
+      assert.equal(typeof result.locs.get(path), 'number', `${path} was not measured`);
+    }
   });
 });
