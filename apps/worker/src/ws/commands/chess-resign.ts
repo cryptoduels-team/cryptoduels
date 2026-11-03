@@ -5,9 +5,8 @@
  */
 
 import { logger } from '../../logger.js';
-import type { HandlerDeps } from '../handlers.js';
-import { sendError } from '../handlers.js';
-import type { AuthenticatedWebSocket } from '../types.js';
+import { sendError } from '../send-messages.js';
+import type { AuthenticatedWebSocket, HandlerDeps } from '../types.js';
 
 export function handleChessResign(
   ws: AuthenticatedWebSocket,

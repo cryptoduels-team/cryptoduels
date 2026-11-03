@@ -10,7 +10,7 @@ import type { Log, PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
-import { getBlockNumberSafe } from './listener.js';
+import { getBlockNumberSafe } from './listener-recovery-strategy.js';
 
 /**
  * Handle a removed (reorged) log: regress checkpoint, log, and reconcile.

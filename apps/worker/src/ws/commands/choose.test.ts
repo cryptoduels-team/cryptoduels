@@ -10,13 +10,13 @@ vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-vi.mock('../handlers.js', () => ({
+vi.mock('../send-messages.js', () => ({
   sendError: vi.fn(),
   sendMessage: vi.fn(),
 }));
 
 import { logger } from '../../logger.js';
-import { sendError } from '../handlers.js';
+import { sendError } from '../send-messages.js';
 import type { AuthenticatedWebSocket } from '../types.js';
 import { handleChoose } from './choose.js';
 

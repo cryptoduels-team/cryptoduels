@@ -6,8 +6,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import type { ClientMessage, ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
-import { WsErrorCode, type WsErrorCodeValue } from '@cryptoduels/shared/types/ws-error-codes';
+import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 import type { WebSocket } from 'ws';
 import type { z } from 'zod';
 import { enrichContext, runWithContext } from '../infra/async-context.js';

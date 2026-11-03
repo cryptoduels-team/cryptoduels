@@ -19,12 +19,7 @@
 
 import 'dotenv/config';
 import { type Address, isAddress, parseAbi } from 'viem';
-import { ronin } from '../lib/ronin.js';
-import {
-  connectOperatorFromEnv,
-  parseScriptPrivateKey,
-  ScriptSetupError,
-} from '../lib/script-setup.js';
+import { connectOperatorFromEnv } from '../lib/script-setup.js';
 
 // --- Contract addresses (resolved from .env) ---
 const vaultRaw = process.env.VAULT_ADDRESS;

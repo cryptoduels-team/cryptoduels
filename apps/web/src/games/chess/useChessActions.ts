@@ -2,7 +2,7 @@
 
 import type { MoveLogEntry } from '@cryptoduels/shared/types/anticheat';
 import type { Chess } from 'chess.js';
-import type { Dispatch, MutableRefObject } from 'react';
+import type { Dispatch, RefObject } from 'react';
 import { analyzeTimingAnomaly } from '@/games/chess/anticheat';
 import {
   type ChessGameAction,
@@ -22,11 +22,11 @@ interface UseChessActionsProps {
   opponentColor: 'white' | 'black';
   playerAddress: string;
   addressForColor: (color: 'white' | 'black') => string;
-  gameOverRef: MutableRefObject<boolean>;
-  resultSentRef: MutableRefObject<boolean>;
-  preMoveFenRef: MutableRefObject<string | null>;
-  drawTimerRef: MutableRefObject<ReturnType<typeof setTimeout> | null>;
-  moveLogRef: MutableRefObject<MoveLogEntry[]>;
+  gameOverRef: RefObject<boolean>;
+  resultSentRef: RefObject<boolean>;
+  preMoveFenRef: RefObject<string | null>;
+  drawTimerRef: RefObject<ReturnType<typeof setTimeout> | null>;
+  moveLogRef: RefObject<MoveLogEntry[]>;
   sendMove: (uci: string, fen: string) => void;
   sendResign: () => void;
   sendDrawOffer: () => void;

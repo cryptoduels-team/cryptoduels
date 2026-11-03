@@ -13,7 +13,7 @@ import {
   TIER_1,
 } from '../../__tests__/factories/constants.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import type { HandlerDeps } from '../handlers.js';
+import type { HandlerDeps } from '../types.js';
 
 export function makeMatch(
   p1 = PLAYER1,

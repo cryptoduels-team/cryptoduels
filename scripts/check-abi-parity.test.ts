@@ -35,7 +35,6 @@ import {
   SHARED_ABI_FRAGMENTS,
   SNAPSHOT_PATH,
   snapshotVsArtifact,
-  WEB_ABI_PATH,
 } from './check-abi-parity.js';
 
 const ABI = [

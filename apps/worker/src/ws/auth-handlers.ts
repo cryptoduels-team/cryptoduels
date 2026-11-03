@@ -9,8 +9,8 @@ import { normalizeAddress } from '@cryptoduels/shared/validation/normalize-addre
 import type { z } from 'zod';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
-import { sendError, sendMessage } from './handlers.js';
 import { AuthMessageSchema } from './schemas.js';
+import { sendError, sendMessage } from './send-messages.js';
 import type { AuthenticatedWebSocket, HandlerDeps } from './types.js';
 
 /**

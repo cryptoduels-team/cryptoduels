@@ -36,6 +36,7 @@
     "@rocketh/deploy": "^0.19.21",
     "@rocketh/node": "^0.21.0",
     "@rocketh/proxy": "^0.19.28",
+    "@rocketh/read-execute": "0.20.2",
     "@rocketh/signer": "^0.19.15",
     "@rocketh/viem": "^0.19.15",
     "dotenv": "^18.0.0",
@@ -45,6 +46,7 @@
     "hardhat-deploy": "^2.0.26",
     "rocketh": "^0.21.0",
     "typescript": "~6.0.3",
-    "viem": "2.56.7"
+    "viem": "2.56.7",
+    "ws": "8.21.3"
   }
 }

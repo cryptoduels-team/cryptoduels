@@ -13,10 +13,9 @@ import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
 import { restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
-import type { HandlerDeps } from '../handlers.js';
 import type { SagaDeps } from '../saga/create-duel-saga.js';
 import { buildOnReceiptSuccess } from '../saga/materialize-duel-from-receipt.js';
-import type { AuthenticatedWebSocket } from '../types.js';
+import type { AuthenticatedWebSocket, HandlerDeps } from '../types.js';
 
 export interface BuildSagaDepsOptions {
   ws: AuthenticatedWebSocket;
