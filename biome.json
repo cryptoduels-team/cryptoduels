@@ -35,7 +35,7 @@
             "allow": ["error", "warn", "info"]
           }
         },
-        "noUndeclaredEnvVars": "warn"
+        "noUndeclaredEnvVars": "error"
       },
       "style": {
         "noEnum": "error",
@@ -141,6 +141,32 @@
         "rules": {
           "correctness": {
             "noUndeclaredDependencies": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "contracts/hardhat.config.ts",
+        "contracts/deploy/**",
+        "contracts/rocketh/**",
+        "contracts/scripts/**",
+        "contracts/test/**"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noUndeclaredEnvVars": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/env-validator.test.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noUndeclaredEnvVars": "off"
           }
         }
       }

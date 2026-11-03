@@ -324,13 +324,33 @@ For PRs, `--affected` is simpler. For push to main, use `--filter=[origin/main~1
 | Variable | Where declared | Why |
 |----------|----------------|-----|
 | `NODE_ENV`, `CI` | `globalEnv` | Affect all tasks |
-| `NEXT_PUBLIC_*` | `tasks.build.env` | Only web build |
-| `ERROR_TRACKING_DSN` (opcional) | `tasks.build.env` | Only web build |
-| `OPERATOR_PRIVATE_KEY` | NOT in turbo.json | Runtime only, never in build cache |
-| `RONIN_RPC_URL` | `tasks.build.env` for worker | Worker build |
-| `VAULT_ADDRESS` | `tasks.build.env` for worker | Worker build |
+| `NEXT_PUBLIC_*` | **nothing** — framework inference | Redundant; see below |
+| Runtime-only (`REDIS_URL`, `WORKER_LOG_*`, `CHAIN_ID`, `RONIN_RPC_URL`, `METRICS_TOKEN`, `GIT_SHA`, `APP_VERSION`, `RAILWAY_REGION`, `PLAYWRIGHT_*`) | `globalPassThroughEnv` | Available, never hashed |
+| Secrets (`OPERATOR_PRIVATE_KEY`, `INTERNAL_RATE_LIMIT_SECRET`, `OTEL_EXPORTER_OTLP_LOGS_HEADERS`) | `globalPassThroughEnv` | Available, never hashed |
 
-**NEVER put secrets in `globalEnv` or `inputs`** — that bakes them into the cache key hash and can leak via cache artifacts.
+**NEVER put secrets in `globalEnv`, `env` or `inputs`** — that bakes them into the cache key hash and can leak via cache artifacts.
+
+**Framework inference covers `NEXT_PUBLIC_*` — measured 2026-11-03.** Turborepo detects
+Next.js in a package and adds the `NEXT_PUBLIC_*` wildcard **for every task in that
+package**, not only `build`. `turbo run <task> --dry=json` shows it under
+`environmentVariables.inferred`, and `framework: "nextjs"`. It only lists variables that
+are **present in the environment**, so an unset variable shows an empty `inferred` array —
+that is not evidence of a gap. Declaring them in `tasks.build.env` is harmless but
+redundant.
+
+**`env` vs `passThroughEnv` — the distinction that matters.** `env` puts the value in the
+task hash (change the value → cache miss). `passThroughEnv` makes it visible without
+hashing it. Use `env` only for variables the task's **output** depends on; use
+`passThroughEnv` for runtime configuration a long-running process reads at request time.
+
+Measured on `apps/web` with sentinel values: changing `NEXT_PUBLIC_SITE_URL` produces a
+cache **miss** (it is inlined into the bundle); changing `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`
+produces a cache **hit** (it is only a variable name in `server/chunks`, read at request
+time). Declaring the second one in `env` would force a rebuild on every deploy for nothing.
+
+**Strict mode filters, it does not ignore.** With the default `--env-mode=strict`, an
+undeclared variable is **removed** from the task process — `process.env.X` is `undefined`,
+not the shell value. Verified with a probe task in this repo.
 
 ## 10. Shared Types (packages/shared)
 
