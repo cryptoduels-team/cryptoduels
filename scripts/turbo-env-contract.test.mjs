@@ -46,18 +46,41 @@ const HASHED = [
 ];
 const PASSED_THROUGH = TURBO.globalPassThroughEnv ?? [];
 
-/** True when the variable name is read anywhere in tracked source. */
-function isReadSomewhere(name) {
+/**
+ * Every variable name read anywhere in tracked source, collected in ONE git
+ * invocation. Asking git once per variable meant ~30 subprocess spawns and
+ * ~1.7 s for the whole file; `-o` with one `-e` per name returns exactly which
+ * names matched, so one spawn answers all of them.
+ */
+function readEnvNames() {
   try {
-    execFileSync('git', ['grep', '-l', '-F', name, '--', '*.ts', '*.tsx', '*.mjs', '*.js'], {
-      stdio: 'pipe',
-      maxBuffer: 32 * 1024 * 1024,
-    });
-    return true;
-  } catch {
-    // git grep exits 1 on no match; any other failure would be a real problem
-    // but this helper only answers "was it found", so a miss is a miss.
-    return false;
+    const out = execFileSync(
+      'git',
+      [
+        'grep',
+        '-o',
+        '-h',
+        '-F',
+        ...PASSED_THROUGH.flatMap((v) => ['-e', v]),
+        '--',
+        '*.ts',
+        '*.tsx',
+        '*.mts',
+        '*.cts',
+        '*.js',
+        '*.cjs',
+        '*.mjs',
+      ],
+      { stdio: 'pipe', maxBuffer: 32 * 1024 * 1024 },
+    );
+    return new Set(out.toString().split('\n').filter(Boolean));
+  } catch (error) {
+    // Exit 1 is git grep's "no match". Anything else -- not a repo, bad
+    // arguments, a corrupt index -- is the guard failing, not a clean miss.
+    // Swallowing those would report live variables as dead and send the reader
+    // after the wrong problem.
+    if (error?.status === 1) return new Set();
+    throw new Error(`the guard could not search the tree: ${error?.message ?? error}`);
   }
 }
 
@@ -94,7 +117,8 @@ describe('turbo env contract', () => {
   });
 
   it('TE.3 — every pass-through entry is read somewhere', () => {
-    const dead = PASSED_THROUGH.filter((v) => !isReadSomewhere(v) && !(v in CONSUMED_BY_TOOLING));
+    const read = readEnvNames();
+    const dead = PASSED_THROUGH.filter((v) => !read.has(v) && !(v in CONSUMED_BY_TOOLING));
     assert.deepEqual(
       dead,
       [],
