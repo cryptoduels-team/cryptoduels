@@ -194,3 +194,26 @@ la pieza que resolvía el problema original.
 
 También se eliminó el `.vercel/vercel.json` local que el CLI había compilado a
 partir de él (artefacto ignorado por git, pero habría quedado obsoleto).
+
+**L14** (borrar `vercel.toml` destapó una regla que comprobaba una ficción): la regla
+`deployment-strategies/config-skew-protection` apuntaba a `vercel.toml` buscando
+`skewProtection`. Dos problemas, ambos reales:
+
+1. **El fichero nunca se aplicaba** (L11), así que la regla pasaba leyendo un fichero
+   muerto.
+2. **`skewProtection` no existe en ningún formato de configuración de Vercel.** Skew
+   Protection es un **ajuste del dashboard** (Settings → Advanced → Skew Protection).
+   La documentación oficial no menciona ninguna clave `skewProtection` en
+   `vercel.json`. [fuente: https://vercel.com/docs/skew-protection]
+
+Es decir: la regla no comprobaba si Skew Protection estaba activa. Comprobaba que una
+cadena de texto apareciera en un fichero que Vercel ignora.
+
+**No hay nada roto**: la documentación dice que los proyectos creados después del
+2024-11-19 con un framework soportado la tienen **activa por defecto**, y este proyecto
+se creó el **2026-03-29**.
+
+Regla reescrita: pasa a `type: convention`, `severity: info`, apuntando a
+`.vercel/project.json`, y su descripción dice que **no se puede verificar desde el
+repo** y que se mire el dashboard. Una regla que no puede comprobar lo que afirma no
+debe fingir que lo hace.
