@@ -85,6 +85,10 @@ export default defineConfig({
       {
         test: {
           name: 'worker-golden',
+          // No `passWithNoTests` here on purpose: vitest exits 0 for a project
+          // that matches zero files, which would report the pinned decoder
+          // suite as green while it never ran. tests/golden-project.test.ts
+          // guards the glob from the `worker` project instead.
           pool: 'forks',
           environment: 'node',
           globals: false,
