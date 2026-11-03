@@ -16,12 +16,9 @@
 
 import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import { Effect } from 'effect';
 import type { Redis } from 'ioredis';
-import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { FencingToken } from '../../concurrency/fencing-token.js';
 import { DuelTxHashError } from '../../duels/creator.js';
-import { makeCircuitBreaker } from '../../infra/effect-circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { logger, WideEvent } from '../../logger.js';

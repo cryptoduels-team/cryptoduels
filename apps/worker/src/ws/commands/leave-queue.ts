@@ -5,9 +5,8 @@
 import { logger } from '../../logger.js';
 import { cancelBotMatch } from '../../matchmaking/bot.js';
 import { cancelQueueTimeout } from '../../matchmaking/queue-timeout.js';
-import type { HandlerDeps } from '../handlers.js';
-import { sendMessage } from '../handlers.js';
-import type { AuthenticatedWebSocket } from '../types.js';
+import { sendMessage } from '../send-messages.js';
+import type { AuthenticatedWebSocket, HandlerDeps } from '../types.js';
 
 export async function handleLeaveQueue(
   ws: AuthenticatedWebSocket,

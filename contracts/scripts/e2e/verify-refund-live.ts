@@ -29,7 +29,6 @@ import {
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
 const VAULT: Address = '0xc36fb6069f7104447553415d73b25eb9ffde3cac';
-const USDC: Address = '0x067fbff8990c58ab90bae3c97241c5d736053f77';
 const EXPLORER = 'https://explorer.saigon.roninchain.com/tx/';
 const SKILL_GAME_TYPE = 5;
 const TIER_ID = 1;
@@ -46,7 +45,6 @@ const VAULT_ABI = parseAbi([
   'function tiers(uint8 tierId) view returns (uint256 amount, uint256 feeBps, bool active)',
   'event DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tier, uint256 amount)',
 ]);
-const ERC20_ABI = parseAbi(['function balanceOf(address) view returns (uint256)']);
 
 function requireEnv(name: string): string {
   const value = process.env[name];

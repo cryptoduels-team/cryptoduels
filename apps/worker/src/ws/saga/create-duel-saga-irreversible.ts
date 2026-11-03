@@ -13,7 +13,6 @@ import type { Redis } from 'ioredis';
 import { logger, WideEvent } from '../../logger.js';
 import { errorMsg } from './create-duel-saga-idempotency.js';
 import { DLQ_KEY, type DLQStore, enqueueDLQ } from './dlq.js';
-import type { SagaContext } from './saga-step.js';
 
 interface IrreversibleMatch {
   player1: string;

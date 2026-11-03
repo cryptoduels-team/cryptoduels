@@ -16,10 +16,8 @@ import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
-import type { HandlerDeps } from '../handlers.js';
-import { sendError, sendMessage } from '../handlers.js';
-import { buildSagaDeps } from '../saga/build-saga-deps.js';
-import type { AuthenticatedWebSocket } from '../types.js';
+import { sendError, sendMessage } from '../send-messages.js';
+import type { AuthenticatedWebSocket, HandlerDeps } from '../types.js';
 import { pushPositionToPlayer, pushPositionUpdatesToQueue } from './position-updates.js';
 import { proposeCommit } from './propose-commit.js';
 

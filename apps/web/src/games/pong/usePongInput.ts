@@ -1,14 +1,14 @@
 'use client';
 
 import { FIELD_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
-import type { MutableRefObject, RefObject } from 'react';
+import type { RefObject } from 'react';
 import { useRef } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
 export interface UsePongInputProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
-  mouseYRef: MutableRefObject<number>;
-  keysDownRef: MutableRefObject<Set<string>>;
+  mouseYRef: RefObject<number>;
+  keysDownRef: RefObject<Set<string>>;
   /**
    * Optional production-mode callback. When provided, mouse and touch events
    * additionally dispatch the current paddle target at a 30 Hz throttle rate

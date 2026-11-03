@@ -57,6 +57,15 @@ afterEach(() => {
   // Defensive DOM isolation: RTL auto-cleanup is not guaranteed without vitest
   // globals; explicit cleanup keeps leaked nodes from confusing getBy queries.
   cleanup();
+  // Real gsap drives a requestAnimationFrame ticker. When the worker closes
+  // with a tween still live, gsap emits its "GSAP target not found" warning
+  // into a channel that is already torn down, which vitest reports as
+  //   EnvironmentTeardownError: [vitest-worker]: Closing rpc while "onUserConsoleLog" was pending
+  // This file mounts the real gsap on purpose (gsap-patterns.test.tsx covers
+  // the internals), so it owns the ticker: killing the global timeline and
+  // sleeping the ticker is the documented way to leave no work behind.
+  gsap.globalTimeline.clear();
+  gsap.ticker.sleep();
   splitCtorState.ctor = null;
   (window.matchMedia as ReturnType<typeof vi.fn>).mockImplementation((query: string) => ({
     matches: false,
@@ -349,6 +358,33 @@ describe('HeroReveal', () => {
       // Never leak the fake constructor into HR.1-HR.4 (file runs top-down,
       // but the reset also protects future test reordering).
       splitCtorState.ctor = null;
+    }
+  });
+
+  it('HR.11 — unmounting during a retry backoff clears the pending timer', async () => {
+    // The retry loop sleeps 250ms then 500ms between attempts. That timer used
+    // to outlive the component: the worker closed while the loop was still
+    // sleeping, and gsap then logged into a torn-down channel, surfacing as
+    //   EnvironmentTeardownError: [vitest-worker]: Closing rpc while "onUserConsoleLog" was pending
+    // Asserting on clearTimeout pins the cause rather than a symptom -- a
+    // global timer count is noisy because gsap keeps a ticker of its own.
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+    try {
+      const { unmount } = render(
+        <HeroReveal>
+          <div className="hero-headline">
+            <h1>Duelos por USDC.</h1>
+          </div>
+        </HeroReveal>,
+      );
+      // Let attempt 1 reach its backoff so a timer is actually pending.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      clearSpy.mockClear();
+
+      unmount();
+      expect(clearSpy).toHaveBeenCalled();
+    } finally {
+      clearSpy.mockRestore();
     }
   });
 });

@@ -15,7 +15,7 @@ import {
   SERVE_PAUSE_MS,
 } from '@cryptoduels/shared/games/pong/physics';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
-import type { MutableRefObject, RefObject } from 'react';
+import type { RefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { applySnapshot } from '@/games/pong/applySnapshot';
 import {
@@ -38,7 +38,7 @@ import { useWsContext, type WsMessageListener } from '@/ws/WebSocketProvider';
 export interface UsePongProductionStateProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   /** Shared with usePongInput — keyboard key state, consumed by the rAF loop. */
-  keysDownRef: MutableRefObject<Set<string>>;
+  keysDownRef: RefObject<Set<string>>;
   duelId: string;
   playerAddress: `0x${string}`;
   opponentAddress: `0x${string}`;
@@ -70,7 +70,7 @@ const PADDLE_INPUT_REASSERT_MS = 250;
  * function keeps a stable identity for effect dependencies without defeating
  * React Compiler (vercel-composition-patterns: no manual useMemo/useCallback).
  */
-function requireInterpolator(ref: MutableRefObject<BallInterpolator | null>): BallInterpolator {
+function requireInterpolator(ref: RefObject<BallInterpolator | null>): BallInterpolator {
   const interp = ref.current;
   if (interp === null) throw new Error('ball interpolator not initialised');
   return interp;

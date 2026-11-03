@@ -28,13 +28,11 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { WalletClient } from '@nomicfoundation/hardhat-viem/types';
 import { network } from 'hardhat';
-import { encodeFunctionData, parseUnits, toHex } from 'viem';
+import { encodeFunctionData, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../../generated/artifacts/MockERC20.js';
-import { Artifact_TestnetVRFCoordinator } from '../../generated/artifacts/TestnetVRFCoordinator.js';
-import { DUEL_FIELD as D, DuelStatus, TIER_1 } from '../helpers/constants.js';
+import { DUEL_FIELD as D, DuelStatus } from '../helpers/constants.js';
 import { type BoundContract, bindContract } from '../helpers/fixtures.js';
 
 // ─── Fixture: TestnetVRFCoordinator ───────────────────────────────────
@@ -168,7 +166,7 @@ async function deployTestnetVRFFixture() {
 
 describe('INV-VRFRefund-zero — chance game resolves (TestnetVRF)', () => {
   it('vault native balance is 0 after: chance-join + fulfillPending + resolve', async () => {
-    const { vault, testnetVRF, owner, operator, player1, player2, publicClient } =
+    const { vault, testnetVRF, owner, player1, player2, publicClient } =
       await deployTestnetVRFFixture();
 
     const vrfFee = parseUnits('0.02', 18); // 0.02 RON — typical VRF fee
@@ -264,7 +262,7 @@ describe('INV-VRFRefund-zero — chance game resolves (TestnetVRF)', () => {
 
 describe('INV-VRFRefund-zero — chance game expires (no callback)', () => {
   it('vault native balance is 0 after: chance-join + expire (no VRF fulfill)', async () => {
-    const { vault, testnetVRF, testClient, operator, player1, player2, publicClient } =
+    const { vault, testnetVRF, testClient, player1, player2, publicClient } =
       await deployTestnetVRFFixture();
 
     const vaultAddr = vault.address as `0x${string}`;

@@ -12,7 +12,7 @@
  */
 
 import { logger } from '../../logger.js';
-import { sendError } from '../handlers.js';
+import { sendError } from '../send-messages.js';
 import type { AuthenticatedWebSocket } from '../types.js';
 
 /**

@@ -9,7 +9,7 @@
 
 import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import type { Log, PublicClient } from 'viem';
-import { decodeEventLog, parseAbi } from 'viem';
+import { parseAbi } from 'viem';
 import { logger } from '../../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../../operator/abi.js';
 import type { DuelResolvedArgs } from '../types.js';

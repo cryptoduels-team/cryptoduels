@@ -1,7 +1,6 @@
 /** Routes on-chain vault events to their domain handlers, deduplicated by txHash+logIndex. */
 
-import { DuelStatus, GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
-import type { ServerMessage } from '@cryptoduels/shared/types/message-server';
+import { GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
@@ -11,15 +10,12 @@ import type { GameEndContext, PongGameManager } from '../games/pong/game-manager
 import type { DomainEvents, TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { indexIntent, removeIntentById } from '../matchmaking/intent-index.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { handleDepositedEvent, handleWithdrawnEvent } from './balance-handlers.js';
 import { startChessDuel } from './chess-handlers.js';
-import { handleDuelCancelled } from './commands/cancelled.js';
 import { handleDuelCreated } from './commands/created.js';
-import { handleDuelExpired } from './commands/expired.js';
 import { handleDuelResolved } from './commands/resolved.js';
 import type { DuelResolvedByFallbackArgs } from './commands/resolved-fallback.js';
 import { handleDuelResolvedByFallback } from './commands/resolved-fallback.js';
@@ -29,7 +25,6 @@ import {
   applyDuelExpired,
   applySkillDraw,
   applySkillResolved,
-  type TerminationDeps,
 } from './duel-termination.js';
 import { handleIntentEvent } from './intent-tracking.js';
 import { startPongDuel } from './pong-handlers.js';

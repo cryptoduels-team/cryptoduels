@@ -37,7 +37,6 @@ import {
   type Hex,
   http,
   publicActions,
-  walletActions,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { DuelReaper } from '../../../apps/worker/src/duels/duel-reaper.js';

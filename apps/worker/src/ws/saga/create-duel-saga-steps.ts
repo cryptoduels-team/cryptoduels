@@ -21,12 +21,8 @@ export function resetDuelCircuitBreaker(): void {
  */
 import { Effect } from 'effect';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
-import type { FencingToken } from '../../concurrency/fencing-token.js';
-import { DuelTxHashError } from '../../duels/creator.js';
 import { makeCircuitBreaker } from '../../infra/effect-circuit-breaker.js';
-import type { TypedEventBus } from '../../infra/event-bus.js';
-import { logger, WideEvent } from '../../logger.js';
-import { receiptConfirmsNoCompensation } from './create-duel-compensate.js';
+import { logger } from '../../logger.js';
 import type { DuelSagaContext, SagaDeps } from './create-duel-saga.js';
 import { errorMsg } from './create-duel-saga-idempotency.js';
 import type { SagaStep } from './saga-step.js';

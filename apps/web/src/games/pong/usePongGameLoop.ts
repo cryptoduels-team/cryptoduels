@@ -8,7 +8,7 @@ import {
   SERVE_PAUSE_MS,
 } from '@cryptoduels/shared/games/pong/physics';
 import { advancePongTick } from '@cryptoduels/shared/games/pong/tick';
-import { type MutableRefObject, type RefObject, useEffect } from 'react';
+import { type RefObject, useEffect } from 'react';
 import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
 import { cryptoRandomFloat } from '@/shared/lib/random';
 
@@ -28,12 +28,12 @@ type BotTargetFn = (ballY: number, currentY: number, dtMs: number) => number;
 // loose `'p1Y' | 'p2Y'` props closes the bug class at compile time.
 interface UsePongGameLoopProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
-  stateRef: MutableRefObject<PongState>;
-  mouseYRef: MutableRefObject<number>;
-  keysDownRef: MutableRefObject<Set<string>>;
-  serveTimerRef: MutableRefObject<number>;
-  gameOverRef: MutableRefObject<boolean>;
-  botFnRef: MutableRefObject<BotTargetFn | null>;
+  stateRef: RefObject<PongState>;
+  mouseYRef: RefObject<number>;
+  keysDownRef: RefObject<Set<string>>;
+  serveTimerRef: RefObject<number>;
+  gameOverRef: RefObject<boolean>;
+  botFnRef: RefObject<BotTargetFn | null>;
   /** 'first' = left paddle (p1Y), 'second' = right paddle (p2Y) */
   playerSide: 'first' | 'second';
   drawFrame: (

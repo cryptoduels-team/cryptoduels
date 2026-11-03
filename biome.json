@@ -1,6 +1,12 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
-  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
@@ -12,15 +18,24 @@
     "rules": {
       "preset": "recommended",
       "correctness": {
-        "noUnusedImports": "warn",
-        "noUnusedVariables": "warn"
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "noUndeclaredDependencies": "error",
+        "useImportExtensions": "off",
+        "noUnresolvedImports": "off",
+        "noPrivateImports": "off"
       },
       "suspicious": {
-        "noExplicitAny": "warn",
+        "noExplicitAny": "error",
+        "noImportCycles": "error",
+        "noDeprecatedImports": "error",
         "noConsole": {
           "level": "error",
-          "options": { "allow": ["error", "warn", "info"] }
-        }
+          "options": {
+            "allow": ["error", "warn", "info"]
+          }
+        },
+        "noUndeclaredEnvVars": "warn"
       },
       "style": {
         "noEnum": "error",
@@ -42,6 +57,12 @@
       "complexity": {
         "noForEach": "off"
       }
+    },
+    "domains": {
+      "next": "recommended",
+      "react": "recommended",
+      "playwright": "recommended",
+      "project": "none"
     }
   },
   "overrides": [
@@ -54,7 +75,8 @@
         "**/__tests__/**",
         "**/tests/**",
         "**/e2e/**",
-        "specs/**"
+        "specs/**",
+        "contracts/test/**"
       ],
       "linter": {
         "rules": {
@@ -73,7 +95,8 @@
       "linter": {
         "rules": {
           "suspicious": {
-            "noConsole": "off"
+            "noConsole": "off",
+            "noUndeclaredEnvVars": "off"
           }
         }
       }
@@ -101,9 +124,28 @@
           }
         }
       }
+    },
+    {
+      "includes": ["apps/worker/**/*.wire.test.ts"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useHookAtTopLevel": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["tests/load/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUndeclaredDependencies": "off"
+          }
+        }
+      }
     }
   ],
-
   "javascript": {
     "formatter": {
       "quoteStyle": "single",

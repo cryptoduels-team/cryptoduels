@@ -45,3 +45,12 @@ body-parser@>=2.4.0
 # `pnpm lint`, subgraph build). Remove after 2026-11-03 (7 days from publication), when
 # 11.0.1 clears the maturity window on its own and the line can go.
 minimatch@>=11.0.1
+
+# glob@14.0.3 (published 2026-10-28T04:08Z) — already present in the lockfile as a
+# transitive dependency of the toolchain and already resolved to 14.0.3 in every
+# workspace. The change declares it explicitly in apps/web so the two practice guard
+# tests stop importing a package their manifest does not name (Biome's
+# noUndeclaredDependencies found it). Declaring a package that is already installed
+# introduces no new code, no new download and no new attack surface. Remove after
+# 2026-11-04, when 14.0.3 clears the maturity window on its own.
+glob@14.0.3

@@ -165,7 +165,7 @@ describe('fetchContractEventsChunks', () => {
 
   describe('empty chunks (S4)', () => {
     it('chunk returning 0 logs is not an error', async () => {
-      const { client, returnValues } = makeClient();
+      const { client } = makeClient();
       client.getBlockNumber.mockResolvedValue(100n);
       // Leave returnValues empty → defaults to []
       const result = await fetchContractEventsChunks(
