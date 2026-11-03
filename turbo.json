@@ -28,7 +28,13 @@
     "ALLOW_INTEGRATION_MODE",
     "APP_VERSION",
     "GIT_SHA",
-    "RAILWAY_REGION"
+    "RAILWAY_REGION",
+    "REDIS_URL",
+    "CHAIN_ID",
+    "RONIN_RPC_URL",
+    "RUN_LOAD",
+    "PLAYWRIGHT_PROD",
+    "PLAYWRIGHT_BASE_URL"
   ],
   "tasks": {
     "build": {

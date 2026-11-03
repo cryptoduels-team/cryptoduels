@@ -16,8 +16,12 @@
  *   TE.1  `NODE_ENV` and `CI` are hashed. Both are branched on in production
  *         code (`apps/web/next.config.mjs`, the golden fixtures), so a cache
  *         entry built under one value must not serve the other.
- *   TE.2  No variable is both hashed and passed through. That contradiction
- *         means "this value changes the output" and "it does not" at once.
+ *   TE.2  No task has the same variable in both its own `env` and its own
+ *         `passThroughEnv`. A variable may be globally passed through AND
+ *         hashed for a specific task -- that is the intended shape (available
+ *         everywhere, hashed where the output depends on it). Declaring it
+ *         twice on the SAME task asserts "this changes the output" and "this
+ *         does not" at once.
  *   TE.3  Every `globalPassThroughEnv` entry is actually read somewhere. A dead
  *         declaration is a lie about the contract, and it hides the moment the
  *         variable stops being used.
@@ -77,12 +81,15 @@ describe('turbo env contract', () => {
     }
   });
 
-  it('TE.2 — no variable is both hashed and passed through', () => {
-    const both = HASHED.filter((v) => PASSED_THROUGH.includes(v));
+  it('TE.2 — no task declares the same variable in both env and passThroughEnv', () => {
+    const contradictions = Object.entries(TURBO.tasks ?? {}).flatMap(([task, cfg]) => {
+      const hashed = new Set(cfg.env ?? []);
+      return (cfg.passThroughEnv ?? []).filter((v) => hashed.has(v)).map((v) => `${task}: ${v}`);
+    });
     assert.deepEqual(
-      both,
+      contradictions,
       [],
-      `these variables are declared as both hashed and pass-through, which asserts two contradictory things: ${both.join(', ')}`,
+      `these tasks assert that a variable both does and does not change their output: ${contradictions.join(', ')}`,
     );
   });
 
