@@ -176,3 +176,21 @@ que `#1608` y `#1609` cerraron en otros sitios.
 
 `engines` gana sobre el dashboard y sobre el `vercel.toml`. La observación de L9
 queda cerrada: no hay desajuste real de versión de Node en producción.
+
+**L13** (vercel.toml eliminado, con prueba de que no hacía falta): entró en `#1037`
+junto con `apps/web/vercel.json`, titulado «fix 'No Next.js version detected'». Antes
+de borrarlo se comprobó cuál de los dos arreglaba eso: **el que funciona es
+`apps/web/vercel.json`**, porque está dentro de `rootDirectory`. Se eliminó
+`vercel.toml` y se corrió `vercel build` de nuevo:
+
+```
+Detected Next.js version: 16.4.3
+Running "pnpm run build"
+✓ Compiled successfully in 807ms
+```
+
+La detección sigue funcionando sin él. `vercel.toml` era configuración muerta, no
+la pieza que resolvía el problema original.
+
+También se eliminó el `.vercel/vercel.json` local que el CLI había compilado a
+partir de él (artefacto ignorado por git, pero habría quedado obsoleto).
