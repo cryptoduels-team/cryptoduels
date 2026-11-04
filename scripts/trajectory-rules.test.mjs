@@ -1,9 +1,9 @@
 /**
  * Trajectory evaluation — the suppression rule (suppression_added).
  *
- * Split from trajectory-rules.test.mjs: one file, one rule. The evidence rule
- * has its own file. Together they exceed the 5,000-token budget a file must
- * stay under to be read whole.
+ * The evidence rule has its own file. Together they exceed the 5,000-token
+ * budget a file must stay under to be read whole, so the original test file was
+ * split by rule.
  *
  * Run: node --test scripts/trajectory-rules.test.mjs
  */

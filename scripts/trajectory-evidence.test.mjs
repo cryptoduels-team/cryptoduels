@@ -353,6 +353,10 @@ describe('findUnverifiedClaims — a background job result is evidence too', () 
     assert.deepEqual(findUnverifiedClaims(session, { tailMessages: 20 }), []);
   });
 
+  // Both cases below are paired with an accepted case on purpose. Asserting
+  // only "this notice does not count" proves nothing: unverified is the
+  // default, so it would pass with the notice branch deleted. The accepted
+  // line is what makes the rejection mean something.
   it('treats an empty command in a notice as no evidence', () => {
     const emptyCmd = JSON.stringify({
       type: 'custom_message',
@@ -370,6 +374,7 @@ describe('findUnverifiedClaims — a background job result is evidence too', () 
       T('Los tests pasan.'),
     ].join('\n');
     assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+    assert.deepEqual(accepted(), []);
   });
 
   it('treats an unparseable exit code as unverified', () => {
@@ -389,5 +394,6 @@ describe('findUnverifiedClaims — a background job result is evidence too', () 
       T('Los tests pasan.'),
     ].join('\n');
     assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+    assert.deepEqual(accepted(), []);
   });
 });
