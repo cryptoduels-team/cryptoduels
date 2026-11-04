@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
   filterByRepo,
+  filterSince,
   listSessionFiles,
   sessionsRoot,
   summarize,
@@ -140,5 +141,31 @@ describe('repository filter — the published rate must be reproducible', () => 
   it('returns every file when no filter is given', () => {
     const files = ['/a/x.jsonl', '/b/y.jsonl'];
     assert.deepEqual(filterByRepo(files, undefined), files);
+  });
+});
+
+describe('filterSince — a live store changes under the scanner', () => {
+  it('skips a file deleted between listing and stat instead of crashing', () => {
+    const root = join(scratch, 'volatile');
+    mkdirSync(root, { recursive: true });
+    const live = join(root, 'live.jsonl');
+    writeFileSync(live, '');
+    const doomed = join(root, 'doomed.jsonl');
+    writeFileSync(doomed, '');
+
+    // List first, delete second: exactly the race the CLI can hit.
+    const listed = [live, doomed];
+    rmSync(doomed);
+
+    const kept = filterSince(listed, '2020-01-01');
+    assert.deepEqual(kept, [live]);
+  });
+
+  it('returns every file when the date is unparseable', () => {
+    assert.deepEqual(filterSince(['/a.jsonl'], 'not-a-date'), ['/a.jsonl']);
+  });
+
+  it('returns every file when no date is given', () => {
+    assert.deepEqual(filterSince(['/a.jsonl'], undefined), ['/a.jsonl']);
   });
 });

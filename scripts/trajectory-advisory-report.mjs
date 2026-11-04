@@ -68,6 +68,10 @@ export function listSessionFiles(root) {
 export function filterByRepo(files, repo) {
   if (repo === undefined || repo === '') return files;
   const needle = repo.toLowerCase();
+  // Substring match, deliberately. The Pi session folder encodes the working
+  // directory as `--<drive>--<path-with-dashes>--`, so there is no reliable
+  // separator to anchor on. A short repo name can therefore over-match a longer
+  // one; pass a distinctive name. This is a local measurement tool, not a gate.
   return files.filter((file) => file.toLowerCase().includes(needle));
 }
 
@@ -110,11 +114,23 @@ export function summarize(files, readFile = (p) => readFileSync(p, 'utf8')) {
 }
 
 /** Filter by session mtime, so a run can target a window. */
-function filterSince(files, since) {
+export function filterSince(files, since) {
   if (since === undefined) return files;
   const cutoff = Date.parse(since);
-  if (Number.isNaN(cutoff)) return files;
-  return files.filter((file) => statSync(file).mtimeMs >= cutoff);
+  if (Number.isNaN(cutoff)) {
+    // Silently returning everything would look like a successful windowed run.
+    console.error(`trajectory: --since '${since}' is not a date — no date filter applied.`);
+    return files;
+  }
+  // The store is live: a session can be rotated away between listing and stat.
+  // One vanished file must not crash a report that always exits 0.
+  return files.filter((file) => {
+    try {
+      return statSync(file).mtimeMs >= cutoff;
+    } catch {
+      return false;
+    }
+  });
 }
 
 function parseArgs(argv) {

@@ -86,18 +86,16 @@ export function findUnjustifiedSuppressions(diffText) {
   let path = '<unknown>';
   let newLine = 0;
   // Hunk state. A hunk declares how many old and new lines it holds; while
-  // either count is outstanding every line is CONTENT, even one that happens
+  // either count is outstanding every line is diff content, even one that happens
   // to start with "+++ ". Without this, a markdown line "+++ foo" is read as a
   // file header and the finding lands on the wrong path and line.
   let oldRemaining = 0;
   let newRemaining = 0;
 
-  const inHunk = () => oldRemaining > 0 || newRemaining > 0;
-
   for (const raw of diffText.split(/\r?\n/)) {
     if (raw.startsWith('\\')) continue; // "\ No newline at end of file"
 
-    if (!inHunk()) {
+    if (oldRemaining <= 0 && newRemaining <= 0) {
       // File headers move the cursor; they are not content.
       if (raw.startsWith('+++ ')) {
         const target = raw.slice(4).trim();
