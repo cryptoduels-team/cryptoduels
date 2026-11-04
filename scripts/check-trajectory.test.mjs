@@ -161,9 +161,15 @@ describe('session size ceiling — bad configuration must not disable the rule',
     // '64MB' parsed with parseInt is 64 — sixty-four BYTES. A maintainer writing
     // a human-readable ceiling would silently reduce it to nothing and disable
     // the evidence rule. Verified: the guard fired on a 2 KB session.
+    // 2 KB session: '64MB' and '1MB' are above it, '1KB' is below it.
+    // Asserting only "no error" for the big values would not prove the unit was
+    // converted — the 1KB case is what proves it.
     assert.deepEqual(runWith({ TRAJECTORY_MAX_SESSION_BYTES: '64MB' }).errors, []);
     assert.deepEqual(runWith({ TRAJECTORY_MAX_SESSION_BYTES: '1MB' }).errors, []);
-    assert.deepEqual(runWith({ TRAJECTORY_MAX_SESSION_BYTES: '1MB' }).errors, []);
+    // 4KB must be read as 4096 bytes, above the 2 KB fixture. If the unit were
+    // ignored (4 bytes) the ceiling would fire, so this single case proves the
+    // conversion rather than merely proving "no error".
+    assert.deepEqual(runWith({ TRAJECTORY_MAX_SESSION_BYTES: '4KB' }).errors, []);
   });
 
   it('falls back to the default on a value it cannot read', () => {
@@ -185,7 +191,6 @@ describe('session size ceiling — bad configuration must not disable the rule',
     });
     assert.equal(code2, 0);
     assert.equal(code, 0);
-    assert.ok(errors.length === 0 || errors.every((m) => !m.includes('PI_SESSION_FILE unset')));
     assert.ok(
       !errors.some((m) => m.includes('PI_SESSION_FILE unset')),
       `a set PI_SESSION_FILE must not be reported as unset; got: ${errors.join(' | ')}`,
@@ -219,6 +224,7 @@ describe('a malformed invocation must not measure nothing in silence', () => {
     assert.throws(() => run(['--diff']), /--diff needs a value/);
     assert.throws(() => run(['--diff', '--enforce']), /--diff needs a value/);
     assert.throws(() => run(['--session']), /--session needs a value/);
+    assert.throws(() => run(['--session', '--enforce']), /--session needs a value/);
   });
 });
 
@@ -274,5 +280,30 @@ describe('skipReason does not leak between run() calls', () => {
       errors.some((m) => m.includes('PI_SESSION_FILE unset')),
       'a later call with no session must still say so',
     );
+  });
+});
+
+describe('a diff that could not be read must not pass the suppression rule in silence', () => {
+  it('reports a missing --diff file', () => {
+    // --diff is how CI and pre-push feed the gate. An unreadable path used to
+    // yield an empty diff, and the suppression rule then passed over nothing.
+    const errors = [];
+    const original = console.error;
+    console.error = (...args) => errors.push(args.join(' '));
+    let code;
+    try {
+      code = run(['--diff', join(scratch, 'does-not-exist.diff')], { PI_SESSION_FILE: undefined });
+    } finally {
+      console.error = original;
+    }
+    assert.equal(code, 0, 'the commit must not be blocked by a missing diff file');
+    assert.ok(
+      errors.some((m) => m.includes('cannot read diff file')),
+      `an unreadable diff must be named; got: ${errors.join(' | ')}`,
+    );
+  });
+
+  it('rejects --diff with an empty value', () => {
+    assert.throws(() => run(['--diff', '']), /--diff needs a value/);
   });
 });

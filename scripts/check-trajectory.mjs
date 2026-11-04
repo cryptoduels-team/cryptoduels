@@ -88,12 +88,13 @@ function readIfPossible(path, env = process.env, label = 'session') {
     }
     return readFileSync(path, 'utf8');
   } catch (err) {
-    // A missing session file is the expected case (human committing from a
-    // plain terminal) and stays silent. Anything else — EACCES, EISDIR, a
-    // mistyped path — is a configuration error, and conflating it with "no
-    // session" would hide it behind a clean-looking pass. It also counts as a
-    // skip reason, so the caller does not add a second, wrong explanation.
-    if (err?.code !== 'ENOENT') {
+    // A missing SESSION file is the expected case (human committing from a plain
+    // terminal) and stays silent. Anything else — EACCES, EISDIR, a mistyped
+    // path — is a configuration error, and conflating it with "no session"
+    // would hide it behind a clean-looking pass. For a DIFF, ENOENT is never
+    // expected: `--diff` is how CI and pre-push feed the gate, so a missing file
+    // there means the rule would measure nothing while looking green.
+    if (err?.code !== 'ENOENT' || label === 'diff') {
       note(`cannot read ${label} file ${path} (${err?.code ?? err}) — skipping the rule.`);
     }
     return undefined;
@@ -128,10 +129,11 @@ function parseArgs(argv) {
     } else if (arg === '--diff' || arg === '--session') {
       const value = argv[++i];
       // A flag at the end of the line, or followed by another flag, used to
-      // yield `undefined` — an empty diff then passed the suppression rule in
-      // silence. Measured nothing while looking green is the worst outcome for
-      // a gate, so a missing value is an error, not a default.
-      if (value === undefined || value.startsWith('--')) {
+      // yield `undefined`; an empty string slipped past both. Either way an
+      // empty diff then passed the suppression rule in silence. Measured
+      // nothing while looking green is the worst outcome for a gate, so a
+      // missing value is an error, not a default.
+      if (value === undefined || value === '' || value.startsWith('--')) {
         throw new Error(`trajectory: ${arg} needs a value`);
       }
       if (arg === '--diff') options.diffPath = value;
