@@ -353,6 +353,28 @@ describe('findUnverifiedClaims — a background job result is evidence too', () 
     assert.deepEqual(findUnverifiedClaims(session, { tailMessages: 20 }), []);
   });
 
+  it('accepts a notice whose call sits outside the tail window', () => {
+    // Measured on this repo's corpus: 2 of 28 call→notice pairs are more than
+    // 20 lines apart, up to 48. The tail window limits which CLAIMS we judge,
+    // not how far back the evidence for them may sit — a background job reports
+    // asynchronously, so its call can legitimately fall outside the window while
+    // the notice is inside it.
+    const lines = [
+      A({
+        type: 'toolCall',
+        id: 'bg',
+        name: 'bash_background',
+        arguments: { command: 'pnpm test' },
+      }),
+    ];
+    for (let i = 0; i < 25; i++) {
+      lines.push(A({ type: 'text', text: 'waiting for the suite' }));
+    }
+    lines.push(notice(0, 'pnpm test'), T('Los tests pasan.'));
+
+    assert.deepEqual(findUnverifiedClaims(lines.join('\n'), { tailMessages: 20 }), []);
+  });
+
   it('does not accept a notice that no background call in the session backs', () => {
     // Both judges found this independently. The toolResult path requires a
     // correlated toolCall; the notice path required nothing, so a notice line

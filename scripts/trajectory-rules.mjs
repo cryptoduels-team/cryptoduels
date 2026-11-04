@@ -312,7 +312,12 @@ export function findUnverifiedClaims(sessionText, options = {}) {
   // the notice path must not be a weaker door.
   const resultIsErrorById = new Map();
   const backgroundCommands = new Set();
-  for (const line of linesToScan) {
+  // Evidence is collected from the WHOLE session, claims only from the window.
+  // The window exists to judge claims proximate to the commit; it must not also
+  // expire the evidence behind them. A background job reports asynchronously, so
+  // its call can sit far above the notice: measured on this repo, 2 of 28
+  // call->notice pairs are more than 20 lines apart, up to 48.
+  for (const line of allLines) {
     if (line.trim() === '') continue;
     let parsed;
     try {
@@ -320,16 +325,15 @@ export function findUnverifiedClaims(sessionText, options = {}) {
     } catch {
       continue;
     }
-    if (parsed?.type !== 'message' || parsed.message?.role !== 'toolResult') {
-      const content = readContent(parsed);
-      if (content === undefined) continue;
+    const content = readContent(parsed);
+    if (content !== undefined) {
       for (const part of content) {
         if (part?.type !== 'toolCall' || part.name !== 'bash_background') continue;
         const command = part.arguments?.command;
         if (typeof command === 'string') backgroundCommands.add(command.trim());
       }
-      continue;
     }
+    if (parsed?.type !== 'message' || parsed.message?.role !== 'toolResult') continue;
     const callId = parsed.message.toolCallId;
     if (typeof callId === 'string' && callId !== '') {
       resultIsErrorById.set(callId, parsed.message.isError === true);
