@@ -178,7 +178,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 
 | Hook | Chain |
 |------|-------|
-| pre-commit | PATH bootstrap → collect_staged → staged token-budget gate → **trajectory (advisory)** → Biome staged → supply-chain freshness → build-scripts allowlist → Railway IaC → audit-allowlist expiry → .only/.skip/.todo → storage-drift → doc-classifier → Solhint/Aderyn → GGA → TruffleHog |
+| pre-commit | PATH bootstrap → collect_staged → staged token-budget gate → **trajectory (blocking)** → Biome staged → supply-chain freshness → build-scripts allowlist → Railway IaC → audit-allowlist expiry → .only/.skip/.todo → storage-drift → doc-classifier → Solhint/Aderyn → GGA → TruffleHog |
 | pre-push | PATH bootstrap → F3-G7 file-size gate → skills-layer gate → type-check → affected-tests gate → DRY new-clones (jscpd) → Semgrep → TruffleHog (pushed range) |
 | commit-msg | PATH bootstrap → commitlint |
 | post-merge | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron |
@@ -206,6 +206,8 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
    **Salida cuando bloquea:** imprime el hallazgo con archivo:línea y qué hacer. Para desbloquear: quitar la supresión o declarar la razón (`: <por qué>`, `- <por qué>`, `-- <por qué>`), o en la sesión, correr la verificación antes de afirmar que pasó.
 
    **Degradación.** Sin `node` → skip + warn. Sin `PI_SESSION_FILE` (humano commiteando desde una terminal normal) → la regla de sesión se salta con aviso, la de supresiones sigue corriendo. Si el fichero de sesión existe pero no se puede leer por otra razón (EACCES, EISDIR, ruta mal escrita) → **warn nombrando el código de error**, no silencio: confundir un error de configuración con «no hay sesión» es cómo un gate deja de medir sin que nadie lo note. Si `git diff --cached` falla (exit ≠ 0; sin nada staged sale 0 y es un resultado legítimo) → warn de que `suppression_added` **no se evaluó**. Nunca falla el commit por no poder evaluar.
+
+   **Techo de tamaño de sesión.** El gate lee la sesión completa con `readFileSync` en cada commit, porque la evidencia debe sobrevivir a la ventana de 20 mensajes que limita qué afirmaciones se juzgan. Por encima de **64 MB** (`TRAJECTORY_MAX_SESSION_BYTES` lo sobreescribe) la regla de sesión se salta con aviso y el commit no se bloquea: cargar un fichero desbocado en un hook no es medir, es colgarse. **No hay caché, y es deliberado**: medido, la sesión más grande de este repo son 6,8 MB y parsearla cuesta ~15 ms (33 ms a 60 MB, lineal); el gate entero son ~95 ms dominados por el arranque de node. Una caché entre procesos —que es lo que haría falta, porque cada commit es un proceso nuevo— tendría que persistir, invalidar y tolerar corrupción para ahorrar milisegundos, y en un gate **bloqueante** una caché obsoleta podría aceptar evidencia que ya no existe. El techo cubre el riesgo real (memoria) sin ese riesgo.
 
    **Dónde se ejecuta.** Dos sitios, y ninguno depende de que el agente quiera cumplir:
 
