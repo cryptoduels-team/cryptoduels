@@ -182,3 +182,59 @@ describe('startRpcGuards', () => {
     );
   });
 });
+
+describe('startRpcGuards — a failed bootstrap must not leak its watchers', () => {
+  // This describe is separate from the first one, so it needs the same reset:
+  // without it, call counts and mock implementations leak between tests and a
+  // "was not called" assertion fails for reasons unrelated to the code.
+  beforeEach(() => {
+    vi.clearAllMocks();
+    (verifyChainId as ReturnType<typeof vi.fn>).mockResolvedValue(undefined);
+    (startChainIdWatchMock as ReturnType<typeof vi.fn>).mockReturnValue({ stop: vi.fn() });
+    (mockVrfAlignment as ReturnType<typeof vi.fn>).mockResolvedValue(() => {});
+    (MOCK_PUBLIC_CLIENT.getBlockNumber as ReturnType<typeof vi.fn>).mockResolvedValue(
+      BigInt(123456789),
+    );
+  });
+
+  it('stops both watches when getBlockNumber fails after they were started', async () => {
+    // getBlockNumber runs AFTER the VRF and chain-id watches exist. If it throws,
+    // nothing stops them: the intervals keep firing against a process that is
+    // about to exit(1), and in a supervised restart they pile up per attempt.
+    const stopVrf = vi.fn();
+    const stopChain = vi.fn();
+    (mockVrfAlignment as ReturnType<typeof vi.fn>).mockResolvedValue(stopVrf);
+    (startChainIdWatchMock as ReturnType<typeof vi.fn>).mockReturnValue({ stop: stopChain });
+    (MOCK_PUBLIC_CLIENT.getBlockNumber as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error('rpc down'),
+    );
+
+    await expect(startRpcGuards(makeDeps())).rejects.toThrow('rpc down');
+
+    expect(stopVrf).toHaveBeenCalledTimes(1);
+    expect(stopChain).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops the VRF watch when the chain-id watch fails after it started', async () => {
+    // Partial start: the VRF watch is already up when startChainIdWatch throws,
+    // so chainWatch is still undefined. The catch must stop what exists.
+    const stopVrf = vi.fn();
+    (mockVrfAlignment as ReturnType<typeof vi.fn>).mockResolvedValue(stopVrf);
+    (startChainIdWatchMock as ReturnType<typeof vi.fn>).mockImplementation(() => {
+      throw new Error('watch setup failed');
+    });
+
+    await expect(startRpcGuards(makeDeps())).rejects.toThrow('watch setup failed');
+
+    expect(stopVrf).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-throws on verifyChainId failure without starting any watch', async () => {
+    (verifyChainId as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('chain mismatch'));
+
+    await expect(startRpcGuards(makeDeps())).rejects.toThrow('chain mismatch');
+
+    expect(mockVrfAlignment).not.toHaveBeenCalled();
+    expect(startChainIdWatchMock).not.toHaveBeenCalled();
+  });
+});

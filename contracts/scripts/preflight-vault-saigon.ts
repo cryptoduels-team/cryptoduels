@@ -78,7 +78,16 @@ async function main() {
   const client = createPublicClient({ chain: saigon, transport: http() });
 
   const impl = await client.getStorageAt({ address: PROXY, slot });
-  console.log('Implementation address: 0x' + impl!.slice(-40));
+  // getStorageAt returns null when the slot is empty. A preflight script exists
+  // to explain a broken proxy, so it must not die with a null dereference: that
+  // is the exact failure it was written to diagnose.
+  if (!impl || /^0x0*$/.test(impl)) {
+    console.error(
+      `ERROR: no implementation address at the EIP-1967 slot on ${PROXY}. The proxy may be uninitialized, or the address is not a proxy.`,
+    );
+    process.exit(1);
+  }
+  console.log(`Implementation address: 0x${impl.slice(-40)}`);
 
   const offset = await client.readContract({
     address: PROXY,

@@ -18,7 +18,10 @@ const HAS_ROLE_ABI = [
   },
 ] as const;
 
-const pk = process.env.DEPLOYER_PRIVATE_KEY!;
+const pk = process.env.DEPLOYER_PRIVATE_KEY;
+if (!pk || !/^0x[0-9a-fA-F]{64}$/.test(pk)) {
+  throw new Error('DEPLOYER_PRIVATE_KEY must be a 0x-prefixed 32-byte hex string');
+}
 const account = privateKeyToAccount(pk as `0x${string}`);
 const client = createPublicClient({ chain: saigon, transport: http() });
 

@@ -17,15 +17,15 @@ vi.mock('../../logger.js', () => ({
       return this;
     }
     info() {
-      this.fields['level'] = 'info';
+      this.fields.level = 'info';
       wideEventInstances.push({ ...this.fields });
     }
     warn() {
-      this.fields['level'] = 'warn';
+      this.fields.level = 'warn';
       wideEventInstances.push({ ...this.fields });
     }
     error() {
-      this.fields['level'] = 'error';
+      this.fields.level = 'error';
       wideEventInstances.push({ ...this.fields });
     }
   },
@@ -82,10 +82,10 @@ describe('handleIrreversibleBoundary', () => {
       status: 'failed-needs-manual',
       error: 'post-resolve failed',
     });
-    const errorEvents = wideEventInstances.filter((e) => e['level'] === 'error');
+    const errorEvents = wideEventInstances.filter((e) => e.level === 'error');
     expect(errorEvents).toHaveLength(1);
-    expect(errorEvents[0]['outcome']).toBe('error');
-    expect(errorEvents[0]['duelId']).toBe('0xdead');
+    expect(errorEvents[0].outcome).toBe('error');
+    expect(errorEvents[0].duelId).toBe('0xdead');
     expect(enqueueDLQ).toHaveBeenCalledTimes(1);
     expect(enqueueDLQ.mock.calls[0][5]).toBe(true); // irreversible flag
   });
@@ -105,7 +105,7 @@ describe('handleIrreversibleBoundary', () => {
     ).rejects.toThrow('redis down');
 
     // Canonical log line must have fired even though the DLQ threw
-    const errorEvents = wideEventInstances.filter((e) => e['level'] === 'error');
+    const errorEvents = wideEventInstances.filter((e) => e.level === 'error');
     expect(errorEvents).toHaveLength(1);
     expect(enqueueDLQ).toHaveBeenCalledTimes(1);
   });
@@ -123,7 +123,7 @@ describe('handleIrreversibleBoundary', () => {
       ),
     ).resolves.toBeUndefined();
 
-    const errorEvents = wideEventInstances.filter((e) => e['level'] === 'error');
+    const errorEvents = wideEventInstances.filter((e) => e.level === 'error');
     expect(errorEvents).toHaveLength(1);
     expect(enqueueDLQ).toHaveBeenCalledTimes(1);
   });

@@ -35,7 +35,7 @@ for (const log of created) {
   const id = log.args.duelId;
   const rLog = resolved.find((r) => r.args.duelId === id);
   console.log(
-    `  Duel #${id}: created block ${log.blockNumber} | ${rLog ? `RESOLVED block ${rLog.blockNumber} (delta ${rLog.blockNumber! - log.blockNumber!} blocks)` : 'NO callback'}`,
+    `  Duel #${id}: created block ${log.blockNumber} | ${rLog ? `RESOLVED block ${rLog.blockNumber} (delta ${(rLog.blockNumber ?? 0n) - (log.blockNumber ?? 0n)} blocks)` : 'NO callback'}`,
   );
 }
 

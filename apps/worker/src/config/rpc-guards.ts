@@ -110,8 +110,11 @@ export async function startRpcGuards(deps: RpcGuardsDeps): Promise<RpcGuardResul
 
     return { blockNumber, stopAll: () => stopRpcGuards(chainWatch, stopVrfAlignmentWatch) };
   } catch (err) {
-    // Bootstrap owns the `rpc:connection_failed` log and the exit; re-throwing
-    // keeps exactly one log line per failure.
+    // Stop whatever exists before the process goes down: a live interval would
+    // keep firing against a process about to exit(1), leaking one more pair per
+    // supervised restart. stopRpcGuards is a no-op when nothing was started, so
+    // this covers every failure point in the try block, not only getBlockNumber.
+    stopRpcGuards(chainWatch, stopVrfAlignmentWatch);
     throw err;
   }
 }

@@ -280,26 +280,26 @@ async function main(): Promise<void> {
       'player A refund  ',
       formatUnits(gotA, 6),
       'USDC  (expected',
-      formatUnits(expectedEach, 6) + ')',
+      `${formatUnits(expectedEach, 6)})`,
     );
     console.log(
       'player B refund  ',
       formatUnits(gotB, 6),
       'USDC  (expected',
-      formatUnits(expectedEach, 6) + ')',
+      `${formatUnits(expectedEach, 6)})`,
     );
     console.log(
       'keeper credit    ',
       formatUnits(gotKeeper, 6),
       'USDC  (expected',
-      formatUnits(expectedKeeper, 6) + ')',
+      `${formatUnits(expectedKeeper, 6)})`,
     );
     console.log('refund % of entry', Number(pctBps) / 100, '%');
     console.log(
       'escrow delta     ',
       (escrowBefore - escrowAfter).toString(),
       '(pot',
-      pot.toString() + ')',
+      `${pot.toString()})`,
     );
 
     const failures: string[] = [];

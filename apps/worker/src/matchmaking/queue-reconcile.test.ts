@@ -68,7 +68,7 @@ describe('reconcileQueues (PR7)', () => {
       // Pre-populate the Redis queue with player info hashes
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
       store._store.hashes.set(
-        'cryptoduels:mm:player:' + addrAAA,
+        `cryptoduels:mm:player:${addrAAA}`,
         new Map([
           ['tierId', '1'],
           ['gameType', '0'],
@@ -103,7 +103,7 @@ describe('reconcileQueues (PR7)', () => {
     it('no mismatch: on-chain not inDuel — no removal', async () => {
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
       store._store.hashes.set(
-        'cryptoduels:mm:player:' + addrAAA,
+        `cryptoduels:mm:player:${addrAAA}`,
         new Map([
           ['tierId', '1'],
           ['gameType', '0'],
@@ -133,7 +133,7 @@ describe('reconcileQueues (PR7)', () => {
     it('RPC failure — graceful degradation (skip, no crash)', async () => {
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
       store._store.hashes.set(
-        'cryptoduels:mm:player:' + addrAAA,
+        `cryptoduels:mm:player:${addrAAA}`,
         new Map([
           ['tierId', '1'],
           ['gameType', '0'],

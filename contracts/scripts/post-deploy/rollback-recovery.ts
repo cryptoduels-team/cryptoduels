@@ -118,7 +118,7 @@ async function main(): Promise<void> {
   // The artifact's address field should be the implementation address for UUPS.
   const art = artifact as Record<string, string>;
 
-  if (!art.contractName || !art.contractName.includes('Vault')) {
+  if (!art.contractName?.includes('Vault')) {
     console.error('ERROR: artifact does not contain "Vault" in contractName.');
     process.exit(1);
   }
