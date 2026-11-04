@@ -182,3 +182,23 @@ describe('startRpcGuards', () => {
     );
   });
 });
+
+describe('startRpcGuards — a failed bootstrap must not leak its watchers', () => {
+  it('stops both watches when getBlockNumber fails after they were started', async () => {
+    // getBlockNumber runs AFTER the VRF and chain-id watches exist. If it throws,
+    // nothing stops them: the intervals keep firing against a process that is
+    // about to exit(1), and in a supervised restart they pile up per attempt.
+    const stopVrf = vi.fn();
+    const stopChain = vi.fn();
+    (mockVrfAlignment as ReturnType<typeof vi.fn>).mockResolvedValue(stopVrf);
+    (startChainIdWatchMock as ReturnType<typeof vi.fn>).mockReturnValue({ stop: stopChain });
+    (MOCK_PUBLIC_CLIENT.getBlockNumber as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error('rpc down'),
+    );
+
+    await expect(startRpcGuards(makeDeps())).rejects.toThrow('rpc down');
+
+    expect(stopVrf).toHaveBeenCalledTimes(1);
+    expect(stopChain).toHaveBeenCalledTimes(1);
+  });
+});
