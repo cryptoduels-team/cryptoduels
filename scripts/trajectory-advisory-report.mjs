@@ -123,11 +123,16 @@ export function filterSince(files, since) {
     return files;
   }
   // The store is live: a session can be rotated away between listing and stat.
-  // One vanished file must not crash a report that always exits 0.
+  // One vanished file must not crash a report that always exits 0 — but it must
+  // not vanish from the count in silence either, or the operator reads a rate
+  // computed over a corpus smaller than they think.
   return files.filter((file) => {
     try {
       return statSync(file).mtimeMs >= cutoff;
-    } catch {
+    } catch (err) {
+      console.error(
+        `trajectory: cannot stat ${file} (${err?.code ?? err}) — excluded from the corpus.`,
+      );
       return false;
     }
   });

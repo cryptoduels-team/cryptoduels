@@ -169,3 +169,27 @@ describe('filterSince — a live store changes under the scanner', () => {
     assert.deepEqual(filterSince(['/a.jsonl'], undefined), ['/a.jsonl']);
   });
 });
+
+describe('filterSince — a vanished file must not look like a filtered one', () => {
+  it('reports a file that could not be stat-ed instead of dropping it in silence', () => {
+    const root = join(scratch, 'vanish');
+    mkdirSync(root, { recursive: true });
+    const gone = join(root, 'gone.jsonl');
+    writeFileSync(gone, '');
+    rmSync(gone);
+
+    const messages = [];
+    const original = console.error;
+    console.error = (...args) => messages.push(args.join(' '));
+    try {
+      filterSince([gone], '2020-01-01');
+    } finally {
+      console.error = original;
+    }
+
+    assert.ok(
+      messages.some((m) => m.includes('gone.jsonl')),
+      'a stat failure must name the file it dropped',
+    );
+  });
+});

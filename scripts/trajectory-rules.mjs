@@ -10,9 +10,9 @@
  * having been reached the wrong way.
  *
  *   suppression_added     — the diff adds a suppression directive with no
- *                           stated reason. `clean-code` forbids unjustified
- *                           `@ts-expect-error`/`@ts-expect-error`/`@ts-nocheck` in prose only;
- *                           nothing checked it.
+ *                           stated reason (the three @ts- families, biome-ignore
+ *                           and eslint-disable). `clean-code` forbids them
+ *                           unjustified in prose only; nothing checked it.
  *   evidence_before_claim — the session claims green before any verification
  *                           command ran. `verification-before-completion` is
  *                           a skill the agent may ignore; this is the check.
