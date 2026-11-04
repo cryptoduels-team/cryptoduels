@@ -161,8 +161,21 @@ describe('filterSince — a live store changes under the scanner', () => {
     assert.deepEqual(kept, [live]);
   });
 
-  it('returns every file when the date is unparseable', () => {
-    assert.deepEqual(filterSince(['/a.jsonl'], 'not-a-date'), ['/a.jsonl']);
+  it('returns every file when the date is unparseable, and says so', () => {
+    const messages = [];
+    const original = console.error;
+    console.error = (...args) => messages.push(args.join(' '));
+    try {
+      assert.deepEqual(filterSince(['/a.jsonl'], 'not-a-date'), ['/a.jsonl']);
+    } finally {
+      console.error = original;
+    }
+    // Returning everything without a word would look like a windowed run that
+    // happened to match every session.
+    assert.ok(
+      messages.some((m) => m.includes('not-a-date')),
+      'an ignored --since must be reported',
+    );
   });
 
   it('returns every file when no date is given', () => {
@@ -191,5 +204,50 @@ describe('filterSince — a vanished file must not look like a filtered one', ()
       messages.some((m) => m.includes('gone.jsonl')),
       'a stat failure must name the file it dropped',
     );
+  });
+});
+
+describe('the corpus gap must be visible in the structured report', () => {
+  it('counts a stat-dropped file so scanned + skipped accounts for the input', () => {
+    const root = join(scratch, 'gap');
+    mkdirSync(root, { recursive: true });
+    const live = join(root, 'live.jsonl');
+    writeFileSync(live, '');
+    const gone = join(root, 'gone.jsonl');
+    writeFileSync(gone, '');
+    rmSync(gone);
+
+    const original = console.error;
+    console.error = () => {};
+    let kept;
+    try {
+      kept = filterSince([live, gone], '2020-01-01');
+    } finally {
+      console.error = original;
+    }
+
+    assert.deepEqual(kept, [live]);
+    assert.equal(filterSince.dropped, 1, 'the drop must be countable');
+  });
+});
+
+describe('listSessionFiles — a live store during sort', () => {
+  it('does not crash when a file vanishes before the sort stat', () => {
+    const root = join(scratch, 'sortrace');
+    mkdirSync(root, { recursive: true });
+    const a = join(root, 'a.jsonl');
+    const b = join(root, 'b.jsonl');
+    writeFileSync(a, '');
+    writeFileSync(b, '');
+    rmSync(b);
+
+    // The file is listed by walk() and gone by the time sort stats it.
+    const original = console.error;
+    console.error = () => {};
+    try {
+      assert.doesNotThrow(() => listSessionFiles(root));
+    } finally {
+      console.error = original;
+    }
   });
 });

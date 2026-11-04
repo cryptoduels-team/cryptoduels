@@ -52,7 +52,14 @@ export function listSessionFiles(root) {
     }
   };
   walk(root);
-  found.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  found.sort((a, b) => {
+    // The same live store: a file can disappear between walk() and this stat.
+    try {
+      return statSync(b).mtimeMs - statSync(a).mtimeMs;
+    } catch {
+      return 0;
+    }
+  });
   return found;
 }
 
@@ -115,6 +122,7 @@ export function summarize(files, readFile = (p) => readFileSync(p, 'utf8')) {
 
 /** Filter by session mtime, so a run can target a window. */
 export function filterSince(files, since) {
+  filterSince.dropped = 0;
   if (since === undefined) return files;
   const cutoff = Date.parse(since);
   if (Number.isNaN(cutoff)) {
@@ -125,11 +133,13 @@ export function filterSince(files, since) {
   // The store is live: a session can be rotated away between listing and stat.
   // One vanished file must not crash a report that always exits 0 — but it must
   // not vanish from the count in silence either, or the operator reads a rate
-  // computed over a corpus smaller than they think.
+  // computed over a corpus smaller than they think. The drop is both logged and
+  // counted, so the report can account for the gap between input and scanned.
   return files.filter((file) => {
     try {
       return statSync(file).mtimeMs >= cutoff;
     } catch (err) {
+      filterSince.dropped += 1;
       console.error(
         `trajectory: cannot stat ${file} (${err?.code ?? err}) — excluded from the corpus.`,
       );
@@ -158,6 +168,9 @@ function printHuman(report, root, repo) {
   console.log('');
   console.log(`  sessions scanned      ${report.sessionsScanned}`);
   console.log(`  sessions skipped      ${report.sessionsSkipped}`);
+  if (report.droppedByStat > 0) {
+    console.log(`  dropped (stat failed) ${report.droppedByStat}  — corpus smaller than listed`);
+  }
   console.log(`  sessions with finding ${report.sessionsWithFindings}  (${rate})`);
   console.log(`  findings              ${report.findings}`);
   if (report.findings > 0) {
@@ -181,8 +194,13 @@ function printHuman(report, root, repo) {
 if (process.argv[1]?.endsWith('trajectory-advisory-report.mjs')) {
   const options = parseArgs(process.argv.slice(2));
   const root = sessionsRoot();
-  const files = filterByRepo(filterSince(listSessionFiles(root), options.since), options.repo);
-  const report = summarize(files);
+  const filtered = filterSince(listSessionFiles(root), options.since);
+  // A file the date filter could not stat never reaches summarize, so without
+  // this the structured report would silently show a smaller corpus than the
+  // one it was given.
+  const dropped = filterSince.dropped;
+  const files = filterByRepo(filtered, options.repo);
+  const report = { ...summarize(files), droppedByStat: dropped };
   if (options.json)
     console.log(JSON.stringify({ root, repo: options.repo ?? null, ...report }, null, 2));
   else printHuman(report, root, options.repo);
