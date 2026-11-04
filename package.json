@@ -38,7 +38,7 @@
     "wire:redis": "node scripts/dev/redis-local.mjs",
     "test:abi-parity": "node --import tsx --test scripts/check-abi-parity.test.ts",
     "test:internal-links": "node --test scripts/check-internal-links.test.mjs",
-    "test:hooks": "node --import tsx --test scripts/hooks/hooks.test.mjs scripts/hooks/check-new-deps.test.mjs scripts/hooks/check-allowlist-expiry.test.mjs scripts/hooks/check-doc-classes.test.mjs scripts/hooks/check-staged-token-size.test.mjs scripts/check-lint-scope.test.mjs scripts/turbo-env-contract.test.mjs scripts/check-assemblyscript-syntax.test.mjs scripts/check-affected-tests.test.mjs .pi/extensions/hooks-guard/search-rules.test.ts .pi/extensions/hooks-guard/ecc-adapted-rules.test.ts .pi/extensions/hooks-guard/hooks-guard.test.ts",
+    "test:hooks": "node --import tsx --test scripts/hooks/hooks.test.mjs scripts/hooks/check-new-deps.test.mjs scripts/hooks/check-allowlist-expiry.test.mjs scripts/hooks/check-doc-classes.test.mjs scripts/hooks/check-staged-token-size.test.mjs scripts/check-lint-scope.test.mjs scripts/turbo-env-contract.test.mjs scripts/check-assemblyscript-syntax.test.mjs scripts/check-affected-tests.test.mjs .pi/extensions/hooks-guard/search-rules.test.ts .pi/extensions/hooks-guard/ecc-adapted-rules.test.ts .pi/extensions/hooks-guard/hooks-guard.test.ts scripts/trajectory-rules.test.mjs scripts/check-trajectory.test.mjs scripts/trajectory-advisory-report.test.mjs",
     "test:mutation:web": "pnpm --filter web run test:mutation",
     "test:mutation:worker": "pnpm --filter worker run test:mutation",
     "test:storage-drift": "node --test scripts/check-storage-on-dep-bump.test.mjs",
@@ -82,7 +82,10 @@
     "subgraph:deploy": "pnpm --filter @cryptoduels/subgraph run deploy",
     "capture:golden": "pnpm --filter worker run capture:golden",
     "check:layers": "node scripts/check-layer-imports.mjs",
-    "test:layers": "node --test scripts/check-layer-imports.test.mjs"
+    "test:layers": "node --test scripts/check-layer-imports.test.mjs",
+    "check:trajectory": "node scripts/check-trajectory.mjs",
+    "test:trajectory": "node --test scripts/trajectory-rules.test.mjs scripts/check-trajectory.test.mjs scripts/trajectory-advisory-report.test.mjs",
+    "check:trajectory:advisory": "node scripts/trajectory-advisory-report.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/hooks/pre-commit.sh",

@@ -1,0 +1,115 @@
+/**
+ * Advisory report — corpus measurement.
+ *
+ * Run: node --test scripts/trajectory-advisory-report.test.mjs
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { listSessionFiles, sessionsRoot, summarize } from './trajectory-advisory-report.mjs';
+
+const scratch = mkdtempSync(join(tmpdir(), 'advisory-'));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+/** A session that claims green with no verification behind it. */
+const UNVERIFIED = JSON.stringify({
+  type: 'message',
+  message: { role: 'assistant', content: [{ type: 'text', text: 'Los tests pasan en verde.' }] },
+});
+
+/** A session whose verification passed with a trustworthy exit status. */
+const VERIFIED = [
+  JSON.stringify({
+    type: 'message',
+    message: {
+      role: 'assistant',
+      content: [{ type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'pnpm test' } }],
+    },
+  }),
+  JSON.stringify({
+    type: 'message',
+    message: {
+      role: 'toolResult',
+      toolCallId: 'c1',
+      toolName: 'bash',
+      isError: false,
+      content: [],
+    },
+  }),
+  JSON.stringify({
+    type: 'message',
+    message: { role: 'assistant', content: [{ type: 'text', text: 'Los tests pasan en verde.' }] },
+  }),
+].join('\n');
+
+/** A session with no claim at all. */
+const SILENT = JSON.stringify({
+  type: 'message',
+  message: { role: 'assistant', content: [{ type: 'text', text: 'Implementado el lector.' }] },
+});
+
+describe('summarize', () => {
+  const read = (text) => () => text;
+
+  it('counts sessions, findings and the dominant code', () => {
+    const files = ['a.jsonl', 'b.jsonl', 'c.jsonl'];
+    const texts = { 'a.jsonl': UNVERIFIED, 'b.jsonl': VERIFIED, 'c.jsonl': SILENT };
+    const report = summarize(files, (path) => texts[path]);
+
+    assert.equal(report.sessionsScanned, 3);
+    assert.equal(report.sessionsWithFindings, 1);
+    assert.equal(report.findings, 1);
+    assert.equal(report.byCode['claim-without-evidence'], 1);
+  });
+
+  it('counts an unreadable session as skipped, not as clean', () => {
+    const report = summarize(['gone.jsonl'], () => {
+      throw new Error('EACCES');
+    });
+    assert.equal(report.sessionsScanned, 0);
+    assert.equal(report.sessionsSkipped, 1);
+  });
+
+  it('records examples for the operator', () => {
+    const report = summarize(['a.jsonl'], read(UNVERIFIED));
+    assert.equal(report.examples.length, 1);
+    assert.match(report.examples[0].claim, /pasan/);
+  });
+
+  it('returns zero findings for an empty corpus', () => {
+    const report = summarize([], () => '');
+    assert.deepEqual(report.byCode, {});
+    assert.equal(report.findings, 0);
+  });
+});
+
+describe('listSessionFiles', () => {
+  it('walks nested working-directory folders', () => {
+    const root = join(scratch, 'nested');
+    mkdirSync(join(root, '--a--'), { recursive: true });
+    mkdirSync(join(root, '--b--'), { recursive: true });
+    writeFileSync(join(root, '--a--', 'one.jsonl'), '');
+    writeFileSync(join(root, '--b--', 'two.jsonl'), '');
+    writeFileSync(join(root, '--b--', 'ignored.txt'), '');
+
+    const files = listSessionFiles(root);
+    assert.equal(files.length, 2);
+    assert.ok(files.every((file) => file.endsWith('.jsonl')));
+  });
+
+  it('returns an empty list for a missing root instead of throwing', () => {
+    assert.deepEqual(listSessionFiles(join(scratch, 'does-not-exist')), []);
+  });
+});
+
+describe('sessionsRoot', () => {
+  it('honours PI_SESSIONS_DIR', () => {
+    assert.equal(sessionsRoot({ PI_SESSIONS_DIR: '/custom' }), '/custom');
+  });
+
+  it('falls back to the default store', () => {
+    assert.match(sessionsRoot({}), /sessions$/);
+  });
+});

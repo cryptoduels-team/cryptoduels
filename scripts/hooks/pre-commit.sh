@@ -4,7 +4,7 @@
 # Chain: PATH bootstrap → collect_staged helper → staged token-budget gate →
 # Biome staged check → supply-chain freshness gate → audit-allowlist expiry gate →
 # .only/.skip/.todo policy → storage-drift gate
-# → Solhint + Aderyn → GGA review.
+# → Solhint + Aderyn → GGA review → trajectory (advisory).
 #
 # First-party file. simple-git-hooks writes the wrapper (RC source + SKIP
 # marker); this file is the full gate chain that runs inside it.
@@ -35,6 +35,18 @@ if command -v node >/dev/null 2>&1; then
   fi
 else
   echo "Token budget gate: node not found on PATH — skipping (budget NOT enforced on this commit)." >&2
+fi
+
+# === Trajectory gate (ADVISORY) ===
+# Deterministic half of trajectory evaluation: suppression_added on the staged
+# diff, evidence_before_claim on the session that produced this commit
+# (PI_SESSION_FILE). Advisory on purpose — see the script header: this repo has
+# already learned that a gate switched to blocking before its real violation
+# rate is measured gets bypassed. Always exits 0 today; flip with --enforce.
+if command -v node >/dev/null 2>&1; then
+  node scripts/check-trajectory.mjs || true
+else
+  echo "Trajectory gate: node not found on PATH — skipping (not evaluated on this commit)." >&2
 fi
 
 # === Biome staged check ===
