@@ -11,6 +11,8 @@ on:
       - '.pi/extensions/**'
       - '.pi/tsconfig.json'
       - 'scripts/hooks/**'
+      - 'scripts/trajectory-*.mjs'
+      - 'scripts/check-trajectory*.mjs'
       - '.commitlintrc.json'
       - 'biome.json'
       - 'turbo.json'
@@ -23,6 +25,8 @@ on:
       - '.pi/extensions/**'
       - '.pi/tsconfig.json'
       - 'scripts/hooks/**'
+      - 'scripts/trajectory-*.mjs'
+      - 'scripts/check-trajectory*.mjs'
       - '.commitlintrc.json'
       - 'biome.json'
       - 'turbo.json'
@@ -96,3 +100,25 @@ jobs:
 
       - name: Hook tests (git hooks + Pi guards)
         run: pnpm run test:hooks
+
+      # The gate itself, not only its tests. Before this step CI proved the
+      # rules worked but never ran them against a real PR diff, so a regression
+      # in how a diff is read could pass CI. Advisory, like the hook: it prints
+      # findings and never fails the job, because the violation rate is still
+      # being measured (see docs/HOOKS-INVENTORY.md, section 3b).
+      - name: Trajectory gate (advisory)
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.before }}"
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+            echo "trajectory: no base sha on this event — gate skipped, nothing to diff."
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$base" || true
+          # Two dots, not three: a shallow clone has no merge-base to resolve, and
+          # the rule only reads ADDED lines, so base-only lines showing up as
+          # deletions is harmless.
+          if ! git diff "$base" HEAD > /tmp/pr.diff; then
+            echo "trajectory: could not build the diff against $base — gate NOT evaluated." >&2
+            exit 0
+          fi
+          node scripts/check-trajectory.mjs --diff /tmp/pr.diff
