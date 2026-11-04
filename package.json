@@ -84,7 +84,7 @@
     "check:layers": "node scripts/check-layer-imports.mjs",
     "test:layers": "node --test scripts/check-layer-imports.test.mjs",
     "check:trajectory": "node scripts/check-trajectory.mjs",
-    "test:trajectory": "node --test scripts/trajectory-rules.test.mjs scripts/check-trajectory.test.mjs scripts/trajectory-advisory-report.test.mjs",
+    "test:trajectory": "node --test scripts/trajectory-rules.test.mjs scripts/trajectory-evidence.test.mjs scripts/check-trajectory.test.mjs scripts/trajectory-advisory-report.test.mjs",
     "check:trajectory:advisory": "node scripts/trajectory-advisory-report.mjs --repo cryptoduels"
   },
   "simple-git-hooks": {

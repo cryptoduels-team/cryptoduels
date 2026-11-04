@@ -229,7 +229,7 @@ describe('startRpcGuards — a failed bootstrap must not leak its watchers', () 
     expect(stopVrf).toHaveBeenCalledTimes(1);
   });
 
-  it('stops nothing when the first verification fails before any watch exists', async () => {
+  it('re-throws on verifyChainId failure without starting any watch', async () => {
     (verifyChainId as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('chain mismatch'));
 
     await expect(startRpcGuards(makeDeps())).rejects.toThrow('chain mismatch');
