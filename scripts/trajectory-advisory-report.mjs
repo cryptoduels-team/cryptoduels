@@ -97,8 +97,13 @@ export function summarize(files, readFile = (p) => readFileSync(p, 'utf8')) {
     let text;
     try {
       text = readFile(file);
-    } catch {
+    } catch (err) {
       report.sessionsSkipped += 1;
+      // Same verbosity as filterSince: every excluded session is named, so the
+      // two discard points in the pipeline are equally traceable.
+      console.error(
+        `trajectory: cannot read ${file} (${err?.code ?? err}) — session excluded from the scan.`,
+      );
       continue;
     }
     report.sessionsScanned += 1;
@@ -158,7 +163,7 @@ function parseArgs(argv) {
   return options;
 }
 
-function printHuman(report, root, repo) {
+export function printHuman(report, root, repo) {
   const rate =
     report.sessionsScanned === 0
       ? 'n/a'

@@ -4,7 +4,7 @@
  * Run: node --test scripts/trajectory-advisory-report.test.mjs
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -12,6 +12,7 @@ import {
   filterByRepo,
   filterSince,
   listSessionFiles,
+  printHuman,
   sessionsRoot,
   summarize,
 } from './trajectory-advisory-report.mjs';
@@ -232,22 +233,124 @@ describe('the corpus gap must be visible in the structured report', () => {
 });
 
 describe('listSessionFiles — a live store during sort', () => {
-  it('does not crash when a file vanishes before the sort stat', () => {
+  it('does not crash when a listed file vanishes before the sort stats it', () => {
     const root = join(scratch, 'sortrace');
     mkdirSync(root, { recursive: true });
-    const a = join(root, 'a.jsonl');
-    const b = join(root, 'b.jsonl');
-    writeFileSync(a, '');
-    writeFileSync(b, '');
-    rmSync(b);
+    writeFileSync(join(root, 'a.jsonl'), '');
+    writeFileSync(join(root, 'b.jsonl'), '');
 
-    // The file is listed by walk() and gone by the time sort stats it.
-    const original = console.error;
-    console.error = () => {};
+    // The file must be listed by the walk and gone by the time the comparator
+    // stats it. Deleting it up front would never reach the comparator: the walk
+    // would simply not see it, and the test would pass with the guard removed.
+    const doomed = join(root, 'b.jsonl');
+    const statThatVanishes = (target) => {
+      if (String(target).endsWith('b.jsonl')) {
+        const err = new Error('ENOENT');
+        err.code = 'ENOENT';
+        throw err;
+      }
+      return statSync(target);
+    };
+
+    assert.doesNotThrow(() => listSessionFiles(root, statThatVanishes));
+    assert.ok(doomed.endsWith('b.jsonl'));
+  });
+});
+
+describe('printHuman — the operator reads this to decide on --enforce', () => {
+  /** Capture stdout while running fn. */
+  const capture = (fn) => {
+    const out = [];
+    const original = console.log;
+    console.log = (...args) => out.push(args.join(' '));
     try {
-      assert.doesNotThrow(() => listSessionFiles(root));
+      fn();
+    } finally {
+      console.log = original;
+    }
+    return out.join('\n');
+  };
+
+  it('shows the rate, the corpus size and the repo filter', () => {
+    const text = capture(() =>
+      printHuman(
+        {
+          sessionsScanned: 4,
+          sessionsSkipped: 0,
+          sessionsWithFindings: 1,
+          findings: 1,
+          byCode: {},
+          examples: [],
+          droppedByStat: 0,
+        },
+        '/sessions',
+        'cryptoduels',
+      ),
+    );
+    assert.match(text, /25\.0 %/);
+    assert.match(text, /sessions scanned\s+4/);
+    assert.match(text, /repo filter\s+cryptoduels/);
+  });
+
+  it('surfaces a shrunk corpus instead of hiding it', () => {
+    const text = capture(() =>
+      printHuman(
+        {
+          sessionsScanned: 3,
+          sessionsSkipped: 0,
+          sessionsWithFindings: 0,
+          findings: 0,
+          byCode: {},
+          examples: [],
+          droppedByStat: 2,
+        },
+        '/sessions',
+        undefined,
+      ),
+    );
+    assert.match(text, /dropped \(stat failed\) 2/);
+  });
+
+  it('says n/a rather than dividing by zero on an empty corpus', () => {
+    const text = capture(() =>
+      printHuman(
+        {
+          sessionsScanned: 0,
+          sessionsSkipped: 0,
+          sessionsWithFindings: 0,
+          findings: 0,
+          byCode: {},
+          examples: [],
+          droppedByStat: 0,
+        },
+        '/sessions',
+        undefined,
+      ),
+    );
+    assert.match(text, /n\/a/);
+  });
+});
+
+describe('summarize — an unreadable session is named, not just counted', () => {
+  it('reports the file it could not read', () => {
+    const messages = [];
+    const original = console.error;
+    console.error = (...args) => messages.push(args.join(' '));
+    let report;
+    try {
+      report = summarize(['/sessions/broken.jsonl'], () => {
+        const err = new Error('EACCES');
+        err.code = 'EACCES';
+        throw err;
+      });
     } finally {
       console.error = original;
     }
+
+    assert.equal(report.sessionsSkipped, 1);
+    assert.ok(
+      messages.some((m) => m.includes('broken.jsonl')),
+      'the skipped file must be named so the operator can act on it',
+    );
   });
 });
