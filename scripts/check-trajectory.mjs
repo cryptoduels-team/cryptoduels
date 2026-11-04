@@ -84,6 +84,9 @@ function formatFinding(finding) {
   return `  ${where}  [${finding.rule}/${finding.code}]  ${finding.message}`;
 }
 
+/** How many recent session messages the blocking check looks at. */
+export const TAIL_MESSAGES = 20;
+
 export function run(argv = process.argv.slice(2), env = process.env) {
   const options = parseArgs(argv);
 
@@ -93,7 +96,13 @@ export function run(argv = process.argv.slice(2), env = process.env) {
 
   const sessionPath = options.sessionPath ?? env.PI_SESSION_FILE;
   const sessionText = readIfPossible(sessionPath);
-  const claims = sessionText === undefined ? [] : findUnverifiedClaims(sessionText);
+  // Blocking judges only the messages proximate to this commit. Without the
+  // window one unverified claim would reject every commit for the rest of the
+  // session — a gate that cannot be satisfied gets bypassed.
+  const claims =
+    sessionText === undefined
+      ? []
+      : findUnverifiedClaims(sessionText, { tailMessages: TAIL_MESSAGES });
 
   const findings = [...suppressions, ...claims];
 
@@ -106,10 +115,14 @@ export function run(argv = process.argv.slice(2), env = process.env) {
 
   if (findings.length === 0) return 0;
 
-  console.error('\ntrajectory findings (advisory):');
+  console.error(
+    options.enforce ? '\ntrajectory findings (BLOCKING):' : '\ntrajectory findings (advisory):',
+  );
   for (const finding of findings) console.error(formatFinding(finding));
   console.error(
-    `\n${findings.length} finding(s). ${options.enforce ? 'Blocking (--enforce).' : 'Not blocking — this gate is advisory until its violation rate is measured.'}`,
+    options.enforce
+      ? `\n${findings.length} finding(s). The commit is BLOCKED. Fix them, or record why the finding is wrong and re-run.`
+      : `\n${findings.length} finding(s). Not blocking — this gate is advisory until its violation rate is measured.`,
   );
 
   return options.enforce ? 1 : 0;

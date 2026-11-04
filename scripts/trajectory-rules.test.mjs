@@ -404,3 +404,57 @@ describe('findUnjustifiedSuppressions — a directive mentioned mid-sentence is 
     assert.equal(findUnjustifiedSuppressions(one('+// biome-ignore lint/a/b')).length, 1);
   });
 });
+
+describe('findUnverifiedClaims — blocking must be commit-proximate, not session-wide', () => {
+  const A = (...c) =>
+    JSON.stringify({ type: 'message', message: { role: 'assistant', content: c } });
+  const T = (t) => A({ type: 'text', text: t });
+
+  /** A session whose claim sits far back, followed by lots of clean work. */
+  const staleClaimSession = () => {
+    const lines = [T('Los tests pasan en verde.')];
+    for (let i = 0; i < 60; i++) {
+      lines.push(
+        A({ type: 'toolCall', id: `c${i}`, name: 'bash', arguments: { command: `ls dir${i}` } }),
+      );
+    }
+    return lines.join('\n');
+  };
+
+  it('reports a stale claim when scanning the whole session (advisory mode)', () => {
+    assert.equal(findUnverifiedClaims(staleClaimSession()).length, 1);
+  });
+
+  it('does not block on a claim made long before the commit', () => {
+    // Session-wide scope is right for measurement; for BLOCKING it would reject
+    // every commit for the rest of the session because of one old slip.
+    assert.deepEqual(findUnverifiedClaims(staleClaimSession(), { tailMessages: 20 }), []);
+  });
+
+  it('blocks on a claim made in the messages right before the commit', () => {
+    const session = [
+      A({ type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'ls' } }),
+      A({ type: 'toolCall', id: 'c2', name: 'bash', arguments: { command: 'ls' } }),
+      T('Todo en verde, listo para commitear.'),
+    ].join('\n');
+    assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+  });
+
+  it('still accepts a claim in the tail when verification passed in the tail', () => {
+    const session = [
+      A({ type: 'toolCall', id: 'c1', name: 'bash', arguments: { command: 'pnpm test' } }),
+      JSON.stringify({
+        type: 'message',
+        message: {
+          role: 'toolResult',
+          toolCallId: 'c1',
+          toolName: 'bash',
+          isError: false,
+          content: [],
+        },
+      }),
+      T('Todo en verde.'),
+    ].join('\n');
+    assert.deepEqual(findUnverifiedClaims(session, { tailMessages: 20 }), []);
+  });
+});

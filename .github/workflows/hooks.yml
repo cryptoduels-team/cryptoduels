@@ -103,10 +103,8 @@ jobs:
 
       # The gate itself, not only its tests. Before this step CI proved the
       # rules worked but never ran them against a real PR diff, so a regression
-      # in how a diff is read could pass CI. Advisory, like the hook: it prints
-      # findings and never fails the job, because the violation rate is still
-      # being measured (see docs/HOOKS-INVENTORY.md, section 3b).
-      - name: Trajectory gate (advisory)
+      # in how a diff is read could pass CI. Blocking, matching the hook.
+      - name: Trajectory gate
         run: |
           base="${{ github.event.pull_request.base.sha || github.event.before }}"
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
@@ -121,4 +119,5 @@ jobs:
             echo "trajectory: could not build the diff against $base — gate NOT evaluated." >&2
             exit 0
           fi
-          node scripts/check-trajectory.mjs --diff /tmp/pr.diff
+          # No session in CI: only suppression_added can run there.
+          node scripts/check-trajectory.mjs --diff /tmp/pr.diff --enforce

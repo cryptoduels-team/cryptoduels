@@ -37,14 +37,25 @@ else
   echo "Token budget gate: node not found on PATH — skipping (budget NOT enforced on this commit)." >&2
 fi
 
-# === Trajectory gate (ADVISORY) ===
+# === Trajectory gate (BLOCKING) ===
 # Deterministic half of trajectory evaluation: suppression_added on the staged
-# diff, evidence_before_claim on the session that produced this commit
-# (PI_SESSION_FILE). Advisory on purpose — see the script header: this repo has
-# already learned that a gate switched to blocking before its real violation
-# rate is measured gets bypassed. Always exits 0 today; flip with --enforce.
+# diff, evidence_before_claim on the last messages of the session that produced
+# this commit (PI_SESSION_FILE).
+#
+# Blocking, on a measured basis: the advisory run over this repo's 125 sessions
+# showed 9 with a finding (7,2 %). The evidence rule is scoped to the 20 most
+# recent messages, because a session-wide scope would reject every commit for
+# the rest of the session after one old slip — measured: 14 % of commits
+# session-wide vs 4,5 % with the window, and only the proximate ones are the
+# real risk.
+#
+# Degrades safe: without a session file (a human committing from a terminal)
+# only the suppression rule runs; without node the gate skips with a warning.
 if command -v node >/dev/null 2>&1; then
-  node scripts/check-trajectory.mjs || true
+  if ! node scripts/check-trajectory.mjs --enforce; then
+    echo "Trajectory gate: blocked. Fix the findings above, or explain why one is wrong." >&2
+    exit 1
+  fi
 else
   echo "Trajectory gate: node not found on PATH — skipping (not evaluated on this commit)." >&2
 fi

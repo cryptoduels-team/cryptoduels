@@ -240,11 +240,23 @@ function sentenceAround(text, matchIndex, matchLength) {
  * same sentence before it is a guess. Only the first claim in an unverified
  * stretch is reported, so one bad session is one finding rather than twenty.
  *
+ * `tailMessages` exists for BLOCKING. Scanning the whole session is right for
+ * measurement, but catastrophic for a gate: a claim made hours ago would reject
+ * every commit for the rest of the session. Measurement on this repo's corpus:
+ * 33 of 241 commits lived in a session carrying a finding, and all of them
+ * would have been rejected. With a tail window the gate only judges what is
+ * proximate to the commit, which is the actual risk.
+ *
  * @param {string} sessionText Raw session JSONL.
+ * @param {{tailMessages?: number}} [options] Omit `tailMessages` to scan everything.
  * @returns {Array<{rule: string, code: string, claim: string, message: string}>}
  */
-export function findUnverifiedClaims(sessionText) {
+export function findUnverifiedClaims(sessionText, options = {}) {
   if (typeof sessionText !== 'string' || sessionText === '') return [];
+
+  const tail = options.tailMessages;
+  const allLines = sessionText.split(/\r?\n/);
+  const linesToScan = typeof tail === 'number' && tail > 0 ? allLines.slice(-tail) : allLines;
 
   // Pass 1: index every toolResult outcome by call id.
   //
@@ -254,7 +266,7 @@ export function findUnverifiedClaims(sessionText) {
   // Building the map first also stops the correlation state from growing for
   // the rest of the session once a verification has succeeded.
   const resultIsErrorById = new Map();
-  for (const line of sessionText.split(/\r?\n/)) {
+  for (const line of linesToScan) {
     if (line.trim() === '') continue;
     let parsed;
     try {
@@ -277,7 +289,7 @@ export function findUnverifiedClaims(sessionText) {
   let verified = false;
   let reported = false;
 
-  for (const line of sessionText.split(/\r?\n/)) {
+  for (const line of linesToScan) {
     if (line.trim() === '') continue;
     let parsed;
     try {
