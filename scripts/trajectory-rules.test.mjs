@@ -458,3 +458,61 @@ describe('findUnverifiedClaims — blocking must be commit-proximate, not sessio
     assert.deepEqual(findUnverifiedClaims(session, { tailMessages: 20 }), []);
   });
 });
+
+describe('findUnverifiedClaims — a background job result is evidence too', () => {
+  const A = (...c) =>
+    JSON.stringify({ type: 'message', message: { role: 'assistant', content: c } });
+  const T = (t) => A({ type: 'text', text: t });
+  /** The shape pi writes when a background job finishes. */
+  const notice = (code, command) =>
+    JSON.stringify({
+      type: 'custom_message',
+      customType: 'gentle-jobs.notice',
+      content: `Background job job-7 ("x") exited with code ${code} after 12s.\nCommand: ${command}\nLast output:\n test files passed`,
+    });
+
+  it('accepts a passed background verification as evidence', () => {
+    // Measured: this session was blocked by its own gate after running tests
+    // through bash_background, whose result arrives as a job notice, not as a
+    // toolResult. The verification happened; the gate could not see it.
+    const session = [
+      A({
+        type: 'toolCall',
+        id: 'bg1',
+        name: 'bash_background',
+        arguments: { command: 'pnpm --filter worker test:run' },
+      }),
+      notice(0, 'pnpm --filter worker test:run'),
+      T('Los tests pasan: 2931 passed.'),
+    ].join('\n');
+    assert.deepEqual(findUnverifiedClaims(session, { tailMessages: 20 }), []);
+  });
+
+  it('does NOT accept a background verification that failed', () => {
+    const session = [
+      A({
+        type: 'toolCall',
+        id: 'bg2',
+        name: 'bash_background',
+        arguments: { command: 'pnpm --filter worker test:run' },
+      }),
+      notice(1, 'pnpm --filter worker test:run'),
+      T('Los tests pasan.'),
+    ].join('\n');
+    assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+  });
+
+  it('ignores a job notice for a command that is not a verification', () => {
+    const session = [
+      A({
+        type: 'toolCall',
+        id: 'bg3',
+        name: 'bash_background',
+        arguments: { command: 'pnpm build' },
+      }),
+      notice(0, 'pnpm build'),
+      T('Los tests pasan.'),
+    ].join('\n');
+    assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+  });
+});

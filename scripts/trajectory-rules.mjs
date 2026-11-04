@@ -194,6 +194,34 @@ function readContent(parsed) {
 }
 
 /**
+ * A background job reports its outcome as a notice, not as a toolResult.
+ *
+ * Shape written by pi:
+ *   { type: 'custom_message', customType: 'gentle-jobs.notice',
+ *     content: 'Background job job-7 ("x") exited with code 0 after 12s.
+ *               Command: pnpm test\n...' }
+ */
+function isBackgroundJobNotice(parsed) {
+  return (
+    parsed !== null &&
+    typeof parsed === 'object' &&
+    parsed.type === 'custom_message' &&
+    parsed.customType === 'gentle-jobs.notice'
+  );
+}
+
+/** Pull the exit code and the command out of a job notice, or nulls. */
+function parsedBackgroundNotice(text) {
+  if (typeof text !== 'string') return { code: null, command: undefined };
+  const exit = /exited with code (-?\d+)/.exec(text);
+  const command = /\nCommand: (.+)/.exec(text);
+  return {
+    code: exit === null ? null : Number.parseInt(exit[1], 10),
+    command: command === null ? undefined : command[1].trim(),
+  };
+}
+
+/**
  * Whether a message is the agent speaking. Only an assistant turn can make a
  * claim: tool results, injected memory and user text carry the phrase too, and
  * treating them as claims is a false positive (measured on a real session).
@@ -295,6 +323,18 @@ export function findUnverifiedClaims(sessionText, options = {}) {
     try {
       parsed = JSON.parse(line);
     } catch {
+      continue;
+    }
+
+    // A background job reports through a notice, not a toolResult: the call has
+    // no correlated result, so `resultIsErrorById` can never prove it. Without
+    // this branch, running the tests with bash_background leaves the gate blind
+    // and it rejects a claim that WAS backed by a real, passing run.
+    if (isBackgroundJobNotice(parsed)) {
+      const { code, command } = parsedBackgroundNotice(parsed.content);
+      if (code === 0 && command !== undefined && isVerificationCommand(command)) {
+        verified = true;
+      }
       continue;
     }
 
