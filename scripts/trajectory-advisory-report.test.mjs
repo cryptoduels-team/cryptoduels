@@ -8,7 +8,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { listSessionFiles, sessionsRoot, summarize } from './trajectory-advisory-report.mjs';
+import {
+  filterByRepo,
+  listSessionFiles,
+  sessionsRoot,
+  summarize,
+} from './trajectory-advisory-report.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'advisory-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -111,5 +116,29 @@ describe('sessionsRoot', () => {
 
   it('falls back to the default store', () => {
     assert.match(sessionsRoot({}), /sessions$/);
+  });
+});
+
+describe('repository filter — the published rate must be reproducible', () => {
+  it('keeps only sessions whose path matches the repo filter', () => {
+    const files = [
+      '/sessions/--Y--cryptoduels--/a.jsonl',
+      '/sessions/--Y--other-project--/b.jsonl',
+      '/sessions/--C--cryptoduels-auto-run--/c.jsonl',
+    ];
+    assert.deepEqual(filterByRepo(files, 'cryptoduels'), [
+      '/sessions/--Y--cryptoduels--/a.jsonl',
+      '/sessions/--C--cryptoduels-auto-run--/c.jsonl',
+    ]);
+  });
+
+  it('is case-insensitive', () => {
+    const files = ['/sessions/--Y--CryptoDuels--/a.jsonl'];
+    assert.equal(filterByRepo(files, 'cryptoduels').length, 1);
+  });
+
+  it('returns every file when no filter is given', () => {
+    const files = ['/a/x.jsonl', '/b/y.jsonl'];
+    assert.deepEqual(filterByRepo(files, undefined), files);
   });
 });

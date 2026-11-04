@@ -56,6 +56,21 @@ export function listSessionFiles(root) {
   return found;
 }
 
+/**
+ * Keep only sessions whose path matches a repository name.
+ *
+ * The Pi session store is machine-wide: one folder per working directory, for
+ * every project on the machine. A rate published for THIS repository must be
+ * measured over this repository's sessions only, otherwise a reader re-running
+ * the documented command gets a different number than the one in the review.
+ * Case-insensitive because the folder name encodes the drive letter and path.
+ */
+export function filterByRepo(files, repo) {
+  if (repo === undefined || repo === '') return files;
+  const needle = repo.toLowerCase();
+  return files.filter((file) => file.toLowerCase().includes(needle));
+}
+
 /** Aggregate findings across a list of session files. */
 export function summarize(files, readFile = (p) => readFileSync(p, 'utf8')) {
   const report = {
@@ -103,20 +118,22 @@ function filterSince(files, since) {
 }
 
 function parseArgs(argv) {
-  const options = { json: false, since: undefined };
+  const options = { json: false, since: undefined, repo: undefined };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--json') options.json = true;
     else if (argv[i] === '--since') options.since = argv[++i];
+    else if (argv[i] === '--repo') options.repo = argv[++i];
   }
   return options;
 }
 
-function printHuman(report, root) {
+function printHuman(report, root, repo) {
   const rate =
     report.sessionsScanned === 0
       ? 'n/a'
       : `${((report.sessionsWithFindings / report.sessionsScanned) * 100).toFixed(1)} %`;
   console.log(`trajectory advisory report — ${root}`);
+  console.log(`  repo filter          ${repo ?? '(none — every project on this machine)'}`);
   console.log('');
   console.log(`  sessions scanned      ${report.sessionsScanned}`);
   console.log(`  sessions skipped      ${report.sessionsSkipped}`);
@@ -143,9 +160,10 @@ function printHuman(report, root) {
 if (process.argv[1]?.endsWith('trajectory-advisory-report.mjs')) {
   const options = parseArgs(process.argv.slice(2));
   const root = sessionsRoot();
-  const files = filterSince(listSessionFiles(root), options.since);
+  const files = filterByRepo(filterSince(listSessionFiles(root), options.since), options.repo);
   const report = summarize(files);
-  if (options.json) console.log(JSON.stringify({ root, ...report }, null, 2));
-  else printHuman(report, root);
+  if (options.json)
+    console.log(JSON.stringify({ root, repo: options.repo ?? null, ...report }, null, 2));
+  else printHuman(report, root, options.repo);
   process.exit(0);
 }
