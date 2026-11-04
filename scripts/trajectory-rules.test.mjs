@@ -372,3 +372,35 @@ describe('findUnverifiedClaims — correlation is order-independent', () => {
     assert.equal(findUnverifiedClaims(session).length, 1);
   });
 });
+
+describe('findUnjustifiedSuppressions — a directive mentioned mid-sentence is prose', () => {
+  const one = (...added) =>
+    [
+      'diff --git a/x.mjs b/x.mjs',
+      '--- a/x.mjs',
+      '+++ b/x.mjs',
+      `@@ -0,0 +1,${added.length} @@`,
+      ...added,
+    ].join('\n');
+
+  it('does not flag a JSDoc line that mentions the directive mid-sentence', () => {
+    // Measured on this repo's own trajectory-rules.mjs: three false positives.
+    assert.deepEqual(
+      findUnjustifiedSuppressions(one('+ * stated reason (the three @ts- families, biome-ignore')),
+      [],
+    );
+  });
+
+  it('does not flag prose that names a directive inside a sentence', () => {
+    assert.deepEqual(
+      findUnjustifiedSuppressions(one('+ * and eslint-disable). `clean-code` forbids them')),
+      [],
+    );
+  });
+
+  it('still flags a directive that opens the comment', () => {
+    assert.equal(findUnjustifiedSuppressions(one('+// @ts-ignore')).length, 1);
+    assert.equal(findUnjustifiedSuppressions(one('+/* @ts-ignore */')).length, 1);
+    assert.equal(findUnjustifiedSuppressions(one('+// biome-ignore lint/a/b')).length, 1);
+  });
+});

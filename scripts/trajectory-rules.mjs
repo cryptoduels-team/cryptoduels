@@ -34,7 +34,18 @@
  * directive is a `//`, `/*` or `*` line, so requiring that position removes the
  * false positive instead of trying to parse the language.
  */
-const COMMENT_POSITION = /^\s*(?:\/\/|\/\*|\*)/;
+const COMMENT_POSITION = /^\s*(?:\/\/|\/\*|\*)\s*/;
+
+/**
+ * A real suppression directive OPENS its comment; prose that merely names one
+ * puts it mid-sentence.
+ *
+ * Without this, a JSDoc line like "the three @ts- families, biome-ignore" is
+ * reported as a live suppression. Measured on this repo's own
+ * trajectory-rules.mjs: three false positives on its own documentation.
+ */
+const DIRECTIVE_OPENS_COMMENT =
+  /^(?:@ts-(?:expect-error|ignore|nocheck)|biome-ignore(?:-all)?|eslint-disable)\b/;
 
 /** Documentation legitimately discusses directives; it is not suppression. */
 const DOC_PATH = /\.(?:md|mdx)$/i;
@@ -122,7 +133,11 @@ export function findUnjustifiedSuppressions(diffText) {
     if (raw.startsWith('+')) {
       newRemaining -= 1;
       const content = raw.slice(1);
-      if (path !== '' && !DOC_PATH.test(path) && COMMENT_POSITION.test(content)) {
+      const afterComment = COMMENT_POSITION.exec(content)?.[0];
+      const opensComment =
+        afterComment !== undefined &&
+        DIRECTIVE_OPENS_COMMENT.test(content.slice(afterComment.length));
+      if (path !== '' && !DOC_PATH.test(path) && opensComment) {
         for (const family of SUPPRESSION_FAMILIES) {
           const match = family.pattern.exec(content);
           if (match === null) continue;
