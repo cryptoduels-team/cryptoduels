@@ -488,29 +488,55 @@ describe('findUnverifiedClaims — a background job result is evidence too', () 
     assert.deepEqual(findUnverifiedClaims(session, { tailMessages: 20 }), []);
   });
 
-  it('does NOT accept a background verification that failed', () => {
-    const session = [
-      A({
-        type: 'toolCall',
-        id: 'bg2',
-        name: 'bash_background',
-        arguments: { command: 'pnpm --filter worker test:run' },
-      }),
-      notice(1, 'pnpm --filter worker test:run'),
+  /** Build a session: background call, one notice, one claim. */
+  const sessionWith = (code, command) =>
+    [
+      A({ type: 'toolCall', id: 'bg', name: 'bash_background', arguments: { command } }),
+      notice(code, command),
       T('Los tests pasan.'),
     ].join('\n');
-    assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+
+  // The pair assertions below are what make these load-bearing. Asserting only
+  // "a failed notice is flagged" proves nothing: unverified is the default, so
+  // the test would pass with the notice branch deleted entirely. Verified by
+  // mutation — only the accepted case failed when the branch was removed.
+  it('accepts exit code 0 and rejects a non-zero exit, for the same command', () => {
+    assert.deepEqual(
+      findUnverifiedClaims(sessionWith(0, 'pnpm --filter worker test:run'), { tailMessages: 20 }),
+      [],
+    );
+    assert.equal(
+      findUnverifiedClaims(sessionWith(1, 'pnpm --filter worker test:run'), { tailMessages: 20 })
+        .length,
+      1,
+    );
   });
 
-  it('ignores a job notice for a command that is not a verification', () => {
+  it('accepts a verification command and rejects a non-verification one, at exit 0', () => {
+    assert.deepEqual(
+      findUnverifiedClaims(sessionWith(0, 'pnpm --filter worker test:run'), { tailMessages: 20 }),
+      [],
+    );
+    assert.equal(
+      findUnverifiedClaims(sessionWith(0, 'pnpm build'), { tailMessages: 20 }).length,
+      1,
+    );
+  });
+
+  it('treats an unparseable exit code as unverified', () => {
+    const noCode = JSON.stringify({
+      type: 'custom_message',
+      customType: 'gentle-jobs.notice',
+      content: 'Background job job-7 ("x") terminated.\nCommand: pnpm test',
+    });
     const session = [
       A({
         type: 'toolCall',
-        id: 'bg3',
+        id: 'bg',
         name: 'bash_background',
-        arguments: { command: 'pnpm build' },
+        arguments: { command: 'pnpm test' },
       }),
-      notice(0, 'pnpm build'),
+      noCode,
       T('Los tests pasan.'),
     ].join('\n');
     assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);

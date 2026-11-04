@@ -110,11 +110,14 @@ export async function startRpcGuards(deps: RpcGuardsDeps): Promise<RpcGuardResul
 
     return { blockNumber, stopAll: () => stopRpcGuards(chainWatch, stopVrfAlignmentWatch) };
   } catch (err) {
-    // getBlockNumber runs AFTER both watches exist, so a failure here would
-    // leave their intervals firing for a process that is about to exit(1) —
-    // and one more leaked pair per supervised restart. Stop them, then let the
-    // bootstrap own the `rpc:connection_failed` log and the exit: exactly one
-    // log line per failure.
+    // A failure at any point in the try block means this process is going down,
+    // so any watch already created must stop: otherwise its interval keeps
+    // firing against a process about to exit(1), and a supervised restart leaks
+    // one more pair per attempt. getBlockNumber is the common case (it runs
+    // after both watches exist), but the verify steps can also fail with one
+    // watch already up. Stopping what exists is a no-op when nothing does.
+    // Then let the bootstrap own the `rpc:connection_failed` log and the exit:
+    // exactly one log line per failure.
     stopRpcGuards(chainWatch, stopVrfAlignmentWatch);
     throw err;
   }
