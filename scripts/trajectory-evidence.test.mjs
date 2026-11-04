@@ -353,6 +353,34 @@ describe('findUnverifiedClaims — a background job result is evidence too', () 
     assert.deepEqual(findUnverifiedClaims(session, { tailMessages: 20 }), []);
   });
 
+  it('does not accept a notice that no background call in the session backs', () => {
+    // Both judges found this independently. The toolResult path requires a
+    // correlated toolCall; the notice path required nothing, so a notice line
+    // with no matching bash_background call granted evidence on its own.
+    // Correlation is by command, because that is what the notice carries.
+    const orphan = JSON.stringify({
+      type: 'custom_message',
+      customType: 'gentle-jobs.notice',
+      content: 'Background job job-1 ("x") exited with code 0 after 5s.\nCommand: pnpm test\n',
+    });
+    const session = [orphan, T('Los tests pasan.')].join('\n');
+    assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+  });
+
+  it('does not accept a notice whose command differs from the background call', () => {
+    const session = [
+      A({
+        type: 'toolCall',
+        id: 'bg',
+        name: 'bash_background',
+        arguments: { command: 'pnpm build' },
+      }),
+      notice(0, 'pnpm test'),
+      T('Los tests pasan.'),
+    ].join('\n');
+    assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+  });
+
   // Both cases below are paired with an accepted case on purpose. Asserting
   // only "this notice does not count" proves nothing: unverified is the
   // default, so it would pass with the notice branch deleted. The accepted

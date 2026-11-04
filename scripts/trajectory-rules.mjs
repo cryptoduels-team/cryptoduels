@@ -210,7 +210,18 @@ function isBackgroundJobNotice(parsed) {
   );
 }
 
-/** Pull the exit code and the command out of a job notice, or nulls. */
+/**
+ * Pull the exit code and the command out of a job notice.
+ *
+ * A field the notice does not carry comes back absent: `code` is null and
+ * `command` is undefined. Callers must treat both as "no evidence", which is
+ * why the notice branch checks `code === 0` and `command !== undefined`
+ * explicitly rather than relying on falsiness.
+ *
+ * The command regex needs the newline before `Command:`, because the notice
+ * puts the label and the exit code on the first line and the command on its
+ * own line after it.
+ */
 function parsedBackgroundNotice(text) {
   if (typeof text !== 'string') return { code: null, command: undefined };
   const exit = /exited with code (-?\d+)/.exec(text);
@@ -286,14 +297,21 @@ export function findUnverifiedClaims(sessionText, options = {}) {
   const allLines = sessionText.split(/\r?\n/);
   const linesToScan = typeof tail === 'number' && tail > 0 ? allLines.slice(-tail) : allLines;
 
-  // Pass 1: index every toolResult outcome by call id.
+  // Pass 1: index every toolResult outcome by call id, and every command a
+  // bash_background call actually launched.
   //
   // Two passes rather than a set filled as we walk, because the correlation is
   // a property of the session, not of its line order: a result written before
   // its call still proves the command ran, and a single-pass set would miss it.
   // Building the map first also stops the correlation state from growing for
   // the rest of the session once a verification has succeeded.
+  //
+  // `backgroundCommands` is what keeps a notice honest. A notice carries no call
+  // id, so without this a notice line with no matching call granted evidence on
+  // its own — the toolResult path has always required a correlated call, and
+  // the notice path must not be a weaker door.
   const resultIsErrorById = new Map();
+  const backgroundCommands = new Set();
   for (const line of linesToScan) {
     if (line.trim() === '') continue;
     let parsed;
@@ -302,7 +320,16 @@ export function findUnverifiedClaims(sessionText, options = {}) {
     } catch {
       continue;
     }
-    if (parsed?.type !== 'message' || parsed.message?.role !== 'toolResult') continue;
+    if (parsed?.type !== 'message' || parsed.message?.role !== 'toolResult') {
+      const content = readContent(parsed);
+      if (content === undefined) continue;
+      for (const part of content) {
+        if (part?.type !== 'toolCall' || part.name !== 'bash_background') continue;
+        const command = part.arguments?.command;
+        if (typeof command === 'string') backgroundCommands.add(command.trim());
+      }
+      continue;
+    }
     const callId = parsed.message.toolCallId;
     if (typeof callId === 'string' && callId !== '') {
       resultIsErrorById.set(callId, parsed.message.isError === true);
@@ -332,7 +359,14 @@ export function findUnverifiedClaims(sessionText, options = {}) {
     // and it rejects a claim that WAS backed by a real, passing run.
     if (isBackgroundJobNotice(parsed)) {
       const { code, command } = parsedBackgroundNotice(parsed.content);
-      if (code === 0 && command !== undefined && isVerificationCommand(command)) {
+      // A notice only counts for a command this session actually launched, the
+      // same requirement the toolResult path applies to its call id.
+      if (
+        code === 0 &&
+        command !== undefined &&
+        backgroundCommands.has(command) &&
+        isVerificationCommand(command)
+      ) {
         verified = true;
       }
       continue;
