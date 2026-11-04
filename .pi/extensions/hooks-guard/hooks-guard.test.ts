@@ -347,6 +347,83 @@ describe('findBlockedCommand', () => {
 /*  code-hygiene — advisory warnings only                              */
 /* ------------------------------------------------------------------ */
 
+describe('findBlockedCommand — secret paths read through bash', () => {
+  // Layer 2's read deny-list only covers the `read` tool. A bash command that
+  // prints the same file bypassed it entirely; measured: `cat .env` passed.
+  test('readers of a secret file are blocked', () => {
+    for (const command of [
+      'cat .env',
+      'cat ./.env',
+      'head -n 5 .env.local',
+      'tail .env',
+      'less .env.production',
+      'more .env',
+      'grep SECRET .env',
+      'awk "{print}" .env',
+      'base64 .env',
+      'xxd .env',
+      'strings .env',
+      'od -c .env',
+      'cp .env /tmp/leak',
+      'cat apps/worker/.env',
+      'cat /y/cryptoduels/.env',
+      'source .env',
+      '. .env',
+      'cat ~/.ssh/id_rsa',
+      'cat .aws/credentials',
+      'cat config/prod.pem',
+      'cat deploy.key',
+    ]) {
+      assert.notEqual(findBlockedCommand(command), undefined, command);
+    }
+  });
+
+  test('chained and piped reads are caught', () => {
+    assert.notEqual(findBlockedCommand('cd /y/cryptoduels && cat .env'), undefined);
+    assert.notEqual(findBlockedCommand('cat .env | head -1'), undefined);
+    assert.notEqual(findBlockedCommand('echo ok; cat .env'), undefined);
+  });
+
+  test('templates and documentation stay readable', () => {
+    // Committed on purpose: env-sync CI keeps them current, and docs quote them.
+    for (const command of [
+      'cat .env.example',
+      'cat .env.sample',
+      'cat .env.template',
+      'cat docs/security/threat-model.md',
+      'rg "cat .env" docs/',
+      'git diff .env.example',
+    ]) {
+      assert.equal(findBlockedCommand(command), undefined, command);
+    }
+  });
+
+  test('commands that do not read content stay allowed', () => {
+    for (const command of ['ls -la', 'git status', 'pnpm install', 'echo .env']) {
+      assert.equal(findBlockedCommand(command), undefined, command);
+    }
+  });
+});
+
+describe('findBlockedCommand — creating a secret file is not reading one', () => {
+  test('copying the template into place is allowed', () => {
+    // Standard setup: the source is a committed template, so no secret is read.
+    assert.equal(findBlockedCommand('cp .env.example .env'), undefined);
+    assert.equal(findBlockedCommand('cp .env.sample .env.local'), undefined);
+  });
+
+  test('redirecting into a secret file is allowed', () => {
+    // The token is a destination, not a source; writing is the write tool's job.
+    assert.equal(findBlockedCommand('cat .env.example > .env'), undefined);
+    assert.equal(findBlockedCommand('echo "FOO=1" >> .env'), undefined);
+  });
+
+  test('copying a real secret out is still blocked', () => {
+    assert.notEqual(findBlockedCommand('cp .env /tmp/leak'), undefined);
+    assert.notEqual(findBlockedCommand('cp .env .env.backup'), undefined);
+  });
+});
+
 describe('findHygieneWarnings', () => {
   test('console.log and debugger warn; console.error does not', () => {
     assert.equal(findHygieneWarnings('console.log("x");', 'a.ts').length, 1);

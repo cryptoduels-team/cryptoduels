@@ -24,17 +24,25 @@ set -euo pipefail
 # === Shell helpers ===
 # shellcheck source=./collect-staged.sh
 . "$(dirname "$0")/collect-staged.sh"
+# shellcheck source=./gate-ledger-lib.sh
+. "$(dirname "$0")/gate-ledger-lib.sh"
 
+# === Gate groups ===
+# Independent readers of the staged tree: they share no state, so execution
+# overlaps while output is still replayed in the order below. A group that
+# fails exits its subshell, which the batch reports as a failed member.
+gate_group_node() {
 # === Staged token budget gate (agent context) ===
 # Rationale, exclusions and the differential rule live in the script's header:
 # scripts/hooks/check-staged-token-size.mjs. This block only wires it in.
 if command -v node >/dev/null 2>&1; then
-  if ! node scripts/hooks/check-staged-token-size.mjs; then
+  if ! gate_run staged-token-size node scripts/hooks/check-staged-token-size.mjs; then
     echo "Token budget gate: blocked — a staged file is too big to be read whole." >&2
     exit 1
   fi
 else
   echo "Token budget gate: node not found on PATH — skipping (budget NOT enforced on this commit)." >&2
+  gate_skip staged-token-size "node not on PATH"
 fi
 
 # === Trajectory gate (BLOCKING) ===
@@ -52,55 +60,26 @@ fi
 # Degrades safe: without a session file (a human committing from a terminal)
 # only the suppression rule runs; without node the gate skips with a warning.
 if command -v node >/dev/null 2>&1; then
-  if ! node scripts/check-trajectory.mjs --enforce; then
+  if ! gate_run trajectory node scripts/check-trajectory.mjs --enforce; then
     echo "Trajectory gate: blocked. Fix the findings above, or explain why one is wrong." >&2
     exit 1
   fi
 else
   echo "Trajectory gate: node not found on PATH — skipping (not evaluated on this commit)." >&2
-fi
-
-# === Biome staged check ===
-# Exit code of Biome decides (not this filter).  The staged pre-filter only
-# checks extensions, so a staged path can match an extension and still be
-# ignored by biome.json (e.g. .deepsec/**): without --no-errors-on-unmatched
-# Biome exits 1 on "no files processed" and blocks a perfectly clean commit.
-
-# grep is isolated in a subshell so pipefail does not kill the hook when git
-# produces nothing (large input → SIGPIPE) or when grep finds no matches.
-BIOME_EXTENSIONS=$( (git diff --cached --name-only --diff-filter=ACMR | grep -E '\.ts$|\.tsx$|\.js$|\.jsx$|\.mjs$|\.cjs$|\.json$|\.jsonc$|\.css$') || true)
-if [ -z "$BIOME_EXTENSIONS" ]; then
-  :
-elif command -v pnpm >/dev/null 2>&1; then
-  # Strict on the files you touch, silent on legacy: `pnpm lint` (biome check .)
-  # keeps failing on ERRORS only, because 91 pre-existing warnings across apps/worker, apps/web
-  # and contracts/{scripts,test} would otherwise block every unrelated commit. Warning
-  # debt is burned file-by-file instead of in one 91-site sweep: if a file enters a
-  # commit, its warnings leave with it.
-  #
-  # The debt is now paid: the repo has zero warnings, and `pnpm lint` in CI runs
-  # with --error-on-warnings too, so a new warning fails both here and there.
-  # This staged check stays stricter in one respect — it only looks at what you
-  # stage — which is what makes the feedback fast.
-  if ! pnpm exec biome check --staged --no-errors-on-unmatched --error-on-warnings 2>&1; then
-    echo "Biome found issues (warnings count here: the files you stage must be clean)." >&2
-    echo "Fix before committing (run pnpm lint:fix to auto-fix)." >&2
-    exit 1
-  fi
-else
-  echo "Biome: pnpm not found on PATH — skipping staged check." >&2
+  gate_skip trajectory "node not on PATH"
 fi
 
 # === Supply-chain freshness gate (T6) ===
 # Block commits that add or bump dependencies with versions published
 # less than 7 days ago, unless listed in dependency-exceptions.txt.
 if command -v node >/dev/null 2>&1; then
-  if ! node scripts/hooks/check-new-deps.mjs; then
+  if ! gate_run new-deps node scripts/hooks/check-new-deps.mjs; then
     echo "Supply-chain gate: blocked — a staged dependency is too fresh. See above for details."
     exit 1
   fi
 else
   echo "Supply-chain gate: node not found on PATH — skipping freshness check."
+  gate_skip new-deps "node not on PATH"
 fi
 
 # === Build-scripts allowlist gate (T6b) ===
@@ -108,23 +87,25 @@ fi
 # lifecycle scripts unless listed in onlyBuiltDependencies (pnpm 10.6+ / 12+).
 # References: https://pnpm.io/settings | https://pnpm.io/10.x/cli/approve-builds
 if command -v node >/dev/null 2>&1; then
-  if ! node scripts/hooks/check-build-scripts-allowlist.mjs; then
+  if ! gate_run build-scripts-allowlist node scripts/hooks/check-build-scripts-allowlist.mjs; then
     echo "Supply-chain gate: blocked — a staged dependency has lifecycle scripts but is NOT in onlyBuiltDependencies. See above for details."
     exit 1
   fi
 else
   echo "Supply-chain gate: node not found on PATH — skipping build-scripts allowlist check."
+  gate_skip build-scripts-allowlist "node not on PATH"
 fi
 
 # === Railway IaC drift guard ───
 # Asserts that .railway/railway.ts invariants hold before committing.
 if command -v node >/dev/null 2>&1; then
-  if ! node scripts/check-railway-iac.mjs; then
+  if ! gate_run railway-iac node scripts/check-railway-iac.mjs; then
     echo "Railway IaC guard: blocked — invariant violation in .railway/railway.ts. See above for details."
     exit 1
   fi
 else
   echo "Railway IaC guard: node not found on PATH — skipping." >&2
+  gate_skip railway-iac "node not on PATH"
 fi
 
 # === Audit-allowlist expiry gate (R4-policy-as-code) ===
@@ -133,7 +114,7 @@ fi
 #   GHSA in audit.ignore without allowlist entry, orphan allowlist entry.
 # Fail-closed: missing allowlist file = block.
 if command -v node >/dev/null 2>&1; then
-  if ! node scripts/hooks/check-allowlist-expiry.mjs; then
+  if ! gate_run allowlist-expiry node scripts/hooks/check-allowlist-expiry.mjs; then
     echo "Audit-allowlist expiry gate: blocked — a security-allowlist entry violates policy. See above for details."
     exit 1
   fi
@@ -145,7 +126,7 @@ fi
 # Verifies AGENTS.md `.only/.skip/.todo policy` taxonomy on staged test files.
 # Detects: .only (always BLOCKER), it.todo without // TODO-SPEC: marker,
 # test.skip(true,...) without // BLOCKED-BY: marker, standalone describe.skip.
-if ! node scripts/check-skip-todo-markers.mjs; then
+if ! gate_run skip-todo node scripts/check-skip-todo-markers.mjs; then
   echo "Skip/todo policy violations. Fix before committing (see AGENTS.md)."
   exit 1
 fi
@@ -153,11 +134,49 @@ fi
 # === Storage layout drift gate (F3-G6) ===
 # If the commit bumps an @openzeppelin/* dep, run the storage check to catch
 # AST drift before the baseline goes stale.
-if ! node scripts/check-storage-on-dep-bump.mjs; then
+if ! gate_run storage-drift node scripts/check-storage-on-dep-bump.mjs; then
   echo "Storage drift gate blocked the commit. Resolve as instructed above."
   exit 1
 fi
 
+}
+
+gate_group_biome() {
+# === Biome staged check ===
+# Exit code of Biome decides (not this filter).  The staged pre-filter only
+# checks extensions, so a staged path can match an extension and still be
+# ignored by biome.json (e.g. .deepsec/**): without --no-errors-on-unmatched
+# Biome exits 1 on "no files processed" and blocks a perfectly clean commit.
+
+# grep is isolated in a subshell so pipefail does not kill the hook when git
+# produces nothing (large input → SIGPIPE) or when grep finds no matches.
+BIOME_EXTENSIONS=$( (git diff --cached --name-only --diff-filter=ACMR | grep -E '\.ts$|\.tsx$|\.js$|\.jsx$|\.mjs$|\.cjs$|\.json$|\.jsonc$|\.css$') || true)
+if [ -z "$BIOME_EXTENSIONS" ]; then
+  gate_skip biome-staged "no staged TS/JS/JSON/CSS files"
+elif command -v pnpm >/dev/null 2>&1; then
+  # Strict on the files you touch, silent on legacy: `pnpm lint` (biome check .)
+  # keeps failing on ERRORS only, because 91 pre-existing warnings across apps/worker, apps/web
+  # and contracts/{scripts,test} would otherwise block every unrelated commit. Warning
+  # debt is burned file-by-file instead of in one 91-site sweep: if a file enters a
+  # commit, its warnings leave with it.
+  #
+  # The debt is now paid: the repo has zero warnings, and `pnpm lint` in CI runs
+  # with --error-on-warnings too, so a new warning fails both here and there.
+  # This staged check stays stricter in one respect — it only looks at what you
+  # stage — which is what makes the feedback fast.
+  if ! gate_run biome-staged pnpm exec biome check --staged --no-errors-on-unmatched --error-on-warnings 2>&1; then
+    echo "Biome found issues (warnings count here: the files you stage must be clean)." >&2
+    echo "Fix before committing (run pnpm lint:fix to auto-fix)." >&2
+    exit 1
+  fi
+else
+  echo "Biome: pnpm not found on PATH — skipping staged check." >&2
+  gate_skip biome-staged "pnpm not on PATH"
+fi
+
+}
+
+gate_group_docs() {
 # === Doc-classifier gate ===
 # The documentation taxonomy (N norma / F ficha / R recetario / D ADR) is applied
 # by hand, so it decays: a new document is born without a class, the index and the
@@ -168,21 +187,39 @@ fi
 # Only runs when a doc is staged: on a code-only commit it would add git-log
 # calls for nothing.
 DOC_FILES=$(git diff --cached --name-only --diff-filter=ACMR -- 'docs/*.md' 'docs/**/*.md')
+if [ -z "$DOC_FILES" ]; then
+  gate_skip doc-classes "no staged docs/*.md"
+fi
 if [ -n "$DOC_FILES" ]; then
-  if ! node scripts/hooks/check-doc-classes.mjs; then
+  if ! gate_run doc-classes node scripts/hooks/check-doc-classes.mjs; then
     echo "Doc-classifier gate: blocked — the documentation taxonomy is incoherent. See above."
     exit 1
   fi
 fi
+}
+
+gate_batch_start
+gate_batch_add_silent node-gates gate_group_node
+gate_batch_add_silent biome-staged gate_group_biome
+gate_batch_add_silent doc-classes gate_group_docs
+if ! gate_batch_join; then
+  echo "A pre-commit gate blocked the commit. Fix the findings above and retry." >&2
+  exit 1
+fi
+
 
 # === Solhint + Aderyn: staged .sol files ===
 SOL_FILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.sol')
+if [ -z "$SOL_FILES" ]; then
+  gate_skip solhint "no staged .sol files"
+  gate_skip aderyn "no staged .sol files"
+fi
 if [ -n "$SOL_FILES" ]; then
   echo "Solhint: checking staged .sol files..."
   # git diff emits repo-root-relative paths; solhint runs from contracts/ to
   # pick up .solhint.json, so strip the leading contracts/ prefix.
   RELATIVE_FILES=$(echo "$SOL_FILES" | awk '{ sub(/^contracts\//, ""); print }')
-  if ! (cd contracts && echo "$RELATIVE_FILES" | xargs -r npx solhint); then
+  if ! gate_run solhint sh -c "cd contracts && echo \"$RELATIVE_FILES\" | xargs -r npx solhint"; then
     echo "Solhint found issues. Fix before committing."
     exit 1
   fi
@@ -264,16 +301,20 @@ fi
 GGA_RULES_FILE="${GGA_RULES_FILE:-GGA-rules.md}"
 if ! command -v gga >/dev/null 2>&1; then
   echo "GGA not installed — skipping AI review." >&2
+  gate_skip gga "gga not installed"
 elif [ -z "$GGA_PROVIDER_CLI" ]; then
   echo "GGA skipped: no PROVIDER could be read from .gga." >&2
+  gate_skip gga "no PROVIDER in .gga"
 elif ! command -v "$GGA_PROVIDER_CLI" >/dev/null 2>&1; then
   echo "GGA skipped: provider CLI '$GGA_PROVIDER_CLI' (.gga -> PROVIDER) is not installed." >&2
   echo "  Point .gga at an available provider (pi, codex, gemini) or review through the gentle-ai pipeline." >&2
+  gate_skip gga "provider CLI not installed"
 elif [ ! -f "$GGA_RULES_FILE" ]; then
   echo "GGA skipped: RULES_FILE '$GGA_RULES_FILE' not found (upstream gga#133 would otherwise block every commit)." >&2
+  gate_skip gga "rules file not found"
 # core.quotepath=false via env (survives fresh clones): git's default escaping makes
 # non-ASCII staged filenames invisible to gga's suffix matcher.
-elif ! GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotepath GIT_CONFIG_VALUE_0=false gga run; then
+elif ! gate_run gga env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotepath GIT_CONFIG_VALUE_0=false gga run; then
   echo "GGA review blocked the commit. Fix findings before committing."
   exit 1
 fi
@@ -301,13 +342,15 @@ if command -v trufflehog &>/dev/null; then
       echo "ERROR: could not collect the staged files for the TruffleHog scan." >&2
       exit 1
     fi
-    if ! trufflehog filesystem --no-update --only-verified -x .trufflehogignore "$TMPDIR_TRUFFLE"; then
+    if ! gate_run trufflehog trufflehog filesystem --no-update --only-verified -x .trufflehogignore "$TMPDIR_TRUFFLE"; then
       echo "ERROR: TruffleHog found a verified secret in staged files." >&2
       exit 1
     fi
   else
     echo "TruffleHog: no staged files to scan."
+    gate_skip trufflehog "no staged files"
   fi
 else
   echo "TruffleHog not installed — skipping staged secret scan." >&2
+  gate_skip trufflehog "trufflehog not installed"
 fi

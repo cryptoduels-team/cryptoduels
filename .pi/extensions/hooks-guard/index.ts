@@ -239,6 +239,86 @@ export function findBlockedCommand(command: string): string | undefined {
   for (const segment of commandSegments(command)) {
     const blocked = inspectSegment(segment);
     if (blocked !== undefined) return blocked;
+    const secretRead = findSecretPathRead(segment);
+    if (secretRead !== undefined) return secretRead;
+  }
+  return undefined;
+}
+
+/* ------------------------------------------------------------------ */
+/*  secret-path reads — `cat .env` must not bypass the read deny-list  */
+/* ------------------------------------------------------------------ */
+
+/** Binaries that print or copy a file's contents. `ls`/`stat` are absent on
+ * purpose: they reveal existence, not material. */
+const SECRET_READERS: ReadonlySet<string> = new Set([
+  'cat',
+  'head',
+  'tail',
+  'less',
+  'more',
+  'grep',
+  'egrep',
+  'awk',
+  'sed',
+  'base64',
+  'xxd',
+  'od',
+  'strings',
+  'hexdump',
+  'cp',
+  'scp',
+  'rsync',
+  'tar',
+  'zip',
+  'source',
+  '.',
+]);
+
+/** Committed on purpose (env-sync CI keeps them current). */
+const SECRET_TEMPLATE = /^\.env\.(?:example|sample|template)$/i;
+
+/** True when the token names a file whose contents are secret material. */
+function isSecretPath(token: string): boolean {
+  const normalized = token.replace(/\\/g, '/').replace(/^["']|["']$/g, '');
+  if (normalized.length === 0 || normalized.startsWith('-')) return false;
+  const segments = normalized.split('/');
+  const basename = segments.at(-1) ?? '';
+  if (/^\.env(?:\..+)?$/i.test(basename)) return !SECRET_TEMPLATE.test(basename);
+  if (segments.includes('.ssh')) return true;
+  if (segments.includes('secrets')) return true;
+  if (normalized.endsWith('.aws/credentials')) return true;
+  return /\.(?:pem|key)$/i.test(basename);
+}
+
+/**
+ * Detects a bash command that prints a secret file. Layer 2's deny-list only
+ * covers the `read` tool, so `cat .env` reached the same bytes unguarded.
+ * Deliberately narrow: the token must BE a path (not a pattern or prose), and
+ * the binary must be a reader, so `rg "cat .env" docs/` stays allowed.
+ */
+export function findSecretPathRead(segment: string): string | undefined {
+  const tokens = segment.split(/\s+/).filter((token) => token.length > 0);
+  if (tokens.length === 0) return undefined;
+  const binary = tokens[0].replace(/\\/g, '/').split('/').at(-1) ?? tokens[0];
+  if (!SECRET_READERS.has(binary)) return undefined;
+
+  // `cp`/`mv` copy FROM the first path TO the rest, so only the source can leak.
+  // Without this, `cp .env.example .env` — ordinary setup — looked like a read.
+  const operands = tokens.slice(1);
+  const candidates =
+    binary === 'cp' || binary === 'mv' || binary === 'scp' || binary === 'rsync'
+      ? operands.filter((token) => !token.startsWith('-')).slice(0, 1)
+      : operands;
+
+  let previous = '';
+  for (const token of candidates) {
+    // A token after a redirect is a destination, not a source.
+    const isRedirectTarget = previous === '>' || previous === '>>' || token.startsWith('>');
+    if (!isRedirectTarget && isSecretPath(token)) {
+      return `reading a secret file through bash is blocked (${token}) — use an environment variable`;
+    }
+    previous = token;
   }
   return undefined;
 }
