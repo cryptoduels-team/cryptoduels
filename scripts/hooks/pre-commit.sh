@@ -4,7 +4,7 @@
 # Chain: PATH bootstrap → collect_staged helper → staged token-budget gate →
 # Biome staged check → supply-chain freshness gate → audit-allowlist expiry gate →
 # .only/.skip/.todo policy → storage-drift gate
-# → Solhint + Aderyn → GGA review.
+# → Solhint + Aderyn → GGA review → trajectory (advisory).
 #
 # First-party file. simple-git-hooks writes the wrapper (RC source + SKIP
 # marker); this file is the full gate chain that runs inside it.
@@ -35,6 +35,29 @@ if command -v node >/dev/null 2>&1; then
   fi
 else
   echo "Token budget gate: node not found on PATH — skipping (budget NOT enforced on this commit)." >&2
+fi
+
+# === Trajectory gate (BLOCKING) ===
+# Deterministic half of trajectory evaluation: suppression_added on the staged
+# diff, evidence_before_claim on the last messages of the session that produced
+# this commit (PI_SESSION_FILE).
+#
+# Blocking, on a measured basis: the advisory run over this repo's 125 sessions
+# showed 9 with a finding (7,2 %). The evidence rule is scoped to the 20 most
+# recent messages, because a session-wide scope would reject every commit for
+# the rest of the session after one old slip — measured: 14 % of commits
+# session-wide vs 4,5 % with the window, and only the proximate ones are the
+# real risk.
+#
+# Degrades safe: without a session file (a human committing from a terminal)
+# only the suppression rule runs; without node the gate skips with a warning.
+if command -v node >/dev/null 2>&1; then
+  if ! node scripts/check-trajectory.mjs --enforce; then
+    echo "Trajectory gate: blocked. Fix the findings above, or explain why one is wrong." >&2
+    exit 1
+  fi
+else
+  echo "Trajectory gate: node not found on PATH — skipping (not evaluated on this commit)." >&2
 fi
 
 # === Biome staged check ===

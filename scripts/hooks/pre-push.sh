@@ -37,6 +37,47 @@ if ! printf '%s' "$STDIN_BUF" | node scripts/check-file-size.mjs; then
   exit 1
 fi
 
+# === Trajectory gate (fail-hard) ===
+# Also runs at push, not only at commit. pre-commit is the first line, but a
+# commit can reach the remote without it: made before the hook existed, made in
+# another worktree, or made by a human who bypassed it. Layer 3 is the only one
+# that also covers a human running `git push` directly, which is why the file
+# size gate lives here too.
+#
+# The gate reads a diff, so this builds one from the pushed range: the hook's
+# stdin carries `<local ref> <local sha> <remote ref> <remote sha>`. A new
+# branch (all-zero remote sha) diffs against origin/main instead.
+if command -v node >/dev/null 2>&1; then
+  # First ref line only, without a pipe: a push can carry several refs, and
+  # `printf | head -n 1` under `set -o pipefail` dies on SIGPIPE. That exact
+  # shape once killed a push silently in this repo.
+  TRAJ_FIRST=${STDIN_BUF%%$'\n'*}
+  TRAJ_LOCAL_SHA=${TRAJ_FIRST#* }
+  TRAJ_LOCAL_SHA=${TRAJ_LOCAL_SHA%% *}
+  TRAJ_REST=${TRAJ_FIRST#* * }
+  TRAJ_REST=${TRAJ_REST#* }
+  TRAJ_REMOTE_SHA=${TRAJ_REST%% *}
+  case "$TRAJ_REMOTE_SHA" in
+    '' | 0000000000000000000000000000000000000000) TRAJ_BASE=origin/main ;;
+    *) TRAJ_BASE=$TRAJ_REMOTE_SHA ;;
+  esac
+  TRAJ_DIFF=$(mktemp)
+  # Two dots: the rule only reads ADDED lines, so base-only lines appearing as
+  # deletions is harmless, and this avoids needing a merge-base.
+  if git diff "$TRAJ_BASE" "${TRAJ_LOCAL_SHA:-HEAD}" > "$TRAJ_DIFF" 2>/dev/null; then
+    if ! node scripts/check-trajectory.mjs --diff "$TRAJ_DIFF" --enforce; then
+      rm -f "$TRAJ_DIFF"
+      echo "Trajectory gate blocked the push. Fix the findings above." >&2
+      exit 1
+    fi
+  else
+    echo "Trajectory gate: could not build the pushed diff — not evaluated." >&2
+  fi
+  rm -f "$TRAJ_DIFF"
+else
+  echo "Trajectory gate: node not found on PATH — skipping (not evaluated on this push)." >&2
+fi
+
 # === Skills-layer gate (fail-closed on findings, fail-open when pnpm absent) ===
 # Runs validate:skills, test:skills, biome check scripts/skills skills and
 # check-rules:gate only when the push touches a skills-layer path.  Mirrors
