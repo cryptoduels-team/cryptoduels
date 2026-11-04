@@ -287,3 +287,31 @@ describe('the parallel batch', () => {
     assert.match(readFileSync(ledger, 'utf8'), /\tghost\tfind/);
   });
 });
+
+describe('hook scripts wire the ledger correctly', () => {
+  // Caught in practice: pre-push.sh called gate_run without sourcing the lib,
+  // so every gate died with 'command not found' and the hook reported a block
+  // that had nothing to do with the change. Static check, so it fails in CI
+  // rather than at push time.
+  const hooks = ['pre-commit.sh', 'pre-push.sh'];
+
+  for (const hook of hooks) {
+    test(`${hook} sources gate-ledger-lib before using it`, () => {
+      const body = readFileSync(new URL(`./${hook}`, import.meta.url), 'utf8');
+      if (!body.includes('gate_run') && !body.includes('gate_skip')) return;
+      // A comment mentioning the file is not a source statement; match the
+      // actual dot-sourcing line, which is what makes the helpers exist.
+      const sourceLine = body
+        .split('\n')
+        .findIndex((text) => /^\s*\.\s.*gate-ledger-lib\.sh/.test(text));
+      assert.ok(sourceLine >= 0, `${hook} calls the ledger helpers but never sources them`);
+      const sourceAt = body.split('\n').slice(0, sourceLine).join('\n').length;
+      const firstUse = Math.min(
+        ...['gate_run', 'gate_skip']
+          .map((name) => body.indexOf(name))
+          .filter((index) => index >= 0),
+      );
+      assert.ok(sourceAt < firstUse, `${hook} uses the ledger before sourcing it`);
+    });
+  }
+});

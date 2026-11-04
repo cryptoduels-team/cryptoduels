@@ -21,6 +21,8 @@ set -euo pipefail
 # === PATH bootstrap (Windows registry fallback) ===
 # shellcheck source=./path-bootstrap.sh
 . "$(dirname "$0")/path-bootstrap.sh"
+# shellcheck source=./gate-ledger-lib.sh
+. "$(dirname "$0")/gate-ledger-lib.sh"
 
 # Capture git's pre-push stdin once: bash's stdin is consumed by the first
 # reader and the file-size gate needs the same protocol that the rest of the
