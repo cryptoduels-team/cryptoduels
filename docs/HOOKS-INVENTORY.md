@@ -201,6 +201,13 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 
    **Degradación.** Sin `node` → skip + warn. Sin `PI_SESSION_FILE` (humano commiteando desde una terminal normal) → la regla de sesión se salta con aviso, la de supresiones sigue corriendo. Si el fichero de sesión existe pero no se puede leer por otra razón (EACCES, EISDIR, ruta mal escrita) → **warn nombrando el código de error**, no silencio: confundir un error de configuración con «no hay sesión» es cómo un gate deja de medir sin que nadie lo note. Si `git diff --cached` falla (exit ≠ 0; sin nada staged sale 0 y es un resultado legítimo) → warn de que `suppression_added` **no se evaluó**. Nunca falla el commit por no poder evaluar.
 
+   **Dónde se ejecuta.** Dos sitios, y ninguno depende de que el agente quiera cumplir:
+
+   1. **`pre-commit`** (cada commit): las dos reglas. Coste medido **85 ms** de mediana (5 corridas), en línea con los otros gates (`file-size` 64 ms, `skip-only` 59 ms).
+   2. **CI, workflow `hooks.yml`, step `Trajectory gate (advisory)`**: ejecuta el gate contra el diff del PR, no solo sus tests. Antes de ese step, CI probaba que las reglas funcionaban pero nunca las corría contra un diff real, así que una regresión en la lectura del diff pasaba desapercibida — la misma clase de hueco que cerró `dry-gate.yml` para jscpd. Corre en el **mismo calendario que los demás gates** (schedule cada 4 días, `hooks-guard` → `if: github.event_name == 'schedule'`), porque la cuota de Actions prohíbe triggers por evento: ver `runbooks/ci-runners.md`. Usa diff de dos puntos porque un clone superficial no tiene merge-base.
+
+   **Qué NO cubre.** La trayectoria de un subagente vive en su propia sesión, no en el JSONL del padre. Un commit humano desde una terminal no tiene `PI_SESSION_FILE`, así que la regla de sesión se le escapa por diseño (la de supresiones sí corre). Y solo se evalúa lo que pasa por git: un cambio sin commitear no tiene trayectoria.
+
    **El exit status y las tuberías — investigado, y la regla NO se añadió.** Una tubería reporta el estado de su **último** elemento, así que `pnpm test 2>&1 | tail -20` sale 0 siempre que `tail` funcione. Medido en el corpus de este repo: **151 de 188 verificaciones (80 %) enmascaran el exit status** así. La conclusión fácil era tratar eso como prueba inválida. Se implementó, se midió y **se revirtió**, por dos razones que la medición dejó claras:
 
    1. **Una tubería oculta el código de salida, no la salida.** El agente lee `20/20 passing` en el stdout filtrado: la evidencia existe aunque el código de salida mienta. Tratarla como ausencia de prueba marcaba sesiones que sí verificaron.
