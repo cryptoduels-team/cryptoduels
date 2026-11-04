@@ -72,11 +72,16 @@ BIOME_EXTENSIONS=$( (git diff --cached --name-only --diff-filter=ACMR | grep -E 
 if [ -z "$BIOME_EXTENSIONS" ]; then
   :
 elif command -v pnpm >/dev/null 2>&1; then
-  # Strict on the files you touch, silent on legacy: `pnpm lint` (biome check .) keeps
-  # failing on ERRORS only, because 91 pre-existing warnings across apps/worker, apps/web
+  # Strict on the files you touch, silent on legacy: `pnpm lint` (biome check .)
+  # keeps failing on ERRORS only, because 91 pre-existing warnings across apps/worker, apps/web
   # and contracts/{scripts,test} would otherwise block every unrelated commit. Warning
   # debt is burned file-by-file instead of in one 91-site sweep: if a file enters a
   # commit, its warnings leave with it.
+  #
+  # The debt is now paid: the repo has zero warnings, and `pnpm lint` in CI runs
+  # with --error-on-warnings too, so a new warning fails both here and there.
+  # This staged check stays stricter in one respect — it only looks at what you
+  # stage — which is what makes the feedback fast.
   if ! pnpm exec biome check --staged --no-errors-on-unmatched --error-on-warnings 2>&1; then
     echo "Biome found issues (warnings count here: the files you stage must be clean)." >&2
     echo "Fix before committing (run pnpm lint:fix to auto-fix)." >&2

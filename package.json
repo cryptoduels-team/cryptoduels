@@ -58,7 +58,7 @@
     "type-check:hooks": "tsc --noEmit -p .pi/tsconfig.json",
     "test:inspect": "pnpm --filter worker run test -- --inspect-brk",
     "bisect": "node scripts/bisect.mjs",
-    "lint": "biome check .",
+    "lint": "biome check --error-on-warnings .",
     "lint:fix": "biome check --write .",
     "test:dry": "jscpd --config .jscpd.json",
     "test:dry:gate": "jscpd --config .jscpd.json --baseline-from-ref origin/main --fail-on-new-clones",

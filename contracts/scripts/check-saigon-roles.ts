@@ -18,7 +18,8 @@ const HAS_ROLE_ABI = [
   },
 ] as const;
 
-const pk = process.env.DEPLOYER_PRIVATE_KEY!;
+const pk = process.env.DEPLOYER_PRIVATE_KEY;
+if (!pk) throw new Error('Missing DEPLOYER_PRIVATE_KEY in .env');
 const account = privateKeyToAccount(pk as `0x${string}`);
 const client = createPublicClient({ chain: saigon, transport: http() });
 

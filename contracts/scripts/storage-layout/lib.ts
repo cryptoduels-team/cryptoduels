@@ -315,7 +315,7 @@ export function compareLayouts(baseline: StorageLayout, current: StorageLayout):
   if (baselineGap) {
     baselineLastPreGapSlot = parseDecimalSlot(baselineGap.slot, GAP_LABEL) - 1;
   } else if (baseline.storage.length > 0) {
-    const lastEntry = baseline.storage[baseline.storage.length - 1]!;
+    const lastEntry = baseline.storage[baseline.storage.length - 1];
     baselineLastPreGapSlot = parseDecimalSlot(lastEntry.slot, lastEntry.label);
   } else {
     baselineLastPreGapSlot = -1;
@@ -412,7 +412,7 @@ function parseGapType(type: string): { base: string; size: number } {
   // in the codebase has a primitive base (`t_uint256`) so this is purely
   // defensive — but cheap to do consistently with the rest of the comparator.
   return {
-    base: canonicalizeType(match[1]!),
-    size: Number.parseInt(match[2]!, 10),
+    base: canonicalizeType(match[1]),
+    size: Number.parseInt(match[2], 10),
   };
 }

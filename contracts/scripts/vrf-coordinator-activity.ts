@@ -31,7 +31,7 @@ if (logs.length > 0) {
   }
   console.log(`\nLatest log block: ${logs[logs.length - 1].blockNumber}`);
   console.log(
-    `Time since latest: ${(((Number(head) - Number(logs[logs.length - 1].blockNumber!)) * 2) / 60).toFixed(1)} min ago`,
+    `Time since latest: ${(((Number(head) - Number(logs[logs.length - 1].blockNumber)) * 2) / 60).toFixed(1)} min ago`,
   );
 } else {
   console.log('\n[!!] VRF coordinator has emitted ZERO events in the last 5000 blocks (~2.7h).');

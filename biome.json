@@ -20,6 +20,7 @@
       "correctness": {
         "noUnusedImports": "error",
         "noUnusedVariables": "error",
+        "noUnusedFunctionParameters": "error",
         "noUndeclaredDependencies": "error",
         "useImportExtensions": "off",
         "noUnresolvedImports": "off",

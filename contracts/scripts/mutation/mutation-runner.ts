@@ -135,7 +135,7 @@ export async function runMutationCampaign(opts: RunMutationCampaignOptions): Pro
   if (restoreErr !== null) {
     throw new MutationRunnerError(
       'RESTORE_FAILED',
-      `Failed to restore ${inFlight!.filePath} after a crash. Manual recovery required.`,
+      `Failed to restore ${inFlight?.filePath ?? '<unknown file>'} after a crash. Manual recovery required.`,
       primaryErr ?? restoreErr,
     );
   }
