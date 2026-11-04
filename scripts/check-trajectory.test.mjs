@@ -79,3 +79,46 @@ describe('run', () => {
     assert.equal(run(['--diff', diffPath, '--session', '/nonexistent/session.jsonl'], {}), 0);
   });
 });
+
+describe('session size ceiling', () => {
+  it('skips the evidence rule, loudly, on a session too large to load', () => {
+    // The gate reads the session with readFileSync: the whole file lands in
+    // memory on every commit. Real sessions here top out at 6.8 MB and parsing
+    // one costs ~15 ms, so the ceiling is not about speed — it is about never
+    // hanging a commit on a runaway file. Degrading with a message beats
+    // loading a gigabyte to judge a heuristic.
+    const huge = fixture('huge.jsonl', 'xxxx');
+    // Declare a ceiling below the file's size rather than writing gigabytes.
+    const errors = [];
+    const original = console.error;
+    console.error = (...args) => errors.push(args.join(' '));
+    let code;
+    try {
+      code = run(['--diff', fixture('clean.diff', CLEAN_DIFF), '--session', huge], {
+        PI_SESSION_FILE: huge,
+        TRAJECTORY_MAX_SESSION_BYTES: '1',
+      });
+    } finally {
+      console.error = original;
+    }
+
+    assert.equal(code, 0, 'an oversized session must not block the commit');
+    assert.ok(
+      errors.some((m) => m.includes('too large')),
+      'skipping silently would hide the reason the rule did not run',
+    );
+  });
+});
+
+describe('session size ceiling — the normal path is untouched', () => {
+  it('still evaluates a session below the ceiling', () => {
+    const session = fixture(
+      'small.jsonl',
+      JSON.stringify({
+        type: 'message',
+        message: { role: 'assistant', content: [{ type: 'text', text: 'ok' }] },
+      }),
+    );
+    assert.equal(run(['--diff', fixture('ok.diff', CLEAN_DIFF), '--session', session]), 0);
+  });
+});

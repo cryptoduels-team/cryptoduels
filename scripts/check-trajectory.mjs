@@ -28,12 +28,35 @@
  * Exit code: 0 always, unless `--enforce` is given and findings exist.
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { findUnjustifiedSuppressions, findUnverifiedClaims } from './trajectory-rules.mjs';
 
-function readIfPossible(path) {
+/**
+ * Ceiling for the session file the gate will load.
+ *
+ * The gate reads the whole session with readFileSync on every commit, because
+ * evidence must outlive the tail window that limits which claims are judged.
+ * Real sessions in this repo top out at 6.8 MB and parsing one costs ~15 ms, so
+ * this is not a speed limit: it is a guard against a runaway file hanging a
+ * commit while a heuristic loads a gigabyte into memory. Past the ceiling the
+ * evidence rule degrades with a message, the same way a missing session does.
+ *
+ * Override with TRAJECTORY_MAX_SESSION_BYTES.
+ */
+export const MAX_SESSION_BYTES = 64 * 1024 * 1024;
+
+function readIfPossible(path, env = process.env) {
   if (path === undefined || path === '') return undefined;
+  const ceiling = Number.parseInt(env.TRAJECTORY_MAX_SESSION_BYTES ?? '', 10);
+  const limit = Number.isFinite(ceiling) && ceiling > 0 ? ceiling : MAX_SESSION_BYTES;
   try {
+    const { size } = statSync(path);
+    if (size > limit) {
+      console.error(
+        `trajectory: session file is too large (${(size / 1024 / 1024).toFixed(1)} MB, ceiling ${(limit / 1024 / 1024).toFixed(0)} MB) — evidence rule skipped, the commit is not blocked.`,
+      );
+      return undefined;
+    }
     return readFileSync(path, 'utf8');
   } catch (err) {
     // A missing session file is the expected case (human committing from a
@@ -95,7 +118,7 @@ export function run(argv = process.argv.slice(2), env = process.env) {
   const suppressions = findUnjustifiedSuppressions(diff);
 
   const sessionPath = options.sessionPath ?? env.PI_SESSION_FILE;
-  const sessionText = readIfPossible(sessionPath);
+  const sessionText = readIfPossible(sessionPath, env);
   // Blocking judges only the messages proximate to this commit. Without the
   // window one unverified claim would reject every commit for the rest of the
   // session — a gate that cannot be satisfied gets bypassed.
