@@ -4,7 +4,8 @@
 
 S1. **Vendored library.** Matt Pocock's workflow skills (engineering + productivity) live under
     `.pi/workflow/mattpocock/`, outside `.pi/skills/`, so Pi does not auto-discover them and their
-    descriptions cost no always-loaded context. The MIT licence and attribution travel with them.
+    descriptions cost no always-loaded context. The upstream MIT licence and attribution travel with
+    them.
 
 S2. **Mandatory routing.** `enforce-skills` carries a routing table: task type → the workflow skill
     that must be read before work starts. A task that matches a row cannot reach the manifest

@@ -6,6 +6,11 @@
  * silent dead end: the loader reads nothing and reports success. This test makes
  * the rot loud instead.
  *
+ * The rows live between explicit sentinels. Parsing the whole section instead
+ * pulled in the "what Gentle Shell already covers" reference table above it,
+ * whose rows are not routing entries at all: three of them passed the existence
+ * check by accident and their "condition" was the owner column.
+ *
  * Run: node --test scripts/hooks/check-workflow-routing.test.mjs
  */
 import assert from 'node:assert/strict';
@@ -18,47 +23,73 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENFORCE = join(repoRoot, '.pi/skills/enforce-skills/SKILL.md');
 const WORKFLOW_ROOT = join(repoRoot, '.pi/workflow/mattpocock');
 
-/** The routing table lives between its heading and the next `###`. */
+const START = '<!-- routing:start -->';
+const END = '<!-- routing:end -->';
+
+/** The routing rows, delimited by sentinels so no other table can leak in. */
 function routingSection() {
   const text = readFileSync(ENFORCE, 'utf8');
-  const start = text.indexOf('### 3b.');
-  assert.ok(start >= 0, 'enforce-skills lost its step 3b routing section');
-  const end = text.indexOf('\n### ', start + 1);
-  return text.slice(start, end === -1 ? text.length : end);
+  const start = text.indexOf(START);
+  const end = text.indexOf(END);
+  assert.ok(start >= 0, `enforce-skills lost its ${START} sentinel`);
+  assert.ok(end > start, `enforce-skills lost its ${END} sentinel, or it precedes ${START}`);
+  return text.slice(start + START.length, end);
 }
 
-/** Rows are markdown table lines; every backticked `.md` path in any cell is a claim. */
+/**
+ * One entry per table data row, including rows that yield no path — a row that
+ * silently yields nothing is the failure this gate exists to catch.
+ */
 function routingRows() {
-  return routingSection()
-    .split('\n')
-    .filter((line) => line.startsWith('|') && line.includes('`'))
-    .map((line) => {
-      const cells = line.split('|').map((cell) => cell.trim());
-      // The condition is the first non-empty cell; paths may sit in any later
-      // cell (owner, contrast, method). Checking only one column would let a
-      // renamed file in another column rot silently.
-      const condition = cells[1] ?? '';
-      const paths = cells
-        .slice(2)
-        .flatMap((cell) => [...cell.matchAll(/`([^`]+\.md)`/g)].map((m) => m[1]))
-        .filter((path) => !path.includes('<')); // placeholders like odd/tasks/<feature>.md
-      return { condition, paths };
-    })
-    .filter((row) => row.paths.length > 0);
+  const lines = routingSection().split('\n');
+  const rows = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.startsWith('|')) continue;
+    const isSeparator = /^\|[\s:|-]+\|$/.test(line);
+    const nextIsSeparator = /^\|[\s:|-]+\|$/.test(lines[i + 1] ?? '');
+    if (isSeparator || nextIsSeparator) continue; // separator and header rows
+    const cells = line
+      .split('|')
+      .map((cell) => cell.trim())
+      .slice(1, -1); // drop the empty cells outside the outer pipes
+    // A cell is a path cell when it holds a backticked token with a slash; the
+    // condition may legitimately quote a bare filename like `AGENTS.md`.
+    const isPathCell = (cell) => /`[^`]*\/[^`]*`/.test(cell);
+    const condition = cells.find((cell) => cell.length > 0 && !isPathCell(cell)) ?? '';
+    const paths = cells
+      .flatMap((cell) => [...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1]))
+      .filter((path) => path.includes('/'))
+      .filter((path) => !path.includes('<')); // placeholders like odd/tasks/<feature>.md stay out
+    rows.push({ condition, paths, raw: line });
+  }
+  return rows;
+}
+
+/** Repo-owned skills are written in full; vendored ones are relative to the workflow root. */
+function resolvePath(path) {
+  return path.startsWith('.pi/') ? join(repoRoot, path) : join(WORKFLOW_ROOT, path);
 }
 
 describe('enforce-skills routing table', () => {
   test('has rows', () => {
-    assert.ok(routingRows().length >= 10, 'the routing table looks empty');
+    assert.ok(routingRows().length >= 15, 'the routing table looks empty');
+  });
+
+  test('every routing row yields at least one path', () => {
+    // A row whose path lost its extension used to vanish from the check while
+    // the gate stayed green: measured, `engineering/prototype/SKILL` passed 6/6.
+    const barren = routingRows()
+      .filter((row) => row.paths.length === 0)
+      .map((row) => row.raw.trim());
+    assert.deepEqual(barren, [], `routing rows that name no file:\n${barren.join('\n')}`);
   });
 
   test('every named path exists', () => {
     const missing = [];
     for (const row of routingRows()) {
       for (const path of row.paths) {
-        // Repo-owned skills are written out in full; vendored ones are relative.
-        const resolved = path.startsWith('.pi/') ? join(repoRoot, path) : join(WORKFLOW_ROOT, path);
-        if (!existsSync(resolved)) missing.push(`${path}  (row: ${row.condition})`);
+        if (!existsSync(resolvePath(path))) missing.push(`${path}  (row: ${row.condition})`);
       }
     }
     assert.deepEqual(
@@ -70,10 +101,22 @@ describe('enforce-skills routing table', () => {
 
   test('every row states a condition, not just a path', () => {
     for (const row of routingRows()) {
-      assert.ok(
-        row.condition.length > 10,
-        `row with a path but no real condition: ${row.condition}`,
-      );
+      assert.ok(row.condition.length > 10, `row with a path but no real condition: ${row.raw}`);
+    }
+  });
+
+  test('every group survives', () => {
+    // Deleting a whole group used to leave the count above its floor, so the
+    // routing tests stayed green; only an unrelated frontmatter count noticed.
+    const section = routingSection();
+    for (const group of ['Grupo A', 'Grupo B', 'Grupo C']) {
+      const at = section.indexOf(group);
+      assert.ok(at >= 0, `routing group missing: ${group}`);
+      const after = section.slice(at);
+      const nextGroup = after.slice(1).search(/\*\*Grupo /);
+      const body = nextGroup === -1 ? after : after.slice(0, nextGroup + 1);
+      const rows = body.split('\n').filter((line) => line.startsWith('|')).length;
+      assert.ok(rows > 2, `${group} has no rows left`);
     }
   });
 });
@@ -102,12 +145,18 @@ describe('the vendored workflow library', () => {
   });
 
   test('every vendored skill keeps its frontmatter', () => {
-    const found = routingRows().flatMap((row) => row.paths);
-    const vendored = [...new Set(found.filter((path) => !path.startsWith('.pi/')))];
+    const vendored = [
+      ...new Set(
+        routingRows()
+          .flatMap((row) => row.paths)
+          .filter((path) => !path.startsWith('.pi/')),
+      ),
+    ];
     assert.ok(vendored.length >= 10, 'expected a meaningful vendored set');
     for (const path of vendored) {
-      const text = readFileSync(join(WORKFLOW_ROOT, path), 'utf8');
+      const text = readFileSync(resolvePath(path), 'utf8');
       assert.match(text, /^---\nname:/, `${path} lost its frontmatter`);
+      assert.match(text, /\ndescription:/, `${path} has no description`);
     }
   });
 });

@@ -208,6 +208,10 @@ lista de costuras bajo prueba y confírmala con el director. Ningún test se esc
 confirmar. No se puede testear todo, así que acordar las costuras es cómo el esfuerzo cae en los
 caminos críticos y la lógica compleja en vez de en cada caso límite.
 
+**Dónde se escribe la lista:** en el manifiesto de `enforce-skills`, bajo `Seams`. Así el director la
+ve en el cierre y puede corregirla antes de que existan veinte tests en la costura equivocada. Una
+lista que solo vive en la cabeza del agente no se acuerda con nadie.
+
 Da a cada costura propuesta una línea con qué atrapa y qué se le escapa. Si la forma de esa interfaz
 está en duda (profundidad del módulo, dónde va la costura), eso es `codebase-design` — ver la tabla
 de workflow en `enforce-skills`.

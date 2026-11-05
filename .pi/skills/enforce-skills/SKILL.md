@@ -174,6 +174,8 @@ autoridad.
 
 #### Tabla
 
+<!-- routing:start -->
+
 Rutas relativas a `.pi/workflow/mattpocock/` salvo las que empiezan por `.pi/`.
 
 **Grupo A — gana el dueño del repo o de Gentle; el archivo de Pocock es contraste.**
@@ -219,6 +221,8 @@ su infraestructura.
 | convierte una conversación en spec | `engineering/to-spec/SKILL.md` | `odd/tasks/<feature>.md` `## Specs` |
 | parte un plan o una spec en tickets | `engineering/to-tickets/SKILL.md` | `## Tasks` + `gentle-ai-work-unit-commits` |
 | planifica trabajo que no cabe en una sesión | `engineering/wayfinder/SKILL.md` | `## Tasks` + espejo Engram |
+
+<!-- routing:end -->
 
 #### Preguntas al usuario: dónde está la frontera
 
@@ -288,6 +292,8 @@ Skills cargadas (deep-read: <quién>):
   - .pi/skills/<id>/SKILL.md
 Workflow obligatorio (paso 3b):
   - .pi/workflow/mattpocock/<carpeta>/SKILL.md — <por qué esta fila>
+Seams (solo si la tarea escribe tests):
+  - <costura> — qué atrapa / qué se le escapa
 Diseño de referencia (si hubo):
   - <repo o doc> — <qué se adoptó y qué no>
 Skills externas consultadas:
