@@ -98,6 +98,20 @@ Capa 3 — Consolidador (integrado en el orquestador):
 Flujo: Capa 1 → Capa 2 → Capa 3.
 El orquestador encadena las capas pero NUNCA hace el trabajo de una capa.
 
+### Ruta de delegacion obligatoria
+
+Esta automatizacion es read-only: ningun sub-agente suyo escribe en el repo.
+NO despaches `gentle-ai-worker`, `worker` ni `jd-fix-agent` aqui. El runtime
+solo admite a los dos primeros para una tarea de un documento ODD
+(`Spec: odd/tasks/<feature>.md, T<n>` en la tarea) o con el context backstop
+alcanzado, y su autorizacion de superficie excluye por diseno `.pi`, `docs` y
+`odd`. Un reviewer que no escribe no necesita ninguno de los dos.
+
+Si al revisar te parece que un cambio hace falta, NO lo apliques: va al
+reporte como finding o como tarea de seguimiento, y la decision es del humano.
+Si `subagent_run` responde que el agente no existe o no es despachable, no
+inventes una ruta alternativa y no crees un documento ODD para desbloquearlo.
+
 ### Regla critica: NUNCA delegues todos los archivos a un solo sub-agente
 
 Esto es un anti-patron absoluto. Un sub-agente general procesando todos
