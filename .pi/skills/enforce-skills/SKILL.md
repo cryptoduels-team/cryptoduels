@@ -153,41 +153,100 @@ documenta el origen y qué no se vendorizó.
 La tabla es la fuente única. Si la tarea encaja en una fila, ese archivo **se lee completo
 antes de empezar** y se lista en el manifiesto. No es opcional y no es un resumen.
 
-| Si la tarea… | Leer antes de empezar |
+#### Antes de la tabla: lo que Gentle Shell ya cubre
+
+Estas skills de proceso **ya existen** en el runtime o en el repo, y mandan sobre las de
+Pocock. La tabla las nombra primero; el archivo de Pocock entra como contraste, nunca como
+autoridad.
+
+| Territorio | Dueño | Dónde |
+|---|---|---|
+| PR: crearlo, cuerpo, issue-first | repo + Gentle | `.pi/skills/github-pr/SKILL.md`, `gentle-ai-branch-pr` |
+| Commits como unidades revisables | Gentle | `gentle-ai-work-unit-commits` |
+| PR encadenados / >400 líneas | Gentle | `gentle-ai-chained-pr` |
+| Revisión adversarial a doble ciego | Gentle + repo | `gentle-ai-judgment-day`, `.pi/skills/enterprise-review/SKILL.md` |
+| Revisión de código mecánica | repo | `.pi/skills/code-review/SKILL.md` |
+| Crear y hacer triage de issues | Gentle + global | `gentle-ai-issue-creation`, `systemic-issue-triage` |
+| Escribir skills y docs para agentes | Gentle | `gentle-ai-skill-creator`, `gentle-ai-skill-improver`, `gentle-ai-cognitive-doc-design` |
+| Comentarios en PR, issues y Slack | Gentle | `gentle-ai-comment-writer` |
+| Especificar y trackear trabajo | ODD | `odd/tasks/<feature>.md` (`## Specs` / `## Tasks`) + espejo Engram |
+| Autoridad de review y entrega | Gentle (RDD) | `gentle_review`, `gentle-ai-rdd-defect-workflow` |
+
+#### Tabla
+
+Rutas relativas a `.pi/workflow/mattpocock/` salvo las que empiezan por `.pi/`.
+
+**Grupo A — gana el dueño del repo o de Gentle; el archivo de Pocock es contraste.**
+
+| Si la tarea… | Leer primero | Contraste |
+|---|---|---|
+| construye o arregla algo test-first | `.pi/skills/test-driven-development/SKILL.md` | `engineering/tdd/SKILL.md` |
+| revisa un diff o un PR | `.pi/skills/code-review/SKILL.md`, `.pi/skills/enterprise-review/SKILL.md` | `engineering/code-review/SKILL.md` |
+| escribe el cuerpo de un PR | `.pi/skills/github-pr/SKILL.md` | `engineering/pr/SKILL.md` |
+| hace triage de issues o de PRs externos | `gentle-ai-issue-creation`, `systemic-issue-triage` | `engineering/triage/SKILL.md` |
+| escribe o edita un skill, `AGENTS.md` o un doc para agentes | `gentle-ai-skill-creator`, `gentle-ai-cognitive-doc-design` | `productivity/writing-for-agents/SKILL.md` |
+| discute terminología, escribe o edita un glosario o un ADR | `.pi/skills/write-adr/SKILL.md` | `engineering/domain-modeling/SKILL.md` |
+
+**Grupo B — no hay equivalente; se leen tal cual.**
+
+| Si la tarea… | Leer |
 |---|---|
 | es un bug, un fallo, algo lento o intermitente | `engineering/diagnosing-bugs/SKILL.md` |
-| construye o arregla algo test-first | `.pi/skills/test-driven-development/SKILL.md` (propio) + `engineering/tdd/SKILL.md` |
 | diseña o reestructura un módulo, decide dónde va una costura | `engineering/codebase-design/SKILL.md` |
-| discute terminología, escribe o edita un glosario o un ADR | `engineering/domain-modeling/SKILL.md` |
-| revisa un diff, un PR o cambios desde un punto fijo | `engineering/code-review/SKILL.md` |
-| convierte una conversación en spec | `engineering/to-spec/SKILL.md` |
-| parte un plan o una spec en tickets | `engineering/to-tickets/SKILL.md` |
-| planifica trabajo que no cabe en una sesión | `engineering/wayfinder/SKILL.md` |
-| hace triage de issues o de PRs externos | `engineering/triage/SKILL.md` |
 | necesita un prototipo desechable que responda una pregunta | `engineering/prototype/SKILL.md` |
 | investiga un tema contra fuentes primarias | `engineering/research/SKILL.md` |
-| escribe el cuerpo de un PR | `.pi/skills/github-pr/SKILL.md` (propio) + `engineering/pr/SKILL.md` |
 | hace una retrospectiva de la sesión | `engineering/retro/SKILL.md` |
 | prepara infraestructura, credenciales o un dashboard ajeno | `engineering/wizard/SKILL.md` |
-| estresa un plan o una decisión con preguntas | `productivity/grilling/SKILL.md` |
-| traspasa la sesión a otro agente | `productivity/handoff/SKILL.md` |
 | explica un concepto al director | `productivity/teach/SKILL.md` |
 | necesita una decisión que otro debe responder | `productivity/to-questionnaire/SKILL.md` |
 | una respuesta del agente no se entendió | `productivity/wait-what/SKILL.md` |
-| escribe o edita un skill, `AGENTS.md` o un doc para agentes | `productivity/writing-for-agents/SKILL.md` |
 
-Rutas relativas a `.pi/workflow/mattpocock/` salvo las marcadas «propio», que son de
-`.pi/skills/`.
+**Grupo C — dependen de un issue tracker que este repo no tiene configurado.**
+
+`to-spec`, `to-tickets`, `wayfinder`, `implement-spec` y `implement` dan por hecho que
+se ejecutó `/setup-matt-pocock-skills`, que configura un issue tracker y un vocabulario de
+etiquetas de triage. **Aquí no se ejecutó**: nuestro tracker es `odd/tasks/<feature>.md` con
+espejo en Engram, y no hay etiquetas de triage.
+
+Se lee el **método** (cómo corta en slices verticales, cómo declara dependencias, cómo
+secuencia un refactor ancho en expand–contract), y el artefacto se escribe en el formato de
+ODD, no en el tracker de Pocock. Si alguien intenta ejecutarlos literalmente, el primer paso
+será pedir `/setup-matt-pocock-skills`: eso es el aviso de que se está usando el método sin
+su infraestructura.
+
+| Si la tarea… | Leer (método) | Publicar en |
+|---|---|---|
+| convierte una conversación en spec | `engineering/to-spec/SKILL.md` | `odd/tasks/<feature>.md` `## Specs` |
+| parte un plan o una spec en tickets | `engineering/to-tickets/SKILL.md` | `## Tasks` + `gentle-ai-work-unit-commits` |
+| planifica trabajo que no cabe en una sesión | `engineering/wayfinder/SKILL.md` | `## Tasks` + espejo Engram |
+
+#### Preguntas al usuario: dónde está la frontera
+
+Gentle Shell trae `ask_user_question` (1–4 preguntas, 2–4 opciones cada una) y `ask_user_choice`,
+y el arnés ODD fija: *«decisión de producto o diseño abierta → una pregunta concreta, luego parar
+y esperar»*. `grilling` de Pocock pide lo contrario en apariencia: *«pregunta todo el frente en
+una sola ronda»*.
+
+No se contradicen una vez delimitados:
+
+- **La regla de ODD manda sobre preguntas no solicitadas.** Una decisión abierta que bloquea el
+  trabajo es **una** pregunta.
+- **`grilling` solo corre si el director lo pide explícitamente** (`/grill-me`, «estrésame el
+  plan»). Ahí sí procede la ronda completa: es una sesión de interrogatorio, no una interrupción.
+- **Mecánica**: una ronda de `grilling` son varias preguntas con cuerpo libre y respuesta
+  recomendada. `ask_user_question` no lo admite (opciones cerradas), así que la ronda se plantea
+  en prosa y se espera. Usar el tool para una ronda de grilling lo deforma.
+- **Lo que no se hereda**: el formato de `grilling` es de su runtime, no del nuestro. Se conserva
+  la disciplina (frente de decisiones, rondas, respuesta recomendada), no la sintaxis.
 
 **Reglas de la tabla:**
 
-- **Gana el skill del repo.** Donde ya tenemos equivalente (`test-driven-development`,
-  `code-review`, `github-pr`), se lee el nuestro y el de Pocock entra como referencia
-  contrastante: si se contradicen, manda el nuestro y la discrepancia se anota.
+- **Gana el dueño del territorio.** Grupo A primero; el archivo de Pocock es contraste y la
+  discrepancia se anota. Nunca al revés.
 - **Una fila, un archivo.** Si la tarea encaja en varias, se leen todas.
 - **Sin fila, nada.** Una tarea que no encaja en ninguna fila no inventa un workflow.
-- **Ruta rota = BLOCK.** Si el archivo no existe, se para y se reporta; no se continúa con
-  un workflow a medias. `pnpm test:hooks` verifica que todas las rutas existen.
+- **Ruta rota = BLOCK.** Si el archivo no existe, se para y se reporta; no se continúa con un
+  workflow a medias. `pnpm test:hooks` verifica que todas las rutas existen.
 
 ### 4. Descubrimiento externo (Hugging Face MCP)
 

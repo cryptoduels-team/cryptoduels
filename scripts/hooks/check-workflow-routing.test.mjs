@@ -27,15 +27,21 @@ function routingSection() {
   return text.slice(start, end === -1 ? text.length : end);
 }
 
-/** Rows are `| condition | `path` ... |`; paths are the backticked tokens. */
+/** Rows are markdown table lines; every backticked `.md` path in any cell is a claim. */
 function routingRows() {
   return routingSection()
     .split('\n')
     .filter((line) => line.startsWith('|') && line.includes('`'))
     .map((line) => {
       const cells = line.split('|').map((cell) => cell.trim());
+      // The condition is the first non-empty cell; paths may sit in any later
+      // cell (owner, contrast, method). Checking only one column would let a
+      // renamed file in another column rot silently.
       const condition = cells[1] ?? '';
-      const paths = [...(cells[2] ?? '').matchAll(/`([^`]+\.md)`/g)].map((m) => m[1]);
+      const paths = cells
+        .slice(2)
+        .flatMap((cell) => [...cell.matchAll(/`([^`]+\.md)`/g)].map((m) => m[1]))
+        .filter((path) => !path.includes('<')); // placeholders like odd/tasks/<feature>.md
       return { condition, paths };
     })
     .filter((row) => row.paths.length > 0);

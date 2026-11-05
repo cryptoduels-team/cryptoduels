@@ -28,6 +28,26 @@ before work starts. The table is authoritative; these files are reference.
 | `misc/setup-pre-commit` (not vendored) | `scripts/hooks/`, `docs/HOOKS-INVENTORY.md` |
 | `misc/git-guardrails-claude-code` (not vendored) | `.pi/extensions/hooks-guard/` |
 
+## Compatibility with Gentle Shell
+
+Checked after vendoring, and the finding changes how the set is used:
+
+- **Seven engineering skills require an issue tracker this repo does not have.** `to-spec`,
+  `to-tickets`, `wayfinder`, `implement-spec`, `implement`, `triage` and `code-review` all assume
+  `/setup-matt-pocock-skills` ran first, which configures a tracker and a triage label vocabulary.
+  Ours is `odd/tasks/<feature>.md` plus an Engram mirror. Their **method** is usable; their
+  **publishing** is not. `enforce-skills` groups them separately for this reason.
+- **`grilling` asks the opposite of what the harness asks.** ODD: one focused question, then wait.
+  Grilling: the whole frontier in one round. Reconciled by scope -- ODD governs unsolicited
+  questions, grilling runs only when explicitly requested -- and by mechanics: a grilling round
+  cannot be an `ask_user_question` call, which takes 2-4 closed options.
+- **Gentle Shell owns several territories outright**: `gentle-ai-branch-pr`, `gentle-ai-work-unit-commits`,
+  `gentle-ai-chained-pr`, `gentle-ai-judgment-day`, `gentle-ai-issue-creation`, `gentle-ai-skill-creator`,
+  `gentle-ai-skill-improver`, `gentle-ai-cognitive-doc-design`, `gentle-ai-comment-writer`, plus the
+  RDD review authority. Their Pocock counterparts are contrast, never authority.
+- **Genuinely new here**: `diagnosing-bugs`, `codebase-design`, `prototype`, `wizard`, `teach`,
+  `to-questionnaire`, `wait-what`, `retro`, `research`.
+
 ## What was not vendored
 
 `skills/misc/` (4 skills) and `skills/in-progress/` (7 skills). The first is TypeScript-course-specific
