@@ -143,6 +143,52 @@ archivo completo, no un resumen, y el manifiesto registra quién leyó qué.
 Conflict check: si dos skills del set se contradicen y existe
 `.pi/conflict-precedents.md`, consultarlo; si no existe, continuar (fail-forward).
 
+### 3b. Workflow obligatorio por tipo de tarea
+
+Además del set de dominio de `.pi/skills/`, ciertas tareas exigen un **skill de proceso**.
+Viven en `.pi/workflow/mattpocock/` — fuera del path de descubrimiento de Pi, así que no
+cuestan contexto hasta que se leen. Son de Matt Pocock (MIT); el `README.md` de esa carpeta
+documenta el origen y qué no se vendorizó.
+
+La tabla es la fuente única. Si la tarea encaja en una fila, ese archivo **se lee completo
+antes de empezar** y se lista en el manifiesto. No es opcional y no es un resumen.
+
+| Si la tarea… | Leer antes de empezar |
+|---|---|
+| es un bug, un fallo, algo lento o intermitente | `engineering/diagnosing-bugs/SKILL.md` |
+| construye o arregla algo test-first | `.pi/skills/test-driven-development/SKILL.md` (propio) + `engineering/tdd/SKILL.md` |
+| diseña o reestructura un módulo, decide dónde va una costura | `engineering/codebase-design/SKILL.md` |
+| discute terminología, escribe o edita un glosario o un ADR | `engineering/domain-modeling/SKILL.md` |
+| revisa un diff, un PR o cambios desde un punto fijo | `engineering/code-review/SKILL.md` |
+| convierte una conversación en spec | `engineering/to-spec/SKILL.md` |
+| parte un plan o una spec en tickets | `engineering/to-tickets/SKILL.md` |
+| planifica trabajo que no cabe en una sesión | `engineering/wayfinder/SKILL.md` |
+| hace triage de issues o de PRs externos | `engineering/triage/SKILL.md` |
+| necesita un prototipo desechable que responda una pregunta | `engineering/prototype/SKILL.md` |
+| investiga un tema contra fuentes primarias | `engineering/research/SKILL.md` |
+| escribe el cuerpo de un PR | `.pi/skills/github-pr/SKILL.md` (propio) + `engineering/pr/SKILL.md` |
+| hace una retrospectiva de la sesión | `engineering/retro/SKILL.md` |
+| prepara infraestructura, credenciales o un dashboard ajeno | `engineering/wizard/SKILL.md` |
+| estresa un plan o una decisión con preguntas | `productivity/grilling/SKILL.md` |
+| traspasa la sesión a otro agente | `productivity/handoff/SKILL.md` |
+| explica un concepto al director | `productivity/teach/SKILL.md` |
+| necesita una decisión que otro debe responder | `productivity/to-questionnaire/SKILL.md` |
+| una respuesta del agente no se entendió | `productivity/wait-what/SKILL.md` |
+| escribe o edita un skill, `AGENTS.md` o un doc para agentes | `productivity/writing-for-agents/SKILL.md` |
+
+Rutas relativas a `.pi/workflow/mattpocock/` salvo las marcadas «propio», que son de
+`.pi/skills/`.
+
+**Reglas de la tabla:**
+
+- **Gana el skill del repo.** Donde ya tenemos equivalente (`test-driven-development`,
+  `code-review`, `github-pr`), se lee el nuestro y el de Pocock entra como referencia
+  contrastante: si se contradicen, manda el nuestro y la discrepancia se anota.
+- **Una fila, un archivo.** Si la tarea encaja en varias, se leen todas.
+- **Sin fila, nada.** Una tarea que no encaja en ninguna fila no inventa un workflow.
+- **Ruta rota = BLOCK.** Si el archivo no existe, se para y se reporta; no se continúa con
+  un workflow a medias. `pnpm test:hooks` verifica que todas las rutas existen.
+
 ### 4. Descubrimiento externo (Hugging Face MCP)
 
 Solo si ningún match local cubre un concepto **genérico** (no específico de
@@ -181,6 +227,8 @@ Docs leídos:
   - <ruta> — <qué fija para esta tarea>
 Skills cargadas (deep-read: <quién>):
   - .pi/skills/<id>/SKILL.md
+Workflow obligatorio (paso 3b):
+  - .pi/workflow/mattpocock/<carpeta>/SKILL.md — <por qué esta fila>
 Diseño de referencia (si hubo):
   - <repo o doc> — <qué se adoptó y qué no>
 Skills externas consultadas:
@@ -190,6 +238,9 @@ Memorias relevantes:
 Handoff: pasar estos paths y el Contexto del director a los subagentes via
 "## Skills to load before work".
 ```
+
+Si la tarea encaja en una fila del paso 3b y la línea «Workflow obligatorio» falta, el
+manifiesto está incompleto: el workflow se lee, no se omite.
 
 Antes de reportar el manifiesto, verificar que cada path listado existe en disco;
 inexistente → WARN y omitirlo del handoff (nunca pasar rutas rotas a subagentes).
