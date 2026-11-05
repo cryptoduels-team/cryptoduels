@@ -66,6 +66,20 @@ function routingRows() {
   return rows;
 }
 
+/** Data rows only: no separator, no header (a header is the line above a separator). */
+function dataRowCount(block) {
+  const lines = block.split('\n');
+  let count = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.startsWith('|')) continue;
+    if (/^\|[\s:|-]+\|$/.test(line)) continue; // separator
+    if (/^\|[\s:|-]+\|$/.test(lines[i + 1] ?? '')) continue; // header
+    count += 1;
+  }
+  return count;
+}
+
 /** Repo-owned skills are written in full; vendored ones are relative to the workflow root. */
 function resolvePath(path) {
   return path.startsWith('.pi/') ? join(repoRoot, path) : join(WORKFLOW_ROOT, path);
@@ -105,19 +119,26 @@ describe('enforce-skills routing table', () => {
     }
   });
 
-  test('every group survives', () => {
+  test('every group survives with rows of its own', () => {
     // Deleting a whole group used to leave the count above its floor, so the
     // routing tests stayed green; only an unrelated frontmatter count noticed.
+    // Counting every `|` line was not enough either: header plus separator plus
+    // one survivor still passed, so two of Grupo C's three rows could vanish.
     const section = routingSection();
+    let grouped = 0;
     for (const group of ['Grupo A', 'Grupo B', 'Grupo C']) {
       const at = section.indexOf(group);
       assert.ok(at >= 0, `routing group missing: ${group}`);
       const after = section.slice(at);
       const nextGroup = after.slice(1).search(/\*\*Grupo /);
       const body = nextGroup === -1 ? after : after.slice(0, nextGroup + 1);
-      const rows = body.split('\n').filter((line) => line.startsWith('|')).length;
-      assert.ok(rows > 2, `${group} has no rows left`);
+      const rows = dataRowCount(body);
+      assert.ok(rows >= 2, `${group} is down to ${rows} data row(s)`);
+      grouped += rows;
     }
+    // No routing row may sit outside a group: an orphan row would be checked
+    // for existence but never counted as part of the contract.
+    assert.equal(grouped, dataRowCount(section), 'routing rows outside any group');
   });
 });
 
