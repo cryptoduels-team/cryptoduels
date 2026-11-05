@@ -23,6 +23,8 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ENFORCE = join(repoRoot, '.pi/skills/enforce-skills/SKILL.md');
 const WORKFLOW_ROOT = join(repoRoot, '.pi/workflow/mattpocock');
 
+const SEPARATOR = /^\|[\s:|-]+\|$/;
+
 const START = '<!-- routing:start -->';
 const END = '<!-- routing:end -->';
 
@@ -46,8 +48,8 @@ function routingRows() {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!line.startsWith('|')) continue;
-    const isSeparator = /^\|[\s:|-]+\|$/.test(line);
-    const nextIsSeparator = /^\|[\s:|-]+\|$/.test(lines[i + 1] ?? '');
+    const isSeparator = SEPARATOR.test(line);
+    const nextIsSeparator = SEPARATOR.test(lines[i + 1] ?? '');
     if (isSeparator || nextIsSeparator) continue; // separator and header rows
     const cells = line
       .split('|')
@@ -73,8 +75,8 @@ function dataRowCount(block) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (!line.startsWith('|')) continue;
-    if (/^\|[\s:|-]+\|$/.test(line)) continue; // separator
-    if (/^\|[\s:|-]+\|$/.test(lines[i + 1] ?? '')) continue; // header
+    if (SEPARATOR.test(line)) continue; // separator
+    if (SEPARATOR.test(lines[i + 1] ?? '')) continue; // header
     count += 1;
   }
   return count;
@@ -138,7 +140,12 @@ describe('enforce-skills routing table', () => {
     }
     // No routing row may sit outside a group: an orphan row would be checked
     // for existence but never counted as part of the contract.
-    assert.equal(grouped, dataRowCount(section), 'routing rows outside any group');
+    const total = dataRowCount(section);
+    assert.equal(
+      grouped,
+      total,
+      `routing rows outside any group: grouped=${grouped}, total=${total}`,
+    );
   });
 });
 
