@@ -6,8 +6,8 @@ rules:
   - id: solidity-ronin/solidity-version
     type: version
     target: "contracts/**/hardhat.config.*"
-    expect: "0.8.28"
-    description: "CryptoDuels pins Solidity 0.8.28 in hardhat config"
+    expect: "0.8.38"
+    description: "CryptoDuels pins Solidity 0.8.38 in hardhat config (ADR-0028: fixes SOL-2026-7 Yul optimizer bug, required because viaIR is enabled)"
     severity: error
 
   - id: solidity-ronin/uups-only
@@ -21,7 +21,7 @@ rules:
     type: anti-pattern
     target: "contracts/**/hardhat.config.*"
     expect: "@openzeppelin/hardhat-upgrades"
-    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.17.0 project pin; 3.18.0 latest). CryptoDuels pins hardhat-deploy ^2.0.26 / rocketh ^0.21.0 (lockfile 2.0.26/0.21.0); 2.0.30/0.23.1 npm latest not yet adopted — see SKILL.md Deploy section."
+    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.17.0 project pin; 3.21.2 latest, 2026-10-29). CryptoDuels pins hardhat-deploy ^2.0.26 / rocketh ^0.21.0 (lockfile 2.0.26/0.21.0); 2.3.0/0.26.2 npm latest not yet adopted — see SKILL.md Deploy section."
     severity: error
 
   - id: solidity-ronin/custom-errors
@@ -83,16 +83,16 @@ rules:
   - id: solidity-ronin/evm-version-pinned
     type: config
     target: "contracts/**/hardhat.config.*"
-    expect: "amsterdam"
-    description: "EVM version must be explicitly pinned to amsterdam (Ronin L2 default since 0.8.36)"
-    note: "solc 0.8.28 does NOT support evmVersion: amsterdam (support added in later 0.8.x; 0.8.28 tops out at Prague, default cancun). Config comment documents the default. See official solidity Changelog."
+    expect: "prague"
+    description: "EVM version must be explicitly pinned to prague, the fork Ronin L2 block headers prove (ADR-0028, Saigon block 56,833,230)"
+    note: "Do NOT pin osaka or amsterdam: neither adds a block field, so neither can be proven from headers, and targeting a fork above the chain produces bytecode that can fail at runtime. See ADR-0028."
     severity: error
 
   - id: solidity-ronin/pragma-pinned
     type: anti-pattern
     target: "contracts/**/*.sol"
     expect: "pragma solidity \\^"
-    description: "Floating pragma is forbidden — must pin exact version (0.8.28)"
+    description: "Floating pragma is forbidden — must pin exact version (0.8.38)"
     severity: error
 
   - id: solidity-ronin/nonce-mgmt
