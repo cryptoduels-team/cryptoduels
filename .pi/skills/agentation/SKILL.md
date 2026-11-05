@@ -12,6 +12,8 @@ Set up the Agentation annotation toolbar for dev-only design feedback in a Next.
 
 **Current version:** latest stable is `3.1.2` (npm registry: <https://registry.npmjs.org/agentation>; package.json pins `^3.0.1`, lockfile resolves `3.0.2`). No breaking changes between 3.0.x and 3.1.x. Source: npm dist-tags `latest: 3.1.2` (2026-09-22).
 
+> Actualizado 2026-11-05: agentation **3.1.2** sigue siendo el latest en npm (2026-09-22, sin release nueva); el proyecto pinna `^3.1.2` [verified] https://registry.npmjs.org/agentation.
+
 ## Version History
 
 | Version | Release | Key Changes | Source |

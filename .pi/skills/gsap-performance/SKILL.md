@@ -16,7 +16,7 @@ auto_invoke:
   - "quickTo mouse"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "GSAP 3.15.0 / @gsap/react 2.1.2 / React 19.3.0 / Next.js 16.3.8"
+  version: "GSAP 3.15.1 / @gsap/react 2.1.2 / React 19.3.1 / Next.js 16.4.5"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -26,6 +26,8 @@ metadata:
     - "performance"
   priority: 55
 ---
+
+> Actualizado 2026-11-05: gsap **3.15.1** latest; corrige el ticker que omitia frames agrupados en menos de 4ms (>250Hz), relevante en moviles de alta tasa [verified] https://github.com/greensock/GSAP/tags. `easeReverse` reemplaza a `yoyoEase` (deprecado en 3.15.0) [verified] https://gsap.com/blog/3-15/.
 
 # GSAP Performance
 

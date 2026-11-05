@@ -13,8 +13,8 @@ auto_invoke:
   - "landing page animation"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "3.15.0"
-  last_verified: "2026-10-12"
+  version: "3.15.1"
+  last_verified: "2026-11-05"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -26,6 +26,8 @@ metadata:
 references:
       - "references/rules.yaml"
 ---
+
+> Actualizado 2026-11-05: gsap **3.15.1** es el latest estable (no existe 3.16) [verified] https://registry.npmjs.org/gsap; `@gsap/react` **2.1.2** estable [verified] https://registry.npmjs.org/@gsap/react. Proyecto: `gsap ^3.15.0`, `@gsap/react ^2.1.2`. `yoyoEase` queda deprecado a favor de `easeReverse` [verified] https://gsap.com/blog/3-15/. 3.15.1 corrige el ticker que omitia frames agrupados en menos de 4ms (pantallas de alta tasa) [verified] https://github.com/greensock/GSAP/tags.
 
 # GSAP Core API Reference
 

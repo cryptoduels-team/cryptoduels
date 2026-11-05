@@ -7,6 +7,8 @@ auto_invoke:
   - "Use when the user asks to \"critique this page,\" \"add design annotations,\" \"review the UI,\" \"self-driving mode,\" \"auto-annotate,\" or wants an AI agent to autonomously add design feedback annotations to a web page via the browser"
 ---
 
+> Actualizado 2026-11-05: agentation 3.1.2 sigue siendo el latest en npm (2026-09-22, sin cambios) [verified] https://registry.npmjs.org/agentation.
+
 # Agentation Self-Driving Mode
 
 Autonomously critique a web page by adding design annotations via the Agentation toolbar — in a visible headed browser so the user can watch the agent work in real time, like watching a self-driving car navigate.

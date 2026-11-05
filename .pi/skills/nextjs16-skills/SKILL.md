@@ -11,6 +11,8 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+> Actualizado 2026-11-05: proyecto `next@16.4.3`; npm latest **16.4.5** (2026-11-03, security patch de 7 CVEs moderate: cache cross-tenant en `use cache`/`unstable_cache`, cache poisoning via placeholder route params, SVG bypass en Image Optimization, cookies HttpOnly en Edge) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5. Canary: 16.5.0-canary.x.
+
 > Verificado: 2026-10-12. Proyecto CryptoDuels usa `next@^16.3.8` (repo pin: **16.3.8** — drift de dependencia, ver abajo). npm latest: **v16.4.0** (2026-10-07). Canary: 16.5.0-canary.0-8 en curso (Oct 06–10).
 
 ## Context Economy

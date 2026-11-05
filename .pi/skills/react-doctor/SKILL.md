@@ -8,6 +8,8 @@ auto_invoke:
   - "Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor"
 ---
 
+> Actualizado 2026-11-05: upstream `react-doctor` **0.9.22** es el latest; el fork CD de CryptoDuels (`1.0.0-cryptoduels.15`) sigue pinneando 0.9.17 [verified] https://github.com/millionco/react-doctor/releases. Novedades 0.9.18-0.9.22: flag `--scope contextual` (reporting por funcion/JSX/file), deteccion de writes a `ref.current` via `Object.assign` en render, skip de `.open-next/` en el security scan y pin de `eslint-plugin-react-hooks` 7.1.1 para estabilizar los diagnostics `react-hooks-js/*` [verified] mismo enlace.
+
 # React Doctor (CryptoDuels)
 
 Diagnoses React codebases for security, performance, correctness, accessibility, bundle size, and architecture issues. Returns a 0–100 health score plus per-rule findings. Active rule count: ~170+ (Next.js + React 19.2 + TanStack Query + React Compiler + supply-chain + framework gating + effect cleanup ownership + stale-request guards + React Bench accuracy + **shadcn/Radix/TanStack capability rules** + **React cleanup diagnostics**).

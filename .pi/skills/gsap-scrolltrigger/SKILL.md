@@ -13,7 +13,7 @@ auto_invoke:
   - "pin section on scroll"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "3.15.0"
+  version: "3.15.1"
   filePattern:
     - "**/landing/**"
     - "**/scroll*"
@@ -23,6 +23,8 @@ metadata:
     - "scroll"
   priority: 65
 ---
+
+> Actualizado 2026-11-05: gsap **3.15.1** latest; corrige `ScrollTrigger.refresh()` que restauraba una posicion de scroll obsoleta [verified] https://github.com/greensock/GSAP/tags. Registrar ScrollTrigger despues del `<body>`: hacerlo en `<head>` dispara un listener de `DOMContentLoaded` [verified] mismo enlace.
 
 # GSAP ScrollTrigger
 

@@ -16,7 +16,7 @@ auto_invoke:
   - "gsap/helpers"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "3.15.0"
+  version: "3.15.1"
   last_updated: "2026-10-05"
   filePattern:
     - "**/gsap*"
@@ -27,6 +27,8 @@ metadata:
     - "easeToLinear"
   priority: 55
 ---
+
+> Actualizado 2026-11-05: gsap **3.15.1** latest estable [verified] https://registry.npmjs.org/gsap; sin cambios en `gsap/utils` entre 3.15.0 y 3.15.1 [verified] https://github.com/greensock/GSAP/tags. Nota: `easeToLinear()` no aparece en la documentacion ni en el changelog consultados — tratar como no verificado.
 
 # gsap.utils
 
