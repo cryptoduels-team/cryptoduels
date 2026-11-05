@@ -180,6 +180,42 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 |------|-------|
 | pre-commit | PATH bootstrap → collect_staged → staged token-budget gate → **trajectory (blocking)** → Biome staged → supply-chain freshness → build-scripts allowlist → Railway IaC → audit-allowlist expiry → .only/.skip/.todo → storage-drift → doc-classifier → Solhint/Aderyn → GGA → TruffleHog |
 | pre-push | PATH bootstrap → F3-G7 file-size gate → skills-layer gate → type-check → affected-tests gate → DRY new-clones (jscpd) → Semgrep → TruffleHog (pushed range) |
+
+#### Qué gates disparan de verdad (gate ledger)
+
+Un gate que nunca bloquea es indistinguible de un gate roto. Boeckeler lo plantea como la pregunta
+abierta del campo: *«If sensors never fire, is that a sign of high quality or inadequate detection
+mechanisms?»* (martinfowler.com, *Harness engineering for coding agent users*, abr-2026).
+
+Cada gate registra `pass` / `find` / `skip` en `.git/gate-ledger.tsv` (local, nunca versionado):
+
+```
+pnpm gates:report
+```
+
+| Columna | Significado |
+|---------|-------------|
+| `RUNS` | veces que el gate se ejecutó de verdad (los `skip` no cuentan) |
+| `FIND` | veces que bloqueó o reportó algo |
+| `SKIP` | veces que no aplicaba (con motivo: sin ficheros TS, sin `.sol`, sin docs, herramienta ausente) |
+| `LAST SEEN` | última ejecución, o `never` |
+
+**`never` y `skip` son cosas distintas.** `never` significa que el gate no llegó a ejecutarse; `skip`
+que no aplicaba a ese commit. Confundirlos es cómo un gate deja de medir sin que nadie lo note.
+
+El informe marca además los gates que corrieron al menos 5 veces **sin encontrar nada nunca**. Eso no
+es un veredicto: puede ser un código limpio o un detector roto, y el ledger no puede distinguirlo.
+
+El registro cuesta microsegundos (un `printf` por gate, no un proceso node: el arranque de node son
+~60 ms, más que la mayoría de los gates).
+
+#### Paralelismo
+
+Los gates que solo leen el árbol staged no dependen unos de otros, así que `gate_batch_*` solapa su
+ejecución y reproduce la salida en el orden original, de modo que un fallo sigue apareciendo donde
+aparecía. Medido en esta máquina: **3222 ms → 1995 ms** (38 % menos) para el conjunto node+biome.
+
+El techo es el gate más lento del lote (biome, ~1,5 s), no la suma.
 | commit-msg | PATH bootstrap → commitlint |
 | post-merge | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron |
 | post-checkout | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron en branch checkout (flag=1) |

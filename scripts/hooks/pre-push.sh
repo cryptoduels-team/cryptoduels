@@ -21,6 +21,8 @@ set -euo pipefail
 # === PATH bootstrap (Windows registry fallback) ===
 # shellcheck source=./path-bootstrap.sh
 . "$(dirname "$0")/path-bootstrap.sh"
+# shellcheck source=./gate-ledger-lib.sh
+. "$(dirname "$0")/gate-ledger-lib.sh"
 
 # Capture git's pre-push stdin once: bash's stdin is consumed by the first
 # reader and the file-size gate needs the same protocol that the rest of the
@@ -65,7 +67,7 @@ if command -v node >/dev/null 2>&1; then
   # Two dots: the rule only reads ADDED lines, so base-only lines appearing as
   # deletions is harmless, and this avoids needing a merge-base.
   if git diff "$TRAJ_BASE" "${TRAJ_LOCAL_SHA:-HEAD}" > "$TRAJ_DIFF" 2>/dev/null; then
-    if ! node scripts/check-trajectory.mjs --diff "$TRAJ_DIFF" --enforce; then
+    if ! gate_run trajectory node scripts/check-trajectory.mjs --diff "$TRAJ_DIFF" --enforce; then
       rm -f "$TRAJ_DIFF"
       echo "Trajectory gate blocked the push. Fix the findings above." >&2
       exit 1
@@ -153,7 +155,7 @@ fi
 
 if command -v pnpm &>/dev/null; then
   echo "Running pnpm type-check..."
-  if ! pnpm type-check 2>&1; then
+  if ! gate_run type-check pnpm type-check 2>&1; then
     echo "Type-check failed. Fix type errors before pushing." >&2
     exit 1
   fi
@@ -179,7 +181,7 @@ if command -v pnpm &>/dev/null; then
   SUBGRAPH_CHANGED="$( { git diff --name-only origin/main...HEAD -- subgraph/ 2>/dev/null; git diff --name-only HEAD -- subgraph/ 2>/dev/null; } | sort -u | grep -E '\.ts$' | head -1 || true )"
   if [ -n "$SUBGRAPH_CHANGED" ]; then
     echo "Running AssemblyScript compile gate (subgraph touched by $SUBGRAPH_CHANGED)..."
-    if ! pnpm --filter @cryptoduels/subgraph build 2>&1; then
+    if ! gate_run subgraph-build pnpm --filter @cryptoduels/subgraph build 2>&1; then
       echo "AssemblyScript compile gate failed. The subgraph does not build; fix it before pushing." >&2
       echo "  Note: asc rejects TypeScript-only syntax (import type, inline { type X })." >&2
       exit 1
@@ -202,13 +204,17 @@ fi
 # the script itself fails to run, the gate emits a WARNING and continues.
 if command -v pnpm &>/dev/null; then
   echo "Running affected-tests gate…"
-  if ! printf '%s' "$STDIN_BUF" | node scripts/check-affected-tests.mjs; then
+  if printf '%s' "$STDIN_BUF" | node scripts/check-affected-tests.mjs; then
+    gate_record affected-tests pass
+  else
+    gate_record affected-tests find
     echo "Affected-tests gate blocked the push. Fix test failures before pushing." >&2
     exit 1
   fi
   echo "Affected-tests gate passed."
 else
   echo "WARNING: pnpm not found on PATH — skipping affected-tests gate." >&2
+  gate_skip affected-tests "pnpm not on PATH"
 fi
 
 # === DRY new-clones gate (fail-hard on findings, fail-open on tool failure) ===
@@ -250,18 +256,22 @@ else
   echo "Semgrep NOT INSTALLED. Install it to enable the pre-push security scan." >&2
   echo "Install: pip install semgrep" >&2
   echo "Security gate skipped — this is a WARN, not a block." >&2
+  gate_skip semgrep "semgrep not installed"
 fi
 
 if [ $SEMGREP_EXIT_CODE -eq 1 ]; then
+  gate_record semgrep find
   echo "Semgrep found security issues:"
   echo "$SEMGREP_OUTPUT" >&2
   # Defer the block until after TruffleHog: the secret scan must always run.
   SEMGREP_BLOCK=1
 elif [ $SEMGREP_EXIT_CODE -ne 0 ]; then
   echo "WARNING: Semgrep crashed (exit $SEMGREP_EXIT_CODE). Skipping." >&2
+  gate_skip semgrep "semgrep crashed"
 fi
 
 if [ $SEMGREP_EXIT_CODE -eq 0 ]; then
+  gate_record semgrep pass
   echo "Semgrep: no security issues found."
 fi
 
@@ -290,7 +300,7 @@ if command -v trufflehog &>/dev/null; then
   if [ -z "$STDIN_BUF" ]; then
     # No stdin: cannot determine refs — fall back to full history scan.
     echo "TruffleHog: empty stdin, falling back to full history scan..." >&2
-    if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
+    if ! gate_run trufflehog trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
       echo "TruffleHog found verified secrets. Fix them before pushing." >&2
       exit 1
     fi
@@ -309,7 +319,7 @@ if command -v trufflehog &>/dev/null; then
         if [[ "$_SEEN_RANGES" != *full* ]]; then
           _SEEN_RANGES="$_SEEN_RANGES|full"
           echo "TruffleHog: new branch ($LOCAL_SHA), scanning full history..." >&2
-          if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
+          if ! gate_run trufflehog trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
             echo "TruffleHog found verified secrets. Fix them before pushing." >&2
             exit 1
           fi
@@ -331,7 +341,7 @@ if command -v trufflehog &>/dev/null; then
       # Count commits to scan.
       N=$(git rev-list --count "$REMOTE_SHA".."$LOCAL_SHA" 2>&1) || {
         echo "TruffleHog: rev-list failed for $LOCAL_REF — falling back to full history scan." >&2
-        if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
+        if ! gate_run trufflehog trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
           echo "TruffleHog found verified secrets. Fix them before pushing." >&2
           exit 1
         fi
