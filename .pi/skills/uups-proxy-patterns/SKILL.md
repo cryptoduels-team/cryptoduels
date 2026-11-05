@@ -38,7 +38,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-10-13 (OZ v5.7.0 — GitHub release 2026-07-29 ([release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)); Create3, ERC1967Clones, SimulateCall final; EIP712 ShortString ≤31 bytes via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation; **NPM alert**: OZ 5.7.0 is on NPM `dev` dist-tag, NOT `latest` — NPM `latest` = 5.6.1. Pin ^5.7.0 may resolve to 5.6.1 if 5.7.0 never promoted to `latest` ([NPM](https://registry.npmjs.org/@openzeppelin/contracts)). Hardhat 3.20.0 (npm latest 2026-10-13): compilation perf improvement + expanded Amsterdam EIPs (EIP-2780/8246) + CREATE2 gas cheatcodes ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0)). 3.19.0 superseded. 3.18.0: test profiles in Solidity tests ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)). 3.17.0: project pin (latest stable hasta 2026-09-08). 3.16.0: opt-in `hardhat-slang-solx` plugin ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)). 3.15.0: templates to Solidity 0.8.34 + forge-std v1.16.2 ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)). 3.13.0: `--tolerance` for `--snapshot-check` ([PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487)), fallback configVariable ([PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453)), stack traces at `-vvvvv`+ ([PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454)). Solidity 0.8.36: `LinearizedBaseContracts` fix ([release](https://github.com/ethereum/solidity/releases/tag/v0.8.36)). 0.8.35: `ERC7201` namespace builtin ([blog](https://blog.soliditylang.org/2024/06/04/solidity-0.8.35-release/)). hardhat-deploy 2.0.30 / rocketh 0.23.1 — chain ID validation from rocketh 0.23.0 ([commit](https://github.com/wighawag/rocketh/commit/daa5edc)); 0.23.1 relaxes for local dev (31337/1337); 0.22.0: `legacy` TX type support ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.22.0)). hardhat-deploy 2.0.26 / rocketh 0.21.0 — `--is-fork` replaces `HARDHAT_FORK`, `env.capturedTransactions` ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)). v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; OZ deprecation: `-upgradeable` aliases removed in v6 — use canonical imports ([#5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906)); SafeERC20.tryGetDecimals() added)
+> Verified: 2026-11-05 (OZ v5.7.0 — GitHub release 2026-07-29 ([release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)); Create3, ERC1967Clones, SimulateCall final; EIP712 ShortString ≤31 bytes via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation; **NPM alert**: OZ 5.7.0 is on NPM `dev` dist-tag, NOT `latest` — NPM `latest` = 5.6.1. Pin ^5.7.0 may resolve to 5.6.1 if 5.7.0 never promoted to `latest` ([NPM](https://registry.npmjs.org/@openzeppelin/contracts)). Hardhat 3.21.2 (npm latest 2026-10-29): EIP-7954 experimental, Amsterdam en Hoodi, EDR v0.24.0, `viemChain` en hardhat-viem 3.1.0, y fix del L1 data fee en redes OP simuladas ([releases](https://github.com/NomicFoundation/hardhat/releases)). 3.21.1: state gas EIP-8037 y gas accounting con `isolate`. 3.21.0: EIP-7954/EIP-8037/EDR v0.24.0. 3.20.0: compilation perf improvement + expanded Amsterdam EIPs (EIP-2780/8246) + CREATE2 gas cheatcodes ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0)). 3.19.0 superseded. 3.18.0: test profiles in Solidity tests ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)). 3.17.0: project pin (latest stable hasta 2026-09-08). 3.16.0: opt-in `hardhat-slang-solx` plugin ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)). 3.15.0: templates to Solidity 0.8.34 + forge-std v1.16.2 ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)). 3.13.0: `--tolerance` for `--snapshot-check` ([PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487)), fallback configVariable ([PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453)), stack traces at `-vvvvv`+ ([PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454)). Solidity 0.8.38 latest (2026-10-22, security fix del Yul optimizer + preparación Glamsterdam, `swapn`/`dupn`/`exchange` como futuras reserved keywords — [release](https://github.com/ethereum/solidity/releases/tag/v0.8.38)); 0.8.36: `LinearizedBaseContracts` fix ([release](https://github.com/ethereum/solidity/releases/tag/v0.8.36)); 0.8.35: `ERC7201` namespace builtin ([blog](https://blog.soliditylang.org/2024/06/04/solidity-0.8.35-release/)). hardhat-deploy 2.3.0 / rocketh 0.26.2 — npm latest 2026-10-28, hardhat-deploy v2 ahora dentro del monorepo rocketh con subpath `hardhat-deploy/extensions` ([releases](https://github.com/wighawag/rocketh/releases)); 2.0.30 / 0.23.1 — chain ID validation from rocketh 0.23.0 ([commit](https://github.com/wighawag/rocketh/commit/daa5edc)); 0.23.1 relaxes for local dev (31337/1337); 0.22.0: `legacy` TX type support ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.22.0)). hardhat-deploy 2.0.26 / rocketh 0.21.0 — `--is-fork` replaces `HARDHAT_FORK`, `env.capturedTransactions` ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)). v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; OZ deprecation: `-upgradeable` aliases removed in v6 — use canonical imports ([#5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906)); SafeERC20.tryGetDecimals() added)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -103,7 +103,7 @@ Full reference implementation: [`references/upgrade-examples.md`](references/upg
 
 ```solidity
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.38;
 
 // OZ v5.5.0 (Nov 2025): Initializable, UUPSUpgradeable, ReentrancyGuard,
 // ERC721Holder, ERC1155Holder are NO LONGER transpiled. Aliases in
@@ -360,11 +360,11 @@ Hardhat v3.13.0 through v3.17.0 shipped non-breaking changes relevant to CryptoD
 
 #### HH 3.15.0 (Aug 2026)
 
-- **Templates updated to Solidity 0.8.34 + forge-std v1.16.2**: default Hardhat templates now ship with newer Solidity compiler and Foundry test deps ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)). CryptoDuels pins Solidity 0.8.28 in `hardhat.config.ts` — this only affects fresh `npx hardhat init` scaffolds, not existing projects. Faster Solidity test compilation reported.
+- **Templates updated to Solidity 0.8.34 + forge-std v1.16.2**: default Hardhat templates now ship with newer Solidity compiler and Foundry test deps ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)). CryptoDuels pins Solidity 0.8.38 + `evmVersion: 'prague'` in `hardhat.config.ts` (ADR-0028) — this only affects fresh `npx hardhat init` scaffolds, not existing projects. Faster Solidity test compilation reported.
 
 #### HH 3.16.0 (Sep 7, 2026)
 
-- **Opt-in `hardhat-slang-solx` plugin**: experimental Slang-based Solidity compiler integration. Does NOT replace solc — opt-in only via plugin registration ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)). CryptoDuels: no action needed. Monitor for future stable integration if Slang offers faster compilation or better error messages for the Solidity 0.8.28 contract set.
+- **Opt-in `hardhat-slang-solx` plugin**: experimental Slang-based Solidity compiler integration. Does NOT replace solc — opt-in only via plugin registration ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)). CryptoDuels: no action needed. Monitor for future stable integration if Slang offers faster compilation or better error messages for the Solidity 0.8.38 contract set.
 
 CryptoDuels: no breaking changes across 3.13→3.17. The `--tolerance` flag can be adopted in CI gas-snapshot tests to reduce flakiness.
 
@@ -391,7 +391,28 @@ Supersedes 3.19.0. No breaking changes.
 - **Expanded Amsterdam EIPs**: EIP-2780 (resource-based intrinsic transaction gas — [PR #8710](https://github.com/NomicFoundation/hardhat/pull/8710)), EIP-8246 (self-destruct burn retention in creation tx — [PR #8710](https://github.com/NomicFoundation/hardhat/pull/8710)). CryptoDuels: no self-destruct usage, but affects gas modeling in Amsterdam tests.
 - **`lastFrameGas` and `snapshotGasLastFrame` cheatcodes** now record CREATE/CREATE2 frames — directly useful for gas snapshot testing of UUPS proxy deploys via CREATE2 in CI ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0)).
 
-**CryptoDuels assessment**: Safe to upgrade. Pin ^3.17.0 still no obligacion. The CREATE2 gas cheatcodes are the most relevant feature for UUPS deploy testing. Can be adopted when pin is updated.
+#### HH 3.21.x (npm latest — 3.21.2, 2026-10-29)
+
+Supersedes 3.20.0. No breaking changes for CryptoDuels ([releases](https://github.com/NomicFoundation/hardhat/releases)).
+
+- **3.21.0 (2026-10-22)**: EIP-7954 experimental (initcode hasta 128 KiB, código desplegado hasta 64 KiB) — relevante solo si un día el `CryptoDuelsVault` supera el límite de 24 KiB, hoy no; Amsterdam en Hoodi; EDR v0.24.0; `viemChain` option en `hardhat-viem` 3.1.0 ([release 3.21.0](https://github.com/NomicFoundation/hardhat/releases/tag/3.21.0)).
+- **Fix relevante para Ronin L2**: las redes OP simuladas ahora cobran el L1 data fee correctamente ([release 3.21.0](https://github.com/NomicFoundation/hardhat/releases/tag/3.21.0)). Antes de esto, los gas snapshots de `deployViaProxy` en una red OP simulada subestimaban el coste real de deploy.
+- **3.21.1 (2026-10-26)**: cheatcodes mostrados por nombre en vez de raw selector, contabilidad completa de state gas EIP-8037, fix de gas accounting con `isolate`.
+- **3.21.2 (2026-10-29)**: patch.
+
+**CryptoDuels assessment**: safe to upgrade. Pin ^3.17.0 still no obligacion. El fix del L1 data fee en redes OP es la razón más fuerte para subir el pin antes del próximo deploy a Saigon.
+
+#### hardhat-deploy 2.3.0 / rocketh 0.26.2 (npm latest — 2026-10-28)
+
+hardhat-deploy v2 vive ahora dentro del monorepo rocketh, con subpath `hardhat-deploy/extensions`; `@rocketh/viem` 0.20.5 ([releases](https://github.com/wighawag/rocketh/releases)). CryptoDuels sigue pinneado en `^2.0.26` / `^0.21.0`: adoptar 2.3.0 / 0.26.2 es una decisión de dependencias (editar `package.json` + `pnpm install`), no parte de este refresh.
+
+#### Foundry 1.9.0 — impacto en tests de upgrade (2026-11-02)
+
+[Release](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0). Dos cambios afectan los tests de upgrade de `contracts/`:
+
+- **`vm.getRecordedLogs()` ya no retorna logs de calls/creations revertidas.** Un test que verifique que `upgradeToAndCall` revierte y luego inspeccione logs con `getRecordedLogs()` deja de verlos; usar `vm.expectEmit` para los eventos que sí deben emitirse y `vm.expectRevert` para el revert.
+- **`vm.deployCode` cobra el creation gas al caller** y aplica el límite de initcode y el state gas de Amsterdam. Un `snapshotGasLastCall` alrededor de un deploy de implementación UUPS cambia de valor: re-baseline el snapshot antes de compararlo.
+- El debugger built-in fue reemplazado por SolDB (`--debug`); `--debug-layout` ya no existe. Ninguno de los dos está en el flujo del proyecto.
 
 ---
 

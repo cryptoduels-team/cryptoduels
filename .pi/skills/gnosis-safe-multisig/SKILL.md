@@ -35,7 +35,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-10-13** — protocol-kit `8.0.8` (latest, [NPM](https://www.npmjs.com/package/@safe-global/protocol-kit) — bump safe-deployments) / api-kit `5.0.4` (latest, [NPM](https://www.npmjs.com/package/@safe-global/api-kit)) / types-kit `4.0.1` ([CHANGELOG](https://raw.githubusercontent.com/safe-global/safe-core-sdk/main/packages/protocol-kit/CHANGELOG.md)) / relay-kit `6.1.2` (latest, [NPM](https://www.npmjs.com/package/@safe-global/relay-kit), GelatoRelayPack @deprecated → Safe4337Pack) / testing-kit `0.3.0` / sdk-starter-kit `4.0.0`. Safe v1.5.0 released (Module Guards, repo rename a `safe-fndn/safe-smart-account`). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` MANDATORY. Ver: [v1.5.0 contracts](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0), [safe-deployments `1.37.63`](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.63).
+> **Verificado: 2026-11-05** — protocol-kit `8.0.11` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/protocol-kit); 8.0.9 añadió GenLayer, 8.0.10 republicó workspace deps) / api-kit `5.0.4` (latest, sin cambios) / types-kit `4.0.1` (latest) / relay-kit `6.1.5` (npm `latest`, [NPM](https://registry.npmjs.org/@safe-global/relay-kit); 6.1.3 GenLayer + bump de deployments) / safe-deployments `1.37.67` (2026-11-05) / testing-kit `0.3.0` / sdk-starter-kit `4.0.0`. Safe v1.5.0 released (Module Guards, repo rename a `safe-fndn/safe-smart-account`); v1.4.0 deprecated en favor de v1.4.1. Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` MANDATORY. Ver: [v1.5.0 contracts](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0), [safe-deployments `1.37.67`](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.67).
 > **Ronin Guardian role migration (Jun 2026):** Guardian role moved from Conduit Multisig 1 to RoninConduitOwner eth:0xE9Ad97… (5-of-6 joint Ronin/Conduit Safe: 4 Ronin + 2 Conduit signers). ProxyAdminOwner rotated 2026-05-21. Full L2BEAT Stage 0 audit trail: https://disco.l2beat.com/ui/p/roninnetwork.
 > **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
 > **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
@@ -86,12 +86,12 @@ Safe acts as the `owner` of UUPS proxies. All privileged calls
 ## 3. SDK Setup
 
 ```bash
-pnpm add @safe-global/protocol-kit@^8.0.8 \
+pnpm add @safe-global/protocol-kit@^8.0.11 \
          @safe-global/api-kit@^5.0.4 \
          @safe-global/types-kit@^4.0.1
 ```
 
-**Versiones (2026-10-13):** protocol-kit `8.0.8` (latest, safe-deployments bump) / api-kit `5.0.4` (latest) / relay-kit `6.1.2` (latest, GelatoRelayPack @deprecated → Safe4337Pack) / sdk-starter-kit `4.0.0` / types-kit `4.0.1` / testing-kit `0.3.0`.
+**Versiones (2026-11-05):** protocol-kit `8.0.11` (npm latest) / api-kit `5.0.4` (latest) / relay-kit `6.1.5` (latest, GelatoRelayPack @deprecated → Safe4337Pack) / sdk-starter-kit `4.0.0` / types-kit `4.0.1` / testing-kit `0.3.0` / safe-deployments `1.37.67`. Los bumps 8.0.9→8.0.11 y 6.1.3→6.1.5 son patches sin breaking changes documentados ([registry](https://registry.npmjs.org/@safe-global/protocol-kit)).
 
 **Breaking changes v8.x (Ronin-relevantes):**
 
@@ -102,7 +102,7 @@ pnpm add @safe-global/protocol-kit@^8.0.8 \
 | viem ^2.52 + abitype ^1.2.3 | CryptoDuels ya usa viem ^2.55.19 — compatible. Verificar no tener duplicados de abitype |
 | Node >= 20, pnpm >= 10.16 | CryptoDuels: pnpm 12.1.0 ✓, Node 20+ ✓ |
 
-> **DEPRECATED (relay-kit 6.1.0→6.1.2):** `GelatoRelayPack`, `GelatoOptions`, `GelatoEstimateFeeProps`, `GelatoEstimateFeeResult`, `GelatoCreateTransactionProps`, `GelatoExecuteTransactionProps` marcados `@deprecated` (console.warn, sin change de comportamiento). Migrar a `Safe4337Pack` (soporta sponsored + ERC-20-paid). GelatoRelayPack será removido en 7.x. Ver [relay-kit 6.1.0](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.0), [relay-kit 6.1.2](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.2).
+> **DEPRECATED (relay-kit 6.1.0→6.1.5):** `GelatoRelayPack`, `GelatoOptions`, `GelatoEstimateFeeProps`, `GelatoEstimateFeeResult`, `GelatoCreateTransactionProps`, `GelatoExecuteTransactionProps` marcados `@deprecated` (console.warn, sin change de comportamiento). **Gelato dejó de estar soportado el 2026-09-01** ([guía oficial](https://docs.safe.global/sdk/relay-kit/guides/gelato-relay)): no es una deprecación blanda, el relayer ya no está disponible. Migrar a `Safe4337Pack` (soporta sponsored + ERC-20-paid). GelatoRelayPack será removido en 7.x. Ver [relay-kit 6.1.0](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.0), [relay-kit 6.1.4](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.4).
 
 **New features v7.1.0+ (r71 Apr 2026 → v8.x ago 2026):
 
@@ -283,12 +283,12 @@ Full upgrade script: [`references/sdk-examples.md#uups-upgrade`](references/sdk-
 
 | Paquete | Uso |
 |---|---|
-| `@safe-global/relay-kit@^6.1.2` | Sponsored tx via `Safe4337Pack` (reemplaza `GelatoRelayPack`) |
+| `@safe-global/relay-kit@^6.1.5` | Sponsored tx via `Safe4337Pack` (reemplaza `GelatoRelayPack`) |
 | `Safe4337Pack` | Sponsor + ERC-20-paid tx; soporta Stash gas sponsorship |
 
-- `GelatoRelayPack` @deprecated en 6.1.0, **removido en 7.x** — actualizar antes de migrar
-- `Safe4337Pack` es el successor directo: sponsored + ERC-20-paid
-- Fuentes: [relay-kit 6.1.0](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.0), [relay-kit 6.1.2](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.2)
+- `GelatoRelayPack` @deprecated en 6.1.0, **removido en 7.x** — actualizar antes de migrar. Gelato dejó de estar soportado el 2026-09-01: el relay ya no responde, no es una advertencia cosmética ([guía](https://docs.safe.global/sdk/relay-kit/guides/gelato-relay)).
+- `Safe4337Pack` es el successor directo: sponsored + ERC-20-paid. Requiere Safe ≥ v1.4.1 en la red: en Ronin (v1.3.0) **no aplica** hasta que exista deployment de 1.4.1+ y del módulo 4337.
+- Fuentes: [relay-kit 6.1.0](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.0), [relay-kit 6.1.4](https://github.com/safe-global/safe-core-sdk/releases/tag/relay-kit-v6.1.4)
 
 ### Recommended Safe setup
 
@@ -379,7 +379,7 @@ Ninguno fue bug de smart contract — todo operacional. Tu auditoría Solidity N
 ```bash
 curl -s https://raw.githubusercontent.com/safe-global/safe-deployments/main/src/assets/v1.4.1/safe.json \
   | jq -e '.networkAddresses["2020"]' && echo "v1.4.1 LIVE on Ronin" || echo "still v1.3.0 only"
-# safe-deployments registry: https://github.com/safe-global/safe-deployments/releases (latest: 1.37.63)
+# safe-deployments registry: https://github.com/safe-global/safe-deployments/releases (latest: 1.37.67, 2026-11-05)
 ```
 
 **Ronin L2 hardfork completado (12 mayo 2026, block #55,577,490):** ~10h downtime. Estado confirmado post-fork:
@@ -461,7 +461,7 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 - Ronin Transaction Service: https://transaction.multisig.roninchain.com
 - Safe v1.3.0 contract repo: https://github.com/safe-fndn/safe-smart-account/tree/v1.3.0-libs.0
 - Safe v1.5.0 changelog (deprecations, Module Guards, repo rename): https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0
-- **safe-deployments** [1.37.63 — latest, Sep 2026):](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.63)
+- **safe-deployments** [1.37.67 — latest, 2026-11-05](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.67)
 - safe-tx-hashes-util (Cyfrin verifier): https://github.com/pcaversaccio/safe-tx-hashes-util
 - Drift hack analysis (Cyfrin): https://www.cyfrin.io/blog/drift-hack-learnings
 - Drift incident report (BlockSec): https://blocksec.com/blog/drift-protocol-incident-multisig-governance-compromise-via-durable-nonce-exploitation
