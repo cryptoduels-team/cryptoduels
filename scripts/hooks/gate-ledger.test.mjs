@@ -217,8 +217,17 @@ describe('the parallel batch', () => {
 
   test('gates really do overlap, not just queue', () => {
     // The output-order test would pass even if the batch ran them one by one.
-    // Three one-second sleeps must finish in about one second.
-    const script = `
+    // The budget is calibrated against this machine rather than fixed: a CI
+    // runner is several times slower than a laptop, and a magic constant turns
+    // a correct implementation into an intermittent failure.
+    const one = `
+      . scripts/hooks/gate-ledger-lib.sh
+      GATE_LEDGER=/dev/null
+      gate_batch_start
+      gate_batch_add_silent a sleep 1
+      gate_batch_join >/dev/null 2>&1
+    `;
+    const three = `
       . scripts/hooks/gate-ledger-lib.sh
       GATE_LEDGER=/dev/null
       gate_batch_start
@@ -227,10 +236,23 @@ describe('the parallel batch', () => {
       gate_batch_add_silent c sleep 1
       gate_batch_join >/dev/null 2>&1
     `;
-    const started = Date.now();
-    shell(script);
-    const elapsed = Date.now() - started;
-    assert.ok(elapsed < 2400, `3 x 1s took ${elapsed}ms — the batch is not concurrent`);
+
+    const startSingle = Date.now();
+    shell(one);
+    const single = Date.now() - startSingle;
+
+    const startBatch = Date.now();
+    shell(three);
+    const batch = Date.now() - startBatch;
+
+    // Sequential execution costs three sleeps; concurrent costs one plus
+    // overhead. Half way between is the line, so machine speed cancels out.
+    const sequentialFloor = single * 2;
+    assert.ok(
+      batch < sequentialFloor,
+      `3 concurrent sleeps took ${batch}ms against a ${sequentialFloor}ms sequential floor ` +
+        `(one sleep measured ${single}ms) — the batch is not concurrent`,
+    );
   });
 
   test('a failing gate makes the batch fail without hiding the others', () => {

@@ -59,6 +59,7 @@ Write the test first. Watch it fail. Write minimal code to pass.
 | Coverage KPI tracking | Incentiva tests triviales, no meaningful tests | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
 | Over-mocking dependencias propias | Tests pasan con código roto (mocks muy permissivos) | — [monday.com, what-is-tdd](https://monday.com/blog/rnd/what-is-tdd/) |
 | Coverage 100% sin mutation | False confidence — tests "pasan" con mutantes vivos | — [testfort.com, 2026-05-21](https://testfort.com/blog/test-driven-development) |
+| **Test tautológico** | La aserción recalcula el valor esperado igual que el código (`expect(add(a,b)).toBe(a+b)`), así que pasa por construcción y **nunca puede contradecir al código**. Es un test que no puede fallar. Ver abajo. | |
 
 Detalle completo en `references/ai-assisted-tdd.md` — leer ANTES de delegar feature a sub-agente o iterar con el LLM.
 
@@ -196,6 +197,54 @@ Over-engineered
 ### REFACTOR — Clean Up
 
 After green only: remove duplication, improve names, extract helpers. Keep tests green. Don't add behavior.
+
+## Seams: dónde va el test
+
+Un **seam** (costura) es el límite público donde observas comportamiento sin mirar dentro: la
+interfaz del módulo. Los tests viven en costuras, nunca contra detalles internos.
+
+**Solo se testea en costuras acordadas de antemano.** Antes de escribir el primer test, escribe la
+lista de costuras bajo prueba y confírmala con el director. Ningún test se escribe en una costura sin
+confirmar. No se puede testear todo, así que acordar las costuras es cómo el esfuerzo cae en los
+caminos críticos y la lógica compleja en vez de en cada caso límite.
+
+**Dónde se escribe la lista:** en el manifiesto de `enforce-skills`, bajo `Seams`. Así el director la
+ve en el cierre y puede corregirla antes de que existan veinte tests en la costura equivocada. Una
+lista que solo vive en la cabeza del agente no se acuerda con nadie.
+
+Da a cada costura propuesta una línea con qué atrapa y qué se le escapa. Si la forma de esa interfaz
+está en duda (profundidad del módulo, dónde va la costura), eso es `codebase-design` — ver la tabla
+de workflow en `enforce-skills`.
+
+## Tests que no pueden fallar
+
+Un test existe para poder contradecir al código. Si no puede, no es un test: es decoración con
+sintaxis de aserción.
+
+**Tautológico** — la aserción recalcula el esperado con la misma lógica que el código:
+
+```ts
+// MAL: pasa siempre, incluso si add() está roto de la misma forma
+const sum = (a: number, b: number) => a + b;
+test('suma', () => assert.equal(sum(2, 3), 2 + 3));
+
+// BIEN: el esperado viene de una fuente independiente
+const sum = (a: number, b: number) => a + b;
+test('suma', () => assert.equal(sum(2, 3), 5)); // literal de un ejemplo resuelto
+```
+
+El esperado debe venir de fuera del código: un literal conocido, un ejemplo trabajado a mano, la
+especificación. Nunca de una segunda ejecución del mismo cálculo, ni de un snapshot generado por el
+propio código.
+
+**La prueba empírica, y es la única que vale:** rompe el código a propósito y comprueba que el test
+falla. Razonar sobre el test no basta — cuatro tests que no podían fallar se encontraron en una sola
+sesión de este repo, tres de ellos en código escrito el turno anterior.
+
+Casos reales ya vistos aquí: una aserción que solo comprobaba el **orden** de la salida (pasa aunque
+las piezas corran de una en una); un test que usaba un mensaje que no produce hallazgo, así que daba
+igual si la regla corría; y una aserción del tipo `errors.length === 0 || errors.every(...)`, que es
+verdadera por construcción.
 
 ## Good Tests
 
