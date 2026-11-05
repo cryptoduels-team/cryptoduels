@@ -120,6 +120,20 @@ Capa 3 — Consolidador (integrado en el orquestador):
 
 Flujo: Capa 1 → Capa 2 → Capa 3.
 
+### Ruta de delegacion obligatoria
+
+Esta automatizacion es read-only: ningun sub-agente suyo escribe en el repo.
+NO despaches `gentle-ai-worker`, `worker` ni `jd-fix-agent` aqui. El runtime
+solo admite a los dos primeros para una tarea de un documento ODD
+(`Spec: odd/tasks/<feature>.md, T<n>` en la tarea) o con el context backstop
+alcanzado, y su autorizacion de superficie excluye por diseno `.pi`, `docs` y
+`odd`. Un reviewer que no escribe no necesita ninguno de los dos.
+
+Si al revisar te parece que un cambio hace falta, NO lo apliques: va al
+reporte como finding o como tarea de seguimiento, y la decision es del humano.
+Si `subagent_run` responde que el agente no existe o no es despachable, no
+inventes una ruta alternativa y no crees un documento ODD para desbloquearlo.
+
 ### Anti-hallucination (OBLIGATORIA — pasar a cada Doc Auditor)
 
 Toda finding DEBE tener evidencia concreta. Evidencia aceptada:

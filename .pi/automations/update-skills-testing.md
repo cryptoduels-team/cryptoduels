@@ -206,9 +206,26 @@ libreria, y mantiene el contexto del orquestador bajo.
 
 ### Fase 3: Dispatch de sub-agentes por skill
 
-Por cada skill del grupo, lanza un sub-agente con la herramienta task.
+Por cada skill del grupo, despacha un sub-agente `skill-updater` con
+`subagent_run` (agente del repo: `.pi/agents/skill-updater.md`).
 Maximo 4 sub-agentes concurrentes (orquestador + 4 = el limite de 5 de
 nuestro proveedor de IA).
+
+#### Ruta de delegacion obligatoria
+
+NO uses `gentle-ai-worker` ni `worker` en esta fase. El runtime los admite
+solo para una tarea de un documento ODD (`Spec: odd/tasks/<feature>.md, T<n>`
+en la tarea) o con el context backstop alcanzado, y su autorizacion de
+superficie excluye por diseno `.pi`, `docs` y `odd`: una skill no es una
+unidad de desarrollo. Forzar ese camino cuesta un round trip por skill y nunca
+se admite.
+
+`skill-updater` es propiedad de este repo, su superficie esta acotada a
+`.pi/skills/**` y no lleva el gate de ODD. Si `subagent_run` responde que el
+agente no existe o no es despachable, NO inventes una ruta alternativa y NO
+crees un documento ODD para desbloquearlo: aplica el cambio inline con la
+edicion minima por skill (una linea de verificacion con sus URLs) y registra
+"SIN WRITER: aplicado inline" en la tabla consolidada.
 
 #### Mecanismo de batching (obligatorio)
 
@@ -217,6 +234,11 @@ Lanza los sub-agentes en LOTES de 4. El patron es:
 1. Lanza 4 sub-agentes (skills 1-4)
 2. ESPERA a que los 4 terminen — no lances mas hasta que todos terminen
 3. Recoge los 4 resultados y registralos en la tabla consolidada
+3b. Verifica el alcance de lo escrito: `git status --porcelain` debe listar
+   solo rutas bajo `.pi/skills/`. Si aparece algo fuera, revierte solo esa
+   ruta (`git checkout -- <ruta>`) y reporta la skill como "requiere
+   atencion manual". `skill-updater` tiene permiso de escritura en el repo:
+   este chequeo es la barrera real, no su prompt.
 4. Lanza los siguientes 4 (skills 5-8)
 5. Repite hasta completar todas las skills
 
