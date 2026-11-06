@@ -40,7 +40,7 @@
 | **Verificación** | Sourcify (Ronin) | — | Verificación de contratos |
 | **Monorepo** | Turborepo + pnpm | **^2.11.10** / **pnpm 12.5.1** | Orquestación de builds |
 | **Lint/format** | Biome | **^2.5.14** (2.5.14 instalado) | Raíz **y** `apps/web`. Ver «Lint: dos herramientas, a propósito» |
-| **Lenguaje** | TypeScript | **7.0.2** | Todos los workspaces |
+| **Lenguaje** | TypeScript | **7.0.2** | Todos los workspaces. `apps/web` añade un alias a la API de TS 6 — ver «Frontend» |
 
 > **Deuda de seguridad cerrada.** El pin exacto `next@16.4.2` que exigía la corrección de los 2 RCE
 > críticos de `16.3.8` (#1534) se sustituyó por `16.4.3`, que mantiene el parche y ya está fuera de la
@@ -266,6 +266,7 @@ cryptoduels/
 | `@next/bundle-analyzer` | ^16.4.3 | Análisis de bundle |
 | `agentation` | ^3.1.2 | Toolbar de anotaciones visuales |
 | `eslint` + `eslint-config-next` | ^9.39.5 / ^16.3.5 | Lint propio del frontend |
+| `typescript` | **`npm:@typescript/typescript6@6.0.2`** | **Alias deliberado.** Ver nota debajo |
 | `undici` | ^7.30.1 | Cliente HTTP |
 | **Testing** | | |
 | `vitest` | **^5.0.5** | Test runner |
@@ -282,6 +283,15 @@ cryptoduels/
 > **No planificado**: error tracking externo (Sentry y similares), descartado por decisión del
 > director (2026-09-20). La observabilidad de errores se cubre con logs estructurados (wide events)
 > y alertas sobre métricas.
+
+> **Por qué `apps/web` lleva un alias de TypeScript.** TypeScript 7 es un port nativo a Go y **no
+> incluye la API del compilador**; la API llega en 7.1. `typescript-eslint`, que `eslint-config-next`
+> arrastra, importa esa API y sin ella aborta antes de lintar un solo fichero
+> (`typescript-eslint does not support TS 7.0`). Microsoft publicó `@typescript/typescript6`
+> justo para esta transición: reexporta la API de 6.0 y expone su binario como `tsc6`, así que
+> `tsc` sigue resolviendo a 7.0.2 y se conserva la velocidad. **Es intencionado: no lo cambies a
+> `7.0.2`** — eslint dejaría de arrancar. Cuando `typescript-eslint` soporte la API de 7.1
+> (issue #10940), el alias se puede quitar.
 
 ### Backend worker (`apps/worker/`)
 
