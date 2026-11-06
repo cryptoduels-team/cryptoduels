@@ -1,12 +1,17 @@
 {
+  // `src/**` is AssemblyScript (graph-ts), not TypeScript: `u64`, `changetype`
+  // and `assert` are AS builtins tsc cannot resolve, so tsc reports hundreds of
+  // TS2304 here and always has. Nothing gates on this config — subgraph has no
+  // `type-check` script, so turbo never runs it. It exists for editor support.
+  // `node16` because TypeScript 7 removed `moduleResolution: "node"` (TS5108).
   "compilerOptions": {
     "target": "ES2022",
-    "module": "commonjs",
+    "module": "node16",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "moduleResolution": "node",
+    "moduleResolution": "node16",
     "resolveJsonModule": true,
     "declaration": true,
     "outDir": "./dist"
