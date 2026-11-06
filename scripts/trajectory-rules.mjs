@@ -173,6 +173,15 @@ const VERIFICATION_COMMAND = Object.freeze([
   /\b(?:vitest|jest)\b/,
   /\b(?:hardhat|forge)\s+test\b/,
   /\bnode\s+--test\b/,
+  // A remote CI status read is evidence of the same kind as a local test run:
+  // `gh pr checks` exits non-zero when any check failed, so its exit code
+  // carries a verdict. Without this, an agent that reads the checks and then
+  // says "CI is green" was accused of claiming without evidence.
+  //
+  // Deliberately NOT `gh pr view --json ...`: that prints the same data whether
+  // the checks passed or failed and always exits 0. Counting it would make the
+  // mere presence of a command imply a verdict it never reached.
+  /\bgh\s+pr\s+checks\b/,
 ]);
 
 /**

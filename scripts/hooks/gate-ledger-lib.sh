@@ -74,7 +74,14 @@ gate_batch_add() {
   shift
   GATE_BATCH_ORDER="$GATE_BATCH_ORDER $_gb_gate"
   # Subshell: the gate's exit code is captured, not lost to `wait`.
-  ( "$@" >"$GATE_BATCH_DIR/$_gb_gate.out" 2>&1; echo $? >"$GATE_BATCH_DIR/$_gb_gate.rc" ) &
+  #
+  # `set +e` is load-bearing. A plain subshell INHERITS `set -e` from the hook,
+  # so a failing gate killed the subshell before `echo $?` ran: the rc file was
+  # never written and gate_batch_join's `|| echo 1` substituted a synthetic 1.
+  # It still read as failure, but a gate that exits 127 (binary missing) became
+  # indistinguishable from one that exits 1 (the gate ran and failed). Measured
+  # 2026-11-06: without `set +e` the rc file is empty; with it, 127.
+  ( set +e; "$@" >"$GATE_BATCH_DIR/$_gb_gate.out" 2>&1; echo $? >"$GATE_BATCH_DIR/$_gb_gate.rc" ) &
 }
 
 # Same, for a member that is itself a group whose gates already recorded
@@ -84,7 +91,9 @@ gate_batch_add_silent() {
   shift
   GATE_BATCH_ORDER="$GATE_BATCH_ORDER $_gb_gate"
   printf '1' >"$GATE_BATCH_DIR/$_gb_gate.silent"
-  ( "$@" >"$GATE_BATCH_DIR/$_gb_gate.out" 2>&1; echo $? >"$GATE_BATCH_DIR/$_gb_gate.rc" ) &
+  # Same `set +e` as gate_batch_add, for the same reason: capture the exit
+  # code instead of dying before the write.
+  ( set +e; "$@" >"$GATE_BATCH_DIR/$_gb_gate.out" 2>&1; echo $? >"$GATE_BATCH_DIR/$_gb_gate.rc" ) &
 }
 
 gate_batch_join() {

@@ -447,3 +447,33 @@ describe('findUnverifiedClaims — a background job result is evidence too', () 
     assert.deepEqual(accepted(), []);
   });
 });
+
+describe('findUnverifiedClaims — what counts as verification', () => {
+  const CLAIM = 'All checks are green.';
+
+  it('accepts a remote CI status read, which carries a real exit code', () => {
+    // An agent that says "CI is green" after actually reading the checks was
+    // accused of claiming without evidence, because only local test runs were
+    // recognised. `gh pr checks` exits non-zero when a check failed, so it is
+    // evidence in the same sense a test run is.
+    const session = [
+      msg(bash('gh pr checks 1622')),
+      bashResult('gh pr checks 1622'),
+      msg(text(CLAIM)),
+    ].join('\n');
+    assert.deepEqual(findUnverifiedClaims(session, { tailMessages: 20 }), []);
+  });
+
+  it('still rejects a data dump that asserts nothing', () => {
+    // `gh pr view --json ...` prints the same data whether the checks passed or
+    // failed and always exits 0. Recognising it would turn the gate into a
+    // rubber stamp: the presence of a command would imply a verdict it never
+    // reached.
+    const session = [
+      msg(bash('gh pr view 1622 --json statusCheckRollup')),
+      bashResult('gh pr view 1622 --json statusCheckRollup'),
+      msg(text(CLAIM)),
+    ].join('\n');
+    assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+  });
+});
