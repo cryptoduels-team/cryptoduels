@@ -165,12 +165,21 @@ fi
 # gate_batch_add takes a command and its arguments as SEPARATE arguments
 # (`( "$@" ... )`); one quoted string would be looked up as a single binary
 # name. Shell constructs therefore go through `sh -c`.
+#
+# The Semgrep half lives in semgrep-gate-lib.sh: the changed-file selection,
+# the scan and its deferred decision are one responsibility and were pushing
+# this file past the size gate that says a hook must be readable whole.
+. "$(dirname "$0")/semgrep-gate-lib.sh"
+
 PUSH_STDIN_FILE="$(mktemp)"
 printf '%s' "$STDIN_BUF" >"$PUSH_STDIN_FILE"
 SEMGREP_OUT_FILE="$(mktemp)"
 SEMGREP_RC_FILE="$(mktemp)"
+SEMGREP_LIST_FILE="$(mktemp)"
 SEMGREP_BLOCK=0
 export PYTHONUTF8=1
+
+semgrep_prepare "$STDIN_BUF" "$SEMGREP_LIST_FILE"
 
 gate_batch_start
 if command -v pnpm &>/dev/null; then
@@ -201,17 +210,18 @@ fi
 
 # Semgrep's decision (pass / find / crash-skip) runs AFTER TruffleHog, so the
 # secret scan always runs even when Semgrep found something. The scan writes
-# its output and exit code to files for that later decision, and the batch
+# its JSON report and exit code to files for that later decision, and the batch
 # member always exits 0 so a finding does not fail the batch itself.
 if command -v semgrep &>/dev/null; then
-  gate_batch_add_silent semgrep sh -c \
-    'semgrep scan \
-       --config p/security-audit --config p/smart-contracts \
-       --include "*.ts" --include "*.tsx" --include "*.sol" \
-       --exclude "node_modules" --exclude ".next" --exclude "dist" \
-       --quiet >"$1" 2>&1
-     echo $? >"$2"' \
-    _ "$SEMGREP_OUT_FILE" "$SEMGREP_RC_FILE"
+  if [ "$SEMGREP_FILE_COUNT" -eq 0 ] && [ "$SEMGREP_WHOLE_TREE" -eq 0 ]; then
+    echo "Semgrep: no changed .ts/.tsx/.sol files in this push — nothing to scan." >&2
+    gate_skip semgrep "no changed source files in this push"
+  else
+    gate_batch_add_silent semgrep sh -c \
+      '. "$1"; shift; semgrep_scan_body "$@"' \
+      _ "$(dirname "$0")/semgrep-gate-lib.sh" \
+      "$SEMGREP_OUT_FILE" "$SEMGREP_RC_FILE" "$SEMGREP_LIST_FILE" "$SEMGREP_WHOLE_TREE"
+  fi
 else
   echo "Semgrep NOT INSTALLED. Install it to enable the pre-push security scan." >&2
   echo "Install: pip install semgrep" >&2
@@ -223,7 +233,7 @@ if ! gate_batch_join; then
   echo "A pre-push gate blocked the push. Fix the findings above and retry." >&2
   exit 1
 fi
-rm -f "$PUSH_STDIN_FILE"
+rm -f "$PUSH_STDIN_FILE" "$SEMGREP_LIST_FILE"
 
 # === AssemblyScript compile gate (fail-hard when the subgraph is touched) ===
 # CI runs `graph codegen/build/test` for subgraph/** (subgraph.yml), but a paid-tier
@@ -366,33 +376,9 @@ else
 fi
 
 # Semgrep's decision, deferred until every other scan has run: the secret scan
-# must always execute even when Semgrep found something.
-if [ -f "$SEMGREP_RC_FILE" ]; then
-  # A missing or empty rc file means the scan never ran to completion; treat
-  # that as "no verdict" rather than as a pass.
-  SEMGREP_EXIT_CODE=0
-  if [ -s "$SEMGREP_RC_FILE" ]; then
-    SEMGREP_EXIT_CODE=$(cat "$SEMGREP_RC_FILE")
-  fi
-  SEMGREP_OUTPUT=$(cat "$SEMGREP_OUT_FILE" 2>/dev/null) || SEMGREP_OUTPUT=""
-  case "$SEMGREP_EXIT_CODE" in
-    0)
-      gate_record semgrep pass
-      echo "Semgrep: no security issues found."
-      ;;
-    1)
-      gate_record semgrep find
-      echo "Semgrep found security issues:" >&2
-      echo "$SEMGREP_OUTPUT" >&2
-      SEMGREP_BLOCK=1
-      ;;
-    *)
-      echo "WARNING: Semgrep crashed (exit $SEMGREP_EXIT_CODE). Skipping." >&2
-      gate_skip semgrep "semgrep crashed"
-      ;;
-  esac
-  rm -f "$SEMGREP_OUT_FILE" "$SEMGREP_RC_FILE"
-fi
+# must always execute even when Semgrep found something. semgrep_decide sets
+# SEMGREP_BLOCK and records the outcome in the ledger.
+semgrep_decide "$SEMGREP_OUT_FILE" "$SEMGREP_RC_FILE"
 
 if [ "$SEMGREP_BLOCK" -eq 1 ]; then
   echo "Semgrep found security issues — push blocked. Fix them before pushing." >&2

@@ -117,6 +117,10 @@ export async function verifyStockfishBinary(path: string): Promise<boolean> {
       resolve(false);
     }, 2_000);
 
+    // The path is STOCKFISH_PATH, a deployment variable validated by
+    // env-schema.ts and defaulting to empty — never user input. Flagged by the
+    // Semgrep gate only after that gate was fixed to actually fail (2026-11-06).
+    // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
     const proc = spawn(path, [], {
       stdio: ['pipe', 'pipe', 'ignore'],
     });
@@ -232,6 +236,8 @@ export function probeStockfish(stockfishPath: string, cpuinfo?: string): ProbeRe
  */
 function verifyStockfishBinarySync(path: string): boolean {
   try {
+    // Same path as above: STOCKFISH_PATH from deployment config, not user input.
+    // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
     const result = spawnSync(path, [], {
       stdio: ['pipe', 'pipe', 'ignore'],
       timeout: 2_000,

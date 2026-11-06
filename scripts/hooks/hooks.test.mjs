@@ -631,12 +631,17 @@ test('pre-commit.sh — uses --diff-filter=ACMR', () => {
 /* ------------------------------------------------------------------ */
 
 test('pre-push.sh — Semgrep capture is errexit-safe', () => {
-  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
-  // The semgrep scan line must end with `|| SEMGREP_EXIT_CODE=$?` or the
-  // assignment must use `|| SEMGREP_EXIT_CODE=$?` on the same logical line.
+  // A bare `SEMGREP_OUTPUT=$(semgrep ...)` fires errexit before `$?` is read.
+  // The gate captures the code into a file from inside its own subshell
+  // instead, and that subshell always exits 0 so a finding cannot fail the
+  // batch before TruffleHog runs.
   assert.ok(
-    content.includes('|| SEMGREP_EXIT_CODE=$?') || content.match(/semgrep scan.*\)\s*\|\|/s),
-    'pre-push.sh must capture semgrep exit code without triggering set -e',
+    /echo \$\? >"\$rc_file"/.test(prePushSources()),
+    'the scan must capture its exit code into the rc file',
+  );
+  assert.ok(
+    !/SEMGREP_OUTPUT=\$\(semgrep/.test(prePush()),
+    'the hook must not capture semgrep output in a bare assignment',
   );
 });
 
@@ -665,14 +670,14 @@ test('pre-push.sh — rev-list failure falls back to full history scan', () => {
 /* ------------------------------------------------------------------ */
 
 test('pre-push.sh — Semgrep findings defer the block until TruffleHog ran', () => {
-  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
-  const hogIdx = content.indexOf('# === TruffleHog');
+  const hook = prePush();
+  const hogIdx = hook.indexOf('# === TruffleHog');
   assert.ok(hogIdx > -1, 'pre-push.sh must keep the TruffleHog section');
   assert.ok(
-    content.includes('SEMGREP_BLOCK=1'),
+    prePushSources().includes('SEMGREP_BLOCK=1'),
     'a Semgrep finding must set the deferred block flag',
   );
-  const finalBlock = content.lastIndexOf('SEMGREP_BLOCK" -eq 1');
+  const finalBlock = hook.lastIndexOf('SEMGREP_BLOCK" -eq 1');
   assert.ok(finalBlock > -1, 'pre-push.sh must evaluate the deferred Semgrep block');
   assert.ok(
     finalBlock > hogIdx,
@@ -1142,6 +1147,12 @@ test('pre-push.sh — skills-layer gate: exits 1 on skills_layer_gate failure', 
 /** The hook source, read fresh per test so a mutation is always visible. */
 const prePush = () => readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
 
+/** pre-push.sh plus the libraries it sources: the Semgrep gate has its own file. */
+const prePushSources = () =>
+  ['scripts/hooks/pre-push.sh', 'scripts/hooks/semgrep-gate-lib.sh']
+    .map((f) => readFileSync(`${ROOT}/${f}`, 'utf8'))
+    .join('\n');
+
 /** Every gate name the hook records in the ledger, in source order. */
 function ledgerGateNames(content) {
   const names = new Set();
@@ -1202,7 +1213,7 @@ test('pre-push.sh — gate_batch_add is called with separate arguments, never on
 });
 
 test('pre-push.sh — the Semgrep block is still deferred until after TruffleHog', () => {
-  const content = prePush();
+  const content = prePushSources();
   const trufflehog = content.indexOf('# === TruffleHog');
   const semgrepDecision = content.indexOf("Semgrep's decision, deferred");
   const semgrepBlock = content.indexOf('Semgrep found security issues — push blocked');
@@ -1224,7 +1235,73 @@ test('pre-push.sh — SEMGREP_BLOCK is initialised before set -u can reach it', 
 });
 
 test('pre-push.sh — Semgrep scans with the binary that exists', () => {
-  const content = prePush();
+  const content = prePushSources();
   assert.ok(/\bsemgrep scan/.test(content), 'the scan must invoke `semgrep`, not a misspelling');
   assert.ok(!/\bsemgate\b/.test(content), 'no misspelled binary name may remain');
+});
+
+/* ------------------------------------------------------------------ */
+/*  36 — pre-push.sh: Semgrep must be able to fail, and scan the diff  */
+/*                                                                    */
+/*  Measured 2026-11-06 with semgrep 1.177.0: in TEXT mode a scan     */
+/*  that finds something exits 2, and `--error` alone still exits 2.  */
+/*  Only `--json --error` returns 1 for findings. The hook reads 1 as */
+/*  "block", so before this the gate could not block at all — two     */
+/*  ERROR findings sat in the tree unblocked.                         */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — Semgrep runs with --json --error so its exit code means something', () => {
+  const content = prePushSources();
+  const scanLine = content.slice(content.indexOf('semgrep scan'));
+  assert.ok(
+    /--error/.test(scanLine),
+    'the scan needs --error: without it semgrep exits 0 on findings',
+  );
+  assert.ok(
+    /--json/.test(scanLine),
+    'the scan needs --json: in text mode findings exit 2, which reads as a crash',
+  );
+  assert.ok(
+    /--severity ERROR/.test(scanLine),
+    'only ERROR severity may block; this tree has 107 INFO findings',
+  );
+});
+
+test('pre-push.sh — Semgrep scans the files this push changes, not the whole tree', () => {
+  const content = prePushSources();
+  assert.ok(
+    content.includes('--diff-filter=ACMR'),
+    'the changed-file list must come from a git diff, excluding deletions',
+  );
+  assert.ok(/SEMGREP_LIST_FILE/.test(content), 'the changed-file list must be passed to the scan');
+  assert.ok(
+    content.includes('no changed source files in this push'),
+    'a push with no scannable files must skip the gate with a recorded reason',
+  );
+});
+
+test('pre-push.sh — a very large change falls back to the whole-tree scan', () => {
+  const sources = prePushSources();
+  assert.ok(
+    sources.includes('SEMGREP_WHOLE_TREE'),
+    'a large push must fall back to the whole-tree scan rather than truncating',
+  );
+  assert.ok(
+    sources.includes('SEMGREP_MAX_FILES=200'),
+    'the fallback threshold must be stated in the source, not implied',
+  );
+  assert.ok(
+    /-gt "\$SEMGREP_MAX_FILES"/.test(sources),
+    'the comparison must read the named threshold, so the two cannot drift apart',
+  );
+});
+
+test('pre-push.sh — the Semgrep decision blocks only on exit code 1', () => {
+  const content = prePushSources();
+  const decision = content.slice(content.indexOf("Semgrep's decision, deferred"));
+  assert.ok(/1\)\s*\n\s*gate_record semgrep find/.test(decision), 'exit 1 must record a finding');
+  assert.ok(
+    /gate_skip semgrep "semgrep crashed"/.test(decision),
+    'any other non-zero code must be recorded as a crash, never as a finding',
+  );
 });
