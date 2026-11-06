@@ -261,8 +261,6 @@ Metodología transversal: ver [METHODOLOGY-counterexample-pinning.md](METHODOLOG
 
 ## 13. Decision log — por qué este diseño y no otro
 
-Las decisiones arquitecturales del dominio no son obvias. Documentadas aquí para que un reviewer futuro entienda los trade-offs antes de proponer cambios.
-
 | Decisión | Alternativas descartadas | Por qué |
 |---|---|---|
 | **Tres archivos (creator + reaper + reconcile)** | Un solo `DuelManager` con todos los métodos | Separation of concerns: Creator firma, Reaper monitorea, Reconcile arranca. Cada uno tiene una sola razón de cambio (SRP). Reconcile es one-shot vs Reaper periódico — fundir los dos esconde el lifecycle |

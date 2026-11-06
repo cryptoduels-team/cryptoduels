@@ -247,8 +247,6 @@ Metodología transversal: ver [METHODOLOGY-counterexample-pinning.md](METHODOLOG
 
 ## 13. Decision log — por qué este diseño y no otro
 
-Las decisiones arquitecturales del dominio no son obvias. Documentadas aquí para que un reviewer futuro entienda los trade-offs antes de proponer cambios.
-
 | Decisión | Alternativas descartadas | Por qué |
 |---|---|---|
 | **`setTimeout` recursivo en `finally`, NO `setInterval`** | `setInterval(tick, 3000)` | `setInterval` encolaría callbacks solapadas si un tick excede el intervalo (RPC lento sobre Ronin). `setTimeout` garantiza no-overlap por diseño |

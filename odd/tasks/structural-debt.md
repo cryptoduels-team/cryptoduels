@@ -172,3 +172,33 @@ dieron rc=0 — que es exactamente lo que hace un gate ciego. El rc=0 no era pru
 - `check-new-deps.test.mjs:727` ↔ `:759` (22L): dos casos de test distintos que comparten forma.
 - `handleSeedStored` en los dos resolvers (18L): comparten forma pero el cuerpo diverge por
   dominio (prefijo de log, campos del resultado); extraerlo sería un `if (isChess)`.
+
+**L11 — T10 cierre: el DRY gate da un falso positivo por desplazamiento de líneas.**
+Medido en ambos lados con el mismo jscpd y la misma config:
+
+| | clones | líneas duplicadas |
+|---|---|---|
+| `origin/main` | 37 | 715 |
+| esta rama | **18** | **291** |
+
+(−51 % de clones, −59 % de líneas). Aun así `test:dry:gate` falla con «3 new clones»,
+porque compara **coordenadas** (`fichero:línea`), no conceptos. T6 movió el §12 de las
+constituciones y los bloques que ya existían aparecieron con otra línea.
+
+Los 3 «nuevos» son la **estructura compartida de las constituciones**: la tabla de
+propiedades, el aviso «Si añades una propiedad nueva…» y el encabezado de §13. Esa
+simetría es deliberada — permite leer cualquier constitución igual — y destruirla para
+satisfacer una métrica de texto sería el error opuesto. Es el mismo patrón que ya
+registré en Engram #5180: el % de jscpd sobre un conjunto que se ha reordenado no mide
+la calidad del cambio.
+
+**Lo que sí quité** (era redundancia real, no simetría): la frase
+«Las decisiones arquitecturales del dominio no son obvias. Documentadas aquí para que un
+reviewer futuro entienda los trade-offs antes de proponer cambios» repetida en 4
+constituciones — decía lo que el título «§13 Decision log — por qué este diseño y no
+otro» ya dice, que es exactamente lo que `clean-code` prohíbe.
+
+**Decisión pendiente del director:** el gate bloqueará el push mientras `origin/main`
+tenga la versión larga del §12. Al mergear esta rama, `origin/main` pasa a tener la
+versión corta y los 3 bloques dejarán de ser «nuevos». Alternativa si se prefiere no
+mergear todavía: aceptar el gate con conocimiento del neto medido.

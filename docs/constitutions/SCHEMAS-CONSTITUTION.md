@@ -241,8 +241,6 @@ Metodología transversal: ver [METHODOLOGY-counterexample-pinning.md](METHODOLOG
 
 ## 13. Decision log — por qué este diseño y no otro
 
-Las decisiones arquitecturales del dominio no son obvias. Documentadas aquí para que un reviewer futuro entienda los trade-offs antes de proponer cambios.
-
 | Decisión | Alternativas descartadas | Por qué |
 |---|---|---|
 | **Schemas Zod en `apps/worker/src/ws/`, NO en `packages/shared/`** | Mover a shared para "single source of truth" | Frontend no valida server messages (server-authoritative). Locality > prematura abstracción. Si futuro consumidor frontend valida, mover entonces |

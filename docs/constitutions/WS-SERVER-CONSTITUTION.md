@@ -273,8 +273,6 @@ Metodología transversal: ver [METHODOLOGY-counterexample-pinning.md](METHODOLOG
 
 ## 13. Decision log — por qué este diseño y no otro
 
-Las decisiones arquitecturales del dominio no son obvias. Documentadas aquí para que un reviewer futuro entienda los trade-offs antes de proponer cambios.
-
 | Decisión | Alternativas descartadas | Por qué |
 |---|---|---|
 | **3 SUTs en una sola constitución, no 3 docs separados** | Doc por clase (sessions/delivery/heartbeat) | Las invariantes se cruzan: heartbeat usa sessions.values()+remove; delivery usa sessions.notifyPlayer+get; server.ts usa los 3. Una sola fuente de verdad evita drift |
