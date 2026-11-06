@@ -75,6 +75,17 @@ infraestructura (remote cache de Turbo) o cambio de norma (un workflow de barrid
 **fuera**, por la restricción S3. Se reportan, no se implementan.
 
 **L5** (evidencia, 2026-11-05): el gate Semgrep del pre-push escanea el árbol completo
-(31.9 s) mientras CI ya lo escanea entero en `security-audit.yml`. Acotarlo al diff del
-push sería el mayor ahorro local (31.9 s → segundos), pero estrechar un gate de seguridad
-es un trade-off de seguridad: queda como **decisión del director**, no se implementa aquí.
+(31.9 s). Acotarlo al diff del push sería el mayor ahorro local (31.9 s → segundos), pero
+estrechar un gate de seguridad es un trade-off de seguridad: queda como **decisión del
+director**, no se implementa aquí.
+
+**L6** (corrección, 2026-11-06): L5 afirmaba que «CI ya lo escanea entero en
+`security-audit.yml`». **Era falso**: ese workflow corre `pnpm audit`, SBOM y TruffleHog,
+no Semgrep. La cobertura del árbol completo la da la GitHub App de Semgrep Cloud Platform
+en cada PR (check `semgrep-cloud-platform/scan`, verificado SUCCESS en #1622; el
+`.semgrepignore` de la raíz existe por esa integración). El director autorizó acotar el
+gate local al diff en el turno siguiente; la corrección del trade-off vive en
+`scripts/hooks/semgrep-gate-lib.sh` y `docs/HOOKS-INVENTORY.md`, commit `287ae946`.
+
+**L7** (decisión del director, 2026-11-06): «push y PR, sin merge». PR **#1622** abierto
+sobre `main`, 8 commits, todos los checks en verde.
