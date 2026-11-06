@@ -31,11 +31,14 @@
 # Why the changed files and not the whole tree: the whole-tree scan cost
 # 12.6 s on every push and, measured 2026-11-05, exited 0 — it re-confirmed
 # a state already known to be clean. A handful of changed files costs 3-4 s.
-# The trade-off, stated plainly: an issue in a file this push does not touch
-# is no longer reported locally. Nothing else runs Semgrep — the CI
-# `security-audit` workflow runs pnpm audit, SBOM and TruffleHog — so a
-# full-tree pass is a deliberate separate exercise, not something this gate
-# silently replaced.
+#
+# Full-tree coverage does not disappear with this: the Semgrep Cloud Platform
+# GitHub App runs a whole-repository scan on every pull request (evidenced by
+# the `semgrep-cloud-platform/scan` check and by the `.semgrepignore` at the
+# repo root, which excludes `.pi/`, `docs/` and `coverage/`). This local gate
+# is the fast feedback loop on the diff; the cloud scan is the backstop. The
+# correction is recorded here because an earlier version of this comment said
+# nothing else ran Semgrep, and that was wrong.
 
 SEMGREP_CONFIG_ARGS='--config p/security-audit --config p/smart-contracts'
 SEMGREP_MAX_FILES=200
