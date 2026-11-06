@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { settleAll, sleepWithSignal } from './async-utils.js';
+import { runTracked, settleAll, sleepWithSignal } from './async-utils.js';
 
 describe('settleAll — resolves when every promise settles or the timeout fires', () => {
   it('SA.1 — resolves immediately on an empty set', async () => {
@@ -55,5 +55,30 @@ describe('sleepWithSignal — a sleep that can be aborted', () => {
     setTimeout(() => controller.abort(), 20);
     await expect(sleeping).rejects.toThrow('AbortError');
     expect(Date.now() - start).toBeLessThan(1_000);
+  });
+});
+
+describe('runTracked — track a promise in a set until it settles', () => {
+  it('RT.1 — the promise is in the set while running and gone after', async () => {
+    const inflight = new Set<Promise<unknown>>();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+
+    const running = runTracked(inflight, () => gate.then(() => 'done'));
+    expect(inflight.size).toBe(1);
+
+    release();
+    await expect(running).resolves.toBe('done');
+    expect(inflight.size).toBe(0);
+  });
+
+  it('RT.2 — a rejecting operation still clears the set and propagates', async () => {
+    const inflight = new Set<Promise<unknown>>();
+    await expect(runTracked(inflight, () => Promise.reject(new Error('boom')))).rejects.toThrow(
+      'boom',
+    );
+    expect(inflight.size).toBe(0);
   });
 });

@@ -144,3 +144,31 @@ Además, los dos ficheros de comandos no eran subconjuntos puros: el BDD tenía
 `cmdSet` con soporte `EX` y `cmdZrangebyscore`, que `test-support` no tenía. En vez de
 elegir uno y perder comportamiento, el superconjunto pasa a `test-support` y el BDD
 re-exporta. 2941 tests de worker y 2575 pasos de BDD en verde lo confirman.
+
+**L10 — T10: mi propio refactor de T4 dejó ciego un gate de seguridad, y lo cazó el test nuevo.**
+Al fusionar `readStagedManifest`/`readHeadManifest` en `readManifest(gitShow)` (T4), el callback
+perdió su argumento: `readManifest` invoca `gitShow()` sin parámetros, pero los call sites seguían
+pasando `(p) => git show :${p}`. Resultado en producción: `git show :undefined` → null → el gate
+comparaba **HEAD contra nada** y respondía rc=0 siempre. Los dos gates de supply-chain
+(`check-new-deps.mjs`, `check-build-scripts-allowlist.mjs`) estuvieron ciegos al lado staged desde
+`b9fc2746` hasta este commit.
+
+**Por qué no lo cazaron los 556 tests de `hooks.test.mjs`:** ninguno ejercita el bucle de lectura
+de manifests. Prueban las funciones puras (extracción, comparación, parseo de allowBuilds) y mockean
+la E/S. Un gate puede estar roto en su único punto de contacto con git y tener la suite verde.
+Lo cazó `MP.1`, que inyecta un `execFile` falso y asserta los argumentos exactos que recibe.
+
+Arreglado con `readManifestPair(execFile, path)`, que cierra sobre `path` en lugar de esperar que
+`readManifest` se lo pase. Verificado con una sonda real: HEAD y staged se leen ambos (antes,
+staged era null).
+
+**Lección aplicada:** «el gate hace X» hay que ejecutarlo, no leerlo. Ejecuté los gates tras T4 y
+dieron rc=0 — que es exactamente lo que hace un gate ciego. El rc=0 no era prueba de que funcionara.
+
+**Clones restantes tras T10: 5 de código, todos con razón medida.**
+- `mock-redis-store.ts` ↔ `bdd-mock-redis-store.ts` (12L): runtimes incompatibles (vitest vs CJS).
+- `AccountingInvariant.t.sol` ↔ `VRFTransientReentry.t.sol` (15L): setup de Foundry; unificarlo
+  acopla dos suites de invariantes que deben poder divergir.
+- `check-new-deps.test.mjs:727` ↔ `:759` (22L): dos casos de test distintos que comparten forma.
+- `handleSeedStored` en los dos resolvers (18L): comparten forma pero el cuerpo diverge por
+  dominio (prefijo de log, campos del resultado); extraerlo sería un `if (isChess)`.

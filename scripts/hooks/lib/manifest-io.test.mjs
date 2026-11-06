@@ -10,7 +10,9 @@ import { describe, it } from 'node:test';
 import {
   collectChangedDependencies,
   extractDeps,
+  isSafeManifestPath,
   readManifest,
+  readManifestPair,
   readPnpmWorkspace,
 } from './manifest-io.mjs';
 
@@ -105,5 +107,44 @@ describe('readPnpmWorkspace', () => {
       }, 'x'),
       '',
     );
+  });
+});
+
+describe('isSafeManifestPath', () => {
+  it('MS.1 — accepts ordinary manifest paths', () => {
+    assert.equal(isSafeManifestPath('package.json'), true);
+    assert.equal(isSafeManifestPath('apps/web/package.json'), true);
+    assert.equal(isSafeManifestPath('@scope/pkg/package.json'), true);
+  });
+
+  it('MS.2 — rejects shell metacharacters and paths that are not manifests', () => {
+    // A hostile path such as `a$(touch pwn)/package.json` must never reach a
+    // shell, and a path that is not a manifest must never be read.
+    assert.equal(isSafeManifestPath('a$(touch pwn)/package.json'), false);
+    assert.equal(isSafeManifestPath('a;whoami/package.json'), false);
+    assert.equal(isSafeManifestPath('apps/web/index.ts'), false);
+  });
+});
+
+describe('readManifestPair', () => {
+  it('MP.1 — reads HEAD and staged from the same path via the injected exec', () => {
+    const calls = [];
+    const exec = (_cmd, args) => {
+      calls.push(args[1]);
+      return args[1].startsWith('HEAD:') ? '{"v":"head"}' : '{"v":"staged"}';
+    };
+    const pair = readManifestPair(exec, 'package.json');
+    assert.deepEqual(pair.head, { v: 'head' });
+    assert.deepEqual(pair.staged, { v: 'staged' });
+    assert.deepEqual(calls, ['HEAD:package.json', ':package.json']);
+  });
+
+  it('MP.2 — a git failure on either side yields null, not a throw', () => {
+    const exec = () => {
+      throw new Error('not a git repo');
+    };
+    const pair = readManifestPair(exec, 'package.json');
+    assert.equal(pair.head, null);
+    assert.equal(pair.staged, null);
   });
 });

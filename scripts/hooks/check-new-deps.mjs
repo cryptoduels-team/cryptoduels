@@ -21,7 +21,11 @@
  */
 
 import { pathToFileURL } from 'node:url';
-import { collectChangedDependencies, readManifest } from './lib/manifest-io.mjs';
+import {
+  collectChangedDependencies,
+  extractAliasPackage,
+  readAllManifestPairs,
+} from './lib/manifest-io.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Pure helpers (testable without network / git)                      */
@@ -221,38 +225,6 @@ function resolveSpec(spec, registryData) {
 
   return UNRESOLVABLE_SPEC;
 }
-/**
- * For npm alias specs ("npm:pkg@range"), extract the real package name so the
- * registry query and the exception list use the underlying dep instead of the
- * literal alias.
- *
- * Returns null for every non-alias spec. Callers write
- * `extractAliasPackage(dep.version) || dep.name`, so returning the version
- * string here would make "^4.0.0" hijack both the registry query and the
- * exception match — silently bypassing the freshness gate for every ordinary
- * dependency (findings R3-001, R3-002, R4-alias-passthrough-gate-bypass).
- *
- * @param {string} versionSpec - the version field from package.json
- * @returns {string|null} the underlying package name, or null when not an alias
- */
-function extractAliasPackage(versionSpec) {
-  if (typeof versionSpec !== 'string' || !versionSpec.startsWith('npm:')) return null;
-  const afterPrefix = versionSpec.slice(4);
-  if (!afterPrefix) return null;
-  // Scoped: '@scope/name@version' → '@scope/name'
-  if (afterPrefix.startsWith('@')) {
-    const lastAt = afterPrefix.lastIndexOf('@');
-    if (lastAt > 0 && lastAt < afterPrefix.length - 1) {
-      return afterPrefix.substring(0, lastAt);
-    }
-    return afterPrefix; // '@scope/name' with no version
-  }
-  // Unscoped: 'pkg@version' or 'pkg' with no version
-  const atIdx = afterPrefix.indexOf('@');
-  if (atIdx > 0) return afterPrefix.substring(0, atIdx);
-  return afterPrefix; // bare name with no '@version' portion
-}
-
 /**
  * Check whether a dependency matches the exception list.
  *
@@ -524,29 +496,14 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     process.exit(0);
   }
 
-  const headManifests = {};
-  const stagedManifestsParsed = {};
-
-  for (const path of stagedPaths) {
-    // Path injection guard (R3): reject paths with shell metacharacters.
-    // A hostile path like `a$(touch pwn)/package.json` must never reach
-    // the shell. Skip with a warning instead.
-    if (!/^[A-Za-z0-9_@./-]*package\.json$/.test(path)) {
-      console.error(`WARN: ${path} — rejected by path safety check`);
-      continue;
-    }
-
-    try {
-      headManifests[path] = readManifest(
-        () => String(execFileSync('git', ['show', `HEAD:${path}`], { encoding: 'utf8' })) || null,
-      );
-      stagedManifestsParsed[path] = readManifest(
-        (p) => String(execFileSync('git', ['show', `:${p}`], { encoding: 'utf8' })) || null,
-      );
-    } catch (err) {
-      console.error(`WARN: could not read manifest ${path}: ${err.message}`);
-    }
-  }
+  // Path injection guard (R3) and the git reads both live in
+  // readAllManifestPairs: a hostile path like `a$(touch pwn)/package.json` must
+  // never reach the shell, and the guard belongs with the read it protects.
+  const { head: headManifests, staged: stagedManifestsParsed } = readAllManifestPairs(
+    execFileSync,
+    stagedPaths,
+    (msg) => console.error(`WARN: ${msg}`),
+  );
 
   const exceptionsContent = readExceptionsFile(readFileSync, EXCEPTION_FILE_PATH);
   const exceptions = parseExceptions(exceptionsContent);

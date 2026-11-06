@@ -59,3 +59,25 @@ export function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> 
     signal.addEventListener('abort', onAbort, { once: true });
   });
 }
+
+/**
+ * Run `operation` while holding its promise in `inflight`, and clear it however
+ * the operation ends.
+ *
+ * Both game resolvers wrapped `_resolve` in the same try/finally so a shutdown
+ * drain (`settleAll`) could wait for in-flight resolutions. The tracking is not
+ * domain logic, and a resolver that forgot the `finally` would leak an entry
+ * that keeps the drain waiting for a promise that already finished.
+ */
+export async function runTracked<T>(
+  inflight: Set<Promise<unknown>>,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const promise = operation();
+  inflight.add(promise);
+  try {
+    return await promise;
+  } finally {
+    inflight.delete(promise);
+  }
+}

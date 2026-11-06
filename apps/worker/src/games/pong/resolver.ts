@@ -16,7 +16,7 @@ import type { DrawSeedService } from '../../chess/resolver.js';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
-import { settleAll, sleepWithSignal } from '../../infra/async-utils.js';
+import { runTracked, settleAll, sleepWithSignal } from '../../infra/async-utils.js';
 import type { DomainEvents, TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
 
@@ -84,13 +84,7 @@ export class PongResolver {
   }
 
   async resolve(result: PongGameResult): Promise<void> {
-    const promise = this._resolve(result);
-    this.inflight.add(promise);
-    try {
-      await promise;
-    } finally {
-      this.inflight.delete(promise);
-    }
+    await runTracked(this.inflight, () => this._resolve(result));
   }
 
   /** Handle a DuelSeedStored event: resolve the draw with the persisted replayHash. */

@@ -22,7 +22,12 @@
 /* ------------------------------------------------------------------ */
 
 import { pathToFileURL } from 'node:url';
-import { collectChangedDependencies, readManifest, readPnpmWorkspace } from './lib/manifest-io.mjs';
+import {
+  collectChangedDependencies,
+  extractAliasPackage,
+  readAllManifestPairs,
+  readPnpmWorkspace,
+} from './lib/manifest-io.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Pure helpers                                                       */
@@ -50,25 +55,6 @@ function parseAllowBuilds(content) {
   }
 
   return [];
-}
-
-/**
- * For npm alias specs ("npm:pkg@range"), extract the real package name.
- */
-function extractAliasPackage(versionSpec) {
-  if (typeof versionSpec !== 'string' || !versionSpec.startsWith('npm:')) return null;
-  const afterPrefix = versionSpec.slice(4);
-  if (!afterPrefix) return null;
-  if (afterPrefix.startsWith('@')) {
-    const lastAt = afterPrefix.lastIndexOf('@');
-    if (lastAt > 0 && lastAt < afterPrefix.length - 1) {
-      return afterPrefix.substring(0, lastAt);
-    }
-    return afterPrefix;
-  }
-  const atIdx = afterPrefix.indexOf('@');
-  if (atIdx > 0) return afterPrefix.substring(0, atIdx);
-  return afterPrefix;
 }
 
 /**
@@ -221,26 +207,11 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     process.exit(0);
   }
 
-  const headManifests = {};
-  const stagedManifestsParsed = {};
-
-  for (const path of stagedPaths) {
-    if (!/^[A-Za-z0-9_@./-]*package\.json$/.test(path)) {
-      console.error(`WARN: ${path} — rejected by path safety check`);
-      continue;
-    }
-
-    try {
-      headManifests[path] = readManifest(
-        () => String(execFileSync('git', ['show', `HEAD:${path}`], { encoding: 'utf8' })) || null,
-      );
-      stagedManifestsParsed[path] = readManifest(
-        (p) => String(execFileSync('git', ['show', `:${p}`], { encoding: 'utf8' })) || null,
-      );
-    } catch (err) {
-      console.error(`WARN: could not read manifest ${path}: ${err.message}`);
-    }
-  }
+  const { head: headManifests, staged: stagedManifestsParsed } = readAllManifestPairs(
+    execFileSync,
+    stagedPaths,
+    (msg) => console.error(`WARN: ${msg}`),
+  );
 
   // Parse allowBuilds from pnpm-workspace.yaml
   const workspaceContent = readPnpmWorkspace(readFileSync, 'pnpm-workspace.yaml');

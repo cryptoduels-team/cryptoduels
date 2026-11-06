@@ -80,3 +80,89 @@ export function readPnpmWorkspace(readFileFn, path) {
     return '';
   }
 }
+
+/**
+ * True when `path` is a package.json safe to hand to a shell.
+ *
+ * Both gates ran the same inline regex. A hostile path such as
+ * `a$(touch pwn)/package.json` must never reach `execFileSync`, and a path that
+ * is not a manifest must never be parsed as one.
+ */
+export function isSafeManifestPath(path) {
+  return /^[A-Za-z0-9_@./-]*package\.json$/.test(path);
+}
+
+/**
+ * For npm alias specs (`"npm:pkg@range"`), extract the real package name so the
+ * registry query and the exception list use the underlying dependency instead
+ * of the literal alias.
+ *
+ * Returns null for every non-alias spec. Callers write
+ * `extractAliasPackage(dep.version) || dep.name`, so returning the version
+ * string here would make `"^4.0.0"` hijack both the registry query and the
+ * exception match — silently bypassing the freshness gate for every ordinary
+ * dependency (findings R3-001, R3-002, R4-alias-passthrough-gate-bypass).
+ */
+export function extractAliasPackage(versionSpec) {
+  if (typeof versionSpec !== 'string' || !versionSpec.startsWith('npm:')) return null;
+  const afterPrefix = versionSpec.slice(4);
+  if (!afterPrefix) return null;
+  // Scoped: '@scope/name@version' → '@scope/name'
+  if (afterPrefix.startsWith('@')) {
+    const lastAt = afterPrefix.lastIndexOf('@');
+    if (lastAt > 0 && lastAt < afterPrefix.length - 1) {
+      return afterPrefix.substring(0, lastAt);
+    }
+    return afterPrefix; // '@scope/name' with no version
+  }
+  // Unscoped: 'pkg@version' or 'pkg' with no version
+  const atIdx = afterPrefix.indexOf('@');
+  if (atIdx > 0) return afterPrefix.substring(0, atIdx);
+  return afterPrefix; // bare name with no '@version' portion
+}
+
+/**
+ * Read a manifest at HEAD and in the index, using the caller's `execFile`.
+ *
+ * Returns `null` on either side when git cannot produce the blob, so a gate
+ * reports "nothing to compare" instead of crashing on a manifest it cannot read.
+ */
+export function readManifestPair(execFile, path) {
+  return {
+    head: readManifest(
+      () => String(execFile('git', ['show', `HEAD:${path}`], { encoding: 'utf8' })) || null,
+    ),
+    // Close over `path` rather than expecting readManifest to pass it: the
+    // callback takes no arguments, and a `(p) => ...` shape silently produced
+    // `git show :undefined` until MP.1 caught it.
+    staged: readManifest(
+      () => String(execFile('git', ['show', `:${path}`], { encoding: 'utf8' })) || null,
+    ),
+  };
+}
+
+/**
+ * Read HEAD and staged manifests for every path, rejecting unsafe paths.
+ *
+ * Returns `{ head, staged }` maps keyed by path. A path that fails the safety
+ * check, or whose read throws, warns and is skipped rather than aborting the
+ * gate: one unreadable manifest must not stop the others from being checked.
+ */
+export function readAllManifestPairs(execFile, paths, warn = () => {}) {
+  const head = {};
+  const staged = {};
+  for (const path of paths) {
+    if (!isSafeManifestPath(path)) {
+      warn(`${path} — rejected by path safety check`);
+      continue;
+    }
+    try {
+      const pair = readManifestPair(execFile, path);
+      head[path] = pair.head;
+      staged[path] = pair.staged;
+    } catch (err) {
+      warn(`could not read manifest ${path}: ${err.message}`);
+    }
+  }
+  return { head, staged };
+}

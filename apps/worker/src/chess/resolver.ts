@@ -14,7 +14,7 @@
 import { keccak256, toBytes } from 'viem';
 import type { DuelCreator } from '../duels/creator.js';
 import type { DuelStateManager } from '../duels/state.js';
-import { settleAll, sleepWithSignal } from '../infra/async-utils.js';
+import { runTracked, settleAll, sleepWithSignal } from '../infra/async-utils.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import { logger } from '../logger.js';
 import type { ChessGameResult } from './types.js';
@@ -81,13 +81,7 @@ export class ChessResolver {
   // ── Public resolve ─────────────────────────────────────────────────
 
   async resolve(result: ChessGameResult): Promise<void> {
-    const promise = this._resolve(result);
-    this.inflight.add(promise);
-    try {
-      await promise;
-    } finally {
-      this.inflight.delete(promise);
-    }
+    await runTracked(this.inflight, () => this._resolve(result));
   }
 
   // ── Draw path ──────────────────────────────────────────────────────
