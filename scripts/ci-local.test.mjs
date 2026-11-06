@@ -14,7 +14,7 @@
  *   Defect 4 — classifyStages honours skipIf
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -28,9 +28,16 @@ import {
 // --- helpers -----------------------------------------------------------
 
 /** Write a Node.js script that prints a tag and exits. */
-function writeScript(dir, tag, { delay = 0, exitCode = 0 } = {}) {
+function writeScript(dir, tag, { delay = 0, exitCode = 0, body = undefined } = {}) {
   const lines = [];
-  if (delay > 0) {
+  if (body !== undefined) {
+    // Custom body: the caller supplies the statements (already async-aware).
+    lines.push(`import { appendFileSync } from 'node:fs';`);
+    lines.push('(async () => {');
+    for (const statement of body) lines.push(`  ${statement}`);
+    lines.push(`  process.exit(${exitCode});`);
+    lines.push('})();');
+  } else if (delay > 0) {
     lines.push(`(async () => {`);
     lines.push(`  await new Promise(r => setTimeout(r, ${delay}));`);
     lines.push(`  console.log("${tag}");`);
@@ -377,6 +384,65 @@ describe('runStagesConcurrent', () => {
     assert.ok(
       elapsed < 600,
       `cap=2 should run in parallel; took ${elapsed}ms (sequential floor 600ms)`,
+    );
+
+    rmSync(stagedir, { recursive: true, force: true });
+  });
+
+  test('stages in the same group never overlap', async () => {
+    // web-tests, worker-tests and coverage run the same vitest suites. Running
+    // them concurrently made two processes bind the same port and fail, and
+    // made ci:local report failures that no suite reproduces on its own.
+    const stagedir = mkdtempSync(join(tmpdir(), 'ci-local-group-'));
+    const trace = join(stagedir, 'trace.txt');
+    const script = (tag) =>
+      writeScript(stagedir, `group-${tag}`, {
+        body: [
+          `appendFileSync(${JSON.stringify(trace)}, "start-${tag}\\n");`,
+          'await new Promise(r => setTimeout(r, 120));',
+          `appendFileSync(${JSON.stringify(trace)}, "end-${tag}\\n");`,
+        ],
+      });
+
+    const stages = [
+      {
+        name: 'a',
+        cwd: '.',
+        cmd: `node ${script('a')}`,
+        linux: false,
+        skipIf: null,
+        group: 'tests',
+      },
+      {
+        name: 'b',
+        cwd: '.',
+        cmd: `node ${script('b')}`,
+        linux: false,
+        skipIf: null,
+        group: 'tests',
+      },
+    ];
+
+    await runStagesConcurrent(
+      stages,
+      () => true,
+      4,
+      () => {},
+    );
+
+    const order = readFileSync(trace, 'utf8').trim().split('\n');
+    assert.equal(order.length, 4, `expected 4 trace lines, got ${order.join(',')}`);
+    // No interleaving: every start is immediately followed by its own end.
+    assert.match(order[0], /^start-(.)$/, `unexpected first line: ${order[0]}`);
+    assert.equal(
+      order[1],
+      `end-${order[0].slice(-1)}`,
+      `group stages overlapped: ${order.join(' -> ')}`,
+    );
+    assert.equal(
+      order[3],
+      `end-${order[2].slice(-1)}`,
+      `group stages overlapped: ${order.join(' -> ')}`,
     );
 
     rmSync(stagedir, { recursive: true, force: true });

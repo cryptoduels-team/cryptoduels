@@ -24,6 +24,7 @@ export const KNOWN_GATES = [
   'type-check',
   'subgraph-build',
   'affected-tests',
+  'dead-code',
   'semgrep',
 ];
 

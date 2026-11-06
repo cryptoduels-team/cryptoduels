@@ -157,10 +157,11 @@ if [ -n "$STDIN_BUF" ]; then
   done <<< "$STDIN_BUF"
 fi
 
-# === Parallel gate batch: type-check, affected-tests, DRY, Semgrep ===
-# These four gates are independent readers, so overlapping them spends the
+# === Parallel gate batch: type-check, affected-tests, DRY, dead-code, Semgrep ===
+# These gates are independent readers, so overlapping them spends the
 # slowest one's time instead of the sum. Measured on this machine 2026-11-05:
-# type-check 21.5 s, DRY new-clones 2.8 s, affected-tests 0.1 s, Semgrep 31.9 s.
+# type-check 21.5 s, DRY new-clones 2.8 s, affected-tests 0.1 s, Semgrep 31.9 s,
+# knip 2.0 s.
 #
 # Safe to overlap because no two write the same path: type-check writes
 # .tsbuildinfo and .next/types, and both jscpd (.jscpd.json) and Semgrep
@@ -210,6 +211,24 @@ if command -v pnpm &>/dev/null && git rev-parse --verify --quiet origin/main &>/
 else
   echo "WARNING: pnpm or origin/main unavailable — skipping DRY new-clones gate." >&2
   gate_skip dry-new-clones "pnpm or origin/main unavailable"
+fi
+
+# Knip resolves real imports, so it catches the class Biome and tsc cannot: a
+# file or export nothing reaches. The baseline makes it new-code-only, the same
+# shape as the DRY gate above.
+#
+# The baseline check comes first: without it the gate exits 2 and the message
+# below would blame "new dead code" for what is actually a missing file.
+if [ ! -f .knip-baseline.json ]; then
+  echo "WARNING: .knip-baseline.json is missing — skipping dead-code gate." >&2
+  echo "  Generate it with: pnpm check:dead-code:baseline" >&2
+  gate_skip dead-code "no baseline file"
+elif command -v pnpm &>/dev/null; then
+  gate_batch_add dead-code sh -c \
+    'pnpm check:dead-code:gate; rc=$?; [ "$rc" -eq 0 ] || { echo "Dead-code gate blocked the push (exit $rc). Read the output above: exit 1 is new dead code, exit 2 is a run the gate could not trust."; exit 1; }'
+else
+  echo "WARNING: pnpm not found on PATH — skipping dead-code gate." >&2
+  gate_skip dead-code "pnpm not on PATH"
 fi
 
 # Semgrep's decision (pass / find / crash-skip) runs AFTER TruffleHog, so the

@@ -1,5 +1,5 @@
 ---
-Currency: 2026-10-04 (rev3, batches ejecutados)
+Currency: 2026-11-06 (rev4: knip baseline gate replaces the jscpd advisory scan)
 ---
 
 # Backlog: código muerto en apps/ (jscpd 5.4 --dead-code)
@@ -195,3 +195,81 @@ Lección registrada: la verificación por especificador necesita shell=off
 
 Nota: scripts/deadcode-triage.mjs ahora acepta scope como argv[2]
 (`node scripts/deadcode-triage.mjs report.json packages/shared/`).
+
+## Gate knip con baseline (2026-11-06)
+
+`check:dead-code` pasó de `jscpd --dead-code --threshold 100` a knip 6.44.0
+pineado. El motivo es medido, no estilístico: **un umbral del 100 % tolera todos
+los hallazgos**, así que el gate anterior no podía fallar nunca, y además ningún
+workflow lo invocaba (la única mención en CI era un comentario en `dry-gate.yml`
+que lo describía como advisory).
+
+knip resuelve imports reales, que es la clase de defecto que ni Biome ni `tsc`
+ven: un fichero o un export que nada alcanza.
+
+### Por qué hay una baseline
+
+knip no tiene modo "solo nuevo" (`--max-issues` compara un total). Bloquear por
+el total fallaría cada PR hasta pagar la deuda entera, y un gate que nadie puede
+satisfacer se aprende a saltar — el mismo destino que ya tuvo
+`check:dead-code`. `scripts/knip-gate.mjs` compara contra `.knip-baseline.json`:
+
+- **bloquea** lo que no está en la baseline;
+- **reporta** lo que ya no coincide, para que la baseline encoja en vez de
+  podrirse;
+- `pnpm check:dead-code:baseline` la regenera a mano, de forma deliberada.
+
+Mismo patrón que `dry-gate.yml`: la atención del revisor escala con el cambio, no
+con la deuda heredada.
+
+### Deuda heredada: 70 hallazgos
+
+| Tipo | N | Nota |
+|---|---|---|
+| files | 16 | 5 en `src/`, 6 scripts raíz, 5 ficheros de trabajo en `specs/` |
+| exports | 27 | exports sin consumidor fuera de su fichero |
+| types | 21 | tipos sin consumidor |
+| dependencies | 2 | `jose` (worker), `nanoid` (shared) |
+| devDependencies | 4 | `@commitlint/cli`, `@cucumber/cucumber`, `nanoid`, `vite` |
+
+Los 16 ficheros, verificados a mano. **Están en la baseline** — es donde el gate
+apunta la deuda conocida — y no se borraron en este cambio:
+
+| Fichero | Diagnóstico |
+|---|---|
+| `apps/worker/src/infra/idempotency.ts` | 0 imports en todo el árbol |
+| `apps/worker/src/ws/saga/build-saga-deps.ts` | `buildSagaDeps` solo aparece en comentarios y en un test que afirma su texto |
+| `apps/worker/src/duels/skill-game-type-abi.ts` | 0 imports |
+| `apps/web/src/landing/sections.ts` | 0 imports |
+| `apps/web/src/wallet/types.ts` | 0 imports |
+| `scripts/analyze-bdd.{cjs,js}`, `parse-bdd.cjs`, `inspect-steps.cjs`, `list-features.cjs`, `check-strict.cjs` | 0 referencias en el repo, incluida la documentación |
+| `specs/step-definitions/auth/_*.{cjs,mjs,mts}` | ficheros de trabajo (incluye `_write_auth_balance2.cjs`) |
+
+Ninguno se borró en este cambio: borrar código ajeno al gate es otra decisión y
+otro riesgo. Quedan como backlog con nombre y dueño.
+
+### Lo que la configuración NO oculta
+
+Tres ajustes eliminan falsos positivos estructurales, y cada uno está justificado:
+
+- **`entry` por workspace** (487 → 212 hallazgos). Los scripts de `contracts/`,
+  `specs/step-definitions/` y `scripts/e2e-integration/` se cargan por CLI
+  (hardhat-deploy, cucumber, k6), así que ningún import los alcanza.
+- **`ignoreExportsUsedInFile: true`** (212 → 84). Un export usado dentro de su
+  propio fichero **sí se ejecuta**; lo que sobra es la palabra `export`, no el
+  código. Es la recomendación de knip para código de aplicación.
+- **`ignoreDependencies` para `k6` y `deepsec`**: son módulos que provee el
+  runtime, no npm. De ahí sale el recuento final de 70.
+
+La baseline guarda la versión de knip que la generó (`knipVersion`), porque los
+hallazgos cambian entre versiones: 6.44.1 reporta 10 más que 6.44.0 sobre el
+mismo árbol. Sin ese dato, un upgrade se leía como "10 hallazgos nuevos" (exit
+1, bloqueando el push y señalando ficheros que nadie tocó) y un downgrade como
+"10 corregidos" (exit 0, encogiendo la baseline en silencio). Ahora la versión
+se compara y el gate se niega con un mensaje que nombra ambas versiones y el
+comando exacto para regenerar.
+
+Además, dos huecos reales que el escáner destapó y se corrigieron aquí:
+`@types/trusted-types` y `@types/react` se usaban desde `tsconfig.json` pero no
+estaban declarados — se resolvían por hoisting transitivo, que es exactamente el
+tipo de conexión invisible que este gate existe para hacer visible.

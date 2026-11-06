@@ -8,14 +8,19 @@
 //   S7 — run stages concurrently (cap 4), buffer output, replay in order.
 
 import { execFileSync, spawn } from 'node:child_process';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 // --- CLI guard ----------------------------------------------------------
 
-const isCli = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+// Resolve both sides before comparing: a bare string comparison breaks on
+// drive-letter casing and on a relative invocation, and a silent no-op gate is
+// worse than a noisy one. Same guard as scripts/knip-gate.mjs.
+const isCli =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 
 // --- Pure decision layer ------------------------------------------------
 
@@ -120,7 +125,14 @@ export async function runStagesConcurrent(
 
   // Results array indexed by stage declaration index
   const results = new Array(stages.length);
-  let nextIndex = 0;
+  // Indices still to run, in declaration order.
+  const pending = stages.map((_, index) => index);
+  // Groups currently executing. Stages that run the same suites share a group
+  // so they never overlap: web-tests, worker-tests and coverage all run the
+  // same vitest suites, and running them at once made them bind the same port
+  // and fail. Results stay indexed by declaration order, so grouping does not
+  // reorder the output.
+  const activeGroups = new Set();
   let active = 0;
   let resolveEnd;
   const poolEnd = new Promise((resolve) => {
@@ -199,18 +211,31 @@ export async function runStagesConcurrent(
 
   // --- Pool management --------------------------------------------------
   function drain() {
-    while (active < concurrency && nextIndex < stages.length) {
-      const stage = stages[nextIndex];
-      const idx = nextIndex;
+    for (let cursor = 0; cursor < pending.length && active < concurrency; ) {
+      const idx = pending[cursor];
+      const stage = stages[idx];
+      const group = stage.group;
+
+      // A stage whose group is busy stays pending; another stage may be able
+      // to start instead, so skip over it and keep looking.
+      if (group !== undefined && activeGroups.has(group)) {
+        cursor++;
+        continue;
+      }
+
+      // Taking the stage removes it, which shifts the array left — so the
+      // cursor deliberately does not advance here.
+      pending.splice(cursor, 1);
       active++;
+      if (group !== undefined) activeGroups.add(group);
       runOne(stage, idx).then((result) => {
         results[idx] = result;
         active--;
+        if (group !== undefined) activeGroups.delete(group);
         drain();
       });
-      nextIndex++;
     }
-    if (active === 0 && nextIndex >= stages.length) {
+    if (active === 0 && pending.length === 0) {
       // All stages complete — replay buffered output in declaration order
       for (let i = 0; i < buffers.length; i++) {
         if (buffers[i].length > 0) {
@@ -254,20 +279,38 @@ if (isCli) {
       linux: false,
       skipIf: null,
     },
-    { name: 'web-tests', cwd: '.', cmd: 'pnpm --filter web test:run', linux: false, skipIf: null },
+    // The three vitest stages run the SAME suites. They share a group so the
+    // pool never runs two of them at once: concurrent runs bound the same port
+    // and failed intermittently (measured 2026-11-06: one ci:local run failed
+    // all three while each passed alone, the next run passed all three).
+    {
+      name: 'web-tests',
+      cwd: '.',
+      cmd: 'pnpm --filter web test:run',
+      linux: false,
+      skipIf: null,
+      group: 'tests',
+    },
     {
       name: 'worker-tests',
       cwd: '.',
       cmd: 'pnpm --filter worker test:run',
       linux: false,
       skipIf: null,
+      group: 'tests',
     },
     {
       name: 'coverage',
       cwd: '.',
-      cmd: 'pnpm -w turbo run test:coverage',
+      // --force: ci:local is the full gate, so it must not trust a turbo cache
+      // hit. Measured 2026-11-06: this stage reported PASS in 212 ms — it
+      // replayed a cached result instead of running the suites. A gate that
+      // reports success without executing is the defect this repo keeps
+      // finding. Devs still get cache hits from `pnpm test:coverage`.
+      cmd: 'pnpm -w turbo run test:coverage --force',
       linux: false,
       skipIf: null,
+      group: 'tests',
     },
     { name: 'contracts', cwd: 'contracts', cmd: 'pnpm hardhat test', linux: false, skipIf: null },
     { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
