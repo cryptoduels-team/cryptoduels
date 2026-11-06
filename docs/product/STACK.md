@@ -40,7 +40,7 @@
 | **Verificación** | Sourcify (Ronin) | — | Verificación de contratos |
 | **Monorepo** | Turborepo + pnpm | **^2.11.10** / **pnpm 12.5.1** | Orquestación de builds |
 | **Lint/format** | Biome | **^2.5.14** (2.5.14 instalado) | Raíz **y** `apps/web`. Ver «Lint: dos herramientas, a propósito» |
-| **Lenguaje** | TypeScript | **7.0.2** | Todos los workspaces. `apps/web` añade un alias a la API de TS 6 — ver «Frontend» |
+| **Lenguaje** | TypeScript | **7.0.2** · `apps/web` sobre la API 6 | `apps/web` lleva un alias deliberado — ver «Frontend» |
 
 > **Deuda de seguridad cerrada.** El pin exacto `next@16.4.2` que exigía la corrección de los 2 RCE
 > críticos de `16.3.8` (#1534) se sustituyó por `16.4.3`, que mantiene el parche y ya está fuera de la
