@@ -14,11 +14,12 @@ S5. Los 27 fallos se clasifican por causa raíz y ningún arreglo actualiza una 
 
 | ID | Spec | Qué | Ruta | Commit |
 |---|---|---|---|---|
-| T1 | S3 | Helper `labelToAddress(label)` determinístico (keccak256 → 20 bytes → hex) en `specs/support/`; sustituir los `padEnd(40,'0')` de matchmaking y `createBDDPlayer` | `specs/support/`, `apps/worker/tests/bdd-helpers-clients.ts`, `specs/step-definitions/matchmaking/` | — |
-| T2 | S2 | Actualizar las expectativas de comisión de los feature files a la tabla canónica; derivarlas de `TIERS` donde el step lo permita | `specs/features/**`, `specs/step-definitions/game-resolution/` | — |
-| T3 | S4 | `setDuelStatus` deja de escribir `WAITING`/`MATCHED` en el registro de producción; los escenarios que necesitan ese vocabulario lo guardan en el estado BDD | `specs/support/bdd-testable-duel-state.ts`, `specs/step-definitions/duel-lifecycle/` | — |
-| T4 | S1 | Cerrar los 2 fallos restantes: `redis.atomicRemovePlayer` ausente en el fake; `INVALID_JSON` comparado contra código numérico | `specs/step-definitions/matchmaking/matchmaking-c4-redis.ts`, `specs/step-definitions/ws/ws-shared-then.ts` | — |
-| T5 | S1,S5 | Verificar: `pnpm run test:bdd` rc=0, 0 failed; `pnpm run test:bdd:assertions` rc=0; lint rc=0 | — | — |
+| T1 | S3 | Helper `labelToAddress(label)` determinístico (keccak256 → 20 bytes → hex); sustituir los `padEnd(40,'0')` de matchmaking y `createBDDPlayer` | `apps/worker/tests/label-address.ts`, `apps/worker/tests/bdd-helpers-clients.ts`, `specs/step-definitions/matchmaking/` | `552c4317` |
+| T2 | S2 | Actualizar las expectativas de comisión de los feature files a la tabla canónica | `specs/features/game-resolution/prize-distribution.feature` | `552c4317` |
+| T3 | S4 | `setDuelStatus` deja de escribir `WAITING`/`MATCHED` en el registro de producción | `apps/worker/tests/bdd-testable-duel-state.ts`, `specs/step-definitions/duel-lifecycle/state-then.steps.ts` | `552c4317` |
+| T4 | S1 | Cerrar los 2 fallos restantes: `redis.atomicRemovePlayer` ausente en el fake; `INVALID_JSON` comparado contra código numérico | `apps/worker/tests/bdd-mock-redis*.ts`, `specs/step-definitions/ws/ws-shared-then.ts` | `552c4317` |
+| T5 | S1,S5 | Verificar: `test:bdd` rc=0, 0 failed; `test:bdd:assertions` rc=0; lint rc=0 | — | `552c4317` |
+| T6 | S1 | **No prevista.** Gate de tamaño desalineado: un fichero ausente en la baseline no avanzaba `pathIdx` y corría todos los demás. Bloqueaba el push sobre ficheros ajenos al cambio. | `scripts/file-size-baseline.mjs`, `scripts/check-file-size.test.mjs` | `5a543423` |
 
 ## Log
 
@@ -39,3 +40,11 @@ L2 (diagnóstico, medido sobre `reports/cucumber-report.json` del run de 19:21, 
 **0 bugs de producto.** La producción está correcta en las seis familias: `tiers.ts` coincide con SPEC.md, `WorkerDuelStatus` es coherente, `normalizeAddress` aplica la validación estricta que el commit `69ff66cb` ("strict address validation and the fixtures it requires") introdujo a propósito.
 
 L3 (por qué nadie se enteró): el job `bdd-tests` de `.github/workflows/bdd.yml` tiene `if: github.event_name == 'schedule'` (decisión de cuota, `42204da5`, 2026-09-28). 39 de los últimos 40 runs están `skipped`; el único real (2026-11-05, `main`) falló. Ni `ci:local` ni `pre-push` ejecutan BDD. Corregir los 27 sin cerrar esto no impide la recaída; el gate se decide aparte (norma de clase N, firma del director).
+
+L4 (resultado): `pnpm run test:bdd` **rc=0, 344 escenarios / 2575 pasos**. Verificado también `test:bdd:assertions`, `test:file-size` (62), `type-check` (5/5), `lint`, `type-check:hooks`, `test:hooks` (556), `worker test:run` (2934).
+
+L5 (decisión del director, verbatim): «los runs se quedan como skipped por cuota free tier que tenemos, no hagas nada ahí». El `if: schedule` de `bdd.yml` **no se toca**. Consecuencia aceptada: ni `ci:local` ni `pre-push` ejecutan BDD, así que la suite puede volver a podrirse en silencio.
+
+L6 (hallazgo no previsto, T6): el primer push fue bloqueado por el gate de tamaño sobre dos ficheros ajenos al cambio (`CryptoDuelsVault.baseline.json` reportado como «was 4», `duel-seeds.golden.json` como «was 42»; son 538 y 974). Causa: `git cat-file --batch` ecoa la línea de entrada cuando el objeto no existe, y el parser solo avanzaba `pathIdx` para los objetos que sí leía. Una ruta ausente en la baseline no consumía índice, así que todos los blobs siguientes se registraban bajo la ruta anterior. **Corta en las dos direcciones**: bloquea un push limpio, o deja pasar un fichero crecido bajo la cuenta de un vecino más pequeño. Arreglado con el incremento que faltaba + test `ALN.1`, verificado en ambos sentidos.
+
+L7 (PR): **#1627**, 9 checks pass / 0 fail, `MERGEABLE/CLEAN`.
