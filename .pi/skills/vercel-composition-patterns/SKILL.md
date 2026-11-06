@@ -10,8 +10,8 @@ license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
   version: '2.8.0'
-  react: '19.3.0'
-  nextjs: '16.3.5'
+  react: '19.3.1'
+  nextjs: '16.4.5'
   react-compiler: 'babel-plugin-react-compiler 1.0'
   eslint-plugin-react-hooks: '7.1.1'
   tailwind: '4.2.4'
@@ -21,6 +21,8 @@ scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
 ---
+
+> Actualizado 2026-11-05: React 19.3.0 anadio `<ViewTransition />` y `addTransitionType()` para transiciones nativas, `browser()` de react-dom (usable que solo resuelve en el browser dentro de Suspense) y transitions que renderizan de forma independiente [verified] https://github.com/facebook/react/releases. Next.js latest 16.4.5 (2026-11-03) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5.
 
 # Patrones de composicion React
 

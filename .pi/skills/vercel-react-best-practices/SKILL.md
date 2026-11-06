@@ -5,10 +5,10 @@ license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
   version: "2.11.0"
-  updated: "2026-10-21"
+  updated: "2026-11-05"
   stack:
     react: "19.3.1"
-    nextjs: "16.4.2"
+    nextjs: "16.4.5"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
     tailwind: "4.2.4"
     ui: "shadcn/ui"
@@ -17,6 +17,8 @@ scope: frontend
 auto_invoke:
   - "Use when relevant: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.2 basada en las directrices de Vercel Engineering"
 ---
+
+> Actualizado 2026-11-05: React 19.3.1 sigue siendo el latest estable; Next.js latest **16.4.5** (2026-11-03, security patch de 7 CVEs moderate) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5. React 19.3.0 anadio `<ViewTransition />` + `addTransitionType()`, `browser()` de react-dom, transitions independientes y Trusted Types habilitada por defecto [verified] https://github.com/facebook/react/releases.
 
 # Vercel React Best Practices (CryptoDuels)
 

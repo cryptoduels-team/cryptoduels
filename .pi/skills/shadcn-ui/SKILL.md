@@ -18,6 +18,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
+> Actualizado 2026-11-05: shadcn CLI **4.23.0** (2026-10-27) [verified] https://github.com/shadcn-ui/ui/releases. 4.22.0 migro `shadcn/schema` y `@shadcn/registry/schema` a Zod 4: usar los tipos exportados (`RegistryItem`, `RegistryItemFile`, `Config`) en vez de `z.infer` sobre los schemas [verified] PR #12298. 4.21.4 elimino `ts-morph` de `@shadcn/registry` (todos los transformers reescritos) [verified] mismo enlace. 4.23.0 migro el MCP server a MCP TypeScript SDK v2: `shadcn/mcp` exporta `McpServer` y se usa `server.registerTool(...)` [verified] PR #12296. 4.22.1: `shadcn add --all` y el picker filtran bloques por estilo del proyecto [verified] PR #12360.
+
 > Verificado: 2026-10-20 (ventana 2026-09-07 → 2026-10-20).
 > CLI: **shadcn@4.22.1** (4.22.0: Zod 4 breaking; 4.21.x: see below; 4.21.0: `cn` package consolidation).
 > React: **@shadcn/react@0.3.1** (0.3.0: Questionnaire primitive; 0.3.1: MessageScroller patch).

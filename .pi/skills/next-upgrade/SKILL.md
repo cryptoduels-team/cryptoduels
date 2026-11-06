@@ -9,6 +9,8 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
+> Actualizado 2026-11-05: proyecto en `next@16.4.3`; npm latest **16.4.5** (2026-11-03). Paso obligatorio: 16.4.3 -> 16.4.5 por los 7 CVEs moderate [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5. Turbopack es el bundler por defecto de `next build` desde 16.0; `--webpack` es el opt-out explicito [verified] https://nextjs.org/blog/next-16.
+
 > Verificado: 2026-10-22 — Next.js 16.4.2 (latest npm), proyecto pinna a 16.3.8 — 16.4.2 es security patch OBLIGATORIO (CVEs: GHSA-673q-mjm6-r5xr, GHSA-2464-fhr4-w9xw, GHSA-p3m5-59mp-jv5r)
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.

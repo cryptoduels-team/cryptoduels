@@ -20,8 +20,8 @@ auto_invoke:
   - "ScrambleText"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "3.15.0"
-  last_verified: "2026-10-12"
+  version: "3.15.1"
+  last_verified: "2026-11-05"
   filePattern:
     - "**/gsap*"
     - "**/*plugin*"
@@ -30,6 +30,8 @@ metadata:
     - "gsap"
   priority: 60
 ---
+
+> Actualizado 2026-11-05: gsap **3.15.1** latest [verified] https://registry.npmjs.org/gsap. 3.14.0 anadio `SplitText.kill()` (detiene autoSplit, compatible con `gsap.context()` revert) y MorphSVG `smooth`/`curveMode` [verified] https://github.com/greensock/GSAP/tags; 3.15.1 corrige SplitText en texto RTL y el uso de `Intl.Segmenter` para specialChars [verified] mismo enlace.
 
 # GSAP Plugins
 

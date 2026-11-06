@@ -369,4 +369,6 @@ Compose: page component owns all state, resets `pageIndex: 0` on sort/filter cha
 | Virtualización sin `contain: 'strict'` | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` |
 | `ref` callback sin `data-index` | Siempre `data-index={vRow.index}` |
 
+> Actualizado 2026-11-05: `@tanstack/react-table` **9.3.1** sigue siendo el latest y coincide con el proyecto (`^9.3.1`) — sin cambios [verified] https://registry.npmjs.org/@tanstack/react-table.
+
 > Verificado 2026-10-20 — @tanstack/react-table 9.3.1 (latest stable; 9.2.4→9.3.1 patch-safe, tree-shaking improvements across 9.2.8 #6623 #6626 + .d.ts TS2883 fix #6620 + Intent skills refactor 9.2.6 #6611; parent-first hierarchical/grouped `flatRows` + filter-metadata preservation + nested-data round-trip in 9.2.3 #6568 #6576, stale worker row-model crash fix in 9.2.4 #6561), @tanstack/react-virtual ^3.14.10 (virtual-core 3.17.8: multi-lane perf, iOS gesture fix), v9 React Compiler compatible natively (built on TanStack Store), useReactTable → useTable (hook rename), features pattern mandatory (tableFeatures), sortingFn → sortFn (column def), left/right → start/end (pinning), columnSizing/columnResizing split, TanStack Intent `npx @tanstack/intent@latest install` for AI coding agents (v9+).

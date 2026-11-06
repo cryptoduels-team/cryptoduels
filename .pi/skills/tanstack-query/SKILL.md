@@ -6,6 +6,8 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
+> Actualizado 2026-11-05: `@tanstack/react-query` latest **5.106.1**; proyecto `^5.103.1` [verified] https://registry.npmjs.org/@tanstack/react-query. Breaking desde 5.102.0: se elimino la propiedad experimental `promise` de los query results y los hooks `experimental_beforeQuery`/`experimental_afterQuery`, y se quito `NoInfer` de los tipos de retorno de `useQuery` [verified] CHANGELOG #11221 #11233 #11245 en https://github.com/TanStack/query. 5.105.2 corrige el fetch de la key previa al revelar un arbol `<Activity>` con key cambiada y excluye `status` de los filtros de `isMutating`/`useIsMutating` [verified] #12230 #12480; 5.105.1 excluye `fetchStatus` de `isFetching`/`useIsFetching` [verified] #12390.
+
 > Verificado: 2026-10-20. Proyecto usa `@tanstack/react-query@^5.103.1` (latest: **v5.104.5**). Peer deps: `react ^18 || ^19`.
 >
 > **No hay v6 para React**. `@tanstack/solid-query` v6.0.0-rc.1 (pre-release, 2026-08-28) trae breaking changes SOLO de Solid: `data` no-optional en query results, `mutateAsync` eliminado (`mutate` devuelve promise), API `create*` eliminada (solo `use*`), requiere solid-js >= 2.0. Sin impacto en react-query — su línea estable sigue en v5. ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Fsolid-query%406.0.0-rc.1))

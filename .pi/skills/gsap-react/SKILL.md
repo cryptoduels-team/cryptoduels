@@ -15,7 +15,7 @@ auto_invoke:
   - "GSAP headless mode"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "gsap 3.15.0 / @gsap/react 2.1.2"
+  version: "gsap 3.15.1 / @gsap/react 2.1.2"
   lastUpdated: "2026-10-12"
   filePattern:
     - "**/*animation*"
@@ -27,6 +27,8 @@ metadata:
     - "@gsap/react"
   priority: 70
 ---
+
+> Actualizado 2026-11-05: `@gsap/react` **2.1.2** es el estable (peer `react >=17`) [verified] https://registry.npmjs.org/@gsap/react. Existe `4.0.0-beta.3` (2026-11-05): reescritura con componentes `<Timeline>`/`<Spring>`/`<Gesture>`/`<Drag>`, requiere `react >=18` y `gsap >=4.0.0-beta.3` — **no usar en produccion** [verified] mismo enlace.
 
 # GSAP + React / Next.js Integration
 

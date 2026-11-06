@@ -21,8 +21,10 @@ metadata:
     - "**/*notification*"
     - "**/*sileo*"
   priority: 55
-  version: "0.1.5"
+  version: "0.1.6"
 ---
+
+> Actualizado 2026-11-05: sileo **0.1.6** es el latest en npm (2026-10-13) y coincide con el pin del proyecto (`^0.1.6`); el frontmatter declaraba 0.1.5 [verified] https://registry.npmjs.org/sileo.
 
 # sileo-toast-notifications
 

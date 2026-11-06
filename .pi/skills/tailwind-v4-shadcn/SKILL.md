@@ -14,6 +14,8 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
+> Actualizado 2026-11-05: `tailwindcss` **4.3.4** es el latest (2026-11-02); proyecto en 4.2.4 [verified] https://github.com/tailwindlabs/tailwindcss/releases. `start-*`/`end-*` estan deprecadas: usar `inset-s-*`/`inset-e-*` [verified] https://tailwindcss.com/blog/tailwindcss-v4-3. Nuevo en 4.3: `@container-size`, `scrollbar-*`, `zoom-*`, `tab-*`, `@variant` apilado y compuesto, `--default(...)` dentro de `--value(...)` y el loader oficial `@tailwindcss/turbopack` [verified] mismo enlace. Paletas nuevas en 4.2: `mauve`, `olive`, `mist`, `taupe` [verified] mismo enlace.
+
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files upfront. Only load when needed:
