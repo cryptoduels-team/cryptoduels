@@ -130,14 +130,18 @@ export async function runStagesConcurrent(
   // --- Run one stage (with contracts fallback) ---------------------------
   async function runOne(stage, idx) {
     const start = Date.now();
-    const sh = process.platform === 'win32';
 
     try {
       const cwd = isAbsolute(stage.cwd) ? stage.cwd : join(process.cwd(), stage.cwd);
-      const parts = stage.cmd.split(' ');
-      const child = spawn(parts[0], parts.slice(1), {
+      // One shell string, not a hand-rolled split: `cmd` is a literal from the
+      // stage table below, and splitting on spaces broke every quoted argument
+      // and every `&&` chain.
+      // `stage.cmd` is a constant in the `stages` table in this same file; no
+      // external input reaches it. The rule matches any non-literal command.
+      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
+      const child = spawn(stage.cmd, {
         cwd,
-        shell: sh,
+        shell: true,
       });
 
       await new Promise((resolve, reject) => {
@@ -154,9 +158,9 @@ export async function runStagesConcurrent(
       // contracts fallback: try npx hardhat test --no-compile on failure
       if (stage.name === 'contracts' && err.message.includes('exit 1')) {
         try {
-          const child2 = spawn('npx', ['hardhat', 'test', '--no-compile'], {
+          const child2 = spawn('npx hardhat test --no-compile', {
             cwd: join(process.cwd(), stage.cwd),
-            shell: sh,
+            shell: true,
           });
           await new Promise((resolve, reject) => {
             child2.stdout.on('data', (c) => buffers[idx].push(c));
