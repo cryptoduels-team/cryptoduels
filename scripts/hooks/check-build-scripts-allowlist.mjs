@@ -22,50 +22,11 @@
 /* ------------------------------------------------------------------ */
 
 import { pathToFileURL } from 'node:url';
+import { collectChangedDependencies, readManifest, readPnpmWorkspace } from './lib/manifest-io.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Pure helpers                                                       */
 /* ------------------------------------------------------------------ */
-
-/**
- * Parse a package.json object into an array of { name, version } for a
- * given dependency type key.
- */
-function extractDeps(pkgJson, depKey) {
-  const deps = pkgJson[depKey] || {};
-  const entries = [];
-  for (const [name, version] of Object.entries(deps)) {
-    entries.push({ name, version });
-  }
-  return entries;
-}
-
-/**
- * Return changed deps between head and staged manifests.
- */
-function collectChangedDependencies(staged, head) {
-  const depKeys = ['dependencies', 'devDependencies', 'optionalDependencies'];
-  const changed = new Map();
-
-  for (const depKey of depKeys) {
-    const stagedDeps = extractDeps(staged, depKey);
-    const headDeps = extractDeps(head, depKey);
-    const headMap = new Map(headDeps.map((d) => [d.name, d]));
-
-    for (const dep of stagedDeps) {
-      const headVersion = headMap.get(dep.name);
-      if (!headVersion || headVersion.version !== dep.version) {
-        changed.set(dep.name, {
-          name: dep.name,
-          version: dep.version,
-          manifestPath: '(staged manifest)',
-        });
-      }
-    }
-  }
-
-  return [...changed.values()];
-}
 
 /**
  * Parse the allowBuilds map from pnpm-workspace.yaml content (pnpm 12 setting; keys set to true are approved).
@@ -157,34 +118,6 @@ async function queryRegistry(packageName, timeoutMs) {
 /* ------------------------------------------------------------------ */
 /*  Manifest helpers                                                   */
 /* ------------------------------------------------------------------ */
-
-function readStagedManifest(gitShowStaged, path) {
-  try {
-    const blob = gitShowStaged(path);
-    if (!blob) return null;
-    return JSON.parse(blob);
-  } catch {
-    return null;
-  }
-}
-
-function readHeadManifest(gitShowHead, path) {
-  try {
-    const blob = gitShowHead(path);
-    if (!blob) return null;
-    return JSON.parse(blob);
-  } catch {
-    return null;
-  }
-}
-
-function readPnpmWorkspace(readFileFn, path) {
-  try {
-    return readFileFn(path, 'utf8');
-  } catch {
-    return '';
-  }
-}
 
 /* ------------------------------------------------------------------ */
 /*  Main check                                                         */
@@ -298,13 +231,11 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     }
 
     try {
-      headManifests[path] = readHeadManifest(
+      headManifests[path] = readManifest(
         () => String(execFileSync('git', ['show', `HEAD:${path}`], { encoding: 'utf8' })) || null,
-        path,
       );
-      stagedManifestsParsed[path] = readStagedManifest(
+      stagedManifestsParsed[path] = readManifest(
         (p) => String(execFileSync('git', ['show', `:${p}`], { encoding: 'utf8' })) || null,
-        path,
       );
     } catch (err) {
       console.error(`WARN: could not read manifest ${path}: ${err.message}`);
