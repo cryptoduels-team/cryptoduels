@@ -59,7 +59,7 @@ pnpm dev
 | Contracts | Solidity 0.8.28 · Hardhat 3 · UUPS Proxy · Ronin VRF |
 | Backend | Node.js · WebSocket (ws) · Redis (ioredis) · SIWE |
 | Frontend | Next.js 16 · React 19 · Tailwind v4 · Framer Motion · Wagmi v2 |
-| Shared | TypeScript ~6.0 · Zod 4 · Biome |
+| Shared | TypeScript 7.0 · Zod 4 · Biome |
 | Infra | Turborepo · Vercel (web) · Railway (worker) |
 
 ## Documentation

@@ -20,7 +20,7 @@
       "@/*": ["./apps/web/src/*"],
       "@cryptoduels/shared/*": ["./packages/shared/*"]
     },
-    "ignoreDeprecations": "5.0",
+    "stableTypeOrdering": true,
     "types": ["react", "node", "trusted-types"]
   },
   "include": [

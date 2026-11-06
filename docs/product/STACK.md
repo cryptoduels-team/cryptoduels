@@ -40,7 +40,7 @@
 | **Verificación** | Sourcify (Ronin) | — | Verificación de contratos |
 | **Monorepo** | Turborepo + pnpm | **^2.11.10** / **pnpm 12.5.1** | Orquestación de builds |
 | **Lint/format** | Biome | **^2.5.14** (2.5.14 instalado) | Raíz **y** `apps/web`. Ver «Lint: dos herramientas, a propósito» |
-| **Lenguaje** | TypeScript | **~6.0.3** | Todos los workspaces |
+| **Lenguaje** | TypeScript | **7.0.2** | Todos los workspaces |
 
 > **Deuda de seguridad cerrada.** El pin exacto `next@16.4.2` que exigía la corrección de los 2 RCE
 > críticos de `16.3.8` (#1534) se sustituyó por `16.4.3`, que mantiene el parche y ya está fuera de la
@@ -193,7 +193,7 @@ cryptoduels/
 | `railway` | ^3.16.0 | CLI de deploy del worker |
 | `yaml` | ^2.9.1 | Lectura de configuración (skills) |
 | `nanoid` | ^6.0.2 | IDs |
-| `typescript` | ~6.0.3 | Compartido |
+| `typescript` | 7.0.2 | Compartido |
 | `pnpm` (packageManager) | **12.5.1** | Gestor de paquetes |
 
 ### Contratos
@@ -216,7 +216,7 @@ cryptoduels/
 | `viem` | **2.56.7** (exacto) | Interacción blockchain |
 | `fast-check` | ^4.10.1 | Property-based testing |
 | `dotenv` | ^18.0.0 | Variables de entorno |
-| `typescript` | ~6.0.3 | Tipado |
+| `typescript` | 7.0.2 | Tipado |
 
 > **Nota VRF**: `@roninchain/vrf` **no** está instalado como paquete. La integración es on-chain
 > contra el coordinator de Ronin (`VRFConsumer` en `CryptoDuelsVault.sol`).
@@ -319,7 +319,7 @@ cryptoduels/
 | `vitest` | ^5.0.5 | Testing |
 | `fast-check` | ^4.10.2 | Property-based testing |
 | `@vitest/coverage-v8` | ^5.0.5 | Cobertura |
-| `typescript` | ~6.0.3 | Tipos compartidos |
+| `typescript` | 7.0.2 | Tipos compartidos |
 
 > **Solo tipos, constantes y validación transversal.** Las dependencias de runtime existen
 > exclusivamente para soportar esas funciones. **Lógica de negocio: prohibida aquí.** Por eso
