@@ -232,7 +232,8 @@ con la deuda heredada.
 | dependencies | 2 | `jose` (worker), `nanoid` (shared) |
 | devDependencies | 4 | `@commitlint/cli`, `@cucumber/cucumber`, `nanoid`, `vite` |
 
-Los 16 ficheros, verificados a mano (ninguno está en la baseline por comodidad):
+Los 16 ficheros, verificados a mano. **Están en la baseline** — es donde el gate
+apunta la deuda conocida — y no se borraron en este cambio:
 
 | Fichero | Diagnóstico |
 |---|---|

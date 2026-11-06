@@ -225,7 +225,7 @@ if [ ! -f .knip-baseline.json ]; then
   gate_skip dead-code "no baseline file"
 elif command -v pnpm &>/dev/null; then
   gate_batch_add dead-code sh -c \
-    'pnpm check:dead-code:gate || { echo "Dead-code gate blocked the push. Read the output above: new dead code, or a scan that did not cover the project."; exit 1; }'
+    'pnpm check:dead-code:gate; rc=$?; [ "$rc" -eq 0 ] || { echo "Dead-code gate blocked the push (exit $rc). Read the output above: exit 1 is new dead code, exit 2 is a run the gate could not trust."; exit 1; }'
 else
   echo "WARNING: pnpm not found on PATH — skipping dead-code gate." >&2
   gate_skip dead-code "pnpm not on PATH"

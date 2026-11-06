@@ -27,6 +27,13 @@ const BASELINE_PATH = '.knip-baseline.json';
 const BASELINE_VERSION = 1;
 
 /**
+ * How many baseline entries a single run may resolve before it needs an
+ * explicit --update. A partial scan and a real cleanup look identical, so past
+ * this point a human has to say which one it was.
+ */
+export const COLLAPSE_FLOOR = 10;
+
+/**
  * Flatten a knip JSON report into stable issue keys.
  *
  * The key is `type|file|name`. Line, column and position are deliberately
@@ -92,6 +99,72 @@ function writeBaseline(path, keys) {
   writeFileSync(path, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
+/**
+ * The workspace a baseline key came from, e.g. `apps/worker` from
+ * `exports|apps/worker/src/x.ts|foo`. Root-level files report as `.`.
+ */
+function workspaceOf(key) {
+  const file = key.split('|')[1] ?? '';
+  const parts = file.split('/');
+  if (parts.length < 3) return '.';
+  // Two-segment workspace roots (apps/*, packages/*) are the monorepo shape.
+  return parts[0] === 'apps' || parts[0] === 'packages' ? `${parts[0]}/${parts[1]}` : parts[0];
+}
+
+/**
+ * Refuse a run whose numbers cannot be trusted.
+ *
+ * Kept pure and exported, like `check-file-size.mjs` and `ci-local.mjs` do:
+ * the policy is testable without writing files, and `main()` stays plumbing.
+ *
+ * Returns the refusal message, or undefined when the run is usable.
+ */
+export function diagnoseUnusableRun({ current, baseline, resolved, reportPath }) {
+  // A scan that reports nothing while the baseline lists issues did not cover
+  // the project: a wrong directory, a config matching no files, a crash that
+  // still wrote a report. Reading that as "everything is fixed" would be the
+  // same fail-open this gate exists to remove.
+  if (current.length === 0 && baseline.length > 0) {
+    return [
+      `The report at ${reportPath} contains no issues, but the baseline lists ${baseline.length}.`,
+      'That is far more likely a scan that did not cover the project than real closure.',
+      'Check knip.json and retry. If the cleanup is real, accept it with:',
+      '  pnpm check:dead-code:baseline',
+    ].join('\n');
+  }
+
+  // A scan that silently drops a whole workspace is the dangerous case: the
+  // dead code it did not look at never reaches `added`, so "no new dead code"
+  // is true only because nothing was inspected. Counting resolved entries does
+  // not catch it — losing 20 of 70 looks like progress — but the missing
+  // workspace does.
+  const covered = new Set(current.map(workspaceOf));
+  const expected = new Set(baseline.map(workspaceOf));
+  const missing = [...expected].filter((workspace) => !covered.has(workspace));
+  if (missing.length > 0) {
+    return [
+      `The report covers no issues from: ${missing.join(', ')}.`,
+      'Every one of those workspaces appears in the baseline, so the scan did not reach them.',
+      'Check knip.json and retry. Whether to drop them from the baseline is your call:',
+      '  pnpm check:dead-code:baseline',
+    ].join('\n');
+  }
+
+  // Losing most of the baseline in one run is either a large cleanup or a
+  // partial scan. Both need a human decision, so require the explicit --update
+  // instead of silently shrinking the baseline. The absolute floor keeps a
+  // small baseline from tripping on an ordinary edit.
+  if (resolved.length >= COLLAPSE_FLOOR && resolved.length > baseline.length / 2) {
+    return [
+      `This run resolved ${resolved.length} of ${baseline.length} baseline entries at once.`,
+      'That is a large change to accept implicitly. If it is real, run:',
+      '  pnpm check:dead-code:baseline',
+    ].join('\n');
+  }
+
+  return undefined;
+}
+
 export function main(argv) {
   const reportPath = argv.find((arg) => !arg.startsWith('--'));
   const update = argv.includes('--update');
@@ -128,33 +201,9 @@ export function main(argv) {
 
   const { added, resolved } = compareToBaseline(current, baseline);
 
-  // A scan that reports nothing while the baseline lists issues did not scan
-  // the project: a wrong directory, a config that matched no files, a crash
-  // that still wrote a report. Treating that as "everything is fixed" would be
-  // the same fail-open this gate exists to remove, so it is unusable input.
-  if (current.length === 0 && baseline.length > 0) {
-    console.error(
-      `The report at ${reportPath} contains no issues, but the baseline lists ${baseline.length}.`,
-    );
-    console.error(
-      'That is far more likely a scan that did not cover the project than real closure.',
-    );
-    console.error('Check knip.json and retry. If the cleanup is real, accept it with:');
-    console.error('  pnpm check:dead-code:baseline');
-    return 2;
-  }
-
-  // Losing most of the baseline in one run is either a large cleanup or a
-  // partial scan. Both need a human decision, so require the explicit --update
-  // instead of silently shrinking the baseline. The absolute floor keeps a
-  // small baseline (a handful of entries) from tripping on an ordinary edit.
-  const COLLAPSE_FLOOR = 10;
-  if (resolved.length >= COLLAPSE_FLOOR && resolved.length > baseline.length / 2) {
-    console.error(
-      `This run resolved ${resolved.length} of ${baseline.length} baseline entries at once.`,
-    );
-    console.error('That is a large change to accept implicitly. If it is real, run:');
-    console.error('  pnpm check:dead-code:baseline');
+  const unusable = diagnoseUnusableRun({ current, baseline, resolved, reportPath });
+  if (unusable !== undefined) {
+    console.error(unusable);
     return 2;
   }
 

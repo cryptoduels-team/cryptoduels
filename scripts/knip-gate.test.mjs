@@ -8,7 +8,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { compareToBaseline, issueKeys, main } from './knip-gate.mjs';
+import { compareToBaseline, diagnoseUnusableRun, issueKeys, main } from './knip-gate.mjs';
 
 /** A knip JSON report shaped the way the reporter actually emits it. */
 function report(entries) {
@@ -72,6 +72,60 @@ describe('compareToBaseline', () => {
   test('an unchanged tree adds and resolves nothing', () => {
     const keys = ['exports|a.ts|x', 'files|b.ts|b.ts'];
     assert.deepEqual(compareToBaseline(keys, keys), { added: [], resolved: [] });
+  });
+});
+
+describe('diagnoseUnusableRun — the policy, without file I/O', () => {
+  // Exported for exactly this: the guards were only reachable through main(),
+  // so testing them meant writing files. Here they are plain calls.
+  const key = (workspace, name = 'x') => `exports|${workspace}/src/a.ts|${name}`;
+
+  test('refuses a report with no issues while the baseline has some', () => {
+    const message = diagnoseUnusableRun({
+      current: [],
+      baseline: [key('apps/worker')],
+      resolved: [],
+      reportPath: 'r.json',
+    });
+    assert.match(message, /contains no issues, but the baseline lists 1/);
+  });
+
+  test('refuses a run that dropped a whole workspace the baseline knows', () => {
+    // This is the fail-open counting alone misses: losing 20 of 70 entries
+    // looks like progress, but a workspace that vanished from the report was
+    // never scanned, so "no new dead code" there means nothing.
+    const message = diagnoseUnusableRun({
+      current: [key('apps/web')],
+      baseline: [key('apps/web'), key('apps/worker'), key('apps/worker', 'y')],
+      resolved: [key('apps/worker'), key('apps/worker', 'y')],
+      reportPath: 'r.json',
+    });
+    assert.match(message, /covers no issues from: apps\/worker/);
+  });
+
+  test('refuses a collapse past the floor and half the baseline', () => {
+    const baseline = Array.from({ length: 70 }, (_, i) => key('apps/web', `old${i}`));
+    const current = Array.from({ length: 10 }, (_, i) => key('apps/web', `old${i}`));
+    const message = diagnoseUnusableRun({
+      current,
+      baseline,
+      resolved: baseline.slice(10),
+      reportPath: 'r.json',
+    });
+    assert.match(message, /resolved 60 of 70/);
+  });
+
+  test('allows an ordinary run', () => {
+    const baseline = [key('apps/web', 'old'), key('apps/web', 'kept')];
+    assert.equal(
+      diagnoseUnusableRun({
+        current: [key('apps/web', 'kept')],
+        baseline,
+        resolved: [key('apps/web', 'old')],
+        reportPath: 'r.json',
+      }),
+      undefined,
+    );
   });
 });
 
