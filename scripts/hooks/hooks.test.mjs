@@ -1383,3 +1383,89 @@ test('pre-push.sh — the Semgrep decision blocks only on exit code 1', () => {
     'any other non-zero code must be recorded as a crash, never as a finding',
   );
 });
+
+/* ------------------------------------------------------------------ */
+/*  38 — semgrep_decide, executed: an empty rc is never a pass         */
+/*                                                                    */
+/*  pre-push.sh pre-creates the rc file with mktemp, so `-f` is always */
+/*  true. An empty file used to fall through to rc=0 and record        */
+/*  `pass`, telling the user the scan found nothing when it never ran. */
+/* ------------------------------------------------------------------ */
+
+/** Runs semgrep_decide against an rc file holding `rcContents`. */
+function runSemgrepDecide(rcContents) {
+  const script = [
+    '. scripts/hooks/gate-ledger-lib.sh',
+    '. scripts/hooks/semgrep-gate-lib.sh',
+    'OUT=$(mktemp)',
+    'RC=$(mktemp)',
+    // Empty rc stays empty: that is the "scan never ran" state.
+    'if [ -n "$1" ]; then printf %s "$1" >"$RC"; fi',
+    'semgrep_decide "$OUT" "$RC"',
+    'printf "BLOCK=%s\n" "$SEMGREP_BLOCK"',
+  ].join('\n');
+  const r = spawnSync('bash', ['-c', script, '_', rcContents], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: { ...process.env, GATE_LEDGER: ROOT + '/.tmp-semgrep-decide.tsv' },
+  });
+  return `${r.stdout || ''}${r.stderr || ''}`;
+}
+
+test('semgrep_decide — an empty rc file records nothing, never a pass', () => {
+  // The scan never ran: semgrep absent, a docs-only push, or a batch member
+  // killed before writing its code. The caller already recorded a skip.
+  const out = runSemgrepDecide('');
+  assert.ok(
+    !/no ERROR-severity findings/.test(out),
+    'an unscanned push must not be told the scan found nothing',
+  );
+  assert.match(out, /BLOCK=0/);
+});
+
+test('semgrep_decide — a real finding still blocks and says so', () => {
+  const out = runSemgrepDecide('1');
+  assert.match(out, /BLOCK=1/, 'a finding must still block');
+  assert.match(out, /found ERROR-severity issues/);
+});
+
+test('semgrep_scan_body — stderr noise does not corrupt the JSON report', () => {
+  // The report is parsed as JSON to render path:line. Merging semgrep's stderr
+  // into that file made JSON.parse throw, so a real finding printed the header
+  // with no findings under it: blocked, with nothing to act on.
+  // The shim carries a `shim:true` marker and the test asserts on it. Without
+  // that, a PATH that never reaches the shim runs the real semgrep, which
+  // emits clean JSON, and the assertion passes for the wrong reason.
+  const nfs = createRequire(import.meta.url)('node:fs');
+  const nos = createRequire(import.meta.url)('node:os');
+  const dir = nfs.mkdtempSync(nos.tmpdir() + '/semgrep-shim-');
+  const shim = `${dir}/semgrep`;
+  nfs.writeFileSync(
+    shim,
+    '#!/bin/sh\necho "config download notice" >&2\necho "{\\"results\\":[],\\"shim\\":true}"\nexit 1\n',
+  );
+  nfs.chmodSync(shim, 0o755);
+  const list = `${dir}/list.txt`;
+  nfs.writeFileSync(list, `${ROOT}/scripts/ci-local.mjs\n`);
+  const outFile = `${dir}/out.json`;
+  const rcFile = `${dir}/rc`;
+
+  spawnSync(
+    'bash',
+    [
+      '-c',
+      '. scripts/hooks/semgrep-gate-lib.sh; semgrep_scan_body "$1" "$2" "$3" 0',
+      '_',
+      outFile,
+      rcFile,
+      list,
+    ],
+    // Colon, not path.delimiter: MSYS bash wants a colon-separated PATH even
+    // though Node reports ';' on Windows.
+    { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } },
+  );
+
+  const parsed = JSON.parse(nfs.readFileSync(outFile, 'utf8'));
+  assert.equal(parsed.shim, true, 'the shim must have run, not the real semgrep');
+  assert.equal(nfs.readFileSync(rcFile, 'utf8').trim(), '1');
+});

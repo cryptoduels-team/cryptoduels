@@ -124,11 +124,11 @@ semgrep_scan_body() {
     semgrep scan $SEMGREP_CONFIG_ARGS \
       --include "*.ts" --include "*.tsx" --include "*.sol" \
       --exclude "node_modules" --exclude ".next" --exclude "dist" \
-      --severity ERROR --error --json --quiet >"$out_file" 2>&1
+      --severity ERROR --error --json --quiet >"$out_file"
   else
     # shellcheck disable=SC2086 # config args are a fixed literal list
     semgrep scan $SEMGREP_CONFIG_ARGS \
-      --severity ERROR --error --json --quiet "$@" >"$out_file" 2>&1
+      --severity ERROR --error --json --quiet "$@" >"$out_file"
   fi
   echo $? >"$rc_file"
 }
@@ -138,14 +138,22 @@ semgrep_decide() {
   local rc_file="$2"
 
   SEMGREP_BLOCK=0
-  [ -f "$rc_file" ] || return 0
-
-  # A missing or empty rc file means the scan never finished; that is "no
-  # verdict", never a pass.
-  local rc=0
-  if [ -s "$rc_file" ]; then
-    rc=$(cat "$rc_file")
+  # An EMPTY rc file means the scan never produced a verdict: either the gate
+  # was skipped before entering the batch (no semgrep, no changed files), or the
+  # batch member died before writing its code. pre-push.sh pre-creates the file
+  # with mktemp, so `-f` is always true and cannot be the test.
+  #
+  # This used to fall through to `rc=0` and record `pass`, telling the user
+  # "no ERROR-severity findings" about a scan that never ran — the exact
+  # fail-open this gate exists to prevent. Returning here leaves the caller's
+  # own skip record as the only ledger entry for the gate.
+  if [ ! -s "$rc_file" ]; then
+    rm -f "$out_file" "$rc_file"
+    return 0
   fi
+
+  local rc
+  rc=$(cat "$rc_file")
 
   case "$rc" in
     0)

@@ -476,4 +476,18 @@ describe('findUnverifiedClaims — what counts as verification', () => {
     ].join('\n');
     assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
   });
+
+  it('does not accept a CI read that itself failed', () => {
+    // Two judges read `gh pr checks` as "presence-only" and said a failed run
+    // would still whitelist the claim. It does not: the matcher only decides
+    // WHERE to look, and the generic correlation rejects a matched command
+    // whose toolResult reports an error. This test pins that, because the
+    // mechanism is easy to misread from the regex alone.
+    const session = [
+      msg(bash('gh pr checks 1622')),
+      bashResult('gh pr checks 1622', true),
+      msg(text(CLAIM)),
+    ].join('\n');
+    assert.equal(findUnverifiedClaims(session, { tailMessages: 20 }).length, 1);
+  });
 });
