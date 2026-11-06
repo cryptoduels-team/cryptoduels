@@ -1,0 +1,127 @@
+# Dead-code gate: fail CI when a change introduces NEW unused code.
+#
+# WHY this workflow exists:
+#   `check:dead-code` already existed but could never fail. It ran
+#   `jscpd --dead-code --threshold 100`, and a 100% threshold tolerates every
+#   finding. Nothing in CI called it either — the only mention was a comment in
+#   dry-gate.yml describing it as advisory. A gate that cannot fail and does not
+#   run is not a gate; docs/HOOKS-INVENTORY.md calls that out as the difference
+#   between knowledge (a skill) and enforcement (a hook).
+#
+#   Knip replaces it: it finds unused files, exports, types and dependencies by
+#   resolving real imports. It has no baseline mode of its own (`--max-issues`
+#   only compares a total), so scripts/knip-gate.mjs supplies one against the
+#   committed .knip-baseline.json. Only issues absent from that baseline block,
+#   which is the same shape as dry-gate.yml: the reviewer's attention scales
+#   with the change, not with inherited debt.
+#
+#   Inherited debt is 84 issues (measured 2026-11-06) and is listed in
+#   docs/dead-code-backlog.md. The baseline shrinks when a debt is fixed —
+#   the gate prints every entry that no longer matches and tells you to
+#   regenerate it.
+#
+# Advisory on the merge decision: branch protection rules are unavailable on
+# the current plan, so a red check does not block a merge by itself (same as
+# type-check.yml and dry-gate.yml). The local pre-push hook runs the same gate.
+#
+# Trigger: declared on pull_request/push to main for the day the plan allows
+# per-event runs; today only the */4 schedule executes jobs (CI free-tier
+# quota, see _policy-guard.yml). The cron minute is shared with every other
+# scheduled workflow on purpose — staggering them one per minute turned 28 min
+# of work into 74 min of wall clock (measured 2026-11-05), see
+# docs/runbooks/ci-runners.md.
+
+name: Dead Code Gate
+
+on:
+  schedule:
+    - cron: '0 3 */4 * *'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'contracts/**'
+      - 'specs/**'
+      - 'scripts/**'
+      - 'knip.json'
+      - '.knip-baseline.json'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/dead-code.yml'
+  push:
+    branches: [main]
+    # Deliberately duplicated: workflow files must not rely on YAML anchors
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'contracts/**'
+      - 'specs/**'
+      - 'scripts/**'
+      - 'knip.json'
+      - '.knip-baseline.json'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/dead-code.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: dead-code-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
+  dead-code:
+    name: Dead code (new only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # Pin all third-party actions to a full commit SHA (renovate-friendly
+      # comment carries the human-readable version). This is the OpenSSF
+      # Scorecard recommendation: tags are mutable, SHAs are not.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
+      - name: Verify pnpm
+        run: |
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: 'package.json'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ---- The gate itself --------------------------------------------------
+      # The baseline is committed, so no origin/main worktree is needed and the
+      # default shallow checkout is enough.
+      - name: Preflight — the baseline must exist
+        run: |
+          [ -f .knip-baseline.json ] || {
+            echo "Missing .knip-baseline.json. Generate it with: pnpm check:dead-code:baseline"
+            exit 1
+          }
+
+      - name: Fail on new dead code
+        run: pnpm check:dead-code:gate

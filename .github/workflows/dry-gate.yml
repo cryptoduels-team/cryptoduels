@@ -12,8 +12,10 @@
 #   Pre-existing duplication (~110 clones, 2.5% tokens as of 2026-10-04) is
 #   tolerated: the gate only blocks NEW clones, so the reviewer's attention
 #   scales with the change, not with legacy debt. The full-scan threshold
-#   report stays available via `pnpm test:dry`; the advisory scans are
-#   `pnpm check:dead-code` and `pnpm check:semantic`.
+#   report stays available via `pnpm test:dry`; the advisory semantic scan is
+#   `pnpm check:semantic`. Dead code has its own gate now
+#   (.github/workflows/dead-code.yml) — it used to be described here as
+#   advisory, and its `jscpd --threshold 100` could never fail.
 #
 # Advisory only: branch protection rules are unavailable on the current
 # plan, so this check is advisory — PRs can merge without passing (same as

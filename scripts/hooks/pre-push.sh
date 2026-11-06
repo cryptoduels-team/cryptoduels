@@ -157,10 +157,11 @@ if [ -n "$STDIN_BUF" ]; then
   done <<< "$STDIN_BUF"
 fi
 
-# === Parallel gate batch: type-check, affected-tests, DRY, Semgrep ===
-# These four gates are independent readers, so overlapping them spends the
+# === Parallel gate batch: type-check, affected-tests, DRY, dead-code, Semgrep ===
+# These gates are independent readers, so overlapping them spends the
 # slowest one's time instead of the sum. Measured on this machine 2026-11-05:
-# type-check 21.5 s, DRY new-clones 2.8 s, affected-tests 0.1 s, Semgrep 31.9 s.
+# type-check 21.5 s, DRY new-clones 2.8 s, affected-tests 0.1 s, Semgrep 31.9 s,
+# knip 2.0 s.
 #
 # Safe to overlap because no two write the same path: type-check writes
 # .tsbuildinfo and .next/types, and both jscpd (.jscpd.json) and Semgrep
@@ -210,6 +211,17 @@ if command -v pnpm &>/dev/null && git rev-parse --verify --quiet origin/main &>/
 else
   echo "WARNING: pnpm or origin/main unavailable — skipping DRY new-clones gate." >&2
   gate_skip dry-new-clones "pnpm or origin/main unavailable"
+fi
+
+# Knip resolves real imports, so it catches the class Biome and tsc cannot: a
+# file or export nothing reaches. The baseline makes it new-code-only, the same
+# shape as the DRY gate above.
+if command -v pnpm &>/dev/null; then
+  gate_batch_add dead-code sh -c \
+    'pnpm check:dead-code:gate || { echo "New dead code. Remove it, wire it up, or run pnpm check:dead-code:baseline if it is intentional."; exit 1; }'
+else
+  echo "WARNING: pnpm not found on PATH — skipping dead-code gate." >&2
+  gate_skip dead-code "pnpm not on PATH"
 fi
 
 # Semgrep's decision (pass / find / crash-skip) runs AFTER TruffleHog, so the
