@@ -63,6 +63,18 @@ const ERROR_MESSAGES: Record<string, string> = {
 };
 
 /**
+ * True when the value carries a `cause` property.
+ *
+ * viem's `BaseError` exposes `cause` to build its chain; a plain `Error` does
+ * not. Narrowing here is what removes the `@ts-expect-error` that used to sit on
+ * the walk below — the suppression would equally have hidden a genuine mistake,
+ * such as reading `cause` off a primitive.
+ */
+function hasCause(value: unknown): value is { cause?: unknown } {
+  return typeof value === 'object' && value !== null && 'cause' in value;
+}
+
+/**
  * Map a Solidity revert message to a user-friendly string.
  *
  * viem/wagmi serialises revert messages as substrings (e.g.
@@ -97,8 +109,11 @@ export function parseIntentError(err: unknown): string {
         return 'La transacción fue rechazada. Inténtalo de nuevo.';
       }
     }
-    // @ts-expect-error — BaseError has a walk method, but unknown type
-    current = current.cause ?? null;
+    // viem's BaseError exposes `cause`; a plain Error does not. Narrowing with a
+    // type guard keeps the walk honest without suppressing the compiler: the
+    // previous `@ts-expect-error` would have hidden a real mistake here (for
+    // example reading `cause` off something that is not an object at all).
+    current = hasCause(current) ? (current.cause ?? null) : null;
   }
 
   return 'La transacción falló. Inténtalo de nuevo.';
