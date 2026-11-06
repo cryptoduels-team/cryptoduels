@@ -1,168 +1,350 @@
 #!/usr/bin/env node
 // ci-local.mjs — local CI pipeline (no deps, Node 22+ ESM)
 // Usage: node scripts/ci-local.mjs [--list]
-import { execFile, spawn } from 'node:child_process';
-import { join } from 'node:path';
+//
+// Changes (T1 — S5, S6, S7):
+//   S6 — fix shouldSkip(): use execFileSync so ENOENT is actually caught.
+//   S5 — pure decision layer exported for testing.
+//   S7 — run stages concurrently (cap 4), buffer output, replay in order.
 
-// Parse flags before touching stage list
-const args = process.argv.slice(2);
-const listOnly = args.includes('--list');
+import { execFileSync, spawn } from 'node:child_process';
+import { isAbsolute, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const cwd = process.cwd();
-const stages = [
-  { name: 'type-check', cwd: '.', cmd: 'pnpm -w turbo run type-check', linux: false, skipIf: null },
-  { name: 'lint', cwd: '.', cmd: 'pnpm biome check .', linux: false, skipIf: null },
-  {
-    name: 'layers',
-    cwd: '.',
-    cmd: 'node scripts/check-layer-imports.mjs',
-    linux: false,
-    skipIf: null,
-  },
-  { name: 'web-tests', cwd: '.', cmd: 'pnpm --filter web test:run', linux: false, skipIf: null },
-  {
-    name: 'worker-tests',
-    cwd: '.',
-    cmd: 'pnpm --filter worker test:run',
-    linux: false,
-    skipIf: null,
-  },
-  {
-    name: 'coverage',
-    cwd: '.',
-    cmd: 'pnpm -w turbo run test:coverage',
-    linux: false,
-    skipIf: null,
-  },
-  { name: 'contracts', cwd: 'contracts', cmd: 'pnpm hardhat test', linux: false, skipIf: null },
-  { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
-  {
-    name: 'slither',
-    cwd: 'contracts',
-    cmd: 'slither . --fail-high --exclude-dependencies',
-    linux: true,
-    skipIf: null,
-  },
-  {
-    name: 'subgraph',
-    cwd: 'subgraph',
-    cmd: 'npx graph codegen && npx graph build && node --import tsx --test tests-node/game-name.test.ts',
-    linux: false,
-    skipIf: null,
-  },
-];
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
-function shouldSkip(stage) {
-  if (stage.linux && !process.platform.startsWith('linux'))
-    return 'Linux binary (echidna/matchstick/pip) — needs Linux runner';
-  if (stage.cmd.includes('slither')) {
-    // check if slither is on PATH
-    try {
-      execFile('slither', ['--version'], { timeout: 5000 });
-    } catch {
-      return 'slither not installed locally';
-    }
-  }
-  return stage.skipIf ? stage.skipIf() : null;
-}
+// --- CLI guard ----------------------------------------------------------
 
-if (listOnly) {
-  for (const s of stages) {
-    const reason = shouldSkip(s);
-    console.log(`${s.name.padEnd(16)} ${reason ? `SKIPPED (${reason})` : 'RUN'}`);
-  }
-  process.exit(0);
-}
+const isCli = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 
-const results = [];
-let failed = 0;
+// --- Pure decision layer ------------------------------------------------
 
-for (const stage of stages) {
-  const skipReason = shouldSkip(stage);
-  const label = skipReason ? `SKIP — ${skipReason}` : 'RUN';
-  console.log(`\n▶ ${stage.name.padEnd(16)} [${label}] cwd=${stage.cwd}`);
-
-  if (skipReason) {
-    results.push({ name: stage.name, status: 'SKIP', ms: 0, cwd: stage.cwd });
-    continue;
-  }
-
-  const start = Date.now();
-  const sh = process.platform === 'win32';
-  const [cmd, ...args_] = stage.cmd.split(' ');
+/**
+ * Synchronously check if a binary is available on PATH.
+ * Throws ENOENT if not found (caught internally).
+ * @param {string} binary
+ * @returns {boolean}
+ */
+export function isBinaryAvailable(binary) {
   try {
-    const child = spawn(cmd, args_, { cwd: join(cwd, stage.cwd), shell: sh, stdio: 'inherit' });
-    await new Promise((resolve, reject) => {
-      child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`exit ${code}`))));
-      child.on('error', reject);
-    });
-    const ms = Date.now() - start;
-    console.log(`✓ ${stage.name} PASS (${ms}ms)`);
-    results.push({ name: stage.name, status: 'PASS', ms, cwd: stage.cwd });
-  } catch (err) {
-    const ms = Date.now() - start;
+    // Try --version first; fall back to --help if that flag is unsupported.
+    try {
+      execFileSync(binary, ['--version'], { stdio: 'ignore', timeout: 5000 });
+      return true;
+    } catch (_versionErr) {
+      // Some tools use --help instead (e.g., slither on Windows).
+      execFileSync(binary, ['--help'], { stdio: 'ignore', timeout: 5000 });
+      return true;
+    }
+  } catch {
+    return false;
+  }
+}
 
-    // contracts stage: try npx hardhat test --no-compile on pnpm install failure
-    if (stage.name === 'contracts' && err.message.includes('exit 1')) {
-      console.log(`  ⚠ pnpm failed — retrying with: npx hardhat test --no-compile`);
-      try {
-        const child2 = spawn('npx', ['hardhat', 'test', '--no-compile'], {
-          cwd: join(cwd, stage.cwd),
-          shell: sh,
-          stdio: 'inherit',
-        });
-        await new Promise((resolve, reject) => {
-          child2.on('close', (code) =>
-            code === 0 ? resolve() : reject(new Error(`exit ${code}`)),
-          );
-          child2.on('error', reject);
-        });
-        console.log(`✓ ${stage.name} PASS (fallback) (${Date.now() - start}ms)`);
-        results.push({ name: stage.name, status: 'PASS', ms: Date.now() - start, cwd: stage.cwd });
-        continue;
-      } catch (err2) {
-        console.log(`✗ ${stage.name} FAIL (${err2.message}, ${ms}ms)`);
-        results.push({
-          name: stage.name,
-          status: 'FAIL',
-          ms: Date.now() - start,
-          cwd: stage.cwd,
-          error: err2.message,
-        });
-        failed++;
+/**
+ * Determine which stages should skip vs run, without spawning anything.
+ *
+ * @param {Object[]} stages — stage definitions
+ * @param {function} probeFn — binary availability probe (default isBinaryAvailable)
+ * @returns {{ skipped: { name: string, skipReason: string }[], runnable: { name: string, cwd: string, cmd: string, linux: boolean, skipIf: Function|null }[] }}
+ */
+export function classifyStages(stages, probeFn = isBinaryAvailable) {
+  const skipped = [];
+  const runnable = [];
+
+  for (const stage of stages) {
+    // Linux-only guard
+    if (stage.linux && !process.platform.startsWith('linux')) {
+      skipped.push({
+        name: stage.name,
+        skipReason: 'Linux binary (echidna/matchstick/pip) — needs Linux runner',
+      });
+      continue;
+    }
+    // Slither probe
+    if (stage.cmd.includes('slither')) {
+      if (!probeFn('slither')) {
+        skipped.push({ name: stage.name, skipReason: 'slither not installed locally' });
         continue;
       }
     }
-
-    console.log(`✗ ${stage.name} FAIL (${err.message}, ${ms}ms)`);
-    results.push({
-      name: stage.name,
-      status: 'FAIL',
-      ms: Date.now() - start,
-      cwd: stage.cwd,
-      error: err.message,
-    });
-    failed++;
+    // Custom skip guard (e.g. skipIf from stage config)
+    if (stage.skipIf) {
+      const reason = stage.skipIf();
+      if (reason) {
+        skipped.push({ name: stage.name, skipReason: reason });
+        continue;
+      }
+    }
+    runnable.push(stage);
   }
+
+  return { skipped, runnable };
 }
 
-// Summary table
-console.log(`\n${'═'.repeat(60)}`);
-console.log('CI LOCAL — SUMMARY');
-console.log('═'.repeat(60));
-for (const r of results) {
-  const status = r.status === 'FAIL' ? '✗' : r.status === 'PASS' ? '✓' : '·';
-  const cwdTag = r.cwd !== '.' ? ` @${r.cwd}` : '';
-  console.log(
-    `  ${status} ${r.name.padEnd(16)} ${r.status.padEnd(6)} ${String(r.ms).padEnd(8)}ms${cwdTag}`,
+/**
+ * Get the list of runnable stages (preserving declaration order).
+ *
+ * @param {Object[]} stages — full stage list
+ * @param {function} probeFn — binary availability probe
+ * @returns {Object[]} — stages that will run
+ */
+export function getRunnableStages(stages, probeFn = isBinaryAvailable) {
+  return classifyStages(stages, probeFn).runnable;
+}
+
+/**
+ * Run stages concurrently with bounded parallelism, buffering and
+ * replaying output in declaration order.
+ *
+ * Resolves with { results, failed } rather than rejecting — this guarantees
+ * the CLI always has access to results so it can print the summary table
+ * regardless of failures.
+ *
+ * @param {Object[]} stages — stages to run
+ * @param {function} probeFn — binary availability probe (unused but kept for API consistency)
+ * @param {number} concurrency — max concurrent stages (default 4)
+ * @param {function} onOutput — called with output chunks (chunk: string)
+ * @returns {Promise<{ results: Object[], failed: number }>}
+ */
+export async function runStagesConcurrent(
+  stages,
+  _probeFn = isBinaryAvailable,
+  concurrency = 4,
+  onOutput = (chunk) => {
+    if (typeof chunk === 'string' && chunk.length > 0) process.stdout.write(chunk);
+  },
+) {
+  // Per-stage output buffers (replay in declaration order at the end)
+  const buffers = stages.map(() => []);
+
+  // Results array indexed by stage declaration index
+  const results = new Array(stages.length);
+  let nextIndex = 0;
+  let active = 0;
+  let resolveEnd;
+  const poolEnd = new Promise((resolve) => {
+    resolveEnd = resolve;
+  });
+
+  // --- Run one stage (with contracts fallback) ---------------------------
+  async function runOne(stage, idx) {
+    const start = Date.now();
+    const sh = process.platform === 'win32';
+
+    try {
+      const cwd = isAbsolute(stage.cwd) ? stage.cwd : join(process.cwd(), stage.cwd);
+      const parts = stage.cmd.split(' ');
+      const child = spawn(parts[0], parts.slice(1), {
+        cwd,
+        shell: sh,
+      });
+
+      await new Promise((resolve, reject) => {
+        child.stdout.on('data', (c) => buffers[idx].push(c));
+        child.stderr.on('data', (c) => buffers[idx].push(c));
+        child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`exit ${code}`))));
+        child.on('error', reject);
+      });
+
+      return { name: stage.name, status: 'PASS', ms: Date.now() - start, cwd: stage.cwd };
+    } catch (err) {
+      const ms = Date.now() - start;
+
+      // contracts fallback: try npx hardhat test --no-compile on failure
+      if (stage.name === 'contracts' && err.message.includes('exit 1')) {
+        try {
+          const child2 = spawn('npx', ['hardhat', 'test', '--no-compile'], {
+            cwd: join(process.cwd(), stage.cwd),
+            shell: sh,
+          });
+          await new Promise((resolve, reject) => {
+            child2.stdout.on('data', (c) => buffers[idx].push(c));
+            child2.stderr.on('data', (c) => buffers[idx].push(c));
+            child2.on('close', (code) =>
+              code === 0 ? resolve() : reject(new Error(`exit ${code}`)),
+            );
+            child2.on('error', reject);
+          });
+          return {
+            name: stage.name,
+            status: 'PASS',
+            ms: Date.now() - start,
+            cwd: stage.cwd,
+          };
+        } catch (err2) {
+          return {
+            name: stage.name,
+            status: 'FAIL',
+            ms,
+            cwd: stage.cwd,
+            error: err2.message,
+          };
+        }
+      }
+
+      return {
+        name: stage.name,
+        status: 'FAIL',
+        ms,
+        cwd: stage.cwd,
+        error: err.message,
+      };
+    }
+  }
+
+  // --- Pool management --------------------------------------------------
+  function drain() {
+    while (active < concurrency && nextIndex < stages.length) {
+      const stage = stages[nextIndex];
+      const idx = nextIndex;
+      active++;
+      runOne(stage, idx).then((result) => {
+        results[idx] = result;
+        active--;
+        drain();
+      });
+      nextIndex++;
+    }
+    if (active === 0 && nextIndex >= stages.length) {
+      // All stages complete — replay buffered output in declaration order
+      for (let i = 0; i < buffers.length; i++) {
+        if (buffers[i].length > 0) {
+          const text = Buffer.concat(buffers[i]).toString();
+          onOutput(text);
+        }
+      }
+
+      // Count failures and resolve (never reject — summary must always print)
+      const failedResults = results.filter(Boolean).filter((r) => r.status === 'FAIL');
+      resolveEnd({
+        results: results.filter(Boolean),
+        failed: failedResults.length,
+      });
+    }
+  }
+
+  drain();
+  return poolEnd;
+}
+
+// --- CLI pipeline -------------------------------------------------------
+
+if (isCli) {
+  const args = process.argv.slice(2);
+  const listOnly = args.includes('--list');
+
+  const stages = [
+    {
+      name: 'type-check',
+      cwd: '.',
+      cmd: 'pnpm -w turbo run type-check',
+      linux: false,
+      skipIf: null,
+    },
+    { name: 'lint', cwd: '.', cmd: 'pnpm biome check .', linux: false, skipIf: null },
+    {
+      name: 'layers',
+      cwd: '.',
+      cmd: 'node scripts/check-layer-imports.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    { name: 'web-tests', cwd: '.', cmd: 'pnpm --filter web test:run', linux: false, skipIf: null },
+    {
+      name: 'worker-tests',
+      cwd: '.',
+      cmd: 'pnpm --filter worker test:run',
+      linux: false,
+      skipIf: null,
+    },
+    {
+      name: 'coverage',
+      cwd: '.',
+      cmd: 'pnpm -w turbo run test:coverage',
+      linux: false,
+      skipIf: null,
+    },
+    { name: 'contracts', cwd: 'contracts', cmd: 'pnpm hardhat test', linux: false, skipIf: null },
+    { name: 'forge', cwd: 'contracts', cmd: 'forge test', linux: false, skipIf: null },
+    {
+      name: 'slither',
+      cwd: 'contracts',
+      cmd: 'slither . --fail-high --exclude-dependencies',
+      linux: true,
+      skipIf: null,
+    },
+    {
+      name: 'subgraph',
+      cwd: 'subgraph',
+      cmd: 'npx graph codegen && npx graph build && node --import tsx --test tests-node/game-name.test.ts',
+      linux: false,
+      skipIf: null,
+    },
+  ];
+
+  if (listOnly) {
+    for (const s of stages) {
+      const reason =
+        s.linux && !process.platform.startsWith('linux')
+          ? 'Linux binary (echidna/matchstick/pip) — needs Linux runner'
+          : s.cmd.includes('slither') && !isBinaryAvailable('slither')
+            ? 'slither not installed locally'
+            : s.skipIf
+              ? s.skipIf()
+              : null;
+      console.log(`${s.name.padEnd(16)} ${reason ? `SKIPPED (${reason})` : 'RUN'}`);
+    }
+    process.exit(0);
+  }
+
+  const allResults = [];
+  const { skipped, runnable } = classifyStages(stages);
+
+  // Print skipped
+  for (const s of skipped) {
+    console.log(`\n▶ ${s.name.padEnd(16)} [SKIP — ${s.skipReason}]`);
+    allResults.push({ name: s.name, status: 'SKIP', ms: 0 });
+  }
+
+  // Run runnable stages concurrently — always resolves (never throws)
+  const { results: runnerResults, failed } = await runStagesConcurrent(
+    runnable,
+    () => true,
+    4,
+    (chunk) => {
+      if (typeof chunk === 'string' && chunk.length > 0) process.stdout.write(chunk);
+    },
   );
-}
-const passed = results.filter((r) => r.status === 'PASS').length;
-const skipped = results.filter((r) => r.status === 'SKIP').length;
-console.log('─'.repeat(60));
-console.log(
-  `  Total: ${results.length} | Passed: ${passed} | Failed: ${failed} | Skipped: ${skipped}`,
-);
-console.log('═'.repeat(60));
 
-process.exit(failed > 0 ? 1 : 0);
+  // Print each result with timing/status
+  for (const r of runnerResults) {
+    const statusLine =
+      r.status === 'PASS'
+        ? `✓ ${r.name} PASS (${r.ms}ms)`
+        : `✗ ${r.name} FAIL (${r.error || 'unknown'}, ${r.ms}ms)`;
+    console.log(`  ${statusLine}`);
+    allResults.push(r);
+  }
+
+  // Summary table — always printed regardless of failures
+  console.log(`\n${'═'.repeat(60)}`);
+  console.log('CI LOCAL — SUMMARY');
+  console.log('═'.repeat(60));
+  for (const r of allResults) {
+    const status = r.status === 'FAIL' ? '✗' : r.status === 'PASS' ? '✓' : '·';
+    const cwdTag = r.cwd && r.cwd !== '.' ? ` @${r.cwd}` : '';
+    console.log(
+      `  ${status} ${r.name.padEnd(16)} ${r.status.padEnd(6)} ${String(r.ms).padEnd(8)}ms${cwdTag}`,
+    );
+  }
+  const passed = allResults.filter((r) => r.status === 'PASS').length;
+  const skippedCount = allResults.filter((r) => r.status === 'SKIP').length;
+  console.log('─'.repeat(60));
+  console.log(
+    `  Total: ${allResults.length} | Passed: ${passed} | Failed: ${failed} | Skipped: ${skippedCount}`,
+  );
+  console.log('═'.repeat(60));
+
+  process.exit(failed > 0 ? 1 : 0);
+}
