@@ -1393,7 +1393,7 @@ test('pre-push.sh — the Semgrep decision blocks only on exit code 1', () => {
 /* ------------------------------------------------------------------ */
 
 /** Runs semgrep_decide against an rc file holding `rcContents`. */
-function runSemgrepDecide(rcContents) {
+function runSemgrepDecide(rcContents, batchAdded = '') {
   const script = [
     '. scripts/hooks/gate-ledger-lib.sh',
     '. scripts/hooks/semgrep-gate-lib.sh',
@@ -1401,10 +1401,12 @@ function runSemgrepDecide(rcContents) {
     'RC=$(mktemp)',
     // Empty rc stays empty: that is the "scan never ran" state.
     'if [ -n "$1" ]; then printf %s "$1" >"$RC"; fi',
+    // $2 = the batch member was queued, so an empty rc means it DIED.
+    'if [ -n "$2" ]; then SEMGREP_BATCH_ADDED=1; fi',
     'semgrep_decide "$OUT" "$RC"',
     'printf "BLOCK=%s\n" "$SEMGREP_BLOCK"',
   ].join('\n');
-  const r = spawnSync('bash', ['-c', script, '_', rcContents], {
+  const r = spawnSync('bash', ['-c', script, '_', rcContents, batchAdded], {
     cwd: ROOT,
     encoding: 'utf8',
     env: { ...process.env, GATE_LEDGER: ROOT + '/.tmp-semgrep-decide.tsv' },
@@ -1468,4 +1470,21 @@ test('semgrep_scan_body — stderr noise does not corrupt the JSON report', () =
   const parsed = JSON.parse(nfs.readFileSync(outFile, 'utf8'));
   assert.equal(parsed.shim, true, 'the shim must have run, not the real semgrep');
   assert.equal(nfs.readFileSync(rcFile, 'utf8').trim(), '1');
+});
+
+test('semgrep_decide — a batch member that died leaves a skip, not silence', () => {
+  // The two skip paths record their own `gate_skip` before the batch. A batch
+  // member killed before writing its rc records nothing at all, so the ledger
+  // has no Semgrep row and no consumer can alert on it. An empty rc plus a
+  // queued member can only mean the member died.
+  const out = runSemgrepDecide('', 'added');
+  assert.match(out, /did not complete/, 'the operator must be told the scan died');
+  assert.match(out, /BLOCK=0/, 'a dead scan must not block on its own');
+});
+
+test('semgrep_decide — the two skip paths stay silent, they already recorded', () => {
+  // No batch member was queued: the caller recorded its own skip and a second
+  // row here would duplicate it.
+  const out = runSemgrepDecide('', '');
+  assert.ok(!/did not complete/.test(out), 'a caller skip must not look like a crash');
 });

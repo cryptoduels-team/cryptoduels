@@ -138,16 +138,27 @@ semgrep_decide() {
   local rc_file="$2"
 
   SEMGREP_BLOCK=0
-  # An EMPTY rc file means the scan never produced a verdict: either the gate
-  # was skipped before entering the batch (no semgrep, no changed files), or the
-  # batch member died before writing its code. pre-push.sh pre-creates the file
+  # An EMPTY rc file means the scan never produced a verdict. Two different
+  # reasons reach here, and they need different records:
+  #
+  #   - the caller skipped the gate before queuing it (no semgrep, no changed
+  #     files): it already wrote its own `gate_skip`, so recording here would
+  #     duplicate it.
+  #   - the batch member was queued and died before writing its code: nothing
+  #     was recorded, so a silent return would leave the ledger with no Semgrep
+  #     row at all and no consumer could alert on the crash.
+  #
+  # SEMGREP_BATCH_ADDED tells the two apart. pre-push.sh pre-creates the file
   # with mktemp, so `-f` is always true and cannot be the test.
   #
   # This used to fall through to `rc=0` and record `pass`, telling the user
   # "no ERROR-severity findings" about a scan that never ran — the exact
-  # fail-open this gate exists to prevent. Returning here leaves the caller's
-  # own skip record as the only ledger entry for the gate.
+  # fail-open this gate exists to prevent.
   if [ ! -s "$rc_file" ]; then
+    if [ "${SEMGREP_BATCH_ADDED:-0}" = "1" ]; then
+      echo "WARNING: Semgrep scan did not complete — no verdict for this push." >&2
+      gate_skip semgrep "scan did not complete"
+    fi
     rm -f "$out_file" "$rc_file"
     return 0
   fi

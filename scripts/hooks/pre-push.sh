@@ -221,6 +221,10 @@ if command -v semgrep &>/dev/null; then
     echo "Semgrep: no changed .ts/.tsx/.sol files in this push — nothing to scan." >&2
     gate_skip semgrep "no changed source files in this push"
   else
+    # Tells semgrep_decide that an empty rc file means the member DIED, not
+    # that the caller skipped the gate. Without it the crash leaves no ledger
+    # row at all.
+    SEMGREP_BATCH_ADDED=1
     gate_batch_add_silent semgrep sh -c \
       '. "$1"; shift; semgrep_scan_body "$@"' \
       _ "$(dirname "$0")/semgrep-gate-lib.sh" \
