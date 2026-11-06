@@ -15,7 +15,7 @@
 #   which is the same shape as dry-gate.yml: the reviewer's attention scales
 #   with the change, not with inherited debt.
 #
-#   Inherited debt is 84 issues (measured 2026-11-06) and is listed in
+#   Inherited debt is listed in .knip-baseline.json and triaged in
 #   docs/dead-code-backlog.md. The baseline shrinks when a debt is fixed —
 #   the gate prints every entry that no longer matches and tells you to
 #   regenerate it.

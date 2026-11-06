@@ -4,8 +4,11 @@
  * Run: node --test scripts/knip-gate.test.mjs
  */
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { compareToBaseline, issueKeys } from './knip-gate.mjs';
+import { compareToBaseline, issueKeys, main } from './knip-gate.mjs';
 
 /** A knip JSON report shaped the way the reporter actually emits it. */
 function report(entries) {
@@ -69,5 +72,83 @@ describe('compareToBaseline', () => {
   test('an unchanged tree adds and resolves nothing', () => {
     const keys = ['exports|a.ts|x', 'files|b.ts|b.ts'];
     assert.deepEqual(compareToBaseline(keys, keys), { added: [], resolved: [] });
+  });
+});
+
+describe('main — the CLI the gate actually runs', () => {
+  // main() is the gate: it owns the exit codes and the baseline file I/O. It
+  // was only checked by hand, so a defect here would ship unnoticed.
+  const run = (report, baselineIssues, extraArgs = []) => {
+    const dir = mkdtempSync(join(tmpdir(), 'knip-main-'));
+    const reportPath = join(dir, 'report.json');
+    writeFileSync(reportPath, JSON.stringify(report));
+    writeFileSync(
+      join(dir, '.knip-baseline.json'),
+      JSON.stringify({ version: 1, issues: baselineIssues }),
+    );
+    const previous = process.cwd();
+    process.chdir(dir);
+    try {
+      return main([reportPath, ...extraArgs]);
+    } finally {
+      process.chdir(previous);
+    }
+  };
+
+  const one = (name) => ({ issues: [{ file: 'a.ts', exports: [{ name }] }] });
+
+  test('exits 1 when the report has an issue the baseline does not', () => {
+    assert.equal(run(one('brand-new'), ['exports|a.ts|known']), 1);
+  });
+
+  test('exits 0 when every issue is already in the baseline', () => {
+    assert.equal(run(one('known'), ['exports|a.ts|known']), 0);
+  });
+
+  test('exits 2 when the report is empty but the baseline is not', () => {
+    // The scan did not cover the project. Reporting "all clear" here is the
+    // fail-open this gate exists to prevent.
+    assert.equal(run({ issues: [] }, ['exports|a.ts|known']), 2);
+  });
+
+  test('exits 2 when the baseline is missing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'knip-nobase-'));
+    const reportPath = join(dir, 'r.json');
+    writeFileSync(reportPath, JSON.stringify(one('x')));
+    const previous = process.cwd();
+    process.chdir(dir);
+    try {
+      assert.equal(main([reportPath]), 2);
+    } finally {
+      process.chdir(previous);
+    }
+  });
+
+  test('--update writes a baseline the gate then accepts', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'knip-upd-'));
+    const reportPath = join(dir, 'r.json');
+    writeFileSync(reportPath, JSON.stringify(one('fresh')));
+    const previous = process.cwd();
+    process.chdir(dir);
+    try {
+      assert.equal(main([reportPath, '--update']), 0);
+      assert.equal(main([reportPath]), 0, 'the written baseline must be accepted');
+    } finally {
+      process.chdir(previous);
+    }
+  });
+
+  test('exits 2 on a baseline written by a different version', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'knip-ver-'));
+    const reportPath = join(dir, 'r.json');
+    writeFileSync(reportPath, JSON.stringify(one('x')));
+    writeFileSync(join(dir, '.knip-baseline.json'), JSON.stringify({ version: 99, issues: [] }));
+    const previous = process.cwd();
+    process.chdir(dir);
+    try {
+      assert.equal(main([reportPath]), 2);
+    } finally {
+      process.chdir(previous);
+    }
   });
 });

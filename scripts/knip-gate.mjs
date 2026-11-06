@@ -76,6 +76,14 @@ function readBaseline(path) {
   if (!Array.isArray(parsed?.issues)) {
     throw new Error(`${path} has no "issues" array — regenerate it with --update`);
   }
+  // A baseline written by a newer format may key issues differently, which
+  // would make every entry look resolved and every real issue look new. Refuse
+  // rather than guess.
+  if (parsed.version !== BASELINE_VERSION) {
+    throw new Error(
+      `${path} is version ${parsed.version ?? 'missing'}, this gate reads version ${BASELINE_VERSION} — regenerate it with --update`,
+    );
+  }
   return parsed.issues;
 }
 
@@ -84,7 +92,7 @@ function writeBaseline(path, keys) {
   writeFileSync(path, `${JSON.stringify(payload, null, 2)}\n`);
 }
 
-function main(argv) {
+export function main(argv) {
   const reportPath = argv.find((arg) => !arg.startsWith('--'));
   const update = argv.includes('--update');
   if (reportPath === undefined) {
@@ -120,12 +128,37 @@ function main(argv) {
 
   const { added, resolved } = compareToBaseline(current, baseline);
 
+  // A scan that reports nothing while the baseline lists issues did not scan
+  // the project: a wrong directory, a config that matched no files, a crash
+  // that still wrote a report. Treating that as "everything is fixed" would be
+  // the same fail-open this gate exists to remove, so it is unusable input.
+  if (current.length === 0 && baseline.length > 0) {
+    console.error(
+      `The report at ${reportPath} contains no issues, but the baseline lists ${baseline.length}.`,
+    );
+    console.error('The scan probably did not cover the project. Check knip.json and retry.');
+    return 2;
+  }
+
+  // Losing most of the baseline in one run is either a large cleanup or a
+  // partial scan. Both need a human decision, so require the explicit --update
+  // instead of silently shrinking the baseline. The absolute floor keeps a
+  // small baseline (a handful of entries) from tripping on an ordinary edit.
+  const COLLAPSE_FLOOR = 10;
+  if (resolved.length >= COLLAPSE_FLOOR && resolved.length > baseline.length / 2) {
+    console.error(
+      `This run resolved ${resolved.length} of ${baseline.length} baseline entries at once.`,
+    );
+    console.error('That is a large change to accept implicitly. If it is real, run:');
+    console.error('  pnpm check:dead-code:baseline');
+    return 2;
+  }
+
   if (resolved.length > 0) {
     console.log(`Fixed since the baseline: ${resolved.length}`);
     for (const key of resolved) console.log(`  - ${key}`);
     console.log(`  Shrink ${BASELINE_PATH} with: pnpm check:dead-code:baseline`);
   }
-
   if (added.length === 0) {
     console.log(`No new dead code (${current.length} known, all in the baseline).`);
     return 0;

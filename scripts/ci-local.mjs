@@ -8,14 +8,19 @@
 //   S7 — run stages concurrently (cap 4), buffer output, replay in order.
 
 import { execFileSync, spawn } from 'node:child_process';
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
 // --- CLI guard ----------------------------------------------------------
 
-const isCli = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+// Resolve both sides before comparing: a bare string comparison breaks on
+// drive-letter casing and on a relative invocation, and a silent no-op gate is
+// worse than a noisy one. Same guard as scripts/knip-gate.mjs.
+const isCli =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 
 // --- Pure decision layer ------------------------------------------------
 
@@ -299,7 +304,7 @@ if (isCli) {
       cwd: '.',
       // --force: ci:local is the full gate, so it must not trust a turbo cache
       // hit. Measured 2026-11-06: this stage reported PASS in 212 ms — it
-      // replayed a cached result instead of running 5300 tests. A gate that
+      // replayed a cached result instead of running the suites. A gate that
       // reports success without executing is the defect this repo keeps
       // finding. Devs still get cache hits from `pnpm test:coverage`.
       cmd: 'pnpm -w turbo run test:coverage --force',

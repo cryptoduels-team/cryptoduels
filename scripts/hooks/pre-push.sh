@@ -216,9 +216,16 @@ fi
 # Knip resolves real imports, so it catches the class Biome and tsc cannot: a
 # file or export nothing reaches. The baseline makes it new-code-only, the same
 # shape as the DRY gate above.
-if command -v pnpm &>/dev/null; then
+#
+# The baseline check comes first: without it the gate exits 2 and the message
+# below would blame "new dead code" for what is actually a missing file.
+if [ ! -f .knip-baseline.json ]; then
+  echo "WARNING: .knip-baseline.json is missing — skipping dead-code gate." >&2
+  echo "  Generate it with: pnpm check:dead-code:baseline" >&2
+  gate_skip dead-code "no baseline file"
+elif command -v pnpm &>/dev/null; then
   gate_batch_add dead-code sh -c \
-    'pnpm check:dead-code:gate || { echo "New dead code. Remove it, wire it up, or run pnpm check:dead-code:baseline if it is intentional."; exit 1; }'
+    'pnpm check:dead-code:gate || { echo "Dead-code gate blocked the push. Read the output above: new dead code, or a scan that did not cover the project."; exit 1; }'
 else
   echo "WARNING: pnpm not found on PATH — skipping dead-code gate." >&2
   gate_skip dead-code "pnpm not on PATH"
