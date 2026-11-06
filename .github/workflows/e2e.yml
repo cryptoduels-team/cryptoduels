@@ -3,28 +3,33 @@ name: E2E (Playwright)
 # Playwright was configured in package.json and never executed by any workflow: 452
 # tests authored, none run in CI. This closed that gap.
 #
-# PR gate is scoped, not full. The suite is 126 specs and long enough that a mandatory
-# full run on every PR is a check people learn to ignore — which is why this workflow
-# deliberately stayed off `pull_request`. It no longer runs the whole suite on a PR:
-# `scripts/e2e-affected.mjs` decides what a change is worth running, by the two-tier
-# director decision recorded in that file — the money paths (wallet + duel) always run
-# and are the only specs eligible to block, everything else is reported without
-# blocking.
+# This workflow runs the FULL suite, and it runs only on the scheduled sweep.
+# The 2026-11-01 quota correction gated every real job to `schedule`
+# (docs/runbooks/ci-runners.md); before that this job also had a scoped
+# `pull_request` path. That path is gone, not because it was a bad idea but
+# because the free plan cannot pay for a pre-merge browser run.
 #
-# There is no nightly. Every merge that touches a path below runs the full project on
-# `main`, so a scheduled run would only repeat those same bytes on days when nothing
-# changed. It existed back when this workflow had no `pull_request` trigger and no
-# `push` one either — the only way anything ran at all. Manual dispatch keeps the
-# escape hatch for a deliberate full run; nothing here runs unprompted.
+# Consequence a reader must know: the spec selection in
+# `scripts/e2e-affected.mjs` is DORMANT. Nothing invokes it. It is kept because
+# it encodes a director decision (the money paths always run and are the only
+# specs eligible to block; everything else is advisory) and because restoring a
+# PR trigger is a one-line change if the quota policy ever allows it. Until
+# then, do not read this workflow as evidence that selection works.
 #
-# Scope of the full runs: the `e2e` directory with the chromium project. Those specs
-# are self-contained — playwright.config.ts starts the server and the flows use mocked
-# wallet/transactions. The `e2e-integration` specs need a real backend
-# (Saigon/Railway) and keep their own config, deliberately out of this job.
+# `pull_request` and `workflow_dispatch` triggers stay declared so an
+# out-of-policy attempt is VISIBLE as a rejected run rather than silent: the
+# policy-guard job fails on dispatch, and the real job's `schedule` guard skips
+# a PR. Neither consumes runner time.
+#
+# Scope of the full run: the `e2e` directory with the chromium project. Those
+# specs are self-contained — playwright.config.ts starts the server and the
+# flows use mocked wallet/transactions. The `e2e-integration` specs need a real
+# backend (Saigon/Railway) and keep their own config, deliberately out of this
+# job.
 
 on:
   schedule:
-    - cron: '23 3 */4 * *'
+    - cron: '0 3 */4 * *'
   pull_request:
     branches: [main]
     # Every path that can break a browser spec, plus the workspace inputs that change
@@ -48,11 +53,6 @@ on:
       - 'turbo.json'
       - '.github/workflows/e2e.yml'
   workflow_dispatch:
-    inputs:
-      grep:
-        description: 'Only run tests matching this pattern (empty = all)'
-        required: false
-        type: string
 
 # A PR push supersedes the previous run on the same ref instead of queueing behind it.
 # A `push` to main is a different group (`refs/heads/main`), so a merge never cancels a
@@ -108,20 +108,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      # Runs before the build so a selector failure costs seconds, not minutes.
-      - name: Select specs for this change
-        id: select
-        if: github.event_name == 'pull_request'
-        run: node scripts/e2e-affected.mjs --base "origin/$BASE_REF" >> "$GITHUB_OUTPUT"
-        env:
-          BASE_REF: ${{ github.base_ref }}
-
-      - name: Show selection reason
-        if: github.event_name == 'pull_request'
-        env:
-          REASON: ${{ steps.select.outputs.reason }}
-        run: echo "Running $REASON"
-
       # NEXT_PUBLIC_* is inlined at build time, so the mock flags must be present HERE,
       # not only on the webServer process. Building without them produced a bundle with
       # mock mode off while every spec assumes it: measured locally as 82 failed /
@@ -138,61 +124,9 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: apps/web
 
-      # `SPECS` goes through `env:` for the same reason as the reason above, and for one
-      # more: `allSpecs()` reads the spec directory out of the PR's own checkout, so a
-      # newly added file could carry shell syntax in its name. The run block below
-      # splits it into a bash array rather than expanding `$SPECS` unquoted: the split
-      # is still on spaces (which is what Playwright needs), but the quoted expansion
-      # cannot glob. Unquoted, a spec file named with `*` would expand to the whole
-      # directory instead of being passed as one argument. Flagged by actionlint as
-      # SC2086 once the workflow-lint gate started running on PRs.
-      - name: Run money paths (blocking)
-        if: github.event_name == 'pull_request'
+      - name: Run full suite
         working-directory: apps/web
-        env:
-          CI: 'true'
-          SPECS: ${{ steps.select.outputs.critical }}
-        run: |
-          # Split SPECS on spaces into an array so each path stays one argument.
-          # Quoting the expansion keeps the split but stops pathname expansion:
-          # an unquoted $SPECS also globs, so a spec file whose name contains *
-          # would expand to the whole directory. SPECS is built from the PR's own
-          # checkout (scripts/e2e-affected.mjs), so its contents are not trusted.
-          IFS=" " read -r -a SPEC_ARRAY <<< "$SPECS"
-          pnpm exec playwright test --project=chromium "${SPEC_ARRAY[@]}"
-
-      # Everything else the change touched. Reported, never blocking — by the design
-      # recorded in `scripts/e2e-affected.mjs`. `full=true` widens this to every spec,
-      # so a global or unmapped change still gets the whole suite reported.
-      #
-      # `always()` is load-bearing, not defensive: without it a step that failed earlier
-      # skips this one, so the advisory report would vanish exactly when the blocking
-      # tier fails and the broader picture matters most. Measured on the first PR run.
-      - name: Run advisory specs (non-blocking)
-        if: always() && github.event_name == 'pull_request' && steps.select.outputs.advisory != ''
-        continue-on-error: true
-        working-directory: apps/web
-        env:
-          CI: 'true'
-          SPECS: ${{ steps.select.outputs.advisory }}
-        run: |
-          # Split SPECS on spaces into an array so each path stays one argument.
-          # Quoting the expansion keeps the split but stops pathname expansion:
-          # an unquoted $SPECS also globs, so a spec file whose name contains *
-          # would expand to the whole directory. SPECS is built from the PR's own
-          # checkout (scripts/e2e-affected.mjs), so its contents are not trusted.
-          IFS=" " read -r -a SPEC_ARRAY <<< "$SPECS"
-          pnpm exec playwright test --project=chromium "${SPEC_ARRAY[@]}"
-
-      # Every non-PR trigger: `push` to main and manual dispatch. A push here means a
-      # merge that touched one of the paths above, so this is the full-suite signal on
-      # `main` — there is no scheduled run behind it any more.
-      - name: Run full suite (push and manual)
-        if: github.event_name != 'pull_request'
-        working-directory: apps/web
-        run: |
-          pnpm exec playwright test --project=chromium \
-            ${{ inputs.grep && format('--grep "{0}"', inputs.grep) || '' }}
+        run: pnpm exec playwright test --project=chromium
         env:
           CI: 'true'
 
