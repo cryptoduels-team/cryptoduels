@@ -1130,3 +1130,101 @@ test('pre-push.sh — skills-layer gate: exits 1 on skills_layer_gate failure', 
     );
   }
 });
+
+/*  35 — pre-push.sh: the four independent gates share one batch       */
+/*                                                                    */
+/*  type-check, affected-tests, DRY new-clones and Semgrep read the    */
+/*  working tree (or a stdin snapshot) and write no path another of    */
+/*  them reads, so they run inside one `gate_batch_*` block.           */
+/*  Measured 2026-11-05: 21.5 + 2.8 + 0.1 + 31.9 s sequential.        */
+/* ------------------------------------------------------------------ */
+
+/** The hook source, read fresh per test so a mutation is always visible. */
+const prePush = () => readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+
+/** Every gate name the hook records in the ledger, in source order. */
+function ledgerGateNames(content) {
+  const names = new Set();
+  for (const line of content.split('\n')) {
+    const batch = line.match(/gate_batch_add(?:_silent)?\s+([A-Za-z][\w-]*)/);
+    if (batch) names.add(batch[1]);
+    const run = line.match(/gate_run\s+([A-Za-z][\w-]*)/);
+    if (run) names.add(run[1]);
+    const record = line.match(/gate_(?:record|skip)\s+([A-Za-z][\w-]*)/);
+    if (record) names.add(record[1]);
+  }
+  return [...names].sort();
+}
+
+test('pre-push.sh — every gate that existed before the batch still records', () => {
+  // A gate silently dropped from the hook is indistinguishable from a gate
+  // that ran and found nothing (docs: gate ledger, `skip` vs `never`).
+  const expected = [
+    'affected-tests',
+    'dry-new-clones',
+    'semgrep',
+    'subgraph-build',
+    'trajectory',
+    'trufflehog',
+    'type-check',
+  ];
+  const actual = ledgerGateNames(prePush());
+  const missing = expected.filter((g) => !actual.includes(g));
+  assert.deepEqual(missing, [], `gates lost from pre-push.sh: ${missing.join(', ')}`);
+});
+
+test('pre-push.sh — the four independent gates are batch members, not sequential', () => {
+  const content = prePush();
+  for (const gate of ['type-check', 'affected-tests', 'dry-new-clones', 'semgrep']) {
+    const asBatch =
+      content.includes(`gate_batch_add ${gate} `) ||
+      content.includes(`gate_batch_add_silent ${gate} `);
+    assert.ok(asBatch, `${gate} must be added to the batch`);
+    assert.ok(
+      !content.includes(`gate_run ${gate} `),
+      `${gate} must not also run sequentially through gate_run`,
+    );
+  }
+});
+
+test('pre-push.sh — gate_batch_add is called with separate arguments, never one string', () => {
+  // gate_batch_add runs `( "$@" ... )`: a single quoted command string is
+  // looked up as one binary name and fails with "command not found".
+  const content = prePush();
+  assert.ok(
+    content.includes('gate_batch_add type-check sh -c'),
+    'gate_batch_add must receive the command and its arguments separately',
+  );
+  assert.ok(
+    !content.includes('gate_batch_add type-check "'),
+    'gate_batch_add must not receive one quoted command string',
+  );
+});
+
+test('pre-push.sh — the Semgrep block is still deferred until after TruffleHog', () => {
+  const content = prePush();
+  const trufflehog = content.indexOf('# === TruffleHog');
+  const semgrepDecision = content.indexOf("Semgrep's decision, deferred");
+  const semgrepBlock = content.indexOf('Semgrep found security issues — push blocked');
+  assert.ok(trufflehog > 0, 'the TruffleHog section must exist');
+  assert.ok(semgrepDecision > 0, 'the deferred Semgrep decision must exist');
+  assert.ok(
+    semgrepDecision > trufflehog,
+    'the Semgrep decision must run after TruffleHog so the secret scan always executes',
+  );
+  assert.ok(semgrepBlock > trufflehog, 'the Semgrep block must come after TruffleHog');
+});
+
+test('pre-push.sh — SEMGREP_BLOCK is initialised before set -u can reach it', () => {
+  const content = prePush();
+  const init = content.indexOf('SEMGREP_BLOCK=0');
+  const use = content.indexOf('[ "$SEMGREP_BLOCK" -eq 1 ]');
+  assert.ok(init > 0, 'SEMGREP_BLOCK must be initialised (set -u would abort the hook)');
+  assert.ok(use > init, 'SEMGREP_BLOCK must be read only after its initialisation');
+});
+
+test('pre-push.sh — Semgrep scans with the binary that exists', () => {
+  const content = prePush();
+  assert.ok(/\bsemgrep scan/.test(content), 'the scan must invoke `semgrep`, not a misspelling');
+  assert.ok(!/\bsemgate\b/.test(content), 'no misspelled binary name may remain');
+});
