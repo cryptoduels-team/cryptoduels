@@ -30,11 +30,13 @@ name: DRY Gate
 
 on:
   schedule:
-    # Minute 7 is unused by every other scheduled workflow (see the */4 cadence
+    # Minute 00, shared with every other scheduled workflow on purpose: staggering
+    # them one per minute turned 28 min of work into 74 min of wall clock
+    # (measured 2026-11-05). See the */4 cadence
     # family). CI runs only every 4 days: the account is on the GitHub Free
     # plan and hosted minutes are quota-blocked outside this cadence —
     # docs/runbooks/ci-runners.md and _policy-guard.yml for the rationale.
-    - cron: '7 3 */4 * *'
+    - cron: '0 3 */4 * *'
   pull_request:
     branches: [main]
     paths:

@@ -631,12 +631,17 @@ test('pre-commit.sh — uses --diff-filter=ACMR', () => {
 /* ------------------------------------------------------------------ */
 
 test('pre-push.sh — Semgrep capture is errexit-safe', () => {
-  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
-  // The semgrep scan line must end with `|| SEMGREP_EXIT_CODE=$?` or the
-  // assignment must use `|| SEMGREP_EXIT_CODE=$?` on the same logical line.
+  // A bare `SEMGREP_OUTPUT=$(semgrep ...)` fires errexit before `$?` is read.
+  // The gate captures the code into a file from inside its own subshell
+  // instead, and that subshell always exits 0 so a finding cannot fail the
+  // batch before TruffleHog runs.
   assert.ok(
-    content.includes('|| SEMGREP_EXIT_CODE=$?') || content.match(/semgrep scan.*\)\s*\|\|/s),
-    'pre-push.sh must capture semgrep exit code without triggering set -e',
+    /echo \$\? >"\$rc_file"/.test(prePushSources()),
+    'the scan must capture its exit code into the rc file',
+  );
+  assert.ok(
+    !/SEMGREP_OUTPUT=\$\(semgrep/.test(prePush()),
+    'the hook must not capture semgrep output in a bare assignment',
   );
 });
 
@@ -665,14 +670,14 @@ test('pre-push.sh — rev-list failure falls back to full history scan', () => {
 /* ------------------------------------------------------------------ */
 
 test('pre-push.sh — Semgrep findings defer the block until TruffleHog ran', () => {
-  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
-  const hogIdx = content.indexOf('# === TruffleHog');
+  const hook = prePush();
+  const hogIdx = hook.indexOf('# === TruffleHog');
   assert.ok(hogIdx > -1, 'pre-push.sh must keep the TruffleHog section');
   assert.ok(
-    content.includes('SEMGREP_BLOCK=1'),
+    prePushSources().includes('SEMGREP_BLOCK=1'),
     'a Semgrep finding must set the deferred block flag',
   );
-  const finalBlock = content.lastIndexOf('SEMGREP_BLOCK" -eq 1');
+  const finalBlock = hook.lastIndexOf('SEMGREP_BLOCK" -eq 1');
   assert.ok(finalBlock > -1, 'pre-push.sh must evaluate the deferred Semgrep block');
   assert.ok(
     finalBlock > hogIdx,
@@ -1129,4 +1134,357 @@ test('pre-push.sh — skills-layer gate: exits 1 on skills_layer_gate failure', 
       `skills-layer gate block must not exit 0: ${line.trim()}`,
     );
   }
+});
+
+/*  35 — pre-push.sh: the four independent gates share one batch       */
+/*                                                                    */
+/*  type-check, affected-tests, DRY new-clones and Semgrep read the    */
+/*  working tree (or a stdin snapshot) and write no path another of    */
+/*  them reads, so they run inside one `gate_batch_*` block.           */
+/*  Measured 2026-11-05: 21.5 + 2.8 + 0.1 + 31.9 s sequential.        */
+/* ------------------------------------------------------------------ */
+
+/** The hook source, read fresh per test so a mutation is always visible. */
+const prePush = () => readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+
+/** pre-push.sh plus the libraries it sources: the Semgrep gate has its own file. */
+const prePushSources = () =>
+  ['scripts/hooks/pre-push.sh', 'scripts/hooks/semgrep-gate-lib.sh']
+    .map((f) => readFileSync(`${ROOT}/${f}`, 'utf8'))
+    .join('\n');
+
+/** Every gate name the hook records in the ledger, in source order. */
+function ledgerGateNames(content) {
+  const names = new Set();
+  for (const line of content.split('\n')) {
+    const batch = line.match(/gate_batch_add(?:_silent)?\s+([A-Za-z][\w-]*)/);
+    if (batch) names.add(batch[1]);
+    const run = line.match(/gate_run\s+([A-Za-z][\w-]*)/);
+    if (run) names.add(run[1]);
+    const record = line.match(/gate_(?:record|skip)\s+([A-Za-z][\w-]*)/);
+    if (record) names.add(record[1]);
+  }
+  return [...names].sort();
+}
+
+test('pre-push.sh — every gate that existed before the batch still records', () => {
+  // A gate silently dropped from the hook is indistinguishable from a gate
+  // that ran and found nothing (docs: gate ledger, `skip` vs `never`).
+  const expected = [
+    'affected-tests',
+    'dry-new-clones',
+    'semgrep',
+    'subgraph-build',
+    'trajectory',
+    'trufflehog',
+    'type-check',
+  ];
+  const actual = ledgerGateNames(prePush());
+  const missing = expected.filter((g) => !actual.includes(g));
+  assert.deepEqual(missing, [], `gates lost from pre-push.sh: ${missing.join(', ')}`);
+});
+
+test('pre-push.sh — the four independent gates are batch members, not sequential', () => {
+  const content = prePush();
+  for (const gate of ['type-check', 'affected-tests', 'dry-new-clones', 'semgrep']) {
+    const asBatch =
+      content.includes(`gate_batch_add ${gate} `) ||
+      content.includes(`gate_batch_add_silent ${gate} `);
+    assert.ok(asBatch, `${gate} must be added to the batch`);
+    assert.ok(
+      !content.includes(`gate_run ${gate} `),
+      `${gate} must not also run sequentially through gate_run`,
+    );
+  }
+});
+
+test('pre-push.sh — gate_batch_add is called with separate arguments, never one string', () => {
+  // gate_batch_add runs `( "$@" ... )`: a single quoted command string is
+  // looked up as one binary name and fails with "command not found".
+  const content = prePush();
+  assert.ok(
+    content.includes('gate_batch_add type-check sh -c'),
+    'gate_batch_add must receive the command and its arguments separately',
+  );
+  assert.ok(
+    !content.includes('gate_batch_add type-check "'),
+    'gate_batch_add must not receive one quoted command string',
+  );
+});
+
+test('pre-push.sh — the Semgrep block is still deferred until after TruffleHog', () => {
+  const content = prePushSources();
+  const trufflehog = content.indexOf('# === TruffleHog');
+  const semgrepDecision = content.indexOf("Semgrep's decision, deferred");
+  const semgrepBlock = content.indexOf('Semgrep found security issues — push blocked');
+  assert.ok(trufflehog > 0, 'the TruffleHog section must exist');
+  assert.ok(semgrepDecision > 0, 'the deferred Semgrep decision must exist');
+  assert.ok(
+    semgrepDecision > trufflehog,
+    'the Semgrep decision must run after TruffleHog so the secret scan always executes',
+  );
+  assert.ok(semgrepBlock > trufflehog, 'the Semgrep block must come after TruffleHog');
+});
+
+test('pre-push.sh — SEMGREP_BLOCK is initialised before set -u can reach it', () => {
+  const content = prePush();
+  const init = content.indexOf('SEMGREP_BLOCK=0');
+  const use = content.indexOf('[ "$SEMGREP_BLOCK" -eq 1 ]');
+  assert.ok(init > 0, 'SEMGREP_BLOCK must be initialised (set -u would abort the hook)');
+  assert.ok(use > init, 'SEMGREP_BLOCK must be read only after its initialisation');
+});
+
+test('pre-push.sh — Semgrep scans with the binary that exists', () => {
+  const content = prePushSources();
+  assert.ok(/\bsemgrep scan/.test(content), 'the scan must invoke `semgrep`, not a misspelling');
+  assert.ok(!/\bsemgate\b/.test(content), 'no misspelled binary name may remain');
+});
+
+/* ------------------------------------------------------------------ */
+/*  36 — pre-push.sh: Semgrep must be able to fail, and scan the diff  */
+/*                                                                    */
+/*  Measured 2026-11-06 with semgrep 1.177.0: in TEXT mode a scan     */
+/*  that finds something exits 2, and `--error` alone still exits 2.  */
+/*  Only `--json --error` returns 1 for findings. The hook reads 1 as */
+/*  "block", so before this the gate could not block at all — two     */
+/*  ERROR findings sat in the tree unblocked.                         */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — Semgrep runs with --json --error so its exit code means something', () => {
+  const content = prePushSources();
+  const scanLine = content.slice(content.indexOf('semgrep scan'));
+  assert.ok(
+    /--error/.test(scanLine),
+    'the scan needs --error: without it semgrep exits 0 on findings',
+  );
+  assert.ok(
+    /--json/.test(scanLine),
+    'the scan needs --json: in text mode findings exit 2, which reads as a crash',
+  );
+  assert.ok(
+    /--severity ERROR/.test(scanLine),
+    'only ERROR severity may block; this tree has 107 INFO findings',
+  );
+});
+
+test('pre-push.sh — Semgrep scans the files this push changes, not the whole tree', () => {
+  const content = prePushSources();
+  assert.ok(
+    content.includes('--diff-filter=ACMR'),
+    'the changed-file list must come from a git diff, excluding deletions',
+  );
+  assert.ok(/SEMGREP_LIST_FILE/.test(content), 'the changed-file list must be passed to the scan');
+  assert.ok(
+    content.includes('no changed source files in this push'),
+    'a push with no scannable files must skip the gate with a recorded reason',
+  );
+});
+
+test('pre-push.sh — a diff that cannot be computed scans the whole tree, never skips', () => {
+  // Regression: `git diff ... 2>/dev/null || true` made an uncomputable diff
+  // (shallow clone, or a remote tip missing from the object database) produce
+  // an empty file list, which the hook read as "no changed source files" and
+  // skipped. The gate failed open. "Nothing to scan" and "could not determine
+  // what to scan" must not be the same value.
+  const sources = prePushSources();
+  assert.ok(
+    sources.includes('SEMGREP_DIFF_FAILED'),
+    'an uncomputable diff must be a distinct state, not an empty list',
+  );
+  assert.ok(
+    /SEMGREP_DIFF_FAILED"?\s*-eq 1\s*\]/.test(sources),
+    'that state must drive the whole-tree fallback',
+  );
+  assert.ok(
+    !/git diff --name-only --diff-filter=ACMR[^\n]*2>\/dev\/null \|\| true/.test(sources),
+    'a failed diff must not be swallowed into a successful empty result',
+  );
+});
+
+test('pre-push.sh — a trajectory gate that cannot evaluate records a skip', () => {
+  // A gate that silently does not run is indistinguishable from one that
+  // passed when the ledger is read back.
+  const content = prePush();
+  const idx = content.indexOf('could not build the pushed diff');
+  assert.ok(idx > -1, 'the hook must report an unbuildable diff');
+  assert.ok(
+    content.slice(idx, idx + 200).includes('gate_skip trajectory'),
+    'the unbuildable-diff path must record gate_skip trajectory',
+  );
+  assert.ok(
+    /gate_skip trajectory "node not found on PATH"/.test(content),
+    'the missing-node path must record gate_skip trajectory too',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  37 — semgrep_prepare, executed: the gate cannot fail open          */
+/*                                                                    */
+/*  The tests above assert over source text, and text cannot prove     */
+/*  that a failing `git diff` actually SETS the fallback flag. This    */
+/*  one sources the library and calls the function, the same way the   */
+/*  dry-gate decision matrix does.                                     */
+/* ------------------------------------------------------------------ */
+
+/** Runs semgrep_prepare in a real bash and returns "<count>|<whole_tree>". */
+function runSemgrepPrepare(stdinBuf) {
+  const script = [
+    'set -uo pipefail',
+    '. scripts/hooks/semgrep-gate-lib.sh',
+    'LIST=$(mktemp)',
+    'semgrep_prepare "$1" "$LIST" >/dev/null 2>&1',
+    'printf \'%s|%s\\n\' "$SEMGREP_FILE_COUNT" "$SEMGREP_WHOLE_TREE"',
+    'rm -f "$LIST"',
+  ].join('\n');
+  const r = spawnSync('bash', ['-c', script, '_', stdinBuf], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  return (r.stdout || '').trim();
+}
+
+test('semgrep_prepare — an uncomputable diff falls back to the whole tree', () => {
+  // Base sha absent from the object database: `fatal: bad object`, exactly what
+  // a shallow clone or an unfetched remote tip produces. Before the fix this
+  // returned 0|0 and the security gate skipped as "no changed source files".
+  const out = runSemgrepPrepare(
+    'refs/heads/x 63548f8ac530e7124996a6ab1100584f0eb99662 refs/heads/x 1234567890abcdef1234567890abcdef12345678',
+  );
+  assert.equal(out, '0|1', 'a failed diff must scan the whole tree, not skip');
+});
+
+test('semgrep_prepare — a push with nothing to scan still skips', () => {
+  // The fix must not turn every docs-only push into a whole-tree scan.
+  assert.equal(runSemgrepPrepare(''), '0|0');
+});
+
+test('pre-push.sh — a very large change falls back to the whole-tree scan', () => {
+  const sources = prePushSources();
+  assert.ok(
+    sources.includes('SEMGREP_WHOLE_TREE'),
+    'a large push must fall back to the whole-tree scan rather than truncating',
+  );
+  assert.ok(
+    sources.includes('SEMGREP_MAX_FILES=200'),
+    'the fallback threshold must be stated in the source, not implied',
+  );
+  assert.ok(
+    /-gt "\$SEMGREP_MAX_FILES"/.test(sources),
+    'the comparison must read the named threshold, so the two cannot drift apart',
+  );
+});
+
+test('pre-push.sh — the Semgrep decision blocks only on exit code 1', () => {
+  const content = prePushSources();
+  const decision = content.slice(content.indexOf("Semgrep's decision, deferred"));
+  assert.ok(/1\)\s*\n\s*gate_record semgrep find/.test(decision), 'exit 1 must record a finding');
+  assert.ok(
+    /gate_skip semgrep "semgrep crashed"/.test(decision),
+    'any other non-zero code must be recorded as a crash, never as a finding',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  38 — semgrep_decide, executed: an empty rc is never a pass         */
+/*                                                                    */
+/*  pre-push.sh pre-creates the rc file with mktemp, so `-f` is always */
+/*  true. An empty file used to fall through to rc=0 and record        */
+/*  `pass`, telling the user the scan found nothing when it never ran. */
+/* ------------------------------------------------------------------ */
+
+/** Runs semgrep_decide against an rc file holding `rcContents`. */
+function runSemgrepDecide(rcContents, batchAdded = '') {
+  const script = [
+    '. scripts/hooks/gate-ledger-lib.sh',
+    '. scripts/hooks/semgrep-gate-lib.sh',
+    'OUT=$(mktemp)',
+    'RC=$(mktemp)',
+    // Empty rc stays empty: that is the "scan never ran" state.
+    'if [ -n "$1" ]; then printf %s "$1" >"$RC"; fi',
+    // $2 = the batch member was queued, so an empty rc means it DIED.
+    'if [ -n "$2" ]; then SEMGREP_BATCH_ADDED=1; fi',
+    'semgrep_decide "$OUT" "$RC"',
+    'printf "BLOCK=%s\n" "$SEMGREP_BLOCK"',
+  ].join('\n');
+  const r = spawnSync('bash', ['-c', script, '_', rcContents, batchAdded], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: { ...process.env, GATE_LEDGER: ROOT + '/.tmp-semgrep-decide.tsv' },
+  });
+  return `${r.stdout || ''}${r.stderr || ''}`;
+}
+
+test('semgrep_decide — an empty rc file records nothing, never a pass', () => {
+  // The scan never ran: semgrep absent, a docs-only push, or a batch member
+  // killed before writing its code. The caller already recorded a skip.
+  const out = runSemgrepDecide('');
+  assert.ok(
+    !/no ERROR-severity findings/.test(out),
+    'an unscanned push must not be told the scan found nothing',
+  );
+  assert.match(out, /BLOCK=0/);
+});
+
+test('semgrep_decide — a real finding still blocks and says so', () => {
+  const out = runSemgrepDecide('1');
+  assert.match(out, /BLOCK=1/, 'a finding must still block');
+  assert.match(out, /found ERROR-severity issues/);
+});
+
+test('semgrep_scan_body — stderr noise does not corrupt the JSON report', () => {
+  // The report is parsed as JSON to render path:line. Merging semgrep's stderr
+  // into that file made JSON.parse throw, so a real finding printed the header
+  // with no findings under it: blocked, with nothing to act on.
+  // The shim carries a `shim:true` marker and the test asserts on it. Without
+  // that, a PATH that never reaches the shim runs the real semgrep, which
+  // emits clean JSON, and the assertion passes for the wrong reason.
+  const nfs = createRequire(import.meta.url)('node:fs');
+  const nos = createRequire(import.meta.url)('node:os');
+  const dir = nfs.mkdtempSync(nos.tmpdir() + '/semgrep-shim-');
+  const shim = `${dir}/semgrep`;
+  nfs.writeFileSync(
+    shim,
+    '#!/bin/sh\necho "config download notice" >&2\necho "{\\"results\\":[],\\"shim\\":true}"\nexit 1\n',
+  );
+  nfs.chmodSync(shim, 0o755);
+  const list = `${dir}/list.txt`;
+  nfs.writeFileSync(list, `${ROOT}/scripts/ci-local.mjs\n`);
+  const outFile = `${dir}/out.json`;
+  const rcFile = `${dir}/rc`;
+
+  spawnSync(
+    'bash',
+    [
+      '-c',
+      '. scripts/hooks/semgrep-gate-lib.sh; semgrep_scan_body "$1" "$2" "$3" 0',
+      '_',
+      outFile,
+      rcFile,
+      list,
+    ],
+    // Colon, not path.delimiter: MSYS bash wants a colon-separated PATH even
+    // though Node reports ';' on Windows.
+    { cwd: ROOT, encoding: 'utf8', env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } },
+  );
+
+  const parsed = JSON.parse(nfs.readFileSync(outFile, 'utf8'));
+  assert.equal(parsed.shim, true, 'the shim must have run, not the real semgrep');
+  assert.equal(nfs.readFileSync(rcFile, 'utf8').trim(), '1');
+});
+
+test('semgrep_decide — a batch member that died leaves a skip, not silence', () => {
+  // The two skip paths record their own `gate_skip` before the batch. A batch
+  // member killed before writing its rc records nothing at all, so the ledger
+  // has no Semgrep row and no consumer can alert on it. An empty rc plus a
+  // queued member can only mean the member died.
+  const out = runSemgrepDecide('', 'added');
+  assert.match(out, /did not complete/, 'the operator must be told the scan died');
+  assert.match(out, /BLOCK=0/, 'a dead scan must not block on its own');
+});
+
+test('semgrep_decide — the two skip paths stay silent, they already recorded', () => {
+  // No batch member was queued: the caller recorded its own skip and a second
+  // row here would duplicate it.
+  const out = runSemgrepDecide('', '');
+  assert.ok(!/did not complete/.test(out), 'a caller skip must not look like a crash');
 });

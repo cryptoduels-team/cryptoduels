@@ -4,7 +4,7 @@
  * Run: node --test scripts/hooks/gate-ledger.test.mjs
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -336,4 +336,52 @@ describe('hook scripts wire the ledger correctly', () => {
       assert.ok(sourceAt < firstUse, `${hook} uses the ledger before sourcing it`);
     });
   }
+});
+
+describe('gate_batch_* — the exit code survives a failure', () => {
+  /** Runs a snippet with the real library sourced, under the hook's own flags. */
+  const runLib = (body) =>
+    execFileSync('bash', ['-c', `. scripts/hooks/gate-ledger-lib.sh\n${body}`], {
+      cwd: join(import.meta.dirname, '..', '..'),
+      encoding: 'utf8',
+      env: { ...process.env, GATE_LEDGER: join(scratch, 'batch.tsv') },
+    });
+
+  test('a batch member that fails records its real exit code, not a substitute', () => {
+    // The member runs as `( "$@" >out; echo $? >rc ) &`. A plain subshell
+    // INHERITS `set -e`, so on failure it dies before `echo $?` and the join
+    // falls back to `|| echo 1`. Pass/fail stays correct, but the code is lost
+    // and a gate that exits 127 (binary missing) is indistinguishable from one
+    // that exits 1 (the gate ran and failed).
+    const out = runLib(
+      'set -euo pipefail\n' +
+        'gate_batch_start\n' +
+        'gate_batch_add probe sh -c "exit 127"\n' +
+        // Read the rc BEFORE join: join cleans the batch directory up.
+        'wait\n' +
+        'cat "$GATE_BATCH_DIR/probe.rc" 2>/dev/null || echo MISSING',
+    );
+    assert.equal(out.trim(), '127', 'the real exit code must reach the ledger');
+  });
+});
+
+describe('gate_batch_* — a broken gate cannot look green', () => {
+  test('join returns non-zero when a member failed', () => {
+    // spawnSync, not execFileSync: a non-zero exit is the expected result here,
+    // and execFileSync would throw instead of letting us assert on it.
+    const r = spawnSync(
+      'bash',
+      [
+        '-c',
+        '. scripts/hooks/gate-ledger-lib.sh\nset -euo pipefail\n' +
+          'gate_batch_start\ngate_batch_add probe sh -c "exit 1"\ngate_batch_join',
+      ],
+      {
+        cwd: join(import.meta.dirname, '..', '..'),
+        encoding: 'utf8',
+        env: { ...process.env, GATE_LEDGER: join(scratch, 'batch2.tsv') },
+      },
+    );
+    assert.notEqual(r.status, 0, 'a failed member must fail the join');
+  });
 });

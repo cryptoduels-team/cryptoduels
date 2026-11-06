@@ -11,7 +11,7 @@ name: Env Sync
 
 on:
   schedule:
-    - cron: '29 3 */4 * *'
+    - cron: '0 3 */4 * *'
   pull_request:
     branches: [main]
     paths:

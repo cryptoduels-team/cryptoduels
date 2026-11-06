@@ -179,7 +179,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 | Hook | Chain |
 |------|-------|
 | pre-commit | PATH bootstrap → collect_staged → staged token-budget gate → **trajectory (blocking)** → Biome staged → supply-chain freshness → build-scripts allowlist → Railway IaC → audit-allowlist expiry → .only/.skip/.todo → storage-drift → doc-classifier → Solhint/Aderyn → GGA → TruffleHog |
-| pre-push | PATH bootstrap → F3-G7 file-size gate → skills-layer gate → type-check → affected-tests gate → DRY new-clones (jscpd) → Semgrep → TruffleHog (pushed range) |
+| pre-push | PATH bootstrap → F3-G7 file-size gate → skills-layer gate → batch (type-check, affected-tests, DRY new-clones, Semgrep sobre el diff) → TruffleHog (pushed range) |
 
 #### Qué gates disparan de verdad (gate ledger)
 
@@ -290,7 +290,7 @@ El techo es el gate más lento del lote (biome, ~1,5 s), no la suma.
 4. **Type-check gate** — `pnpm type-check`. Bloquea regressiones de tipo antes del push. Si `pnpm` no está en PATH → skip + warn.
 5. **Affected-tests gate** — `scripts/check-affected-tests.mjs`. Ejecuta solo los tests afectados por lo que se empuja (vitest --related para web/worker/shared; hardhat test para contracts). Fail-open: `pnpm` ausente, `origin/main` no disponible (new branch), o el script no corre → warning + continue; bloquea solo en fallo real de tests. El gate existe porque la cuota de CI (2,000 min/mes, agotada sep 2026 a 2,236 min) prohíbe triggers de pull_request para tests. Ver `docs/runbooks/ci-runners.md`.
 6. **DRY new-clones gate** — `pnpm test:dry:gate` (`jscpd --baseline-from-ref origin/main --fail-on-new-clones`). Solo bloquea clones NUEVOS vs origin/main; los ~110 clones legacy quedan tolerados (2026-10-04). `contracts/scripts/**` queda fuera del escaneo (2026-10-27): son runbooks de un solo uso, congelados en el tiempo, que se duplican a propósito entre versiones (v7…v11) y que la baseline re-fingerprinta ante cualquier edición, incluso de un comentario. Stateless: sin archivo de baseline que mantener. Fail-open: `pnpm` ausente u `origin/main` inaccesible (shallow/fresh clone) → warn + continue; y como jscpd sale 1 tanto por gate disparado como por config ilegible (docs oficiales, exit codes), la decisión lee el output: bloquea solo con marcadores `[NEW]`; salida no-cero sin `[NEW]` = fallo de herramienta → warn + continue. En CI replica `dry-gate.yml` (cadencia */4, cuota Free).
-7. **Semgrep security scan** — `semgrep scan` con `p/security-audit` + `p/smart-contracts` sobre `*.ts`, `*.tsx`, `*.sol` (excluye `node_modules`, `.next`, `dist`). Crashed Semgrep → warn + continue. Semgrep findings → set `SEMGREP_BLOCK=1` (deferred block, evaluated after TruffleHog).
+7. **Semgrep security scan** — `semgrep scan` con `p/security-audit` + `p/smart-contracts` **sobre los ficheros `*.ts`/`*.tsx`/`*.sol` que toca el push**, no sobre el árbol entero (medido 2026-11-06: 12,6 s árbol completo vs 3–4 s sobre los ficheros cambiados; un push sin ficheros de código escanea 0 s). Por encima de 200 ficheros cambiados vuelve al árbol completo. Se invoca con `--severity ERROR --error --json`: solo esa combinación devuelve 1 con hallazgos — en modo texto semgrep sale con 2, que este hook lee como crash, y por eso el gate no podía bloquear antes de esa corrección. Crashed Semgrep → warn + continue. Semgrep findings → set `SEMGREP_BLOCK=1` (deferred block, evaluated after TruffleHog). La cobertura del árbol completo **no** desaparece con esto: la GitHub App de Semgrep Cloud Platform ejecuta un escaneo de todo el repositorio en cada pull request (check `semgrep-cloud-platform/scan`, configurado fuera del repo; el `.semgrepignore` de la raíz excluye `.pi/`, `docs/` y `coverage/`). El workflow `security-audit` corre pnpm audit, SBOM y TruffleHog, pero **no** Semgrep: la pasada completa es cosa de esa integración, no de Actions.
 8. **TruffleHog pushed range scan** — lee stdin (protocolo pre-push: `<local ref> <local sha> <remote ref> <remote sha>`). New branch (all-zeros remote sha) → full history scan. `rev-list --count` → `--since-commit=<remote_sha>` + `--max-depth=<N>` bounded scan (trufflehog recorre los **descendientes** del base, así que la base es la cabeza remota: empezar en el tip del push escanearía **cero** commits). `rev-list` failure → warn + full history scan. Empty stdin → full history scan. Single exclude file: `.trufflehogignore`.
 
 **commit-msg** (`scripts/hooks/commit-msg.sh`):
@@ -346,7 +346,8 @@ Nuevo hook (T3). Solo en branch checkout (`flag=1`). Detecta cambios en `pnpm-lo
 | Affected-tests gate (no refs/unknown) | stdin empty, origin/main unavailable, or git diff fails | Skip + warn — fail-open |
 | Affected-tests gate (test failure) | vitest or hardhat test fails | **Block** |
 | Semgrep missing | `semgrep` no instalado | Warn + continue |
-| Semgrep findings | `semgrep scan` encuentra issues | Block (deferred, after TruffleHog) |
+| Semgrep findings | `semgrep scan` sale con 1 (solo con `--error --json`) | Block (deferred, after TruffleHog) |
+| Semgrep sin ficheros que escanear | el push no toca `*.ts`/`*.tsx`/`*.sol` | Skip registrado con motivo |
 | Semgrep crash | `semgrep` crash (exit != 0, != 1) | Warn + continue |
 | `rev-list` failure | `git rev-list --count` falla | Warn + full history scan |
 

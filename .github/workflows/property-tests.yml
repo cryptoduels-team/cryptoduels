@@ -3,7 +3,7 @@ run-name: Property Tests — ${{ github.ref_name }}
 
 on:
   schedule:
-    - cron: '37 3 */4 * *'
+    - cron: '0 3 */4 * *'
   # Also gate PRs: the suite runs in seconds, and running it only nightly let
   # drift accumulate unseen (two separate regressions in Sep 2026).
   pull_request:

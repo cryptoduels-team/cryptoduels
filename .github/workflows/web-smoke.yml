@@ -35,8 +35,10 @@ name: Web Smoke
 
 on:
   schedule:
-    # Minute 09 of the */4 cadence family (docs/runbooks/ci-runners.md).
-    - cron: '09 3 */4 * *'
+    # Minute 00 of the */4 cadence family (docs/runbooks/ci-runners.md). Every
+    # scheduled workflow shares this minute on purpose: staggering them one per
+    # minute turned 28 min of work into 74 min of wall clock (measured 2026-11-05).
+    - cron: '0 3 */4 * *'
   pull_request:
     branches: [main]
     paths:
