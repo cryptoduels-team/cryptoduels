@@ -109,11 +109,19 @@ export function batchLocAtSha(sha, paths) {
       pos = end + 1; // skip past the LF
       if (header === '') continue;
       // 'missing' indicates the object was not found at this commit.
+      // `git cat-file --batch` echoes the input line, so the path has to be
+      // parsed out of it — and `pathIdx` must still advance: every input line
+      // consumes exactly one path, present or not. Skipping the increment here
+      // shifted every later blob onto the previous path, so the gate reported
+      // one file's line count against another file's name (measured: a push
+      // containing a single new file reported 4 and 42 LoC for two files that
+      // are 538 and 974).
       if (header.endsWith(' missing')) {
         const colonIdx = header.indexOf(':');
         const filePath =
           colonIdx === -1 ? header.slice(0, -8) : header.substring(colonIdx + 1, header.length - 8);
         locs.set(filePath, null);
+        pathIdx++;
         continue;
       }
       // Object header: '<sha> <type> <size>'
