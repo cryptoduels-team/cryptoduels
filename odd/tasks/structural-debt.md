@@ -1,0 +1,100 @@
+# Structural debt: one source of truth, zero live duplication
+
+Closes the structural diagnosis of 2026-11-06 plus the pre-existing duplication it
+exposed. Branch `refactor/structural-debt`, one work-unit commit per task.
+
+## Specs
+
+**S1 — The scope is everything diagnosed, and what is NOT touched is stated.**
+"no dejes nada pre-existente (como los 37 clones)". Measured: of the 37 jscpd clones,
+**9 are real code duplication** (~300 lines) and **28 are documents**. Of those 28,
+the ones in `openspec/changes/archive/**` are a class-X record (immutable by
+`docs/README.md`); deleting them would destroy evidence, so they stay and the reason
+is recorded. The rest — the §12 methodology block repeated across 8 constitutions —
+is a real hidden link and gets fixed.
+
+**S2 — One source for the money.**
+`calculatePrize` lives in `packages/shared` with no production consumer, while
+`apps/web/src/duels/lib/prize-calculator.ts` re-implements the same formula and is the
+one actually used. `MAX_FEE_BPS` is declared in the Solidity contract and again in
+TypeScript with no test tying them. After this task: one implementation, one cap, and a
+parity test that fails if either side drifts.
+
+**S3 — The auth schema cannot be duplicated.**
+`SiweAuthPayloadSchema` is copied verbatim in `apps/worker/src/ws/schemas.ts` and
+`packages/shared/src/schemas/ws-messages.ts`. Two copies on the auth path mean a
+hardening in one does not protect the other.
+
+**S4 — Real code duplication reaches zero.**
+Clones are removed by extracting the shared piece, never by deleting one side:
+chess/pong resolvers, the two allowlist scripts, the Redis test fakes.
+
+**S5 — The §12 methodology lives in one place.**
+8 constitutions repeat the same methodology block. Editing it today means editing 8
+files and nothing warns when one is missed.
+
+**S6 — No magic time constants in production.**
+16 literal `setTimeout` delays. Animation and test ones are legitimate and stay; the
+production ones in `nonce-queue`, `bulkhead`, `pong/bootstrap`,
+`engine-analysis-queue` and `useDuelResultVerification` become named constants.
+
+**S7 — No compiler suppression without a type that removes the need.**
+`apps/web/src/duel-intent/errors.ts:100` holds the only real `@ts-expect-error` in
+production code. A type guard closes it.
+
+**S8 — The knip baseline is not a graveyard.**
+70 frozen issues. Each is triaged: real public API is documented as such, dead code is
+deleted, and the baseline comes down.
+
+**S9 — Behaviour does not change.**
+`ARCHITECTURE.md:262`: this is a reorganisation, not a redesign. Same flows, same tests,
+same results. A test that changes its expectation is a bug in the refactor.
+
+## Tasks
+
+| ID | Spec | What | Route | Commit |
+|---|---|---|---|---|
+| T1 | S2 | Single source for the prize formula and the fee cap, with contract parity | `packages/shared/src/constants/`, `apps/web/src/duels/lib/` | |
+| T2 | S3 | `SiweAuthPayloadSchema`: one definition, worker imports from shared | `apps/worker/src/ws/schemas.ts` | |
+| T3 | S4 | Extract the common part of `chess/resolver.ts` and `pong/resolver.ts` | `apps/worker/src/` | |
+| T4 | S4 | Extract the common part of the two allowlist scripts | `scripts/hooks/` | |
+| T5 | S4 | Redis test fakes: one implementation, not two | `apps/worker/test-support/`, `apps/worker/tests/` | |
+| T6 | S5 | §12 methodology into one document | `docs/constitutions/` | |
+| T7 | S6 | Named constants for production timings | various | |
+| T8 | S7 | Type guard instead of `@ts-expect-error` | `apps/web/src/duel-intent/errors.ts` | |
+| T9 | S8 | Triage the knip baseline and bring it down | `.knip-baseline.json` | |
+| T10 | S1-S9 | Gate: zero code clones, full suite green | — | |
+
+## Log
+
+**L1 (verbatim request).** "Pasa a la ejecución. Trabaja ya. Arma un odd-tasks para
+resolver TODO esto. Aplica mejores prácticas y estándares de la industria 2026. No
+dejes nada pre-existente (como los 37 clones que mencionaste)."
+
+**L2 — Starting measurement** (2026-11-06, `origin/main` = `1bf2226b`).
+`test:dry:gate` rc=0 · 37 clones / 715 lines. Breakdown: 24 in `otros` (scripts, docs,
+archived openspec), 12 in `apps/worker` (test fakes and resolvers), 1 in `contracts`.
+`check:dead-code:gate` rc=0, 70 issues. `check:file-size` rc=0. `check:layers` rc=0 over
+5 domain files.
+
+**L3 — The 37 clones are not 37 debts.** Verified by reading each:
+- **9 are real code** (~300 lines): 2 resolvers, 2 allowlist scripts, Redis fakes, the
+  auth schema.
+- **28 are documents**: `openspec/changes/archive/**` (class X, immutable: a `design.md`
+  quoting its own `spec.md`) and the §12 methodology in 8 constitutions (a real hidden
+  link).
+Deleting the openspec archive would destroy a record. Declared, not touched.
+
+**L4 — Finding not in the original diagnosis: `SiweAuthPayloadSchema` duplicated.**
+`apps/worker/src/ws/schemas.ts` and `packages/shared/src/schemas/ws-messages.ts` hold the
+same literal `z.object({ message, signature })`. It is on the auth path, so a hardening
+in one copy does not protect the other. Enters as S3/T2.
+
+**L5 — Design adopted, not invented.** For S2 the existing pattern is reused:
+`packages/shared/src/constants/tier-parity.ts` (Engram #2445) compares the on-chain tier
+table against `TIERS`. The fee cap joins that same piece instead of growing a new gate.
+
+**L6 — Scope decision, declared.** `openspec/changes/archive/**` and the code quoted
+inside `openspec/changes/effect-f5-logger/design.md` are **not touched**: they are
+records and citations, not live code. `test:dry:gate` will keep counting them as clones
+and that is correct — the gate measures text, not ownership.

@@ -1,11 +1,11 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { calculatePrize, type TierConfig } from './tiers';
+import { calculateSplit, type TierConfig } from './tiers';
 
 /**
- * TIERS-PROPERTY-CONSTITUTION — calculatePrize invariants.
+ * TIERS-PROPERTY-CONSTITUTION — calculateSplit invariants.
  *
- * `calculatePrize` is the single source of truth for prize math across the
+ * `calculateSplit` is the single source of truth for prize math across the
  * client and the Vault contract. The on-chain formula is:
  *
  *     fee   = (2 * entryAmount * feeBps) / 10000   // truncating BigInt div
@@ -34,7 +34,7 @@ describe('INV-PrizeIsPotMinusFee — prize equals pot minus on-chain fee formula
       fc.property(arbTierConfig, (tier) => {
         const pot = tier.entryAmount * 2n;
         const fee = (pot * BigInt(tier.feeBps)) / 10000n;
-        expect(calculatePrize(tier)).toBe(pot - fee);
+        expect(calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize).toBe(pot - fee);
       }),
       { numRuns: 500 },
     );
@@ -45,7 +45,7 @@ describe('INV-PrizeNonNegative — prize is never negative', () => {
   it('holds for every fee in [0, 10000] and every positive entry amount', () => {
     fc.assert(
       fc.property(arbTierConfig, (tier) => {
-        expect(calculatePrize(tier) >= 0n).toBe(true);
+        expect(calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize >= 0n).toBe(true);
       }),
       { numRuns: 500 },
     );
@@ -61,7 +61,7 @@ describe('INV-PrizeBoundedByPot — prize lives in [0, pot] for every legal conf
     fc.assert(
       fc.property(arbTierConfig, (tier) => {
         const pot = tier.entryAmount * 2n;
-        const prize = calculatePrize(tier);
+        const prize = calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize;
         expect(prize >= 0n).toBe(true);
         expect(prize <= pot).toBe(true);
       }),
@@ -80,7 +80,7 @@ describe('INV-PrizeBoundedByPot — prize lives in [0, pot] for every legal conf
     fc.assert(
       fc.property(arbWithNonZeroFee, (tier) => {
         const pot = tier.entryAmount * 2n;
-        expect(calculatePrize(tier) < pot).toBe(true);
+        expect(calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize < pot).toBe(true);
       }),
       { numRuns: 500 },
     );
@@ -98,7 +98,7 @@ describe('INV-PrizeMatchesOnChainFormula — BigInt-exact mirror of Vault contra
         const correctFee = (pot * BigInt(tier.feeBps)) / 10000n; // matches Vault
         const wrongOrderFee = (pot / 10000n) * BigInt(tier.feeBps); // early truncation
 
-        const calculated = calculatePrize(tier);
+        const calculated = calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize;
         const correctPrize = pot - correctFee;
         const wrongPrize = pot - wrongOrderFee;
 
