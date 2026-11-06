@@ -170,6 +170,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | **N** — [constitutions/DUEL-GAMES-CONSTITUTION.md](constitutions/DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-11-01 |
 | **N** — [constitutions/MATCHMAKING-WS-CONSTITUTION.md](constitutions/MATCHMAKING-WS-CONSTITUTION.md) | web/matchmaking + web/ws cliente | 2026-09-20 |
 | **N** — [constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md](constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md) | web/auth + web/lobby + web/shared | 2026-09-19 |
+| **N** — [constitutions/METHODOLOGY-counterexample-pinning.md](constitutions/METHODOLOGY-counterexample-pinning.md) | transversal — pineado de counterexamples de fast-check (§12 de cada constitución) | 2026-11-06 |
 
 ## Diagramas de flujo — `docs/diagrams/` (Screaming Architecture, HTML autocontenido)
 

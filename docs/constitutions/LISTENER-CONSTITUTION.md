@@ -243,22 +243,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 
 ## 12. Methodology — pinning fast-check counterexamples
 
-Cuando una property test encuentra un counterexample (fast-check shrink output), el bug DEBE convertirse en un test determinista antes de mergear el fix:
-
-```ts
-it('REGRESSION-#NNN — <one-line description>', () => {
-  // Inputs from the shrunk counterexample:
-  const blocks = [60n, 80n, 75n, 70n];
-  // Same assertion that originally failed
-  expect(listener.checkpoint).toBe(80n);
-});
-```
-
-**Por qué**: fast-check usa seeds aleatorios. Si el shrink no se pinea, el bug puede regresar invisible (un seed futuro puede no replicarlo). El test pinned garantiza que el fix es estable.
-
-**Caso histórico documentado — REGRESSION-#231**: durante mutation round 2 (PR #230), self-review del flow conceptual reveló que `tryReconnectWs` no verificaba el side-effect observable de `startWsSubscription` (el internal try/catch silenciaba errores). Issue #231 abrió, fix aplicado en PR #232 con TDD strict (RED test reproduciendo + GREEN minimal fix). Pin determinista en `listener-mutation-coverage.test.ts::REGRESSION-#231` previene regresión. Lección documentada en engram #932: "tests existentes no garantizan que TODOS los paths de error estén ejercitados — sólo los que el escritor pensó".
-
-**Caso vacío en P3.1**: el grade-up no introduce código nuevo — el SUT (283 LoC) ya cumplía las 7 propiedades antes del property test. Esto es esperado en un grade-up de un módulo que ya pasó por iteraciones manuales (Stryker round 1+2, REGRESSION-#231) — los property tests actúan como pin futuro contra mutaciones.
+Metodología transversal: ver [METHODOLOGY-counterexample-pinning.md](METHODOLOGY-counterexample-pinning.md).
 
 ## 13. Decision log — por qué este diseño y no otro
 

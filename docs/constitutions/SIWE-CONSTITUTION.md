@@ -234,22 +234,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 
 ## 12. Methodology — pinning fast-check counterexamples
 
-Cuando una property test encuentra un counterexample (fast-check shrink output), el bug DEBE convertirse en un test determinista antes de mergear el fix:
-
-```ts
-it('REGRESSION: <bug-id> — <one-line description>', async () => {
-  // Inputs from the shrunk counterexample:
-  const flags: FlagOpts = {
-    nonceMatches: false, nonceConsumed: true, sigValid: false,
-    domainValid: true, chainValid: true, uriValid: true, hasExpiration: true,
-  };
-  // Same assertion that originally failed
-});
-```
-
-**Por qué**: fast-check usa seeds aleatorios. Si el shrink no se pinea, el bug puede regresar invisible (un seed futuro puede no replicarlo). El test pinned garantiza que el fix es estable.
-
-**Caso vacío en P2.1**: el grade-up no encontró bugs nuevos — el código pre-existente (siwe.ts 103 LoC, nonce.ts 89 LoC, origin-validator.ts 152 LoC) ya cumplía las 7 propiedades antes del property test. Esto es esperado en un grade-up de un módulo que ya pasó por iteraciones manuales — los property tests actúan como pin futuro contra mutaciones (mutation testing target diferido a P3+).
+Metodología transversal: ver [METHODOLOGY-counterexample-pinning.md](METHODOLOGY-counterexample-pinning.md).
 
 ## 13. Decision log — por qué este diseño y no otro
 

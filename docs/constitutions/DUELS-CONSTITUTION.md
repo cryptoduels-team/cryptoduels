@@ -257,19 +257,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 
 ## 12. Methodology — pinning fast-check counterexamples
 
-Cuando una property test encuentra un counterexample (fast-check shrink output), el bug DEBE convertirse en un test determinista antes de mergear el fix:
-
-```ts
-it('REGRESSION: <bug-id> — <one-line description>', async () => {
-  // Inputs from the shrunk counterexample:
-  const outcomes: DuelOutcome[] = ['rpc_error', 'resolved', 'rpc_error'];
-  // Same assertion that originally failed
-});
-```
-
-**Por qué**: fast-check usa seeds aleatorios. Si el shrink no se pinea, el bug puede regresar invisible (un seed futuro puede no replicarlo). El test pinned garantiza que el fix es estable.
-
-**Caso vacío en P2.2**: el grade-up no encontró bugs nuevos — el código pre-existente (creator.ts 557 LoC, duel-reaper.ts 359 LoC, reconcile.ts 118 LoC) ya cumplía las 7 propiedades antes del property test. Esto es esperado en un grade-up de un módulo que ya pasó por iteraciones manuales — los property tests actúan como pin futuro contra mutaciones (mutation testing del reaper ya existe en `MK-R-1..14`).
+Metodología transversal: ver [METHODOLOGY-counterexample-pinning.md](METHODOLOGY-counterexample-pinning.md).
 
 ## 13. Decision log — por qué este diseño y no otro
 
