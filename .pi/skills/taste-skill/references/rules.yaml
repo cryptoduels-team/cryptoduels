@@ -22,7 +22,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "motion@^13"
-    description: "Framer Motion rebranded to package `motion` (project pins ^13.1.1); import from `motion/react`, never `framer-motion`. Motion 13.0 removed @emotion/is-prop-valid; 13.1.1 fixes AnimatePresence under React 19 StrictMode (https://motion.dev/changelog)"
+    description: "Framer Motion rebranded to package `motion` (latest 14.10.0 as of 2026-11-05, project pins ^13.1.1); import from `motion/react`, never `framer-motion`. Motion 14.x stable — no breaking changes since 14.0.0. 13.0 removed @emotion/is-prop-valid; 13.1.1 fixes AnimatePresence under React 19 StrictMode (https://motion.dev/changelog)"
     severity: error
 
   - id: design-taste-frontend/phosphor-icons-version

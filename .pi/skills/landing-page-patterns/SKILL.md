@@ -3,6 +3,7 @@ name: landing-page-patterns
 description: Landing page conversion patterns for Web3 gaming platforms. Hero sections, social proof, feature grids, CTA placement, and conversion copywriting. Use when building or improving landing pages, marketing pages, or product pages.
 trigger: "cuando construyas landing pages, paginas de marketing, o optimices conversion"
 scope: frontend
+last_verified: 2026-11-06
 auto_invoke:
   - "construir landing page"
   - "optimizar conversion/CTA"
@@ -303,16 +304,6 @@ Si la landing tiene algun form (waitlist, newsletter, alpha access):
 - **Validacion en tiempo real** → +22% completitud (detecta errores mientras escribe)
 - **Touch targets grandes** (min 44x44px) → +35% conversion mobile
 - Un campo = una pregunta = un dato. Si no es critico, fuera.
-
-## FAQ Section — Objection Handling
-
-| Campos | Conversion |
-|--------|-----------|
-| 3 campos | 10.1% |
-| 4-7 campos | drop pronunciado |
-| 9+ campos | 3.6% |
-
-Regla: un campo = una pregunta = un dato. Si no es critico, fuera.
 
 ## FAQ Section — Objection Handling
 
