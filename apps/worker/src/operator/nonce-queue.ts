@@ -30,6 +30,8 @@ import { redactRpcUrl } from './redact-rpc.js';
 import type { VolumeCap } from './volume-cap.js';
 
 const MAX_NONCE_RETRIES = 3;
+/** How often the drain loop re-checks the pending count while waiting for receipts. */
+const DRAIN_POLL_INTERVAL_MS = 200;
 
 /** Only createDuel spend is capped: cancels and resolutions must never be blocked. */
 const CREATE_DUEL_KEY_PREFIX = 'createDuel:';
@@ -256,7 +258,7 @@ export class NonceQueue {
 
     // Stryker disable next-line EqualityOperator: equivalent — the now == deadline boundary adds at most one 200 ms poll with an identical settle; the early-exit and never-exit siblings stay covered by the drain tests
     while (this.pendingCount > 0 && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, DRAIN_POLL_INTERVAL_MS));
     }
 
     // Reject remaining queued items

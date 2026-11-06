@@ -18,6 +18,15 @@ import { PongGameManager } from './game-manager.js';
 import { PongLoop } from './loop.js';
 import { PongResolver } from './resolver.js';
 
+/**
+ * How long a finished game stays in the ended-games map.
+ *
+ * Bounds the map when `emitPongResolved` never fires (worker restart between
+ * endGame and the SkillDuelResolved confirmation). Long enough that a late
+ * confirmation still finds the entry, short enough to stay small.
+ */
+const ENDED_GAME_TTL_MS = 60_000;
+
 export interface PongBootstrap {
   readonly manager: PongGameManager;
   readonly loop: PongLoop;
@@ -45,7 +54,7 @@ export function createPongBootstrap(deps: PongBootstrapDeps): PongBootstrap {
     endedGames.set(duelId, { reason: ctx.reason });
     // TTL cleanup: prevent unbounded growth if emitPongResolved never fires
     // (e.g. worker restart between endGame and SkillDuelResolved confirmation).
-    setTimeout(() => endedGames.delete(duelId), 60_000).unref();
+    setTimeout(() => endedGames.delete(duelId), ENDED_GAME_TTL_MS).unref();
 
     deps.bus.emit('PongGameEnded', {
       duelId,

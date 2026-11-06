@@ -33,6 +33,9 @@ import { metrics } from '../infra/metrics.js';
 import { analyzeGameWithEngine, type EngineAnalysisResult } from './engine-analysis.js';
 import { createStockfishProcess } from './stockfish-process.js';
 
+/** How often the queue re-checks whether a slot has freed up while waiting. */
+const ANALYSIS_POLL_INTERVAL_MS = 100;
+
 // Inline type for the logger object — logger.ts does not export a Logger type.
 export type Logger = {
   info: (action: string, details?: Record<string, unknown>) => void;
@@ -366,7 +369,7 @@ export function createEngineAnalysisQueue(deps: EngineAnalysisQueueDeps) {
             resolve();
             return;
           }
-          setTimeout(check, 100);
+          setTimeout(check, ANALYSIS_POLL_INTERVAL_MS);
         };
         check();
       });
