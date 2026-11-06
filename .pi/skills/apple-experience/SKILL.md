@@ -13,13 +13,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 2.6.0
+  version: 2.7.0
   sources:
     - WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
     - WWDC26 session 102 "Platforms State of the Union" — Liquid Glass refinements, iOS 27
     - Apple Human Interface Guidelines — Design Principles page (added WWDC26)
     - Apple Developer — Liquid Glass Technology Overview (WWDC26 refinements)
-    - Motion 14.4.0 latest (npm latest 14.4.0; proyecto en Motion 13.x) — drag gesture vanilla JS §14.4, stagger from:"edges"/"random" + grid §14.3, animateLayout moved to core §14.1/plus4, scaleZ §14.3, hardware-accelerated independent transforms (x,y,scaleX) §14.2, AnimateView (React 19.3 + ViewTransition), isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat, scroll performance, CSS variable SVG writes
+    - Motion 14.10.0 latest (npm latest 14.10.0; proyecto en Motion 13.x) — press con count/hold/repeat §14.10, drag headless §14.10, Reorder keyboard accessibility §14.9, transition.out §14.7, useScroll scrollXLength §14.7, scopeMotion §14.5, stagger from:"edges"/"random"/grid §14.3, animateLayout core §14.1, scaleZ §14.3, hardware-accelerated independent transforms §14.2, isValidProp (breaking), motion.create(), Reorder multidimensional+RTL, AnimatePresence compat, scroll perf, CSS var SVG writes
     - 'Motion 14.0.0 BREAKING: removed internal APIs restored in 13.5.1 for framer-motion compat 13.0–13.4; pinning internal framer-motion/motion-dom/motion-utils deps (fuente: changelog 2026-10-02)'
     - Tailwind CSS v4.2.4 — achromatic oklch color model, @theme inline, CSS-first config
     - Tailwind CSS v4.3.3 — CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* utilities, oklch achromatic hue-preserving fixes
@@ -45,7 +45,7 @@ metadata:
     - Tailwind CSS v4.3.3 — logical props start-/end-* deprecated → inset-s-*/inset-e-*
 ---
 
-> Verificado: 2026-10-18 (v2.6.0: Motion 14.4.0 (drag JS, stagger edges/random, animateLayout core, scaleZ, hardware-accelerated independent transforms), Next 16.4.2 LTS + 16.5.0 canary (Partial Prefetching, Cached Navigation), shadcn 4.22.x (Zod 4 breaking, fix --all), Motion UI 4.0.0 (Gallery), Motion+ 4.0.0, Motion 14.0.0 breaking API removals. Score frescura pre-merge 25/100 — merge aplicado.)
+> Verificado: 2026-11-06 (v2.7.0: Motion 14.10.0 (press gesture, drag headless, Reorder keyboard a11y, transition.out, useScroll lengths, scopeMotion), Next 16.4.2 LTS, shadcn 4.22.x, Motion UI 4.0.0, Motion+ 4.0.0, Motion 14.0.0 breaking. Score frescura pre-merge 50/100 — merge aplicado.)
 
 ## Context Economy
 
@@ -291,7 +291,7 @@ Fuente: [Next.js `<Link>` API reference](https://nextjs.org/docs/app/api-referen
 
 **CryptoDuels application**: encaja con el reveal de resultado de duelo (Act 2, cobertura → revelado) y el despliegue de la ficha de juego en el lobby. **No es dependencia actual del proyecto**: antes de usarlo pasar por `evaluate-dependency` (licencia de pago contra la política de admisión de deps del repo). En motion gratuito, el equivalente aproximado es `AnimatePresence` con capas de máscara; no comprar una licencia para un solo reveal.
 
-### 1.18 Motion 14.x — Breaking & New Features (npm latest 14.4.0)
+### 1.18 Motion 14.x — Breaking & New Features (npm latest 14.10.0)
 
 Motion 14 is a major release with breaking changes and significant new features.
 
@@ -300,19 +300,35 @@ Removed internal APIs restored in 13.5.1 for framer-motion 13.0–13.4 compatibi
 
 **CryptoDuels application**: si el proyecto migra de `motion@13.x` a `14.x`, verificar que no dependa de APIs internas expuestas en 13.5.1 para compatibilidad con framer-motion. El paquete ya usa `motion/react` (no `framer-motion`), así que **no debería haber impacto directo**. La migración es segura.
 
-**New features:**
+**No breaking changes** since 14.0.0 — all 14.x releases (14.1.0 – 14.10.0) are additive only. Fuente: [Motion changelog](https://motion.dev/changelog).
+
+**New features (chronological):**
 
 | Feature | Version | Description | CryptoDuels application |
 |---------|---------|-------------|------------------------|
-| **drag (JS API)** | 14.4.0 | Drag gesture added to JavaScript API (no React wrapper needed) | Útil si se necesita drag nativo sin Motion React — no aplica actualmente |
-| **stagger from:"edges"/"random"/"grid"** | 14.3.0 | New stagger positioning options | Animaciones de lista de jugadores en lobby o historial de duelos con stagger desde bordes o aleatorio |
-| **animateLayout (core)** | 14.1.0 / plus4.0.0 | Layout animations moved from Motion+ to motion core | Reorder de tarjetas de juego sin paquete pago; `animateLayout` ahora nativo |
-| **scaleZ** | 14.3.0 | 3D scale on Z axis | Profundidad en modales o celebraciones de resultado |
-| **hardware-accelerated independent transforms** | 14.2.0 | x, y, scaleX, etc. hardware-accelerated independently | Mejor rendimiento en animaciones independientes — ganar en mobile gaming |
+| **animateLayout (core)** | 14.1.0 | Layout animations for vanilla JS; moved from Motion+ to motion core | Reorder de tarjetas de juego sin paquete pago; `animateLayout` ahora nativo. Aplica a `apps/web/src/` al reordenar game cards |
+| **hardware-accelerated independent transforms** | 14.2.0 | x, y, scaleX, etc. hardware-accelerated independently | Mejor rendimiento en animaciones independientes — ganar en mobile gaming (320px+). Aplica a in-game UI (`apps/web/src/games/`) |
+| **scaleZ** | 14.3.0 | 3D scale on Z axis | Profundidad en modales o celebraciones de resultado. Aplica a `apps/web/src/components/` modals |
+| **stagger from:"edges"/"random"/"grid"** | 14.3.0 | New stagger positioning options | Animaciones de lista de jugadores en lobby (`apps/web/src/lobby/`) o historial de duelos con stagger desde bordes o aleatorio |
+| **scopeMotion / useScopeMotion** | 14.5.0 | Scope animations, gestures and default transitions to a container | Acotar animaciones y gestures a un scope específico (ej: game container, no toda la página). Ideal para in-game UI que no debe interferir con landing page. Aplica a `apps/web/src/games/` |
+| **Reorder: onReorder moved arg** | 14.5.0 | `moved` passed as second argument to `onReorder` | Mejora DX al detectar qué item se movió. Aplica si se implementa drag-to-reorder en lobby o settings |
+| **Reorder: grab-and-move keyboard** | 14.6.0 | Keyboard reordering for Reorder | Accesibilidad: reordenar con teclado. Aplica a `apps/web/src/` si hay componentes arrastrables |
+| **processFrame / stepFrames** | 14.6.0 | Manual frameloop processing for tests | Testing de animaciones sincrónicas. Aplica a `apps/web/**/*.test.tsx` |
+| **transition.out** | 14.7.0 | Separate exit transition from enter state transition | Diferenciar la animación de salida de la de entrada para un mismo estado. Aplica a wallet UI (toggle on/off), game result sheets (enter vs dismiss), modals. `transition={{ whileTap: { scale: 0.97, transition: { type: "spring" } }, transition: { out: { duration: 0.3 } } }}` |
+| **spring: overdamped fix** | 14.7.0 | Fix overdamped springs snapping to target | Springs con bounce < 0 ya no hacen snap. Aplica a `references/motion-values.md` presets |
+| **useScroll: scrollXLength / scrollYLength** | 14.7.0 | Scroll track length returned | Para calculos proporcionales (ej: progress bar en landing). Aplica a `apps/web/src/landing/` con GSAP ScrollTrigger combinado |
+| **useScroll: horizontal containers** | 14.7.0 | Fix tracking in horizontal containers | Fix de tracking en contenedores con scroll horizontal. Aplica si hay carousels en landing |
+| **Mutable timeline sequences** | 14.7.0 | Mutable timeline sequences + relative label offsets | Secuencias de timeline mutables para coreografiar animaciones complejas (ej: resultado de duelo: flip → reveal → celebration). Aplica a `apps/web/src/games/` |
+| **transition: mixer option** | 14.8.0 | Custom mixer functions for transition interpolation | Pasar funciones mixer custom para interpolaciones no estándar. Aplica a animaciones custom de juego |
+| **Reorder: keyboard a11y** | 14.9.0 | Focus first item, arrows move focus, arrows relative to on-screen presentation | Accesibilidad nativa para Reorder. Aplica a `apps/web/src/` si hay componentes con Reorder. Internos: `keepValuesOnRemount` en PresenceContext |
+| **drag: getProps / x / y** | 14.10.0 | `getProps` on dragConstraints context; `x`/`y` props for headless gesture tracking | Headless gesture tracking sin wrapper React. Útil si se necesita drag nativo para game mechanics. `getProps` expone la función de restricciones |
+| **press gesture** | 14.10.0 | `press` prop with `count`, `hold`, `repeat` for double/triple press, long press, multipress gestures | Doble click, long press, multipress gestures sin librería externa. Aplica a `apps/web/src/` para botones de acción rápida en game UI. Nueva prop genérica `tap` para configurar press |
 
 **Motion+ 4.0.0 (2026-10-09):** Requires `motion@^14.1.0`. Added Gallery component. `animateLayout` moved from Motion+ to motion core.
 
 **Motion UI 4.0.0 (2026-10-09):** Requires `motion@^14.1.0`. Added Gallery component. Improved tree shaking.
+
+**Motion UI 0.0.2 (2026-08-13):** Toast stack (spring compartido escalado), shadcn registry @motion/*. (Ya documentado en §4.5)
 
 Fuente: [Motion changelog](https://motion.dev/changelog)
 

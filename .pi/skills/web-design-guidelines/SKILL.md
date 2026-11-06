@@ -13,10 +13,8 @@ metadata:
   author: vercel
   customized_by: cryptoduels-team
   argument-hint: <file-or-pattern>
-last_refresh: 2026-09-29
+last_refresh: 2026-11-06
 ---
-
-> Verificado: 2026-10-21 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD sept 2026 — modelo de conformance: **Reporting Tiers (Tier 1-6) con tags** (Physical harm, Risk, Barrier, Friction) — ya no usa Bronze/Silver/Gold (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/). ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.3.3 — CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Logical props: `start-*`/`end-*` deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.8 (lockfile, spec ^16.3.8); 16.4.2 LTS latest — 16.3.x end-of-line; 16.3.6 (22 Sep 2026) — RCE critico en next/og (GHSA-vcvr-r3jv-pc5j) + 16.3.7 bugfix (fuente: https://github.com/vercel/next.js/releases/tag/v16.4.2); 16.3.4 (31-08-2026) re-habilita AVIF. Motion 14.4.0 latest — drag gesture vanilla JS, stagger from:"edges"/"random", animateLayout moved to core (fuente: https://motion.dev/changelog). `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Next.js 16 upgrade CLI: `npx next@canary upgrade --agent=latest` (migracion asistida por IA). Vercel WIG: refresh 18-08-2026 (PR#27-28, commit 51af38ae) anade autoplay/media accesible/video sobre GIF/gestos; 05-10-2026 (PR#29) anade desktop overscroll guideline; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuentes: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0, https://github.com/vercel-labs/web-interface-guidelines/pull/29). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json). shadcn 4.22.1: fix --all and component picker; 4.22.0: Zod 4 export breaking.
 
 ## Context Economy
 
@@ -38,7 +36,7 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **WCAG 2.2** | W3C Recommendation 5 October 2023 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline. 9 criterios nuevos (uno eliminado: 4.1.1 Parsing). Certificado como ISO/IEC 40500:2025 (estandar internacional). ISO 40500:2026 esperado late 2026. |
 | **WCAG 3.0** | Working Draft 2026 (174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **WCAG 2.3** | Working Draft 2026 | Borrador temprano | Monitorear, no migrar |
-| **ARIA 1.3** | Editor's Draft (2026-08-29) | ED — no Recommendation (ultimo Working Draft oficial 2026-06-04) | Watch-breaking + new features (nameFrom, ARIANotifyMixin, ver seccion ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/ + https://www.w3.org/standards/history/wai-aria-1.3/) |
+| **ARIA 1.3** | Working Draft 2026-06-04 (ultimo WD) | ED — no Recommendation. **NO existe WAI-ARIA 1.4.** (fuente: https://www.w3.org/WAI/ARIA/apg/about/change-history/) | Watch-breaking + new features (nameFrom, ARIANotifyMixin, ver seccion ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/ + https://www.w3.org/standards/history/wai-aria-1.3/) |
 | **Vercel WIG** | Living spec, agent skill (Jan 2026; refresh Accessibility & Media 18-08-2026) | Activo | Aplicar todas las reglas. El refresh anade autoplay/media/gestos y remueve el instalador curl → usar `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines`. (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
@@ -49,6 +47,7 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **GSAP** | 3.15.0 (latest) | Stable | `easeReverse` reemplaza `yoyoEase` (deprecated 3.0, eliminado 3.15). Ver seccion "GSAP 3.15.0" abajo. (fuente: https://registry.npmjs.org/gsap/latest) |
 | **@phosphor-icons/react** | 2.1.10 (latest) | Stable | Suffix `Icon` obligatorio desde v2.1.8+. Ver seccion "Phosphor Icons v2.1.8+" abajo. (fuente: https://registry.npmjs.org/@phosphor-icons/react/latest) |
 | **React** | 19.3.0 (latest) | Stable | React 19.3 con Compiler activo. `form` deprecation, RSC perf improvements. (fuente: https://registry.npmjs.org/react/latest) |
+| **axe-core** | 4.14.0 (latest, 2026-10-05) | Stable | Audit tool para WCAG 2.2 AA en UI review. `label-content-name-mismatch` habilitada por defecto, `target-size` ignora enlaces solapados con mismo destino, color-contrast mejorado. Performance +20-40% vs v4.13. (fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0) |
 
 ## Next.js 16 — cambios relevantes (2026-08/09)
 
@@ -558,6 +557,23 @@ Suffix `Icon` obligatorio. Ver `references/phosphor-icons-deprecations.md`.
 ### Pre-Commit Checklist
 
 Ver `references/pre-commit-review-checklist.md`.
+
+## axe-core 4.14.0 — delta (2026-10-05)
+
+axe-core es la libreria de auditoria WCAG por defecto para verificar compliance de UI. Los cambios de 4.14.0 son relevantes para la review de CryptoDuels:
+
+- **`label-content-name-mismatch` ahora habilitada por defecto**: el texto visible del elemento debe coincidir con su accessible name. Critico en CryptoDuels para icon buttons (coin flip, dice, HL) y form labels donde el label visual puede no coincidir con el `aria-label` real. (fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0)
+- **`target-size` ignora enlaces solapados con mismo destino**: si dos elementos solapados apuntan al mismo URL, no se reportan como violation. Importante para overlay patterns en mobile (boton overlay sobre card de duelo). (fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0)
+- **`color-contrast` maneja `none` y exponentes en cadenas de color**: menos falsos positivos con gradientes y colores computados. (fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0)
+- **Performance: 20-40% mas rapido** que v4.13. `@axe-core/playwright` ^4.14.0 recomendado en CI para integration con Playwright visual tests. (fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0)
+
+## WAI-ARIA 1.3 — nota importante
+
+**NO existe WAI-ARIA 1.4**. La ultima version es Working Draft 2026-06-04 (4 Jun 2026). No hay roadmap publico para 1.4. Todas las features de ARIA 1.3 listadas en este documento (nameFrom, ARIANotifyMixin, etc.) son definitivas para este release — no se reemplazaran en una supuesta "1.4". (fuente: https://www.w3.org/WAI/ARIA/apg/about/change-history/)
+
+### Patron deprecated: Collapsible Listbox
+
+El patron "Collapsible Listbox" de ARIA APG esta **deprecated**. El reemplazo es el ejemplo **combobox select-only** de ARIA 1.2. Si se encuentra codigo usando listbox collapsible, migrar a combobox select-only. (fuente: https://www.w3.org/WAI/ARIA/apg/about/change-history/)
 
 ## Material de referencia
 
