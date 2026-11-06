@@ -124,3 +124,23 @@ y se convierte en el tercer consumidor del contrato.
 Lo que **sí** queda hecho en T2: `SiweAuthPayloadSchema` tiene una sola definición (la de
 `shared`, que es el paquete de contrato) y el worker la importa. Cero cambio de
 comportamiento; 670 tests de `src/ws` en verde.
+
+**L8 — T5: el límite real de la consolidación de fakes.**
+Cuatro ficheros BDD pasan a re-exportar de `test-support`: `bdd-mock-redis-pipeline.ts`,
+`bdd-mock-redis-string-commands.ts`, `bdd-mock-redis-sorted-set-commands.ts` y (parcial)
+el store. Pero el store **no se pudo** consolidar, y la razón es medida, no supuesta:
+
+`test-support/mock-redis-store.ts` importa `vi` de vitest. El runtime de BDD es
+**CommonJS** (tsx + cucumber) y revienta al cargarlo:
+`Error: Vitest cannot be imported in a CommonJS module using require()`.
+Lo intenté, la suite BDD cayó, y revertí esa parte. Los ficheros de comandos y el
+pipeline **no** importan vitest, así que esos sí consolidan.
+
+Consecuencia: el clon de 12 líneas entre los dos stores queda vivo, y no por descuido —
+los dos mundos tienen runtimes incompatibles. Unificarlo exigiría sacar el store a un
+módulo sin vitest, que es un refactor de otra naturaleza.
+
+Además, los dos ficheros de comandos no eran subconjuntos puros: el BDD tenía
+`cmdSet` con soporte `EX` y `cmdZrangebyscore`, que `test-support` no tenía. En vez de
+elegir uno y perder comportamiento, el superconjunto pasa a `test-support` y el BDD
+re-exporta. 2941 tests de worker y 2575 pasos de BDD en verde lo confirman.
