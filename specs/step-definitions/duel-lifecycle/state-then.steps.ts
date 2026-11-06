@@ -33,7 +33,8 @@ function toDuelLifecycleStatus(value: string): DuelLifecycleStatus {
     value === DuelLifecycleStatus.MATCHED ||
     value === DuelLifecycleStatus.ACTIVE ||
     value === DuelLifecycleStatus.RESOLVED ||
-    value === DuelLifecycleStatus.CANCELLED
+    value === DuelLifecycleStatus.CANCELLED ||
+    value === DuelLifecycleStatus.EXPIRED
   ) {
     return value;
   }
@@ -45,9 +46,11 @@ function toDuelLifecycleStatus(value: string): DuelLifecycleStatus {
 const DUEL_TRANSITIONS: Record<string, string[]> = {
   WAITING: ['MATCHED', 'CANCELLED'],
   MATCHED: ['ACTIVE', 'CANCELLED'],
-  ACTIVE: ['RESOLVED'],
+  ACTIVE: ['RESOLVED', 'EXPIRED'],
   CANCELLED: ['RESOLVED'],
   RESOLVED: [],
+  // Terminal: an expired duel is refunded, it does not come back.
+  EXPIRED: [],
 };
 
 function validateTransition(from: string, to: string) {

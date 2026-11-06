@@ -21,16 +21,19 @@ import type { BDDWorldState } from './bdd-world-types.js';
 
 // ── Duel lifecycle status ──────────────────────────────────────────
 //
-// Kept inline in this file so that consumers importing from
-// bdd-world-model.js see a value declaration (not a re-export).
-// This preserves backward compatibility under isolatedModules + NodeNext.
-
+// Declared here because this module uses the value, not just re-exports it.
+// A second copy exists in bdd-world-types.ts; the two drifted apart once
+// (`EXPIRED` landed in one and not the other, and the step whitelist then
+// rejected a state the worker really reaches). A parity test in
+// specs/support/bdd-world-model.test.ts keeps them equal, which is the part
+// that was actually missing.
 export const DuelLifecycleStatus = {
   WAITING: 'WAITING',
   MATCHED: 'MATCHED',
   ACTIVE: 'ACTIVE',
   RESOLVED: 'RESOLVED',
   CANCELLED: 'CANCELLED',
+  EXPIRED: 'EXPIRED',
 } as const;
 
 // Type alias derived from the const above — keeps value and type in one place.
@@ -174,9 +177,11 @@ export class BDDWorld extends World {
     const allowed: Record<DuelLifecycleStatus, DuelLifecycleStatus[]> = {
       [DuelLifecycleStatus.WAITING]: [DuelLifecycleStatus.MATCHED, DuelLifecycleStatus.CANCELLED],
       [DuelLifecycleStatus.MATCHED]: [DuelLifecycleStatus.ACTIVE, DuelLifecycleStatus.CANCELLED],
-      [DuelLifecycleStatus.ACTIVE]: [DuelLifecycleStatus.RESOLVED],
+      [DuelLifecycleStatus.ACTIVE]: [DuelLifecycleStatus.RESOLVED, DuelLifecycleStatus.EXPIRED],
       [DuelLifecycleStatus.CANCELLED]: [DuelLifecycleStatus.RESOLVED],
       [DuelLifecycleStatus.RESOLVED]: [],
+      // Terminal: an expired duel is refunded, it does not come back.
+      [DuelLifecycleStatus.EXPIRED]: [],
     };
     const valid = allowed[from]?.includes(to);
     if (!valid) {

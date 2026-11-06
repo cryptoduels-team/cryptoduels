@@ -22,12 +22,6 @@ import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { ensureRedisWorker } from './matchmaking-c4-multi-worker.js';
 
-// ── Helper ──────────────────────────────────────────────────────────
-
-function makeAddress(addr: string): string {
-  return labelToAddress(addr);
-}
-
 /** Map tier ID to the corresponding entry amount (USDC) for timeout lookup. */
 function tierIdToTierUsdc(tierId: number): number {
   const mapping: Record<number, number> = { 1: 1, 2: 5, 3: 10, 4: 25, 5: 50, 6: 100 };
@@ -50,7 +44,7 @@ When('se consulta timeout de {string}', function (this: BDDWorld, tierName: stri
 
 function startTimeoutForPlayer(world: BDDWorld, address: string, tierUsdc: number): void {
   const timeoutMs = getQueueTimeout(tierUsdc) * 1000;
-  const addrStr = makeAddress(address);
+  const addrStr = labelToAddress(address);
   startQueueTimeout(addrStr, async () => {}, timeoutMs);
   world.state.timeoutState = { address: addrStr, active: true, timeoutMs };
 }
@@ -153,7 +147,7 @@ When(
 );
 
 When('el jugador {string} abandona la cola', function (this: BDDWorld, addr: string) {
-  const addrStr = makeAddress(addr);
+  const addrStr = labelToAddress(addr);
   cancelQueueTimeout(addrStr);
   if (this.state.timeoutState) {
     this.state.timeoutState.active = false;
@@ -190,7 +184,7 @@ When('el sistema ejecuta tryMatch en TIER_{int}', async function (this: BDDWorld
 });
 
 When('se verifica hasPendingTimeout para {string}', function (this: BDDWorld, addr: string) {
-  const addrStr = makeAddress(addr);
+  const addrStr = labelToAddress(addr);
   this.state.inQueue = hasPendingTimeout(addrStr);
 });
 
@@ -208,7 +202,7 @@ When('se ejecuta cancelAllQueueTimeouts', function (this: BDDWorld) {
 When('el jugador {string} reconecta', function (this: BDDWorld, addr: string) {
   // Reconnect does NOT restart the timeout — it continues.
   // In BDD model: verify timeoutState is still active (not cancelled).
-  const addrStr = makeAddress(addr);
+  const addrStr = labelToAddress(addr);
   if (this.state.timeoutState) {
     this.state.timeoutState.address = addrStr;
   }
@@ -263,14 +257,14 @@ When('el timeout falla repetidamente', function (this: BDDWorld) {
 // ── Then ────────────────────────────────────────────────────────────
 
 Then('el jugador {string} tiene un timeout activo', function (this: BDDWorld, addr: string) {
-  if (!hasPendingTimeout(makeAddress(addr))) {
-    throw new Error(`Expected ${makeAddress(addr)} to have active timeout`);
+  if (!hasPendingTimeout(labelToAddress(addr))) {
+    throw new Error(`Expected ${labelToAddress(addr)} to have active timeout`);
   }
 });
 
 Then('el jugador {string} no tiene timeout activo', function (this: BDDWorld, addr: string) {
-  if (hasPendingTimeout(makeAddress(addr))) {
-    throw new Error(`Expected ${makeAddress(addr)} to NOT have active timeout`);
+  if (hasPendingTimeout(labelToAddress(addr))) {
+    throw new Error(`Expected ${labelToAddress(addr)} to NOT have active timeout`);
   }
 });
 
@@ -291,7 +285,7 @@ Then(
     // Player removed by timeout expiry.
     // Production: expireStaleQueueEntries removes from Redis(sorted set) and calls callback.
     // BDD: the timeoutState was cancelled by the When step.
-    const addrStr = makeAddress(addr);
+    const addrStr = labelToAddress(addr);
     if (hasPendingTimeout(addrStr)) {
       throw new Error(
         `Expected ${addrStr} to be removed from queue by timeout but still has pending timeout`,
@@ -407,8 +401,8 @@ Then('el timeout no se reinicia', function (this: BDDWorld) {
 });
 
 Then('el jugador {string} sigue con timeout activo', function (this: BDDWorld, addr: string) {
-  if (!hasPendingTimeout(makeAddress(addr))) {
-    throw new Error(`Expected ${makeAddress(addr)} to still have active timeout`);
+  if (!hasPendingTimeout(labelToAddress(addr))) {
+    throw new Error(`Expected ${labelToAddress(addr)} to still have active timeout`);
   }
 });
 
@@ -430,7 +424,7 @@ Given(
 
 When('se reinicia el timeout para {string}', function (this: BDDWorld, addr: string) {
   // Calls restartQueueTimeout — preserves remaining time, no reset.
-  const addrStr = makeAddress(addr);
+  const addrStr = labelToAddress(addr);
   if (hasPendingTimeout(addrStr)) {
     // Timer continues — no restart needed, but code path exercised.
     this.state.timeoutState = {
