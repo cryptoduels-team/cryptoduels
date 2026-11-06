@@ -1280,6 +1280,43 @@ test('pre-push.sh — Semgrep scans the files this push changes, not the whole t
   );
 });
 
+test('pre-push.sh — a diff that cannot be computed scans the whole tree, never skips', () => {
+  // Regression: `git diff ... 2>/dev/null || true` made an uncomputable diff
+  // (shallow clone, or a remote tip missing from the object database) produce
+  // an empty file list, which the hook read as "no changed source files" and
+  // skipped. The gate failed open. "Nothing to scan" and "could not determine
+  // what to scan" must not be the same value.
+  const sources = prePushSources();
+  assert.ok(
+    sources.includes('SEMGREP_DIFF_FAILED'),
+    'an uncomputable diff must be a distinct state, not an empty list',
+  );
+  assert.ok(
+    /SEMGREP_DIFF_FAILED"?\s*-eq 1\s*\]/.test(sources),
+    'that state must drive the whole-tree fallback',
+  );
+  assert.ok(
+    !/git diff --name-only --diff-filter=ACMR[^\n]*2>\/dev\/null \|\| true/.test(sources),
+    'a failed diff must not be swallowed into a successful empty result',
+  );
+});
+
+test('pre-push.sh — a trajectory gate that cannot evaluate records a skip', () => {
+  // A gate that silently does not run is indistinguishable from one that
+  // passed when the ledger is read back.
+  const content = prePush();
+  const idx = content.indexOf('could not build the pushed diff');
+  assert.ok(idx > -1, 'the hook must report an unbuildable diff');
+  assert.ok(
+    content.slice(idx, idx + 200).includes('gate_skip trajectory'),
+    'the unbuildable-diff path must record gate_skip trajectory',
+  );
+  assert.ok(
+    /gate_skip trajectory "node not found on PATH"/.test(content),
+    'the missing-node path must record gate_skip trajectory too',
+  );
+});
+
 test('pre-push.sh — a very large change falls back to the whole-tree scan', () => {
   const sources = prePushSources();
   assert.ok(

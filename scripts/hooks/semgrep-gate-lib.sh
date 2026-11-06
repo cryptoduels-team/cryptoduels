@@ -46,8 +46,13 @@ SEMGREP_MAX_FILES=200
 semgrep_prepare() {
   local stdin_buf="$1"
   local list_file="$2"
+  # Raw concatenation of every ref's diff. Written to a file rather than piped
+  # so the loop below stays in this shell: a `while` on the left of a pipe runs
+  # in a subshell, and SEMGREP_DIFF_FAILED would never reach the caller.
+  local raw
+  raw=$(mktemp)
 
-  : >"$list_file"
+  SEMGREP_DIFF_FAILED=0
   if [ -n "$stdin_buf" ]; then
     while IFS=' ' read -r _sg_ref sg_pushed_sha _sg_target sg_target_sha; do
       [ -z "$sg_pushed_sha" ] && continue
@@ -57,12 +62,26 @@ semgrep_prepare() {
         '' | 0000000000000000000000000000000000000000) local sg_base=origin/main ;;
         *) local sg_base=$sg_target_sha ;;
       esac
-      git diff --name-only --diff-filter=ACMR "$sg_base" "$sg_pushed_sha" 2>/dev/null || true
-    done <<<"$stdin_buf" | grep -E '\.(ts|tsx|sol)$' | sort -u >"$list_file" || true
+      # An empty file list and "could not compute the diff" are DIFFERENT facts.
+      # Collapsing them into one empty value made this gate fail open: on a
+      # shallow clone, or when pushing to a remote branch whose tip is not in
+      # the local object database (`fatal: bad object`), the diff failed and the
+      # hook reported "no changed source files" while scanning nothing.
+      if ! git diff --name-only --diff-filter=ACMR "$sg_base" "$sg_pushed_sha" >>"$raw" 2>/dev/null; then
+        SEMGREP_DIFF_FAILED=1
+      fi
+    done <<<"$stdin_buf"
   fi
 
+  grep -E '\.(ts|tsx|sol)$' "$raw" | sort -u >"$list_file" || true
+  rm -f "$raw"
+
   SEMGREP_FILE_COUNT=$(wc -l <"$list_file" | tr -d ' ')
-  if [ "$SEMGREP_FILE_COUNT" -gt "$SEMGREP_MAX_FILES" ]; then
+  if [ "$SEMGREP_DIFF_FAILED" -eq 1 ]; then
+    echo "Semgrep: could not compute the changed-file list for this push — scanning the whole tree instead." >&2
+    : >"$list_file"
+    SEMGREP_WHOLE_TREE=1
+  elif [ "$SEMGREP_FILE_COUNT" -gt "$SEMGREP_MAX_FILES" ]; then
     echo "Semgrep: $SEMGREP_FILE_COUNT changed files — scanning the whole tree instead." >&2
     : >"$list_file"
     SEMGREP_WHOLE_TREE=1

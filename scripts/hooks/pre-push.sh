@@ -73,11 +73,15 @@ if command -v node >/dev/null 2>&1; then
       exit 1
     fi
   else
+    # Recorded, not just printed: a gate that did not run must be
+    # distinguishable from a gate that passed when the ledger is read back.
     echo "Trajectory gate: could not build the pushed diff — not evaluated." >&2
+    gate_skip trajectory "could not build the pushed diff"
   fi
   rm -f "$TRAJ_DIFF"
 else
   echo "Trajectory gate: node not found on PATH — skipping (not evaluated on this push)." >&2
+  gate_skip trajectory "node not found on PATH"
 fi
 
 # === Skills-layer gate (fail-closed on findings, fail-open when pnpm absent) ===
