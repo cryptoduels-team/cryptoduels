@@ -98,3 +98,29 @@ table against `TIERS`. The fee cap joins that same piece instead of growing a ne
 inside `openspec/changes/effect-f5-logger/design.md` are **not touched**: they are
 records and citations, not live code. `test:dry:gate` will keep counting them as clones
 and that is correct — the gate measures text, not ownership.
+
+**L7 — T2: dos catálogos WS que ya divergieron, y solo uno se ejecuta.**
+Medido: `apps/worker/src/ws/schemas.ts` es el catálogo **vivo** (lo importan
+`auth-handlers.ts` y `handlers.ts`). `packages/shared/src/schemas/ws-messages.ts` define
+un catálogo paralelo que **solo se usa para dos constantes** (`CorrelationId`,
+`SKILL_GAME_TYPE`); el resto de sus esquemas no los importa nadie, y el frontend no valida
+con ninguno de los dos.
+
+Nueve nombres aparecen en ambos. **Solo uno es idéntico**: `SiweAuthPayloadSchema`. Los
+otros ocho **describen formatos distintos**:
+- `shared` lleva `v: versionField` (envelope versionado).
+- el worker lleva `correlationId` (dedupe por idempotencia).
+
+Y `.pi/skills/message-protocol-design/SKILL.md:57` documenta el envelope canónico con
+**`v` y `correlationId` a la vez**: ninguno de los dos catálogos lo implementa completo.
+
+**Decisión que hace falta, y por qué no la tomo yo:** unificar los dos catálogos cambia
+el formato de cable, que es un contrato que otros consumen (item 3 de riesgo alto) y
+violaría S9 (el comportamiento no cambia). Hay tres salidas posibles y el director tiene
+que elegir: (a) el worker adopta el envelope de `shared` con `v` y `correlationId`;
+(b) `shared` se alinea con lo que el worker ya ejecuta; (c) el frontend empieza a validar
+y se convierte en el tercer consumidor del contrato.
+
+Lo que **sí** queda hecho en T2: `SiweAuthPayloadSchema` tiene una sola definición (la de
+`shared`, que es el paquete de contrato) y el worker la importa. Cero cambio de
+comportamiento; 670 tests de `src/ws` en verde.

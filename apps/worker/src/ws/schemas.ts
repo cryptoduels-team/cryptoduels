@@ -5,7 +5,11 @@
  * Server NEVER trusts client-sent values for amounts or outcomes.
  */
 
-import { CorrelationId, SKILL_GAME_TYPE } from '@cryptoduels/shared/schemas/ws-messages';
+import {
+  CorrelationId,
+  SiweAuthPayloadSchema,
+  SKILL_GAME_TYPE,
+} from '@cryptoduels/shared/schemas/ws-messages';
 import { z } from 'zod';
 
 /**
@@ -38,10 +42,13 @@ const BigIntDecimal = z
  */
 const optionalCorrelationId = CorrelationId.optional();
 
-export const SiweAuthPayloadSchema = z.object({
-  message: z.string().min(1).max(2048),
-  signature: z.string().min(1).max(256),
-});
+// The SIWE payload is the one schema that was byte-identical in both catalogs,
+// so it now has a single definition: the shared one, which is the protocol
+// contract. The other eight names that appear in both catalogs are NOT
+// identical — `shared` carries `v: versionField` and this one carries
+// `correlationId`, so they describe different wire formats. Unifying those is a
+// protocol change, not a dedupe: see odd/tasks/structural-debt.md L7.
+export { SiweAuthPayloadSchema };
 
 export const ResumeAuthPayloadSchema = z.object({
   token: z.string().regex(/^[0-9a-f]{64}$/),
