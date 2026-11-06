@@ -8,7 +8,12 @@
  * Pattern: factory function returning a plain object conforming to BDDMockRedis.
  */
 
-import { cmdAtomicAddPlayer, cmdAtomicClearDuel, cmdAtomicPair } from './bdd-mock-redis-atomic.js';
+import {
+  cmdAtomicAddPlayer,
+  cmdAtomicClearDuel,
+  cmdAtomicPair,
+  cmdAtomicRemovePlayer,
+} from './bdd-mock-redis-atomic.js';
 import { cmdFlushall } from './bdd-mock-redis-flush.js';
 import {
   cmdHdel,
@@ -111,6 +116,17 @@ export interface BDDMockRedis {
     duelKeyPrefix: string,
   ) => Promise<string[]>;
   atomicClearDuel: (induelKey: string, address: string, duelKeyPrefix: string) => Promise<number>;
+  atomicRemovePlayer: (
+    queueKey: string,
+    playerKey: string,
+    graceKey: string,
+    address: string,
+    disconnect: string,
+    tierId: string,
+    gameType: string,
+    joinedAt: string,
+    graceTtl: string,
+  ) => Promise<number>;
   subscribe: (...channels: string[]) => Promise<number>;
   unsubscribe: (channel?: string) => Promise<number>;
   publish: (channel: string, message: string) => Promise<number>;
@@ -333,6 +349,30 @@ export function createBDDMockRedis(options?: {
     duelKeyPrefix: string,
   ): Promise<number> => cmdAtomicClearDuel(store, induelKey, address, duelKeyPrefix);
 
+  const atomicRemovePlayer = async (
+    queueKey: string,
+    playerKey: string,
+    graceKey: string,
+    address: string,
+    disconnect: string,
+    tierId: string,
+    gameType: string,
+    joinedAt: string,
+    graceTtl: string,
+  ): Promise<number> =>
+    cmdAtomicRemovePlayer(
+      store,
+      queueKey,
+      playerKey,
+      graceKey,
+      address,
+      disconnect,
+      tierId,
+      gameType,
+      joinedAt,
+      graceTtl,
+    );
+
   // ── Assemble mock ────────────────────────────────────────────────
 
   const mock: BDDMockRedis = {
@@ -378,6 +418,7 @@ export function createBDDMockRedis(options?: {
     atomicAddPlayer,
     atomicPair,
     atomicClearDuel,
+    atomicRemovePlayer,
     subscribe,
     unsubscribe,
     publish,

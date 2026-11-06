@@ -1,4 +1,5 @@
 import type { PublicClient, WalletClient } from 'viem';
+import { labelToAddress } from './label-address.js';
 
 /**
  * Minimal mock PublicClient used by BDD tests that need viem RPC calls.
@@ -63,15 +64,18 @@ export interface BDDPlayer {
 
 /**
  * Create a BDD player from a wallet label string.
- * Normalizes the address and assigns tier + gameType.
+ *
+ * The label is a human name (`0xjoin`, `P4`), not an address. It has to be
+ * converted, not zero-padded: `'0xjoin'.padEnd(42, '0')` is the right length
+ * and still invalid, because `j`, `o`, `i`, `n` are not hex digits, and
+ * `normalizeAddress` rejects it. See `labelToAddress`.
  */
 export function createBDDPlayer(
   wallet: string,
   tierName = 'TIER_1',
   gameType: GameType = 0,
 ): BDDPlayer {
-  const padded = wallet.padEnd(ETH_ADDRESS_LENGTH, '0');
-  const address: `0x${string}` = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(wallet);
   const tierId = resolveTierId(tierName);
   return { address, tierId, gameType };
 }

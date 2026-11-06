@@ -2,6 +2,7 @@
  * Shared helpers for duel-lifecycle step definitions.
  */
 
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
@@ -32,9 +33,10 @@ export function seedVaultForDuel(
 
 /** Normalize a player label to an address. */
 export function addr(_world: BDDWorld, label: string): string {
-  if (label.startsWith('0x')) return label;
-  // Player labels like "player-42"  padded address
-  return `0x${label.replace(/[^a-zA-Z0-9]/g, '').padEnd(40, '0')}`;
+  // Same rule as everywhere else: labels are converted, not zero-padded. The
+  // old body padded `player-42` into `0xplayer42…`, which is 42 characters and
+  // not hex, so `normalizeAddress` rejects it the moment it reaches production.
+  return labelToAddress(label);
 }
 
 /** Get or create a player in the BDD world. */

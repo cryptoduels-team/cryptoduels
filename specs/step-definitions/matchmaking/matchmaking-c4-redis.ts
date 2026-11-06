@@ -10,6 +10,7 @@
  */
 
 import { Then, When } from '@cucumber/cucumber';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { resolveGameType } from './matchmaking-shared.js';
 
@@ -20,8 +21,7 @@ When(
   /un jugador "([^"]+)" se unio a "([^"]+)" instant via redis$/,
   async function (this: BDDWorld, addr: string, tierName: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr);
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
@@ -50,8 +50,7 @@ When(
     const count = parseInt(countStr, 10);
     for (let i = 0; i < count; i++) {
       const addr = `0x${'a'.padEnd(40, String.fromCharCode(97 + (i % 26)))}`;
-      const padded = addr.padEnd(42, '0');
-      const address = padded.toLowerCase() as `0x${string}`;
+      const address = labelToAddress(addr);
       await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
     }
   },
@@ -113,8 +112,7 @@ When(
 
 /** Remove a player via Redis. */
 When(/^"([^"]+)" se remueve de la cola via redis$/, async function (this: BDDWorld, addr: string) {
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr);
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }

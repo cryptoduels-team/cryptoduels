@@ -16,6 +16,7 @@
 import { TIERS } from '@cryptoduels/shared/constants/tiers';
 import { GameType } from '@cryptoduels/shared/types/duel';
 import { Given, Then, When } from '@cucumber/cucumber';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
@@ -52,13 +53,6 @@ function calculatePrizeForDuel(
   const fee = (pot * BigInt(feeBps)) / 10000n;
   const prize = pot - fee;
   return { pot, fee, prize };
-}
-
-/** Normalizar label a address determinístico. */
-function labelToAddr(_world: BDDWorld, label: string): string {
-  if (label.startsWith('0x')) return label;
-  const clean = label.replace(/[^a-zA-Z0-9]/g, '');
-  return `0x${clean.padEnd(40, '0')}`;
 }
 
 /** Buscar config de tier por nombre. */
@@ -105,7 +99,7 @@ Given(
   /^un player "([^"]*)"(?: por "([^"]*)")?$/,
   function (this: BDDWorld, label: string, _alias?: string) {
     if (!requireWorker(this)) return;
-    const addr = labelToAddr(this, label);
+    const addr = labelToAddress(label);
     this.state.redisKeys.set(addr, 'player');
   },
 );

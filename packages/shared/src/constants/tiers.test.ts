@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it, test } from 'vitest';
 import { calculatePrize, TIERS } from './tiers';
 
@@ -105,5 +107,42 @@ describe('calculatePrize — Solidity parity edge cases', () => {
     const wrongFee = (pot / 10000n) * 5000n; // 0n (wrong: 6/10000 = 0, 0*5000 = 0)
     expect(calculatePrize(tier)).toBe(pot - correctFee); // 3n
     expect(calculatePrize(tier)).not.toBe(pot - wrongFee); // would be 6n — wrong!
+  });
+});
+
+describe('TIERS — parity with the canonical table in docs/product/SPEC.md §4.1', () => {
+  // SPEC.md is the normative source ("Tabla canónica. Ningún otro documento
+  // puede repetir estos números"). TIERS mirrors it. Nothing verified the
+  // mirror, and the BDD feature file drifted for months because of exactly
+  // that gap: it still asserted the pre-#1483 schedule. This test reads the
+  // document and fails if the two disagree, so the drift has to be paid at
+  // the moment someone edits either side.
+  const specPath = join(__dirname, '../../../../docs/product/SPEC.md');
+
+  function specTierRows(): Array<{ id: number; name: string; entry: number; bps: number }> {
+    const text = readFileSync(specPath, 'utf-8');
+    const rows: Array<{ id: number; name: string; entry: number; bps: number }> = [];
+    for (const line of text.split('\n')) {
+      // | 3 | Standard | 10 | 500 | 1,00 | 20 | 19,00 |
+      const m = line.match(/^\|\s*(\d+)\s*\|\s*([A-Za-z]+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|/);
+      if (!m) continue;
+      rows.push({ id: Number(m[1]), name: m[2], entry: Number(m[3]), bps: Number(m[4]) });
+    }
+    return rows;
+  }
+
+  it('SPEC-Parity: every tier matches the canonical table row for row', () => {
+    const spec = specTierRows();
+    // Guard against the parse silently matching nothing and passing vacuously.
+    expect(spec.length).toBe(6);
+    expect(spec.map((r) => r.id)).toEqual(TIERS.map((t) => t.id));
+
+    for (const [i, tier] of TIERS.entries()) {
+      const row = spec[i];
+      expect(row.name, `tier ${tier.id} name`).toBe(tier.name);
+      // SPEC lists the entry in whole USDC; TIERS stores 6-decimal units.
+      expect(BigInt(row.entry) * 1_000_000n, `tier ${tier.id} entryAmount`).toBe(tier.entryAmount);
+      expect(row.bps, `tier ${tier.id} feeBps`).toBe(tier.feeBps);
+    }
   });
 });

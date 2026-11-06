@@ -9,6 +9,7 @@
 
 import { Given, Then, When } from '@cucumber/cucumber';
 import { backoffDelay } from '../../../apps/worker/src/infra/backoff.js';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { resolveGameType } from './matchmaking-shared.js';
 
@@ -16,8 +17,7 @@ import { resolveGameType } from './matchmaking-shared.js';
 
 /** Player disconnects from the queue (enters grace period). */
 When(/^"([^"]+)" se desconecta de la cola$/, async function (this: BDDWorld, addr: string) {
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr) as `0x${string}`;
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
@@ -27,8 +27,7 @@ When(/^"([^"]+)" se desconecta de la cola$/, async function (this: BDDWorld, add
 
 /** Player disconnects from the queue (alternative pattern: "el jugador X se desconecta"). */
 When(/^el jugador "([^"]+)" se desconecta$/, async function (this: BDDWorld, addr: string) {
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr) as `0x${string}`;
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
@@ -41,8 +40,7 @@ When(
   /^"([^"]+)" se reconecta a "([^"]+)" instant$/,
   async function (this: BDDWorld, addr: string, tierName: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
@@ -66,8 +64,7 @@ When(
   async function (this: BDDWorld, addr: string, tierName: string, gameTypeStr: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const gameType = resolveGameType(gameTypeStr);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
@@ -92,8 +89,7 @@ When(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
     const tierId = this.state.tier ?? 1;
     const result = await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
     this.state.inQueue = result.success;
@@ -113,8 +109,7 @@ When(/^el jugador "([^"]+)" se reconecta$/, async function (this: BDDWorld, addr
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr) as `0x${string}`;
   const tierId = this.state.tier ?? 1;
   const result = await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
   this.state.inQueue = result.success;
@@ -136,8 +131,7 @@ When(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
 
     // Check if player has an active duel (matched but not yet confirmed on-chain)
     const inDuel = await this.state.worker.matchmaking.isInDuel(address);
@@ -159,8 +153,7 @@ When(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const padded = newAddr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(newAddr);
     const tierId = this.state.tier ?? 1;
     const result = await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
     this.state.inQueue = result.success;
@@ -180,8 +173,7 @@ Then(/^el jugador "([^"]+)" esta en la cola$/, async function (this: BDDWorld, a
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr) as `0x${string}`;
   const isInQueue = await this.state.worker.matchmaking.isInQueue(address);
   if (!isInQueue) {
     throw new Error(`Expected ${address} to be in queue but isInQueue=false`);
@@ -190,8 +182,7 @@ Then(/^el jugador "([^"]+)" esta en la cola$/, async function (this: BDDWorld, a
 
 /** Then a specific player is in the grace period. */
 Then(/^"([^"]+)" esta en grace period$/, async function (this: BDDWorld, addr: string) {
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr) as `0x${string}`;
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
@@ -203,8 +194,7 @@ Then(/^"([^"]+)" esta en grace period$/, async function (this: BDDWorld, addr: s
 
 /** Then a specific player is in the grace period (alternative: "el jugador X esta en grace period"). */
 Then(/^el jugador "([^"]+)" esta en grace period$/, async function (this: BDDWorld, addr: string) {
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr) as `0x${string}`;
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
@@ -216,8 +206,7 @@ Then(/^el jugador "([^"]+)" esta en grace period$/, async function (this: BDDWor
 
 /** Then a specific player is NOT in the grace period. */
 Then(/^"([^"]+)" no esta en grace period$/, async function (this: BDDWorld, addr: string) {
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr) as `0x${string}`;
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
@@ -257,8 +246,7 @@ Given(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
     const inDuel = await this.state.worker.matchmaking.isInDuel(address);
     if (!inDuel) {
       throw new Error(`Expected ${address} to have an active duel but isInDuel=false`);

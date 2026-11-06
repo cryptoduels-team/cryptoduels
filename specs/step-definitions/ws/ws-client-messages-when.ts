@@ -177,7 +177,13 @@ When(/el jugador envia el mensaje ({.+})\s*$/, async function (this: BDDWorld, r
         const { duelId = 'unknown', choice = '' } = validated.payload ?? {};
         handleChoose(ws, { duelId, choice });
       } catch (err) {
-        console.error('[BDD] handleChoose threw unexpected error:', err);
+        // Keep the BDD failure diagnosable: the scenario asserts on the error
+        // frame, so the handler's own exception has to stay visible. Recorded
+        // on the context (the field that already exists) instead of a bare
+        // console call that bypasses the scenario output.
+        ctx.lastError = `handleChoose threw unexpected error: ${
+          err instanceof Error ? err.message : String(err)
+        }`;
         sendBddMessage(ctx, { type: 'error', payload: { code: 'CHOICE_INVALID' } });
       }
       break;

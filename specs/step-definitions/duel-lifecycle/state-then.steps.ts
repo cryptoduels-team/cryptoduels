@@ -8,6 +8,7 @@
 
 import { Then } from '@cucumber/cucumber';
 import type { DuelStatus } from '../../../apps/worker/tests/bdd-helpers.js';
+import { toProductionStatus } from '../../../apps/worker/tests/bdd-testable-duel-state.js';
 import { type BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -32,7 +33,8 @@ function toDuelLifecycleStatus(value: string): DuelLifecycleStatus {
     value === DuelLifecycleStatus.MATCHED ||
     value === DuelLifecycleStatus.ACTIVE ||
     value === DuelLifecycleStatus.RESOLVED ||
-    value === DuelLifecycleStatus.CANCELLED
+    value === DuelLifecycleStatus.CANCELLED ||
+    value === DuelLifecycleStatus.EXPIRED
   ) {
     return value;
   }
@@ -44,9 +46,11 @@ function toDuelLifecycleStatus(value: string): DuelLifecycleStatus {
 const DUEL_TRANSITIONS: Record<string, string[]> = {
   WAITING: ['MATCHED', 'CANCELLED'],
   MATCHED: ['ACTIVE', 'CANCELLED'],
-  ACTIVE: ['RESOLVED'],
+  ACTIVE: ['RESOLVED', 'EXPIRED'],
   CANCELLED: ['RESOLVED'],
   RESOLVED: [],
+  // Terminal: an expired duel is refunded, it does not come back.
+  EXPIRED: [],
 };
 
 function validateTransition(from: string, to: string) {
@@ -76,9 +80,21 @@ Then(/^el duelo transiciona a estado (\w+)\s*$/, function (this: BDDWorld, toStr
 
   // Production: set status via production code
   scenario?.setDuelStatus(this.state.duel.duelId, prodStatus as DuelStatus);
+  // The Gherkin asserts BDD vocabulary; production knows only its own four
+  // statuses, so compare against the mapped value, not the literal string.
+  //
+  // What this proves: the transition was allowed (validateTransition above) and
+  // the write landed on a duel that exists — `setDuelStatus` silently no-ops on
+  // a missing duel, and a missing duel reads back as undefined and fails here.
+  // What it does NOT prove: that production holds WAITING vs MATCHED, because
+  // production cannot hold either; both map to ACTIVE. The saga stage lives in
+  // the Gherkin, not in the record (ADR 0007).
+  const expectedProd = toProductionStatus(prodStatus as DuelStatus);
   const record = duelState.getDuel(this.state.duel.duelId);
-  if (record?.status !== prodStatus) {
-    throw new Error(`Expected status "${prodStatus}" but production state is "${record?.status}"`);
+  if (record?.status !== expectedProd) {
+    throw new Error(
+      `Expected status "${prodStatus}" (production "${expectedProd}") but production state is "${record?.status}"`,
+    );
   }
 });
 

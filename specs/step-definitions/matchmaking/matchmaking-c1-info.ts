@@ -7,12 +7,12 @@
  */
 
 import { Then, When } from '@cucumber/cucumber';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /** When querying queue info for a player. */
 When(/se consulta queueInfo de "([^"]+)"$/, async function (this: BDDWorld, addr: string) {
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr) as `0x${string}`;
   const info = await this.state.worker!.matchmaking.getPlayerQueueInfo(address);
   this.state.wsMessages.push({
     type: 'queue:info',

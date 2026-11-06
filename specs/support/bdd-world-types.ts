@@ -29,6 +29,8 @@ export const DuelLifecycleStatus = {
   ACTIVE: 'ACTIVE',
   RESOLVED: 'RESOLVED',
   CANCELLED: 'CANCELLED',
+  // Mirrors bdd-world-model.ts: production can expire a duel (ADR-0021).
+  EXPIRED: 'EXPIRED',
 } as const;
 
 export type DuelLifecycleStatus = (typeof DuelLifecycleStatus)[keyof typeof DuelLifecycleStatus];

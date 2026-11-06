@@ -64,8 +64,12 @@ export function locInWorkingTree(filePath) {
  * Spawns exactly one `git cat-file --batch` process instead of one `git show`
  * per path.
  * Returns a Map<filePath, number | null> (null = file did not exist at sha).
+ *
+ * `runner` is injectable so the two desync guards can be tested against output
+ * that real git cannot be made to produce on demand (a malformed header). It
+ * defaults to the real spawn; production callers pass nothing.
  */
-export function batchLocAtSha(sha, paths) {
+export function batchLocAtSha(sha, paths, runner = spawnSync) {
   const locs = new Map();
   const outcome = { locs, measurementFailed: false, failureReason: '' };
   if (paths.length === 0) return outcome;
@@ -73,7 +77,7 @@ export function batchLocAtSha(sha, paths) {
   // it resolves the path at the given commit instead of treating it as a raw SHA.
   const input = `${paths.map((p) => `${sha}:${p}`).join('\n')}\n`;
   try {
-    const proc = spawnSync('git', ['cat-file', '--batch'], {
+    const proc = runner('git', ['cat-file', '--batch'], {
       input,
       // No `encoding`: spawnSync defaults to Buffer, which is what the byte-level
       // parser below needs. Passing the string 'buffer' throws 'Unknown encoding'
@@ -109,16 +113,30 @@ export function batchLocAtSha(sha, paths) {
       pos = end + 1; // skip past the LF
       if (header === '') continue;
       // 'missing' indicates the object was not found at this commit.
+      // `git cat-file --batch` echoes the input line, so the path has to be
+      // parsed out of it — and `pathIdx` must still advance: every input line
+      // consumes exactly one path, present or not. Skipping the increment here
+      // shifted every later blob onto the previous path, so the gate reported
+      // one file's line count against another file's name (measured: a push
+      // containing a single new file reported 4 and 42 LoC for two files that
+      // are 538 and 974).
       if (header.endsWith(' missing')) {
         const colonIdx = header.indexOf(':');
         const filePath =
           colonIdx === -1 ? header.slice(0, -8) : header.substring(colonIdx + 1, header.length - 8);
         locs.set(filePath, null);
+        pathIdx++;
         continue;
       }
       // Object header: '<sha> <type> <size>'
       const spaceIdx = header.indexOf(' ');
-      if (spaceIdx === -1) continue;
+      if (spaceIdx === -1) {
+        // Every input line consumes exactly one path, even a header we cannot
+        // parse. Without this the same desync the `missing` branch used to
+        // cause comes back on a malformed header.
+        pathIdx++;
+        continue;
+      }
       const typeAndSize = header.substring(spaceIdx + 1);
       const lastSpace = typeAndSize.lastIndexOf(' ');
       const type = lastSpace === -1 ? typeAndSize : typeAndSize.substring(0, lastSpace);
