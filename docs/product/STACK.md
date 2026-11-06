@@ -285,13 +285,17 @@ cryptoduels/
 > y alertas sobre métricas.
 
 > **Por qué `apps/web` lleva un alias de TypeScript.** TypeScript 7 es un port nativo a Go y **no
-> incluye la API del compilador**; la API llega en 7.1. `typescript-eslint`, que `eslint-config-next`
-> arrastra, importa esa API y sin ella aborta antes de lintar un solo fichero
-> (`typescript-eslint does not support TS 7.0`). Microsoft publicó `@typescript/typescript6`
-> justo para esta transición: reexporta la API de 6.0 y expone su binario como `tsc6`, así que
-> `tsc` sigue resolviendo a 7.0.2 y se conserva la velocidad. **Es intencionado: no lo cambies a
-> `7.0.2`** — eslint dejaría de arrancar. Cuando `typescript-eslint` soporte la API de 7.1
-> (issue #10940), el alias se puede quitar.
+> incluye la API del compilador**. `typescript-eslint`, que `eslint-config-next` arrastra, importa esa
+> API y sin ella aborta antes de lintar un solo fichero (`typescript-eslint does not support TS 7.0`).
+> Microsoft publicó `@typescript/typescript6` justo para esta transición: reexporta la API de 6.0 y
+> expone su binario como `tsc6`, así que `tsc` sigue resolviendo a 7.0.2 y se conserva la velocidad.
+> **Es intencionado: no lo cambies a `7.0.2`** — eslint dejaría de arrancar.
+>
+> **Condición de salida, comprobada 2026-11-06.** No basta con que exista la API de 7.1: ya existe en
+> `7.1.0-beta`, pero en subpaths nuevos (`typescript/sync`, `typescript/ast/is`), `require('typescript')`
+> sigue devolviendo solo el shim de versión, y `typescript-eslint` **rechaza TS 7 en todas sus
+> versiones publicadas** (8.72.1 y el canary declaran `>=4.8.4 <6.1.0`). La condición real es el
+> issue #10940; hasta que se cierre, el alias se queda.
 
 ### Backend worker (`apps/worker/`)
 
