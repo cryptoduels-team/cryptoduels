@@ -16,6 +16,7 @@ import type { DrawSeedService } from '../../chess/resolver.js';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
+import { settleAll, sleepWithSignal } from '../../infra/async-utils.js';
 import type { DomainEvents, TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
 
@@ -72,7 +73,7 @@ export class PongResolver {
 
   async drain(timeoutMs = 5000): Promise<void> {
     // Use withAbortTimeout for clean cancellation of the inflight settlement.
-    const operation = this._promiseAllSettled(this.inflight, timeoutMs);
+    const operation = settleAll(this.inflight, timeoutMs);
     try {
       await withAbortTimeout(operation, timeoutMs);
     } catch (err) {
@@ -80,26 +81,6 @@ export class PongResolver {
         error: err instanceof Error ? err.message : String(err),
       });
     }
-  }
-
-  private _promiseAllSettled(promises: Set<Promise<unknown>>, timeoutMs: number): Promise<void> {
-    return new Promise((resolve) => {
-      if (promises.size === 0) {
-        resolve();
-        return;
-      }
-      const timer = setTimeout(() => resolve(), timeoutMs);
-      let remaining = promises.size;
-      const settle = () => {
-        if (--remaining === 0) {
-          clearTimeout(timer);
-          resolve();
-        }
-      };
-      for (const p of promises) {
-        p.then(settle, settle);
-      }
-    });
   }
 
   async resolve(result: PongGameResult): Promise<void> {
@@ -237,7 +218,7 @@ export class PongResolver {
           const delay = Math.max(0, Math.round(baseDelay + jitter));
 
           try {
-            await this._sleep(delay, this.aborter.signal);
+            await sleepWithSignal(delay, this.aborter.signal);
           } catch {
             logger.info('pong:resolver:aborted_during_backoff', { duelId: duelIdStr, attempt });
             return;
@@ -298,23 +279,5 @@ export class PongResolver {
       return (revertError as unknown as { data?: { errorName?: string } }).data?.errorName ?? null;
     }
     return null;
-  }
-
-  private _sleep(ms: number, signal: AbortSignal): Promise<void> {
-    return new Promise((resolve, reject) => {
-      if (signal.aborted) {
-        reject(new DOMException('AbortError', 'AbortError'));
-        return;
-      }
-      const timer = setTimeout(() => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      }, ms);
-      const onAbort = () => {
-        clearTimeout(timer);
-        reject(new DOMException('AbortError', 'AbortError'));
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-    });
   }
 }

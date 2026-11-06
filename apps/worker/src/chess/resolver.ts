@@ -14,6 +14,7 @@
 import { keccak256, toBytes } from 'viem';
 import type { DuelCreator } from '../duels/creator.js';
 import type { DuelStateManager } from '../duels/state.js';
+import { settleAll, sleepWithSignal } from '../infra/async-utils.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import { logger } from '../logger.js';
 import type { ChessGameResult } from './types.js';
@@ -69,7 +70,7 @@ export class ChessResolver {
   /** Wait for in-flight resolution promises to settle. */
   async drain(timeoutMs = 5000): Promise<void> {
     try {
-      await this._promiseAllSettled(this.inflight, timeoutMs);
+      await settleAll(this.inflight, timeoutMs);
     } catch (err) {
       logger.warn('chess:resolver:drain_timeout', {
         error: err instanceof Error ? err.message : String(err),
@@ -193,7 +194,7 @@ export class ChessResolver {
 
         if (attempt < maxRetries) {
           const delay = 1000 * 2 ** (attempt - 1);
-          await this._sleep(delay, this.aborter.signal);
+          await sleepWithSignal(delay, this.aborter.signal);
         }
       }
     }
@@ -225,43 +226,5 @@ export class ChessResolver {
   private computeReplayHash(replayLog: ChessGameResult['replayLog']): `0x${string}` {
     const serialized = JSON.stringify(replayLog);
     return keccak256(toBytes(serialized));
-  }
-
-  private _promiseAllSettled(promises: Set<Promise<unknown>>, timeoutMs: number): Promise<void> {
-    return new Promise((resolve) => {
-      if (promises.size === 0) {
-        resolve();
-        return;
-      }
-      const timer = setTimeout(() => resolve(), timeoutMs);
-      let remaining = promises.size;
-      const settle = () => {
-        if (--remaining === 0) {
-          clearTimeout(timer);
-          resolve();
-        }
-      };
-      for (const p of promises) {
-        p.then(settle, settle);
-      }
-    });
-  }
-
-  private _sleep(ms: number, signal: AbortSignal): Promise<void> {
-    return new Promise((resolve, reject) => {
-      if (signal.aborted) {
-        reject(new DOMException('AbortError', 'AbortError'));
-        return;
-      }
-      const timer = setTimeout(() => {
-        signal.removeEventListener('abort', onAbort);
-        resolve();
-      }, ms);
-      const onAbort = () => {
-        clearTimeout(timer);
-        reject(new DOMException('AbortError', 'AbortError'));
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-    });
   }
 }
