@@ -4,7 +4,7 @@
  * Run: node --test scripts/knip-gate.test.mjs
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -218,10 +218,6 @@ describe('main — the CLI the gate actually runs', () => {
   });
 
   test('exits 2 when a run resolves most of the baseline at once', () => {
-    // A partial scan looks exactly like a triumphant cleanup: 60 of 70 entries
-    // "fixed". Accepting that implicitly would rewrite the baseline around a
-    // scan that covered almost nothing, and the next run would see every
-    // remaining issue as new. Needs an explicit --update.
     const baseline = Array.from({ length: 70 }, (_, i) => `exports|a.ts|old${i}`);
     const report = {
       issues: [
@@ -237,5 +233,52 @@ describe('main — the CLI the gate actually runs', () => {
     // scan masquerading as progress.
     const report = { issues: [{ file: 'a.ts', exports: [{ name: 'kept' }] }] };
     assert.equal(run(report, ['exports|a.ts|kept', 'exports|a.ts|gone1', 'exports|a.ts|gone2']), 0);
+  });
+});
+
+describe('main — a knip upgrade is not dead code', () => {
+  // Knip's findings are version-specific: 6.44.1 reports ten more than 6.44.0 on
+  // this tree. Measured before this guard: an upgrade exited 1 saying "New dead
+  // code: 10" about files nobody touched, and a downgrade exited 0 saying
+  // "Fixed since the baseline: 10". Both wrong, neither mentioning the version.
+  const withKnip = (version, fn) => {
+    const dir = mkdtempSync(join(tmpdir(), 'knip-ver-'));
+    mkdirSync(join(dir, 'node_modules/knip'), { recursive: true });
+    writeFileSync(join(dir, 'node_modules/knip/package.json'), JSON.stringify({ version }));
+    const previous = process.cwd();
+    process.chdir(dir);
+    try {
+      return fn(dir);
+    } finally {
+      process.chdir(previous);
+    }
+  };
+
+  test('--update records the installed knip version', () => {
+    withKnip('6.44.0', (dir) => {
+      const reportPath = join(dir, 'r.json');
+      writeFileSync(
+        reportPath,
+        JSON.stringify({ issues: [{ file: 'a.ts', exports: [{ name: 'x' }] }] }),
+      );
+      assert.equal(main([reportPath, '--update']), 0);
+      const written = JSON.parse(readFileSync(join(dir, '.knip-baseline.json'), 'utf8'));
+      assert.equal(written.knipVersion, '6.44.0');
+    });
+  });
+
+  test('exits 2 when the baseline came from a different knip', () => {
+    withKnip('6.44.1', (dir) => {
+      const reportPath = join(dir, 'r.json');
+      writeFileSync(
+        reportPath,
+        JSON.stringify({ issues: [{ file: 'a.ts', exports: [{ name: 'x' }] }] }),
+      );
+      writeFileSync(
+        join(dir, '.knip-baseline.json'),
+        JSON.stringify({ version: 1, knipVersion: '6.44.0', issues: ['exports|a.ts|x'] }),
+      );
+      assert.equal(main([reportPath]), 2);
+    });
   });
 });

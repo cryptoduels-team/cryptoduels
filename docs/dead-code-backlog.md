@@ -261,10 +261,13 @@ Tres ajustes eliminan falsos positivos estructurales, y cada uno está justifica
 - **`ignoreDependencies` para `k6` y `deepsec`**: son módulos que provee el
   runtime, no npm. De ahí sale el recuento final de 70.
 
-La baseline depende de la versión de knip: 6.44.1 reporta 10 hallazgos más que
-6.44.0 sobre el mismo árbol. Al subir de versión el gate lo dice — imprime las
-entradas que dejaron de coincidir y pide regenerar. Es el comportamiento
-buscado, no un fallo.
+La baseline guarda la versión de knip que la generó (`knipVersion`), porque los
+hallazgos cambian entre versiones: 6.44.1 reporta 10 más que 6.44.0 sobre el
+mismo árbol. Sin ese dato, un upgrade se leía como "10 hallazgos nuevos" (exit
+1, bloqueando el push y señalando ficheros que nadie tocó) y un downgrade como
+"10 corregidos" (exit 0, encogiendo la baseline en silencio). Ahora la versión
+se compara y el gate se niega con un mensaje que nombra ambas versiones y el
+comando exacto para regenerar.
 
 Además, dos huecos reales que el escáner destapó y se corrigieron aquí:
 `@types/trusted-types` y `@types/react` se usaban desde `tsconfig.json` pero no

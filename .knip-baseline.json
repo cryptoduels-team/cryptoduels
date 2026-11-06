@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "knipVersion": "6.44.0",
   "issues": [
     "dependencies|apps/worker/package.json|jose",
     "dependencies|packages/shared/package.json|nanoid",
