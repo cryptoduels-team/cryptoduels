@@ -73,7 +73,17 @@ semgrep_prepare() {
     done <<<"$stdin_buf"
   fi
 
-  grep -E '\.(ts|tsx|sol)$' "$raw" | sort -u >"$list_file" || true
+  # A read error here would otherwise become an empty list, which the caller
+  # reads as "nothing to scan" — the same fail-open shape this function was
+  # fixed for, one level down. So an unreadable raw file scans everything.
+  # Note grep's exit 1 means "no matching line", which is the legitimate
+  # docs-only push, and must NOT be treated as a failure; only an unreadable
+  # file is. The pipeline's status is sort's, so it is not inspected.
+  if [ -r "$raw" ]; then
+    grep -E '\.(ts|tsx|sol)$' "$raw" | sort -u >"$list_file" || true
+  else
+    SEMGREP_DIFF_FAILED=1
+  fi
   rm -f "$raw"
 
   SEMGREP_FILE_COUNT=$(wc -l <"$list_file" | tr -d ' ')

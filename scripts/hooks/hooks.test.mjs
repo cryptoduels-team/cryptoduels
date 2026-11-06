@@ -1317,6 +1317,47 @@ test('pre-push.sh — a trajectory gate that cannot evaluate records a skip', ()
   );
 });
 
+/* ------------------------------------------------------------------ */
+/*  37 — semgrep_prepare, executed: the gate cannot fail open          */
+/*                                                                    */
+/*  The tests above assert over source text, and text cannot prove     */
+/*  that a failing `git diff` actually SETS the fallback flag. This    */
+/*  one sources the library and calls the function, the same way the   */
+/*  dry-gate decision matrix does.                                     */
+/* ------------------------------------------------------------------ */
+
+/** Runs semgrep_prepare in a real bash and returns "<count>|<whole_tree>". */
+function runSemgrepPrepare(stdinBuf) {
+  const script = [
+    'set -uo pipefail',
+    '. scripts/hooks/semgrep-gate-lib.sh',
+    'LIST=$(mktemp)',
+    'semgrep_prepare "$1" "$LIST" >/dev/null 2>&1',
+    'printf \'%s|%s\\n\' "$SEMGREP_FILE_COUNT" "$SEMGREP_WHOLE_TREE"',
+    'rm -f "$LIST"',
+  ].join('\n');
+  const r = spawnSync('bash', ['-c', script, '_', stdinBuf], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  return (r.stdout || '').trim();
+}
+
+test('semgrep_prepare — an uncomputable diff falls back to the whole tree', () => {
+  // Base sha absent from the object database: `fatal: bad object`, exactly what
+  // a shallow clone or an unfetched remote tip produces. Before the fix this
+  // returned 0|0 and the security gate skipped as "no changed source files".
+  const out = runSemgrepPrepare(
+    'refs/heads/x 63548f8ac530e7124996a6ab1100584f0eb99662 refs/heads/x 1234567890abcdef1234567890abcdef12345678',
+  );
+  assert.equal(out, '0|1', 'a failed diff must scan the whole tree, not skip');
+});
+
+test('semgrep_prepare — a push with nothing to scan still skips', () => {
+  // The fix must not turn every docs-only push into a whole-tree scan.
+  assert.equal(runSemgrepPrepare(''), '0|0');
+});
+
 test('pre-push.sh — a very large change falls back to the whole-tree scan', () => {
   const sources = prePushSources();
   assert.ok(
