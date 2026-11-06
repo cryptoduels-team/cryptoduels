@@ -35,7 +35,7 @@
     "test:run": "turbo run test:run",
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "turbo run test:e2e",
-    "test:file-size": "node --test scripts/check-file-size.test.mjs",
+    "test:file-size": "node --test scripts/check-file-size.test.mjs scripts/file-size-alignment.test.mjs",
     "test:hygiene": "node scripts/check-test-hygiene.mjs",
     "test:hygiene:report": "node scripts/check-test-hygiene.mjs --report",
     "test:hygiene:unit": "node --test scripts/check-test-hygiene.test.mjs",

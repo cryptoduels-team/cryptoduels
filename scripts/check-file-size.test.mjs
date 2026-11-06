@@ -375,28 +375,6 @@ describe('check-file-size — a gate that could not measure says so', () => {
   });
 });
 
-describe('check-file-size — a path missing from the baseline does not shift the others', () => {
-  it('ALN.1 — a missing path does not desync every later path in the batch', async () => {
-    const { batchLocAtSha } = await import('./file-size-baseline.mjs');
-    // `git cat-file --batch` echoes the input line for an object it cannot
-    // find, and the parser has to advance its path index for that line like
-    // any other. It did not, so every later blob was recorded against the
-    // previous path. Measured before the fix: pushing a branch with one new
-    // file made the gate report "was 4 → now 538" and "was 42 → now 974" for
-    // two files that are 538 and 974 at the baseline, and blocked the push on
-    // files the change never touched.
-    const missing = 'scripts/__does-not-exist__.mjs';
-    const real = 'package.json';
-    const outcome = batchLocAtSha('HEAD', [missing, real]);
-
-    assert.equal(outcome.locs.get(missing), null);
-    assert.equal(typeof outcome.locs.get(real), 'number');
-    // The value must be package.json's own line count, not the neighbour's.
-    const solo = batchLocAtSha('HEAD', [real]);
-    assert.equal(outcome.locs.get(real), solo.locs.get(real));
-  });
-});
-
 describe('check-file-size — the two advisory formatters', () => {
   it('FMT.1 — formatUnmeasured names the ref, the short sha and the reason', async () => {
     const { formatUnmeasured } = await import('./check-file-size.mjs');

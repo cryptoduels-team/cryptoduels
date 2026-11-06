@@ -14,7 +14,6 @@
 
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { Given, When } from '@cucumber/cucumber';
-import type { Redis } from 'ioredis';
 import type { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import { TestableSessionManager } from '../../../apps/worker/tests/bdd-session-manager.js';
@@ -25,30 +24,16 @@ import { createMockPubSubSetup } from '../../support/pubsub-helpers.js';
 // ── Helpers ─────────────────────────────────────────────────────────
 
 /**
- * Normalize an address string to a valid 0x-prefixed hex address.
- */
-function resolveAddress(addr: string): `0x${string}` {
-  return labelToAddress(addr);
-}
-
-/**
  * Create a pub/sub setup using bdd-mock-redis (module-level hub).
  * Shared in-memory hub enables pub/sub between publisher and subscriber.
  */
-async function createPubSubSetup(): Promise<{
-  pub: Redis;
-  sub: Redis;
-  cleanup: () => Promise<void>;
-}> {
-  return createMockPubSubSetup();
-}
 
 // ── Given ───────────────────────────────────────────────────────────
 
 Given(
   /un worker con pubsub coordinator y canal de notificacion por jugador inicializado$/,
   async function (this: BDDWorld) {
-    const { pub, sub, cleanup } = await createPubSubSetup();
+    const { pub, sub, cleanup } = await createMockPubSubSetup();
 
     Object.assign(this.state as Record<string, unknown>, {
       shardingPub: pub,
@@ -82,7 +67,7 @@ Given(
 );
 
 Given(/un jugador "([^"]+)" conectado al worker$/, function (this: BDDWorld, addr: string) {
-  const address = resolveAddress(addr);
+  const address = labelToAddress(addr);
   const sm = this.state.shardingSM1 as TestableSessionManager;
   if (!sm) throw new Error('SM1 not initialized');
   const ws = createFakeSocket();
@@ -90,7 +75,7 @@ Given(/un jugador "([^"]+)" conectado al worker$/, function (this: BDDWorld, add
 });
 
 Given(/un jugador "([^"]+)" conectado a otro worker$/, function (this: BDDWorld, addr: string) {
-  const address = resolveAddress(addr);
+  const address = labelToAddress(addr);
   const sm = this.state.shardingSM2 as TestableSessionManager;
   if (!sm) throw new Error('SM2 not initialized');
   const ws = createFakeSocket();
@@ -100,7 +85,7 @@ Given(/un jugador "([^"]+)" conectado a otro worker$/, function (this: BDDWorld,
 Given(
   /un jugador "([^"]+)" conectado a un tercer worker sin relacion con el evento$/,
   function (this: BDDWorld, addr: string) {
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
     const sm = this.state.shardingSM3 as TestableSessionManager;
     if (!sm) throw new Error('SM3 not initialized');
     const ws = createFakeSocket();

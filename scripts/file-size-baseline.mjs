@@ -64,8 +64,12 @@ export function locInWorkingTree(filePath) {
  * Spawns exactly one `git cat-file --batch` process instead of one `git show`
  * per path.
  * Returns a Map<filePath, number | null> (null = file did not exist at sha).
+ *
+ * `runner` is injectable so the two desync guards can be tested against output
+ * that real git cannot be made to produce on demand (a malformed header). It
+ * defaults to the real spawn; production callers pass nothing.
  */
-export function batchLocAtSha(sha, paths) {
+export function batchLocAtSha(sha, paths, runner = spawnSync) {
   const locs = new Map();
   const outcome = { locs, measurementFailed: false, failureReason: '' };
   if (paths.length === 0) return outcome;
@@ -73,7 +77,7 @@ export function batchLocAtSha(sha, paths) {
   // it resolves the path at the given commit instead of treating it as a raw SHA.
   const input = `${paths.map((p) => `${sha}:${p}`).join('\n')}\n`;
   try {
-    const proc = spawnSync('git', ['cat-file', '--batch'], {
+    const proc = runner('git', ['cat-file', '--batch'], {
       input,
       // No `encoding`: spawnSync defaults to Buffer, which is what the byte-level
       // parser below needs. Passing the string 'buffer' throws 'Unknown encoding'

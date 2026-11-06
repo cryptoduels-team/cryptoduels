@@ -16,7 +16,6 @@
 
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { Given, Then, When } from '@cucumber/cucumber';
-import type { Redis } from 'ioredis';
 import type { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import { TestableSessionManager } from '../../../apps/worker/tests/bdd-session-manager.js';
@@ -27,23 +26,9 @@ import { createMockPubSubSetup } from '../../support/pubsub-helpers.js';
 // ── Helpers ─────────────────────────────────────────────────────────
 
 /**
- * Normalize an address string to a valid 0x-prefixed hex address.
- */
-function resolveAddress(addr: string): `0x${string}` {
-  return labelToAddress(addr);
-}
-
-/**
  * Create a pub/sub setup using bdd-mock-redis (module-level hub).
  * Shared in-memory hub enables pub/sub between publisher and subscriber.
  */
-async function createPubSubSetup(): Promise<{
-  pub: Redis;
-  sub: Redis;
-  cleanup: () => Promise<void>;
-}> {
-  return createMockPubSubSetup();
-}
 
 // ── Given ───────────────────────────────────────────────────────────
 
@@ -53,7 +38,7 @@ Given(/un worker con pubsub coordinator inicializado$/, async function (this: BD
   this.state.pubsubBroadcastType = '';
   this.state.pubsubBroadcastCaptures = [];
 
-  const { pub, sub, cleanup } = await createPubSubSetup();
+  const { pub, sub, cleanup } = await createMockPubSubSetup();
 
   // Store pub/sub clients on the world state for When/Then steps
   Object.assign(this.state as Record<string, unknown>, {
@@ -89,7 +74,7 @@ Given(/un worker con pubsub coordinator inicializado$/, async function (this: BD
 Given(
   /un jugador "([^"]+)" conectado al worker(?!$)(?: y en cola TIER_\d+)?(?: en duelo activo)?$/,
   function (this: BDDWorld, addr: string) {
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
 
     // Register on coordinator's session manager so the coordinator
     // can deliver notifications locally (production code path).
@@ -111,7 +96,7 @@ Given(
 Given(
   /un jugador "([^"]+)" conectado a otro worker(?!$)(?: y en cola TIER_\d+)?(?: en duelo activo)?$/,
   function (this: BDDWorld, addr: string) {
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
 
     // Register on remote session manager 2 (simulates players on a different worker).
     const remoteSM2 = this.state.pubsubRemoteSM2 as TestableSessionManager;
