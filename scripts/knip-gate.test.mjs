@@ -78,21 +78,32 @@ describe('compareToBaseline', () => {
 describe('main — the CLI the gate actually runs', () => {
   // main() is the gate: it owns the exit codes and the baseline file I/O. It
   // was only checked by hand, so a defect here would ship unnoticed.
-  const run = (report, baselineIssues, extraArgs = []) => {
+  //
+  // Every case runs in a throwaway cwd because the baseline path is relative.
+  // `baseline === null` leaves the file absent, which is its own case.
+  const setup = (report, baseline) => {
     const dir = mkdtempSync(join(tmpdir(), 'knip-main-'));
     const reportPath = join(dir, 'report.json');
     writeFileSync(reportPath, JSON.stringify(report));
-    writeFileSync(
-      join(dir, '.knip-baseline.json'),
-      JSON.stringify({ version: 1, issues: baselineIssues }),
-    );
+    if (baseline !== null) {
+      writeFileSync(join(dir, '.knip-baseline.json'), JSON.stringify(baseline));
+    }
+    return { dir, reportPath };
+  };
+
+  const inDir = (dir, fn) => {
     const previous = process.cwd();
     process.chdir(dir);
     try {
-      return main([reportPath, ...extraArgs]);
+      return fn();
     } finally {
       process.chdir(previous);
     }
+  };
+
+  const run = (report, baselineIssues, extraArgs = []) => {
+    const { dir, reportPath } = setup(report, { version: 1, issues: baselineIssues });
+    return inDir(dir, () => main([reportPath, ...extraArgs]));
   };
 
   const one = (name) => ({ issues: [{ file: 'a.ts', exports: [{ name }] }] });
@@ -150,5 +161,27 @@ describe('main — the CLI the gate actually runs', () => {
     } finally {
       process.chdir(previous);
     }
+  });
+
+  test('exits 2 when a run resolves most of the baseline at once', () => {
+    // A partial scan looks exactly like a triumphant cleanup: 60 of 70 entries
+    // "fixed". Accepting that implicitly would rewrite the baseline around a
+    // scan that covered almost nothing, and the next run would see every
+    // remaining issue as new. Needs an explicit --update.
+    const baseline = Array.from({ length: 70 }, (_, i) => `exports|a.ts|old${i}`);
+    const report = {
+      issues: [
+        { file: 'a.ts', exports: Array.from({ length: 10 }, (_, i) => ({ name: `old${i}` })) },
+      ],
+    };
+    assert.equal(run(report, baseline), 2);
+  });
+
+  test('a small baseline may still shrink without --update', () => {
+    // The floor exists so an ordinary edit on a short baseline is not treated
+    // as a collapse: 2 resolved of 3 is most of it, but it is not a partial
+    // scan masquerading as progress.
+    const report = { issues: [{ file: 'a.ts', exports: [{ name: 'kept' }] }] };
+    assert.equal(run(report, ['exports|a.ts|kept', 'exports|a.ts|gone1', 'exports|a.ts|gone2']), 0);
   });
 });

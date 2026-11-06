@@ -136,7 +136,11 @@ export function main(argv) {
     console.error(
       `The report at ${reportPath} contains no issues, but the baseline lists ${baseline.length}.`,
     );
-    console.error('The scan probably did not cover the project. Check knip.json and retry.');
+    console.error(
+      'That is far more likely a scan that did not cover the project than real closure.',
+    );
+    console.error('Check knip.json and retry. If the cleanup is real, accept it with:');
+    console.error('  pnpm check:dead-code:baseline');
     return 2;
   }
 
