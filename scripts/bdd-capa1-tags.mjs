@@ -23,7 +23,9 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const ts = require('typescript');
+// TypeScript 7 ships no compiler API (7.1 will). These scripts need one, so
+// they use the compatibility package Microsoft publishes for this transition.
+const ts = require('@typescript/typescript6');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const STEP_DIR = join(ROOT, 'specs', 'step-definitions');
