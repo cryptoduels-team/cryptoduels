@@ -20,7 +20,7 @@ export function sendMessage(ws: WebSocket, payload: ServerMessage): void {
  * Error-code mapping from internal ErrorCode strings to wire-format WsErrorCodeValue.
  * Keeps the internal ErrorCode enum unchanged while emitting standardized numeric codes.
  */
-const ERROR_CODE_MAP: Record<ErrorCode, WsErrorCodeValue> = {
+export const ERROR_CODE_MAP: Record<ErrorCode, WsErrorCodeValue> = {
   AUTH_FAILED: WsErrorCode.AUTH_FAILED,
   AUTH_EXPIRED: WsErrorCode.AUTH_EXPIRED,
   QUEUE_FULL: WsErrorCode.QUEUE_FULL,

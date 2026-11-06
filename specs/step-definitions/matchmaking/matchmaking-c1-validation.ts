@@ -10,6 +10,7 @@
 
 import { Given, Then, When } from '@cucumber/cucumber';
 import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { resolveGameType } from './matchmaking-shared.js';
 
@@ -20,8 +21,7 @@ When(
   /doble join .* "([^"]+)" en "([^"]+)" instant$/,
   async function (this: BDDWorld, addr: string, tierName: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
@@ -45,8 +45,7 @@ When(
   async function (this: BDDWorld, addr: string, tierName: string, gameTypeStr: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const gameType = resolveGameType(gameTypeStr) ?? 0;
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
@@ -73,8 +72,7 @@ When(
   /intento unir a "([^"]+)" en "([^"]+)" instant/,
   async function (this: BDDWorld, addr: string, tierName: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
     const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, undefined);
     if (result.success) {
       this.state.inQueue = true;
@@ -92,8 +90,7 @@ When(
 When(
   /verifico que "([^"]+)" no tiene errorCode="ALREADY_IN_DUEL"/,
   async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
     const inQueue = await this.state.worker!.matchmaking.isInQueue(address);
     this.state.inQueue = inQueue;
     // Verify no inDuel error is present
@@ -134,8 +131,7 @@ When(/se intenta unir "([^"]+)" sin autenticar/, async function (this: BDDWorld,
 When(
   /se remueve el jugador "([^"]+)" voluntariamente/,
   async function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr) as `0x${string}`;
     const removed = await this.state.worker!.matchmaking.removePlayer(address, false);
     this.state.removeResult = removed;
   },
@@ -152,7 +148,7 @@ Given(/un jugador "([^"]+)" esta "en duelo activo"/, async function (this: BDDWo
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
-  const p1 = addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
+  const p1 = labelToAddress(addr) as `0x${string}`;
   const p2 = `0x${'bb'.repeat(20)}` as `0x${string}`;
 
   await this.state.worker.matchmaking.addPlayer(p1, 1, undefined);
@@ -179,7 +175,7 @@ Given(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const p1 = addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
+    const p1 = labelToAddress(addr) as `0x${string}`;
     const p2 = `0x${'cc'.repeat(20)}` as `0x${string}`;
 
     await this.state.worker.matchmaking.addPlayer(p1, 1, undefined);
@@ -200,8 +196,8 @@ Given(
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
-    const p1 = addr1.padEnd(42, '0').toLowerCase() as `0x${string}`;
-    const p2 = addr2.padEnd(42, '0').toLowerCase() as `0x${string}`;
+    const p1 = labelToAddress(addr1) as `0x${string}`;
+    const p2 = labelToAddress(addr2) as `0x${string}`;
 
     await this.state.worker.matchmaking.addPlayer(p1, 1, undefined);
     await this.state.worker.matchmaking.addPlayer(p2, 1, undefined);

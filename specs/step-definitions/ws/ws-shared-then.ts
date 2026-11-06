@@ -14,7 +14,9 @@
  *   Then /la conexion anterior se cierra con codigo (\d+)$/
  */
 
+import type { ErrorCode } from '@cryptoduels/shared/types/message';
 import { Then } from '@cucumber/cucumber';
+import { ERROR_CODE_MAP } from '../../../apps/worker/src/ws/send-messages.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /**
@@ -86,8 +88,15 @@ Then(/debe recibirse mensaje de error "([^"]*)"$/, function (this: BDDWorld, exp
   const allMessages = getAllSentMessages.call(this);
   const fallbackCodes = ['UNKNOWN_MESSAGE_TYPE', 'CHOICE_INVALID'];
 
+  // The feature file names the internal ErrorCode (`INVALID_JSON`), but the
+  // wire carries the mapped numeric WsErrorCode (4000 = PROTOCOL_ERROR). Assert
+  // against the same mapping production uses, so the spec cannot drift from it.
+  const expectedWire = ERROR_CODE_MAP[expectedCode as ErrorCode];
   const errorRecord = allMessages.find(
-    (m) => m.type === 'error' && (m.payload?.code as string) === expectedCode,
+    (m) =>
+      m.type === 'error' &&
+      ((m.payload?.code as string) === expectedCode ||
+        (expectedWire !== undefined && m.payload?.code === expectedWire)),
   );
   if (errorRecord) return;
 

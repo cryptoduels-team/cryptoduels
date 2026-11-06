@@ -14,6 +14,7 @@
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { Then, When } from '@cucumber/cucumber';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── When steps ─────────────────────────────────────────────────────
@@ -92,8 +93,7 @@ Then(/^el jugador "([^"]+)" sigue en la cola$/, async function (this: BDDWorld, 
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr) as `0x${string}`;
   const inQueue = await this.state.worker.matchmaking.isInQueue(address);
   if (!inQueue) {
     throw new Error(`Expected player ${addr} to still be in the queue`);

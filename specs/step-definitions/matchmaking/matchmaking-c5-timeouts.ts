@@ -18,13 +18,14 @@ import {
   hasPendingTimeout,
   startQueueTimeout,
 } from '../../../apps/worker/src/matchmaking/queue-timeout.js';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { ensureRedisWorker } from './matchmaking-c4-multi-worker.js';
 
 // ── Helper ──────────────────────────────────────────────────────────
 
 function makeAddress(addr: string): string {
-  return addr.padEnd(42, '0').toLowerCase();
+  return labelToAddress(addr);
 }
 
 /** Map tier ID to the corresponding entry amount (USDC) for timeout lookup. */

@@ -9,6 +9,7 @@
 
 import { Given, Then, When } from '@cucumber/cucumber';
 import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { resolveGameType } from './matchmaking-shared.js';
 
@@ -47,8 +48,7 @@ Given(
   /^"([^"]+)" se unio a "([^"]+)" instant$/,
   async function (this: BDDWorld, addr: string, tierName: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr);
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }
@@ -96,11 +96,9 @@ Given(
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const _count = parseInt(countStr, 10);
     // Join both players to the queue
-    const padded1 = addr1.padEnd(42, '0');
-    const addr1p = padded1.toLowerCase() as `0x${string}`;
+    const addr1p = labelToAddress(addr1);
     await this.state.worker.matchmaking.addPlayer(addr1p, tierId, undefined);
-    const padded2 = addr2.padEnd(42, '0');
-    const addr2p = padded2.toLowerCase() as `0x${string}`;
+    const addr2p = labelToAddress(addr2);
     await this.state.worker.matchmaking.addPlayer(addr2p, tierId, undefined);
   },
 );
@@ -110,8 +108,7 @@ Given(
   async function (this: BDDWorld, addr: string, tierName: string, gameTypeStr: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const gameType = resolveGameType(gameTypeStr);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr);
     const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, gameType);
     this.state.inQueue = result.success;
     this.state.tier = tierId;
@@ -137,8 +134,7 @@ Given(
     const count = parseInt(countStr, 10);
     for (let i = 0; i < count; i++) {
       const addr = `0x${'a'.padEnd(40, String.fromCharCode(97 + (i % 26)))}`;
-      const padded = addr.padEnd(42, '0');
-      const address = padded.toLowerCase() as `0x${string}`;
+      const address = labelToAddress(addr);
       await this.state.worker.matchmaking.addPlayer(address, tierId, undefined);
     }
   },
@@ -243,8 +239,7 @@ When(
   async function (this: BDDWorld, addr: string, tierName: string, gameTypeStr: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const gameType = resolveGameType(gameTypeStr);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr);
     const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, gameType);
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
@@ -260,8 +255,7 @@ When(
   async function (this: BDDWorld, addr: string, tierName: string, gameTypeStr: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const gameType = resolveGameType(gameTypeStr);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr);
     const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, gameType);
     this.state.inQueue = result.success;
     this.state.wsMessages.push({
@@ -277,7 +271,7 @@ When(
   async function (this: BDDWorld, _playerName: string, tierName: string, gameTypeStr: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const gameType = resolveGameType(gameTypeStr);
-    const hexAddr = `0x${_playerName.replace(/[^a-zA-Z0-9]/g, '').padEnd(40, '0')}`;
+    const hexAddr = labelToAddress(_playerName);
     const result = await this.state.worker!.matchmaking.addPlayer(
       hexAddr as `0x${string}`,
       tierId,
@@ -300,8 +294,7 @@ When(
 When(
   /se verifica que "([^"]+)" esta(en)? la cola$/,
   async function (this: BDDWorld, addr: string, _en: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr);
     this.state.inQueue = await this.state.worker!.matchmaking.isInQueue(address);
   },
 );
@@ -323,8 +316,7 @@ When(/se remueve el jugador voluntariamente$/, async function (this: BDDWorld) {
 When(
   /se verifica que "([^"]+)" esta en cola "([^"]+)"$/,
   async function (this: BDDWorld, addr: string, _tierName: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase() as `0x${string}`;
+    const address = labelToAddress(addr);
     this.state.inQueue = await this.state.worker!.matchmaking.isInQueue(address);
   },
 );
@@ -394,10 +386,10 @@ Then(
     if (playerName.startsWith('"') && playerName.endsWith('"')) {
       // Quoted hex address pattern: "0xccc" → padded to 42 chars
       const raw = playerName.slice(1, -1);
-      address = raw.padEnd(42, '0').toLowerCase();
+      address = labelToAddress(raw);
     } else {
-      // Named player pattern (P4) — same hexAddr derivation as the join step
-      address = `0x${playerName.replace(/[^a-zA-Z0-9]/g, '').padEnd(40, '0')}`;
+      // Named player pattern (P4) — same derivation as the join step.
+      address = labelToAddress(playerName);
     }
     const actual = lastJoinPosition(this, address);
     if (actual === undefined || actual !== expected) {
@@ -410,8 +402,7 @@ Then(
 
 /** Then a named address is not in the queue. */
 Then(/^"([^"]+)" no esta en la cola$/, async function (this: BDDWorld, addr: string) {
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr);
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }
@@ -423,8 +414,7 @@ Then(/^"([^"]+)" no esta en la cola$/, async function (this: BDDWorld, addr: str
 
 /** Then a named address is still in the queue. */
 Then(/^"([^"]+)" sigue en la cola$/, async function (this: BDDWorld, addr: string) {
-  const padded = addr.padEnd(42, '0');
-  const address = padded.toLowerCase() as `0x${string}`;
+  const address = labelToAddress(addr);
   if (!this.state.worker) {
     throw new Error('BDD worker not booted');
   }

@@ -6,6 +6,11 @@ Feature: Distribución de premio y cálculo de tasas
   El premio es pot - fee. La distribución on-chain ocurre en el contrato CryptoDuelsVault,
   con split de fee: 20% RON, 20% Treasury, 60% Ops.
 
+  Los bps de esta feature son los de la tabla canónica docs/product/SPEC.md §4.1.
+  No se copian aquí como fuente de verdad: el step los lee de TIERS
+  (packages/shared/src/constants/tiers.ts), que es su espejo exacto. Los números
+  del texto existen para que un humano pueda leer el escenario.
+
   Rules:
     - pot = entryAmount * 2
     - fee = (pot * feeBps) / 10000
@@ -15,37 +20,37 @@ Feature: Distribución de premio y cálculo de tasas
     - Todos los cálculos usan BigInt (6 decimales USDC)
 
   Background:
-    Given un duelo activo en tier Nano (500 bps) con entryAmount = 1 USDC
+    Given un duelo activo en tier Nano (1000 bps) con entryAmount = 1 USDC
 
   @bdd
-Scenario: Distribución estándar — tier Standard (3.5% fee)
+Scenario: Distribución estándar — tier Standard (5% fee)
     Given un player "0x1111111111111111111111111111111111111111"
     And un player "0x2222222222222222222222222222222222222222"
-    And el duelo usa tier "Standard" (350 bps, entry 10 USDC)
+    And el duelo usa tier "Standard" (500 bps, entry 10 USDC)
     When se resuelve la distribución de premio para el jugador "0x1111111111111111111111111111111111111111"
     Then el pot calculado es "20_000_000n" (20 USDC)
-    And la tasa calculada es "700_000n" (0.70 USDC)
-    And el premio calculado es "19_300_000n" (19.30 USDC)
+    And la tasa calculada es "1_000_000n" (1.00 USDC)
+    And el premio calculado es "19_000_000n" (19.00 USDC)
     And el premio más la tasa suma el pot: "20_000_000n"
 
   @bdd
-Scenario: Distribución — tier Nano (5% fee)
-    Given el duelo usa tier "Nano" (500 bps, entry 1 USDC)
+Scenario: Distribución — tier Nano (10% fee)
+    Given el duelo usa tier "Nano" (1000 bps, entry 1 USDC)
     When se resuelve la distribución de premio para el jugador "0x1111111111111111111111111111111111111111"
     Then el pot calculado es "2_000_000n" (2 USDC)
-    And la tasa calculada es "100_000n" (0.10 USDC)
-    And el premio calculado es "1_900_000n" (1.90 USDC)
+    And la tasa calculada es "200_000n" (0.20 USDC)
+    And el premio calculado es "1_800_000n" (1.80 USDC)
     And el premio más la tasa suma el pot: "2_000_000n"
 
   @bdd
-Scenario: Distribución — tier Champion (2% fee)
+Scenario: Distribución — tier Champion (2.5% fee)
     Given un player "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     And un player "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    And el duelo usa tier "Champion" (200 bps, entry 100 USDC)
+    And el duelo usa tier "Champion" (250 bps, entry 100 USDC)
     When se resuelve la distribución de premio para el jugador "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     Then el pot calculado es "200_000_000n" (200 USDC)
-    And la tasa calculada es "4_000_000n" (4.00 USDC)
-    And el premio calculado es "196_000_000n" (196.00 USDC)
+    And la tasa calculada es "5_000_000n" (5.00 USDC)
+    And el premio calculado es "195_000_000n" (195.00 USDC)
     And el premio más la tasa suma el pot: "200_000_000n"
 
   @bdd
@@ -56,7 +61,7 @@ Scenario: Distribución de empate — skill game
 
   @bdd
 Scenario: Fee distribution — 20/20/60 split
-    Given un fee total de "700_000n" (0.70 USDC, tier Standard)
+    Given un fee total de "1_000_000n" (1.00 USDC, tier Standard)
     When se distribuye la fee entre wallets on-chain
 
   @bdd
@@ -72,47 +77,47 @@ Scenario: Prize conservation invariant — todos los tiers conservan valor
   @bdd
 Scenario: BigInt precision — pool impar
     Given un pool de "3_000_000n" (3 USDC entero, exacto en BigInt)
-    And un tier con feeBps = 350 (Standard)
+    And un tier con feeBps = 500 (Standard)
     When se calcula fee y premio sobre pool impar
-    Then la fee es "105_000n" (exacto: 3_000_000 * 350 / 10000)
-    And el premio es "2_895_000n" (exacto: 3_000_000 - 105_000)
+    Then la fee es "150_000n" (exacto: 3_000_000 * 500 / 10000)
+    And el premio es "2_850_000n" (exacto: 3_000_000 - 150_000)
     And la suma prize + fee = pool: "3_000_000n"
     And no hay pérdida de precisión con BigInt
 
   @bdd
 Scenario: BigInt precision — pool grande
     Given un pool de "500_000_000n" (500 USDC, pool grande)
-    And un tier con feeBps = 250 (Elite)
+    And un tier con feeBps = 300 (Elite)
     When se calcula fee y premio sobre pool grande
-    Then la fee es "12_500_000n" (exacto: 500_000_000 * 250 / 10000)
-    And el premio es "487_500_000n" (exacto: 500_000_000 - 12_500_000)
+    Then la fee es "15_000_000n" (exacto: 500_000_000 * 300 / 10000)
+    And el premio es "485_000_000n" (exacto: 500_000_000 - 15_000_000)
     And la suma prize + fee = pool: "500_000_000n"
     And no hay pérdida de precisión en pools grandes
 
   @bdd
 Scenario: Fee mínimo — pool pequeño sin dust
     Given un pool de "2_000_000n" (2 USDC, mínimo del tier Nano)
-    And un tier "Nano" con feeBps = 500
+    And un tier "Nano" con feeBps = 1000
     When se calcula fee mínima
-    Then la fee es "100_000n" (0.10 USDC mínimo)
-    And el premio es "1_900_000n" (1.90 USDC)
+    Then la fee es "200_000n" (0.20 USDC mínimo)
+    And el premio es "1_800_000n" (1.80 USDC)
     And no hay problema de dust: fee > 0
 
   @bdd @game-resolution @prize-distribution
-  Scenario: Distribución 97%/3% — VRF instant game (tier Pro, feeBps=300)
+  Scenario: Distribución 95%/5% — VRF instant game (tier Pro, feeBps=400)
     Given un player "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     And un player "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    And el duelo usa tier "Pro" (300 bps, entry 25 USDC)
+    And el duelo usa tier "Pro" (400 bps, entry 25 USDC)
     When se resuelve la distribución de premio para el jugador "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     Then el pot calculado es "50_000_000n" (50 USDC)
-    And la tasa calculada es "1_500_000n" (1.50 USDC, 3% de 50 USDC)
-    And el premio calculado es "48_500_000n" (48.50 USDC)
+    And la tasa calculada es "2_000_000n" (2.00 USDC, 4% de 50 USDC)
+    And el premio calculado es "48_000_000n" (48.00 USDC)
     And el premio más la tasa suma el pot: "50_000_000n"
     And el perdedor recibe: 0 satoshis (VRF win, no refund)
 
   @bdd @game-resolution @prize-distribution
   Scenario: Fee distribution — eventos on-chain FeeCollected
-    Given un fee total de "700_000n" (0.70 USDC)
+    Given un fee total de "1_000_000n" (1.00 USDC)
     And feeReceiverRON = "0x1000000000000000000000000000000000000000"
     And feeReceiverTreasury = "0x2000000000000000000000000000000000000000"
     And feeReceiverOps = "0x3000000000000000000000000000000000000000"
@@ -136,9 +141,9 @@ Scenario: Fee mínimo — pool pequeño sin dust
 
     Examples:
       | tierName  | entry      | feeBps | expectedFee | expectedPrize |
-      | Nano      | 1_000_000  | 500    | 100_000     | 1_900_000     |
-      | Micro     | 5_000_000  | 400    | 400_000     | 9_600_000     |
-      | Standard  | 10_000_000 | 350    | 700_000     | 19_300_000    |
-      | Pro       | 25_000_000 | 300    | 1_500_000   | 48_500_000    |
-      | Elite     | 50_000_000 | 250    | 2_500_000   | 97_500_000    |
-      | Champion  | 100_000_000| 200    | 4_000_000   | 196_000_000   |n
+      | Nano      | 1_000_000  | 1000   | 200_000     | 1_800_000     |
+      | Micro     | 5_000_000  | 600    | 600_000     | 9_400_000     |
+      | Standard  | 10_000_000 | 500    | 1_000_000   | 19_000_000    |
+      | Pro       | 25_000_000 | 400    | 2_000_000   | 48_000_000    |
+      | Elite     | 50_000_000 | 300    | 3_000_000   | 97_000_000    |
+      | Champion  | 100_000_000| 250    | 5_000_000   | 195_000_000   |

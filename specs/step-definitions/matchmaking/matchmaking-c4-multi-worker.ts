@@ -11,12 +11,13 @@
 
 import { Given, Then, When } from '@cucumber/cucumber';
 import { bootBDDRedisWorker } from '../../../apps/worker/tests/bdd-helpers.js';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Helper ──────────────────────────────────────────────────────────
 
 function resolveAddress(addr: string): `0x${string}` {
-  return addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
+  return labelToAddress(addr);
 }
 
 export async function ensureRedisWorker(world: BDDWorld): Promise<void> {

@@ -1,0 +1,41 @@
+# BDD suite green — 27 failing steps
+
+Restaurar `pnpm run test:bdd` a verde (27 pasos fallidos, 0 rc). Solo `specs/`; no se toca `apps/worker/src` salvo que el diagnóstico lo exija.
+
+## Specs
+
+S1. `pnpm run test:bdd` termina con exit code 0 y `0 failed steps`.
+S2. Ninguna expectativa de comisión se escribe a mano: se lee de `TIERS` (`packages/shared/src/constants/tiers.ts`), que es el espejo exacto de la tabla canónica `docs/product/SPEC.md` §4.1. Tabla vigente: Nano 1000, Micro 600, Standard 500, Pro 400, Elite 300, Champion 250 bps. Fórmula: `comisión = floor(bote × bps / 10000)`, `premio = bote − comisión`.
+S3. Toda address sintética que un step entregue a código de producción debe ser hex de 40 nibbles válido (`/^0x[0-9a-fA-F]{40}$/`). Un label humano (`0xjoin`, `P4`, `0xzzz`) se deriva a address determinística válida, no se rellena con ceros: rellenar conserva letras no-hex (`j`, `o`, `i`, `n`, `P`, `z`) y `normalizeAddress` las rechaza.
+S4. Ningún step escribe en el registro de producción un estado que `WorkerDuelStatus` no conozca. `WorkerDuelStatus` es exactamente `ACTIVE | RESOLVED | CANCELLED | EXPIRED`; `WAITING` y `MATCHED` son vocabulario del modelo BDD y no cruzan la frontera.
+S5. Los 27 fallos se clasifican por causa raíz y ningún arreglo actualiza una expectativa sin cotejarla contra `docs/product/SPEC.md`. Una expectativa que se ajusta a la salida del código en vez de al documento canónico es un defecto, no un arreglo.
+
+## Tasks
+
+| ID | Spec | Qué | Ruta | Commit |
+|---|---|---|---|---|
+| T1 | S3 | Helper `labelToAddress(label)` determinístico (keccak256 → 20 bytes → hex) en `specs/support/`; sustituir los `padEnd(40,'0')` de matchmaking y `createBDDPlayer` | `specs/support/`, `apps/worker/tests/bdd-helpers-clients.ts`, `specs/step-definitions/matchmaking/` | — |
+| T2 | S2 | Actualizar las expectativas de comisión de los feature files a la tabla canónica; derivarlas de `TIERS` donde el step lo permita | `specs/features/**`, `specs/step-definitions/game-resolution/` | — |
+| T3 | S4 | `setDuelStatus` deja de escribir `WAITING`/`MATCHED` en el registro de producción; los escenarios que necesitan ese vocabulario lo guardan en el estado BDD | `specs/support/bdd-testable-duel-state.ts`, `specs/step-definitions/duel-lifecycle/` | — |
+| T4 | S1 | Cerrar los 2 fallos restantes: `redis.atomicRemovePlayer` ausente en el fake; `INVALID_JSON` comparado contra código numérico | `specs/step-definitions/matchmaking/matchmaking-c4-redis.ts`, `specs/step-definitions/ws/ws-shared-then.ts` | — |
+| T5 | S1,S5 | Verificar: `pnpm run test:bdd` rc=0, 0 failed; `pnpm run test:bdd:assertions` rc=0; lint rc=0 | — | — |
+
+## Log
+
+L1 (petición del director, verbatim):
+> Procede con el PR de BDD. Investiga. Mejores prácticas y estándares de 2026
+
+L2 (diagnóstico, medido sobre `reports/cucumber-report.json` del run de 19:21, 27 failed steps):
+
+| Familia | Nº | Clase | Causa raíz |
+|---|---|---|---|
+| `normalizeAddress: not a 20-byte hex address` | 12 | cableado BDD | El label humano se rellena con ceros y conserva letras no-hex (`0xjoin`, `P4`, `0xzzz`). `normalizeAddress` exige `/^0x[0-9a-fA-F]{40}$/`. |
+| `Fee mismatch` | 11 | deriva de spec | Feature files conservan la tabla vieja (500/400/350/300/250/200 bps). La canónica (SPEC.md §4.1, `c51a0076` #1483) es 1000/600/500/400/300/250. |
+| `Unknown status: WAITING` | 1 | cableado BDD | `setDuelStatus` escribe `WAITING` en el registro de producción por un cast; `statusToNumber` lanza. |
+| `saga ... production state is "MATCHED"` | 1 | cableado BDD | Igual: `MATCHED` no existe en `WorkerDuelStatus`; `cancelDuel` no puede transicionar. |
+| `redis.atomicRemovePlayer is not a function` | 1 | mock incompleto | El fake de Redis no implementa el método que el código llama. |
+| `Expected ... "INVALID_JSON" but found: 4000` | 1 | aserción mal formada | Compara código simbólico contra código numérico de cierre WS. |
+
+**0 bugs de producto.** La producción está correcta en las seis familias: `tiers.ts` coincide con SPEC.md, `WorkerDuelStatus` es coherente, `normalizeAddress` aplica la validación estricta que el commit `69ff66cb` ("strict address validation and the fixtures it requires") introdujo a propósito.
+
+L3 (por qué nadie se enteró): el job `bdd-tests` de `.github/workflows/bdd.yml` tiene `if: github.event_name == 'schedule'` (decisión de cuota, `42204da5`, 2026-09-28). 39 de los últimos 40 runs están `skipped`; el único real (2026-11-05, `main`) falló. Ni `ci:local` ni `pre-push` ejecutan BDD. Corregir los 27 sin cerrar esto no impide la recaída; el gate se decide aparte (norma de clase N, firma del director).

@@ -103,3 +103,45 @@ export function cmdAtomicClearDuel(
 
   return count;
 }
+
+/**
+ * Mirror of `lua/atomic-remove.lua`: ZREM the queue entry, DEL the player hash,
+ * and on a disconnect also SETEX the grace key.
+ *
+ * The argument order matches the TypeScript call site exactly — that order has
+ * already caused one production bug (see the comment in the Lua file), so it is
+ * copied from the caller rather than invented here.
+ *
+ * Returns the number of keys deleted/modified, as the script does.
+ */
+export function cmdAtomicRemovePlayer(
+  store: BDDMockRedisStore,
+  queueKey: string,
+  playerKey: string,
+  graceKey: string,
+  address: string,
+  disconnect: string,
+  tierId: string,
+  gameType: string,
+  joinedAt: string,
+  graceTtl: string,
+): number {
+  const zset = store.sortedSets.get(queueKey);
+  let removed = zset?.delete(address) ? 1 : 0;
+
+  if (store.hashes.delete(playerKey)) removed++;
+
+  if (disconnect === '1') {
+    // Instant games carry no numeric gameType; the Lua encodes JSON null.
+    const graceData = JSON.stringify({
+      tierId: Number(tierId),
+      gameType: gameType === 'instant' ? null : Number(gameType),
+      joinedAt: Number(joinedAt),
+    });
+    store.strings.set(graceKey, graceData);
+    store.ttls.set(graceKey, Number(graceTtl));
+    removed++;
+  }
+
+  return removed;
+}

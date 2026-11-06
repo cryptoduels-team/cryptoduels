@@ -8,6 +8,7 @@
 
 import { Then } from '@cucumber/cucumber';
 import type { DuelStatus } from '../../../apps/worker/tests/bdd-helpers.js';
+import { toProductionStatus } from '../../../apps/worker/tests/bdd-testable-duel-state.js';
 import { type BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -76,9 +77,14 @@ Then(/^el duelo transiciona a estado (\w+)\s*$/, function (this: BDDWorld, toStr
 
   // Production: set status via production code
   scenario?.setDuelStatus(this.state.duel.duelId, prodStatus as DuelStatus);
+  // The Gherkin asserts BDD vocabulary; production knows only its own four
+  // statuses, so compare against the mapped value, not the literal string.
+  const expectedProd = toProductionStatus(prodStatus as DuelStatus);
   const record = duelState.getDuel(this.state.duel.duelId);
-  if (record?.status !== prodStatus) {
-    throw new Error(`Expected status "${prodStatus}" but production state is "${record?.status}"`);
+  if (record?.status !== expectedProd) {
+    throw new Error(
+      `Expected status "${prodStatus}" (production "${expectedProd}") but production state is "${record?.status}"`,
+    );
   }
 });
 
