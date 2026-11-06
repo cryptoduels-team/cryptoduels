@@ -14,7 +14,7 @@ name: Security Audit
 
 on:
   schedule:
-    - cron: '43 3 */4 * *'
+    - cron: '0 3 */4 * *'
   pull_request:
     branches: [main]
     paths:

@@ -16,7 +16,13 @@ este cambio; no queda fallback transitorio.
 
 ### Cadencia
 
-Todos los checks de CI se ejecutan sobre un único sweep programado cada 4 días del mes, a las 03:xx UTC en minutos escalonados (uno por workflow):
+Todos los checks de CI se ejecutan sobre un único sweep programado cada 4 días del mes, a las **03:00 UTC**. Todos los workflows comparten el mismo minuto a propósito: son independientes entre sí, y escalonarlos uno por minuto convertía 28 minutos de trabajo en 74 minutos de reloj (medido 2026-11-05).
+
+**Medición de partida (2026-11-05, antes de consolidar):** 16 jobs reales, 1 702 s de tiempo de job, **74 minutos de reloj** de extremo a extremo (10:35:39 → 11:49:56 UTC). La diferencia no era trabajo: era el cron, que lanzaba un workflow por minuto en minutos 02–59.
+
+**Compromiso de medición:** el primer sweep tras este cambio debe medirse con la misma técnica (`gh run list --event schedule` + `gh api .../runs/<id>/jobs`) y el resultado se anota aquí. Si el reloj no baja, la marcha atrás es devolver el minuto propio a cada workflow, que es exactamente lo que la tabla de abajo conservaba antes del 2026-11-06.
+
+Los límites de concurrencia de GitHub encolan los jobs que exceden el cupo en lugar de fallarlos, así que 20 workflows en el mismo minuto no pierden trabajo: esperan turno. Lo que se pierde al consolidar es el orden entre workflows, que nadie consumía.
 
 ### Excepción (2026-10-09): `type-check` también en pull requests
 
@@ -61,23 +67,9 @@ archivo borrado.
 
 | Workflow | Minuto UTC |
 |---|---|
-| type-check | 02 |
-| aderyn | 11 |
-| unit-tests | 15 |
-| bdd | 13 |
-| bdd-mutation | 17 |
-| contracts-tests | 19 |
-| e2e | 23 |
-| env-sync | 29 |
-| hooks | 31 |
-| property-tests | 37 |
-| secret-scan | 41 |
-| security-audit | 43 |
-| skills | 47 |
-| slither | 53 |
-| subgraph | 59 |
-| workflows-lint | 05 |
-| web-smoke | 09 |
+| todos | 00 |
+
+Hasta el 2026-11-06 cada workflow tenía su propio minuto (type-check 02, workflows-lint 05, web-smoke 09, aderyn 11, bdd 13, unit-tests 15, bdd-mutation 17, contracts-tests 19, e2e 23, env-sync 29, hooks 31, integration-tests 33, property-tests 37, secret-scan 41, security-audit 43, skills 47, slither 53, subgraph 59, dry-gate 07, test-hygiene 11). El escalonado era la causa de los 74 minutos de reloj; la tabla se deja aquí solo como registro histórico de qué minuto tenía cada uno, no como instrucción.
 
 ### Push / PR runs: visible como skipped
 

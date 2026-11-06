@@ -28,9 +28,9 @@ name: Test Hygiene
 
 on:
   schedule:
-    # Minute 11 is unused by the other scheduled workflows (see the */4 cadence
+    # Minute 00, shared with every other scheduled workflow on purpose (see the */4 cadence
     # family in _policy-guard.yml and docs/runbooks/ci-runners.md).
-    - cron: '11 3 */4 * *'
+    - cron: '0 3 */4 * *'
   pull_request:
     branches: [main]
     paths:

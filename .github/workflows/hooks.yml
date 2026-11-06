@@ -4,7 +4,7 @@ run-name: Hooks Guard — ${{ github.ref_name }}
 
 on:
   schedule:
-    - cron: '31 3 */4 * *'
+    - cron: '0 3 */4 * *'
   pull_request:
     branches: [main]
     paths:

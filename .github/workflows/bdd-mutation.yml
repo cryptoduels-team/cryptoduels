@@ -9,7 +9,7 @@ name: BDD Mutation Suite
 
 on:
   schedule:
-    - cron: '13 3 */4 * *'
+    - cron: '0 3 */4 * *'
   workflow_dispatch:
     inputs:
       only:
