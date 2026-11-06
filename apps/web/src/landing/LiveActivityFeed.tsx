@@ -6,16 +6,14 @@
  *
  * Design decisions (intentional deviations documented):
  *
- * - NOT cached (see apps/web/src/landing/sections.ts): real-time chain events
- *   must show current data. The landing page is RSC but this client island is
- *   the exception — kept self-contained.
+ * - NOT cached: real-time chain events must show current data. The landing page
+ *   is RSC but this client island is the exception — kept self-contained.
  * - Plain `fetch` instead of TanStack Query (landing-page-patterns/live-activity-feed):
  *   the marketing landing is a high-value first-visit surface; pulling in
  *   @tanstack/react-query (~12 KB gzipped) just for a polling feed is wasteful.
  *   setInterval + manual cleanup is sufficient for this simple pattern.
  *
  * See: landing-page-patterns/live-activity-feed
- *      apps/web/src/landing/sections.ts (not cached entry)
  */
 'use client';
 
