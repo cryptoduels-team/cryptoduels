@@ -18,6 +18,7 @@ import type { Redis } from 'ioredis';
 import type { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import { TestableSessionManager } from '../../../apps/worker/tests/bdd-session-manager.js';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { createMockPubSubSetup } from '../../support/pubsub-helpers.js';
 
@@ -27,7 +28,7 @@ import { createMockPubSubSetup } from '../../support/pubsub-helpers.js';
  * Normalize an address string to a valid 0x-prefixed hex address.
  */
 function resolveAddress(addr: string): `0x${string}` {
-  return addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
+  return labelToAddress(addr);
 }
 
 /**

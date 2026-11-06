@@ -14,12 +14,6 @@ import { bootBDDRedisWorker } from '../../../apps/worker/tests/bdd-helpers.js';
 import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
-// ── Helper ──────────────────────────────────────────────────────────
-
-function resolveAddress(addr: string): `0x${string}` {
-  return labelToAddress(addr);
-}
-
 export async function ensureRedisWorker(world: BDDWorld): Promise<void> {
   if (world.state.worker && 'redis' in (world.state.worker.matchmaking as any)) {
     return;
@@ -39,7 +33,7 @@ Given(
   'un jugador {string} en cola TIER_{int} via Redis',
   async function (this: BDDWorld, addr: string, tierId: number) {
     await ensureRedisWorker(this);
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
     const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, undefined);
     this.state.inQueue = result.success;
   },
@@ -119,7 +113,7 @@ Given(
   'un jugador {string} en cola TIER_{int} {string} via Redis',
   async function (this: BDDWorld, addr: string, tierId: number, gameTypeStr: string) {
     await ensureRedisWorker(this);
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
     const gameType = gameTypeStr === 'CoinFlip' ? 1 : gameTypeStr === 'Dice' ? 2 : 0;
     const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, gameType);
     this.state.inQueue = result.success;
@@ -130,8 +124,8 @@ Given(
   'los jugadores {string} y {string} estan emparejados via Redis',
   async function (this: BDDWorld, addr1: string, addr2: string) {
     await ensureRedisWorker(this);
-    const p1 = resolveAddress(addr1);
-    const p2 = resolveAddress(addr2);
+    const p1 = labelToAddress(addr1);
+    const p2 = labelToAddress(addr2);
     await this.state.worker!.matchmaking.addPlayer(p1, 1, undefined);
     await this.state.worker!.matchmaking.addPlayer(p2, 1, undefined);
     await this.state.worker!.matchmaking.tryMatch(1, undefined);
@@ -142,7 +136,7 @@ Given(
   'un jugador {string} esta en duelo activo via Redis',
   async function (this: BDDWorld, addr: string) {
     await ensureRedisWorker(this);
-    const p1 = resolveAddress(addr);
+    const p1 = labelToAddress(addr);
     const p2 = `0x${'bb'.repeat(20)}` as `0x${string}`;
     await this.state.worker!.matchmaking.addPlayer(p1, 1, undefined);
     await this.state.worker!.matchmaking.addPlayer(p2, 1, undefined);
@@ -204,7 +198,7 @@ When(
   'un jugador {string} se une a TIER_{int} via Redis',
   async function (this: BDDWorld, addr: string, tierId: number) {
     await ensureRedisWorker(this);
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
     const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, undefined);
     this.state.inQueue = result.success;
     if (!result.success) {
@@ -217,7 +211,7 @@ When(
   'un jugador {string} intenta unirse a TIER_{int} via Redis',
   async function (this: BDDWorld, addr: string, tierId: number) {
     await ensureRedisWorker(this);
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
     const result = await this.state.worker!.matchmaking.addPlayer(address, tierId, undefined);
     this.state.inQueue = result.success;
     if (!result.success) {
@@ -228,7 +222,7 @@ When(
 
 When('se ejecuta clearDuel via Redis en {string}', async function (this: BDDWorld, addr: string) {
   await ensureRedisWorker(this);
-  const address = resolveAddress(addr);
+  const address = labelToAddress(addr);
   await this.state.worker!.matchmaking.clearDuel(address);
 });
 
@@ -284,7 +278,7 @@ Then(
 Then(
   'el jugador {string} no se puede emparejar de nuevo via Redis',
   async function (this: BDDWorld, addr: string) {
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
     const inDuel = await this.state.worker!.matchmaking.isInDuel(address);
     if (!inDuel) throw new Error(`Expected ${address} in induel`);
   },
@@ -293,8 +287,8 @@ Then(
 Then(
   'ambos jugadores {string} y {string} no estan en induel via Redis',
   async function (this: BDDWorld, addr1: string, addr2: string) {
-    const p1 = resolveAddress(addr1);
-    const p2 = resolveAddress(addr2);
+    const p1 = labelToAddress(addr1);
+    const p2 = labelToAddress(addr2);
     const inDuel1 = await this.state.worker!.matchmaking.isInDuel(p1);
     const inDuel2 = await this.state.worker!.matchmaking.isInDuel(p2);
     if (inDuel1) throw new Error(`${p1} still in induel`);
@@ -324,7 +318,7 @@ Then(
     if (!redis) {
       throw new Error('No Redis client available');
     }
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
     const key = `cryptoduels:mm:player:${address}`;
     const exists = (await redis.exists(key)) === 1;
     if (exists) {
@@ -356,7 +350,7 @@ Then(
     const mm = this.state.worker!.matchmaking as any;
     const redis = mm.redis;
     if (!redis) throw new Error('No Redis client');
-    const address = resolveAddress(addr);
+    const address = labelToAddress(addr);
     const key = `cryptoduels:mm:player:${address}`;
     const exists = (await redis.exists(key)) === 1;
     if (!exists) throw new Error(`Key "${key}" does not exist`);

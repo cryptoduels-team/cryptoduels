@@ -29,6 +29,7 @@ import {
 import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
 import type { PongGameState } from '../../../apps/worker/src/games/pong/types.js';
 import { createMockFn } from '../../../apps/worker/test-support/mock-fn.js';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import {
   ADDRESS_P1,
@@ -101,8 +102,8 @@ Given(
     seedStr: string,
   ) {
     const s = getScenario.call(this);
-    const p1 = `${address1}0`.padEnd(42, '0').slice(0, 42) as `0x${string}`;
-    const p2 = `${address2}0`.padEnd(42, '0').slice(0, 42) as `0x${string}`;
+    const p1 = labelToAddress(address1);
+    const p2 = labelToAddress(address2);
     const seed = parseInt(seedStr, 10);
 
     s.manager = new PongGameManager();

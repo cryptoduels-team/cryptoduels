@@ -13,8 +13,17 @@ import { DuelStateManager, WorkerDuelStatus } from '../src/duels/state.js';
 
 // ── Public API ───────────────────────────────────────────────────────────────
 
-/** Status alias matching the BDD string representation */
-export type DuelStatus = 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED';
+/**
+ * Status alias matching the BDD string representation.
+ *
+ * It is the union of everything production can hold (ACTIVE, RESOLVED,
+ * CANCELLED, EXPIRED) plus the two saga stages that only exist in a scenario
+ * (WAITING, MATCHED). EXPIRED must be here or `toDuck` cannot represent a
+ * production duel that expired — it would cast an 'EXPIRED' string into a type
+ * that does not contain it, and any exhaustive switch on `DuelStatus` would
+ * silently miss the case.
+ */
+export type DuelStatus = 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'EXPIRED' | 'WAITING' | 'MATCHED';
 
 export interface DuelRecord {
   readonly duelId: string;
@@ -36,14 +45,21 @@ export interface DuelRecord {
  * `WAITING` (duel created, no opponent yet) and `MATCHED` (both players known,
  * saga in flight) are saga stages, not production statuses. Production only
  * knows ACTIVE | RESOLVED | CANCELLED | EXPIRED, so both collapse to ACTIVE.
+ * Everything else is already a production status and passes through unchanged.
  */
 export function toProductionStatus(status: DuelStatus): WorkerDuelStatus {
   switch (status) {
     case 'WAITING':
     case 'MATCHED':
       return WorkerDuelStatus.ACTIVE;
-    default:
-      return status as WorkerDuelStatus;
+    case 'ACTIVE':
+      return WorkerDuelStatus.ACTIVE;
+    case 'RESOLVED':
+      return WorkerDuelStatus.RESOLVED;
+    case 'CANCELLED':
+      return WorkerDuelStatus.CANCELLED;
+    case 'EXPIRED':
+      return WorkerDuelStatus.EXPIRED;
   }
 }
 

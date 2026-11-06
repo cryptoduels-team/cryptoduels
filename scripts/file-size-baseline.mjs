@@ -126,7 +126,13 @@ export function batchLocAtSha(sha, paths) {
       }
       // Object header: '<sha> <type> <size>'
       const spaceIdx = header.indexOf(' ');
-      if (spaceIdx === -1) continue;
+      if (spaceIdx === -1) {
+        // Every input line consumes exactly one path, even a header we cannot
+        // parse. Without this the same desync the `missing` branch used to
+        // cause comes back on a malformed header.
+        pathIdx++;
+        continue;
+      }
       const typeAndSize = header.substring(spaceIdx + 1);
       const lastSpace = typeAndSize.lastIndexOf(' ');
       const type = lastSpace === -1 ? typeAndSize : typeAndSize.substring(0, lastSpace);

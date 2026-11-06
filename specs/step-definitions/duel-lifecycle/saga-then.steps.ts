@@ -6,6 +6,8 @@
  */
 
 import { Then } from '@cucumber/cucumber';
+import type { DuelStatus } from '../../../apps/worker/tests/bdd-helpers.js';
+import { toProductionStatus } from '../../../apps/worker/tests/bdd-testable-duel-state.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { toDuelLifecycleStatus } from './helpers.js';
 
@@ -383,9 +385,12 @@ Then(/^el estado del duelo cambia a (\w+)\s*$/, function (this: BDDWorld, status
     targetStatus as 'ACTIVE' | 'RESOLVED' | 'CANCELLED' | 'WAITING' | 'MATCHED',
   );
   const record = duelState.getDuel(this.state.duel.duelId);
-  if (record?.status !== targetStatus) {
+  // Same mapping the write path uses. Comparing the raw Gherkin status here
+  // would fail for WAITING/MATCHED, which the production record cannot hold.
+  const expectedProd = toProductionStatus(targetStatus as DuelStatus);
+  if (record?.status !== expectedProd) {
     throw new Error(
-      `Expected status "${targetStatus}" but production state is "${record?.status}"`,
+      `Expected status "${targetStatus}" (production "${expectedProd}") but production state is "${record?.status}"`,
     );
   }
 });

@@ -16,6 +16,7 @@
 import { TIERS } from '@cryptoduels/shared/constants/tiers';
 import { GameType } from '@cryptoduels/shared/types/duel';
 import { Given, Then, When } from '@cucumber/cucumber';
+import { labelToAddress } from '../../../apps/worker/tests/label-address.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
@@ -56,9 +57,7 @@ function calculatePrizeForDuel(
 
 /** Normalizar label a address determinístico. */
 function labelToAddr(_world: BDDWorld, label: string): string {
-  if (label.startsWith('0x')) return label;
-  const clean = label.replace(/[^a-zA-Z0-9]/g, '');
-  return `0x${clean.padEnd(40, '0')}`;
+  return labelToAddress(label);
 }
 
 /** Buscar config de tier por nombre. */

@@ -222,7 +222,6 @@ When('se agotan MAX_REARM_RETRIES intentos', async function (this: BDDWorld) {
     this.state.timeoutState.active = false;
   }
   // Verify no pending timeouts remain after exhaustion.
-  const _remaining = getPendingTimeoutCount();
   // After exhaustion handler, the specific player's timeout should be cancelled.
   // We check that the timeout module's internal state reflects the stop.
 });

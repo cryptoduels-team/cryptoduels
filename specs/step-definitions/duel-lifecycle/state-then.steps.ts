@@ -79,6 +79,13 @@ Then(/^el duelo transiciona a estado (\w+)\s*$/, function (this: BDDWorld, toStr
   scenario?.setDuelStatus(this.state.duel.duelId, prodStatus as DuelStatus);
   // The Gherkin asserts BDD vocabulary; production knows only its own four
   // statuses, so compare against the mapped value, not the literal string.
+  //
+  // What this proves: the transition was allowed (validateTransition above) and
+  // the write landed on a duel that exists — `setDuelStatus` silently no-ops on
+  // a missing duel, and a missing duel reads back as undefined and fails here.
+  // What it does NOT prove: that production holds WAITING vs MATCHED, because
+  // production cannot hold either; both map to ACTIVE. The saga stage lives in
+  // the Gherkin, not in the record (ADR 0007).
   const expectedProd = toProductionStatus(prodStatus as DuelStatus);
   const record = duelState.getDuel(this.state.duel.duelId);
   if (record?.status !== expectedProd) {

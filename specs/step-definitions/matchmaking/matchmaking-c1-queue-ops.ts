@@ -85,7 +85,7 @@ Given(
   /(\d+) jugadores "([^"]+)" y "([^"]+)" se unieron a "([^"]+)" instant$/,
   async function (
     this: BDDWorld,
-    countStr: string,
+    _countStr: string,
     addr1: string,
     addr2: string,
     tierName: string,
@@ -94,7 +94,6 @@ Given(
       throw new Error('BDD worker not booted');
     }
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const _count = parseInt(countStr, 10);
     // Join both players to the queue
     const addr1p = labelToAddress(addr1);
     await this.state.worker.matchmaking.addPlayer(addr1p, tierId, undefined);
