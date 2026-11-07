@@ -54,6 +54,10 @@ export const motionEase = {
  * The CSS custom properties this contract owns. The tests that scan the tree — CSS
  * integrity and motion discipline — read this list instead of repeating it, so a
  * new variable cannot be added to one guard and forgotten in the other.
+ *
+ * In JSX, a Tailwind class reaches these by arbitrary value:
+ * `duration-[var(--motion-interaction)]`. In plain CSS, use the variable directly.
+ * Both forms are checked by the guards; a numeric class or declaration is not.
  */
 export const motionCssVars = [
   '--motion-interaction',

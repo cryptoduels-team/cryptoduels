@@ -190,11 +190,41 @@ describe('CoinFlipAnimation — re-render stability', () => {
     );
 
     act(() => {
-      vi.advanceTimersByTime(1_600); // t = 2100 ms from mount
+      vi.advanceTimersByTime(1_300); // t = 1800 ms from mount — before the flip
+    });
+    // Still spinning: a restart would have pushed the flip past this point either way,
+    // so the pair of assertions pins "render is not a restart" rather than one number.
+    expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '0');
+
+    act(() => {
+      vi.advanceTimersByTime(300); // t = 2100 ms from mount
     });
 
     // The flip starts at 2000 ms from mount, not 2000 ms from the last render.
     expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '1800');
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+});
+
+describe('CoinFlipAnimation — face change mid-animation', () => {
+  it('CFA.11 — a new result restarts the choreography from the top', () => {
+    const onComplete = vi.fn();
+    const { rerender } = render(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(2_500); // the flip is under way
+    });
+    expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '1800');
+
+    // A different result means a different face: the chain must start over instead
+    // of finishing the old sequence and then jumping.
+    rerender(
+      <CoinFlipAnimation result={result('CRUZ')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+
+    expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '0');
     expect(onComplete).not.toHaveBeenCalled();
   });
 });

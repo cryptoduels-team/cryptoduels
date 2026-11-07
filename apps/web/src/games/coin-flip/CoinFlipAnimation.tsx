@@ -40,6 +40,12 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
   onCompleteRef.current = onComplete;
 
   useEffect(() => {
+    // The cleanup only clears timers; without this reset a re-run (preference or
+    // face change) would restart the chain while the phase stayed mid-flight, and
+    // the player would watch a static coin under "flipping" for two seconds.
+    setPhase('suspense');
+    setRotateY(0);
+
     if (reduceMotion) {
       // Same contract as every other instant game: the face appears at once and
       // the parent is told once, 500 ms later. No reveal choreography to sit through.

@@ -64,6 +64,36 @@ describe('CSS custom properties', () => {
     expect(dangling).toEqual([]);
   });
 
+  it('no CSS declaration writes its own timing', () => {
+    // The TS side has had this rule since the discipline test was written; the CSS
+    // side never did, which is how a 100 ms bezier and a 3 s ease-in-out loop
+    // survived in globals.css after the contract landed.
+    const allowed = new Set([
+      // The reduced-motion kill rules: a value this small is the absence of motion.
+      '0.01ms',
+      // Gameplay loops: the coin and the dice tumble for as long as the duel takes,
+      // and their timing is gameplay, not interface (MOTION.md §4).
+      '0.4s',
+      '0.6s',
+      // Landing-only ambient glow; the landing is out of the contract (MOTION.md §6).
+      '3s',
+    ]);
+    const offenders: string[] = [];
+    for (const { path, source } of files) {
+      for (const match of source.matchAll(
+        /(?:^|\s)(?:animation|transition)(?:-duration)?\s*:[^;]*?(\d*\.?\d+(?:ms|s))\b/g,
+      )) {
+        const value = match[1];
+        if (allowed.has(value)) continue;
+        // A declaration that pulls its timing from a token is exactly what we want.
+        if (/var\(--motion-/.test(match[0])) continue;
+        const line = source.slice(0, match.index).split('\n').length;
+        offenders.push(`${path.replace(APP_DIR, 'app')}:${line} — ${value}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('declares no motion variable outside the contract', () => {
     // The contract owns these names; a new `--motion-*` or `--ease-*` is a second
     // scale unless it is added to motion-tokens.ts and this list together.
