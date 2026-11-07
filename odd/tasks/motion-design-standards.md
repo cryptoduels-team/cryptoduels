@@ -83,3 +83,5 @@ UI animation, so the 420 ms result reveal stays as the single documented excepti
 (c) the deliberate 2026 decision that game animations ignore `prefers-reduced-motion`
 is superseded: games keep the *information* (the result is still revealed) but drop
 the *motion* for users who asked for it.
+
+L5 — T8 gate: `pnpm ci:local` exit 0 (2m11s). type-check, lint, layers, web-tests, worker-tests, coverage, contracts, forge and subgraph PASS; slither SKIP (known, no local run). T9 was needed because the game worker reported every literal gone while seven files still carried them, two of them loops without `linear`; caught by grep after its "all green" report.
