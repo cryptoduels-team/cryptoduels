@@ -225,3 +225,23 @@ revertido. **Probado que puede fallar**: sustituir `throw err` por `return null 
 y deja BS.2/BS.3 verdes, que es exactamente la firma del bug A6.
 
 knip: 55 → 54. Worker: 2944 pasan / 4 skips preexistentes.
+
+**L13 — N4: los «10 códigos duplicados web↔shared» eran falsos; lo que sí había era un bug de verdad.**
+Corrección de mi propio reporte anterior. Medido: solo **2 de los 10** existen en `packages/shared`
+(`INSUFFICIENT_BALANCE`, `INVALID_TIER`); los otros 8 son identificadores de error de *intents* que solo
+usa la web. Además `WsErrorCode` de shared es un registro **numérico** (4000-4500) para el cable, no una
+lista de nombres. No eran un contrato duplicado: eran 10 constantes `export` que **nadie importaba**
+(`rg` sobre `apps/web` y `packages`: cero imports; el único consumidor externo del fichero es
+`parseIntentError`). Se inlinean como claves literales del mapa y desaparecen: −10 exports, knip 54 → 44.
+
+**Y el test nuevo encontró un bug real.** `parseIntentError` tenía un comentario que decía «walk viem
+cause chain for reliability» encima de un `if` que leía **solo** el mensaje de la capa superior. viem
+envuelve el rechazo del wallet en `ContractFunctionExecutionError`, así que «User rejected» vive en el
+`cause`, no arriba: el jugador que cancelaba en su wallet veía «La transacción falló» en lugar de
+«Transacción cancelada». `PE.2` lo puso en rojo a la primera. Arreglado con dos pasadas sobre la cadena
+(`errorChain`): primero rechazo del wallet —gana por significado, no por profundidad—, después el mapeo
+de reverts. Cuatro casos nuevos, 72/72 en `duel-intent`.
+
+**Rutas muertas en la skill `idempotency-patterns`.** Citaba `apps/worker/src/lib/idempotency.ts` y
+`apps/worker/src/lib/with-idempotency.ts`; ninguna existe (la casa del worker es `src/infra/`). Ahora los
+bloques dicen que son patrón ilustrativo y que el helper no existe hoy, para que no vuelvan a pudrirse.
