@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { CoinVisual } from '@/games/coin-flip/CoinVisual';
 import type { GameAnimationProps } from '@/games/types';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
+import { prefersReducedMotion } from '@/shared/motion/reduced-motion';
 
 type AnimPhase = 'suspense' | 'flipping' | 'reveal' | 'feedback';
 
@@ -28,25 +30,20 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
 
   const winnerGlow = isHeads ? 'var(--coin-heads-glow)' : 'var(--coin-tails-glow)';
 
-  // Game animations ALWAYS play — they are core gameplay, not decorative.
-  // prefers-reduced-motion is respected for UI transitions (landing, page nav)
-  // but NOT for game result animations where seeing the outcome is essential.
-  // Users who need accommodation can use data-reduce-motion="true" on <html>
-  // which we check separately for an explicit opt-out.
-  const forceSkip =
-    typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
+  // Resolve once at mount — shared resolver handles OS preference + both override directions.
+  const forceSkip = prefersReducedMotion();
 
   useMountEffect(() => {
     if (forceSkip) {
-      // Only skip if explicitly requested via data attribute (not OS preference)
       const faceAngle = isHeads ? 0 : 180;
       setRotateY(faceAngle);
       setPhase('reveal');
+      // Skip: result → feedback (enter) → onComplete (500 ms)
       let skipT2: ReturnType<typeof setTimeout> | null = null;
       const skipT1 = setTimeout(() => {
         setPhase('feedback');
         skipT2 = setTimeout(onComplete, 500);
-      }, 300);
+      }, motionDurationS.enter * 1000);
       return () => {
         clearTimeout(skipT1);
         if (skipT2 !== null) clearTimeout(skipT2);
@@ -110,7 +107,11 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: [0.5, 0.15], scale: [1, 1.3] }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 1, repeat: Infinity, ease: 'easeOut' }}
+              transition={{
+                duration: motionDurationS.loop,
+                repeat: Infinity,
+                ease: 'linear',
+              }}
             />
           )}
         </AnimatePresence>
@@ -126,7 +127,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
             }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1.2 }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
+            transition={{ duration: motionDurationS.interaction, ease: 'easeOut' }}
           />
         )}
 
@@ -139,7 +140,11 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
           style={{
             perspective: 800,
             transform: showFeedback ? 'scale(1.1)' : 'scale(1)',
-            transition: showFeedback ? 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
+            // Game play timing (2 s suspense + 1.5 s flip) — exempt from the
+            // UI contract.  Only the feedback scale bump below is a UI anim.
+            transition: showFeedback
+              ? `transform ${motionDurationS.interaction}s ease-out`
+              : 'none',
           }}
         >
           {/*
@@ -167,7 +172,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="text-sm text-text-muted"
             >
               Resolviendo en cadena…
@@ -180,7 +185,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="text-sm text-text-muted"
             >
               Lanzando la moneda…
@@ -192,7 +197,10 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               key="result-text"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
+              transition={{
+                duration: motionDurationS.reveal,
+                ease: motionEase.reveal,
+              }}
               className="flex flex-col items-center gap-1"
             >
               <span
@@ -210,7 +218,11 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
                 <m.span
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1, duration: 0.25 }}
+                  transition={{
+                    delay: 0.05,
+                    duration: motionDurationS.enter,
+                    ease: motionEase.out,
+                  }}
                   className="text-xs text-text-muted tracking-widest uppercase"
                 >
                   gana el duelo

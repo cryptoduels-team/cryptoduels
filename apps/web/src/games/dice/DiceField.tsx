@@ -4,6 +4,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { DiceVisual } from '@/games/dice/DiceVisual';
 import type { DieFace } from '@/games/dice/dice-faces';
 import type { DicePhase } from '@/games/dice/useDicePhaseSequence';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 interface DiceFieldProps {
   phase: DicePhase;
@@ -23,6 +24,7 @@ export function DiceField({ phase, myFace, opponentFace, isPlayerWinner }: DiceF
   const isSuspense = phase === 'suspense';
   const isRolling = isSuspense;
   const showFeedback = phase === 'feedback';
+  // Game play timing handled by useDicePhaseSequence hook — exempt from UI contract.
 
   return (
     <div className="relative flex items-center justify-center gap-8 py-8">
@@ -39,7 +41,11 @@ export function DiceField({ phase, myFace, opponentFace, isPlayerWinner }: DiceF
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: [0.5, 0.15], scale: [1, 1.2] }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 1, repeat: Infinity, ease: 'easeOut' }}
+            transition={{
+              duration: motionDurationS.loop,
+              repeat: Infinity,
+              ease: 'linear',
+            }}
           />
         )}
       </AnimatePresence>
@@ -54,7 +60,7 @@ export function DiceField({ phase, myFace, opponentFace, isPlayerWinner }: DiceF
           }}
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1.2 }}
-          transition={{ duration: 0.4, ease: 'easeOut' }}
+          transition={{ duration: motionDurationS.interaction, ease: 'easeOut' }}
         />
       )}
 
@@ -62,7 +68,7 @@ export function DiceField({ phase, myFace, opponentFace, isPlayerWinner }: DiceF
         style={{
           perspective: 600,
           transform: showFeedback ? (isPlayerWinner ? 'scale(1.1)' : 'scale(0.95)') : 'scale(1)',
-          transition: showFeedback ? 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
+          transition: showFeedback ? `transform ${motionDurationS.interaction}s ease-out` : 'none',
           opacity: showFeedback && !isPlayerWinner ? 0.5 : 1,
         }}
       >
@@ -73,7 +79,7 @@ export function DiceField({ phase, myFace, opponentFace, isPlayerWinner }: DiceF
         className="text-lg font-bold text-text-dimmed select-none"
         style={{ fontFamily: 'var(--font-display)' }}
         animate={{ opacity: isRolling ? 0.5 : 1 }}
-        transition={{ duration: 0.3 }}
+        transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
       >
         vs
       </m.span>
@@ -82,7 +88,7 @@ export function DiceField({ phase, myFace, opponentFace, isPlayerWinner }: DiceF
         style={{
           perspective: 600,
           transform: showFeedback ? (isPlayerWinner ? 'scale(0.95)' : 'scale(1.1)') : 'scale(1)',
-          transition: showFeedback ? 'transform 0.3s ease-out' : 'none',
+          transition: showFeedback ? `transform ${motionDurationS.interaction}s ease-out` : 'none',
           opacity: showFeedback && isPlayerWinner ? 0.5 : 1,
         }}
       >

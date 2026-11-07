@@ -4,6 +4,7 @@ import { AnimatePresence, m } from 'motion/react';
 import { useState } from 'react';
 import { useRevealTimeline } from '@/games/shared/useRevealTimeline';
 import type { GameAnimationProps } from '@/games/types';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 import { Halo } from './Halo';
 import { NumberCard } from './NumberCard';
 import { type HLPhase, PHASES, StatusText } from './StatusText';
@@ -82,7 +83,7 @@ export function HigherLowerAnimation({ result, playerAddress, onComplete }: Game
           animate={{
             opacity: phase === 'suspense' ? 0.5 : 1,
           }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
         >
           vs
         </m.span>

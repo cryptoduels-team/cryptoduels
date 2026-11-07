@@ -125,3 +125,37 @@ describe('RockPaperScissorsAnimation — case-insensitive address compare', () =
     expect(self).toHaveAttribute('data-comparison', 'winner');
   });
 });
+
+describe('RockPaperScissorsAnimation — prefers-reduced-motion', () => {
+  it('RPS.5 — prefers-reduced-motion: reduce jumps to feedback, onComplete after 500ms', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    );
+    // Clear data attribute so the OS preference mock takes effect.
+    delete document.documentElement.dataset.reduceMotion;
+    const onComplete = vi.fn();
+    render(
+      <RockPaperScissorsAnimation
+        result={result()}
+        playerAddress="0xwinner"
+        onComplete={onComplete}
+      />,
+    );
+    // Immediate feedback — no timeline execution.
+    expect(screen.getByText('¡Has ganado el duelo!')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});

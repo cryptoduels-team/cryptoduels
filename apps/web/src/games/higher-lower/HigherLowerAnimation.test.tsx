@@ -198,6 +198,36 @@ describe('HigherLowerAnimation — normal flow (no tie)', () => {
   });
 });
 
+describe('HigherLowerAnimation — prefers-reduced-motion', () => {
+  it('HLA.21 — prefers-reduced-motion: reduce: jumps to feedback, onComplete after 500ms', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    );
+    // Clear data attribute so the OS preference mock takes effect.
+    delete document.documentElement.dataset.reduceMotion;
+    const onComplete = vi.fn();
+    render(
+      <HigherLowerAnimation result={result()} playerAddress="0xwinner" onComplete={onComplete} />,
+    );
+    // Immediate feedback — no timeline execution.
+    expect(screen.getByText('¡Has ganado el duelo!')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('HigherLowerAnimation — forceSkip path', () => {
   it('HLA.17 — data-reduce-motion="true": jumps to feedback, onComplete after 500ms', () => {
     document.documentElement.dataset.reduceMotion = 'true';

@@ -1,6 +1,7 @@
 'use client';
 
 import { m } from 'motion/react';
+import { motionDurationS } from '@/shared/lib/motion-tokens';
 
 /**
  * Decorative overlays behind the Higher/Lower numbers.
@@ -17,7 +18,11 @@ const PRESETS = {
     initial: { opacity: 0, scale: 0.8 },
     animate: { opacity: [0.5, 0.15] as number[], scale: [1, 1.2] as number[] },
     exit: { opacity: 0 },
-    transition: { duration: 1, repeat: Number.POSITIVE_INFINITY, ease: 'easeOut' as const },
+    transition: {
+      duration: motionDurationS.loop,
+      repeat: Number.POSITIVE_INFINITY,
+      ease: 'linear' as const,
+    },
   },
   glow: {
     className: 'absolute rounded-full pointer-events-none',
@@ -27,7 +32,7 @@ const PRESETS = {
     initial: { opacity: 0, scale: 0.8 },
     animate: { opacity: 1, scale: 1.2 },
     exit: { opacity: 0 },
-    transition: { duration: 0.4, ease: 'easeOut' as const },
+    transition: { duration: motionDurationS.interaction, ease: 'easeOut' as const },
   },
 } as const;
 

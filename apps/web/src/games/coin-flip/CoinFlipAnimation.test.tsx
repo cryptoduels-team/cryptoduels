@@ -142,6 +142,42 @@ describe('CoinFlipAnimation — forceSkip via data-reduce-motion', () => {
   });
 });
 
+describe('CoinFlipAnimation — prefers-reduced-motion', () => {
+  it('CFA.9 — prefers-reduced-motion: reduce shows result immediately, onComplete fires', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    );
+    // Clear data attribute so the OS preference mock takes effect.
+    delete document.documentElement.dataset.reduceMotion;
+    const onComplete = vi.fn();
+    render(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+    // Result visible immediately (no spin) — reduceMotion short-circuits mount effect.
+    expect(screen.getByText('CARA')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    // feedback text after enter duration.
+    expect(screen.getByText('gana el duelo')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    // onComplete fires.
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('CoinFlipAnimation — cleanup', () => {
   it('CFA.8 — unmount before completion clears pending timers (no onComplete leak)', () => {
     const onComplete = vi.fn();
