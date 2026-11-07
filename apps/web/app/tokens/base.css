@@ -210,30 +210,19 @@
   --shadow-glow-danger: 0 0 20px rgba(244, 63, 94, 0.15);
   --shadow-inner: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
-  /* Easing curves — for CSS-only transitions where springs aren't available */
-  --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
-  --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
-  --ease-interactive: cubic-bezier(0.2, 0, 0, 1);
-  --ease-premium: cubic-bezier(0.32, 0.72, 0, 1);
-
-  /* Motion duration tokens — CSS equivalents of shared/lib/motion-tokens.ts
-     Values MUST match TS source of truth. */
-  --motion-fast: 150ms;
-  --motion-base: 250ms;
-  --motion-slow: 400ms;
-  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Easing curves — CSS equivalents of shared/lib/motion-tokens.ts easings.
+     Mirrors the TS module exactly; update both when changing a curve. */
+  --motion-ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
   --motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --motion-ease-reveal: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  /* Legacy aliases — kept for backward compatibility with existing usages. */
-  --motion-duration-fast: 150ms;
-  --motion-duration-normal: 250ms;
-  --motion-duration-slow: 400ms;
-  --motion-duration-dramatic: 600ms;
-
-  /* Asymmetric hover timing — enter faster than exit.
-     Mirrors physical objects: fast push, slow settle. */
-  --hover-enter-duration: 150ms;
-  --hover-exit-duration: 200ms;
+  /* Motion duration tokens — CSS equivalents of shared/lib/motion-tokens.ts.
+     Mirrors the TS module exactly; update both when changing a duration. */
+  --motion-interaction: 120ms;
+  --motion-enter: 180ms;
+  --motion-overlay: 240ms;
+  --motion-reveal: 420ms;
+  --motion-loop: 900ms;
 
   /* Border Radii */
   --radius-sm: 0.375rem;
