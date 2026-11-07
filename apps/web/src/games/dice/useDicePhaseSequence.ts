@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+/** `suspense` is the mount-only starting state; every other phase comes from NORMAL_FLOW. */
 export type DicePhase = 'suspense' | 'rolling' | 'reveal' | 'feedback';
 
 interface PhaseStep {

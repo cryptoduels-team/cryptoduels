@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, m } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CoinVisual } from '@/games/coin-flip/CoinVisual';
 import { REDUCED_FEEDBACK_MS } from '@/games/shared/useRevealTimeline';
 import type { GameAnimationProps } from '@/games/types';
@@ -30,9 +30,14 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
 
   const winnerGlow = isHeads ? 'var(--coin-heads-glow)' : 'var(--coin-tails-glow)';
 
-  // Live, not captured: a user who turns motion off while this is running gets
-  // the result immediately instead of waiting for the next mount.
   const reduceMotion = usePrefersReducedMotion();
+
+  // The parent recreates onComplete on every render (React Compiler), and this
+  // effect deliberately depends only on the preference, so the timers read it
+  // through a ref instead of closing over the first identity.
+  const onCompleteRef = useRef(onComplete);
+  // eslint-disable-next-line react-hooks/refs -- latest-prop ref mirror, read only inside timers
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     if (reduceMotion) {
@@ -40,7 +45,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
       // the parent is told once, 500 ms later. No reveal choreography to sit through.
       setRotateY(isHeads ? 0 : 180);
       setPhase('feedback');
-      const timer = setTimeout(onComplete, REDUCED_FEEDBACK_MS);
+      const timer = setTimeout(() => onCompleteRef.current(), REDUCED_FEEDBACK_MS);
       return () => clearTimeout(timer);
     }
 
@@ -60,7 +65,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
         const t3 = setTimeout(() => {
           setPhase('feedback');
 
-          const t4 = setTimeout(onComplete, 800);
+          const t4 = setTimeout(() => onCompleteRef.current(), 800);
           timers.push(t4);
         }, 500);
         timers.push(t3);
@@ -70,9 +75,10 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
 
     timers.push(t1);
     return () => timers.forEach(clearTimeout);
-    // The choreography is mount-scoped by design; only the preference can restart it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the choreography is mount-scoped by design; only the preference can restart it
-  });
+    // Keyed on the preference and on the face: without a dependency array this
+    // effect re-ran on every re-render and restarted the chain, so the coin never
+    // got past suspense.
+  }, [reduceMotion, isHeads]);
 
   const isSuspense = phase === 'suspense';
   const isFlipping = phase === 'flipping';

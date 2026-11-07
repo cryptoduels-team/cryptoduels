@@ -82,7 +82,7 @@ export function VerifyingState({
         onClick={onBackToLobby}
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
-        className="mt-2 inline-flex items-center gap-2 rounded-full bg-surface-elevated px-4 py-2 font-display text-[13px] font-medium text-text-secondary transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="mt-2 inline-flex items-center gap-2 rounded-full bg-surface-elevated px-4 py-2 font-display text-[13px] font-medium text-text-secondary transition-colors duration-[var(--motion-interaction)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         Volver al lobby
       </m.button>

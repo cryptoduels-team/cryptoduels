@@ -173,7 +173,7 @@ export function DiceVisual({
         width: size,
         height: size,
         transform: isRolling ? undefined : FACE_ROTATIONS[safeFace],
-        transition: isRolling ? 'none' : 'transform 0.8s var(--ease-premium)',
+        transition: isRolling ? 'none' : 'transform var(--motion-reveal) var(--motion-ease-reveal)',
         opacity: isDimmed ? 0.5 : 1,
       }}
     >

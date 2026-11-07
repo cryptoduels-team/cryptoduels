@@ -50,6 +50,22 @@ export const motionEase = {
   reveal: [0.2, 0.8, 0.2, 1] as const satisfies Bezier,
 } as const;
 
+/**
+ * The CSS custom properties this contract owns. The tests that scan the tree — CSS
+ * integrity and motion discipline — read this list instead of repeating it, so a
+ * new variable cannot be added to one guard and forgotten in the other.
+ */
+export const motionCssVars = [
+  '--motion-interaction',
+  '--motion-enter',
+  '--motion-overlay',
+  '--motion-reveal',
+  '--motion-loop',
+  '--motion-ease-out',
+  '--motion-ease-in-out',
+  '--motion-ease-reveal',
+] as const;
+
 /** Aggregate token object consumed by consumers and the parity test. */
 export const motionTokens = {
   durationMs: motionDurationMs,

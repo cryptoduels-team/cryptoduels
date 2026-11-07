@@ -20,6 +20,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { motionCssVars } from './motion-tokens';
 
 // Vitest runs with cwd = apps/web (see the package test script).
 const SRC = resolve(process.cwd(), 'src');
@@ -61,6 +62,33 @@ describe('motion discipline', () => {
         if (Number(match[1]) === 0) continue; // absence of animation
         const line = source.slice(0, match.index).split('\n').length;
         offenders.push(`${rel}:${line} — duration: ${match[1]}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('no className hardcodes a Tailwind duration', () => {
+    // The first version of this guard only looked at `duration: <number>` in TS,
+    // so it could not see `transition-colors duration-200` — a duration chosen
+    // in markup instead of in the contract. Both are the same decision.
+    const offenders: string[] = [];
+    for (const { rel, source } of files) {
+      for (const match of source.matchAll(/duration-(?:\[[0-9]+ms\]|[0-9]+)/g)) {
+        const line = source.slice(0, match.index).split('\n').length;
+        offenders.push(`${rel}:${line} — ${match[0]}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('a className only references variables the contract owns', () => {
+    const contract = new Set<string>(motionCssVars);
+    const offenders: string[] = [];
+    for (const { rel, source } of files) {
+      for (const match of source.matchAll(/var\((--(?:motion|ease)[a-z-]*)\)/g)) {
+        if (contract.has(match[1])) continue;
+        const line = source.slice(0, match.index).split('\n').length;
+        offenders.push(`${rel}:${line} — ${match[1]}`);
       }
     }
     expect(offenders).toEqual([]);

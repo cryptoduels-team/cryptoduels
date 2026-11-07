@@ -18,6 +18,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { motionCssVars } from './motion-tokens';
 
 // Vitest runs with cwd = apps/web (see the package test script).
 const APP_DIR = resolve(process.cwd(), 'app');
@@ -66,16 +67,7 @@ describe('CSS custom properties', () => {
   it('declares no motion variable outside the contract', () => {
     // The contract owns these names; a new `--motion-*` or `--ease-*` is a second
     // scale unless it is added to motion-tokens.ts and this list together.
-    const contract = new Set([
-      '--motion-interaction',
-      '--motion-enter',
-      '--motion-overlay',
-      '--motion-reveal',
-      '--motion-loop',
-      '--motion-ease-out',
-      '--motion-ease-in-out',
-      '--motion-ease-reveal',
-    ]);
+    const contract = new Set<string>(motionCssVars);
     const declared = [...defined].filter((n) => n.startsWith('--motion') || n.startsWith('--ease'));
     expect(declared.filter((n) => !contract.has(n))).toEqual([]);
   });

@@ -22,7 +22,7 @@ export function PongForfeitButton({ confirmForfeit, onForfeit }: PongForfeitButt
     <button
       type="button"
       onClick={onForfeit}
-      className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger transition-transform duration-100 hover:scale-[1.02] active:scale-[0.98]"
+      className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger transition-transform duration-[var(--motion-interaction)] hover:scale-[1.02] active:scale-[0.98]"
       aria-live="polite"
     >
       <FlagIcon size={16} weight="light" />

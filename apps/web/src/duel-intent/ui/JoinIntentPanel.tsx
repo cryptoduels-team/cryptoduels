@@ -88,7 +88,7 @@ export function JoinIntentPanel({
     <article
       className={cn(
         'w-full rounded-3xl border border-border/50 bg-surface-elevated/50 p-5 sm:p-6',
-        'transition-colors duration-200',
+        'transition-colors duration-[var(--motion-interaction)]',
       )}
       aria-label={`Unirse al intent de duelo #${intentId}`}
     >
@@ -153,7 +153,7 @@ export function JoinIntentPanel({
             'bg-accent font-display text-[15px] font-semibold text-accent-foreground',
             'hover:bg-accent/90 active:scale-[0.98]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-            'transition-[transform,background-color] duration-150',
+            'transition-[transform,background-color] duration-[var(--motion-interaction)]',
             'disabled:cursor-not-allowed disabled:opacity-50',
           )}
           aria-label="Unirse al duelo"

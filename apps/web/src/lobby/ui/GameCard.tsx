@@ -45,7 +45,7 @@ export function GameCard({
           : undefined
       }
       className={cn(
-        'w-full rounded-[2rem] p-2 text-left transition-colors duration-200',
+        'w-full rounded-[2rem] p-2 text-left transition-colors duration-[var(--motion-interaction)]',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         isComingSoon && 'pointer-events-none opacity-50',
         onClick && !isComingSoon && 'cursor-pointer',
@@ -57,7 +57,7 @@ export function GameCard({
       {/* Inner bezel */}
       <div
         className={cn(
-          'rounded-[calc(2rem-0.5rem)] bg-background px-6 py-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] transition-colors duration-200',
+          'rounded-[calc(2rem-0.5rem)] bg-background px-6 py-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] transition-colors duration-[var(--motion-interaction)]',
           isActive ? 'bg-accent-bg-faint' : 'bg-background-surface',
         )}
       >
@@ -65,7 +65,7 @@ export function GameCard({
           {/* Icon container */}
           <div
             className={cn(
-              'flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-colors duration-200',
+              'flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl transition-colors duration-[var(--motion-interaction)]',
               isActive
                 ? 'bg-[var(--game-card-icon-bg-active)]'
                 : 'bg-[var(--game-card-icon-bg-default)]',

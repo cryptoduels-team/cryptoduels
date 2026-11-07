@@ -37,7 +37,7 @@ export function WalletOption({
       whileTap={disabled ? undefined : { scale: 0.98 }}
       transition={{ duration: motionDurationS.interaction, ease: motionEase.interaction }}
       className={cn(
-        'group w-full rounded-2xl border text-left transition-colors duration-200',
+        'group w-full rounded-2xl border text-left transition-colors duration-[var(--motion-interaction)]',
         'flex flex-col gap-1.5 px-4 pt-4 pb-3',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--modal-inner)]',
         muted
@@ -93,7 +93,7 @@ export function WalletOption({
           size={16}
           weight="light"
           className={cn(
-            'transition-transform duration-200 group-hover:translate-x-0.5',
+            'transition-transform duration-[var(--motion-interaction)] group-hover:translate-x-0.5',
             muted ? 'text-text-dimmed' : 'text-text-muted',
           )}
           aria-hidden="true"

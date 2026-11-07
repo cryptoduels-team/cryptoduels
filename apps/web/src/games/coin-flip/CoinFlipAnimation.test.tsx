@@ -171,6 +171,34 @@ describe('CoinFlipAnimation — prefers-reduced-motion', () => {
   });
 });
 
+describe('CoinFlipAnimation — re-render stability', () => {
+  it('CFA.10 — a re-render mid-animation does not restart the sequence', () => {
+    const onComplete = vi.fn();
+    const { rerender } = render(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    // A parent re-render with the same props happens constantly (React Compiler,
+    // context updates). With no dependency array on the choreography effect this
+    // cleared the timers and re-scheduled them, pushing the flip 500 ms later.
+    rerender(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(1_600); // t = 2100 ms from mount
+    });
+
+    // The flip starts at 2000 ms from mount, not 2000 ms from the last render.
+    expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '1800');
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+});
+
 describe('CoinFlipAnimation — cleanup', () => {
   it('CFA.8 — unmount before completion clears pending timers (no onComplete leak)', () => {
     const onComplete = vi.fn();
