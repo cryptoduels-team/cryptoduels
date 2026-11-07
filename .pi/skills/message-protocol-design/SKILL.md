@@ -64,7 +64,7 @@ Client                          Worker
 
 ## Message Envelope
 
-Every message — inbound or outbound — uses this envelope (see `packages/shared/src/schemas/ws-messages.ts` for the canonical Zod schema):
+Every message — inbound or outbound — uses this envelope. **El catálogo vivo es `apps/worker/src/ws/schemas.ts`** (el frontend no importa los schemas de `packages/shared/src/schemas/ws-messages.ts`; usa los tipos de `types/message.ts`). Ver `data-validation-patterns` §5 para el estado real y por qué no están unificados:
 
 ```typescript
 import { z } from 'zod';
@@ -128,7 +128,7 @@ Individual message variants extend the envelope with their specific fields (e.g.
 | `error` | `{ payload: { code: number; message: string; cid?: string } }` | Error |
 | `pong` | `{}` | Response to client `ping` |
 
-Actual outbound message types (as of 2026-10-12): see `packages/shared/src/schemas/ws-messages.ts` for the canonical Zod schemas. Legacy types (`auth_ok`, `queued`, etc.) are defined in `references/protocol-catalog.md` for reference only.
+Actual outbound message types (as of 2026-10-12): el catálogo vivo es `apps/worker/src/ws/schemas.ts`; `packages/shared/src/schemas/ws-messages.ts` solo aporta `CorrelationId`, `SiweAuthPayloadSchema` y `SKILL_GAME_TYPE`. Legacy types (`auth_ok`, `queued`, etc.) are defined in `references/protocol-catalog.md` for reference only.
 
 ## Request/Response Pattern
 

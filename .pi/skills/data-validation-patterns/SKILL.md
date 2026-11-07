@@ -293,7 +293,15 @@ const reqId: VrfRequestId = ...;
 
 ## 5. Shared Schemas in packages/shared/
 
-Layout: `packages/shared/src/schemas/{ws-messages,blockchain,envelope,duel}.ts`. Both `apps/web` and `apps/worker` import the same schemas — single source of truth, no duplication.
+Layout: `packages/shared/src/schemas/{ws-messages,blockchain,envelope,duel}.ts`.
+
+**Estado real (medido 2026-11-06) — no es lo que este documento decía antes:**
+
+- El catálogo WS **vivo** es `apps/worker/src/ws/schemas.ts` (237 líneas, 20 exports). Es el que valida el tráfico entrante de verdad. `apps/web` **no importa** `schemas/ws-messages.ts` en ningún sitio: usa los tipos de `types/message.ts`.
+- `packages/shared/src/schemas/ws-messages.ts` (332 líneas, 27 exports) casi no se usa: el worker importa de ahí solo `CorrelationId`, `SiweAuthPayloadSchema` y `SKILL_GAME_TYPE`.
+- Los dos catálogos **no son el mismo protocolo** y no se pueden unificar a ciegas: shared valida `DuelChooseSchema.requestId` con `ulidField` (26 chars Crockford), mientras el worker acepta UUIDv7 y cadenas opacas de hasta 64. Mover el worker a shared **rechazaría mensajes que hoy son válidos**.
+
+Regla mientras esto no se decida: quien añada un mensaje WS nuevo lo añade **en el worker** y refleja el tipo en `packages/shared/src/types/message.ts`. No dupliques en `schemas/ws-messages.ts` sin comprobar antes cuál de los dos consume el cliente.
 
 **Export rules:**
 - Export schemas AND inferred types from the same file (use `type` keyword for type-only)
