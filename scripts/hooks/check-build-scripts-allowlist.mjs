@@ -35,26 +35,32 @@ import {
 
 /**
  * Parse the allowBuilds map from pnpm-workspace.yaml content (pnpm 12 setting; keys set to true are approved).
- * Supports both inline (`key: [a, b, c]`) and multi-line array format.
+ * Supports both inline (`allowBuilds: {}`) and multi-line map format.
+ *
+ * Returns `null` when the `allowBuilds` key is completely absent from the YAML
+ * (configuration missing / file unparsable) — callers must treat this as a
+ * blocking error.  Returns `[]` when the key exists but is empty (legitimate:
+ * the repo has no build scripts and the gate has nothing to check).
  */
 function parseAllowBuilds(content) {
   const text = String(content ?? '');
 
-  // pnpm 12 map form:
+  // Inline empty map: `allowBuilds: {}`
+  if (/allowBuilds\s*:\s*\{\s*\}/.test(text)) return [];
+
+  // pnpm 12 map form (multi-line):
   //   allowBuilds:
   //     'pkg': true
   // Approved packages are the keys whose value is `true`.
   const blockMatch = text.match(/allowBuilds\s*:\s*\n([\s\S]*?)(?=\n[a-zA-Z]|$)/);
-  if (blockMatch) {
-    const items = [];
-    for (const line of blockMatch[1].split('\n')) {
-      const m = line.trim().match(/^['"]?([^'":]+)['"]?\s*:\s*true/);
-      if (m) items.push(m[1]);
-    }
-    if (items.length > 0) return items;
-  }
+  if (!blockMatch) return null; // key absent entirely
 
-  return [];
+  const items = [];
+  for (const line of blockMatch[1].split('\n')) {
+    const m = line.trim().match(/^['"]?([^'":]+)['"]?\s*:\s*true/);
+    if (m) items.push(m[1]);
+  }
+  return items; // [] means key present but empty; non-empty means allowlist
 }
 
 /**
@@ -217,9 +223,12 @@ if (isMainModule(import.meta.url, process.argv[1])) {
   const workspaceContent = readPnpmWorkspace(readFileSync, 'pnpm-workspace.yaml');
   const onlyBuiltDeps = parseAllowBuilds(workspaceContent);
 
-  if (onlyBuiltDeps.length === 0) {
-    console.error('WARN: allowBuilds not found in pnpm-workspace.yaml — allowlist check skipped');
-    process.exit(0);
+  if (onlyBuiltDeps === null) {
+    console.error(
+      'FATAL: allowBuilds key is missing from pnpm-workspace.yaml — the supply-chain gate cannot run without it. ' +
+        'Add `allowBuilds:` with at least one approved package (or `allowBuilds: {}` for an empty allowlist) before committing.',
+    );
+    process.exit(1);
   }
 
   const result = await checkBuildScriptsAllowlist({

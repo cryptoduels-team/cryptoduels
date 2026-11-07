@@ -17,14 +17,28 @@ describe('MAX_FEE_BPS — parity with CryptoDuelsVaultAdmin.sol', () => {
 
   function contractFeeCap(): bigint {
     const source = readFileSync(contractPath, 'utf-8');
-    // `uint16 public constant MAX_FEE_BPS = 1000;`
-    const match = source.match(/constant\s+MAX_FEE_BPS\s*=\s*(\d+)\s*;/);
-    if (!match) {
+    // Match ONLY the real declaration: `uint16 ... constant MAX_FEE_BPS = ...`.
+    // The pattern anchors on `uint16` so a NatSpec comment mentioning the same
+    // constant name cannot produce a false match, and requires the full
+    // `uint16 … constant` shape so `internal` or visibility-less declarations
+    // are also caught (the test fails instead of silently comparing the wrong
+    // value).
+    const re =
+      /uint16\s+(?:public|internal|private|external)\s+constant\s+MAX_FEE_BPS\s*=\s*(\d+)\s*;/g;
+    const matches = [...source.matchAll(re)];
+    if (matches.length === 0) {
       throw new Error(
-        `MAX_FEE_BPS not found in ${contractPath}. If the constant was renamed, update this test — do not delete it.`,
+        `MAX_FEE_BPS not found in ${contractPath}. Expected exactly one declaration: uint16 ` +
+          'public constant MAX_FEE_BPS = <N>; If the constant was renamed or changed storage, update this test.',
       );
     }
-    return BigInt(match[1]);
+    if (matches.length > 1) {
+      throw new Error(
+        `Expected exactly one MAX_FEE_BPS declaration in ${contractPath}, found ${matches.length}. ` +
+          'Check for duplicate declarations or a comment that accidentally matches the pattern.',
+      );
+    }
+    return BigInt(matches[0][1]);
   }
 
   it('FEE-CAP.1 — the TypeScript cap equals the contract cap', () => {

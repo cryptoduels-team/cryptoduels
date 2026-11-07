@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   collectChangedDependencies,
+  extractAliasPackage,
   extractDeps,
   isSafeManifestPath,
   readManifest,
@@ -124,6 +125,14 @@ describe('isSafeManifestPath', () => {
     assert.equal(isSafeManifestPath('a;whoami/package.json'), false);
     assert.equal(isSafeManifestPath('apps/web/index.ts'), false);
   });
+
+  it('MS.3 — rejects directory traversal (..) in the path', () => {
+    // A path that reaches outside the manifest tree must never reach `git show`.
+    assert.equal(isSafeManifestPath('../package.json'), false);
+    assert.equal(isSafeManifestPath('a/../../package.json'), false);
+    assert.equal(isSafeManifestPath('a/../package.json'), false);
+    assert.equal(isSafeManifestPath('..'), false);
+  });
 });
 
 describe('readManifestPair', () => {
@@ -146,5 +155,40 @@ describe('readManifestPair', () => {
     const pair = readManifestPair(exec, 'package.json');
     assert.equal(pair.head, null);
     assert.equal(pair.staged, null);
+  });
+});
+
+describe('extractAliasPackage', () => {
+  it('MA.1 — extracts the real package name from an aliased spec with version', () => {
+    assert.equal(extractAliasPackage('npm:lodash-es@^4.17.21'), 'lodash-es');
+  });
+
+  it('MA.2 — extracts the real package name from a scoped alias with version', () => {
+    assert.equal(extractAliasPackage('npm:@esbuild/win32-x64@0.27.3'), '@esbuild/win32-x64');
+  });
+
+  it('MA.3 — returns the alias when there is no version portion', () => {
+    assert.equal(extractAliasPackage('npm:lodash-es'), 'lodash-es');
+  });
+
+  it('MA.4 — returns the scoped alias when there is no version portion', () => {
+    assert.equal(extractAliasPackage('npm:@scope/pkg'), '@scope/pkg');
+  });
+
+  it('MA.5 — returns null for a bare npm: prefix with nothing after it', () => {
+    assert.equal(extractAliasPackage('npm:'), null);
+  });
+
+  it('MA.6 — returns null when the input is not a string', () => {
+    assert.equal(extractAliasPackage(123), null);
+    assert.equal(extractAliasPackage(null), null);
+    assert.equal(extractAliasPackage(undefined), null);
+    assert.equal(extractAliasPackage({}), null);
+  });
+
+  it('MA.7 — returns null for entries that do not start with npm:', () => {
+    assert.equal(extractAliasPackage('^4.0.0'), null);
+    assert.equal(extractAliasPackage('workspace:*'), null);
+    assert.equal(extractAliasPackage('file:../foo'), null);
   });
 });

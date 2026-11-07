@@ -1,0 +1,41 @@
+/**
+ * Tests for parseAllowBuilds — the pure function that reads allowBuilds from
+ * pnpm-workspace.yaml content.
+ *
+ * The gate must distinguish two cases:
+ *   1. The allowBuilds key is completely absent → blocking error (null)
+ *   2. The allowBuilds key exists but has no approved entries → pass ([])
+ *
+ * Run:  node --import tsx --test scripts/hooks/check-build-scripts-allowlist.test.mjs
+ */
+
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { parseAllowBuilds } from './check-build-scripts-allowlist.mjs';
+
+const { deepStrictEqual, strictEqual } = await import('node:assert/strict');
+
+describe('parseAllowBuilds', () => {
+  it('AB.1 — returns null when the allowBuilds key is absent', () => {
+    // A workspace file that has pnpm settings but no allowBuilds key.
+    const content = readFileSync('pnpm-workspace.yaml', 'utf-8');
+    const stripped = content
+      .split('\n')
+      .filter((l) => !l.match(/^\s*allowBuilds/))
+      .join('\n');
+    strictEqual(parseAllowBuilds(stripped), null, 'missing allowBuilds key must return null');
+  });
+
+  it('AB.2 — returns an empty array when allowBuilds exists but has no entries', () => {
+    deepStrictEqual(parseAllowBuilds('allowBuilds:\n'), []);
+    deepStrictEqual(parseAllowBuilds('allowBuilds: {}\n'), []);
+    deepStrictEqual(parseAllowBuilds('allowBuilds:\n  '), []);
+  });
+
+  it('AB.3 — returns an array of approved package names when allowBuilds has entries', () => {
+    const content = readFileSync('pnpm-workspace.yaml', 'utf-8');
+    // The real file has at least one entry in a working repo.
+    const result = parseAllowBuilds(content);
+    strictEqual(Array.isArray(result), true);
+  });
+});

@@ -87,8 +87,13 @@ export function readPnpmWorkspace(readFileFn, path) {
  * Both gates ran the same inline regex. A hostile path such as
  * `a$(touch pwn)/package.json` must never reach `execFileSync`, and a path that
  * is not a manifest must never be parsed as one.
+ *
+ * Additionally, any `..` segment (directory traversal) is rejected so paths
+ * like `../package.json` or `a/../../package.json` never reach a shell even
+ * when they match the character class.
  */
 export function isSafeManifestPath(path) {
+  if (path.includes('..')) return false;
   return /^[A-Za-z0-9_@./-]*package\.json$/.test(path);
 }
 
