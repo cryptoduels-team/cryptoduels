@@ -23,6 +23,7 @@
 import {
   collectChangedDependencies,
   extractAliasPackage,
+  extractAliasVersionSpec,
   isMainModule,
   readAllManifestPairs,
 } from './lib/manifest-io.mjs';
@@ -427,7 +428,18 @@ async function checkNewDeps(opts) {
       // (workspace:, file:, etc.) we warn and skip — the gate never
       // silently passes them.
       if (registryData) {
-        const resolvedVersion = resolveSpec(dep.version, registryData);
+        // An `npm:` alias is not unresolvable: it installs a real package, and the
+        // registry query above already used that package's name. Resolving the raw
+        // alias spec made every alias look unresolvable and skip freshness with only
+        // a warning — a one-line bypass of this gate (judgment-day JD-A-001).
+        const aliasVersion = extractAliasVersionSpec(dep.version);
+        if (aliasVersion === '') {
+          blocks.push(
+            `BLOCK: ${dep.name} — ${path} (npm: alias with no version pin resolves to whatever is latest; freshness cannot be verified)`,
+          );
+          continue;
+        }
+        const resolvedVersion = resolveSpec(aliasVersion ?? dep.version, registryData);
         if (resolvedVersion === UNRESOLVABLE_SPEC) {
           warnings.push(
             `WARNING: ${dep.name}@${dep.version} — ${path} (unresolvable non-registry spec, cannot verify freshness)`,

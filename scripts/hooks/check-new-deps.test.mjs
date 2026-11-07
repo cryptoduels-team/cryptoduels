@@ -908,3 +908,71 @@ test('checkNewDeps — ordinary dep: registry queried by name, exception still m
   );
   assert.ok(!result.blocked, 'a null registry response warns, it does not block');
 });
+
+/* ------------------------------------------------------------------ */
+/*  44 — npm: alias to a freshly published package BLOCKS             */
+/*                                                                    */
+/*  Judgment Day JD-A-001. The registry query already used the real   */
+/*  package name, so the gate knew what it was looking at — but the   */
+/*  raw `npm:...` spec went to `resolveSpec`, which classed it as     */
+/*  unresolvable and skipped freshness with only a warning. One line  */
+/*  in a manifest bypassed the whole gate.                            */
+/* ------------------------------------------------------------------ */
+
+test('checkNewDeps — npm: alias to a freshly published package blocks', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const now = Date.now();
+  const freshDate = new Date(now - 1 * 24 * 60 * 60 * 1000).toISOString();
+  const staged = { dependencies: { lodash: 'npm:evil-pkg@^1.0.0' } };
+  const stagedParsed = { 'package.json': staged };
+  const headParsed = { 'package.json': { dependencies: {} } };
+  const registryData = {
+    versions: ['1.0.0'],
+    'dist-tags': { latest: '1.0.0' },
+    time: { '1.0.0': freshDate },
+  };
+  const queryFn = () => Promise.resolve({ error: null, registryData });
+  const result = await checkNewDeps({
+    stagedManifests: ['package.json'],
+    headManifests: headParsed,
+    stagedManifestsParsed: stagedParsed,
+    queryRegistryFn: queryFn,
+    runAuditFn: null,
+    timeoutMs: 5000,
+    exceptions: [],
+    limitDays: 7,
+    now,
+  });
+  assert.ok(result.blocked, 'an npm: alias must not bypass the freshness gate');
+});
+
+/* ------------------------------------------------------------------ */
+/*  45 — npm: alias with no version pin BLOCKS                        */
+/*                                                                    */
+/*  `npm:pkg` resolves to whatever is latest, which is the exact case */
+/*  the freshness gate exists for.                                    */
+/* ------------------------------------------------------------------ */
+
+test('checkNewDeps — npm: alias with no version pin blocks', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const now = Date.now();
+  const staged = { dependencies: { lodash: 'npm:evil-pkg' } };
+  const stagedParsed = { 'package.json': staged };
+  const headParsed = { 'package.json': { dependencies: {} } };
+  const registryData = { versions: ['1.0.0'], 'dist-tags': {}, time: {} };
+  const queryFn = () => Promise.resolve({ error: null, registryData });
+  const result = await checkNewDeps({
+    stagedManifests: ['package.json'],
+    headManifests: headParsed,
+    stagedManifestsParsed: stagedParsed,
+    queryRegistryFn: queryFn,
+    runAuditFn: null,
+    timeoutMs: 5000,
+    exceptions: [],
+    limitDays: 7,
+    now,
+  });
+  assert.ok(result.blocked, 'an npm: alias with no version pin cannot be verified and must block');
+});

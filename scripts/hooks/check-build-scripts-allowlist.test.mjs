@@ -11,7 +11,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { parseAllowBuilds } from './check-build-scripts-allowlist.mjs';
+import { checkBuildScriptsAllowlist, parseAllowBuilds } from './check-build-scripts-allowlist.mjs';
 
 const { deepStrictEqual, strictEqual } = await import('node:assert/strict');
 
@@ -44,5 +44,30 @@ describe('parseAllowBuilds', () => {
     // The real file has at least one entry in a working repo.
     const result = parseAllowBuilds(content);
     strictEqual(Array.isArray(result), true);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  AB.5 — an npm: alias must not skip the install-script check       */
+/*                                                                    */
+/*  Judgment Day JD-A-002. `npm:` is in the unresolvable-prefix list, */
+/*  so an aliased dependency skipped this gate with only a warning    */
+/*  while the query underneath already knew the real package name.    */
+/* ------------------------------------------------------------------ */
+
+describe('checkBuildScriptsAllowlist — npm: alias', () => {
+  it('AB.5 — blocks an aliased package whose install script is not allowlisted', async () => {
+    const stagedParsed = {
+      'package.json': { dependencies: { lodash: 'npm:evil-pkg@^1.0.0' } },
+    };
+    const result = await checkBuildScriptsAllowlist({
+      stagedManifests: ['package.json'],
+      headManifests: { 'package.json': { dependencies: {} } },
+      stagedManifestsParsed: stagedParsed,
+      onlyBuiltDeps: [],
+      queryRegistryFn: async () => ({ hasInstallScript: true }),
+      timeoutMs: 5000,
+    });
+    strictEqual(result.blocked, true, 'an npm: alias must not bypass the allowlist gate');
   });
 });

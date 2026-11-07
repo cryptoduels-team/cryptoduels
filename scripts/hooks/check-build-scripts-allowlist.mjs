@@ -24,6 +24,7 @@
 import {
   collectChangedDependencies,
   extractAliasPackage,
+  extractAliasVersionSpec,
   isMainModule,
   readAllManifestPairs,
   readPnpmWorkspace,
@@ -154,8 +155,11 @@ async function checkBuildScriptsAllowlist(opts) {
     );
 
     for (const { dep, queryName, result } of batchResults) {
-      // Skip unresolvable specs (workspace:, file:, etc.)
-      if (isUnresolvableSpec(dep.version)) {
+      // Skip unresolvable specs (workspace:, file:, etc.). An `npm:` alias is NOT
+      // one of them: it installs a real package, and `queryName` above is already
+      // that package's name, so its install scripts can be checked. Skipping the
+      // alias form let a postinstall run unvetted (judgment-day JD-A-002).
+      if (extractAliasVersionSpec(dep.version) === null && isUnresolvableSpec(dep.version)) {
         warnings.push(
           `WARNING: ${dep.name}@${dep.version} — ${path} (non-registry spec, cannot check install scripts)`,
         );

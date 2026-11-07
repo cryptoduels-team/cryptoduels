@@ -138,6 +138,27 @@ export function extractAliasPackage(versionSpec) {
 }
 
 /**
+ * The version portion of an `npm:` alias spec, for resolving it against the
+ * registry. `npm:lodash@^4.0.0` → `^4.0.0`, `npm:@babel/core@7.0.0` → `7.0.0`.
+ *
+ * Returns `null` when the spec is not an alias, and `''` when it is an alias with
+ * no version pin — the two need different handling, so they must not collapse
+ * into the same value.
+ *
+ * Why this exists: `npm:` is in the unresolvable-prefix lists, so passing the raw
+ * alias spec to the resolver made every alias look unresolvable and skip the
+ * freshness and install-script checks with only a warning. The registry query
+ * already used the real package name, so the gate knew what it was looking at and
+ * declined to check it anyway (judgment-day JD-A-001, JD-A-002).
+ */
+export function extractAliasVersionSpec(versionSpec) {
+  const name = extractAliasPackage(versionSpec);
+  if (name === null) return null;
+  const withoutVersion = versionSpec.slice('npm:'.length).slice(name.length);
+  return withoutVersion.replace(/^@/, '');
+}
+
+/**
  * Read a manifest at HEAD and in the index, using the caller's `execFile`.
  *
  * Returns `null` on either side when git cannot produce the blob, so a gate
