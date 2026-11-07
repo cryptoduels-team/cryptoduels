@@ -3,6 +3,7 @@
 import { AnimatePresence, m } from 'motion/react';
 import type { DieFace } from '@/games/dice/dice-faces';
 import type { DicePhase } from '@/games/dice/useDicePhaseSequence';
+import { StatusFeedback } from '@/games/shared/StatusFeedback';
 import { spring } from '@/shared/lib/motion';
 import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
@@ -73,23 +74,9 @@ export function DiceStatusText({ phase, displayMy, displayOpponent }: DiceStatus
         )}
 
         {phase === 'feedback' && (
-          <m.div
-            key="feedback"
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: motionDurationS.reveal, ease: motionEase.reveal }}
-            className="flex flex-col items-center gap-1"
-          >
+          <StatusFeedback caption="gana el duelo">
             <ResultScoreSpan displayMy={displayMy} displayOpponent={displayOpponent} withGlow />
-            <m.span
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1, duration: motionDurationS.enter, ease: motionEase.out }}
-              className="text-xs text-text-muted tracking-widest uppercase"
-            >
-              gana el duelo
-            </m.span>
-          </m.div>
+          </StatusFeedback>
         )}
       </AnimatePresence>
     </div>

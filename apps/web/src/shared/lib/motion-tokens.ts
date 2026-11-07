@@ -33,11 +33,11 @@ export const motionDurationS = {
 /** Cubic-bezier control points — exactly the three curves the contract names. */
 export const motionEase = {
   /** ease-out — interactions (hover, press). */
-  out: [0.2, 0.7, 0.3, 1] as const,
+  out: [0.2, 0.7, 0.3, 1] as Bezier,
   /** Symmetric in-out — loops and reversible states. */
-  inOut: [0.65, 0, 0.35, 1] as const,
+  inOut: [0.65, 0, 0.35, 1] as Bezier,
   /** Result reveal curve. */
-  reveal: [0.2, 0.8, 0.2, 1] as const,
+  reveal: [0.2, 0.8, 0.2, 1] as Bezier,
 } as const;
 
 /** Aggregate token object consumed by consumers and the parity test. */
