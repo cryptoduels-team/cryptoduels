@@ -4,17 +4,17 @@ import { useEffect, useRef, useState } from 'react';
 export type DicePhase = 'suspense' | 'rolling' | 'reveal' | 'feedback';
 
 interface PhaseStep {
-  delay: number;
+  delayMs: number;
   phase: DicePhase | null; // null = onComplete sentinel
 }
 
 // Static choreography tables — pure data, mirror the original `schedule` chain.
 // Each delay is relative to the previous step (cumulative, not absolute).
 const NORMAL_FLOW: PhaseStep[] = [
-  { delay: 2000, phase: 'rolling' },
-  { delay: 2000, phase: 'reveal' },
-  { delay: 1000, phase: 'feedback' },
-  { delay: 800, phase: null }, // onComplete
+  { delayMs: 2000, phase: 'rolling' },
+  { delayMs: 2000, phase: 'reveal' },
+  { delayMs: 1000, phase: 'feedback' },
+  { delayMs: 800, phase: null }, // onComplete
 ];
 
 interface UseDicePhaseSequenceArgs {
@@ -60,7 +60,7 @@ export function useDicePhaseSequence({
     const flow = NORMAL_FLOW;
     let elapsed = 0;
     for (const step of flow) {
-      elapsed += step.delay;
+      elapsed += step.delayMs;
       const action = step.phase;
       if (action === null) {
         timers.push(setTimeout(fireComplete, elapsed));

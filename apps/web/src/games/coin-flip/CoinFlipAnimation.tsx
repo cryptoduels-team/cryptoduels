@@ -26,15 +26,27 @@ type AnimPhase = 'suspense' | 'flipping' | 'reveal' | 'feedback';
 export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
   const [phase, setPhase] = useState<AnimPhase>('suspense');
   const [rotateY, setRotateY] = useState(0);
-  const isHeads = result.winnerDisplay === 'CARA';
+  // The resolver only ever produces CARA or CRUZ (SIDE_NAMES, driven by seed % 2).
+  // Anything else is a broken contract, and silently landing on tails would show the
+  // wrong face next to the right text — so it says so, like DiceVisual does.
+  const face = result.winnerDisplay.toUpperCase();
+  if (face !== 'CARA' && face !== 'CRUZ') {
+    console.error(
+      JSON.stringify({
+        action: 'CoinFlipAnimation',
+        error: 'unknown_face',
+        face: result.winnerDisplay,
+      }),
+    );
+  }
+  const isHeads = face === 'CARA';
 
   const winnerGlow = isHeads ? 'var(--coin-heads-glow)' : 'var(--coin-tails-glow)';
 
   const reduceMotion = usePrefersReducedMotion();
 
-  // The parent recreates onComplete on every render (React Compiler), and this
-  // effect deliberately depends only on the preference, so the timers read it
-  // through a ref instead of closing over the first identity.
+  // The parent recreates onComplete on every render (React Compiler), so the timers
+  // read it through a ref instead of closing over the first identity.
   const onCompleteRef = useRef(onComplete);
   // eslint-disable-next-line react-hooks/refs -- latest-prop ref mirror, read only inside timers
   onCompleteRef.current = onComplete;
@@ -226,11 +238,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
                 <m.span
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    delay: 0.05,
-                    duration: motionDurationS.enter,
-                    ease: motionEase.out,
-                  }}
+                  transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
                   className="text-xs text-text-muted tracking-widest uppercase"
                 >
                   gana el duelo

@@ -171,6 +171,25 @@ describe('CoinFlipAnimation — prefers-reduced-motion', () => {
   });
 });
 
+describe('CoinFlipAnimation — unknown face', () => {
+  it('CFA.12 — a face outside CARA/CRUZ is reported, not silently read as tails', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <CoinFlipAnimation
+        result={{ ...result('CARA'), winnerDisplay: 'CORONA' }}
+        playerAddress="0x0"
+        onComplete={vi.fn()}
+      />,
+    );
+
+    // The coin still renders (never a blank screen), but the contract break is loud.
+    expect(error).toHaveBeenCalled();
+    expect(String(error.mock.calls[0]?.[0])).toContain('unknown_face');
+    expect(String(error.mock.calls[0]?.[0])).toContain('CORONA');
+    error.mockRestore();
+  });
+});
+
 describe('CoinFlipAnimation — re-render stability', () => {
   it('CFA.10 — a re-render mid-animation does not restart the sequence', () => {
     const onComplete = vi.fn();

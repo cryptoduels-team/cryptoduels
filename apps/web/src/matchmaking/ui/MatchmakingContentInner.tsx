@@ -179,7 +179,8 @@ function MockMatchmakingContent() {
             ? 'radial-gradient(ellipse at center, var(--matchmaking-glow-found) 0%, transparent 70%)'
             : 'radial-gradient(ellipse at center, var(--matchmaking-glow-searching) 0%, transparent 70%)',
           transform: `scale(${isFound ? 1 : 0.857})`,
-          transition: 'transform 0.8s ease-out, background 0.8s ease-out',
+          transition:
+            'transform var(--motion-reveal) var(--motion-ease-reveal), background var(--motion-reveal) var(--motion-ease-reveal)',
         }}
       />
 

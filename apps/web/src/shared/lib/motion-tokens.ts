@@ -31,6 +31,18 @@ export const motionDurationS = {
 } as const;
 
 /**
+ * Offsets between two elements of the same reveal. A beat is choreography, not a
+ * duration, so it has its own name: it is how long one line waits for another, and
+ * it never stands alone.
+ */
+export const motionDelayS = {
+  /** One line lands, then the next. */
+  stagger: motionDurationMs.interaction / 1000,
+  /** A longer pause between two groups, for results that read top to bottom. */
+  pause: (motionDurationMs.interaction * 2) / 1000,
+} as const;
+
+/**
  * Every easing the contract allows, named once.
  *
  * HANDOFF-v2 §3.5 asks for the built-in `ease-out` on interaction and custom

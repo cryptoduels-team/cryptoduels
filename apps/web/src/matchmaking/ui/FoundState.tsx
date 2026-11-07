@@ -2,7 +2,7 @@
 
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
-import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
+import { motionDelayS, motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 interface FoundStateProps {
   countdown: number;
@@ -32,7 +32,11 @@ export function FoundState({ countdown, gameName, gameId }: FoundStateProps) {
         <m.p
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: motionDurationS.enter, ease: motionEase.out, delay: 0.15 }}
+          transition={{
+            duration: motionDurationS.enter,
+            ease: motionEase.out,
+            delay: motionDelayS.stagger,
+          }}
           className="font-display text-[20px] font-semibold text-accent text-center"
         >
           {gameName}

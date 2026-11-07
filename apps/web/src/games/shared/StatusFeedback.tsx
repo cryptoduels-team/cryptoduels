@@ -10,7 +10,7 @@
  */
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
-import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
+import { motionDelayS, motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 export function StatusFeedback({ caption, children }: { caption: ReactNode; children: ReactNode }) {
   return (
@@ -25,7 +25,11 @@ export function StatusFeedback({ caption, children }: { caption: ReactNode; chil
       <m.span
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1, duration: motionDurationS.enter, ease: motionEase.out }}
+        transition={{
+          delay: motionDelayS.stagger,
+          duration: motionDurationS.enter,
+          ease: motionEase.out,
+        }}
         className="text-xs tracking-widest uppercase"
         style={{ color: 'var(--text-muted)' }}
       >

@@ -17,24 +17,39 @@ import { useSyncExternalStore } from 'react';
 
 const REDUCE_QUERY = '(prefers-reduced-motion: reduce)';
 
+/**
+ * One MediaQueryList for the page. `getSnapshot` runs on every render, and asking
+ * `matchMedia` for a fresh object each time allocates on a path that thousands of
+ * concurrent duels walk constantly.
+ */
+let cachedQuery: MediaQueryList | null = null;
+let cachedMatchMedia: typeof window.matchMedia | null = null;
+
+function reduceQuery(): MediaQueryList | null {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return null;
+  // Keyed on the implementation, not just "have I run before": a replaced
+  // matchMedia (a test, an embedded widget) must not inherit the old list.
+  if (cachedQuery && cachedMatchMedia === window.matchMedia) return cachedQuery;
+  cachedMatchMedia = window.matchMedia;
+  cachedQuery = window.matchMedia(REDUCE_QUERY);
+  return cachedQuery;
+}
+
 /** Explicit override wins over the OS preference, in both directions. */
 export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined') return false;
-  if (typeof window.matchMedia !== 'function') return false;
 
   const override = document.documentElement.dataset.reduceMotion;
   if (override === 'true') return true;
   if (override === 'false') return false;
 
-  return window.matchMedia(REDUCE_QUERY).matches;
+  return reduceQuery()?.matches ?? false;
 }
 
 function subscribe(onStoreChange: () => void): () => void {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return () => {};
-  }
+  const query = reduceQuery();
+  if (!query) return () => {};
 
-  const query = window.matchMedia(REDUCE_QUERY);
   query.addEventListener('change', onStoreChange);
 
   // The attribute is not a media query, so it needs its own observer; without it,

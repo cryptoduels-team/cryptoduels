@@ -94,6 +94,37 @@ describe('motion discipline', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('no component hardcodes a delay', () => {
+    // The same decision as a duration, and the guard missed it for two rounds:
+    // `delay: 0.15` and `delay: 0.05` sat in the tree while the rule said
+    // "no component picks its own duration". A beat comes from `motionDelayS`.
+    const offenders: string[] = [];
+    for (const { rel, source } of files) {
+      for (const match of source.matchAll(/delay:\s*(\d+(?:\.\d+)?)/g)) {
+        if (Number(match[1]) === 0) continue;
+        const line = source.slice(0, match.index).split('\n').length;
+        offenders.push(`${rel}:${line} — delay: ${match[1]}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('no CSS shorthand in a string hardcodes a time', () => {
+    // `transition: 'transform 0.8s ease-out'` is a duration written where neither of
+    // the rules above can see it — which is how two 800 ms matchmaking glows survived
+    // a PR whose whole thesis was the 300 ms ceiling.
+    const offenders: string[] = [];
+    for (const { rel, source } of files) {
+      for (const match of source.matchAll(
+        /(?:transition|animation)\s*:\s*['"`][^'"`]*?(\d*\.?\d+(?:ms|s))\b/g,
+      )) {
+        const line = source.slice(0, match.index).split('\n').length;
+        offenders.push(`${rel}:${line} — ${match[0].slice(0, 60)}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('every infinite loop is linear', () => {
     const offenders: string[] = [];
     for (const { rel, source } of files) {

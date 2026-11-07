@@ -94,7 +94,7 @@ export function ResultState({
             <m.p
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: motionDurationS.enter, ease: motionEase.out, delay: 0.15 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="font-mono text-[32px] font-semibold text-duel-result-win"
               aria-label={`Ganaste ${result.prizeAmount} USDC`}
             >
@@ -110,7 +110,7 @@ export function ResultState({
             <m.p
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: motionDurationS.enter, ease: motionEase.out, delay: 0.15 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="font-mono text-[26px] font-semibold text-danger"
               aria-label={`Perdiste ${result.entryAmount} USDC`}
             >

@@ -4,7 +4,7 @@ import { ArrowCounterClockwiseIcon, ArrowLeftIcon } from '@phosphor-icons/react'
 import { m } from 'motion/react';
 import type React from 'react';
 import type { PracticeResult } from '@/practice/types';
-import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
+import { motionDelayS, motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 import { Button } from '@/shared/ui/button';
 
 interface PracticeResultStateProps {
@@ -73,7 +73,11 @@ export function PracticeResultState({
         className="flex flex-col items-center gap-3"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: motionDurationS.enter, ease: motionEase.out, delay: 0.1 }}
+        transition={{
+          duration: motionDurationS.enter,
+          ease: motionEase.out,
+          delay: motionDelayS.stagger,
+        }}
       >
         <div className="flex items-center gap-6">
           <div className="flex flex-col items-center gap-1">
@@ -99,7 +103,11 @@ export function PracticeResultState({
         className="flex flex-col gap-3 w-full max-w-[280px]"
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: motionDurationS.enter, ease: motionEase.out, delay: 0.2 }}
+        transition={{
+          duration: motionDurationS.enter,
+          ease: motionEase.out,
+          delay: motionDelayS.pause,
+        }}
       >
         <Button
           onClick={onRestart}
