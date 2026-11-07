@@ -108,7 +108,15 @@ export interface DuelSagaContext extends SagaContext {
 // ── SagaDeps interface ───────────────────────────────────────────────
 
 export interface SagaDeps {
-  /** On-chain inDuel check — reads vault.inDuel(player) before createDuel tx. */
+  /**
+   * Optional pre-flight: reads `vault.inDuel(player)` before the createDuel tx.
+   *
+   * The authority is the vault, not this check: `openDuelIntent` and `joinDuel`
+   * both revert with `PlayerInDuel` when either player is already in a duel
+   * (CryptoDuelsVaultIntents.sol:77 and :191-192). This only avoids sending a
+   * transaction that is already doomed, so it stays optional on purpose and no
+   * production path wires it.
+   */
   readonly onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
   readonly duelCreator: {
     createDuel(
@@ -124,6 +132,12 @@ export interface SagaDeps {
     notifyPlayers(addresses: `0x${string}`[], msg: Record<string, unknown>): void;
     notifyPlayer(address: `0x${string}`, msg: Record<string, unknown>): boolean;
   };
+  /**
+   * Optional receipt check, and optional on purpose: when it is absent, the
+   * compensation step still runs (MK-10 pins this). The alternative — refusing to
+   * compensate because the outcome is unknown — leaves the player worse off. Every
+   * production path wires it through `buildBotSagaDeps`.
+   */
   readonly receiptCheck?: (txHash: string) => Promise<{ status: 'success' | 'failure' } | null>;
   readonly onReceiptSuccess?: (txHash: string) => Promise<void>;
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };

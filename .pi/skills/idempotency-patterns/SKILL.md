@@ -51,7 +51,10 @@ Hash determinista SHA-256 con `node:crypto`. Misma entrada = misma clave siempre
 Esta función actúa también como **request fingerprint**: si el mismo `key` llega con parámetros distintos, es un uso incorrecto (el cliente cambió el intent). Stripe devuelve HTTP 400 en ese caso — mismo comportamiento recomendado aquí. Ver `references/stripe-pattern.md`.
 
 ```typescript
-// apps/worker/src/lib/idempotency.ts
+// pattern: apps/worker/src/infra/<module>.ts — this file does not exist yet.
+// There is no live idempotency-key helper in the worker today; the queue and
+// saga paths key on `eventKey`/ULID instead (see create-duel-saga-idempotency.ts).
+// Add one here when a path needs a deterministic request fingerprint.
 import { createHash } from 'node:crypto'
 
 /** Genera clave de idempotencia determinista. */
@@ -161,7 +164,7 @@ Para operaciones del worker que no son atomicas on-chain:
 Para operaciones del worker que no son atomicas on-chain:
 
 ```typescript
-// apps/worker/src/lib/with-idempotency.ts
+// pattern: apps/worker/src/infra/<module>.ts — illustrative, not a real file.
 import { Redis } from 'ioredis'
 
 const redis = new Redis(process.env.REDIS_URL!)

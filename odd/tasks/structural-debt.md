@@ -202,3 +202,68 @@ otro» ya dice, que es exactamente lo que `clean-code` prohíbe.
 tenga la versión larga del §12. Al mergear esta rama, `origin/main` pasa a tener la
 versión corta y los 3 bloques dejarán de ser «nuevos». Alternativa si se prefiere no
 mergear todavía: aceptar el gate con conocimiento del neto medido.
+
+## Seguimiento (rama `refactor/structural-debt-followup`) — cierre de los abiertos
+
+**L12 — `build-saga-deps.ts` sí era muerto, y su test guardaba un invariante que nadie probaba en el código vivo.**
+Medido: `createDuelSaga` lo importan solo `bot-queue-handler.ts:14,76` y `bot.ts:19`, y ambos le pasan
+`buildBotSagaDeps`. El camino humano **no** usa el saga: `join-queue.ts:352` llama a `proposeCommit`,
+que es ADR-0026 (el emparejamiento no firma; cada jugador firma su lado). Así que `build-saga-deps.ts`
+era la variante del camino join-queue previa a ADR-0026 y quedó huérfana. El comentario de cabecera de
+`join-queue.ts` decía «trigger saga» y «Requeue helpers extracted to build-saga-deps.ts»: las dos cosas
+falsas. Corregido citando ADR-0026.
+
+**Lo importante no era borrar el fichero, era el test.** `D5.2a`/`D5.3` leían `build-saga-deps.ts` **como
+texto** para verificar el invariante de JD-A6: en estado on-chain desconocido, `receiptCheck` debe lanzar,
+nunca resolver `null` (un `null` se lee como «no éxito», el saga compensa y el escrow del jugador queda
+varado on-chain). Ese invariante **sí** está en el código vivo (`bot-saga-deps.ts:53` hace `throw err`),
+pero **no tenía ningún test**: el único que lo miraba apuntaba al fichero muerto.
+
+Arreglo: `matchmaking/bot-saga-deps.test.ts` con tres casos **conductuales** (no coincidencia de texto)
+sobre el builder que el camino de bots realmente llama — BS.1 rechaza en fallo de RPC, BS.2 éxito, BS.3
+revertido. **Probado que puede fallar**: sustituir `throw err` por `return null as never` pone BS.1 en rojo
+y deja BS.2/BS.3 verdes, que es exactamente la firma del bug A6.
+
+knip: 55 → 54. Worker: 2944 pasan / 4 skips preexistentes.
+
+**L13 — N4: los «10 códigos duplicados web↔shared» eran falsos; lo que sí había era un bug de verdad.**
+Corrección de mi propio reporte anterior. Medido: solo **2 de los 10** existen en `packages/shared`
+(`INSUFFICIENT_BALANCE`, `INVALID_TIER`); los otros 8 son identificadores de error de *intents* que solo
+usa la web. Además `WsErrorCode` de shared es un registro **numérico** (4000-4500) para el cable, no una
+lista de nombres. No eran un contrato duplicado: eran 10 constantes `export` que **nadie importaba**
+(`rg` sobre `apps/web` y `packages`: cero imports; el único consumidor externo del fichero es
+`parseIntentError`). Se inlinean como claves literales del mapa y desaparecen: −10 exports, knip 54 → 44.
+
+**Y el test nuevo encontró un bug real.** `parseIntentError` tenía un comentario que decía «walk viem
+cause chain for reliability» encima de un `if` que leía **solo** el mensaje de la capa superior. viem
+envuelve el rechazo del wallet en `ContractFunctionExecutionError`, así que «User rejected» vive en el
+`cause`, no arriba: el jugador que cancelaba en su wallet veía «La transacción falló» en lugar de
+«Transacción cancelada». `PE.2` lo puso en rojo a la primera. Arreglado con dos pasadas sobre la cadena
+(`errorChain`): primero rechazo del wallet —gana por significado, no por profundidad—, después el mapeo
+de reverts. Cuatro casos nuevos, 72/72 en `duel-intent`.
+
+**Rutas muertas en la skill `idempotency-patterns`.** Citaba `apps/worker/src/lib/idempotency.ts` y
+`apps/worker/src/lib/with-idempotency.ts`; ninguna existe (la casa del worker es `src/infra/`). Ahora los
+bloques dicen que son patrón ilustrativo y que el helper no existe hoy, para que no vuelvan a pudrirse.
+
+**L14 — N5: los catálogos WS no son duplicados, son dos protocolos, y el doc mentía.**
+Medido antes de tocar nada:
+
+| | fichero | líneas | exports | quién lo usa |
+|---|---|---|---|---|
+| vivo | `apps/worker/src/ws/schemas.ts` | 237 | 20 | los handlers del worker (validación real del tráfico entrante) |
+| casi muerto | `packages/shared/src/schemas/ws-messages.ts` | 332 | 27 | el worker importa **3** símbolos (`CorrelationId`, `SiweAuthPayloadSchema`, `SKILL_GAME_TYPE`) |
+
+- **El frontend no importa `schemas/ws-messages.ts` en ningún sitio.** Usa los tipos de `types/message.ts`.
+- Los dos **no son el mismo protocolo**: shared valida `DuelChooseSchema.requestId` con `ulidField` (26 chars
+  Crockford) mientras el worker acepta UUIDv7 y cadenas opacas de hasta 64 chars. **Mover el worker a shared
+  rechazaría mensajes que hoy son válidos** — es un cambio de contrato de cable, no una deduplicación.
+
+Por eso **no unifiqué**: hacerlo habría roto clientes. Lo que sí hice (N5a) es dejar de mentir en la
+documentación: `data-validation-patterns` decía «Both apps/web and apps/worker import the same schemas —
+single source of truth, no duplication» y es falso; `message-protocol-design` mandaba a shared como
+«canonical Zod schema» y el catálogo vivo está en el worker. Las dos skills dicen ahora el estado real,
+con la regla operativa mientras no se decida (mensaje nuevo → worker + `types/message.ts`).
+
+**N5b queda como decisión del director** (ver la pregunta al final del reporte): el contrato WS tiene dos
+finales posibles y ninguno es «obvio».

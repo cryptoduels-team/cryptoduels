@@ -1,9 +1,13 @@
 /**
  * Command: queue:join — player joins the matchmaking queue.
  *
- * Responsibilities: validate tier, add to queue, try match, trigger saga,
- * or schedule bot opponent. Requeue helpers extracted to build-saga-deps.ts
- * and position-updates.ts.
+ * Responsibilities: validate tier, add to queue, try match, propose the money
+ * commitment (ADR-0026: the pairing does not sign; each player signs their own
+ * side), or schedule a bot opponent. Position updates are extracted to
+ * position-updates.ts.
+ *
+ * The bot path is the one that runs the duel-creation saga, because a bot cannot
+ * sign a commitment; see matchmaking/bot-queue-handler.ts.
  */
 
 import { TIERS } from '@cryptoduels/shared/constants/tiers';
