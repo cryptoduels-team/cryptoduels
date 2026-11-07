@@ -20,10 +20,10 @@
  *   - A valid vulnerability finding -> block
  */
 
-import { pathToFileURL } from 'node:url';
 import {
   collectChangedDependencies,
   extractAliasPackage,
+  isMainModule,
   readAllManifestPairs,
 } from './lib/manifest-io.mjs';
 
@@ -31,15 +31,6 @@ import {
 /*  Pure helpers (testable without network / git)                      */
 /* ------------------------------------------------------------------ */
 
-/**
- * Return an array of { name, version, manifestPath } for dependencies
- * that are newly added or whose version string changed between the head
- * and staged versions.  Unchanged and removed entries are excluded.
- *
- * @param {{ [key: string]: any }} head   - parsed HEAD package.json
- * @param {{ [key: string]: any }} staged - parsed staged package.json
- * @returns {{ name: string, version: string, manifestPath: string }[]}
- */
 /**
  * Check whether a published-at date is less than limitDays ago from now.
  *
@@ -239,12 +230,6 @@ function matchException(dep, exceptions) {
     return true;
   }
   return false;
-}
-
-/** Compare import.meta.url against the CLI path, handling Windows */
-function isMainModule(importMetaUrl, argvPath) {
-  if (!argvPath) return false;
-  return importMetaUrl === pathToFileURL(argvPath.replace(/\\/g, '/')).href;
 }
 
 /* ------------------------------------------------------------------ */

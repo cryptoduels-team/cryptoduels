@@ -11,6 +11,17 @@
  * repository.
  */
 
+import { pathToFileURL } from 'node:url';
+
+/**
+ * Compare `import.meta.url` against the CLI path, normalising Windows separators.
+ * A gate that mis-detects "am I the entry point?" either does nothing or runs twice.
+ */
+export function isMainModule(importMetaUrl, argvPath) {
+  if (!argvPath) return false;
+  return importMetaUrl === pathToFileURL(argvPath.replace(/\\/g, '/')).href;
+}
+
 /**
  * Parse a package.json object into an array of `{ name, version }` for one
  * dependency-type key.

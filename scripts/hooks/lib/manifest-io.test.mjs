@@ -12,6 +12,7 @@ import {
   extractAliasPackage,
   extractDeps,
   isSafeManifestPath,
+  readAllManifestPairs,
   readManifest,
   readManifestPair,
   readPnpmWorkspace,
@@ -197,5 +198,53 @@ describe('extractAliasPackage', () => {
     assert.equal(extractAliasPackage('^4.0.0'), null);
     assert.equal(extractAliasPackage('workspace:*'), null);
     assert.equal(extractAliasPackage('file:../foo'), null);
+  });
+});
+
+describe('readAllManifestPairs', () => {
+  const exec = () => JSON.stringify({ v: 'ok' });
+
+  it('MR.1 — an unsafe path warns and never reaches the git read', () => {
+    // This is the composition both gates depend on: the guard runs, the warning
+    // is emitted, and the hostile path is absent from the result.
+    const warns = [];
+    const { head, staged } = readAllManifestPairs(
+      exec,
+      ['package.json', '../evil/package.json', 'a$(whoami)/package.json'],
+      (m) => warns.push(m),
+    );
+    assert.deepEqual(warns, [
+      '../evil/package.json — rejected by path safety check',
+      'a$(whoami)/package.json — rejected by path safety check',
+    ]);
+    assert.deepEqual(Object.keys(head), ['package.json']);
+    assert.deepEqual(Object.keys(staged), ['package.json']);
+  });
+
+  it('MR.2 — safe paths are read for both HEAD and index', () => {
+    const calls = [];
+    const recordingExec = (_cmd, args) => {
+      calls.push(args[1]);
+      return JSON.stringify({ v: args[1] });
+    };
+    const { head, staged } = readAllManifestPairs(
+      recordingExec,
+      ['package.json', 'apps/web/package.json'],
+      () => {},
+    );
+    assert.deepEqual(calls, [
+      'HEAD:package.json',
+      ':package.json',
+      'HEAD:apps/web/package.json',
+      ':apps/web/package.json',
+    ]);
+    assert.deepEqual(head, {
+      'package.json': { v: 'HEAD:package.json' },
+      'apps/web/package.json': { v: 'HEAD:apps/web/package.json' },
+    });
+    assert.deepEqual(staged, {
+      'package.json': { v: ':package.json' },
+      'apps/web/package.json': { v: ':apps/web/package.json' },
+    });
   });
 });

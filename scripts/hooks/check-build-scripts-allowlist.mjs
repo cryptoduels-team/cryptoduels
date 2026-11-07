@@ -21,10 +21,10 @@
 /*  Imports (top-level for synchronous isMainModule)                   */
 /* ------------------------------------------------------------------ */
 
-import { pathToFileURL } from 'node:url';
 import {
   collectChangedDependencies,
   extractAliasPackage,
+  isMainModule,
   readAllManifestPairs,
   readPnpmWorkspace,
 } from './lib/manifest-io.mjs';
@@ -193,11 +193,6 @@ async function checkBuildScriptsAllowlist(opts) {
 /*  CLI execution                                                      */
 /* ------------------------------------------------------------------ */
 
-function isMainModule(importMetaUrl, argvPath) {
-  if (!argvPath) return false;
-  return importMetaUrl === pathToFileURL(argvPath.replace(/\\/g, '/')).href;
-}
-
 if (isMainModule(import.meta.url, process.argv[1])) {
   const { readFileSync } = await import('node:fs');
   const { execFileSync } = await import('node:child_process');
@@ -241,7 +236,7 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     headManifests,
     stagedManifestsParsed,
     onlyBuiltDeps,
-    queryRegistryFn: (name, timeoutMs) => queryRegistry(name, timeoutMs),
+    queryRegistryFn: queryRegistry,
     timeoutMs: 5000,
   });
 
