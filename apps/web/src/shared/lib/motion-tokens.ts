@@ -30,14 +30,24 @@ export const motionDurationS = {
   loop: motionDurationMs.loop / 1000,
 } as const;
 
-/** Cubic-bezier control points — exactly the three curves the contract names. */
+/**
+ * Every easing the contract allows, named once.
+ *
+ * HANDOFF-v2 §3.5 asks for the built-in `ease-out` on interaction and custom
+ * beziers everywhere else, so `interaction` is the keyword and the rest are
+ * control points. Writing `ease: motionEase.interaction` at a call site would be a second
+ * vocabulary for the same decision, which is how the two competing scales this
+ * PR removed came to exist.
+ */
 export const motionEase = {
-  /** ease-out — interactions (hover, press). */
-  out: [0.2, 0.7, 0.3, 1] as Bezier,
-  /** Symmetric in-out — loops and reversible states. */
-  inOut: [0.65, 0, 0.35, 1] as Bezier,
-  /** Result reveal curve. */
-  reveal: [0.2, 0.8, 0.2, 1] as Bezier,
+  /** Built-in keyword for hover and press feedback. */
+  interaction: 'easeOut',
+  /** Decelerate — entrances, exits, overlays. */
+  out: [0.2, 0.7, 0.3, 1] as const satisfies Bezier,
+  /** Symmetric in-out — elements already on screen that move or morph. */
+  inOut: [0.65, 0, 0.35, 1] as const satisfies Bezier,
+  /** Result reveal. */
+  reveal: [0.2, 0.8, 0.2, 1] as const satisfies Bezier,
 } as const;
 
 /** Aggregate token object consumed by consumers and the parity test. */
@@ -48,5 +58,3 @@ export const motionTokens = {
   /** 300 ms ceiling for "most" UI animations (420 ms reveal is the only exception). */
   maxUiMs: 300,
 } as const;
-
-export type MotionTokens = typeof motionTokens;

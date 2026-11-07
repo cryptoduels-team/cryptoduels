@@ -67,6 +67,20 @@ describe('smoothScrollToTop / smoothScrollToElement', () => {
     target.remove();
   });
 
+  it('lets an explicit data-reduce-motion="true" override an OS that allows motion', () => {
+    stubReducedMotion(false);
+    document.documentElement.dataset.reduceMotion = 'true';
+    smoothScrollToTop();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
+  });
+
+  it('lets an explicit data-reduce-motion="false" override an OS that asks for less', () => {
+    stubReducedMotion(true);
+    document.documentElement.dataset.reduceMotion = 'false';
+    smoothScrollToTop();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+  });
+
   it('does nothing when the target is missing', () => {
     stubReducedMotion(false);
     smoothScrollToElement('no-existe');

@@ -1,5 +1,5 @@
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { prefersReducedMotion } from '@/shared/motion/reduced-motion';
+import { useEffect, useRef } from 'react';
+import { usePrefersReducedMotion } from '@/shared/motion/reduced-motion';
 
 /**
  * The reveal timeline every instant game shares.
@@ -11,9 +11,12 @@ import { prefersReducedMotion } from '@/shared/motion/reduced-motion';
  * Delays are cumulative from mount: 2.0 s suspense → 1.5 s reveal player →
  * 1.5 s reveal opponent → 0.5 s comparison → 0.8 s feedback, then onComplete.
  *
- * Game animations ALWAYS play — they are core gameplay, not decoration — so
- * "reduced motion" skips to the outcome instead of suppressing the result.
+ * Under "reduced motion" the sequence is skipped to the outcome instead of
+ * suppressed: the player still learns whether they won, without travelling.
  */
+/** Feedback hold before the parent is told the animation finished. */
+export const REDUCED_FEEDBACK_MS = 500;
+
 export const REVEAL_STEPS = [
   { phase: 'reveal-player', delayMs: 2_000 },
   { phase: 'reveal-opponent', delayMs: 1_500 },
@@ -35,10 +38,22 @@ export function useRevealTimeline(
   setPhase: (phase: Exclude<RevealStep, 'complete'>) => void,
   onComplete: () => void,
 ): void {
-  useMountEffect(() => {
-    if (prefersReducedMotion()) {
-      setPhase('feedback');
-      const timer = setTimeout(onComplete, 500);
+  const reduceMotion = usePrefersReducedMotion();
+
+  // The parent recreates these callbacks on every render (React Compiler), so the
+  // effect reads them through refs. Depending on their identity would tear down and
+  // restart the whole timeline on an unrelated re-render.
+  const setPhaseRef = useRef(setPhase);
+  const onCompleteRef = useRef(onComplete);
+  // eslint-disable-next-line react-hooks/refs -- latest-prop ref mirror, read only inside timers
+  setPhaseRef.current = setPhase;
+  // eslint-disable-next-line react-hooks/refs -- same mirror
+  onCompleteRef.current = onComplete;
+
+  useEffect(() => {
+    if (reduceMotion) {
+      setPhaseRef.current('feedback');
+      const timer = setTimeout(() => onCompleteRef.current(), REDUCED_FEEDBACK_MS);
       return () => clearTimeout(timer);
     }
 
@@ -47,10 +62,13 @@ export function useRevealTimeline(
 
     for (const step of REVEAL_STEPS) {
       elapsed += step.delayMs;
-      const fire = step.phase === 'complete' ? () => onComplete() : () => setPhase(step.phase);
+      const fire =
+        step.phase === 'complete'
+          ? () => onCompleteRef.current()
+          : () => setPhaseRef.current(step.phase as Exclude<RevealStep, 'complete'>);
       timers.push(setTimeout(fire, elapsed));
     }
 
     return () => timers.forEach(clearTimeout);
-  });
+  }, [reduceMotion]);
 }

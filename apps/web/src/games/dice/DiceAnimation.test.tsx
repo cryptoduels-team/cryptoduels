@@ -15,17 +15,29 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DicePhase } from '@/games/dice/useDicePhaseSequence';
 
-const { phaseRef } = vi.hoisted(() => ({
+const { phaseRef, lastHookArgs } = vi.hoisted(() => ({
   phaseRef: { value: 'suspense' as DicePhase },
+  lastHookArgs: { value: null as { forceSkip: boolean } | null },
 }));
 
 vi.mock('@/games/dice/useDicePhaseSequence', () => ({
-  useDicePhaseSequence: () => phaseRef.value,
+  useDicePhaseSequence: (args: { forceSkip: boolean }) => {
+    lastHookArgs.value = args;
+    return phaseRef.value;
+  },
 }));
 
-vi.mock('@/shared/motion/reduced-motion', () => ({
-  prefersReducedMotion: vi.fn(),
-}));
+vi.mock('@/shared/motion/reduced-motion', async () => {
+  const actual = await vi.importActual<typeof import('@/shared/motion/reduced-motion')>(
+    '@/shared/motion/reduced-motion',
+  );
+  const prefersReduced = vi.fn(() => false);
+  return {
+    ...actual,
+    prefersReducedMotion: prefersReduced,
+    usePrefersReducedMotion: () => prefersReduced(),
+  };
+});
 
 import { prefersReducedMotion } from '@/shared/motion/reduced-motion';
 
@@ -203,13 +215,12 @@ describe('DiceAnimation — clampFace for invalid inputs', () => {
 });
 
 describe('DiceAnimation — prefers-reduced-motion', () => {
-  it('DA.9 — prefers-reduced-motion: reduce jumps to feedback immediately', () => {
+  it('DA.9 — the reduced-motion preference reaches the phase sequence as forceSkip', () => {
+    // The phase machine itself is covered against the real hook in
+    // useDicePhaseSequence.test.ts; here the rule is the wiring: this component
+    // must read the live preference and hand it down, not decide the sequence itself.
     (prefersReducedMotion as ReturnType<typeof vi.fn>).mockReturnValue(true);
-    phaseRef.value = 'suspense'; // force initial phase; hook should override to 'feedback'.
     render(<DiceAnimation result={result()} playerAddress="0xwinner" onComplete={vi.fn()} />);
-    // The hook's useMountEffect fires the reduced path: phase = 'feedback'.
-    // We can't assert phaseRef directly here since it's mocked, but we can verify
-    // the field received the props (it renders regardless of phase).
-    expect(screen.getByTestId('dice-field-stub')).toBeTruthy();
+    expect(lastHookArgs.value).toEqual(expect.objectContaining({ forceSkip: true }));
   });
 });

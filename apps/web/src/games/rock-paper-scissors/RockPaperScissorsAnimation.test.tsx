@@ -158,4 +158,36 @@ describe('RockPaperScissorsAnimation — prefers-reduced-motion', () => {
     });
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
+
+  it('RPS.6 — data-reduce-motion="true" jumps to feedback even if the OS allows motion', () => {
+    // The explicit override must win over a system preference that says "animate".
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: false,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    );
+    document.documentElement.dataset.reduceMotion = 'true';
+    const onComplete = vi.fn();
+    render(
+      <RockPaperScissorsAnimation
+        result={result()}
+        playerAddress="0xwinner"
+        onComplete={onComplete}
+      />,
+    );
+
+    expect(screen.getByText('¡Has ganado el duelo!')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
 });

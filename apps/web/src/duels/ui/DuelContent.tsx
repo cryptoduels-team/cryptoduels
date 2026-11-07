@@ -176,7 +176,7 @@ function MockVrfDuel({
     >
       {/* Background radial glow */}
       <div
-        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[800ms] ease-out"
+        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[--motion-reveal] [transition-timing-function:var(--motion-ease-reveal)]"
         aria-hidden="true"
         style={{
           width: 680,

@@ -4,7 +4,7 @@ import { MoonIcon, SunIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import { useState } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { motionDurationS } from '@/shared/lib/motion-tokens';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 function applyTheme(next: 'dark' | 'light') {
   const html = document.documentElement;
@@ -43,7 +43,7 @@ export function ThemeToggle() {
       onClick={toggle}
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.92 }}
-      transition={{ duration: motionDurationS.interaction, ease: 'easeOut' }}
+      transition={{ duration: motionDurationS.interaction, ease: motionEase.interaction }}
       className="relative flex size-7 items-center justify-center rounded-full bg-background-surface border border-border transition-colors hover:border-border-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background before:absolute before:inset-[-8px] before:content-['']"
       aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
     >

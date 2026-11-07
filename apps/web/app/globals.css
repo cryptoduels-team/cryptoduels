@@ -218,25 +218,15 @@ button[data-pressed="true"],
 }
 
 /* Press feedback utility — CSS-only, no JS required */
+/* Press feedback utility — CSS-only, no JS required.
+   Interaction timing comes from the motion contract, not from a local literal. */
 .press-feedback {
-  transition: transform 100ms var(--ease-interactive);
+  transition: transform var(--motion-interaction) var(--motion-ease-out);
 }
 .press-feedback:active {
   transform: scale(0.97);
 }
 
-/* Asymmetric hover timing — enter fast, exit slow.
-   The hover state override controls enter duration (faster).
-   The base transition controls exit duration (slower, settling).
-   Mirrors physical objects: fast push, slow settle. */
-.transition-hover-asymmetric {
-  transition-property: background-color, border-color, color, fill, stroke, box-shadow, transform, opacity;
-  transition-timing-function: var(--ease-apple);
-  transition-duration: var(--hover-exit-duration);
-}
-.transition-hover-asymmetric:hover {
-  transition-duration: var(--hover-enter-duration);
-}
 
 /* Tabular numbers for monospaced numeric display */
 .font-mono,

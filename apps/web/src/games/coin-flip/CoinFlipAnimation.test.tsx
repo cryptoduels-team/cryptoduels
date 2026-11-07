@@ -121,20 +121,18 @@ describe('CoinFlipAnimation — CRUZ winner lands on 180°', () => {
 });
 
 describe('CoinFlipAnimation — forceSkip via data-reduce-motion', () => {
-  it('CFA.7 — data-reduce-motion="true": jumps to reveal then feedback then onComplete', () => {
+  it('CFA.7 — data-reduce-motion="true": face and caption at once, onComplete at 500 ms', () => {
     document.documentElement.dataset.reduceMotion = 'true';
     const onComplete = vi.fn();
     render(
       <CoinFlipAnimation result={result('CRUZ')} playerAddress="0x0" onComplete={onComplete} />,
     );
-    // Initial render: rotateY snapped to faceAngle (180 for CRUZ) — bypasses the
-    // suspense spin entirely (no 1800 offset, no flipping transition).
+    // The face is snapped (no 1800° offset, no flip) AND the caption is already
+    // there: reduced motion removes the journey, not the information.
     expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '180');
-    // Skip path uses 300ms → feedback, then 500ms → onComplete.
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
     expect(screen.getByText('gana el duelo')).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
+
     act(() => {
       vi.advanceTimersByTime(500);
     });
@@ -163,17 +161,12 @@ describe('CoinFlipAnimation — prefers-reduced-motion', () => {
     render(
       <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
     );
-    // Result visible immediately (no spin) — reduceMotion short-circuits mount effect.
+    // Result and caption visible immediately — same contract as the other games.
     expect(screen.getByText('CARA')).toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(300);
-    });
-    // feedback text after enter duration.
     expect(screen.getByText('gana el duelo')).toBeInTheDocument();
     act(() => {
-      vi.advanceTimersByTime(400);
+      vi.advanceTimersByTime(500);
     });
-    // onComplete fires.
     expect(onComplete).toHaveBeenCalledTimes(1);
   });
 });

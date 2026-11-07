@@ -1,12 +1,12 @@
 'use client';
 
 import { AnimatePresence, m } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CoinVisual } from '@/games/coin-flip/CoinVisual';
+import { REDUCED_FEEDBACK_MS } from '@/games/shared/useRevealTimeline';
 import type { GameAnimationProps } from '@/games/types';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
-import { prefersReducedMotion } from '@/shared/motion/reduced-motion';
+import { usePrefersReducedMotion } from '@/shared/motion/reduced-motion';
 
 type AnimPhase = 'suspense' | 'flipping' | 'reveal' | 'feedback';
 
@@ -30,24 +30,18 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
 
   const winnerGlow = isHeads ? 'var(--coin-heads-glow)' : 'var(--coin-tails-glow)';
 
-  // Resolve once at mount — shared resolver handles OS preference + both override directions.
-  const forceSkip = prefersReducedMotion();
+  // Live, not captured: a user who turns motion off while this is running gets
+  // the result immediately instead of waiting for the next mount.
+  const reduceMotion = usePrefersReducedMotion();
 
-  useMountEffect(() => {
-    if (forceSkip) {
-      const faceAngle = isHeads ? 0 : 180;
-      setRotateY(faceAngle);
-      setPhase('reveal');
-      // Skip: result → feedback (enter) → onComplete (500 ms)
-      let skipT2: ReturnType<typeof setTimeout> | null = null;
-      const skipT1 = setTimeout(() => {
-        setPhase('feedback');
-        skipT2 = setTimeout(onComplete, 500);
-      }, motionDurationS.enter * 1000);
-      return () => {
-        clearTimeout(skipT1);
-        if (skipT2 !== null) clearTimeout(skipT2);
-      };
+  useEffect(() => {
+    if (reduceMotion) {
+      // Same contract as every other instant game: the face appears at once and
+      // the parent is told once, 500 ms later. No reveal choreography to sit through.
+      setRotateY(isHeads ? 0 : 180);
+      setPhase('feedback');
+      const timer = setTimeout(onComplete, REDUCED_FEEDBACK_MS);
+      return () => clearTimeout(timer);
     }
 
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -76,6 +70,8 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
 
     timers.push(t1);
     return () => timers.forEach(clearTimeout);
+    // The choreography is mount-scoped by design; only the preference can restart it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the choreography is mount-scoped by design; only the preference can restart it
   });
 
   const isSuspense = phase === 'suspense';
@@ -127,7 +123,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
             }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1.2 }}
-            transition={{ duration: motionDurationS.interaction, ease: 'easeOut' }}
+            transition={{ duration: motionDurationS.interaction, ease: motionEase.interaction }}
           />
         )}
 

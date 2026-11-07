@@ -109,7 +109,7 @@ export function RockPaperScissorsAnimation({
             }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1.2 }}
-            transition={{ duration: motionDurationS.interaction, ease: 'easeOut' }}
+            transition={{ duration: motionDurationS.interaction, ease: motionEase.interaction }}
           />
         )}
 

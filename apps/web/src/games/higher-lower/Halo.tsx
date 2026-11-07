@@ -1,7 +1,7 @@
 'use client';
 
 import { m } from 'motion/react';
-import { motionDurationS } from '@/shared/lib/motion-tokens';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 /**
  * Decorative overlays behind the Higher/Lower numbers.
@@ -32,7 +32,7 @@ const PRESETS = {
     initial: { opacity: 0, scale: 0.8 },
     animate: { opacity: 1, scale: 1.2 },
     exit: { opacity: 0 },
-    transition: { duration: motionDurationS.interaction, ease: 'easeOut' as const },
+    transition: { duration: motionDurationS.interaction, ease: motionEase.interaction },
   },
 } as const;
 

@@ -62,6 +62,12 @@ comportamientos distintos en la misma pantalla.
   produce un tirón perceptible en cada ciclo: la curva describe un final, y un bucle no tiene final.
 - El **feedback de interacción** (hover, press) usa `ease-out`: responde al instante y frena al
   llegar, que es como se comporta un objeto real al que se empuja.
+- **Revelado con duración, micro-interacción con muelle.** Un resultado que aparece
+  (un número, un marcador, el momento en que se decide el duelo) usa los tokens de
+  duración. Los presets de `spring` son para lo que responde al dedo — press,
+  hover, rebote de un dado — donde la sensación física importa más que el reloj.
+  Mezclar los dos para el mismo momento es cómo se acaba con dos animaciones que
+  quieren decir lo mismo y se sienten distintas.
 - La **duración de una fase de juego no es una duración de interfaz**. Los 2 000 ms de suspense y los
   1 500 ms de giro de una moneda son jugabilidad: se declaran en el componente, con un comentario que
   dice que están fuera de este contrato, y no entran en el techo de 300 ms de la interfaz.
@@ -73,7 +79,22 @@ comportamientos distintos en la misma pantalla.
 | Duraciones, curvas y techo de 300 ms | `apps/web/src/shared/lib/motion-tokens.test.ts` |
 | Paridad entre los tokens de TypeScript y las variables CSS de `app/tokens/base.css` | el mismo archivo |
 | Que un preset de spring no pase de 300 ms | `apps/web/src/shared/lib/motion.test.ts` |
-| Que el resultado se revele sin movimiento | el test de cada animación de juego |
+| Que el resultado se revele sin movimiento | el test de cada animación de juego y el de cada máquina de fases |
+| Que ninguna variable CSS quede referenciada sin definir, y que no exista una segunda escala | `apps/web/src/shared/lib/css-motion-integrity.test.ts` |
+| Que ningún componente escriba su propia duración y que todo bucle sea `linear` | `apps/web/src/shared/lib/motion-discipline.test.ts` |
 
 Lo que ningún test puede comprobar —si la animación conecta algo, si el resultado basta para entender
 la jugada— se revisa leyendo esto, no ejecutando un gate.
+
+## 6. Alcance
+
+Este contrato gobierna la interfaz de producto: todo lo que se anima con Motion
+(`motion/react`) y las transiciones CSS de `app/globals.css` y `app/tokens/`.
+
+**Queda fuera, a propósito:** la narrativa de scroll de la landing
+(`apps/web/src/landing/**`), que es GSAP y no una transición de interfaz — ahí la
+duración la marca el scroll, no un reloj. El test de disciplina excluye esa carpeta
+con esa razón escrita, no con un `ignore` mudo.
+
+**También queda fuera:** la duración de las fases de un juego, que es jugabilidad y
+se declara en el componente (§4).

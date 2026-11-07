@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { useEffect, useRef, useState } from 'react';
 
 export type DicePhase = 'suspense' | 'rolling' | 'reveal' | 'feedback';
 
@@ -47,11 +46,12 @@ export function useDicePhaseSequence({
   // eslint-disable-next-line react-hooks/refs -- latest-prop ref mirror; read only in the post-commit completion closure, not render
   onCompleteRef.current = onComplete;
 
-  useMountEffect(() => {
+  useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
     const fireComplete = () => onCompleteRef.current();
 
     if (forceSkip) {
+      setPhase('feedback');
       timers.push(setTimeout(fireComplete, 500));
       return () => timers.forEach(clearTimeout);
     }
@@ -69,7 +69,9 @@ export function useDicePhaseSequence({
     }
 
     return () => timers.forEach(clearTimeout);
-  });
+    // Only a preference change can restart the sequence; the flow is fixed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a preference change can restart the fixed flow
+  }, [forceSkip]);
 
   return phase;
 }

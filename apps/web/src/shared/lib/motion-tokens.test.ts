@@ -64,8 +64,14 @@ describe('motion contract', () => {
     expect(motionDurationMs.loop).toBeLessThanOrEqual(1500);
   });
 
-  it('names only the three contract curves', () => {
-    expect(Object.keys(motionEase).sort()).toEqual(['inOut', 'out', 'reveal']);
+  it('names every easing the contract allows, and nothing else', () => {
+    expect(Object.keys(motionEase).sort()).toEqual(['inOut', 'interaction', 'out', 'reveal']);
+  });
+
+  it('interaction uses the built-in keyword the design document names', () => {
+    // HANDOFF-v2 §3.5 says "ease-out" for hover and press. A custom bezier here
+    // would be a different decision wearing the same name.
+    expect(motionEase.interaction).toBe('easeOut');
   });
 
   it('the enter/overlay curve is the one HANDOFF-v2 names', () => {
@@ -76,7 +82,9 @@ describe('motion contract', () => {
   it('every easing is a valid cubic-bezier (x1 and x2 within [0, 1])', () => {
     // cubic-bezier() only accepts x coordinates in [0, 1]; a y outside the range
     // is legal (that is how overshoot easings work), an x outside is not.
-    for (const [name, [x1, , x2]] of Object.entries(motionEase)) {
+    for (const [name, value] of Object.entries(motionEase)) {
+      if (!Array.isArray(value)) continue; // the keyword easing has no control points
+      const [x1, , x2] = value;
       expect(x1, `${name}: x1`).toBeGreaterThanOrEqual(0);
       expect(x1, `${name}: x1`).toBeLessThanOrEqual(1);
       expect(x2, `${name}: x2`).toBeGreaterThanOrEqual(0);

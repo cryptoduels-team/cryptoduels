@@ -43,6 +43,7 @@ import { getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { cn } from '@/shared/lib/cn';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 import { validateDuelId, validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -56,7 +57,7 @@ const PHASE_PANEL_PROPS = {
   initial: 'initial',
   animate: 'animate',
   exit: 'exit',
-  transition: { duration: 0.3 },
+  transition: { duration: motionDurationS.enter, ease: motionEase.out },
   className: 'flex w-full flex-col items-center',
 } as const;
 
@@ -212,7 +213,7 @@ function LiveDuelContentInner() {
     >
       {/* Background radial glow */}
       <div
-        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[800ms] ease-out"
+        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[--motion-reveal] [transition-timing-function:var(--motion-ease-reveal)]"
         aria-hidden="true"
         style={{
           width: 680,

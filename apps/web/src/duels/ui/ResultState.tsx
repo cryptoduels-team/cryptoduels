@@ -134,7 +134,7 @@ export function ResultState({
           onClick={onPlayAgain}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.97 }}
-          transition={{ duration: motionDurationS.interaction, ease: 'easeOut' }}
+          transition={{ duration: motionDurationS.interaction, ease: motionEase.interaction }}
           className={cn(
             'flex items-center gap-2 rounded-full px-8 py-3.5',
             'font-display text-[15px] font-semibold text-accent-foreground',
