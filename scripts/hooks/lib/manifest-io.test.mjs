@@ -133,6 +133,13 @@ describe('isSafeManifestPath', () => {
     assert.equal(isSafeManifestPath('a/../package.json'), false);
     assert.equal(isSafeManifestPath('..'), false);
   });
+
+  it('MS.4 — accepts a segment whose name merely contains two dots', () => {
+    // `..` only means traversal as a whole segment. Rejecting it as a substring
+    // would refuse a legal directory and teach the next reader the wrong rule.
+    assert.equal(isSafeManifestPath('a..b/package.json'), true);
+    assert.equal(isSafeManifestPath('pkg..json/package.json'), true);
+  });
 });
 
 describe('readManifestPair', () => {

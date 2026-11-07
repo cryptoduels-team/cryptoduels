@@ -32,6 +32,13 @@ describe('parseAllowBuilds', () => {
     deepStrictEqual(parseAllowBuilds('allowBuilds:\n  '), []);
   });
 
+  it('AB.4 — returns an empty array when allowBuilds is the last line with no newline', () => {
+    // An editor that trims the trailing newline leaves `allowBuilds:` as the last
+    // bytes of the file. The key is present, so this is an empty allowlist, not a
+    // missing key: blocking here would be a false positive on a valid workspace.
+    deepStrictEqual(parseAllowBuilds('name: x\nallowBuilds:'), []);
+  });
+
   it('AB.3 — returns an array of approved package names when allowBuilds has entries', () => {
     const content = readFileSync('pnpm-workspace.yaml', 'utf-8');
     // The real file has at least one entry in a working repo.

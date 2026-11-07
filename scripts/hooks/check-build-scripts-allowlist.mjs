@@ -53,7 +53,12 @@ function parseAllowBuilds(content) {
   //     'pkg': true
   // Approved packages are the keys whose value is `true`.
   const blockMatch = text.match(/allowBuilds\s*:\s*\n([\s\S]*?)(?=\n[a-zA-Z]|$)/);
-  if (!blockMatch) return null; // key absent entirely
+  if (!blockMatch) {
+    // The key may still be present with nothing after it — `allowBuilds:` as the
+    // last line of the file, with no trailing newline. That is an empty allowlist,
+    // not a missing key, and blocking there would be a false positive.
+    return /^\s*allowBuilds\s*:/m.test(text) ? [] : null;
+  }
 
   const items = [];
   for (const line of blockMatch[1].split('\n')) {

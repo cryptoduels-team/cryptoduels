@@ -15,8 +15,7 @@ import { MAX_FEE_BPS } from './tiers.js';
 describe('MAX_FEE_BPS — parity with CryptoDuelsVaultAdmin.sol', () => {
   const contractPath = join(__dirname, '../../../../contracts/contracts/CryptoDuelsVaultAdmin.sol');
 
-  function contractFeeCap(): bigint {
-    const source = readFileSync(contractPath, 'utf-8');
+  function contractFeeCap(source = readFileSync(contractPath, 'utf-8')): bigint {
     // Match ONLY the real declaration: `uint16 ... constant MAX_FEE_BPS = ...`.
     // The pattern anchors on `uint16` so a NatSpec comment mentioning the same
     // constant name cannot produce a false match, and requires the full
@@ -50,5 +49,16 @@ describe('MAX_FEE_BPS — parity with CryptoDuelsVaultAdmin.sol', () => {
     // at 1000 (10%). A cap below the highest tier fee would make a valid tier
     // impossible to configure.
     expect(MAX_FEE_BPS).toBe(1_000n);
+  });
+
+  it('FEE-CAP.3 — a NatSpec comment mentioning the constant cannot be matched', () => {
+    // This is the property the anchored pattern exists for. Without it the fix
+    // is unverified: the earlier free-floating pattern took the first match in
+    // the file, so a doc comment naming a different cap produced a false green.
+    const withDecoy = [
+      '/// @notice historically the cap was MAX_FEE_BPS = 5000; reconsider before raising',
+      'uint16 public constant MAX_FEE_BPS = 1000;',
+    ].join('\n');
+    expect(contractFeeCap(withDecoy)).toBe(1_000n);
   });
 });

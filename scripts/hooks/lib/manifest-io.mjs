@@ -93,7 +93,7 @@ export function readPnpmWorkspace(readFileFn, path) {
  * when they match the character class.
  */
 export function isSafeManifestPath(path) {
-  if (path.includes('..')) return false;
+  if (path.split('/').includes('..')) return false;
   return /^[A-Za-z0-9_@./-]*package\.json$/.test(path);
 }
 
@@ -153,7 +153,7 @@ export function readManifestPair(execFile, path) {
  * check, or whose read throws, warns and is skipped rather than aborting the
  * gate: one unreadable manifest must not stop the others from being checked.
  */
-export function readAllManifestPairs(execFile, paths, warn = () => {}) {
+export function readAllManifestPairs(execFile, paths, warn) {
   const head = {};
   const staged = {};
   for (const path of paths) {
@@ -161,13 +161,12 @@ export function readAllManifestPairs(execFile, paths, warn = () => {}) {
       warn(`${path} — rejected by path safety check`);
       continue;
     }
-    try {
-      const pair = readManifestPair(execFile, path);
-      head[path] = pair.head;
-      staged[path] = pair.staged;
-    } catch (err) {
-      warn(`could not read manifest ${path}: ${err.message}`);
-    }
+    // No try/catch: `readManifest` absorbs every read failure and returns null,
+    // so a pair can never throw. A catch here would be unreachable code that
+    // reads as if unreadable manifests were reported — they are not.
+    const pair = readManifestPair(execFile, path);
+    head[path] = pair.head;
+    staged[path] = pair.staged;
   }
   return { head, staged };
 }
