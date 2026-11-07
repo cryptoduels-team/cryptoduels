@@ -3,6 +3,7 @@
 import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
+import { motionDurationS } from '@/shared/lib/motion-tokens';
 import { cryptoRandomInt } from '@/shared/lib/random';
 
 /**
@@ -105,7 +106,7 @@ export function NumberVisual({ value, isRevealed, comparison = 'idle' }: NumberV
             border: '1px solid var(--accent-border-translucent)',
           }}
           animate={{ opacity: [0.3, 0.6, 0.3] }}
-          transition={{ duration: 1.2, repeat: Infinity }}
+          transition={{ duration: motionDurationS.loop, repeat: Infinity, ease: 'linear' }}
         />
       )}
     </m.div>
