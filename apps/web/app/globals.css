@@ -146,16 +146,11 @@
 }
 
 .animate-pulse-ring-inner {
-  animation: pulse-ring 2.4s ease-in-out infinite;
+  animation: pulse-ring var(--motion-loop) linear infinite;
 }
 
 .animate-pulse-ring-outer {
-  animation: pulse-ring-outer 2.4s ease-in-out infinite 0.4s;
-}
-
-/* Promote pulse-ring animations to compositor layer */
-[class*="animate-pulse-ring"] {
-  will-change: transform, opacity;
+  animation: pulse-ring-outer var(--motion-loop) linear infinite 0.4s;
 }
 
 /* ===== Reduce motion: OS preference + data attribute override ===== */

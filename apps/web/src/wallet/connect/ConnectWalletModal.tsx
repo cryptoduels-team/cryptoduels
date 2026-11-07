@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useState } from 'react';
 import { cn } from '@/shared/lib/cn';
+import { motionDurationS } from '@/shared/lib/motion-tokens';
 import {
   Dialog,
   DialogDescription,
@@ -105,7 +106,7 @@ export function ConnectWalletModal({
                   disabled={isConnecting}
                   whileHover={isConnecting ? undefined : { scale: 1.05 }}
                   whileTap={isConnecting ? undefined : { scale: 0.92 }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+                  transition={{ duration: motionDurationS.interaction, ease: 'easeOut' }}
                   className={cn(
                     'flex size-8 items-center justify-center rounded-full',
                     'bg-[var(--background-elevated)] text-text-muted',

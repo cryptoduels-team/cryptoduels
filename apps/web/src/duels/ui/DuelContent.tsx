@@ -20,6 +20,7 @@ import { getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 import { validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -222,7 +223,7 @@ function MockVrfDuel({
               initial="initial"
               animate="animate"
               exit="exit"
-              transition={{ duration: 0.3 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="flex w-full flex-col items-center"
             >
               <ResolvingState
@@ -239,7 +240,7 @@ function MockVrfDuel({
               initial="initial"
               animate="animate"
               exit="exit"
-              transition={{ duration: 0.3 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="flex w-full flex-col items-center"
             >
               <ResultState

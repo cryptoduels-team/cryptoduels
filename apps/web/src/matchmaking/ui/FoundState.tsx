@@ -2,7 +2,7 @@
 
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
-import { spring } from '@/shared/lib/motion';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 interface FoundStateProps {
   countdown: number;
@@ -20,7 +20,7 @@ export function FoundState({ countdown, gameName, gameId }: FoundStateProps) {
       <m.h2
         initial={{ opacity: 0, scale: 0.85, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={spring.bouncy}
+        transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
         className="font-display text-[36px] font-semibold tracking-[-0.02em] text-accent text-center"
         style={{ textShadow: '0 0 32px var(--accent-text-glow)' }}
       >
@@ -32,7 +32,7 @@ export function FoundState({ countdown, gameName, gameId }: FoundStateProps) {
         <m.p
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ ...spring.snappy, delay: 0.15 }}
+          transition={{ duration: motionDurationS.enter, ease: motionEase.out, delay: 0.15 }}
           className="font-display text-[20px] font-semibold text-accent text-center"
         >
           {gameName}
@@ -52,7 +52,7 @@ export function FoundState({ countdown, gameName, gameId }: FoundStateProps) {
             initial={{ opacity: 0, scale: 1.4, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.7, y: 4 }}
-            transition={spring.snappy}
+            transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
             className="inline-block text-accent font-semibold"
           >
             {countdown}

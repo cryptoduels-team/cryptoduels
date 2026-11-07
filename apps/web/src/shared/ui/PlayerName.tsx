@@ -3,6 +3,7 @@
 import { useRnsName } from '@sky-mavis/tanto-widget';
 import { m } from 'motion/react';
 import { truncateAddress } from '@/shared/lib/format';
+import { motionDurationS } from '@/shared/lib/motion-tokens';
 
 interface PlayerNameProps {
   address: string;
@@ -43,7 +44,7 @@ export function PlayerName({ address, className }: PlayerNameProps) {
         <m.span
           className="inline-block"
           animate={{ opacity: [0.4, 0.8, 0.4] }}
-          transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+          transition={{ duration: motionDurationS.loop, repeat: Infinity, ease: 'linear' }}
         >
           {truncateAddress(address)}
         </m.span>

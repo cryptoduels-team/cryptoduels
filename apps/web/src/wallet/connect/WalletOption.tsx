@@ -4,6 +4,7 @@ import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
+import { motionDurationS } from '@/shared/lib/motion-tokens';
 
 interface WalletOptionProps {
   name: string;
@@ -34,7 +35,7 @@ export function WalletOption({
       data-variant={muted ? 'muted' : 'default'}
       whileHover={disabled ? undefined : { scale: 1.01 }}
       whileTap={disabled ? undefined : { scale: 0.98 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+      transition={{ duration: motionDurationS.interaction, ease: 'easeOut' }}
       className={cn(
         'group w-full rounded-2xl border text-left transition-colors duration-200',
         'flex flex-col gap-1.5 px-4 pt-4 pb-3',

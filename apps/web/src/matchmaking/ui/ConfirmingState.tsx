@@ -2,7 +2,7 @@
 
 import { m } from 'motion/react';
 import { BackToLobbyButton } from '@/matchmaking/ui/BackToLobbyButton';
-import { spring } from '@/shared/lib/motion';
+import { motionDurationS } from '@/shared/lib/motion-tokens';
 
 interface ConfirmingStateProps {
   onCancel: () => void;
@@ -35,12 +35,12 @@ export function ConfirmingState({ onCancel }: ConfirmingStateProps) {
         Está tardando más de lo habitual. Puedes cancelar si lo prefieres.
       </p>
 
-      {/* Spinner — spring pulse in continuous loop (same pattern as MatchingState) */}
+      {/* Spinner — linear infinite loop at the loop token */}
       <m.span
         className="inline-block size-5 rounded-full border-2 border-[var(--accent-border-translucent)] border-t-accent"
         style={{ willChange: 'transform' }}
         animate={{ scale: [0.85, 1.15, 0.85] as number[] }}
-        transition={{ ...spring.gentle, repeat: Infinity }}
+        transition={{ duration: motionDurationS.loop, repeat: Infinity, ease: 'linear' }}
         role="status"
         aria-live="polite"
         aria-label="Confirmando, esperando confirmación"
