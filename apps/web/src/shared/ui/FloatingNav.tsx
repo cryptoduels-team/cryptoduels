@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/shared/lib/cn';
 import { truncateAddress } from '@/shared/lib/format';
 import { spring } from '@/shared/lib/motion';
-import { smoothScrollToTop } from '@/shared/lib/smooth-scroll';
+import { smoothScrollToTop } from '@/shared/motion/smooth-scroll';
 
 interface FloatingNavProps {
   variant?: 'public' | 'authenticated';

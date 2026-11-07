@@ -1,7 +1,7 @@
 /**
  * ScrollToButton — render contract plus one rule: the journey to the target
  * honours the user's motion preference. The travel itself belongs to
- * `@/shared/lib/smooth-scroll` and is covered there, so this file only proves the
+ * `@/shared/motion/smooth-scroll` and is covered there, so this file only proves the
  * button asks for it and that a missing target does nothing.
  */
 

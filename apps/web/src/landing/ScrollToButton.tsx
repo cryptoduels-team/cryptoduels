@@ -1,6 +1,6 @@
 'use client';
 
-import { smoothScrollToElement } from '@/shared/lib/smooth-scroll';
+import { smoothScrollToElement } from '@/shared/motion/smooth-scroll';
 
 interface ScrollToButtonProps {
   targetId: string;

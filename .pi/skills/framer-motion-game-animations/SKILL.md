@@ -28,7 +28,7 @@ metadata:
 
 > Verificado: 2026-10-20 — Motion 14.4.0, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
 >
-> **v14 migration status**: Latest npm = 14.4.0 (2026-10-18). CryptoDuels lockfile: `motion@^13.4.0`. v14 is a major version bump with NO user-facing breaking changes — only removal of internal `framer-motion` compatibility shims (smaller bundle, no API changes). Recent additions: hardware acceleration for independent transforms (x, y, scaleX, scaleY) in v14.2.0, `scaleZ` support (v14.3.0), `stagger()` accepts `from: "edges" | "random"` (v14.3.0), `cubicBezier` 2x faster (v14.3.1), `drag` gesture for JS API (v14.4.0). Migration guide: [motion.dev/docs/react-upgrade-guide](https://motion.dev/docs/react-upgrade-guide#140). Source: [npm dist-tags](https://registry.npmjs.org/motion), [CHANGELOG](https://raw.githubusercontent.com/motiondivision/motion/main/CHANGELOG.md).
+> **v14 migration status**: Latest npm = 14.4.0 (2026-10-18). CryptoDuels `apps/web/package.json`: `motion@^14.8.0` (installed 14.8.0). v14 was a major version bump with NO user-facing breaking changes — only removal of internal `framer-motion` compatibility shims (smaller bundle, no API changes). Recent additions: hardware acceleration for independent transforms (x, y, scaleX, scaleY) in v14.2.0, `scaleZ` support (v14.3.0), `stagger()` accepts `from: "edges" | "random"` (v14.3.0), `cubicBezier` 2x faster (v14.3.1), `drag` gesture for JS API (v14.4.0). Migration guide: [motion.dev/docs/react-upgrade-guide](https://motion.dev/docs/react-upgrade-guide#140). Source: [npm dist-tags](https://registry.npmjs.org/motion), [CHANGELOG](https://raw.githubusercontent.com/motiondivision/motion/main/CHANGELOG.md).
 
 ## Context Economy
 
@@ -74,7 +74,7 @@ metadata:
 | `propagate` | Control gesture propagation on nested motion elements |
 | `animate.addEffect()` | Register effects to drive non-DOM subjects (canvas/WebGL) |
 
-**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0` (latest on npm: 14.4.0; v14 has no breaking changes for game animations).
+**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^14.8.0`, installed 14.8.0 (notes below kept as history: v14 had no breaking changes for game animations).
 
 ```ts
 import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';
@@ -383,7 +383,7 @@ const handleResult = useCallback(async (result: DuelResult) => {
 
 For programmatic control. CSS kills UI animations; `data-reduce-motion="false"` forces even if OS disables.
 
-> **CRITICAL**: Game animations are gameplay-essential. Check `data-reduce-motion="true"` for explicit opt-out, NOT `prefers-reduced-motion` media query. CSS: `[data-game-animation] * { animation-duration: revert !important; }`. Known bug: Windows "Animation effects" OFF → Chrome reports reduce → coin flip skipped.
+> **Reduced motion (superseded 2026-11-07)**: the rule that said to ignore `prefers-reduced-motion` for game animations is no longer correct. The game keeps the **information** and drops the **motion**: resolve once with `prefersReducedMotion()` from `@/shared/lib/smooth-scroll` (OS preference, overridable by `data-reduce-motion` in both directions), and when true reveal the result immediately with an opacity-only transition of at most `motionDurationS.enter` — no spin, no flip, no scale-in. CSS keeps `[data-game-animation]` outside the global kill rule so the reduced branch owns its timing. Normative rule: `docs/product/CONVENTIONS.md` § Movimiento.
 
 ## 11. Winner/Loser Feedback
 
@@ -406,7 +406,7 @@ const loserVariants = { idle: { x: 0 }, shake: { x: [0,-8,8,-6,6,-4,4,0], backgr
 | Missing `backfaceVisibility: 'hidden'` | Both faces need it |
 | **opacity on ancestor of 3D** | `opacity < 1` flattens `preserve-3d`. Keep game outside AnimatePresence. |
 | **game animation inside AnimatePresence** | AnimatePresence `opacity: 0` flattens 3D. Use `<div data-game-animation>` outside. |
-| **checking OS media query for game skip** | Check `dataset.reduceMotion === 'true'` instead. |
+| **playing the 3D sequence under `prefers-reduced-motion`** | Reveal the result with opacity only, at most `motionDurationS.enter`; resolve with `prefersReducedMotion()`. |
 
 ## Reference material
 

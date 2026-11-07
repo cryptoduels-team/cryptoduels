@@ -1,4 +1,5 @@
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { prefersReducedMotion } from '@/shared/motion/reduced-motion';
 
 /**
  * The reveal timeline every instant game shares.
@@ -35,10 +36,7 @@ export function useRevealTimeline(
   onComplete: () => void,
 ): void {
   useMountEffect(() => {
-    const reduceMotion =
-      typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
-
-    if (reduceMotion) {
+    if (prefersReducedMotion()) {
       setPhase('feedback');
       const timer = setTimeout(onComplete, 500);
       return () => clearTimeout(timer);
