@@ -126,15 +126,6 @@ describe('D5 — receipt-check module extraction', () => {
     expect(typeof receiptRetryShouldRetry).toBe('function');
   });
 
-  it('D5.2a — build-saga-deps.ts receiptCheck is self-contained (bounded waitForTransactionReceipt, no dead imports)', () => {
-    const src = readSource('build-saga-deps.ts');
-    // The receiptCheck closure uses waitForTransactionReceipt with a 15s bound.
-    // The standalone checkReceipt (no built-in timeout) is NOT imported here —
-    // a dead import would violate clean-code (removed after design evolution).
-    expect(src).toContain('waitForTransactionReceipt');
-    expect(/import.*\bcheckReceipt\b.*from.*['"]\.\/receipt-check/.test(src)).toBe(false);
-  });
-
   it('D5.2b — create-duel-saga.ts does NOT import checkReceipt directly (uses deps.receiptCheck)', () => {
     const src = readSource('create-duel-saga.ts');
     // The saga uses deps.receiptCheck (injected) instead of importing checkReceipt directly.
@@ -147,16 +138,9 @@ describe('D5 — receipt-check module extraction', () => {
     );
   });
 
-  it('D5.3 — build-saga-deps receiptCheck RETHROWS RPC errors (trust-chain, never returns null)', () => {
-    // JD finding A6: a `return null` inside the catch made the saga compensate
-    // with unknown on-chain state. The trust-chain contract requires the error
-    // to propagate to checkReceiptBeforeCompensate, which skips compensation.
-    const src = readSource('build-saga-deps.ts');
-    const catchBlock = src.slice(
-      src.indexOf('receiptCheck: async'),
-      src.indexOf('onReceiptSuccess:'),
-    );
-    expect(catchBlock).toContain('throw');
-    expect(catchBlock).not.toMatch(/catch\s*(\([^)]*\))?\s*\{\s*[\s\S]*?return\s+null/);
-  });
+  // D5.2a and D5.3 used to read build-saga-deps.ts, which nothing imports: the
+  // join-queue saga path it served was replaced by ADR-0026 commit-reveal. The
+  // trust-chain rule they guarded is real and now lives in
+  // matchmaking/bot-saga-deps.test.ts (BS.1–BS.3), against the builder the bot
+  // path actually calls.
 });

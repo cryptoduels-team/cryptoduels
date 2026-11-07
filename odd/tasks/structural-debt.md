@@ -202,3 +202,26 @@ otro» ya dice, que es exactamente lo que `clean-code` prohíbe.
 tenga la versión larga del §12. Al mergear esta rama, `origin/main` pasa a tener la
 versión corta y los 3 bloques dejarán de ser «nuevos». Alternativa si se prefiere no
 mergear todavía: aceptar el gate con conocimiento del neto medido.
+
+## Seguimiento (rama `refactor/structural-debt-followup`) — cierre de los abiertos
+
+**L12 — `build-saga-deps.ts` sí era muerto, y su test guardaba un invariante que nadie probaba en el código vivo.**
+Medido: `createDuelSaga` lo importan solo `bot-queue-handler.ts:14,76` y `bot.ts:19`, y ambos le pasan
+`buildBotSagaDeps`. El camino humano **no** usa el saga: `join-queue.ts:352` llama a `proposeCommit`,
+que es ADR-0026 (el emparejamiento no firma; cada jugador firma su lado). Así que `build-saga-deps.ts`
+era la variante del camino join-queue previa a ADR-0026 y quedó huérfana. El comentario de cabecera de
+`join-queue.ts` decía «trigger saga» y «Requeue helpers extracted to build-saga-deps.ts»: las dos cosas
+falsas. Corregido citando ADR-0026.
+
+**Lo importante no era borrar el fichero, era el test.** `D5.2a`/`D5.3` leían `build-saga-deps.ts` **como
+texto** para verificar el invariante de JD-A6: en estado on-chain desconocido, `receiptCheck` debe lanzar,
+nunca resolver `null` (un `null` se lee como «no éxito», el saga compensa y el escrow del jugador queda
+varado on-chain). Ese invariante **sí** está en el código vivo (`bot-saga-deps.ts:53` hace `throw err`),
+pero **no tenía ningún test**: el único que lo miraba apuntaba al fichero muerto.
+
+Arreglo: `matchmaking/bot-saga-deps.test.ts` con tres casos **conductuales** (no coincidencia de texto)
+sobre el builder que el camino de bots realmente llama — BS.1 rechaza en fallo de RPC, BS.2 éxito, BS.3
+revertido. **Probado que puede fallar**: sustituir `throw err` por `return null as never` pone BS.1 en rojo
+y deja BS.2/BS.3 verdes, que es exactamente la firma del bug A6.
+
+knip: 55 → 54. Worker: 2944 pasan / 4 skips preexistentes.
