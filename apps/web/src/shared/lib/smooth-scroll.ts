@@ -1,19 +1,42 @@
-const DEFAULT_DURATION_MS = 600;
+/**
+ * Scroll position changes are orientation, not decoration: a user who asks the OS
+ * for less motion still gets where they asked to go, they just stop travelling
+ * through a 600 ms animation they did not ask for.
+ *
+ * The previous implementation hand-rolled the journey with
+ * `requestAnimationFrame` + a cubic ease. That is the anti-pattern the motion
+ * guidance names: the browser already animates scrolling off the main thread
+ * (private `behavior: 'smooth'`), and a rAF loop competes with it for frames.
+ * Deleting it also deletes the only reason this module had a duration.
+ */
 
-export function easeInOutCubic(t: number): number {
-  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+/** Explicit override wins over the OS preference, in both directions. */
+export function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (typeof window.matchMedia !== 'function') return false;
+
+  const override = document.documentElement.dataset.reduceMotion;
+  if (override === 'true') return true;
+  if (override === 'false') return false;
+
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-export function smoothScrollToTop(durationMs: number = DEFAULT_DURATION_MS): void {
-  if (typeof window === 'undefined') return;
-  const start = window.scrollY;
-  if (start === 0) return;
+function scrollBehavior(): ScrollBehavior {
+  return prefersReducedMotion() ? 'auto' : 'smooth';
+}
 
-  const startTime = performance.now();
-  const step = (now: number) => {
-    const progress = Math.min((now - startTime) / durationMs, 1);
-    window.scrollTo(0, start * (1 - easeInOutCubic(progress)));
-    if (progress < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
+export function smoothScrollToTop(): void {
+  if (typeof window === 'undefined') return;
+  if (window.scrollY === 0) return;
+  window.scrollTo({ top: 0, behavior: scrollBehavior() });
+}
+
+export function smoothScrollToElement(id: string): void {
+  if (typeof window === 'undefined') return;
+  const target = document.getElementById(id);
+  if (!target) return;
+
+  const top = target.getBoundingClientRect().top + window.scrollY;
+  window.scrollTo({ top, behavior: scrollBehavior() });
 }
