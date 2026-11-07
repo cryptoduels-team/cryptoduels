@@ -31,10 +31,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   CannotJoinOwnIntent: 'No puedes unirte a tu propio intent.',
   IntentExpired: 'Este intent ya expiró.',
   RonNotAcceptedForSkillGames: 'Los juegos de habilidad no aceptan RON. Intenta de nuevo sin RON.',
-  // Declared in CryptoDuelsVaultSkill.sol and GameResolver.sol; reachable from
-  // this flow, and without an entry the player gets the generic failure text.
-  ZeroAmount: 'No se puede jugar con una apuesta de cero. Elige un nivel.',
+  // Declared in GameResolver.sol and CryptoDuelsVaultAdmin.sol, and reachable: the
+  // intent flow takes gameType from the client, so a bad value reverts here.
   InvalidGameType: 'Tipo de juego no válido. Elige otro.',
+  // Declared in CryptoDuelsVaultAdmin.sol. Cancel and expire are player-initiated,
+  // so both are reachable: one when the wallet is not the owner, one on the race
+  // between the UI deciding an intent expired and the chain still accepting it.
+  NotIntentOwner: 'Este intent no es tuyo, no puedes cancelarlo.',
+  IntentNotExpired: 'Este intent todavía no ha expirado. Espera a que venza.',
 };
 
 /**

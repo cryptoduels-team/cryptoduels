@@ -50,12 +50,29 @@ describe('parseIntentError', () => {
     expect(parseIntentError(loop)).toBe('La transacción falló. Inténtalo de nuevo.');
   });
 
-  it('PE.6 — the two errors this flow can surface are mapped', () => {
-    expect(parseIntentError(new Error('execution reverted: custom error ZeroAmount()'))).toBe(
-      'No se puede jugar con una apuesta de cero. Elige un nivel.',
-    );
+  it('PE.6 — the errors this flow can surface are mapped', () => {
     expect(
       parseIntentError(new Error('execution reverted: custom error InvalidGameType(99)')),
     ).toBe('Tipo de juego no válido. Elige otro.');
+  });
+
+  it('PE.8 — ZeroAmount is not mapped, because the intent flow cannot revert it', () => {
+    // ZeroAmount is declared and reverted only in CryptoDuelsVault.sol
+    // (deposit/withdraw/claimFees). No function in CryptoDuelsVaultIntents.sol
+    // reverts it, so an entry here would be dead mapping pretending to be cover.
+    expect(parseIntentError(new Error('execution reverted: custom error ZeroAmount()'))).toBe(
+      'La transacción fue rechazada. Inténtalo de nuevo.',
+    );
+  });
+
+  it('PE.7 — the player-initiated cancel and expire errors are mapped', () => {
+    // Both are declared in CryptoDuelsVaultAdmin.sol and reachable from a button
+    // the player presses, so neither may fall through to the generic text.
+    expect(parseIntentError(new Error('execution reverted: custom error NotIntentOwner()'))).toBe(
+      'Este intent no es tuyo, no puedes cancelarlo.',
+    );
+    expect(parseIntentError(new Error('execution reverted: custom error IntentNotExpired()'))).toBe(
+      'Este intent todavía no ha expirado. Espera a que venza.',
+    );
   });
 });
