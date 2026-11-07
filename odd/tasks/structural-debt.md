@@ -245,3 +245,25 @@ de reverts. Cuatro casos nuevos, 72/72 en `duel-intent`.
 **Rutas muertas en la skill `idempotency-patterns`.** Citaba `apps/worker/src/lib/idempotency.ts` y
 `apps/worker/src/lib/with-idempotency.ts`; ninguna existe (la casa del worker es `src/infra/`). Ahora los
 bloques dicen que son patrón ilustrativo y que el helper no existe hoy, para que no vuelvan a pudrirse.
+
+**L14 — N5: los catálogos WS no son duplicados, son dos protocolos, y el doc mentía.**
+Medido antes de tocar nada:
+
+| | fichero | líneas | exports | quién lo usa |
+|---|---|---|---|---|
+| vivo | `apps/worker/src/ws/schemas.ts` | 237 | 20 | los handlers del worker (validación real del tráfico entrante) |
+| casi muerto | `packages/shared/src/schemas/ws-messages.ts` | 332 | 27 | el worker importa **3** símbolos (`CorrelationId`, `SiweAuthPayloadSchema`, `SKILL_GAME_TYPE`) |
+
+- **El frontend no importa `schemas/ws-messages.ts` en ningún sitio.** Usa los tipos de `types/message.ts`.
+- Los dos **no son el mismo protocolo**: shared valida `DuelChooseSchema.requestId` con `ulidField` (26 chars
+  Crockford) mientras el worker acepta UUIDv7 y cadenas opacas de hasta 64 chars. **Mover el worker a shared
+  rechazaría mensajes que hoy son válidos** — es un cambio de contrato de cable, no una deduplicación.
+
+Por eso **no unifiqué**: hacerlo habría roto clientes. Lo que sí hice (N5a) es dejar de mentir en la
+documentación: `data-validation-patterns` decía «Both apps/web and apps/worker import the same schemas —
+single source of truth, no duplication» y es falso; `message-protocol-design` mandaba a shared como
+«canonical Zod schema» y el catálogo vivo está en el worker. Las dos skills dicen ahora el estado real,
+con la regla operativa mientras no se decida (mensaje nuevo → worker + `types/message.ts`).
+
+**N5b queda como decisión del director** (ver la pregunta al final del reporte): el contrato WS tiene dos
+finales posibles y ninguno es «obvio».
