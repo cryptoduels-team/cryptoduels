@@ -21,93 +21,52 @@
 /*  Imports (top-level for synchronous isMainModule)                   */
 /* ------------------------------------------------------------------ */
 
-import { pathToFileURL } from 'node:url';
+import {
+  collectChangedDependencies,
+  extractAliasPackage,
+  extractAliasVersionSpec,
+  isMainModule,
+  readAllManifestPairs,
+  readPnpmWorkspace,
+} from './lib/manifest-io.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Pure helpers                                                       */
 /* ------------------------------------------------------------------ */
 
 /**
- * Parse a package.json object into an array of { name, version } for a
- * given dependency type key.
- */
-function extractDeps(pkgJson, depKey) {
-  const deps = pkgJson[depKey] || {};
-  const entries = [];
-  for (const [name, version] of Object.entries(deps)) {
-    entries.push({ name, version });
-  }
-  return entries;
-}
-
-/**
- * Return changed deps between head and staged manifests.
- */
-function collectChangedDependencies(staged, head) {
-  const depKeys = ['dependencies', 'devDependencies', 'optionalDependencies'];
-  const changed = new Map();
-
-  for (const depKey of depKeys) {
-    const stagedDeps = extractDeps(staged, depKey);
-    const headDeps = extractDeps(head, depKey);
-    const headMap = new Map(headDeps.map((d) => [d.name, d]));
-
-    for (const dep of stagedDeps) {
-      const headVersion = headMap.get(dep.name);
-      if (!headVersion || headVersion.version !== dep.version) {
-        changed.set(dep.name, {
-          name: dep.name,
-          version: dep.version,
-          manifestPath: '(staged manifest)',
-        });
-      }
-    }
-  }
-
-  return [...changed.values()];
-}
-
-/**
  * Parse the allowBuilds map from pnpm-workspace.yaml content (pnpm 12 setting; keys set to true are approved).
- * Supports both inline (`key: [a, b, c]`) and multi-line array format.
+ * Supports both inline (`allowBuilds: {}`) and multi-line map format.
+ *
+ * Returns `null` when the `allowBuilds` key is completely absent from the YAML
+ * (configuration missing / file unparsable) — callers must treat this as a
+ * blocking error.  Returns `[]` when the key exists but is empty (legitimate:
+ * the repo has no build scripts and the gate has nothing to check).
  */
 function parseAllowBuilds(content) {
   const text = String(content ?? '');
 
-  // pnpm 12 map form:
+  // Inline empty map: `allowBuilds: {}`
+  if (/allowBuilds\s*:\s*\{\s*\}/.test(text)) return [];
+
+  // pnpm 12 map form (multi-line):
   //   allowBuilds:
   //     'pkg': true
   // Approved packages are the keys whose value is `true`.
   const blockMatch = text.match(/allowBuilds\s*:\s*\n([\s\S]*?)(?=\n[a-zA-Z]|$)/);
-  if (blockMatch) {
-    const items = [];
-    for (const line of blockMatch[1].split('\n')) {
-      const m = line.trim().match(/^['"]?([^'":]+)['"]?\s*:\s*true/);
-      if (m) items.push(m[1]);
-    }
-    if (items.length > 0) return items;
+  if (!blockMatch) {
+    // The key may still be present with nothing after it — `allowBuilds:` as the
+    // last line of the file, with no trailing newline. That is an empty allowlist,
+    // not a missing key, and blocking there would be a false positive.
+    return /^\s*allowBuilds\s*:/m.test(text) ? [] : null;
   }
 
-  return [];
-}
-
-/**
- * For npm alias specs ("npm:pkg@range"), extract the real package name.
- */
-function extractAliasPackage(versionSpec) {
-  if (typeof versionSpec !== 'string' || !versionSpec.startsWith('npm:')) return null;
-  const afterPrefix = versionSpec.slice(4);
-  if (!afterPrefix) return null;
-  if (afterPrefix.startsWith('@')) {
-    const lastAt = afterPrefix.lastIndexOf('@');
-    if (lastAt > 0 && lastAt < afterPrefix.length - 1) {
-      return afterPrefix.substring(0, lastAt);
-    }
-    return afterPrefix;
+  const items = [];
+  for (const line of blockMatch[1].split('\n')) {
+    const m = line.trim().match(/^['"]?([^'":]+)['"]?\s*:\s*true/);
+    if (m) items.push(m[1]);
   }
-  const atIdx = afterPrefix.indexOf('@');
-  if (atIdx > 0) return afterPrefix.substring(0, atIdx);
-  return afterPrefix;
+  return items; // [] means key present but empty; non-empty means allowlist
 }
 
 /**
@@ -158,34 +117,6 @@ async function queryRegistry(packageName, timeoutMs) {
 /*  Manifest helpers                                                   */
 /* ------------------------------------------------------------------ */
 
-function readStagedManifest(gitShowStaged, path) {
-  try {
-    const blob = gitShowStaged(path);
-    if (!blob) return null;
-    return JSON.parse(blob);
-  } catch {
-    return null;
-  }
-}
-
-function readHeadManifest(gitShowHead, path) {
-  try {
-    const blob = gitShowHead(path);
-    if (!blob) return null;
-    return JSON.parse(blob);
-  } catch {
-    return null;
-  }
-}
-
-function readPnpmWorkspace(readFileFn, path) {
-  try {
-    return readFileFn(path, 'utf8');
-  } catch {
-    return '';
-  }
-}
-
 /* ------------------------------------------------------------------ */
 /*  Main check                                                         */
 /* ------------------------------------------------------------------ */
@@ -224,8 +155,11 @@ async function checkBuildScriptsAllowlist(opts) {
     );
 
     for (const { dep, queryName, result } of batchResults) {
-      // Skip unresolvable specs (workspace:, file:, etc.)
-      if (isUnresolvableSpec(dep.version)) {
+      // Skip unresolvable specs (workspace:, file:, etc.). An `npm:` alias is NOT
+      // one of them: it installs a real package, and `queryName` above is already
+      // that package's name, so its install scripts can be checked. Skipping the
+      // alias form let a postinstall run unvetted (judgment-day JD-A-002).
+      if (extractAliasVersionSpec(dep.version) === null && isUnresolvableSpec(dep.version)) {
         warnings.push(
           `WARNING: ${dep.name}@${dep.version} — ${path} (non-registry spec, cannot check install scripts)`,
         );
@@ -263,11 +197,6 @@ async function checkBuildScriptsAllowlist(opts) {
 /*  CLI execution                                                      */
 /* ------------------------------------------------------------------ */
 
-function isMainModule(importMetaUrl, argvPath) {
-  if (!argvPath) return false;
-  return importMetaUrl === pathToFileURL(argvPath.replace(/\\/g, '/')).href;
-}
-
 if (isMainModule(import.meta.url, process.argv[1])) {
   const { readFileSync } = await import('node:fs');
   const { execFileSync } = await import('node:child_process');
@@ -288,36 +217,22 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     process.exit(0);
   }
 
-  const headManifests = {};
-  const stagedManifestsParsed = {};
-
-  for (const path of stagedPaths) {
-    if (!/^[A-Za-z0-9_@./-]*package\.json$/.test(path)) {
-      console.error(`WARN: ${path} — rejected by path safety check`);
-      continue;
-    }
-
-    try {
-      headManifests[path] = readHeadManifest(
-        () => String(execFileSync('git', ['show', `HEAD:${path}`], { encoding: 'utf8' })) || null,
-        path,
-      );
-      stagedManifestsParsed[path] = readStagedManifest(
-        (p) => String(execFileSync('git', ['show', `:${p}`], { encoding: 'utf8' })) || null,
-        path,
-      );
-    } catch (err) {
-      console.error(`WARN: could not read manifest ${path}: ${err.message}`);
-    }
-  }
+  const { head: headManifests, staged: stagedManifestsParsed } = readAllManifestPairs(
+    execFileSync,
+    stagedPaths,
+    (msg) => console.error(`WARN: ${msg}`),
+  );
 
   // Parse allowBuilds from pnpm-workspace.yaml
   const workspaceContent = readPnpmWorkspace(readFileSync, 'pnpm-workspace.yaml');
   const onlyBuiltDeps = parseAllowBuilds(workspaceContent);
 
-  if (onlyBuiltDeps.length === 0) {
-    console.error('WARN: allowBuilds not found in pnpm-workspace.yaml — allowlist check skipped');
-    process.exit(0);
+  if (onlyBuiltDeps === null) {
+    console.error(
+      'FATAL: allowBuilds key is missing from pnpm-workspace.yaml — the supply-chain gate cannot run without it. ' +
+        'Add `allowBuilds:` with at least one approved package (or `allowBuilds: {}` for an empty allowlist) before committing.',
+    );
+    process.exit(1);
   }
 
   const result = await checkBuildScriptsAllowlist({
@@ -325,7 +240,7 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     headManifests,
     stagedManifestsParsed,
     onlyBuiltDeps,
-    queryRegistryFn: (name, timeoutMs) => queryRegistry(name, timeoutMs),
+    queryRegistryFn: queryRegistry,
     timeoutMs: 5000,
   });
 

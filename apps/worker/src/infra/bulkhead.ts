@@ -11,6 +11,9 @@ import { logger } from '../logger.js';
 
 // ── Bulkhead configuration per subsystem ───────────────────────────────
 
+/** Upper bound on the backoff between bulkhead admission polls. */
+const MAX_ADMISSION_POLL_MS = 250;
+
 const BULKHEAD_LIMITS = {
   rpcRead: 20,
   rpcWrite: 5,
@@ -141,7 +144,7 @@ export function stopBulkhead(subsystem: Subsystem, timeoutMs: number = 10_000): 
         resolve();
         return;
       }
-      setTimeout(() => poll(Math.min(delay * 2, 250)), delay);
+      setTimeout(() => poll(Math.min(delay * 2, MAX_ADMISSION_POLL_MS)), delay);
     };
     poll(10);
   });

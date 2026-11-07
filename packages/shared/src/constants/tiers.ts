@@ -15,12 +15,39 @@ export const TIERS: readonly TierConfig[] = Object.freeze([
 ] as const satisfies readonly TierConfig[]);
 
 /**
- * Calculate prize for a tier: pot - fee.
- * @security This mirrors the on-chain fee formula: fee = (2 * entryAmount * feeBps) / 10000.
- * MUST produce identical results to the Vault contract. Parity test required before mainnet.
+ * Hard cap on the fee, in basis points. Mirrors
+ * `CryptoDuelsVaultAdmin.sol`: `uint16 public constant MAX_FEE_BPS = 1000;`.
+ *
+ * Lives here rather than in the web app because it is a protocol constant, not
+ * a UI concern: the contract reverts `setTier()` above it, so any consumer that
+ * validates against a different number is wrong. `fee-cap-parity.test.ts` reads
+ * the Solidity source and fails if the two drift.
+ */
+export const MAX_FEE_BPS = 1_000n;
+
+/**
+ * The pot/fee/prize split for one duel, from the raw amounts.
+ *
+ * This is the single implementation of the fee formula. The web app's
+ * `calculateDuelPrize(...)` delegates to it, so there is one place where the
+ * arithmetic lives and one place to change if the contract ever changes.
+ *
+ * Multiply before divide: `(pot / 10000) * bps` truncates small pots to zero.
+ */
+export function calculateSplit(
+  entryAmount: bigint,
+  feeBps: bigint,
+): { pot: bigint; fee: bigint; prize: bigint } {
+  const pot = entryAmount * 2n;
+  const fee = (pot * feeBps) / 10_000n;
+  return { pot, fee, prize: pot - fee };
+}
+
+/**
+ * Prize for a tier. A thin wrapper over `calculateSplit` so the tier-level
+ * caller does not repeat the arithmetic — the worker's integration test uses
+ * this as its oracle against the real resolver.
  */
 export function calculatePrize(tier: TierConfig): bigint {
-  const pot = tier.entryAmount * 2n;
-  const fee = (pot * BigInt(tier.feeBps)) / 10000n;
-  return pot - fee;
+  return calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize;
 }

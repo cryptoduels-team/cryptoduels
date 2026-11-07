@@ -13,8 +13,26 @@ export function cmdGet(store: MockRedisStore, key: string): string | null {
   return store.strings.get(key) ?? null;
 }
 
-export function cmdSet(store: MockRedisStore, key: string, value: string): 'OK' {
+/**
+ * `SET key value [EX seconds]`.
+ *
+ * The `EX` form is supported because the BDD mock needed it and a second copy
+ * of this function without it would drift. Any argument that is not `EX`
+ * followed by a number is ignored, matching the previous behaviour of both
+ * copies.
+ */
+export function cmdSet(
+  store: MockRedisStore,
+  key: string,
+  value: string,
+  ...args: unknown[]
+): 'OK' {
   store.strings.set(key, value);
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === 'EX' && typeof args[i + 1] === 'number') {
+      store.ttls.set(key, args[i + 1] as number);
+    }
+  }
   return 'OK';
 }
 
@@ -296,4 +314,27 @@ export function cmdFlushall(store: MockRedisStore): 'OK' {
   store.sets.clear();
   store.ttls.clear();
   return 'OK';
+}
+
+/**
+ * `ZRANGEBYSCORE key min max` — members with `score <= max`.
+ *
+ * `min` is accepted for signature compatibility and ignored: both call sites
+ * only ever filter on the upper bound, and pretending to support a lower bound
+ * that nothing tests would be worse than saying so.
+ */
+export function cmdZrangebyscore(
+  store: MockRedisStore,
+  key: string,
+  _min: string,
+  max: string,
+): string[] {
+  const zset = store.sortedSets.get(key);
+  if (!zset) return [];
+  const cutoff = Number(max);
+  const results: string[] = [];
+  for (const [member, score] of zset) {
+    if (score <= cutoff) results.push(member);
+  }
+  return results;
 }

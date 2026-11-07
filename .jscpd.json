@@ -43,6 +43,7 @@
     "**/pnpm-lock.yaml",
     "**/package-lock.json",
     "**/yarn.lock",
-    "**/contracts/scripts/**"
+    "**/contracts/scripts/**",
+    "**/docs/constitutions/**"
   ]
 }

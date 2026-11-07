@@ -20,57 +20,17 @@
  *   - A valid vulnerability finding -> block
  */
 
-import { pathToFileURL } from 'node:url';
+import {
+  collectChangedDependencies,
+  extractAliasPackage,
+  extractAliasVersionSpec,
+  isMainModule,
+  readAllManifestPairs,
+} from './lib/manifest-io.mjs';
 
 /* ------------------------------------------------------------------ */
 /*  Pure helpers (testable without network / git)                      */
 /* ------------------------------------------------------------------ */
-
-/**
- * Parse a package.json object into an array of { name, version } for a
- * given dependency type key.
- */
-function extractDeps(pkgJson, depKey) {
-  const deps = pkgJson[depKey] || {};
-  const entries = [];
-  for (const [name, version] of Object.entries(deps)) {
-    entries.push({ name, version });
-  }
-  return entries;
-}
-
-/**
- * Return an array of { name, version, manifestPath } for dependencies
- * that are newly added or whose version string changed between the head
- * and staged versions.  Unchanged and removed entries are excluded.
- *
- * @param {{ [key: string]: any }} head   - parsed HEAD package.json
- * @param {{ [key: string]: any }} staged - parsed staged package.json
- * @returns {{ name: string, version: string, manifestPath: string }[]}
- */
-function collectChangedDependencies(staged, head) {
-  const depKeys = ['dependencies', 'devDependencies', 'optionalDependencies'];
-  const changed = new Map();
-
-  for (const depKey of depKeys) {
-    const stagedDeps = extractDeps(staged, depKey);
-    const headDeps = extractDeps(head, depKey);
-    const headMap = new Map(headDeps.map((d) => [d.name, d]));
-
-    for (const dep of stagedDeps) {
-      const headVersion = headMap.get(dep.name);
-      if (!headVersion || headVersion.version !== dep.version) {
-        changed.set(dep.name, {
-          name: dep.name,
-          version: dep.version,
-          manifestPath: '(staged manifest)',
-        });
-      }
-    }
-  }
-
-  return [...changed.values()];
-}
 
 /**
  * Check whether a published-at date is less than limitDays ago from now.
@@ -258,38 +218,6 @@ function resolveSpec(spec, registryData) {
   return UNRESOLVABLE_SPEC;
 }
 /**
- * For npm alias specs ("npm:pkg@range"), extract the real package name so the
- * registry query and the exception list use the underlying dep instead of the
- * literal alias.
- *
- * Returns null for every non-alias spec. Callers write
- * `extractAliasPackage(dep.version) || dep.name`, so returning the version
- * string here would make "^4.0.0" hijack both the registry query and the
- * exception match — silently bypassing the freshness gate for every ordinary
- * dependency (findings R3-001, R3-002, R4-alias-passthrough-gate-bypass).
- *
- * @param {string} versionSpec - the version field from package.json
- * @returns {string|null} the underlying package name, or null when not an alias
- */
-function extractAliasPackage(versionSpec) {
-  if (typeof versionSpec !== 'string' || !versionSpec.startsWith('npm:')) return null;
-  const afterPrefix = versionSpec.slice(4);
-  if (!afterPrefix) return null;
-  // Scoped: '@scope/name@version' → '@scope/name'
-  if (afterPrefix.startsWith('@')) {
-    const lastAt = afterPrefix.lastIndexOf('@');
-    if (lastAt > 0 && lastAt < afterPrefix.length - 1) {
-      return afterPrefix.substring(0, lastAt);
-    }
-    return afterPrefix; // '@scope/name' with no version
-  }
-  // Unscoped: 'pkg@version' or 'pkg' with no version
-  const atIdx = afterPrefix.indexOf('@');
-  if (atIdx > 0) return afterPrefix.substring(0, atIdx);
-  return afterPrefix; // bare name with no '@version' portion
-}
-
-/**
  * Check whether a dependency matches the exception list.
  *
  * @param {{ name: string, version?: string }} dep
@@ -305,35 +233,9 @@ function matchException(dep, exceptions) {
   return false;
 }
 
-/** Compare import.meta.url against the CLI path, handling Windows */
-function isMainModule(importMetaUrl, argvPath) {
-  if (!argvPath) return false;
-  return importMetaUrl === pathToFileURL(argvPath.replace(/\\/g, '/')).href;
-}
-
 /* ------------------------------------------------------------------ */
 /*  Git helpers (injected for testability)                             */
 /* ------------------------------------------------------------------ */
-
-function readStagedManifest(gitShowStaged, path) {
-  try {
-    const blob = gitShowStaged(path);
-    if (!blob) return null;
-    return JSON.parse(blob);
-  } catch {
-    return null;
-  }
-}
-
-function readHeadManifest(gitShowHead, path) {
-  try {
-    const blob = gitShowHead(path);
-    if (!blob) return null;
-    return JSON.parse(blob);
-  } catch {
-    return null;
-  }
-}
 
 /* ------------------------------------------------------------------ */
 /*  Registry helper                                                    */
@@ -526,7 +428,18 @@ async function checkNewDeps(opts) {
       // (workspace:, file:, etc.) we warn and skip — the gate never
       // silently passes them.
       if (registryData) {
-        const resolvedVersion = resolveSpec(dep.version, registryData);
+        // An `npm:` alias is not unresolvable: it installs a real package, and the
+        // registry query above already used that package's name. Resolving the raw
+        // alias spec made every alias look unresolvable and skip freshness with only
+        // a warning — a one-line bypass of this gate (judgment-day JD-A-001).
+        const aliasVersion = extractAliasVersionSpec(dep.version);
+        if (aliasVersion === '') {
+          blocks.push(
+            `BLOCK: ${dep.name} — ${path} (npm: alias with no version pin resolves to whatever is latest; freshness cannot be verified)`,
+          );
+          continue;
+        }
+        const resolvedVersion = resolveSpec(aliasVersion ?? dep.version, registryData);
         if (resolvedVersion === UNRESOLVABLE_SPEC) {
           warnings.push(
             `WARNING: ${dep.name}@${dep.version} — ${path} (unresolvable non-registry spec, cannot verify freshness)`,
@@ -580,31 +493,14 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     process.exit(0);
   }
 
-  const headManifests = {};
-  const stagedManifestsParsed = {};
-
-  for (const path of stagedPaths) {
-    // Path injection guard (R3): reject paths with shell metacharacters.
-    // A hostile path like `a$(touch pwn)/package.json` must never reach
-    // the shell. Skip with a warning instead.
-    if (!/^[A-Za-z0-9_@./-]*package\.json$/.test(path)) {
-      console.error(`WARN: ${path} — rejected by path safety check`);
-      continue;
-    }
-
-    try {
-      headManifests[path] = readHeadManifest(
-        () => String(execFileSync('git', ['show', `HEAD:${path}`], { encoding: 'utf8' })) || null,
-        path,
-      );
-      stagedManifestsParsed[path] = readStagedManifest(
-        (p) => String(execFileSync('git', ['show', `:${p}`], { encoding: 'utf8' })) || null,
-        path,
-      );
-    } catch (err) {
-      console.error(`WARN: could not read manifest ${path}: ${err.message}`);
-    }
-  }
+  // Path injection guard (R3) and the git reads both live in
+  // readAllManifestPairs: a hostile path like `a$(touch pwn)/package.json` must
+  // never reach the shell, and the guard belongs with the read it protects.
+  const { head: headManifests, staged: stagedManifestsParsed } = readAllManifestPairs(
+    execFileSync,
+    stagedPaths,
+    (msg) => console.error(`WARN: ${msg}`),
+  );
 
   const exceptionsContent = readExceptionsFile(readFileSync, EXCEPTION_FILE_PATH);
   const exceptions = parseExceptions(exceptionsContent);

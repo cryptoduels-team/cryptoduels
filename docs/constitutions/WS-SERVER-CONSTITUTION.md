@@ -269,27 +269,9 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 
 ## 12. Methodology — pinning fast-check counterexamples
 
-Cuando una property test encuentra un counterexample (fast-check shrink output), el bug DEBE convertirse en un test determinista antes de mergear el fix:
-
-```ts
-it('REGRESSION-#NNN — <one-line description>', () => {
-  // Inputs from the shrunk counterexample:
-  const correlationId = ' ';
-  const maxRetries = 1;
-  // Same assertion that originally failed
-  expect(exhaustedCalls).toHaveLength(1);
-});
-```
-
-**Por qué**: fast-check usa seeds aleatorios. Si el shrink no se pinea, el bug puede regresar invisible (un seed futuro puede no replicarlo). El test pinned garantiza que el fix es estable.
-
-**Caso histórico documentado durante development P3.3 — leak de mock de logger.error entre property runs**: counterexample `[" ", 1, 100]` (correlationId=` `, maxRetries=1, ackTimeoutMs=100). Con `vi.clearAllMocks()` sólo en `beforeEach`, las llamadas a `logger.error('delivery:exhausted', ...)` se acumulaban entre numRuns y entre shrink iterations de un mismo `it()`. La filtración inicial por correlationId NO bastó porque fast-check shrink converge al mismo valor ' ' iterativamente. **Fix**: `(logger.error as ReturnType<typeof vi.fn>).mockClear()` PRIMERA línea del property body, antes de instanciar SUT. Lección: spies de módulo-level VAR son estado global; reset explícito por cada iteración del property body o filtrado contextual.
-
-**Caso vacío en P3.3**: el grade-up no introduce código nuevo en los SUT — los tres archivos (`sessions.ts` 90 LoC, `delivery-manager.ts` 165 LoC, `heartbeat.ts` 57 LoC) ya cumplían las 7 propiedades antes del property test. Esto es esperado en un grade-up de un módulo que ya pasó por iteraciones manuales (existing example-based tests) — los property tests actúan como pin futuro contra mutaciones.
+Metodología transversal: ver [METHODOLOGY-counterexample-pinning.md](METHODOLOGY-counterexample-pinning.md).
 
 ## 13. Decision log — por qué este diseño y no otro
-
-Las decisiones arquitecturales del dominio no son obvias. Documentadas aquí para que un reviewer futuro entienda los trade-offs antes de proponer cambios.
 
 | Decisión | Alternativas descartadas | Por qué |
 |---|---|---|

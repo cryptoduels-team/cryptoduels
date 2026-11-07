@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, test } from 'vitest';
-import { calculatePrize, TIERS } from './tiers';
+import { calculateSplit, TIERS } from './tiers';
 
 describe('TIERS — registry invariants', () => {
   it('TIER-Count: registry holds exactly 6 tiers (Nano → Champion)', () => {
@@ -53,7 +53,7 @@ describe('TIERS — registry invariants', () => {
   });
 });
 
-describe('calculatePrize — example assertions against canonical tiers', () => {
+describe('calculateSplit — example assertions against canonical tiers', () => {
   // Mirrors on-chain formula: fee = (2 * entryAmount * feeBps) / 10000.
   // These hard-coded expectations LOCK the contract — any drift in TIERS
   // (entry amounts or feeBps) will surface here before parity tests run
@@ -71,22 +71,22 @@ describe('calculatePrize — example assertions against canonical tiers', () => 
   test.each(canonicalTests)('$name tier: prize locks at expected value', ({ name, prize }) => {
     const tier = TIERS.find((t) => t.name === name);
     expect(tier).toBeDefined();
-    expect(calculatePrize(tier!)).toBe(prize);
+    expect(calculateSplit(tier!.entryAmount, BigInt(tier!.feeBps)).prize).toBe(prize);
   });
 });
 
-describe('calculatePrize — Solidity parity edge cases', () => {
+describe('calculateSplit — Solidity parity edge cases', () => {
   // These lock the boundary behavior that matters for fund safety.
   // BigInt division truncates toward zero, matching Solidity uint256.
 
   it('feeBps=0 → prize equals pot (no fee)', () => {
     const tier = { id: 99, name: 'ZeroFee', entryAmount: 10_000000n, feeBps: 0 };
-    expect(calculatePrize(tier)).toBe(20_000000n); // pot = 2 * 10 USDC
+    expect(calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize).toBe(20_000000n); // pot = 2 * 10 USDC
   });
 
   it('feeBps=10000 → prize is 0 (100% fee)', () => {
     const tier = { id: 99, name: 'FullFee', entryAmount: 10_000000n, feeBps: 10000 };
-    expect(calculatePrize(tier)).toBe(0n);
+    expect(calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize).toBe(0n);
   });
 
   it('fee truncation matches Solidity — small pot with high feeBps', () => {
@@ -95,7 +95,7 @@ describe('calculatePrize — Solidity parity edge cases', () => {
     const tier = { id: 99, name: 'MicroTrunc', entryAmount: 1_000000n, feeBps: 9999 };
     const pot = 2_000000n;
     const expectedFee = (pot * 9999n) / 10000n; // 1_999_800n
-    expect(calculatePrize(tier)).toBe(pot - expectedFee);
+    expect(calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize).toBe(pot - expectedFee);
   });
 
   it('multiply-before-divide order is enforced — not (pot/10000)*bps', () => {
@@ -105,8 +105,8 @@ describe('calculatePrize — Solidity parity edge cases', () => {
     const pot = 6n;
     const correctFee = (pot * 5000n) / 10000n; // 3n (correct: 6*5000/10000 = 3)
     const wrongFee = (pot / 10000n) * 5000n; // 0n (wrong: 6/10000 = 0, 0*5000 = 0)
-    expect(calculatePrize(tier)).toBe(pot - correctFee); // 3n
-    expect(calculatePrize(tier)).not.toBe(pot - wrongFee); // would be 6n — wrong!
+    expect(calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize).toBe(pot - correctFee); // 3n
+    expect(calculateSplit(tier.entryAmount, BigInt(tier.feeBps)).prize).not.toBe(pot - wrongFee); // would be 6n — wrong!
   });
 });
 
