@@ -31,6 +31,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   CannotJoinOwnIntent: 'No puedes unirte a tu propio intent.',
   IntentExpired: 'Este intent ya expiró.',
   RonNotAcceptedForSkillGames: 'Los juegos de habilidad no aceptan RON. Intenta de nuevo sin RON.',
+  // Declared in CryptoDuelsVaultSkill.sol and GameResolver.sol; reachable from
+  // this flow, and without an entry the player gets the generic failure text.
+  ZeroAmount: 'No se puede jugar con una apuesta de cero. Elige un nivel.',
+  InvalidGameType: 'Tipo de juego no válido. Elige otro.',
 };
 
 /**
@@ -50,10 +54,16 @@ function hasCause(value: unknown): value is { cause?: unknown } {
  *
  * viem wraps a wallet rejection inside `ContractFunctionExecutionError`, so the
  * text being looked for is usually one level down, never at the top.
+ *
+ * Bounded on purpose: `Error.cause` is typed `unknown`, so nothing stops a chain
+ * from pointing back at itself, and a self-referencing `cause` would spin this
+ * loop forever on a user-facing path.
  */
+const MAX_CAUSE_DEPTH = 32;
+
 function* errorChain(start: unknown): Generator<Error> {
   let current = start;
-  while (current instanceof Error) {
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current instanceof Error; depth++) {
     yield current;
     current = hasCause(current) ? (current.cause ?? null) : null;
   }
@@ -71,19 +81,21 @@ export function parseIntentError(err: unknown): string {
     return 'La transacción falló. Inténtalo de nuevo.';
   }
 
-  // Two passes, because the two answers are ordered by meaning, not by depth: a
-  // wallet rejection beats any revert text wherever it sits in the chain. A
-  // single pass could match an outer "reverted" before reaching a nested
-  // "User rejected". The previous code claimed to walk the chain for this and
-  // only read the top-level message, so a wrapped rejection showed as a generic
-  // failure.
-  for (const link of errorChain(err)) {
+  // Two passes over one collection, because the two answers are ordered by
+  // meaning, not by depth: a wallet rejection beats any revert text wherever it
+  // sits in the chain. A single pass could match an outer "reverted" before
+  // reaching a nested "User rejected". The previous code claimed to walk the
+  // chain for this and only read the top-level message, so a wrapped rejection
+  // showed as a generic failure.
+  const chain = [...errorChain(err)];
+
+  for (const link of chain) {
     if (link.message.includes('User rejected')) {
       return 'Transacción cancelada.';
     }
   }
 
-  for (const link of errorChain(err)) {
+  for (const link of chain) {
     const msg = link.message;
 
     for (const [name, message] of Object.entries(ERROR_MESSAGES)) {

@@ -41,4 +41,21 @@ describe('parseIntentError', () => {
     expect(parseIntentError('boom')).toBe('La transacción falló. Inténtalo de nuevo.');
     expect(parseIntentError(undefined)).toBe('La transacción falló. Inténtalo de nuevo.');
   });
+
+  it('PE.5 — a self-referencing cause chain terminates', () => {
+    // `Error.cause` is typed `unknown`, so nothing in the type system forbids a
+    // cycle. An unbounded walk would hang the render on a user-facing path.
+    const loop: Error & { cause?: unknown } = new Error('An unknown RPC error occurred.');
+    loop.cause = loop;
+    expect(parseIntentError(loop)).toBe('La transacción falló. Inténtalo de nuevo.');
+  });
+
+  it('PE.6 — the two errors this flow can surface are mapped', () => {
+    expect(parseIntentError(new Error('execution reverted: custom error ZeroAmount()'))).toBe(
+      'No se puede jugar con una apuesta de cero. Elige un nivel.',
+    );
+    expect(
+      parseIntentError(new Error('execution reverted: custom error InvalidGameType(99)')),
+    ).toBe('Tipo de juego no válido. Elige otro.');
+  });
 });
