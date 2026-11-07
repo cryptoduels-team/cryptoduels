@@ -58,13 +58,13 @@ S8 — "Aplica mejores prácticas y estándares de la industria 2026"
 
 | ID | Task | Specs | Route | Commit |
 | --- | --- | --- | --- | --- |
-| T1 | Motion tokens become the single contract (TS + CSS + parity/invariant tests); spring presets recalibrated under 300 ms | S1 S2 S8 | inline | `865a2e0c` |
-| T2 | Games adopt the tokens; all infinite loops go linear; loading loops faster than 1.5 s | S2 S3 | inline | `07e5b0a7` |
-| T3 | Duels, matchmaking, wallet, shared UI adopt the tokens | S2 | inline | `d8f37767` |
-| T4 | Game animations reveal the result without motion when Reduce Motion is on | S1 S5 | inline | `fa08fcd5` |
-| T5 | Smooth scroll respects the preference and uses the native API instead of a rAF loop | S5 S6 | inline | `b1f56af2` |
-| T6 | `will-change` becomes conditional on an actually-running animation | S4 | inline | `9d3a7f1e` |
-| T7 | The contract is written into `docs/product/CONVENTIONS.md`; stale motion claims in the skill corrected | S7 S8 | inline | `5c8e2b41` |
+| T1 | Motion tokens become the single contract (TS + CSS + parity/invariant tests); spring presets recalibrated under 300 ms | S1 S2 S8 | inline | `d3387b2f` |
+| T2 | Games adopt the tokens; all infinite loops go linear; loading loops faster than 1.5 s | S2 S3 | inline | `474e5f50` |
+| T3 | Duels, matchmaking, wallet, shared UI adopt the tokens | S2 | inline | `80081efa` |
+| T4 | Game animations reveal the result without motion when Reduce Motion is on | S1 S5 | inline | `474e5f50` |
+| T5 | Smooth scroll respects the preference and uses the native API instead of a rAF loop | S5 S6 | inline | `e9f8cee1` |
+| T6 | `will-change` becomes conditional on an actually-running animation | S4 | inline | `80081efa` |
+| T7 | The contract is written into `docs/product/CONVENTIONS.md`; stale motion claims in the skill corrected | S7 S8 | inline | `bbc3e18a` |
 | T8 | Full gate `pnpm ci:local` green | — | inline | (evidence, not a commit) |
 
 ## Log
