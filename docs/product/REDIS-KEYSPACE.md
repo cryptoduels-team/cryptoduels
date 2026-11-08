@@ -111,7 +111,7 @@ argumento real, y hoy no lo tiene: la recuperación es volver a leer la cadena y
 
 | Familia | Tipo | TTL | Clase | Dueño |
 |---|---|---|---|---|
-| `vrf:pending:{duelId}` | String | no declarado | En vuelo | `events/` |
+| `vrf:pending:{duelId}` | String | no declarado | En vuelo (**sin escritor ni lector en producción**) | `events/` |
 | `cryptoduels:draw-seed:pending:{duelId}` | Hash | 1 800 s | En vuelo | `duels/duel-draw-seed-key.ts` |
 | `fence:{resource}` | String (INCR) | ninguna | Efímero | `concurrency/fencing-token.ts` |
 | `cryptoduels:anticheat:stats:{addr}` | Hash | 2 592 000 s | Reconstruible | `chess/` |
@@ -144,7 +144,7 @@ otros procesos sobre la misma instancia de Redis.
 | # | Hallazgo | Evidencia | Coste |
 |---|---|---|---|
 | D1 | Nueve familias anteriores a este contrato no llevan `cryptoduels:` (`siwe:`, `ws:`, `idem:`, `operator:`, `duel:`, `vrf:`, `fence:`, `worker:`). Funcionan, pero no son auditables por prefijo. | tabla §3.2–§3.5 | Medio — requiere expand/contract, no renombrar en el sitio |
-| D2 | `vrf:pending:{duelId}` **solo se escribe en tests**. No hay escritor en `apps/worker/src`, así que el camino rápido de `vrf-double-check.ts:37` nunca acierta. | `apps/worker/src/events/vrf-double-check.ts:20,37`; escritores solo en `vrf-double-check.test.ts` | Alto si el guard protege fondos — verificar aparte |
+| D2 | `vrf:pending:{duelId}` solo lo escriben los tests, y el módulo que lo lee (`events/vrf-double-check.ts`, `processVrfCallback`) **no tiene ningún llamador en producción**. Es código muerto con un banner que dice `FUND-SAFETY CRITICAL`. **No hay riesgo de fondos**: el guard vivo es `handleDuelResolved` (`events/commands/resolved.ts`), con lock cross-instancia `duel:resolution-lock:` (`acquireDuelLock`), comprobación de estado / máquina XState, y el revert on-chain de una segunda resolución; `creator.ts` añade dedupe por `createDuelTxHash` con el comentario de que «contract + vault are idempotent, so a post-restart duplicate is a no-op, never a double pay». | `apps/worker/src/events/vrf-double-check.ts:27` (definición); lectores solo en `vrf-double-check.test.ts`; guard vivo en `apps/worker/src/events/commands/resolved.ts:88-112`; `apps/worker/src/duels/creator.ts:255-268` | Bajo — borrar el módulo y sus tests, o cablearlo (y entonces la familia recupera escritor) |
 | D3 | `fence:{resource}` se incrementa sin TTL: una clave permanente por recurso (`fence:duel:{id}`), para siempre. | `apps/worker/src/concurrency/fencing-token.ts:22-24` | Bajo hoy, crece con los duelos |
 | D4 | `cryptoduels:mm:cooldown:{addr}` se construye con un literal duplicado en dos archivos. | `ws/commands/join-queue.ts:51`; `ws/commands/leave-queue.ts:50` | Bajo — extraer constructor |
 

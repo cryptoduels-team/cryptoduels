@@ -80,17 +80,36 @@ arregla reiniciando más rápido.
 
 ## 6. Ensayo (el "restore probado")
 
-Un runbook que nunca se ejecutó es una hipótesis. Este ensayo se corre en el entorno de
-integración, **nunca en producción**:
+Un runbook que nunca se ejecutó es una hipótesis. El ensayo corre en el stack de integración
+**local**, no en Saigon y no en producción: `hardhat node` en `127.0.0.1:8545`, contratos mock
+(`MockUSDC`, `MockVRFCoordinator`, `GameResolver`, `Vault`) y claves de prueba públicas del
+propio hardhat. Sin red, sin secretos y sin dinero real.
 
-1. Levantar el entorno de integración con su Redis (`docs/product/SAIGON-E2E.md`).
-2. Encolar dos jugadores y dejarlos esperando; dejar un `operator:inflight` sembrado a mano.
-3. `redis-cli -u "$REDIS_URL" FLUSHALL` — simula la pérdida total.
-4. Reiniciar el worker y ejecutar §3 y §5 en orden, anotando el resultado de cada paso.
-5. Comprobar que los jugadores vueltos a encolar encuentran partida y que ninguna transacción
-   del operador se reenvió con nonce repetido.
-6. Anotar fecha, versión del worker y desviaciones en la tabla de abajo, y actualizar la línea
-   «Última prueba» de la cabecera.
+**Requisito que hoy no está puesto por defecto:** `scripts/e2e-integration/prepare-stack.ts`
+genera `.env.integration` con las direcciones y la configuración del worker, pero **no incluye
+`REDIS_URL`**. El worker arranca sin Redis (el schema lo deja en `''`), así que el ensayo
+necesita añadirlo a mano:
+
+```bash
+REDIS_URL=redis://127.0.0.1:6379
+```
+
+1. `node scripts/dev/redis-local.mjs start` — Memurai local, solo loopback, `save ""`, sin AOF.
+2. Generar `.env.integration` (lo hace `prepare-stack` al arrancar el stack de integración) y
+añadirle `REDIS_URL` como arriba.
+3. Arrancar el worker con ese env file, encolar dos jugadores y dejarlos esperando; sembrar un
+`operator:inflight:{nonce}` a mano.
+4. `memurai-cli -n 0 FLUSHALL` — simula la pérdida total.
+5. Reiniciar el worker y ejecutar §3 y §5 en orden, anotando el resultado de cada paso.
+6. Comprobar que los jugadores vueltos a encolar encuentran partida y que ninguna transacción
+del operador se reenvió con nonce repetido.
+7. Anotar fecha, versión del worker y desviaciones en la tabla de abajo, y actualizar la línea
+«Última prueba» de la cabecera.
+
+**Lo que falta para que esto sea un comando:** nadie orquesta los pasos 3–5. Hoy es manual, y
+por eso el ensayo no está registrado. Un script que arranque el stack, siembre, vacíe, reinicie
+y verifique convertiría este runbook en una prueba de verdad; su coste es el de un test de
+integración con dos workers.
 
 | Fecha | Entorno | Versión | Resultado | Desviaciones |
 |---|---|---|---|---|
