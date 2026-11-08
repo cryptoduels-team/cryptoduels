@@ -1,32 +1,42 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import type { Redis } from 'ioredis';
 import { describe, expect, it } from 'vitest';
+import { createWorkerRuntime } from '../infra/bootstrap-runtime.js';
+import type { NonceQueue } from '../operator/nonce-queue.js';
+import { FencingToken } from './fencing-token.js';
 
-const root = resolve(import.meta.dirname, '..', '..');
+/**
+ * The invariant: with a Redis client the composition root hands out a fencing token,
+ * a cross-process mutex and the Redis-backed queue; without one it hands out none of
+ * them, because there is no shared clock to fence against.
+ *
+ * This used to assert on the *text* of `bootstrap.ts` (`toContain('new FencingToken(')`),
+ * which is a change detector: a legal refactor that moved the wiring one module deeper
+ * turned it red while the system was correct. It now asserts the behaviour, so the
+ * refactor is free and a real regression is not.
+ */
 
-describe('FencingToken wiring in composition root', () => {
-  it('bootstrap.ts imports FencingToken', () => {
-    const src = readFileSync(resolve(root, 'src/bootstrap.ts'), 'utf8');
-    expect(src).toContain('FencingToken');
+/** Stands in for the client at the only border the constructors touch. */
+function fakeRedis(): Redis {
+  return { defineCommand: () => undefined } as unknown as Redis;
+}
+
+/** The runtime only calls `setVolumeCap` on it; the queue itself is not exercised here. */
+function fakeNonceQueue(): NonceQueue {
+  return { setVolumeCap: () => undefined } as unknown as NonceQueue;
+}
+
+describe('fencing token wiring in the composition root', () => {
+  it('hands out a fencing token and a cross-process mutex when Redis exists', () => {
+    const runtime = createWorkerRuntime({ redis: fakeRedis(), nonceQueue: fakeNonceQueue() });
+
+    expect(runtime.fencingToken).toBeInstanceOf(FencingToken);
+    expect(runtime.playerMutex).not.toBeNull();
   });
 
-  it('bootstrap.ts instantiates FencingToken with redis', () => {
-    const src = readFileSync(resolve(root, 'src/bootstrap.ts'), 'utf8');
-    expect(src).toContain('new FencingToken(redis)');
-  });
+  it('hands out no fencing token and no mutex when Redis is absent', () => {
+    const runtime = createWorkerRuntime({ redis: null, nonceQueue: fakeNonceQueue() });
 
-  it('bootstrap.ts passes fencingToken to deps', () => {
-    const src = readFileSync(resolve(root, 'src/bootstrap.ts'), 'utf8');
-    expect(src).toContain('fencingToken');
-  });
-
-  it('create-duel-saga.ts accepts fencingToken in deps', () => {
-    const src = readFileSync(resolve(root, 'src/ws/saga/create-duel-saga.ts'), 'utf8');
-    expect(src).toContain('fencingToken');
-  });
-
-  it('fencing-token.ts class exists', () => {
-    const src = readFileSync(resolve(root, 'src/concurrency/fencing-token.ts'), 'utf8');
-    expect(src).toContain('class FencingToken');
+    expect(runtime.fencingToken).toBeUndefined();
+    expect(runtime.playerMutex).toBeNull();
   });
 });

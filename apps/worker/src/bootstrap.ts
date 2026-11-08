@@ -1,3 +1,5 @@
+import { createWorkerRuntime } from './infra/bootstrap-runtime.js';
+import { connectRedis } from './infra/redis-bootstrap.js';
 /**
  * CryptoDuels Worker — Bootstrap / Composition Root
  *
@@ -9,14 +11,12 @@
  */
 
 import 'dotenv/config';
-import type { Redis } from 'ioredis';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
 import { startBackgroundServices } from './bootstrap-background.js';
 import { bootstrapChess } from './chess/bootstrap-chess.js';
 import type { DrawSeedService } from './chess/resolver.js';
 import { ChessResolver } from './chess/resolver.js';
-import { FencingToken } from './concurrency/fencing-token.js';
 import { startRpcGuards } from './config/rpc-guards.js';
 import { verifyAndWatchVaultTimeoutAlignment } from './config/vault-timeout-alignment.js';
 import { config } from './config.js';
@@ -32,28 +32,18 @@ import { EventProcessor } from './events/processor.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
 import { bootstrapHealthServer } from './health/bootstrap-health.js';
 import { stopAllBulkheads } from './infra/bulkhead.js';
-import { RedisCheckpointStore } from './infra/checkpoint-store.js';
-import { TypedEventBus } from './infra/event-bus.js';
-import type { ICheckpointStore, IMatchmakingQueue } from './infra/interfaces.js';
-import { InMemoryCheckpointStore } from './infra/interfaces.js';
-import { PlayerMutex } from './infra/player-mutex.js';
-import { disconnectRedis, getRedisClient } from './infra/redis.js';
+import { disconnectRedis } from './infra/redis.js';
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
-import { MatchmakingQueue } from './matchmaking/queue.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
-import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
-import { CompensationMonitor } from './monitoring/compensation-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
-import { VolumeCap } from './operator/volume-cap.js';
 import { createShutdownHandler } from './shutdown.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
 import { createReauthHandler } from './ws/reauth.js';
 import { createResumeTokenStore } from './ws/resume-tokens.js';
-import { startDlqMonitor } from './ws/saga/dlq.js';
 import { WsServer } from './ws/server.js';
 import { SessionManager } from './ws/sessions.js';
 import { StatsBroadcaster } from './ws/stats-broadcaster.js';
@@ -108,60 +98,17 @@ export async function main(): Promise<void> {
     process.exit(1);
   }
 
-  // ── Redis ─────────────────────────────────────────────────────────
-  const redisEnabled = config.redisUrl.length > 0;
-  let redis: Redis | null = redisEnabled ? getRedisClient({ url: config.redisUrl }) : null;
-  if (redis) {
-    try {
-      await redis.connect();
-      logger.info('redis:ready', { url: config.redisUrl.replace(/\/\/.*@/, '//<redacted>@') });
-    } catch (err) {
-      // Fail closed to the in-memory backend: a Redis client that cannot
-      // establish a TCP handshake silently drops every command — nonce
-      // anti-replay and queues would break without any signal. Never treat
-      // "lazyConnect resolved" as "Redis operational".
-      logger.error('redis:connect_failed_fallback_inmemory', {
-        error: err instanceof Error ? err.message : String(err),
-      });
-      redis = null;
-    }
-  } else {
-    logger.info('redis:disabled', { reason: 'REDIS_URL not set' });
-  }
+  const redis = await connectRedis({ redisUrl: config.redisUrl, nodeEnv: config.nodeEnv });
 
-  // ── Infra (matchmaking, mutex, checkpoint, bus) ───────────────────
-  const fencingToken = redis ? new FencingToken(redis) : undefined;
-
-  // Arm the hourly operator spend cap now that Redis exists: the NonceQueue is built
-  // before the Redis client, so the cap cannot be injected at construction time.
-  if (redis) {
-    const volumeCap = new VolumeCap(redis);
-    nonceQueue.setVolumeCap(volumeCap);
-    logger.info('nonce:volume_cap_armed', { maxPerHour: volumeCap.getConfig().maxPerHour });
-  }
-  const bus = new TypedEventBus();
-  const compensationMonitor = new CompensationMonitor(bus);
-  compensationMonitor.start();
-
-  let dlqMonitorCleanup: (() => void) | undefined;
-  if (redis) dlqMonitorCleanup = startDlqMonitor(redis);
-
-  const checkpointStore: ICheckpointStore = redis
-    ? new RedisCheckpointStore(redis)
-    : new InMemoryCheckpointStore();
-
-  const matchmaking: IMatchmakingQueue = redis
-    ? new RedisMatchmakingQueue(redis)
-    : new MatchmakingQueue();
-
-  const playerMutex = redis ? new PlayerMutex(redis) : null;
-
-  logger.info('worker:infra', {
-    redis: redisEnabled,
-    matchmaking: redis ? 'redis' : 'in-memory',
-    checkpoint: redis ? 'redis' : 'in-memory',
-    mutex: redis ? 'redis' : 'none',
-  });
+  const {
+    fencingToken,
+    bus,
+    checkpointStore,
+    matchmaking,
+    playerMutex,
+    compensationMonitor,
+    stopDlqMonitor,
+  } = createWorkerRuntime({ redis, nonceQueue });
 
   // ── WS resume tokens ──────────────────────────────────────────────
   const resumeTokenStore = redis ? createResumeTokenStore(redis) : undefined;
@@ -395,14 +342,14 @@ export async function main(): Promise<void> {
       statsBroadcaster.stop();
       deliveryManager.clear();
       compensationMonitor.stop();
-      dlqMonitorCleanup?.();
+      stopDlqMonitor?.();
       bus.removeAllListeners();
 
       // Drain bulkheads before closing WS connections so in-flight RPC
       // calls are rejected (not hung during WS teardown).
       await stopAllBulkheads(10_000);
 
-      if (redisEnabled) await disconnectRedis();
+      if (redis) await disconnectRedis();
       wsServer.close();
       await healthServer.close();
       healthServer.httpServer.closeIdleConnections();
