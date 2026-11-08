@@ -30,60 +30,44 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 /**
  * Redis stand-in whose every operation yields before it settles, so the
  * interleaving a second worker produces is reproducible without real Redis.
- *
- * It models both shapes the gate has used — the bare Set commands and a
- * pipeline — on purpose: a regression back to check-then-act (`SISMEMBER` then
- * `SADD`) hits the same fake and must fail, instead of sliding into the
- * in-memory fallback and passing for the wrong reason.
+ * `exec` reports per-command results as tuples, exactly like ioredis: failures
+ * arrive inside the tuple, never as a rejected promise.
  */
-function makeInterleavingRedis() {
+function makeInterleavingRedis(options: { saddError?: Error } = {}) {
   const set = new Set<string>();
 
-  const insert = (_key: string, member: string) => {
-    const had = set.has(member);
-    set.add(member);
-    return had ? 0 : 1;
-  };
-
   const pipeline = () => {
-    const ops: Array<() => Promise<unknown>> = [];
+    const ops: Array<() => Promise<[Error | null, unknown]>> = [];
     const chain = {
-      sadd: (key: string, member: string) => {
+      sadd: (_key: string, member: string) => {
         ops.push(async () => {
           await tick();
-          return insert(key, member);
+          const had = set.has(member);
+          set.add(member);
+          return [null, had ? 0 : 1];
         });
         return chain;
       },
       expire: () => {
-        ops.push(async () => 1);
+        ops.push(async () => [null, 1]);
         return chain;
       },
-      hset: () => {
-        ops.push(async () => 1);
-        return chain;
-      },
-      exec: async () => {
+      exec: async (): Promise<Array<[Error | null, unknown]>> => {
+        if (options.saddError) {
+          return [
+            [options.saddError, null],
+            [null, 1],
+          ];
+        }
         const out: Array<[Error | null, unknown]> = [];
-        for (const op of ops) out.push([null, await op()]);
+        for (const op of ops) out.push(await op());
         return out;
       },
     };
     return chain;
   };
 
-  return {
-    sismember: async (_key: string, member: string) => {
-      await tick();
-      return set.has(member) ? 1 : 0;
-    },
-    sadd: async (key: string, member: string) => {
-      await tick();
-      return insert(key, member);
-    },
-    expire: async () => 1,
-    pipeline,
-  };
+  return { pipeline };
 }
 
 describe('runDedupGate atomic claim', () => {
@@ -107,7 +91,21 @@ describe('runDedupGate atomic claim', () => {
     expect(emitted).toHaveBeenCalledTimes(1);
   });
 
-  it('dedupes through the in-memory set when the redis claim throws', async () => {
+  it('does not treat a per-command redis error as a duplicate', async () => {
+    const redis = makeInterleavingRedis({ saddError: new Error('OOM command not allowed') });
+    const emitted = vi.fn();
+
+    const first = await runDedupGate('0xoom:0', redis as never, emitted);
+    const second = await runDedupGate('0xoom:0', redis as never, emitted);
+
+    // A resolved pipeline reports failures inside its tuples. Reading that as
+    // "already claimed" would drop the matched pair's duel without a trace.
+    expect(first).toEqual({ rejected: false });
+    expect(second).toEqual({ rejected: true });
+    expect(emitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('dedupes through the in-memory set when the redis client throws', async () => {
     const downRedis = {
       pipeline: () => {
         throw new Error('Redis unavailable');

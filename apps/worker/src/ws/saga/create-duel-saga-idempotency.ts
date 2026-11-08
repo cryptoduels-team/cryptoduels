@@ -70,6 +70,9 @@ export type ClaimOutcome = 'claimed' | 'already-claimed';
  *
  * SADD and EXPIRE travel in one pipeline: a claim that lands without its TTL
  * leaves the set without expiry, and the durable window is the whole point.
+ * A per-command error is thrown, never read as "already claimed": a resolved
+ * pipeline reports failures inside its tuples, and treating those as a duplicate
+ * would drop the matched pair's duel without a trace.
  */
 export async function claimProcessed(eventKey: string, redis?: Redis): Promise<ClaimOutcome> {
   if (!redis) return claimInMemory(eventKey);
@@ -78,30 +81,34 @@ export async function claimProcessed(eventKey: string, redis?: Redis): Promise<C
   pipeline.sadd(PROCESSED_EVENTS_KEY, eventKey);
   pipeline.expire(PROCESSED_EVENTS_KEY, withJitter(PROCESSED_EVENTS_TTL_SECONDS));
   const results = await pipeline.exec();
-  return results?.[0]?.[1] === 1 ? 'claimed' : 'already-claimed';
-}
-
-function claimInMemory(eventKey: string): ClaimOutcome {
-  if (processedEventKeys.has(eventKey)) return 'already-claimed';
-  evictOldestHalf();
-  processedEventKeys.add(eventKey);
-  return 'claimed';
+  if (!results?.length) throw new Error('saga:dedup: pipeline returned no reply');
+  const failed = results.find(([err]) => err);
+  if (failed) throw failed[0];
+  return results[0][1] === 1 ? 'claimed' : 'already-claimed';
 }
 
 /**
- * Evicting re-opens the dedup window for the oldest keys. That is acceptable
- * here: this is a rolling window, not a ledger, and the chain is the authority
- * on what actually happened.
+ * Claims in the process-local set used when Redis is not wired or is failing.
+ *
+ * Evicting the oldest half re-opens the dedup window for them. That is
+ * acceptable here: this is a rolling window, not a ledger, and the chain is the
+ * authority on what actually happened.
  */
-function evictOldestHalf(): void {
-  if (processedEventKeys.size <= MAX_EVENT_KEYS) return;
-  // Stryker disable next-line CallExpression: log line; removal alters no behavior
-  logger.warn('saga:dedup:evicted', { size: processedEventKeys.size, cap: MAX_EVENT_KEYS });
-  // Earliest-processed keys first: Set preserves insertion order.
-  const entries = Array.from(processedEventKeys);
-  entries.slice(0, entries.length / 2).forEach((k) => {
-    processedEventKeys.delete(k);
-  });
+function claimInMemory(eventKey: string): ClaimOutcome {
+  if (processedEventKeys.has(eventKey)) return 'already-claimed';
+
+  if (processedEventKeys.size > MAX_EVENT_KEYS) {
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.warn('saga:dedup:evicted', { size: processedEventKeys.size, cap: MAX_EVENT_KEYS });
+    // Earliest-processed keys first: Set preserves insertion order.
+    const entries = Array.from(processedEventKeys);
+    entries.slice(0, entries.length / 2).forEach((k) => {
+      processedEventKeys.delete(k);
+    });
+  }
+
+  processedEventKeys.add(eventKey);
+  return 'claimed';
 }
 
 export async function removeProcessed(eventKey: string, redis?: Redis): Promise<void> {
