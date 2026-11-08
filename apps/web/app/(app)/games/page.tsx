@@ -1,8 +1,6 @@
-import type { Metadata } from 'next';
+import { gamesMetadata } from '@/shared/lib/site-metadata';
 
-export const metadata: Metadata = {
-  title: 'Juegos',
-};
+export const metadata = gamesMetadata;
 
 export default function GamesPage() {
   return (

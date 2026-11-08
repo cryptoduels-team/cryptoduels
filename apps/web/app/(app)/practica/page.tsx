@@ -1,10 +1,8 @@
-import type { Metadata } from 'next';
 import type { PracticeGameId } from '@/practice/types';
 import { PracticeContent } from '@/practice/ui/PracticeContent';
+import { practicaMetadata } from '@/shared/lib/site-metadata';
 
-export const metadata: Metadata = {
-  title: 'Modo práctica',
-};
+export const metadata = practicaMetadata;
 
 interface PracticaPageProps {
   searchParams: Promise<{ game?: string }>;
