@@ -75,6 +75,10 @@ export type ClaimOutcome = 'claimed' | 'already-claimed';
  * would drop the matched pair's duel without a trace.
  */
 export async function claimProcessed(eventKey: string, redis?: Redis): Promise<ClaimOutcome> {
+  // A key this process already claimed stays claimed even if Redis never saw it:
+  // a claim made while Redis was down is not in the set, so after recovery the
+  // SADD would answer 1 and the same event would create a second duel.
+  if (processedEventKeys.has(eventKey)) return 'already-claimed';
   if (!redis) return claimInMemory(eventKey);
 
   const pipeline = redis.pipeline();
@@ -149,7 +153,6 @@ export async function runDedupGate(
   if (!eventKey) return { rejected: false };
 
   let claim: ClaimOutcome;
-  let fromFallback = false;
   try {
     claim = await claimProcessed(eventKey, redis);
   } catch (redisErr) {
@@ -158,13 +161,14 @@ export async function runDedupGate(
       eventKey,
       error: errorMsg(redisErr),
     });
-    fromFallback = true;
+    // The process-local set checked above was empty, so this always wins the
+    // claim: the fallback branch can only answer 'claimed' here.
     claim = await claimProcessed(eventKey);
   }
 
   if (claim === 'claimed') return { rejected: false };
 
-  logger.info(fromFallback ? 'saga:duel:dedup_fallback' : 'saga:duel:dedup', { eventKey });
+  logger.info('saga:duel:dedup', { eventKey });
   // Reporting the rejection must never change the decision it reports: if this
   // were inside the Redis try, a logger failure would land in the catch and the
   // duplicate would be claimed against the in-memory set and processed.
