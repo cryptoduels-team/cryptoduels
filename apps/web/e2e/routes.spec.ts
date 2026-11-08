@@ -88,3 +88,12 @@ test('Indexable — a wallet-gated route still ships noindex', async ({ page }) 
   const robots = await page.locator('meta[name="robots"]').getAttribute('content');
   expect(robots ?? '').toContain('noindex');
 });
+
+// `/duel` inherits from a different layout group than `/lobby`, so the negative
+// control has to run against both or a regression in one of them goes unseen.
+test('Indexable — the other wallet-gated route group also ships noindex', async ({ page }) => {
+  await page.goto('/duel');
+
+  const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+  expect(robots ?? '').toContain('noindex');
+});

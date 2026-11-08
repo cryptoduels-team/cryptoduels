@@ -87,4 +87,18 @@ describe('route metadata descriptions', () => {
       expect(metadata.robots).toBeUndefined();
     }
   });
+
+  // The root layout title template is '%s | CryptoDuels', so a page title that
+  // already carries the brand renders as "Salón — CryptoDuels | CryptoDuels".
+  it('no route title repeats the brand the root template appends', () => {
+    for (const [name, metadata] of routes) {
+      expect(String(metadata.title), `${name} title`).not.toContain('CryptoDuels');
+    }
+  });
+
+  it('route metadata objects are frozen so a consumer cannot mutate shared state', () => {
+    for (const [name, metadata] of routes) {
+      expect(Object.isFrozen(metadata), `${name} frozen`).toBe(true);
+    }
+  });
 });

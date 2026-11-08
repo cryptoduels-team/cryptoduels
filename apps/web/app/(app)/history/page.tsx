@@ -5,7 +5,7 @@ import { HistoryContent } from '@/history/ui/HistoryContent';
 import getQueryClient from '@/shared/lib/get-query-client';
 
 export const metadata: Metadata = {
-  title: 'Historial — CryptoDuels',
+  title: 'Historial',
   description: 'Revisa tu historial de duelos, estadísticas y resultados verificados on-chain.',
 };
 
