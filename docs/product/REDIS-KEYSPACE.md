@@ -1,6 +1,6 @@
 # CryptoDuels — Contrato del keyspace de Redis
 
-> **Status: normative** · **Clase N** · Versión **1.0** · 2026-11-08 · Owner: director técnico
+> **Status: normative** · **Clase N** · Versión **1.1** · 2026-11-08 · Owner: director técnico
 >
 > Este documento responde una sola pregunta: **qué vive en Redis, quién lo escribe, qué pasa
 > si se pierde, y cómo se cambia sin romper nada.** No responde cuántas claves hay hoy —eso es
@@ -111,7 +111,6 @@ argumento real, y hoy no lo tiene: la recuperación es volver a leer la cadena y
 
 | Familia | Tipo | TTL | Clase | Dueño |
 |---|---|---|---|---|
-| `vrf:pending:{duelId}` | String | no declarado | En vuelo (**sin escritor ni lector en producción**) | `events/` |
 | `cryptoduels:draw-seed:pending:{duelId}` | Hash | 1 800 s | En vuelo | `duels/duel-draw-seed-key.ts` |
 | `fence:{resource}` | String (INCR) | ninguna | Efímero | `concurrency/fencing-token.ts` |
 | `cryptoduels:anticheat:stats:{addr}` | Hash | 2 592 000 s | Reconstruible | `chess/` |
@@ -143,15 +142,21 @@ otros procesos sobre la misma instancia de Redis.
 
 | # | Hallazgo | Evidencia | Coste |
 |---|---|---|---|
-| D1 | Nueve familias anteriores a este contrato no llevan `cryptoduels:` (`siwe:`, `ws:`, `idem:`, `operator:`, `duel:`, `vrf:`, `fence:`, `worker:`). Funcionan, pero no son auditables por prefijo. | tabla §3.2–§3.5 | Medio — requiere expand/contract, no renombrar en el sitio |
-| D2 | `vrf:pending:{duelId}` solo lo escriben los tests, y el módulo que lo lee (`events/vrf-double-check.ts`, `processVrfCallback`) **no tiene ningún llamador en producción**. Es código muerto con un banner que dice `FUND-SAFETY CRITICAL`. **No hay riesgo de fondos**: el guard vivo es `handleDuelResolved` (`events/commands/resolved.ts`), con lock cross-instancia `duel:resolution-lock:` (`acquireDuelLock`), comprobación de estado / máquina XState, y el revert on-chain de una segunda resolución; `creator.ts` añade dedupe por `createDuelTxHash` con el comentario de que «contract + vault are idempotent, so a post-restart duplicate is a no-op, never a double pay». | `apps/worker/src/events/vrf-double-check.ts:27` (definición); lectores solo en `vrf-double-check.test.ts`; guard vivo en `apps/worker/src/events/commands/resolved.ts:88-112`; `apps/worker/src/duels/creator.ts:255-268` | Bajo — borrar el módulo y sus tests, o cablearlo (y entonces la familia recupera escritor) |
-| D3 | `fence:{resource}` se incrementa sin TTL: una clave permanente por recurso (`fence:duel:{id}`), para siempre. | `apps/worker/src/concurrency/fencing-token.ts:22-24` | Bajo hoy, crece con los duelos |
-| D4 | `cryptoduels:mm:cooldown:{addr}` se construye con un literal duplicado en dos archivos. | `ws/commands/join-queue.ts:51`; `ws/commands/leave-queue.ts:50` | Bajo — extraer constructor |
+| D1 | Nueve familias anteriores a este contrato no llevan `cryptoduels:` (`siwe:`, `ws:`, `idem:`, `operator:`, `duel:`, `fence:`, `worker:`). Funcionan, pero no son auditables por prefijo. | tabla §3.2–§3.5 | Medio — requiere expand/contract, no renombrar en el sitio |
+| D2 | `fence:{resource}` se incrementa sin TTL: una clave permanente por recurso (`fence:duel:{id}`), para siempre. | `apps/worker/src/concurrency/fencing-token.ts:22-24` | Bajo hoy, crece con los duelos |
+| D3 | `cryptoduels:mm:cooldown:{addr}` se construye con un literal duplicado en dos archivos. | `ws/commands/join-queue.ts:51`; `ws/commands/leave-queue.ts:50` | Bajo — extraer constructor |
 
-Cerrado en v1.0: `pending-draw-seed:{duelId}` vivía fuera del namespace (ahora
-`cryptoduels:draw-seed:pending:`, con un único constructor que la recuperación también usa), y
-el registro ficticio que publicaba `redis-patterns` §3 se sustituyó por un puntero a este
+**Cerrado en v1.1.**
+
+- `vrf:pending:{duelId}` desapareció junto con `events/vrf-double-check.ts`: el módulo no tenía
+  ningún llamador en producción y su único lector era su propio test. La resolución duplicada
+  la protegen `handleDuelResolved` (lock cross-instancia + estado / máquina XState) y el revert
+  on-chain; está probado en `events/commands/resolved-vrf-double-check.test.ts`. La inversión que
+  el skill `concurrency-patterns` exigía se trasladó a `resolved.ts`, donde de verdad ocurre.
+- `pending-draw-seed:{duelId}` vivía fuera del namespace; ahora es
+  `cryptoduels:draw-seed:pending:` con un único constructor que la recuperación también usa.
+- El registro ficticio que publicaba `redis-patterns` §3 se sustituyó por un puntero a este
 documento.
 
-D1 y D2 son decisiones, no tareas de este documento: la primera necesita un plan de migración
-con expand/contract y la segunda es un posible fallo de guarda que merece su propio análisis.
+D1 es una decisión, no una tarea de este documento: necesita un plan de migración con
+expand/contract.

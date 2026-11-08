@@ -719,9 +719,6 @@
     "apps/worker/src/events/removal-flag.test.ts": {
       "call-only-assertions": 1
     },
-    "apps/worker/src/events/vrf-double-check.test.ts": {
-      "call-only-assertions": 1
-    },
     "apps/worker/src/games/pong/bot.test.ts": {
       "forbidden-mock": 1
     },
