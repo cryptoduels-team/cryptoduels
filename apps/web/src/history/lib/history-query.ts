@@ -46,7 +46,14 @@ export function historyApiBase(): string {
   return (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '');
 }
 
-export async function fetchHistory(): Promise<HistoryPayload> {
+/**
+ * Request timeout in milliseconds.  Used by `fetchHistory` to abort an HTTP
+ * call that never resolves.  Exported so tests assert against the constant
+ * rather than a literal.
+ */
+export const REQUEST_TIMEOUT_MS = 10_000;
+
+export async function fetchHistory(callerSignal?: AbortSignal): Promise<HistoryPayload> {
   if (IS_MOCK_MODE) {
     const mod = await import('@/history/data/mock-duels');
     return { duels: mod.MOCK_DUELS, stats: mod.MOCK_HISTORY_STATS };
@@ -59,7 +66,10 @@ export async function fetchHistory(): Promise<HistoryPayload> {
     );
     return emptyHistory();
   }
-  const res = await fetch(`${base}/api/duels/history`);
+  const fetchSignal = callerSignal
+    ? AbortSignal.any([callerSignal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+    : AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const res = await fetch(`${base}/api/duels/history`, { signal: fetchSignal });
   if (res.status === 404) {
     console.warn(
       `[history] degraded: endpoint 404 at ${base}/api/duels/history (not deployed) — returning empty history`,

@@ -22,7 +22,10 @@ import { DataTable } from '@/shared/ui/DataTable';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HistoryContent() {
-  const historyQuery = useQuery({ queryKey: HISTORY_QUERY_KEY, queryFn: fetchHistory });
+  const historyQuery = useQuery({
+    queryKey: HISTORY_QUERY_KEY,
+    queryFn: ({ signal }) => fetchHistory(signal),
+  });
   const [table, dispatchTable] = useReducer(tableReducer, EMPTY_TABLE_STATE);
 
   useEffect(() => {
