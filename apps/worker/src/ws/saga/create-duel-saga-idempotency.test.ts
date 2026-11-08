@@ -33,7 +33,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
  * `exec` reports per-command results as tuples, exactly like ioredis: failures
  * arrive inside the tuple, never as a rejected promise.
  */
-function makeInterleavingRedis(options: { saddError?: Error } = {}) {
+function makeInterleavingRedis(options: { saddError?: Error; execEmpty?: boolean } = {}) {
   const set = new Set<string>();
 
   const pipeline = () => {
@@ -53,6 +53,7 @@ function makeInterleavingRedis(options: { saddError?: Error } = {}) {
         return chain;
       },
       exec: async (): Promise<Array<[Error | null, unknown]>> => {
+        if (options.execEmpty) return [];
         if (options.saddError) {
           return [
             [options.saddError, null],
@@ -91,7 +92,7 @@ describe('runDedupGate atomic claim', () => {
     expect(emitted).toHaveBeenCalledTimes(1);
   });
 
-  it('does not treat a per-command redis error as a duplicate', async () => {
+  it('does not treat a per-command Redis error as a duplicate', async () => {
     const redis = makeInterleavingRedis({ saddError: new Error('OOM command not allowed') });
     const emitted = vi.fn();
 
@@ -103,6 +104,49 @@ describe('runDedupGate atomic claim', () => {
     expect(first).toEqual({ rejected: false });
     expect(second).toEqual({ rejected: true });
     expect(emitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws instead of deduping when the pipeline returns no reply', async () => {
+    const redis = makeInterleavingRedis({ execEmpty: true });
+
+    await expect(claimProcessed('0xempty:0', redis as never)).rejects.toThrow(
+      'saga:dedup: pipeline returned no reply',
+    );
+  });
+
+  it('throws the command error instead of reporting the key as taken', async () => {
+    const redis = makeInterleavingRedis({ saddError: new Error('OOM command not allowed') });
+
+    await expect(claimProcessed('0xoom-direct:0', redis as never)).rejects.toThrow(
+      'OOM command not allowed',
+    );
+  });
+
+  it('ignores a missing event key', async () => {
+    const emitted = vi.fn();
+
+    await expect(
+      runDedupGate(undefined, makeInterleavingRedis() as never, emitted),
+    ).resolves.toEqual({ rejected: false });
+    expect(emitted).not.toHaveBeenCalled();
+  });
+
+  it('keeps the rejection when the dedup event fails to emit', async () => {
+    const redis = makeInterleavingRedis();
+    await runDedupGate('0xemit:0', redis as never, vi.fn());
+
+    const emitted = vi.fn(() => {
+      throw new Error('logger down');
+    });
+    const second = await runDedupGate('0xemit:0', redis as never, emitted);
+
+    // A logging failure must never turn a detected duplicate into a new duel.
+    expect(second).toEqual({ rejected: true });
+    expect(emitted).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      'saga:dedup:emit_failed',
+      expect.objectContaining({ eventKey: '0xemit:0' }),
+    );
   });
 
   it('dedupes through the in-memory set when the redis client throws', async () => {

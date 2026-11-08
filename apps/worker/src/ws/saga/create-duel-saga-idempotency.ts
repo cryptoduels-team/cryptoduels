@@ -82,8 +82,8 @@ export async function claimProcessed(eventKey: string, redis?: Redis): Promise<C
   pipeline.expire(PROCESSED_EVENTS_KEY, withJitter(PROCESSED_EVENTS_TTL_SECONDS));
   const results = await pipeline.exec();
   if (!results?.length) throw new Error('saga:dedup: pipeline returned no reply');
-  const failed = results.find(([err]) => err);
-  if (failed) throw failed[0];
+  const cmdErr = results.find(([err]) => err)?.[0];
+  if (cmdErr) throw cmdErr;
   return results[0][1] === 1 ? 'claimed' : 'already-claimed';
 }
 
@@ -100,7 +100,6 @@ function claimInMemory(eventKey: string): ClaimOutcome {
   if (processedEventKeys.size > MAX_EVENT_KEYS) {
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.warn('saga:dedup:evicted', { size: processedEventKeys.size, cap: MAX_EVENT_KEYS });
-    // Earliest-processed keys first: Set preserves insertion order.
     const entries = Array.from(processedEventKeys);
     entries.slice(0, entries.length / 2).forEach((k) => {
       processedEventKeys.delete(k);
@@ -126,7 +125,6 @@ export function resetProcessedEventKeys(): void {
   resetMatchSequenceCounter();
 }
 
-/** Extract error message from unknown catch value */
 export function errorMsg(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
@@ -139,9 +137,9 @@ export type DedupGateResult = { rejected: true } | { rejected: false };
 /**
  * Idempotency gate for createDuelSaga: Redis-first with in-memory fallback.
  * Emits the dedup-rejected wide event and returns { rejected: true } when the
- * eventKey was already processed; marks + returns { rejected: false } otherwise.
- * Redis errors degrade to the in-memory Set (fail-open for availability,
- * fail-closed for duplicate delivery within the process lifetime).
+ * eventKey was already processed; takes the claim and returns { rejected: false }
+ * otherwise. Redis errors degrade to the in-memory Set (fail-open for
+ * availability, fail-closed for duplicate delivery within the process lifetime).
  */
 export async function runDedupGate(
   eventKey: string | undefined,
@@ -149,26 +147,34 @@ export async function runDedupGate(
   emit: () => void,
 ): Promise<DedupGateResult> {
   if (!eventKey) return { rejected: false };
+
+  let claim: ClaimOutcome;
+  let fromFallback = false;
   try {
-    if ((await claimProcessed(eventKey, redis)) === 'already-claimed') {
-      logger.info('saga:duel:dedup', { eventKey });
-      emit();
-      return { rejected: true };
-    }
+    claim = await claimProcessed(eventKey, redis);
   } catch (redisErr) {
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.warn('saga:dedup:redis_error', {
       eventKey,
       error: errorMsg(redisErr),
     });
-    if ((await claimProcessed(eventKey)) === 'already-claimed') {
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.info('saga:duel:dedup_fallback', { eventKey });
-      emit();
-      return { rejected: true };
-    }
+    fromFallback = true;
+    claim = await claimProcessed(eventKey);
   }
-  return { rejected: false };
+
+  if (claim === 'claimed') return { rejected: false };
+
+  logger.info(fromFallback ? 'saga:duel:dedup_fallback' : 'saga:duel:dedup', { eventKey });
+  // Reporting the rejection must never change the decision it reports: if this
+  // were inside the Redis try, a logger failure would land in the catch and the
+  // duplicate would be claimed against the in-memory set and processed.
+  try {
+    emit();
+  } catch (emitErr) {
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.warn('saga:dedup:emit_failed', { eventKey, error: errorMsg(emitErr) });
+  }
+  return { rejected: true };
 }
 
 /** Wide event for a dedup-rejected duel creation (duplicate eventKey). */
