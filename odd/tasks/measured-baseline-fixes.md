@@ -68,6 +68,16 @@ bloqueando el hilo principal no es una página más rápida. Se entrega una herr
 verde sobre un dato ausente. Las decisiones que no son de ingeniería (dejar de hidratar páginas, tocar el
 pipeline de Vercel) se quedan en el registro como residual, no se toman por cuenta propia.
 
+**S10** — «Procede con lo que queda, no abras PR todavía. Aplica mejores prácticas y estándares de la
+industria 2026 para resolver».
+
+Quedaban dos cosas: una métrica sin explicar (LCP ausente en tres rutas) y el guard de env en build. La
+primera se resuelve **diagnosticando**, no aceptando el `n/a`: era un defecto del instrumento, y por debajo
+apareció que `/duel` sin sesión redirige y que `/lobby` pinta el esqueleto. El registro inválido se
+conserva junto al válido para que se vea por qué cambió. La segunda se implementa en el build porque los
+20 campos tienen valor por defecto: un guard así **solo** puede fallar por un valor malformado, y el
+guard recorta igual que el runtime para no convertirse en una segunda fuente de verdad.
+
 ## Tasks
 
 - [x] T1 — `check:bundle` mide de verdad: leer `.next/diagnostics/route-bundle-stats.json`, presupuesto 300 KB/ruta y 100 KB/chunk, con test de fixture. · S1,S3 · inline · `d53a4a05`
@@ -78,6 +88,7 @@ pipeline de Vercel) se quedan en el registro como residual, no se toman por cuen
 - [x] T6 — zod fuera del suelo compartido: verificar la cadena de import y decidir con evidencia. · S1,S3 · inline · pendiente de commit
 - [x] T7 — Prefetch RSC con `next.revalidate` en `fee-tiers`; evaluar `cacheComponents`. · S1,S3,S5 · inline · pendiente de commit
 - [x] T8 — Cleanups P1: `setInterval`/`setTimeout`/`WebSocket` sin cleanup (3 sitios), con test. · S1,S3 · inline · cerrado sin cambio: los tres son falsos positivos (ver Evidence)
+- [x] T14 — Guard de env pública en build (`scripts/check-env.ts` dentro de `build`): un valor malformado falla el build, no la página. · S1,S9,S10 · inline · este commit
 - [x] T13 — Medición en navegador real: `scripts/measure-web-vitals.mjs` (LCP, CLS, TBT, INP, bytes) + `pnpm measure:vitals`. · S1,S3,S9 · inline · este commit
 - [x] T12 — Sileo perezoso: `toast.ts` carga el chunk en el primer uso, ids locales mapeados a los reales, `preloadToasts()` en el montaje del contenedor. · S1,S3,S8 · inline · commits: —
 - [x] T11 — motion fuera de la primera carga: `LazyToaster` + `LazyCommandPalette` + `motion`→`m` en la landing. · S1,S3,S7 · inline · `c73fa52b`
@@ -95,6 +106,9 @@ plan y el log.
 
 **L1** (2026-11-08, petición del director, verbatim):
 > procede con lo que queda entonces y todos tus hallazgos, Sigue tu recomendación. Aplica mejores prácticas y estándares de la industria 2026
+
+**L6** (2026-11-08, petición del director, verbatim — abre T14):
+> Procede con lo que queda, no abras PR todavía. Aplica mejores prácticas y estándares de la industria 2026 para resolver
 
 **L5** (2026-11-08, petición del director, verbatim — abre T13):
 > procede con lo que queda, aplicando mejores prácticas y estándares de la industria 2026

@@ -48,7 +48,8 @@ const RUNS = Number(arg('runs', '3'));
 const ROUTES = arg('routes', '/privacy,/,/lobby,/duel').split(',');
 const VIEWPORT = { width: 412, height: 915 }; // mid-range Android, the audience that matters
 const NAV_TIMEOUT_MS = 30_000;
-const SETTLE_MS = 2_500; // let long tasks and lazy chunks land before reading
+const SETTLE_MS = 500; // interaction window for INP, after LCP is secured
+const LCP_TIMEOUT_MS = 12_000; // /duel without a session takes ~5 s to redirect
 
 /** Google's "good" thresholds. */
 const THRESHOLDS = { lcp: 2500, cls: 0.1, tbt: 200, inp: 200 };
@@ -65,12 +66,21 @@ const median = (values) => {
  * before the first pixel. `performance.getEntriesByType` does not expose LCP.
  */
 function observeVitals() {
-  const state = { lcp: 0, cls: 0, longTasks: 0, inp: null };
+  const state = { lcp: 0, lcpEl: null, fcp: 0, cls: 0, longTasks: 0, inp: null };
   globalThis.__vitals = state;
 
   new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) state.lcp = entry.startTime;
+    for (const entry of list.getEntries()) {
+      state.lcp = entry.startTime;
+      state.lcpEl = entry.element?.tagName ?? null;
+    }
   }).observe({ type: 'largest-contentful-paint', buffered: true });
+
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) {
+      if (entry.name === 'first-contentful-paint') state.fcp = entry.startTime;
+    }
+  }).observe({ type: 'paint', buffered: true });
 
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) {
@@ -118,20 +128,44 @@ async function measureRoute(browser, route) {
 
   await page.evaluate(observeVitals);
 
-  // A keystroke gives INP a real interaction on pages with nothing to click.
+  // Wait for a real LCP candidate BEFORE any input: the first user interaction
+  // ends LCP collection, so pressing a key first loses the metric entirely on
+  // every route whose content paints after `load` (which is all of them except
+  // the prerendered legal pages). This was the bug that reported `n/a`.
+  const lcpDeadline = Date.now() + LCP_TIMEOUT_MS;
+  let lcp = 0;
+  while (Date.now() < lcpDeadline) {
+    lcp = await page.evaluate(() => globalThis.__vitals?.lcp ?? 0);
+    if (lcp > 0) break;
+    await page.waitForTimeout(100);
+  }
+
+  // Now, with LCP in hand, an interaction gives INP something to measure.
   await page.keyboard.press('Tab').catch(() => undefined);
   await page.waitForTimeout(SETTLE_MS);
 
-  const vitals = await page.evaluate(() => globalThis.__vitals);
-  const finalUrl = page.url();
+  const vitals = await page.evaluate(() => ({
+    ...globalThis.__vitals,
+    textLen: (document.body.innerText ?? '').trim().length,
+    lcpEl: globalThis.__vitals?.lcpEl ?? null,
+  }));
+  const finalPath = page.url().replace(BASE_URL, '') || '/';
 
   await context.close();
 
   const round = (n) => Math.round(n);
+  // A route that redirected, or that rendered almost nothing, did not measure
+  // what a user sees. Say so instead of printing a number that reads as real.
+  const caveat =
+    finalPath !== route ? `redirected to ${finalPath}` : vitals.textLen < 200 ? 'empty shell without session' : null;
   return {
     route,
-    finalUrl: finalUrl.replace(BASE_URL, '') || '/',
+    finalPath,
+    caveat,
+    fcp: round(vitals.fcp),
     lcp: round(vitals.lcp),
+    lcpEl: vitals.lcpEl,
+    textLen: vitals.textLen,
     cls: Number(vitals.cls.toFixed(3)),
     tbt: round(vitals.longTasks),
     inp: vitals.inp === null ? null : round(vitals.inp),
@@ -169,6 +203,11 @@ async function main() {
         cls: Math.max(...runs.map((r) => r.cls)),
         tbt: median(runs.map((r) => r.tbt)),
         inp: runs.every((r) => r.inp === null) ? null : median(runs.filter((r) => r.inp !== null).map((r) => r.inp)),
+        fcp: median(runs.map((r) => r.fcp)),
+        lcpEl: runs[0].lcpEl,
+        textLen: median(runs.map((r) => r.textLen)),
+        finalPath: runs[0].finalPath,
+        caveat: runs.every((r) => r.caveat === null) ? null : (runs.find((r) => r.caveat !== null)?.caveat ?? null),
         loadMs: median(runs.map((r) => r.loadMs)),
         jsKb: median(runs.map((r) => r.jsKb)),
         totalKb: median(runs.map((r) => r.totalKb)),
@@ -194,14 +233,22 @@ async function main() {
   console.log(`Core Web Vitals — ${BASE_URL} · ${RUNS} runs · ${VIEWPORT.width}x${VIEWPORT.height}`);
   console.log('');
   console.log(
-    `${'route'.padEnd(14)}${'LCP'.padStart(8)}${'CLS'.padStart(8)}${'TBT'.padStart(8)}${'INP'.padStart(8)}${'JS'.padStart(10)}${'total'.padStart(10)}`,
+    `${'route'.padEnd(14)}${'FCP'.padStart(8)}${'LCP'.padStart(8)}${'CLS'.padStart(7)}${'TBT'.padStart(8)}${'INP'.padStart(8)}${'JS'.padStart(10)}${'total'.padStart(10)}`,
   );
   for (const r of results) {
     console.log(
-      `${r.route.padEnd(14)}${`${r.lcp === 0 ? 'n/a' : r.lcp + 'ms'}`.padStart(8)}${`${r.cls}`.padStart(8)}${`${r.tbt}ms`.padStart(8)}${
+      `${r.route.padEnd(14)}${`${r.fcp}ms`.padStart(8)}${`${r.lcp === 0 ? 'n/a' : r.lcp + 'ms'}`.padStart(8)}${`${r.cls}`.padStart(7)}${`${r.tbt}ms`.padStart(8)}${
         `${r.inp ?? '—'}ms`.padStart(8)
       }${`${r.jsKb}KB`.padStart(10)}${`${r.totalKb}KB`.padStart(10)}`,
     );
+  }
+  // Why a number may not describe a user: a redirect or a page that only renders
+  // a shell until hydration means the paint metrics below are not representative.
+  const caveats = results.filter((r) => r.caveat !== null);
+  if (caveats.length > 0) {
+    console.log('');
+    console.log('Caveats — paint metrics for these routes are NOT a user experience:');
+    for (const r of caveats) console.log(`  ${r.route}: ${r.caveat} (textLen ${r.textLen})`);
   }
   console.log('');
   console.log(`Thresholds: LCP < ${THRESHOLDS.lcp} ms · CLS < ${THRESHOLDS.cls} · TBT < ${THRESHOLDS.tbt} ms · INP < ${THRESHOLDS.inp} ms`);

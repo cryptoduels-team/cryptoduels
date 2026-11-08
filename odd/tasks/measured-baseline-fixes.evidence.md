@@ -1,7 +1,8 @@
 # Evidencia medida — measured-baseline-fixes
 
-> **Clase: X (registro)** — qué se midió y con qué, el 2026-11-08. Un registro no se corrige: si el dato
-> cambia, se hace otra medición y se añade otro registro. El plan y el log viven en
+> **Clase: X (registro)** — qué se midió y con qué. Un registro no se corrige: si el dato cambia, se hace
+> otra medición y se añade otro registro. Por eso hay **dos** mediciones de Web Vitals: la primera estaba
+> mal y se conserva para que se vea por qué. El plan y el log viven en
 > [`measured-baseline-fixes.md`](measured-baseline-fixes.md).
 
 ## Instrumentos
@@ -9,7 +10,8 @@
 | Instrumento | Para qué | Comando |
 |---|---|---|
 | `scripts/check-bundle-size.mjs` | JS de primera carga por ruta (gzip real, del build) | `pnpm check:bundle` |
-| `scripts/measure-web-vitals.mjs` | LCP/CLS/TBT/INP/bytes en Chromium real | `pnpm measure:vitals` |
+| `scripts/measure-web-vitals.mjs` | FCP/LCP/CLS/TBT/INP/bytes en Chromium real | `pnpm measure:vitals` |
+| `scripts/check-env.ts` | env pública malformada falla el build, no la página | parte de `pnpm --filter web build` |
 | react-doctor 0.9.22 | diagnósticos de React/renders | `pnpm dlx react-doctor@latest --json` |
 | vitest / node:test | contrato de cada cambio | `pnpm --filter web test:run` |
 
@@ -17,7 +19,7 @@
 
 | ruta | origin/main | ahora | Δ |
 |---|---|---|---|
-| `/duel` | 570 KB | **540 KB** (468 sin el `+1 KB` de T13) | −30 % |
+| `/duel` | 570 KB | 468 KB | −18 % |
 | `/wallet/withdraw` | 551 KB | 443 KB | −20 % |
 | `/practica` | 526 KB | 422 KB | −20 % |
 | `/history` | 498 KB | 388 KB | −22 % |
@@ -27,8 +29,8 @@
 | `/matchmaking` | 446 KB | 335 KB | −25 % |
 | `/privacy`, `/terms`, `/accesibilidad`, 404, offline | 408 KB | **263 KB** | **−36 %** |
 
-Las 5 rutas legales y de utilidad pasan de estar en 408 KB a **por debajo del objetivo de 300 KB**.
-Antes 16/16 rutas por encima del objetivo; ahora 11/16.
+Las cinco rutas legales y de utilidad pasan a estar **por debajo del objetivo de 300 KB**. Antes 16/16 rutas
+por encima; ahora 11/16.
 
 ## Qué sacó cada tarea, con su número
 
@@ -44,36 +46,69 @@ Antes 16/16 rutas por encima del objetivo; ahora 11/16.
 | T10 | zod fuera de `src/config/env.ts` | 16 rutas con zod → **0 chunks** | `rg '$ZodError' .next/static/chunks` |
 | T11 | `LazyToaster` + `LazyCommandPalette` + `m` en landing | estáticas 378 → 262 KB (−116) | `check:bundle` |
 | T12 | Sileo perezoso en `toast.ts` | 10 rutas de `(app)` −52 KB cada una | `check:bundle` |
-| T13 | medición en navegador real | ver registro siguiente | `measure:vitals` |
+| T13 | medición en navegador real | ver mediciones siguientes | `measure:vitals` |
+| T14 | guard de env pública en build | `next build` falla en vez de dejar la página en blanco | `check-env.ts` |
 
-## Core Web Vitals (Chromium, 412×915, SW bloqueado, mediana de 2–3 runs)
+## Web Vitals — medición 2 (válida)
 
-| ruta | LCP | CLS | TBT | INP | JS transferido |
-|---|---|---|---|---|---|
-| `/privacy` | **96 ms** | 0 | **0 ms** | 16 ms | 391 KB |
-| `/` | n/a | 0 | **0 ms** | 28 ms | 520 KB |
-| `/lobby` | n/a | 0 | **0 ms** | 16 ms | 775 KB |
-| `/duel` | n/a | 0 | **0 ms** | — | 902 KB |
+Chromium 1248, 412×915, service worker bloqueado, `next start` local, 3 runs, 2026-11-08.
 
-Umbrales: LCP < 2.500 ms · CLS < 0,1 · TBT < 200 ms · INP < 200 ms.
+| ruta | FCP | LCP | CLS | TBT | INP | JS transferido |
+|---|---|---|---|---|---|---|
+| `/privacy` | 84 ms | **84 ms** | 0 | **0 ms** | 16 ms | 391 KB |
+| `/` | 118 ms | **118 ms** | 0 | **0 ms** | 16 ms | 520 KB |
+| `/lobby` | 311 ms | **311 ms** | 0 | **0 ms** | 16 ms | 775 KB |
+| `/duel` | 359 ms | 359 ms | 0 | **0 ms** | 16 ms | 902 KB |
 
-- **TBT 0 ms en las cuatro**: ninguna tarea por encima de 50 ms. El hilo principal no se bloquea, que era
-  el objetivo de todo el trabajo de bundle.
-- **INP 16–28 ms** y **CLS 0**.
-- **LCP solo se captura en `/privacy`.** En las otras tres el observador no ve candidato y el script
-  imprime `n/a`: una métrica ausente nunca se reporta como `ok`. Causa no determinada; hipótesis, que esas
-  rutas reemplazan el documento tras la hidratación. Queda como limitación declarada.
-- Local, sin CDN ni compresión de borde: los bytes son cotas superiores.
+Umbrales: LCP < 2 500 ms · CLS < 0,1 · TBT < 200 ms · INP < 200 ms.
+
+## Web Vitals — medición 1 (inválida, se conserva)
+
+| ruta | LCP | CLS | TBT | INP |
+|---|---|---|---|---|
+| `/privacy` | 96 ms | 0 | 0 ms | 16 ms |
+| `/` | **n/a** | 0 | 0 ms | 28 ms |
+| `/lobby` | **n/a** | 0 | 0 ms | 16 ms |
+| `/duel` | **n/a** | 0 | 0 ms | — |
+
+**Por qué estaba mal** — tres defectos del instrumento, los tres corregidos:
+
+1. **El `Tab` llegaba antes que el candidato de LCP.** El primer input del usuario termina la recolección
+   de LCP. El script pulsaba `Tab` justo tras `load` (~100 ms) y en `/`, `/lobby` y `/duel` el candidato
+   llega después. Solo `/privacy` sobrevivía porque pinta a los 72 ms, antes del `load`. Ahora el script
+   **espera el LCP** (sondeo con tope de 12 s) y solo entonces interactúa para medir INP.
+2. **`/duel` sin sesión redirige a `/lobby`.** Lo que se medía era una redirección, no la pantalla de
+   duelo, con el primer pintado a 4 999 ms por la espera previa al redirect. El script ahora registra la
+   ruta final y avisa cuando difiere de la pedida.
+3. **`/lobby` y `/duel` sin wallet pintan solo el esqueleto del servidor** (`textLen` ≈ 880, sin datos).
+   Los bytes de JS son reales; las métricas de pintado describen una cáscara, no la experiencia de un
+   usuario con sesión.
+
+Lectura válida de la medición 2: **TBT 0 ms en las cuatro rutas** (ninguna tarea > 50 ms: el hilo
+principal no se bloquea, que era el objetivo del trabajo de bundle), **INP 16 ms** frente a un umbral de
+200, **CLS 0**, **LCP 84–311 ms** frente a 2 500.
+
+## Guard de env en build (T14)
+
+| caso | antes | después |
+|---|---|---|
+| `NEXT_PUBLIC_RPC_URL=no-es-una-url` | build verde, página en blanco en producción | `exit 1` nombrando la variable |
+| `NEXT_PUBLIC_CHAIN_ID=abc` | build verde, excepción en el navegador | `exit 1` nombrando la variable |
+| `NEXT_PUBLIC_RPC_URL` con `\n` final (bug real de `vercel env add`) | — | **pasa**: el guard recorta igual que el runtime |
+| variable ausente | — | **pasa**: los 20 campos tienen valor por defecto |
+
+Ejecutado en el build real: `pnpm --filter web build` → `✔ web env valid (20 variables)` + build verde.
 
 ## Residual (declarado, no hecho)
 
-- **LCP sin medir en `/`, `/lobby`, `/duel`** — declarado `n/a`; pendiente averiguar si hay reemplazo de
-  documento tras la hidratación.
+- **`/lobby` y `/duel` medidos sin sesión** (sin wallet ni WS): pintan el esqueleto. Medir la experiencia
+  real exige sembrar sesión y VRF; no se hizo. `/duel` además redirige a `/lobby` sin `duelId`.
 - **`react-dom` + `scheduler` (~180 KB gz)** en toda ruta. La única palanca real es dejar de hidratar las
-  páginas que no lo necesitan (legales, 404, offline): **decisión de producto**, no de ingeniería.
-- **`motion` core en el suelo** — el layout necesita `LazyMotion` para `m`; las features ya son perezosas.
-- **Validación de env en build** (`prebuild` con `loadWebEnv()`): haría fallar el build en vez del primer
-  render. Toca el pipeline de Vercel; no se hizo sin esa decisión.
-- **Duración real del tick** del matchmaking en producción: se midieron comandos (108 → 72), no milisegundos.
-- **`toast.ts` sigue en todas las rutas** (~1 KB gz) por el `preloadToasts()` del montaje; se quedó porque
-  el intercambio (+1 KB en 6 rutas) por (−52 KB en 10) es claramente favorable.
+  páginas que no lo necesitan (legales, 404, offline): **decisión de producto**.
+- **`motion` core en el suelo**: el layout necesita `LazyMotion` para `m`; las features ya son perezosas.
+- **Duración real del tick** del matchmaking en producción: se midieron comandos (108 → 72), no ms.
+- **`toast.ts` sigue en todas las rutas** (~1 KB gz) por el `preloadToasts()` del montaje: +1 KB en 6
+  rutas por −52 KB en 10.
+- **Los bytes son cotas superiores**: local, sin CDN ni compresión de borde.
+- **`TBT 0 ms` no garantiza INP bajo en hardware real**: el Chromium corre en este equipo, no en un
+  Android de gama baja.
