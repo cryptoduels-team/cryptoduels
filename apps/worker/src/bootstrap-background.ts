@@ -20,7 +20,7 @@ import {
   createPendingMatchSweeper,
   PENDING_SWEEP_INTERVAL_MS,
 } from './matchmaking/pending-sweeper.js';
-import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
+
 import { PLAYER_KEY_TTL_SECONDS } from './matchmaking/redis-queue-keys.js';
 import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
@@ -59,8 +59,6 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
       allGames.map((gameType) => ({
         gameType,
         tierUsdc: tier.id,
-        expireStale: (gt: number, ti: number) =>
-          expireStaleQueueEntries(deps.redis as Redis, gt as GameType, ti),
         tryMatch: (gt: number, ti: number) => deps.matchmaking.tryMatch(ti, gt as GameType),
         updateStats: async (_gt: number, _ti: number) => {
           // no-op: queue stats are pushed by StatsBroadcaster (bootstrap) — the tick loop does not need per-tick stats
