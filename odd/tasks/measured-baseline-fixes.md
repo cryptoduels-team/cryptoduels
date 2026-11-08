@@ -36,6 +36,15 @@ El estándar es el ya adoptado por el repo, no uno inventado aquí: `vercel-reac
 `concurrency-patterns` (paralelismo acotado con `p-limit`), `next-best-practices`. Toda dependencia
 nueva está prohibida: se usa lo ya instalado.
 
+**S6** — «ataca primero los 35 KB de zod, aplicando mejores prácticas y estándares de la industria 2026».
+
+zod sale de `src/config/env.ts`. La validación se queda donde se producen los valores (arranque del
+servidor con `loadWebEnv`, que ya existe) y el cliente lee los mismos valores con los mismos defaults.
+`webEnvSchema` sigue siendo la fuente única de defaults y tipos: un test de paridad compara cada
+constante del cliente contra el schema para una matriz de configuraciones, así que no pueden divergir.
+Los dos chequeos que hoy **fallan** en el cliente (chain id entero, URLs de RPC válidas) se conservan
+con un mensaje que nombra la variable.
+
 ## Tasks
 
 - [x] T1 — `check:bundle` mide de verdad: leer `.next/diagnostics/route-bundle-stats.json`, presupuesto 300 KB/ruta y 100 KB/chunk, con test de fixture. · S1,S3 · inline · `d53a4a05`
@@ -46,6 +55,7 @@ nueva está prohibida: se usa lo ya instalado.
 - [x] T6 — zod fuera del suelo compartido: verificar la cadena de import y decidir con evidencia. · S1,S3 · inline · pendiente de commit
 - [x] T7 — Prefetch RSC con `next.revalidate` en `fee-tiers`; evaluar `cacheComponents`. · S1,S3,S5 · inline · pendiente de commit
 - [x] T8 — Cleanups P1: `setInterval`/`setTimeout`/`WebSocket` sin cleanup (3 sitios), con test. · S1,S3 · inline · cerrado sin cambio: los tres son falsos positivos (ver Evidence)
+- [ ] T10 — zod fuera de `src/config/env.ts`: validar donde se producen los valores (servidor), no en cada pestaña; paridad con `webEnvSchema` garantizada por test. · S1,S3,S6 · inline · commits: —
 - [ ] T9 — Verificación final: `pnpm ci:local` verde y par de números por tarea. · S3 · inline · commits: —
 
 ## Evidence
@@ -134,6 +144,9 @@ producción antes y después. El número que sí se movió es el de comandos Red
 
 **L1** (2026-11-08, petición del director, verbatim):
 > procede con lo que queda entonces y todos tus hallazgos, Sigue tu recomendación. Aplica mejores prácticas y estándares de la industria 2026
+
+**L2** (2026-11-08, petición del director, verbatim — abre T10):
+> ataca primero los 35 KB de zod, aplicando mejores prácticas y estándares de la industria 2026
 
 **L0** (turno anterior, verbatim, contexto de origen):
 > si quieren hacer sus apps más rápidas, pídanle a Claude estas 5 cosas: 1) detectá y eliminá renders innecesarios. 2) reducí el bundle con lazy loading. 3) optimizá requests y caching. 4) encontrá queries lentas y problemas N+1. 5) optimizá imágenes, fuentes y scripts. para esto pueden usar MCPs como Chrome DevTools para medir el rendimiento, Playwright para probar flujos reales y Sentry para detectar problemas en producción. clave: medir antes y después de cada optimización.. No tenemos Sentry, lo puedes ignorar, pero el resto puede aplicar. Analiza y me cuentas

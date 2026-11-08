@@ -11,7 +11,7 @@
 
 import { webEnvSchema } from '@cryptoduels/shared/env/env-schema';
 import { describe, expect, it } from 'vitest';
-import { parseMockMode } from './env';
+import { parseBooleanEnv } from './env';
 
 /** The zod schema the browser parser replaced. */
 function parseWithSchema(raw: string | undefined): boolean {
@@ -47,19 +47,19 @@ const CASES: readonly (string | undefined)[] = [
   'enabled ',
 ];
 
-describe('parseMockMode', () => {
+describe('parseBooleanEnv', () => {
   it.each(CASES)('agrees with the zod schema for %j', (raw) => {
-    expect(parseMockMode(raw)).toBe(parseWithSchema(raw));
+    expect(parseBooleanEnv(raw)).toBe(parseWithSchema(raw));
   });
 
   it('is false for every value that is not an explicit truthy string', () => {
     // Guards the security direction: unknown input must never enable mock mode.
-    expect(parseMockMode('TRUEE')).toBe(false);
-    expect(parseMockMode('nope')).toBe(false);
+    expect(parseBooleanEnv('TRUEE')).toBe(false);
+    expect(parseBooleanEnv('nope')).toBe(false);
   });
 
   it('enables mock mode for the documented truthy values', () => {
-    expect(parseMockMode('true')).toBe(true);
-    expect(parseMockMode('1')).toBe(true);
+    expect(parseBooleanEnv('true')).toBe(true);
+    expect(parseBooleanEnv('1')).toBe(true);
   });
 });

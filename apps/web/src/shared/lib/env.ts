@@ -20,21 +20,21 @@
 // cannot use (see apps/web/src/config/env.ts for the full rationale).
 
 /** `z.stringbool()` truthy set, case-insensitive. Everything else is false. */
-const MOCK_MODE_TRUE = new Set(['true', '1', 'yes', 'on', 'y', 'enabled']);
+const TRUTHY = new Set(['true', '1', 'yes', 'on', 'y', 'enabled']);
 
 /**
- * Parse a mock-mode env string with the same acceptance set as
+ * Parse a boolean env string with the same acceptance set as
  * `z.stringbool().default(false)`.
  *
  * Trimmed first because `vercel env add` injects trailing newlines, so 'true\n'
  * would otherwise silently parse as false (C2 fix).
  */
-export function parseMockMode(raw: string | undefined): boolean {
+export function parseBooleanEnv(raw: string | undefined): boolean {
   const value = raw?.trim().toLowerCase();
-  return value !== undefined && MOCK_MODE_TRUE.has(value);
+  return value !== undefined && TRUTHY.has(value);
 }
 
-export const IS_MOCK_MODE = parseMockMode(process.env.NEXT_PUBLIC_MOCK_MODE);
+export const IS_MOCK_MODE = parseBooleanEnv(process.env.NEXT_PUBLIC_MOCK_MODE);
 
 /**
  * @security Assert that mock code is not executing in production mode.
