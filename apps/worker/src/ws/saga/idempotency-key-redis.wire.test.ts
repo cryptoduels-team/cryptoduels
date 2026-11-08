@@ -88,6 +88,20 @@ describe.skipIf(!available)('Idempotency key saga — Redis path (wire)', () => 
     expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
   });
 
+  it('creates one duel when two sagas claim the same event key at the same time', async () => {
+    const redis = wire();
+    const deps = makeDeps({ redis: redis as never });
+    const eventKey = '0xrace:0';
+
+    // Both reach the gate before either writes: only the SADD reply decides.
+    await Promise.all([
+      createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey }),
+      createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey }),
+    ]);
+
+    expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+  });
+
   it('lets different event keys through independently', async () => {
     const redis = wire();
     const deps = makeDeps({ redis: redis as never });

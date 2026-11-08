@@ -1,7 +1,7 @@
 /**
- * Unit tests for the idempotency module's eviction path: when the in-memory
- * dedup set crosses MAX_EVENT_KEYS, the eviction must warn (it silently
- * re-opens the dedup window for evicted keys) and keep the set bounded.
+ * Unit tests for the idempotency gate: the claim must let exactly one caller
+ * through per event key, the in-memory fallback must keep deduplicating while
+ * Redis is down, and the bounded window must evict the oldest keys.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,14 +28,18 @@ import {
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 /**
- * Redis stand-in that models both shapes the gate may use — the Set commands and
- * a pipeline — with an await on every call. Every operation yields, so the
- * interleaving that a second worker produces is reproducible without real Redis.
+ * Redis stand-in whose every operation yields before it settles, so the
+ * interleaving a second worker produces is reproducible without real Redis.
+ *
+ * It models both shapes the gate has used — the bare Set commands and a
+ * pipeline — on purpose: a regression back to check-then-act (`SISMEMBER` then
+ * `SADD`) hits the same fake and must fail, instead of sliding into the
+ * in-memory fallback and passing for the wrong reason.
  */
 function makeInterleavingRedis() {
   const set = new Set<string>();
-  const insert = async (_key: string, member: string) => {
-    await tick();
+
+  const insert = (_key: string, member: string) => {
     const had = set.has(member);
     set.add(member);
     return had ? 0 : 1;
@@ -45,10 +49,17 @@ function makeInterleavingRedis() {
     const ops: Array<() => Promise<unknown>> = [];
     const chain = {
       sadd: (key: string, member: string) => {
-        ops.push(() => insert(key, member));
+        ops.push(async () => {
+          await tick();
+          return insert(key, member);
+        });
         return chain;
       },
       expire: () => {
+        ops.push(async () => 1);
+        return chain;
+      },
+      hset: () => {
         ops.push(async () => 1);
         return chain;
       },
@@ -66,7 +77,10 @@ function makeInterleavingRedis() {
       await tick();
       return set.has(member) ? 1 : 0;
     },
-    sadd: insert,
+    sadd: async (key: string, member: string) => {
+      await tick();
+      return insert(key, member);
+    },
     expire: async () => 1,
     pipeline,
   };
@@ -89,7 +103,29 @@ describe('runDedupGate atomic claim', () => {
 
     // Two duels for one on-chain event = two operator txs and two escrowed pots.
     expect(results.filter((r) => !r.rejected)).toHaveLength(1);
+    expect(results.filter((r) => r.rejected)).toHaveLength(1);
     expect(emitted).toHaveBeenCalledTimes(1);
+  });
+
+  it('dedupes through the in-memory set when the redis claim throws', async () => {
+    const downRedis = {
+      pipeline: () => {
+        throw new Error('Redis unavailable');
+      },
+    };
+    const emitted = vi.fn();
+
+    const first = await runDedupGate('0xdown:0', downRedis as never, emitted);
+    const second = await runDedupGate('0xdown:0', downRedis as never, emitted);
+
+    // An outage must not disable deduplication for the process lifetime.
+    expect(first).toEqual({ rejected: false });
+    expect(second).toEqual({ rejected: true });
+    expect(emitted).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      'saga:dedup:redis_error',
+      expect.objectContaining({ eventKey: '0xdown:0' }),
+    );
   });
 });
 
@@ -121,9 +157,9 @@ describe('claimProcessed eviction', () => {
     }
 
     // evt:0 was among the earliest — evicted during the first cap-crossing, so
-    // its claim is available again; evt:10500 was the last insert and still wins
-    // nothing because it is already claimed.
-    await expect(claimProcessed('evt:0')).resolves.toBe(true);
-    await expect(claimProcessed('evt:10500')).resolves.toBe(false);
+    // its claim is available again; evt:10500 was the last insert and is still
+    // claimed.
+    await expect(claimProcessed('evt:0')).resolves.toBe('claimed');
+    await expect(claimProcessed('evt:10500')).resolves.toBe('already-claimed');
   });
 });

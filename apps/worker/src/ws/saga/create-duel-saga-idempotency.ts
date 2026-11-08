@@ -54,39 +54,54 @@ export function generateMatchEventKey(
 }
 
 /**
- * Claims an event key for this caller. Returns true only for the caller that
- * won the claim; every loser must skip.
+ * Whether this caller won the event key. A boolean would let a call site invert
+ * the meaning silently on a path that escrows duels; named outcomes read as what
+ * they are.
+ */
+export type ClaimOutcome = 'claimed' | 'already-claimed';
+
+/**
+ * Claims an event key for this caller. Only `claimed` may proceed.
  *
  * The claim is the SADD reply, not a separate read: check-then-act lets two
  * concurrent callers both see "not processed" and both create a duel (two
  * operator txs, two escrowed pots for one on-chain event). Redis answers 1 only
  * to the writer that inserted the member, so the write itself is the lock.
+ *
+ * SADD and EXPIRE travel in one pipeline: a claim that lands without its TTL
+ * leaves the set without expiry, and the durable window is the whole point.
  */
-export async function claimProcessed(eventKey: string, redis?: Redis): Promise<boolean> {
-  if (redis) {
-    const added = await redis.sadd(PROCESSED_EVENTS_KEY, eventKey);
-    if (added !== 1) return false;
-    // The claim is already ours: a TTL failure must not turn it into a crash.
-    await redis
-      .expire(PROCESSED_EVENTS_KEY, withJitter(PROCESSED_EVENTS_TTL_SECONDS))
-      .catch((err) => {
-        logger.warn('saga:dedup:expire_failed', { eventKey, error: errorMsg(err) });
-      });
-    return true;
-  }
+export async function claimProcessed(eventKey: string, redis?: Redis): Promise<ClaimOutcome> {
+  if (!redis) return claimInMemory(eventKey);
 
-  if (processedEventKeys.has(eventKey)) return false;
-  if (processedEventKeys.size > MAX_EVENT_KEYS) {
-    // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.warn('saga:dedup:evicted', { size: processedEventKeys.size, cap: MAX_EVENT_KEYS });
-    // Evict earliest-processed keys (Set preserves insertion order)
-    const entries = Array.from(processedEventKeys);
-    entries.slice(0, entries.length / 2).forEach((k) => {
-      processedEventKeys.delete(k);
-    });
-  }
+  const pipeline = redis.pipeline();
+  pipeline.sadd(PROCESSED_EVENTS_KEY, eventKey);
+  pipeline.expire(PROCESSED_EVENTS_KEY, withJitter(PROCESSED_EVENTS_TTL_SECONDS));
+  const results = await pipeline.exec();
+  return results?.[0]?.[1] === 1 ? 'claimed' : 'already-claimed';
+}
+
+function claimInMemory(eventKey: string): ClaimOutcome {
+  if (processedEventKeys.has(eventKey)) return 'already-claimed';
+  evictOldestHalf();
   processedEventKeys.add(eventKey);
-  return true;
+  return 'claimed';
+}
+
+/**
+ * Evicting re-opens the dedup window for the oldest keys. That is acceptable
+ * here: this is a rolling window, not a ledger, and the chain is the authority
+ * on what actually happened.
+ */
+function evictOldestHalf(): void {
+  if (processedEventKeys.size <= MAX_EVENT_KEYS) return;
+  // Stryker disable next-line CallExpression: log line; removal alters no behavior
+  logger.warn('saga:dedup:evicted', { size: processedEventKeys.size, cap: MAX_EVENT_KEYS });
+  // Earliest-processed keys first: Set preserves insertion order.
+  const entries = Array.from(processedEventKeys);
+  entries.slice(0, entries.length / 2).forEach((k) => {
+    processedEventKeys.delete(k);
+  });
 }
 
 export async function removeProcessed(eventKey: string, redis?: Redis): Promise<void> {
@@ -128,7 +143,7 @@ export async function runDedupGate(
 ): Promise<DedupGateResult> {
   if (!eventKey) return { rejected: false };
   try {
-    if (!(await claimProcessed(eventKey, redis))) {
+    if ((await claimProcessed(eventKey, redis)) === 'already-claimed') {
       logger.info('saga:duel:dedup', { eventKey });
       emit();
       return { rejected: true };
@@ -139,7 +154,7 @@ export async function runDedupGate(
       eventKey,
       error: errorMsg(redisErr),
     });
-    if (!(await claimProcessed(eventKey))) {
+    if ((await claimProcessed(eventKey)) === 'already-claimed') {
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.info('saga:duel:dedup_fallback', { eventKey });
       emit();
