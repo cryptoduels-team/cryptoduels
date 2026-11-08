@@ -82,6 +82,12 @@ async function main(): Promise<void> {
     '',
     '# Worker config — points to local stack',
     `RONIN_RPC_URL=${RPC_URL}`,
+    // The worker treats an empty REDIS_URL as "no Redis" (`bootstrap.ts:112`): with no
+    // value here the integration worker ran with `redis = null`, so locks, queues,
+    // dedup and rate limiting were never exercised end to end. Point it at the local
+    // Memurai (`node scripts/dev/redis-local.mjs start`), which is loopback-only and
+    // disposable — never at the Railway instance.
+    `REDIS_URL=${process.env.INTEGRATION_REDIS_URL ?? 'redis://127.0.0.1:6379'}`,
     `OPERATOR_PRIVATE_KEY=${OPERATOR_PK_HARDHAT_WELL_KNOWN}`,
     `CHAIN_ID=31337`,
     'NODE_ENV=test',

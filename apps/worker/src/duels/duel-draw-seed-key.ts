@@ -6,12 +6,17 @@
  */
 
 /**
- * Key pattern for pending draw-seed records.
- * `pending-draw-seed:{duelId}` — prefix `cryptoduels:` is managed by the
- * Redis client config.
+ * Key prefix for pending draw-seed records.
+ *
+ * Exported because the recovery scan matches on it: a second literal for the same key is how
+ * a scanner silently stops finding anything. The `cryptoduels:` segment is written here, not
+ * by the client — `getRedisClient` does not configure `keyPrefix`, so a key without it lives
+ * outside the namespace that `SCAN cryptoduels:*` can audit.
  */
+export const DRAW_SEED_KEY_PREFIX = 'cryptoduels:draw-seed:pending:';
+
 export function drawSeedKey(duelId: string): string {
-  return `pending-draw-seed:${duelId}`;
+  return `${DRAW_SEED_KEY_PREFIX}${duelId}`;
 }
 
 /** TTL for pending draw-seed records in Redis (30 min). */

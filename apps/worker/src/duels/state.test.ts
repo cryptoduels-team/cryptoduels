@@ -5,6 +5,7 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { captureWideEvents } from '../__tests__/factories/wide-event-capture.js';
+import { drawSeedKey } from './duel-draw-seed-key.js';
 import { DuelStateManager, WorkerDuelStatus } from './state.js';
 
 function makeDuel(overrides?: Partial<Parameters<DuelStateManager['addDuel']>[0]>) {
@@ -54,7 +55,7 @@ describe('DuelStateManager', () => {
 
     it('SCAN: first call returns a non-zero cursor, second call returns "0"', async () => {
       const redis = makeRedisMock([
-        ['1', ['pending-draw-seed:42']],
+        ['1', [drawSeedKey('42')]],
         ['0', []],
       ]);
       const managerWithRedis = new DuelStateManager({ redis });
@@ -67,7 +68,7 @@ describe('DuelStateManager', () => {
     it('SCAN: loop terminates when cursor comes back as number 0', async () => {
       // Mock that returns numeric 0 (some environments may do this).
       const redis = makeRedisMock([
-        ['1', ['pending-draw-seed:7']],
+        ['1', [drawSeedKey('7')]],
         [0, []],
       ]);
       const managerWithRedis = new DuelStateManager({ redis });

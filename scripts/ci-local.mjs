@@ -279,6 +279,13 @@ if (isCli) {
       linux: false,
       skipIf: null,
     },
+    {
+      name: 'redis-keyspace',
+      cwd: '.',
+      cmd: 'pnpm test:redis-keyspace',
+      linux: false,
+      skipIf: null,
+    },
     // The three vitest stages run the SAME suites. They share a group so the
     // pool never runs two of them at once: concurrent runs bound the same port
     // and failed intermittently (measured 2026-11-06: one ci:local run failed

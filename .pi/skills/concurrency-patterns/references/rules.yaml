@@ -69,9 +69,9 @@ rules:
 
   - id: concurrency-patterns/vrf-double-check
     type: pattern
-    target: "apps/worker/src/events/vrf-double-check.ts"
-    expect: "VRF_PENDING_PREFIX|vrf:pending:"
-    description: "VRF callback handler MUST re-fetch duel status inside the player mutex — never trust fast-path skip alone"
+    target: "apps/worker/src/events/commands/resolved.ts"
+    expect: "acquireDuelLock"
+    description: "VRF callback handling MUST hold the cross-instance duel lock and re-check status inside it — never trust the event dedup set alone (the contract also reverts a second resolution)"
     severity: error
 
   - id: concurrency-patterns/player-mutex-map-cleanup

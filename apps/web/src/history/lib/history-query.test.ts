@@ -18,6 +18,10 @@ describe('fetchHistory', () => {
     // Vitest official docs: env values do NOT reset between tests — unstub
     // here so stubbed API bases never leak into sibling tests/files.
     vi.unstubAllEnvs();
+    // A spy on a platform builtin (`AbortSignal.timeout`) that survives a test
+    // that threw before its own mockRestore poisons every later test in this
+    // file, and produces the kind of 1-in-N failure nobody can reproduce.
+    vi.restoreAllMocks();
   });
 
   it('no API base configured → empty history WITHOUT firing a same-origin request', async () => {
@@ -114,6 +118,98 @@ describe('fetchHistory', () => {
     const result = await fetchHistory();
 
     expect(result).toEqual(payload);
-    expect(fetchMock).toHaveBeenCalledWith('https://api.example.com/api/duels/history');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/api/duels/history',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it('aborts the request when the timeout signal fires', async () => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+    // Border substitution: waiting the real 10 s is platform behaviour we do not
+    // own. What we own is that the signal handed to fetch is wired to it, so the
+    // call can never hang forever.
+    const timeoutController = new AbortController();
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeoutController.signal);
+    let received: AbortSignal | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        received = init?.signal ?? undefined;
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted', 'AbortError'));
+          });
+        });
+      }),
+    );
+    vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
+    const { fetchHistory, REQUEST_TIMEOUT_MS } = await import('./history-query');
+
+    const promise = fetchHistory();
+    expect(timeoutSpy).toHaveBeenCalledWith(REQUEST_TIMEOUT_MS);
+    timeoutController.abort();
+
+    await expect(promise).rejects.toThrow('The operation was aborted');
+    expect(received?.aborted).toBe(true);
+    timeoutSpy.mockRestore();
+  });
+
+  it('an already-aborted external signal rejects instead of returning data', async () => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.signal?.aborted)
+          throw new DOMException('The operation was aborted', 'AbortError');
+        return new Response(JSON.stringify({ duels: [], stats: {} }), { status: 200 });
+      }),
+    );
+    vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
+    const { fetchHistory } = await import('./history-query');
+
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(fetchHistory(controller.signal)).rejects.toThrow('The operation was aborted');
+  });
+
+  it('success path still returns the parsed payload when a signal is passed', async () => {
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+    const payload = {
+      duels: [{ id: 'd1' }],
+      stats: { totalDuels: 1, wins: 1, losses: 0, winRate: '100%' },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(payload), { status: 200 })),
+    );
+    vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
+    const { fetchHistory } = await import('./history-query');
+
+    const controller = new AbortController();
+    const result = await fetchHistory(controller.signal);
+
+    expect(result).toEqual(payload);
+  });
+
+  it('HTTP 404 still returns empty history without throwing when a signal is passed', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('not found', { status: 404 })),
+    );
+    vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
+    const { fetchHistory } = await import('./history-query');
+
+    const controller = new AbortController();
+    const result = await fetchHistory(controller.signal);
+
+    expect(result.duels).toEqual([]);
+    expect(result.stats.totalDuels).toBe(0);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0]?.[0]).toMatch(/history.*degraded.*404/);
+    warnSpy.mockRestore();
   });
 });
