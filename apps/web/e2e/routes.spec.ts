@@ -74,26 +74,28 @@ for (const route of ROUTES) {
  * a metadata object can be right while the inherited tag still wins.
  */
 for (const path of ['/games', '/practica']) {
-  test(`Indexable — ${path} is crawlable, not noindexed`, async ({ page }) => {
+  test(`Indexable — ${path} is crawlable`, async ({ page }) => {
     await page.goto(path);
 
     const robots = await page.locator('meta[name="robots"]').getAttribute('content');
-    expect(robots ?? '').not.toContain('noindex');
+    // A missing tag would also mean the page is not claiming "index", so assert
+    // presence instead of letting a null read pass as a clean result.
+    expect(robots).not.toBeNull();
+    expect(robots).toContain('index');
+    expect(robots).not.toContain('noindex');
   });
 }
 
-test('Indexable — a wallet-gated route still ships noindex', async ({ page }) => {
-  await page.goto('/lobby');
+/**
+ * Each wallet-gated route group carries its own copy of the layout metadata, so
+ * both need a negative control: one passing says nothing about the other's layout.
+ */
+for (const path of ['/lobby', '/duel']) {
+  test(`Indexable — ${path} is wallet-gated and stays noindexed`, async ({ page }) => {
+    await page.goto(path);
 
-  const robots = await page.locator('meta[name="robots"]').getAttribute('content');
-  expect(robots ?? '').toContain('noindex');
-});
-
-// `/duel` inherits from a different layout group than `/lobby`, so the negative
-// control has to run against both or a regression in one of them goes unseen.
-test('Indexable — the other wallet-gated route group also ships noindex', async ({ page }) => {
-  await page.goto('/duel');
-
-  const robots = await page.locator('meta[name="robots"]').getAttribute('content');
-  expect(robots ?? '').toContain('noindex');
-});
+    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+    expect(robots).not.toBeNull();
+    expect(robots).toContain('noindex');
+  });
+}

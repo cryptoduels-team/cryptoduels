@@ -104,6 +104,10 @@ describe('route metadata descriptions', () => {
       for (const nested of [metadata.robots, metadata.alternates]) {
         if (nested !== undefined) expect(Object.isFrozen(nested), `${name} nested`).toBe(true);
       }
+      // Behaviour, not just the mechanism: in strict mode the write throws.
+      expect(() => {
+        (metadata as Record<string, unknown>).published = true;
+      }, `${name} rejects writes`).toThrow(TypeError);
     }
   });
 });

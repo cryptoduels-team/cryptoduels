@@ -1,6 +1,6 @@
 /**
  * Footer tests — landing footer with brand, theme/language toggles, and link nav.
- * Covers brand block, internal links (Juegos, Documentación), external links
+ * Covers brand block, internal links (Juegos, Privacidad, Términos, Accesibilidad), external links
  * (GitHub, Twitter), and presence of ThemeToggle + LanguageSwitcher renders.
  */
 
