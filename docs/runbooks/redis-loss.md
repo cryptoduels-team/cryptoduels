@@ -79,6 +79,7 @@ aislado.
 | `save` | **`60 1`** | RDB cada 60 s si hubo al menos una escritura |
 | `maxmemory-policy` | **`noeviction`** | Al llenarse la memoria las escrituras **fallan**; ninguna clave se evicta en silencio |
 | `redis_version` | **8.2.11** | Por debajo de la ≥8.10.2 que exige `redis-patterns` §10b |
+| Imagen de **producción** | **`redis:8.2`** (desplegado 2026-10-24) | Producción corre la misma línea 8.2, no la 8.10.x que la skill exige |
 | Reinicio del servicio | las claves anteriores al último snapshot **sobreviven** | Medido: una clave escrita 65 s antes del reinicio seguía ahí después |
 | `FLUSHALL` | funciona y la instancia sigue viva | El ensayo de pérdida total es seguro en un entorno aislado |
 

@@ -418,9 +418,15 @@ Con compact hashes: ~15% menos memoria en hashes del worker → mas slots de Red
 ### Eviction policy
 
 ```
-maxmemory-policy allkeys-lru     # Redis 7 default for CryptoDuels
-maxmemory-policy allkeys-lfm     # Redis 8.6+ — least recently MODIFIED
+maxmemory-policy noeviction     # MEDIDO 2026-11-08 en el Redis gestionado de Railway
 ```
+
+**Medido, no supuesto:** la instancia provisionada tiene `noeviction`, no `allkeys-lru`.
+Consecuencia doble: no se pierden claves por evicción silenciosa, pero al llenarse la memoria
+las **escrituras fallan**. Un worker que ignore esos errores deja de persistir sin ruido, así
+que el path de escritura debe tratar el OOM como error explícito. `allkeys-lrm`/`allkeys-lfu`
+siguen siendo recomendables para workloads de solo lectura; cambiarlos es decisión de
+infraestructura, no del código.
 
 `allkeys-lru` evicta el key menos recientemente **leido**. Funciona para CryptoDuels porque keys permanentes (leaderboards, checkpoints) se leen regularmente.
 
@@ -434,7 +440,13 @@ maxmemory-policy allkeys-lfm     # Redis 8.6+ — least recently MODIFIED
 
 BACKUP node-side basado en multi-part AOF (MP-AOF) — Redis 8.10.0 introduce multi-part append-only file para backups distribuidos. **Post-MVP** si usamos replication + backups automatizados: MP-AOF reduce backup window y permite restore granular de sub-sets de logs. No aplica a Railway provisioned (ellos manejan backups). Source: https://github.com/redis/redis/releases/tag/8.10.0
 
-**Railway requirement**: la instancia provisionada de Redis DEBE correr ≥8.10.2 para incluir los patches de seguridad de la serie 8.10.x (ver §10b CVEs). Railway actualiza automaticamente; verificar post-deploy con `redis-cli INFO server | grep redis_version`.
+**Railway requirement — MEDIDO 2026-11-08, NO CUMPLIDO**: la instancia provisionada debe
+correr ≥8.10.2 para incluir los patches de la serie 8.10.x (ver §10b CVEs). **La realidad es
+`redis:8.2`**: el despliegue de producción del 2026-10-24 tiene `image: redis:8.2` en sus
+metadatos, y la instancia medida del mismo template reporta `redis_version: 8.2.11`. Railway
+**no** actualiza solo: el tag está pinneado a la línea 8.2. Verificar post-deploy con
+`redis-cli INFO server | grep redis_version`, y tratar la subida de versión como una decisión
+con downtime, no como una deriva que se arregla sola.
 
 **Monitor**: `MEMORY USAGE cryptoduels:leaderboard:wins` — sorted sets grow with player count. Redis 8.6 reduce sorted set memory ~30%, asi que 10k players ≈ 350 KB (antes 500 KB).
 
