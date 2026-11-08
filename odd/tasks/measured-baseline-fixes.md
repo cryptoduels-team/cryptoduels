@@ -55,8 +55,8 @@ con un mensaje que nombra la variable.
 - [x] T6 — zod fuera del suelo compartido: verificar la cadena de import y decidir con evidencia. · S1,S3 · inline · pendiente de commit
 - [x] T7 — Prefetch RSC con `next.revalidate` en `fee-tiers`; evaluar `cacheComponents`. · S1,S3,S5 · inline · pendiente de commit
 - [x] T8 — Cleanups P1: `setInterval`/`setTimeout`/`WebSocket` sin cleanup (3 sitios), con test. · S1,S3 · inline · cerrado sin cambio: los tres son falsos positivos (ver Evidence)
-- [ ] T10 — zod fuera de `src/config/env.ts`: validar donde se producen los valores (servidor), no en cada pestaña; paridad con `webEnvSchema` garantizada por test. · S1,S3,S6 · inline · commits: —
-- [ ] T9 — Verificación final: `pnpm ci:local` verde y par de números por tarea. · S3 · inline · commits: —
+- [x] T10 — zod fuera de `src/config/env.ts`: validar donde se producen los valores (servidor), no en cada pestaña; paridad con `webEnvSchema` garantizada por test. · S1,S3,S6 · inline · `60fabf47`
+- [x] T9 — Verificación final: `pnpm ci:local` verde y par de números por tarea. · S3 · inline · commits: —
 
 ## Evidence
 
@@ -97,9 +97,9 @@ exports validados con zod (`WORKER_INTERNAL_URL`, `INTERNAL_RATE_LIMIT_SECRET`) 
 los importa y `rate-limit.ts` lee `process.env` directo.
 
 Medido: suelo de las páginas estáticas 408 → **378 KB gzip** (−30 KB); `/` 475 → **445 KB**. Las 10
-rutas de `(app)` **no cambian**: zod sigue entrando por `src/config/env.ts`, que ejecuta
-`parseEnv(webEnvSchema)` en ámbito de módulo y se alcanza vía `contracts/addresses.ts`. Ese portador
-se deja intacto a propósito — ver «Residual» más abajo.
+rutas de `(app)` **no cambian en este commit**: zod seguía entrando por `src/config/env.ts`, que ejecuta
+`parseEnv(webEnvSchema)` en ámbito de módulo y se alcanza vía `contracts/addresses.ts`. Esa puerta se
+cierra en T10.
 
 **T7 — prefetch RSC.** Antes: cliente 60 s de staleTime, servidor 0 s (Next 16 trata `fetch` sin
 `next.revalidate` como no-store). Después: `fee-tiers` e `history` cachean 60 s en servidor.
@@ -113,32 +113,58 @@ socket en `wsRef` y lo cierra en el cleanup de desmontaje (`ws.close(1000, 'unmo
 sigue la indirección (id mutable + ref). No se toca código y no se silencia la regla: suprimir un P1 por
 fichero escondaría una regresión futura real.
 
+**T10 — zod fuera de `src/config/env.ts`.** Puerta encontrada: el módulo ejecutaba
+`parseEnv(webEnvSchema)` en ámbito de módulo y lo alcanzan todos los componentes cliente que importan
+`contracts/addresses.ts`. Peor: `parseEnv` llama a `process.exit(1)`, que **no existe en un navegador**,
+así que un valor inválido salía como `process.exit is not a function` dentro del error boundary — la
+misma forma del incidente que el propio fichero documenta.
+
+Diseño aplicado (validar donde se producen los valores, no en cada pestaña): el servidor mantiene la
+validación completa (`env.server.ts` → `loadWebEnv`), `webEnvSchema` sigue siendo la fuente única de
+defaults y tipos, y el cliente lee los mismos valores con los mismos defaults conservando solo los dos
+chequeos que hoy **fallan** (chain id entero; las tres URLs de RPC), ahora con un mensaje que nombra la
+variable. `parseMockMode` → `parseBooleanEnv`, reutilizado por MOCK_MODE, INTEGRATION_MODE y E2E.
+
+Paridad garantizada por test, no por confianza: `env.parity.test.ts` compara cada constante exportada
+contra `webEnvSchema` para una matriz (nada configurado, producción completa, cadenas vacías, truthy set
+de stringbool) y exige que los casos inválidos sigan fallando. Las dos divergencias deliberadas se
+**afirman** en vez de compararse, con el motivo escrito: booleano no reconocido → `false` en vez de
+matar la página; `true\n` de `vercel env add` → se recorta (el schema rechaza el valor crudo: bug C2
+ya corregido para `IS_MOCK_MODE`).
+
+Medido: **ningún chunk contiene zod**. /duel 571 → 540 KB · /wallet/withdraw 550 → 519 · /practica
+526 → 495 · /history 497 → 466 · /lobby 459 → 428 · /matchmaking 445 → 414. Acumulado de la rama
+contra `origin/main`: /privacy 408 → **378** · /lobby 460 → **428** · /duel 570 → **540**.
+2491 tests de `apps/web` verdes; `tsc` limpio.
+
 **T9 — verificación final.**
 
 | Tarea | Antes | Después | Instrumento |
 |---|---|---|---|
-| T1 gate de bundle | `0 KB / PASS` (no medía) | 16 rutas medidas, 378–571 KB | `node scripts/check-bundle-size.mjs` |
+| T1 gate de bundle | `0 KB / PASS` (no medía) | 16 rutas medidas, 378–540 KB | `node scripts/check-bundle-size.mjs` |
 | T2 comandos Redis por tick | 108 (36 colas × 3) | 72 (36 × 2) | `tick.test.ts` + aritmética del código |
 | T3 diagnósticos `refs` | 4 | 0 | react-doctor 0.9.22 |
 | T4 `rerender-lazy-ref-init` | 5 | 1 (el rechazado con motivo) | react-doctor 0.9.22 |
 | T4 total react-doctor | 75 diagnósticos / score 54 | **69 / score 56** | react-doctor 0.9.22 |
 | T5 fuentes woff2 | 13 ficheros / 189 KB | 7 ficheros / 120 KB | `node` sobre `.next/static/media` |
-| T6 suelo compartido | 408 KB | 378 KB | `check:bundle` |
+| T6+T10 zod en el cliente | presente en las 16 rutas | **0 chunks** con zod | `rg '\$ZodError' .next/static/chunks` |
+| T6+T10 suelo compartido | 408 KB | 378 KB | `check:bundle` |
+| T10 rutas de `(app)` | 445–571 KB | 414–540 KB | `check:bundle` |
 | T9 gate completo | — | `pnpm ci:local`: 10 PASS, 0 FAIL, 1 SKIP (slither, solo Linux) | `ci:local` |
 
 ## Residual (declarado, no hecho)
 
-- **35 KB de zod en las 10 rutas de `(app)`.** Portador: `src/config/env.ts` → `parseEnv(webEnvSchema)`
-en ámbito de módulo, alcanzado por `contracts/addresses.ts`. Quitarlo obliga a validar a mano 18
-variables `NEXT_PUBLIC_*` en el módulo que el propio fichero documenta como origen de un incidente
-(wallet, lobby y matchmaking renderizando «Algo salió mal» con HTTP 200). Es una decisión del
-director, no un refactor de paso: `contracts/addresses.ts` es la fuente única de direcciones y chain
-id (invariante de `AGENTS.md`).
 - **`motion` (75 KB gz) en el suelo compartido.** El layout ya usa `LazyMotion` con carga dinámica de
 features; lo que queda es el núcleo del runtime. Partirlo exige sacar `MotionConfig`/`LazyMotion` del
 layout raíz y decidir qué rutas animan. No se toca sin medir el coste de la alternativa.
+- **`react-dom` + `scheduler` (187 KB gz) en el suelo.** Es el precio de React 19 en toda ruta. La única
+palanca real es dejar de hidratar las páginas que no lo necesitan (legales, 404), que es una decisión de
+producto, no una optimización.
 - **Paralelismo del tick.** Se acotó a 8 con `p-limit`, pero no se midió la duración real del tick en
 producción antes y después. El número que sí se movió es el de comandos Redis (108 → 72).
+- **Validación de env en el build.** Hoy el cliente no valida y el servidor sí, en la primera petición.
+Lo siguiente, si molesta, es un paso de `prebuild` que corra `loadWebEnv()`: el fallo aparecería al
+compilar en vez de en el primer render. No se añadió porque implica tocar el pipeline de Vercel.
 
 ## Log
 
