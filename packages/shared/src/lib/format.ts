@@ -6,7 +6,14 @@
  * @see money-decimal-handling SKILL.md
  */
 
-import { z } from 'zod';
+// Type-only: `z` appears exclusively in a type position (`z.ZodType<bigint>` below).
+// As a value import it dragged zod's ~35 KB into the browser bundle of every client
+// component that formats money — PlayerName, WithdrawPage, ChessGame and the rest.
+// Money formatting lives here WITHOUT zod on purpose: this module is imported by
+// client components (PlayerName, WithdrawPage, ChessGame, …), and a value import
+// of zod put its ~35 KB in the first-load bundle of every one of those routes.
+// The one zod consumer this file used to export (`splitSchema`) had no importer
+// anywhere in the repo and was removed with this change.
 
 // ── Remainder-last splitter ────────────────────────────────────────────
 
@@ -43,36 +50,6 @@ export function splitEvenly(total: bigint, parts: number): bigint[] {
   // Invariant: sum(result) === total
   return result;
 }
-
-/**
- * Zod 4 schema for validating that a value looks like a split result —
- * all parts are non-negative bigints, and they sum to a specific total.
- *
- * Useful for validating externally-provided splits (e.g. fee distribution).
- *
- * `total` is a plain `bigint`, not a generic. A generic `<T extends bigint>`
- * inferred `T` from the argument, so `splitSchema(100n, 3, z.bigint())` demanded
- * a validator of the literal type `100n` — which no real value satisfies — and
- * the validator silently became a no-op. For a fee-distribution guard that is
- * the wrong failure mode.
- */
-export const splitSchema = (total: bigint, parts: number, partValidator: z.ZodType<bigint>) => {
-  return z
-    .array(partValidator)
-    .length(parts)
-    .refine(
-      (arr) => {
-        let sum = 0n;
-        for (const v of arr) {
-          sum += v;
-        }
-        return sum === total;
-      },
-      {
-        message: `parts must sum to total (${total})`,
-      },
-    );
-};
 
 // ── Number formatting ──────────────────────────────────────────────────
 

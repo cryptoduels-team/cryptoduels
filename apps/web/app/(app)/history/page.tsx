@@ -19,7 +19,12 @@ export default async function HistoryPage() {
   void queryClient.prefetchQuery({
     queryKey: ['duels', 'history'],
     queryFn: async () => {
-      const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/duels/history`);
+      // Server-side cache matches the client staleTime below. Without it Next 16
+      // treats the fetch as no-store and every SSR request re-hits the worker,
+      // even though the client already considers this data fresh for 60 s.
+      const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/duels/history`, {
+        next: { revalidate: 60 },
+      });
       if (!res.ok) return null;
       return res.json();
     },

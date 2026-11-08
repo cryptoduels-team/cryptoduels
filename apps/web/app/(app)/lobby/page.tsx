@@ -14,7 +14,12 @@ export default async function LobbyPage() {
   void queryClient.prefetchQuery({
     queryKey: ['config', 'feeTiers'],
     queryFn: async () => {
-      const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/config/fee-tiers`);
+      // Server-side cache matches the client staleTime below. Fee tiers only change
+      // on an admin transaction, so a no-store fetch on every SSR request was pure
+      // waste; Next 16 treats a bare fetch as no-store.
+      const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/config/fee-tiers`, {
+        next: { revalidate: 60 },
+      });
       if (!res.ok) return null;
       return res.json();
     },
