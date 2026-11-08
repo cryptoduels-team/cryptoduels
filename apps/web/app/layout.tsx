@@ -1,27 +1,32 @@
-import { Analytics } from '@vercel/analytics/next';
-import { SpeedInsights } from '@vercel/speed-insights/next';
-import { Agentation } from 'agentation';
 import type { Viewport } from 'next';
 import { Geist, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
 import { webEnv } from '@/config/env.server';
 import { organizationSchema, websiteSchema } from '@/shared/lib/json-ld';
 import { rootMetadata } from '@/shared/lib/site-metadata';
-import { LazyToaster } from '@/shared/providers/LazyToaster';
-import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvider';
-import { QueryProvider } from '@/shared/providers/QueryProvider';
-import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
-import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
-import { LazyCommandPalette } from '@/shared/ui/LazyCommandPalette';
-import { WebVitals } from '@/shared/ui/WebVitals';
-import 'sileo/styles.css';
 import { BRAND_DARK } from './_constants/branding';
 import './globals.css';
 
-export const metadata = rootMetadata;
+/**
+ * The shell every route shares: document, fonts, metadata and the parts that are
+ * pure server HTML. Deliberately contains NO client component.
+ *
+ * WHY (measured 2026-11-08): a single client component here — a provider, an
+ * analytics tag, a toast container — puts React's hydration runtime and its
+ * module graph on every route in the app. That cost 126 KB gzip on `/privacy`,
+ * `/terms`, `/accesibilidad`, `/_not-found` and `/~offline`, which are text that
+ * never changes: 263 KB per page, against 137 KB with this file doing only
+ * server work.
+ *
+ * Everything interactive lives in `app/(interactive)/layout.tsx`. Route groups do
+ * not change URLs, so `/lobby` is still `/lobby`.
+ *
+ * If a change here needs `useState`, an effect, or a browser API, it belongs in
+ * the interactive layout. If it needs to be on the five static pages too, it
+ * belongs in the HTML this file renders — a `<script>` tag, not a component.
+ */
 
-/** SVG paint attributes don't support CSS var() — token: --background-surface */
-const TOASTER_FILL = '#18181b';
+export const metadata = rootMetadata;
 
 const outfit = Outfit({
   subsets: ['latin'],
@@ -74,15 +79,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Saltar al contenido
         </a>
-        <WebVitals />
         {/*
           F1 — Static speculation rules: prefetch all same-origin links on hover
           (200ms). The browser natively caches the HTML response, so subsequent
           speculation (even cancelled FIFO) reuses the HTTP cache. Excluded:
           API routes (getLogs, VRF, etc.) and logout.
-
-          F2 — Dynamic rules from useRoutePrefetch add prerender for high-
-          confidence next-page URLs scoped to the current route.
 
           @see https://developer.chrome.com/docs/web-platform/prerender-pages
         */}
@@ -135,36 +136,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             __html: JSON.stringify([organizationSchema(), websiteSchema()]),
           }}
         />
-        <TrustedTypesProvider>
-          <MotionFeaturesProvider>
-            <QueryProvider>
-              <main id="main-content" className="min-h-screen">
-                {children}
-              </main>
-              <LazyCommandPalette />
-            </QueryProvider>
-          </MotionFeaturesProvider>
-        </TrustedTypesProvider>
-        {/* Agentation pollutes E2E accessibility scans with third-party DOM that
-            is not part of the audited product surface (NODE_ENV=development in
-            the Playwright webServer, so it is gated behind NEXT_PUBLIC_E2E too). */}
-        {devOverlaysEnabled && <Agentation endpoint={webEnv.NEXT_PUBLIC_AGENTATION_ENDPOINT} />}
-        {/* theme="light" produces rgba(255,255,255,0.5) description text — correct for dark fill.
-            Sileo's "dark" theme would produce dark text on dark fill (unreadable).
-            Mounted lazily: sileo pulls the full motion feature set (52 KB gzip) and the
-            container is only needed once a toast exists — see LazyToaster.tsx. */}
-        <LazyToaster
-          position="bottom-right"
-          theme="light"
-          options={{
-            fill: TOASTER_FILL,
-            roundness: 16,
-            duration: 5000,
-          }}
-        />
-        <SpeedInsights />
-        <Analytics />
-        <ServiceWorkerProvider />
+        <main id="main-content" className="min-h-screen">
+          {children}
+        </main>
       </body>
     </html>
   );

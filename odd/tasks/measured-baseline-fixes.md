@@ -78,6 +78,14 @@ conserva junto al válido para que se vea por qué cambió. La segunda se implem
 20 campos tienen valor por defecto: un guard así **solo** puede fallar por un valor malformado, y el
 guard recorta igual que el runtime para no convertirse en una segunda fuente de verdad.
 
+**S11** — «procede con lo que queda… Y puedes dejar de hidratar legales/404/offline».
+
+Autorización explícita de la decisión de producto que estaba aparcada. Se implementa con el patrón
+canónico de Next (grupos de ruta con layouts anidados, sin cambiar ninguna URL), midiendo primero el techo
+en un build de prueba para no mover rutas a ciegas. Las rutas interactivas no pierden nada; las estáticas
+dejan de pagar 126 KB de React que no usaban. El coste se declara: esas cinco páginas pierden RUM,
+registro del service worker y Analytics hasta que el visitante abra una ruta interactiva.
+
 ## Tasks
 
 - [x] T1 — `check:bundle` mide de verdad: leer `.next/diagnostics/route-bundle-stats.json`, presupuesto 300 KB/ruta y 100 KB/chunk, con test de fixture. · S1,S3 · inline · `d53a4a05`
@@ -88,6 +96,7 @@ guard recorta igual que el runtime para no convertirse en una segunda fuente de 
 - [x] T6 — zod fuera del suelo compartido: verificar la cadena de import y decidir con evidencia. · S1,S3 · inline · pendiente de commit
 - [x] T7 — Prefetch RSC con `next.revalidate` en `fee-tiers`; evaluar `cacheComponents`. · S1,S3,S5 · inline · pendiente de commit
 - [x] T8 — Cleanups P1: `setInterval`/`setTimeout`/`WebSocket` sin cleanup (3 sitios), con test. · S1,S3 · inline · cerrado sin cambio: los tres son falsos positivos (ver Evidence)
+- [x] T15 — Sin hidratación en legales/404/offline: proveedores a `app/(interactive)/layout.tsx`, rutas interactivas movidas al grupo, layout raíz solo servidor. · S1,S3,S11 · inline · este commit
 - [x] T14 — Guard de env pública en build (`scripts/check-env.ts` dentro de `build`): un valor malformado falla el build, no la página. · S1,S9,S10 · inline · este commit
 - [x] T13 — Medición en navegador real: `scripts/measure-web-vitals.mjs` (LCP, CLS, TBT, INP, bytes) + `pnpm measure:vitals`. · S1,S3,S9 · inline · este commit
 - [x] T12 — Sileo perezoso: `toast.ts` carga el chunk en el primer uso, ids locales mapeados a los reales, `preloadToasts()` en el montaje del contenedor. · S1,S3,S8 · inline · commits: —
@@ -106,6 +115,9 @@ plan y el log.
 
 **L1** (2026-11-08, petición del director, verbatim):
 > procede con lo que queda entonces y todos tus hallazgos, Sigue tu recomendación. Aplica mejores prácticas y estándares de la industria 2026
+
+**L7** (2026-11-08, petición del director, verbatim — abre T15):
+> procede con lo que queda, aplicando mejores prácticas y estándares de la industria 2026. Y puedes dejar de hidratar legales/404/offline
 
 **L6** (2026-11-08, petición del director, verbatim — abre T14):
 > Procede con lo que queda, no abras PR todavía. Aplica mejores prácticas y estándares de la industria 2026 para resolver

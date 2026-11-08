@@ -48,6 +48,7 @@ por encima; ahora 11/16.
 | T12 | Sileo perezoso en `toast.ts` | 10 rutas de `(app)` −52 KB cada una | `check:bundle` |
 | T13 | medición en navegador real | ver mediciones siguientes | `measure:vitals` |
 | T14 | guard de env pública en build | `next build` falla en vez de dejar la página en blanco | `check-env.ts` |
+| T15 | sin hidratación en legales/404/offline | estáticas **263 → 137 KB** (−126 KB, −48 %) | `check:bundle` |
 
 ## Web Vitals — medición 2 (válida)
 
@@ -98,6 +99,37 @@ principal no se bloquea, que era el objetivo del trabajo de bundle), **INP 16 ms
 | variable ausente | — | **pasa**: los 20 campos tienen valor por defecto |
 
 Ejecutado en el build real: `pnpm --filter web build` → `✔ web env valid (20 variables)` + build verde.
+
+## Sin hidratación en las rutas estáticas (T15)
+
+Medido antes de tocar una sola ruta, quitando los proveedores cliente del layout raíz en un build de
+prueba: **263 → 137 KB**. Los 126 KB recuperables eran React + el grafo de módulos de los proveedores; los
+137 KB que quedan son el runtime del router de Next, que se envía igual porque la App Router es un router
+de cliente.
+
+| ruta | antes | después | Δ |
+|---|---|---|---|
+| `/privacy`, `/terms`, `/accesibilidad`, `/_not-found`, `/~offline` | 263 KB | **137 KB** | **−126 KB (−48 %)** |
+| `/duel` | 468 KB | 468 KB | 0 |
+| `/lobby` | 351 KB | 351 KB | 0 |
+| `/matchmaking` | 335 KB | 335 KB | 0 |
+| resto de rutas interactivas | sin cambio | sin cambio | 0 |
+
+Las rutas interactivas **no cambian**: siguen con sus proveedores, ahora en `app/(interactive)/layout.tsx`.
+Acumulado de la rama contra `origin/main`: legales **408 → 137 KB (−66 %)**.
+
+Verificación funcional (Chromium, 14 rutas, con service worker activo):
+
+- Las 14 responden 200 (404 en la ruta inexistente, como debe) con su `h1` propio y contenido.
+- **La paleta ⌘K abre en `/lobby` y en `/wallet/deposit`**: el árbol cliente monta con sus proveedores, así
+  que el reparto de layouts no rompió la hidratación.
+- Las 5 estáticas: **cero errores de consola y cero JS de cliente**.
+- Los únicos 404 son `/_vercel/insights/script.js` y `/_vercel/speed-insights/script.js`, endpoints que
+  Vercel inyecta y que no existen en un build local. `/sw.js` tampoco lo sirve `next start`.
+
+Coste aceptado, explícito: esas cinco páginas **ya no reportan Web Vitals a `/api/vitals`, no registran el
+service worker y no alcanzan Vercel Analytics** hasta que el visitante abra una ruta interactiva. Un
+aterrizaje directo en `/privacy` no instala la PWA.
 
 ## Residual (declarado, no hecho)
 
