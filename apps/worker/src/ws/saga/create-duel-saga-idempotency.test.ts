@@ -33,7 +33,9 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
  * `exec` reports per-command results as tuples, exactly like ioredis: failures
  * arrive inside the tuple, never as a rejected promise.
  */
-function makeInterleavingRedis(options: { saddError?: Error; execEmpty?: boolean } = {}) {
+function makeInterleavingRedis(
+  options: { saddError?: Error; expireError?: Error; execEmpty?: boolean } = {},
+) {
   const set = new Set<string>();
 
   const pipeline = () => {
@@ -58,6 +60,12 @@ function makeInterleavingRedis(options: { saddError?: Error; execEmpty?: boolean
           return [
             [options.saddError, null],
             [null, 1],
+          ];
+        }
+        if (options.expireError) {
+          return [
+            [null, 1],
+            [options.expireError, null],
           ];
         }
         const out: Array<[Error | null, unknown]> = [];
@@ -122,6 +130,27 @@ describe('runDedupGate atomic claim', () => {
     );
   });
 
+  it('throws when the claim wins but its TTL fails', async () => {
+    const redis = makeInterleavingRedis({ expireError: new Error('EXPIRE failed') });
+
+    // The SADD reply is in slot 0 and the EXPIRE error in slot 1; a claim that
+    // lands without its TTL must not be reported as a clean win either.
+    await expect(claimProcessed('0xttl:0', redis as never)).rejects.toThrow('EXPIRE failed');
+  });
+
+  it('does not re-grant an event key that a Redis outage claimed in memory', async () => {
+    // The outage path claims through the in-memory set (runDedupGate calls it
+    // without a client once Redis throws).
+    expect(await claimProcessed('0xrecover:0')).toBe('claimed');
+
+    // Redis is back, but it never saw that claim. Without the process-local
+    // memory check the SADD would answer 1 and the same event would create a
+    // second duel — the outage would buy a duplicate instead of blocking one.
+    expect(await claimProcessed('0xrecover:0', makeInterleavingRedis() as never)).toBe(
+      'already-claimed',
+    );
+  });
+
   it('ignores a missing event key', async () => {
     const emitted = vi.fn();
 
@@ -168,7 +197,8 @@ describe('runDedupGate atomic claim', () => {
       'saga:dedup:redis_error',
       expect.objectContaining({ eventKey: '0xdown:0' }),
     );
-    expect(vi.mocked(logger.info)).toHaveBeenCalledWith('saga:duel:dedup_fallback', {
+    // The second call is decided from memory, so Redis is not contacted again.
+    expect(vi.mocked(logger.info)).toHaveBeenCalledWith('saga:duel:dedup', {
       eventKey: '0xdown:0',
     });
   });
