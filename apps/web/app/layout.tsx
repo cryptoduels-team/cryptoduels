@@ -4,15 +4,15 @@ import { Agentation } from 'agentation';
 import type { Viewport } from 'next';
 import { Geist, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
-import { Toaster } from 'sileo';
 import { webEnv } from '@/config/env.server';
 import { organizationSchema, websiteSchema } from '@/shared/lib/json-ld';
 import { rootMetadata } from '@/shared/lib/site-metadata';
+import { LazyToaster } from '@/shared/providers/LazyToaster';
 import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvider';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
-import { CommandPalette } from '@/shared/ui/CommandPalette';
+import { LazyCommandPalette } from '@/shared/ui/LazyCommandPalette';
 import { WebVitals } from '@/shared/ui/WebVitals';
 import 'sileo/styles.css';
 import { BRAND_DARK } from './_constants/branding';
@@ -141,7 +141,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <main id="main-content" className="min-h-screen">
                 {children}
               </main>
-              <CommandPalette />
+              <LazyCommandPalette />
             </QueryProvider>
           </MotionFeaturesProvider>
         </TrustedTypesProvider>
@@ -150,8 +150,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             the Playwright webServer, so it is gated behind NEXT_PUBLIC_E2E too). */}
         {devOverlaysEnabled && <Agentation endpoint={webEnv.NEXT_PUBLIC_AGENTATION_ENDPOINT} />}
         {/* theme="light" produces rgba(255,255,255,0.5) description text — correct for dark fill.
-            Sileo's "dark" theme would produce dark text on dark fill (unreadable). */}
-        <Toaster
+            Sileo's "dark" theme would produce dark text on dark fill (unreadable).
+            Mounted lazily: sileo pulls the full motion feature set (52 KB gzip) and the
+            container is only needed once a toast exists — see LazyToaster.tsx. */}
+        <LazyToaster
           position="bottom-right"
           theme="light"
           options={{

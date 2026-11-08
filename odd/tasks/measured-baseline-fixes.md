@@ -45,6 +45,14 @@ constante del cliente contra el schema para una matriz de configuraciones, así 
 Los dos chequeos que hoy **fallan** en el cliente (chain id entero, URLs de RPC válidas) se conservan
 con un mensaje que nombra la variable.
 
+**S7** — «ataca motion primero, con mejores prácticas y estándares de la industria 2026».
+
+El patrón correcto para `motion` en 2026 es `LazyMotion` + `m`, con las features cargadas aparte. Cualquier
+dependencia que importe el componente completo `motion` anula esa estrategia para toda la app. La
+regla queda fijada por test: `app/layout.tsx` no puede importar estáticamente ni `sileo` ni
+`CommandPalette`, y las animaciones propias usan `m`, nunca `motion`. El precio (el atajo ⌘K inerte
+hasta que carga su chunk, y un primer toast que espera al suyo) se declara en el código, no se esconde.
+
 ## Tasks
 
 - [x] T1 — `check:bundle` mide de verdad: leer `.next/diagnostics/route-bundle-stats.json`, presupuesto 300 KB/ruta y 100 KB/chunk, con test de fixture. · S1,S3 · inline · `d53a4a05`
@@ -55,6 +63,7 @@ con un mensaje que nombra la variable.
 - [x] T6 — zod fuera del suelo compartido: verificar la cadena de import y decidir con evidencia. · S1,S3 · inline · pendiente de commit
 - [x] T7 — Prefetch RSC con `next.revalidate` en `fee-tiers`; evaluar `cacheComponents`. · S1,S3,S5 · inline · pendiente de commit
 - [x] T8 — Cleanups P1: `setInterval`/`setTimeout`/`WebSocket` sin cleanup (3 sitios), con test. · S1,S3 · inline · cerrado sin cambio: los tres son falsos positivos (ver Evidence)
+- [x] T11 — motion fuera de la primera carga: `LazyToaster` + `LazyCommandPalette` + `motion`→`m` en la landing. · S1,S3,S7 · inline · commits: —
 - [x] T10 — zod fuera de `src/config/env.ts`: validar donde se producen los valores (servidor), no en cada pestaña; paridad con `webEnvSchema` garantizada por test. · S1,S3,S6 · inline · `60fabf47`
 - [x] T9 — Verificación final: `pnpm ci:local` verde y par de números por tarea. · S3 · inline · commits: —
 
@@ -137,6 +146,49 @@ Medido: **ningún chunk contiene zod**. /duel 571 → 540 KB · /wallet/withdraw
 contra `origin/main`: /privacy 408 → **378** · /lobby 460 → **428** · /duel 570 → **540**.
 2491 tests de `apps/web` verdes; `tsc` limpio.
 
+**T11 — motion fuera de la primera carga.** El diagnóstico que yo había dado («75 KB de motion en el suelo
+por el layout») era **correcto en el síntoma y equivocado en la causa**. La causa real: `sileo` importa el
+componente **completo** `motion` de `motion/react` (`import { motion } from 'motion/react'`, usa
+`motion.rect`), y el `<Toaster>` estaba en el layout raíz. Eso arrastraba el set de features `domMax`
+(44 + 31 KB) a las 16 rutas e **invalidaba el `LazyMotion`** que el proyecto ya tenía montado: una
+dependencia con `motion` eager gana siempre a `m`.
+
+Segundo portador: `CommandPalette` (layout raíz) importa `m` + `AnimatePresence`, que fija el chunk
+core de motion en todas las rutas.
+
+Cambios:
+- `LazyToaster` (`'use client'` + `next/dynamic`, `ssr: false`): el contenedor solo se necesita para
+*mostrar* un toast, y todo toast sigue a una acción del usuario o a un evento del socket, ambos
+posteriores a la hidratación.
+- `LazyCommandPalette` (mismo patrón; un Server Component no admite `ssr: false`, de ahí el wrapper).
+- `LiveActivityFeed`: `motion.li` → `m.li`. Ya **no queda ni un `import { motion }`** ni un `<motion.` en
+el código propio; el único que queda en el repo es el de `sileo`, dentro de `node_modules`.
+- `lazy-motion-boundary.test.ts` (6 casos) fija la frontera leyendo el fuente: el layout no puede
+importar estáticamente `sileo` ni `CommandPalette`, y `sileo/styles.css` se queda estático para que el
+primer toast no aparezca sin estilos. Un import estático reintroducido no rompe nada visible: solo
+cuesta 116 KB, y por eso hay un test.
+
+Medido (build de producción, gzip, primera carga):
+
+| ruta | antes de T11 | después | Δ |
+|---|---|---|---|
+| `/privacy`, `/terms`, `/accesibilidad`, 404, offline | 378 KB | **262 KB** | **−116** |
+| `/` | 445 KB | **369 KB** | −76 |
+| `/matchmaking` | 414 KB | 387 KB | −27 |
+| `/lobby`, `/wallet`, `/games` | 426–428 KB | 400–403 KB | −26 |
+| `/history` | 466 KB | 440 KB | −26 |
+| `/wallet/withdraw` | 519 KB | 495 KB | −24 |
+| `/practica` | 495 KB | 474 KB | −21 |
+| `/duel` | 540 KB | 520 KB | −20 |
+
+Las **5 rutas estáticas quedan por debajo del objetivo de 300 KB por primera vez** (antes 16/16 rutas
+por encima; ahora 11/16). Acumulado de la rama contra `origin/main`: /privacy **408 → 262 KB (−36 %)**.
+2491 tests verdes + 6 nuevos.
+
+Matiz honesto: `route-bundle-stats.json` cuenta los chunks precargados (`modulepreload`), así que las
+features `domMax` que `LazyMotion` carga de forma asíncrona pueden aparecer en esa lista sin bloquear el
+render. El número que importa para LCP es el que baja.
+
 **T9 — verificación final.**
 
 | Tarea | Antes | Después | Instrumento |
@@ -160,6 +212,13 @@ layout raíz y decidir qué rutas animan. No se toca sin medir el coste de la al
 - **`react-dom` + `scheduler` (187 KB gz) en el suelo.** Es el precio de React 19 en toda ruta. La única
 palanca real es dejar de hidratar las páginas que no lo necesitan (legales, 404), que es una decisión de
 producto, no una optimización.
+- **`toast.ts` → `sileo` sigue metiendo motion en las 10 rutas de `(app)`.** Medido en `/privacy` (que no
+usa toasts): al salir el `Toaster` del layout, la ruta baja 51 KB; el resto del ahorro de `(app)` viene
+del palette. Cerrar esto del todo exige que `toast.ts` cargue `sileo` con `import()` dinámico, y esa
+función **devuelve un id síncrono** que `dismiss()` necesita. Es factible (mapa id local → id real +
+cola de cancelaciones) pero cambia la semántica del primer toast, en un módulo que ya está documentado
+como la única frontera de Sileo. Decisión del director, no refactor de paso: quedaría
+`todo` en ~52 KB × 10 rutas.
 - **Paralelismo del tick.** Se acotó a 8 con `p-limit`, pero no se midió la duración real del tick en
 producción antes y después. El número que sí se movió es el de comandos Redis (108 → 72).
 - **Validación de env en el build.** Hoy el cliente no valida y el servidor sí, en la primera petición.
@@ -170,6 +229,9 @@ compilar en vez de en el primer render. No se añadió porque implica tocar el p
 
 **L1** (2026-11-08, petición del director, verbatim):
 > procede con lo que queda entonces y todos tus hallazgos, Sigue tu recomendación. Aplica mejores prácticas y estándares de la industria 2026
+
+**L3** (2026-11-08, petición del director, verbatim — abre T11):
+> ataca motion primero, con mejores prácticas y estándares de la industria 2026
 
 **L2** (2026-11-08, petición del director, verbatim — abre T10):
 > ataca primero los 35 KB de zod, aplicando mejores prácticas y estándares de la industria 2026
