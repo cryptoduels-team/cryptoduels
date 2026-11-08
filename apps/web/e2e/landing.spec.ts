@@ -105,9 +105,10 @@ test.describe('Landing page', () => {
     await expect(footer.getByText('CryptoDuels').first()).toBeVisible();
     await expect(footer.getByText(/2026/)).toBeVisible();
 
-    // Navigation links in footer
-    await expect(footer.getByRole('link', { name: 'Juegos' })).toBeVisible();
-    await expect(footer.getByRole('link', { name: 'Documentación' })).toBeVisible();
+    // Navigation links in footer. `/docs` never existed — the footer links the
+    // catalog, the legal pages and the accessibility statement instead.
+    await expect(footer.getByRole('link', { name: 'Juegos' })).toHaveAttribute('href', '/games');
+    await expect(footer.getByRole('link', { name: 'Accesibilidad' })).toBeVisible();
     await expect(footer.getByRole('link', { name: 'GitHub' })).toBeVisible();
     await expect(footer.getByRole('link', { name: /Twitter/i })).toBeVisible();
   });

@@ -13,7 +13,9 @@ import { StatsSection } from '@/landing/StatsSection';
 import { TrustSection } from '@/landing/TrustSection';
 
 // Landing-specific metadata. Overrides the generic default in app/layout.tsx
-// with copy tuned for the home page (the most SEO-relevant route).
+// with copy tuned for the home page (the most SEO-relevant route). It carries the
+// brand itself: the root `title.template` applies to child segments only, not to
+// the page living in the same segment as its layout, so no suffix is appended.
 export const metadata: Metadata = {
   title: 'CryptoDuels — Duelos 1v1 P2P en Ronin con USDC',
   description:

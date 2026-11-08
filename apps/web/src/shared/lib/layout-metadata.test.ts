@@ -96,9 +96,14 @@ describe('route metadata descriptions', () => {
     }
   });
 
-  it('route metadata objects are frozen so a consumer cannot mutate shared state', () => {
+  it('route metadata objects are frozen, nested objects included', () => {
     for (const [name, metadata] of routes) {
       expect(Object.isFrozen(metadata), `${name} frozen`).toBe(true);
+      // A shallow freeze would still let a consumer rewrite `robots` or
+      // `alternates` in place, which is the mutation that matters here.
+      for (const nested of [metadata.robots, metadata.alternates]) {
+        if (nested !== undefined) expect(Object.isFrozen(nested), `${name} nested`).toBe(true);
+      }
     }
   });
 });

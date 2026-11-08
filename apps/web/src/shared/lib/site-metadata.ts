@@ -48,16 +48,16 @@ export const gamesMetadata: Readonly<Metadata> = Object.freeze({
     'Catálogo de juegos de CryptoDuels: duelos 1v1 de habilidad y de azar verificada, con USDC en la blockchain Ronin.',
   // Public catalog: renders without a wallet, so it opts out of the noindex that
   // the (app) route group applies to everything else.
-  robots: { index: true, follow: true },
+  robots: Object.freeze({ index: true, follow: true }),
 });
 
 export const practicaMetadata: Readonly<Metadata> = Object.freeze({
   title: 'Modo práctica',
   description:
     'Entrena cada juego de CryptoDuels en modo práctica, sin USDC en juego, antes de retar a un oponente real.',
-  robots: { index: true, follow: true },
+  robots: Object.freeze({ index: true, follow: true }),
   // ?game= selects one game; every variant is the same page.
-  alternates: { canonical: '/practica' },
+  alternates: Object.freeze({ canonical: '/practica' }),
 });
 
 export const lobbyMetadata: Readonly<Metadata> = Object.freeze({
