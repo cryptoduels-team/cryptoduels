@@ -17,6 +17,7 @@ import { createConfig, createStorage, noopStorage } from 'wagmi';
 import { injected } from 'wagmi/connectors';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { IS_INTEGRATION } from '@/wallet/config/is-integration';
+import { resolveRedirectUrl } from './redirect-url';
 
 // IS_INTEGRATION is re-exported for consumer convenience. The discriminator
 // itself lives in the lightweight ../is-integration module so tests can
@@ -45,10 +46,9 @@ export const RONIN_FIAT_ONRAMP_ADDRESS_PREFIX = 'ronin:';
  * (e.g. for subdomain deployment), set
  * `NEXT_PUBLIC_REDIRECT_URL` and import this constant.
  */
-export const REDIRECT_URL =
-  typeof window !== 'undefined'
-    ? window.location.origin
-    : (process.env.NEXT_PUBLIC_REDIRECT_URL ?? 'https://cryptoduels.gg');
+export const REDIRECT_URL = resolveRedirectUrl(
+  typeof window !== 'undefined' ? window.location.origin : undefined,
+);
 
 /**
  * Saigon testnet with multicall3 disabled.
