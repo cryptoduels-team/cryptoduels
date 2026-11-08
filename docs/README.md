@@ -82,9 +82,9 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Clase | Documentos |
 |---|---|
-| **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md), [`MOTION`](product/MOTION.md), [`security/code-freeze`](security/code-freeze.md), [`runbooks/ci-runners`](runbooks/ci-runners.md), y las 17 constituciones de [`constitutions/`](constitutions/) (clase derivada de la ruta) |
+| **N — Norma** | [`VISION`](product/VISION.md), [`SPEC`](product/SPEC.md), [`GAMES`](product/GAMES.md), [`ECONOMY`](product/ECONOMY.md), [`SECURITY`](product/SECURITY.md), [`PHASES`](product/PHASES.md), [`ARCHITECTURE`](product/ARCHITECTURE.md), [`REDIS-KEYSPACE`](product/REDIS-KEYSPACE.md), [`CAPACITY`](product/CAPACITY.md), [`CONVENTIONS`](product/CONVENTIONS.md), [`MOTION`](product/MOTION.md), [`security/code-freeze`](security/code-freeze.md), [`runbooks/ci-runners`](runbooks/ci-runners.md), y las 17 constituciones de [`constitutions/`](constitutions/) (clase derivada de la ruta) |
 | **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md), [`HOOKS-INVENTORY`](HOOKS-INVENTORY.md), [`compliance`](compliance.md), [`dependencies`](dependencies.md), [`security/threat-model`](security/threat-model.md) |
-| **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md), y los 14 runbooks de incidente de [`runbooks/`](runbooks/) |
+| **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md), y los 15 runbooks de incidente de [`runbooks/`](runbooks/) |
 | **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables, clase derivada de la ruta |
 | **X — Registro** | [`security/slither-triage`](security/slither-triage.md), [`security/static-analysis-2026-10-20`](security/static-analysis-2026-10-20.md), [`verify-resolution-2026-09-30`](verify-resolution-2026-09-30.md), [`dead-code-backlog`](dead-code-backlog.md), [`runbooks/ci-exit-code-channel`](runbooks/ci-exit-code-channel.md), [`runbooks/wsl-setup`](runbooks/wsl-setup.md) (retirado), [`NOTICE-alfred-dev`](NOTICE-alfred-dev.md) |
 | **T — Plantilla** | [`docs/templates/`](templates/) — 5 moldes, más [`runbooks/postmortem-template`](runbooks/postmortem-template.md) |
@@ -133,6 +133,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-11-01 |
 | [product/CAPACITY.md](product/CAPACITY.md) | **N** — qué debe cumplir el sistema para poder crecer: pregunta de control, cuatro corolarios, definición de éxito bajo carga | 2026-10-26 |
 | [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-11-01 |
+| [product/REDIS-KEYSPACE.md](product/REDIS-KEYSPACE.md) | **N** — qué vive en Redis: convención de nombres, política de cambio de forma, inventario por familia con clase de durabilidad, y cómo se verifica | 2026-11-08 |
 | [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos, hueco real del lint. Medido y fechado | 2026-10-27 |
 | [product/DEPLOY-SAIGON.md](product/DEPLOY-SAIGON.md) | **R** — desplegar, configurar tipos de juego, verificar, límites conocidos del pipeline | 2026-10-26 |
 | [product/STACK.md](product/STACK.md) | **F** — stack y dependencias por workspace, leídas de los `package.json` | 2026-11-06 |
@@ -245,6 +246,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 |---|---|---|
 | [runbooks/README.md](runbooks/README.md) | **R** — Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-10-27 |
 | [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | **R** — Operator wallet caída/agotada | 2026-10-27 |
+| [runbooks/redis-loss.md](runbooks/redis-loss.md) | **R** — Pérdida de Redis (total o parcial): diagnóstico, reconstrucción por clase de durabilidad y ensayo | 2026-11-08 |
 | [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa VRF corregida 2026-11-01) | 2026-11-01 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-27 |
 | [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | **R** — Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-27 |

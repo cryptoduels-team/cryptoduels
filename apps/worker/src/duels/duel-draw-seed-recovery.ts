@@ -7,6 +7,7 @@
 
 import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
+import { DRAW_SEED_KEY_PREFIX } from './duel-draw-seed-key.js';
 import type { PendingDrawSeed } from './state.js';
 
 /**
@@ -34,7 +35,7 @@ export async function scanRedisPendingDrawSeeds(
       const result: [string, string[]] = await redis.scan(
         cursor,
         'MATCH',
-        'pending-draw-seed:*',
+        `${DRAW_SEED_KEY_PREFIX}*`,
         'COUNT',
         100,
       );
@@ -43,7 +44,7 @@ export async function scanRedisPendingDrawSeeds(
       const keys = result[1];
 
       for (const key of keys) {
-        const duelId = key.replace('pending-draw-seed:', '');
+        const duelId = key.replace(DRAW_SEED_KEY_PREFIX, '');
         if (!duelId) continue;
 
         const data = await redis.hgetall(key);

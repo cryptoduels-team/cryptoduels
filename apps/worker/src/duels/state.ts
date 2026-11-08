@@ -5,8 +5,8 @@
  * Updated by event processor when DuelCreated/DuelResolved/DuelCancelled events arrive.
  * On restart, state is reconstructed from on-chain events (see events/processor.ts).
  *
- * Pending draw-seed records are persisted to Redis when available (key:
- * `pending-draw-seed:{duelId}`, TTL 30 min). A Redis-backed record survives
+ * Pending draw-seed records are persisted to Redis when available (key built by
+ * `drawSeedKey`, TTL 30 min). A Redis-backed record survives
  * worker restarts so a draw that needs VRF resolution is not lost on deploy.
  */
 

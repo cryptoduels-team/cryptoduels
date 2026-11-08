@@ -95,23 +95,24 @@ Pattern: `cryptoduels:{scope}:{identifier}[:{sub}]`
 - No spaces, no binary characters
 - Identifier is an Ethereum address (lowercase, with `0x` prefix) when per-player
 
-### Unified Key Registry (ALL keys across all skills)
+### Unified Key Registry
 
-| Key | Type | TTL | Owner skill |
-|-----|------|-----|-------------|
-| `cryptoduels:lock:player:{address}` | String | 30 s | `concurrency-patterns` |
-| `cryptoduels:nonce:{address}` | String | 10 min | `siwe-authentication` |
-| `cryptoduels:session:{address}` | Hash | 24 h | **redis-patterns** |
-| `cryptoduels:cache:block:{blockNumber}` | String | 60 s | `caching-strategies` |
-| `cryptoduels:cache:balance:{address}` | String | 5 s | `caching-strategies` |
-| `cryptoduels:ratelimit:{ip}:{window}` | String | window TTL | **this skill** §11 |
-| `cryptoduels:queue:tier:{tierId}` | Set | none | **redis-patterns** |
-| `cryptoduels:saga:{duelId}` | Hash | 1 h after resolve | `saga-orchestration` |
-| `cryptoduels:checkpoint:block` | String | none (permanent) | `on-chain-event-listener` |
-| `cryptoduels:leaderboard:wins` | Sorted Set | none (permanent) | **redis-patterns** |
-| `cryptoduels:leaderboard:earned` | Sorted Set | none (permanent) | **redis-patterns** |
+**El inventario autoritativo vive en [`docs/product/REDIS-KEYSPACE.md`](../../../../docs/product/REDIS-KEYSPACE.md)**
+(clase N): cada familia con su tipo, TTL, dueño, clase de durabilidad y acción de
+reconstrucción, más la política de cambio de forma y la deuda conocida. No se duplica aquí:
+una segunda copia se desincroniza, y la que se desincronizó fue esta.
 
-`keyPrefix` option in ioredis can automatically prepend `cryptoduels:` — see `references/redis-examples.md`.
+Lo que sí es norma de este skill:
+
+- **`cryptoduels:{scope}:{id}[:{sub}]` es obligatorio en toda familia nueva.** El prefijo se
+escribe en el constructor de la clave.
+- **No hay `keyPrefix` en el cliente**: `getRedisClient` (`apps/worker/src/infra/redis.ts`)
+no configura esa opción. Una clave que no escribe `cryptoduels:` a mano vive fuera del
+namespace y no la encuentra un `SCAN cryptoduels:*`.
+- **Una familia, un constructor.** Dos literales para la misma clave en dos archivos es un
+defecto: el día que uno cambie, el otro escribe en el limbo.
+- **`pnpm test:redis-keyspace`** falla si el código construye una familia que el documento
+no declara, o si el documento declara una que el código ya no escribe.
 
 ---
 
