@@ -49,12 +49,12 @@ matchmaking no vale nada; una cola vacía es más sana que una cola vieja.
 
 | ID | Tarea | Specs | Ruta | Commit |
 |----|-------|-------|------|--------|
-| T1 | Timeout + señal en `fetchHistory`, con test que falla si quito el abort | S2 | inline | pendiente |
-| T2 | `docs/product/REDIS-KEYSPACE.md` (clase N) + fila en el índice | S3, S6 | inline | pendiente |
-| T3 | `scripts/check-redis-keyspace.mjs` + test + script npm; RED contra el árbol real | S3, S5 | inline | pendiente |
-| T4 | Arreglar `drawSeedKey` (clave sin namespace) — el RED que dejó T3 | S3, S5 | inline | pendiente |
-| T5 | Corregir el registro ficticio de `redis-patterns` §3 y apuntarlo al doc real | S3 | inline | pendiente |
-| T6 | `docs/runbooks/redis-loss.md` (clase R) + fila en el índice | S4, S6 | inline | pendiente |
+| T1 | Timeout + señal en `fetchHistory`, con test que falla si quito el abort | S2 | inline | `8c2b0452` |
+| T2 | `docs/product/REDIS-KEYSPACE.md` (clase N) + fila en el índice | S3, S6 | inline | `41400783` |
+| T3 | `scripts/check-redis-keyspace.mjs` + test + script npm; RED contra el árbol real | S3, S5 | inline | `41400783` |
+| T4 | Arreglar `drawSeedKey` (clave sin namespace) — el RED que dejó T3 | S3, S5 | inline | `41400783` |
+| T5 | Corregir el registro ficticio de `redis-patterns` §3 y apuntarlo al doc real | S3 | inline | `41400783` |
+| T6 | `docs/runbooks/redis-loss.md` (clase R) + fila en el índice | S4, S6 | inline | `41400783` |
 
 ## Log
 
@@ -80,3 +80,35 @@ usan (`siwe:nonce:`, `ws:dedup:`, `ws:processed:`, `ws:resume:`, `idem:*`, `oper
 `duel:resolution-lock:`, `vrf:pending:`, `fence:`, `worker:lastProcessedBlock`). El registro
 del skill describe un sistema que no existe. Se corrige en T5: el skill deja de inventariar
 y apunta al documento que sí es autoritativo.
+
+
+**L4 (slice, 2026-11-08).** T2–T6 cerraron en un solo commit, `41400783`, de 741 líneas
+autoradas. Supera el corte orientativo de ~400: el documento, su verificador, el defecto que el
+verificador probó y el runbook no se sostienen por separado (un contrato sin su check vuelve a
+ser prosa, y el check sin el fix nace en rojo). T1 queda como slice propio, más pequeño, porque
+toca otro paquete y otro problema.
+
+**L5 (gates observados en `41400783`).** `check-doc-classes` en verde (99 documentos);
+`pnpm test:redis-keyspace` en verde (11 tests unitarios + contrato 32/32); `worker type-check`
+en verde; `vitest run src/duels` en verde (304 tests); GGA `PASSED`; trufflehog 0 secretos.
+El verificador encontró dos familias que la lectura manual no vio (`cryptoduels:mm:pending:sweep`
+y el renombre de `draw-seed`), y ambas quedaron cerradas antes del commit.
+
+**L6 (T1, 2026-11-08).** `fetchHistory` acepta señal y compone
+`AbortSignal.any([callerSignal, AbortSignal.timeout(10_000)])`; el call site de `useQuery`
+reenvía la señal de TanStack. Commit `8c2b0452`, slice propio de 113 líneas.
+
+**L7 (delegación retirada).** T1 se delegó a `gentle-ai-worker` y se canceló a los 51 turnos:
+el test del timeout esperaba 10 s reales y después quedó roto (usaba `timeout` antes de
+declararlo). Se terminó inline. Lección: para un cambio de esta forma (una composición de
+señales y su test), la delegación cuesta más de lo que ahorra.
+
+**L8 (cómo se prueba un timeout sin esperarlo).** Se sustituye el borde de plataforma
+(`AbortSignal.timeout`) y se verifica lo único que es nuestro: que la señal que recibe `fetch`
+está cableada a ella. Esperar 10 s reales convertía un test de 1 ms en el 95 % de la duración
+de la suite. El test se probó rojo quitando la composición a mano: 2 fallos, luego restaurado.
+
+**L9 (gates observados en `8c2b0452`).** `vitest run src/history` 104 tests en verde;
+`web type-check` en verde; `biome check apps/web/src/history` limpio; GGA `PASSED`;
+trufflehog 0 secretos. Suite completa del worker tras `41400783`: 2954 pasados, 4 omitidos,
+0 fallos.
