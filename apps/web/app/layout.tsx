@@ -2,7 +2,7 @@ import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Agentation } from 'agentation';
 import type { Viewport } from 'next';
-import { Geist, Geist_Mono, Outfit } from 'next/font/google';
+import { Geist, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Toaster } from 'sileo';
 import { webEnv } from '@/config/env.server';
@@ -37,13 +37,6 @@ const geistSans = Geist({
   variable: '--font-body',
 });
 
-const geistMono = Geist_Mono({
-  subsets: ['latin'],
-  display: 'swap',
-  adjustFontFallback: true,
-  variable: '--font-mono',
-});
-
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
@@ -62,7 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
       lang="es"
-      className={`${outfit.variable} ${geistSans.variable} ${geistMono.variable} dark`}
+      className={`${outfit.variable} ${geistSans.variable} dark`}
       suppressHydrationWarning
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
