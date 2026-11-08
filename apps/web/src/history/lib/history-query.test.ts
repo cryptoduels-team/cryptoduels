@@ -18,6 +18,10 @@ describe('fetchHistory', () => {
     // Vitest official docs: env values do NOT reset between tests — unstub
     // here so stubbed API bases never leak into sibling tests/files.
     vi.unstubAllEnvs();
+    // A spy on a platform builtin (`AbortSignal.timeout`) that survives a test
+    // that threw before its own mockRestore poisons every later test in this
+    // file, and produces the kind of 1-in-N failure nobody can reproduce.
+    vi.restoreAllMocks();
   });
 
   it('no API base configured → empty history WITHOUT firing a same-origin request', async () => {
