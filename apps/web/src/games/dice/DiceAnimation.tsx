@@ -6,6 +6,7 @@ import type { DieFace } from '@/games/dice/dice-faces';
 import { resolveDiceFaces } from '@/games/dice/dice-faces';
 import { useDicePhaseSequence } from '@/games/dice/useDicePhaseSequence';
 import type { GameAnimationProps } from '@/games/types';
+import { usePrefersReducedMotion } from '@/shared/motion/reduced-motion';
 
 /**
  * Dice duel animation — CSS-first 3D, Framer Motion only for non-3D elements.
@@ -36,9 +37,8 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
   const myRoll = isPlayerWinner ? winnerRoll : loserRoll;
   const opponentRoll = isPlayerWinner ? loserRoll : winnerRoll;
 
-  // Game animations ALWAYS play — they are core gameplay, not decorative.
-  const forceSkip =
-    typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
+  // Live, not captured: see usePrefersReducedMotion.
+  const forceSkip = usePrefersReducedMotion();
 
   const phase = useDicePhaseSequence({ forceSkip, onComplete });
 

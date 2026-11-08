@@ -206,7 +206,7 @@ export function LiveActivityFeed() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{
-                  duration: motionTokens.durationS.base,
+                  duration: motionTokens.durationS.enter,
                   ease: motionTokens.ease.out,
                 }}
                 className="rounded-xl border border-border-subtle bg-background-subtle px-4 py-3 text-sm leading-relaxed text-text-secondary transition-colors hover:border-border hover:bg-background-subtle/80"

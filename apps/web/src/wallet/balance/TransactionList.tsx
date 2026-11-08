@@ -5,15 +5,15 @@ import { flexRender, stockFeatures, useTable } from '@tanstack/react-table';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 import { transactionColumns } from '@/wallet/balance/transaction-columns';
 import type { Transaction } from '@/wallet/data/transaction-types';
 
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
 // Subtle fade applied only to opacity — no transform, no bounce. Data tables
-// are information-dense UI; 150 ms ease-out is the minimum perceivable cue
-// that the content changed without being distracting.
-const FADE = { duration: 0.15, ease: 'easeOut' } as const;
+// are information-dense UI; use the enter token (180 ms ease-out).
+const FADE = { duration: motionDurationS.enter, ease: motionEase.out } as const;
 
 interface TransactionListProps {
   transactions: Transaction[];

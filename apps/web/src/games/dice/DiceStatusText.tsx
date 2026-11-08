@@ -3,7 +3,9 @@
 import { AnimatePresence, m } from 'motion/react';
 import type { DieFace } from '@/games/dice/dice-faces';
 import type { DicePhase } from '@/games/dice/useDicePhaseSequence';
+import { StatusFeedback } from '@/games/shared/StatusFeedback';
 import { spring } from '@/shared/lib/motion';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 interface DiceStatusTextProps {
   phase: DicePhase;
@@ -34,7 +36,7 @@ export function DiceStatusText({ phase, displayMy, displayOpponent }: DiceStatus
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
             className="text-sm text-text-muted"
           >
             Lanzando los dados…
@@ -47,7 +49,7 @@ export function DiceStatusText({ phase, displayMy, displayOpponent }: DiceStatus
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
             className="text-sm text-text-muted"
           >
             Resolviendo…
@@ -72,23 +74,9 @@ export function DiceStatusText({ phase, displayMy, displayOpponent }: DiceStatus
         )}
 
         {phase === 'feedback' && (
-          <m.div
-            key="feedback"
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="flex flex-col items-center gap-1"
-          >
+          <StatusFeedback caption="gana el duelo">
             <ResultScoreSpan displayMy={displayMy} displayOpponent={displayOpponent} withGlow />
-            <m.span
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1, duration: 0.25 }}
-              className="text-xs text-text-muted tracking-widest uppercase"
-            >
-              gana el duelo
-            </m.span>
-          </m.div>
+          </StatusFeedback>
         )}
       </AnimatePresence>
     </div>

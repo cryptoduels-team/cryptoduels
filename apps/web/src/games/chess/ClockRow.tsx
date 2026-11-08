@@ -2,6 +2,7 @@
 
 import { m } from 'motion/react';
 import { spring } from '@/shared/lib/motion';
+import { motionDurationS } from '@/shared/lib/motion-tokens';
 
 /**
  * Compact single-clock row used in the game layout.
@@ -37,7 +38,7 @@ export function ClockRow({
     <m.div
       animate={{ scale: isActive ? 1.02 : 1 }}
       transition={spring.gentle}
-      className={`flex items-center justify-between rounded-lg border px-3 py-1.5 transition-colors duration-200 ${borderClass}`}
+      className={`flex items-center justify-between rounded-lg border px-3 py-1.5 transition-colors duration-[var(--motion-interaction)] ${borderClass}`}
       aria-label={`${label}: ${display}`}
     >
       <span className="text-[10px] uppercase tracking-widest text-text-dimmed">{label}</span>
@@ -46,7 +47,15 @@ export function ClockRow({
          clock warning blink. Tween guarantees uniform 1s cadence. */}
       <m.span
         animate={isDanger && isActive ? { opacity: [1, 0.5, 1] } : { opacity: 1 }}
-        transition={isDanger && isActive ? { duration: 1, repeat: Infinity } : spring.gentle}
+        transition={
+          isDanger && isActive
+            ? {
+                duration: motionDurationS.loop,
+                repeat: Number.POSITIVE_INFINITY,
+                ease: 'linear' as const,
+              }
+            : spring.gentle
+        }
         className={`font-mono text-lg font-bold tabular-nums ${colorClass}`}
       >
         {display}

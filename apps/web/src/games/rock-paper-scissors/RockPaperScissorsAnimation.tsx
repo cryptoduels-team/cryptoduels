@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { RockPaperScissorsVisual } from '@/games/rock-paper-scissors/RockPaperScissorsVisual';
 import { useRevealTimeline } from '@/games/shared/useRevealTimeline';
 import type { GameAnimationProps } from '@/games/types';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 import { StatusText } from './StatusText';
 
 /**
@@ -87,7 +88,11 @@ export function RockPaperScissorsAnimation({
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: [0.5, 0.15], scale: [1, 1.2] }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 1, repeat: Infinity, ease: 'easeOut' }}
+              transition={{
+                duration: motionDurationS.loop,
+                repeat: Infinity,
+                ease: 'linear',
+              }}
             />
           )}
         </AnimatePresence>
@@ -104,7 +109,7 @@ export function RockPaperScissorsAnimation({
             }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1.2 }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
+            transition={{ duration: motionDurationS.interaction, ease: motionEase.interaction }}
           />
         )}
 
@@ -136,7 +141,7 @@ export function RockPaperScissorsAnimation({
           animate={{
             opacity: phase === 'suspense' ? 0.5 : 1,
           }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
         >
           vs
         </m.span>

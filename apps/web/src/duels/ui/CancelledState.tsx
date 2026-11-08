@@ -95,7 +95,7 @@ export function CancelledState({
           onClick={onPlayAgain}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-display text-[15px] font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-display text-[15px] font-semibold text-accent-foreground transition-colors duration-[var(--motion-interaction)] hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <ArrowsClockwiseIcon size={18} weight="light" aria-hidden="true" />
           Jugar de nuevo
@@ -105,7 +105,7 @@ export function CancelledState({
           onClick={onBackToLobby}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          className="inline-flex min-h-11 items-center justify-center rounded-full bg-surface-elevated px-6 py-3 font-display text-[15px] font-medium text-text-secondary transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-surface-elevated px-6 py-3 font-display text-[15px] font-medium text-text-secondary transition-colors duration-[var(--motion-interaction)] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           Volver al lobby
         </m.button>

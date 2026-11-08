@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { useState } from 'react';
 import { cn } from '@/shared/lib/cn';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 import {
   Dialog,
   DialogDescription,
@@ -83,7 +84,7 @@ export function ConnectWalletModal({
             'w-full max-w-[448px] px-4',
             'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
             'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
-            'duration-200',
+            'duration-[var(--motion-interaction)]',
             'outline-none',
           )}
         >
@@ -105,7 +106,10 @@ export function ConnectWalletModal({
                   disabled={isConnecting}
                   whileHover={isConnecting ? undefined : { scale: 1.05 }}
                   whileTap={isConnecting ? undefined : { scale: 0.92 }}
-                  transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+                  transition={{
+                    duration: motionDurationS.interaction,
+                    ease: motionEase.interaction,
+                  }}
                   className={cn(
                     'flex size-8 items-center justify-center rounded-full',
                     'bg-[var(--background-elevated)] text-text-muted',

@@ -129,7 +129,7 @@ export function DuelPlayerCard({
         border: `2px solid ${borderColor}`,
         boxShadow,
         opacity: isLoser ? 0.65 : 1,
-        transition: 'opacity 0.4s ease',
+        transition: 'opacity var(--motion-enter) var(--motion-ease-out)',
       }}
     >
       {/* Inner card */}

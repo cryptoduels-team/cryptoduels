@@ -25,6 +25,7 @@ import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 import { cryptoRandomByte } from '@/shared/lib/random';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -188,7 +189,7 @@ export function SkillDuelContent({
     >
       {/* Background radial glow */}
       <div
-        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[800ms] ease-out"
+        className="pointer-events-none absolute left-1/2 top-[200px] -translate-x-1/2 transition-opacity duration-[--motion-reveal] [transition-timing-function:var(--motion-ease-reveal)]"
         aria-hidden="true"
         style={{
           width: 680,
@@ -229,12 +230,12 @@ export function SkillDuelContent({
               initial="initial"
               animate="animate"
               exit="exit"
-              transition={{ duration: 0.3 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="flex w-full flex-col items-center gap-4"
             >
               <m.p
                 animate={{ opacity: [0.5, 1, 0.5] }}
-                transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+                transition={{ duration: motionDurationS.loop, repeat: Infinity, ease: 'linear' }}
                 className="text-sm text-text-muted"
               >
                 Esperando al oponente…
@@ -249,7 +250,7 @@ export function SkillDuelContent({
               initial="initial"
               animate="animate"
               exit="exit"
-              transition={{ duration: 0.3 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="flex w-full flex-col items-center"
             >
               <ErrorBoundary title="Error en el juego">
@@ -271,7 +272,7 @@ export function SkillDuelContent({
               initial="initial"
               animate="animate"
               exit="exit"
-              transition={{ duration: 0.3 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="flex w-full flex-col items-center"
             >
               <ResultState

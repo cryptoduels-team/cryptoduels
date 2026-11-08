@@ -6,6 +6,7 @@ import type { PieceDropHandlerArgs, PieceHandlerArgs } from 'react-chessboard';
 import { Chessboard } from 'react-chessboard';
 import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 /* ---------------------------------------------------------------------------
  * CryptoDuels dark theme for react-chessboard v5.
@@ -238,7 +239,7 @@ export function ChessBoard({
     <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
       ref={containerRef}
       className="w-full max-w-[440px]"
       style={{ aspectRatio: '1 / 1', maxWidth: `${containerWidth}px` }}

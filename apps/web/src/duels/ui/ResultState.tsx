@@ -10,7 +10,7 @@ import Link from 'next/link';
 import type { DuelResult } from '@/duels/types';
 import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
 import { cn } from '@/shared/lib/cn';
-import { spring } from '@/shared/lib/motion';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 interface ResultStateProps {
   result: DuelResult;
@@ -38,7 +38,7 @@ export function ResultState({
         <m.span
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={spring.smooth}
+          transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
           className="inline-flex items-center gap-1.5 rounded-full border border-warning-subtle bg-warning-subtle px-3 py-1 font-body text-[12px] font-medium text-warning"
           aria-label="Resolución por fallback del sistema"
         >
@@ -50,7 +50,7 @@ export function ResultState({
       <m.h1
         initial={isWin ? { opacity: 0, scale: 0.85, y: 16 } : { opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={isWin ? spring.bouncy : spring.smooth}
+        transition={{ duration: motionDurationS.reveal, ease: motionEase.reveal }}
         aria-live="assertive"
         className={cn(
           'font-display text-[36px] font-bold',
@@ -94,7 +94,7 @@ export function ResultState({
             <m.p
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ ...spring.snappy, delay: 0.15 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="font-mono text-[32px] font-semibold text-duel-result-win"
               aria-label={`Ganaste ${result.prizeAmount} USDC`}
             >
@@ -110,7 +110,7 @@ export function ResultState({
             <m.p
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ ...spring.smooth, delay: 0.15 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="font-mono text-[26px] font-semibold text-danger"
               aria-label={`Perdiste ${result.entryAmount} USDC`}
             >
@@ -134,7 +134,7 @@ export function ResultState({
           onClick={onPlayAgain}
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.97 }}
-          transition={spring.press}
+          transition={{ duration: motionDurationS.interaction, ease: motionEase.interaction }}
           className={cn(
             'flex items-center gap-2 rounded-full px-8 py-3.5',
             'font-display text-[15px] font-semibold text-accent-foreground',

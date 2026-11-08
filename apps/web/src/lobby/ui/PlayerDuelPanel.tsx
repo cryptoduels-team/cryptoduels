@@ -137,7 +137,7 @@ export function PlayerDuelPanel({
       <article
         className={cn(
           'w-full rounded-3xl border border-border/50 bg-surface-elevated/50 p-5 sm:p-6',
-          'transition-colors duration-200',
+          'transition-colors duration-[var(--motion-interaction)]',
         )}
         aria-label="Crear intención de duelo"
       >
@@ -204,7 +204,7 @@ export function PlayerDuelPanel({
             'bg-accent font-display text-[15px] font-semibold text-accent-foreground',
             'hover:bg-accent/90 active:scale-[0.98]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-            'transition-[transform,background-color] duration-150',
+            'transition-[transform,background-color] duration-[var(--motion-interaction)]',
             'disabled:cursor-not-allowed disabled:opacity-50',
           )}
           aria-label="Crear intención de duelo"
@@ -235,7 +235,7 @@ export function PlayerDuelPanel({
         className={cn(
           'w-full rounded-3xl border border-border/50 bg-surface-elevated/50 p-5 sm:p-6',
           open ? 'border-accent/40' : 'border-amber-500/40',
-          'transition-colors duration-200',
+          'transition-colors duration-[var(--motion-interaction)]',
         )}
         aria-label={open ? 'Intent de duelo en espera' : 'Intent de duelo expirado'}
       >
@@ -326,7 +326,7 @@ export function PlayerDuelPanel({
           'bg-accent/10 font-display text-[14px] font-medium text-accent',
           'hover:bg-accent/20 active:scale-[0.98]',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
-          'transition-[transform,background-color] duration-150',
+          'transition-[transform,background-color] duration-[var(--motion-interaction)]',
           'disabled:cursor-not-allowed disabled:opacity-50',
         )}
         aria-label="Intentar de nuevo"

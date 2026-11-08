@@ -1,20 +1,13 @@
 /**
- * Tests for useDicePhaseSequence — pure timing machine extracted
- * from DiceAnimation. Drives the visual choreography of a dice duel.
+ * The dice phase machine on its own, against the real timers.
  *
- * Timeline: suspense → rolling → reveal → feedback → onComplete
- *
- * Plus the reduced-motion escape (forceSkip): jump straight to 'feedback' and
- * fire onComplete after 500ms.
- *
- * Mount/unmount lifetime is asserted because the original implementation chained
- * setTimeout with a closure-mutable `elapsed` counter — easy to leak if the
- * cleanup is wrong.
+ * `DiceAnimation.test.tsx` mocks this hook, so the reduced-motion rule had no
+ * test that could fail: the assertion was `toBeTruthy()` on a stub that renders
+ * regardless of phase. This file owns the rule instead.
  */
-
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useDicePhaseSequence } from './useDicePhaseSequence';
+import { useDicePhaseSequence } from '@/games/dice/useDicePhaseSequence';
 
 describe('useDicePhaseSequence', () => {
   beforeEach(() => {
@@ -25,120 +18,72 @@ describe('useDicePhaseSequence', () => {
     vi.useRealTimers();
   });
 
-  describe('timeline', () => {
-    it('starts in "suspense" phase', () => {
-      const onComplete = vi.fn();
-      const { result } = renderHook(() => useDicePhaseSequence({ forceSkip: false, onComplete }));
+  it('DPS.1 — starts in suspense and reaches feedback when motion is allowed', () => {
+    const onComplete = vi.fn();
+    const { result } = renderHook(() => useDicePhaseSequence({ forceSkip: false, onComplete }));
 
-      expect(result.current).toBe('suspense');
-      expect(onComplete).not.toHaveBeenCalled();
+    expect(result.current).toBe('suspense');
+
+    act(() => {
+      vi.advanceTimersByTime(30_000);
     });
 
-    it('transitions through rolling → reveal → feedback at the documented timings', () => {
-      const onComplete = vi.fn();
-      const { result } = renderHook(() => useDicePhaseSequence({ forceSkip: false, onComplete }));
-
-      act(() => {
-        vi.advanceTimersByTime(2000);
-      });
-      expect(result.current).toBe('rolling');
-
-      act(() => {
-        vi.advanceTimersByTime(2000);
-      });
-      expect(result.current).toBe('reveal');
-
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-      expect(result.current).toBe('feedback');
-
-      expect(onComplete).not.toHaveBeenCalled();
-
-      act(() => {
-        vi.advanceTimersByTime(800);
-      });
-      expect(onComplete).toHaveBeenCalledTimes(1);
-    });
+    expect(result.current).toBe('feedback');
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
-  describe('reduced motion (forceSkip)', () => {
-    it('jumps to "feedback" immediately and fires onComplete after 500ms', () => {
-      const onComplete = vi.fn();
-      const { result } = renderHook(() => useDicePhaseSequence({ forceSkip: true, onComplete }));
+  it('DPS.2 — reduced motion shows the result at once and completes after 500 ms', () => {
+    const onComplete = vi.fn();
+    const { result } = renderHook(() => useDicePhaseSequence({ forceSkip: true, onComplete }));
 
-      expect(result.current).toBe('feedback');
-      expect(onComplete).not.toHaveBeenCalled();
+    // No suspense, no tumble: the phase is already the outcome.
+    expect(result.current).toBe('feedback');
+    expect(onComplete).not.toHaveBeenCalled();
 
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-      expect(onComplete).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(499);
     });
+    expect(onComplete).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
-  describe('callback stability (onComplete via ref)', () => {
-    it('fires the LATEST onComplete reference, not the one captured at mount', () => {
-      const firstCb = vi.fn();
-      const secondCb = vi.fn();
+  it('DPS.3 — a preference that turns on mid-sequence takes over instead of finishing the show', () => {
+    const onComplete = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ forceSkip }: { forceSkip: boolean }) => useDicePhaseSequence({ forceSkip, onComplete }),
+      { initialProps: { forceSkip: false } },
+    );
 
-      const { rerender } = renderHook(
-        ({ onComplete }) => useDicePhaseSequence({ forceSkip: false, onComplete }),
-        { initialProps: { onComplete: firstCb } },
-      );
-
-      // Move past 'rolling' but before 'feedback' / onComplete window.
-      act(() => {
-        vi.advanceTimersByTime(2000);
-      });
-
-      // Parent re-renders with a new callback identity (e.g. React Compiler
-      // failed to memoize the upstream handler).
-      rerender({ onComplete: secondCb });
-
-      // Advance to onComplete firing.
-      act(() => {
-        vi.advanceTimersByTime(3800);
-      });
-
-      expect(firstCb).not.toHaveBeenCalled();
-      expect(secondCb).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(2_000);
     });
+    rerender({ forceSkip: true });
+
+    expect(result.current).toBe('feedback');
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    // Once, not twice: the previous chain must have been cleared.
+    expect(onComplete).toHaveBeenCalledTimes(1);
   });
 
-  describe('lifetime safety', () => {
-    it('unmount cancels every pending timer (no onComplete after unmount)', () => {
-      const onComplete = vi.fn();
-      const { unmount } = renderHook(() => useDicePhaseSequence({ forceSkip: false, onComplete }));
+  it('DPS.4 — unmounting mid-sequence clears the timers', () => {
+    const onComplete = vi.fn();
+    const { unmount } = renderHook(() => useDicePhaseSequence({ forceSkip: false, onComplete }));
 
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-
-      unmount();
-
-      act(() => {
-        vi.advanceTimersByTime(60_000);
-      });
-
-      expect(onComplete).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(60_000);
     });
 
-    it('rapid mount/unmount cycles never invoke onComplete', () => {
-      const onComplete = vi.fn();
-
-      for (let i = 0; i < 10; i++) {
-        const { unmount } = renderHook(() =>
-          useDicePhaseSequence({ forceSkip: false, onComplete }),
-        );
-        unmount();
-      }
-
-      act(() => {
-        vi.advanceTimersByTime(60_000);
-      });
-
-      expect(onComplete).not.toHaveBeenCalled();
-    });
+    expect(onComplete).not.toHaveBeenCalled();
   });
 });

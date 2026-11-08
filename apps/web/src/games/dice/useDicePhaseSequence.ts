@@ -1,20 +1,20 @@
-import { useRef, useState } from 'react';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { useEffect, useRef, useState } from 'react';
 
+/** `suspense` is the mount-only starting state; every other phase comes from NORMAL_FLOW. */
 export type DicePhase = 'suspense' | 'rolling' | 'reveal' | 'feedback';
 
 interface PhaseStep {
-  delay: number;
+  delayMs: number;
   phase: DicePhase | null; // null = onComplete sentinel
 }
 
 // Static choreography tables — pure data, mirror the original `schedule` chain.
 // Each delay is relative to the previous step (cumulative, not absolute).
 const NORMAL_FLOW: PhaseStep[] = [
-  { delay: 2000, phase: 'rolling' },
-  { delay: 2000, phase: 'reveal' },
-  { delay: 1000, phase: 'feedback' },
-  { delay: 800, phase: null }, // onComplete
+  { delayMs: 2000, phase: 'rolling' },
+  { delayMs: 2000, phase: 'reveal' },
+  { delayMs: 1000, phase: 'feedback' },
+  { delayMs: 800, phase: null }, // onComplete
 ];
 
 interface UseDicePhaseSequenceArgs {
@@ -47,11 +47,12 @@ export function useDicePhaseSequence({
   // eslint-disable-next-line react-hooks/refs -- latest-prop ref mirror; read only in the post-commit completion closure, not render
   onCompleteRef.current = onComplete;
 
-  useMountEffect(() => {
+  useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
     const fireComplete = () => onCompleteRef.current();
 
     if (forceSkip) {
+      setPhase('feedback');
       timers.push(setTimeout(fireComplete, 500));
       return () => timers.forEach(clearTimeout);
     }
@@ -59,7 +60,7 @@ export function useDicePhaseSequence({
     const flow = NORMAL_FLOW;
     let elapsed = 0;
     for (const step of flow) {
-      elapsed += step.delay;
+      elapsed += step.delayMs;
       const action = step.phase;
       if (action === null) {
         timers.push(setTimeout(fireComplete, elapsed));
@@ -69,7 +70,9 @@ export function useDicePhaseSequence({
     }
 
     return () => timers.forEach(clearTimeout);
-  });
+    // Only a preference change can restart the sequence; the flow is fixed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a preference change can restart the fixed flow
+  }, [forceSkip]);
 
   return phase;
 }

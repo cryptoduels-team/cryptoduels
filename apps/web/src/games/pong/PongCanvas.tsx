@@ -2,6 +2,7 @@
 
 import { m } from 'motion/react';
 import type { Ref } from 'react';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 interface PongCanvasProps {
   canvasRef: Ref<HTMLCanvasElement>;
@@ -18,7 +19,7 @@ export function PongCanvas({ canvasRef }: PongCanvasProps) {
       ref={canvasRef}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
       className="w-full max-w-[800px] cursor-none touch-none rounded-lg"
       style={{ aspectRatio: '8 / 5', border: '1px solid var(--border-subtle)' }}
       aria-label="Campo de Pong"

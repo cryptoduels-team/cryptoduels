@@ -23,7 +23,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => mockPathname.value,
 }));
 
-vi.mock('@/shared/lib/smooth-scroll', () => ({
+vi.mock('@/shared/motion/smooth-scroll', () => ({
   smoothScrollToTop: mockSmoothScrollToTop,
 }));
 

@@ -1,23 +1,22 @@
-/** Apple-inspired spring presets for Framer Motion.
- * Based on iOS 17+ spring API mapped to Framer Motion duration+bounce.
- * Single source of truth for all Framer Motion transitions in the app. */
+/** Spring presets carry the same 300 ms ceiling as the duration tokens:
+ * "Mantén la mayoría de las animaciones de UI bajo 300 ms".
+ *
+ * Stiffness-based presets (press) are exempt by construction: they answer
+ * in well under 100 ms and are not described by a duration.
+ */
 export const spring = {
-  /** Quick, responsive — UI controls, toggles */
-  snappy: { type: 'spring' as const, duration: 0.35, bounce: 0.15 },
-  /** No bounce, clean — modals, sheets, navigation */
-  smooth: { type: 'spring' as const, duration: 0.5, bounce: 0 },
-  /** Relaxed, ambient — background elements, layout shifts */
-  gentle: { type: 'spring' as const, duration: 0.7, bounce: 0 },
-  /** Energetic — success states, celebrations */
-  bouncy: { type: 'spring' as const, duration: 0.6, bounce: 0.3 },
-  /** Very bouncy — game results, rewards */
-  playful: { type: 'spring' as const, duration: 0.5, bounce: 0.4 },
-  /** Near-instant — button press/release */
+  /** Quick, responsive — UI controls, toggles. */
+  snappy: { type: 'spring' as const, duration: 0.25, bounce: 0.15 },
+  /** No bounce, clean — modals, sheets, navigation. */
+  smooth: { type: 'spring' as const, duration: 0.25, bounce: 0 },
+  /** Relaxed, ambient — background elements, layout shifts. */
+  gentle: { type: 'spring' as const, duration: 0.3, bounce: 0 },
+  /** Energetic — success states, celebrations. */
+  bouncy: { type: 'spring' as const, duration: 0.3, bounce: 0.3 },
+  /** Very bouncy — game results, rewards. */
+  playful: { type: 'spring' as const, duration: 0.25, bounce: 0.4 },
+  /** Near-instant — button press/release. */
   interactive: { type: 'spring' as const, duration: 0.15, bounce: 0 },
-  /** Settling — counters, loaders */
-  flattened: { type: 'spring' as const, duration: 0.5, bounce: -0.3 },
-  /** Button press (stiffness-based for < 100ms response) */
+  /** Button press (stiffness-based for < 100ms response). */
   press: { type: 'spring' as const, stiffness: 400, damping: 17 },
-  /** Button release (slightly softer than press) */
-  release: { type: 'spring' as const, stiffness: 300, damping: 20 },
 } as const;

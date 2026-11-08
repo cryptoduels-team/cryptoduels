@@ -11,7 +11,9 @@
  */
 
 import { AnimatePresence, m } from 'motion/react';
+import { StatusFeedback } from '@/games/shared/StatusFeedback';
 import { spring } from '@/shared/lib/motion';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 /**
  * Animation phases, in reveal order.
@@ -89,7 +91,7 @@ export function StatusText({
           <m.p
             key={phase}
             {...slideIn}
-            transition={{ duration: 0.2 }}
+            transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
             className="text-sm"
             style={{ color: 'var(--text-muted)' }}
           >
@@ -110,24 +112,11 @@ export function StatusText({
         )}
 
         {phase === 'feedback' && (
-          <m.div
-            key="feedback"
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="flex flex-col items-center gap-1"
+          <StatusFeedback
+            caption={isPlayerWinner ? '¡Has ganado el duelo!' : 'Has perdido el duelo'}
           >
             <ScoreLine myDisplay={myDisplay} opponentDisplay={opponentDisplay} glow />
-            <m.span
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1, duration: 0.25 }}
-              className="text-xs tracking-widest uppercase"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              {isPlayerWinner ? '¡Has ganado el duelo!' : 'Has perdido el duelo'}
-            </m.span>
-          </m.div>
+          </StatusFeedback>
         )}
       </AnimatePresence>
     </div>

@@ -12,16 +12,34 @@
  */
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DicePhase } from '@/games/dice/useDicePhaseSequence';
 
-const { phaseRef } = vi.hoisted(() => ({
+const { phaseRef, lastHookArgs } = vi.hoisted(() => ({
   phaseRef: { value: 'suspense' as DicePhase },
+  lastHookArgs: { value: null as { forceSkip: boolean } | null },
 }));
 
 vi.mock('@/games/dice/useDicePhaseSequence', () => ({
-  useDicePhaseSequence: () => phaseRef.value,
+  useDicePhaseSequence: (args: { forceSkip: boolean }) => {
+    lastHookArgs.value = args;
+    return phaseRef.value;
+  },
 }));
+
+vi.mock('@/shared/motion/reduced-motion', async () => {
+  const actual = await vi.importActual<typeof import('@/shared/motion/reduced-motion')>(
+    '@/shared/motion/reduced-motion',
+  );
+  const prefersReduced = vi.fn(() => false);
+  return {
+    ...actual,
+    prefersReducedMotion: prefersReduced,
+    usePrefersReducedMotion: () => prefersReduced(),
+  };
+});
+
+import { prefersReducedMotion } from '@/shared/motion/reduced-motion';
 
 vi.mock('@/games/dice/DiceField', () => ({
   DiceField: ({
@@ -166,6 +184,11 @@ describe('DiceAnimation — case-insensitive winnerId/playerAddress compare', ()
 });
 
 describe('DiceAnimation — clampFace for invalid inputs', () => {
+  beforeEach(() => {
+    // Default: not reduced motion.
+    (prefersReducedMotion as ReturnType<typeof vi.fn>).mockReturnValue(false);
+  });
+
   it('DA.5 — winnerDisplay="0" (out of [1,6]) clamps to 1', () => {
     phaseRef.value = 'reveal';
     render(
@@ -188,5 +211,16 @@ describe('DiceAnimation — clampFace for invalid inputs', () => {
       />,
     );
     expect(screen.getByTestId('dice-field-stub')).toHaveAttribute('data-my-face', '1');
+  });
+});
+
+describe('DiceAnimation — prefers-reduced-motion', () => {
+  it('DA.9 — the reduced-motion preference reaches the phase sequence as forceSkip', () => {
+    // The phase machine itself is covered against the real hook in
+    // useDicePhaseSequence.test.ts; here the rule is the wiring: this component
+    // must read the live preference and hand it down, not decide the sequence itself.
+    (prefersReducedMotion as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    render(<DiceAnimation result={result()} playerAddress="0xwinner" onComplete={vi.fn()} />);
+    expect(lastHookArgs.value).toEqual(expect.objectContaining({ forceSkip: true }));
   });
 });

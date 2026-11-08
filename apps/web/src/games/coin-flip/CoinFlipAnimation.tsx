@@ -1,10 +1,12 @@
 'use client';
 
 import { AnimatePresence, m } from 'motion/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CoinVisual } from '@/games/coin-flip/CoinVisual';
+import { REDUCED_FEEDBACK_MS } from '@/games/shared/useRevealTimeline';
 import type { GameAnimationProps } from '@/games/types';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
+import { usePrefersReducedMotion } from '@/shared/motion/reduced-motion';
 
 type AnimPhase = 'suspense' | 'flipping' | 'reveal' | 'feedback';
 
@@ -24,33 +26,45 @@ type AnimPhase = 'suspense' | 'flipping' | 'reveal' | 'feedback';
 export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
   const [phase, setPhase] = useState<AnimPhase>('suspense');
   const [rotateY, setRotateY] = useState(0);
-  const isHeads = result.winnerDisplay === 'CARA';
+  // The resolver only ever produces CARA or CRUZ (SIDE_NAMES, driven by seed % 2).
+  // Anything else is a broken contract, and silently landing on tails would show the
+  // wrong face next to the right text — so it says so, like DiceVisual does.
+  const face = result.winnerDisplay.toUpperCase();
+  if (face !== 'CARA' && face !== 'CRUZ') {
+    console.error(
+      JSON.stringify({
+        action: 'CoinFlipAnimation',
+        error: 'unknown_face',
+        face: result.winnerDisplay,
+      }),
+    );
+  }
+  const isHeads = face === 'CARA';
 
   const winnerGlow = isHeads ? 'var(--coin-heads-glow)' : 'var(--coin-tails-glow)';
 
-  // Game animations ALWAYS play — they are core gameplay, not decorative.
-  // prefers-reduced-motion is respected for UI transitions (landing, page nav)
-  // but NOT for game result animations where seeing the outcome is essential.
-  // Users who need accommodation can use data-reduce-motion="true" on <html>
-  // which we check separately for an explicit opt-out.
-  const forceSkip =
-    typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
+  const reduceMotion = usePrefersReducedMotion();
 
-  useMountEffect(() => {
-    if (forceSkip) {
-      // Only skip if explicitly requested via data attribute (not OS preference)
-      const faceAngle = isHeads ? 0 : 180;
-      setRotateY(faceAngle);
-      setPhase('reveal');
-      let skipT2: ReturnType<typeof setTimeout> | null = null;
-      const skipT1 = setTimeout(() => {
-        setPhase('feedback');
-        skipT2 = setTimeout(onComplete, 500);
-      }, 300);
-      return () => {
-        clearTimeout(skipT1);
-        if (skipT2 !== null) clearTimeout(skipT2);
-      };
+  // The parent recreates onComplete on every render (React Compiler), so the timers
+  // read it through a ref instead of closing over the first identity.
+  const onCompleteRef = useRef(onComplete);
+  // eslint-disable-next-line react-hooks/refs -- latest-prop ref mirror, read only inside timers
+  onCompleteRef.current = onComplete;
+
+  useEffect(() => {
+    // The cleanup only clears timers; without this reset a re-run (preference or
+    // face change) would restart the chain while the phase stayed mid-flight, and
+    // the player would watch a static coin under "flipping" for two seconds.
+    setPhase('suspense');
+    setRotateY(0);
+
+    if (reduceMotion) {
+      // Same contract as every other instant game: the face appears at once and
+      // the parent is told once, 500 ms later. No reveal choreography to sit through.
+      setRotateY(isHeads ? 0 : 180);
+      setPhase('feedback');
+      const timer = setTimeout(() => onCompleteRef.current(), REDUCED_FEEDBACK_MS);
+      return () => clearTimeout(timer);
     }
 
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -69,7 +83,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
         const t3 = setTimeout(() => {
           setPhase('feedback');
 
-          const t4 = setTimeout(onComplete, 800);
+          const t4 = setTimeout(() => onCompleteRef.current(), 800);
           timers.push(t4);
         }, 500);
         timers.push(t3);
@@ -79,7 +93,10 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
 
     timers.push(t1);
     return () => timers.forEach(clearTimeout);
-  });
+    // Keyed on the preference and on the face: without a dependency array this
+    // effect re-ran on every re-render and restarted the chain, so the coin never
+    // got past suspense.
+  }, [reduceMotion, isHeads]);
 
   const isSuspense = phase === 'suspense';
   const isFlipping = phase === 'flipping';
@@ -110,7 +127,11 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: [0.5, 0.15], scale: [1, 1.3] }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 1, repeat: Infinity, ease: 'easeOut' }}
+              transition={{
+                duration: motionDurationS.loop,
+                repeat: Infinity,
+                ease: 'linear',
+              }}
             />
           )}
         </AnimatePresence>
@@ -126,7 +147,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
             }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1.2 }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
+            transition={{ duration: motionDurationS.interaction, ease: motionEase.interaction }}
           />
         )}
 
@@ -139,7 +160,11 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
           style={{
             perspective: 800,
             transform: showFeedback ? 'scale(1.1)' : 'scale(1)',
-            transition: showFeedback ? 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
+            // Game play timing (2 s suspense + 1.5 s flip) — exempt from the
+            // UI contract.  Only the feedback scale bump below is a UI anim.
+            transition: showFeedback
+              ? `transform ${motionDurationS.interaction}s ease-out`
+              : 'none',
           }}
         >
           {/*
@@ -167,7 +192,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="text-sm text-text-muted"
             >
               Resolviendo en cadena…
@@ -180,7 +205,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
               className="text-sm text-text-muted"
             >
               Lanzando la moneda…
@@ -192,7 +217,10 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
               key="result-text"
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.35, ease: 'easeOut' }}
+              transition={{
+                duration: motionDurationS.reveal,
+                ease: motionEase.reveal,
+              }}
               className="flex flex-col items-center gap-1"
             >
               <span
@@ -210,7 +238,7 @@ export function CoinFlipAnimation({ result, onComplete }: GameAnimationProps) {
                 <m.span
                   initial={{ opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.1, duration: 0.25 }}
+                  transition={{ duration: motionDurationS.enter, ease: motionEase.out }}
                   className="text-xs text-text-muted tracking-widest uppercase"
                 >
                   gana el duelo

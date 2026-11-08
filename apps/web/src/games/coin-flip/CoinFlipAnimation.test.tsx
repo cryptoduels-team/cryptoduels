@@ -121,24 +121,130 @@ describe('CoinFlipAnimation — CRUZ winner lands on 180°', () => {
 });
 
 describe('CoinFlipAnimation — forceSkip via data-reduce-motion', () => {
-  it('CFA.7 — data-reduce-motion="true": jumps to reveal then feedback then onComplete', () => {
+  it('CFA.7 — data-reduce-motion="true": face and caption at once, onComplete at 500 ms', () => {
     document.documentElement.dataset.reduceMotion = 'true';
     const onComplete = vi.fn();
     render(
       <CoinFlipAnimation result={result('CRUZ')} playerAddress="0x0" onComplete={onComplete} />,
     );
-    // Initial render: rotateY snapped to faceAngle (180 for CRUZ) — bypasses the
-    // suspense spin entirely (no 1800 offset, no flipping transition).
+    // The face is snapped (no 1800° offset, no flip) AND the caption is already
+    // there: reduced motion removes the journey, not the information.
     expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '180');
-    // Skip path uses 300ms → feedback, then 500ms → onComplete.
+    expect(screen.getByText('gana el duelo')).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
+
     act(() => {
-      vi.advanceTimersByTime(300);
+      vi.advanceTimersByTime(500);
     });
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CoinFlipAnimation — prefers-reduced-motion', () => {
+  it('CFA.9 — prefers-reduced-motion: reduce shows result immediately, onComplete fires', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query === '(prefers-reduced-motion: reduce)',
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as MediaQueryList,
+    );
+    // Clear data attribute so the OS preference mock takes effect.
+    delete document.documentElement.dataset.reduceMotion;
+    const onComplete = vi.fn();
+    render(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+    // Result and caption visible immediately — same contract as the other games.
+    expect(screen.getByText('CARA')).toBeInTheDocument();
     expect(screen.getByText('gana el duelo')).toBeInTheDocument();
     act(() => {
       vi.advanceTimersByTime(500);
     });
     expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('CoinFlipAnimation — unknown face', () => {
+  it('CFA.12 — a face outside CARA/CRUZ is reported, not silently read as tails', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <CoinFlipAnimation
+        result={{ ...result('CARA'), winnerDisplay: 'CORONA' }}
+        playerAddress="0x0"
+        onComplete={vi.fn()}
+      />,
+    );
+
+    // The coin still renders (never a blank screen), but the contract break is loud.
+    expect(error).toHaveBeenCalled();
+    expect(String(error.mock.calls[0]?.[0])).toContain('unknown_face');
+    expect(String(error.mock.calls[0]?.[0])).toContain('CORONA');
+    error.mockRestore();
+  });
+});
+
+describe('CoinFlipAnimation — re-render stability', () => {
+  it('CFA.10 — a re-render mid-animation does not restart the sequence', () => {
+    const onComplete = vi.fn();
+    const { rerender } = render(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    // A parent re-render with the same props happens constantly (React Compiler,
+    // context updates). With no dependency array on the choreography effect this
+    // cleared the timers and re-scheduled them, pushing the flip 500 ms later.
+    rerender(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(1_300); // t = 1800 ms from mount — before the flip
+    });
+    // Still spinning: a restart would have pushed the flip past this point either way,
+    // so the pair of assertions pins "render is not a restart" rather than one number.
+    expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '0');
+
+    act(() => {
+      vi.advanceTimersByTime(300); // t = 2100 ms from mount
+    });
+
+    // The flip starts at 2000 ms from mount, not 2000 ms from the last render.
+    expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '1800');
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+});
+
+describe('CoinFlipAnimation — face change mid-animation', () => {
+  it('CFA.11 — a new result restarts the choreography from the top', () => {
+    const onComplete = vi.fn();
+    const { rerender } = render(
+      <CoinFlipAnimation result={result('CARA')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(2_500); // the flip is under way
+    });
+    expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '1800');
+
+    // A different result means a different face: the chain must start over instead
+    // of finishing the old sequence and then jumping.
+    rerender(
+      <CoinFlipAnimation result={result('CRUZ')} playerAddress="0x0" onComplete={onComplete} />,
+    );
+
+    expect(screen.getByTestId('coin-visual-stub')).toHaveAttribute('data-rotate-y', '0');
+    expect(onComplete).not.toHaveBeenCalled();
   });
 });
 

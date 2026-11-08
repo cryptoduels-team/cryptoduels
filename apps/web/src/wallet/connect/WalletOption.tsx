@@ -4,6 +4,7 @@ import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
+import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 
 interface WalletOptionProps {
   name: string;
@@ -34,9 +35,9 @@ export function WalletOption({
       data-variant={muted ? 'muted' : 'default'}
       whileHover={disabled ? undefined : { scale: 1.01 }}
       whileTap={disabled ? undefined : { scale: 0.98 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 28 }}
+      transition={{ duration: motionDurationS.interaction, ease: motionEase.interaction }}
       className={cn(
-        'group w-full rounded-2xl border text-left transition-colors duration-200',
+        'group w-full rounded-2xl border text-left transition-colors duration-[var(--motion-interaction)]',
         'flex flex-col gap-1.5 px-4 pt-4 pb-3',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--modal-inner)]',
         muted
@@ -92,7 +93,7 @@ export function WalletOption({
           size={16}
           weight="light"
           className={cn(
-            'transition-transform duration-200 group-hover:translate-x-0.5',
+            'transition-transform duration-[var(--motion-interaction)] group-hover:translate-x-0.5',
             muted ? 'text-text-dimmed' : 'text-text-muted',
           )}
           aria-hidden="true"
