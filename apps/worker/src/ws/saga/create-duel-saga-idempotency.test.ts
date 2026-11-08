@@ -168,6 +168,9 @@ describe('runDedupGate atomic claim', () => {
       'saga:dedup:redis_error',
       expect.objectContaining({ eventKey: '0xdown:0' }),
     );
+    expect(vi.mocked(logger.info)).toHaveBeenCalledWith('saga:duel:dedup_fallback', {
+      eventKey: '0xdown:0',
+    });
   });
 });
 
