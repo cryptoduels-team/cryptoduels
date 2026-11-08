@@ -112,3 +112,20 @@ de la suite. El test se probó rojo quitando la composición a mano: 2 fallos, l
 `web type-check` en verde; `biome check apps/web/src/history` limpio; GGA `PASSED`;
 trufflehog 0 secretos. Suite completa del worker tras `41400783`: 2954 pasados, 4 omitidos,
 0 fallos.
+
+**L10 (gate completo, 2026-11-08).** `pnpm ci:local` en `fix/backend-hardening`:
+**10 PASS / 0 FAIL / 1 SKIP** (slither, no instalado). type-check, lint, layers,
+redis-keyspace, web-tests, worker-tests, coverage, contracts, forge y subgraph en verde.
+
+**L11 (intermitencia no explicada — riesgo residual).** El PRIMER `ci:local` falló en
+`web-tests` (54 s, exit 1) con todo lo demás en verde; `coverage`, que ejecuta las mismas
+suites, pasó. El nombre del test que falló **se perdió**: el job guardaba solo el resumen por un
+`| tail -40`. Lo comprobado después:
+- `pnpm --filter web test:run` suelto: 282 archivos / 2445 tests / 0 fallos (dos veces).
+- `ci:local` relanzado con log completo: `web-tests` PASS (37 s).
+
+**No sé la causa.** Se endureció un mecanismo plausible: el test del timeout espía
+`AbortSignal.timeout`, y sin `restoreAllMocks` ese espía sobrevivía a un fallo temprano y
+reescribía un builtin de plataforma para los tests siguientes. Commit `5b3f95f8`. Un incidente
+sin causa probada no se cierra: queda como riesgo, no como resuelto. Si vuelve a aparecer, el
+próximo `ci:local` **no** debe pipearse a `tail`: el nombre del test es la evidencia.
