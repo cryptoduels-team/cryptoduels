@@ -24,9 +24,6 @@ import { usePongInput } from '@/games/pong/usePongInput';
 import type { CanvasTokens } from '@/games/shared/canvas-tokens';
 import type { PracticeResult } from '@/practice/types';
 
-/** 1 Hz throttle for screen-reader updates. */
-const _A11Y_POLL_INTERVAL_MS = 1000;
-
 interface PracticePongGameProps {
   onGameOver: (result: PracticeResult) => void;
 }
@@ -109,7 +106,12 @@ function drawFrame(
 
 export function PracticePongGame({ onGameOver }: PracticePongGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const stateRef = useRef(createInitialState());
+  // The game state object is created once and then mutated in place by the
+  // requestAnimationFrame loop. `useRef(createInitialState())` built a fresh
+  // object on every render and discarded it; the lazy `useState` slot is where
+  // the single instance is born.
+  const [initialGameState] = useState(createInitialState);
+  const stateRef = useRef(initialGameState);
   const mouseYRef = useRef(FIELD_HEIGHT / 2);
   const keysDownRef = useRef(new Set<string>());
   const serveTimerRef = useRef(SERVE_PAUSE_MS);

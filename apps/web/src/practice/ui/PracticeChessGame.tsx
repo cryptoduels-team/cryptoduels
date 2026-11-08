@@ -2,7 +2,7 @@
 
 import { Chess } from 'chess.js';
 import { AnimatePresence } from 'motion/react';
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { ChessBoard } from '@/games/chess/ChessBoard';
 import { getBotDelay, getRandomMove } from '@/games/chess/ChessBot';
 import { ChessControls } from '@/games/chess/ChessControls';
@@ -38,15 +38,16 @@ interface PracticeChessGameProps {
  * is no on-chain settlement. The board is purely for fun.
  */
 export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
-  const gameRef = useRef(new Chess());
+  // Same engine rule as ChessGame: one lazily-created instance in a `useState`
+  // slot, so the engine is not rebuilt on every render and the compiler can
+  // memoize this component (a ref read during render defeats it).
+  const [game] = useState(() => new Chess());
   const [state, dispatch] = useReducer(chessGameReducer, initialChessGameState);
 
   // Player always plays white in practice (moves first)
   const playerColor = 'white' as const;
   const opponentColor = 'black' as const;
 
-  const game = gameRef.current;
-  // eslint-disable-next-line react-hooks/refs -- accepted deviation: stable Chess instance identity (see ChessGame); render-time deref equals passing the ref
   const activeColor = state.gameOver ? null : game.turn() === 'w' ? 'white' : 'black';
   const isPlayerTurn = activeColor === playerColor;
 

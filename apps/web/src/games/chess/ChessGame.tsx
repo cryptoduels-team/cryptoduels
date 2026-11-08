@@ -3,7 +3,7 @@
 import type { MoveLogEntry } from '@cryptoduels/shared/types/anticheat';
 import { Chess } from 'chess.js';
 import { AnimatePresence } from 'motion/react';
-import { useReducer, useRef } from 'react';
+import { useReducer, useRef, useState } from 'react';
 import { ChessBoard } from '@/games/chess/ChessBoard';
 import { ChessControls } from '@/games/chess/ChessControls';
 import { ChessGameOverBadge } from '@/games/chess/ChessGameOverBadge';
@@ -45,9 +45,12 @@ export function ChessGame({
 }: ChessGameProps) {
   const playerColor: 'white' | 'black' = playerSide === 'first' ? 'white' : 'black';
 
-  // Core engine — chess.js is mutable and lives in a ref. UI state lives
-  // in the reducer below.
-  const gameRef = useRef(new Chess());
+  // Core engine — chess.js is mutable and lives in one `useState` slot created
+  // lazily. Not `useRef`: `useRef(new Chess())` rebuilt the whole engine on every
+  // render and threw it away, and reading `ref.current` during render makes the
+  // React Compiler bail out of memoizing this component. UI state lives in the
+  // reducer below.
+  const [game] = useState(() => new Chess());
   const [state, dispatch] = useReducer(chessGameReducer, initialChessGameState);
 
   // Idempotency guards (the reducer's GAME_OVER branch is idempotent too,
@@ -64,8 +67,6 @@ export function ChessGame({
 
   // Derived state
 
-  const game = gameRef.current;
-  // eslint-disable-next-line react-hooks/refs -- accepted deviation: Chess instance identity is invariant (ref exists so in-place .move() does not trigger renders); render-time deref equals passing the ref — no stale-value risk
   const activeColor = state.gameOver ? null : game.turn() === 'w' ? 'white' : 'black';
   const isPlayerTurn = activeColor === playerColor;
   const opponentColor: 'white' | 'black' = playerColor === 'white' ? 'black' : 'white';

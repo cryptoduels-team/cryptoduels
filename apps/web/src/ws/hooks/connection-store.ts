@@ -1,4 +1,4 @@
-import { useRef, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { WsConnectionState } from './useWebSocket.types';
 
 /**
@@ -67,11 +67,11 @@ function disconnectedSnapshot(): WsConnectionState {
  * (`setState('connecting')` etc.) keep working unchanged.
  */
 export function useConnectionState(): [WsConnectionState, (next: WsConnectionState) => void] {
-  const storeRef = useRef<ConnectionStore | null>(null);
-  if (storeRef.current === null) {
-    storeRef.current = createConnectionStore('disconnected');
-  }
-  const store = storeRef.current;
+  // Lazy `useState` initializer, not `useRef`: both guarantee one store per hook
+  // instance, but reading `ref.current` during render makes the React Compiler
+  // bail out of memoizing this component (react-doctor `refs` rule), so every
+  // WebSocket consumer re-rendered more than it should.
+  const [store] = useState(() => createConnectionStore('disconnected'));
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot, disconnectedSnapshot);
   return [state, store.set];
 }
