@@ -94,6 +94,19 @@ describe('createIntegrationConfig chain selection', () => {
     expect(config.chains[0].id).toBe(31337);
   }, 60_000);
 
+  it('CFG-1b — the wallet receives the resolved redirect URI as appUrl', async () => {
+    const { getDefaultConfig } = await import('@sky-mavis/tanto-widget');
+    const { getWagmiConfig, REDIRECT_URL } = await import('./wagmi');
+    getWagmiConfig();
+    // The only link between the resolved URI and the wallet widget. If it breaks,
+    // keyless login and the fiat on-ramp fail with no error anywhere.
+    expect(getDefaultConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appMetadata: expect.objectContaining({ appUrl: REDIRECT_URL }),
+      }),
+    );
+  }, 60_000);
+
   it('CFG-2 — chain id 202601 selects Saigon Testnet (no multicall)', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '202601');

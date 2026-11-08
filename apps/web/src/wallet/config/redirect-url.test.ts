@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SITE_URL } from '@/shared/lib/site-metadata';
 import { resolveRedirectUrl } from './redirect-url';
 
@@ -9,30 +9,40 @@ import { resolveRedirectUrl } from './redirect-url';
  */
 
 describe('resolveRedirectUrl', () => {
+  // Not inline per test: an assertion that throws would otherwise leak the
+  // stub into the next file sharing this fork worker (engram #1755).
+  afterEach(() => vi.unstubAllEnvs());
+
   it('prefers the runtime origin when there is one', () => {
     vi.stubEnv('NEXT_PUBLIC_REDIRECT_URL', 'https://staging.example');
     expect(resolveRedirectUrl('https://preview-123.vercel.app')).toBe(
       'https://preview-123.vercel.app',
     );
-    vi.unstubAllEnvs();
   });
 
   it('uses NEXT_PUBLIC_REDIRECT_URL when the origin is unknown', () => {
     vi.stubEnv('NEXT_PUBLIC_REDIRECT_URL', 'https://staging.example');
     expect(resolveRedirectUrl(undefined)).toBe('https://staging.example');
-    vi.unstubAllEnvs();
   });
 
   it('falls back to SITE_URL when nothing else is configured', () => {
     vi.stubEnv('NEXT_PUBLIC_REDIRECT_URL', '');
     // Empty string is not a usable URI; the canonical site is.
     expect(resolveRedirectUrl(undefined)).toBe(SITE_URL);
-    vi.unstubAllEnvs();
   });
 
   it('never returns an empty string', () => {
     vi.stubEnv('NEXT_PUBLIC_REDIRECT_URL', '');
     expect(resolveRedirectUrl('')).toBe(SITE_URL);
-    vi.unstubAllEnvs();
+  });
+
+  it('ignores whitespace-only values instead of returning an unusable URI', () => {
+    vi.stubEnv('NEXT_PUBLIC_REDIRECT_URL', '   ');
+    expect(resolveRedirectUrl('  ')).toBe(SITE_URL);
+  });
+
+  it('trims surrounding whitespace from a usable value', () => {
+    vi.stubEnv('NEXT_PUBLIC_REDIRECT_URL', ' https://staging.example ');
+    expect(resolveRedirectUrl(undefined)).toBe('https://staging.example');
   });
 });

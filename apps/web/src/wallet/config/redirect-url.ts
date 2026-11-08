@@ -11,10 +11,14 @@ import { SITE_URL } from '@/shared/lib/site-metadata';
  * Kept free of the viem/wagmi import graph so it can be tested without paying
  * the cold-import cost of the full wallet config.
  *
+ * Trims because the Console registration is an exact string match: a value pasted
+ * with a stray space is never a legitimate redirect URI, and a whitespace-only
+ * env var must fall through instead of being returned as truthy.
+ *
  * @see https://docs.roninchain.com/ronin-wallet/fiat-on-ramp
  */
 export function resolveRedirectUrl(origin?: string): string {
   const envUrl = process.env.NEXT_PUBLIC_REDIRECT_URL;
   // `||`, not `??`: an empty string is a misconfiguration, not a usable URI.
-  return origin || envUrl || SITE_URL;
+  return origin?.trim() || envUrl?.trim() || SITE_URL;
 }
