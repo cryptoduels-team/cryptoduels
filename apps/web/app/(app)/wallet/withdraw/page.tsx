@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { WithdrawPage } from '@/wallet/withdraw/WithdrawPage';
 
 export const metadata: Metadata = {
-  title: 'Retirar USDC — CryptoDuels',
+  title: 'Retirar USDC',
   description: 'Retira USDC de tu cuenta de CryptoDuels a tu wallet.',
 };
 

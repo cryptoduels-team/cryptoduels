@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { rootMetadata } from './site-metadata';
+import {
+  duelMetadata,
+  gamesMetadata,
+  lobbyMetadata,
+  practicaMetadata,
+  rootMetadata,
+} from './site-metadata';
 
 describe('rootMetadata', () => {
   it('title uses template object with "%s | CryptoDuels" pattern', () => {
@@ -37,5 +43,71 @@ describe('rootMetadata', () => {
         images: expect.any(Array),
       }),
     );
+  });
+});
+
+describe('route metadata descriptions', () => {
+  const routes = [
+    ['games', gamesMetadata],
+    ['practica', practicaMetadata],
+    ['lobby', lobbyMetadata],
+    ['duel', duelMetadata],
+  ] as const;
+
+  it('every route declares its own non-empty description', () => {
+    for (const [name, metadata] of routes) {
+      expect(typeof metadata.description, `${name} description`).toBe('string');
+      expect(metadata.description?.length ?? 0, `${name} description`).toBeGreaterThan(20);
+    }
+  });
+
+  it('no two descriptions are duplicates', () => {
+    const all = [rootMetadata, ...routes.map(([, metadata]) => metadata)];
+    const descriptions = all.map((metadata) => metadata.description);
+    expect(new Set(descriptions).size).toBe(descriptions.length);
+  });
+
+  // Both pages render for visitors without a wallet (proved by e2e/routes.spec.ts),
+  // so they override the noindex inherited from the (app) route group.
+  it.each([
+    ['games', gamesMetadata, '/games'],
+    ['practica', practicaMetadata, '/practica'],
+  ])('%s opts back into indexing', (_name, metadata) => {
+    expect(metadata.robots).toEqual(expect.objectContaining({ index: true, follow: true }));
+  });
+
+  it('practica declares itself canonical despite its ?game= variants', () => {
+    expect(practicaMetadata.alternates).toEqual(
+      expect.objectContaining({ canonical: '/practica' }),
+    );
+  });
+
+  it('wallet-gated routes inherit the group noindex instead of overriding it', () => {
+    for (const metadata of [lobbyMetadata, duelMetadata]) {
+      expect(metadata.robots).toBeUndefined();
+    }
+  });
+
+  // The root layout title template is '%s | CryptoDuels', so a page title that
+  // already carries the brand renders as "Salón — CryptoDuels | CryptoDuels".
+  it('no route title repeats the brand the root template appends', () => {
+    for (const [name, metadata] of routes) {
+      expect(String(metadata.title), `${name} title`).not.toContain('CryptoDuels');
+    }
+  });
+
+  it('route metadata objects are frozen, nested objects included', () => {
+    for (const [name, metadata] of routes) {
+      expect(Object.isFrozen(metadata), `${name} frozen`).toBe(true);
+      // A shallow freeze would still let a consumer rewrite `robots` or
+      // `alternates` in place, which is the mutation that matters here.
+      for (const nested of [metadata.robots, metadata.alternates]) {
+        if (nested !== undefined) expect(Object.isFrozen(nested), `${name} nested`).toBe(true);
+      }
+      // Behaviour, not just the mechanism: in strict mode the write throws.
+      expect(() => {
+        (metadata as Record<string, unknown>).published = true;
+      }, `${name} rejects writes`).toThrow(TypeError);
+    }
   });
 });

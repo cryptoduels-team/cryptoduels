@@ -1,13 +1,11 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
-import type { Metadata } from 'next';
 import { webEnv } from '@/config/env.server';
 import { LobbyContent } from '@/lobby/ui/LobbyContent';
 import { StatsBar } from '@/lobby/ui/StatsBar';
 import getQueryClient from '@/shared/lib/get-query-client';
+import { lobbyMetadata } from '@/shared/lib/site-metadata';
 
-export const metadata: Metadata = {
-  title: 'Salón — CryptoDuels',
-};
+export const metadata = lobbyMetadata;
 
 export default async function LobbyPage() {
   const queryClient = getQueryClient();

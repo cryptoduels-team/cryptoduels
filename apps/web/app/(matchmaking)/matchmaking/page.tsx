@@ -4,7 +4,7 @@ import { MatchmakingContent } from '@/matchmaking/ui/MatchmakingContent';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 
 export const metadata: Metadata = {
-  title: 'Matchmaking — CryptoDuels',
+  title: 'Matchmaking',
   description: 'Buscando oponente para tu duelo.',
 };
 

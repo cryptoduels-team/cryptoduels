@@ -66,3 +66,36 @@ for (const route of ROUTES) {
     });
   });
 }
+
+/**
+ * `/games` and `/practica` render for visitors without a wallet, so they override
+ * the `noindex` their `(app)` route group applies to everything else. Asserted in
+ * the browser because the rendered `<meta name="robots">` is what a crawler reads;
+ * a metadata object can be right while the inherited tag still wins.
+ */
+for (const path of ['/games', '/practica']) {
+  test(`Indexable — ${path} is crawlable`, async ({ page }) => {
+    await page.goto(path);
+
+    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+    // A missing tag would also mean the page is not claiming "index", so assert
+    // presence instead of letting a null read pass as a clean result.
+    expect(robots).not.toBeNull();
+    expect(robots).toContain('index');
+    expect(robots).not.toContain('noindex');
+  });
+}
+
+/**
+ * Each wallet-gated route group carries its own copy of the layout metadata, so
+ * both need a negative control: one passing says nothing about the other's layout.
+ */
+for (const path of ['/lobby', '/duel']) {
+  test(`Indexable — ${path} is wallet-gated and stays noindexed`, async ({ page }) => {
+    await page.goto(path);
+
+    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+    expect(robots).not.toBeNull();
+    expect(robots).toContain('noindex');
+  });
+}

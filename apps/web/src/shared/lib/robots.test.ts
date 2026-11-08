@@ -13,13 +13,14 @@ describe('robots.ts', () => {
     expect(Array.isArray(rule.disallow)).toBe(true);
   });
 
-  it('disallows private routes (api, lobby, wallet, matchmaking, duel)', () => {
+  it('disallows private routes (api, lobby, wallet, history, matchmaking, duel)', () => {
     const result = robots();
     const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
     const disallow = rules[0].disallow as string[];
     expect(disallow).toContain('/api/');
     expect(disallow).toContain('/lobby/');
     expect(disallow).toContain('/wallet/');
+    expect(disallow).toContain('/history/');
     expect(disallow).toContain('/matchmaking/');
     expect(disallow).toContain('/duel/');
   });

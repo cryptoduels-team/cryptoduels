@@ -1,11 +1,9 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { DuelContent } from '@/duels/ui/DuelContent';
+import { duelMetadata } from '@/shared/lib/site-metadata';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 
-export const metadata: Metadata = {
-  title: 'Duelo — CryptoDuels',
-};
+export const metadata = duelMetadata;
 
 function DuelFallback() {
   return (

@@ -5,7 +5,7 @@ import getQueryClient from '@/shared/lib/get-query-client';
 import { WalletOverview } from '@/wallet/balance/WalletOverview';
 
 export const metadata: Metadata = {
-  title: 'Cartera — CryptoDuels',
+  title: 'Cartera',
   description: 'Gestiona tu saldo de USDC, depósitos y retiros.',
 };
 
