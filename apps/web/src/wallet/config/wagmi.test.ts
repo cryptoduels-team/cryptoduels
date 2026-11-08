@@ -94,6 +94,50 @@ describe('createIntegrationConfig chain selection', () => {
     expect(config.chains[0].id).toBe(31337);
   }, 60_000);
 
+  it('CFG-1b — the wallet receives the resolved redirect URI as appUrl', async () => {
+    // Explicit mainnet chain, so IS_INTEGRATION is false by construction rather
+    // than by whatever a previous test file happened to leave in the environment.
+    vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
+    const { getDefaultConfig } = await import('@sky-mavis/tanto-widget');
+    const { getWagmiConfig, REDIRECT_URL } = await import('./wagmi');
+    getWagmiConfig();
+    // jsdom has a window, so the origin arm is the one in play here; the env and
+    // SITE_URL fallbacks are covered in redirect-url.test.ts. Pinning the value
+    // keeps this test honest if the origin arm ever stops being consulted.
+    expect(REDIRECT_URL).toBe('http://localhost:3000');
+    // Proves the resolved constant is what reaches appMetadata.appUrl. It cannot
+    // tell "passes the resolver's output" from "passes an equal literal"; that
+    // distinction belongs to redirect-url.test.ts.
+    expect(getDefaultConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appMetadata: expect.objectContaining({ appUrl: REDIRECT_URL }),
+      }),
+    );
+  }, 60_000);
+
+  it('CFG-1c — the production config wires both chains, their transports and the singleton', async () => {
+    vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
+    const { getDefaultConfig } = await import('@sky-mavis/tanto-widget');
+    const { getWagmiConfig } = await import('./wagmi');
+    const config = getWagmiConfig();
+
+    expect(config.chains.map((chain) => chain.id)).toEqual([2020, 202601]);
+    // Both explicit transports. Omitting one sends reads to the sunset Skynet
+    // default that viem would otherwise use, which fails with no error.
+    expect(getDefaultConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transports: expect.objectContaining({
+          2020: expect.anything(),
+          202601: expect.anything(),
+        }),
+      }),
+    );
+
+    // The memoised singleton keeps the connector reference stable; recreating the
+    // config on every call would cycle wallet connections.
+    expect(getWagmiConfig()).toBe(config);
+  }, 60_000);
+
   it('CFG-2 — chain id 202601 selects Saigon Testnet (no multicall)', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '202601');
