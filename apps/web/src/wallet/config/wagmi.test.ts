@@ -110,6 +110,29 @@ describe('createIntegrationConfig chain selection', () => {
     );
   }, 60_000);
 
+  it('CFG-1c — the production config wires both chains, their transports and the singleton', async () => {
+    vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
+    const { getDefaultConfig } = await import('@sky-mavis/tanto-widget');
+    const { getWagmiConfig } = await import('./wagmi');
+    const config = getWagmiConfig();
+
+    expect(config.chains.map((chain) => chain.id)).toEqual([2020, 202601]);
+    // Both explicit transports. Omitting one sends reads to the sunset Skynet
+    // default that viem would otherwise use, which fails with no error.
+    expect(getDefaultConfig).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transports: expect.objectContaining({
+          2020: expect.anything(),
+          202601: expect.anything(),
+        }),
+      }),
+    );
+
+    // The memoised singleton keeps the connector reference stable; recreating the
+    // config on every call would cycle wallet connections.
+    expect(getWagmiConfig()).toBe(config);
+  }, 60_000);
+
   it('CFG-2 — chain id 202601 selects Saigon Testnet (no multicall)', async () => {
     vi.stubEnv('NEXT_PUBLIC_INTEGRATION_MODE', 'true');
     vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '202601');
