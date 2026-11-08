@@ -129,3 +129,35 @@ suites, pasó. El nombre del test que falló **se perdió**: el job guardaba sol
 reescribía un builtin de plataforma para los tests siguientes. Commit `5b3f95f8`. Un incidente
 sin causa probada no se cierra: queda como riesgo, no como resuelto. Si vuelve a aparecer, el
 próximo `ci:local` **no** debe pipearse a `tail`: el nombre del test es la evidencia.
+
+---
+
+## Fase 2 — El Redis de producción (2026-11-08)
+
+**L12 (autorización).** "procede con el plan que sí cabe" — tras medir que el plan Hobby de $5
+está en $3.81 de consumo con $1.19 de margen, se descarta HA (~$7/mes extra) y se ejecuta la capa
+gratuita: versión parcheada + AOF + guarda de contrato.
+
+**L13 (lo que se cambió en producción).** Imagen `redis:8.2` → `redis:8.10` y comando de arranque
+con `--appendfsync everysec --appendonly yes`, conservando `--requirepass`, `--save 60 1` y
+`--dir $RAILWAY_VOLUME_MOUNT_PATH`. Aplicado con la mutación `serviceInstanceUpdate` más
+`railway redeploy --from-source` (un `redeploy` normal reutiliza el despliegue y NO cambia la
+imagen: eso costó un intento).
+
+**L14 (incidente, 2 min 28 s de matchmaking parado, 0 jugadores afectados).** Al arrancar con
+`--appendonly yes` y **sin AOF existente**, Redis crea un AOF base vacío y **no carga el RDB**:
+el log dice `BGSAVE done, 0 keys saved` y no hay ningún `DB loaded from disk`. Consecuencia: se
+perdió el checkpoint (`worker:lastProcessedBlock`), el worker cayó a
+`events:first_run_from_deploy startBlock=56573678` y replayó ~860 000 bloques. Volvió solo a
+`ready` en 2 min 28 s. El dato no se perdió de verdad: la cadena es la autoridad y el replay lo
+reconstruyó. **Lección:** activar AOF por primera vez no es un cambio de configuración inocuo; es
+una migración de formato de persistencia. La forma sin pérdida es `CONFIG SET appendonly yes`
+sobre el servidor **en marcha** (convierte el dataset actual), y luego persistir el comando de
+arranque para los reinicios.
+
+**L15 (guarda, commit `ee24d7f6`).** `infra/redis-contract.ts` + `infra/redis-bootstrap.ts` +
+`infra/bootstrap-runtime.ts`. `bootstrap.ts` estaba en 414 líneas (ya sobre el límite de 400, con
+el gate del repo tolerándolo por ser diferencial); la guarda lo habría llevado a 455. Se sacaron
+dos bloques cohesivos y quedó en **361**. `concurrency/fencing-token-wired.test.ts` afirmaba sobre
+el texto del archivo y rompió con el refactor: se migró a comportamiento sobre
+`createWorkerRuntime`, con prueba de que puede fallar.

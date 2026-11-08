@@ -89,6 +89,28 @@ escrituras**. La clase «en vuelo» del contrato deja de ser una categoría teó
 nada sin releer el nonce de la cadena, y por eso un backup de Redis no habría ayudado — la
 ventana es de 60 s, no de horas.
 
+### 4.2 Activar AOF por primera vez NO es inocuo (incidente del 2026-11-08)
+
+Arrancar con `--appendonly yes` cuando el volumen solo tiene un RDB **descarta ese RDB**: Redis
+crea un AOF base vacío y no carga el snapshot. Se ve en el log de arranque como
+`BGSAVE done, 0 keys saved` y, sobre todo, por lo que **no** aparece: ningún `DB loaded from disk`.
+
+Consecuencia real: se perdió `worker:lastProcessedBlock`, el worker cayó a
+`events:first_run_from_deploy` y replayó ~860 000 bloques. Volvió solo a `ready` en 2 min 28 s, y
+el estado se reconstruyó desde la cadena — que es exactamente lo que el contrato promete, y la
+razón por la que esto fue una pausa y no una pérdida.
+
+**Procedimiento correcto para activar AOF en un Redis que solo tiene RDB:**
+
+1. Con el servidor **en marcha** y el dataset cargado, `CONFIG SET appendonly yes`. Esto convierte
+   el dataset actual a AOF sin reiniciar y sin perder nada.
+2. Verificar `CONFIG GET appendonly` → `yes`.
+3. Solo entonces persistir `--appendonly yes` en el comando de arranque, para los reinicios
+   futuros. Si el paso 3 se hace sin el 1, el próximo arranque empieza vacío.
+
+Si ya ocurrió: no hay nada que recuperar del RDB salvo volver a arrancar sin AOF para cargarlo.
+El replay desde la cadena es la recuperación soportada, y es la que se usó.
+
 **Rollback:** si tras la reconstrucción el worker entra en un bucle de reinicio, se vuelve a la
 versión anterior del servicio y se sigue diagnosticando en frío. Un bucle de reinicio nunca se
 arregla reiniciando más rápido.
