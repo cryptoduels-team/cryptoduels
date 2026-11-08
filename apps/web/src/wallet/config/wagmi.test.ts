@@ -101,8 +101,13 @@ describe('createIntegrationConfig chain selection', () => {
     const { getDefaultConfig } = await import('@sky-mavis/tanto-widget');
     const { getWagmiConfig, REDIRECT_URL } = await import('./wagmi');
     getWagmiConfig();
-    // The only link between the resolved URI and the wallet widget. If it breaks,
-    // keyless login and the fiat on-ramp fail with no error anywhere.
+    // jsdom has a window, so the origin arm is the one in play here; the env and
+    // SITE_URL fallbacks are covered in redirect-url.test.ts. Pinning the value
+    // keeps this test honest if the origin arm ever stops being consulted.
+    expect(REDIRECT_URL).toBe('http://localhost:3000');
+    // Proves the resolved constant is what reaches appMetadata.appUrl. It cannot
+    // tell "passes the resolver's output" from "passes an equal literal"; that
+    // distinction belongs to redirect-url.test.ts.
     expect(getDefaultConfig).toHaveBeenCalledWith(
       expect.objectContaining({
         appMetadata: expect.objectContaining({ appUrl: REDIRECT_URL }),

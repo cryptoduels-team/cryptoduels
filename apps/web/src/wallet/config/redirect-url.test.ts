@@ -3,9 +3,15 @@ import { SITE_URL } from '@/shared/lib/site-metadata';
 import { resolveRedirectUrl } from './redirect-url';
 
 /**
- * Tests for the keyless-wallet redirect URI. The module reads `process.env` at
- * call time and is deliberately free of the viem/wagmi import graph, so these
- * run without the 20s cold-import budget the `wagmi.test.ts` config tests need.
+ * Tests for the keyless-wallet redirect URI.
+ *
+ * The module reads the env var on every call, which is what lets these tests
+ * stub it per case — but the wallet config resolves the value once at import, and
+ * Next.js inlines `NEXT_PUBLIC_*` into the client bundle at build time, so the
+ * redirect URI cannot be changed at runtime without a rebuild.
+ *
+ * Deliberately free of the viem/wagmi import graph, so these run without the 20s
+ * cold-import budget the `wagmi.test.ts` config tests need.
  */
 
 describe('resolveRedirectUrl', () => {

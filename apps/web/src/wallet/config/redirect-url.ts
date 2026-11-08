@@ -15,6 +15,11 @@ import { SITE_URL } from '@/shared/lib/site-metadata';
  * with a stray space is never a legitimate redirect URI, and a whitespace-only
  * env var must fall through instead of being returned as truthy.
  *
+ * The env var only takes effect when there is no runtime origin (SSR and
+ * non-browser callers). In a browser the origin always wins, so a preview
+ * deployment served from an unregistered origin has to register that origin in
+ * the Console — setting `NEXT_PUBLIC_REDIRECT_URL` will not rescue it.
+ *
  * @see https://docs.roninchain.com/ronin-wallet/fiat-on-ramp
  */
 export function resolveRedirectUrl(origin?: string): string {
