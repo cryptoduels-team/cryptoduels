@@ -95,6 +95,9 @@ describe('createIntegrationConfig chain selection', () => {
   }, 60_000);
 
   it('CFG-1b — the wallet receives the resolved redirect URI as appUrl', async () => {
+    // Explicit mainnet chain, so IS_INTEGRATION is false by construction rather
+    // than by whatever a previous test file happened to leave in the environment.
+    vi.stubEnv('NEXT_PUBLIC_CHAIN_ID', '2020');
     const { getDefaultConfig } = await import('@sky-mavis/tanto-widget');
     const { getWagmiConfig, REDIRECT_URL } = await import('./wagmi');
     getWagmiConfig();

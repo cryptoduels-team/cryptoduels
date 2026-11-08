@@ -45,4 +45,9 @@ describe('resolveRedirectUrl', () => {
     vi.stubEnv('NEXT_PUBLIC_REDIRECT_URL', ' https://staging.example ');
     expect(resolveRedirectUrl(undefined)).toBe('https://staging.example');
   });
+
+  it('trims the origin arm too, not only the env arm', () => {
+    vi.stubEnv('NEXT_PUBLIC_REDIRECT_URL', '');
+    expect(resolveRedirectUrl(' https://staging.example ')).toBe('https://staging.example');
+  });
 });
