@@ -141,7 +141,7 @@ export async function markEventProcessed(
 
 **Atención con reorgs**: verificar siempre el campo `removed: true` del log antes de procesar — un evento `removed` indica rollback por reorganización de cadena. Nunca procesar logs con `removed: true`.
 
-> Patrón completo con pipeline transaccional → `saga-orchestration §6`. El patrón SISMEMBER aquí es el guard del worker antes de iniciar cualquier saga.
+> Patrón completo con pipeline transaccional → `saga-orchestration §6`. En CryptoDuels el guard real de la saga no es este `SISMEMBER` sino **el valor de retorno de `SADD`** (`claimProcessed` en `create-duel-saga-idempotency.ts`): un `SISMEMBER` previo es check-then-act y deja pasar dos sagas concurrentes.
 
 ## Redis-Backed Idempotency (Worker)
 

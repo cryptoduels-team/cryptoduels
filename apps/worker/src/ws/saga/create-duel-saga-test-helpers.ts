@@ -26,7 +26,8 @@ export function makeMatch(
 
 /**
  * Create a mock Redis that tracks Sets in-memory.
- * Required because saga idempotency uses SISMEMBER/SADD/SREM/pipeline.
+ * Required by saga idempotency (SADD/SADD-per-pipeline claims, SREM) and by saga
+ * step persistence (pipeline HSET/EXPIRE).
  */
 function createMockRedis() {
   const sets = new Map<string, Set<string>>();
@@ -43,13 +44,36 @@ function createMockRedis() {
     sismember: vi
       .fn()
       .mockImplementation(async (key: string, member: string) => (getSet(key).has(member) ? 1 : 0)),
-    pipeline: vi.fn().mockReturnValue({
-      sadd: vi.fn().mockImplementation((key: string, member: string) => {
-        getSet(key).add(member);
-        return { expire: vi.fn().mockReturnThis(), exec: vi.fn().mockResolvedValue([]) };
-      }),
-      expire: vi.fn().mockReturnThis(),
-      exec: vi.fn().mockResolvedValue([]),
+    sadd: vi.fn().mockImplementation(async (key: string, member: string) => {
+      const set = getSet(key);
+      const had = set.has(member);
+      set.add(member);
+      return had ? 0 : 1;
+    }),
+    expire: vi.fn().mockResolvedValue(1),
+    pipeline: vi.fn().mockImplementation(() => {
+      const results: Array<[Error | null, unknown]> = [];
+      const chain = {
+        sadd(key: string, member: string) {
+          const set = getSet(key);
+          const had = set.has(member);
+          set.add(member);
+          results.push([null, had ? 0 : 1]);
+          return chain;
+        },
+        expire() {
+          results.push([null, 1]);
+          return chain;
+        },
+        hset() {
+          results.push([null, 1]);
+          return chain;
+        },
+        // The idempotency gate reads the SADD reply out of exec(); the saga
+        // persistence engine only needs exec() to resolve.
+        exec: vi.fn().mockImplementation(async () => results),
+      };
+      return chain;
     }),
     srem: vi.fn().mockImplementation(async (key: string, member: string) => {
       const s = getSet(key);
