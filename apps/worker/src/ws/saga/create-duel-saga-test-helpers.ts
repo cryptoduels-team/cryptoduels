@@ -43,6 +43,13 @@ function createMockRedis() {
     sismember: vi
       .fn()
       .mockImplementation(async (key: string, member: string) => (getSet(key).has(member) ? 1 : 0)),
+    sadd: vi.fn().mockImplementation(async (key: string, member: string) => {
+      const set = getSet(key);
+      const had = set.has(member);
+      set.add(member);
+      return had ? 0 : 1;
+    }),
+    expire: vi.fn().mockResolvedValue(1),
     pipeline: vi.fn().mockReturnValue({
       sadd: vi.fn().mockImplementation((key: string, member: string) => {
         getSet(key).add(member);

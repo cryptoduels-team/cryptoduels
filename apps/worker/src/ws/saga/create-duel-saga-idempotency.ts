@@ -1,7 +1,8 @@
 /**
  * Idempotency helpers for the createDuel saga.
  *
- * Dedupes eventKey processing with Redis SISMEMBER/SADD/SREM or in-memory Set fallback.
+ * Dedupes eventKey processing with an atomic Redis SADD claim, or an in-memory
+ * Set when Redis is not wired.
  * Extracted from create-duel-saga.ts to stay under the 400-line convention.
  */
 
@@ -52,22 +53,29 @@ export function generateMatchEventKey(
   return `match:${first}:${second}:${gameType}:${tierId}:${++matchSequenceCounter}`;
 }
 
-export async function isAlreadyProcessed(eventKey: string, redis?: Redis): Promise<boolean> {
+/**
+ * Claims an event key for this caller. Returns true only for the caller that
+ * won the claim; every loser must skip.
+ *
+ * The claim is the SADD reply, not a separate read: check-then-act lets two
+ * concurrent callers both see "not processed" and both create a duel (two
+ * operator txs, two escrowed pots for one on-chain event). Redis answers 1 only
+ * to the writer that inserted the member, so the write itself is the lock.
+ */
+export async function claimProcessed(eventKey: string, redis?: Redis): Promise<boolean> {
   if (redis) {
-    return (await redis.sismember(PROCESSED_EVENTS_KEY, eventKey)) === 1;
+    const added = await redis.sadd(PROCESSED_EVENTS_KEY, eventKey);
+    if (added !== 1) return false;
+    // The claim is already ours: a TTL failure must not turn it into a crash.
+    await redis
+      .expire(PROCESSED_EVENTS_KEY, withJitter(PROCESSED_EVENTS_TTL_SECONDS))
+      .catch((err) => {
+        logger.warn('saga:dedup:expire_failed', { eventKey, error: errorMsg(err) });
+      });
+    return true;
   }
-  return processedEventKeys.has(eventKey);
-}
 
-export async function markProcessed(eventKey: string, redis?: Redis): Promise<void> {
-  if (redis) {
-    // Use pipeline for atomic SADD + EXPIRE — prevents unbounded set growth on crash between calls
-    const pipeline = redis.pipeline();
-    pipeline.sadd(PROCESSED_EVENTS_KEY, eventKey);
-    pipeline.expire(PROCESSED_EVENTS_KEY, withJitter(PROCESSED_EVENTS_TTL_SECONDS));
-    await pipeline.exec();
-    return;
-  }
+  if (processedEventKeys.has(eventKey)) return false;
   if (processedEventKeys.size > MAX_EVENT_KEYS) {
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.warn('saga:dedup:evicted', { size: processedEventKeys.size, cap: MAX_EVENT_KEYS });
@@ -78,6 +86,7 @@ export async function markProcessed(eventKey: string, redis?: Redis): Promise<vo
     });
   }
   processedEventKeys.add(eventKey);
+  return true;
 }
 
 export async function removeProcessed(eventKey: string, redis?: Redis): Promise<void> {
@@ -119,25 +128,23 @@ export async function runDedupGate(
 ): Promise<DedupGateResult> {
   if (!eventKey) return { rejected: false };
   try {
-    if (await isAlreadyProcessed(eventKey, redis)) {
+    if (!(await claimProcessed(eventKey, redis))) {
       logger.info('saga:duel:dedup', { eventKey });
       emit();
       return { rejected: true };
     }
-    await markProcessed(eventKey, redis);
   } catch (redisErr) {
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.warn('saga:dedup:redis_error', {
       eventKey,
       error: errorMsg(redisErr),
     });
-    if (await isAlreadyProcessed(eventKey)) {
+    if (!(await claimProcessed(eventKey))) {
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.info('saga:duel:dedup_fallback', { eventKey });
       emit();
       return { rejected: true };
     }
-    await markProcessed(eventKey);
   }
   return { rejected: false };
 }
