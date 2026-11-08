@@ -25,7 +25,7 @@ export function Footer() {
           <ul className="flex items-center gap-8">
             <li>
               <Link
-                href="/lobby"
+                href="/games"
                 className="text-[13px] text-text-dimmed transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
@@ -47,6 +47,14 @@ export function Footer() {
                 className="text-[13px] text-text-dimmed transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 Términos
+              </Link>
+            </li>
+            <li>
+              <Link
+                href="/accesibilidad"
+                className="text-[13px] text-text-dimmed transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Accesibilidad
               </Link>
             </li>
             <li>

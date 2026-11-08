@@ -33,9 +33,11 @@ describe('Footer — brand block', () => {
 });
 
 describe('Footer — nav links', () => {
-  it('FT.3 — renders internal link to /lobby; no dead /docs link (route does not exist)', () => {
+  it('FT.3 — renders internal link to /games; no dead /docs link (route does not exist)', () => {
     render(<Footer />);
-    expect(screen.getByRole('link', { name: 'Juegos' })).toHaveAttribute('href', '/lobby');
+    // The label says "Juegos" and /games is the catalog; /lobby stays reachable
+    // through FloatingNav and the hero CTA.
+    expect(screen.getByRole('link', { name: 'Juegos' })).toHaveAttribute('href', '/games');
     // Regression: the footer used to link /docs, a route that has never existed
     // — every landing visit prefetched it and logged a 404 in production.
     expect(screen.queryByRole('link', { name: 'Documentación' })).not.toBeInTheDocument();
@@ -63,5 +65,13 @@ describe('Footer — nav links', () => {
     render(<Footer />);
     expect(screen.getByRole('link', { name: 'Privacidad' })).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: 'Términos' })).toHaveAttribute('href', '/terms');
+  });
+
+  it('FT.7 — links the accessibility statement from the footer', () => {
+    render(<Footer />);
+    expect(screen.getByRole('link', { name: 'Accesibilidad' })).toHaveAttribute(
+      'href',
+      '/accesibilidad',
+    );
   });
 });
