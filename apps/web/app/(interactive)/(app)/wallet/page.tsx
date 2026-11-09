@@ -12,7 +12,10 @@ export const metadata: Metadata = {
 export default async function WalletPage() {
   const queryClient = getQueryClient();
 
-  // Server-side prefetch: balance data available immediately on client
+  // Server-side prefetch: balance data available immediately on client.
+  // Deliberately NOT wrapped in `next: { revalidate }`: the balance moves on every
+  // deposit, withdrawal and duel settlement, so a shared server cache would show a
+  // stale balance as current. Freshness here is worth more than the upstream call.
   void queryClient.prefetchQuery({
     queryKey: ['wallet', 'balance'],
     queryFn: async () => {

@@ -47,18 +47,27 @@ afterEach(() => {
 });
 
 async function importFreshToast() {
-  return (await import('@/shared/lib/toast')).toast;
+  const mod = await import('@/shared/lib/toast');
+  // sileo is loaded lazily on first emit; wait for it so the assertions below
+  // can stay synchronous (they assert the proxy call, not the timing).
+  await mod.preloadToasts();
+  return mod.toast;
 }
 
 describe('toast — variant helpers proxy sileo', () => {
-  it('TST.1 — success() invokes sileo.success with title+description, returns ID', async () => {
+  it('TST.1 — success() invokes sileo.success with title+description, returns an id', async () => {
     const toast = await importFreshToast();
     const id = toast.success('Victoria', 'Has ganado');
     expect(sileoMock.success).toHaveBeenCalledWith({
       title: 'Victoria',
       description: 'Has ganado',
     });
-    expect(id).toBe('id-success-Victoria');
+    // The id is our own opaque handle, not sileo's: the chunk may not have
+    // loaded when the caller gets it. It must still be usable with dismiss().
+    expect(typeof id).toBe('string');
+    expect(id.length).toBeGreaterThan(0);
+    toast.dismiss(id);
+    expect(sileoMock.dismiss).toHaveBeenCalledWith('id-success-Victoria');
   });
 
   it('TST.2 — error() invokes sileo.error and supports omitted description', async () => {
@@ -120,7 +129,9 @@ describe('toast — sticky', () => {
       description: 'Reintentando',
       duration: null,
     });
-    expect(id).toBe('id-warning-sticky-WS desconectado');
+    // Sticky is the one flow that dismisses by an id it kept: it must reach sileo.
+    toast.dismiss(id);
+    expect(sileoMock.dismiss).toHaveBeenCalledWith('id-warning-sticky-WS desconectado');
   });
 
   it('TST.8 — sticky() at MAX evicts the oldest toast before emitting', async () => {
@@ -192,7 +203,8 @@ describe('toast — action + dismiss + clear', () => {
     const toast = await importFreshToast();
     const id = toast.success('a');
     toast.dismiss(id);
-    expect(sileoMock.dismiss).toHaveBeenCalledWith(id);
+    // The local id is translated to sileo's own id before dismissing.
+    expect(sileoMock.dismiss).toHaveBeenCalledWith('id-success-a');
     toast.success('b');
     toast.success('c');
     toast.success('d');
@@ -204,5 +216,23 @@ describe('toast — action + dismiss + clear', () => {
     toast.success('f');
     toast.success('g');
     expect(sileoMock.clear).not.toHaveBeenCalled();
+  });
+
+  it('TST.14 — dismiss() before the chunk lands still dismisses on arrival', async () => {
+    // Not preloaded: this is the first emit of a fresh module, so the sileo
+    // import is still in flight when dismiss() is called.
+    const { toast: fresh, preloadToasts } = await import('@/shared/lib/toast');
+    const id = fresh.sticky('Descriptor tardío');
+    fresh.dismiss(id);
+    // Nothing has reached sileo yet, and nothing may throw.
+    expect(sileoMock.warning).not.toHaveBeenCalled();
+
+    await preloadToasts();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // The intent was remembered: sileo never even created the toast.
+    expect(sileoMock.warning).not.toHaveBeenCalled();
+    expect(sileoMock.dismiss).not.toHaveBeenCalled();
   });
 });

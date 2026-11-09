@@ -8,20 +8,33 @@
 // Any mock file that calls assertMockMode() will throw at runtime if this guard fails,
 // preventing stub data from leaking into production.
 //
-// Uses shared Zod schema for validated, type-safe env access. Fault-isolated:
-// parses ONLY NEXT_PUBLIC_MOCK_MODE — a failure in any other web var must not
-// silently disable mock mode (review finding R3-001). The central `webEnv`
-// object runs full parseEnv (process.exit) at import time, which client-side
-// modules cannot use (see apps/web/src/config/env.ts for the full rationale).
-import { webEnvSchema } from '@cryptoduels/shared/env/env-schema';
-import { z } from 'zod';
+// Parsed here WITHOUT zod on purpose: this module is imported by client components,
+// and importing zod to read one boolean put zod's ~30 KB in the first-load bundle of
+// every route, including the static legal pages. The accepted values are a verbatim
+// subset of `webEnvSchema.shape.NEXT_PUBLIC_MOCK_MODE` (`z.stringbool()` in zod 4),
+// pinned against the real schema by `env.test.ts` so the two cannot drift.
+//
+// Fault-isolated: reads ONLY NEXT_PUBLIC_MOCK_MODE — a failure in any other web var
+// must not silently disable mock mode (review finding R3-001). The central `webEnv`
+// object runs full parseEnv (process.exit) at import time, which client-side modules
+// cannot use (see apps/web/src/config/env.ts for the full rationale).
 
-// z.stringbool() does NOT trim — Vercel injects trailing newlines via `vercel env add`,
-// so 'true\n' would silently parse as false. Trim before validation (C2 fix).
-const parsedMock = webEnvSchema.shape.NEXT_PUBLIC_MOCK_MODE.safeParse(
-  process.env.NEXT_PUBLIC_MOCK_MODE?.trim(),
-);
-export const IS_MOCK_MODE = parsedMock.success && parsedMock.data;
+/** `z.stringbool()` truthy set, case-insensitive. Everything else is false. */
+const TRUTHY = new Set(['true', '1', 'yes', 'on', 'y', 'enabled']);
+
+/**
+ * Parse a boolean env string with the same acceptance set as
+ * `z.stringbool().default(false)`.
+ *
+ * Trimmed first because `vercel env add` injects trailing newlines, so 'true\n'
+ * would otherwise silently parse as false (C2 fix).
+ */
+export function parseBooleanEnv(raw: string | undefined): boolean {
+  const value = raw?.trim().toLowerCase();
+  return value !== undefined && TRUTHY.has(value);
+}
+
+export const IS_MOCK_MODE = parseBooleanEnv(process.env.NEXT_PUBLIC_MOCK_MODE);
 
 /**
  * @security Assert that mock code is not executing in production mode.
@@ -40,15 +53,3 @@ export function assertMockMode(context: string): void {
     );
   }
 }
-
-// ---------------------------------------------------------------------------
-// Worker gateway env vars — optional, server-side only
-// ---------------------------------------------------------------------------
-
-/** Worker internal rate-limit gateway URL (e.g. http://localhost:9000). */
-const parsedWorkerUrl = z.string().url().optional().safeParse(process.env.WORKER_INTERNAL_URL);
-export const WORKER_INTERNAL_URL = parsedWorkerUrl.success ? parsedWorkerUrl.data : undefined;
-
-/** HMAC secret for the worker rate-limit gateway. */
-const parsedSecret = z.string().optional().safeParse(process.env.INTERNAL_RATE_LIMIT_SECRET);
-export const INTERNAL_RATE_LIMIT_SECRET = parsedSecret.success ? parsedSecret.data : undefined;

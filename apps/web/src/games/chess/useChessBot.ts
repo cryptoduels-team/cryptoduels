@@ -34,7 +34,6 @@ export function useChessBot({
   onMoveApplied,
   checkGameState,
 }: UseChessBotOptions) {
-  const fenRef = useRef(game.fen());
   const botFnsRef = useRef<MockBotFns | null>(null);
 
   // Lazily load mock bot functions in mock mode only
@@ -44,11 +43,6 @@ export function useChessBot({
       botFnsRef.current = { getRandomMove: mod.getRandomMove, getBotDelay: mod.getBotDelay };
     });
   }, []);
-
-  // Track FEN changes to trigger bot moves
-  useEffect(() => {
-    fenRef.current = game.fen();
-  }, [game]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: game is a mutable chess.js instance — adding game/game.fen/game.move/game.moves would cause infinite re-renders. checkGameState, onMoveApplied are render-scoped callbacks; moveLogRef is a stable ref. The effect re-runs on fen/gameOver/isPlayerTurn which is correct.
   useEffect(() => {

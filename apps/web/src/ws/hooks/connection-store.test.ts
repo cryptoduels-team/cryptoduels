@@ -178,4 +178,28 @@ describe('useConnectionState', () => {
     expect(a.result.current[0]).toBe('connected');
     expect(b.result.current[0]).toBe('disconnected');
   });
+
+  // Pins the behaviour the useState-instead-of-useRef refactor must preserve:
+  // the store is created once per hook instance and survives re-renders, and the
+  // returned setter keeps its identity (callers pass it into effect deps).
+  it('keeps the same store and setter across re-renders', () => {
+    const seen = new Set<unknown>();
+    const { result, rerender } = renderHook(
+      ({ tag }: { tag: string }) => {
+        void tag;
+        const tuple = useConnectionState();
+        seen.add(tuple[1]);
+        return tuple;
+      },
+      { initialProps: { tag: 'a' } },
+    );
+
+    act(() => {
+      result.current[1]('connected');
+    });
+    rerender({ tag: 'b' });
+
+    expect(seen.size).toBe(1);
+    expect(result.current[0]).toBe('connected');
+  });
 });

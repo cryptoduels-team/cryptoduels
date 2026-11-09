@@ -19,7 +19,7 @@
 
 import { GAME_META } from '@cryptoduels/shared/constants/games';
 import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { formatUnits } from 'viem';
 import { motionTokens } from '@/shared/lib/motion-tokens';
@@ -55,6 +55,9 @@ function shortAddr(addr: string): string {
 
 /** Format prize from raw 6-decimal USDC string to display amount. */
 function formatPrize(rawPrize: string): string {
+  // Boundary guard: /api/activity is external input, and BigInt() throws on a
+  // malformed value — that would take down the whole landing page for one bad row.
+  if (!/^\d+$/.test(rawPrize)) return '—';
   const formatted = formatUnits(BigInt(rawPrize), 6);
   // Remove trailing zeros after decimal point for clean display
   const parts = formatted.split('.');
@@ -200,7 +203,7 @@ export function LiveActivityFeed() {
         <ul role="log" aria-live="off" className="mx-auto max-w-2xl space-y-2">
           <AnimatePresence mode="popLayout">
             {items.map((item) => (
-              <motion.li
+              <m.li
                 key={item.id}
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -222,7 +225,7 @@ export function LiveActivityFeed() {
                 </span>
                 {' · '}
                 <time className="text-text-dimmed">{item.relativeTime}</time>
-              </motion.li>
+              </m.li>
             ))}
           </AnimatePresence>
         </ul>

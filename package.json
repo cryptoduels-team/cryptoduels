@@ -51,6 +51,7 @@
     "test:bdd:assertions": "node scripts/check-bdd-assertions.mjs",
     "expect": "node scripts/run-expect.mjs",
     "check:bundle": "pnpm --filter web exec node scripts/check-bundle-size.mjs",
+    "test:bundle": "pnpm --filter web exec node --test scripts/check-bundle-size.test.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
     "check:token-size": "node scripts/hooks/check-staged-token-size.mjs",
     "check:affected-tests": "node scripts/check-affected-tests.mjs",
@@ -94,7 +95,8 @@
     "check:trajectory": "node scripts/check-trajectory.mjs",
     "test:trajectory": "node --test scripts/trajectory-rules.test.mjs scripts/trajectory-evidence.test.mjs scripts/check-trajectory.test.mjs scripts/trajectory-advisory-report.test.mjs",
     "check:trajectory:advisory": "node scripts/trajectory-advisory-report.mjs --repo cryptoduels",
-    "gates:report": "node scripts/hooks/gate-report.mjs"
+    "gates:report": "node scripts/hooks/gate-report.mjs",
+    "measure:vitals": "pnpm --filter web exec node scripts/measure-web-vitals.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/hooks/pre-commit.sh",
