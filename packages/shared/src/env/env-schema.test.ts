@@ -151,6 +151,14 @@ describe('workerEnvSchema', () => {
       expect(result.success).toBe(false);
     });
 
+    it('rejects BOT_ADDRESS with the 0x prefix but one hex char too many', () => {
+      const result = workerEnvSchema.safeParse({
+        ...WORKER_MINIMAL,
+        BOT_ADDRESS: `0x${'a'.repeat(41)}`,
+      });
+      expect(result.success).toBe(false);
+    });
+
     it('accepts valid BOT_PRIVATE_KEY format (0x + 64 hex)', () => {
       const result = workerEnvSchema.safeParse({
         ...WORKER_MINIMAL,

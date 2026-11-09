@@ -36,11 +36,9 @@ export function initTrustedTypes(): void {
     }
     try {
       tt.createPolicy('default', {
-        // Fail-closed: the app has zero production innerHTML/outerHTML/
-        // insertAdjacentHTML/DOMParser/srcdoc sinks — it renders via React
-        // virtual-DOM only. Returning '' means any future DOM-sink consumer
-        // gets a safe no-op instead of unsanitised user input.
-        createHTML: (): string => '',
+        // Fail-closed: nothing in the app consumes createHTML, so the only safe
+        // answer is the empty string (see the module JSDoc above).
+        createHTML: () => '',
         createScriptURL: (url: string) => url,
       });
     } catch (err) {

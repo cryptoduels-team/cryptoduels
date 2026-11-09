@@ -81,15 +81,13 @@ describe('initTrustedTypes', () => {
     );
   });
 
-  it('TT-4 — createHTML fails closed: does not return untrusted input', () => {
-    // S5: the policy must never return untrusted input unchanged. If nothing in
-    // the app uses createHTML (the app relies on React virtual-DOM rendering),
-    // an empty string is the correct fail-closed value.
+  it('TT-4 — createHTML fails closed: never returns untrusted input', () => {
+    // The app renders through React's virtual DOM, so nothing consumes createHTML;
+    // the policy's only safe answer is the empty string.
     initTrustedTypes();
     const apply = capturedPolicy?.createHTML as (input: string) => string;
     expect(typeof apply).toBe('function');
-    const html = '<script>alert(1)</script>';
-    expect(apply(html)).not.toBe(html);
+    expect(apply('<script>alert(1)</script>')).toBe('');
   });
 
   it('TT-5 — does not re-create the default policy when one already exists', () => {

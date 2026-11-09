@@ -50,10 +50,11 @@ const MOCK_PUBLIC_CLIENT: Record<string, any> = {
 function makeDeps(overrides?: { chainId?: number; testnetVrfAddress?: `0x${string}` | '' }) {
   return {
     config: {
-      ...CONFIG,
       chainId: overrides?.chainId ?? CONFIG.chainId,
+      vaultAddress: CONFIG.vaultAddress,
       testnetVrfAddress: overrides?.testnetVrfAddress ?? CONFIG.testnetVrfAddress,
-    } as typeof CONFIG,
+      vrfAddress: CONFIG.vrfAddress,
+    },
     clients: { publicClient: MOCK_PUBLIC_CLIENT } as Parameters<
       typeof startRpcGuards
     >[0]['clients'],
