@@ -9,24 +9,24 @@
   },
   "entries": {
     "GHSA-mp2f-45pm-3cg9": {
-      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — archive extraction path traversal; no patched version upstream",
-      "reviewDate": "2026-09-30",
-      "expiresAt": "2026-12-29"
+      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — archive extraction path traversal; no patched version upstream; dropping graph-cli voids tolerance",
+      "reviewDate": "2026-11-09",
+      "expiresAt": "2027-02-07"
     },
     "GHSA-hrh2-vp3x-79xf": {
-      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — symlink-chain path traversal; no patched version upstream",
-      "reviewDate": "2026-09-30",
-      "expiresAt": "2026-12-29"
+      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — symlink-chain path traversal; no patched version upstream; dropping graph-cli voids tolerance",
+      "reviewDate": "2026-11-09",
+      "expiresAt": "2027-02-07"
     },
     "GHSA-h39j-r5qq-r9mm": {
-      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — zip-slip arbitrary file write; no patched version upstream",
-      "reviewDate": "2026-09-30",
-      "expiresAt": "2026-12-29"
+      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — zip-slip arbitrary file write; no patched version upstream; dropping graph-cli voids tolerance",
+      "reviewDate": "2026-11-09",
+      "expiresAt": "2027-02-07"
     },
     "GHSA-jwp9-9v96-94mx": {
-      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — arbitrary hardlink creation; no patched version upstream",
-      "reviewDate": "2026-09-30",
-      "expiresAt": "2026-12-29"
+      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — arbitrary hardlink creation; no patched version upstream; dropping graph-cli voids tolerance",
+      "reviewDate": "2026-11-09",
+      "expiresAt": "2027-02-07"
     },
     "GHSA-vfj7-8cjw-p6xm": {
       "reason": "dev-only chains `eslint-config-next > fast-glob > micromatch > braces` and `graph-cli > it-glob > fast-glob > micromatch > braces` — stack-exhaustion DoS via deeply nested glob patterns; affected <=3.0.3 and 3.0.3 is the latest release, so no patched version exists upstream to override into",

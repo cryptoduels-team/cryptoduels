@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "knipVersion": "6.44.0",
+  "knipVersion": "6.44.1",
   "issues": [
     "dependencies|apps/worker/package.json|jose",
     "dependencies|packages/shared/package.json|nanoid",
@@ -24,9 +24,17 @@
     "exports|apps/worker/src/infra/slo.ts|SLO_METRIC_NAME",
     "exports|apps/worker/src/ws/saga/materialize-duel-from-receipt.ts|checkReceipt",
     "exports|apps/worker/src/ws/saga/materialize-duel-from-receipt.ts|isReceiptNotYetMined",
+    "exports|apps/worker/tests/bdd-helpers-clients.ts|ETH_ADDRESS_LENGTH",
+    "exports|apps/worker/tests/bdd-helpers.ts|ETH_ADDRESS_LENGTH",
+    "exports|apps/worker/tests/bdd-helpers.ts|TIER_NAMES",
+    "exports|apps/worker/tests/bdd-helpers.ts|_getGlobalVault",
+    "exports|apps/worker/tests/bdd-helpers.ts|mockPublicClient",
+    "exports|apps/worker/tests/bdd-helpers.ts|mockSiweVerifier",
+    "exports|apps/worker/tests/bdd-helpers.ts|mockWalletClient",
+    "exports|apps/worker/tests/bdd-helpers.ts|seededMatch",
+    "exports|apps/worker/tests/bdd-helpers.ts|syncAuthToVault",
     "exports|subgraph/src/mapping.ts|handleDuelCancelled",
     "types|apps/web/src/practice/types.ts|GameResolutionMode",
-    "types|apps/web/src/shared/lib/motion-tokens.ts|MotionTokens",
     "types|apps/web/src/shared/lib/query-options.ts|StaleDomain",
     "types|apps/web/src/wallet/hooks/useDepositFlow.ts|DepositEvent",
     "types|apps/web/src/wallet/hooks/useDepositFlow.ts|DepositFlowState",
@@ -45,6 +53,8 @@
     "types|apps/worker/src/ws/schemas.ts|ValidatedAuthMessage",
     "types|apps/worker/src/ws/schemas.ts|ValidatedClientMessage",
     "types|apps/worker/src/ws/schemas.ts|ValidatedDuelChoose",
-    "types|apps/worker/src/ws/schemas.ts|ValidatedQueueJoin"
+    "types|apps/worker/src/ws/schemas.ts|ValidatedQueueJoin",
+    "types|apps/worker/tests/bdd-helpers.ts|FakeSocket",
+    "types|apps/worker/tests/bdd-helpers.ts|FakeSocketMessage"
   ]
 }

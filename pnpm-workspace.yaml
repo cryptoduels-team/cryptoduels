@@ -65,6 +65,9 @@ overrides:
   # hardhat-utils 4.1.7-4.1.9 declare ^6, 4.2.0+ declare ^7.29.0, and hardhat
   # 3.17.0 depends on hardhat-utils ^4.2.0. The floor above covers every copy.
   "lodash": ">=4.18.0"
+  # GHSA-xxjr-mmjv-4gpg + GHSA-f23m-r3pf-42rh (prototype pollution in _.unset/_.omit/_.pullAt)
+  # Production chain: web > @sky-mavis/tanto-widget@0.0.5 > lodash.omit@4.5.0
+  "lodash.omit": ">=4.18.0"
   "defu": ">=6.1.5"
   "@walletconnect/ethereum-provider": ">=2.23.9"
   "@walletconnect/relay-auth": ">=1.1.0"
@@ -103,7 +106,7 @@ overrides:
   "fast-uri": ">=4.2.3"
   "socket.io-parser": ">=4.2.7"
   # Same rule as undici/vite: keep the floor at the worker's declared range.
-  "ws": "^8.21.3"
+  "ws": "^8.22.1"
   "tmp": ">=0.2.7"
   "form-data": ">=4.0.6"
   "ua-parser-js": ">=2.0.10"
@@ -118,7 +121,7 @@ overrides:
   # 6.x, which is what every workspace declares. The floor must match the manifest range:
   # an override replaces the declared specifier, so leaving it at `>=3.3.18` also hid a
   # future `nanoid@^7` bump instead of refusing it.
-  "nanoid": "^6.0.1"
+  "nanoid": "^6.0.2"
   # Browserslist 1153171/1153172 (HIGH): unbounded memory growth + prototype
   # write via untrusted browserslist-stats.json. Patched in 4.28.8 (2026-08-08);
   # transitive via @serwist/* in apps/web. Build-time surface only.
@@ -198,10 +201,10 @@ overrides:
 audit:
   ignorePrune: true
   ignore:
-    - GHSA-mp2f-45pm-3cg9 # decompress (critical): archive extraction path traversal — review 2026-09-30, by 2026-12-29
-    - GHSA-hrh2-vp3x-79xf # decompress (critical): symlink-chain path traversal — review 2026-09-30, by 2026-12-29
-    - GHSA-h39j-r5qq-r9mm # decompress (moderate): zip-slip arbitrary file write — review 2026-09-30, by 2026-12-29
-    - GHSA-jwp9-9v96-94mx # decompress (moderate): arbitrary hardlink creation — review 2026-09-30, by 2026-12-29
+    - GHSA-mp2f-45pm-3cg9 # decompress (critical): archive extraction path traversal — reviewed 2026-11-09, by 2027-02-07
+    - GHSA-hrh2-vp3x-79xf # decompress (critical): symlink-chain path traversal — reviewed 2026-11-09, by 2027-02-07
+    - GHSA-h39j-r5qq-r9mm # decompress (moderate): zip-slip arbitrary file write — reviewed 2026-11-09, by 2027-02-07
+    - GHSA-jwp9-9v96-94mx # decompress (moderate): arbitrary hardlink creation — reviewed 2026-11-09, by 2027-02-07
     # GHSA-vfj7-8cjw-p6xm (high): braces stack-exhaustion DoS via deeply nested
     # glob patterns. Affected <=3.0.3 and 3.0.3 IS the latest release —
     # patched_versions = none upstream, nothing to override into existence.
