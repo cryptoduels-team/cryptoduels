@@ -18,11 +18,9 @@
     "ORPHAN_KEEPER_INTERVAL_MS",
     "ORPHAN_KEEPER_SCAN_WINDOW",
     "METRICS_TOKEN",
-    "OPERATOR_PRIVATE_KEY",
     "WORKER_LOG_FILE",
     "WORKER_LOG_LEVEL",
     "WORKER_INTERNAL_URL",
-    "INTERNAL_RATE_LIMIT_SECRET",
     "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT",
     "OTEL_EXPORTER_OTLP_LOGS_HEADERS",
     "ALLOW_INTEGRATION_MODE",
@@ -68,6 +66,10 @@
       "persistent": true,
       "dependsOn": [
         "^build"
+      ],
+      "passThroughEnv": [
+        "OPERATOR_PRIVATE_KEY",
+        "INTERNAL_RATE_LIMIT_SECRET"
       ]
     },
     "test": {
@@ -80,6 +82,9 @@
         "RONIN_RPC_URL",
         "RUN_LOAD",
         "PLAYWRIGHT_PROD"
+      ],
+      "passThroughEnv": [
+        "OPERATOR_PRIVATE_KEY"
       ]
     },
     "test:run": {
@@ -92,6 +97,9 @@
         "RONIN_RPC_URL",
         "RUN_LOAD",
         "PLAYWRIGHT_PROD"
+      ],
+      "passThroughEnv": [
+        "OPERATOR_PRIVATE_KEY"
       ]
     },
     "test:coverage": {
@@ -107,6 +115,9 @@
         "RONIN_RPC_URL",
         "RUN_LOAD",
         "PLAYWRIGHT_PROD"
+      ],
+      "passThroughEnv": [
+        "OPERATOR_PRIVATE_KEY"
       ]
     },
     "lint": {},
@@ -145,6 +156,9 @@
         "RONIN_RPC_URL",
         "RUN_LOAD",
         "PLAYWRIGHT_PROD"
+      ],
+      "passThroughEnv": [
+        "OPERATOR_PRIVATE_KEY"
       ]
     },
     "test:property": {
@@ -167,6 +181,9 @@
       "cache": false,
       "env": [
         "PLAYWRIGHT_PROD"
+      ],
+      "passThroughEnv": [
+        "OPERATOR_PRIVATE_KEY"
       ]
     }
   }
