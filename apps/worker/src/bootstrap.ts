@@ -62,6 +62,7 @@ export async function main(): Promise<void> {
         chainId: config.chainId,
         vaultAddress: config.vaultAddress,
         testnetVrfAddress: config.testnetVrfAddress,
+        vrfAddress: config.vrfAddress,
       },
       clients: { publicClient: clients.publicClient },
       pause: (reason) =>

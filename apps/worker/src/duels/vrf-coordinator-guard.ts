@@ -7,8 +7,11 @@ const VRF_COORDINATOR_ABI = parseAbi(['function vrfCoordinator() view returns (a
 export interface VrfCoordinatorGuardDeps {
   publicClient: Pick<PublicClient, 'readContract'>;
   vaultAddress: `0x${string}`;
-  /** Unset/empty on mainnet (official Ronin VRF) — the guard only runs in testnet QA mode. */
-  testnetVrfAddress?: `0x${string}` | '';
+  /**
+   * The coordinator the vault must resolve through: `testnetVrfAddress || vrfAddress`.
+   * Absent means nothing to compare, so the guard skips (unconfigured local runs).
+   */
+  expectedCoordinator?: `0x${string}`;
 }
 
 export interface VrfAlignmentWatchDeps extends VrfCoordinatorGuardDeps {
@@ -43,13 +46,17 @@ export class VrfCoordinatorMismatchError extends Error {
 /**
  * Shared alignment check. `tick=false` (boot) logs at info; `tick=true`
  * (watch re-check) logs aligned at debug to avoid ~1,440 info lines/day.
+ * Runs in every environment; only a missing expected coordinator skips it.
  */
 async function checkAlignment(deps: VrfCoordinatorGuardDeps, tick: boolean): Promise<void> {
-  if (!deps.testnetVrfAddress) {
+  const coordinator = deps.expectedCoordinator;
+
+  if (!coordinator) {
+    // Nothing configured to compare against (local runs without a coordinator).
     if (!tick) {
       logger.info('vrf:coordinator_guard_skipped', {
         action: 'vrf_coordinator_guard',
-        reason: 'testnetVrfAddress not configured (mainnet / official VRF) — guard not applicable',
+        reason: 'no expectedCoordinator configured — guard not applicable',
       });
     }
     return;
@@ -61,14 +68,14 @@ async function checkAlignment(deps: VrfCoordinatorGuardDeps, tick: boolean): Pro
     functionName: 'vrfCoordinator',
   });
 
-  if (onChain.toLowerCase() !== deps.testnetVrfAddress.toLowerCase()) {
+  if (onChain.toLowerCase() !== coordinator.toLowerCase()) {
     logger.error('vrf:coordinator_mismatch', {
       action: 'vrf_coordinator_guard',
       vaultCoordinator: onChain,
-      workerCoordinator: deps.testnetVrfAddress,
+      workerCoordinator: coordinator,
       vaultAddress: deps.vaultAddress,
     });
-    throw new VrfCoordinatorMismatchError(onChain, deps.testnetVrfAddress);
+    throw new VrfCoordinatorMismatchError(onChain, coordinator);
   }
 
   const aligned = { action: 'vrf_coordinator_guard', coordinator: onChain } as const;
@@ -96,7 +103,7 @@ export async function verifyVrfCoordinatorAlignment(deps: VrfCoordinatorGuardDep
  * implementations — without the watch, a cutover would hang every instant duel
  * silently until the next worker restart (finding R3-guard-boot-only).
  *
- * @returns Stop function (idempotent, safe on mainnet where nothing is started).
+ * @returns Stop function (idempotent, safe when no effective coordinator).
  */
 export async function verifyAndWatchVrfCoordinatorAlignment(
   deps: VrfAlignmentWatchDeps,
@@ -104,8 +111,8 @@ export async function verifyAndWatchVrfCoordinatorAlignment(
   // Initial check: fail-fast (throws) — bootstrap exits on mismatch.
   await verifyVrfCoordinatorAlignment(deps);
 
-  // Mainnet / official VRF: nothing to watch.
-  if (!deps.testnetVrfAddress) return () => {};
+  // No expected coordinator to watch — nothing to start.
+  if (!deps.expectedCoordinator) return () => {};
 
   const intervalMs = deps.intervalMs ?? 60_000;
   const timer = setInterval(() => {

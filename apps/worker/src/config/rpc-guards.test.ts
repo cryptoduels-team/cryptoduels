@@ -29,10 +29,11 @@ const { verifyAndWatchVrfCoordinatorAlignment: mockVrfAlignment } = await import
 
 // ── Fixtures ───────────────────────────────────────────────────────────
 
-const CONFIG: Pick<Config, 'chainId' | 'vaultAddress' | 'testnetVrfAddress'> = {
+const CONFIG: Pick<Config, 'chainId' | 'vaultAddress' | 'testnetVrfAddress' | 'vrfAddress'> = {
   chainId: 202601,
   vaultAddress: '0x1111111111111111111111111111111111111111' as `0x${string}`,
   testnetVrfAddress: '0x2222222222222222222222222222222222222222' as `0x${string}`,
+  vrfAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
 };
 
 const PAUSE_FN = vi.fn();
@@ -52,7 +53,7 @@ function makeDeps(overrides?: { chainId?: number; testnetVrfAddress?: `0x${strin
       ...CONFIG,
       chainId: overrides?.chainId ?? CONFIG.chainId,
       testnetVrfAddress: overrides?.testnetVrfAddress ?? CONFIG.testnetVrfAddress,
-    },
+    } as typeof CONFIG,
     clients: { publicClient: MOCK_PUBLIC_CLIENT } as Parameters<
       typeof startRpcGuards
     >[0]['clients'],
@@ -87,7 +88,7 @@ describe('startRpcGuards', () => {
       expect.objectContaining({
         publicClient: MOCK_PUBLIC_CLIENT,
         vaultAddress: CONFIG.vaultAddress,
-        testnetVrfAddress: CONFIG.testnetVrfAddress,
+        expectedCoordinator: CONFIG.testnetVrfAddress,
       }),
     );
     expect(startChainIdWatchMock).toHaveBeenCalledWith(
@@ -170,15 +171,15 @@ describe('startRpcGuards', () => {
     expect(vrfStop).toHaveBeenCalledTimes(1);
   });
 
-  it('skips VRF alignment watch when testnetVrfAddress is empty (mainnet)', async () => {
+  it('passes vrfAddress as expectedCoordinator when testnetVrfAddress is empty', async () => {
     (mockVrfAlignment as ReturnType<typeof vi.fn>).mockReset();
 
     await startRpcGuards(makeDeps({ testnetVrfAddress: '' }));
 
-    // verifyAndWatchVrfCoordinatorAlignment is called but returns early
-    // (no inner VRF alignment check) because testnetVrfAddress is undefined.
     expect(mockVrfAlignment).toHaveBeenCalledWith(
-      expect.objectContaining({ testnetVrfAddress: undefined }),
+      expect.objectContaining({
+        expectedCoordinator: CONFIG.vrfAddress,
+      }),
     );
   });
 });

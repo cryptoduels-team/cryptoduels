@@ -19,7 +19,7 @@ function makeClient(onChainCoordinator: `0x${string}` | Error) {
 }
 
 describe('verifyVrfCoordinatorAlignment', () => {
-  it('G1 — no testnetVrfAddress (mainnet/official VRF) → no-op, no on-chain read', async () => {
+  it('skips without an on-chain read when no coordinator is configured', async () => {
     const { publicClient, readContract } = makeClient(COORD);
     await expect(
       verifyVrfCoordinatorAlignment({ publicClient: publicClient as never, vaultAddress: VAULT }),
@@ -27,56 +27,58 @@ describe('verifyVrfCoordinatorAlignment', () => {
     expect(readContract).not.toHaveBeenCalled();
   });
 
-  it('G2 — aligned coordinator → resolves, single on-chain read', async () => {
+  it('reads the vault once and resolves when the coordinator is aligned', async () => {
     const { publicClient, readContract } = makeClient(COORD);
     await expect(
       verifyVrfCoordinatorAlignment({
         publicClient: publicClient as never,
         vaultAddress: VAULT,
-        testnetVrfAddress: COORD,
+        expectedCoordinator: COORD,
       }),
     ).resolves.toBeUndefined();
     expect(readContract).toHaveBeenCalledTimes(1);
   });
 
-  it('G3 — mismatch → throws naming both addresses (the live Saigon failure mode)', async () => {
+  it('throws naming both addresses on mismatch (the live Saigon failure mode)', async () => {
     const { publicClient } = makeClient(OTHER);
     await expect(
       verifyVrfCoordinatorAlignment({
         publicClient: publicClient as never,
         vaultAddress: VAULT,
-        testnetVrfAddress: COORD,
+        expectedCoordinator: COORD,
       }),
     ).rejects.toThrow(
       `VRF coordinator mismatch: vault resolves via ${OTHER} but worker fulfills ${COORD}`,
     );
   });
 
-  it('G4 — same address, different checksum case → aligned', async () => {
-    // Real-world EIP-55 checksum (viem getAddress) vs plain lowercase on-chain read.
+  it('treats the same address with a different checksum case as aligned', async () => {
+    // Real-world EIP-55 checksum (viem getAddress) vs the plain lowercase on-chain read.
     const checksummed = getAddress(COORD);
     const { publicClient } = makeClient(COORD);
     await expect(
       verifyVrfCoordinatorAlignment({
         publicClient: publicClient as never,
         vaultAddress: VAULT,
-        testnetVrfAddress: checksummed,
+        expectedCoordinator: checksummed,
       }),
     ).resolves.toBeUndefined();
   });
 
-  it('G5 — RPC read failure → error propagates (bootstrap exits fail-fast)', async () => {
+  it('propagates an RPC read failure (bootstrap then exits fail-fast)', async () => {
     const { publicClient } = makeClient(new Error('rpc down'));
     await expect(
       verifyVrfCoordinatorAlignment({
         publicClient: publicClient as never,
         vaultAddress: VAULT,
-        testnetVrfAddress: COORD,
+        expectedCoordinator: COORD,
       }),
     ).rejects.toThrow('rpc down');
   });
+});
 
-  it('G6 — watch detects hot drift and notifies onDrift every tick', async () => {
+describe('verifyAndWatchVrfCoordinatorAlignment', () => {
+  it('detects hot drift after a coordinator cutover and notifies onDrift every tick', async () => {
     vi.useFakeTimers();
     try {
       const onDrift = vi.fn();
@@ -84,21 +86,19 @@ describe('verifyVrfCoordinatorAlignment', () => {
       const stop = await verifyAndWatchVrfCoordinatorAlignment({
         publicClient: publicClient as never,
         vaultAddress: VAULT,
-        testnetVrfAddress: COORD,
+        expectedCoordinator: COORD,
         intervalMs: 1_000,
         onDrift,
       });
 
-      // Aligned at start → no drift.
       await vi.advanceTimersByTimeAsync(2_000);
       expect(onDrift).not.toHaveBeenCalled();
 
-      // The vault's coordinator changes (UUPS upgrade cutover) → drift on next tick.
+      // UUPS cutover: the vault now resolves via a different coordinator.
       readContract.mockResolvedValue(OTHER);
       await vi.advanceTimersByTimeAsync(1_100);
       await vi.advanceTimersByTimeAsync(0);
       expect(onDrift).toHaveBeenCalledWith(OTHER);
-      expect(onDrift.mock.calls.length).toBeGreaterThanOrEqual(1);
 
       stop();
     } finally {
@@ -106,7 +106,7 @@ describe('verifyVrfCoordinatorAlignment', () => {
     }
   });
 
-  it('G7 — watch stop() halts re-checks; mainnet (no address) is a no-op stop', async () => {
+  it('stops re-checking after stop() and yields a no-op stop when nothing is configured', async () => {
     vi.useFakeTimers();
     try {
       const onDrift = vi.fn();
@@ -114,7 +114,7 @@ describe('verifyVrfCoordinatorAlignment', () => {
       const stop = await verifyAndWatchVrfCoordinatorAlignment({
         publicClient: publicClient as never,
         vaultAddress: VAULT,
-        testnetVrfAddress: COORD,
+        expectedCoordinator: COORD,
         intervalMs: 1_000,
         onDrift,
       });
@@ -124,10 +124,9 @@ describe('verifyVrfCoordinatorAlignment', () => {
       await vi.advanceTimersByTimeAsync(5_000);
       expect(onDrift).not.toHaveBeenCalled();
 
-      // Mainnet: verifyAndWatch without testnetVrfAddress → no-op stop, no throw.
-      const { publicClient: pc2 } = makeClient(COORD);
+      const { publicClient: idleClient } = makeClient(COORD);
       const noopStop = await verifyAndWatchVrfCoordinatorAlignment({
-        publicClient: pc2 as never,
+        publicClient: idleClient as never,
         vaultAddress: VAULT,
       });
       expect(() => noopStop()).not.toThrow();
