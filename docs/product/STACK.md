@@ -1,6 +1,6 @@
 # CryptoDuels — Stack Tecnológico
 
-> **Status: normative** · **Clase F** · Versión **2.1** · 2026-11-01
+> **Status: normative** · **Clase F** · Versión **2.2** · 2026-11-09
 >
 > **Cómo se verifica este documento.** Toda versión de aquí se lee de un `package.json` real, no se
 > copia de la versión anterior del documento. El comando de verificación está al final, en
@@ -39,7 +39,7 @@
 | **Testnet** | Ronin Saigon (202601) | — | Desarrollo y QA |
 | **Verificación** | Sourcify (Ronin) | — | Verificación de contratos |
 | **Monorepo** | Turborepo + pnpm | **^2.11.10** / **pnpm 12.5.1** | Orquestación de builds |
-| **Lint/format** | Biome | **^2.5.14** (2.5.14 instalado) | Raíz **y** `apps/web`. Ver «Lint: dos herramientas, a propósito» |
+| **Lint/format** | Biome | **^2.5.14** (2.5.14 instalado) | Raíz, `apps/worker`, `contracts/`, `packages/`. Ver «Lint: dos herramientas, a propósito» |
 | **Lenguaje** | TypeScript | **7.0.2** · `apps/web` sobre la API 6 | `apps/web` lleva un alias deliberado — ver «Frontend» |
 
 > **Deuda de seguridad cerrada.** El pin exacto `next@16.4.2` que exigía la corrección de los 2 RCE
@@ -58,7 +58,7 @@ todas las discrepancias venían de **copiar la tabla en vez de leer `package.jso
 |---|---|---|
 | `pnpm` 12.1.0 | **12.5.1** | Versión obsoleta |
 | `vitest` 4.1.11 | **^5.0.1** | Versión obsoleta |
-| `hardhat` ^3.16.0 | **^3.17.0** | Versión obsoleta |
+| `hardhat` ^3.16.0 | **^3.21.2** | Versión obsoleta |
 | `biome` ^2.5.13 | **^2.5.14** | Versión obsoleta |
 | `turbo` ^2.10.11 | **^2.10.13** | Versión obsoleta |
 | `viem` 2.56.3 «alineado en todos los workspaces» | **^2.56.7** en web/worker/shared, **2.56.7 exacto** en contracts | Versión obsoleta |
@@ -193,6 +193,7 @@ cryptoduels/
 | `railway` | ^3.16.0 | CLI de deploy del worker |
 | `yaml` | ^2.9.1 | Lectura de configuración (skills) |
 | `nanoid` | ^6.0.2 | IDs |
+| `knip` | 6.44.1 | dead-code, clones semánticos (`pnpm check:dead-code`) |
 | `typescript` | 7.0.2 | Compartido |
 | `pnpm` (packageManager) | **12.5.1** | Gestor de paquetes |
 
@@ -202,20 +203,22 @@ cryptoduels/
 |---|---|---|
 | `@openzeppelin/contracts` | ^5.7.0 | UUPS, ReentrancyGuard, SafeERC20, AccessControl, Pausable |
 | `@openzeppelin/contracts-upgradeable` | ^5.7.0 | Variantes upgradeable |
-| `hardhat` | ^3.17.0 | Compilación, tests (`node:test`), deploy |
-| `@nomicfoundation/hardhat-node-test-runner` | ^3.1.0 | Runner `node:test` |
-| `@nomicfoundation/hardhat-viem` | ^3.0.9 | Clientes viem tipados |
-| `hardhat-deploy` | ^2.0.26 | Framework de deploy (**es** rocketh v2) |
-| `rocketh` | ^0.21.0 | Motor interno de hardhat-deploy v2 |
-| `@rocketh/deploy` | ^0.19.21 | Utilidades de deploy |
-| `@rocketh/node` | ^0.21.0 | Nodo local para tests |
-| `@rocketh/proxy` | ^0.19.28 | Soporte UUPS |
-| `@rocketh/signer` | ^0.19.15 | Firmado de transacciones |
-| `@rocketh/viem` | ^0.19.15 | Integración viem |
+| `hardhat` | ^3.21.2 | Compilación, tests (`node:test`), deploy |
+| `@nomicfoundation/hardhat-node-test-runner` | ^3.1.2 | Runner `node:test` |
+| `@nomicfoundation/hardhat-viem` | ^3.1.0 | Clientes viem tipados |
+| `hardhat-deploy` | ^2.3.0 | Framework de deploy (**es** rocketh v2) |
+| `rocketh` | ^0.26.2 | Motor interno de hardhat-deploy v2 |
+| `@rocketh/deploy` | ^0.22.5 | Utilidades de deploy |
+| `@rocketh/node` | ^0.22.4 | Nodo local para tests |
+| `@rocketh/proxy` | ^0.21.6 | Soporte UUPS |
+| `@rocketh/read-execute` | 0.23.1 | Carga y ejecución on-chain programática |
+| `@rocketh/signer` | ^0.20.4 | Firmado de transacciones |
+| `@rocketh/viem` | ^0.20.5 | Integración viem |
 | `forge-std` | git pin `bf647bd6` | Librería de tests Foundry (pin por commit, no por versión) |
 | `viem` | **2.56.7** (exacto) | Interacción blockchain |
 | `fast-check` | ^4.10.1 | Property-based testing |
 | `dotenv` | ^18.0.0 | Variables de entorno |
+| `ws` | 8.22.1 | WebSocket para tests de contratos |
 | `typescript` | 7.0.2 | Tipado |
 
 > **Nota VRF**: `@roninchain/vrf` **no** está instalado como paquete. La integración es on-chain
@@ -301,10 +304,10 @@ cryptoduels/
 
 | Paquete | Versión | Propósito |
 |---|---|---|
-| `ws` | ^8.21.3 | WebSocket server |
+| `ws` | 8.22.1 | WebSocket server |
 | `ioredis` | ^6.0.0 | Redis (colas, sesiones, rate limiting) |
 | `viem` | ^2.56.7 | Contratos + SIWE (`viem/siwe`) |
-| `jose` | ^6.2.12 | JWT de sesión. **Waypoint retirado** — `auth/waypoint.ts` valida contra un backend apagado y debe retirarse (ADR-0027) |
+| `jose` | 6.2.15 | JWT de sesión. **Waypoint retirado** — `auth/waypoint.ts` valida contra un backend apagado y debe retirarse (ADR-0027) |
 | `zod` | ^4.6.7 | Validación en fronteras |
 | `p-limit` | ^7.3.3 | Concurrencia acotada |
 | `pino` | ^10.4.0 | Logger JSON estructurado (redacción de dos capas) |
@@ -409,3 +412,4 @@ arriba, la fila se borra.
 | 1.0 | 2026-10-05 | Tabla de stack con nota admitiendo sus propias discrepancias. |
 | 2.0 | 2026-10-26 | **Reconciliado contra los cinco `package.json`.** **11 versiones** corregidas (pnpm, vitest, hardhat, biome, turbo, viem, react-query, motion, next, jsdom, fast-check) y **2 errores estructurales**: eliminado `ulidx`, que no existe en el repositorio; `xstate` movido de `shared` a `apps/worker`, donde realmente está, con el motivo. Aclarada la falsa contradicción `hardhat-deploy`/`rocketh`: `hardhat-deploy` v2 **es** rocketh. Añadida la sección de lint con dos herramientas (Biome en la raíz, ESLint en `apps/web`) y la deuda del alcance en lista blanca. Separadas las features de Next.js que el código **usa** de las que solo están **disponibles**, con evidencia. Añadida la deuda de seguridad activa de `next@^16.3.8` (2 RCE, PR #1534). Añadido el comando de verificación. |
 | 2.1 | 2026-11-01 | **39 filas de versión releídas de los `package.json`** tras el lote de dependencias. Cambios que no son números: `next` pasa de `^16.3.8` al pin `16.4.3`, que mantiene el parche de los 2 RCE y cierra la deuda de seguridad; `motion` sube a `^14.8.0` (sin cambios de API rotos, según su guía oficial); `vitest` 5.0.5 y `turbo` 2.11.10 alinean todos los workspaces. Corrección de paso: dos filas decían `zod ^4.6` cuando el manifiesto ya declaraba `^4.6.7`. **No** se movieron `viem`, `effect`, `hardhat`, `rocketh`, `jose`, `ws` ni `@biomejs/biome`: sus releases resolubles no habían pasado la ventana de 7 días del gate de suministro. |
+| 2.2 | 2026-11-09 | **Maturity subset bumps (7+ days):** `hardhat` ^3.21.2, `hardhat-deploy` ^2.3.0, `rocketh` ^0.26.2 (y todos los `@rocketh/*`), `@nomicfoundation/hardhat-node-test-runner` ^3.1.2, `@nomicfoundation/hardhat-viem` ^3.1.0, `knip` 6.44.1, `jose` 6.2.15, `ws` 8.22.1. `jose` y `ws` van con pin exacto porque un caret resuelve a la última release del rango, que era de horas antes y no pasa la ventana. Override floors: `ws` ^8.22.1, `nanoid` ^6.0.2. Override `lodash.omit >=4.18.0` para cerrar la polución de prototipo en la cadena de producción. `decompress` tolerance re-date 2026-09-30 → 2026-11-09 con decisión documentada. **No** entran `next`, `biome`, `viem`, `vitest`, `vite`, `motion`, `gsap`, `undici`, `glob`, `@tanstack/*`, `@playwright/test` ni `effect`: releases de 3-6 días, fuera de la ventana. |
