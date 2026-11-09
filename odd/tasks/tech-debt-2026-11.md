@@ -1,0 +1,67 @@
+# Tech debt 2026-11 — property suite green + dead worker env schema
+
+Branch: `fix/tech-debt-2026-11` (from `main` at `1caa6126`, PR #1642 merged).
+Origin: the residuals recorded at the end of the enterprise review and the Judgment Day of PR #1642
+(memory obs 6642/6643). No mainnet deploy is planned for now, per the director.
+
+## Specs
+
+**S1 — The property suite must be green.**
+Verbatim: «los 21 fallos de test:property». Measured at `1caa6126`: `pnpm --filter worker test:property`
+→ `Tests 21 failed | 134 passed (155)` over 6 files (`creator.property`, `duel-reaper.property`,
+`duel-reaper-settle-rule.property`, `ws/heartbeat.property`, `ws/saga/create-duel-saga.property`,
+`ws/saga/create-duel-saga.resilience.property`). Zero failures at the end; every remaining test must be
+able to fail (T12), and no production behaviour may be changed just to make an assertion pass.
+
+**S2 — Root causes are named, not patched.** Observed causes, to confirm or correct during the work:
+(a) `vi.mock('../logger.js')` / `vi.mock('../../logger.js')` return only `{ logger }` while production
+modules now import `WideEvent` from the same module → "No WideEvent export is defined on the mock".
+Repo norm T1 forbids mocking our own logger; the substitute is the real module plus a captured sink, and
+T2 forbids call-shape assertions as the only subject, so logger-call assertions go with the mock.
+(b) `creator.executeFallback is not a function` in the reaper fakes (API drifted).
+(c) `ws.close is not a function` in the heartbeat fake socket.
+(d) `reconcile:unexpected_status` where the settle-rule invariants expect the resolution path (fake vault
+status drift).
+
+**S3 — The dead worker env schema is gone.**
+Verbatim: «el workerEnvSchema sin consumidor (borrarlo o conectarlo)». Decision: **delete**. The worker
+has its own live schema in `apps/worker/src/config/env-schema.ts` (imported by `env-validator.ts`), and
+`workerEnvSchema` / `loadWorkerEnv` / `WorkerEnv` in `packages/shared/src/env/env-schema.ts` are used only
+by that file's own test. `webEnvSchema`, `loadWebEnv`, `WebEnv` stay (real consumers:
+`apps/web/src/config/env.server.ts`, `apps/web/scripts/check-env.ts`). Deleting is preferred over wiring
+because two schemas for one env is the trap that produced this debt.
+
+**S4 — The gate runs what it claims to run.**
+Verbatim: «Ninguno es regresión de este cambio» (the reason a red suite went unnoticed). `pnpm ci:local`
+must execute the property suite so this cannot rot silently again. The stage's own test
+(`scripts/ci-local.test.mjs`) must agree with the new stage list.
+
+## Tasks
+
+| ID | Spec | Route | Surface | Commit |
+| --- | --- | --- | --- | --- |
+| T1 | S1, S2 | worker A | the 6 `*.property.test.ts` files (+ `vitest.property.config.ts` only if unavoidable) | `48a220fb` |
+| T2 | S3 | worker B | `packages/shared/src/env/env-schema.ts` + its test | `2e04a127` |
+| T3 | S4 | parent | `scripts/ci-local.mjs`, `scripts/ci-local.test.mjs` | `5e7e3b32` |
+| T4 | all | parent | `pnpm --filter worker test:property` 155/155, `pnpm ci:local` 13 stages 12 PASS / 0 FAIL / 1 SKIP | this commit |
+
+## Log
+
+**L1 (director, verbatim)** — "merge del PR, luego procede con 2. Deuda registrada, fuera de este PR: los 21
+fallos de test:property y el workerEnvSchema sin consumidor (borrarlo o conectarlo). Ninguno es regresión de
+este cambio. No vamos a desplegar a mainnet por ahora."
+
+**L2 (parent, evidence)** — `workerEnvSchema`/`loadWorkerEnv`/`WorkerEnv` appear only in
+`packages/shared/src/env/env-schema.ts` and its own test (rg over apps + packages). The worker's boot gate is
+`apps/worker/src/config/env-validator.ts` → `./env-schema.js` (`apps/worker/src/config/env-schema.ts`, 221
+lines). `ci:local` had no property stage: type-check, lint, layers, redis-keyspace, web-tests, worker-tests,
+bundle-gate, coverage, contracts, forge, slither, subgraph.
+
+**L3 (parent, evidence)** — root causes confirmed by running the files: `logger.ts` now exports
+`WideEvent` (class, line 202) so the partial `vi.mock` factories threw during module evaluation;
+`DuelCreator.emergencyCancel` is `return this.vault.emergencyCancel(duelId)` (creator.ts:351-353), so
+the "exactly 3 retries" expectation was stale; the reaper fakes were missing `executeFallback` and
+returned ACTIVE where the resolve path needs RESOLVED. Two fixes the parent applied on top of the
+workers: `fields: e.fields ?? {}` (type-check caught `Record<string,unknown> | undefined`), and the
+duplicated resolved-path stubbing collapsed into `stubResolvedPath` after the staged token-size gate
+refused a 20,430-byte file (now 19,622).
