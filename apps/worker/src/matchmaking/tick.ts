@@ -49,6 +49,12 @@ export function createMatchmakingTick({
 
   // One limiter for the process: a fresh instance per tick allocated a queue and
   // a counter 120 times a minute for no benefit.
+  //
+  // This is only safe because no queue task can hang: the Redis client is built with
+  // `commandTimeout: 3_000` and `maxRetriesPerRequest: 3` (src/infra/redis.ts), so
+  // every `tryMatch` settles within a bounded time and returns its slot. A task that
+  // never settled would hold one of the 8 slots for the process lifetime. If that
+  // client configuration ever loses its timeout, this limiter has to gain one too.
   const limit = pLimit(MAX_TICK_CONCURRENCY);
 
   const tick = async () => {

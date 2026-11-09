@@ -214,6 +214,38 @@ describe('LiveActivityFeed', () => {
     });
   });
 
+  it('renders a dash for an empty prize, which BigInt accepts as zero', async () => {
+    // A distinct failure mode from '1.5': BigInt('') returns 0n without throwing,
+    // so without the guard the feed would claim "0 USDC" instead of admitting it
+    // does not know the amount.
+    global.fetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          timestamp: Date.now(),
+          feed: [
+            {
+              duelId: 'duel-0',
+              gameType: 0,
+              winner: '0x1111111111111111111111111111111111111111',
+              loser: '0x2222222222222222222222222222222222222222',
+              prize: '',
+              blockNumber: '10000',
+              resolvedAt: Date.now() - 120_000,
+              txHash: '0x3333333333333333333333333333333333333333333333333333333333333333',
+            },
+          ],
+        }),
+        { headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    render(<LiveActivityFeed />);
+
+    await waitFor(() => {
+      expect(screen.getByText('— USDC')).toBeInTheDocument();
+    });
+  });
+
   // -----------------------------------------------------------------------
   // D: relative time is es-ES
   // -----------------------------------------------------------------------
