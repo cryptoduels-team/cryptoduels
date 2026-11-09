@@ -31,7 +31,9 @@
  *   toast.txPending(depositTx(), 'Depositando USDC...');
  *   notify('Desconectado', { type: 'error', duration: null });
  */
+
 import type { SileoOptions } from 'sileo';
+import { logEvent } from '@/shared/lib/log-event';
 
 /** Max concurrent toasts to prevent stacking overload. */
 const MAX_TOASTS = 3;
@@ -52,9 +54,12 @@ function loadSileo(): Promise<SileoModule> {
   if (loadedSileo !== null) return Promise.resolve(loadedSileo);
   sileoModule ??= import('sileo').catch((err: unknown) => {
     sileoModule = null;
-    console.warn(
-      '[toast] the sileo chunk failed to load — toasts are unavailable for now',
-      err instanceof Error ? err.message : String(err),
+    // Structured telemetry, not console: a chunk that fails to load is an
+    // operational event, and it must survive the visitor navigating away.
+    logEvent(
+      'toast_chunk_load_failed',
+      { reason: err instanceof Error ? err.message : String(err) },
+      'warn',
     );
     throw err;
   });
@@ -303,9 +308,3 @@ export const toast = {
 
 /** Named alias of `toast.notify` for call sites that prefer a bare function. */
 export const notify = toast.notify;
-
-/** Named alias of `toast.promise` for async flows. */
-export const notifyPromise = toast.promise;
-
-/** Named alias of `toast.dismiss`. */
-export const dismissToast = toast.dismiss;
