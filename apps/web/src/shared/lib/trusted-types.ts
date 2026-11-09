@@ -5,8 +5,11 @@
  * It blocks DOM-API-driven XSS (innerHTML, script.src, etc.)
  * that bypasses nonce-based CSP.
  *
- * @security Start with a no-op createHTML policy for known-safe sinks.
- * React and DOMPurify are already compatible by default.
+ * @security createHTML returns '' (fail-closed). The app has zero production
+ * innerHTML/outerHTML/insertAdjacentHTML/DOMParser/srcdoc sinks — it renders
+ * via React virtual-DOM only. Returning '' means any future DOM-sink consumer
+ * gets a safe no-op instead of unsanitised user input.
+ *
  * createScriptURL is REQUIRED: Next.js 16 Turbopack assigns `script.src`
  * at runtime to load lazy chunks. Without it, the production CSP
  * `require-trusted-types-for 'script'` blocks every chunk load with
@@ -14,9 +17,6 @@
  * and the root layout fails hydration (global-error.tsx on every route).
  * Returning the URL unchanged is safe: Turbopack only assigns internal
  * same-origin /_next/static/... URLs, already governed by script-src 'self'.
- *
- * @security If a third-party script (Sentry Replay, GSAP SplitText)
- * needs innerHTML, register a custom policy for it here.
  */
 export function initTrustedTypes(): void {
   if (typeof window === 'undefined') {
@@ -36,7 +36,11 @@ export function initTrustedTypes(): void {
     }
     try {
       tt.createPolicy('default', {
-        createHTML: (input: string) => input,
+        // Fail-closed: the app has zero production innerHTML/outerHTML/
+        // insertAdjacentHTML/DOMParser/srcdoc sinks — it renders via React
+        // virtual-DOM only. Returning '' means any future DOM-sink consumer
+        // gets a safe no-op instead of unsanitised user input.
+        createHTML: (): string => '',
         createScriptURL: (url: string) => url,
       });
     } catch (err) {

@@ -81,12 +81,15 @@ describe('initTrustedTypes', () => {
     );
   });
 
-  it('TT-4 — retains the createHTML pass-through (React/DOMPurify sink compatibility)', () => {
+  it('TT-4 — createHTML fails closed: does not return untrusted input', () => {
+    // S5: the policy must never return untrusted input unchanged. If nothing in
+    // the app uses createHTML (the app relies on React virtual-DOM rendering),
+    // an empty string is the correct fail-closed value.
     initTrustedTypes();
     const apply = capturedPolicy?.createHTML as (input: string) => string;
     expect(typeof apply).toBe('function');
-    const html = '<div>contenido</div>';
-    expect(apply(html)).toBe(html);
+    const html = '<script>alert(1)</script>';
+    expect(apply(html)).not.toBe(html);
   });
 
   it('TT-5 — does not re-create the default policy when one already exists', () => {
