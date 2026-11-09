@@ -39,10 +39,6 @@ vi.mock('viem', async (importOriginal) => {
   };
 });
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
-
 // ─── Constants ─────────────────────────────────────────────────────────
 
 const VALID_MESSAGE = 'cryptoduels.gg wants you to sign in...';

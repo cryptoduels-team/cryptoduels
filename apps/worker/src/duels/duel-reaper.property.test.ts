@@ -105,7 +105,7 @@ function makeMocks(): ReaperMocks {
 // queue could leak into the next. Anti-pattern #9 hardening.
 
 /** Stub the RESOLVED self-heal path: the duels() read twice plus the DuelResolved event. */
-function stubResolvedPath(mocks: ReaperMocks): void {
+function stubSelfHealResolvedPath(mocks: ReaperMocks): void {
   mocks.publicClient.readContract
     .mockResolvedValueOnce(makeOnChainTuple(DuelStatus.RESOLVED))
     .mockResolvedValueOnce(makeOnChainTuple(DuelStatus.RESOLVED));
@@ -161,7 +161,6 @@ describe('INV-PerDuelIsolation — error in one duel does not abort others', () 
   it('arbitrary mix of read+mutation outcomes (1..6) → readContract called for every duel', async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(outcomeArb, { minLength: 1, maxLength: 6 }), async (outcomes) => {
-        vi.clearAllMocks();
         const { reaper, mocks } = buildReaper();
         const duels = outcomes.map((_, i) => makeDuel({ duelId: BigInt(i + 1) }));
         mocks.duelState.getActiveDuels.mockReturnValue(duels);
@@ -177,10 +176,10 @@ describe('INV-PerDuelIsolation — error in one duel does not abort others', () 
           } else if (o === 'mm_clear_throw') {
             // The mm clear throws AFTER resolveDuel fires; the test proves the
             // winner path ran before the clear failure.
-            stubResolvedPath(mocks);
+            stubSelfHealResolvedPath(mocks);
             clearStubs.push(() => Promise.reject(new Error('mm down')));
           } else if (o === 'resolved') {
-            stubResolvedPath(mocks);
+            stubSelfHealResolvedPath(mocks);
             clearStubs.push(() => Promise.resolve());
           } else {
             mocks.publicClient.readContract.mockResolvedValueOnce(
@@ -252,7 +251,6 @@ describe('INV-OnChainAuthority — read precedes mutate; failed read → no muta
 
     await fc.assert(
       fc.asyncProperty(statusArb, async (status) => {
-        vi.clearAllMocks();
         const { reaper, mocks } = buildReaper();
         mocks.duelState.getActiveDuels.mockReturnValue([makeDuel()]);
         const onChainStatus = status === 'resolved' ? DuelStatus.RESOLVED : DuelStatus.CANCELLED;
@@ -383,7 +381,6 @@ describe('INV-StaleAndBlockBoundary — `>=` boundaries are inclusive', () => {
     // delta < 0 → fresh (no readContract); delta >= 0 → stale.
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: -5_000, max: 5_000 }), async (delta) => {
-        vi.clearAllMocks();
         const { reaper, mocks } = buildReaper();
         const now = Date.now();
         const duel = makeDuel({ createdAt: now - (INSTANT_TIMEOUT_MS + delta) });
@@ -412,7 +409,6 @@ describe('INV-StaleAndBlockBoundary — `>=` boundaries are inclusive', () => {
     // the block-threshold property holds for skill games unconditionally.
     await fc.assert(
       fc.asyncProperty(fc.bigInt({ min: -50n, max: 50n }), async (delta) => {
-        vi.clearAllMocks();
         const { reaper, mocks } = buildReaper();
         const duel = makeDuel({
           createdAt: Date.now() - 200_000, // 200s → stale for both instant (30s) and skill (120s) timeouts

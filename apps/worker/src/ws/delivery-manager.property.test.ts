@@ -7,13 +7,10 @@ import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISessionManager } from '../infra/interfaces.js';
+// Per T1: do NOT mock our own logger. Capture observable behaviour through the
+// real logger via observeWideEvents instead of asserting on mock call shapes.
+import { observeWideEvents, type WideEventRecord } from '../logger.js';
 import { DeliveryManager } from './delivery-manager.js';
-
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-}));
-
-import { logger } from '../logger.js';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
@@ -121,7 +118,7 @@ describe('DeliveryManager · property-based invariants', () => {
   //     gives up and logs delivery:exhausted instead of resending — see
   //     delivery-manager.ts:103-112).
   //   - pendingCount === 0 after maxRetries timeouts.
-  //   - logger.error called exactly once with delivery:exhausted.
+  //   - delivery:exhausted error event emitted exactly once.
   //
   // Why it matters: unbounded retries would loop forever for a wedged client →
   // memory leak + log spam. The cap is the only thing that bounds the loop.
@@ -135,11 +132,9 @@ describe('DeliveryManager · property-based invariants', () => {
         fc.integer({ min: 1, max: 5 }),
         fc.integer({ min: 100, max: 2000 }),
         async (correlationId, maxRetries, ackTimeoutMs) => {
-          // Clear shared module-level logger spy. Property runs share this mock
-          // across iterations (and across shrink attempts), so without this clear
-          // a "delivery:exhausted" assertion accumulates calls and masks regressions
-          // where a single run logs zero events.
-          (logger.error as ReturnType<typeof vi.fn>).mockClear();
+          // Capture real logger output (per T1). Reset between iterations.
+          const wideEvents: WideEventRecord[] = [];
+          const stopCapture = observeWideEvents((e) => wideEvents.push(e));
 
           const { sessions, notifyPlayer } = makeSessions();
           const dm = new DeliveryManager(sessions, { ackTimeoutMs, maxRetries });
@@ -152,6 +147,9 @@ describe('DeliveryManager · property-based invariants', () => {
           for (let i = 0; i < maxRetries; i++) {
             vi.advanceTimersByTime(ackTimeoutMs);
           }
+          // The capture window ends with the behaviour under test: an assertion that
+          // throws must not leak an observer into the next property iteration.
+          stopCapture();
 
           // Invariant 1: pending cleared after exhaustion.
           expect(dm.pendingCount).toBe(0);
@@ -161,11 +159,11 @@ describe('DeliveryManager · property-based invariants', () => {
           // AND catches a dropped-retry-loop regression that a loose `<=` bound would miss.
           expect(notifyPlayer.mock.calls.length).toBe(maxRetries);
 
-          // Invariant 3: exhaustion path logged exactly once.
-          const exhaustedCalls = (logger.error as ReturnType<typeof vi.fn>).mock.calls.filter(
-            (c) => c[0] === 'delivery:exhausted',
+          // Invariant 3: exhaustion path emitted exactly once.
+          const exhaustedEvents = wideEvents.filter(
+            (e) => e.level === 'error' && e.action === 'delivery:exhausted',
           );
-          expect(exhaustedCalls).toHaveLength(1);
+          expect(exhaustedEvents).toHaveLength(1);
 
           dm.clear();
         },
