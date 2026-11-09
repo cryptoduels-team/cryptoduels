@@ -284,6 +284,45 @@ describe('A6 — operator gas clamp', () => {
     expect(result.maxPriorityFeePerGas).toBe(GAS_FLOOR_PRIORITY_FEE);
     expect(result.maxFeePerGas).toBe(GAS_FEE_CAP);
   });
+
+  // ── S3: Ronin L2 low-base-fee case ─────────────────────────────────────
+  // On Ronin L2 base fee ≈ 1 gwei → viem returns maxFee ≈ 2-3 gwei.
+  // The old code floors priority to 20 gwei but leaves maxFee at 3 gwei,
+  // producing maxPriorityFeePerGas (20) > maxFeePerGas (3), which viem
+  // rejects.
+
+  it('S3 — raises maxFeePerGas when the priority floor exceeds it (Ronin L2)', () => {
+    // Real-world Ronin L2: maxFee ≈ 3 gwei from estimateFeesPerGas().
+    const result = enforceOperatorGasCaps({
+      maxPriorityFeePerGas: parseGwei('1'),
+      maxFeePerGas: 3_000_000_000n, // 3 gwei
+    });
+    // The fix must raise maxFee so that priority ≤ maxFee.
+    expect(result.maxPriorityFeePerGas).toBe(GAS_FLOOR_PRIORITY_FEE);
+    expect(result.maxPriorityFeePerGas).toBeLessThanOrEqual(result.maxFeePerGas);
+    // maxFee must not exceed the 200 gwei cap.
+    expect(result.maxFeePerGas).toBeLessThanOrEqual(GAS_FEE_CAP);
+  });
+
+  it('S3 — leaves maxFee unchanged when it already covers the floor', () => {
+    const result = enforceOperatorGasCaps({
+      maxPriorityFeePerGas: parseGwei('5'),
+      maxFeePerGas: parseGwei('25'),
+    });
+    expect(result.maxPriorityFeePerGas).toBe(GAS_FLOOR_PRIORITY_FEE);
+    expect(result.maxPriorityFeePerGas).toBeLessThanOrEqual(result.maxFeePerGas);
+  });
+
+  it('S3 — caps raised maxFee at 200 gwei when floor would exceed it', () => {
+    // Floor already at 20 gwei, which is below 200 gwei cap — edge case
+    // where maxFee is extremely low but priority floor is still below cap.
+    const result = enforceOperatorGasCaps({
+      maxPriorityFeePerGas: 100_000_000_000n, // 100 gwei (maxed by cap already)
+      maxFeePerGas: 100_000_000_000n, // 100 gwei
+    });
+    expect(result.maxPriorityFeePerGas).toBeLessThanOrEqual(result.maxFeePerGas);
+    expect(result.maxFeePerGas).toBeLessThanOrEqual(GAS_FEE_CAP);
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════

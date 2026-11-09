@@ -52,6 +52,31 @@ describe('effect-operator-resilience · property-based invariants', () => {
     );
   });
 
+  // ─── INV-OperatorGasInvariantPriorityLeMaxFee ──────────────────────────
+  //
+  // enforceOperatorGasCaps siempre garantiza maxPriorityFeePerGas ≤ maxFeePerGas.
+  // Esto es obligatorio: viem rechaza cualquier transacción con priority > maxFee.
+  //
+  // Why it matters: S3 — on Ronin L2 base fee ≈ 1 gwei, the priority floor
+  // (20 gwei) exceeded the viem-returned maxFee (≈3 gwei), causing all sends
+  // to fail. This invariant covers that case and every other input.
+
+  it('INV-OperatorGasInvariantPriorityLeMaxFee — priority nunca supera maxFee', async () => {
+    await fc.assert(
+      fc.property(fc.bigInt(), fc.bigInt(), (rawPriority, rawFee) => {
+        const params: GasParams = {
+          maxPriorityFeePerGas: rawPriority,
+          maxFeePerGas: rawFee,
+        };
+
+        const result = enforceOperatorGasCaps(params);
+
+        expect(result.maxPriorityFeePerGas).toBeLessThanOrEqual(result.maxFeePerGas);
+      }),
+      { numRuns: 25 },
+    );
+  });
+
   // ─── INV-OperatorErrorClassificationStable ─────────────────────────────
   //
   // isDeterministicRevert e isTransientOperatorError son estables por input
