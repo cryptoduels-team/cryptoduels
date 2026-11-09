@@ -67,6 +67,7 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
     );
     matchmakingTick = createMatchmakingTick({
       queues: tickQueues,
+      // ioredis zrange has unrelated overloads, so a direct cast does not typecheck.
       redis: deps.redis as unknown as TickRedis,
       sessions: deps.sessions,
     });

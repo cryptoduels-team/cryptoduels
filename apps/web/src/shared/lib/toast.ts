@@ -174,8 +174,10 @@ function guardedEmit(emit: (sileo: SileoModule['sileo']) => string, autoCleanup 
  *
  * Optional — every emit loads it anyway — but it removes the only observable
  * cost of loading lazily: the first toast of a session waiting one chunk
- * request. `LazyToaster` calls it on mount, the moment toasts become possible,
- * so by the time the container is on screen the module is already there.
+ * request. Nothing calls it on mount on purpose — warming the chunk for every
+ * visitor of an interactive route was measured at 21 KB gzip for toasts most
+ * sessions never show. The tests use it to make the proxy assertions
+ * synchronous; a call site may use it when it knows a toast is imminent.
  *
  * Resolves even when the import fails; a toast is feedback, never a fund step.
  */
@@ -270,7 +272,7 @@ export const toast = {
     return promise;
   },
 
-  /** Alias of `promise` — kept for existing deposit/withdraw call sites. */
+  /** Alias of `promise` — the name `toast-demo` and the tests call. */
   txPending<T>(
     promise: Promise<T>,
     loadingTitle: string,

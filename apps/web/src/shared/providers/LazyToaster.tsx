@@ -2,8 +2,6 @@
 
 import dynamic from 'next/dynamic';
 import type { ComponentProps, ComponentType } from 'react';
-import { useMountEffect } from '@/shared/hooks/useMountEffect';
-import { preloadToasts } from '@/shared/lib/toast';
 
 /**
  * Toast container, loaded after hydration instead of with the page.
@@ -21,10 +19,18 @@ import { preloadToasts } from '@/shared/lib/toast';
  * the critical path. `ssr: false` because it renders nothing on the server (it
  * subscribes to an in-memory store that does not exist there).
  *
- * On mount it also warms `@/shared/lib/toast`, the module every call site emits
- * through. Both resolve the same chunk, so this costs nothing extra: it means the
- * first toast of a session finds the module already loaded and is emitted
- * synchronously instead of waiting a microtask for the import.
+ * WHAT THIS DOES AND DOES NOT BUY, measured 2026-11-09 in the network log of
+ * /lobby: mounting the container still downloads sileo and the motion feature set
+ * it drags in (21 KB + 35 KB gzip) — a container cannot mount without its code.
+ * What the deferral buys is that those 52 KB are no longer in the first load: they
+ * arrive after hydration, off the critical path, which is the TBT and LCP win. The
+ * five static routes never load them at all, because this layout does not reach
+ * them. Anyone reading a first-load number should not conclude the bytes are gone;
+ * they moved.
+ *
+ * It does not warm `@/shared/lib/toast` on mount either: that fetched the module
+ * for visitors who never see a toast, for the sake of one microtask on the first
+ * one. Every toast after the first is synchronous anyway.
  *
  * `sileo/styles.css` stays a static import in the layout: the stylesheet is small
  * and must be present the instant the container mounts, or the first toast would
@@ -47,9 +53,5 @@ const LazySileoToaster: ToasterComponent = dynamic(
 );
 
 export function LazyToaster(props: ToasterProps) {
-  useMountEffect(() => {
-    void preloadToasts();
-  });
-
   return <LazySileoToaster {...props} />;
 }

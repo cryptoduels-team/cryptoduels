@@ -307,6 +307,17 @@ if (isCli) {
       group: 'tests',
     },
     {
+      // The bundle gate decides whether a route regressed, so the tests that
+      // prove the gate can fail belong in the gate that must not lie. Found
+      // missing in review: 8 node:test cases existed and nothing ran them.
+      name: 'bundle-gate',
+      cwd: '.',
+      cmd: 'pnpm test:bundle',
+      linux: false,
+      skipIf: null,
+      group: 'tests',
+    },
+    {
       name: 'coverage',
       cwd: '.',
       // --force: ci:local is the full gate, so it must not trust a turbo cache

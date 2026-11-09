@@ -9,6 +9,7 @@ export interface TickQueue {
   readonly gameType: number;
   readonly tierUsdc: number;
   readonly maxWaitMs?: number;
+  /** Return value is discarded by the tick; `unknown` keeps this port decoupled from MatchResult. */
   tryMatch(gameType: number, tierUsdc: number): Promise<unknown>;
   updateStats(gameType: number, tierUsdc: number): Promise<void>;
 }
@@ -46,8 +47,11 @@ export function createMatchmakingTick({
   let timer: ReturnType<typeof setInterval> | null = null;
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
+  // One limiter for the process: a fresh instance per tick allocated a queue and
+  // a counter 120 times a minute for no benefit.
+  const limit = pLimit(MAX_TICK_CONCURRENCY);
+
   const tick = async () => {
-    const limit = pLimit(MAX_TICK_CONCURRENCY);
     await Promise.all(
       queues.map((queue) =>
         limit(async () => {
