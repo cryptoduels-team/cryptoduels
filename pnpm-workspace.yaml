@@ -103,7 +103,7 @@ overrides:
   "fast-uri": ">=4.2.3"
   "socket.io-parser": ">=4.2.7"
   # Same rule as undici/vite: keep the floor at the worker's declared range.
-  "ws": "^8.21.3"
+  "ws": "^8.22.1"
   "tmp": ">=0.2.7"
   "form-data": ">=4.0.6"
   "ua-parser-js": ">=2.0.10"
@@ -118,7 +118,7 @@ overrides:
   # 6.x, which is what every workspace declares. The floor must match the manifest range:
   # an override replaces the declared specifier, so leaving it at `>=3.3.18` also hid a
   # future `nanoid@^7` bump instead of refusing it.
-  "nanoid": "^6.0.1"
+  "nanoid": "^6.0.2"
   # Browserslist 1153171/1153172 (HIGH): unbounded memory growth + prototype
   # write via untrusted browserslist-stats.json. Patched in 4.28.8 (2026-08-08);
   # transitive via @serwist/* in apps/web. Build-time surface only.
