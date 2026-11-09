@@ -6,7 +6,7 @@
  * and implements `fulfillPending` / `waitForReceipt` using viem directly.
  */
 
-import { parseAbi } from 'viem';
+import { getAddress, parseAbi } from 'viem';
 import type { OperatorDeps } from '../operator-deps.js';
 import type { RandomnessPort } from '../ports/randomness-port.js';
 import type { TxReceipt } from '../ports/vault-port.js';
@@ -21,6 +21,23 @@ export type RandomnessAdapterDeps = OperatorDeps;
 
 /** ABI fragment for fulfillPending on the testnet VRF coordinator. */
 const FULFILL_PENDING_ABI = parseAbi(['function fulfillPending() external']);
+
+/**
+ * The QA coordinator is unset, so there is nowhere to fulfill.
+ *
+ * A typed error, not a bare one: the caller chain (creator → saga recovery) and the
+ * runbook for `VRF_COORDINATOR_MISMATCH` both need to tell a misconfiguration apart
+ * from a transient RPC failure without matching on a message.
+ */
+export class VrfCoordinatorUnconfiguredError extends Error {
+  constructor() {
+    super(
+      'TESTNET_VRF_ADDRESS is empty: fulfillPending() needs the testnet coordinator. ' +
+        'Gate the call on testnetVrfAddress && vrfAutoFulfillQa (creator.ts).',
+    );
+    this.name = 'VrfCoordinatorUnconfiguredError';
+  }
+}
 
 /**
  * Viem-backed implementation of `RandomnessPort`.
@@ -38,11 +55,23 @@ export class ViemRandomnessAdapter implements RandomnessPort {
   }
 
   async fulfillPending(txKey: string): Promise<`0x${string}`> {
+    // Bootstrap builds this adapter in every environment with `testnetVrfAddress`
+    // empty on mainnet (duels resolve asynchronously on-chain there), so the
+    // refusal belongs to the call, not the constructor: a future caller that
+    // forgets the QA gate must fail loudly instead of simulating against "".
+    //
+    // Both the emptiness check and the checksum resolve happen BEFORE the nonce is
+    // taken: an invalid value must not consume a nonce or leave the queue out of
+    // sequence.
+    const coordinator = this.deps.cfg.testnetVrfAddress;
+    if (coordinator === '') throw new VrfCoordinatorUnconfiguredError();
+    const address = getAddress(coordinator);
+
     // Simulate inside the queue, with the assigned nonce — same invariant as
     // createDuel: simulate and write must see one nonce, atomically.
     return this.deps.nonceQueue.enqueue(txKey, async (nonce: number) => {
       const { request } = await this.deps.publicClient.simulateContract({
-        address: this.deps.cfg.testnetVrfAddress as `0x${string}`,
+        address,
         abi: FULFILL_PENDING_ABI,
         functionName: 'fulfillPending',
         account: this.deps.account,
