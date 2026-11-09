@@ -167,7 +167,13 @@ export async function runStagesConcurrent(
     } catch (err) {
       const ms = Date.now() - start;
 
-      // contracts fallback: try npx hardhat test --no-compile on failure
+      // contracts fallback: `hardhat test` can fail on the compile step alone, so
+      // `--no-compile` runs the same suite against the artifacts already on disk.
+      //
+      // It stays a FAIL either way. Reporting PASS because the second attempt
+      // passed would hide a broken compile behind a green gate — the exact defect
+      // this file's coverage comment warns about. The fallback exists to surface
+      // the compile error and the test result together, not to forgive one.
       if (stage.name === 'contracts' && err.message.includes('exit 1')) {
         try {
           const child2 = spawn('npx hardhat test --no-compile', {
@@ -182,11 +188,14 @@ export async function runStagesConcurrent(
             );
             child2.on('error', reject);
           });
+          // The suite passes against stale artifacts; the compile step did not.
           return {
             name: stage.name,
-            status: 'PASS',
-            ms: Date.now() - start,
+            status: 'FAIL',
+            ms,
             cwd: stage.cwd,
+            error:
+              'hardhat test failed, --no-compile passed: the tests are fine against existing artifacts, the compile step is not',
           };
         } catch (err2) {
           return {
