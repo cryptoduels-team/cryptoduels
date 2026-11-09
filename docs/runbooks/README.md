@@ -60,6 +60,7 @@ decisión explícita del owner, registrada.
 | [mass-cancel.md](mass-cancel.md) | Cancelación masiva / incidente sistémico | SEV1 | 2026-08-31 (tabletop) |
 | [operator-wallet-down.md](operator-wallet-down.md) | Wallet del operador caída/agotada/comprometida | SEV2 (SEV1 si tx de fondos atascada) | 2026-08-31 (tabletop) |
 | [vrf-callback-stuck.md](vrf-callback-stuck.md) | Callback VRF atascado | SEV2 (SEV1 sistémico) | 2026-08-31 (tabletop) |
+| [vrf-coordinator-mismatch.md](vrf-coordinator-mismatch.md) | Coordinador VRF desalineado: el worker no arranca o deja de firmar | SEV1 (arranque) / SEV2 (firma pausada) | — (sin prueba registrada) |
 | [duel-expiration.md](duel-expiration.md) | Duelo que nunca se resuelve → refund permissionless | SEV2/SEV3 | — (sin prueba registrada) |
 | [SAFE-RUNBOOK.md](../product/SAFE-RUNBOOK.md) | Emergencias de la multisig Safe (owner comprometido, upgrade malicioso) | SEV1 | — (sin prueba registrada) |
 
@@ -98,7 +99,7 @@ decisión explícita del owner, registrada.
 
 Sin práctica, un runbook es una hipótesis. Cadencia comprometida:
 
-- **Fund runbooks** (mass-cancel, operator-wallet-down, vrf-callback-stuck, SAFE-RUNBOOK): **mensual pre-mainnet**, trimestral post-mainnet. Rotar cuál se ejercita; siempre empezar por su sección de detección (¿la reconoceríamos hoy?).
+- **Fund runbooks** (mass-cancel, operator-wallet-down, vrf-callback-stuck, vrf-coordinator-mismatch, SAFE-RUNBOOK): **mensual pre-mainnet**, trimestral post-mainnet. Rotar cuál se ejercita; siempre empezar por su sección de detección (¿la reconoceríamos hoy?).
 - **Procedimientos operativos**: al ejecutarlos de verdad cuentan como prueba; si pasan 90 días sin uso real, tabletop.
 - Registrar cada prueba en la línea "Última prueba" del runbook con fecha y tipo (tabletop / real / dry-run).
 
