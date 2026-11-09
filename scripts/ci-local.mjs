@@ -307,9 +307,8 @@ if (isCli) {
       group: 'tests',
     },
     {
-      // The bundle gate decides whether a route regressed, so the tests that
-      // prove the gate can fail belong in the gate that must not lie. Found
-      // missing in review: 8 node:test cases existed and nothing ran them.
+      // The tests that prove the bundle gate can fail belong in the gate that must
+      // not lie: eight node:test cases existed and nothing ran them.
       name: 'bundle-gate',
       cwd: '.',
       cmd: 'pnpm test:bundle',
