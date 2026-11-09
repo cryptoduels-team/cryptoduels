@@ -35,18 +35,11 @@ export class VrfCoordinatorMismatchError extends Error {
 }
 
 /**
- * Fail-fast guard: the worker's fulfill-target coordinator MUST be the same
- * coordinator the vault requests randomness from. A mismatch is silent at
- * request time and surfaces only as every instant duel hanging until the
- * reaper refunds it (live Saigon incident 2026-10-10: the vault's immutable
- * coordinator was `0x9Ed1…` while the QA coordinator holding the pending
- * requests was `0xa3d4…` — every fulfillPending reverted `CallbackFailed`).
- */
-
-/**
  * Shared alignment check. `tick=false` (boot) logs at info; `tick=true`
  * (watch re-check) logs aligned at debug to avoid ~1,440 info lines/day.
  * Runs in every environment; only a missing expected coordinator skips it.
+ * The incident this exists for: a coordinator cutover hung every instant duel
+ * (Saigon 2026-10-10, every fulfillPending reverted CallbackFailed).
  */
 async function checkAlignment(deps: VrfCoordinatorGuardDeps, tick: boolean): Promise<void> {
   const coordinator = deps.expectedCoordinator;
@@ -106,7 +99,6 @@ export async function verifyAndWatchVrfCoordinatorAlignment(
   // Initial check: fail-fast (throws) — bootstrap exits on mismatch.
   await verifyVrfCoordinatorAlignment(deps);
 
-  // Nothing to watch when no coordinator is configured.
   if (!deps.expectedCoordinator) return () => {};
 
   const intervalMs = deps.intervalMs ?? 60_000;
