@@ -420,12 +420,20 @@ describe('P5 — confirmed executeFallback reconciles as RESOLUTION', () => {
     const settlePath = await import('./duel-reaper-fallback.js');
     vi.spyOn(settlePath, 'settleInstantDuel').mockResolvedValue('resolve');
 
+    // Self-heal resolved path expects:
+    //   readContract(duels) → RESOLVED (2) so selfHealResolvedDuel enters
+    //   the RESOLVED branch, then getContractEvents → a DuelResolved event.
     mocks.publicClient.readContract.mockReset();
     mocks.publicClient.readContract
-      .mockResolvedValueOnce(makeOnChainTuple(1, 1000n, COIN_FLIP)) // duels
+      .mockResolvedValueOnce(makeOnChainTuple(2, 1000n, COIN_FLIP)) // duels → RESOLVED
       .mockResolvedValueOnce(EXPIRATION_BLOCKS); // duelExpirationBlocks
 
-    mocks.publicClient.getContractEvents.mockResolvedValue([]);
+    // selfHealResolvedDuel needs the winner/seed from the event.
+    mocks.publicClient.getContractEvents.mockResolvedValue([
+      {
+        args: { winner: PLAYER_A, seed: 42n },
+      } as unknown as import('viem').Log,
+    ]);
 
     await reaper.tick();
 
@@ -443,10 +451,14 @@ describe('P5 — confirmed executeFallback reconciles as RESOLUTION', () => {
 
     mocks.publicClient.readContract.mockReset();
     mocks.publicClient.readContract
-      .mockResolvedValueOnce(makeOnChainTuple(1, 1000n, COIN_FLIP)) // duels
+      .mockResolvedValueOnce(makeOnChainTuple(2, 1000n, COIN_FLIP)) // duels → RESOLVED
       .mockResolvedValueOnce(EXPIRATION_BLOCKS); // duelExpirationBlocks
 
-    mocks.publicClient.getContractEvents.mockResolvedValue([]);
+    mocks.publicClient.getContractEvents.mockResolvedValue([
+      {
+        args: { winner: PLAYER_A, seed: 42n },
+      } as unknown as import('viem').Log,
+    ]);
 
     await reaper.tick();
 
@@ -506,8 +518,6 @@ describe('Combined sweep — P1+P2+P3+P4+P5', () => {
           tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
           tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
             '0x0000000000000000000000000000000000000000000000000000000000000000';
-          mocks.publicClient.readContract.mockResolvedValue(tuple);
-          mocks.publicClient.getContractEvents.mockResolvedValue([]);
 
           const isInstant = INSTANT_GAME_TYPES.some((g) => g === (gameType as number));
           const isSkill = SKILL_GAME_TYPES.some((s) => s === (gameType as number));
@@ -523,6 +533,33 @@ describe('Combined sweep — P1+P2+P3+P4+P5', () => {
             vi.spyOn(settlePath, 'settleInstantDuel').mockResolvedValue(
               settleResult.kind === 'wait' ? 'wait' : 'resolve',
             );
+
+            // For resolve path: selfHealResolvedDuel needs a RESOLVED tuple and
+            // a DuelResolved event so that resolveDuel gets called.
+            if (revealAt > 0) {
+              const resolvedTuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+              resolvedTuple[DUEL_FIELD.STATUS] = BigInt(2); // RESOLVED
+              resolvedTuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
+              resolvedTuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+                '0x0000000000000000000000000000000000000000000000000000000000000000';
+              mocks.publicClient.readContract.mockReset();
+              mocks.publicClient.readContract
+                .mockResolvedValueOnce(tuple) // handleStaleDuel reads duels (ACTIVE)
+                .mockResolvedValueOnce(resolvedTuple); // selfHeal reads duels (RESOLVED);
+              mocks.publicClient.getContractEvents.mockResolvedValue([
+                {
+                  args: { winner: PLAYER_A, seed: 42n },
+                } as unknown as import('viem').Log,
+              ]);
+            } else {
+              // Wait path: no self-heal is triggered.
+              mocks.publicClient.readContract.mockResolvedValue(tuple);
+              mocks.publicClient.getContractEvents.mockResolvedValue([]);
+            }
+          } else {
+            // Skill / other game types: no settle spy.
+            mocks.publicClient.readContract.mockResolvedValue(tuple);
+            mocks.publicClient.getContractEvents.mockResolvedValue([]);
           }
 
           await reaper.tick();

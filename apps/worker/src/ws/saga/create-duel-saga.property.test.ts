@@ -28,33 +28,31 @@ import {
   TIER_1,
 } from '../../__tests__/factories/constants.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
+import { observeWideEvents } from '../../logger.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { createDuelSaga, resetDuelCircuitBreaker, type SagaDeps } from './create-duel-saga.js';
 
-// Logger spy is the module-level mock; tests import { logger } below.
-vi.mock('../../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
-
-// Re-import the mocked logger so tests can assert on calls. The factory at
-// vi.mock above replaces every method with vi.fn(); cast through unknown to
-// reveal the mock surface (mockClear, mock.calls) the test relies on.
-const loggerModule = await import('../../logger.js');
-const mockedLogger = loggerModule.logger as unknown as {
-  info: ReturnType<typeof vi.fn>;
-  warn: ReturnType<typeof vi.fn>;
-  error: ReturnType<typeof vi.fn>;
-  debug: ReturnType<typeof vi.fn>;
-};
+// Per T1: do NOT mock our own logger.  Tests capture observable behaviour
+// through the real logger instead of asserting on call shapes.
+// WideEvent is a class from the same module, so importing it requires the
+// real module — removing the mock above satisfies that constraint.
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  stopCapture?.();
+  stopCapture = undefined;
+  wideEvents.length = 0;
 });
 
 beforeEach(() => {
   resetDuelCircuitBreaker();
 });
+
+// Wide-event capture for INV-NoCrash — the T1-correct way to observe log
+// output.  See infra/wide-event-observer.ts.
+const wideEvents: Array<{ level: string; action: string; fields: Record<string, unknown> }> = [];
+let stopCapture: (() => void) | undefined;
 
 // ─── Shared fixtures (mirrored in resilience companion) ───────────────
 
@@ -244,11 +242,10 @@ describe('INV-NoCrash — saga always resolves, never rejects', () => {
   }, async () => {
     await fc.assert(
       fc.asyncProperty(genericErrorArb, async (errorMsg) => {
-        // Reset call history per iteration so each generated errorMsg
-        // independently witnesses the warn log assertion below. Without
-        // this, iteration 1 populates the call history and iterations 2-N
-        // pass for free even if the saga regressed for those errors.
-        mockedLogger.warn.mockClear();
+        wideEvents.length = 0;
+        stopCapture = observeWideEvents((e) =>
+          wideEvents.push({ level: e.level, action: e.action, fields: e.fields ?? {} }),
+        );
 
         const brokenQueue = {
           clearDuel: vi.fn().mockRejectedValue(new Error('Redis down')),
@@ -278,14 +275,13 @@ describe('INV-NoCrash — saga always resolves, never rejects', () => {
         // Pin the regression: a future `catch {}` that drops the warn log
         // must fail this assertion. Without it, the property "always
         // resolves" can be satisfied by silent swallow.
-        expect(mockedLogger.warn).toHaveBeenCalledWith(
-          'saga:notify:pending_failed',
-          expect.objectContaining({
-            player1: PLAYER1,
-            player2: PLAYER2,
-            error: expect.any(String),
-          }),
-        );
+        const pendingFailed = wideEvents.find((e) => e.action === 'saga:notify:pending_failed');
+        expect(pendingFailed).toBeDefined();
+        expect(pendingFailed!.fields).toMatchObject({
+          player1: PLAYER1,
+          player2: PLAYER2,
+          error: expect.any(String),
+        });
       }),
       { numRuns: 5 },
     );

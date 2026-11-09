@@ -24,25 +24,21 @@ import {
   TIER_1,
 } from '../../__tests__/factories/constants.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
+import { observeWideEvents } from '../../logger.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { createDuelSaga, resetDuelCircuitBreaker, type SagaDeps } from './create-duel-saga.js';
 
-vi.mock('../../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
-
-// Re-import the mocked logger so tests can assert on calls (mockClear, mock.calls).
-const loggerModule = await import('../../logger.js');
-const mockedLogger = loggerModule.logger as unknown as {
-  info: ReturnType<typeof vi.fn>;
-  warn: ReturnType<typeof vi.fn>;
-  error: ReturnType<typeof vi.fn>;
-  debug: ReturnType<typeof vi.fn>;
-};
+// Wide-event capture for INV-RetryEscalation — the T1-correct way to observe
+// log output.  See infra/wide-event-observer.ts.
+const wideEvents: Array<{ level: string; action: string; fields: Record<string, unknown> }> = [];
+let stopCapture: (() => void) | undefined;
 
 afterEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  stopCapture?.();
+  stopCapture = undefined;
+  wideEvents.length = 0;
 });
 
 beforeEach(() => {
@@ -224,6 +220,11 @@ describe('INV-CompensationCB — partial requeue still triggers bot reschedule',
 
 describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationEscalation', () => {
   it('clearDuel always throws for both → exactly 2 escalation events emitted', async () => {
+    wideEvents.length = 0;
+    stopCapture = observeWideEvents((e) =>
+      wideEvents.push({ level: e.level, action: e.action, fields: e.fields ?? {} }),
+    );
+
     const queue = new MatchmakingQueue();
     queue.clearDuel = vi.fn(async () => {
       throw new Error('Redis permanently down');
@@ -235,7 +236,6 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
     }));
 
     const busEmit = vi.fn();
-    mockedLogger.error.mockClear();
     const deps = makeDeps({
       matchmaking: queue,
       createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error('tx reverted'))),
@@ -257,11 +257,13 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
     // for `info` (or drops the log entirely) would survive the bus assertion
     // above — monitoring would lose its alert source. One `saga:clearDuel:exhausted`
     // call per player, both with the address payload.
-    const exhaustedCalls = mockedLogger.error.mock.calls.filter(
-      (c) => c[0] === 'saga:clearDuel:exhausted',
+    const exhaustedEvents = wideEvents.filter(
+      (e) => e.action === 'saga:clearDuel:exhausted' && e.level === 'error',
     );
-    expect(exhaustedCalls).toHaveLength(2);
-    const exhaustedAddresses = exhaustedCalls.map((c) => (c[1] as { address: string }).address);
+    expect(exhaustedEvents).toHaveLength(2);
+    const exhaustedAddresses = exhaustedEvents.map(
+      (e) => (e.fields as { address: string })?.address,
+    );
     expect(exhaustedAddresses).toContain(PLAYER1);
     expect(exhaustedAddresses).toContain(PLAYER2);
   });
