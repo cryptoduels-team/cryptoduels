@@ -111,15 +111,25 @@ export function buildOperatorRetrySchedule(
 
 // ── Gas clamp ──────────────────────────────────────────────────────
 
+/**
+ * Enforce the 20 gwei floor on maxPriorityFeePerGas and the 200 gwei cap
+ * on maxFeePerGas, guaranteeing maxPriorityFeePerGas ≤ maxFeePerGas.
+ *
+ * On Ronin L2 the base fee is ~1 gwei so viem returns maxFee ≈ 2-3 gwei.
+ * The floor then pushes priority to 20 gwei; without raising maxFee,
+ * maxPriorityFeePerGas > maxFeePerGas and viem rejects the transaction.
+ */
 export function enforceOperatorGasCaps(params: GasParams): GasParams {
   const capped = enforceGasCaps(params);
-  return {
-    ...capped,
-    maxPriorityFeePerGas:
-      capped.maxPriorityFeePerGas < GAS_FLOOR_PRIORITY_FEE
-        ? GAS_FLOOR_PRIORITY_FEE
-        : capped.maxPriorityFeePerGas,
-  };
+  const priority =
+    capped.maxPriorityFeePerGas < GAS_FLOOR_PRIORITY_FEE
+      ? GAS_FLOOR_PRIORITY_FEE
+      : capped.maxPriorityFeePerGas;
+
+  // Safe against GAS_FEE_CAP because priority is already capped at MAX_PRIORITY_FEE_CAP (100 gwei).
+  const maxFee = priority > capped.maxFeePerGas ? priority : capped.maxFeePerGas;
+
+  return { maxPriorityFeePerGas: priority, maxFeePerGas: maxFee };
 }
 
 // ── Simulate pre-send ──────────────────────────────────────────────

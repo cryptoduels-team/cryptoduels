@@ -284,6 +284,29 @@ describe('A6 — operator gas clamp', () => {
     expect(result.maxPriorityFeePerGas).toBe(GAS_FLOOR_PRIORITY_FEE);
     expect(result.maxFeePerGas).toBe(GAS_FEE_CAP);
   });
+
+  // S3: Ronin L2 base fee ≈ 1 gwei, so viem returns maxFee < the 20 gwei floor.
+  it('S3 — raises maxFeePerGas when the priority floor exceeds it (Ronin L2)', () => {
+    // Real-world Ronin L2: maxFee ≈ 3 gwei from estimateFeesPerGas().
+    const result = enforceOperatorGasCaps({
+      maxPriorityFeePerGas: parseGwei('1'),
+      maxFeePerGas: 3_000_000_000n, // 3 gwei
+    });
+    // The fix must raise maxFee so that priority ≤ maxFee.
+    expect(result.maxPriorityFeePerGas).toBe(GAS_FLOOR_PRIORITY_FEE);
+    expect(result.maxPriorityFeePerGas).toBeLessThanOrEqual(result.maxFeePerGas);
+    // maxFee must not exceed the 200 gwei cap.
+    expect(result.maxFeePerGas).toBeLessThanOrEqual(GAS_FEE_CAP);
+  });
+
+  it('S3 — leaves maxFee unchanged when it already covers the floor', () => {
+    const result = enforceOperatorGasCaps({
+      maxPriorityFeePerGas: parseGwei('5'),
+      maxFeePerGas: parseGwei('25'),
+    });
+    expect(result.maxPriorityFeePerGas).toBe(GAS_FLOOR_PRIORITY_FEE);
+    expect(result.maxPriorityFeePerGas).toBeLessThanOrEqual(result.maxFeePerGas);
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════

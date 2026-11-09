@@ -19,7 +19,7 @@ import { logger } from '../logger.js';
 import { startChainIdWatch, verifyChainId } from '../operator/clients.js';
 
 export interface RpcGuardsDeps {
-  config: Pick<Config, 'chainId' | 'vaultAddress' | 'testnetVrfAddress'>;
+  config: Pick<Config, 'chainId' | 'vaultAddress' | 'testnetVrfAddress' | 'vrfAddress'>;
   clients: {
     /** viem PublicClient — only getChainId, getBlockNumber, and getBlock are used. */
     publicClient: {
@@ -85,10 +85,13 @@ export async function startRpcGuards(deps: RpcGuardsDeps): Promise<RpcGuardResul
 
     // Fail-fast + hot drift watch: coordinator must match the vault's
     // (mismatch hung every instant duel — live Saigon incident 2026-10-10).
+    // The effective coordinator: the QA override when set, the official one on mainnet.
+    const effectiveCoordinator = deps.config.testnetVrfAddress || deps.config.vrfAddress;
+
     stopVrfAlignmentWatch = await verifyAndWatchVrfCoordinatorAlignment({
       publicClient: pc as PublicClient,
       vaultAddress: deps.config.vaultAddress,
-      testnetVrfAddress: deps.config.testnetVrfAddress || undefined,
+      expectedCoordinator: effectiveCoordinator,
       onDrift: (_onChain) => deps.pause('VRF_COORDINATOR_MISMATCH'),
     });
 
