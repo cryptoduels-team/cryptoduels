@@ -316,6 +316,16 @@ if (isCli) {
       group: 'tests',
     },
     {
+      // Fast-check invariants over saga atomicity, reaper authority and VRF
+      // boundaries — fund-adjacent, and red for weeks because nothing ran them.
+      name: 'property-tests',
+      cwd: '.',
+      cmd: 'pnpm --filter worker test:property',
+      linux: false,
+      skipIf: null,
+      group: 'tests',
+    },
+    {
       // The tests that prove the bundle gate can fail belong in the gate that must
       // not lie: eight node:test cases existed and nothing ran them.
       name: 'bundle-gate',
