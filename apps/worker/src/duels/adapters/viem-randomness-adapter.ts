@@ -6,7 +6,7 @@
  * and implements `fulfillPending` / `waitForReceipt` using viem directly.
  */
 
-import { parseAbi } from 'viem';
+import { getAddress, parseAbi } from 'viem';
 import type { OperatorDeps } from '../operator-deps.js';
 import type { RandomnessPort } from '../ports/randomness-port.js';
 import type { TxReceipt } from '../ports/vault-port.js';
@@ -38,11 +38,23 @@ export class ViemRandomnessAdapter implements RandomnessPort {
   }
 
   async fulfillPending(txKey: string): Promise<`0x${string}`> {
+    // Bootstrap builds this adapter in every environment with `testnetVrfAddress`
+    // empty on mainnet (duels resolve asynchronously on-chain there), so the
+    // refusal belongs to the call, not the constructor: a future caller that
+    // forgets the QA gate must fail loudly instead of simulating against "".
+    const coordinator = this.deps.cfg.testnetVrfAddress;
+    if (coordinator === '') {
+      throw new Error(
+        'TESTNET_VRF_ADDRESS is empty: fulfillPending() needs the testnet coordinator. ' +
+          'Gate the call on testnetVrfAddress && vrfAutoFulfillQa (creator.ts).',
+      );
+    }
+
     // Simulate inside the queue, with the assigned nonce — same invariant as
     // createDuel: simulate and write must see one nonce, atomically.
     return this.deps.nonceQueue.enqueue(txKey, async (nonce: number) => {
       const { request } = await this.deps.publicClient.simulateContract({
-        address: this.deps.cfg.testnetVrfAddress as `0x${string}`,
+        address: getAddress(coordinator),
         abi: FULFILL_PENDING_ABI,
         functionName: 'fulfillPending',
         account: this.deps.account,
