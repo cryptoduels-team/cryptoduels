@@ -178,6 +178,14 @@ describe('workerEnvSchema', () => {
       if (!result.success) return;
       expect(result.data.BOT_ADDRESS).toBe(`0x${'a1'.repeat(20)}`);
     });
+
+    it('accepts mixed-case hex in BOT_PRIVATE_KEY (A-F is in the allowed range)', () => {
+      const result = workerEnvSchema.safeParse({
+        ...WORKER_MINIMAL,
+        BOT_PRIVATE_KEY: `0x${'DeAdBeEf'.repeat(8)}`,
+      });
+      expect(result.success).toBe(true);
+    });
   });
 });
 

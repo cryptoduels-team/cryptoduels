@@ -126,7 +126,6 @@ export function enforceOperatorGasCaps(params: GasParams): GasParams {
       ? GAS_FLOOR_PRIORITY_FEE
       : capped.maxPriorityFeePerGas;
 
-  // The floor can exceed the estimate: raise maxFee with it, never leave the pair inverted.
   // Safe against GAS_FEE_CAP because priority is already capped at MAX_PRIORITY_FEE_CAP (100 gwei).
   const maxFee = priority > capped.maxFeePerGas ? priority : capped.maxFeePerGas;
 
