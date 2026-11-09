@@ -21,6 +21,7 @@ interface MockHeartbeatWs {
   readyState: number;
   terminate: ReturnType<typeof vi.fn>;
   ping: ReturnType<typeof vi.fn>;
+  close: ReturnType<typeof vi.fn>;
   authenticated: boolean;
   connectedAt: number;
   rateLimitViolations: number;
@@ -35,6 +36,12 @@ function makeWs(opts: { isAlive: boolean; address: `0x${string}` }): MockHeartbe
     // explicit so the property test exercises the alive/dead branches only.
     readyState: WebSocket.OPEN,
     terminate: vi.fn(),
+    // heartbeat.ts calls ws.close(code, reason) for dead sockets before
+    // terminating them.  Without this the production code throws and the
+    // try/catch suppresses the dead-socket branch, causing only the alive
+    // branch to be exercised (assertion `totalActions === aliveFlags.length`
+    // fails because one socket was silently skipped).
+    close: vi.fn(),
     ping: vi.fn(),
     authenticated: true,
     connectedAt: 0,
@@ -113,7 +120,7 @@ describe('Heartbeat · property-based invariants', () => {
           hb.start();
           // Exactly one tick — multiple ticks would re-evaluate isAlive after flip
           // and conflate the "alive at tick T" assertion with later state.
-          vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+          vi.advanceTimersByTime(HEARTBEAT_INTERVAL_MS + 1_000); // + term delay so setTimeout terminates
 
           const expectedDeadCount = aliveFlags.filter((a) => !a).length;
           const expectedAliveCount = aliveFlags.length - expectedDeadCount;

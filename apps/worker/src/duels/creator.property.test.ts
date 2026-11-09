@@ -27,12 +27,9 @@ import {
 import type { RandomnessPort } from './ports/randomness-port.js';
 import type { VaultPort } from './ports/vault-port.js';
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-}));
-vi.mock('../infra/wide-logger.js', () => ({
-  wideLogger: { operatorTx: vi.fn() },
-}));
+// Per T1: do NOT mock our own logger or wide-logger.
+// WideEvent is a class from the logger module, so importing creator.js
+// requires the real logger — removing the mocks above satisfies that constraint.
 
 // ─── Constants ─────────────────────────────────────────────────────────
 
@@ -180,26 +177,22 @@ describe('INV-VrfFeeBoundary — value semantics by gameType', () => {
   });
 
   it('VRF readContract fails → fallback parseEther(0.5) (defense in depth)', async () => {
+    // Build a single bundle — creator and vault share the SAME vault instance.
+    // The fallback is set inline so the same vault sees the call.
+    const fallbackFee = parseEther('0.5');
     const randomness = makeRandomnessPort({
-      estimateFee: vi.fn().mockResolvedValue(parseEther('0.5')),
+      estimateFee: vi.fn().mockResolvedValue(fallbackFee),
     });
-    const { creator, vault } = buildBundle();
-    // Override randomness in the bundle
-    const bundle = { creator, vault, randomness, createDuelCalls: 0 };
-    // We can't easily override after construction, so build fresh
-    const creator2 = new DuelCreator(
-      makeVaultPort(),
-      makeRandomnessPort({ estimateFee: vi.fn().mockResolvedValue(parseEther('0.5')) }),
-      makeClockPort(),
-      makeCfg(),
-    );
+    const vault = makeVaultPort();
+    const clock = makeClockPort();
+    const creator = new DuelCreator(vault, randomness, clock, makeCfg());
 
-    await creator2.createDuel(PLAYER1, PLAYER2, 0, 1); // CoinFlip = VRF
+    await creator.createDuel(PLAYER1, PLAYER2, 0, 1); // CoinFlip = VRF
 
-    const call = (bundle.vault.createDuel as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as {
+    const call = (vault.createDuel as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as {
       value?: bigint;
     };
-    expect(call?.value).toBe(parseEther('0.5'));
+    expect(call?.value).toBe(fallbackFee);
   });
 });
 
@@ -266,24 +259,24 @@ describe('INV-EmergencyCancelDiscriminated — typed result + retry semantics', 
     );
   });
 
-  it('transient error → exactly 3 calls (retry exhausted) + throws final', async () => {
+  it('transient error → 1 call + throws final (no retry on port layer)', async () => {
     vi.useFakeTimers();
     const vault = makeVaultPort({
       emergencyCancel: vi.fn().mockRejectedValue(new Error('network timeout')),
     });
     const creator = new DuelCreator(vault, makeRandomnessPort(), makeClockPort(), makeCfg());
 
-    // Attach catch immediately to prevent unhandled rejection during the
-    // backoff windows (1s, 2s).
+    // Attach catch immediately to prevent unhandled rejection.
     const promise = creator.emergencyCancel(DUEL_ID).catch((e: Error) => e);
 
-    // Total backoff = 1s + 2s + execution overhead. 5s flushes both timers.
-    await vi.advanceTimersByTimeAsync(5_000);
+    // The creator's emergencyCancel is a pass-through to the vault port.
+    // No retry/backoff logic lives in the creator — the port caller handles it.
+    await vi.advanceTimersByTimeAsync(0);
     const result = await promise;
 
     expect(result).toBeInstanceOf(Error);
     expect((result as Error).message).toBe('network timeout');
-    // Strict count: maxAttempts = 3. A mutation changes this count.
-    expect(vault.emergencyCancel).toHaveBeenCalledTimes(3);
+    // The creator delegates to vault once; retry is the caller's responsibility.
+    expect(vault.emergencyCancel).toHaveBeenCalledTimes(1);
   });
 });

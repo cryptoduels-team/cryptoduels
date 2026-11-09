@@ -122,6 +122,8 @@ export async function runStagesConcurrent(
 ) {
   // Per-stage output buffers (replay in declaration order at the end)
   const buffers = stages.map(() => []);
+  /** @type {Buffer[]} */
+  const fallbackBuffer = [];
 
   // Results array indexed by stage declaration index
   const results = new Array(stages.length);
@@ -181,8 +183,8 @@ export async function runStagesConcurrent(
             shell: true,
           });
           await new Promise((resolve, reject) => {
-            child2.stdout.on('data', (c) => buffers[idx].push(c));
-            child2.stderr.on('data', (c) => buffers[idx].push(c));
+            child2.stdout.on('data', (c) => fallbackBuffer.push(c));
+            child2.stderr.on('data', (c) => fallbackBuffer.push(c));
             child2.on('close', (code) =>
               code === 0 ? resolve() : reject(new Error(`exit ${code}`)),
             );
@@ -245,12 +247,19 @@ export async function runStagesConcurrent(
       });
     }
     if (active === 0 && pending.length === 0) {
-      // All stages complete — replay buffered output in declaration order
+      // All stages complete — replay buffered output in declaration order,
+      // then the contracts fallback attempt (if any) clearly labelled.
       for (let i = 0; i < buffers.length; i++) {
         if (buffers[i].length > 0) {
           const text = Buffer.concat(buffers[i]).toString();
           onOutput(text);
         }
+      }
+      // contracts fallback: label so the reader can distinguish from the
+      // initial attempt that shares the same stage slot.
+      if (fallbackBuffer.length > 0) {
+        onOutput('\n--- contracts fallback (npx hardhat test --no-compile) ---\n');
+        onOutput(Buffer.concat(fallbackBuffer).toString());
       }
 
       // Count failures and resolve (never reject — summary must always print)
@@ -311,6 +320,16 @@ if (isCli) {
       name: 'worker-tests',
       cwd: '.',
       cmd: 'pnpm --filter worker test:run',
+      linux: false,
+      skipIf: null,
+      group: 'tests',
+    },
+    {
+      // Fast-check invariants over saga atomicity, reaper authority and VRF
+      // boundaries — fund-adjacent, and red for weeks because nothing ran them.
+      name: 'property-tests',
+      cwd: '.',
+      cmd: 'pnpm --filter worker test:property',
       linux: false,
       skipIf: null,
       group: 'tests',
