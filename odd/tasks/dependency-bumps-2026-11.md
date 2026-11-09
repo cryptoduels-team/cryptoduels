@@ -53,3 +53,10 @@ S9. Verification: `pnpm install` regenerates only `pnpm-lock.yaml`; then `pnpm c
 L1 (director, verbatim): "procede con este PR: chore(deps)(deps): bump the minor-and-patch group across 1 directory with 34 updates ... Eso, y con las advertencias de seguridad: [alerts #151 #148 #153 #152 #149 #150] ... Aplica mejores prácticas y estándares de la industria 2026"
 
 L2 (director, decisions): scope = only the mature subset now, the fresh ones in about a week; `effect` separated into its own ODD feature with the ADR review; `decompress` tolerance kept with the review date advanced.
+
+L3 (evidence, 2026-11-09): ejecución.
+- `@vitejs/plugin-react` **no entró**: 6.2.1 se publicó 2026-11-02T09:18 y el gate de pre-commit lo midió a 6,99 días (faltaban ~50 minutos). Se retiró del lote en vez de añadir excepción.
+- `jose` y `ws` quedaron con **pin exacto**: con caret, el gate resuelve la última versión del rango (jose 6.2.16, ws 8.22.2), publicadas horas antes. El manifiesto ahora dice lo que el lockfile tiene.
+- `.knip-baseline.json` regenerado: knip 6.44.1 se niega a comparar hallazgos entre versiones. Añade 10 exports de `apps/worker/tests/bdd-helpers*` (solo test) y retira un tipo que ya no existe.
+- Commits: `68b59bcd` (bumps + suelos de override), `28ba707f` (lodash.omit), `cd89103d` (documentación y decompress), `7d1f530c` (baseline de knip).
+- `pnpm audit --prod` limpio; `pnpm why -r lodash.omit` → 4.18.0; `pnpm install --frozen-lockfile` OK; gates `check-doc-classes`, `check-allowlist-expiry` y `check-new-deps` verdes.
