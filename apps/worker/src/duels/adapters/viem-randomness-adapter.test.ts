@@ -10,6 +10,7 @@
  * `vi.mock('viem')` — see docs/testing/TESTING-GUIDELINES.md §5.
  */
 
+import { getAddress } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 import type { Config } from '../../config.js';
 import type { OperatorDeps } from '../operator-deps.js';
@@ -19,8 +20,14 @@ import {
 } from './viem-randomness-adapter.js';
 
 const COORDINATOR = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
-/** Same coordinator in EIP-55 form — what the adapter must send. */
-const COORDINATOR_CHECKSUMMED = '0xA60c1e07fa030E4B49Eb54950ADb298Ab94dD312';
+/** Derived, never hand-typed: a typo here would hide a normalisation regression. */
+const COORDINATOR_CHECKSUMMED = getAddress(COORDINATOR);
+/**
+ * The object the simulation hands back. It carries a field the contract call does
+ * not know about, so only a request forwarded unmodified can still have it when the
+ * write happens — a rebuilt object would lose it.
+ */
+const SIMULATED_REQUEST = { to: COORDINATOR, data: '0x', forwarded: 'sentinel' } as const;
 
 function makeDeps(testnetVrfAddress: string): {
   deps: OperatorDeps;
@@ -28,7 +35,7 @@ function makeDeps(testnetVrfAddress: string): {
   writeContract: ReturnType<typeof vi.fn>;
   enqueue: ReturnType<typeof vi.fn>;
 } {
-  const simulateContract = vi.fn().mockResolvedValue({ request: { to: COORDINATOR, data: '0x' } });
+  const simulateContract = vi.fn().mockResolvedValue({ request: SIMULATED_REQUEST });
   const writeContract = vi.fn().mockResolvedValue('0xdeadbeef');
   const enqueue = vi.fn((_id: string, run: (nonce: number) => Promise<`0x${string}`>) => run(7));
 
@@ -80,7 +87,10 @@ describe('ViemRandomnessAdapter.fulfillPending', () => {
       nonce: 7,
     });
     // The write must reuse the simulated request: a second build could drift.
-    expect(writeContract).toHaveBeenCalledWith({ to: COORDINATOR, data: '0x' });
+    // The write must forward the simulated request by identity: a rebuilt object
+    // would drop the sentinel field and ship something the simulation never approved.
+    expect(writeContract).toHaveBeenCalledTimes(1);
+    expect(writeContract.mock.calls[0]?.[0]).toBe(SIMULATED_REQUEST);
   });
 
   it('accepts a lowercase coordinator and sends it checksummed', async () => {
