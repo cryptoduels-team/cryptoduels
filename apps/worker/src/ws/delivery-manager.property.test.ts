@@ -98,7 +98,7 @@ describe('DeliveryManager · property-based invariants', () => {
           expect(dm.pendingCount).toBe(0);
 
           // Advance time well past any retry window — no further sends must fire.
-          vi.advanceTimersByTime(ackTimeoutMs * postAckTicks);
+          await vi.advanceTimersByTimeAsync(ackTimeoutMs * postAckTicks);
 
           // Invariant 3: zero retries after ack.
           expect(notifyPlayer).toHaveBeenCalledOnce();
@@ -145,7 +145,7 @@ describe('DeliveryManager · property-based invariants', () => {
 
           // Advance through every retry window plus the exhaustion tick.
           for (let i = 0; i < maxRetries; i++) {
-            vi.advanceTimersByTime(ackTimeoutMs);
+            await vi.advanceTimersByTimeAsync(ackTimeoutMs);
           }
           // The capture window ends with the behaviour under test: an assertion that
           // throws must not leak an observer into the next property iteration.

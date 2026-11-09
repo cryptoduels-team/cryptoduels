@@ -34,7 +34,8 @@ because two schemas for one env is the trap that produced this debt.
 **S4 — The gate runs what it claims to run.**
 Verbatim: «Ninguno es regresión de este cambio» (the reason a red suite went unnoticed). `pnpm ci:local`
 must execute the property suite so this cannot rot silently again. The stage's own test
-(`scripts/ci-local.test.mjs`) must agree with the new stage list.
+(`scripts/ci-local.test.mjs`) must agree with the new stage list — it drives synthetic stage lists, so
+it needed no edit and still passes 16/16.
 
 ## Tasks
 
@@ -42,7 +43,7 @@ must execute the property suite so this cannot rot silently again. The stage's o
 | --- | --- | --- | --- | --- |
 | T1 | S1, S2 | worker A | the 6 `*.property.test.ts` files (+ `vitest.property.config.ts` only if unavoidable) | `48a220fb` |
 | T2 | S3 | worker B | `packages/shared/src/env/env-schema.ts` + its test | `2e04a127` |
-| T3 | S4 | parent | `scripts/ci-local.mjs`, `scripts/ci-local.test.mjs` | `5e7e3b32` |
+| T3 | S4 | parent | `scripts/ci-local.mjs` (+ `scripts/ci-local.test.mjs` verified, unchanged) | `5e7e3b32` |
 | T4 | all | parent | `pnpm --filter worker test:property` 155/155, `pnpm ci:local` 13 stages 12 PASS / 0 FAIL / 1 SKIP | this commit |
 
 ## Log
@@ -56,6 +57,13 @@ este cambio. No vamos a desplegar a mainnet por ahora."
 `apps/worker/src/config/env-validator.ts` → `./env-schema.js` (`apps/worker/src/config/env-schema.ts`, 221
 lines). `ci:local` had no property stage: type-check, lint, layers, redis-keyspace, web-tests, worker-tests,
 bundle-gate, coverage, contracts, forge, slither, subgraph.
+
+**L4 (parent, R3 review)** — the enterprise review added three things this document did not
+specify, all in `a8f7783d`: `passWithNoTests: false` in `vitest.property.config.ts` (a collection
+finding zero tests must fail, not report PASS), the contracts fallback buffer split in
+`scripts/ci-local.mjs` (its output no longer interleaves with the failed attempt in the same stage
+slot), and the last two `vi.mock('../logger.js')` in property tests (`delivery-manager`, `siwe`)
+removed — the same T1 violation this task started with.
 
 **L3 (parent, evidence)** — root causes confirmed by running the files: `logger.ts` now exports
 `WideEvent` (class, line 202) so the partial `vi.mock` factories threw during module evaluation;
