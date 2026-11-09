@@ -13,9 +13,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Config } from '../../config.js';
 import type { OperatorDeps } from '../operator-deps.js';
-import { ViemRandomnessAdapter } from './viem-randomness-adapter.js';
+import {
+  ViemRandomnessAdapter,
+  VrfCoordinatorUnconfiguredError,
+} from './viem-randomness-adapter.js';
 
 const COORDINATOR = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
+/** Same coordinator in EIP-55 form — what the adapter must send. */
+const COORDINATOR_CHECKSUMMED = '0xA60c1e07fa030E4B49Eb54950ADb298Ab94dD312';
 
 function makeDeps(testnetVrfAddress: string): {
   deps: OperatorDeps;
@@ -46,10 +51,20 @@ describe('ViemRandomnessAdapter.fulfillPending', () => {
     const { deps, simulateContract, writeContract, enqueue } = makeDeps('');
     const adapter = new ViemRandomnessAdapter(deps);
 
-    await expect(adapter.fulfillPending('fulfill:1')).rejects.toThrow(/TESTNET_VRF_ADDRESS/);
+    await expect(adapter.fulfillPending('fulfill:1')).rejects.toThrow(
+      VrfCoordinatorUnconfiguredError,
+    );
     expect(enqueue).not.toHaveBeenCalled();
     expect(simulateContract).not.toHaveBeenCalled();
     expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it('refuses an invalid coordinator before taking a nonce', async () => {
+    const { deps, enqueue } = makeDeps('0xnot-a-40-hex-address');
+    const adapter = new ViemRandomnessAdapter(deps);
+
+    await expect(adapter.fulfillPending('fulfill:3')).rejects.toThrow(/invalid/i);
+    expect(enqueue).not.toHaveBeenCalled();
   });
 
   it('simulates and writes against the configured coordinator', async () => {
@@ -60,10 +75,21 @@ describe('ViemRandomnessAdapter.fulfillPending', () => {
 
     expect(simulateContract).toHaveBeenCalledTimes(1);
     expect(simulateContract.mock.calls[0]?.[0]).toMatchObject({
-      address: '0xA60c1e07fa030E4B49Eb54950ADb298Ab94dD312',
+      address: COORDINATOR_CHECKSUMMED,
       functionName: 'fulfillPending',
       nonce: 7,
     });
-    expect(writeContract).toHaveBeenCalledTimes(1);
+    // The write must reuse the simulated request: a second build could drift.
+    expect(writeContract).toHaveBeenCalledWith({ to: COORDINATOR, data: '0x' });
+  });
+
+  it('accepts a lowercase coordinator and sends it checksummed', async () => {
+    const { deps, simulateContract } = makeDeps(COORDINATOR.toLowerCase());
+    const adapter = new ViemRandomnessAdapter(deps);
+
+    await expect(adapter.fulfillPending('fulfill:4')).resolves.toBe('0xdeadbeef');
+    expect(simulateContract.mock.calls[0]?.[0]).toMatchObject({
+      address: COORDINATOR_CHECKSUMMED,
+    });
   });
 });

@@ -30,6 +30,12 @@ El mensaje exacto es `VRF coordinator mismatch: vault resolves via 0x… but wor
 En caliente, el vigilante repite la comprobación cada 60 s y, si detecta desalineación, llama a
 `pauseController.pause('VRF_COORDINATOR_MISMATCH')`: se deja de firmar y **no** se reanuda solo.
 
+> **Alcance hoy (2026-11-09).** En mainnet todavía **no hay vault** (`addresses.ts` lo deja en
+> `undefined` y `VAULT_ADDRESS` es obligatoria), así que el arranque rechazado no puede ocurrir en
+> mainnet: hoy solo se ve en Saigón y en entornos de QA. La ruta de pausa en caliente sí puede
+dispararse en cualquier entorno con vault desplegado. Cuando exista el vault de mainnet, esta
+> sección pasa a ser la ruta crítica.
+
 ## Detección
 
 1. El proceso del worker no arranca y el log repite `rpc:connection_failed` con
@@ -54,9 +60,14 @@ En caliente, el vigilante repite la comprobación cada 60 s y, si detecta desali
 
 ## Mitigación
 
-- **Override temporal** (si el vault tiene razón y la constante está vieja): poner
-  `TESTNET_VRF_ADDRESS` con la dirección correcta y reiniciar. Deja un comentario en el PR de
-  seguimiento: esa variable existe para QA y su uso en mainnet es deuda.
+- **Override** (si el vault tiene razón y la constante está vieja): poner `VRF_ADDRESS` con la
+  dirección que devuelve `vault.vrfCoordinator()` y reiniciar. Esa es la variable que el worker lee
+  en el arranque; el seguimiento del PR debe cambiar la constante de
+  `packages/shared/src/constants/addresses.ts` para que el override no viva para siempre.
+- **Nunca uses `TESTNET_VRF_ADDRESS` para esto.** Es una variable de QA: con
+  `VRF_AUTO_FULFILL_QA=true` haría que el worker llamara `fulfillPending()` contra el coordinador de
+  producción, y `env-validator.ts` ya la documenta como trampa en producción. Si alguien ya la puso
+  ahí, quítala antes de cualquier otra cosa.
 - **Pausa en caliente**: la firma no se reanuda sola. Tras corregir, reinicia la instancia; una
   reanudación manual sin corregir la causa vuelve a pausar en el siguiente tick de 60 s.
 - **Nunca** desactives la comprobación para "salir del paso": con el coordinador desalineado, cada
