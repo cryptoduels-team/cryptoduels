@@ -169,6 +169,7 @@ overrides:
   elliptic: '>=6.6.1'
   undici: ^7.30.1
   lodash: '>=4.18.0'
+  lodash.omit: '>=4.18.0'
   defu: '>=6.1.5'
   '@walletconnect/ethereum-provider': '>=2.23.9'
   '@walletconnect/relay-auth': '>=1.1.0'
@@ -8283,9 +8284,8 @@ packages:
   lodash.mergewith@4.6.2:
     resolution: {integrity: sha512-GK3g5RPZWTRSeLSpgP8Xhra+pnjBC56q9FZYe1d5RN3TJ35dbkGy3YqBSMbyCrlbi+CM9Z3Jk5yTL7RCsqboyQ==}
 
-  lodash.omit@4.5.0:
-    resolution: {integrity: sha512-XeqSp49hNGmlkj2EJlfrQFIzQ6lXdNro9sddtQzcJY8QaoC2GO0DT7xaIokHeyM+mIT0mPMlPvkYzg2xCuHdZg==}
-    deprecated: This package is deprecated. Use destructuring assignment syntax instead.
+  lodash.omit@4.18.0:
+    resolution: {integrity: sha512-hZXIupXdHtocTnvIJ2aCd2vxKYtxex6gbiGuPvgBRnFQO9yu3AtmDAbVuCXcSsQx3INo/1g71OktlFFA/ES8Xg==}
 
   lodash.pad@4.5.1:
     resolution: {integrity: sha512-mvUHifnLqM+03YNzeTBS1/Gr6JRFjd3rRx88FHWUvamVaT9k2O/kXha3yBSOwB9/DTQrSTLJNHvLBBt2FdX7Mg==}
@@ -14969,7 +14969,7 @@ snapshots:
       '@types/react': 19.3.0
       '@types/react-dom': 19.3.0(@types/react@19.3.0)
       boring-avatars: 1.11.2
-      lodash.omit: 4.5.0
+      lodash.omit: 4.18.0
       motion: 12.19.1(@emotion/is-prop-valid@1.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       qr-code-styling: 1.9.2
       react: 19.3.1
@@ -19491,7 +19491,7 @@ snapshots:
 
   lodash.mergewith@4.6.2: {}
 
-  lodash.omit@4.5.0: {}
+  lodash.omit@4.18.0: {}
 
   lodash.pad@4.5.1: {}
 

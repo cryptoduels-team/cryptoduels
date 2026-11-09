@@ -65,6 +65,9 @@ overrides:
   # hardhat-utils 4.1.7-4.1.9 declare ^6, 4.2.0+ declare ^7.29.0, and hardhat
   # 3.17.0 depends on hardhat-utils ^4.2.0. The floor above covers every copy.
   "lodash": ">=4.18.0"
+  # GHSA-xxjr-mmjv-4gpg + GHSA-f23m-r3pf-42rh (prototype pollution in _.unset/_.omit/_.pullAt)
+  # Production chain: web > @sky-mavis/tanto-widget@0.0.5 > lodash.omit@4.5.0
+  "lodash.omit": ">=4.18.0"
   "defu": ">=6.1.5"
   "@walletconnect/ethereum-provider": ">=2.23.9"
   "@walletconnect/relay-auth": ">=1.1.0"
