@@ -10,7 +10,6 @@ import { QueryProvider } from '@/shared/providers/QueryProvider';
 import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider';
 import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
 import { LazyCommandPalette } from '@/shared/ui/LazyCommandPalette';
-import { WebVitals } from '@/shared/ui/WebVitals';
 
 /**
  * Everything a client component needs, and nothing a static page should pay for.
@@ -27,11 +26,11 @@ import { WebVitals } from '@/shared/ui/WebVitals';
  *   - Legal, `not-found` and `~offline` stay on the bare root layout in
  *     `app/layout.tsx`: server HTML, fonts and metadata only, no client bundle.
  *
- * Trade-off accepted, and it is a real one: these five pages no longer report
- * Web Vitals to `/api/vitals`, register the service worker, or reach Vercel
- * Analytics until the visitor opens an interactive route. A landing on
- * `/privacy` therefore does not install the PWA. Legal pages are the last place
- * worth spending RUM budget on, and the byte saving is on the first paint every
+ * Trade-off accepted, and it is a real one: these five pages no longer register
+ * the service worker or reach Vercel Analytics and Speed Insights until the
+ * visitor opens an interactive route. A landing on `/privacy` therefore does not
+ * install the PWA. Legal pages are the last place worth spending RUM budget on,
+ * and the byte saving is on the first paint every
  * visitor pays.
  *
  * Do not move a provider back to `app/layout.tsx`: one client component there
@@ -49,7 +48,6 @@ export default function InteractiveLayout({ children }: { children: ReactNode })
     <TrustedTypesProvider>
       <MotionFeaturesProvider>
         <QueryProvider>
-          <WebVitals />
           {children}
           <LazyCommandPalette />
         </QueryProvider>

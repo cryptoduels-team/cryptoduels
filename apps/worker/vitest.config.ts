@@ -10,10 +10,14 @@ import { defineConfig } from 'vitest/config';
  * (upstream defect — caller promises reject with AbortError, but the
  * library's internal `new Promise(internalResolve => ...)` gate promise in
  * `enqueue` is never settled, and 7.3.2 does not fix it). Those unsettleable
- * library-internal promises trip `detectAsyncLeaks` in
- * `src/concurrency/p-limit-usage.test.ts`, so that single file runs in its
- * own project with the detector off. Every other file keeps the strict
- * zero-leak gate. Track: engram `tech-debt/worker/p-limit-leak-gate`.
+ * library-internal promises trip `detectAsyncLeaks`.
+ *
+ * No test file exercises that path today, so there is no exempt project: a
+ * `worker-leak-exempt` project was declared for `src/concurrency/p-limit-usage.test.ts`
+ * and that file was never written, which left the project matching zero files.
+ * If such a test is added, it needs its own project with `detectAsyncLeaks: false`
+ * and a header pointing at the defect, or the strict gate will fail on a bug that
+ * is not ours. Track: engram `tech-debt/worker/p-limit-leak-gate`.
  */
 export default defineConfig({
   test: {
@@ -73,8 +77,6 @@ export default defineConfig({
             '**/dist/**',
             '**/*.wire.test.ts',
             '**/*.property.test.ts',
-            // Runs in the `worker-leak-exempt` project — see file header.
-            'src/concurrency/p-limit-usage.test.ts',
             // Runs in the `worker-golden` project — see its comment below.
             'tests/golden/**',
           ],
@@ -103,22 +105,6 @@ export default defineConfig({
           // tier, which has the same shape of cost.
           testTimeout: 20_000,
           detectAsyncLeaks: true,
-          setupFiles: ['./test/setup.ts'],
-        },
-      },
-      {
-        test: {
-          name: 'worker-leak-exempt',
-          pool: 'forks',
-          environment: 'node',
-          globals: false,
-          include: ['src/concurrency/p-limit-usage.test.ts'],
-          exclude: ['**/node_modules/**', '**/dist/**'],
-          // p-limit 7.3.1/7.3.2 upstream defect: internal gate promises are
-          // never settled after `clearQueue()` with `rejectOnClear: true`.
-          // Nothing observable leaks from the public API — see the test file
-          // header. Remove this project once upstream fixes the internals.
-          detectAsyncLeaks: false,
           setupFiles: ['./test/setup.ts'],
         },
       },
