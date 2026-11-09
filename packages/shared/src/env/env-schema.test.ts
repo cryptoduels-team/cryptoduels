@@ -105,6 +105,72 @@ describe('workerEnvSchema', () => {
     const result = workerEnvSchema.safeParse({});
     expect(result.success).toBe(false);
   });
+
+  // ---------------------------------------------------------------------------
+  // Bot env var format validation (S4)
+  // ---------------------------------------------------------------------------
+
+  describe('bot env var validation (S4)', () => {
+    it('accepts empty BOT_PRIVATE_KEY (bot disabled)', () => {
+      const result = workerEnvSchema.safeParse({
+        ...WORKER_MINIMAL,
+        BOT_PRIVATE_KEY: '',
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it('accepts empty BOT_ADDRESS (bot disabled)', () => {
+      const result = workerEnvSchema.safeParse({
+        ...WORKER_MINIMAL,
+        BOT_ADDRESS: '',
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it('rejects BOT_PRIVATE_KEY that is a truncated hex key (too short)', () => {
+      const result = workerEnvSchema.safeParse({
+        ...WORKER_MINIMAL,
+        BOT_PRIVATE_KEY: `0x${'a'.repeat(32)}`,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('rejects BOT_PRIVATE_KEY that contains non-hex characters', () => {
+      const result = workerEnvSchema.safeParse({
+        ...WORKER_MINIMAL,
+        BOT_PRIVATE_KEY: `0x${'zzzz'.repeat(16)}`,
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('rejects BOT_ADDRESS without 0x prefix (40 hex chars)', () => {
+      const result = workerEnvSchema.safeParse({
+        ...WORKER_MINIMAL,
+        BOT_ADDRESS: 'b'.repeat(40),
+      });
+      expect(result.success).toBe(false);
+    });
+
+    it('accepts valid BOT_PRIVATE_KEY format (0x + 64 hex)', () => {
+      const result = workerEnvSchema.safeParse({
+        ...WORKER_MINIMAL,
+        BOT_PRIVATE_KEY: `0x${'de'.repeat(32)}`,
+      });
+      expect(result.success).toBe(true);
+      if (!result.success) return;
+      expect(result.data.BOT_PRIVATE_KEY).toBe(`0x${'de'.repeat(32)}`);
+    });
+
+    it('accepts valid BOT_ADDRESS format (0x + 40 hex)', () => {
+      const result = workerEnvSchema.safeParse({
+        ...WORKER_MINIMAL,
+        BOT_ADDRESS: `0x${'a1'.repeat(20)}`,
+      });
+      expect(result.success).toBe(true);
+      if (!result.success) return;
+      expect(result.data.BOT_ADDRESS).toBe(`0x${'a1'.repeat(20)}`);
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

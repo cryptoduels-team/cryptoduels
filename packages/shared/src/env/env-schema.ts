@@ -66,8 +66,18 @@ const workerEnvSchema = z.object({
 
   // Bot
   BOT_ENABLED: z.stringbool().default(false),
-  BOT_PRIVATE_KEY: z.string().default(''),
-  BOT_ADDRESS: z.string().default(''),
+  BOT_PRIVATE_KEY: z
+    .string()
+    .default('')
+    .refine((v) => v === '' || /^0x[0-9a-fA-F]{64}$/.test(v), {
+      message: 'BOT_PRIVATE_KEY must be 0x + 64 hex chars or empty',
+    }),
+  BOT_ADDRESS: z
+    .string()
+    .default('')
+    .refine((v) => v === '' || /^0x[0-9a-fA-F]{40}$/.test(v), {
+      message: 'BOT_ADDRESS must be 0x + 40 hex chars or empty',
+    }),
   BOT_MATCH_DELAY_MS: z.coerce.number().int().default(5000),
 
   // VRF
