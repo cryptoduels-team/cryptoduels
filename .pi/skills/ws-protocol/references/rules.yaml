@@ -69,8 +69,8 @@ rules:
   - id: ws-protocol/ws-dep-version
     type: version
     target: "apps/worker/package.json"
-    expect: "ws@>=8.21.3"
-    description: ws dependency MUST be >=8.21.3 (pinned ^8.21.3 in repo — latest 8.22.0 available; bump pending).
+    expect: "ws@>=8.22.2"
+    description: ws dependency MUST be >=8.22.2 (pinned ^8.22.2 in repo — latest 8.22.2 available).
     severity: warn
 
   - id: ws-protocol/zod-dep-version
