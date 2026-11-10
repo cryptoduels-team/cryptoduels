@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { zeroHash } from 'viem';
-import { DUEL_FIELD, DuelStatus } from './constants.js';
+import { DUEL_FIELD, DuelStatus, TIER_1 } from './constants.js';
 import { withActiveDuelFixture } from './fixtures.js';
 
 /**
@@ -104,6 +104,45 @@ describe('INV-StructFieldsAlignment (sentinel): DUEL_FIELD ↔ Duel struct on-ch
       reqHash,
       zeroHash,
       'vrfRequestHash de un duel ACTIVE no debería ser zero (createDuel solicita VRF)',
+    );
+
+    // Campos 8–11: añadidos al struct después del MVP. drawSeed y drawSeedStored
+    // se validan por tipo (bigint/boolean), que ya distingue un índice desplazado.
+    // feeBpsAtMatch y skillAtMatch son AMBOS 'number', así que el tipo no ve un
+    // intercambio entre ellos: por eso se validan también por rango de valor.
+    assert.equal(
+      typeof duel[DUEL_FIELD.drawSeed],
+      'bigint',
+      'drawSeed debería ser bigint (uint256)',
+    );
+    assert.equal(
+      typeof duel[DUEL_FIELD.drawSeedStored],
+      'boolean',
+      'drawSeedStored debería ser boolean',
+    );
+    assert.equal(
+      typeof duel[DUEL_FIELD.feeBpsAtMatch],
+      'number',
+      'feeBpsAtMatch debería ser number (uint16)',
+    );
+    assert.equal(
+      typeof duel[DUEL_FIELD.skillAtMatch],
+      'number',
+      'skillAtMatch debería ser number (uint8)',
+    );
+
+    // Los dos son 'number', así que un intercambio entre sus índices pasaría las
+    // aserciones de tipo. El rango los distingue: el fee es 0 o los bps del tier
+    // (400), mientras skillAtMatch solo puede ser 0/1/2 (legacy/chance/skill).
+    const feeBpsAtMatch = duel[DUEL_FIELD.feeBpsAtMatch] as number;
+    const skillAtMatch = duel[DUEL_FIELD.skillAtMatch] as number;
+    assert.ok(
+      feeBpsAtMatch === 0 || feeBpsAtMatch === TIER_1.feeBps,
+      `feeBpsAtMatch debería ser 0 o los bps del tier (${TIER_1.feeBps}), es ${feeBpsAtMatch}`,
+    );
+    assert.ok(
+      skillAtMatch === 0 || skillAtMatch === 1 || skillAtMatch === 2,
+      `skillAtMatch debería ser 0|1|2, es ${skillAtMatch}`,
     );
   });
 });

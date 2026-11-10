@@ -138,9 +138,10 @@ rules:
 
   - id: react-component-testing/anti-pattern-assert-tailwind
     type: anti-pattern
-    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
+    target: "apps/web/src/{games,duels,wallet,landing,matchmaking}/**/*.test.{ts,tsx}"
     expect: "toHaveClass"
-    description: "NO testear clases Tailwind — testear comportamiento via roles/text"
+    description: "NO testear clases Tailwind en componentes de dominio — testear comportamiento via roles/texto. Exento: apps/web/src/shared/ui/**, donde el className ES el contrato del primitivo de diseno (passthrough de className, mapeo size->clase)."
+    note: "Scope narrowed 2026-11-10. The rule previously covered all of apps/web/src at info severity and reported 17 files, half of them design-system primitives asserting their own API (skeleton size -> h-10/w-full, className passthrough -> extra-x). A gate that cries wolf on its own contract gets ignored, so shared/ui is out of scope. The 9 remaining domain files (games/*, duels/ui, landing/*) are a measured follow-up, not a silent pass."
     severity: info
 
   - id: react-component-testing/config-retry-false

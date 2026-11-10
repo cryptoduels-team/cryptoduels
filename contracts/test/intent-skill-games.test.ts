@@ -10,7 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { TIER_1 } from './helpers/constants.js';
+import { DUEL_FIELD, INTENT_FIELD, TIER_1 } from './helpers/constants.js';
 import { withDepositsFixture } from './helpers/fixtures.js';
 
 const CHESS = 3;
@@ -59,11 +59,11 @@ async function expectRevert(promise: Promise<unknown>, pattern: RegExp, message?
 async function readDuel(vault: Vault, duelId: bigint) {
   const duel = await vault.read.duels([duelId]);
   return {
-    player1: duel[0],
-    player2: duel[1],
-    gameType: duel[3],
-    status: duel[5],
-    vrfRequestHash: duel[7],
+    player1: duel[DUEL_FIELD.player1],
+    player2: duel[DUEL_FIELD.player2],
+    gameType: duel[DUEL_FIELD.gameType],
+    status: duel[DUEL_FIELD.status],
+    vrfRequestHash: duel[DUEL_FIELD.vrfRequestHash],
   };
 }
 
@@ -77,7 +77,7 @@ describe('Intent path — skill games', () => {
     // A call that does not revert proves nothing on its own: assert the intent
     // exists and the money moved, or this test would also pass on a no-op.
     const intent = await vault.read.readDuelIntent([intentId]);
-    assert.equal(intent[5], true, 'the intent is open');
+    assert.equal(intent[INTENT_FIELD.open], true, 'the intent is open');
     assert.equal(await vault.read.totalEscrow(), escrowBefore + TIER_1.amount);
   });
 
@@ -89,8 +89,8 @@ describe('Intent path — skill games', () => {
 
     const intent = await vault.read.readDuelIntent([intentId]);
     // Positional tuple: [player1, amount, expiresAt, tier, gameType, open]
-    assert.equal(intent[4], CHESS, 'gameType');
-    assert.equal(intent[5], true, 'open');
+    assert.equal(intent[INTENT_FIELD.gameType], CHESS, 'gameType');
+    assert.equal(intent[INTENT_FIELD.open], true, 'open');
     assert.equal(await vault.read.totalEscrow(), escrowBefore + TIER_1.amount);
   });
 

@@ -23,7 +23,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { TIER_1 } from './helpers/constants.js';
+import { DUEL_FIELD, TIER_1 } from './helpers/constants.js';
 import { withDepositsFixture } from './helpers/fixtures.js';
 
 const CHESS = 3;
@@ -45,9 +45,13 @@ async function openIntent(vault: Vault, player: Fixture['player1'], gameType = C
   return intentId;
 }
 
-async function duelOf(vault: Vault, duelId: bigint) {
+async function readDuel(vault: Vault, duelId: bigint) {
   const duel = await vault.read.duels([duelId]);
-  return { gameType: duel[3], status: duel[5], vrfRequestHash: duel[7] };
+  return {
+    gameType: duel[DUEL_FIELD.gameType],
+    status: duel[DUEL_FIELD.status],
+    vrfRequestHash: duel[DUEL_FIELD.vrfRequestHash],
+  };
 }
 
 describe('Skill classification is frozen at creation', () => {
@@ -60,7 +64,7 @@ describe('Skill classification is frozen at creation', () => {
     await vault.write.setSkillGameType([CHESS, false], { account: owner.account });
     await vault.write.joinDuel([intentId], { account: player2.account });
 
-    const duel = await duelOf(vault, 1n);
+    const duel = await readDuel(vault, 1n);
     assert.equal(duel.vrfRequestHash, ZERO_HASH, 'no randomness was requested');
     assert.equal(duel.gameType, CHESS);
   });
@@ -96,7 +100,7 @@ describe('Skill classification is frozen at creation', () => {
       account: operator.account,
     });
 
-    const duel = await duelOf(vault, 1n);
+    const duel = await readDuel(vault, 1n);
     assert.equal(duel.status, 2, 'RESOLVED');
   });
 
@@ -110,7 +114,7 @@ describe('Skill classification is frozen at creation', () => {
 
     await vault.write.cancelDuel([1n], { account: player1.account });
 
-    const duel = await duelOf(vault, 1n);
+    const duel = await readDuel(vault, 1n);
     assert.equal(duel.status, 3, 'CANCELLED');
   });
 
@@ -143,7 +147,7 @@ describe('Skill classification is frozen at creation', () => {
     );
     await vault.write.setSkillGameType([CHESS, false], { account: owner.account });
 
-    const duel = await duelOf(vault, 1n);
+    const duel = await readDuel(vault, 1n);
     assert.equal(duel.vrfRequestHash, ZERO_HASH, 'still a skill duel after the flip');
     assert.equal(duel.gameType, CHESS);
   });
@@ -158,7 +162,7 @@ describe('Skill classification is frozen at creation', () => {
     );
     await vault.write.setSkillGameType([COIN_FLIP, true], { account: owner.account });
 
-    const duel = await duelOf(vault, 1n);
+    const duel = await readDuel(vault, 1n);
     assert.notEqual(duel.vrfRequestHash, ZERO_HASH, 'the snapshot wins over the mapping');
   });
 });

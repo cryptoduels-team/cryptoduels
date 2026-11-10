@@ -49,8 +49,15 @@ async function withActiveSkillDuelFixture() {
   return { ...base, duelId: 1n };
 }
 
+type Fixture = Awaited<ReturnType<typeof deployFixture>>;
+
 /** Accounting invariant checker. */
-async function checkInvariant(vault: any, usdc: any, players: string[], feeReceivers: string[]) {
+async function checkInvariant(
+  vault: Fixture['vault'],
+  usdc: Fixture['usdc'],
+  players: `0x${string}`[],
+  feeReceivers: `0x${string}`[],
+) {
   let sumBalances = 0n;
   for (const player of players) {
     sumBalances += await vault.read.balances([player]);
@@ -212,8 +219,8 @@ describe('Skill Games', () => {
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
       await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, 42n]);
       const duelAfter = await base.vault.read.duels([1n]);
-      assert.equal(duelAfter[8], 42n); // drawSeed
-      assert.equal(duelAfter[9], true); // drawSeedStored
+      assert.equal(duelAfter[DUEL_FIELD.drawSeed], 42n); // drawSeed
+      assert.equal(duelAfter[DUEL_FIELD.drawSeedStored], true); // drawSeedStored
       assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.ACTIVE); // still ACTIVE
     });
 
@@ -829,7 +836,7 @@ describe('Skill Games', () => {
       const fee = (pot * BigInt(TIER_1.feeBps)) / 10_000n;
       const prize = pot - fee;
 
-      const decoded: any = decodeEventLog({
+      const decoded = decodeEventLog({
         abi: vault.abi,
         data: rawLog.data,
         topics: rawLog.topics,
@@ -884,7 +891,7 @@ describe('Skill Games', () => {
       });
       assert.ok(rawLog, 'SkillDuelDrawDecided event not found for Pong');
 
-      const decoded: any = decodeEventLog({
+      const decoded = decodeEventLog({
         abi: base.vault.abi,
         data: rawLog.data,
         topics: rawLog.topics,
@@ -922,8 +929,8 @@ describe('Skill Games', () => {
 
       // Seed should be stored (even though it's 0)
       const duelAfter = await base.vault.read.duels([1n]);
-      assert.equal(duelAfter[8], 0n); // drawSeed
-      assert.equal(duelAfter[9], true); // drawSeedStored (not drawSeed != 0)
+      assert.equal(duelAfter[DUEL_FIELD.drawSeed], 0n); // drawSeed
+      assert.equal(duelAfter[DUEL_FIELD.drawSeedStored], true); // drawSeedStored (not drawSeed != 0)
 
       // resolveSkillDraw should work with seed=0
       await base.vault.write.resolveSkillDraw([1n, REPLAY_HASH], {
@@ -934,8 +941,8 @@ describe('Skill Games', () => {
       assert.equal(resolved[DUEL_FIELD.status], DuelStatus.RESOLVED);
 
       // drawSeed cleared after resolution
-      assert.equal(resolved[8], 0n);
-      assert.equal(resolved[9], false); // drawSeedStored = false
+      assert.equal(resolved[DUEL_FIELD.drawSeed], 0n);
+      assert.equal(resolved[DUEL_FIELD.drawSeedStored], false); // drawSeedStored = false
     });
 
     it('resolveSkillDraw reverts with DrawSeedNotAvailable when no seed stored', async () => {

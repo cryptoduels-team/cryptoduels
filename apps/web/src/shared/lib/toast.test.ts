@@ -106,7 +106,7 @@ describe('toast — guardedEmit MAX_TOASTS guard', () => {
     expect(sileoMock.success).toHaveBeenCalledTimes(4);
   });
 
-  it('TST.6 — setTimeout 6000ms removes ID from activeIds (next emit does not over-clear)', async () => {
+  it('TST.6 — after the cleanup window elapses, a later emit evicts nothing', async () => {
     const toast = await importFreshToast();
     toast.success('a');
     toast.success('b');

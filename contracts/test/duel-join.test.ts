@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { decodeEventLog, parseUnits, toHex } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
-import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
+import { DUEL_FIELD, DuelStatus, GameType, INTENT_FIELD, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 /** Extract intentId from a DuelIntentCreated event in the tx receipt. */
@@ -61,10 +61,12 @@ describe('joinDuel — chance game (CoinFlip)', () => {
     const { vault, player1, player2, owner, publicClient } = await withDepositsFixture();
 
     // Ensure CoinFlip is a chance game (default)
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
     // Player 1 creates an intent
-    const createHash = await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    const createHash = await vault.write.createDuelIntent([GameType.CoinFlip, 1], {
+      account: player1.account,
+    });
     const createReceipt = await publicClient.waitForTransactionReceipt({ hash: createHash });
     const intentId = getIntentId(createReceipt);
 
@@ -130,15 +132,19 @@ describe('joinDuel — chance game (CoinFlip)', () => {
 
     const duel = await vault.read.duels([duelId]);
     assert.equal(
-      duel[0].toLowerCase(),
+      duel[DUEL_FIELD.player1].toLowerCase(),
       player1.account.address.toLowerCase(),
       'player1 is creator',
     );
-    assert.equal(duel[1].toLowerCase(), player2.account.address.toLowerCase(), 'player2 is joiner');
+    assert.equal(
+      duel[DUEL_FIELD.player2].toLowerCase(),
+      player2.account.address.toLowerCase(),
+      'player2 is joiner',
+    );
     assert.equal(duel[DUEL_FIELD.amount], TIER_1.amount, 'amount matches tier');
-    assert.equal(Number(duel[3]), 0, 'gameType is CoinFlip');
-    assert.equal(Number(duel[4]), 1, 'tier is 1');
-    assert.equal(Number(duel[5]), DuelStatus.ACTIVE, 'status is ACTIVE');
+    assert.equal(Number(duel[DUEL_FIELD.gameType]), GameType.CoinFlip, 'gameType is CoinFlip');
+    assert.equal(Number(duel[DUEL_FIELD.tier]), 1, 'tier is 1');
+    assert.equal(Number(duel[DUEL_FIELD.status]), DuelStatus.ACTIVE, 'status is ACTIVE');
 
     // --- inDuel set for both ---
     assert.equal(await vault.read.inDuel([player1.account.address]), true, 'player1 inDuel');
@@ -146,20 +152,21 @@ describe('joinDuel — chance game (CoinFlip)', () => {
 
     // --- VRF request hash is set ---
     assert.ok(
-      duel[7] !== '0x0000000000000000000000000000000000000000000000000000000000000000',
+      duel[DUEL_FIELD.vrfRequestHash] !==
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
       'VRF request hash is set',
     );
 
     // --- vrfRequestToDuelId mapping ---
     assert.equal(
-      await vault.read.vrfRequestToDuelId([duel[7]]),
+      await vault.read.vrfRequestToDuelId([duel[DUEL_FIELD.vrfRequestHash]]),
       duelId,
       'vrfRequestToDuelId maps to duelId',
     );
 
     // --- Intent closed and counter back to 0 ---
     const intent = await vault.read.readDuelIntent([intentId]);
-    assert.equal(intent[5], false, 'intent.open is false after join');
+    assert.equal(intent[INTENT_FIELD.open], false, 'intent.open is false after join');
 
     const countAfter = await vault.read.getOpenIntentCount([player1.account.address]);
     assert.equal(Number(countAfter), 0, '_openIntentCount back to 0');
@@ -209,9 +216,9 @@ describe('joinDuel — chance game (CoinFlip)', () => {
 describe('joinDuel — zero msg.value', () => {
   it('reverts with VrfFeeRequired', async () => {
     const { vault, player1, player2, owner, publicClient } = await withDepositsFixture();
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
-    await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    await vault.write.createDuelIntent([GameType.CoinFlip, 1], { account: player1.account });
 
     const vaultBalBefore = await publicClient.getBalance({ address: vault.address });
     const creatorBalBefore = await vault.read.balances([player1.account.address]);
@@ -251,9 +258,9 @@ describe('joinDuel — zero msg.value', () => {
 describe('joinDuel — own intent', () => {
   it('reverts with CannotJoinOwnIntent', async () => {
     const { vault, player1, owner } = await withDepositsFixture();
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
-    await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    await vault.write.createDuelIntent([GameType.CoinFlip, 1], { account: player1.account });
 
     await assert.rejects(
       vault.write.joinDuel([0n], { account: player1.account, value: 100_000_000_000_000_000n }),
@@ -267,9 +274,9 @@ describe('joinDuel — own intent', () => {
 describe('joinDuel — expired intent', () => {
   it('reverts with IntentNotOpen after explicit expire', async () => {
     const { vault, player1, player2, owner, testClient } = await withDepositsFixture();
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
-    await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    await vault.write.createDuelIntent([GameType.CoinFlip, 1], { account: player1.account });
 
     // Warp past TTL
     await testClient.request({ method: 'evm_increaseTime', params: [toHex(65n)] });
@@ -292,10 +299,12 @@ describe('joinDuel — open-but-expired intent', () => {
   it('reverts with IntentExpired and intent stays open', async () => {
     const { vault, player1, player2, owner, testClient, publicClient } =
       await withDepositsFixture();
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
     // Player 1 creates an intent
-    const hash = await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    const hash = await vault.write.createDuelIntent([GameType.CoinFlip, 1], {
+      account: player1.account,
+    });
     await publicClient.waitForTransactionReceipt({ hash });
 
     // Vault balance before = 0
@@ -342,9 +351,9 @@ describe('joinDuel — open-but-expired intent', () => {
 describe('joinDuel — cancelled intent', () => {
   it('reverts with IntentNotOpen', async () => {
     const { vault, player1, player2, owner } = await withDepositsFixture();
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
-    await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    await vault.write.createDuelIntent([GameType.CoinFlip, 1], { account: player1.account });
 
     // Cancel by creator
     await vault.write.cancelDuelIntent([0n], { account: player1.account });
@@ -362,10 +371,12 @@ describe('joinDuel — cancelled intent', () => {
 describe('joinDuel — double join', () => {
   it('first join succeeds, second join reverts with IntentNotOpen', async () => {
     const { vault, player1, player2, owner, publicClient } = await withDepositsFixture();
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
     // Create intent for player1
-    const createHash = await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    const createHash = await vault.write.createDuelIntent([GameType.CoinFlip, 1], {
+      account: player1.account,
+    });
     const createReceipt = await publicClient.waitForTransactionReceipt({ hash: createHash });
     const intentId = getIntentId(createReceipt);
 
@@ -391,11 +402,13 @@ describe('joinDuel — double join', () => {
 describe('joinDuel — insufficient balance', () => {
   it('reverts with InsufficientBalance and leaves intent open', async () => {
     const { vault, player1, player2, owner, publicClient, testClient } = await deployFixture();
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
     // Player 1 deposits and creates intent
     await vault.write.deposit([TIER_1.amount], { account: player1.account });
-    const hash1 = await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    const hash1 = await vault.write.createDuelIntent([GameType.CoinFlip, 1], {
+      account: player1.account,
+    });
     const receipt1 = await publicClient.waitForTransactionReceipt({ hash: hash1 });
     const intentId = getIntentId(receipt1);
 
@@ -420,7 +433,7 @@ describe('joinDuel — insufficient balance', () => {
     assert.equal(Number(countAfter), Number(countBefore), '_openIntentCount unchanged');
 
     const intent = await vault.read.readDuelIntent([intentId]);
-    assert.equal(intent[5], true, 'intent.open is still true');
+    assert.equal(intent[INTENT_FIELD.open], true, 'intent.open is still true');
     assert.equal(await vault.read.totalEscrow(), escrowBefore, 'escrow unchanged');
   });
 });
@@ -430,9 +443,11 @@ describe('joinDuel — insufficient balance', () => {
 describe('joinDuel — pause behavior', () => {
   it('paused blocks join but creator can still cancel', async () => {
     const { vault, player1, player2, owner, publicClient } = await withDepositsFixture();
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
-    const hash = await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    const hash = await vault.write.createDuelIntent([GameType.CoinFlip, 1], {
+      account: player1.account,
+    });
     const receipt = await publicClient.waitForTransactionReceipt({ hash: hash });
     const intentId = getIntentId(receipt);
 
@@ -458,7 +473,7 @@ describe('joinDuel — pause behavior', () => {
     );
 
     const intent = await vault.read.readDuelIntent([intentId]);
-    assert.equal(intent[5], false, 'intent.open is false after cancel');
+    assert.equal(intent[INTENT_FIELD.open], false, 'intent.open is false after cancel');
   });
 });
 
@@ -467,13 +482,13 @@ describe('joinDuel — pause behavior', () => {
 describe('joinDuel — joiner has zero balance', () => {
   it('creator has ample balance, joiner has zero — reverts InsufficientBalance', async () => {
     const { vault, player1, player2, owner } = await deployFixture();
-    await vault.write.setSkillGameType([0, false], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.CoinFlip, false], { account: owner.account });
 
     // Creator deposits plenty
     await vault.write.deposit([parseUnits('100', 6)], { account: player1.account });
     // Joiner has zero balance (no deposit)
 
-    await vault.write.createDuelIntent([0, 1], { account: player1.account });
+    await vault.write.createDuelIntent([GameType.CoinFlip, 1], { account: player1.account });
 
     await assert.rejects(
       vault.write.joinDuel([0n], {
@@ -495,8 +510,12 @@ describe('joinDuel — accounting invariant', () => {
     const p2Addr = player2.account.address;
 
     // Create intent + join (skill game — msg.value == 0)
-    await vault.write.setSkillGameType([5, true], { account: owner.account });
-    const createHash = await vault.write.createDuelIntent([5, 1], { account: player1.account });
+    await vault.write.setSkillGameType([GameType.RockPaperScissors, true], {
+      account: owner.account,
+    });
+    const createHash = await vault.write.createDuelIntent([GameType.RockPaperScissors, 1], {
+      account: player1.account,
+    });
     await publicClient.waitForTransactionReceipt({ hash: createHash });
 
     await vault.write.joinDuel([0n], {
@@ -527,13 +546,19 @@ describe('joinDuel — unique duel IDs', () => {
     const { vault, player1, player2, owner, publicClient } = await withDepositsFixture();
 
     // Skill games keep msg.value at zero for this fixture.
-    await vault.write.setSkillGameType([5, true], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.RockPaperScissors, true], {
+      account: owner.account,
+    });
 
     // Both intents exist first: an open intent does not put anyone in a duel.
-    const hash1 = await vault.write.createDuelIntent([5, 1], { account: player1.account });
+    const hash1 = await vault.write.createDuelIntent([GameType.RockPaperScissors, 1], {
+      account: player1.account,
+    });
     const receipt1 = await publicClient.waitForTransactionReceipt({ hash: hash1 });
     const intentId1 = getIntentId(receipt1);
-    const hash2 = await vault.write.createDuelIntent([5, 1], { account: player1.account });
+    const hash2 = await vault.write.createDuelIntent([GameType.RockPaperScissors, 1], {
+      account: player1.account,
+    });
     const receipt2 = await publicClient.waitForTransactionReceipt({ hash: hash2 });
     const intentId2 = getIntentId(receipt2);
 
@@ -551,7 +576,7 @@ describe('joinDuel — unique duel IDs', () => {
 
     // And a player inside a duel cannot open another one.
     await assert.rejects(
-      vault.write.createDuelIntent([5, 1], { account: player1.account }),
+      vault.write.createDuelIntent([GameType.RockPaperScissors, 1], { account: player1.account }),
       /PlayerInDuel/,
     );
   });
@@ -562,9 +587,13 @@ describe('joinDuel — unique duel IDs', () => {
 describe('joinDuel — skill game (RPS)', () => {
   it('joinDuel works for skill games with msg.value == 0', async () => {
     const { vault, player1, player2, owner, publicClient } = await withDepositsFixture();
-    await vault.write.setSkillGameType([5, true], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.RockPaperScissors, true], {
+      account: owner.account,
+    });
 
-    const hash = await vault.write.createDuelIntent([5, 1], { account: player1.account });
+    const hash = await vault.write.createDuelIntent([GameType.RockPaperScissors, 1], {
+      account: player1.account,
+    });
     const receipt = await publicClient.waitForTransactionReceipt({ hash: hash });
     const intentId = getIntentId(receipt);
 
@@ -583,11 +612,11 @@ describe('joinDuel — skill game (RPS)', () => {
 
     const duelId = getDuelId(joinReceipt);
     const duel = await vault.read.duels([duelId]);
-    assert.equal(Number(duel[3]), 5, 'gameType is RPS');
-    assert.equal(Number(duel[5]), DuelStatus.ACTIVE, 'status is ACTIVE');
+    assert.equal(Number(duel[DUEL_FIELD.gameType]), GameType.RockPaperScissors, 'gameType is RPS');
+    assert.equal(Number(duel[DUEL_FIELD.status]), DuelStatus.ACTIVE, 'status is ACTIVE');
     // Skill games: vrfRequestHash is bytes32(0) — seed requested lazily
     assert.equal(
-      duel[7],
+      duel[DUEL_FIELD.vrfRequestHash],
       '0x0000000000000000000000000000000000000000000000000000000000000000',
       'skill game VRF hash is zero',
     );
@@ -601,7 +630,7 @@ describe('joinDuel — skill game (RPS)', () => {
 
     // Intent closed
     const intent = await vault.read.readDuelIntent([intentId]);
-    assert.equal(intent[5], false, 'intent closed after skill game join');
+    assert.equal(intent[INTENT_FIELD.open], false, 'intent closed after skill game join');
   });
 });
 
@@ -610,9 +639,13 @@ describe('joinDuel — skill game (RPS)', () => {
 describe('joinDuel — skill game rejects msg.value > 0', () => {
   it('reverts with RonNotAcceptedForSkillGames and vault balance unchanged', async () => {
     const { vault, player1, player2, owner, publicClient } = await withDepositsFixture();
-    await vault.write.setSkillGameType([5, true], { account: owner.account });
+    await vault.write.setSkillGameType([GameType.RockPaperScissors, true], {
+      account: owner.account,
+    });
 
-    await vault.write.createDuelIntent([5, 1], { account: player1.account });
+    await vault.write.createDuelIntent([GameType.RockPaperScissors, 1], {
+      account: player1.account,
+    });
 
     const vaultBalBefore = await publicClient.getBalance({ address: vault.address });
 
