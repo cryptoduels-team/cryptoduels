@@ -54,7 +54,7 @@ Reglas: shared SOLO contiene tipos/constantes/validación transversal. Cero depe
 
 ## Layer 1B: GamePlugin Interface (VRF — SHARED, single source of truth)
 
-> Cross-ref: `solidity-ronin` (UUPS, hardhat-deploy v2, Solidity 0.8.28);
+> Cross-ref: `solidity-ronin` (UUPS, hardhat-deploy v2, Solidity 0.8.38);
 >   `solidity-testing` (loadFixture, fuzz); `defi-security` §Threat Model.
 
 The canonical game resolution logic lives in `packages/shared/src/types/game-plugin.ts`.

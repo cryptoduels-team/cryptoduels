@@ -42,8 +42,8 @@ metadata:
 >
 > VRF-instant games (CoinFlip, Dice, HigherLower, RPS): the VRF seed assigns both player values and determines the winner via `GamePlugin.winnerFromAssignment()` — the player never chooses (except CoinFlip with pre-choice). Skill games (Chess, Pong): worker is authoritative.
 
-> Verificado: 2026-10-20 (comprehensive rewrite — full plugin architecture).
-> **Current stack**: Next.js 16.3.8 + React 19.3.0 + Wagmi v2 + viem 2.56.7 + Tailwind 4.2.4 + `motion/react` (Framer Motion rebrand) + ws 8.21.3 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.28 + Hardhat 3.17 + OpenZeppelin 5.7.0 + rocketh 0.21 + xstate 5.33 + ioredis 6 + Effect 4.0.0-rc.115.
+> Verificado: 2026-11-10 (version bump — Solidity 0.8.38, Hardhat 3.21.2).
+> **Current stack**: Next.js 16.4.3 + React 19.3.1 + Wagmi v2 + viem 2.56.7 + Tailwind 4.2.4 + `motion/react` (Framer Motion rebrand) + ws 8.21.3 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.38 + Hardhat 3.21.2 + Foundry 1.9.0 + OpenZeppelin 5.7.0 + rocketh 0.21 + xstate 5.33 + ioredis 6 + Effect 4.0.0-rc.115.
 > **VRF event**: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §8.
 > **Critical architecture**: VRF games use `GamePlugin` interface + `GamePluginRegistry` in shared for resolution logic. `GameResolver.sol` mirrors on-chain. Skill games use `resolutionMode: 'skill'` in `GamePlugin` discriminated union + worker state machines.
 
