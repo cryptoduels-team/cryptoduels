@@ -1,23 +1,19 @@
 ---
 name: react-component-testing
 description: >-
-  React component testing with Vitest 5.0.5 + RTL for CryptoDuels.
-  Covers rendering, user interactions, hook testing, TanStack Query mocking,
-  async state, accessibility, motion mocking. Vitest 5: test tags,
-  mockThrow, aroundEach, test.extend, detect-async-leaks, Playwright trace UI,
-  coverage gates, v8, clearMocks, toMatchTextContent, visual regression,
-  toContainAnyBy, toContainOneBy, vi.when, delayed mock. jest-dom 7.0.1,
-  jsdom 30.1.2, fakeTimers fix, snapshot obsolete-key reporting. React 19:
-  form deprecation, FormData fix, RSC perf. Triggers on test component,
-  render, screen, userEvent, @testing-library, hook test, QueryClientProvider,
-  fireEvent, waitFor, act, getByRole, findByText, renderHook, vi.mock motion,
-  DataTable, vitest tags, mockThrow, aroundEach, test.extend,
-  detect-async-leaks, --repeats, toMatchScreenshot, Playwright trace,
-  vi.when, toMatchTextContent, toContainAnyBy, toContainOneBy, fsModuleCache,
-  toMatchObject asymmetric, spy stack overflow, FormEvent, SubmitEvent, RSC.
+  React component testing with Vitest 5.1 + RTL for CryptoDuels. Vitest 5.1:
+  --last-failed, --since-last-run, testCase.attempts(), stepFrames,
+  vi.waitFor message. Vitest 5: test tags, mockThrow, clearMocks, toMatchTextContent,
+  visual regression. jsdom 31.0.0 breaking documented. React 19.3: ViewTransition,
+  Fragment Refs. Motion 14: stepFrames. Next.js 16.4.x. Triggers on test component,
+  render, userEvent, @testing-library, hook test, QueryClientProvider, fireEvent,
+  waitFor, getByRole, renderHook, vitest tags, toMatchScreenshot, RSC,
+  --last-failed, --since-last-run, stepFrames. Triggers on test component, render,
+  screen, userEvent, @testing-library, hook test, QueryClientProvider, fireEvent,
+  waitFor, act, getByRole, findByText, renderHook, vi.mock motion.
 scope: frontend
 auto_invoke:
-  - "Use when relevant: React component testing with Vitest 5 + React Testing Library for CryptoDuels Next.js 16.3 App Router"
+  - "Use when relevant: React component testing with Vitest 5.1 + React Testing Library for CryptoDuels Next.js 16.4 App Router"
 ---
 
 # React Component Testing — CryptoDuels
@@ -32,35 +28,90 @@ La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la o
 - Cuerpo de 30-45 líneas, DAMP, un comportamiento por test; si un flujo toca dinero o autenticación de punta a punta, su lugar es Playwright, no jsdom.
 - Gate: `pnpm test:hygiene`.
 
-> Verificado: 2026-10-20
+> Verificado: 2026-11-10
 
 ## Stack
 
-- Vitest **5.0.5** (stable, 2026-10-15), `@testing-library/react` **16.3.3**, `@testing-library/user-event` **14.6.8**, `@testing-library/jest-dom` **7.0.1**
-- Environment: `jsdom` **30.1.2**, globals enabled. Requires Node **22+** (jsdom 30 / jest-dom 7 hard requirement). CryptoDuels runs on Node 22.23.2 ✅.
-- `@vitest/coverage-v8` **5.0.4** — V8 provider (not istanbuljs).
-- Tailwind **4.2.4** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
-- Next.js **16.3.x** App Router + RSC (stable actual **16.3.4**). Motion v13 (rebrand of framer-motion, zero React API changes).
+- Vitest **5.1.x** (stable, 2026-11-02), `@testing-library/react` **16.3.3**, `@testing-library/user-event` **14.6.9**, `@testing-library/jest-dom` **7.0.1**
+- Environment: `jsdom` **30.1.3** (repo: `^30.1.3`), globals enabled. Requires Node **22+** (jsdom 30 / jest-dom 7 hard requirement). CryptoDuels runs on Node 24 ✅.
+- `@vitest/coverage-v8` **5.x** — V8 provider (not istanbuljs).
+- Tailwind **4.x** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
+- Next.js **16.4.x** App Router + RSC (stable actual **16.4.3**). Motion v13.x (rebrand of framer-motion, zero React API changes). Framer Motion 14.x available — see Motion 14 section.
 
-> **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ya en Node 22 ✅.
+> **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ejecuta en Node 24 ✅.
 
-> **jsdom 30.1.2** (latest, 2026-09-30): Latest jsdom 30.x release. Patch-level — no breaking changes. (fuente: [jsdom 30.1.2 on npm](https://registry.npmjs.org/jsdom)).
+## Breaking Changes — jsdom 31.0.0 (CRITICO)
 
-> **jsdom 30.1.1** (patch, 2026-09-29): `Request` con `Blob` body en jsdom 28+ compatibility, `DOMException` stack trace fix. Minor patch — no behavior change expected. (fuente: [jsdom 30.1.1 on npm](https://registry.npmjs.org/jsdom/30.1.1)). CryptoDuels installs 30.1.0.
+> **jsdom 31.0.0** (2026-11-05, CRITICAL breaking) — [GitHub release](https://github.com/jsdom/jsdom/releases/tag/v31.0.0)
 
-> **Vitest 5.0.5** (2026-10-15, latest stable): Patch release on 5.0.4. Fixes: **keep vite default fs.deny with api token file** — prevents false-positive denial of API token files in test runner file access; **handle quoted file names in --changed** (#11395) — fixes `--changed` with filenames containing spaces/quotes; **skip builtin loading in async leak detector** — faster leak detection for tests with WS/timer code; **run hook cleanups when a later hook fails** (#11366) — critical for `aroundEach`/`aroundAll` cleanup guarantees; **release mocks of finished test files** (#11367) — prevents memory leaks in long test suites; **abort all running tests on cancel** (#11368) — instant shutdown on Ctrl+C instead of hanging; **browser: ignore synthetic pagehide events** (#11370) — prevents spurious navigation triggers in browser tests. No breaking changes vs 5.0.4. (fuente: [v5.0.5 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5))
+**NO actualizar a jsdom 31 en CryptoDuels aún.** Las siguientes migraciones son necesarias:
 
-> **Vitest 5.0.4** (2026-10-12, superseded by 5.0.5): Patch release on 5.0.3. New features: **`test.ui.theme`** experimental config, **highlight selector on multi-match** in trace viewer, `--changed` counter, `cache-deps` option, **fit/zoom** in trace viewer, CACHEDIR.TAG generation. Fixes: run fails on git/location filter errors, `fsModuleCache` enabled by default. No breaking changes vs 5.0.3. (fuente: [v5.0.4 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4))
+1. **Backend de canvas e imágenes**: `canvas` → `@napi-rs/canvas` v1.0.13+. `@napi-rs/canvas` como peer dep, WebP serialization soportado.
+2. **CSS parsing, selector matching y computed styles reescritos**: cascade layers, `@nesting`, `@scope`, `@property`, `@font-face`, typed `attr()`, `if()`, `:host`, `::slotted()`, `::part()`, `document.adoptedStyleSheets`. Computed values ahora "live".
+3. **HTML/XML parsing asíncrono**: `JSDOM` constructor, `JSDOM.fromURL()`, `JSDOM.fromFile()` pueden retornar documentos PARCIALMENTE parseados. Tests que asumen `document` completo pueden romperse. Workaround: esperar `DOMContentLoaded` o `window.load`.
 
-> **Vitest 5.0.3** (2026-09-30): Bug-fix only release. Critical fixes for CryptoDuels: **`result.status` isolated between `--repeats` runs** (#11218) — fixes false positives in flaky test detection; **no retry when `test.fails` fails expected** (#11219) — prevents silent test pass masking; cache key generators scoped per project. No breaking changes. (fuente: [v5.0.3 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3))
+Mientras tanto, mantén `jsdom@^30.1.3` en package.json. Para migrar a 31: instala `@napi-rs/canvas` como devDependency, actualiza setup.jsdom para usar `DOMParser` asíncrono si es necesario.
 
-> **Vitest 5.0.2** (2026-09-25, superseded by 5.0.5): Patch release on 5.0.1. Bug fixes: `expect.toMatchObject` with asymmetric matchers (#11100), spy stack overflow when spying on `Set.prototype.add` (#11299), reporter `hanging-process` uses entrypoint ESM (#11316), binds `process` when global is overwritten (#11343), jsdom `Request` with `Blob` body in jsdom 28+ (#11295). No breaking changes vs 5.0.1. (fuente: [v5.0.2 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2))
+## Breaking Changes — Framer Motion 13→14 (MAJOR)
 
-> **Vitest 5.0.1** (2026-09-15, superseded by 5.0.5): Patch release on 5.0.0. Bug fixes: UI trace view (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype recursion (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value (#11208), fakeTimers queueMicrotask/nextTick (#11261), deepMerge prototype handling (#11215), Deprecated `deps.optimizer.web` warning (#11214). (fuente: [v5.0.1 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1))
+> **Framer Motion 14.x** — [motion CHANGELOG](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md)
+
+- v14.0.0 removió internal APIs que se restauraron en 13.5.1 para compatibilidad con 13.0-13.4. **Las APIs internas removidas en 14.x NO volverán**.
+- CryptoDuels usa motion mock con alias `motion/react` → `src/test/__mocks__/motion.tsx`. Los mocks actuales siguen compatibles con 13.x.
+- **No actualizar a 14.x** hasta verificar que los mocks y animaciones de tests no usan APIs removidas.
+
+## Vitest 5.1 — Nuevas Features (2026-11-02)
+
+> [v5.1.0 release](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) (2026-11-02)
+
+| Feature | Uso en CryptoDuels |
+|---------|-------------------|
+| `--last-failed` | `vitest run --last-failed` — ejecutar solo tests que fallaron en run anterior (CI flaky guard) |
+| `--since-last-run` | `vitest run --since-last-run` — ejecutar tests afectados desde última run (CI incremental) |
+| `testCase.attempts()` | Acceder al numero de intentos por caso de test en reporters personalizados |
+| `vi.waitFor` con `message` | Mensaje descriptivo en waits: `vi.waitFor(() => ..., { message: 'espera X' })` |
+| fakeTimers para `node:timers` | Fake timers ahora soportan `node:timers` y `node:timers/promise` (no solo `setTimeout`) |
+| Temporal.Instant en `vi.setSystemTime()` | Soporte para Temporal.Instant como tiempo base |
+| capture aria snapshot en trace view | aria snapshots ahora aparecen en el trace viewer de Playwright |
+
+## Motion 14.6+ — stepFrames para tests de animación
+
+> [motion CHANGELOG](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md) — v14.6.0
+
+```tsx
+// Avanza la animación de una fase completa sin esperar frames reales
+test('coin flip lands on heads', async () => {
+  render(<CoinFlipCoin />);
+  const coin = screen.getByRole('img');
+  
+  // Iniciar animación
+  coin.style.transform = 'rotateY(0deg)';
+  await stepFrames(360); // gira una vuelta completa
+  
+  expect(coin.style.transform).toBe('rotateY(360deg)');
+});
+```
+
+## React 19.3 — ViewTransition, Fragment Refs, browser()
+
+> [React 19.3.0 release](https://github.com/facebook/react/releases/tag/v19.3.0), [19.3.1](https://github.com/facebook/react/releases/tag/v19.3.1)
+
+- **`<ViewTransition />`**: Transiciones entre states sin re-mount. Para tests RTL: verificar que la transición se ejecuta y no causa re-renders inesperados.
+- **Fragment Refs**: `React.createRef()` en fragments para referenciar múltiple children sin wrapper.
+- **`browser()` API**: Detectar features del navegador en tests (SSR-safe). Útil en tests donde se simula `isBrowser()`.
+- **Transiciones independientes (no encadenadas)**: No-enclosed transitions en React 19.3+ — cada transición es independiente.
+
+## Next.js 16.4.x
+
+> Stable actual: **16.4.3** (CryptoDuels) — [Next.js releases](https://github.com/vercel/next.js/releases)
+
+- Security release v16.4.5: 7 moderate advisories (use cache, Cache Components, Edge cookie exposure, Image Optimization, self-hosted pipelining). CVEs en `next/og` (RCE via GHSA-vcvr-r3jv-pc5j) y SSRF en Image Optimization (LOW — branding estático).
+- PPR y Cache Components estables — no cambios en tests RTL.
 
 ### React & Next.js
 
-- React 19.2.8 (Jul 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+- React **19.3.1** (latest) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+- Next.js **16.4.x** (stable actual 16.4.3) App Router + RSC + PPR
 
 ### Compatibility Matrix
 
@@ -68,11 +119,11 @@ La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la o
 >
 > | Package | Version actual (repo) | Ultima estable (ecosistema) | Node ≥ requirement | Match? |
 > |---------|---------------|----------------|--------------------|--------|
-> | Vitest | **5.0.1** (apps/web, apps/worker, packages/shared) | **5.0.5** | 22+ | ✅ sin breaking delta |
-> | jsdom | **30.1.0** | **30.1.2** | **22.22.2+** (30.x) | ✅ sin breaking delta |
+> | Vitest | **5.0.5** (apps/web, apps/worker, packages/shared) | **5.1.x** | 22+ | ✅ delta 5.1: --last-failed, --since-last-run, stepFrames, testCase.attempts |
+> | jsdom | **30.1.3** (apps/web/package.json: `^30.1.3`) | **30.1.3** | **22.22.2+** (30.x) | ✅ latest 30.x — NO 31.x aún |
 > | @testing-library/react | **16.3.3** | **16.3.3** | 18+ | ✅ latest |
 > | @testing-library/jest-dom | **7.0.1** | **7.0.1** | 22+ (7.0+) | ✅ latest |
-> | @testing-library/user-event | **14.6.7** | **14.6.8** | 18+ | ✅ sin breaking delta |
+> | @testing-library/user-event | **14.6.8** (repo) | **14.6.9** (latest) | 18+ | ✅ sin breaking delta (patch) |
 
 > **@testing-library/react 16.3.3** (2026-08-27): evita el `act()` re-entrant al despachar eventos — reduce los warnings `act(...)` durante `userEvent` dispatch. CryptoDuels actualizado a 16.3.3 (fuente: [RTL v16.3.3 release](https://github.com/testing-library/react-testing-library/releases/tag/v16.3.3), PR [#1468](https://github.com/testing-library/react-testing-library/pull/1468))
 

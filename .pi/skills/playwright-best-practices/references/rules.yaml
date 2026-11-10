@@ -6,8 +6,9 @@ rules:
   - id: playwright-best-practices/version
     type: version
     target: "apps/web/package.json"
-    expect: "@playwright/test@^1.64.0"
-    description: "CryptoDuels pin Playwright >= 1.64.1 (verificar compatibilidad con version de Node). NO pin con ^."
+    expect: "@playwright/test@^1.65.0"
+    description: "CryptoDuels pin Playwright >= 1.65.0 (verificar compatibilidad con version de Node). NO pin con ^."
+    note: "1.65.0 introduce 7 breaking changes: inert blocks clicks, non-rendered text excluded from aria, useDefineForClassFields. Ver SKILL.md breaking changes section."
     severity: error
 
   - id: playwright-best-practices/anti-pattern/wait-for-timeout
@@ -71,8 +72,8 @@ rules:
   - id: playwright-best-practices/version/node-18
     type: version
     target: package.json
-    expect: "node@>=18"
-    description: "Playwright requiere Node 18+. Verificar version en engines o .nvmrc."
+    expect: "node@>=20"
+    description: "Playwright requiere Node 20+ (cryptoDuels usa Node 24). Verificar version en engines o .nvmrc."
     severity: warn
 
   - id: playwright-best-practices/deprecation/font-size

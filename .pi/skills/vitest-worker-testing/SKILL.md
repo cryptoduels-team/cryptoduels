@@ -1,20 +1,16 @@
 ---
 name: vitest-worker-testing
 description: >-
-      Vitest 5.0+ testing patterns for CryptoDuels backend.
-      Covers vitest.config.ts with pool:forks for isolated processes, viem mocking
-      (walletClient, publicClient, watchContractEvent, simulateContract),
-      ws library mocking (Server, client, broadcast, close/error events),
-      fake timers for heartbeat/queue/reconnect, BigInt assertions, duel state
-      fixtures, async leak detection, error scenario testing, and Redis integration
-      testing (vi.fn() factories for unit tests, testcontainers for integration tests,
-      matchmaking queue pairing, nonce management, rate limiting).
-      Stryker mutation testing (^10.0.0, diff-scoped, fixtures, vitest related, concurrency).
-      fast-check property-based testing with vitest adapter (test.each, entityGraph).
+      Vitest 5.0+ testing patterns for CryptoDuels backend. Vitest 5.1:
+      --last-failed, --since-last-run, testCase.attempts(), vi.waitFor message,
+      node:timers fake timers. pool:forks, viem/ws mocking (nunca mockeados),
+      BigInt assertions, duel fixtures, async leak detection, Redis integration
+      (vi.fn() factories, testcontainers). Stryker ^10.1.1: vitest runner fixes,
+      poolOptions nativo, mutant duration. fast-check 4.10.2 fake-timer compat.
       Triggers on vitest, test.ts, spec.ts, viem mock, ws mock, fake timers,
       pool:forks, BigInt assertions, duel fixture, heartbeat test, redis test,
-      vi.fn factory, testcontainers, matchmaking test, nonce test, rate limit test,
-      stryker, mutation testing, fast-check, property-based testing, test.each.
+      stryker, mutation testing, fast-check, property-based testing,
+      last-failed, since-last-run, testCase.attempts().
 trigger: "cuando se escriben o depuran tests del worker Node.js con Vitest"
 scope: backend
 auto_invoke:
@@ -33,11 +29,7 @@ auto_invoke:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-10-20. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15.
->
-> **Versiones (repo):** Vitest **5.0.1** resuelto en pnpm-lock.yaml (`^5.0.1` en package.json); upstream latest **5.0.5** (2026-10-15, [releases](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5)). fast-check **^4.10.1** (lockfile 4.10.1). Migración 4→5 completada en pnpm-lock.yaml y package.json. V8 coverage AST-based. Requiere Vite >= 6.0.
->
-> **Notas upstream:** fast-check latest **4.10.2** (patch sobre repo pin ^4.10.1). ioredis latest **6.0.0** (sin drift con v6 del repo). Stryker core latest **10.0.0** == pin. viem latest **2.57.5** con breaking 2.57.0 — NO se promueve 2.57 en esta skill (fuera de scope; el audit de bump es tarea separada).
+> Verificado: 2026-11-10. **Node 24** — pnpm 12.5.1, TypeScript 7.0.2, Vitest 5.0.1 (repo pin), upstream latest 5.1.0 (2026-11-02, [releases](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)). fast-check **^4.10.2** (repo pin ^4.10.1, 4.10.2 patch aplica sobre pin). Stryker **^10.1.1** (repo pin ^10.0.0, 10.1.1 release). V8 coverage AST-based. ioredis latest **6.0.0** (sin drift).
 >
 > **Fixes notables por release upstream** (5.0.1 ya está incluido en la versión resuelta del repo; 5.0.2/5.0.3/5.0.4/5.0.5 NO activos hasta bump):
 > - **5.0.1 — ACTIVO en el repo** ([v5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)): UI trace improvements, fakeTimers `queueMicrotask`/`nextTick` fix, trace UI layout (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype fix (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value fix (#11208), deepMerge prototype handling (#11215), deprecated `deps.optimizer.web` warning (#11214), `--allow-threads` CLI flag.
@@ -113,6 +105,8 @@ npx vitest run --coverage            # With coverage report
 npx vitest run --allow-threads       # Vitest 5.0.1+ allow Web Workers (if needed)
 npx vitest run --changed=main        # Vitest 5.0.4+: CI incremental — solo tests afectados desde main (5.0.5: quoted filenames handled)
 npx vitest run --cache-deps          # Vitest 5.0.4: experimental cache para dependency resolution
+npx vitest run --last-failed         # Vitest 5.1.0: solo tests que fallaron en run anterior
+npx vitest run --since-last-run      # Vitest 5.1.0: tests afectados desde última run (git diff)
 ```
 
 ## 3. viem — se sustituye el wire, no el módulo (T1)
@@ -260,7 +254,8 @@ afterEach(() => { vi.useRealTimers(); }); // ALWAYS restore
 - Use `vi.advanceTimersByTimeAsync(ms)`, NOT `vi.advanceTimersByTime(ms)` — the async version resolves promise-based timer callbacks correctly
 - Heartbeat: advance 30_000ms → check `ws.ping` called → advance 5_000ms more → check `ws.terminate`
 - Queue timeout: advance 60_000ms → check `queue.size() === 0`
-- **Vitest 5 fakeTimers** usa `@sinonjs/fake-timers` con soporte para Temporal API mocking (si se necesita). Vitest 5.0.1 fix: `queueMicrotask` y `nextTick` se fuerzan a no-fake con `toNotFake` — evita race conditions en timers asíncronos. Para el worker (heartbeat, queue timeouts, reconnect), los patrones clásicos siguen vigentes.
+- **Vitest 5 fakeTimers** usa `@sinonjs/fake-timers` con soporte para Temporal API mocking (si se necesita). Vitest 5.0.1 fix: `queueMicrotask` y `nextTick` se fuerzan a no-fake con `toNotFake` — evita race conditions en timers asíncronos. Vitest 5.1.0 extiende fakeTimers a `node:timers` y `node:timers/promise` nativos.
+- **fast-check 4.10.2** fix: fake-timer compatibility en timeout y interrupt plugins ([v4.10.2](https://github.com/dubzzz/fast-check/releases/tag/v4.10.2)). Relevant para tests del worker que usan fake timers con fast-check property-based testing (heartbeat, reconnect tests con `fc.assert` + `fc.asyncProperty`). Sin este fix, los plugins de fast-check podían interferir con `vi.useFakeTimers()` causando falsos positivos en tests de timing del worker. Para el worker (heartbeat, queue timeouts, reconnect), los patrones clásicos siguen vigentes.
 
 ### Graceful shutdown drain (30s)
 
@@ -415,6 +410,21 @@ Vitest 5.0.2 ([v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2)
 
 `test.extend('db', { scope: 'file' }, () => createDatabase())` crea la fixture una vez por archivo. Reemplaza patrones `beforeAll/afterAll` con cleanup ordenado vía `onCleanup`. Ideal para `keyPrefix` Redis isolated por file (ver §12) o un único `wss` por file que se reutiliza entre `it`. Scope `'worker'` (compartido entre archivos del mismo worker pool) NO aplica a CryptoDuels porque `pool: 'forks'` aísla cada file en su propio proceso.
 
+### Vitest 5.1.0 — FEATURES (NO ACTIVE HASTA BUMP)
+
+[Vitest 5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) (2026-11-02) introduce features relevantes para el worker:
+
+| Feature | Impacto en worker |
+|---|---|
+| `--last-failed` flag | Ejecutar solo tests que fallaron en run anterior — ideal iteración rápida en desarrollo del worker antes de `--changed` en CI |
+| `--since-last-run` flag | Ejecutar tests afectados desde última run — similar a `--changed` pero basado en git diff, útil para CI incremental en repos con múltiples branches |
+| `testCase.attempts()` (per-retry result) | Acceder al attempt actual en tests con `--repeats` — útil para heartbeat tests que verifican timing behavior con repeats |
+| `vi.waitFor`/`vi.waitUntil` con `message` option | Mejora DX en tests WS: mensajes de error claros cuando `waitFor` falla al esperar conexión o mensaje |
+| Fake timers para `node:timers` y `node:timers/promise` | Extiende fakeTimers a timers nativos de Node — relevante si el worker usa `node:timers/promise` para intervalos con `setTimeout` nativo (heartbeat, reconnect backoff) |
+| Trace View estable por defecto | Solo guarda traces en fallos — reduce disk I/O en CI del worker. Capture aria snapshot disponible para trace view |
+
+**Recomendación**: bump a `vitest@^5.1.0` cuando se necesiten `--last-failed` (CI iterativo) o fake timers para `node:timers`/`node:timers/promise`. No urgente — estas features son complementarias, no correctivas.
+
 ## 9. Test Tags and Filtering
 
 ```typescript
@@ -531,6 +541,36 @@ export default async (config) => {
   });
 };
 ```
+
+### Stryker 10.1.1 — FEATURES (NO ACTIVE HASTA BUMP)
+
+[Stryker 10.1.1](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.1) añade features relevantes para el worker:
+
+| Feature | Impacto en worker |
+|---|---|
+| `vitest-runner: report test locations` | Los reports de Stryker ahora incluyen ubicaciones exactas de tests — facilita debug de mutantes que pasan |
+| `vitest-runner: report mutant collection failures` | Stryker reporta fallos reales de recolección de mutantes — evita silenciar problemas de coverage |
+| `vitest-runner: support vitest pool options` | Soporta `poolOptions` nativamente — permite configurar `maxWorkers: 1, isolate: false` desde Stryker config para tests de WS/Redis |
+| `vitest-runner: do not select tests whose name only starts with filtered name` | Fix: filtrado de tests por nombre no coincide prefix-match — evita ejecutar tests no deseados |
+| `core: prevent test runners racing to populate shared caches` | Fix de race condition en test runners concurrentes — relevante con `concurrency: '50%CPUT'` |
+| `core: report mutant duration` | Stryker reporta duración de cada mutante — útil para perfilar tests lentos en mutation suite |
+
+**`poolOptions` nativo**: con Stryker 10.1.1 puedes configurar pool options directamente en `stryker.config.mjs`:
+```javascript
+Object.assign(config, {
+  testRunner: 'vitest',
+  vitest: {
+    poolOptions: {
+      forks: {
+        maxWorkers: 1,  // necesario para tests WS/Redis reales
+        isolate: false,
+      },
+    },
+  },
+});
+```
+
+Recomendación: bump a `@stryker-mutator/core@^10.1.1` y `@stryker-mutator/vitest-runner@^10.1.1` para usar poolOptions nativo (evita workarounds en config).
 
 ### Performance tip
 

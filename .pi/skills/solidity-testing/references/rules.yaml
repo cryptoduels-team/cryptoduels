@@ -107,14 +107,14 @@ rules:
     type: config
     target: "contracts/foundry.toml"
     expect: "evm_version\\s*=\\s*\"osaka\""
-    description: "Foundry v1.7.x default is Osaka hardfork — must match evm_version to osaka"
+    description: "Foundry v1.7.x default is Osaka hardfork — must match evm_version to osaka. Foundry v1.9.0: Solidity 0.8.38 (upgrade from 0.8.28), SolDB debugger, gasTotalUsed isolate, getRecordedLogs no returns reverted logs"
     severity: warn
 
   - id: solidity-testing/oz-contracts-version
     type: version
     target: "contracts/package.json"
     expect: "@openzeppelin/contracts@5\\.7"
-    description: "Using OpenZeppelin Contracts 5.7.x — breaking changes: proxy init mandated, EIP712 shortString enforcement"
+    description: "Using OpenZeppelin Contracts 5.7.x — breaking changes: proxy init mandated, EIP712 shortString enforcement, at() deprecated → pos() on Checkpoints/EnumerableMap/Set (OZ 5.7.0 #6494)"
     severity: warn
 
   - id: solidity-testing/fixture-no-loadfixture-wrap
@@ -123,3 +123,4 @@ rules:
     expect: "network\\.connect"
     description: "HH3 fixtures use network.connect() directly, NOT the old loadFixture wrapper pattern"
     severity: error
+

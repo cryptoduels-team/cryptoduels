@@ -16,9 +16,12 @@ CLI by Vercel Labs for AI-driven browser control. 100% native Rust daemon + dire
 no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwright).
 ~93% less context than Playwright MCP.
 
-`npm view agent-browser version` → latest is `0.39.0` (2026-10-09).
-Changelog: https://github.com/vercel-labs/agent-browser/releases
+**Requisitos (0.42+)**: Node 22+ mínimo, TypeScript 7. `@agent-browser/eve` requiere eve ≥ 0.84.0.
 
+`npm view agent-browser version` → latest is `0.42.x` (2026-11). Changelog: https://github.com/vercel-labs/agent-browser/releases
+
+**0.42.0** — Tool catalog MCP (renamed tools via @agent-browser/eve), saved flows (exp), Chrome security warnings, `mcp call` sin session. Breaking: tool args can no longer set global flags. eve ≥ 0.84.0 required. Requires Node 22+, TypeScript 7. → https://github.com/vercel-labs/agent-browser/releases
+**0.41.x** — Tool catalog improvements, MCP integration refinements.
 **0.39.0** — Obscura engine experimental, CLI HTTPS private CA trust, selector-scoped snapshot fix, auto-connect Chrome 144+ wait, daemon SIGTERM responsiveness.
 **0.38.2** — Auth vault duplicate controls fix, chat mode WebMCP priority, Kernel profiles, Chrome stderr freeze, Browser Use Cloud V4, Vercel Sandbox shared memory.
 **0.38.1** — Recording cursor/mouse timing fix (#1869).
@@ -163,6 +166,58 @@ agent-browser dialog status            # verificar si hay dialog abierto
 # alert() y beforeunload se aceptan AUTOMATICAMENTE por defecto (0.23.1+)
 # Desactivar: --no-auto-dialog o AGENT_BROWSER_NO_AUTO_DIALOG=1
 ```
+
+## Breaking Changes: Tool Catalog MCP (0.42+)
+
+0.42 migró los tools de `@agent-browser/eve` del MCP tool catalog. Los tools se renombraron:
+
+| Anterior (CLI) | Ahora (MCP tool) | Notas |
+|---|---|---|
+| `navigate` | `open` | open ya era el alias principal |
+| `evaluate` | `eval` | |
+| `press_key` | `press` | |
+| `select_option` | `select` | |
+| `set_checked` | `check` / `uncheck` | |
+| `get` | `get_text` | Solo para text |
+| `tabs` | `tab_*` | tab list, tab open, etc. |
+| `wait_for` | `wait_*` | |
+
+**Importante**: tool arguments ya NO pueden setear global flags (`--human`, `--input-mode`, etc.).
+Solo flags globales se pasan por CLI/env. Los tools del MCP catalog son stateless por acción.
+
+Para ver el catálogo completo generado: `@agent-browser/sandbox/mcp-tools.json`.
+→ https://github.com/vercel-labs/agent-browser/releases
+
+## New: Saved Flows (0.42+)
+
+Grabar tareas y reejecutarlas. Útil para smoke tests recurrentes.
+
+```bash
+# Grabar una sesión
+agent-browser record-flow start my-smoke-test
+# ... realizar acciones ...
+agent-browser record-flow stop
+
+# Reejecutar
+agent-browser record-flow run my-smoke-test
+```
+
+→ https://github.com/vercel-labs/agent-browser/releases
+
+## Chrome Security Warnings (0.42+)
+
+agent-browser muestra alertas cuando Chrome release tiene CVEs conocidos.
+No requiere acción manual — el LLM ve las warnings en las respuestas.
+
+## `mcp call` sin session (0.42+)
+
+Ejecutar un tool MCP sin una sesión de browser activa.
+
+```bash
+agent-browser mcp call <tool-name> <arguments>
+```
+
+→ https://github.com/vercel-labs/agent-browser/releases
 
 ## --annotate: Screenshot con Refs Visuales
 
@@ -351,9 +406,11 @@ agent-browser snapshot -i
 agent-browser auth login --no-navigate
 ```
 
-## WebMCP (0.36.0+, experimental) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.36.0
+## WebMCP / MCP Tool Catalog (0.36.0+ / 0.42+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.36.0
 
-Descubre e invoca tools que la página actual expone vía WebMCP (Model Context Protocol sobre web).
+WebMCP descubre tools expuestas por la página. **0.42+**: migró a MCP tool catalog (`@agent-browser/eve`), las tools se renombraron y tool args ya no pueden setear global flags.
+
+### WebMCP (página expone tools)
 
 ```bash
 # Habilitado por defecto para Chrome gestionado localmente
@@ -369,7 +426,7 @@ agent-browser open --no-webmcp https://cryptoduels.gg
 AGENT_BROWSER_NO_WEBMCP=1 agent-browser open https://cryptoduels.gg
 ```
 
-Características:
+Características WebMCP:
 - **Frame-aware tool selection**: selecciona tools por frame específico
 - **Detached results y cancellation**: resultados independientes del ciclo de vida de la página
 - **Opt-in MCP tool profile**: controla qué tools se exponen
@@ -379,6 +436,16 @@ Características:
 > **CryptoDuels**: relevante para QA automatizado donde la página expone actions internas
 > (e.g. mock de wallet connection para tests). Deshabilitar con `--no-webmcp` si
 > genera ruido en el output.
+
+### MCP Tool Catalog (0.42+, `@agent-browser/eve`)
+
+Tools del MCP catalog (reemplazan a WebMCP para browser control). Catalog generado
+en `@agent-browser/sandbox/mcp-tools.json`.
+
+- Tools renombrados respecto a versiones anteriores
+- Tool arguments son stateless (no set global flags)
+- Requiere eve ≥ 0.84.0
+- Para ver herramientas disponibles: `agent-browser mcp list`
 
 ## Tabs (0.26.0+ — IDs estables) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.26.0
 

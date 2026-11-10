@@ -17,6 +17,20 @@ rules:
     description: "Mutation testing usa Stryker 10.0.0+ (latest stable, 2026-08-13). Requiere Node.js 22+ (Node 20 removido), Babel v8. Includes empty-expression-mutator, mutant filtering, vitest runner fixes."
     severity: warn
 
+  - id: test-driven-development/version/vitest
+    type: version
+    target: "apps/worker/package.json|apps/web/package.json"
+    expect: "vitest@^5.1.0"
+    description: "Worker y web usan Vitest 5.1.0+ (latest stable). Includes --last-failed, --since-last-run, vi.waitFor with message option, fake timers for node:timers/promise. Conserva todos los fixes de 5.0.x."
+    severity: warn
+
+  - id: test-driven-development/version/biome
+    type: version
+    target: "apps/worker/package.json|apps/web/package.json|contracts/package.json"
+    expect: "@biomejs/biome@^2.6.6"
+    description: "Biome 2.6.6 latest. 59 rules promoted from nursery to stable including test rules: useExpect, noIdenticalTestTitle, noConditionalExpect, noSkippedTests, noFocusedTests, useConsistentTestIt, etc. [release 2.6.x](https://github.com/biomejs/biome/releases)"
+    severity: warn
+
   - id: test-driven-development/anti-pattern/code-before-test
     type: anti-pattern
     target: "**/*.test.ts"
@@ -46,13 +60,6 @@ rules:
     note: "Process habit, not an artifact: re-verifying RED phase failure is a workflow discipline that leaves no verifiable trace in committed test files. The rule exists as a reminder to follow TDD discipline, not as a grep checkable pattern."
     severity: warn
 
-  - id: test-driven-development/version/vitest
-    type: version
-    target: "apps/worker/package.json"
-    expect: "vitest@^5.0.1"
-    description: "Worker usa Vitest 5.0.1+ (latest stable 5.0.5, 2026-10-15). Multi-project architecture, fsModuleCache default, result.status isolation (--repeats, #11218), test.fails fix (#11219), Browser Mode estable."
-    severity: warn
-
   - id: test-driven-development/anti-pattern/llm-hallucinated-apis
     type: anti-pattern
     target: "**/*.test.ts"
@@ -65,4 +72,18 @@ rules:
     target: "**/*.test.ts"
     expect: "as unknown as|Partial<"
     description: "Mocks deben ser tipados: 'as unknown as T' o 'Partial<T>'. NUNCA 'as any'."
+    severity: warn
+
+  - id: test-driven-development/lint/no-skipped-tests
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "skip\\)"
+    description: "Biome 2.6.x stable: noSkippedTests prohibido sin justificacion. Refuerza verification-before-completion § No .skip sin issue."
+    severity: error
+
+  - id: test-driven-development/lint/no-identical-test-title
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "test\\("
+    description: "Biome 2.6.x stable: noIdenticalTestTitle detecta titulos duplicados en suites vitest."
     severity: warn

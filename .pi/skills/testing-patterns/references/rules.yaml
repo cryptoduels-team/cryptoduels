@@ -7,7 +7,28 @@ rules:
     type: version
     target: package.json
     expect: "vitest@^5.0.1"
-    description: "CryptoDuels usa Vitest ^5.0.1 (resuelto a 5.0.1 en pnpm-lock.yaml; última estable upstream 5.0.5, 2026-10-15). Patches upstream no activos hasta bump: detect-async-leaks stdio (#11333), toMatchObject asymmetric (#11100), spy stack overflow Set (#11299), ESM reporter hanging (#11316), concurrent reporter race (#11278), jsdom Request Blob (#11295), fsModuleCache default-on, git/location filter fail-fast, hook cleanup fixes, mock release fixes, async leak detector improvements. Breaking changes v4→v5: clearMocks default true, vi.when() stable, --repeats CLI. Config migration en references/vitest-v5-config.md. Fuentes: https://github.com/vitest-dev/vitest/releases/tag/v5.0.1 y https://github.com/vitest-dev/vitest/releases"
+    description: "CryptoDuels usa Vitest ^5.0.1 (resuelto a 5.0.1 en pnpm-lock.yaml; última estable upstream 5.1.0, 2026-11). Patches 5.0.2-5.0.5 NO activos hasta bump; features 5.1.0 (--last-failed, --since-last-run, vi.waitFor con message, fake timers node:timers) NO activos. Breaking changes v4→v5: clearMocks default true, vi.when() stable, --repeats CLI. Config migration en references/vitest-v5-config.md. Fuentes: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0 y https://github.com/vitest-dev/vitest/releases"
+    severity: warn
+
+  - id: testing-patterns/version/biome
+    type: version
+    target: package.json
+    expect: "@biomejs/biome@^2.5.10"
+    description: "CryptoDuels usa Biome ^2.5.10 (pin de proyecto). Upstream latest 2.6.6 (2026-10-20). 2.6.2 movió 59 reglas de nursery a stable incluyendo test rules (useExpect, noIdenticalTestTitle, noConditionalExpect, noUnusedExpectingValues, useValidTestTitle, noTestPrefix, useConsistentTestIt, noSkippedTests, noFocusedTests, noDuplicateTitle). 2.6.3 añadió noPlaywrightNthMethods (nursery). Pin NO actualizado aún. Full list en references/12-mutation-testing-property-based-testi.md §14b. Fuentes: https://github.com/biomejs/biome/releases"
+    severity: warn
+
+  - id: testing-patterns/version/playwright
+    type: version
+    target: package.json
+    expect: "playwright@^1.63.0"
+    description: "CryptoDuels usa Playwright 1.63.0 (pin de proyecto). Upstream latest 1.65. 7 breaking changes: inert attribute, RFC 6265 cookies, aria snapshots format change, test.skip/test.fail sin function, failures reporter, -exclusive- lock, y otros. NO hacer bump sin migrar. Full details en references/12-mutation-testing-property-based-testi.md §14f. Fuentes: https://github.com/microsoft/playwright/releases"
+    severity: warn
+
+  - id: testing-patterns/anti-pattern/playwright-nth
+    type: anti-pattern
+    target: "**/*.test.ts"
+    expect: "\\.nth\\("
+    description: "Evitar nth(0), nth(1), etc. de Playwright. Playwright 1.65 rompió estos métodos. Usar getByRole/getByLabel/getByTestId en su lugar. Regla nursery en Biome 2.6.3: noPlaywrightNthMethods. Fuentes: https://github.com/microsoft/playwright/releases, https://github.com/biomejs/biome/releases"
     severity: warn
 
   - id: testing-patterns/pattern/aaa-pattern
@@ -87,4 +108,25 @@ rules:
     target: "**/*.contract.test.ts"
     expect: "Zod.*parse|DuelResolvedMessage.*parse"
     description: "Contract testing con Zod compartido en packages/shared. Schema-first para fronteras WS/API."
+    severity: warn
+
+  - id: testing-patterns/version/fast-check
+    type: version
+    target: package.json
+    expect: "fast-check@^4.10.1"
+    description: "CryptoDuels usa fast-check ^4.10.1. Upstream latest 4.10.2 (patch, sin breaking). PBT con @fast-check/vitest adapter. Integración con Biome 2.5.12+ para test.prop() layout. Fuentes: https://registry.npmjs.org/fast-check, https://github.com/biomejs/biome/releases"
+    severity: info
+
+  - id: testing-patterns/version/stryker
+    type: version
+    target: package.json
+    expect: "@stryker-mutator/core@^10.0.0"
+    description: "CryptoDuels usa Stryker 10.0.0 (Node 22+, Babel v8, diff-scoped mutation testing). Pin activo. Fuentes: https://github.com/stryker-mutator/stryker-js/releases"
+    severity: info
+
+  - id: testing-patterns/version/jsdom
+    type: version
+    target: package.json
+    expect: "jsdom@^30.1.0"
+    description: "CryptoDuels usa jsdom ^30.1.0 (Node >= 22.22.2 required). Afecta tests de apps/web (jsdom env). No afecta worker/shared. Fuentes: https://github.com/jsdom/jsdom/releases"
     severity: warn

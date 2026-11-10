@@ -11,14 +11,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-10-20 (versiones resueltas contra node_modules/pnpm-lock, cada claim con fuente primaria):
-> - Vitest **5.0.1** resuelto (`^5.0.1` en pkg.json); upstream latest **5.0.5** (2026-10-15) — [releases](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5). Patches 5.0.2–5.0.5 NO activos en este repo hasta bump del pin.
-> > 5.0.4 (2026-10-12) — patch, sin breaking: [fsModuleCache default-on](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4), [fail on errors in git/location filter](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4), [--changed counters](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) (experimental), [cache-deps](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) (experimental), [test.ui.theme](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4) (experimental), [trace viewer fit/zoom](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4).
-> > 5.0.5 (2026-10-15) — patch, sin breaking: [hook cleanup fixes](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5), [mock release fixes](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5), [async leak detector improvements](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5).
-> - Biome **2.5.14** — [releases](https://github.com/biomejs/biome/releases)
+> Verificado: 2026-11-10 (versiones resueltas contra node_modules/pnpm-lock, cada claim con fuente primaria):
+> - Vitest **5.0.1** resuelto (`^5.0.1` en pkg.json); upstream latest **5.1.0** — [releases](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0). 5.0.2–5.0.5 patches NO activos; 5.1.0 FEATURES nuevos (`--last-failed`, `vi.waitFor`, fake timers ampliado) NO activos hasta bump.
+> > 5.0.2–5.0.5 — mismos patches listados en references/vitest-v5-config.md (se mantiene al dia en el ref).
+> - Biome **2.5.14** resuelto; upstream latest **2.6.6** (2026-10-20) — [2.6.2](https://github.com/biomejs/biome/releases), [2.6.3](https://github.com/biomejs/biome/releases) — 59 reglas de nursery a stable incluyendo test rules. Pin de proyecto NO actualizado aún.
 > - fast-check **4.10.1** resuelto (`^4.10.1`); upstream latest **4.10.2** — [npm](https://registry.npmjs.org/fast-check). Patch update, sin breaking.
 > - Stryker **10.0.0** — [releases](https://github.com/stryker-mutator/stryker-js/releases)
-> - Playwright **1.63.0** resuelto — [releases](https://github.com/microsoft/playwright/releases)
+> - Playwright **1.63.0** resuelto; upstream latest **1.65** — [releases](https://github.com/microsoft/playwright/releases) — 7 breaking changes (inert, RFC 6265 cookies, aria snapshots, test.skip/function, failures reporter, -exclusive- lock, y otros). NO activos hasta bump.
 > - jsdom **30.1.0** resuelto (`^30.1.0` en pkg.json) — [releases](https://github.com/jsdom/jsdom/releases)
 
 # Testing Patterns
@@ -373,6 +372,34 @@ describe('heartbeat disconnect', () => {
 
 **Regla**: `beforeEach → vi.useFakeTimers()` + `afterEach → vi.useRealTimers()`. No mezclar timers reales y falsos en el mismo suite.
 
+
+### Vitest 5.1.0 — Nuevas features (pin: `^5.0.1` → NO activas aún)
+
+Estas features NO están disponibles en el pin actual (`5.0.1`). Se listan para cuando se haga bump a `^5.1.0`.
+
+| Feature | Uso en CryptoDuels | Fuente |
+|---------|-------------------|--------|
+| `--last-failed` | `vitest run --last-failed` — re-ejecutar solo tests fallidos del run anterior (debug flaky en CI) | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+| `--since-last-run` | `vitest run --since-last-run` — ejecutar solo tests afectados desde última run (vitest-diff-files) | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+| `vi.waitFor` con `message` | `vi.waitFor(() => ..., { message: 'custom error' })` — mejores mensajes de failure en assertions asíncronas | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+| Fake timers `node:timers`/`node:timers/promise` | Mock de timers nativos de Node, no solo `setTimeout`/`setInterval` del navegador | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) |
+
+**Prioridad de bump**: `--last-failed` y `--since-last-run` son útiles para CI de CryptoDuels (worker grande, suites largas). `vi.waitFor(message)` mejora DX en assertions asíncronas del worker. Fake timers ampliado: útil para tests de WS heartbeat con `node:timers`.
+
+### Playwright 1.65 — Breaking changes (pin: `1.63.0` → NO activas aún)
+
+> **CRÍTICO**: Playwright 1.65 tiene 7 breaking changes que afectan tests E2E de CryptoDuels. No hacer bump sin migrar. Fuentes: [v1.65.0](https://github.com/microsoft/playwright/releases).
+
+| Breaking Change | Impacto CryptoDuels | Acción requerida |
+|-----------------|-------------------|------------------|
+| `inert` attribute → uses `aria-disabled`/`hidden` | `getByRole` matchers con `inert` cambian comportamiento | Verificar tests con `inert` en elementos interactivos |
+| RFC 6265 cookie semantics | Cookies `SameSite=None` ya no requieren `Secure`; cookies sin `Secure` no se envían en HTTPS | Verificar tests de autenticación SIWE/sesiones |
+| Aria snapshots format change | `toMatchAriaSnapshot()` cambia formato esperado | Actualizar snapshots de componentes con aria tree |
+| `test.skip()` / `test.fail()` sin function | `test.skip('reason', () => {...})` ya no compilable | Cambiar a `test.skip('reason')` o `test.skip()` |
+| `failures` reporter | Nuevo reporter para resultados fallidos | Opcional: agregar a config de CI |
+| `-exclusive-` lock | Playwright bloquea ejecución exclusiva de tests | Verificar workflows con `test.only` |
+| Otros (VHS, snapshot, etc.) | Mejoras menores en visual testing | Revisar release notes si se hace bump |
+
 ## 9. Best Practices
 
 | Practice | Why |
@@ -471,6 +498,8 @@ it('client handler accepts every shape allowed by the contract', () => {
 > **Cross-references:** `data-validation-patterns` (Zod schemas), `message-protocol-design` (envelope WS), `ws-protocol` (worker), `websocket-client-react` (frontend).
 
 ## Material de referencia
+
+> Nuevas secciones en 2.6.6/5.1.0/1.65 update (2026-11-10): 14b. Biome 2.6.x test rules (stable), 14f. Playwright 1.65 breaking changes.
 
 El contenido de profundidad de este documento vive en [`references/12-mutation-testing-property-based-testi.md`](references/12-mutation-testing-property-based-testi.md): 12. Mutation Testing & Property-Based Testing, 13. AI-assisted test generation (con caveats), 14b. Biome Testing Lint (pin: `@biomejs/biome@^2.5.14`), 14c. Tailwind 4.3.x — Updates & Deprecations, 14d. jsdom 30 — Node.js Version Breaking Change, 14e. Mutation Testing Trends (2026), 15. Resources, Cross-References por capa.
 

@@ -353,7 +353,7 @@ Font rendering is OS-level, not specced — the same font renders differently on
 
 1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift.
     ```bash
-    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.64.0-jammy \
+    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.64.1-jammy \
       npx playwright test --update-snapshots
     ```
 
@@ -507,6 +507,7 @@ Issues: {count} ({count} auto-fixed)
 - **VP9 codec default** (v1.64+): video recording uses VP9 instead of VP8 for ~30% better compression. Videos still use MP4 container with `.webm` extension. No code change required — VP9 is automatic.
 - **WebMCP** (v1.64+): programmatic browser interaction via MCP protocol. Opt-out with `--no-webmcp`. Action points persist across navigations within the same test. Use `page.webmcp().call()` or CLI `npx playwright webmcp-list/webmcp-call`.
 - **`testProject.default`** (v1.64+): defines a default project for `npx playwright test` without `--project`. Useful for desktop-vs-mobile visual test separation.
+- **Playwright 1.65** (alpha, experimental): ver [releases](https://github.com/microsoft/playwright/releases). NO usar en produccion ni tests de produccion. Para CryptoDuels mantener v1.64.x (latest stable 1.64.1).
 
 ---
 

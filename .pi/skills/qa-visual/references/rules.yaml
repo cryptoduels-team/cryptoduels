@@ -35,7 +35,7 @@ rules:
     type: convention
     target: ".github/workflows/*.yml"
     expect: "update-snapshots"
-    description: "Baselines deben generarse en CI (Docker v1.63.0-jammy), nunca localmente. Nunca commitear baselines generadas en Windows."
+    description: "Baselines deben generarse en CI (Docker v1.64.1-jammy), nunca localmente. Nunca commitear baselines generadas en Windows."
     note: "pre-impl — visual regression baselines not yet implemented"
     severity: warn
 
