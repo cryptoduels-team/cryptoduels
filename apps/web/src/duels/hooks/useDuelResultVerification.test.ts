@@ -21,7 +21,12 @@ vi.mock('@/shared/lib/toast', () => ({
   notify: vi.fn(),
 }));
 
+vi.mock('@/shared/lib/log-event', () => ({
+  logEvent: vi.fn(),
+}));
+
 import { trackEvent as trackEventImport } from '@/shared/lib/analytics';
+import { logEvent as logEventImport } from '@/shared/lib/log-event';
 import { notify as notifyImport } from '@/shared/lib/toast';
 
 function getTrackEvent() {
@@ -309,8 +314,7 @@ describe('useDuelResultVerification', () => {
 
   // ── onSkip structured logging (GGA Security Logging rule) ──────────────
   describe('onSkip structured logging', () => {
-    it('logs missing-args skip events as structured JSON via console.error', () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    it('ships missing-args skip events to the structured log', () => {
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
         wrapper: walletWrapper(),
       });
@@ -319,18 +323,18 @@ describe('useDuelResultVerification', () => {
         capturedOnLogs?.([{} as Record<string, never>]);
       });
 
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-      const logged = JSON.parse(errorSpy.mock.calls[0]![0] as string) as Record<string, unknown>;
-      expect(logged.action).toBe('duel_result_skip');
-      expect(logged.reason).toBe('missing-args');
-      expect(logged.missing).toEqual(['args']);
-      expect(logged.duelId).toBe(DUEL_ID.toString());
-      expect(typeof logged.timestamp).toBe('number');
-      errorSpy.mockRestore();
+      // Shipped through logEvent, not console: a skip on a fund-adjacent path has to
+      // reach the structured audit trail, and console output never leaves the browser.
+      expect(logEventImport).toHaveBeenCalledTimes(1);
+      const [event, fields] = vi.mocked(logEventImport).mock.calls[0]!;
+      if (!fields) throw new Error('logEvent called without fields');
+      expect(event).toBe('duel_result_skip');
+      expect(fields.reason).toBe('missing-args');
+      expect(fields.missing).toBe('args');
+      expect(fields.duelId).toBe(DUEL_ID.toString());
     });
 
     it('surfaces the foreign log duelId on unrelated-duel skip', () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
         wrapper: walletWrapper(),
       });
@@ -339,13 +343,13 @@ describe('useDuelResultVerification', () => {
         capturedOnLogs?.([makeDuelResolvedLog(99n, PLAYER_B)]);
       });
 
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-      const logged = JSON.parse(errorSpy.mock.calls[0]![0] as string) as Record<string, unknown>;
-      expect(logged.action).toBe('duel_result_skip');
-      expect(logged.reason).toBe('unrelated-duel');
-      expect(logged.duelId).toBe(DUEL_ID.toString());
-      expect(logged.skippedLogDuelId).toBe('99');
-      errorSpy.mockRestore();
+      expect(logEventImport).toHaveBeenCalledTimes(1);
+      const [event, fields] = vi.mocked(logEventImport).mock.calls[0]!;
+      if (!fields) throw new Error('logEvent called without fields');
+      expect(event).toBe('duel_result_skip');
+      expect(fields.reason).toBe('unrelated-duel');
+      expect(fields.duelId).toBe(DUEL_ID.toString());
+      expect(fields.skippedLogDuelId).toBe('99');
     });
   });
 

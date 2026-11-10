@@ -6,19 +6,22 @@ import { isAddressEqual } from 'viem';
 import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
-import {
-  type DuelResolvedLog,
-  extractAndVerifyDuelLog,
-  type VerifiedResult,
-} from '@/duels/lib/duel-log-verifier';
+import { type DuelResolvedLog, extractAndVerifyDuelLog } from '@/duels/lib/duel-log-verifier';
 import {
   type DuelScanWindow,
   planScanRange,
   readDuelScanWindow,
 } from '@/duels/lib/duel-scan-window';
+import { OPTIMISTIC, PENDING, type VerificationState } from '@/duels/lib/duel-verification-state';
 import { trackEvent } from '@/shared/lib/analytics';
+import { logEvent } from '@/shared/lib/log-event';
 import { notify } from '@/shared/lib/toast';
 import { useWallet } from '@/wallet/context/WalletContext';
+import {
+  clearPersistedVerificationState,
+  usePersistVerificationState,
+  useRestoreVerificationState,
+} from './useDuelVerificationPersistence';
 
 /**
  * Discriminated state machine for `useDuelResultVerification`.
@@ -34,18 +37,7 @@ import { useWallet } from '@/wallet/context/WalletContext';
  *   `'verified'` silent downgrade after a websocket reconnect or chain
  *   reorg replays a benign matching log.
  */
-export type VerificationState =
-  | { kind: 'pending' }
-  | { kind: 'optimistic' }
-  | { kind: 'verified'; verifiedResult: VerifiedResult; blockNumber: bigint }
-  | { kind: 'finalized'; verifiedResult: VerifiedResult }
-  | { kind: 'mismatch'; verifiedResult: VerifiedResult };
-
-const PENDING: VerificationState = { kind: 'pending' };
-const OPTIMISTIC: VerificationState = { kind: 'optimistic' };
-
-/** sessionStorage TTL: 60 seconds. After this, stale state is discarded. */
-const SESSION_TTL_MS = 60_000;
+export type { VerificationState };
 
 /**
  * Fallback only: how many recent blocks the polling fallback scans when the duel's
@@ -54,10 +46,6 @@ const SESSION_TTL_MS = 60_000;
  * a player's prize.
  */
 const POLLING_LOOKBACK_BLOCKS = 2_000n;
-
-function storageKey(duelId: bigint): string {
-  return `duel:${duelId}`;
-}
 
 /**
  * Cross-validate WS duel result against on-chain DuelResolved event.
@@ -109,7 +97,9 @@ export function useDuelResultVerification(
     terminalRef.current = false;
     firedResolvedRef.current = false;
     scanWindowRef.current = null;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    // A new duel id is a new subject, not a render-derived value: resetting here is
+    // the only place the previous duel's state can be cleared.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset on duel change
     setState(PENDING);
   }, [duelId]);
 
@@ -123,25 +113,22 @@ export function useDuelResultVerification(
       if (!duelId) return;
       if (terminalRef.current) return;
 
-      // Skipped logs surface as structured JSON (GGA Security Logging rule):
-      // fund-adjacent skips (partial-decode, missing-args) must be observable.
+      // Skipped logs surface as a structured event (GGA Security Logging rule):
+      // fund-adjacent skips (partial-decode, missing-args) must be observable, and
+      // console output never leaves the browser.
       const outcome = extractAndVerifyDuelLog(
         logs as ReadonlyArray<DuelResolvedLog>,
         duelId,
         wsWinner,
         (event) => {
-          console.error(
-            JSON.stringify({
-              action: 'duel_result_skip',
-              reason: event.reason,
-              duelId: duelId.toString(),
-              // The log's own id — differs from the watched one on 'unrelated-duel',
-              // which is the cross-duel leakage signal SkipEvent exists to carry.
-              skippedLogDuelId: event.duelId.toString(),
-              missing: event.missing,
-              timestamp: Date.now(),
-            }),
-          );
+          logEvent('duel_result_skip', {
+            reason: event.reason,
+            duelId: duelId.toString(),
+            // The log's own id — differs from the watched one on 'unrelated-duel',
+            // which is the cross-duel leakage signal SkipEvent exists to carry.
+            skippedLogDuelId: event.duelId.toString(),
+            missing: event.missing?.join(','),
+          });
         },
       );
 
@@ -200,10 +187,12 @@ export function useDuelResultVerification(
   useEffect(() => {
     if (state.kind !== 'verified' || !safeBlock) return;
     if (state.blockNumber > 0n && state.blockNumber <= safeBlock) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // `safeBlock` comes from the chain, so the transition can only happen inside
+      // an effect; deriving it during render would need a value only the RPC has.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- chain-driven transition
       setState({ kind: 'finalized', verifiedResult: state.verifiedResult });
       // Cleanup sessionStorage on finalized
-      if (duelId) sessionStorage.removeItem(storageKey(duelId));
+      if (duelId) clearPersistedVerificationState(duelId);
     }
   }, [safeBlock, state, duelId]);
 
@@ -376,49 +365,10 @@ export function useDuelResultVerification(
   }, [state, duelId]);
 
   // ── grv-03: sessionStorage persistence ──────────────────────────────────
-  // Persist non-pending state to sessionStorage for mid-session tab-close recovery
-  // @security: stores UI verification state only (not auth tokens/nonces/session).
-  //   Tampering is harmless — on-chain DuelResolved event is the authoritative
-  //   source of truth (defense-in-depth). sessionStorage chosen over localStorage
-  //   for automatic cleanup on tab close.
-  useEffect(() => {
-    if (!duelId) return;
-    if (state.kind === 'pending') return;
-    sessionStorage.setItem(
-      storageKey(duelId),
-      JSON.stringify({
-        duelId: duelId.toString(),
-        state: state.kind,
-        wsWinner,
-        timestamp: Date.now(),
-      }),
-    );
-    // Cleanup on terminal states (verified, mismatch, finalized)
-    if (state.kind === 'verified' || state.kind === 'mismatch' || state.kind === 'finalized') {
-      sessionStorage.removeItem(storageKey(duelId));
-    }
-  }, [state, duelId, wsWinner]);
-
-  // Restore from sessionStorage on mount (tab-close recovery)
-  useEffect(() => {
-    if (!duelId) return;
-    const saved = sessionStorage.getItem(storageKey(duelId));
-    if (!saved) return;
-    try {
-      const parsed = JSON.parse(saved);
-      if (Date.now() - parsed.timestamp > SESSION_TTL_MS) {
-        sessionStorage.removeItem(storageKey(duelId));
-        return;
-      }
-      // If saved state was optimistic, mark it — the hook will re-verify from chain
-      if (parsed.state === 'optimistic') {
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setState(OPTIMISTIC);
-      }
-    } catch {
-      sessionStorage.removeItem(storageKey(duelId));
-    }
-  }, [duelId]);
+  // The persistence concern lives in its own module; see its header for the
+  // security reasoning about what is (and is not) stored.
+  usePersistVerificationState({ duelId, state, wsWinner });
+  useRestoreVerificationState(duelId, setState);
 
   return {
     state,
