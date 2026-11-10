@@ -130,11 +130,17 @@ if (!watchPatternsMatch) {
 // ── 5. Engine detection build gate: stockfish artifact provisioned ─────
 
 // When engine detection is enabled, the build must provision the pinned
-// binary and STOCKFISH_PATH must point at it.  This invariant ties the
+// binary and STOCKFISH_PATH must point at it. This invariant ties the
 // provisioning files to the deployment config.
+//
+// The builder used to be Nixpacks with a `stockfish-provision` phase in
+// nixpacks.toml. Railway replaced Nixpacks with Railpack, which never reads
+// that file, so the phase silently stopped running while this gate kept
+// certifying it. The gate now checks the Dockerfile the service actually
+// builds from.
 
 const STOCKFISH_MANIFEST = 'apps/worker/stockfish.manifest.json';
-const STOCKFISH_NIXPACKS = 'nixpacks.toml';
+const WORKER_DOCKERFILE = 'apps/worker/Dockerfile';
 
 if (!existsSync(STOCKFISH_MANIFEST)) {
   err(
@@ -160,29 +166,61 @@ if (!existsSync(STOCKFISH_MANIFEST)) {
   }
 }
 
-if (!existsSync(STOCKFISH_NIXPACKS)) {
+// The IaC must build the worker from the Dockerfile. If it still says Railpack,
+// nothing provisions the engine and the rest of this gate is theatre.
+const builderMatch = raw.match(/builder\s*:\s*['"](\w+)['"]/);
+const dockerfilePathMatch = raw.match(/dockerfilePath\s*:\s*['"]([^'"]+)['"]/);
+
+if (builderMatch?.[1] !== 'DOCKERFILE') {
   err(
-    `${STOCKFISH_NIXPACKS} missing — nixpacks build phase required to provision stockfish binary`,
+    `build.builder must be "DOCKERFILE" — Railpack has no step for the pinned engine, so the binary never reaches the image`,
   );
 } else {
-  const nixpacksRaw = readFileSync(STOCKFISH_NIXPACKS, 'utf-8');
-  if (!nixpacksRaw.includes('stockfish-provision')) {
+  ok('build.builder=DOCKERFILE');
+}
+
+if (!dockerfilePathMatch) {
+  err('build.dockerfilePath missing — the worker image is not declared in the IaC');
+} else if (!existsSync(dockerfilePathMatch[1])) {
+  err(`build.dockerfilePath="${dockerfilePathMatch[1]}" does not exist`);
+} else {
+  ok(`build.dockerfilePath=${dockerfilePathMatch[1]} exists`);
+}
+
+if (!existsSync(WORKER_DOCKERFILE)) {
+  err(`${WORKER_DOCKERFILE} missing — worker image cannot provision the engine`);
+} else {
+  const dockerfileRaw = readFileSync(WORKER_DOCKERFILE, 'utf-8');
+
+  // The engine must be installed through the verifying script, not a bare curl:
+  // the SHA-256 check is the only thing standing between a moved release and a
+  // runtime image with an unverified binary.
+  if (!dockerfileRaw.includes('verify-stockfish.mjs --install /app/bin/stockfish')) {
     err(
-      `${STOCKFISH_NIXPACKS} does not define a stockfish-provision phase — engine detection build gate is incomplete`,
+      `${WORKER_DOCKERFILE} must install the engine via scripts/verify-stockfish.mjs --install /app/bin/stockfish (SHA-256 verified)`,
     );
   } else {
-    ok(`${STOCKFISH_NIXPACKS} defines stockfish-provision phase`);
+    ok(`${WORKER_DOCKERFILE} provisions the engine through the verifying script`);
+  }
 
-    // Nixpacks copies only the application directory into the runtime image,
-    // so an engine installed anywhere else (for example /usr/local/bin) never
-    // reaches the container and detection would silently stay unusable.
-    if (!/--install\s+\/app\//.test(nixpacksRaw)) {
-      err(
-        `${STOCKFISH_NIXPACKS} must install the engine under /app — a path outside the app directory does not survive into the runtime image`,
-      );
-    } else {
-      ok(`${STOCKFISH_NIXPACKS} installs the engine under /app (reaches the runtime image)`);
-    }
+  // The pinned Stockfish build is dynamically linked against glibc
+  // (interpreter /lib64/ld-linux-x86-64.so.2, symbols up to GLIBC_2.29), so a
+  // musl base image cannot execute it and the failure would be silent until
+  // engine detection is switched on.
+  if (/^FROM\s+\S*alpine/m.test(dockerfileRaw)) {
+    err(
+      `${WORKER_DOCKERFILE} uses an alpine (musl) base image — the pinned Stockfish binary requires glibc`,
+    );
+  } else {
+    ok(`${WORKER_DOCKERFILE} uses a glibc base image (engine can execute)`);
+  }
+
+  // The runtime stage must carry the binary across; installing it in the build
+  // stage alone leaves the container without the engine.
+  if (!/^COPY\s+--from=build\b[^\n]*\/app\/bin/m.test(dockerfileRaw)) {
+    err(`${WORKER_DOCKERFILE} does not copy /app/bin from the build stage into the runtime image`);
+  } else {
+    ok(`${WORKER_DOCKERFILE} copies the engine into the runtime image`);
   }
 }
 

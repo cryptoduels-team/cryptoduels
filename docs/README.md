@@ -254,7 +254,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | **R** — Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-27 |
 | [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | **R** — Consent flip de bots | 2026-10-27 |
 | [runbooks/engine-detection-calibration.md](runbooks/engine-detection-calibration.md) | **R** — Salida del shadow mode de detección de motores | 2026-10-27 |
-| [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | **R** — Provision/upgrade del binary de Stockfish | 2026-10-27 |
+| [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | **R** — Provision/upgrade del binary de Stockfish | 2026-11-10 |
 | [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | **R** — Dónde viven los logs y cómo consultarlos | 2026-10-27 |
 | [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | **R** — Envío de logs worker → Axiom (OTLP) | 2026-11-02 |
 | [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | **R** — Variables de Railway que van sealed | 2026-10-27 |

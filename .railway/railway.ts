@@ -23,9 +23,15 @@ export default defineRailway(() => {
     // ⚠️ Railway IaC does NOT support multiRegionConfig or sleepApplication
     //    in the defineRailway() shape — those are dashboard/CLI-only.
     //    Reference: https://docs.railway.com/config-as-code/reference
+    // Dockerfile, not Railpack: the image must carry the pinned Stockfish binary
+    // and Railpack has no build step for it. The provisioning lives in
+    // apps/worker/Dockerfile (multistage: build + runtime with the engine under
+    // /app/bin). Keeping the builder here means the next deploy applies it — a
+    // dashboard-only change would drift from this file.
     build: {
-      buildCommand: "pnpm turbo build --filter worker",
-      watchPatterns: ["apps/worker/**", "packages/shared/**"],
+      builder: 'DOCKERFILE',
+      dockerfilePath: 'apps/worker/Dockerfile',
+      watchPatterns: ['apps/worker/**', 'packages/shared/**'],
     },
     start: "node apps/worker/dist/index.js",
     healthcheck: "/healthz",
@@ -52,8 +58,7 @@ export default defineRailway(() => {
       BOT_PRIVATE_KEY: preserve(),
       CHAIN_ID: preserve(),
       // Engine detection stays off until the thresholds are calibrated; the
-      // path is the binary the build provisions under /app, which is the only
-      // directory Nixpacks copies into the runtime image.
+      // path is the binary the image provisions at build time under /app/bin.
       ENGINE_DETECTION_ENABLED: 'false',
       STOCKFISH_PATH: '/app/bin/stockfish',
       NODE_ENV: preserve(),

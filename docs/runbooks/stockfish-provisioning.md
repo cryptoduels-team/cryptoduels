@@ -19,7 +19,7 @@ Ejecutable a las 3am: cada paso tiene un resultado esperado.
 | SHA-256 | `9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f` |
 | Manifest | `apps/worker/stockfish.manifest.json` |
 | Build script | `scripts/verify-stockfish.mjs` |
-| Nixpacks phase | `phases.stockfish-provision` → instala en `/app/bin/stockfish` |
+| Build config | `apps/worker/Dockerfile` (builder `DOCKERFILE` en `.railway/railway.ts`) |
 | Runtime env | `STOCKFISH_PATH` (set by operator, points to the provisioned path) |
 
 ### Fuentes oficiales (URLs verificadas)
@@ -41,11 +41,12 @@ universal funciona en cualquier CPU x86-64.
 
 ## Cómo se provisiona
 
-### Build time (Nixpacks)
+### Build time (Dockerfile)
 
-El worker se construye con Nixpacks en Railway (`.railway/railway.ts` →
-`build.buildCommand: "pnpm turbo build --filter worker"`).  El archivo
-`nixpacks.toml` añade una fase `stockfish-provision` que:
+El worker se construye desde `apps/worker/Dockerfile`
+(`.railway/railway.ts` → `build.builder: "DOCKERFILE"` +
+`build.dockerfilePath: "apps/worker/Dockerfile"`). En la etapa de build, el
+Dockerfile:
 
 1. Ejecuta `scripts/verify-stockfish.mjs --install /app/bin/stockfish`.
 2. El script descarga el tarball desde la URL oficial.
@@ -53,13 +54,20 @@ El worker se construye con Nixpacks en Railway (`.railway/railway.ts` →
 4. Extrae y copia el binary a `/app/bin/stockfish`.
 5. **Falla el build** (exit ≠ 0) si cualquier paso falla.
 
-Los artefactos creados en la fase de build **sí sobreviven** al runtime: Nixpacks
-genera un Dockerfile OCI donde los side-effects de los shell commands (escribir
-files) se reflejan en las capas de la imagen y están disponibles cuando se
-ejecuta el `start` command.
+La etapa de runtime copia `/app/bin` desde la etapa de build, así que el motor
+está en la imagen que arranca el `CMD`.
 
-> Nixpacks docs ("How it Works"): *"Run shell commands"* y *"Add assets to the
-> image"* — source: `https://nixpacks.com/docs/how-it-works`
+> **Por qué Dockerfile y no Nixpacks/Railpack.** El proyecto usaba una fase
+> `phases.stockfish-provision` en `nixpacks.toml`. Railway sustituyó Nixpacks por
+> Railpack (el README de `railwayapp/railpack` lo describe como su sucesor), y
+> Railpack no lee `nixpacks.toml`: la fase dejó de ejecutarse en silencio y el
+> worker corría sin motor mientras el build seguía en verde. El `Dockerfile` es
+> ahora la única fuente de verdad del build.
+>
+> **Por qué Debian (glibc) y no alpine (musl).** El binario `sf_19` es un ELF
+> enlazado dinámicamente contra glibc (intérprete `/lib64/ld-linux-x86-64.so.2`,
+> símbolos hasta `GLIBC_2.29`). En una imagen musl no arranca. El gate
+> `scripts/check-railway-iac.mjs` falla si alguien cambia la base a alpine.
 
 ### Runtime (probe + UCI handshake)
 
