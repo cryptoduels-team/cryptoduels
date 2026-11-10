@@ -11,7 +11,6 @@ const mockWriteDeposit = vi.fn();
 const mockRefetchAllowance = vi.fn();
 
 vi.mock('wagmi', () => ({
-  useAccount: vi.fn(),
   usePublicClient: vi.fn(),
   useWriteContract: vi.fn(),
   useReadContract: vi.fn(),
@@ -38,7 +37,8 @@ vi.mock('@/wallet/lib/parse-errors', () => ({
 }));
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
+import { usePublicClient, useReadContract, useWriteContract } from 'wagmi';
+import { walletWrapper } from '@/test/wallet-context';
 import { useDepositFlow } from '@/wallet/hooks/useDepositFlow';
 import {
   ADDRESS,
@@ -49,7 +49,6 @@ import {
   DEPOSIT_TX,
 } from './useDepositFlow-test-helpers.js';
 
-const mockedUseAccount = vi.mocked(useAccount);
 const mockedUsePublicClient = vi.mocked(usePublicClient);
 const mockedUseWriteContract = vi.mocked(useWriteContract);
 const mockedUseReadContract = vi.mocked(useReadContract);
@@ -72,12 +71,7 @@ function setupDefaultMocks(overrides?: {
   const hasPublicClientOverride = overrides !== undefined && 'publicClient' in overrides;
   const publicClient = hasPublicClientOverride ? overrides?.publicClient : createMockPublicClient();
   const queryClient = overrides?.queryClient ?? createMockQueryClient();
-
-  const hasAddressOverride = overrides !== undefined && 'address' in overrides;
-  mockedUseAccount.mockReturnValue({
-    address: hasAddressOverride ? overrides?.address : ADDRESS,
-  } as ReturnType<typeof useAccount>);
-
+  // address is now sourced from WalletContext.Provider, not from wagmi useAccount.
   mockedUsePublicClient.mockReturnValue(
     publicClient as unknown as ReturnType<typeof usePublicClient>,
   );
@@ -167,7 +161,9 @@ describe('useDepositFlow — state transitions', () => {
       .mockReturnValueOnce(approveReceiptPromise)
       .mockReturnValueOnce(depositReceiptPromise);
 
-    const { result } = renderHook(() => useDepositFlow());
+    const { result } = renderHook(() => useDepositFlow(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     // Start deposit without awaiting
     let depositPromiseDone = false;

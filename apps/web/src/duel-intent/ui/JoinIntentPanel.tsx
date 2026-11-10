@@ -4,8 +4,8 @@ import { GAME_META } from '@cryptoduels/shared/constants/games';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { InfoIcon } from '@phosphor-icons/react';
 import { formatUnits } from 'viem';
-import { useAccount } from 'wagmi';
 import { cn } from '@/shared/lib/cn';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { isSkillGameFromSnapshot } from '../skill-classification';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -79,7 +79,7 @@ export function JoinIntentPanel({
   isBusy,
   onJoin,
 }: JoinIntentPanelProps) {
-  const { address } = useAccount();
+  const { address } = useWallet();
   const skillGame = isSkillGame(intent.skillAtCreation ?? 0, intent.gameType);
   const gameLabel = GAME_META[intent.gameType as GameType]?.name ?? 'Juego';
   const vrfFeeRon = formatUnits(vrfFee, 18);

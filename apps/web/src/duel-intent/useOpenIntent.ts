@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useAccount, usePublicClient } from 'wagmi';
+import { usePublicClient } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { VAULT_INTENT_READ_FRAGMENTS } from './vault-abi';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -44,7 +45,7 @@ export interface OpenIntentInfo {
  * player, once per second, and only while the intent is alive (≤ 60s).
  */
 export function useOpenIntent(intentId: bigint | undefined) {
-  const { address } = useAccount();
+  const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID });
 
   const [info, setInfo] = useState<OpenIntentInfo | null>(null);

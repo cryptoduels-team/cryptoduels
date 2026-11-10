@@ -3,7 +3,7 @@
 import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
 import { useEffect, useRef, useState } from 'react';
 import { isAddressEqual } from 'viem';
-import { useAccount, useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
+import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import {
@@ -18,6 +18,7 @@ import {
 } from '@/duels/lib/duel-scan-window';
 import { trackEvent } from '@/shared/lib/analytics';
 import { notify } from '@/shared/lib/toast';
+import { useWallet } from '@/wallet/context/WalletContext';
 
 /**
  * Discriminated state machine for `useDuelResultVerification`.
@@ -82,7 +83,7 @@ export function useDuelResultVerification(
   const [state, setState] = useState<VerificationState>(PENDING);
   // Connected account, used only to classify the verified result as win/loss
   // for product analytics. Never sent to analytics itself (privacy rule).
-  const { address: accountAddress } = useAccount();
+  const { address: accountAddress } = useWallet();
   // Terminal-state guard outside React render — prevents late `onLogs` from
   // regressing terminal state when StrictMode double-invokes the callback.
   const terminalRef = useRef(false);

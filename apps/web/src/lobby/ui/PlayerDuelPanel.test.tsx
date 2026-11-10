@@ -36,19 +36,21 @@ vi.mock('@phosphor-icons/react', async () => {
   };
 });
 
-import { useAccount } from 'wagmi';
+import { walletWrapper } from '@/test/wallet-context';
 import { useCancelIntent } from '../../duel-intent/useCancelIntent';
 import { useOpenIntent } from '../../duel-intent/useOpenIntent';
 import { PlayerDuelPanel } from './PlayerDuelPanel';
 
-// Cast mocks to bypass strict type checking on vi.fn() argument inference.
-const _mockedUseAccount = vi.mocked(useAccount);
 const mockedUseOpenIntent = vi.mocked(useOpenIntent);
 const mockedUseCancelIntent = vi.mocked(useCancelIntent);
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 function renderPanel(props?: Partial<React.ComponentProps<typeof PlayerDuelPanel>>) {
+  const wrapper = walletWrapper({
+    address: '0xabc1234567890abcdef1234567890abcdef12345',
+    isConnected: true,
+  });
   const defaultProps: React.ComponentProps<typeof PlayerDuelPanel> = {
     gameType: 0,
     tierId: 1,
@@ -61,7 +63,7 @@ function renderPanel(props?: Partial<React.ComponentProps<typeof PlayerDuelPanel
     ...props,
   };
 
-  return render(<PlayerDuelPanel {...defaultProps} />);
+  return render(<PlayerDuelPanel {...defaultProps} />, { wrapper });
 }
 
 afterEach(() => {

@@ -28,8 +28,19 @@ export const TEST_WALLET_ADDRESS = '0xabc1234567890abcdef1234567890abcdef12345' 
  * component sees before the user connects. Override only the fields the test is
  * about; the rest stay deterministic.
  */
+/**
+ * Build a complete `WalletContextValue`.
+ *
+ * Defaults describe a disconnected wallet with an empty balance, which is what a
+ * component sees before the user connects. Override only the fields the test is
+ * about; the rest stay deterministic.
+ *
+ * `isConnected` follows `address` unless the test sets it explicitly: no provider
+ * produces "connected with no address" or "address but disconnected", and a
+ * fixture that did would exercise a branch production cannot reach.
+ */
 export function makeWalletValue(overrides: Partial<WalletContextValue> = {}): WalletContextValue {
-  return {
+  const base: WalletContextValue = {
     address: null,
     isConnected: false,
     balance: '0.00',
@@ -43,6 +54,9 @@ export function makeWalletValue(overrides: Partial<WalletContextValue> = {}): Wa
     isConnectModalOpen: false,
     ...overrides,
   };
+  return overrides.isConnected === undefined
+    ? { ...base, isConnected: base.address !== null }
+    : base;
 }
 
 /**
