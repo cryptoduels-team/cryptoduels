@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-10-13 — Zod 4.6.5 resuelto en lockfile, latest 4.6.7 (https://github.com/colinhacks/zod/releases); lazy error maps cambia comportamiento de error handling (PR #6519), .validate() boolean-only no expone issues (PR #6547). viem 2.56.7 latest resolved (https://github.com/wevm/viem/releases/tag/viem%402.56.7); Delta: parseSiweMessage fix para `resources` truncamiento (SIWE, alto impacto CryptoDuels, PR #5132), waitForTransactionReceipt timeout concurrencia (worker, PR #5142), OP Stack dispute game L2 fix (Ronin, PR #5130), getStorageValues batch (PR #5124). No breaking changes (minor aditivo). Base: viem 2.56.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, Effect-TS CircuitBreaker 4.0.0-rc.115 pin (repo stable; GA 4.0.0 2026-10-01, 4.0.3 2026-10-10). Effect-TS stable GA desde 2026-10-01 (cambios documentados en notas: #8580, #8607, #8619 en 4.0.0; #8719 en 4.0.1): ver https://github.com/Effect-TS/effect/releases/tag/effect%404.0.0 y https://github.com/Effect-TS/effect/releases/tag/effect%404.0.1 — repo pinna 4.0.0-rc.115 (apps/worker/package.json:33); upgrade rc→stable = decision de equipo pendiente. URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
+> Verificado: 2026-11-10 — Zod 4.6.5 (https://github.com/colinhacks/zod/releases); Effect 4.1.2 pin (apps/worker/package.json:33), latest 4.1.3 (https://github.com/Effect-TS/effect/releases/tag/effect%404.1.3); viem 2.57.17 latest (https://github.com/wevm/viem/releases/tag/viem%402.57.17), sin breaking changes entre 2.56.7 y 2.57.x — HTTP transport retry para JSON-RPC errors desde no-2xx + `Retry-After` header, `watchContractEvent` eth_getLogs fallback ya no se bloquea con rango de bloques excedido (fix relevante para worker). Effect 4.x stable GA 2026-09-30; 4.1.3 añade `Rational`, `ByteSize`, Schema perf; `transformOrFail` renombrado a `transformEffect` (search-and-replace). Base: viem 2.57.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22+), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, Effect-TS CircuitBreaker 4.1.x (repo pin 4.1.2). URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals, https://effect.website/blog/releases/effect/40, https://github.com/wevm/viem/releases/tag/viem%402.57.17
 
 # Error Handling Patterns
 
@@ -117,9 +117,9 @@ Usar `BaseError.walk()` + `ContractFunctionRevertedError` para capturar custom e
 
 > Ver detalle completo (codigo, comparativa con `decodeErrorResult`, `Error.cause` chain walking) en `references/viem-error-walking.md`.
 
-### viem 2.57.0 — Delta relevante para CryptoDuels (actualizado 2026-09-29)
+### viem 2.57.x — Delta relevante para CryptoDuels (actualizado 2026-11-10, latest 2.57.17)
 
-viem 2.57.0 (2026-09-29) introduce breaking changes (modular entrypoints REMOVED, `logIndex`/`transactionIndex` bigint→number). **Sin breaking changes relevantes para error handling.** Cambios relevantes:
+viem 2.57.x (latest 2.57.17, https://github.com/wevm/viem/releases/tag/viem%402.57.17) — breaking changes de modular entrypoints REMOVED y `logIndex`/`transactionIndex` bigint→number no afectan error handling. **Sin breaking changes relevantes para error handling.** Cambios relevantes:
 
 1. **parseSiweMessage: fix para `resources` truncamiento** (PR [#5132](https://github.com/wevm/viem/pull/5132)) — corregía pérdida/truncamiento del campo `resources` cuando aparecía en `statement`/`URI`. **ALTO impacto**: CryptoDuels usa SIWE para autenticacion WS. Si algun cliente envia un SIWE message con `Resources:` en el body, este fix es critico. Ver: https://github.com/wevm/viem/pull/5132
 
@@ -128,6 +128,10 @@ viem 2.57.0 (2026-09-29) introduce breaking changes (modular entrypoints REMOVED
 3. **OP Stack: dispute game block exacto** (PR [#5130](https://github.com/wevm/viem/pull/5130)) — `getGame`/`getTimeToNextL2Output` tratan el dispute game en el bloque L2 exacto como cobertura. **Relevante para Ronin** (OP Stack post-hardfork). Ver: https://github.com/wevm/viem/pull/5130
 
 4. **getStorageValues: batch storage slots** (PR [#5124](https://github.com/wevm/viem/pull/5124)) — nueva accion para lectura batch de storage slots. **Uso potencial**: verificar multiples storage slots de un contrato (ej: config de tiers, balances) en una sola llamada RPC. Ver: https://github.com/wevm/viem/pull/5124
+
+5. **HTTP transport: retry JSON-RPC errors from non-2xx + Retry-After** (2.57.x) — el transport `http` ahora reintent automaticamente errores JSON-RPC que llegan desde respuestas HTTP no-2xx, y respeta el header `Retry-After`. **ALTO impacto para resiliencia RPC del worker**: las llamadas a Ronin node que reciben 5xx transitorias se reintentan sin cambiar el codigo del caller. Ver: https://github.com/wevm/viem/releases/tag/viem%402.57.17
+
+6. **watchContractEvent: eth_getLogs fallback no se bloquea** (2.57.x) — cuando el rango de bloques excede el limite de la RPC, el fallback `eth_getLogs` no se queda colgado (stalled). **ALTO impacto worker**: la suscripcion on-chain de eventos (DuelResolved, Deposited, etc.) no se congela por rangos grandes. Ver: https://github.com/wevm/viem/releases/tag/viem%402.57.17
 
 > Para la lista completa de breaking changes en 2.57.x (modular entrypoints REMOVED, `logIndex`/`transactionIndex` bigint→number): ver skill `frontend-web3` §14 y skill `usdc-erc20-approval-flows`.
 
@@ -410,7 +414,7 @@ const data = await breaker.call(() => externalApi.getData());
 
 > **Nota CryptoDuels**: el proyecto usa **Effect-TS** como production path para resiliencia RPC. Su `CircuitBreaker` + `Schedule` retry con backoff + `Effect.timeout` ya implementan estos patrones en la base de codigo. Usar Effect-TS CircuitBreaker sobre el patron manual cuando se trabaja con RPC calls del worker (Ronin node, VRF oracle). Ver `.pi/skills/resilience-patterns` para el catalogo completo de patrones Effect-TS.
 >
-> **Estado version**: `effect@4.0.0` GA publicado 2026-10-01 (https://github.com/Effect-TS/effect/releases/tag/effect%404.0.0), `effect@4.0.3` publicado 2026-10-10 (https://github.com/Effect-TS/effect/releases/tag/effect%404.0.3) — serie estable activa. El repo pinna `4.0.0-rc.115` (apps/worker/package.json:33); upgrade rc→stable = decision de equipo pendiente. La GA introduce cambios documentados en las notas de release (Schema.brand single identifier #8580, Effect.race losers left running when the race ends during startup #8607, Queue batch taker wake loop on partial offers #8619 en 4.0.0; interruption as abandonment en Effect.cached*/Cache #8719 en 4.0.1) que aplican al circuit breaker pattern.
+> **Estado version**: `effect@4.1.3` latest (2026-11-10, https://github.com/Effect-TS/effect/releases/tag/effect%404.1.3); repo pinna `4.1.2` (apps/worker/package.json:33). El stable GA fue 2026-09-30 (https://effect.website/blog/releases/effect/40): core rebuild zero-dependency, ~5x bundle menor, 86% menos memoria por fiber. 4.1.3 añade `Rational` type, `ByteSize` branded bigint, Schema performance (recursive equivalence compilada una vez). `transformOrFail` renombrado a `transformEffect` (search-and-replace): ver https://effect.website/blog/releases/effect/40.
 ```
 
 ### Graceful Degradation

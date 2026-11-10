@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-22. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable **Mar 23, 2026**. TS 7.0 stable **08 jul 2026**, latest **7.0.2** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). **NO migrar a TS 7.0 hasta Q4 2026** — `@wagmi/cli` y `typescript-eslint` aún no soportan. Ver abajo migracion checklist.
+> Verificado: 2026-11-10. CryptoDuels usa **dual-TS**: root tiene `typescript: "7.0.2"` + `@typescript/typescript6: "6.0.2"`; apps/web tiene `"typescript": "npm:@typescript/typescript6@6.0.2"`; apps/worker tiene `"typescript": "7.0.2"`. TS 7.0 stable **08 jul 2026**, latest **7.0.2** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). TS 7.1 beta (**2026-10-20**): nuevas features para migración futura (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/). Ver abajo setup dual y checklist.
 
 ## Context Economy
 
@@ -24,22 +24,24 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # TypeScript Expert
 
-## Version Landscape (Mar 2026)
+## Version Landscape (Nov 2026)
 
 | Version | Status | Key Features |
 |---------|--------|-------------|
-| **6.0.3** | **Latest 6.x stable (Apr 2026 patch)** | Patch sobre 6.0 GA con bugfixes y ajustes de DOM types Temporal |
+| **6.0.3** | **Latest 6.x stable (abr 2026 patch)** | Patch sobre 6.0 GA con bugfixes y ajustes de DOM types Temporal |
 | **6.0** | **GA Mar 23, 2026** | Nuevos defaults (strict, esModuleInterop always on), ES2025 support, `using` keyword, Temporal API types, `--stableTypeOrdering`, Map upsert methods, `--ignoreConfig`, `#/` subpath imports, `--moduleResolution bundler` + `--module commonjs`. Deprecated: target ES5, moduleResolution `node10`/`classic`/`node`, `outFile`, `module` AMD/UMD/SystemJS — removed en 7.0 |
 | **5.9.3** | Previous stable | `import defer` (stage-3), `--module node20`, type instantiation caching |
+| **7.1.0-beta** | **Beta (2026-10-20)** | Import Attributes in Ambient Modules, Source Phase Imports, `--target es2026`, `Promise.allKeyed`, `Iterator.zip`, nueva API Go. `typescript-eslint` ya tiene branch con soporte TS 7.1. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/ |
 | **5.8** | Stable | `--erasableSyntaxOnly`, `require()` of ESM in nodenext, return type narrowing |
-| **7.0.2** | **Latest stable (aug 2026)** | Go-native, ~10x faster, 3x less memory. CLI `tsc`. `--stableTypeOrdering: true` IRREVERSIBLE default. `--checkers` (default 4), `--builders` parallelization. `--watch` re-implementado con Parcel watcher ported to Go. LSP nativo. Breaking: deprecaciones de TS 6.0 = hard errors. Breaking: template literal types now preserve Unicode code points. NO `@wagmi/cli`/`typescript-eslint` support estable. `tsc6` binario via `@typescript/typescript6`. Adoptado por Bloomberg, Canva, Figma, Google, Vercel, Linear, Notion, Slack. (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) |
+| **7.0.2** | **Latest stable (aug 2026)** | Go-native, ~10x faster, 3x less memory. CLI `tsc`. `--stableTypeOrdering: true` IRREVERSIBLE default. `--checkers` (default 4), `--builders` parallelization. `--watch` re-implementado con Parcel watcher ported to Go. LSP nativo. Breaking: deprecaciones de TS 6.0 = hard errors. Breaking: template literal types now preserve Unicode code points. NO `@wagmi/cli`/`typescript-eslint` support estable (7.0). `tsc6` binario via `@typescript/typescript6`. Adoptado por Bloomberg, Canva, Figma, Google, Vercel, Linear, Notion, Slack. (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) |
 | **7.0** | Stable (08 jul 2026) | Go-native, ~10x faster, 3x less memory. CLI `tsgo`. Stable programmatic API en 7.1. `--stableTypeOrdering: true` by default. Breaking: deprecaciones de TS 6.0 ahora son **hard errors** (no suprimibles). Adoptado por Bloomberg, Canva, Figma, Google, Vercel, Linear, Notion. `@wagmi/cli` y `typescript-eslint` support en progress: NO migrar hasta Q4 2026. |
+| **7.1.0-beta** | Beta (2026-10-20) | Import Attributes in Ambient Modules, Source Phase Imports, `--target es2026`, `Promise.allKeyed`, `Iterator.zip`, nueva API Go. `typescript-eslint` ya tiene branch con soporte TS 7.1. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/ |
 
-**CryptoDuels**: `"typescript": "~6.0.3"` (latest patch). `moduleResolution: "bundler"`, `strict: true`. Next.js 16.2.4 + Turbopack. Monorepo Turborepo + pnpm 11.5.0. **NO migrar a TS 7.0** — `@wagmi/cli` y `typescript-eslint` aun sin soporte estable. Evaluar Q4 2026.
+**CryptoDuels** (Nov 2026): Root tiene `"typescript": "7.0.2"` + `"@typescript/typescript6": "6.0.2"` (dual-TS coexistencia). apps/web: `"typescript": "npm:@typescript/typescript6@6.0.2"` (alias para wagmi-cli + typescript-eslint). apps/worker: `"typescript": "7.0.2"`. `moduleResolution: "bundler"` (web), `"nodenext"` (worker). `strict: true`. Next.js 16.4.3 + Turbopack. Turborepo 2.11. Monorepo pnpm 12.5.1. Evaluar migración a TS 7.1 cuando `@wagmi/cli` + `typescript-eslint` den soporte estable.
 
 ## TS 6.0: Breaking Changes & New Defaults
 
-TS 6.0 es el ultimo release basado en JS ("Strada"). GA **Mar 23, 2026** (v6.0.0). Patch actual: **6.0.3** (abr 2026). TS 7.0 stable **08 jul 2026** es el primer release Go-native ("Corsa"). **NO habra TS 6.1** — solo patches de seguridad/regresiones en 6.x.
+TS 6.0 es el ultimo release basado en JS ("Strada"). GA **Mar 23, 2026** (v6.0.0). Patch actual: **6.0.3** (abr 2026). TS 7.0 stable **08 jul 2026** es el primer release Go-native ("Corsa"). **NO habra TS 6.1** — solo patches de seguridad/regresiones en 6.x. TS 7.0.2 es latest stable (ago 2026).
 
 ### Nuevos Defaults (ya no necesitan configuracion explicita)
 - `strict: true` — siempre activo
@@ -91,6 +93,18 @@ type Result = HeadTail<"😀abc">;
 // Pre-7.0: ["\ud83d", "\ude00abc"]  (UTF-16 surrogate split)
 ```
 Impacto: breaka utilities de type-level string manipulation que modelaban UTF-16 code units (ej. `Length` de strings con emojis).
+
+### TS 7.1 Beta (2026-10-20) — Preview
+
+**Import Attributes in Ambient Modules**: usar `with` en ambient context (`declare module`): fuente https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/.
+
+**Source Phase Imports**: `import source` para acceder al módulo fuente como objeto — util para SSR/hydration.
+
+**`--target es2026`** + nuevas lib: `Promise.allKeyed` (resuelve mapa de Promises manteniendo keys), `Iterator.zip` (combina múltiples iterables).
+
+**Nueva API Go** en TS 7.1: programmatic API estable que reemplaza la inexistente en 7.0. `typescript-eslint` ya tiene branch con soporte 7.1.
+
+CryptoDuels: estas features son **preview-only** — NO usar en producción. Evaluar al llegar a stable.
 
 ### New TS 7.0 Flags
 
@@ -215,7 +229,7 @@ Setup minimo `turbo.json` para typecheck:
 
 > **Gotcha CryptoDuels**: `packages/shared` debe declarar `composite: true`, `declaration: true`, `declarationMap: true` (para "Go to definition" funcione en apps) y `noEmitOnError: true` para que apps/web y apps/worker lo consuman como project reference. Sin esto, cada app re-typechecka shared en cada build. La raiz `tsconfig.json` solo debe listar `references` — sin `compilerOptions` para evitar referencias circulares.
 >
-> **2026 path**: `tsc --noEmit` como type-check gate en CI (`tsc` = Go native en TS 7.0), `tsc -b` para emit — emit pipeline hasta `es2021` target en TS 7.0. CryptoDuels usa `target: ES2022`, por lo tanto `tsc6` (via `@typescript/typescript6`) necesario para emit. Cross-ref: `clean-architecture` (enforcement de boundaries via project references).
+> **2026 path**: `tsc --noEmit` como type-check gate en CI (`tsc` = Go native en TS 7.0). apps/worker usa `tsc6` (via `@typescript/typescript6`) para emit hasta que TS 7 soporta `es2022+`. `tsc -b` para emit pipeline. CryptoDuels usa `target: ES2022`. Cross-ref: `clean-architecture` (enforcement de boundaries via project references).
 
 ## Error Patterns
 
@@ -302,7 +316,7 @@ Lazy module loading via Stage-3 proposal: `import defer * as utils from './heavy
 }
 ```
 
-> **Nota TS 6.0/7.0**: `strict`, `module`, `esModuleInterop` son redundantes con los nuevos defaults pero DEBEN quedarse por el bug de Next.js 16 que reescribe tsconfig. TS 7.0 stable **08 jul 2026** — no migrar CryptoDuels hasta Q4 2026 (`@wagmi/cli` + `typescript-eslint` support). `noUncheckedSideEffectImports: false` desactiva la verificacion de side-effect imports.
+> **Nota TS 6.0/7.0/7.1**: `strict`, `module`, `esModuleInterop` son redundantes con los nuevos defaults pero DEBEN quedarse por el bug de Next.js 16 que reescribe tsconfig. TS 7.0 stable **08 jul 2026** — root ya tiene dual-TS (7.0.2 + typescript6 alias), apps/web alias, apps/worker directo. TS 7.1 beta (oct 2026): API Go estable, typescript-eslint beta support, pero NO migrar hasta Q4 2026 (`@wagmi/cli` support). `noUncheckedSideEffectImports: false` desactiva la verificacion de side-effect imports.
 
 ### ESM-First
 - `"type": "module"` en package.json
@@ -360,7 +374,7 @@ function log(target: Function, ctx: ClassMethodDecoratorContext) {
 | Format | Lint + format unificado | Necesita Prettier aparte |
 | Monorepo | Nested `biome.json` desde v2 | Bien soportado |
 
-**CryptoDuels**: ESLint activo (ecosistema Next.js). Biome v2 GA con type-aware linting — **candidato para evaluación** al migrar a Biome si el overhead de `parserOptions.project` se convierte en problema. Biome no necesita lanzar el compilador de TS para type-aware rules — ventaja real en repos grandes.
+**CryptoDuels**: ESLint activo (ecosistema Next.js). Biome v2 GA; latest published **2.6.6** (fuente: https://registry.npmjs.org/@biomejs/biome) — sin statement de compatibilidad TS 7.x. El monorepo pin root es `2.5.14`. Biome no necesita lanzar el compilador de TS para type-aware rules — ventaja real en repos grandes. Candidato para evaluación al migrar a Biome si el overhead de `parserOptions.project` se convierte en problema.
 
 ## Code Review Checklist
 
@@ -426,6 +440,13 @@ npx tsc --noEmit                              # type-check sin emit
 npx tsc -b --noEmit                           # mode build (project references)
 # `typescript@next` para nightlies (reemplaza `@typescript/native-preview`)
 ```
+
+**CryptoDuels dual-TS actual** (Nov 2026, fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/):
+- Root package.json: `"typescript": "7.0.2"` + `"@typescript/typescript6": "6.0.2"` (alias para side-by-side)
+- apps/web: `"typescript": "npm:@typescript/typescript6@6.0.2"` — wagmi-cli CLI usa TS 6 programatically
+- apps/worker: `"typescript": "7.0.2"` — type-check y build con Go-native
+- `tsc6` binario mantiene compatibilidad con tooling que usa TS 6 programaticamente (typescript-eslint, @wagmi/cli)
+- `@typescript/typescript6` re-exporta la API de TS 6.0 completa
 Extension VS Code: "TypeScript (Native Preview)". Usa LSP nativo — funciona en editores no-VS Code (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
 
 **Instalacion side-by-side con TS 6.x** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/):
@@ -442,10 +463,12 @@ Necesario hasta que `@wagmi/cli` y `typescript-eslint` soporten TS 7 estable. `t
 
 ### NO migrar a TS 7.0 aun (CryptoDuels)
 - `@wagmi/cli` no soporta TS 7 (sin stable API programatica, fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
-- `typescript-eslint` peer dependency conflict con `typescript` package — espera stable API en 7.1
+- `typescript-eslint` peer dependency conflict con `typescript` package — espera stable API en 7.1 (beta branch activo para 7.1)
 - CryptoDuels usa `target: ES2022` — `tsc` (TS 7) solo soporta hasta `es2021` para emit
 - Webpack/Vite/Next.js plugins — algunos anclados a TS 6 API
+- **Estado actual (Nov 2026)**: root ya tiene dual-TS (7.0.2 + @typescript/typescript6@6.0.2), apps/web usa alias, apps/worker usa 7.0.2 directamente
 - **Plan**: evaluar migracion Q4 2026 cuando `@wagmi/cli` y `typescript-eslint` den soporte estable + stable programmatic API (TS 7.1)
+- **TS 7.1 beta**: tiene API Go estable y soporte typescript-eslint, pero es preview — NO usar en produccion
 - **Mientras tanto**: TS 6.0.3 + `ignoreDeprecations: "6.0"` para evitar warnings, preparar migracion (ver checklist arriba)
 
 ### Preparacion para migracion 6.0 → 7.0
@@ -458,7 +481,8 @@ Necesario hasta que `@wagmi/cli` y `typescript-eslint` soporten TS 7 estable. `t
 7. Verificar `rootDir` si `tsconfig.json` no esta en `src/` (default `./` en 7.0)
 8. No depender de `downlevelIteration` (eliminado en 7.0)
 9. Verificar template literal types con emojis — ahora preservan code points (breaks UTF-16 string utils)
-10. **NO migrar hasta Q4 2026** — esperar `@wagmi/cli` + `typescript-eslint` soporte estable
+10. **TS 7.1 beta**: Import Attributes in Ambient Modules, Source Phase Imports, `Promise.allKeyed`, `Iterator.zip` — feature preview, no usar en produccion. Fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/
+11. **NO migrar hasta Q4 2026** — esperar `@wagmi/cli` + `typescript-eslint` soporte estable
 
 ## Resources
 
@@ -468,7 +492,9 @@ Necesario hasta que `@wagmi/cli` y `typescript-eslint` soporten TS 7 estable. `t
 - [TS 6.0 Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/)
 - [TS 7.0 Beta Announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0-beta/)
 - [TS 7.0 Stable (08 jul 2026)](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
+- [TS 7.1 Beta (2026-10-20)](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/)
 - [TS Native Preview](https://devblogs.microsoft.com/typescript/announcing-typescript-native-previews/) (→ `typescript@next` para nightlies)
 - [TS 5.x → 6.0 Migration Guide](https://gist.github.com/privatenumber/3d2e80da28f84ee30b77d53e1693378f)
 - [Biome v2 Biotype](https://biomejs.dev/blog/biome-v2/)
+- [Biome Latest (2.6.6)](https://registry.npmjs.org/@biomejs/biome)
 - [TC39 Decorators Proposal](https://github.com/tc39/proposal-decorators)

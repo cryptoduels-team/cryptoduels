@@ -6,6 +6,7 @@ description: >-
   modelo de cualquier potencia. Usar desde enterprise-review o standalone.
   Trigger: revisar un diff/PR de forma agnóstica.
 trigger: "revisar codigo o PR de forma agnostica al agente"
+verified: 2026-11-10
 scope: root
 auto_invoke:
   - "revisar diff multidimension"

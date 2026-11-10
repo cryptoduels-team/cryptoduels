@@ -9,12 +9,12 @@ auto_invoke:
   - "implementar versionado API"
   - "configurar paginacion"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
-lastVerified: 2026-10-06
+lastVerified: 2026-11-10
 ---
 
 # API Patterns
 
-> API design principles and decision-making. Verificado: 2026-09-08.
+> API design principles and decision-making. Verificado: 2026-11-10.
 > **Learn to THINK, not copy fixed patterns.**
 
 ## 2026 Landscape (Refresh)

@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-08. TS 7.0.2 estable (08 jul 2026). Go-native, ~10x faster, ~3x memory, >95% parity con TS 6.0 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). NO migrar CryptoDuels: @wagmi/cli no soporta TS 7.0 (no expone API programática estable), typescript-eslint necesita `@typescript/typescript6` package para side-by-side. Evaluar migración con @wagmi/cli + Volar (Vue/MDX/Astro) cuando 7.1+ estabilice API. Compilado con TS 6.x para CryptoDuels hasta que tooling ecosistema lo soporte.
+> Verificado: 2026-11-10. TS 7.0.2 estable (20 ago 2026, fuente: https://github.com/microsoft/TypeScript/releases/tag/v7.0.2). Go-native, ~10x faster, ~3x memory, >95% parity con TS 6.0 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). NO migrar CryptoDuels: @wagmi/cli no soporta TS 7.0 (no expone API programática estable), typescript-eslint necesita `@typescript/typescript6` package (npm alias `npm:@typescript/typescript6@6.0.2`) para side-by-side. Compilado con TS 6.x en apps/worker, TS 7.0.2 en apps/web (con alias typescript6 para tooling). TS 7.1 beta (2026-10-20, fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/) añade source phase imports, `Promise.allKeyed`, `Iterator.zip` — aún no estable. Biome 2.6.6 no tiene statement de compat published con TS 7.x (fuente: https://registry.npmjs.org/@biomejs/biome). Evaluar migración total cuando @wagmi/cli + tooling ecosistema soporten TS 7 stable.
 > Complementa: `typescript-expert` (generics basicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<> y z.codec()), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
 
 # TypeScript Advanced Types
@@ -432,3 +432,16 @@ test('GameResult discrimina por gameType', () => {
 ## Material de referencia
 
 El contenido de profundidad de este documento vive en [`references/typescript-7-0-breaking-changes-stable-0.md`](references/typescript-7-0-breaking-changes-stable-0.md): TypeScript 7.0 — Breaking Changes (stable 08 jul 2026), TS 6.0 Performance (2026-03-17, reference — ahora default en TS 7.0), Anti-Patterns, Best Practices.
+
+### TS 7.0 defaults ya aplicados en el repo
+
+| Default TS 7.0 | Estado en CryptoDuels |
+|---|---|
+| `strict: true` | Ya en root tsconfig ✅ |
+| `module: esnext` | apps/web usa `ESNext` ✅; apps/worker usa `nodenext` (no eliminado en TS 7.0) ✅ |
+| `stableTypeOrdering: true` | Ya en root tsconfig ✅ |
+| `types: []` explícito | root, web, worker, shared, contracts tienen `"types"` explícito ✅ |
+| `rootDir: .` | root tsconfig tiene `rootDir: "."` ✅; sub-project usan `./src` ✅ |
+| `noUncheckedSideEffectImports` | NO en root/worker; sin imports laterales problemáticos ✅ |
+| `target es5` removido | repo en ES2022 — sin impacto ✅ |
+| `moduleResolution classic/node10` removido | repo usa `bundler`/`nodenext` — sin impacto ✅ |
