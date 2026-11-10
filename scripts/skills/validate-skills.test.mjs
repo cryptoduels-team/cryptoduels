@@ -336,6 +336,32 @@ describe('validate-skills', () => {
     assert.ok(checks.includes('target-unexpectedly-present'));
   });
 
+  test('rules: none declares a skill with no machine-checkable rules', () => {
+    // A skill that makes no claim about this codebase has nothing to verify;
+    // the coverage summary must not nag about it.
+    const root = base({
+      '.pi/skills/alpha/SKILL.md': `${SKILL_MD('alpha').replace(
+        'description:',
+        'rules: none\ndescription:',
+      )}`,
+    });
+    fs.rmSync(path.join(root, '.pi/skills/alpha/references/rules.yaml'));
+    const { warnings, failures } = validateSkills({ root });
+    assert.deepEqual(failures, []);
+    assert.ok(!warnings.some((w) => w.startsWith('coverage:')));
+  });
+
+  test('rules: none plus a rules.yaml contradicts itself', () => {
+    const root = base({
+      '.pi/skills/alpha/SKILL.md': `${SKILL_MD('alpha').replace(
+        'description:',
+        'rules: none\ndescription:',
+      )}`,
+    });
+    const checks = validateSkills({ root }).failures.map((f) => f.check);
+    assert.ok(checks.includes('rules-none-with-rules'));
+  });
+
   test('a valid glob target (e.g. **/*.ts) passes', () => {
     const root = base();
     const failures = validateSkills({ root }).failures;

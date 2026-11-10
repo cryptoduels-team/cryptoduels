@@ -387,6 +387,8 @@ export function validateSkills({ root = process.cwd() } = {}) {
   }
 
   // --- SKILL.md frontmatter ------------------------------------------------
+  /** Skills that declare `rules: none` in frontmatter (no claims about this code). */
+  const noRulesByDesign = new Set();
   for (const dir of skills) {
     const rel = `.pi/skills/${dir}/SKILL.md`;
     const raw = fs.readFileSync(path.join(skillsDir, dir, 'SKILL.md'), 'utf8');
@@ -420,6 +422,19 @@ export function validateSkills({ root = process.cwd() } = {}) {
         location: rel,
         message: `description is ${description.length} chars (max ${MAX_DESCRIPTION})`,
       });
+    // `rules: none` is the skill's own declaration that it makes no claim about
+    // this codebase, so there is nothing for rules.yaml to verify. Without it,
+    // the only honest way to silence the coverage summary would be inventing
+    // rules that cannot fail.
+    if (fm.rules === 'none') {
+      noRulesByDesign.add(dir);
+      if (fs.existsSync(path.join(skillsDir, dir, 'references', 'rules.yaml')))
+        failures.push({
+          check: 'rules-none-with-rules',
+          location: rel,
+          message: 'declares `rules: none` but ships references/rules.yaml',
+        });
+    }
   }
 
   // --- Pre-build file cache for glob matching ------------------------------
@@ -526,7 +541,7 @@ export function validateSkills({ root = process.cwd() } = {}) {
   }
 
   // --- Skills without rules.yaml -------------------------------------------
-  const knowledge = skills.filter((d) => !PIPELINE_SKILLS.has(d));
+  const knowledge = skills.filter((d) => !PIPELINE_SKILLS.has(d) && !noRulesByDesign.has(d));
   const withoutRules = knowledge.filter(
     (d) => !fs.existsSync(path.join(skillsDir, d, 'references', 'rules.yaml')),
   );
