@@ -23,10 +23,13 @@ Branch family (stacked PRs, each base = the previous branch):
 - `p-limit ^7.3.2` is already a direct worker dependency.
 - Logging: `logger.ts` — `logger.info|warn|error|debug(action, details)`. Metrics:
   `infra/metrics.ts` singleton, `cryptoduels_`-prefixed counters/histograms/gauges, `/metricsz`.
-- Deploy: **no Dockerfile**; Railway IaC in `.railway/railway.ts` (Nixpacks builder, one service
-  `worker`, build `pnpm turbo build --filter worker`, start `node apps/worker/dist/index.js`,
-  healthcheck `/healthz`, drainingSeconds 30, restartPolicyType ALWAYS, watchPatterns
-  `apps/worker/**` + `packages/shared/**`). Invariants asserted by `scripts/check-railway-iac.mjs`.
+- Deploy: **Dockerfile** `apps/worker/Dockerfile` (builder `DOCKERFILE` en `.railway/railway.ts`);
+  un servicio `worker`, start `node apps/worker/dist/index.js`, healthcheck `/healthz`,
+  drainingSeconds 30, restartPolicyType ALWAYS, watchPatterns `apps/worker/**` +
+  `packages/shared/**`. Invariantes asentidos por `scripts/check-railway-iac.mjs`.
+  Nota 2026-11-10: el builder era Nixpacks con `nixpacks.toml`; Railway lo sustituyo por
+  Railpack, que no lee ese archivo, asi que el motor dejaba de provisionarse en silencio.
+  Ver `docs/runbooks/stockfish-provisioning.md`.
 
 ## Gaps found that block production wiring (must be closed, not deferred)
 
