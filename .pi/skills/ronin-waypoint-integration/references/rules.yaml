@@ -22,7 +22,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "jose@^6.2.12"
-    description: "jose ^6.2.12 (pin real) — latest 6.2.12 (JWKS dedup + AES-GCM perf, sin API breaks). Validacion JWT en apps/worker/src/auth/waypoint.ts; 6.2.10 endurece politicas de verificacion, 6.2.12 optimiza createRemoteJWKSet bajo carga. Regression-check WaypointValidator tras bumps"
+    description: "jose ^6.2.12 (pin real, resuelve 6.2.17). 6.2.13 renombró PEMImportOptions→KeyImportOptions (ES2022); 6.2.16-6.2.17 rechazan maxTokenAge/cacheDuration/clockTolerance negativos. Validacion JWT en apps/worker/src/auth/waypoint.ts; 6.2.10 endurece politicas de verificacion; 6.2.12 optimiza createRemoteJWKSet bajo carga. Regression-check WaypointValidator tras bumps"
     severity: error
 
   - id: ronin-waypoint-integration/only-wagmi-v2

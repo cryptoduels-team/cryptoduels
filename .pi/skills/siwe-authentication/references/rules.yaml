@@ -15,14 +15,14 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "jose@^6.2.12"
-    description: "jose ^6.2.12 — zero-dep, ESM-native, auto key rotation; latest stable, no breaking changes"
+    description: "jose ^6.2.12 — zero-dep, ESM-native, auto key rotation; latest 6.2.17 (6.2.13 rename PEMImportOptions→KeyImportOptions; 6.2.16–6.2.17 reject negative maxTokenAge/cacheDuration/clockTolerance — no break for valid positive JWKS configs)"
     severity: warn
 
   - id: siwe-authentication/ws-version
     type: version
     target: "apps/worker/package.json"
     expect: "ws@>=8.21.3"
-    description: "ws >= 8.21.3 — current pin ^8.21.3; latest is 8.22.0 (permessage-deflate reject fix, close() invalid args fix #2337) — bump to ^8.22.0 on next ws version bump"
+    description: "ws >= 8.21.3 — current pin ^8.21.3; latest is 8.22.1 (IPC URL path truncation fix, http.websocketMask()/websocketUnmask(), permessage-deflate reject fix, close() invalid args fix #2337) — bump to ^8.22.1 on next ws version bump"
     severity: warn
 
   # --- Anti-patterns ---

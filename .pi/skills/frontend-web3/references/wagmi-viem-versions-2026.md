@@ -1,16 +1,16 @@
 # Wagmi v3 & Viem v2 Updates (2026) — Full Reference
 
-> **Verificado 2026-10-13:** wagmi latest = 3.7.7 (v2 latest = 2.19.5, peer `viem: 2.x` — [fuente](https://registry.npmjs.org/wagmi/2.19.5)), viem 2.56.7 (2026-09; apps/web pinned `^2.56.7` — breaking 2.56.0 solo `viem/tempo`, breaking 2.57.0 entrypoint removals — ver §viem 2.57.x abajo), viem latest = 2.57.5 (npm dist-tag `latest`, 2026-10-12), dist-tag `next` de viem = `3.0.0-next.13` ([fuente](https://registry.npmjs.org/-/package/viem/dist-tags)), tanto-widget npm latest 0.0.5 — 0.0.6 solo GitHub releases, sin release nuevo ([fuente npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags), [fuente GitHub](https://github.com/skymavis/tanto-kit/releases)). @wagmi/connectors 8.2.0. @tanstack/react-query latest = 5.104.2 (apps/web pin: `^5.103.1`).
+> **Verificado 2026-11-10:** wagmi latest = 3.7.7 (v2 latest = 2.19.5, peer `viem: 2.x` — [fuente](https://registry.npmjs.org/wagmi/2.19.5)), viem 2.56.7 (2026-09; apps/web pinned `^2.56.7` — breaking 2.56.0 solo `viem/tempo`, breaking 2.57.0 entrypoint removals — ver §viem 2.57.x abajo), viem latest = 2.57.17 (npm dist-tag `latest`), dist-tag `next` de viem = `3.0.0-next.13` ([fuente](https://registry.npmjs.org/-/package/viem/dist-tags)), tanto-widget npm latest 0.0.5 — 0.0.6 solo GitHub releases, sin release nuevo ([fuente npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags), [fuente GitHub](https://github.com/skymavis/tanto-kit/releases)). @wagmi/connectors 8.2.0. @tanstack/react-query latest = 5.107.1 (apps/web pin: `^5.103.1`).
 > **Ronin L2 hardfork completado** 12-may-2026 en block 55,577,490. eth_getLogs no puede cruzar ese bloque en queries históricas.
 
 Load this when planning a dependency bump or evaluating breaking changes for `wagmi`, `@wagmi/core`, `viem`, or `@sky-mavis/tanto-*`.
 
 ## Versiones objetivo del proyecto
 
-| Paquete | Pin actual | Recomendado (refresh septiembre 2026) | Notas |
+| Paquete | Pin actual | Recomendado (refresh noviembre 2026) | Notas |
 |---------|-----------|---------------------------------|-------|
 | `wagmi` | `^2` (apps/web) | `^2` (NO bumpear a v3) | tanto-widget aun en v2; latest v2 = 2.19.5, peer `viem: 2.x` — [fuente](https://registry.npmjs.org/wagmi/2.19.5) |
-| `viem` | `^2.56.7` (apps/web) | mantener caret — resuelve a latest 2.56.7+ | Breaking 2.56.0 solo `viem/tempo`; breaking 2.57.0 entrypoint removals (ver §viem 2.57.x). Patch 2.57.4 (#5190) fix `waitForTransactionReceipt` para reverted txs. 2.57.5: QMS Testnet + Blessing Circle chains (sin impacto CryptoDuels). TanStack Query ^5.103.1 (apps/web) |
+| `viem` | `^2.56.7` (apps/web) | mantener caret — resuelve a latest 2.56.7+ | Breaking 2.56.0 solo `viem/tempo`; breaking 2.57.0 entrypoint removals (ver §viem 2.57.x). Patch 2.57.4 (#5190) fix `waitForTransactionReceipt` reverted txs. 2.57.11 default cacheTime block number. 2.57.12 `replacement` detection + `watchEvent` strict. 2.57.17 `parseEventLogs` filter fix. TanStack Query ^5.103.1 (apps/web) |
 | `@sky-mavis/tanto-widget` | `^0.0.5` (apps/web) | `^0.0.5` | npm `latest` = 0.0.5 (re-verificado 2026-09-01). 0.0.6 existe solo como GitHub release (2026-02-06), **no publicado a NPM** — `^0.0.5` resuelve a 0.0.5. `waypoint` config opcional; Saigon chainId fix incluido. [fuente npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags) |
 | `@sky-mavis/tanto-wagmi` | — | `~0.0.11` | Sin release 2026 |
 
@@ -86,7 +86,11 @@ Todos los connectors son ahora **peer dependencies opcionales**. Si usas un conn
 - **viem 2.56.1** (2026-08-31): patch sobre 2.56.0. [fuente: viem releases](https://github.com/wevm/viem/releases)
 - **viem 2.56.7** (2026-09): latest resolved by `^2.56.7` en apps/web. Incluye todos los fixes de 2.56.x: base fee rounding, nonce expiring, withRetry, Isthmus gas precision. [fuente: package.json apps/web], [fuente: viem releases](https://github.com/wevm/viem/releases)
 - **viem 2.57.4** (2026-10-08): patch — ox update a 0.14.54; fix `waitForTransactionReceipt` para reverted txs (#5190, mismo fix que wagmi v3.7.7) — mejora UX de fail states en deposits. [fuente: viem 2.57.4 release](https://github.com/wevm/viem/releases/tag/viem%402.57.4)
-- **viem 2.57.5** (2026-10-12): patch — agrega QMS Testnet y Blessing Circle chains (sin impacto CryptoDuels). npm latest = 2.57.5. [fuente: viem 2.57.5 release](https://github.com/wevm/viem/releases/tag/viem%402.57.5)
+- **viem 2.57.5** (2026-10-12): patch — agrega QMS Testnet y Blessing Circle chains (sin impacto CryptoDuels). [fuente: viem 2.57.5 release](https://github.com/wevm/viem/releases/tag/viem%402.57.5)
+- **viem 2.57.11** (2026-10): default cacheTime para block number = `min(pollingInterval, chain.blockTime / 2)`, manteniendo block number cached fresco. [fuente: viem release — PR #5274](https://github.com/wevm/viem/releases)
+- **viem 2.57.12** (2026-11): `waitForTransactionReceipt` gains `replacement` param — detecta tx droppeada y reemplazada antes del primer poll; `onReplaced` también dispara para confirmaciones > 1. `watchEvent` pasa `strict: true` al fallback `getLogs`, previniendo logs no coincidentes en RPCs sin filtro. [fuente: viem 2.57.12 release — PR #5284, PR #5309](https://github.com/wevm/viem/releases)
+- **viem 2.57.17** (2026-11): `parseEventLogs` filter fix — ya no drop matches cuando integer event filters son JS numbers mientras decoded values son bigints. [fuente: viem 2.57.17 release — PR #5428](https://github.com/wevm/viem/releases)
+- npm latest = 2.57.17.
 - **viem 3.0.0-next.13** (dist-tag `next`): major v3 en desarrollo, no estable. CryptoDuels: wagmi v2 fija peer `viem: 2.x`, así que el `next` no toca el workspace hoy. Re-evaluar cuando v3 estables: la decision de pin wagmi `^2` (bloqueada por tanto-widget, §Wagmi v3) podría depender también del rango viem que exija wagmi v3. [fuente: viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)
 
 ```typescript
@@ -101,12 +105,15 @@ const client = createPublicClient({
 });
 ```
 
-## TanStack Query 5.102 / 5.103 — deprecaciones y nuevos exports
+## TanStack Query 5.102 / 5.103 / 5.104 / 5.107 — deprecaciones, nuevos exports, devtools
 
-apps/web usa `@tanstack/react-query: ^5.103.1` (ver package.json).
+apps/web usa `@tanstack/react-query: ^5.103.1` (ver package.json). Latest npm = 5.107.1 (2026-11).
 
 - **v5.102.0** (2026-08): `queryClient.query()` y `queryClient.infiniteQuery()` como **nuevos métodos preferidos**. Los métodos `fetchQuery`, `prefetchQuery` y `ensureQueryData` están **DEPRECATED** — aún funcionan pero generan warnings. [fuente: TanStack Query CHANGELOG v5.102.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md#51000-2024-12-xx)
 - **v5.103.0** (2026-09): nuevos exports `FocusManager`, `OnlineManager`, `TimeoutManager` types (útiles para mocking en tests). [fuente: TanStack Query CHANGELOG v5.103.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md#51030-2024-12-xx)
+- **v5.104.x** (2026-10): mismos deprecations. npm latest = 5.104.2.
+- **v5.107.0** (2026-11): query-devtools filter scope toggle (query key / data / both). [fuente: TanStack Query release — PR #12538](https://github.com/TanStack/query/releases)
+- **v5.107.1** (2026-11): patch sobre 5.107.0. npm latest = 5.107.1.
 
 **Migración para CryptoDuels:** Si se usa `queryClient.fetchQuery`, `queryClient.prefetchQuery` o `queryClient.ensureQueryData` directamente (no por Wagmi), cambiar a `queryClient.query()` y `queryClient.infiniteQuery()`.
 
@@ -210,7 +217,7 @@ Free tiers (2026): Alchemy 300M CU/mes, Chainstack 3M req/mes, dRPC rate-limited
 
 ## Plan de migracion sugerido
 
-1. ~~Bumpear viem~~ **Ya hecho**: apps/web en `^2.56.7` (incluye fixes v2.55.x y v2.56.x: base fee rounding #4862, nonce expiring #4967, withRetry #4949, EIP-1898, OP Stack receipts, default RPC URL, Tempo validAfter, batched multicall, Isthmus gas #4290). El caret resuelve a 2.56.7+. **Atención**: breaking 2.57.0 — ver §Viem 2.57.x arriba (entrypoint removals, logIndex type change, prepareRequest rename).
+1. ~~Bumpear viem~~ **Ya hecho**: apps/web en `^2.56.7` (incluye fixes v2.55.x y v2.56.x: base fee rounding #4862, nonce expiring #4967, withRetry #4949, EIP-1898, OP Stack receipts, default RPC URL, Tempo validAfter, batched multicall, Isthmus gas #4290, 2.57.4-2.57.17 patches: waitForTransactionReceipt reverted/replacement, watchEvent strict, parseEventLogs filter, block cacheTime). El caret resuelve a 2.56.7+. **Atención**: breaking 2.57.0 — ver §Viem 2.57.x arriba (entrypoint removals, logIndex type change, prepareRequest rename).
 2. **Inmediato**: verificar `tanto-widget ^0.0.5` (Saigon chainId ya corregido; 0.0.6 NO está en npm — no esperar resolución automática a 0.0.6)
 3. **Inmediato**: verificar `viem ^2.56.7` (confirmar que nada en apps/web/ importa `viem/tempo`, y migrar imports de `viem/abi`, `viem/contract`, `viem/public`, `viem/wallet` a `viem` directamente ante breaking 2.57.x)
 4. **Inmediato**: verificar RPC de Alchemy/Chainstack/dRPC (Skynet ya migrado)
