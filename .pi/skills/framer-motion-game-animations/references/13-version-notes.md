@@ -1,17 +1,32 @@
 # framer-motion-game-animations — reference material
 
-## 14. Version Notes (Latest: 14.1.0 — Oct 2026)
+## 14. Version Notes (Latest: 14.11.1 — Nov 2026)
 
-**Latest on npm**: **v14.1.0** (2026-10-09). CryptoDuels: `motion@^13.4.0` (semver blocks v14 bump, but NO breaking changes require migration).
+**Latest on npm**: **v14.11.1** (2026-11-09). CryptoDuels: `motion@^14.8.0` (resolves to latest 14.x). No breaking changes in v14 — only removal of internal `framer-motion` compatibility shims.
 
-**v14 migration**: MAJOR version bump but NO user-facing breaking changes. Only removal of internal `framer-motion` compatibility shims (13.0–13.4 era) for smaller bundle. Same imports, same APIs. [Migration guide](https://motion.dev/docs/react-upgrade-guide#140).
+**v14 migration**: MAJOR version bump but NO user-facing breaking changes. Only removal of internal `framer-motion` compatibility shims for smaller bundle. Same imports, same APIs. [Migration guide](https://motion.dev/docs/react-upgrade-guide#140).
 
-**v14.1.1**: Unreleased on npm (tagged in repo only). Velocity hand-off fix for hardware springs, cubicBezier 2x faster. Await npm publish.
+### Motion 14.x Changelog
 
-**Relevant fixes for game animations**:
-- **v14.1.0** — `AnimatePresence` popLayout fixed for cross-window/iframes
-- **v14.1.0** — JS animations don't jump ahead when played after pause at non-1 speed (suspense loop stability)
-- **v14.0.0** — Internal API cleanup, no user-facing changes
+**v14.0.0**: Removal of internal `framer-motion` compatibility shims. No user-facing API changes. [Changelog #1400](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1400)
+
+**v14.2.0**: Hardware acceleration for independent transforms (`x`, `y`, `scaleX`, `scaleY`). [Changelog #1420](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1420)
+
+**v14.3.0**: `scaleZ` support for 3D perspective transforms; `stagger()` accepts `from: "edges" | "random"` for edge-direction stagger. [Changelog #1430](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1430)
+
+**v14.3.1**: `cubicBezier` 2x faster and more accurate. [Changelog #1431](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1431)
+
+**v14.6.0**: `processFrame`/`stepFrames` for tests; shared layout animations no longer apply scale/x/y twice. [Changelog #1460](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1460)
+
+**v14.7.0**: `transition.out` for exit-only transitions; mutable timeline sequences; `useScroll` returns `scrollXLength`/`scrollYLength` in addition to `scrollY`. [Changelog #1470](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1470)
+
+**v14.7.1**: Transforms degrade to CPU when interrupted by a layout animation — prevents jank when game UI layout changes mid-animation. [Changelog #1471](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1471)
+
+**v14.9.1** (CRITICAL for CryptoDuels): `AnimatePresence` — `exit` never starts if the child mounts already in exit; shared `layoutId` card no longer stuck after changing items. Also: WebKit accelerated-animation cleanup fix. Directly protects bet→suspense→result phase transitions. [Changelog #1491](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1491)
+
+**v14.10.1**: Nested timeline sequence recognition fixed — nested `<AnimatePresence>` with `mode="wait"` correctly chains exit animations before entering children. Relevant when game result panels are nested inside AnimatePresence with wait mode. [Changelog #14101](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#14101)
+
+**v14.11.1**: Pinch snap points computed by scroll velocity. Game-irrelevant (no pinch gestures in CryptoDuels). [Changelog #14111](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#14111)
 
 Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade Guide](https://motion.dev/docs/react-upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [npm dist-tags](https://registry.npmjs.org/motion)
 

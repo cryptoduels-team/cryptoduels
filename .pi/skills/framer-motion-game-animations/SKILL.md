@@ -26,9 +26,9 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-10-20 — Motion 14.4.0, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-11-10 — Motion 14.11.1, React 19.3.1 ViewTransition, React Compiler 1.0 (CryptoDuels)
 >
-> **v14 migration status**: Latest npm = 14.4.0 (2026-10-18). CryptoDuels `apps/web/package.json`: `motion@^14.8.0` (installed 14.8.0). v14 was a major version bump with NO user-facing breaking changes — only removal of internal `framer-motion` compatibility shims (smaller bundle, no API changes). Recent additions: hardware acceleration for independent transforms (x, y, scaleX, scaleY) in v14.2.0, `scaleZ` support (v14.3.0), `stagger()` accepts `from: "edges" | "random"` (v14.3.0), `cubicBezier` 2x faster (v14.3.1), `drag` gesture for JS API (v14.4.0). Migration guide: [motion.dev/docs/react-upgrade-guide](https://motion.dev/docs/react-upgrade-guide#140). Source: [npm dist-tags](https://registry.npmjs.org/motion), [CHANGELOG](https://raw.githubusercontent.com/motiondivision/motion/main/CHANGELOG.md).
+> **v14 migration status**: Latest npm = 14.11.1 (2026-11-09). CryptoDuels `apps/web/package.json`: `motion@^14.8.0` (resolves to latest 14.x). v14 was a major version bump with NO user-facing breaking changes — only removal of internal `framer-motion` compatibility shims (smaller bundle, no API changes). Recent additions: hardware acceleration for independent transforms (x, y, scaleX, scaleY) in v14.2.0, `scaleZ` support (v14.3.0), `stagger()` accepts `from: "edges" | "random"` (v14.3.0), `cubicBezier` 2x faster (v14.3.1), pinch snap points by velocity (v14.11.1, game-irrelevant). v14.7.0+ added `transition.out`, mutable timeline sequences, `useScroll` scrollXLength/scrollYLength. Nested sequence timeline fix (v14.10.1). AnimatePresence exit fix (v14.9.1, CRITICAL for bet→suspense→result flow). Migration guide: [motion.dev/docs/react-upgrade-guide](https://motion.dev/docs/react-upgrade-guide#140). Source: [npm dist-tags](https://registry.npmjs.org/motion), [CHANGELOG](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md).
 
 ## Context Economy
 
@@ -335,13 +335,25 @@ const handleResult = useCallback(async (result: DuelResult) => {
 
 ### Motion 14.x — Major Version, No Breaking Changes
 
-> **v14.1.0**: `AnimatePresence` — `popLayout` mode fixed when rendering into another window or iframe. Relevant for cross-window game result overlays or embedded game iframes. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1410)
->
-> **v14.1.0**: `animate` — JS animations no longer jump ahead when played after a pause at non-1 speed. Ensures suspense loop (coin flip spin) behaves predictably when the main thread is held. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1410)
->
 > **v14.0.0**: Removal of internal `framer-motion` compatibility shims. No user-facing API changes — same imports, same behavior. Smaller bundle footprint. Migration: drop `@motionone/*` peer-deps if pinned to old versions. Full migration: [react-upgrade-guide § 14.0](https://motion.dev/docs/react-upgrade-guide#140). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1400)
 >
-> **v14.1.1** (unreleased on npm, committed in repo): Velocity hand-off fix for hardware-accelerated springs. `cubicBezier` 2x faster and more accurate. Not actionable until published to npm (latest tag = 14.1.0).
+> **v14.2.0**: Hardware acceleration for independent transforms (`x`, `y`, `scaleX`, `scaleY`). No layout/paint thrash on game UI transforms. Source: [changelog #1420](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1420)
+>
+> **v14.3.0**: `scaleZ` support for 3D perspective transforms; `stagger()` accepts `from: "edges" | "random"` for edge-direction stagger. Source: [changelog #1430](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1430)
+>
+> **v14.3.1**: `cubicBezier` 2x faster and more accurate. Source: [changelog #1431](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1431)
+>
+> **v14.7.0**: `transition.out` for exit-only transitions; mutable timeline sequences; `useScroll` returns `scrollXLength`/`scrollYLength` in addition to `scrollY`. Source: [changelog #1470](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1470)
+>
+> **v14.7.1**: Transforms degrade to CPU when interrupted by a layout animation — prevents jank when game UI layout changes mid-animation. Source: [changelog #1471](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1471)
+>
+> **v14.9.1** (CRITICAL for CryptoDuels): `AnimatePresence` — `exit` never starts if the child mounts already in exit; shared `layoutId` card no longer stuck after changing items. Also: WebKit accelerated-animation cleanup fix. Directly protects bet→suspense→result phase transitions. Source: [changelog #1491](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1491)
+>
+> **v14.10.1**: Nested timeline sequence recognition fixed — nested `<AnimatePresence>` with `mode="wait"` correctly chains exit animations before entering children. Relevant when game result panels are nested inside AnimatePresence with wait mode. Source: [changelog #14101](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#14101)
+>
+> **v14.11.1**: Pinch snap points computed by scroll velocity. Game-irrelevant (no pinch gestures in CryptoDuels). Source: [changelog #14111](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#14111)
+>
+> **v14.6.0** (info): `processFrame`/`stepFrames` for tests; shared layout animations no longer apply scale/x/y twice. Source: [changelog #1460](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1460)
 
 ## 9. AnimatePresence
 
