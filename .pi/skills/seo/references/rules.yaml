@@ -58,6 +58,7 @@ rules:
     type: anti-pattern
     target: "apps/web/public/**/*.xml"
     expect: "sitemap"
+    expectedAbsent: true
     description: "Static sitemap.xml file banned — use programmatic sitemap.ts with MetadataRoute.Sitemap"
     severity: warn
 

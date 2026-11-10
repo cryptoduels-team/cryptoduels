@@ -1,82 +1,112 @@
-# Verify-skills — Grupo backend (2026-11-05)
+# Verify-skills — Grupo backend (2026-11-10)
 
-Run: `update-skills --deep --group backend` (PR #1617). 13 skills verificadas contra
-el código real de `apps/worker`, `packages/shared` y `apps/web`.
-Método: 3 sub-agentes de verificación (regla 13-20 skills → 3), ejecución read-only.
+Run de `update-skills --deep --group backend` (PR #1649). Verificación read-only
+del contenido de las 13 skills del grupo contra el código real del monorepo,
+repartida en 3 sub-agentes (5/4/4 skills). Ninguna skill ni código fue editado
+por los verificadores.
 
-## Tabla consolidada
+## Resumen
 
-| Skill | OK | Viol | NImpl | Drift | Coverage | Estado |
-|-------|----|------|-------|-------|----------|--------|
-| concurrency-patterns | 13 | 0 | 1 | 0 | 93% | OK |
-| dependency-injection-node | 10 | 0 | 0 | 0 | 100% | OK |
-| duel-state-recovery | 16 | 0 | 1 | 0 | 94% | OK |
-| event-driven-architecture | 11 | 0 | 0 | 0 | 100% | OK |
-| latency-critical-systems | — | — | — | — | — | [SKIP] sin rules.yaml |
-| matchmaking-engine | 13 | 0 | 1 | 0 | 93% | OK |
-| message-protocol-design | 13 | 1 | 0 | 0 | 87% | VIOLATION |
-| on-chain-event-listener | 7 | 0 | 2 | 0 | 64% | OK |
-| operator-wallet-management | 16 | 0 | 0 | 0 | 100% | OK |
-| redis-patterns | 14 | 0 | 1 | 0 | 93% | OK |
-| resilience-patterns | 17 | 1 | 0 | 0 | 94% | OK |
-| saga-orchestration | 12 | 0 | 1 | 0 | 92% | OK |
-| ws-protocol | 17 | 0 | 0 | 0 | 100% | OK |
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|-------|----|------|-------|-------|-----|----------|--------|
+| concurrency-patterns | 11 | 0 | 2 | 0 | 0 | 84% | Parcial |
+| dependency-injection-node | 5 | 0 | 2 | 0 | 0 | 71% | Parcial |
+| duel-state-recovery | 12 | 0 | 3 | 0 | 0 | 80% | Parcial |
+| event-driven-architecture | 9 | 0 | 1 | 0 | 0 | 90% | Parcial |
+| latency-critical-systems | — | — | — | — | — | — | SKIP (sin `rules.yaml`) |
+| matchmaking-engine | 12 | 0 | 3 | 0 | 0 | 80% | Parcial |
+| message-protocol-design | 14 | 0 | 1 | 0 | 0 | 93% | Completo |
+| on-chain-event-listener | 10 | 0 | 2 | 0 | 0 | 83% | Parcial |
+| operator-wallet-management | 20 | 0 | 1 | 0 | 0 | 95% | Completo |
+| redis-patterns | 11 | 1 | 0 | 0 | 0 | 92% | Violation |
+| resilience-patterns | 12 | 2 | 1 | 0 | 0 | 80% | Violation |
+| saga-orchestration | 8 | 3 | 0 | 0 | 0 | 73% | Violation |
+| ws-protocol | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
 
-**Totales:** 159 reglas OK · 2 violaciones · 7 no implementadas · 0 drift accionable · 1 skill sin rules.yaml.
+**Totales**: ~139 OK, 6 VIOLATION, 16 NOT_IMPL, 1 skill sin `rules.yaml`.
+Los 6 VIOLATION son hallazgos de triage sobre `apps/worker` y **no se corrigen en
+este PR**: son deuda preexistente, fuera del alcance de un refresh de skills.
 
-## Violaciones (contradicción skill ↔ código)
+## VIOLATION (triage pendiente)
 
-- [ ] **`message-protocol-design` — close code de heartbeat desalineado (severidad: error)**
-  La skill afirma que el worker cierra la conexión con código **4008** tras 60 s sin ping.
-  El código usa **4004**: `apps/worker/src/ws/close-codes.ts:21` define
-  `HEARTBEAT_TIMEOUT: 4004` y `apps/worker/src/ws/heartbeat.ts:68` lo aplica.
-  El código **4008** es `POLICY_VIOLATION` (`close-codes.ts:23`).
-  Pre-existente a este run (el refresh 2026-11-05 no tocó esa sección).
-  **Decisión requerida:** alinear la skill al código (4004) o cambiar el código a 4008.
-  Un cliente que implemente la skill cerrará mal el diagnóstico de heartbeat.
+- [ ] `redis-patterns/no-keys-command` — `redis.keys(` en
+  `apps/worker/src/matchmaking/bot-recovery-redis-keys.ts:149` y en dos `.wire.test.ts`
+  (`redis-queue.wire.test.ts:226`, `requeue-pair.wire.test.ts:72`). Las dos últimas están
+  fuera del target de la regla (tests); el uso en `bot-recovery-redis-keys.ts` sí cuenta.
+- [ ] `resilience-patterns/retry-backoff-jitter` — `apps/worker/src/infra/effect-retry.ts:71`
+  y `apps/worker/src/infra/backoff.ts:25` usan jitter uniforme 0.5x–1.5x, no jitter
+  decorrelacionado (`min(max, rand(min, 3 * prevDelay))`). Riesgo: thundering herd.
+- [ ] `resilience-patterns/process-once-not-on` — `apps/worker/src/keeper-main.ts:140`
+  registra `process.on('SIGTERM')`; `bootstrap.ts:360` ya usa `process.once`. Un segundo
+  SIGTERM dispararía el handler dos veces.
+- [ ] `saga-orchestration/compensation-reverse-order` —
+  `apps/worker/src/ws/saga/create-duel-compensate.ts:168-295`: la compensación ejecuta los
+  pasos en orden forward (clearDuel p1→p2→requeue p1→p2→notify), no en orden inverso.
+  Confirmar si el orden es intencional (clearDuel/requeue son idempotentes) o es defecto.
+- [ ] `saga-orchestration/compensation-idempotent` — `checkReceiptBeforeCompensate` existe
+  (`create-duel-compensate.ts:103`) pero solo se usa como guard global al inicio, no en cada
+  paso de compensación.
+- [ ] Triage conjunto: 4 de los 6 hallazgos viven en `apps/worker/src/ws/saga` y
+  `apps/worker/src/infra`; decidir si se abren issues separados por área.
 
-- [ ] **`resilience-patterns` — `process.on` en vez de `process.once` (severidad: error, código)**
-  `apps/worker/src/keeper-main.ts:140-141` registra `process.on('SIGTERM')` y
-  `process.on('SIGINT')` en vez de `process.once(...)`, contra la anti-regla de la skill.
-  El bootstrap principal sí cumple (`apps/worker/src/bootstrap.ts:412-413` usa `process.once`).
-  Es un defecto de código en un proceso auxiliar (orphan-keeper), no de la skill.
-  **Decisión requerida:** corregir el keeper en un PR aparte; queda fuera del alcance
-  de un refresh documental.
+## NOT_IMPL (16)
 
-## No implementadas (documentadas pero ausentes en el código)
+Reglas que la skill documenta y el código no implementa, o implementa en otro sitio
+que el target de la regla. Verificados contra el árbol real; los falsos positivos
+detectados se anotan como tales.
 
-- [ ] `concurrency-patterns/ws-message-ordering` — no existe `playerQueues` en
-  `apps/worker/src/**/*.ts`. El mutex por jugador sí existe (`infra/player-mutex.ts`),
-  pero no una cola de serialización de mensajes.
-- [ ] `concurrency-patterns/ioredis-mock-deprecated` — no se usa `testcontainers`;
-  los tests usan `vi.mock('ioredis')` con factories manuales.
-- [ ] `duel-state-recovery/retry-rpc-failures` — no existe una función `withRetry`;
-  el retry vive en `effect-retry.ts` vía `Schedule` de Effect. La regla busca el
-  literal `withRetry`, por lo que el mecanismo existe con otro nombre.
-- [ ] `matchmaking-engine/ioredis-command-timeout` — el cliente Redis de matchmaking
-  no configura `commandTimeout` (el módulo de ajedrez sí).
-- [ ] `on-chain-event-listener/getlogs-batch-size` — no hay constante de chunk con el
-  patrón esperado; el tamaño vive en las funciones de backfill con otro nombre.
-- [ ] `on-chain-event-listener/polling-interval` — el código usa `eventsPollIntervalMs`
-  (camelCase) en `listener.ts:114,150`; la regla espera `EVENTS_POLL_INTERVAL_MS`.
-  Semánticamente equivalente, discrepancia de nomenclatura.
-- [ ] `message-protocol-design/request-timeout` — el timeout de request en frontend
-  no coincide con el patrón literal de la regla.
-- [ ] `redis-patterns/stream-trim` — el outbox (`Notifications/outbox.ts:5`) usa
-  `XADD` sobre `ws:outbox` **sin** `MAXLEN`, así que no hay trim aplicado.
+- [ ] `concurrency-patterns/fencing-token-funds` — **falso positivo / Drift del rules.yaml**:
+  la skill dice "NO-GO", pero la implementación existe
+  (`apps/worker/src/concurrency/fencing-token.ts:3`,
+  `ws/saga/create-duel-saga-steps.ts:61`, `concurrency/fencing-token.wire.test.ts:35`).
+  Actualizar la nota del `rules.yaml` a GO.
+- [ ] `concurrency-patterns/ioredis-mock-deprecated` — el patrón testcontainers aparece una
+  sola vez (`matchmaking/matchmaking-multi-worker.property.wire.test.ts:24`); el resto de
+  tests usan `vi.mock`/Redis falso. La regla describe una convención no adoptada.
+- [ ] `dependency-injection-node/deps-object-3-plus` — el objeto `Deps` solo se aplica en
+  `apps/worker/src/ws/**`; fuera de ahí siguen los argumentos posicionales.
+- [ ] `dependency-injection-node/interfaces-minimal` — mismo estado que la anterior (misma
+  condición, regla duplicada en el `rules.yaml`).
+- [ ] `duel-state-recovery/vrf-recovery-readcontract` — no hay `readContract` en la ruta real
+  de recovery de VRF; solo en mocks y helpers de test.
+- [ ] `duel-state-recovery/recovery-timeout` — no existe el hard timeout de `120_000` ms en
+  la recuperación; los `120_000` encontrados son del duel reaper.
+- [ ] `duel-state-recovery/retry-rpc-failures` — no hay envoltorio `withRetry` aplicado al RPC
+  de recovery; el retry va por Effect (`infra/effect-retry.ts`).
+- [ ] `event-driven-architecture/command-query-separation` — existe `events/commands/`, pero
+  no un directorio de queries; la separación está a medias.
+- [ ] `matchmaking-engine/ioredis-command-timeout` — `commandTimeout: 3_000` está en
+  `apps/worker/src/infra/redis.ts:37`, no en `package.json` como busca la regla.
+- [ ] `matchmaking-engine/notify-after-redis-write` — la notificación no sale de la capa
+  matchmaking sino de `ws/commands/propose-commit.ts`; el prefijo buscado (`player:`) no
+  aparece (la key real es `mm:player:`).
+- [ ] `message-protocol-design/serialize-once-broadcast` — no existe serialización única para
+  broadcast; `JSON.stringify` aparece en `ws/handlers.ts` solo para timeouts.
+- [ ] `on-chain-event-listener/secure-block-tag` — se usa `blockTag: 'safe'` solo para
+  monitorizar lag (`events/listener-recovery-strategy.ts:43`); la confirmación de eventos de
+  fondos usa `latest - margin`. La nota del `rules.yaml` ya documenta la decisión.
+- [ ] `on-chain-event-listener/deploy-block-fallback` — el bloque de deploy viene de config
+  (`events/listener.ts:209`), no de una constante `DEPLOY_BLOCK`.
+- [ ] `operator-wallet-management/key-rotation-on-chain-first` — el Vault no expone
+  `setOperator`; la rotación on-chain no es posible con el contrato actual.
+- [ ] `resilience-patterns/rpc-fallback-transport` — no hay `fallback: [...]` en el
+  `publicClient` de viem; solo menciones en comentarios y tests.
+- [ ] `latency-critical-systems` — la skill no tiene `references/rules.yaml`, así que no es
+  verificable (misma causa que el warning de cobertura de `validate:skills`).
 
-## Drift
+## Drift de documentación detectado
 
-- [x] Sin drift accionable. Las versiones de las skills coinciden con los pins del repo:
-  `effect 4.0.0-rc.115`, `ioredis ^6.0.0`, `p-limit ^7.3.3`, `viem 2.56.7`,
-  `zod ^4.6.7`, `ws ^8.21.3`, `pino ^10.4.0`.
-- [x] **Falso positivo descartado:** un verificador marcó "drift alto" porque las skills
-  dicen `viem 2.57.x` como latest. No es drift: las skills declaran explícitamente
-  "el repo resuelve 2.56.7; npm latest es 2.57.16". Es la distinción pin/latest que el
-  refresh introduce a propósito.
+- [ ] `concurrency-patterns/references/rules.yaml :: fencing-token-funds` declara "NO-GO"
+  mientras el código ya implementa fencing tokens. Es el único drift de contenido del grupo.
 
-## Notas
+## Cómo reproducir
 
-- `latency-critical-systems` no tiene `references/rules.yaml` (una de las 2 skills de
-  conocimiento sin rules.yaml en todo el repo). No es un fallo de este run.
-- `pnpm run validate:skills` → OK (128 skills, 114 rules.yaml, 1620 reglas, 0 dead targets).
+```bash
+pnpm run validate:skills
+node scripts/skills/check-rules.mjs --baseline-from-ref origin/main
+```
+
+`validate:skills` queda en `OK — skills layer is consistent.` con 4 warnings
+`target-empty-not-implemented` (artefactos que realmente no existen: Foundry
+`expectDelegateCall`, think-time de k6, Medusa, `.railwayignore`) y 1 warning de
+cobertura (`latency-critical-systems`, `agent-harness-construction`).

@@ -5,6 +5,9 @@ description: >
   formatting for higher completion rates. Apply when defining or revising an
   agent's tool set, action space, or observation format.
 trigger: "agent harness, action space, tool definition, observation format, disenar skill, disenar agente, prompt de agente"
+# No hace afirmaciones sobre el codigo de CryptoDuels: es teoria de diseno de
+# action spaces. Sin rules.yaml por decision, no por deuda.
+rules: none
 scope: root
 auto_invoke:
   - "crear o revisar skills, prompts o definiciones de agente"

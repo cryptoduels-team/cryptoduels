@@ -315,6 +315,53 @@ describe('validate-skills', () => {
     assert.deepEqual(validateSkills({ root }).failures, []);
   });
 
+  test('expectedAbsent: a dead target is the intended state, not a warning', () => {
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/absent', { type: 'anti-pattern', target: '**/.env' }),
+      ).replace('    severity: warn', '    severity: warn\n    expectedAbsent: true'),
+    });
+    const { failures, warnings } = validateSkills({ root });
+    assert.deepEqual(failures, []);
+    assert.ok(!warnings.some((w) => w.includes('alpha/absent')));
+  });
+
+  test('expectedAbsent: a target that does match fails as unexpectedly present', () => {
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/present', { type: 'anti-pattern', target: 'src/index.ts' }),
+      ).replace('    severity: warn', '    severity: warn\n    expectedAbsent: true'),
+    });
+    const checks = validateSkills({ root }).failures.map((f) => f.check);
+    assert.ok(checks.includes('target-unexpectedly-present'));
+  });
+
+  test('rules: none declares a skill with no machine-checkable rules', () => {
+    // A skill that makes no claim about this codebase has nothing to verify;
+    // the coverage summary must not nag about it.
+    const root = base({
+      '.pi/skills/alpha/SKILL.md': `${SKILL_MD('alpha').replace(
+        'description:',
+        'rules: none\ndescription:',
+      )}`,
+    });
+    fs.rmSync(path.join(root, '.pi/skills/alpha/references/rules.yaml'));
+    const { warnings, failures } = validateSkills({ root });
+    assert.deepEqual(failures, []);
+    assert.ok(!warnings.some((w) => w.startsWith('coverage:')));
+  });
+
+  test('rules: none plus a rules.yaml contradicts itself', () => {
+    const root = base({
+      '.pi/skills/alpha/SKILL.md': `${SKILL_MD('alpha').replace(
+        'description:',
+        'rules: none\ndescription:',
+      )}`,
+    });
+    const checks = validateSkills({ root }).failures.map((f) => f.check);
+    assert.ok(checks.includes('rules-none-with-rules'));
+  });
+
   test('a valid glob target (e.g. **/*.ts) passes', () => {
     const root = base();
     const failures = validateSkills({ root }).failures;

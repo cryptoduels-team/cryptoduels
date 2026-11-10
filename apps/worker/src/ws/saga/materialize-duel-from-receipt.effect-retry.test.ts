@@ -249,18 +249,19 @@ describe('Effect retry — materialize behavior', () => {
       maxDelayMs: 1000,
     });
 
-    // Advance to just before the min delay (0.5×100=50ms)
-    await vi.advanceTimersByTimeAsync(49);
+    // Decorrelated jitter: delay = base + rnd × (prev × 3 − base). Con rnd=0
+    // la espera es la base, no la mitad del delay exponencial.
+    await vi.advanceTimersByTimeAsync(99);
     expect(attempts).toBe(1);
 
-    // Advance past min delay → attempt 2 fires
+    // Advance past base delay → attempt 2 fires
     await vi.advanceTimersByTimeAsync(2);
     expect(timestamps).toHaveLength(2);
     const gap1 = timestamps[1] - timestamps[0];
-    expect(gap1).toBeGreaterThanOrEqual(50);
-    expect(gap1).toBeLessThanOrEqual(100);
+    expect(gap1).toBeGreaterThanOrEqual(100);
+    expect(gap1).toBeLessThanOrEqual(101);
 
-    // Next delay: 0.5×200=100ms — advance just before
+    // Next delay: 100 + 0×(200×3−100) = 100ms (base, no el exponencial)
     await vi.advanceTimersByTimeAsync(98);
     expect(attempts).toBe(2);
 
@@ -269,13 +270,13 @@ describe('Effect retry — materialize behavior', () => {
     expect(timestamps).toHaveLength(3);
     const gap2 = timestamps[2] - timestamps[1];
     expect(gap2).toBeGreaterThanOrEqual(100);
-    expect(gap2).toBeLessThanOrEqual(200);
+    expect(gap2).toBeLessThanOrEqual(101);
 
     vi.mocked(Math.random).mockRestore();
     await runPromise(promise);
   });
 
-  it('modifyDelay: random=1 → jitter factor 1.0 → delay <= baseDelay', async () => {
+  it('modifyDelay: random=1 → delay = prev × 3 (decorrelated upper bound)', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(1);
 
     let attempts = 0;
@@ -296,26 +297,26 @@ describe('Effect retry — materialize behavior', () => {
       maxDelayMs: 1000,
     });
 
-    // Delay = min(1.0×100, 1000) = 100ms. Advance just before.
-    await vi.advanceTimersByTimeAsync(99);
+    // Delay = min(100×3, 1000) = 300ms. Advance just before.
+    await vi.advanceTimersByTimeAsync(299);
     expect(attempts).toBe(1);
 
     // Advance past → attempt 2 fires
     await vi.advanceTimersByTimeAsync(2);
     expect(timestamps).toHaveLength(2);
     const gap1 = timestamps[1] - timestamps[0];
-    expect(gap1).toBeGreaterThanOrEqual(100);
-    expect(gap1).toBeLessThanOrEqual(200);
+    expect(gap1).toBeGreaterThanOrEqual(300);
+    expect(gap1).toBeLessThanOrEqual(301);
 
-    // Next delay: min(1.0×200, 1000) = 200ms
-    await vi.advanceTimersByTimeAsync(198);
+    // Next delay: min(200×3, 1000) = 600ms — el rango crece con el previo
+    await vi.advanceTimersByTimeAsync(598);
     expect(attempts).toBe(2);
 
     await vi.advanceTimersByTimeAsync(2);
     expect(timestamps).toHaveLength(3);
     const gap2 = timestamps[2] - timestamps[1];
-    expect(gap2).toBeGreaterThanOrEqual(200);
-    expect(gap2).toBeLessThanOrEqual(300);
+    expect(gap2).toBeGreaterThanOrEqual(600);
+    expect(gap2).toBeLessThanOrEqual(601);
 
     vi.mocked(Math.random).mockRestore();
     await runPromise(promise);

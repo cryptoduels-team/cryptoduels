@@ -19,7 +19,7 @@ rules:
 
   - id: security-hardening-app/anti-pattern/unsafe-eval-production
     type: anti-pattern
-    target: "apps/web/src/security/*.ts"
+    target: "apps/web/src/security/**/*.ts"
     expect: "'unsafe-eval'"
     description: "'unsafe-eval' NUNCA en CSP de produccion. Solo en dev."
     severity: error

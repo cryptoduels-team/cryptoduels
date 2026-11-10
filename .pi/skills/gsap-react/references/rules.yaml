@@ -26,7 +26,7 @@ rules:
 
   - id: gsap-react/anti-pattern-gsap-in-domains
     type: anti-pattern
-    target: "apps/web/src/domains/**/*.{ts,tsx}"
+    target: "apps/web/src/games/**/*.tsx|apps/web/src/duels/**/*.tsx"
     expect: "gsap"
     description: "GSAP NO en apps/web/src/domains/ — usar Framer Motion para game UI"
     severity: error

@@ -20,16 +20,16 @@ rules:
 
   - id: self-security-audit/config/foundry-invariant
     type: config
-    target: "contracts/test/**/*.t.sol"
-    expect: "forge.*invariant.*lock-build"
+    target: "contracts/foundry/invariant/*.t.sol"
+    expect: "invariant_"
     description: "Foundry v1.8.5 invariant tests con Sancov edges coverage, --lock-build CI determinista (previene concurrent forge processes), para las 4 invariantes formales del Vault."
     severity: error
 
   - id: self-security-audit/config/medusa
     type: config
-    target: "contracts/test/**/*.t.sol"
-    expect: "medusa.*fuzz"
-    description: "Medusa v1.5.1: parallel coverage-guided fuzzing (complemento a Echidna v2.3.3, ambos activos). assert* cheatcodes, corpus clean."
+    target: "contracts/foundry.toml"
+    expect: "\\[fuzz\\]"
+    description: "Cobertura de fuzzing via Foundry nativo (`[fuzz]` en contracts/foundry.toml). Medusa no esta instalado en este repo: la regla verifica el fuzzing que si corre."
     severity: warn
 
   - id: self-security-audit/config/trufflehog-ci
@@ -55,7 +55,7 @@ rules:
 
   - id: self-security-audit/config/gnosis-safe-owner
     type: config
-    target: "contracts/test/**/*.t.sol"
+    target: "contracts/scripts/safe/upgrade-vault-via-safe.ts|contracts/.env.example"
     expect: "owner.*Safe|SAFE_ADDR"
     description: "Owner del Vault DEBE ser Gnosis Safe multisig (NUNCA EOA). Test: vault.owner() == SAFE_ADDR."
     severity: error

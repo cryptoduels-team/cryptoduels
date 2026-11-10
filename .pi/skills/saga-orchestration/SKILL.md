@@ -121,7 +121,7 @@ El usuario llama `withdraw()` on-chain directamente. El worker escucha `Withdraw
 | 7 | `notifyPlayers` | WS push resultado a ambos clientes | — (best-effort) |
 | 8 | `unlockPlayers` | Liberar mutex de ambos jugadores | — (siempre se ejecuta) |
 
-**Compensation order on failure at step N:** N−1 → N−2 → … → 1 (reverse).
+**Compensation order on failure at step N:** por orden de **dependencia**, no por inverso ciego. Con varios pasos que adquieren recursos, se deshace del último al primero (N−1 → … → 1); con un solo paso transaccional se restaura el estado previo en el orden en que queda consistente. En CryptoDuels la norma es `docs/constitutions/WS-SAGA-CONSTITUTION.md` (INV-Compensation): la saga implementada tiene **un** paso transaccional (`createDuel`) y su compensación es `clear inDuel → re-encolar → notificar → log`, porque invertirla rompería INV-NotifyOrdering. La garantía la pina `create-duel-saga.property.test.ts::INV-Compensation`, no un grep.
 
 ### 3d. Cancel duel (VRF stuck) — OBSERVER FLOW (no hay estado de saga)
 

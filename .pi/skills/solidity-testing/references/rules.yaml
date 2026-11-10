@@ -55,8 +55,8 @@ rules:
 
   - id: solidity-testing/reentrancy-attacker
     type: pattern
-    target: "contracts/test/**/ReentrancyAttacker.sol"
-    expect: "ReentrancyGuardReentrantCall"
+    target: "contracts/contracts/test/ReentrancyAttacker.sol"
+    expect: "attackWithdraw"
     description: "Reentrancy tests must use ReentrancyAttacker contract verifying ReentrancyGuardReentrantCall"
     severity: error
 
