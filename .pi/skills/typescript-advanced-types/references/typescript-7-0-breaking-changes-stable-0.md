@@ -2,7 +2,7 @@
 
 ## TypeScript 7.0 — Breaking Changes (stable 08 jul 2026)
 
-⚠️ CryptoDuels sigue compilando con TS 6.x porque @wagmi/cli no soporta TS 7.0 (no expone API programática estable) ni typescript-eslint (necesita `@typescript/typescript6` para side-by-side).
+⚠️ CryptoDuels es **dual-TS**: root, `apps/worker` y `contracts` compilan con TypeScript 7.0.2 (Go-native), mientras `apps/web` usa el alias `npm:@typescript/typescript6@6.0.2` porque `@wagmi/cli` no soporta TS 7.0 (no expone API programática estable) ni typescript-eslint (necesita `@typescript/typescript6` para side-by-side).
 
 ### Breaking changes desde 6.x
 
