@@ -45,10 +45,11 @@ export const GameType = {
 } as const;
 
 // ─── Duel Struct Field Indices ──────────────────────────────────────────
-// Mapping to the `struct Duel` layout in `CryptoDuelsVault.sol`
+// Mapping to the `struct Duel` layout in `CryptoDuelsVaultAdmin.sol`
 // (source-of-truth order). If you add/reorder a field on-chain, UPDATE this
-// map — tests will fail immediately because the indexing of the tuples that
-// `viem` returns changes.
+// map — `duel-field.sentinel.test.ts` fails immediately, because it asserts the
+// runtime type of every index listed here and a shifted index lands on another
+// field's type.
 export const DUEL_FIELD = {
   player1: 0,
   player2: 1,
@@ -58,6 +59,24 @@ export const DUEL_FIELD = {
   status: 5,
   createdBlock: 6,
   vrfRequestHash: 7,
+  drawSeed: 8,
+  drawSeedStored: 9,
+  feeBpsAtMatch: 10,
+  skillAtMatch: 11,
+} as const;
+
+// ─── DuelIntent Struct Field Indices ────────────────────────────────────
+// Mapping to `struct DuelIntent` in `CryptoDuelsVaultAdmin.sol`. Same rule as
+// DUEL_FIELD: an index that drifts reads a neighbour's value and the assertion
+// keeps passing.
+export const INTENT_FIELD = {
+  player1: 0,
+  amount: 1,
+  expiresAt: 2,
+  tier: 3,
+  gameType: 4,
+  open: 5,
+  skillAtCreation: 6,
 } as const;
 
 // ─── Test Seeds ─────────────────────────────────────────────────────────

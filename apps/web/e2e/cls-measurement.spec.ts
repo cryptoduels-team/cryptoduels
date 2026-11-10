@@ -18,6 +18,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 
+declare global {
+  interface Window {
+    __CLS_LAST_SHIFT_AT__?: number;
+    __CLS_OBSERVER__?: PerformanceObserver;
+    __CLS_GET__?: () => { cls: number; entries: unknown[]; debug: string };
+  }
+}
+
 interface Rect {
   width: number;
   height: number;
@@ -100,14 +108,14 @@ async function installCLSObserver(page: Page): Promise<void> {
 
         entries.push({ value: layoutEntry.value, sources });
         cls += layoutEntry.value;
-        (window as any).__CLS_LAST_SHIFT_AT__ = performance.now();
+        window.__CLS_LAST_SHIFT_AT__ = performance.now();
       }
     });
 
     observer.observe({ type: 'layout-shift', buffered: true });
 
-    (window as any).__CLS_OBServer__ = observer;
-    (window as any).__CLS_GET__ = () => ({
+    window.__CLS_OBSERVER__ = observer;
+    window.__CLS_GET__ = () => ({
       cls,
       entries,
       debug: `Captured ${entries.length} layout-shift entries, CLS=${cls.toFixed(6)}`,
@@ -135,9 +143,9 @@ const SETTLE_TIMEOUT_MS = 15_000;
 async function waitForLayoutQuiescence(page: Page): Promise<void> {
   await page.waitForFunction(
     (quietMs: number) => {
-      const getter = (window as any).__CLS_GET__;
+      const getter = window.__CLS_GET__;
       if (typeof getter !== 'function') return false;
-      const lastShiftAt = (window as any).__CLS_LAST_SHIFT_AT__ ?? 0;
+      const lastShiftAt = window.__CLS_LAST_SHIFT_AT__ ?? 0;
       // A page with zero shifts is trivially settled once the window has passed.
       return performance.now() - lastShiftAt > quietMs;
     },
@@ -157,14 +165,28 @@ async function scrollToOffset(page: Page, offset: number): Promise<void> {
 /**
  * Measure CLS: install observer → navigate → settle → scroll through → collect.
  *
- * Every wait here is a condition the page must satisfy (fonts loaded, layout
- * quiet, scroll position reached). There is not a single fixed sleep: a page
- * that stops settling turns into a timeout failure instead of a silently wrong
- * CLS number.
+ * Measure-and-scroll loop only. The budget assertion lives in the test that
+ * calls this, and `cls-measurement-instrument.spec.ts` proves the observer in
+ * this file actually sees a shift — without that control, a broken observer and
+ * a perfectly stable page both report CLS=0.
+ *
+ * Measurement window: from navigation until layout quiescence after the final
+ * scroll back to top. Shifts that happen later are not counted; the observer is
+ * disconnected when the result is collected.
+ *
+ * Every wait here is a condition the page must satisfy (body rendered, fonts
+ * loaded, layout quiet, scroll position reached). There is not a single fixed
+ * sleep: a page that stops settling turns into a timeout failure instead of a
+ * silently wrong CLS number.
  */
 async function measureCLS(page: Page, url: string): Promise<CLSResult> {
   await installCLSObserver(page);
   await page.goto(url, { waitUntil: 'networkidle' });
+
+  // A blank or broken route also reports CLS=0 — indistinguishable from a page
+  // that simply never shifted. This is what separates "nothing moved" from
+  // "nothing rendered", and it fails loudly instead of measuring an error page.
+  await expect(page.locator('body')).toBeVisible();
 
   // Web fonts swapping in is the single largest CLS source on these routes.
   await page.evaluate(() => document.fonts.ready);
@@ -179,12 +201,12 @@ async function measureCLS(page: Page, url: string): Promise<CLSResult> {
 
   // Collect results.
   const result = await page.evaluate(() => {
-    return (window as any).__CLS_GET__?.() ?? { cls: 0, entries: [], debug: 'no result' };
+    return window.__CLS_GET__?.() ?? { cls: 0, entries: [], debug: 'no result' };
   });
 
   // Disconnect observer.
   await page.evaluate(() => {
-    (window as any).__CLS_OBServer__?.disconnect();
+    window.__CLS_OBSERVER__?.disconnect();
   });
 
   return result as CLSResult;
@@ -255,4 +277,44 @@ test.describe('CLS Measurement', () => {
       }
     });
   }
+});
+
+/**
+ * Positive control for `installCLSObserver`.
+ *
+ * The measurement above asserts `cls <= 0.1`, and a stable page and a broken
+ * observer both report 0. Without this test the suite cannot tell the two
+ * apart: it would stay green with the observer deleted (T12 — a test that
+ * cannot fail is worse than none). Here the shift is deliberate, so the
+ * assertion can only pass if the instrument works.
+ */
+test('the CLS observer reports a deliberate layout shift', async ({ page }) => {
+  await installCLSObserver(page);
+  await page.goto('data:text/html,<body style="margin:0"><p>text</p></body>');
+
+  const before = await page.evaluate(() => window.__CLS_GET__?.().entries.length ?? 0);
+
+  // The mutation must land in a LATER frame than the first paint: a layout-shift
+  // entry needs the element to have been painted at a previous position. Two
+  // rAFs is what makes this a real shift instead of a same-frame reflow.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await page.evaluate(() => {
+    const spacer = document.createElement('div');
+    spacer.style.height = '200px';
+    document.body.insertBefore(spacer, document.body.firstChild);
+  });
+
+  await page.waitForFunction(
+    (seen) => (window.__CLS_GET__?.().entries.length ?? 0) > seen,
+    before,
+    { timeout: 5_000 },
+  );
+
+  const result = await page.evaluate(() => window.__CLS_GET__!());
+  expect(
+    result.entries.length,
+    'the observer must report the shift it exists to measure',
+  ).toBeGreaterThan(before);
 });

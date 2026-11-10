@@ -212,8 +212,8 @@ describe('Skill Games', () => {
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
       await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, 42n]);
       const duelAfter = await base.vault.read.duels([1n]);
-      assert.equal(duelAfter[8], 42n); // drawSeed
-      assert.equal(duelAfter[9], true); // drawSeedStored
+      assert.equal(duelAfter[DUEL_FIELD.drawSeed], 42n); // drawSeed
+      assert.equal(duelAfter[DUEL_FIELD.drawSeedStored], true); // drawSeedStored
       assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.ACTIVE); // still ACTIVE
     });
 
@@ -922,8 +922,8 @@ describe('Skill Games', () => {
 
       // Seed should be stored (even though it's 0)
       const duelAfter = await base.vault.read.duels([1n]);
-      assert.equal(duelAfter[8], 0n); // drawSeed
-      assert.equal(duelAfter[9], true); // drawSeedStored (not drawSeed != 0)
+      assert.equal(duelAfter[DUEL_FIELD.drawSeed], 0n); // drawSeed
+      assert.equal(duelAfter[DUEL_FIELD.drawSeedStored], true); // drawSeedStored (not drawSeed != 0)
 
       // resolveSkillDraw should work with seed=0
       await base.vault.write.resolveSkillDraw([1n, REPLAY_HASH], {
@@ -935,7 +935,7 @@ describe('Skill Games', () => {
 
       // drawSeed cleared after resolution
       assert.equal(resolved[8], 0n);
-      assert.equal(resolved[9], false); // drawSeedStored = false
+      assert.equal(resolved[DUEL_FIELD.drawSeedStored], false); // drawSeedStored = false
     });
 
     it('resolveSkillDraw reverts with DrawSeedNotAvailable when no seed stored', async () => {

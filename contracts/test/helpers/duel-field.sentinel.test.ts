@@ -105,5 +105,30 @@ describe('INV-StructFieldsAlignment (sentinel): DUEL_FIELD ↔ Duel struct on-ch
       zeroHash,
       'vrfRequestHash de un duel ACTIVE no debería ser zero (createDuel solicita VRF)',
     );
+
+    // Campos 8–11: añadidos al struct después del MVP. Se verifica el TIPO, no el
+    // valor (depende del camino: un chance duel recién creado tiene drawSeed=0 y
+    // drawSeedStored=false). El tipo basta para lo que este sentinel protege: un
+    // índice desplazado cae sobre el campo vecino y cambia de tipo.
+    assert.equal(
+      typeof duel[DUEL_FIELD.drawSeed],
+      'bigint',
+      'drawSeed debería ser bigint (uint256)',
+    );
+    assert.equal(
+      typeof duel[DUEL_FIELD.drawSeedStored],
+      'boolean',
+      'drawSeedStored debería ser boolean',
+    );
+    assert.equal(
+      typeof duel[DUEL_FIELD.feeBpsAtMatch],
+      'number',
+      'feeBpsAtMatch debería ser number (uint16)',
+    );
+    assert.equal(
+      typeof duel[DUEL_FIELD.skillAtMatch],
+      'number',
+      'skillAtMatch debería ser number (uint8)',
+    );
   });
 });

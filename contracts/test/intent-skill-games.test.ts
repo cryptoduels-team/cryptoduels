@@ -10,7 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DUEL_FIELD, TIER_1 } from './helpers/constants.js';
+import { DUEL_FIELD, INTENT_FIELD, TIER_1 } from './helpers/constants.js';
 import { withDepositsFixture } from './helpers/fixtures.js';
 
 const CHESS = 3;
@@ -77,7 +77,7 @@ describe('Intent path — skill games', () => {
     // A call that does not revert proves nothing on its own: assert the intent
     // exists and the money moved, or this test would also pass on a no-op.
     const intent = await vault.read.readDuelIntent([intentId]);
-    assert.equal(intent[5], true, 'the intent is open');
+    assert.equal(intent[INTENT_FIELD.open], true, 'the intent is open');
     assert.equal(await vault.read.totalEscrow(), escrowBefore + TIER_1.amount);
   });
 
@@ -89,8 +89,8 @@ describe('Intent path — skill games', () => {
 
     const intent = await vault.read.readDuelIntent([intentId]);
     // Positional tuple: [player1, amount, expiresAt, tier, gameType, open]
-    assert.equal(intent[4], CHESS, 'gameType');
-    assert.equal(intent[5], true, 'open');
+    assert.equal(intent[INTENT_FIELD.gameType], CHESS, 'gameType');
+    assert.equal(intent[INTENT_FIELD.open], true, 'open');
     assert.equal(await vault.read.totalEscrow(), escrowBefore + TIER_1.amount);
   });
 
