@@ -1,24 +1,24 @@
 ---
 name: playwright-best-practices
-description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright, POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59–v1.64 (AbortSignal, WebP screenshots, isolated retries, waitForFunction, scroll:none, credentials storageState, test locks, locator.visible(), aria traces, Perfetto reporter, WebMCP, video style, testProject.default)."
+description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright, POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59–v1.65 (AbortSignal, WebP screenshots, isolated retries, waitForFunction, scroll:none, credentials storageState, test locks, locator.visible(), aria traces, Perfetto reporter, WebMCP, video style, testProject.default, failures reporter, cdpSession timeout, breaking changes inert/aria/texto oculto, sharded run)."
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
-  version: "2.7"
-  stack: "Next.js 16.3.8, React 19, pnpm, Vitest (unit), Playwright 1.64.1 (E2E)"
+  version: "2.8"
+  stack: "Next.js 16.4.3, React 19, pnpm, Vitest (unit), Playwright 1.65.0 (E2E)"
   related_skills:
     - e2e-testing-patterns
     - qa-visual
     - agent-browser
     - frontend-web3
     - siwe-authentication
-  last_verified: "2026-10-20"
+  last_verified: "2026-11-10"
 scope: frontend
 auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-10-20. Playwright **1.64.1** (ultima estable, 2026-10-14 — https://github.com/microsoft/playwright/releases/tag/v1.64.1). 1.64.0 → 1.64.1: sin breaking changes, sin nuevas features — solo bugfixes y mejoras menores. 1.64.0 (Oct 2026): **video `style`** (CSS in-line para personalizar point/highlight/title en videos — reemplaza `fontSize`, ahora DEPRECATO; util para grabar duel flows en CI con tipografia legible), **`fps` custom** en video config (control de framerate), **WebMCP** (`page.webmcp()` / `frame.webmcp()` — testear tools que la pagina registra via la API experimental WebMCP; Playwright MCP los expone como `webmcp_<tool>`, opt-out `--no-webmcp`; playwright-cli `webmcp-list`/`webmcp-call`); **`testProject.default`** (projects configurados sin ejecutarse por defecto — ideal para projects mobile-vs-desktop sin ejecutar mobile por error), **`video: 'on-first-failure'`** mode (video solo al primer fallo, no en retry), **`--reporter=perfetto`** ya no experimental, **`video: 'on-all-retries'`** y `retain-on-first-failure` ya estables. Todas las opciones de video disponibles en MCP y playwright-cli. 1.63.0 (Sep 2026): **test locks** (named locks previenen acceso concurrente a recursos compartidos entre workers — ideal para matchmaking queue y operator wallet compartidos), **`locator.visible()`** (reemplaza `:visible` CSS pseudo, locators que solo matchean elementos visibles), **aria y screen snapshots en traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging a11y directo desde traces), **Perfetto reporter** (Trace Event Format para Perfetto UI / `chrome://tracing`), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en lugar de YAML para snapshots), **`page.on("dialogclosed")`** event, **`opfs`** en storage state, **typed API responses** (`request.get<User>("/api/users")` con `.json()` tipado), **`--add-reporter`** CLI option. Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` packages EOL — usar `fixtures.mount()` stories model. 1.62.1 (Jul 2026): aria-snapshot fixes #41985 y #42013. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions, **WebP screenshots**, `Reporter.preprocess()`, `testConfig.retryStrategy: "isolated"`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado, `playwright-cli`, `credentials` en storage state, scroll action option (`"auto"`/`"none"`), `mergeFiles` reporter option, `init-agents --loop`, component testing con stories (`mount()`). Breaking 1.62: Debian 11 no soportado, `@playwright/experimental-ct-react/vue/svelte` REMOVED. agent-browser **0.34.0** (2026-08-11): persistent session-to-tab binding, doctor fixed on Windows. 0.33.0: a11y nativo. 0.32.0: domain allowlists. 1.61 (Jun 2026): WebAuthn passkeys, apiResponse.securityDetails(), video modes, fullConfig.argv. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-11-10. Playwright **1.65.0** (ultima estable, 2026-11-05 — https://github.com/microsoft/playwright/releases/tag/v1.65.0). 1.65.0 introduce 7 breaking changes — ver seccion "Breaking changes 1.65" abajo. 1.64.x estable, 1.64.0 → 1.64.1: sin breaking changes, sin nuevas features — solo bugfixes y mejoras menores. 1.64.0 (Oct 2026): **video `style`** (CSS in-line para personalizar point/highlight/title en videos — reemplaza `fontSize`, ahora DEPRECATO; util para grabar duel flows en CI con tipografia legible), **`fps` custom** en video config (control de framerate), **WebMCP** (`page.webmcp()` / `frame.webmcp()` — testear tools que la pagina registra via la API experimental WebMCP; Playwright MCP los expone como `webmcp_<tool>`, opt-out `--no-webmcp`; playwright-cli `webmcp-list`/`webmcp-call`); **`testProject.default`** (projects configurados sin ejecutarse por defecto — ideal para projects mobile-vs-desktop sin ejecutar mobile por error), **`video: 'on-first-failure'`** mode (video solo al primer fallo, no en retry), **`--reporter=perfetto`** ya no experimental, **`video: 'on-all-retries'`** y `retain-on-first-failure` ya estables. Todas las opciones de video disponibles en MCP y playwright-cli. 1.63.0 (Sep 2026): **test locks** (named locks previenen acceso concurrente a recursos compartidos entre workers — ideal para matchmaking queue y operator wallet compartidos), **`locator.visible()`** (reemplaza `:visible` CSS pseudo, locators que solo matchean elementos visibles), **aria y screen snapshots en traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging a11y directo desde traces), **Perfetto reporter** (Trace Event Format para Perfetto UI / `chrome://tracing`), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en lugar de YAML para snapshots), **`page.on("dialogclosed")`** event, **`opfs`** en storage state, **typed API responses** (`request.get<User>("/api/users")` con `.json()` tipado), **`--add-reporter`** CLI option. Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` packages EOL — usar `fixtures.mount()` stories model. 1.62.1 (Jul 2026): aria-snapshot fixes #41985 y #42013. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions, **WebP screenshots**, `Reporter.preprocess()`, `testConfig.retryStrategy: "isolated"`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado, `playwright-cli`, `credentials` en storage state, scroll action option (`"auto"`/`"none"`), `mergeFiles` reporter option, `init-agents --loop`, component testing con stories (`mount()`). Breaking 1.62: Debian 11 no soportado, `@playwright/experimental-ct-react/vue/svelte` REMOVED. agent-browser **0.34.0** (2026-08-11): persistent session-to-tab binding, doctor fixed on Windows. 0.33.0: a11y nativo. 0.32.0: domain allowlists. 1.61 (Jun 2026): WebAuthn passkeys, apiResponse.securityDetails(), video modes, fullConfig.argv. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -446,12 +446,43 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
 
 ---
 
-## Playwright 1.65 (alpha — experimental)
+## Playwright 1.65.0 (Nov 2026) — Estable con breaking changes
 
-1.65.0-alpha disponible (2026-10-20). Version experimental — NO usar en produccion ni en tests de produccion. Ver [releases](https://github.com/microsoft/playwright/releases) para lista completa de versiones.
+1.65.0 (2026-11-05) es la version estable actual. Incluye 7 breaking changes y nuevas features. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.65.0).
+
+### Breaking changes 1.65
+
+| Cambio | Impacto CryptoDuels | Mitigacion |
+|--------|---------------------|------------|
+| **TypeScript `useDefineForClassFields`**: se respeta el flag. Inicializadores que leen params del constructor fallan. | Si los fixtures o tests usan class fields que acceden a `this` o params del constructor en el inicializador, fallaran. Reemplazar con asignacion en `constructor()`. | Revisar fixtures de test que usen class fields con `this` en inicializadores. |
+| **Acciones esperan `inert`**: `locator.click()` timeout si el elemento tiene `inert`. | Botones con `inert` (ej. loading, disabled visual) ya no se pueden clickar. Tests que intentan interactuar con botones en estado `inert` fallaran. | Verificar que elementos interactivos no tengan `inert` durante la interaccion. Usar `locator.isEnabled()` antes de interactuar. |
+| **Cookie matching RFC 6265**: `browserContext.cookies()` ya no retorna host-only cookies para subdominios. | Si los tests verifican cookies de subdominios, el comportamiento cambia. Solo se retornan cookies cuyo domain coincide exactamente. | Si los tests de CryptoDuels verifican cookies, ajustar expectations al RFC 6265 estricto. |
+| **Proxy credentials**: ya no se envían a websites. | Si se usan proxies en tests, las credenciales ya no se envian a los sites. No afecta tests sin proxy. | Si se requiere proxy, verificar que las credenciales no sean necesarias por los tests. |
+| **Texto no renderizado excluido de aria snapshots y accessible names**. | **CRITICO**: `getByRole()` con `name` y `ariaSnapshot()` pueden cambiar resultados si hay texto oculto en shadow DOM o slots. Revisar tests que dependen de nombres accesibles con texto oculto. | Revisar todos los `getByRole` con `name` en tests que usan shadow DOM, slots o texto oculto. `ariaSnapshot()` sera mas estricto. |
+| **CSS/SCSS imports en tests**: ahora se cargan como módulos vacíos (antes se removían). El archivo DEBE existir. | Si los tests importan CSS/SCSS de archivos que no existen, fallaran en runtime. El archivo debe existir (puede estar vacio). | Asegurarse que todos los archivos importados en tests existan. Crear archivos vacíos si es necesario. |
+| **Sharded run**: falla con "No tests found" si ningún shard tiene tests. `--pass-with-no-tests` para permitir. | En CI con sharding, si un shard no tiene tests asignados, el shard falla. | Usar `--pass-with-no-tests` en CI sharded. Revisar configuracion de sharding en GitHub Actions. |
+
+### Nuevas features 1.65
+
+| Feature | Uso en CryptoDuels |
+|---------|-------------------|
+| **`failures` reporter** | `--reporter=failures`: imprime solo fallos y retries con exito. Ideal para revisar rapidamente los tests problematicos en CI sin revisar todo el reporte. |
+| **`lock: '-exclusive-'`** | Test que corre solo sin concurrentes (diferente de test locks por nombre). Util para tests que no pueden correr en paralelo por restricciones de infra (ej. tests de VRF). |
+| **`cdpSession.send()` con `timeout` y `signal`** | Control CDP directo con timeout y AbortSignal. Util para debugging avanzado de tests Web3 y operaciones CDP con limites de tiempo. |
+| **`test.skip()`/`test.fail()` solo con descripcion** | `test.skip('razon')` sin funcion callback. Mas limpio para skips condicionales sin necesidad de funcion vacia. |
+
+## Playwright 1.64.x (Oct 2026) — Notas adicionales
+
+1.64.x introduce cambios que pueden afectar tests existentes:
+
+- **`--update-snapshots=missing` ahora PASA el run**: peligroso en CI. Verifica que no se use este flag en pipelines CI. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.64.0
+- **Iframes ocultos: elementos dentro cuentan como hidden**: si los tests verifican elementos dentro de iframes ocultos, pueden pasar a ser considerados hidden. Ajustar selectors o visibilidad de iframes en tests. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.64.0
+- **`screen` en device descriptors**: `window.screen` cambia con emulacion. Si los tests usan `window.screen` dimensions en page scripts, ajustar expectations. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.64.0
+
+> **BREAKING note**: `fontSize` en video config es DEPRECATO — migrar a `style` CSS. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.64.0
 
 ---
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/playwright-1-60-1-62-novedades-y-breakin.md`](references/playwright-1-60-1-62-novedades-y-breakin.md): Playwright 1.60–1.62 — Novedades y breaking changes, Guia de referencia por actividad, Quick decision tree, Validacion de tests, Skills relacionados.
+El contenido de profundidad de este documento vive en [`references/playwright-1-60-1-62-novedades-y-breakin.md`](references/playwright-1-60-1-62-novedades-y-breakin.md): Playwright 1.60–1.65 — Novedades y breaking changes, Guia de referencia por actividad, Quick decision tree, Validacion de tests, Skills relacionados.

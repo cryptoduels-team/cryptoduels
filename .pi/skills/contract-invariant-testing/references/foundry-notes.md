@@ -269,9 +269,25 @@ Slither 0.11.6 adds support for Solc 0.8.35 and the comptime builtin `ERC7201` (
 
 ---
 
-## 4. OpenZeppelin v5.6.x — `tryGetDecimals()` (Jul 2026)
+## 4. OpenZeppelin v5.7.0 — `at()`→`pos()` Deprecation (#6494)
 
-OpenZeppelin v5.6.0+ added `SafeERC20.tryGetDecimals()` as a safe pattern to get decimals from unverified tokens ([#6482](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). For invariant tests with verified USDC on Ronin (decimals=6 known) this doesn't apply, but if tests are reused with cross-chain or unverified tokens, prefer `tryGetDecimals()` over `IERC20Metadata(address(token)).decimals()` to avoid revert on tokens without decimals.
+OpenZeppelin **v5.7.0** (fuente: https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494) deprecated the `.at()` method on several collection types:
+- `Checkpoints`
+- `DoubleEndedQueue`
+- `EnumerableMap`
+- `EnumerableSet`
+
+The replacement is `.pos()` which returns the current position/index. For invariant tests that use these collections in handlers or mocks, update calls:
+
+```solidity
+// ANTES (v5.6.x — deprecated en 5.7.0)
+uint256 idx = map.at(key);
+
+// AHORA (v5.7.0+)
+uint256 idx = map.pos(key);
+```
+
+**Impacto para CryptoDuels:** si los handler contracts o los mock contracts usan `EnumerableMap`/`EnumerableSet` para tracking de estado (e.g. duel tracking, actor management), actualizar a `.pos()`. El Vault principal probablemente no usa estos tipos directamente, pero los tests mock sí.
 
 ---
 

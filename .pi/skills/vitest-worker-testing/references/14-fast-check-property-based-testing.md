@@ -2,7 +2,9 @@
 
 ## 14. fast-check Property-Based Testing
 
-fast-check (^4.10.1) para property-based testing en el worker. **No requiere adapter package** — usa `fc.assert` + `fc.property`/`fc.asyncProperty` de `fast-check` directamente con Vitest.
+fast-check (^4.10.2, repo pin ^4.10.1) para property-based testing en el worker. **No requiere adapter package** — usa `fc.assert` + `fc.property`/`fc.asyncProperty` de `fast-check` directamente con Vitest.
+
+**4.10.2 fix**: fake-timer compatibility en timeout y interrupt plugins ([v4.10.2](https://github.com/dubzzz/fast-check/releases/tag/v4.10.2)). Critical para worker tests que usan `vi.useFakeTimers()` con `fc.assert` + `fc.asyncProperty` (heartbeat, reconnect tests). Sin este fix, los plugins de fast-check interferían con los timers falsos causando falsos positivos.
 
 ### Setup
 

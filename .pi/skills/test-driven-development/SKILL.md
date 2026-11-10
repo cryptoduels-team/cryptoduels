@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.15 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
+description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.6.6 test linting (59 nursery rules stable), Vitest 5.1 features, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-10-21 (Biome 2.5.15 latest, Vitest 5.0.5 latest, fast-check 4.10.2 latest, Stryker 10.0.0 stable)
+> Verificado: 2026-11-10 (Biome 2.6.6 latest, Vitest 5.1.0 latest, fast-check 4.10.2 latest, Stryker 10.0.0 stable)
 
 # Test-Driven Development (TDD)
 
@@ -353,40 +353,52 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 
 | Layer | Cuándo | Herramienta |
 |-------|--------|-------------|
-| **1 — Static** | Commit | Biome 2.5.15 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
+| **1 — Static** | Commit | Biome 2.6.6 (lint + 59 nursery→stable), TypeScript ~7.0.2 (type-check) |
 | **2 — Mutation** | Nightly CI | Stryker 10.0.0 → gate **>80%** en código financiero |
 | **3 — PBT** | Nightly CI | fast-check 4.10.2 → invariantes financieros |
-| **4 — Unit+Integration** | PR CI | Vitest 5.0+ → comportamiento unitario |
+| **4 — Unit+Integration** | PR CI | Vitest 5.1+ → comportamiento unitario |
 | **5 — Contract** | Pre-deploy | Zod schema tests → fronteras consumer/provider |
-| **6 — E2E** | Post-merge / release | Playwright 1.63+ → flujos críticos reales |
+| **6 — E2E** | Post-merge / release | Playwright 1.65+ → flujos críticos reales |
 
 Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-### Test Linting con Biome 2.5.15
+### Test Linting con Biome 2.6.6 (59 rules nursery→stable)
 
-Los tests son código. Deben pasar lint **antes** de pasar tests. Biome 2.5.15 (latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
+Los tests son código. Deben pasar lint **antes** de pasar tests. Biome 2.6.6 (latest, [release 2.6.x](https://github.com/biomejs/biome/releases)) es el linter del stack CryptoDuels (~7.0.2 TypeScript, pnpm lock).
 
 ```bash
 # Lint de tests incluidos (no solo src/)
 pnpm biome check apps/worker/src/**/*.test.ts apps/web/src/**/*.test.tsx apps/web/src/**/*.test.ts
 ```
 
-**Reglas relevantes para tests en CryptoDuels:**
+**Nuevas reglas de test stable en Biome 2.6.x (promovidas de nursery):**
 
-| Regla | Tipo | Impacto |
+| Regla | Impacto en CryptoDuels | Fuente |
 |---|---|---|
-| `noUnknownProperty` | CSS (Tailwind v4) | Detecta clases Tailwind no validadas en test files que renderizan componentes |
-| `noTailwindArbitraryValue` (nursery) | CSS (Tailwind v4) | Previene valores arbitrarios que pueden romper con actualizaciones de Tailwind [PR#10094](https://github.com/biomejs/biome/pull/10094) |
-| `useTailwindShorthandClasses` (nursery) | CSS (Tailwind v4) | Sugiere clases Tailwind más cortas — `w-4 h-4` → `size-4`. Relevante para tests que renderizan componentes [PR#10312](https://github.com/biomejs/biome/pull/10312) |
-| `noUnsafeTypeAssertion` (nursery) | TypeScript | Desaconjeta type assertions `as` en tests (permite `as const`). Útil para tests con fixtures tipados [PR#11221](https://github.com/biomejs/biome/pull/11221) |
-| `useExpect` (Nursery) | TypeScript | Reconoce `expect.element()` de Vitest Browser Mode [PR#11333](https://github.com/biomejs/biome/pull/11333) |
-| `noMisplacedAssertion` | TypeScript | Reconoce `@fast-check/vitest`'s `test.prop(...)` como test function — formato `test.prop([...])("name", fn)` ya no triggerea falso positive. Tambien aplica layout de breakable args (como `test.each`) [PR#11492](https://github.com/biomejs/biome/pull/11492) |
-| `noFloatingPromises` (fix) | TypeScript | Fix para modulos ciclicos — ahora detecta Promise chains no manejadas en import cycles [PR#11555](https://github.com/biomejs/biome/pull/11555) |
-| `useImportType` | TypeScript | Forzar `import type` para imports de solo-tipos en tests (mejor tree-shaking) |
-| `noUnusedImports` | TypeScript | Limpia imports de mocks/fakers que ya no se usan |
-| `useConsistentArrayType` | TypeScript | Consistencia en tipo de array en test fixtures |
+| `useExpect` | Aserciones: promueve `expect(...).toHaveBeenCalled()` sobre `toBe(true)` [release 2.6.2](https://github.com/biomejs/biome/releases) | [`useExpect`](https://biomejs.dev/reference/rules/#useexpect) |
+| `noIdenticalTestTitle` | Detecta títulos duplicados en suites vitest. CryptoDuels suites grandes (~200 tests) → fácil duplicado [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noIdenticalTestTitle`](https://biomejs.dev/reference/rules/#noidenticaltesttitle) |
+| `noConditionalExpect` | Prohibe condicionales dentro de `expect()` → detecta tests con lógica en aserciones [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noConditionalExpect`](https://biomejs.dev/reference/rules/#noconditionalexpect) |
+| `noUnusedExpectingValues` | Detecta valores de `expect` que no se usan (e.g. `expect(val)` sin matcher) [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noUnusedExpectingValues`](https://biomejs.dev/reference/rules/#nousedexpectingvalues) |
+| `useValidTestTitle` | Titles deben ser string literal, no expresiones [release 2.6.2](https://github.com/biomejs/biome/releases) | [`useValidTestTitle`](https://biomejs.dev/reference/rules/#usevalidtesttitle) |
+| `noTestPrefix` | No prefijo "test" innecesario: `test("test login")` → `test("login")` [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noTestPrefix`](https://biomejs.dev/reference/rules/#notestprefix) |
+| `useConsistentTestIt` | Consistencia entre `test()` y `it()` — el repo debe elegir una [release 2.6.2](https://github.com/biomejs/biome/releases) | [`useConsistentTestIt`](https://biomejs.dev/reference/rules/#useconsistenttestit) |
+| `noSkippedTests` | Prohibido `.skip` sin justificación. Refuerza `verification-before-completion` § No `.skip` sin issue [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noSkippedTests`](https://biomejs.dev/reference/rules/#noskippedtests) |
+| `noFocusedTests` | Prohibido `.only` sin flag explícito [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noFocusedTests`](https://biomejs.dev/reference/rules/#nofocusedtests) |
+| `noDuplicateTitle` | Títulos duplicados en suites — diferente a `noIdenticalTestTitle` (aborda duplicidad cross-file) [release 2.6.2](https://github.com/biomejs/biome/releases) | [`noDuplicateTitle`](https://biomejs.dev/reference/rules/#noduplicatetitle) |
 
-**Performance**: Biome 2.5.15 continúa con las mejoras de test linting rules (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441) + type inference optimization evitando resolucion de miembros no usados [PR#11345](https://github.com/biomejs/biome/pull/11345). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI.
+**Older rules (conservadas de versiones anteriores):**
+
+| Regla | Impacto | Fuente |
+|---|---|---|
+| `noUnknownProperty` | CSS (Tailwind v4) — detecta clases no validadas en test files que renderizan componentes | [PR#10094](https://github.com/biomejs/biome/pull/10094) |
+| `noTailwindArbitraryValue` (nursery) | Previene valores arbitrarios que pueden romper con Tailwind updates [PR#10094](https://github.com/biomejs/biome/pull/10094) | [PR#10094](https://github.com/biomejs/biome/pull/10094) |
+| `useTailwindShorthandClasses` (nursery) | Clases Tailwind más cortas — `w-4 h-4` → `size-4` [PR#10312](https://github.com/biomejs/biome/pull/10312) | [PR#10312](https://github.com/biomejs/biome/pull/10312) |
+| `noUnsafeTypeAssertion` (nursery) | Desaconjeta `as` en tests (permite `as const`) [PR#11221](https://github.com/biomejs/biome/pull/11221) | [PR#11221](https://github.com/biomejs/biome/pull/11221) |
+| `noMisplacedAssertion` | Reconoce `test.prop([...])("name", fn)` como test function — no falso positive con @fast-check/vitest [PR#11492](https://github.com/biomejs/biome/pull/11492) | [PR#11492](https://github.com/biomejs/biome/pull/11492) |
+| `noFloatingPromises` | Detecta Promise chains no manejadas en import cycles [PR#11555](https://github.com/biomejs/biome/pull/11555) | [PR#11555](https://github.com/biomejs/biome/pull/11555) |
+| `noPlaywrightNthMethods` (nursery) | `.first()`, `.last()`, `.nth()` no recomendados en Playwright — usar locators nativos [release 2.6.3](https://github.com/biomejs/biome/releases) | [release 2.6.3](https://github.com/biomejs/biome/releases) |
+
+**Performance**: Biome continúa con las mejoras de test linting rules (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441) + type inference optimization evitando resolucion de miembros no usados [PR#11345](https://github.com/biomejs/biome/pull/11345). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI.
 
 **Pre-commit gate**: Biome lint DEBE pasar antes de `pnpm vitest run`. Si el linter falla con `--changed --staged`, el test no se ejecuta. Dos razones:
 1. Code review del test (los tests también son producción)
@@ -418,11 +430,22 @@ Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://
 
 | Layer | Runner | Lint | Mocks | Pattern |
 |---|---|---|---|---|
-| Worker | Vitest 5.0+ `pool:forks` | Biome 2.5.15 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
-| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.15 | Solidity mock contracts | `loadFixture()` 3-tier |
-| Frontend | Vitest 5.0+ + jsdom 30.1.0 | Biome 2.5.15 | Almost none (pure functions) | Message builder helpers |
+| Worker | Vitest 5.1+ `pool:forks` | Biome 2.6.6 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
+| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.6.6 | Solidity mock contracts | `loadFixture()` 3-tier |
+| Frontend | Vitest 5.1+ + jsdom 30.1.0 | Biome 2.6.6 | Almost none (pure functions) | Message builder helpers |
 
 Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
+
+## Vitest 5.1 — nuevas features para CryptoDuels
+
+Vitest 5.1.0 agrega features relevantes para el workflow TDD:
+
+- **`--last-failed`**: solo ejecutar tests que fallaron la última vez. Ideal para CI PR gates donde solo interesa qué se rompió [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+- **`--since-last-run`**: solo ejecutar tests relacionados con archivos cambiados desde el último commit. Complementa `--last-failed` para flujo TDD iterativo [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+- **`vi.waitFor` con `message` option**: mensajes contextuales en retries automáticos, útil para tests de aserciones async [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+- **Fake timers para `node:timers` y `node:timers/promise`**: compatibilidad completa con timers nativos de Node 24. Antes solo `timers`/`timers/promise` como strings, ahora soporta ambos módulos [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+
+Los fixes de 5.0.x se conservan (result.status isolation, test.fails no-retry, fsModuleCache, async-leaks, asymmetric matchers, spy stack overflow, hanging-process reporter).
 
 ## Typed Mocks — No `any` from Day 1
 
@@ -494,12 +517,18 @@ REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 
 Setup, config, CI nightly pattern, Gambit para Solidity: ver `references/mutation-testing.md`.
 
-> Biome 2.5.15 (2026-09-30) — patch-level, sin breaking. Continúa con las mismas rules de tests listadas arriba. [npm: @biomejs/biome@2.5.15](https://registry.npmjs.org/@biomejs/biome/)
+
+> Biome 2.6.6 (2026-11-10) — 59 rules moved from nursery→stable incluyendo test rules completas. [release 2.6.x](https://github.com/biomejs/biome/releases)
 >
-> Vitest 5.0.5 (2026-10-15) — patch-level, sin breaking. [npm: vitest@5.0.5](https://registry.npmjs.org/vitest/5.0.5) · [github: vitest-dev/vitest@v5.0.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5)
->> Los mismos fixes de 5.0.4 se conservan en 5.0.5 (result.status isolation, test.fails no-retry, fsModuleCache, async-leaks, asymmetric matchers, spy stack overflow, hanging-process reporter).
+> Vitest 5.1.0 (2026-11-10) — nueva version menor con features relevantes para CryptoDuels. [release v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+>> --last-failed / --since-last-run: solo ejecutar tests que fallaron la ultima vez o cambiaron desde el ultimo commit — ideal para PR gates rapidos.
+>> vi.waitFor con message option: mensajes contextuales en retries automaticos.
+>> Fake timers para node:timers y node:timers/promise: compatibilidad completa con timers nativos de Node 24.
+>> Los fixes de 5.0.x se conservan (result.status isolation, test.fails no-retry, fsModuleCache, async-leaks, asymmetric matchers, spy stack overflow, hanging-process reporter).
 >
-> fast-check 4.10.2 — delta menor sobre 4.9.0, sin breaking. [npm: fast-check@4.10.2](https://registry.npmjs.org/fast-check/4.10.2)
+> fast-check 4.10.2 — sin breaking. [npm: fast-check@4.10.2](https://registry.npmjs.org/fast-check/4.10.2)
+>
+> Playwright 1.65 (2026-11-10) — 7 breaking changes. Ver references/playwright-breaking-1.65.md para el catalogo completo (inert, RFC 6265 cookies, aria snapshots, etc.). [release v1.65.0](https://github.com/microsoft/playwright/releases)
 
 ## Verification Checklist
 

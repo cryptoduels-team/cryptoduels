@@ -99,7 +99,7 @@ rules:
     target: ".github/workflows/**/*.yml"
     expect: "foundry-toolchain@[0-9a-f]{40}|version:\\s*v1\\.8\\.3"
     description: "CI must pin Foundry to an immutable release (40-char foundry-toolchain SHA) and pin the installed foundryup version"
-    note: "Workflow lines: foundry-toolchain@908c540… (# v1.9.1) and version: v1.8.3. Hardhat 3.20.0 latest."
+    note: "Workflow lines: foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf (# v1.9.2) and version: v1.8.3. Hardhat 3.21.2 latest."
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert

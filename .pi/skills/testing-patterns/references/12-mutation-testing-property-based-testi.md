@@ -148,7 +148,46 @@ La pirámide clásica ahora tiene 2 capas adicionales (2026):
 
 Esto eleva la pirámide de 3 a 5 capas. Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-## 14b. Biome Testing Lint (pin: `@biomejs/biome@^2.5.10`)
+## 14b. Biome Testing Lint (pin: `@biomejs/biome@^2.5.10` → upstream latest **2.6.6**)
+
+### Biome 2.6.x — Reglas de testing que pasaron de nursery a stable (2.6.2)
+
+> Biome 2.6.2 movió 59 reglas de nursery a stable. Las reglas de testing que afectan a CryptoDuels: [2.6.2](https://github.com/biomejs/biome/releases), [2.6.3](https://github.com/biomejs/biome/releases).
+> **Pin de proyecto NO actualizado aún**. Se listan para cuando se haga bump a `^2.6.x`.
+
+| Regla (stable en 2.6.2) | Detecta | Impacto CryptoDuels |
+|--------------------------|---------|---------------------|
+| `useExpect` | Reconoce `expect.element()` en Vitest Browser Mode | Mejora detección de assertions en tests E2E con Browser Mode |
+| `noIdenticalTestTitle` | Tests con mismo título en mismo describe | Evita tests duplicados silenciosos |
+| `noConditionalExpect` | Assertions dentro de condicionales (`if`) | Detecta tests que no ejecutan assertions en todos los paths |
+| `noUnusedExpectingValues` | Valores de assertion no usados en cadena | `expect(value)` sin toBe/etc — probablemente error |
+| `useValidTestTitle` | Títulos de test con caracteres inválidos | Limpia títulos de tests |
+| `noTestPrefix` | Prefijos innecesarios como `test_` o `it_` | Títulos de test consistentes (CryptoDuels usa solo `it`/`test`) |
+| `useConsistentTestIt` | Mezcla de `it` y `test` | Unificar estilo (projecto usa `it`) |
+| `noSkippedTests` | `test.skip` sin comentario | Bloquea skips sin explicación (regla GGA) |
+| `noFocusedTests` | `test.only` o `it.only` | Bloquea focused tests (regla GGA — ya bloquea en commit) |
+| `noDuplicateTitle` | Títulos duplicados en describe | Evita tests que se ejecutan una sola vez |
+
+### Biome 2.6.3 — Nueva regla nursery
+
+| Regla (nursery en 2.6.3) | Detecta | Impacto |
+|--------------------------|---------|---------|
+| `noPlaywrightNthMethods` (NEW) | Uso de `nth(0)` y similares de Playwright | Playwright 1.65 rompió estos métodos — prevenir su uso en tests E2E. Fuente: [2.6.3](https://github.com/biomejs/biome/releases) |
+
+> **Nota**: Biome 2.6.3 también incluyó `noPlaywrightNthMethods` como nursery. Dado que Playwright 1.65 rompió los métodos nth, esta regla es preventiva para tests E2E de CryptoDuels.
+
+### Reglas anteriores (siguen en nursery — 2.5.x)
+
+| Regla | Detecta | Impacto |
+|-------|---------|---------|
+| `noTailwindArbitraryValue` | Clases arbitrarias (`bg-[#ff0000]`) en tests | CryptoDuels: CERO hex literals en tests |
+| `noUnusedImports` | Imports no usados en tests | Evita ruido en CI |
+| `useSortedClasses` | Clases Tailwind desordenadas | Snapshots frágiles |
+| `noConsoleLog` | `console.log` residual | Regla GGA: solo structured logging JSON |
+| **`useNamedLayer`** (NEW v2.5.9) | Capas CSS anónimas `@layer { }` | Obliga nombrar capas para predictibilidad |
+| **`useTailwindShorthandClasses`** (NEW v2.5.9) | `w-4 h-4` → sugiere `size-4` | Concisión en tests de componentes |
+| **`noUnsafeTypeAssertion`** (NEW v2.5.9) | Type assertions `as Type` inseguras | Tests con `as unknown as` son anti-pattern |
+| **`noMisplacedAssertion`** (FIX v2.5.12) | `test.prop(...)(... )` de `@fast-check/vitest` — trata como `test.each`/`test.for` (PR #11492) | PBT con fast-check: Biome ya no marca `test.prop()` como assertion misplaced |
 
 Biome es el linter/formatter de uso general para CryptoDuels, pero tiene reglas nursery relevantes para testing.
 
@@ -312,6 +351,30 @@ pnpm up vitest@^5.0.0-rc.2
 > **Fuentes**: [Vitest 5.0-rc.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-rc.2), `vi.when()` PR #10174, Temporal PR #10654, `--repeats` PR #10504, `toHaveTextContent` strict PR #10473, `@vitest/runner` inlined PR #10613, `clearMocks` default PR #10511.
 
 Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), ver skill `vitest-worker-testing`. Para tests React, skill `react-component-testing`.
+
+
+## 14f. Playwright 1.65 — Breaking Changes (pin: `1.63.0` → NO activas aún)
+
+> **CRÍTICO**: Playwright 1.65 tiene 7 breaking changes. No hacer bump sin migrar. Fuente: [v1.65.0](https://github.com/microsoft/playwright/releases).
+
+### Breaking changes que afectan a CryptoDuels
+
+| Breaking | Descripción | Impacto CryptoDuels | Acción |
+|----------|-------------|---------------------|--------|
+| `inert` attribute | Chrome/Chromium cambió semántica de `inert` a usar `aria-disabled`/`hidden` en lugar del atributo plano | `getByRole('button', {name: 'X', hidden: true})` puede dejar de matchear | Revisar E2E tests con elementos `inert`; actualizar a aria-based selectors |
+| RFC 6265 cookies | Cookies `SameSite=None` ya no requieren `Secure`; cookies sin `Secure` no se envían en HTTPS | Tests de autenticación SIWE/sesiones pueden fallar si usan cookies sin flag Secure en HTTPS | Verificar cookies de sesión en tests E2E; asegurar que cookies de auth tienen flags correctos |
+| Aria snapshots format | `toMatchAriaSnapshot()` cambia formato de snapshot (refactorizado por Playwright team) | Snapshots existentes de componentes web3 (wallet connect, duel screens) pueden fallar | Actualizar snapshots con `PLAYWRIGHT_HTML_REPORT=1 npx playwright test --update-snapshots` |
+| `test.skip()`/`test.fail()` signature | Ya no aceptan función como segundo argumento — solo string description | `test.skip('reason', () => {...})` → TypeError | Cambiar a `test.skip('reason')` o `test.skip()` |
+| `failures` reporter | Nuevo reporter que imprime resultados de tests fallidos al final | Cambia output de CI/logs de Playwright | Opcional: agregar a config de Playwright si se quiere más visibilidad |
+| `-exclusive-` lock | Playwright bloquea ejecución cuando hay tests exclusivos (solo/exclusive) | CI puede fallar silenciosamente si hay `test.only` sin este lock | Verificar que no hay `test.only` en repos; el lock es protección adicional |
+
+### Reglas GGA aplicables
+
+- `test.only`/`test.skip` en commits → BLOCKER (regla GGA ya existe)
+- Biome 2.6.3 `noPlaywrightNthMethods` → detectar uso de `nth(`) en tests E2E antes de bump de Playwright
+- Playwright 1.65 + `inert` → si hay tests que confían en selector de elementos inert, se romperán
+
+> **Fuentes**: [Playwright v1.65.0](https://github.com/microsoft/playwright/releases/tag/v1.65.0), [Biome 2.6.3](https://github.com/biomejs/biome/releases) — `noPlaywrightNthMethods` (nursery).
 
 ## 15. Resources
 

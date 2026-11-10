@@ -6,8 +6,8 @@ rules:
   - id: react-component-testing/version-vitest
     type: version
     target: "apps/web/package.json"
-    expect: "vitest@^5.0.1"
-    description: "CryptoDuels usa Vitest ^5.0.1 (stable, ultima 5.0.5) con pool: forks, coverage v8. Patch: toMatchObject asymmetric, spy stack overflow, ESM reporter, process bind, jsdom Blob Request, fsModuleCache default, result.status --repeats isolation, test.fails fix, api token fs.deny, --changed quoted filenames, async leak, hook cleanup, mock release, abort cancel, pagehide."
+    expect: "vitest@^5.0.5"
+    description: "CryptoDuels usa Vitest ^5.0.5 (stable, delta 5.1: --last-failed, --since-last-run, testCase.attempts, stepFrames, vi.waitFor message, fakeTimers node:timers). Pool: forks, coverage v8."
     severity: error
 
   - id: react-component-testing/version-testing-library
@@ -20,8 +20,8 @@ rules:
   - id: react-component-testing/version-user-event
     type: version
     target: "apps/web/package.json"
-    expect: "@testing-library/user-event@^14.6.7"
-    description: "user-event ^14.6.7 (latest 14.6.8) para interacciones realistas"
+    expect: "@testing-library/user-event@^14.6.8"
+    description: "user-event ^14.6.8 (latest 14.6.9) para interacciones realistas"
     severity: warn
 
   - id: react-component-testing/version-jest-dom
@@ -34,15 +34,15 @@ rules:
   - id: react-component-testing/version-jsdom
     type: version
     target: "apps/web/package.json"
-    expect: "jsdom@^30.1.0"
-    description: "jsdom ^30.1.0 para Node 22+ (requiere Node 22.22.2+); CSS.escape(), CSS.supports(), pixel getComputedStyle. Latest 30.1.2. Patch: Request Blob body, DOMException stack trace."
+    expect: "jsdom@^30.1.3"
+    description: "jsdom ^30.1.3 para Node 22+ (requiere Node 22.22.2+). NO actualizar a 31.0.0 sin migrar canvas→@napi-rs/canvas, async parsing, y CSS parser. Patch 30.x: Request Blob body, DOMException stack trace."
     severity: warn
 
   - id: react-component-testing/version-jsdom-node-compat
     type: version
     target: "apps/web/package.json"
-    expect: "jsdom@^30.1.0"
-    description: "jsdom ^30.1.0 requiere Node 22.22.2+; CryptoDuels cumple OK"
+    expect: "jsdom@^30.1.3"
+    description: "jsdom ^30.1.3 requiere Node 22.22.2+; CryptoDuels ejecuta en Node 24 ✅"
     severity: error
 
   - id: react-component-testing/config-pool-forks

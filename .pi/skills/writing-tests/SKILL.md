@@ -149,3 +149,97 @@ it('deja el duelo pendiente y no paga si el operador revierte', async () => {
 - Kent C. Dodds, *Write tests* — https://kentcdodds.com/blog/write-tests
 - Google Testing Blog, *Change-Detector Tests Considered Harmful* — https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html
 - Google Testing Blog, *Test Behavior, Not Implementation* — https://testing.googleblog.com/2013/08/testing-on-toilet-test-behavior-not.html
+
+## 8. Lint de tests — Biome 2.6.2+ (reglas nursery → stable)
+
+Biome 2.6.2 movió 59 reglas de `nursery` a `stable`, incluyendo 10 específicas de tests que aplican directo al estándar anti-slop de CryptoDuels. Todas estas reglas son `error` (no `warn`): violarlas es un fallo de hygiene gate.
+
+| Regla | Qué prohíbe | Por qué importa |
+|---|---|---|
+| `useExpect` | `assert`, `should`, `chai-style` | Unificar a `expect()` — más legible, mejor diff |
+| `noIdenticalTestTitle` | Tests con el mismo `it(...)` título dentro del mismo `describe` | Cambiar un título sin renombrar el otro genera duplicados silenciosos |
+| `noConditionalExpect` | `expect` dentro de `if` sin `else` o `throw` | El test no detecta la rama que no entra al `if` |
+| `noUnusedExpectingValues` | `expect(x)` sin método de aserción (`expect(x).toBe(...)`) | El test no aserta nada — tautología compilable |
+| `useValidTestTitle` | Títulos que no describen el comportamiento (ej. `it('test', ...)` `it('1', ...)`) | El título es el mensaje cuando falla: debe ser descriptivo |
+| `noTestPrefix` | `it('test ...')`, `it('should ...')`, `it('test ...')` | Prefijos vacíos; el título debe describir la regla, no anunciar que es un test |
+| `useConsistentTestIt` | Mezclar `it` y `test` en el mismo archivo/proyecto | Consistencia — Biome fuerza uno u otro por configuración |
+| `noSkippedTests` | `it.skip`, `describe.skip` | Ningún test `skip` sobrevive a `pnpm test:hygiene` — solo se permite `skip` con motivo en comentario |
+| `noFocusedTests` | `it.only`, `describe.only` | `only` que se escapa a main es un test que no debería estar ahí |
+| `noDuplicateTitle` | (similar a `noIdenticalTestTitle`, aplica a scope cruzado) | Duplicación accidental de cobertura |
+
+**Fuente**: [biomejs/biome@2.6.2 release notes](https://github.com/biomejs/biome/releases) — rules that moved from nursery to stable.
+
+### Integración con CryptoDuels
+
+El gate `pnpm test:hygiene` ya filtra por archivos (`**/*.test.ts`), así que estas reglas de Biome operan como **primera línea de detección**: el linter captura el patrón en segundos, antes de que el test se ejecute. El pipeline recomendado es:
+
+1. `pnpm lint` → Biome catches `noSkippedTests`, `noIdenticalTestTitle`, `noConditionalExpect`, etc.
+2. `pnpm test:hygiene` → Biome test-hygiene rules (mock detection, body size, missing assertions)
+3. `pnpm --filter <pkg> test:run` → ejecución real
+
+La sinergia es aditiva: Biome lint rules detectan patrones anti-slop estructurales; test-hygiene detecta patrones de mocking y estructura de aserciones. Juntos forman una red de detección en tres capas.
+
+**Nota de migration**: al actualizar Biome a 2.6.2+, las reglas que antes eran `nursery` (no reportadas) pasan a ser `error`. El primer `pnpm lint` tras la actualización generará errores reales. Solución: corregirlos con `pnpm lint:fix` o manualmente. No se pueden ignorar — un error de linter es un fallo de hygiene gate.
+
+## 9. Vitest 5.1.0 (2026-11)
+
+Vitest 5.1.0 introduce features relevantes para las convenciones de CryptoDuels:
+
+### `--last-failed` y `--since-last-run`
+
+Flags de CLI que permiten ejecutar solo los tests que fallaron en la última carrera o que cambiaron desde la última carrera:
+
+```bash
+# Solo los tests que fallaron la última vez
+pnpm vitest run --last-failed
+
+# Solo tests cambiados desde el último commit (o carrera)
+pnpm vitest run --since-last-run
+```
+
+**Uso en CryptoDuels**:
+- Pre-commit: `pnpm vitest run --last-failed` para que los fallos previos se corrigan rápido.
+- CI incremental: solo tests del paquete modificado (cuando `pnpm --filter <pkg> test:run` no es suficiente para detectar cambios indirectos).
+
+### `vi.waitFor` con `message` option
+
+La versión 5.1.0 añade una opción `message` a `vi.waitFor`, que se muestra en el error cuando la espera se agota:
+
+```ts
+// Antes: mensaje genérico si waitFor falla
+await vi.waitFor(() => expect(balance).toBe(expected));
+
+// Ahora: mensaje descriptivo en el fallo
+await vi.waitFor(
+  () => expect(await player.balance()).toBe(expected),
+  { message: 'balance debería ser X después de resolver el duelo' }
+);
+```
+
+**Uso en CryptoDuels**: siempre que `vi.waitFor` se usa para esperar un efecto observable (balance, estado WS, frame), incluir un `message` claro describe el *por qué* del espera.
+
+### Fake timers para `node:timers` y `node:timers/promise`
+
+Vitest 5.1.0 extiende el fake-timer system para cubrir `node:timers` y `node:timers/promise` (además de `timers` global ya soportado):
+
+```ts
+vi.useFakeTimers();
+// Ahora cubre: import { setTimeout } from 'node:timers';
+// También: import { setTimeout } from 'node:timers/promise';
+```
+
+**Uso en CryptoDuels**: el §3 prohíbe `setTimeout` para sincronizar tests. Con fake timers, la sincronización es determinista. Asegurarse de restaurar timers en `afterEach`.
+
+**Fuente**: [vitest-dev/vitest v5.1.0 release](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
+
+## 10. ioredis-mock — status confirmado
+
+El §3 ya lo prohíbe explícitamente. La razón de la prohibición está confirmada: ioredis-mock fue **deprecado upstream** por la comunidad ioredis y diverge del comportamiento wire real, especialmente en:
+
+- Semántica de Lua scripts (no ejecuta el script real)
+- Concurrencia (single-threaded, no reproduce race conditions)
+- Tipos de dato complejos (Geo, Streams, Pub/Sub)
+
+**Sustituto ya en el repo**: el tier wire (`*.wire.test.ts`) con Redis real via Memurai (DB 15, `maxWorkers: 1`). Si un test de integración necesita Redis, migra a wire. Si el test es unitario (lógica pura sin I/O), el Redis no es parte del scope.
+
+> ⚠️ **Cuidado**: si el package.json aún lista `ioredis-mock` como dependency o devDependency, **no es un error de hygiene** — puede ser una dependencia transitive o legacy. Lo que importa es que NINGÚN archivo de test lo use.

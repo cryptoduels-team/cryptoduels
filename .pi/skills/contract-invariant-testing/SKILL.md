@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-10-20** -- Foundry **v1.8.5** (latest, 2026-10-05, fuente: https://github.com/foundry-rs/foundry/releases/tag/v1.8.5): **BREAKING** — `env`/`envOr` now revert on malformed values instead of falling back (#16924); affects any invariant/fuzz profile that reads `FOUNDRY_` env vars via `envOr`; `cast decode-tx --json` structured output (#17317); Rust API removals (crate consumers only). **v1.8.4** (2026-10-01, https://github.com/foundry-rs/foundry/releases/tag/v1.8.4): no breaking; full invariant failure replay (#16953) — CI determinism improvement; prank depth fix (#16921). Medusa **v1.5.1**, Echidna v2.3.3, Halmos complementario. forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0): **BREAKING** — `Vm.Gas` gains `gasStateUsed` field (requires Foundry >=1.8.3); new `StdSecp256k1` with elliptic curve + slot-number cheatcodes; `eth_getProof` + JSON/FFI helpers; `StdStorage` more reliable (short strings/bytes, signed <256 bits) — relevant for invariant handler contracts; **repo pin at bf647bd6 is pre-v1.17.0 — see §1d upgrade path**. Slither 0.11.6. Hardhat **3.20.0** (latest, 2026-10-15, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0); proyecto instala 3.17.0 — **BREAKING**: `lastCallGas`/`snapshotGasLastCall` deprecated → `lastFrameGas`/`snapshotGasLastFrame` (gas tracking per CREATE/CREATE2 frame, #8710); EDR upgraded to **v0.23.0**; Amsterdam expanded (EIP-2780, EIP-8246). Pin `foundryup --version v1.8.5` en CI.
+> **Verificado: 2026-11-10** -- Foundry **v1.9.0** (latest, 2026-11-02, fuente: https://github.com/foundry-rs/foundry/releases/tag/v1.9.0): **BREAKING** — Solidity compiler upgraded from 0.8.28→0.8.38 (#17743); `--debug` now opens SolDB (memory 27.6→0.92 GiB), `--dump` writes SolDB bundle; gas snapshots must be regenerated due to `dynamic_test_linking` creation gas change (#17732); `vm.getRecordedLogs` no longer returns logs from reverted calls/creations (#17866); `Vm.Gas.gasTotalUsed` (isolate) reports regular gas before refunds, gasRefunded separated; flamegraph/evm-profile exclude refunds now (#17728); `forge properties` + `forge exploit` new agents. forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0): **BREAKING** — `Vm.Gas` gains `gasStateUsed` field. Hardhat **3.21.2** (latest, 2026-11-02, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.2): EDR v0.25.0; gas accounting changes (EIP-8037 state gas); forge-std v1.17.0 in init templates. OZ v5.7.0: `at()`→`pos()` deprecation (#6494). Pin `foundryup --version v1.9.0` en CI.
 
 ## Context Economy
 
@@ -208,6 +208,88 @@ git ls-remote --tags https://github.com/foundry-rs/forge-std.git | grep v1.17
 Luego correr `forge reinit` para asegurar consistencia de submódulos (recomendado post-upgrade).
 
 **No tocar foundry.toml ni package.json** -- la pin se actualiza en la siguiente tarea de infraestructura. La skill documenta el upgrade path para que el desarrollador sepa que el pin actual no incluye estos cambios.
+
+---
+
+## 3f. Breaking -- Foundry v1.9.0 (2026-11-02)
+
+Foundry **v1.9.0** is a major release with several breaking changes that affect invariant testing ([v1.9.0](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0), 2026-11-02).
+
+### Solidity Compiler: 0.8.28 → 0.8.38 (#17743)
+
+Foundry 1.9.0 updates the default Solidity compiler from 0.8.28 to 0.8.38. This is a **BREAKING** change for any invariant tests that rely on compiler-specific behavior:
+
+```toml
+# foundry.toml -- if pinning to 0.8.28:
+[profile.default]
+solc_version = "0.8.28"
+```
+
+**Impact para CryptoDuels:** si el vault o los handlers usan features que cambiaron entre 0.8.28 y 0.8.38, los invariants pueden fallar con diferentes compilation errors. Verificar remappings y solc_version en `foundry.toml`. El proyecto CryptoDuels usa 0.8.38, así que esta es la version correcta.
+
+### Gas Snapshots Must Be Regenerated (#17732)
+
+`dynamic_test_linking` now charges creation gas. This means:
+
+- `forge snapshot` totals for tests that deploy contracts will change
+- Tests using `startSnapshotGas`/`stopSnapshotGas` must be **regenerated**
+- The baseline numbers will differ from v1.8.x
+
+```bash
+# After upgrading to v1.9.0:
+forge snapshot --reset   # regenera baseline
+```
+
+**Impact para CryptoDuels:** Los tests de gas del handler (`VaultHandler`) deploy deben ser regenerados. Los invariant assertions (`assertEq`) no se ven afectados — solo los números de gas cambian.
+
+### `Vm.Gas.gasTotalUsed` (isolate mode) — Gas Refunds Separated
+
+In isolate mode, `Vm.Gas.gasTotalUsed` now reports regular gas **before** refunds. The `gasRefunded` field is reported separately. This changes how gas measurements are interpreted in invariant tests that track gas state.
+
+### `vm.getRecordedLogs` No Longer Returns Logs from Reverted Calls (#17866)
+
+```solidity
+// ANTES (v1.8.x) -- returne logs de calls/creations revertidos
+// AHORA (v1.9.0+) -- NO retorna logs de llamadas revertidas
+// incluyendo expectRevert
+```
+
+**Impacto para CryptoDuels:** si los tests usan `vm.getRecordedLogs()` para verificar eventos de contratos que revertieron (e.g. VRF callback fallback), el log ya no aparecerá. Para tests de VRF idempotencia (S6, invariant 4), usar `vm.expectRevert` directamente en vez de `getRecordedLogs`.
+
+### Gas Reporting: flamegraph + evm-profile Exclude Refunds (#17728)
+
+Gas reports in flamegraph and evm-profile output now exclude gas refunds. This is a **BREAKING** change — previously refunds were included.
+
+### `--debug` → SolDB
+
+`--debug` now opens SolDB debugger instead of the old debugger. Memory usage drops from ~27.6 GiB to 0.92 GiB. `--dump` now writes a SolDB bundle instead of JSON.
+
+### `forge properties` + `forge exploit` (New)
+
+- **`forge properties`**: swarm of agents that generate tests to find bugs
+- **`forge exploit`**: model in Tempo Gateway that finds and tests bugs
+
+These are complementary tools — not replacements for manual invariant tests, but useful for discovering edge cases.
+
+### Other v1.9.0 Features (Relevant to CryptoDuels)
+
+| Feature | Relevance |
+|---------|----------|
+| Fork reuse: 26x faster | Faster fork-based tests (Ronin Saigon testnet) |
+| Invariant shrinking: 35x faster | Faster failure minimization for broken invariants |
+| Transient storage cheatcodes (`vm.storeTransient`, `vm.loadTransient`) | Useful if testing contracts with transient storage patterns |
+| `fork_prefetch` (opt-in) | Warms fork blocks in background for faster forked tests |
+| `forge coverage --report gaps` | Writes every uncovered item as JSON |
+
+### Remappings Absolute (#17507)
+
+Remappings relative to the project root now change bytecode metadata. If using absolute remappings in `foundry.toml`, verify bytecode is consistent.
+
+### CI Pin Update
+
+```bash
+foundryup --version v1.9.0   # Actualizar CI workflow
+```
 
 ---
 
@@ -544,60 +626,21 @@ module.exports = {
 
 > **Guía oficial:** https://hardhat.org/docs/reference/amsterdam-support
 
-### Hardhat 3.20.0 — Gas Tracking Break + EDR v0.23.0 (2026-10-15)
+### Hardhat 3.21.x — EDR v0.25.0 + Gas Accounting Changes (2026-11-02)
 
-Hardhat **3.20.0 latest** (2026-10-15, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0); proyecto instala **3.17.0**.
+Hardhat **3.21.2 latest** (2026-11-02, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.2); proyecto instala **3.17.0**.
 
-#### **BREAKING**: `lastCallGas` / `snapshotGasLastCall` → `lastFrameGas` / `snapshotGasLastFrame` (#8710)
+#### EDR upgraded to v0.25.0
 
-Two gas cheatcodes were renamed/renamed in EDR. The old names still work as aliases for now but are deprecated and will be removed in a future Hardhat version. The new names track gas **per CREATE/CREATE2 frame** (not just the top-level call), which is more accurate for nested contract creation:
+The embedded EDR (Ethereum Development Runtime) engine was upgraded to v0.25.0. Gas accounting changes from v0.25.0:
+- `Vm.Gas.gasTotalUsed` changed behavior (consistent with Foundry v1.9.0 isolate mode)
+- EIP-8037 state gas now properly reported in gas snapshots
 
-```
-// ANTES (3.19.0 y anteriores — ahora deprecated alias)
-lastCallGas()           // gas consumed by the most recent call
-snapshotGasLastCall(label)
+#### forge-std v1.17.0 in init templates
 
-// AHORA (3.20.0+ — recommended)
-lastFrameGas()          // gas consumed by the most recent CREATE/CREATE2 frame
-snapshotGasLastFrame(label)
-```
+Hardhat 3.21.x init templates now use forge-std v1.17.0 by default, which aligns with Foundry v1.9.0's forge-std pin.
 
-**Impacto para CryptoDuels:**
-- Si los tests de gas (ej. `forge snapshot`, `snapshotGasLastCall`) usan las funciones deprecated, seguiran funcionando pero emitiran warning
-- Para invariant tests que miden gas de creacion de contratos (ej. crear handler, factory patterns), usar `lastFrameGas` / `snapshotGasLastFrame` para mayor precision
-- Los resultados numericos pueden variar ligeramente — los frames capturan gas de todas las operaciones CREATE internas, no solo el call mas reciente
-
-**Ejemplo de migracion:**
-
-```solidity
-// ANTES (deprecated en 3.20.0)
-uint256 before = snapshotGasLastCall("handler deploy");
-handler = new VaultHandler(vault, usdc);
-uint256 after = snapshotGasLastCall("handler deploy");
-assertGt(after - before, 0, "handler must consume gas");
-
-// AHORA (3.20.0+ — recommended)
-uint256 before = snapshotGasLastFrame("handler deploy");
-handler = new VaultHandler(vault, usdc);
-uint256 after = snapshotGasLastFrame("handler deploy");
-assertGt(after - before, 0, "handler must consume gas");
-```
-
-#### EDR upgraded to v0.23.0
-
-The embedded EDR (Ethereum Development Runtime) engine was upgraded to v0.23.0. No direct impact on invariant tests — the API surface is compatible. However, EDR upgrades may include subtle behavioral changes in gas estimation, trace output, or state diff reporting. If CI invariant tests show unexpected gas changes (>5% delta), pin to a known EDR version.
-
-#### Amsterdam expanded: EIP-2780, EIP-8246
-
-3.20.0 adds EIP-2780 (EIP-4788 BEACON root handling) and EIP-8246 (new opcode for blockhash retrieval) to the Amsterdam experimental hardfork. These are **experimental only** — Ronin does NOT use Amsterdam.
-
-**Impacto para CryptoDuels:** NO activar `hardfork: "amsterdam"` en tests que comparten config con deploys a Ronin (Ronin es OP Stack post-Osaka, no Amsterdam).
-
-#### EIP-8037 (already in 3.19.0, retained for completeness)
-
-EIP-8037 separates execution gas from state gas. Significantly changes state creation gas costs. If experimental Amsterdam is enabled in test config, `forge snapshot` totals may differ substantially for state creation operations.
-
-> **Guia oficial:** https://hardhat.org/docs/reference/amsterdam-support
+> **Impacto para CryptoDuels:** si se usa Hardhat como herramienta híbrida con Foundry tests (S8), las nuevas versiones de Hardhat y Foundry convergen en EDR + forge-std v1.17.0+. Esto reduce inconsistencias entre los dos toolchains.
 
 ---
 
@@ -606,12 +649,12 @@ EIP-8037 separates execution gas from state gas. Significantly changes state cre
 Foundry release pipeline inmutable (#14496). Para CI:
 
 ```bash
-foundryup --version v1.8.5   # en el workflow de CI
+foundryup --version v1.9.0   # en el workflow de CI
 ```
 
 Pin la SHA del release para evitar breakage por nightly features. `foundryup` sin `--version` ok para dev-local.
 
-**Security note:** v1.8.2 was pulled due to RUSTSEC-2026-0285 (rustls vulnerability, #16856). Always pin to v1.8.3+. **Breaking in v1.8.5:** `env`/`envOr` now revert on malformed values (#16924) — ensure CI env vars are valid.
+**Security note:** v1.8.2 was pulled due to RUSTSEC-2026-0285 (rustls vulnerability, #16856). Always pin to v1.8.3+. **Breaking in v1.8.5:** `env`/`envOr` now revert on malformed values (#16924) — ensure CI env vars are valid. **Breaking in v1.9.0:** Solidity 0.8.28→0.8.38 compiler upgrade, gas snapshots must be regenerated (#17732), `vm.getRecordedLogs` no longer returns logs from reverted calls (#17866).
 
 ### Fuzz seed determinismo en CI
 

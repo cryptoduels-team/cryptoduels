@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test 1.64.0`. Verificado: 2026-10-14. Ultima estable: **v1.64.1** (2026-10-14). **v1.64.1**: Bug fixes patch. **v1.64.0**: WebMCP (`page.webmcp` / `frame.webmcp` — herramientas que la pagina registra para que un agente las ejecute; MCP expone `webmcp_<tool>`; opt-out `--no-webmcp`). Video recording: opcion `fps` custom + `style` CSS para decoraciones (REEMPLAZA `fontSize`, ahora DEPRECATO); cursor persiste en ultimo action point, VP9 en vez de VP8. `testProject.default` para definir proyectos sin ejecutarlos por defecto. **v1.63.0**: Test locks (`lock` option en `test()`/`test.describe()` — tests con mismo lock name nunca corren concurrentes cross-file/worker/project; reemplaza aislamiento complejo de workers para MockVRFCoordinator). Locate across frames sin selector (`page.frameLocator().getByRole('button')` — para Tanto Widget iframe modal). `locator.visible()` — replacement recomendado de `:visible` CSS. Step params/subtitle (`test.step('Login', async () => {}, { subtitle: 'as admin', params: { user: 'admin' } })` — structured data en trace viewer y HTML report). Aria + screen snapshots en traces (`trace: { snapshots: { dom: true, aria: true, screen: true } }` + `locator.ariaSnapshotJSON()`). `dialogclosed` event (`page.on('dialogclosed')` — para wallet dialogs). Perfetto reporter (Trace Event Format para `ui.perfetto.dev`). `opfs` en storage state. `httpCredentials` acepta array. `testOptions.reducedMotion/forcedColors/contrast`. `--add-reporter` (append sin reemplazar). `omitTags` para reporters. `npx playwright install --no-remove`. `npx playwright codegen --http-credentials`. HTML report duration waterfall. **BREAKING**: Ubuntu 20.04 eliminado; `@playwright/experimental-ct-*` packages deprecados (migrar a stories model de v1.62). Linux arm64 usa Chrome for Testing. **v1.62.1**: Bug fixes — `tsconfig "extends"` bare specifier, directory-form project references, accessibility snapshot button name fix, `page.evaluate()` branded type-checking. **v1.62.0**: AbortSignal, WebP screenshots, `Reporter.preprocess()`, `retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, `credentials` en storage state, `scroll` option, `mergeFiles` reporter, `playwright-cli`, Playwright MCP bundleado, **component testing estable** (stories/galería). **v1.61.0**: WebAuthn passkeys, WebStorage API, `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `testInfo.errors` AggregateError, `-G` shorthand, HAR+trace WS requests. **BREAKING v1.60**: `Locator.ariaRef()`, `handle` en `exposeBinding()`, `logger` en `connect()`, `videosPath`/`videoSize`. v1.60: `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes`, `--test-list`. Direccion 2026: agentic workflows + AI-powered failure classification.
+> Proyecto usa `@playwright/test 1.65.0`. Verificado: 2026-11-10. Ultima estable: **v1.65.0** (2026-11-05). **v1.65.0**: `failures` reporter; `lock: '-exclusive-'` para test exclusivo; `test.skip()`/`test.fail()` solo con descripcion; `cdpSession.send()` con `timeout`/`signal`; BREAKING: acciones esperan `inert`, cookie matching RFC 6265, proxy credentials ocultas, texto no renderizado excluido de aria, CSS/SCSS imports vacios, sharded run falla con "No tests found". **v1.64.1**: Bug fixes patch. **v1.64.0**: WebMCP (`page.webmcp` / `frame.webmcp` — herramientas que la pagina registra para que un agente las ejecute; MCP expone `webmcp_<tool>`; opt-out `--no-webmcp`). Video recording: opcion `fps` custom + `style` CSS para decoraciones (REEMPLAZA `fontSize`, ahora DEPRECATO); cursor persiste en ultimo action point, VP9 en vez de VP8. `testProject.default` para definir proyectos sin ejecutarlos por defecto. **v1.63.0**: Test locks (`lock` option en `test()`/`test.describe()` — tests con mismo lock name nunca corren concurrentes cross-file/worker/project; reemplaza aislamiento complejo de workers para MockVRFCoordinator). Locate across frames sin selector (`page.frameLocator().getByRole('button')` — para Tanto Widget iframe modal). `locator.visible()` — replacement recomendado de `:visible` CSS. Step params/subtitle (`test.step('Login', async () => {}, { subtitle: 'as admin', params: { user: 'admin' } })` — structured data en trace viewer y HTML report). Aria + screen snapshots en traces (`trace: { snapshots: { dom: true, aria: true, screen: true } }` + `locator.ariaSnapshotJSON()`). `dialogclosed` event (`page.on('dialogclosed')` — para wallet dialogs). Perfetto reporter (Trace Event Format para `ui.perfetto.dev`). `opfs` en storage state. `httpCredentials` acepta array. `testOptions.reducedMotion/forcedColors/contrast`. `--add-reporter` (append sin reemplazar). `omitTags` para reporters. `npx playwright install --no-remove`. `npx playwright codegen --http-credentials`. HTML report duration waterfall. **BREAKING**: Ubuntu 20.04 eliminado; `@playwright/experimental-ct-*` packages deprecados (migrar a stories model de v1.62). Linux arm64 usa Chrome for Testing. **v1.62.1**: Bug fixes — `tsconfig "extends"` bare specifier, directory-form project references, accessibility snapshot button name fix, `page.evaluate()` branded type-checking. **v1.62.0**: AbortSignal, WebP screenshots, `Reporter.preprocess()`, `retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, `credentials` en storage state, `scroll` option, `mergeFiles` reporter, `playwright-cli`, Playwright MCP bundleado, **component testing estable** (stories/galería). **v1.61.0**: WebAuthn passkeys, WebStorage API, `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `testInfo.errors` AggregateError, `-G` shorthand, HAR+trace WS requests. **BREAKING v1.60**: `Locator.ariaRef()`, `handle` en `exposeBinding()`, `logger` en `connect()`, `videosPath`/`videoSize`. v1.60: `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes`, `--test-list`. Direccion 2026: agentic workflows + AI-powered failure classification.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 
@@ -350,6 +350,7 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 | v1.63 | Sep 2026 | **Test locks** (`lock` en test/describe — cross-file parallelism control), **locate across frames** (sin selector), **`locator.visible()`** (reemplaza `:visible`), **step params/subtitle** (structured data en reports), **aria+screen snapshots** en traces, **`dialogclosed`** event, **Perfetto reporter**, `opfs` storage state, `httpCredentials` array, `testOptions.reducedMotion/forcedColors/contrast`, `--add-reporter`, `omitTags`, HTML report waterfall. **BREAKING**: Ubuntu 20.04 eliminado, `@playwright/experimental-ct-*` deprecado, Linux arm64 Chrome for Testing |
 | v1.64 | Oct 2026 | **WebMCP** (`page.webmcp` / `frame.webmcp` — reg tools for agent execution; MCP `webmcp_<tool>`; opt-out `--no-webmcp`), **video recording** (`fps` custom + `style` CSS reemplaza `fontSize` DEPRECATO, cursor en ultimo action point, VP9), `testProject.default` (proyectos definidos sin ejecutar por default), **--shuffle** (orden aleatorio de tests para detectar dependencias de orden). Fuente: https://github.com/microsoft/playwright/releases/tag/v1.64.0 |
 | v1.64.1 | Oct 2026 | Bug fixes patch release. Sin breaking changes ni features nuevas. |
+| v1.65.0 | Nov 2026 | **`failures` reporter**, `lock: '-exclusive-'`, `test.skip()`/`test.fail()` solo con descripcion, `cdpSession.send()` con `timeout`/`signal`. **BREAKING**: acciones esperan `inert`, cookie matching RFC 6265, proxy credentials ocultas, texto no renderizado excluido de aria, CSS/SCSS imports vacios, sharded run fail-closed, class fields respect `useDefineForClassFields`. |
 
 ```typescript
 // v1.54+ — page.route() glob breaking change
@@ -443,6 +444,24 @@ const storageState = await context.storageState({ credentials: [] });
 - **`fontSize` deprecado en `video` config** — reemplazado por `style` CSS. Para animaciones de duelo con timestamp overlay en videos de debug. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.64.0
 - **`--add-reporter`** — append reporter sin reemplazar los configurados. CI: `npx playwright test --add-reporter=perfetto` para agregar trace temporal sin modificar config. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
 
+### v1.65 highlights
+
+- **`failures` reporter** — `reporter: [['failures']]` imprime solo fallos y retries, no el reporte completo. Para CI donde el output debe ser conciso y solo mostrar que fallo. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **`lock: '-exclusive-'`** — Nuevo string `'-exclusive-'` para test exclusivo sin otros concurrentes, complementa los locks con nombre (v1.63+). Para secciones criticas como duel-lifecycle con MockVRF. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **`test.skip()` / `test.fail()` solo con descripcion** — Ya no requieren function body. `test.skip('reason')` valido. Sintaxis mas limpia para skip declarativo. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **`cdpSession.send()` con `timeout`/`signal`** — CDP commands ahora soportan `timeout` y `AbortSignal`. Para Chrome DevTools Protocol operations largas sin bloquear. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **Shard run fail-closed** — Si ningun shard tiene tests, falla con "No tests found" en vez de pasar en silencio. Para CI que corre shards: deteccion inmediata de problemas de filtrado. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+
+### v1.65 breaking changes (7 cambios)
+
+- **Acciones esperan `inert`** — `locator.click()` ahora espera el atributo `inert` antes de proceder. Si un elemento tiene `inert` y el test intenta clickar, timeout en vez de error immediato. **CryptoDuels**: elementos con `aria-disabled="true"` pueden tener `inert` — verificar que locator no intente clickar sin verificar `toBeDisabled()` primero. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **Cookie matching RFC 6265** — Host-only cookies ya no se envian a subdominios. Compliance con RFC 6265 seccion 5.1.4. **CryptoDuels**: si hay tests con `baseURL` en subdominio y cookies host-only, actualizar configuracion de cookies. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **Proxy credentials ocultas** — Credentials de proxy ya no se envian a websites. Mejora de seguridad. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **Texto no renderizado excluido de aria** — Textos ocultos por `display:none`, `visibility:hidden`, `aria-hidden="true"` ya no aparecen en aria snapshots ni accessible names. **CryptoDuels**: verificar que aria snapshots no incluyan elementos ocultos durante animaciones Framer Motion. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **CSS/SCSS imports en tests** — Ahora se cargan como modulos vacios (antes podian throw). Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **Sharded run fail-closed** — Si ningun shard tiene tests, falla con "No tests found". Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+- **Class fields TypeScript** — `useDefineForClassFields` ahora se respeta al compilar tests TypeScript. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+
 ### v1.64 highlights
 
 
@@ -457,6 +476,36 @@ const storageState = await context.storageState({ credentials: [] });
 - **`@playwright/experimental-ct-*` deprecado** — migrar a stories model de v1.62 (ya cubierto arriba).
 - **Linux arm64 Chrome for Testing** — misma build de Chromium que otras plataformas.
 
+## Biome 2.6 — Test Linting Rules (2.6.2)
+
+Biome 2.6.2 establecio 59 rules de nursery a stable, incluyendo reglas criticas para tests:
+
+| Rule | Que valida | Severidad |
+|------|------------|----------|
+| `useExpect` | Usar `expect()` en vez de assertions manuales con if/throw | error |
+| `noIdenticalTestTitle` | No repetir titulos de test en mismo describe | error |
+| `noConditionalExpect` | No assertions dentro de conditionales sin espera | error |
+| `noUnusedExpectingValues` | No ignore values de expect sin `.toBe()` | warn |
+| `useValidTestTitle` | Titulos de test con formato valido | warn |
+| `noTestPrefix` | No prefijo "test_" en nombres de test | warn |
+| `useConsistentTestIt` | Consistencia: usar `test()` o `it()` en todo el proyecto | warn |
+| `noSkippedTests` | No `test.skip()` sin razon en comentario | warn |
+| `noFocusedTests` | No `test.only()` ni `describe.only()` | error |
+| `noDuplicateTitle` | No duplicados de titulos en nested describes | error |
+
+**CryptoDuels**: estas reglas se aplican via `biome check tests/` y CI `pnpm lint`. `noIdenticalTestTitle` y `noDuplicateTitle` previenen confusion en HTML report. `noConditionalExpect` previene falsos negativos donde assertion condicional nunca se ejecuta.
+
+Fuente: https://github.com/biomejs/biome/releases/tag/v2.6.2
+
+## Vitest 5.1 — Features relevantes para E2E
+
+Vitest 5.1.0 introduce features utiles para testing integracion con E2E:
+
+- **`--last-failed`** — Re-ejecuta solo tests que fallaron en la ultima corrida. Para CI fast-path: `pnpm test:run --last-failed`. Fuente: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0
+- **`--since-last-run`** — Similar pero detecta cambios en archivos y ejecuta tests asociados. Fuente: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0
+- **`vi.waitFor`/`vi.waitUntil` con `message` option** — Mensaje descriptivo en fallos. `vi.waitFor(() => ..., { message: 'Espera X' })`. Fuente: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0
+- **Fake timers para `node:timers` y `node:timers/promise`** — `vi.useFakeTimers()` ahora fakea timers modernos. Para tests de debounce/interval en worker integracion tests. Fuente: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0
+
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/component-testing-v1-62-estable.md`](references/component-testing-v1-62-estable.md): Component Testing (v1.62 estable), Full Duel Lifecycle E2E Test, Wallet E2E & Accesibilidad (CryptoDuels), Anti-Flaky Patterns 2026 (resumen). Verificado: 2026-10-14.
+El contenido de profundidad de este documento vive en [`references/component-testing-v1-62-estable.md`](references/component-testing-v1-62-estable.md): Component Testing (v1.62 estable), Full Duel Lifecycle E2E Test, Wallet E2E & Accesibilidad (CryptoDuels), Anti-Flaky Patterns 2026 (resumen). Verificado: 2026-11-10.

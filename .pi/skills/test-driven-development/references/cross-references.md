@@ -24,3 +24,4 @@
 | `references/tdd-per-layer.md` | Per-layer test config, mocks, fixtures, gaps actuales | Setting up tests en worker/contracts/frontend |
 | `references/property-based-testing.md` | fast-check 4.9+ setup, breaking changes v4, CryptoDuels invariants, `chainUntil`, `entityGraph` | Adding property tests a pure functions |
 | `references/mutation-testing.md` | Stryker 10.0.0+ + Gambit config, CI nightly, targets críticos | Measuring/improving test quality |
+| `references/playwright-breaking-1.65.md` | Playwright 1.65 breaking changes (inert, RFC 6265 cookies, aria snapshots, etc.) | Migrando E2E tests a Playwright 1.65+
