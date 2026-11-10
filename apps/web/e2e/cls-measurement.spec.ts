@@ -166,8 +166,8 @@ async function scrollToOffset(page: Page, offset: number): Promise<void> {
  * Measure CLS: install observer → navigate → settle → scroll through → collect.
  *
  * Measure-and-scroll loop only. The budget assertion lives in the test that
- * calls this, and `cls-measurement-instrument.spec.ts` proves the observer in
- * this file actually sees a shift — without that control, a broken observer and
+ * calls this, and the inline control test at the bottom of this file proves the
+ * observer actually sees a shift — without that control, a broken observer and
  * a perfectly stable page both report CLS=0.
  *
  * Measurement window: from navigation until layout quiescence after the final
@@ -183,35 +183,33 @@ async function measureCLS(page: Page, url: string): Promise<CLSResult> {
   await installCLSObserver(page);
   const response = await page.goto(url, { waitUntil: 'networkidle' });
 
-  // A blank or broken route also reports CLS=0 — indistinguishable from a page
-  // that simply never shifted. The status check separates "nothing moved" from
-  // "the route answered 500 and nothing rendered", and the visibility guard
-  // catches a 200 whose body never painted.
-  expect(response?.status(), `${url} must answer 200`).toBe(200);
-  await expect(page.locator('body')).toBeVisible();
+  try {
+    // A blank or broken route also reports CLS=0 — indistinguishable from a page
+    // that simply never shifted. The status check separates "nothing moved" from
+    // "the route answered 500 and nothing rendered", and the visibility guard
+    // catches a 200 whose body never painted.
+    expect(response?.status(), `${url} must answer 200`).toBe(200);
+    await expect(page.locator('body')).toBeVisible();
 
-  // Web fonts swapping in is the single largest CLS source on these routes.
-  await page.evaluate(() => document.fonts.ready);
-  await waitForLayoutQuiescence(page);
+    // Web fonts swapping in is the single largest CLS source on these routes.
+    await page.evaluate(() => document.fonts.ready);
+    await waitForLayoutQuiescence(page);
 
-  // Scroll through the page to trigger ScrollTrigger work, then return to top.
-  const bottom = await page.evaluate(() => document.body.scrollHeight - window.innerHeight);
-  await scrollToOffset(page, bottom);
-  await waitForLayoutQuiescence(page);
-  await scrollToOffset(page, 0);
-  await waitForLayoutQuiescence(page);
+    // Scroll through the page to trigger ScrollTrigger work, then return to top.
+    const bottom = await page.evaluate(() => document.body.scrollHeight - window.innerHeight);
+    await scrollToOffset(page, bottom);
+    await waitForLayoutQuiescence(page);
+    await scrollToOffset(page, 0);
+    await waitForLayoutQuiescence(page);
 
-  // Collect results.
-  const result = await page.evaluate(() => {
-    return window.__CLS_GET__?.() ?? { cls: 0, entries: [], debug: 'no result' };
-  });
-
-  // Disconnect observer.
-  await page.evaluate(() => {
-    window.__CLS_OBSERVER__?.disconnect();
-  });
-
-  return result as CLSResult;
+    return await page.evaluate(() => {
+      return window.__CLS_GET__?.() ?? { cls: 0, entries: [], debug: 'no result' };
+    });
+  } finally {
+    // Disconnect on every path: an assertion above must not leave the observer
+    // recording into a page that a later measurement reuses.
+    await page.evaluate(() => window.__CLS_OBSERVER__?.disconnect());
+  }
 }
 
 function formatAttribution(entry: LayoutShiftEntry): string {
