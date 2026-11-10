@@ -50,23 +50,21 @@ Config: `"checkers": 4, "builders": 1` en tsconfig. Multiplicative: `--checkers 
 - Postfix `!` no soportado — usar `T` directamente
 - JSDoc analysis more consistent con .ts files
 
-### Side-by-side con `@typescript/typescript6`
+### Side-by-side con `@typescript/typescript6` (npm alias)
 
-Si algun tool necesita TS 6.0 API programatica:
-
-```bash
-npm install -D @typescript/native @typescript/typescript6
-```
+CryptoDuels pin actual: `npm:@typescript/typescript6@6.0.2` en apps/web/package.json.
+TS 7 ships no programmatic API (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) — tooling necesita TS 6.0 API via alias.
 
 ```jsonc
-// package.json
+// apps/web/package.json — npm alias para tooling
 {
   "devDependencies": {
-    "@typescript/native": "npm:typescript@^7.0.2",  // tsc → TS 7.0
-    "typescript": "npm:@typescript/typescript6@^6.0.2"  // imports → TS 6.0 API
+    "typescript": "npm:@typescript/typescript6@6.0.2"
   }
 }
 ```
+
+`@wagmi/cli`, `@types/*`, y herramientas con API programática usan TS 6.0 importada via alias. `tsc` directo apunta a TS 7.0.2 del root (Go-native).
 
 ---
 
@@ -121,3 +119,18 @@ En TS 7.0, estos cambios de default son permanentes (no flags):
 
 > Pattern genéricos (Builder, API Client, Event Emitter) en `references/advanced-patterns.md`.
 > Zod 4.4.3: `z.codec()` para transforms bidireccionales encode/decode — cross-ref `data-validation-patterns`.
+
+## TypeScript 7.1 beta (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/)
+
+Beta publicado 2026-10-20. **No estable** — no migrar hasta stable.
+
+| Feature | Impacto CryptoDuels |
+|---|---|
+| Source Phase Imports (`import source`) | Sin impacto — no se usa |
+| `Promise.allKeyed()` (Map<string, T>) | Potencial para parallel on-chain reads con keying — aún no implementado |
+| `Iterator.zip()` | Nueva lib method — sin impacto actual |
+| `--target es2026` | Sin impacto — repo en ES2022/ESNext |
+| Import Attributes in Ambient Modules | Sin impacto — no tiene ambient modules con attributes |
+| Biome 2.6.6 compat | No hay statement published — ver https://registry.npmjs.org/@biomejs/biome |
+
+Si TS 7.1 estabiliza antes de TS 8, evaluar migración nuevamente con @wagmi/cli + Volar.

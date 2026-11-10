@@ -1,6 +1,8 @@
 ---
 name: systematic-debugging
 description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
+version: 4
+last_verified: 2026-11-10
 trigger: "cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de proponer fixes"
 scope: shared
 auto_invoke:
@@ -324,6 +326,91 @@ pnpm logs | jq 'select(.level == 50)'  # solo errores
 ```
 
 **Gotcha Pino v10**: `child()` con `AsyncLocalStorage` significa que los child loggers heredan contexto de forma asíncrona. Si debuggeas un bug de correlación entre WS messages, verificar que `correlationId` se propaga correctamente via `AsyncLocalStorage` — no via closure variable. Pino 10 con Node 24+ hace TS stripping nativo — si usas `ts-node` o `tsx` para debugging, el source map puede perderse si Pino intercepta el compilador.
+
+## Tooling: Node 24 Inspector — Network & Diagnostics Channels
+
+Node 24 LTS (24.22.2) adds experimental inspector APIs that give CDP-equivalent HTTP and WebSocket traffic capture programmatically, plus `node:diagnostics_channel` for surgical instrumentation. Both are directly useful for the worker's hard-bug surface: WS disconnects, message ordering, nonce-queue stalls, and matchmaking races.
+
+### `inspector.Network.*` — WebSocket Traffic Capture
+
+Enabled with `--experimental-network-inspection`. Surfaces these events on the `inspector`:
+
+- `inspector.Network.requestWillBeSent` / `responseReceived` / `loadingFinished` / `loadingFailed` — full HTTP lifecycle per request
+- `dataSent` / `dataReceived` — granular body-level tracing
+- `inspector.Network.webSocketCreated` / `webSocketHandshakeResponseReceived` / `webSocketClosed` — WS lifecycle events mirroring what the `ws` server sees
+- `inspector.NetworkResources.put` — programmatic network resource manipulation (for replay scenarios)
+
+**CryptoDuels mapping:**
+
+| Bug class | What to watch |
+|---|---|
+| WS disconnects from worker | `webSocketClosed` gives the reason code; correlate with `requestWillBeSent` to see if a pending HTTP request triggered a disconnect |
+| Message ordering anomalies | `dataSent`/`dataReceived` on the WS channel show frame boundaries — compare sequence against Pino's `correlationId` timeline |
+| Matchmaking queue race (two pairs extracted) | `dataReceived` reveals if a stale message arrived after a reconnect; cross-check against Redis sorted-set membership at that timestamp |
+| Operator nonce queue stall | HTTP requests to Ronin RPC appear as `loadingFinished` with long duration; correlate with nonce counter stuck on a single value in Pino logs |
+
+**How to use in a debugging session:**
+
+```bash
+# Start worker with network inspection enabled
+cd apps/worker && node --experimental-network-inspection dist/index.js
+```
+
+Then attach the Node inspector from Chrome DevTools (`chrome://inspect`, port 9229), open the **Network** tab, and filter for the Ronin RPC URL and WebSocket endpoint. The network timeline will show every HTTP request and WS frame alongside Pino structured log timestamps.
+
+Primary source: [Node.js 24.x `inspector` API docs — Network domain](https://nodejs.org/dist/latest-v24.x/docs/api/inspector.html)
+
+### `node:diagnostics_channel` — Surgical Instrumentation
+
+`diagnostics_channel` lets you subscribe to named channels at runtime without modifying the target code. Useful for instrumenting the matchmaking path, nonce queue, and saga step boundaries.
+
+```typescript
+import { channel } from 'node:diagnostics_channel';
+
+// In worker code (instrumentation at domain boundaries):
+const wsChannel = channel('ws.message');
+const sagaChannel = channel('saga.step');
+const nonceChannel = channel('nonce.queue');
+
+// In a debugger script or test:
+import { subscribe } from 'node:diagnostics_channel';
+
+subscribe('ws.message', ({ direction, type, playerId }) => {
+  console.log(`[ws] ${direction} ${type} player=${playerId}`);
+});
+
+subscribe('saga.step', ({ saga, step, status, durationMs }) => {
+  console.log(`[saga] ${saga}/${step} ${status} ${durationMs}ms`);
+});
+```
+
+**CryptoDuels mapping:**
+
+| Instrumented path | Why it matters |
+|---|---|
+| `ws.message` | Every WS frame in/out — detect if messages are dropped, duplicated, or out of order. Critical for WS disconnect/reconnect scenarios. |
+| `saga.step` | Deposit saga, withdraw saga, duel saga steps — observe where a saga hangs or compensates. Correlate saga timeout with RPC latency. |
+| `nonce.queue` | Nonce queue push/pop operations — detect stalls when the queue depth stays >0 across multiple blocks. |
+| `matchmaking.pair` | Pair extraction from Redis sorted set — catch race conditions where two workers extract the same pair. |
+
+**Gotcha:** `diagnostics_channel` subscriptions are process-global. If you run multiple workers in the same process (e.g. in a test), channels are shared — scope data by instance ID or use separate processes. In CryptoDuels, each worker runs in its own process so this is not a production concern.
+
+Primary source: [Node.js 24.x `diagnostics_channel` API](https://nodejs.org/dist/latest-v24.x/docs/api/diagnostics_channel.html)
+
+### Other Stable Diagnostics Surfaces in Node 24
+
+The following are already stable in Node 24 and useful for worker debugging:
+
+- **`node:trace_events`** — process-wide tracing with `--trace-event-category-filter`. Captures GC, v8, http, and TLS events. Useful for diagnosing memory leaks in long-running worker processes.
+- **`node:report`** — synchronous diagnostic report on `SIGUSR2` or `report.writeReport()`. Includes heap snapshot, callstacks, and OS-level state. Useful for crash dump analysis in production worker.
+- **`node:perf_hooks`** — `PerformanceObserver` for high-resolution latency measurements. Useful for measuring `matchmaking.waitTime`, `vrf.callbackLatency`, and `ws.messageRoundtrip`.
+- **`node:async_hooks`** — async resource tracking. Useful for detecting async context leaks (e.g., an unresolved VRF callback leaving an `AsyncLocalStorage` entry pinned).
+
+### `inspector.DOMStorage.*` — Experimental Storage Inspection
+
+Enabled with `--experimental-storage-inspection`. Surfaces `inspector.DOMStorage.getDOMStorageItems`, `setDOMStorageItem`, etc. Useful for debugging cookie/cache issues in `apps/web` during frontend debugging, though less relevant for the worker.
+
+Primary source: [Node.js 24.x `inspector` API docs — Storage inspection](https://nodejs.org/dist/latest-v24.x/docs/api/inspector.html)
 
 ## Tooling: Biome v2.5.14
 

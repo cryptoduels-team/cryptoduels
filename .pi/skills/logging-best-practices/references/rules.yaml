@@ -71,8 +71,15 @@ rules:
     type: config
     target: "apps/worker/package.json"
     expect: '"pino": "^10'
-    description: "Worker uses pino v10.x — Node 20+ required, no @pinojs/redact (uses inline redact.paths + redactDeep boundary layer)"
+    description: "Worker uses pino v10.x (^10.4.0 latest) — Node 24 LTS recommended, no @pinojs/redact (uses inline redact.paths + redactDeep boundary layer). v10.1.0 moved redact to @pinojs/redact package but skill's dual-layer approach is unaffected."
     severity: info
+
+  - id: logging-best-practices/otel-v3
+    type: config
+    target: "apps/worker/package.json"
+    expect: '"pino-opentelemetry-transport": "^4'
+    description: "Worker emits OTel logs through pino-opentelemetry-transport ^4.x — the only versioned OTel surface in the repo. apps/web has no explicit OTel SDK. OTel JS 3.0.0+ breaking changes (sdk-trace-node → sdk-trace, OT shim/Jaeger removed, tsdown build breaks deep imports) apply transitively to that dependency. Requires Node >=22.15.0; CryptoDuels uses Node 24."
+    severity: warn
 
   - id: logging-best-practices/wide-event-class
     type: pattern

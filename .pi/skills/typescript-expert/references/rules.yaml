@@ -6,8 +6,8 @@ rules:
   - id: typescript-expert/version
     type: version
     target: "**/package.json"
-    expect: "typescript@~6.0.3"
-    description: "CryptoDuels uses TypeScript ~6.0.3 — staying on 6.x until Q4 2026 (waiting for @wagmi/cli + typescript-eslint TS 7 support). Latest stable: 6.0.3, TS 7.0 stable 2026-07-08, latest 7.0.2 (not migrating). Source: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/"
+    expect: "\"typescript\" (7.0.2) + \"@typescript/typescript6\" (6.0.2) in root; npm:@typescript/typescript6@6.0.2 alias in apps/web; 7.0.2 in apps/worker"
+    description: "CryptoDuels dual-TS: root has both 7.0.2 (Go-native) and @typescript/typescript6@6.0.2 (alias for side-by-side tooling). apps/web uses npm alias for wagmi-cli+typescript-eslint. apps/worker uses 7.0.2 directly. Latest stable: 7.0.2, TS 7.1 beta 2026-10-20 (not migrating). Source: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ | https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/"
     severity: warn
 
   - id: typescript-expert/strict-true
