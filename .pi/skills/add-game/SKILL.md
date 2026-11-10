@@ -262,7 +262,7 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 | 1 | Olvidar añadir a `GameType` enum + `GAME_META` antes de tocar contract/frontend | Drift entre layers | Step 2 PRIMERO siempre |
 | 2 | `number()` en lugar de `BigInt` sobre seed crudo | Pérdida de precisión >2^53 | Sufijo `n` en literales (`% 6n`, `>> 8n`) |
 | 3 | `setGameResolver()` con duelos ACTIVE | Lógica nueva aplica a duelos viejos | Esperar drain o cancelar |
-| 4 | Importar Phosphor desde root en RSC | Hydration mismatch / SSR breakage | `@phosphor-icons/react/dist/ssr` SIEMPRE |
+| 4 | Importar Phosphor desde root en RSC | Hydration mismatch / SSR breakage | `@phosphor-icons/react/dist/ssr` en Server Components; `@phosphor-icons/react` (raíz) en `'use client'` componentes. Solo Phosphor — nunca lucide-react, react-icons, heroicons. `import type { Icon }` siempre es válido. |
 | 5 | Plugin sin `satisfies GamePlugin` (skill games) | Type mismatch silencioso | `satisfies GamePlugin` o anotación explícita |
 | 6 | **Olvidar `INSTANT_GAME_TYPES` / `SKILL_GAME_TYPES`** | Juego no encola (unified queue o dedicada) | Añadir al array correcto en `duel.ts` |
 | 7 | **Olvidar `GamePluginRegistry.register()`** | `UnregisteredGameTypeError` en runtime | Registrar inmediatamente tras crear la clase |

@@ -19,17 +19,17 @@ rules:
     severity: error
 
   - id: add-game/evm-version-explicit
-    type: anti-pattern
+    type: pattern
     target: "contracts/hardhat.config.ts"
-    expect: "evmVersion"
-    description: "Ronin L2 uses OP Stack fork — solc compiler default is sufficient; no explicit evmVersion needed (amsterdam preset not supported by solc bundled in Hardhat 3.x)"
+    expect: "evmVersion:\\s*['\"]prague['\"]"
+    description: "Ronin L2 runs at least Prague (block headers carry requestsHash/EIP-7685, ADR-0028). solc default is NOT prague — bytecode must target the chain's fork explicitly. Quotes: single or double accepted."
     severity: error
 
   - id: add-game/motion-version
     type: version
-    target: "package.json"
-    expect: "motion"
-    description: Framer Motion rebranded to `motion` (v14.x latest, v13.x verified in production) — React imports must use `motion/react` (not `framer-motion`)
+    target: "apps/web/package.json"
+    expect: "\"motion\":\\s*\"\\^14\\."
+    description: "Framer Motion rebranded to `motion` — app workspace must pin `motion@^14.x` (not `framer-motion`). Located in apps/web/package.json (pnpm monorepo), not root package.json."
     severity: error
 
   # --- PATTERN rules ---
@@ -147,9 +147,9 @@ rules:
     description: "VRF games use _distinctPair (contract) / distinctPair (TS) to guarantee each player gets a DIFFERENT value — ties are structurally impossible. New VRF games should use distinctPair unless a game genuinely needs ties with a tiebreaker."
     severity: error
 
-  - id: add-game-phosphor-ssr-import
-    type: config
+  - id: add-game-phosphor-only
+    type: anti-pattern
     target: "apps/web/src/games/**/*.{tsx,ts}"
-    expect: "@phosphor-icons/react/dist/ssr"
-    description: Phosphor icons in RSC must import from @phosphor-icons/react/dist/ssr
+    expect: "from ['\"]lucide-react|react-icons|@heroicons"
+    description: "Only Phosphor icons allowed (installed via `@phosphor-icons/react`). Never import lucide-react, react-icons, or @heroicons. `@phosphor-icons/react/dist/ssr` is for Server Components only; `'use client'` components must import from `@phosphor-icons/react` (entry-level). `import type { Icon }` is valid in any context."
     severity: error
