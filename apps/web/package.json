@@ -39,7 +39,7 @@
     "@tanstack/table-core": "9.3.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
-    "@wagmi/connectors": "6.2.0",
+    "@wagmi/connectors": "8.2.4",
     "agentation": "^3.1.2",
     "babel-plugin-react-compiler": "^1.0.0",
     "chess.js": "^1.4.0",
