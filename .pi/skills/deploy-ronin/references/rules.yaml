@@ -101,6 +101,7 @@ rules:
     type: anti-pattern
     target: "**/hardhat.init*"
     expect: "hardhat.config.ts.*3"
+    expectedAbsent: true
     description: "New Hardhat 3 projects should use hardhat.config.ts; H2 init option removed in 3.11.1 — see PR for init migration"
     severity: info
 

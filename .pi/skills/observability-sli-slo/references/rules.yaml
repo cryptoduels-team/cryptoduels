@@ -49,6 +49,7 @@ rules:
     type: anti-pattern
     target: "**/*.alert*"
     expect: "raw_error"
+    expectedAbsent: true
     description: "NEVER alert on raw error count — alert on SLO burn rate"
     severity: error
 

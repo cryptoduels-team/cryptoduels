@@ -15,6 +15,7 @@ rules:
     type: anti-pattern
     target: "apps/**/"
     expect: "/(components|services|utils|helpers|hooks|lib)/"
+    expectedAbsent: true
     description: "Generic technical layer folders banned at workspace root — use business domain folders"
     severity: error
 

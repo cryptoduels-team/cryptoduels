@@ -49,6 +49,7 @@ rules:
     type: anti-pattern
     target: "**/.env"
     expect: "OPERATOR"
+    expectedAbsent: true
     description: "NEVER commit .env files with real secrets to git"
     severity: error
 
@@ -82,8 +83,9 @@ rules:
 
   - id: secrets-management/anti-artifact-secret-files
     type: anti-pattern
-    target: "**/.*.backup, **/.*.old, **/dump.*, **/.env.*"
+    target: "**/.*.backup|**/.*.old|**/dump.*"
     expect: "secrets"
+    expectedAbsent: true
     description: "NEVER create artifact files (.env.backup, dump.env, etc.) that could contain secrets in CI artifacts"
     severity: error
 

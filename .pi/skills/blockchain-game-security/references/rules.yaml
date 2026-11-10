@@ -12,14 +12,14 @@ rules:
 
   - id: blockchain-game-security/anti-pattern/unsafe-eval-production
     type: anti-pattern
-    target: "apps/web/src/security/*.ts"
+    target: "apps/web/src/security/**/*.ts"
     expect: "unsafe-eval"
     description: "'unsafe-eval' NUNCA en CSP de produccion — solo en dev (React debugger)."
     severity: error
 
   - id: blockchain-game-security/anti-pattern/unsafe-inline
     type: anti-pattern
-    target: "apps/web/src/security/*.ts"
+    target: "apps/web/src/security/**/*.ts"
     expect: "script-src.*unsafe-inline"
     description: "Prohibido 'unsafe-inline' en script-src (XSS vector). Exception justificada en style-src: React/Framer Motion attributes no son nonceables (csp-config.ts:40). Riesgo CSS ≠ script: XSS via CSS es mínimo vs script-src, solo style-src, NUNCA script-src."
     severity: warn

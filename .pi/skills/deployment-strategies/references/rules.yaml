@@ -28,7 +28,7 @@ rules:
 
   - id: deployment-strategies/anti-upgrade-without-saigon
     type: anti-pattern
-    target: "deploy/**/*.ts"
+    target: "contracts/deploy/**/*.ts"
     expect: "upgradeToAndCall"
     description: "NEVER upgrade UUPS on mainnet without Saigon first"
     severity: error

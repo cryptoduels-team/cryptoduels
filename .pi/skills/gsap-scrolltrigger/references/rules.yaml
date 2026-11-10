@@ -33,7 +33,7 @@ rules:
 
   - id: gsap-scrolltrigger/anti-pattern-game-scrolltrigger
     type: anti-pattern
-    target: "apps/web/src/domains/**/*.{ts,tsx}"
+    target: "apps/web/src/games/**/*.tsx|apps/web/src/duels/**/*.tsx"
     expect: "ScrollTrigger"
     description: "ScrollTrigger NO en in-game/lobby animations — usar Framer Motion"
     severity: error
