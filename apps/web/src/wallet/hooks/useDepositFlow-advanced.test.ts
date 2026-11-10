@@ -11,7 +11,6 @@ const mockWriteDeposit = vi.fn();
 const mockRefetchAllowance = vi.fn();
 
 vi.mock('wagmi', () => ({
-  useAccount: vi.fn(),
   usePublicClient: vi.fn(),
   useWriteContract: vi.fn(),
   useReadContract: vi.fn(),
@@ -38,8 +37,9 @@ vi.mock('@/wallet/lib/parse-errors', () => ({
 }));
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
+import { usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { vaultAbi } from '@/contracts/vault-abi';
+import { walletWrapper } from '@/test/wallet-context';
 import { useDepositFlow } from '@/wallet/hooks/useDepositFlow';
 import {
   isAllowanceQuery,
@@ -55,7 +55,6 @@ import {
   DEPOSIT_TX,
 } from './useDepositFlow-test-helpers.js';
 
-const mockedUseAccount = vi.mocked(useAccount);
 const mockedUsePublicClient = vi.mocked(usePublicClient);
 const mockedUseWriteContract = vi.mocked(useWriteContract);
 const mockedUseReadContract = vi.mocked(useReadContract);
@@ -76,13 +75,9 @@ function setupDefaultMocks(overrides?: {
   usdcBalance?: bigint;
 }) {
   const hasPublicClientOverride = overrides !== undefined && 'publicClient' in overrides;
+  // address is now sourced from WalletContext.Provider, not from wagmi useAccount.
   const publicClient = hasPublicClientOverride ? overrides?.publicClient : createMockPublicClient();
   const queryClient = overrides?.queryClient ?? createMockQueryClient();
-
-  const hasAddressOverride = overrides !== undefined && 'address' in overrides;
-  mockedUseAccount.mockReturnValue({
-    address: hasAddressOverride ? overrides?.address : ADDRESS,
-  } as ReturnType<typeof useAccount>);
 
   mockedUsePublicClient.mockReturnValue(
     publicClient as unknown as ReturnType<typeof usePublicClient>,
@@ -152,7 +147,9 @@ describe('useDepositFlow — advanced', () => {
       .mockResolvedValueOnce({ status: 'success', logs: [] })
       .mockResolvedValueOnce(receipt);
 
-    const { result } = renderHook(() => useDepositFlow());
+    const { result } = renderHook(() => useDepositFlow(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.deposit('5');
@@ -232,7 +229,9 @@ describe('useDepositFlow — advanced', () => {
       .mockResolvedValueOnce({ status: 'success', logs: [] })
       .mockResolvedValueOnce(receipt);
 
-    const { result } = renderHook(() => useDepositFlow());
+    const { result } = renderHook(() => useDepositFlow(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.deposit('5');
@@ -254,7 +253,9 @@ describe('useDepositFlow — advanced', () => {
       .mockResolvedValueOnce({ status: 'success', logs: [] })
       .mockResolvedValueOnce(receipt);
 
-    const { result } = renderHook(() => useDepositFlow());
+    const { result } = renderHook(() => useDepositFlow(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     // Complete a deposit so the hook schedules a delayed invalidation timer
     // and leaves state in 'done' with confirmedAmount + tx hashes populated.
@@ -305,7 +306,9 @@ describe('useDepositFlow — advanced', () => {
     vi.mocked(isUsdcBalanceQuery).mockClear();
     vi.mocked(isAllowanceQuery).mockClear();
 
-    const { result } = renderHook(() => useDepositFlow());
+    const { result } = renderHook(() => useDepositFlow(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.deposit('5');

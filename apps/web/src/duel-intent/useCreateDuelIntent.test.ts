@@ -8,8 +8,7 @@ const mockWriteContractAsync = vi.fn();
 const mockWaitForTransactionReceipt = vi.fn();
 
 vi.mock('wagmi', () => ({
-  useAccount: vi.fn(),
-  usePublicClient: vi.fn(),
+  usePublicClient: vi.fn(() => ({ readContract: vi.fn() })),
   useWriteContract: vi.fn(),
 }));
 
@@ -49,10 +48,10 @@ vi.mock('viem', async (importOriginal) => {
 });
 
 import { decodeEventLog } from 'viem';
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { usePublicClient, useWriteContract } from 'wagmi';
+import { walletWrapper } from '@/test/wallet-context';
 import { useCreateDuelIntent } from './useCreateDuelIntent';
 
-const mockedUseAccount = vi.mocked(useAccount);
 const mockedUsePublicClient = vi.mocked(usePublicClient);
 const mockedUseWriteContract = vi.mocked(useWriteContract);
 const mockedDecodeEventLog = vi.mocked(decodeEventLog);
@@ -104,10 +103,8 @@ function setupMocks(overrides?: {
   intentId?: bigint;
   expiresAt?: bigint;
 }) {
-  mockedUseAccount.mockReturnValue({
-    address: overrides?.address ?? ADDRESS,
-    isConnected: true,
-  } as unknown as never);
+  // address is now sourced from WalletContext.Provider, not from wagmi useAccount.
+  // The address param is no longer needed, but kept for API compatibility.
 
   mockedUsePublicClient.mockReturnValue({
     waitForTransactionReceipt: mockWaitForTransactionReceipt,
@@ -137,7 +134,9 @@ afterEach(() => {
 describe('useCreateDuelIntent', () => {
   it('initial state is idle', () => {
     setupMocks();
-    const { result } = renderHook(() => useCreateDuelIntent());
+    const { result } = renderHook(() => useCreateDuelIntent(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
     expect(result.current.step).toBe('idle');
     expect(result.current.intentId).toBeUndefined();
     expect(result.current.error).toBeNull();
@@ -153,7 +152,9 @@ describe('useCreateDuelIntent', () => {
     mockWriteContractAsync.mockResolvedValue(TX_HASH);
     mockWaitForTransactionReceipt.mockResolvedValue(receipt);
 
-    const { result } = renderHook(() => useCreateDuelIntent());
+    const { result } = renderHook(() => useCreateDuelIntent(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     // Chance game: gameType=0 (CoinFlip), must send vrfFee > 0
     const vrfFee = 50_000_000_000_000_000n; // 0.05 RON
@@ -178,7 +179,9 @@ describe('useCreateDuelIntent', () => {
     mockWriteContractAsync.mockResolvedValue(TX_HASH);
     mockWaitForTransactionReceipt.mockResolvedValue(receipt);
 
-    const { result } = renderHook(() => useCreateDuelIntent());
+    const { result } = renderHook(() => useCreateDuelIntent(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     // Chess = gameType 3 (skill game)
     await act(async () => {
@@ -198,7 +201,9 @@ describe('useCreateDuelIntent', () => {
     mockWriteContractAsync.mockResolvedValue(TX_HASH);
     mockWaitForTransactionReceipt.mockResolvedValue(receipt);
 
-    const { result } = renderHook(() => useCreateDuelIntent());
+    const { result } = renderHook(() => useCreateDuelIntent(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     const vrfFee = 99_000_000_000_000_000n; // 0.099 RON
 
@@ -214,7 +219,9 @@ describe('useCreateDuelIntent', () => {
     const vrfFee = 50_000_000_000_000_000n;
     mockWriteContractAsync.mockRejectedValue(new Error('execution reverted: VrfFeeRequired()'));
 
-    const { result } = renderHook(() => useCreateDuelIntent());
+    const { result } = renderHook(() => useCreateDuelIntent(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.create(0, 1, vrfFee);
@@ -233,7 +240,9 @@ describe('useCreateDuelIntent', () => {
       new Error('execution reverted: InsufficientBalance(address,uint256,uint256)'),
     );
 
-    const { result } = renderHook(() => useCreateDuelIntent());
+    const { result } = renderHook(() => useCreateDuelIntent(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.create(0, 1, vrfFee);
@@ -250,7 +259,9 @@ describe('useCreateDuelIntent', () => {
       new Error('execution reverted: TooManyOpenIntents(uint8,uint8)'),
     );
 
-    const { result } = renderHook(() => useCreateDuelIntent());
+    const { result } = renderHook(() => useCreateDuelIntent(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.create(0, 1, vrfFee);
@@ -265,7 +276,9 @@ describe('useCreateDuelIntent', () => {
   it('reset returns to idle', async () => {
     setupMocks();
 
-    const { result } = renderHook(() => useCreateDuelIntent());
+    const { result } = renderHook(() => useCreateDuelIntent(), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     // Simulate a failure first
     mockWriteContractAsync.mockRejectedValue(new Error('reverted'));
@@ -285,12 +298,9 @@ describe('useCreateDuelIntent', () => {
   });
 
   it('does not call create when address is undefined', async () => {
-    mockedUseAccount.mockReturnValue({
-      address: undefined,
-      isConnected: false,
-    } as unknown as never);
-
-    const { result } = renderHook(() => useCreateDuelIntent());
+    const { result } = renderHook(() => useCreateDuelIntent(), {
+      wrapper: walletWrapper({ isConnected: false }),
+    });
 
     await act(async () => {
       await result.current.create(0, 1, 0n);

@@ -6,10 +6,11 @@ import {
 } from '@cryptoduels/shared/constants/vault-abi';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useAccount, usePublicClient } from 'wagmi';
+import { usePublicClient } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { PlayerDuelPanel } from '@/lobby/ui/PlayerDuelPanel';
+import { useWallet } from '@/wallet/context/WalletContext';
 import type { IntentStep } from '../machine';
 import { useCreateDuelIntent } from '../useCreateDuelIntent';
 import { useJoinIntent } from '../useJoinIntent';
@@ -58,7 +59,7 @@ function JoinFlow({
   vrfFee: bigint;
   onBack: () => void;
 }) {
-  const { address } = useAccount();
+  const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID }) ?? null;
   const [intentInfo, setIntentInfo] = useState<JoinIntentInfo | null>(null);
   const [_fetchError, setFetchError] = useState<string | null>(null);

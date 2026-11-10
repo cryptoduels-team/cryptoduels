@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { parseIntentError } from './errors';
 import { VAULT_INTENT_WRITE_FRAGMENTS } from './vault-abi';
 
@@ -33,7 +34,7 @@ export interface CancelIntentResult {
  * (via `useOpenIntent`'s `readDuelIntent`) before calling `cancel()`.
  */
 export function useCancelIntent(): CancelIntentResult {
-  const { address } = useAccount();
+  const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
 

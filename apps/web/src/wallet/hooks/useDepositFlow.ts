@@ -3,12 +3,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useReducer, useRef } from 'react';
 import { decodeEventLog, erc20Abi, parseUnits, type TransactionReceipt } from 'viem';
-import { useAccount, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
+import { usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { CHAIN_ID, USDC_ADDRESS, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { trackEvent } from '@/shared/lib/analytics';
 import { logEvent } from '@/shared/lib/log-event';
 import { computeNextDepositStep, preflightGuard } from '@/wallet/application/deposit-use-case';
+import { useWallet } from '@/wallet/context/WalletContext';
 import {
   isAllowanceQuery,
   isPlayerBalanceQuery,
@@ -43,7 +44,7 @@ const RPC_CACHE_DELAY_MS = 4_000;
  * @security Checks wallet USDC balance before approve to avoid wasted gas.
  */
 export function useDepositFlow() {
-  const { address } = useAccount();
+  const { address } = useWallet();
   // Pass explicit chainId so publicClient resolves from the configured transport,
   // NOT from the connected wallet's chain. This prevents undefined when Tanto's
   // connector initialization errors or when the wallet is on a different chain.
@@ -169,7 +170,7 @@ export function useDepositFlow() {
 
     // Use-case preflight: pure decision about whether the flow may proceed
     const guard = preflightGuard({
-      address,
+      address: address ?? undefined,
       publicClient,
       usdcAddress: USDC_ADDRESS,
       vaultAddress: VAULT_ADDRESS,

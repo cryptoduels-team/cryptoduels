@@ -20,7 +20,6 @@ const mockSetQueriesData = vi.fn();
 const mockInvalidateQueries = vi.fn();
 
 vi.mock('wagmi', () => ({
-  useAccount: vi.fn(),
   usePublicClient: vi.fn(),
   useWriteContract: vi.fn(),
 }));
@@ -60,9 +59,10 @@ vi.mock('@/shared/lib/analytics', () => ({
 }));
 
 import { useQueryClient } from '@tanstack/react-query';
-// Must import after mocks are declared
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { usePublicClient, useWriteContract } from 'wagmi';
 import { trackEvent as trackEventImport } from '@/shared/lib/analytics';
+// Must import after mocks are declared
+import { walletWrapper } from '@/test/wallet-context';
 import { useWithdrawFlow } from './useWithdrawFlow';
 
 // ---------------------------------------------------------------------------
@@ -110,9 +110,6 @@ describe('useWithdrawFlow', () => {
   beforeEach(() => {
     vi.useFakeTimers();
 
-    vi.mocked(useAccount).mockReturnValue({ address: MOCK_ADDRESS } as ReturnType<
-      typeof useAccount
-    >);
     vi.mocked(usePublicClient).mockReturnValue({
       waitForTransactionReceipt: mockWaitForTransactionReceipt,
     } as unknown as ReturnType<typeof usePublicClient>);
@@ -149,7 +146,9 @@ describe('useWithdrawFlow', () => {
   // 1. Initial state
   // -----------------------------------------------------------------------
   it('starts in idle state with isBusy=false and no error', () => {
-    const { result } = renderHook(() => useWithdrawFlow());
+    const { result } = renderHook(() => useWithdrawFlow(), {
+      wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+    });
 
     expect(result.current.step).toBe('idle');
     expect(result.current.isBusy).toBe(false);
@@ -168,7 +167,9 @@ describe('useWithdrawFlow', () => {
     mockWriteContractAsync.mockResolvedValue(MOCK_TX_HASH);
     mockWaitForTransactionReceipt.mockResolvedValue(receipt);
 
-    const { result } = renderHook(() => useWithdrawFlow());
+    const { result } = renderHook(() => useWithdrawFlow(), {
+      wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.withdraw('5');
@@ -197,9 +198,9 @@ describe('useWithdrawFlow', () => {
   // 3. Error: wallet not connected
   // -----------------------------------------------------------------------
   it('sets error when wallet is not connected', async () => {
-    vi.mocked(useAccount).mockReturnValue({ address: undefined } as ReturnType<typeof useAccount>);
-
-    const { result } = renderHook(() => useWithdrawFlow());
+    const { result } = renderHook(() => useWithdrawFlow(), {
+      wrapper: walletWrapper({ address: null, isConnected: false }),
+    });
 
     await act(async () => {
       await result.current.withdraw('5');
@@ -218,7 +219,9 @@ describe('useWithdrawFlow', () => {
       undefined as unknown as ReturnType<typeof usePublicClient>,
     );
 
-    const { result } = renderHook(() => useWithdrawFlow());
+    const { result } = renderHook(() => useWithdrawFlow(), {
+      wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.withdraw('5');
@@ -245,7 +248,9 @@ describe('useWithdrawFlow', () => {
     });
 
     try {
-      const { result } = renderHook(() => useWithdrawFlow());
+      const { result } = renderHook(() => useWithdrawFlow(), {
+        wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+      });
 
       await act(async () => {
         await result.current.withdraw('5');
@@ -269,7 +274,9 @@ describe('useWithdrawFlow', () => {
   it('sets error when user rejects the transaction', async () => {
     mockWriteContractAsync.mockRejectedValue(new Error('User rejected the request'));
 
-    const { result } = renderHook(() => useWithdrawFlow());
+    const { result } = renderHook(() => useWithdrawFlow(), {
+      wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.withdraw('5');
@@ -285,7 +292,9 @@ describe('useWithdrawFlow', () => {
   it('sets error for InsufficientBalance revert', async () => {
     mockWriteContractAsync.mockRejectedValue(new Error('execution reverted: InsufficientBalance'));
 
-    const { result } = renderHook(() => useWithdrawFlow());
+    const { result } = renderHook(() => useWithdrawFlow(), {
+      wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.withdraw('100');
@@ -305,7 +314,9 @@ describe('useWithdrawFlow', () => {
     mockWriteContractAsync.mockResolvedValue(MOCK_TX_HASH);
     mockWaitForTransactionReceipt.mockResolvedValue(receipt);
 
-    const { result } = renderHook(() => useWithdrawFlow());
+    const { result } = renderHook(() => useWithdrawFlow(), {
+      wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.withdraw('10');
@@ -387,7 +398,9 @@ describe('useWithdrawFlow', () => {
     mockWriteContractAsync.mockResolvedValue(MOCK_TX_HASH);
     mockWaitForTransactionReceipt.mockResolvedValue(receipt);
 
-    const { result } = renderHook(() => useWithdrawFlow());
+    const { result } = renderHook(() => useWithdrawFlow(), {
+      wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.withdraw('5');
@@ -409,7 +422,9 @@ describe('useWithdrawFlow', () => {
     mockWriteContractAsync.mockResolvedValue(MOCK_TX_HASH);
     mockWaitForTransactionReceipt.mockResolvedValue(receipt);
 
-    const { result } = renderHook(() => useWithdrawFlow());
+    const { result } = renderHook(() => useWithdrawFlow(), {
+      wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+    });
 
     // Complete the flow
     await act(async () => {
@@ -447,7 +462,9 @@ describe('useWithdrawFlow', () => {
       mockWriteContractAsync.mockResolvedValue(MOCK_TX_HASH);
       mockWaitForTransactionReceipt.mockResolvedValue(receipt);
 
-      const { result } = renderHook(() => useWithdrawFlow());
+      const { result } = renderHook(() => useWithdrawFlow(), {
+        wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+      });
 
       await act(async () => {
         await result.current.withdraw('5');
@@ -463,7 +480,9 @@ describe('useWithdrawFlow', () => {
       const trackEvent = vi.mocked(trackEventImport);
       mockWriteContractAsync.mockRejectedValue(new Error('User rejected'));
 
-      const { result } = renderHook(() => useWithdrawFlow());
+      const { result } = renderHook(() => useWithdrawFlow(), {
+        wrapper: walletWrapper({ address: MOCK_ADDRESS }),
+      });
 
       await act(async () => {
         await result.current.withdraw('5');

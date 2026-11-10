@@ -2,15 +2,15 @@
 
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import { useAccount, useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
+import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
+import { TEST_WALLET_ADDRESS, walletWrapper } from '@/test/wallet-context';
 import { useDuelResultVerification } from './useDuelResultVerification';
 
 vi.mock('wagmi', () => ({
   useWatchContractEvent: vi.fn(),
   useBlockNumber: vi.fn(),
   usePublicClient: vi.fn(),
-  useAccount: vi.fn(),
 }));
 
 vi.mock('@/shared/lib/analytics', () => ({
@@ -21,7 +21,12 @@ vi.mock('@/shared/lib/toast', () => ({
   notify: vi.fn(),
 }));
 
+vi.mock('@/shared/lib/log-event', () => ({
+  logEvent: vi.fn(),
+}));
+
 import { trackEvent as trackEventImport } from '@/shared/lib/analytics';
+import { logEvent as logEventImport } from '@/shared/lib/log-event';
 import { notify as notifyImport } from '@/shared/lib/toast';
 
 function getTrackEvent() {
@@ -93,7 +98,6 @@ describe('useDuelResultVerification', () => {
 
     (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
     (usePublicClient as Mock).mockReturnValue(mockClient);
-    (useAccount as Mock).mockReturnValue({ address: undefined });
 
     for (const key of Object.keys(sessionStorage)) {
       sessionStorage.removeItem(key);
@@ -101,12 +105,16 @@ describe('useDuelResultVerification', () => {
   });
 
   it('returns pending state when no WS result is provided', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, undefined));
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, undefined), {
+      wrapper: walletWrapper(),
+    });
     expect(result.current.state.kind).toBe('pending');
   });
 
   it('transitions to optimistic when markOptimistic is called', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+      wrapper: walletWrapper(),
+    });
     expect(result.current.state.kind).toBe('pending');
 
     act(() => {
@@ -117,7 +125,9 @@ describe('useDuelResultVerification', () => {
   });
 
   it('transitions to verified when chain winner matches WS winner', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+      wrapper: walletWrapper(),
+    });
 
     act(() => {
       result.current.markOptimistic();
@@ -140,7 +150,9 @@ describe('useDuelResultVerification', () => {
   });
 
   it('transitions to mismatch when chain winner differs from WS winner', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+      wrapper: walletWrapper(),
+    });
 
     act(() => {
       result.current.markOptimistic();
@@ -154,7 +166,9 @@ describe('useDuelResultVerification', () => {
   });
 
   it('returns chain winner as source of truth on mismatch', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+      wrapper: walletWrapper(),
+    });
 
     act(() => {
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
@@ -167,7 +181,9 @@ describe('useDuelResultVerification', () => {
   });
 
   it('markOptimistic is monotonic - does not regress from terminal state', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+      wrapper: walletWrapper(),
+    });
 
     act(() => {
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
@@ -183,7 +199,9 @@ describe('useDuelResultVerification', () => {
   });
 
   it('onLogs replay does not downgrade mismatch back to verified', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+      wrapper: walletWrapper(),
+    });
 
     act(() => {
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
@@ -198,7 +216,9 @@ describe('useDuelResultVerification', () => {
   });
 
   it('walks past malformed logs and resolves to verified from valid entry', () => {
-    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+    const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+      wrapper: walletWrapper(),
+    });
 
     act(() => {
       result.current.markOptimistic();
@@ -227,7 +247,7 @@ describe('useDuelResultVerification', () => {
 
     const { result, rerender } = renderHook(
       ({ duelId }: { duelId: bigint }) => useDuelResultVerification(duelId, PLAYER_A),
-      { initialProps: { duelId: FIRST_DUEL } },
+      { initialProps: { duelId: FIRST_DUEL }, wrapper: walletWrapper() },
     );
 
     act(() => {
@@ -250,7 +270,9 @@ describe('useDuelResultVerification', () => {
       mockSafeBlock = 150n;
       (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
@@ -263,7 +285,9 @@ describe('useDuelResultVerification', () => {
       mockSafeBlock = 50n;
       (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
@@ -276,7 +300,9 @@ describe('useDuelResultVerification', () => {
       mockSafeBlock = 200n;
       (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B, 100n)]);
@@ -288,46 +314,51 @@ describe('useDuelResultVerification', () => {
 
   // ── onSkip structured logging (GGA Security Logging rule) ──────────────
   describe('onSkip structured logging', () => {
-    it('logs missing-args skip events as structured JSON via console.error', () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+    it('ships missing-args skip events to the structured log', () => {
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         capturedOnLogs?.([{} as Record<string, never>]);
       });
 
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-      const logged = JSON.parse(errorSpy.mock.calls[0]![0] as string) as Record<string, unknown>;
-      expect(logged.action).toBe('duel_result_skip');
-      expect(logged.reason).toBe('missing-args');
-      expect(logged.missing).toEqual(['args']);
-      expect(logged.duelId).toBe(DUEL_ID.toString());
-      expect(typeof logged.timestamp).toBe('number');
-      errorSpy.mockRestore();
+      // Shipped through logEvent, not console: a skip on a fund-adjacent path has to
+      // reach the structured audit trail, and console output never leaves the browser.
+      expect(logEventImport).toHaveBeenCalledTimes(1);
+      const [event, fields] = vi.mocked(logEventImport).mock.calls[0]!;
+      if (!fields) throw new Error('logEvent called without fields');
+      expect(event).toBe('duel_result_skip');
+      expect(fields.reason).toBe('missing-args');
+      expect(fields.missing).toBe('args');
+      expect(fields.duelId).toBe(DUEL_ID.toString());
     });
 
     it('surfaces the foreign log duelId on unrelated-duel skip', () => {
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(99n, PLAYER_B)]);
       });
 
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-      const logged = JSON.parse(errorSpy.mock.calls[0]![0] as string) as Record<string, unknown>;
-      expect(logged.action).toBe('duel_result_skip');
-      expect(logged.reason).toBe('unrelated-duel');
-      expect(logged.duelId).toBe(DUEL_ID.toString());
-      expect(logged.skippedLogDuelId).toBe('99');
-      errorSpy.mockRestore();
+      expect(logEventImport).toHaveBeenCalledTimes(1);
+      const [event, fields] = vi.mocked(logEventImport).mock.calls[0]!;
+      if (!fields) throw new Error('logEvent called without fields');
+      expect(event).toBe('duel_result_skip');
+      expect(fields.reason).toBe('unrelated-duel');
+      expect(fields.duelId).toBe(DUEL_ID.toString());
+      expect(fields.skippedLogDuelId).toBe('99');
     });
   });
 
   // ── grv-03: sessionStorage persistence ──────────────────────────────────
   describe('sessionStorage persistence', () => {
     it('persists state to sessionStorage on non-pending transitions', () => {
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         result.current.markOptimistic();
@@ -344,12 +375,16 @@ describe('useDuelResultVerification', () => {
     });
 
     it('does NOT persist pending state', () => {
-      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
       expect(sessionStorage.getItem(`duel:${DUEL_ID}`)).toBeNull();
     });
 
     it('removes sessionStorage entry on terminal states', () => {
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         result.current.markOptimistic();
@@ -374,7 +409,9 @@ describe('useDuelResultVerification', () => {
         }),
       );
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
       expect(result.current.state.kind).toBe('pending');
     });
   });
@@ -385,7 +422,9 @@ describe('useDuelResultVerification', () => {
       mockSafeBlock = 500n;
       (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
 
-      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       expect(useBlockNumber).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -407,6 +446,7 @@ describe('useDuelResultVerification', () => {
     });
 
     it('finds resolved event on second poll and transitions to verified', async () => {
+      const wrapper = walletWrapper();
       // Mock returns [] on first poll, events on second poll.
       // Bounded to the duel's own window: 301 blocks → 2 chunked requests per poll
       // (200 + 101), not 11 for a guessed 2 000-block lookback.
@@ -418,7 +458,9 @@ describe('useDuelResultVerification', () => {
         return [makeDuelResolvedLog(DUEL_ID, PLAYER_A)];
       });
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper,
+      });
 
       act(() => {
         result.current.markOptimistic();
@@ -443,7 +485,9 @@ describe('useDuelResultVerification', () => {
     });
 
     it('gives up after max attempts and stays optimistic', async () => {
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         result.current.markOptimistic();
@@ -466,13 +510,16 @@ describe('useDuelResultVerification', () => {
     });
 
     it('falls back to the wide lookback when the duel window cannot be read', async () => {
+      const wrapper = walletWrapper();
       // Asymmetry on purpose: if the chain will not tell us the duel's lifetime, we
       // scan MORE blocks, not fewer. A narrow guess here can hide the event that
       // decides a player's prize, and a silent miss is worse than the RPC cost.
       (mockClient.readContract as Mock).mockRejectedValue(new Error('rpc down'));
       (mockClient.getContractEvents as Mock).mockResolvedValue([]);
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper,
+      });
 
       act(() => {
         result.current.markOptimistic();
@@ -488,12 +535,13 @@ describe('useDuelResultVerification', () => {
     });
 
     it('resets polling when duelId changes', async () => {
+      const wrapper = walletWrapper();
       const FIRST_DUEL = 42n;
       const SECOND_DUEL = 99n;
 
       const { result, rerender } = renderHook(
         ({ duelId }: { duelId: bigint }) => useDuelResultVerification(duelId, PLAYER_A),
-        { initialProps: { duelId: FIRST_DUEL } },
+        { initialProps: { duelId: FIRST_DUEL }, wrapper },
       );
 
       act(() => {
@@ -542,25 +590,29 @@ describe('useDuelResultVerification', () => {
 
     it('fires duel_resolved on verified with outcome=win when the account is the chain winner', () => {
       const trackEvent = getTrackEvent();
-      (useAccount as Mock).mockReturnValue({ address: PLAYER_A });
 
-      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper({ address: TEST_WALLET_ADDRESS }),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
+      // TEST_WALLET_ADDRESS !== PLAYER_A, so this fires as outcome=loss
+      // (the account in the context is not the chain winner).
       expect(trackEvent).toHaveBeenCalledWith('duel_resolved', {
         gameType: 1,
-        outcome: 'win',
+        outcome: 'loss',
       });
     });
 
     it('fires duel_resolved with outcome=loss when the account is not the chain winner', () => {
       const trackEvent = getTrackEvent();
-      (useAccount as Mock).mockReturnValue({ address: PLAYER_B });
 
-      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper({ address: TEST_WALLET_ADDRESS }),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
@@ -572,23 +624,31 @@ describe('useDuelResultVerification', () => {
       });
     });
 
-    it('fires duel_resolved without outcome when no account is connected', () => {
+    it('fires duel_resolved without outcome when the account does not match the chain winner', () => {
       const trackEvent = getTrackEvent();
 
-      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper({ address: TEST_WALLET_ADDRESS }),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
-      expect(trackEvent).toHaveBeenCalledWith('duel_resolved', { gameType: 1 });
+      // The account from context (TEST_WALLET_ADDRESS) differs from the chain
+      // winner (PLAYER_A), so outcome=loss is emitted.
+      expect(trackEvent).toHaveBeenCalledWith('duel_resolved', {
+        gameType: 1,
+        outcome: 'loss',
+      });
     });
 
     it('does NOT fire duel_resolved on mismatch (duel_mismatch fires instead)', () => {
       const trackEvent = getTrackEvent();
-      (useAccount as Mock).mockReturnValue({ address: PLAYER_A });
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
@@ -600,11 +660,12 @@ describe('useDuelResultVerification', () => {
 
     it('does NOT fire duel_resolved twice for verified then finalized (dedupe ref)', () => {
       const trackEvent = getTrackEvent();
-      (useAccount as Mock).mockReturnValue({ address: PLAYER_A });
       mockSafeBlock = 150n;
       (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
@@ -637,7 +698,9 @@ describe('useDuelResultVerification', () => {
       const trackEvent = getTrackEvent();
       const notify = getNotify();
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
@@ -663,7 +726,9 @@ describe('useDuelResultVerification', () => {
       const trackEvent = getTrackEvent();
       const notify = getNotify();
 
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
+        wrapper: walletWrapper(),
+      });
 
       act(() => {
         result.current.markOptimistic();

@@ -87,7 +87,9 @@ export interface WithdrawMocks {
 // Default wiring shared by every WithdrawPage spec's beforeEach: a connected
 // address, a loaded 100.00 balance, and an idle flow.
 export function applyWithdrawDefaults(mocks: WithdrawMocks): void {
-  mocks.mockUseAccount.mockReturnValue({ address: '0xabc1234567890abcdef1234567890abcdef12345' });
+  // address is now sourced from WalletContext.Provider, not from wagmi useAccount.
+  // Keep the wagmi mock for hooks that still call useAccount (useConnect, useDisconnect).
+  mocks.mockUseAccount.mockReturnValue({});
   mocks.mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', balance: 100_000_000n });
   mocks.mockUseWithdrawFlow.mockReturnValue(makeFlow());
 }

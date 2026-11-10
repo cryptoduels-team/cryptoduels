@@ -3,11 +3,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useReducer, useRef } from 'react';
 import { decodeEventLog, parseUnits } from 'viem';
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, USDC_DECIMALS, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { trackEvent } from '@/shared/lib/analytics';
 import { preflightGuard } from '@/wallet/application/withdraw-use-case';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { isPlayerBalanceQuery, isUsdcBalanceQuery } from '@/wallet/hooks/usePlayerBalance';
 import { parseWithdrawError } from '@/wallet/lib/parse-errors';
 import {
@@ -34,7 +35,7 @@ const RPC_CACHE_DELAY_MS = 4_000;
  * Players can always exit, even during platform pause.
  */
 export function useWithdrawFlow() {
-  const { address } = useAccount();
+  const { address } = useWallet();
   // Pass explicit chainId so publicClient resolves from the configured transport,
   // NOT from the connected wallet's chain. This prevents undefined when Tanto's
   // connector initialization errors or when the wallet is on a different chain.
@@ -114,7 +115,11 @@ export function useWithdrawFlow() {
     if (WITHDRAW_BUSY_STEPS.has(state.step)) return;
 
     // Use-case preflight: pure decision about whether the flow may proceed
-    const preflight = preflightGuard({ address, publicClient, vaultAddress: VAULT_ADDRESS });
+    const preflight = preflightGuard({
+      address: address ?? undefined,
+      publicClient,
+      vaultAddress: VAULT_ADDRESS,
+    });
     if (!preflight.ok) {
       dispatchError(preflight.error);
       return;

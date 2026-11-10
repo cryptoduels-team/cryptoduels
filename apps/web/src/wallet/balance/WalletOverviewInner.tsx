@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useAccount } from 'wagmi';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { BalanceCard } from '@/wallet/balance/BalanceCard';
 import { EscrowCard } from '@/wallet/balance/EscrowCard';
 import { TransactionList } from '@/wallet/balance/TransactionList';
+import { useWallet } from '@/wallet/context/WalletContext';
 import type { Transaction } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 
@@ -49,8 +49,8 @@ export function WalletOverviewInner() {
     };
   }, []);
   const transactions = IS_MOCK_MODE ? mockTransactions : [];
-  const { address } = useAccount();
-  const { formatted: balance } = usePlayerBalance(address);
+  const { address } = useWallet();
+  const { formatted: balance } = usePlayerBalance(address ?? undefined);
 
   // In mock mode, display static mock data. Hook guarantees '0.00' for zero/undefined.
   const displayBalance = IS_MOCK_MODE ? '250.00' : balance;

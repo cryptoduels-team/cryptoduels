@@ -82,6 +82,7 @@ vi.mock('../useOpenIntent', () => ({
   useOpenIntent: vi.fn(() => ({ info: null, isExpired: false })),
 }));
 
+import { walletWrapper } from '@/test/wallet-context';
 import { useCreateDuelIntent } from '../useCreateDuelIntent';
 import { DuelIntentSection } from './DuelIntentSection';
 
@@ -98,7 +99,9 @@ describe('DuelIntentSection', () => {
   it('renders the create panel with no query param', async () => {
     mockSearchParamGet.mockReturnValue(null);
 
-    render(<DuelIntentSection />);
+    render(<DuelIntentSection />, {
+      wrapper: walletWrapper({ address: '0xabc1234567890abcdef1234567890abcdef12345' }),
+    });
 
     // The vrfFee read effect runs and the create panel renders.
     await waitFor(() => {
@@ -119,7 +122,9 @@ describe('DuelIntentSection', () => {
       true, // open
     ]);
 
-    render(<DuelIntentSection />);
+    render(<DuelIntentSection />, {
+      wrapper: walletWrapper({ address: '0xabc1234567890abcdef1234567890abcdef12345' }),
+    });
 
     // Wait for the intent read to resolve and the JoinIntentPanel to render.
     await waitFor(
@@ -144,7 +149,7 @@ describe('DuelIntentSection', () => {
       true,
     ]);
 
-    render(<DuelIntentSection />);
+    render(<DuelIntentSection />, { wrapper: walletWrapper({ address: MY_ADDR }) });
 
     await waitFor(
       () => {
@@ -171,7 +176,9 @@ describe('DuelIntentSection', () => {
       true,
     ]);
 
-    render(<DuelIntentSection />);
+    render(<DuelIntentSection />, {
+      wrapper: walletWrapper({ address: '0xabc1234567890abcdef1234567890abcdef12345' }),
+    });
 
     await waitFor(
       () => {
