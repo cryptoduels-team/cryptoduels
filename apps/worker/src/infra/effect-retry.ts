@@ -39,6 +39,25 @@ const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_BASE_DELAY_MS = 200;
 const DEFAULT_MAX_DELAY_MS = 10_000;
 
+/**
+ * Decorrelated jitter (AWS): the next delay is drawn uniformly from
+ * [baseDelayMs, prevDelayMs * 3) and capped at maxDelayMs.
+ *
+ * A uniform factor over the exponential delay (the previous form, 0.5x-1x) only
+ * ever shortens the wait and keeps every client in the same window, which is the
+ * thundering herd this jitter exists to prevent. Exported for its property test.
+ */
+export function decorrelatedDelayMs(
+  prevDelayMs: number,
+  baseDelayMs: number,
+  maxDelayMs: number,
+  rnd: () => number = Math.random,
+): number {
+  const upperBound = Math.max(baseDelayMs, prevDelayMs * 3);
+  const jittered = baseDelayMs + rnd() * (upperBound - baseDelayMs);
+  return Math.min(maxDelayMs, Math.round(jittered));
+}
+
 // ── Public API ────────────────────────────────────────────────────────
 
 /**
@@ -72,10 +91,7 @@ export function withEffectRetry<A>(
     Schedule.upTo({ times: maxRetries }),
     Schedule.modifyDelay(({ duration }) =>
       Effect.succeed(
-        Duration.min(
-          Duration.millis(Math.round(Duration.toMillis(duration) * (0.5 + Math.random() * 0.5))),
-          Duration.millis(maxDelayMs),
-        ),
+        Duration.millis(decorrelatedDelayMs(Duration.toMillis(duration), baseDelayMs, maxDelayMs)),
       ),
     ),
   );

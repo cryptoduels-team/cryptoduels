@@ -137,8 +137,10 @@ async function main(): Promise<void> {
     keeper.stop();
     process.exit(0);
   };
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
-  process.on('SIGINT', () => shutdown('SIGINT'));
+  // process.once: a second signal (Railway retries, or a manual kill) must not
+  // re-enter shutdown while the first one is still draining.
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 
   logger.info('keeper:ready', {
     intervalMs: Number(process.env.ORPHAN_KEEPER_INTERVAL_MS ?? 60_000),
