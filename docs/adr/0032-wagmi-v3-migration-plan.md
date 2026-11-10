@@ -1,10 +1,10 @@
-# La migración a Wagmi v3 se ejecuta por fases en PR separados; no se migra en este PR
+# La migración a Wagmi v3 espera a que tanto-widget la soporte; hasta entonces wagmi sigue en v2
 
-> Este documento es un plan de migración. No modifica código.
+> Este documento es un plan de migración **bloqueada**. No modifica código.
 
-**Estado**: Aceptado
+**Estado**: Bloqueado por dependencia externa
 **Fecha**: 2026-11-10
-**Supersede**: la advertencia en `AGENTS.md` (pnpm `wagmi: ^2`) y `frontend-web3/SKILL.md` (§14 y §12) que indican que `wagmi: ^2` debe quedarse pinado hasta que `tanto-widget` publique compatibilidad.
+**Confirma**: la advertencia de `apps/web/src/wallet/config/wagmi.ts:8` ("Pin wagmi@^2 — tanto-widget requires v2") y la nota de `frontend-web3/SKILL.md`.
 **Afecta a**: `apps/web/package.json` (dep `wagmi`), `apps/web/src/providers.tsx`, 44 archivos que importan de `wagmi`, `@wagmi/core`, `@wagmi/connectors` o `viem/chains`.
 
 ## Contexto
@@ -45,9 +45,40 @@ El vínculo con la integración Ronin se documenta en `AGENTS.md` (USDC, 6 decim
 
 **Nota importante**: este ADR no ejecuta la migración. Solo documenta el plan. El código permanece en wagmi v2.
 
+## Bloqueo verificado (2026-11-10)
+
+La migración **no se puede ejecutar hoy**. Cuatro hechos comprobados, no opiniones:
+
+1. **Peer dependency declarada**: `node_modules/@sky-mavis/tanto-widget/package.json`
+   declara `"wagmi": "2.x"` y `"viem": "2.x"`. La versión instalada (0.0.5) es la
+   última publicada en el registro.
+2. **No hay versión con soporte v3, ni publicada ni en camino**: el registro lista
+   hasta `0.0.5`; el tag `tanto-widget/0.0.6` del repo (2026-02-06) tampoco está
+   publicado y su `package.json` sigue declarando `"wagmi": "2.x"`.
+3. **No es solo un aviso de peer**: el `dist` del widget usa `useAccount` 101 veces,
+   además de `useConnect`, `useDisconnect` y `connectors`. En wagmi v3 `useAccount`
+   no existe (se renombró a `useConnection`), así que el widget fallaría en runtime,
+   no solo en la instalación.
+4. **El costo de rodearlo no es asumible**: instalar wagmi v3 con
+   `--force`/overrides deja una combinación que el proveedor no soporta en el camino
+   del dinero; sustituir tanto-widget obliga a reimplementar Ronin Wallet, el flujo
+   keyless de Ronin Stash y el on-ramp de Ronin Pay.
+
+**Qué desbloquea la migración**: que `skymavis/tanto-kit` publique una versión de
+`tanto-widget` cuyo peer sea `wagmi: 3.x`. Ese es el disparador, y se comprueba con
+`node -e "console.log(require('@sky-mavis/tanto-widget/package.json').peerDependencies)"`
+sobre la versión nueva, no leyendo notas de release.
+
+**Mientras tanto, preparación segura y sin riesgo** (no es la migración): extraer los
+hooks de wagmi que hoy se importan en 44 archivos detrás de los puertos de
+`apps/web/src/wallet/` (ADR-0030, hexagonal). Eso reduce la superficie de la Fase 2 a
+unos pocos módulos y hace que el día del desbloqueo el cambio sea de un solo adaptador.
+
 ## Decisión
 
-Se ejecuta la migración en un PR dedicado, separado del PR de las correcciones de skills y del PR de verificación de juegos. El plan se divide en fases executables:
+Se migra en un PR dedicado **cuando** exista una versión de tanto-widget con peer
+`wagmi: 3.x`. Hasta entonces el pin `wagmi: ^2` se mantiene y este ADR es la razón
+documentada. Las fases de abajo son el plan ya listo para ese día:
 
 **Fase 1 — Inventario de connectors y fijación de peer dependencies**
 
@@ -98,7 +129,9 @@ Casi todas las ocurrencias son en `providers.tsx` y archivos de configuración d
 - **Fase arriesgada: la Fase 1**. El modelo de peer dependencies puede requerir instalar un paquete connector externo para Ronin. Si el connector de Ronin no se publica como paquete independiente, podría ser necesario que `tanto-widget` lo integre y publicar una nueva versión. Eso añade un bloqueo externo (dependencia de `skymavis/tanto-kit`) fuera del control del equipo.
 - La Fase 2 (renombrados) toca 44 archivos y es una operación masiva pero mecánica. El riesgo es de revisión: un diff grande es más difícil de revisar, por eso se aísla en su propio PR.
 - TypeScript ≥5.9.3 es requisito. El proyecto ya tiene margen (TypeScript 6+ en `apps/web`), pero hay que verificar que las dependencias del proyecto lo soportan.
-- Si tanto-widget aún no es compatible con wagmi v3, la migración se bloquea externamente.
+- Si tanto-widget no publica compatibilidad con wagmi v3, la migración queda bloqueada
+  externamente: eso es exactamente el estado en la fecha de este ADR (ver «Bloqueo
+  verificado»).
 
 **Riesgos operativos**
 - **Flujos de dinero**: `approve`, `deposit`, `withdraw` tocan USDC (6 decimales). `AGENTS.md` exige `approve` exacta (nunca `MaxUint256`) y logs estructurados. Cualquier regression en estos flujos es crítica. Por eso la Fase 4 es obligatoria y con E2E en Saigon.
