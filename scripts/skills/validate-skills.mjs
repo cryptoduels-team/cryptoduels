@@ -19,6 +19,11 @@
  *   - Directories are checked for having at least one file.
  *   - `**` matching is resolved via a file-cache bucketed by ancestor directories.
  *     Each file is stored under every ancestor path so `**` glob finds it.
+ *   - `expectedAbsent: true` on a rule declares the target's absence as the
+ *     intended state (a forbidden artifact that must not exist, e.g. a tracked
+ *     `.env`). A dead target then reports nothing; a target that does match
+ *     files fails with `target-unexpectedly-present`. Without the flag a dead
+ *     target stays a warning, because it usually is a stale glob.
  *
  * Usage: node scripts/skills/validate-skills.mjs [--root <dir>]
  */
@@ -471,6 +476,13 @@ export function validateSkills({ root = process.cwd() } = {}) {
           message: `${id}: type ${rule.type} requires expect`,
         });
 
+      if (rule.expectedAbsent !== undefined && typeof rule.expectedAbsent !== 'boolean')
+        failures.push({
+          check: 'rule-expected-absent',
+          location: rel,
+          message: `${id}: expectedAbsent must be a boolean`,
+        });
+
       // Target existence check. An anti-pattern whose target matches nothing is
       // already SATISFIED — there is no file in which the forbidden pattern
       // could appear — so it warns instead of failing the build. It still
@@ -478,7 +490,15 @@ export function validateSkills({ root = process.cwd() } = {}) {
       if (typeof rule.target === 'string' && rule.target)
         try {
           const err = validateTargetExistence(root, { rel, target: rule.target });
-          if (err) {
+          if (err && rule.expectedAbsent === true) {
+            // Absent by design: the rule declares this artifact must not exist.
+          } else if (!err && rule.expectedAbsent === true)
+            failures.push({
+              check: 'target-unexpectedly-present',
+              location: rel,
+              message: `${id}: target "${rule.target}" matches files but the rule declares expectedAbsent: true`,
+            });
+          else if (err) {
             const message = `${id}: ${err}`;
             if (rule.type === 'anti-pattern')
               warnings.push(`target-dead-but-satisfied: ${message}`);

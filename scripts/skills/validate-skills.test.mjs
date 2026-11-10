@@ -315,6 +315,27 @@ describe('validate-skills', () => {
     assert.deepEqual(validateSkills({ root }).failures, []);
   });
 
+  test('expectedAbsent: a dead target is the intended state, not a warning', () => {
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/absent', { type: 'anti-pattern', target: '**/.env' }),
+      ).replace('    severity: warn', '    severity: warn\n    expectedAbsent: true'),
+    });
+    const { failures, warnings } = validateSkills({ root });
+    assert.deepEqual(failures, []);
+    assert.ok(!warnings.some((w) => w.includes('alpha/absent')));
+  });
+
+  test('expectedAbsent: a target that does match fails as unexpectedly present', () => {
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/present', { type: 'anti-pattern', target: 'src/index.ts' }),
+      ).replace('    severity: warn', '    severity: warn\n    expectedAbsent: true'),
+    });
+    const checks = validateSkills({ root }).failures.map((f) => f.check);
+    assert.ok(checks.includes('target-unexpectedly-present'));
+  });
+
   test('a valid glob target (e.g. **/*.ts) passes', () => {
     const root = base();
     const failures = validateSkills({ root }).failures;
