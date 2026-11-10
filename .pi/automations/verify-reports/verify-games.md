@@ -5,6 +5,32 @@ ejecutada al cierre del refresh semanal `update-skills --deep --group games`
 (PR #1650). `verify-skills` es read-only: ningún hallazgo de este reporte se
 corrigió aquí.
 
+## Resolución (2026-11-10, rama `feat/verify-games-remediation`)
+
+Los cuatro hallazgos se cerraron al comprobarlos contra el código y los ADR. Dos
+resultaron ser defectos de las reglas, no del producto.
+
+- [x] `add-game/evm-version-explicit` — la regla era un anti-pattern que prohibía
+      `evmVersion`; ADR-0028 fija `'prague'` a propósito. Ahora es un `pattern` que
+      lo exige explícitamente.
+- [x] `add-game/phosphor-ssr-import` — los dos archivos señalados son `'use client'`,
+      donde el entry `/dist/ssr` (que es de Server Components) sería el error
+      contrario. Sustituida por `add-game-phosphor-only`, que prohíbe librerías de
+      iconos ajenas, y la guía de entrypoints pasa a la prosa del SKILL.md.
+- [x] `add-game/motion-version` — target corregido a `apps/web/package.json`, donde
+      vive `motion@^14` en este workspace pnpm.
+- [x] `chess-anti-cheat/replay-hash` — falso negativo del verificador: el hash ya se
+      calcula en `apps/worker/src/chess/resolver.ts:220` (`computeReplayHash` con
+      `keccak256`). La regla buscaba la cadena `hash` en minúsculas y el símbolo real
+      es `computeReplayHash`; ahora exige el símbolo real y sube a `error`.
+
+Evidencia: `node scripts/skills/check-rules.mjs` lista las cuatro reglas como
+vigentes (ninguna aparece como STALE) y `validate:skills` sigue en OK.
+
+También cerrado en la misma rama, fuera de este reporte: `effect` pasó de
+`4.0.0-rc.115` a `4.1.2` estable (ADR-0009 fija esa revisión) y ADR-0032 planifica
+la migración a wagmi v3 en fases.
+
 ## Resumen
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
