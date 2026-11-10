@@ -5,9 +5,9 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import { CheckCircleIcon, WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { formatUnits, parseUnits } from 'viem';
-import { useAccount } from 'wagmi';
 import { MOCK_TIERS, type MockTier } from '@/lobby/data/lobby-types';
 import { cn } from '@/shared/lib/cn';
+import { useWallet } from '@/wallet/context/WalletContext';
 import type { IntentStep } from '../../duel-intent/machine';
 import { useCancelIntent } from '../../duel-intent/useCancelIntent';
 import { useOpenIntent } from '../../duel-intent/useOpenIntent';
@@ -108,7 +108,7 @@ export function PlayerDuelPanel({
   onCreate,
   isBusy,
 }: PlayerDuelPanelProps) {
-  const { address } = useAccount();
+  const { address } = useWallet();
   const tier = getTier(tierId);
   const cancelIntent = useCancelIntent();
   const hasIntentId = intentId !== undefined && intentId > 0n;
@@ -128,7 +128,7 @@ export function PlayerDuelPanel({
   const skillGame = isSkillGame(gameType);
   // RON uses 18 decimals (like ETH on OP Stack).
   const vrfFeeRon = formatUnits(vrfFee, 18);
-  const gameLabel = GAME_META[gameType as GameType]?.name ?? 'Game';
+  const gameLabel = GAME_META[gameType as GameType]?.name ?? 'Juego';
 
   // ── State: idle (create) ───────────────────────────────────────────────
 

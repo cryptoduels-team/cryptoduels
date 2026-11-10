@@ -64,9 +64,9 @@ rules:
   - id: chess-anti-cheat/replay-hash
     type: pattern
     target: "apps/worker/src/chess/**/*.{ts,js}"
-    expect: "hash"
-    description: Replay PGN hash stored on-chain post-game for auditability
-    severity: warn
+    expect: "keccak256.*toBytes.*replayLog|computeReplayHash.*replayLog"
+    description: "Chess replay log is hashed on-chain before settlement: `computeReplayHash` in resolver.ts calls `keccak256(toBytes(JSON.stringify(replayLog)))`. This hash is the replayHash parameter passed to `resolveSkillDuel`/`resolveSkillDraw` (ADR-0024)."
+    severity: error
 
   # --- CONFIG rules ---
   - id: chess-anti-cheat/chess-js-version

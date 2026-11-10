@@ -43,6 +43,16 @@ describe('makeWalletValue', () => {
     expect(value.balance).toBe('0.00');
     expect(typeof value.disconnect).toBe('function');
   });
+
+  it('derives isConnected from address, so no fixture is state production cannot reach', () => {
+    // A test that sets only the address used to build "address but disconnected".
+    expect(makeWalletValue({ address: TEST_WALLET_ADDRESS }).isConnected).toBe(true);
+    expect(makeWalletValue({ address: null }).isConnected).toBe(false);
+    // An explicit value still wins: the pair is overridable on purpose.
+    expect(makeWalletValue({ address: TEST_WALLET_ADDRESS, isConnected: false }).isConnected).toBe(
+      false,
+    );
+  });
 });
 
 describe('walletWrapper', () => {

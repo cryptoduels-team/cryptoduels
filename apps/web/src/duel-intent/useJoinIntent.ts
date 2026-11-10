@@ -2,8 +2,9 @@
 
 import { useCallback, useReducer, useRef } from 'react';
 import { decodeEventLog, type Hash } from 'viem';
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { parseIntentError } from './errors';
 import type { IntentStep } from './machine';
 import { isSkillGameFromSnapshot } from './skill-classification';
@@ -87,7 +88,7 @@ function reducer(state: JoinIntentState, action: JoinAction): JoinIntentState {
 // ── Hook ───────────────────────────────────────────────────────────────────
 
 export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
-  const { address } = useAccount();
+  const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);

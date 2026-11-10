@@ -1,11 +1,11 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { walletWrapper } from '@/test/wallet-context';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
 vi.mock('wagmi', () => ({
-  useAccount: vi.fn() as unknown as never,
-  usePublicClient: vi.fn(() => null) as unknown as never,
+  usePublicClient: vi.fn(() => ({ readContract: vi.fn() })) as unknown as never,
 }));
 
 vi.mock('@/contracts/addresses', () => ({
@@ -13,10 +13,9 @@ vi.mock('@/contracts/addresses', () => ({
   VAULT_ADDRESS: '0xc36fb6069f7104447553415d73b25eb9ffde3cac',
 }));
 
-import { useAccount, usePublicClient } from 'wagmi';
+import { usePublicClient } from 'wagmi';
 import { useOpenIntent } from './useOpenIntent';
 
-const mockedUseAccount = vi.mocked(useAccount);
 const mockedUsePublicClient = vi.mocked(usePublicClient);
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -36,12 +35,7 @@ const OWN_INTENT_ID = 5n;
 vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
 const NOW = Math.floor(Date.now() / 1000);
 
-function setupMocks(overrides?: { address?: `0x${string}` | undefined }) {
-  mockedUseAccount.mockReturnValue({
-    address: overrides?.address ?? ADDRESS,
-    isConnected: true,
-  } as unknown as never);
-
+function setupMocks() {
   const readContractFn = vi
     .fn()
     .mockResolvedValue([ADDRESS, 1_000_000n, BigInt(NOW) + 60n, 1, 0, true]);
@@ -62,7 +56,9 @@ afterEach(() => {
 describe('useOpenIntent', () => {
   it('initial state is null when no intentId', () => {
     setupMocks();
-    const { result } = renderHook(() => useOpenIntent(undefined));
+    const { result } = renderHook(() => useOpenIntent(undefined), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
     expect(result.current.info).toBeNull();
     expect(result.current.isExpired).toBe(false);
   });
@@ -73,7 +69,9 @@ describe('useOpenIntent', () => {
     // Override the default mock for this test
     readContractFn.mockResolvedValueOnce([ADDRESS, 1_000_000n, BigInt(NOW) + 60n, 1, 0, true]);
 
-    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID));
+    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await waitFor(
       () => {
@@ -101,7 +99,9 @@ describe('useOpenIntent', () => {
       true,
     ]);
 
-    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID));
+    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await waitFor(
       () => {
@@ -126,7 +126,9 @@ describe('useOpenIntent', () => {
       true,
     ]);
 
-    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID));
+    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await waitFor(
       () => {
@@ -143,7 +145,9 @@ describe('useOpenIntent', () => {
     const { readContractFn } = setupMocks();
     readContractFn.mockRejectedValueOnce(new Error('RPC error'));
 
-    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID));
+    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await waitFor(
       () => {
@@ -168,7 +172,9 @@ describe('useOpenIntent', () => {
       true,
     ]);
 
-    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID));
+    const { result } = renderHook(() => useOpenIntent(OWN_INTENT_ID), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     // The hook ticks once per second, so an exact 30 is a race: assert the
     // window instead. 20s budget because this file runs inside the affected-tests

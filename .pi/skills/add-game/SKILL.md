@@ -42,8 +42,8 @@ metadata:
 >
 > VRF-instant games (CoinFlip, Dice, HigherLower, RPS): the VRF seed assigns both player values and determines the winner via `GamePlugin.winnerFromAssignment()` — the player never chooses (except CoinFlip with pre-choice). Skill games (Chess, Pong): worker is authoritative.
 
-> Verificado: 2026-10-20 (comprehensive rewrite — full plugin architecture).
-> **Current stack**: Next.js 16.3.8 + React 19.3.0 + Wagmi v2 + viem 2.56.7 + Tailwind 4.2.4 + `motion/react` (Framer Motion rebrand) + ws 8.21.3 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.28 + Hardhat 3.17 + OpenZeppelin 5.7.0 + rocketh 0.21 + xstate 5.33 + ioredis 6 + Effect 4.0.0-rc.115.
+> Verificado: 2026-11-10 (version bump — Solidity 0.8.38, Hardhat 3.21.2).
+> **Current stack**: Next.js 16.4.3 + React 19.3.1 + Wagmi v2 + viem 2.56.7 + Tailwind 4.2.4 + `motion/react` (Framer Motion rebrand) + ws 8.21.3 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.38 + Hardhat 3.21.2 + Foundry 1.9.0 + OpenZeppelin 5.7.0 + rocketh 0.21 + xstate 5.33 + ioredis 6 + Effect 4.0.0-rc.115.
 > **VRF event**: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §8.
 > **Critical architecture**: VRF games use `GamePlugin` interface + `GamePluginRegistry` in shared for resolution logic. `GameResolver.sol` mirrors on-chain. Skill games use `resolutionMode: 'skill'` in `GamePlugin` discriminated union + worker state machines.
 
@@ -262,7 +262,7 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 | 1 | Olvidar añadir a `GameType` enum + `GAME_META` antes de tocar contract/frontend | Drift entre layers | Step 2 PRIMERO siempre |
 | 2 | `number()` en lugar de `BigInt` sobre seed crudo | Pérdida de precisión >2^53 | Sufijo `n` en literales (`% 6n`, `>> 8n`) |
 | 3 | `setGameResolver()` con duelos ACTIVE | Lógica nueva aplica a duelos viejos | Esperar drain o cancelar |
-| 4 | Importar Phosphor desde root en RSC | Hydration mismatch / SSR breakage | `@phosphor-icons/react/dist/ssr` SIEMPRE |
+| 4 | Importar Phosphor desde root en RSC | Hydration mismatch / SSR breakage | `@phosphor-icons/react/dist/ssr` en Server Components; `@phosphor-icons/react` (raíz) en `'use client'` componentes. Solo Phosphor — nunca lucide-react, react-icons, heroicons. `import type { Icon }` siempre es válido. |
 | 5 | Plugin sin `satisfies GamePlugin` (skill games) | Type mismatch silencioso | `satisfies GamePlugin` o anotación explícita |
 | 6 | **Olvidar `INSTANT_GAME_TYPES` / `SKILL_GAME_TYPES`** | Juego no encola (unified queue o dedicada) | Añadir al array correcto en `duel.ts` |
 | 7 | **Olvidar `GamePluginRegistry.register()`** | `UnregisteredGameTypeError` en runtime | Registrar inmediatamente tras crear la clase |

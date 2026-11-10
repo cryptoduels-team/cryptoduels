@@ -9,8 +9,7 @@ const mockWaitForTransactionReceipt = vi.fn();
 const _mockReadContract = vi.fn();
 
 vi.mock('wagmi', () => ({
-  useAccount: vi.fn(),
-  usePublicClient: vi.fn(),
+  usePublicClient: vi.fn(() => ({ readContract: vi.fn() })),
   useWriteContract: vi.fn(),
 }));
 
@@ -71,10 +70,10 @@ vi.mock('viem', async (importOriginal) => {
 });
 
 import { decodeEventLog } from 'viem';
-import { useAccount, usePublicClient, useWriteContract } from 'wagmi';
+import { usePublicClient, useWriteContract } from 'wagmi';
+import { walletWrapper } from '@/test/wallet-context';
 import { useJoinIntent } from './useJoinIntent';
 
-const mockedUseAccount = vi.mocked(useAccount);
 const mockedUsePublicClient = vi.mocked(usePublicClient);
 const mockedUseWriteContract = vi.mocked(useWriteContract);
 const mockedDecodeEventLog = vi.mocked(decodeEventLog);
@@ -122,12 +121,7 @@ function createMockReceipt(_duelId: bigint): TransactionReceipt {
   };
 }
 
-function setupMocks(overrides?: { address?: `0x${string}` | undefined }) {
-  mockedUseAccount.mockReturnValue({
-    address: overrides?.address ?? ADDRESS,
-    isConnected: true,
-  } as unknown as never);
-
+function setupMocks() {
   mockedUsePublicClient.mockReturnValue({
     waitForTransactionReceipt: mockWaitForTransactionReceipt,
   } as unknown as ReturnType<typeof usePublicClient>);
@@ -152,7 +146,9 @@ afterEach(() => {
 describe('useJoinIntent', () => {
   it('initial state is idle', () => {
     setupMocks();
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
     expect(result.current.step).toBe('idle');
     expect(result.current.duelId).toBeUndefined();
     expect(result.current.error).toBeNull();
@@ -174,7 +170,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -200,7 +198,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -226,7 +226,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -250,7 +252,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -273,7 +277,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -296,7 +302,9 @@ describe('useJoinIntent', () => {
       open: false,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -321,7 +329,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -346,7 +356,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -371,7 +383,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -382,11 +396,6 @@ describe('useJoinIntent', () => {
   });
 
   it('no wallet → refuses without calling the write', async () => {
-    mockedUseAccount.mockReturnValue({
-      address: undefined,
-      isConnected: false,
-    } as unknown as never);
-
     const intent = {
       player1: OPPONENT,
       amount: 1_000_000n,
@@ -396,7 +405,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ isConnected: false }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -419,7 +430,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -442,7 +455,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -465,7 +480,9 @@ describe('useJoinIntent', () => {
       open: false,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     await act(async () => {
       await result.current.join(intent);
@@ -488,7 +505,9 @@ describe('useJoinIntent', () => {
       open: true,
     };
 
-    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE));
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
 
     // Cause a failure first
     mockWriteContractAsync.mockRejectedValue(new Error('reverted'));

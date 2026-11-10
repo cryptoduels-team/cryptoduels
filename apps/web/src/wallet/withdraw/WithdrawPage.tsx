@@ -11,7 +11,6 @@ import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { formatUnits, parseUnits } from 'viem';
-import { useAccount } from 'wagmi';
 import { USDC_DECIMALS } from '@/contracts/addresses';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
@@ -26,8 +25,8 @@ import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 
 export function WithdrawPage() {
   const errorId = useId();
-  const { address } = useAccount();
   const wallet = useWallet();
+  const address = wallet.address ?? undefined;
   // Mock mode mounts a fake wallet instead of a chain, so there is no vault address
   // to read and `usePlayerBalance` resolves to nothing — which left the headline,
   // the Max button and the exceeds-balance guard with no number to work from. The

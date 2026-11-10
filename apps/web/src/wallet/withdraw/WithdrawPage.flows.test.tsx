@@ -68,23 +68,21 @@ async function loadPage(mockMode: boolean) {
   return { WithdrawPage: page.WithdrawPage, wrapper };
 }
 
-import { applyWithdrawDefaults, makeFlow } from './withdraw-test-harness';
+import { makeFlow } from './withdraw-test-harness';
 
 const testQueryClient = makeQueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 
 // vi.hoisted to capture fns, then inline the provider wrapper.
-const { mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow } = vi.hoisted(() => {
+const { mockUsePlayerBalance, mockUseWithdrawFlow } = vi.hoisted(() => {
   return {
-    mockUseAccount: vi.fn(),
     mockUsePlayerBalance: vi.fn(),
     mockUseWithdrawFlow: vi.fn(),
   };
 });
 
 vi.mock('wagmi', () => ({
-  useAccount: mockUseAccount,
   useConnect: () => ({ connectors: [] }),
   useDisconnect: () => ({ disconnect: () => {} }),
 }));
@@ -112,7 +110,10 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  applyWithdrawDefaults({ mockUseAccount, mockUsePlayerBalance, mockUseWithdrawFlow });
+  // mockUseAccount is no longer needed — address comes from WalletContext.
+  // Only set the mocks that the page still calls.
+  mockUsePlayerBalance.mockReturnValue({ formatted: '100.00', balance: 100_000_000n });
+  mockUseWithdrawFlow.mockReturnValue(makeFlow());
 });
 
 afterEach(() => {

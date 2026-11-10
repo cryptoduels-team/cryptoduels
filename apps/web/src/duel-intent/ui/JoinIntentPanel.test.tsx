@@ -26,6 +26,7 @@ vi.mock('@phosphor-icons/react', async () => {
   return { ...actual, InfoIcon: wrap('info') };
 });
 
+import { walletWrapper } from '@/test/wallet-context';
 import { JoinIntentPanel } from './JoinIntentPanel';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -34,6 +35,10 @@ const ADDRESS = '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as `0x${string}`;
 const OPPONENT = '0x1111111111111111111111111111111111111111' as `0x${string}`;
 
 function renderJoinPanel(overrides?: Partial<React.ComponentProps<typeof JoinIntentPanel>>) {
+  const wrapper = walletWrapper({
+    address: '0xabc1234567890abcdef1234567890abcdef12345',
+    isConnected: true,
+  });
   const defaultProps: React.ComponentProps<typeof JoinIntentPanel> = {
     intent: {
       player1: OPPONENT,
@@ -51,7 +56,7 @@ function renderJoinPanel(overrides?: Partial<React.ComponentProps<typeof JoinInt
     ...overrides,
   };
 
-  return render(<JoinIntentPanel {...defaultProps} />);
+  return render(<JoinIntentPanel {...defaultProps} />, { wrapper });
 }
 
 afterEach(() => {
@@ -130,6 +135,10 @@ describe('JoinIntentPanel', () => {
 
   it('calls onJoin when the button is clicked', () => {
     const onJoin = vi.fn();
+    const wrapper = walletWrapper({
+      address: '0xabc1234567890abcdef1234567890abcdef12345',
+      isConnected: true,
+    });
     render(
       <JoinIntentPanel
         intent={{
@@ -146,6 +155,7 @@ describe('JoinIntentPanel', () => {
         isBusy={false}
         onJoin={onJoin}
       />,
+      { wrapper },
     );
     const buttons = screen.getAllByRole('button');
     // First button is the join button (second is the error retry if present).
@@ -172,16 +182,25 @@ describe('JoinIntentPanel', () => {
   });
 
   it('shows "—" for the owner player display', () => {
-    renderJoinPanel({
-      intent: {
-        player1: ADDRESS,
-        amount: 1_000_000n,
-        expiresAt: BigInt(Math.floor(Date.now() / 1000)) + 60n,
-        tier: 1,
-        gameType: 0,
-        open: true,
-      },
-    });
+    const wrapper = walletWrapper({ address: ADDRESS, isConnected: true });
+    render(
+      <JoinIntentPanel
+        intent={{
+          player1: ADDRESS,
+          amount: 1_000_000n,
+          expiresAt: BigInt(Math.floor(Date.now() / 1000)) + 60n,
+          tier: 1,
+          gameType: 0,
+          open: true,
+        }}
+        intentId={7n}
+        vrfFee={50_000_000_000_000_000n}
+        error={null}
+        isBusy={false}
+        onJoin={vi.fn()}
+      />,
+      { wrapper },
+    );
     expect(screen.getByText('—')).toBeInTheDocument();
   });
 });

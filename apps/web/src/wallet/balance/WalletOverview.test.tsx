@@ -11,16 +11,9 @@
  * A QueryClientProvider is needed by wagmi's internals.
  */
 
-import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeQueryClient } from '@/shared/lib/query-client';
-
-// Fresh QueryClient for tests (no actual queries run in WalletOverviewInner).
-const testQueryClient = makeQueryClient({
-  defaultOptions: { queries: { retry: false } },
-});
+import type { WalletContextValue } from '@/wallet/context/WalletContext';
 
 // Mutable holders for per-test toggling. vi.hoisted lifts above auto-hoisted vi.mock.
 const { mockHookReturn } = vi.hoisted(() => ({
@@ -53,16 +46,28 @@ vi.mock('@/wallet/balance/TransactionList', () => ({
 }));
 
 import { importWithMockMode, resetMockMode } from '@/test/mock-mode';
+import { loadWalletWrapper } from '@/test/wallet-context';
 import type { WalletOverviewInner as WalletOverviewInnerType } from '@/wallet/balance/WalletOverviewInner';
 
 type WalletOverviewInnerModule = { WalletOverviewInner: typeof WalletOverviewInnerType };
 
-// Synchronous wrapper: QueryClientProvider for wagmi internals.
-// WalletOverviewInner only calls useAccount (mocked), not useWallet().
-function testWrapper({ children }: { children: ReactNode }) {
-  return <QueryClientProvider client={testQueryClient}>{children}</QueryClientProvider>;
-}
-
+// Synchronous wrapper: QueryClientProvider for wagmi internals + WalletContext
+// for useWallet() reads (address, isConnected, etc.).
+// NOTE: importWithMockMode reloads the module, so the WalletContext is
+// obtained AFTER the reload — see loadWalletWrapper below.
+const testWalletValue: WalletContextValue = {
+  address: '0xabc1234567890abcdef1234567890abcdef12345',
+  isConnected: true,
+  balance: '0.00',
+  escrowBalance: '0.00',
+  transactions: [],
+  isConnecting: false,
+  connect: async () => {},
+  disconnect: () => {},
+  openConnectModal: () => {},
+  closeConnectModal: () => {},
+  isConnectModalOpen: false,
+};
 describe('WalletOverview', () => {
   beforeEach(() => {
     // Reset to default (mock mode) before each test
@@ -76,7 +81,11 @@ describe('WalletOverview', () => {
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
-    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    const walletWrapper = await loadWalletWrapper({
+      address: testWalletValue.address,
+      isConnected: true,
+    });
+    render(<WalletOverviewInnerMock />, { wrapper: walletWrapper });
 
     // 250.00 appears in the BalanceCard. (Note: a "0.00" also appears in EscrowCard;
     // we assert the specific mock balance is rendered.)
@@ -90,7 +99,11 @@ describe('WalletOverview', () => {
         '@/wallet/balance/WalletOverviewInner',
         false,
       );
-    render(<WalletOverviewInnerLive />, { wrapper: testWrapper });
+    const walletWrapper = await loadWalletWrapper({
+      address: testWalletValue.address,
+      isConnected: true,
+    });
+    render(<WalletOverviewInnerLive />, { wrapper: walletWrapper });
 
     expect(screen.getByText('42.50')).toBeInTheDocument();
   }, 20_000);
@@ -102,7 +115,11 @@ describe('WalletOverview', () => {
         '@/wallet/balance/WalletOverviewInner',
         false,
       );
-    render(<WalletOverviewInnerLive />, { wrapper: testWrapper });
+    const walletWrapper = await loadWalletWrapper({
+      address: testWalletValue.address,
+      isConnected: true,
+    });
+    render(<WalletOverviewInnerLive />, { wrapper: walletWrapper });
 
     // The hook now guarantees '0.00' for zero/undefined balances (formatUSDC
     // unifies the display contract across WalletOverview, EscrowCard, and
@@ -116,7 +133,11 @@ describe('WalletOverview', () => {
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
-    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    const walletWrapper = await loadWalletWrapper({
+      address: testWalletValue.address,
+      isConnected: true,
+    });
+    render(<WalletOverviewInnerMock />, { wrapper: walletWrapper });
     expect(screen.getByText('Tu billetera')).toBeInTheDocument();
   }, 20_000);
 
@@ -126,7 +147,11 @@ describe('WalletOverview', () => {
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
-    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    const walletWrapper = await loadWalletWrapper({
+      address: testWalletValue.address,
+      isConnected: true,
+    });
+    render(<WalletOverviewInnerMock />, { wrapper: walletWrapper });
     expect(screen.getByRole('heading', { level: 1, name: 'Balance' })).toBeInTheDocument();
   }, 20_000);
 
@@ -144,7 +169,11 @@ describe('WalletOverview', () => {
         '@/wallet/balance/WalletOverviewInner',
         true,
       );
-    render(<WalletOverviewInnerMock />, { wrapper: testWrapper });
+    const walletWrapper = await loadWalletWrapper({
+      address: testWalletValue.address,
+      isConnected: true,
+    });
+    render(<WalletOverviewInnerMock />, { wrapper: walletWrapper });
 
     // EscrowCard is rendered (its "En escrow" label appears)
     expect(screen.getByText('En escrow')).toBeInTheDocument();

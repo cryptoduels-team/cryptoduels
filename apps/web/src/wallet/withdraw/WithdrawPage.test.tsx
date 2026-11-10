@@ -140,9 +140,33 @@ describe('WithdrawPage — render contract', () => {
     expect(screen.getByText(/0xabc1/)).toBeInTheDocument();
   });
 
-  it('WP.5 — no address connected → "Sin billetera conectada" + helper text + CTA disabled', () => {
-    mockUseAccount.mockReturnValue({ address: undefined });
-    render(<Page />, { wrapper });
+  it('WP.5 — no address connected → "Sin billetera conectada" + helper text + CTA disabled', async () => {
+    // Address is now sourced from WalletContext.Provider (not wagmi useAccount).
+    // Override the provider for this test to provide null.
+    const { WalletContext } = await import('@/wallet/context/WalletContext');
+    render(<Page />, {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={testQueryClient}>
+          <WalletContext.Provider
+            value={{
+              address: null,
+              isConnected: false,
+              balance: '0.00',
+              escrowBalance: '0.00',
+              transactions: [],
+              isConnecting: false,
+              connect: async () => {},
+              disconnect: () => {},
+              openConnectModal: () => {},
+              closeConnectModal: () => {},
+              isConnectModalOpen: false,
+            }}
+          >
+            {children}
+          </WalletContext.Provider>
+        </QueryClientProvider>
+      ),
+    });
     expect(screen.getByText('Sin billetera conectada')).toBeInTheDocument();
     expect(screen.getByText('Conecta tu billetera para retirar')).toBeInTheDocument();
     expect(screen.queryByText('0x0000...0000')).not.toBeInTheDocument();
