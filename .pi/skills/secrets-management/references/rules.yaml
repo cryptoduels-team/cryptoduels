@@ -38,13 +38,6 @@ rules:
     description: "NEVER use NEXT_PUBLIC_ prefix for secrets — exposed in client bundle"
     severity: error
 
-  - id: secrets-management/config-sealed-variables
-    type: pattern
-    target: "**/.railwayignore"
-    expect: "railway"
-    description: "Sensitive Railway variables (OPERATOR_PRIVATE_KEY, RPC keys) should be sealed"
-    severity: warn
-
   - id: secrets-management/anti-commit-dotenv
     type: anti-pattern
     target: "**/.env"

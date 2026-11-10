@@ -24,18 +24,31 @@ rules:
     description: Orchestration sagas MUST persist state in Redis Hash (saga:duel:{duelId}) with status, currentStep, startedAt
     severity: error
 
-  - id: saga-orchestration/compensation-reverse-order
-    type: pattern
-    target: "apps/worker/src/ws/saga/**/*.ts"
-    expect: "compensate"
-    description: Compensation actions MUST execute in reverse order (N-1 → N-2 → ... → 1) when a step fails
+  # La saga implementada (create-duel-saga) tiene UN solo paso transaccional:
+  # `createDuel`. Lo demas del compensate es restauracion de estado local, y su
+  # orden lo dicta la dependencia entre pasos, no un inverso mecanico: primero se
+  # limpia `inDuel`, despues se re-encola, despues se notifica (INV-NotifyOrdering
+  # exige `duel:cancelled` despues de `match:pending`). Norma: WS-SAGA-CONSTITUTION
+  # INV-Compensation. Garantia mecanica: create-duel-saga.property.test.ts
+  # ::INV-Compensation — por eso esta regla es `convention` y no un grep.
+  - id: saga-orchestration/compensation-dependency-order
+    type: convention
+    target: "docs/constitutions/WS-SAGA-CONSTITUTION.md"
+    description: "Compensation runs the full pipeline in dependency order (clear inDuel + requeue + notify + log), never a blind reverse. Enforced by INV-Compensation and the notify-ordering invariant, not by grepping for a word."
     severity: error
 
-  - id: saga-orchestration/compensation-idempotent
+  - id: saga-orchestration/compensation-clears-in-duel
     type: pattern
-    target: "apps/worker/src/ws/saga/**/*.ts"
-    expect: "compensate"
-    description: Both execute() and compensate() MUST be idempotent — verify on-chain state before acting
+    target: "apps/worker/src/ws/saga/create-duel-compensate.ts"
+    expect: "clearDuelWithRetry"
+    description: "Compensation MUST release both players' inDuel flag through the retrying helper; a partial release leaves a player locked out of matchmaking with no path back."
+    severity: error
+
+  - id: saga-orchestration/compensation-guarded-by-receipt
+    type: pattern
+    target: "apps/worker/src/ws/saga/create-duel-compensate.ts"
+    expect: "checkReceiptBeforeCompensate"
+    description: "Compensation MUST check the tx receipt once before acting. Per-step on-chain reads are the wrong tool here — the boundary defense is the idempotent EventProcessor reconciling a late DuelCreated, not N extra RPC calls while the chain is degraded."
     severity: error
 
   - id: saga-orchestration/structured-logs-funds
