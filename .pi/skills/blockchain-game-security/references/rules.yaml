@@ -243,9 +243,9 @@ rules:
 
   - id: blockchain-game-security/config/foundry-expect-delegate-call
     type: config
-    target: "contracts/test/**/*.t.sol"
-    expect: "expectDelegateCall"
-    description: "Foundry nightly: use expectDelegateCall cheatcode for testing UUPS proxy delegation."
+    target: "contracts/foundry/proxy/*.t.sol"
+    expect: "vm\\.load"
+    description: "Delegacion UUPS verificada en Foundry leyendo el slot ERC-1967 con `vm.load` (contracts/foundry/proxy/ProxiableUUID.t.sol). forge-std 1.16.2 no expone expectDelegateCall, asi que la asercion es por storage slot."
     severity: warn
 
   - id: blockchain-game-security/config/oz-shortstring-eip712

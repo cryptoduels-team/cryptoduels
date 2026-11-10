@@ -1,0 +1,46 @@
+# Reglas verificables — Skill: latency-critical-systems
+# Formato: v1
+# Mantenido por update-skills. Consumido por verify-skills.
+
+rules:
+  - id: latency-critical-systems/config-k6-p95-http
+    type: config
+    target: "tests/load/api-healthcheck.ts"
+    expect: "p\\(95\\)<500"
+    description: "El test de carga k6 del healthcheck debe fijar un umbral de p95 (500 ms) en `thresholds`; sin umbral la corrida mide pero no falla, y una regresion de latencia pasa silenciosa."
+    severity: error
+
+  - id: latency-critical-systems/config-k6-check-rate-ws
+    type: config
+    target: "tests/load/ws-matchmaking.ts"
+    expect: "checks\\{endpoint:matchmaking\\}.*rate>0.99"
+    description: "El test de carga k6 de matchmaking WS debe fijar un umbral de tasa de checks (99%) sobre `checks{endpoint:matchmaking}`; el throughput sin tasa de exito aceptada no distingue rapido de rapido-y-roto."
+    severity: error
+
+  - id: latency-critical-systems/config-k6-think-time
+    type: pattern
+    target: "tests/load/api-healthcheck.ts"
+    expect: "sleep\\("
+    description: "Los escenarios k6 HTTP deben incluir think-time (`sleep()`) entre iteraciones; sin el, cada VU dispara peticiones back-to-back y la corrida mide el bucle del VU, no al usuario."
+    severity: error
+
+  - id: latency-critical-systems/config-queue-depth-exposed
+    type: config
+    target: "apps/worker/src/infra/interfaces.ts"
+    expect: "queueDepth"
+    description: "La cola de matchmaking debe exponer `queueDepth(tierId, gameType)` para observar backpressure; sin queue depth, la latencia de encolado no tiene causa medible."
+    severity: error
+
+  - id: latency-critical-systems/config-block-lag-logging
+    type: pattern
+    target: "apps/worker/src/events/listener-recovery-strategy.ts"
+    expect: "sweep_lag"
+    description: "El listener de eventos debe loguear el lag de bloques (`event:poll_sweep_lag`) con accion estructurada; es la unica senal de que el worker va por detras de la cadena."
+    severity: error
+
+  - id: latency-critical-systems/config-nonce-drain-on-shutdown
+    type: pattern
+    target: "apps/worker/src/bootstrap.ts"
+    expect: "nonceQueue\\.drain\\("
+    description: "El shutdown debe drenar la cola de nonces con timeout (`nonceQueue.drain(...)`) antes de salir; un nonce a medio enviar deja una tx colgada que bloquea las siguientes."
+    severity: error

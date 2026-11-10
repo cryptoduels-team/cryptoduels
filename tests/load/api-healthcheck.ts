@@ -11,7 +11,7 @@
  *   BASE_URL   — application base URL (default: http://localhost:3000)
  */
 
-import { check } from 'k6';
+import { check, sleep } from 'k6';
 import http from 'k6/http';
 
 declare const __ENV: Record<string, string>;
@@ -56,4 +56,8 @@ export function healthcheck(): void {
     },
     'p95 < 500ms': (r) => r.timings.duration < 500,
   });
+
+  // Think-time: without it each VU fires back-to-back requests and the run stops
+  // measuring a user against the API and starts measuring the VU loop.
+  sleep(1);
 }

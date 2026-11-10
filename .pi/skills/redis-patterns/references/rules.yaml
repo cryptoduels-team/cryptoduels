@@ -36,7 +36,7 @@ rules:
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
     expect: "redis\\.keys\\("
-    description: NEVER use KEYS * in production — use SCAN with cursor instead to avoid blocking Redis
+    description: "NEVER use KEYS * in production — use SCAN with cursor instead to avoid blocking Redis. Los *.wire.test.ts quedan fuera del alcance de la regla: ahi KEYS limpia el keyspace del contenedor de test, no sirve a produccion."
     severity: error
 
   - id: redis-patterns/redis-dep-version

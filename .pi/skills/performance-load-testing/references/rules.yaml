@@ -40,8 +40,8 @@ rules:
 
   - id: performance-load-testing/config-k6-sleep
     type: pattern
-    target: "**/tests/load/http-*.ts"
-    expect: "sleep"
+    target: "tests/load/api-healthcheck.ts"
+    expect: "sleep\\("
     description: "k6 HTTP load tests must include sleep() between requests (simulates real users); WS tests excluded (WS tests use continuous connections)"
     severity: warn
 
