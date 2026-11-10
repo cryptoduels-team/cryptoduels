@@ -100,6 +100,7 @@ async function installCLSObserver(page: Page): Promise<void> {
 
         entries.push({ value: layoutEntry.value, sources });
         cls += layoutEntry.value;
+        (window as any).__CLS_LAST_SHIFT_AT__ = performance.now();
       }
     });
 
@@ -115,24 +116,66 @@ async function installCLSObserver(page: Page): Promise<void> {
 }
 
 /**
- * Measure CLS: install observer → navigate → wait → collect.
+ * How long the page must go WITHOUT a new layout shift before we treat the
+ * layout as settled. Same shape as Playwright's `networkidle` (a quiet window,
+ * not a blind sleep): it is a condition the page satisfies, and the wait
+ * rejects on timeout instead of silently continuing.
+ */
+const LAYOUT_QUIET_WINDOW_MS = 300;
+
+/** Upper bound for any settle wait. A timeout here means the page never stops shifting. */
+const SETTLE_TIMEOUT_MS = 15_000;
+
+/**
+ * Resolve once the page has produced no new layout-shift entry for
+ * `LAYOUT_QUIET_WINDOW_MS`. This is what "animations settled" means for a CLS
+ * measurement, and it is the honest replacement for a fixed sleep: a page that
+ * never settles fails loudly instead of being measured mid-animation.
+ */
+async function waitForLayoutQuiescence(page: Page): Promise<void> {
+  await page.waitForFunction(
+    (quietMs: number) => {
+      const getter = (window as any).__CLS_GET__;
+      if (typeof getter !== 'function') return false;
+      const lastShiftAt = (window as any).__CLS_LAST_SHIFT_AT__ ?? 0;
+      // A page with zero shifts is trivially settled once the window has passed.
+      return performance.now() - lastShiftAt > quietMs;
+    },
+    LAYOUT_QUIET_WINDOW_MS,
+    { timeout: SETTLE_TIMEOUT_MS },
+  );
+}
+
+/** Scroll to an absolute offset and confirm the document actually reached it. */
+async function scrollToOffset(page: Page, offset: number): Promise<void> {
+  await page.evaluate((y: number) => window.scrollTo(0, y), offset);
+  await page.waitForFunction((y: number) => Math.abs(window.scrollY - y) < 2, offset, {
+    timeout: SETTLE_TIMEOUT_MS,
+  });
+}
+
+/**
+ * Measure CLS: install observer → navigate → settle → scroll through → collect.
+ *
+ * Every wait here is a condition the page must satisfy (fonts loaded, layout
+ * quiet, scroll position reached). There is not a single fixed sleep: a page
+ * that stops settling turns into a timeout failure instead of a silently wrong
+ * CLS number.
  */
 async function measureCLS(page: Page, url: string): Promise<CLSResult> {
   await installCLSObserver(page);
   await page.goto(url, { waitUntil: 'networkidle' });
 
-  // Wait for fonts to swap and animations to settle.
-  await page.waitForTimeout(3000);
+  // Web fonts swapping in is the single largest CLS source on these routes.
+  await page.evaluate(() => document.fonts.ready);
+  await waitForLayoutQuiescence(page);
 
-  // Scroll to trigger GSAP ScrollTrigger on landing page.
-  await page.evaluate(() => {
-    window.scrollTo(0, document.body.scrollHeight);
-  });
-  await page.waitForTimeout(2000);
-  await page.evaluate(() => {
-    window.scrollTo(0, 0);
-  });
-  await page.waitForTimeout(1000);
+  // Scroll through the page to trigger ScrollTrigger work, then return to top.
+  const bottom = await page.evaluate(() => document.body.scrollHeight - window.innerHeight);
+  await scrollToOffset(page, bottom);
+  await waitForLayoutQuiescence(page);
+  await scrollToOffset(page, 0);
+  await waitForLayoutQuiescence(page);
 
   // Collect results.
   const result = await page.evaluate(() => {
