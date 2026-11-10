@@ -22,7 +22,7 @@ declare global {
   interface Window {
     __CLS_LAST_SHIFT_AT__?: number;
     __CLS_OBSERVER__?: PerformanceObserver;
-    __CLS_GET__?: () => { cls: number; entries: unknown[]; debug: string };
+    __CLS_GET__?: () => { cls: number; entries: LayoutShiftEntry[]; debug: string };
   }
 }
 
@@ -181,11 +181,13 @@ async function scrollToOffset(page: Page, offset: number): Promise<void> {
  */
 async function measureCLS(page: Page, url: string): Promise<CLSResult> {
   await installCLSObserver(page);
-  await page.goto(url, { waitUntil: 'networkidle' });
+  const response = await page.goto(url, { waitUntil: 'networkidle' });
 
   // A blank or broken route also reports CLS=0 — indistinguishable from a page
-  // that simply never shifted. This is what separates "nothing moved" from
-  // "nothing rendered", and it fails loudly instead of measuring an error page.
+  // that simply never shifted. The status check separates "nothing moved" from
+  // "the route answered 500 and nothing rendered", and the visibility guard
+  // catches a 200 whose body never painted.
+  expect(response?.status(), `${url} must answer 200`).toBe(200);
   await expect(page.locator('body')).toBeVisible();
 
   // Web fonts swapping in is the single largest CLS source on these routes.
@@ -290,7 +292,10 @@ test.describe('CLS Measurement', () => {
  */
 test('the CLS observer reports a deliberate layout shift', async ({ page }) => {
   await installCLSObserver(page);
-  await page.goto('data:text/html,<body style="margin:0"><p>text</p></body>');
+  // A real route, not a synthetic page: the instrument has to work in the app it
+  // is going to measure, with the app's own CSP, hydration and stylesheets.
+  await page.goto('/');
+  await expect(page.locator('body')).toBeVisible();
 
   const before = await page.evaluate(() => window.__CLS_GET__?.().entries.length ?? 0);
 
@@ -313,8 +318,13 @@ test('the CLS observer reports a deliberate layout shift', async ({ page }) => {
   );
 
   const result = await page.evaluate(() => window.__CLS_GET__!());
+  const recorded = result.entries[result.entries.length - 1]!;
   expect(
     result.entries.length,
     'the observer must report the shift it exists to measure',
   ).toBeGreaterThan(before);
+  // An observer that pushes empty objects would satisfy the count above and
+  // still give the measurement nothing to report.
+  expect(recorded.value, 'the recorded shift carries a score').toBeGreaterThan(0);
+  expect(recorded.sources.length, 'the recorded shift carries attribution').toBeGreaterThan(0);
 });

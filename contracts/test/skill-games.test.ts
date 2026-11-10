@@ -934,7 +934,7 @@ describe('Skill Games', () => {
       assert.equal(resolved[DUEL_FIELD.status], DuelStatus.RESOLVED);
 
       // drawSeed cleared after resolution
-      assert.equal(resolved[8], 0n);
+      assert.equal(resolved[DUEL_FIELD.drawSeed], 0n);
       assert.equal(resolved[DUEL_FIELD.drawSeedStored], false); // drawSeedStored = false
     });
 
