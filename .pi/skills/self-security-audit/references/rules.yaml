@@ -22,7 +22,7 @@ rules:
     type: config
     target: "contracts/foundry/invariant/*.t.sol"
     expect: "invariant_"
-    description: "Foundry v1.8.5 invariant tests con Sancov edges coverage, --lock-build CI determinista (previene concurrent forge processes), para las 4 invariantes formales del Vault."
+    description: "Foundry v1.9.0 invariant tests con Sancov edges coverage, --lock-build CI determinista (previene concurrent forge processes), para las 4 invariantes formales del Vault. No usar --debug-layout (eliminado en v1.9.0)."
     severity: error
 
   - id: self-security-audit/config/medusa

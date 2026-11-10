@@ -1,7 +1,7 @@
 ---
 name: rag-security
 description: Security audit and hardening guide for RAG pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
-trigger: "cuando analices RAG, vector stores, embeddings, semantic search, prompt injection, data poisoning, MCP-RAG, OWASP GenAI, context poisoning, memory poisoning, o AI agent security"
+trigger: "cuando analices RAG, vector store, embeddings, semantic search, prompt injection, data poisoning, MCP-RAG, OWASP GenAI, context poisoning, memory poisoning, o AI agent security"
 scope: shared
 auto_invoke:
   - "auditar seguridad RAG"
@@ -26,20 +26,17 @@ Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipe
 > **Edición vigente**: OWASP GenAI LLM Top 10:2026 (publicada 2026-08-03).
 > https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
 >
-> La tabla siguiente usa identificadores `:2025` porque las URLs individuales de riesgos
-> del sitio OWASP siguen la estructura 2025. Los nombres individuales de riesgos 2026
-> se verificarán cuando OWASP publique las páginas individuales de la edición 2026.
-> Mapeo RAG y severidades son vigentes independientemente del identificador del riesgo.
->
-> **Reordenamiento 2026** (fuente: [Imperva analysis, 23 sept 2026](https://www.imperva.com/blog/owasp-llm-top-10-2026-what-changed/)):
-> LLM01 y LLM02 sin cambios; LLM06 ↑3 a #3; LLM10 ↑4 a #6; LLM09 ↑2 a #7; LLM05 ↓5 a #10.
->
-> **Renombrado**: LLM07 System Prompt Leakage → LLM07 Hidden Context Exposure
-> (cubre todo el contexto oculto, no solo system prompts).
+> La tabla usa identificadores `:2025` porque las páginas individuales de riesgo del
+> sitio OWASP siguen publicadas con esa estructura. Mapeo RAG y severidades son
+> vigentes independientemente del identificador del riesgo.
 >
 > **Companion**: OWASP Agent Control Standard (ACS), publicado 2026-09-01.
 > https://genai.owasp.org/resource/agent-control-standard-acs/
 > Aplicable a agentes que ejecutan acciones vía MCP/RAG en CryptoDuels.
+>
+> **Companion 2026**: OWASP "Securing Agentic Applications V2" + "LLM Exploit Generation Guide 2.0"
+> (nov 2026); "GenAI Data Security Best Practices v2 — Part 1" (oct 2026).
+> Fuente: https://genai.owasp.org/
 
 | # | Riesgo | Mapeo RAG | Severidad CryptoDuels |
 |---|--------|-----------|----------------------|
@@ -55,9 +52,11 @@ Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipe
 | 10 | LLM10:2025 Unbounded Consumption | Token overflow via oversized retrieved context | MEDIUM |
 
 Fuentes:
-- https://genai.owasp.org/llm-top-10/ (edición 2025, URLs individuales de riesgos)
-- https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/ (edición 2026, PDF/imagen con rankings actualizados)
-- https://genai.owasp.org/resource/agent-control-standard-acs/ (ACS companion, Sept 2026)
+- https://genai.owasp.org/ (OWASP GenAI Security Project — página principal)
+- https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/ (edición vigente, publicada 2026-08-03)
+- https://genai.owasp.org/resource/agent-control-standard-acs/ (ACS companion, 2026-09-01)
+- https://genai.owasp.org/llm-top-10/ (URLs individuales de riesgos)
+- https://genai.owasp.org/2026/04/14/owasp-genai-exploit-round-up-report-q1-2026/ (Exploit Round-up Q1 2026)
 - https://github.com/genai-security-project
 
 ## RAG Pipeline Security
@@ -405,7 +404,7 @@ G46: Local MCP Server Compromise, G46a-c: SEP-2575 stateless, G47-48: MCP Tasks 
 G49: MCP Tasks input validation, G50: AI Skills integrity, G51: Engram memory poisoning,
 G52: codegraph RAG controls. [`references/agent-surface.md`](references/agent-surface.md).
 
-## Attack Vectors 2026
+## Attack Vectors 2026 (verificados en OWASP Exploit Round-up + USENIX Security)
 
 Nuevos vectores de ataque identificados tras la publicación del OWASP GenAI LLM Top 10:2026
 y la investigación de seguridad agéntica en 2026. Adaptados a CryptoDuels.
@@ -465,9 +464,7 @@ Las 52 reglas verificables (G1-G52) con su columna Auto/Manual viven en [`refere
 ### OWASP GenAI LLM Top 10
 - [OWASP GenAI Security Project](https://genai.owasp.org/)
 - [LLM Top 10 for 2025](https://genai.owasp.org/llm-top-10/) (URLs individuales de riesgos)
-- [LLM Top 10 for 2026](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) (edición vigente, PDF)
-- [Agent Control Standard (ACS)](https://genai.owasp.org/resource/agent-control-standard-acs/) (companion, Sept 2026)
-- [GenAI Security Industry Framework Crosswalk](https://genai.owasp.org/resource/genai-security-industry-framework-crosswalk/) (Sept 2026)
+- [GenAI Security Industry Framework Crosswalk](https://genai.owasp.org/resource/genai-security-industry-framework-crosswalk/) (2026)
 - [LLM01:2025 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
 - [LLM02:2025 Sensitive Information Disclosure](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/)
 - [LLM03:2025 Supply Chain](https://genai.owasp.org/llmrisk/llm032025-supply-chain/)
@@ -502,4 +499,5 @@ Las 52 reglas verificables (G1-G52) con su columna Auto/Manual viven en [`refere
 
 ---
 
-Last updated: 2026-09-22
+Last verified: 2026-11-10
+Version: OWASP GenAI LLM Top 10:2026 (vigente, 2026-08-03). ACS 2026-09-01. Páginas individuales de riesgo con identificadores 2025.

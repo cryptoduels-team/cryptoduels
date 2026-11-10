@@ -7,7 +7,7 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-   Last updated: 2026-10-06. Full CVE catalog: references/cves-2026.md.
+   Last updated: 2026-11-10. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -325,12 +325,36 @@ re-enabled AVIF with the fix. CryptoDuels target: >= 16.3.8. Verify lockfile res
 Sep 22, 2026: 16.3.6 patches GHSA-vcvr-r3jv-pc5j — Remote Code Execution in `next/og` ImageResponse.
 CryptoDuels IS affected: `apps/web/app/opengraph-image.tsx`, `app/apple-icon.tsx`, `app/icon.tsx` (3 files that import `ImageResponse` from `next/og`; `app/_constants/branding.ts` references it only in a comment). UPGRADE to >= 16.3.6 immediately.
 Sep 29, 2026: 16.3.7 backport of bug fixes only, no security changes.
-Sep 30, 2026: 16.3.8 patches 6 GHSAs (1 HIGH, 4 MEDIUM, 1 LOW). GHSA-cjq9-62q9-8jv4 SSRF in Image Optimization is LOW impact for CryptoDuels — `ImageResponse` in 3 files with fixed branding templates (no user-controlled URLs). Remaining 5 advisories: low impact (no dynamicParams, no Draft Mode, no nested `use cache`, dev-only MCP). CryptoDuels target: >= 16.3.8. Verify lockfile on each monthly release date.
+Sep 30, 2026: 16.3.8 patches 6 GHSAs (1 HIGH, 4 MEDIUM, 1 LOW). GHSA-cjq9-62q9-8jv4 SSRF in Image Optimization is LOW impact for CryptoDuels — `ImageResponse` in 3 files with fixed branding templates (no user-controlled URLs). Remaining 5 advisories: low impact (no dynamicParams, no Draft Mode, no nested `use cache`, dev-only MCP). CryptoDuels target: >= 16.3.8.
+
+Nov 2026 batch (2026-11-09, v16.4.6): 8 GHSAs affecting Next.js 16.0.0–16.4.4.
+Repo on 16.4.3 — affected. Upgrade to >= 16.4.5 (16.4.6 latest stable).
+Source: https://github.com/vercel/next.js/security/advisories/GHSA-pc58-hwjq-p385,
+https://github.com/vercel/next.js/security/advisories/GHSA-rhh4-g77r-r9qj,
+https://github.com/vercel/next.js/security/advisories/GHSA-vvgp-ww4w-46vf,
+https://github.com/vercel/next.js/security/advisories/GHSA-7qx7-33qx-rqx2,
+https://github.com/vercel/next.js/security/advisories/GHSA-mfr8-8qww-v76h,
+https://github.com/vercel/next.js/security/advisories/GHSA-vc7v-qv4w-wrv8,
+https://github.com/vercel/next.js/security/advisories/GHSA-f3mh-rxg3-f5g2
+
+| GHSA | Title | CryptoDuels Impact | Reasoning | Source |
+|------|-------|--------------------|-----------|--------|
+| GHSA-pc58-hwjq-p385 | Cross-client response injection in self-hosted Next.js forwarding fetched responses | NOT AFFECTED | Deploy is Vercel, not self-hosted. | https://github.com/vercel/next.js/security/advisories/GHSA-pc58-hwjq-p385 |
+| GHSA-rhh4-g77r-r9qj | Cross-user cache disclosure and poisoning in `use cache` with binary arguments | NOT AFFECTED | Zero usage of `use cache` in apps/web (grep confirmed). | Verified: no matches in apps/web/src |
+| GHSA-vvgp-ww4w-46vf | Cache poisoning of Cache Components fallback shells via placeholder route params | NOT AFFECTED | Zero usage of Cache Components in apps/web. | Verified: no matches in apps/web/src |
+| GHSA-7qx7-33qx-rqx2 | SVG rejection bypass in Next.js Image Optimization | LOW | Repo uses `next/og` (3 files: opengraph-image, apple-icon, icon), NOT `next/image`. Image Optimization SVG bypass is mitigated. | apps/web/app/apple-icon.tsx:1 imports from 'next/og' |
+| GHSA-mfr8-8qww-v76h | Information disclosure across root params via `use cache`/unstable_cache() | NOT AFFECTED | Zero usage of `use cache` or `unstable_cache` in apps/web. | Verified: no matches in apps/web/src |
+| GHSA-vc7v-qv4w-wrv8 | Cache leak across root param values in nested `use cache` | NOT AFFECTED | Zero usage of nested `use cache` in apps/web. | Verified: no matches in apps/web/src |
+| GHSA-f3mh-rxg3-f5g2 | HttpOnly cookie exposure through internal response header on Edge runtime | NOT AFFECTED | No Edge Runtime usage in apps/web. proxy.ts runs on Node.js (not Edge). All route handlers use default (Node) runtime. | grep: no `runtime.*edge` found; proxy.ts comment confirms Node.js |
+
+**Summary**: 6 of 8 advisories are NOT AFFECTED (no code path present). 1 LOW (SVG in next/og, not next/image). The upgrade from 16.3.8 → 16.4.x is still recommended for general patch level and future-proofing. CryptoDuels target: >= **16.4.5** (latest 16.4.6). Verify lockfile on next release.
+
 Source: https://nextjs.org/blog/next-security-release-program,
 https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j,
 https://github.com/vercel/next.js/releases/tag/v16.3.6,
 https://github.com/vercel/next.js/releases/tag/v16.3.7,
-https://github.com/vercel/next.js/releases/tag/v16.3.8
+https://github.com/vercel/next.js/releases/tag/v16.3.8,
+https://github.com/vercel/next.js/releases/tag/v16.4.6
 
 **RULE RUN-6 — Zod `.merge()` breaking change (v4.4.0)** (WARNING)
 Zod 4.4.0+: `.merge()` throws when receiver schema has refinements. Prefer `.extend()` for schema composition.

@@ -4,7 +4,7 @@ description: >
   Comprehensive security testing for WebSocket infrastructure in CryptoDuels.
   Covers origin validation, SIWE auth, rate limiting, message validation,
   DoS mitigation, compression attacks, close code handling, backpressure,
-  WS-specific fuzzing, and OWASP GenAI LLM Top 10:2026.
+  WS-specific fuzzing, and OWASP GenAI LLM Top 10 2026 + Securing Agentic Applications V2.
   Load when: writing WS security tests, auditing WS security, implementing
   WS auth/rate-limiting, reviewing WS handlers, or testing WS attack vectors.
   Triggers on: ws security, websocket test, origin validation, SIWE test,
@@ -28,12 +28,12 @@ metadata:
   bashPattern:
     - "ws|websocket|security.*test"
   priority: 85
-  updated: 2026-10-20
+  updated: 2026-11-10
 ---
 
 # WebSocket Security Testing — CryptoDuels
 
-> Verificado: 2026-10-20. `ws` latest: **8.22.0** (2026-09-26; `protocols` option, bugfix — **sin cambios de seguridad**). Mínimo seguro del proyecto: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.6.5** (`^4.6` — all 4.5.x security features + JSON Schema `__proto__` hardening, stricter string format validation, `z.compile()`/`z.validate()`). `ioredis` **6.0.0** (RESP3 protocol, `ioredis-mock` deprecated). OWASP WS Security Cheat Sheet, OWASP WSTG v4.1 WebSocket testing, OWASP GenAI LLM Top 10:2026, MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
+> Verificado: 2026-11-10. `ws` latest: **8.22.2** (2026-11-08; bugfixes — userinfo percent-decoding, no `url.URL` mutation — **sin cambios de seguridad**; CVEs: GHSA-96hv-2xvq-fx4p/High y GHSA-58qx-3vcg-4xpx/Moderate de mayo 2026 aún vigentes). Mínimo seguro del proyecto: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.6.5** (`^4.6` — all 4.5.x security features + JSON Schema `__proto__` hardening, stricter string format validation, `z.compile()`/`z.validate()`). `ioredis` **6.0.0** (RESP3 protocol, `ioredis-mock` deprecated). OWASP WSTG v4.1 WebSocket testing, [OWASP GenAI LLM Top 10 2026](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) (publicada 2026-08-03), [Securing Agentic Applications V2](https://genai.owasp.org/) y [LLM Exploit Generation Guide 2.0](https://genai.owasp.org/) (2026-11-10, OWASP GenAI oficial). OWASP WS Security Cheat Sheet URLs devuelven 404 — no se citan como fuente verificada. MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
 
 ## Test Frameworks
 
@@ -51,7 +51,7 @@ metadata:
 
 ## 0. WS Security Best Practices
 
-> Sources: [OWASP WebSocket Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html), [OWASP WSTG v4.1 — Testing WebSockets](https://wstg.owasp.org/v4.1/4-Web_Application_Security_Testing/11-Client_Side_Testing/10-Testing_WebSockets/).
+> Sources: [OWASP WSTG v4.1 — Testing WebSockets](https://wstg.owasp.org/v4.1/4-Web_Application_Security_Testing/11-Client_Side_Testing/10-Testing_WebSockets/). OWASP WS Security Cheat Sheet URLs devuelven 404 desde verificación actual — no se citan como fuente directa.
 
 ### 0.1 Origin Validation (CSWSH Prevention)
 
@@ -646,4 +646,4 @@ server.handleUpgrade = (req, socket, head) => {
 
 ## Reference material
 
-El contenido de profundidad de este documento vive en [`references/5-dos-mitigation-tests.md`](references/5-dos-mitigation-tests.md): 5. DoS Mitigation Tests, 6. Close Code Handling Tests, 7. WS-Specific Fuzzing, 8. Reconnection & Recovery Tests, 9. OWASP GenAI LLM Top 10:2026 Relevance, 10. Test Fixtures & Helpers, 11. CI Integration, 12. Anti-Patterns in WS Security Tests, 13. Verification Checklist, Reference Map.
+El contenido de profundidad de este documento vive en [`references/5-dos-mitigation-tests.md`](references/5-dos-mitigation-tests.md): 5. DoS Mitigation Tests, 6. Close Code Handling Tests, 7. WS-Specific Fuzzing, 8. Reconnection & Recovery Tests, 9. OWASP GenAI LLM Top 10 2026 + Securing Agentic Apps Relevance, 10. Test Fixtures & Helpers, 11. CI Integration, 12. Anti-Patterns in WS Security Tests, 13. Verification Checklist, Reference Map.

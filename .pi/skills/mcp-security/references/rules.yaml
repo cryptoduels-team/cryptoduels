@@ -402,3 +402,33 @@ rules:
     expect: "apps.*content.*sanitize"
     description: "N/A: Apps content requiere sanitizacion (MCP Apps). CryptoDuels no opera MCP clients web-based."
     severity: info
+
+  # Extensiones MCP (SEP-2663, SEP-2640)
+  - id: mcp-security/MCP-E1
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "task.*id.*random"
+    description: "N/A: Task IDs no-deterministicos (SEP-2663). CryptoDuels no implementa MCP servers con tasks."
+    severity: info
+
+  - id: mcp-security/MCP-E2
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "skill.*content.*trusted"
+    description: "N/A: Skill content es trusted input (SEP-2640). CryptoDuels carga skills del filesystem local."
+    severity: info
+
+  # OWASP GenAI
+  - id: mcp-security/MCP-O5
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "OWASP.*Agentic"
+    description: "N/A: OWASP Securing Agentic Applications V2 — guia para agentes AI (Nov 2026)."
+    severity: info
+
+  - id: mcp-security/MCP-O6
+    type: n/a
+    target: ".pi/**/*.json"
+    expect: "OWASP.*LLM.*2026"
+    description: "N/A: OWASP GenAI LLM Top 10 2026 (publicada 2026-08-03); las paginas individuales de riesgos conservan identificadores 2025."
+    severity: info

@@ -2,7 +2,7 @@
 
 ## 5. DoS Mitigation Tests
 
-### 5.1 Fragment Flood (ws 8.21.1+, still valid in 8.22.0)
+### 5.1 Fragment Flood (ws 8.21.1+, still valid in 8.22.2)
 
 ```typescript
 describe("Fragment flood protection", () => {
@@ -11,7 +11,7 @@ describe("Fragment flood protection", () => {
   });
 
   it("counts empty fragments toward limit", async () => {
-    // Empty fragments now counted (ws 8.21.1+, still valid in 8.22.0)
+    // Empty fragments now counted (ws 8.21.1+, still valid in 8.22.2)
   });
 
   it("rejects excessive buffered chunks (maxBufferedChunks: 5)", async () => {
@@ -30,7 +30,7 @@ describe("Compression security", () => {
 
   it("rejects compression negotiation", async () => {
     // If perMessageDeflate were enabled, verify client_max_window_bits
-    // is constrained (ws 8.21.3+, still valid in 8.22.0)
+    // is constrained (ws 8.21.3+, still valid in 8.22.2)
   });
 
   it("no compression overhead for small messages", async () => {
@@ -214,7 +214,7 @@ describe("Reconnection security", () => {
 
 ---
 
-## 9. OWASP GenAI LLM Top 10:2026 Relevance
+## 9. OWASP GenAI LLM Top 10 2026 + Securing Agentic Apps Relevance
 
 | # | Category | WS Impact |
 |---|----------|-----------|
