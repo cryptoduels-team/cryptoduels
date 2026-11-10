@@ -23,7 +23,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { TIER_1 } from './helpers/constants.js';
+import { DUEL_FIELD, TIER_1 } from './helpers/constants.js';
 import { withDepositsFixture } from './helpers/fixtures.js';
 
 const CHESS = 3;
@@ -47,7 +47,11 @@ async function openIntent(vault: Vault, player: Fixture['player1'], gameType = C
 
 async function duelOf(vault: Vault, duelId: bigint) {
   const duel = await vault.read.duels([duelId]);
-  return { gameType: duel[3], status: duel[5], vrfRequestHash: duel[7] };
+  return {
+    gameType: duel[DUEL_FIELD.gameType],
+    status: duel[DUEL_FIELD.status],
+    vrfRequestHash: duel[DUEL_FIELD.vrfRequestHash],
+  };
 }
 
 describe('Skill classification is frozen at creation', () => {

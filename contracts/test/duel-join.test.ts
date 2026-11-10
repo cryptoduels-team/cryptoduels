@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { decodeEventLog, parseUnits, toHex } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
-import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
+import { DUEL_FIELD, DuelStatus, GameType, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 /** Extract intentId from a DuelIntentCreated event in the tx receipt. */
@@ -130,15 +130,19 @@ describe('joinDuel — chance game (CoinFlip)', () => {
 
     const duel = await vault.read.duels([duelId]);
     assert.equal(
-      duel[0].toLowerCase(),
+      duel[DUEL_FIELD.player1].toLowerCase(),
       player1.account.address.toLowerCase(),
       'player1 is creator',
     );
-    assert.equal(duel[1].toLowerCase(), player2.account.address.toLowerCase(), 'player2 is joiner');
+    assert.equal(
+      duel[DUEL_FIELD.player2].toLowerCase(),
+      player2.account.address.toLowerCase(),
+      'player2 is joiner',
+    );
     assert.equal(duel[DUEL_FIELD.amount], TIER_1.amount, 'amount matches tier');
-    assert.equal(Number(duel[3]), 0, 'gameType is CoinFlip');
-    assert.equal(Number(duel[4]), 1, 'tier is 1');
-    assert.equal(Number(duel[5]), DuelStatus.ACTIVE, 'status is ACTIVE');
+    assert.equal(Number(duel[DUEL_FIELD.gameType]), GameType.CoinFlip, 'gameType is CoinFlip');
+    assert.equal(Number(duel[DUEL_FIELD.tier]), 1, 'tier is 1');
+    assert.equal(Number(duel[DUEL_FIELD.status]), DuelStatus.ACTIVE, 'status is ACTIVE');
 
     // --- inDuel set for both ---
     assert.equal(await vault.read.inDuel([player1.account.address]), true, 'player1 inDuel');
@@ -146,13 +150,14 @@ describe('joinDuel — chance game (CoinFlip)', () => {
 
     // --- VRF request hash is set ---
     assert.ok(
-      duel[7] !== '0x0000000000000000000000000000000000000000000000000000000000000000',
+      duel[DUEL_FIELD.vrfRequestHash] !==
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
       'VRF request hash is set',
     );
 
     // --- vrfRequestToDuelId mapping ---
     assert.equal(
-      await vault.read.vrfRequestToDuelId([duel[7]]),
+      await vault.read.vrfRequestToDuelId([duel[DUEL_FIELD.vrfRequestHash]]),
       duelId,
       'vrfRequestToDuelId maps to duelId',
     );
@@ -583,11 +588,11 @@ describe('joinDuel — skill game (RPS)', () => {
 
     const duelId = getDuelId(joinReceipt);
     const duel = await vault.read.duels([duelId]);
-    assert.equal(Number(duel[3]), 5, 'gameType is RPS');
-    assert.equal(Number(duel[5]), DuelStatus.ACTIVE, 'status is ACTIVE');
+    assert.equal(Number(duel[DUEL_FIELD.gameType]), GameType.RockPaperScissors, 'gameType is RPS');
+    assert.equal(Number(duel[DUEL_FIELD.status]), DuelStatus.ACTIVE, 'status is ACTIVE');
     // Skill games: vrfRequestHash is bytes32(0) — seed requested lazily
     assert.equal(
-      duel[7],
+      duel[DUEL_FIELD.vrfRequestHash],
       '0x0000000000000000000000000000000000000000000000000000000000000000',
       'skill game VRF hash is zero',
     );

@@ -10,7 +10,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { TIER_1 } from './helpers/constants.js';
+import { DUEL_FIELD, TIER_1 } from './helpers/constants.js';
 import { withDepositsFixture } from './helpers/fixtures.js';
 
 const CHESS = 3;
@@ -59,11 +59,11 @@ async function expectRevert(promise: Promise<unknown>, pattern: RegExp, message?
 async function readDuel(vault: Vault, duelId: bigint) {
   const duel = await vault.read.duels([duelId]);
   return {
-    player1: duel[0],
-    player2: duel[1],
-    gameType: duel[3],
-    status: duel[5],
-    vrfRequestHash: duel[7],
+    player1: duel[DUEL_FIELD.player1],
+    player2: duel[DUEL_FIELD.player2],
+    gameType: duel[DUEL_FIELD.gameType],
+    status: duel[DUEL_FIELD.status],
+    vrfRequestHash: duel[DUEL_FIELD.vrfRequestHash],
   };
 }
 
