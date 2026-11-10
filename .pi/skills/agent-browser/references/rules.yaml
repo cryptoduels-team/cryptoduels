@@ -34,6 +34,7 @@ rules:
   - id: agent-browser/no-hardcoded-wait
     type: anti-pattern
     target: "apps/web/**/*.test.{ts,tsx}"
-    expect: "setTimeout.*[0-9]{4,}"
+    expect: "setTimeout\\(\\s*[0-9]{4,}"
     description: "No hardcoded waits > 1000ms — use waitFor or auto-wait"
+    note: "Matches a call site (setTimeout( followed by 4+ digits), not prose. The previous pattern 'setTimeout.*[0-9]{4,}' fired on a test TITLE that described the production timer while the body used vi.advanceTimersByTime (fake timers) — a false positive that would have 'fixed' a correct test."
     severity: warn
