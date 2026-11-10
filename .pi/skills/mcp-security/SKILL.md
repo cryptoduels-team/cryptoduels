@@ -5,12 +5,13 @@ description: >-
   Seguridad del Protocolo Model Context Protocol (MCP) para CryptoDuels.
   Cobertura: protocolo stateless (SEP-2575), transporte, OAuth 2.1,
   state handles, SSRF, URL validation, consentimiento local (SEP-1024),
-  ciclo de vida de features (SEP-2596), MRTR, CIMD, Elicitation,
-  estadísticas de seguridad y CVEs 2026, y deprecaciones (SEP-2577).
+  ciclo de vida de features (SEP-2596), extensiones (SEP-2663, SEP-2640),
+  MRTR, CIMD, Elicitation, estadísticas de seguridad y CVEs 2026,
+  deprecaciones (SEP-2577), OWASP GenAI 2026, Securing Agentic V2.
   Triggers: MCP, stateless, server/discover, OAuth, SSRF, stdio,
   consent, state handle, token passthrough, deprecation, SEP-2575,
-  SEP-1024, SEP-2596, SEP-2577, security best practices, MRTR, CIMD,
-  OAuth 2.1, resource parameter, iss validation, Deadbugz, CVE.
+  SEP-1024, SEP-2596, SEP-2577, SEP-2663, SEP-2640, security best
+  practices, MRTR, CIMD, OWASP, OWASP GenAI, Deadbugz, CVE.
 trigger: "cuando se integra, configura o audita servidores/clientes MCP"
 scope: shared
 auto_invoke:
@@ -26,8 +27,8 @@ metadata:
     - "**/serena*"
     - "**/codegraph*"
   priority: 80
-  updated: "2026-10-20"
-  mcp_spec: "2026-09-26"
+  updated: "2026-11-10"
+  mcp_spec: "2026-07-28"
 
 ---
 
@@ -567,6 +568,23 @@ Migrar a SDK v2 para recibir security updates y nuevas features.
 - Actualizar dependencias de MCP SDK en package.json/pnpm-lock
 Source: https://www.developersdigest.tech/blog/mcp-client-features-explained-2026
 
+**RULE MCP-O5 — OWASP GenAI: Securing Agentic Applications V2 (WARNING)**
+| OWASP GenAI | Nov 2026 |
+OWASP GenAI publico "Securing Agentic Applications V2" — guia practica para
+diseno, desarrollo, despliegue y seguridad de agentes AI. CryptoDuels:
+- Los agentes Pi que usan MCP son "agentic applications" — aplica las guias
+- Revisar las recomendaciones de defense-in-depth para la cadena de herramientas
+Source: https://genai.owasp.org/
+
+**RULE MCP-O6 — OWASP GenAI LLM Top 10 (INFO)**
+| OWASP GenAI | edicion 2026, publicada 2026-08-03 |
+Edicion vigente: 2026. Las paginas individuales de riesgos del sitio OWASP siguen
+publicadas con identificadores 2025 (LLM01:2025, LLM02:2025, ...): cita la edicion
+2026 para el catalogo y los identificadores 2025 solo al enlazar una pagina concreta.
+- Referenciar la edicion 2026 para el catalogo de riesgos
+- No presentar los identificadores 2025 como una edicion distinta del catalogo
+Source: https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
+
 ---
 
 ## 12. Ciclo de Vida de Features (SEP-2596)
@@ -601,6 +619,29 @@ Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/s
 
 Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2596-spec-feature-lifecycle-and-deprecation.md,
 https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2577-deprecate-roots-sampling-and-logging.md
+
+---
+
+## 13. Extensiones MCP Verificadas (2026)
+
+**RULE MCP-E1 — SEP-2663 Tasks Extension (WARNING)**
+| SEP-2663 | Final |
+Tasks extension permite operaciones asíncronas. Si un MCP server implementa tasks:
+- `task/id` debe ser no-deterministico y aleatorio (secure random)
+- Task polling requiere autenticación previa (MCP-A1, MCP-A2)
+- `tasks/cancel` es best-effort — no garantizar cancelación
+- No asumir estado final de task sin confirmación expl
+CryptoDuels: `engram` (memory) y `codegraph` (analysis) son locales, no exponen tasks
+Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2663-tasks-extension.md
+
+**RULE MCP-E2 — SEP-2640 Skills Extension (WARNING)**
+| SEP-2640 | Final |
+Skills extension introduce `skill://` URIs. Un MCP server puede exponer skills via:
+- `skill://skill-id/version/path` — URIs con versión explícita
+- El contenido de skill es trusted input — validar fuente
+CryptoDuels: carga skills desde `.pi/skills/` (filesystem local), no via `skill://` URIs
+- Si se adoptan `skill://` URIs en el futuro: validar que el source es de confianza
+Source: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2640-skills-extension.md
 
 ---
 

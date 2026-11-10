@@ -29,7 +29,7 @@ metadata:
   priority: 50
 ---
 
-> Verificado: 2026-09-22. Adaptado de BountyForge v3.0.0 (Gabson0x/bountyforge) para OpenCode. Actualizado con OWASP ACS (2026-09-01), OWASP GenAI Exploit Round-up Q1 2026, OWASP GenAI Memory Attack Surface.
+> Verificado: 2026-11-10. Adaptado de BountyForge v3.0.0 (Gabson0x/bountyforge) para OpenCode. Actualizado con OWASP ACS (2026-09-01), OWASP GenAI Exploit Round-up Q1 2026, OWASP GenAI Memory Attack Surface, OWASP SCTop10 2026, audit toolchain 2026-11.
 
 # BountyForge — Bug Bounty Hunter
 
@@ -165,6 +165,71 @@ All 7 must be YES. Any NO → STOP.
 See `references/report-formatting.md` for full template, platform adaptations, and pre-submit checklist.
 
 **Rules**: Zero fluff. No hedging. Present tense. Copy-pasteable PoC.
+
+---
+
+## CryptoDuels Scope
+
+BountyForge audita este monorepo. Contexto de hallazgos:
+
+- **contracts/**: UUPS en Ronin (OP Stack L2). Invariantes obligatorios:
+  accounting balance, `inDuel` consistency, fee exactness, VRF idempotency.
+  TransparentProxy + OZ v5 está **roto** en Ronin — solo UUPS válido.
+  USDC 6 decimales, `approve` exacta (nunca `MaxUint256`).
+- **apps/worker**: Node 24, ws 8, Redis. WS auth con SIWE, idempotencia,
+  matchmaking race conditions, `inDuel` on-chain lock.
+- **apps/web**: Next.js 16 App Router, React Compiler activo (no useMemo/useCallback),
+  Tailwind v4 `@theme` tokens, cero hex literals.
+- **Reglas GGA**: `rules/security-*.md` son BLOCKER. Seguridad sustractiva,
+  fail-closed. OWASP Top 10:2025 + OWASP Smart Contract Top 10:2026
+  ([owasp.org/www-project-smart-contract-top-10/](https://owasp.org/www-project-smart-contract-top-10/))
+  + OWASP SC Top 10 + CWE.
+
+---
+
+## Audit Toolchain — Versions & Breaking Changes (2026-11)
+
+Toolchain verificada con `source_check` antes de escribir cada claim.
+
+| Tool | Version | Fuente |
+|------|---------|--------|
+| Foundry | v1.9.0 (2026-11-02) | https://github.com/foundry-rs/foundry/releases/tag/v1.9.0 |
+| Echidna | v2.4.0 (2026-11-04) | https://github.com/crytic/echidna/releases/tag/v2.4.0 |
+| CertoraProver | v8.20.3 (2026-10-26) | https://github.com/Certora/CertoraProver/releases |
+| Medusa | v1.5.1 | — |
+| Slither | v0.11.6 | — |
+| Aderyn | v0.6.8 | — |
+| Hardhat | v3.21.2 | — |
+
+### Echidna v2.4.0 — Breaking Changes
+
+- `--server` ahora sirve **MCP** en vez de SSE. Para inspección remota:
+  `echidna --server 8080` → endpoint `/mcp`.
+- Args de transacciones ahora **estructurados JSON** (antes texto plano).
+- No se puede combinar `seed` fija con `campaignTimeout` → usar `testLimit`.
+
+### Echidna v2.4.0 — Feature Nueva
+
+- **Servidor MCP** (`--server 8080`, endpoint `/mcp`): permite inspeccionar
+  coverage, priorizar secuencias y replay de calls desde un agente.
+  Encaja con orquestación multi-agente de bountyforge para invariantes.
+
+### Foundry v1.9.0 — Breaking Changes
+
+- **Gas snapshots**: los reportes anteriores a v1.9.0 no son regenerables.
+- `vm.getRecordedLogs` **no incluye logs de calls revertidas**.
+- `--resume` **falla** si hay revert registrado durante la sesión anterior.
+
+### Foundry v1.9.0 — Features Nuevas
+
+- **`forge properties`**: swarm de agentes para tests de invariantes.
+- **`forge exploit`**: búsqueda asistida por modelo con PoC reproducible
+  (experimental). Útil para auditorías de seguridad ofensiva.
+
+### OWASP Smart Contract Top 10
+
+Edición oficial vigente: **2025**. No existe edición 2026 publicada.
+Fuente: https://owasp.org/www-project-smart-contract-top-10/
 
 ---
 

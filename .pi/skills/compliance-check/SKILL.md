@@ -20,6 +20,7 @@ metadata:
     - "docs/compliance.md"
     - "docs/templates/compliance.md"
   updated: "2026-09-19"
+  last_verified: "2026-11-10"
 ---
 
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
@@ -65,7 +66,12 @@ must cite an artifact that exists in this repo or names a real gap.
 4. On-chain immutability vs RGPD erasure: state the standing position (public
    addresses, lawful basis contract performance, off-chain deletion by
    address) — do not invent new legal theory silently; escalate changes to a
-   human with an ADR via write-adr.
+   human with an ADR via write-adr. Where pseudonimización is used on-chain,
+   EDPB Guidelines 02/2026 on Anonimización provide technical methods
+   (k-anonymity, differential privacy, hashing with salt) — cite as
+   reference, not as a new compliance obligation.
+   Source: https://www.edpb.europa.eu/our-work-tools/general-guidance/
+   guidelines-recommendations-best-practices_en
 5. CRA vulnerability handling: cross-check that the disclosure contact in
    `docs/product/SECURITY.md` is current and that SBOM practice (docs/templates/sbom.md)
    has an owner; reportable-event timing links to incident-response runbooks.

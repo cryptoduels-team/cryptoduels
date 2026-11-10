@@ -19,7 +19,7 @@ metadata:
   filePattern:
     - "docs/security/**"
     - "docs/templates/threat-model.md"
-  updated: "2026-10-13"
+  updated: "2026-11-10"
 ---
 
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
@@ -80,6 +80,18 @@ checklist — it informs, it never gates.
    reportable-event classification into `docs/runbooks/` via
    incident-response.
 7. **Date the document** in its header; record reviewer sign-off at the bottom.
+
+## External references
+
+See `references/attacker-models.md` for attack-pattern catalogs and privacy guidance:
+
+- **CAPEC 3.9** (559 patterns, `capec.mitre.org`): cross-reference each STRIDE threat
+  with CAPEC patterns per boundary (see `references/attacker-models.md` for examples).
+- **EDPB Guidelines 02/2026** (anonimización): apply to the "Identidad SIWE" asset
+  and browser↔WS boundary — ensure no raw addresses in logs/analytics outside EEE
+  without pseudonimisation.
+- **OWASP Threat Modeling**: `owasp.org/projects/threat-modeling-project` (200); the old
+  `www-project-threat-model/` URL returns 404.
 
 ## Boundaries vs sibling skills
 

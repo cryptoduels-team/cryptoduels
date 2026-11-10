@@ -10,9 +10,10 @@ description: >-
   Unicode code point counting, stricter string formats, z.compile()/z.validate()
   for WS hot paths, .exactPartial(), JSON Schema __proto__ hardening),
   env var validation at startup, XSS/CSRF prevention, supply chain defense,
-  OWASP Top 10:2025 alignment, Next.js 16.3.8 (SSRF in Image Optimization — LOW impact for
-  CryptoDuels: static branding templates only, no user-controlled URLs), GHSA-vcvr-r3jv-pc5j RCE
-  in next/og, and security checklist.
+  OWASP Top 10:2025 alignment, Next.js Nov 2026 security release (v16.4.5) — 7 moderate
+  advisories (use cache, Cache Components, Edge cookie exposure, Image Optimization,
+  self-hosted pipelining), SSRF in Image Optimization (LOW — static branding only),
+  GHSA-vcvr-r3jv-pc5j RCE in next/og, and security checklist.
   Triggers on CSP, CORS, security headers, rate limit, origin,
   sanitize, XSS, CSRF, Helmet, input validation, env validation.
 trigger: "cuando se endurecen la seguridad de la aplicación web y el worker"
@@ -32,11 +33,11 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-10-06"
+  updated: "2026-11-10"
   versions:
-    nextjs: "16.3.8"
-    ws: "8.22.0"
-    zod: "4.6.5"
+    nextjs: "16.4.5"
+    ws: "8.22.2"
+    zod: "4.6.7"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
 
@@ -189,7 +190,27 @@ Security and stability patch.
 - **GHSA-3w37-wq28-93x7** (MEDIUM) — Cache leak in root params of nested `use cache` directives. **CryptoDuels impact: LOW** — limited `use cache` usage pattern.
 - **GHSA-h694-7cp9-m8p3** (LOW) — Information disclosure via MCP endpoint on the development server only. **CryptoDuels impact: NOT APPLICABLE** — dev server only.
 
-All Next.js deployments must stay on `>=16.3.8` (latest, Sep 30) to include AVIF RCE fix, next/og RCE fix, and 6 CVEs from 16.3.8 security release.
+All Next.js deployments must stay on `>=16.3.8` to include AVIF RCE fix, next/og RCE fix, and
+6 CVEs from 16.3.8 security release. **November 2026 (v16.4.5, Nov 10)** adds 7 moderate advisories
+(see below). Stay on `>=16.4.5`.
+
+### November 2026 Security Release (v16.4.5, 2026-11-10)
+
+All 7 advisories are **Moderate** severity. Verified via [v16.4.5 release notes](https://github.com/vercel/next.js/releases/tag/v16.4.5).
+
+| GHSA | Advisory | CryptoDuels impact |
+|------|----------|--------------------|
+| GHSA-mfr8-8qww-v76h | Cross-tenant info disclosure in `use cache` via `unstable_cache()` | **NOT APPLICABLE** — project has zero `use cache` / `unstable_cache` usage in `apps/web`. |
+| GHSA-vc7v-qv4w-wrv8 | Cache leak across root param values in nested `use cache` | **NOT APPLICABLE** — no `use cache` usage. |
+| GHSA-vvgp-ww4w-46vf | Cache poisoning of shared fallback shells in Cache Components via placeholder route params | **NOT APPLICABLE** — PPR/cacheComponents disabled. |
+| GHSA-rhh4-g77r-r9qj | Cross-user cache disclosure/poisoning in `use cache` with binary args | **NOT APPLICABLE** — no `use cache` usage. |
+| GHSA-pc58-hwjq-p385 | Cross-client response injection via HTTP/1.1 pipelining (self-hosted) | **LOW** — CryptoDuels deploys on Vercel (not self-hosted), but bump recommended. |
+| GHSA-7qx7-33qx-rqx2 | SVG rejection bypass in `/_next/image` when `dangerouslyAllowSVG: false` | **LOW** — project uses `next/og` `ImageResponse` for static branding only, not `next/image`. |
+| GHSA-f3mh-rxg3-f5g2 | HttpOnly cookie exposure via `x-middleware-set-cookie` in Edge runtime | **MODERATE** — project uses `ImageResponse` in `app/icon.tsx`, `app/apple-icon.tsx`,
+  `app/opengraph-image.tsx` (Edge runtime). Internal header could leak cookie footprint.
+  Fix applied in v16.4.5. **Bump to `>=16.4.5`.** |
+
+All Next.js deployments must stay on `>=16.4.5` (latest stable v16.4.6 also includes these).
 
 **SRI (Subresource Integrity) experimental**: Available as an alternative to nonces for CSP. [source](https://nextjs.org/docs/app/guides/content-security-policy)
 
@@ -198,8 +219,7 @@ nonce-based CSP via `cacheComponents` — the static shell generation does not
 support dynamic nonce injection. CryptoDuels must remain on PPR-disabled mode.
 [source](https://nextjs.org/blog/next-16-3-instant-navigations)
 
-**Zod 4.6.x (Sep 9–13, 2026)** — Patch series (4.6.0 → 4.6.5):
-Rapid iteration over four days. As a minor version's patch series, these releases are expected to contain bug fixes and security hardening without breaking changes. The lockfile resolves Zod `4.6.5` via viem 2.56.7; Wagmi resolves `zod@4.4.3` — verify all consumers are compatible. [npm info](https://www.npmjs.com/package/zod?activeTab=versions). CryptoDuels must stay on `>=4.6.5` to retain the full __proto__ hardening from 4.5.0 plus any 4.6.x security patches.
+**Zod 4.6.7 (2026-10-12)** — Clean release after the supply-chain incident (6 malicious commits on git pushed by compromised credential never reached npm; registry publication migrated to `workflow_dispatch` + mandatory 2FA). No new CVEs or breaking changes. [npm info](https://www.npmjs.com/package/zod?activeTab=versions). CryptoDuels must stay on `>=4.6.7`.
 
 **Nonce entropy (mandatory)**: MDN + OWASP require **minimum 128 bits** of CSPRNG
 output. `crypto.randomBytes(16).toString('base64')` is the canonical pattern.
@@ -227,10 +247,11 @@ CryptoDuels uses `ws 8.x` for WebSocket server/client. Security updates are crit
 - **Empty fragments now counted toward the limit** — prevents bypass via empty fragment frames.
 - **Default values of `maxBufferedChunks` and `maxFragments` reduced** — tighter defaults reduce blast radius of fragment-based attacks.
 
-**ws 8.22.0 (Sep 26, 2026)** — FEATURES + BUG FIXES ([source](https://github.com/websockets/ws/releases/tag/8.22.0)):
-- **New `protocols` option** — subprotocol negotiation support (RFC 6455 §1.9). Not a security change; adds functionality for WS extensions that negotiate subprotocols (e.g., STOMP, MQTT over WS). CryptoDuels does not use subprotocol negotiation.
-- **`websocket.close()` with invalid arguments no longer transitions to `CLOSING` state** — fixes #2337. Prevents state corruption from malformed close calls.
-- **No security fixes** — this is a feature + bug-fix release. The `>=8.21.3` pin remains the security minimum.
+**ws 8.22.2 (2026-11-08)** — BUG FIXES ([source](https://github.com/websockets/ws/releases)):
+- **Fixed userinfo percent-decoding** in URL — was incorrectly decoding userinfo from the URL string.
+- **No longer mutates `url.URL` objects** from http/https modules — prevents side-effects when reusing URL objects.
+- No new CVEs. The known CVEs from earlier (GHSA-96hv-2xvq-fx4p, GHSA-58qx-3vcg-4xpx from May 2026) remain covered.
+- CryptoDuels: bump to `>=8.22.2` recommended for correctness; the `>=8.21.3` security minimum still applies.
 
 **CryptoDuels action items:**
 - Ensure `ws` dependency pinned to `>=8.21.3` (minimum for permessage-deflate + DoS fixes)

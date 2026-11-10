@@ -100,9 +100,16 @@ rules:
   - id: aderyn-analysis/version-up-to-date
     type: config
     target: ".pi/skills/aderyn-analysis/SKILL.md"
-    expect: "version_tracked.*0\\.6\\.8.*verified.*2026-09-22"
-    description: "Skill version_tracked must match latest Aderyn release and verified date must be current"
-    severity: warn
+    expect: "version_tracked:\\s*\"0\\.6\\.8\""
+    description: "version_tracked must match the latest Aderyn release (0.6.8); the verified date has its own rule"
+    severity: info
+
+  - id: aderyn-analysis/verified-date-current
+    type: config
+    target: ".pi/skills/aderyn-analysis/SKILL.md"
+    expect: "verified:\\s*2026-11-10"
+    description: "verified date must be refreshed on every deep refresh (one field per line: a single regex cannot span both fields)"
+    severity: info
 
   - id: aderyn-analysis/mcp-server-available
     type: config

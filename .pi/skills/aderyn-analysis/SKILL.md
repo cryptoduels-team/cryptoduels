@@ -6,7 +6,7 @@ description: >-
   Ronin-specific false positives, report interpretation, MCP server,
   CI Assistant GitHub Action, auditor-mode, custom detectors.
 trigger: "aderyn, cyfrin, second opinion security, centralization risk, aderyn mcp, aderyn ci, auditor mode"
-verified: 2026-09-22
+verified: 2026-11-10
 version_tracked: "0.6.8"
 scope: contracts
 auto_invoke:

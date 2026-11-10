@@ -5,10 +5,10 @@ description: >
   de auditorías externas. Toolchain completo (Certora, Slither, Aderyn, Foundry,
   Medusa, Semgrep, OWASP ZAP), metodología de 6 fases replicando
   Trail of Bits/Cyfrin/OpenZeppelin, 12 vectores de ataque específicos,
-  OWASP SC Top 10 2026, plan de seguridad continua.
+  OWASP SC Top 10 2025, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-10-06
+  Verified: 2026-11-10
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -49,9 +49,9 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 |---|---|---|
 | Slither | **0.11.6** | Agosto 2026 — Serena MCP Server integration, Hardhat v3 support, new detectors (`msg-value-in-nonpayable`, `reentrancy-balance`), FP fixes, 17-27% faster, `--fail-high` flag, `--warn-unused-ignores`, `--timing` para benchmark CI, soporte Solidity 0.8.35 / ERC7201, `codex` detector eliminado — breaking: API Contract class vars y Calls API ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
 | Aderyn | 0.6.8 | Julio 2026 — MCP stdio, structured responses, via_ir semantic ordering, Cyfrin [github.com/Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) |
-| Foundry | **v1.8.5** | Oct 2026 (patch) — bug fixes, sin breaking changes desde v1.8.0. Features v1.8.0: transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes (estabilizados, ya no nightly-only), test JSON file output, locked build mode (`--lock-build` para prevenir concurrent forge processes), **nightly ya no necesario**. `secp256k1 EC arithmetic` cheatcode (signature verification tests), `expectDelegateCall` cheatcode (UUPS proxy upgrade tests con delegatecall), `show fork block on failures` (debug info), `cast events` (escuchar eventos on-chain con filtros), `expectRevert` match EVM errors (match revert reason por nombre + args), `forge validate` (fuzz runs en ficheros), Chisel: `inspect` inline assembly + expose last result como `_` (debug interactivo), anvil built-in Tempo fee payer (miner config integrado). Nuevos post-v1.8.0: `cast --delegate` (delegatecall simulation para probar rutas de upgrade UUPS off-chain, [PR #16422](https://github.com/foundry-rs/foundry/pull/16422)), `forge reinit` (reinitialize submodules, [PR #16508](https://github.com/foundry-rs/foundry/pull/16508)), `cast erc2612` (permit helper, relevante post-MVP si se añaden approvals permit para USDC, [PR #16672](https://github.com/foundry-rs/foundry/pull/16672)), `forge lint` mejorado (detección de storage return mutations, missing-zero-check más estricto, ecrecover lint trackea struct fields, [PR #16624](https://github.com/foundry-rs/foundry/pull/16624), [PR #16608](https://github.com/foundry-rs/foundry/pull/16608)) — [github.com/foundry-rs/foundry/releases](https://github.com/foundry-rs/foundry/releases) |
+| Foundry | **v1.9.0** | Nov 2026 — Breaking: `--debug` abre SolDB (reemplaza a `--debug-layout` eliminado), gas snapshots de tests que deployan con `new` deben regenerarse, `vm.getRecordedLogs` ya no devuelve logs de calls que revierten, `--resume` falla si la secuencia registró un revert, con `always_use_create_2_factory` los deploys salted van por factory (cambian dirección y `msg.sender`). Features nuevas: `forge properties` (swarm de agentes que prueban invariantes), `forge exploit` (búsqueda de bugs asistida por modelo con test reproducible, experimental). [github.com/foundry-rs/foundry/releases/tag/v1.9.0](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0) |
 | Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes (PR [#806](https://github.com/crytic/medusa/pull/806)), corpus clean, parallel replay (v1.4.0, PR [#696](https://github.com/crytic/medusa/pull/696)), branch coverage-guided fuzzing (v1.2.0), external library support, integer overflow + memory leak fixes — complementario a Echidna (ambos activos). Branch coverage-guided fuzzing mejora significativamente coverage ([github.com/crytic/medusa/pull/585](https://github.com/crytic/medusa/pull/585), [696](https://github.com/crytic/medusa/pull/696), [630](https://github.com/crytic/medusa/pull/630)) |
-| Certora Prover | **8.13.0** | Mayo 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` |
+| Certora Prover | **8.20.3** | Oct 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` — [github.com/Certora/CertoraProver/releases](https://github.com/Certora/CertoraProver/releases) |
 | Semgrep | **v1.179.0** (2026-10-02) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only` (v1.165.0+, reemplaza `--x-no-python-schema-validation`), bun.lock parsing (nueva superficie de detección supply chain — SBOM/AI-BOM) — [github.com/semgrep/semgrep/releases/tag/v1.179.0](https://github.com/semgrep/semgrep/releases/tag/v1.179.0) |
 | OWASP ZAP | 2.17.0+ | 2026 — PTK add-on, WebSocket fuzzing |
 | TruffleHog | latest (v4+) | 800+ detectors, TruffleHog Analyze, `.trufflehog.red` config |
@@ -69,8 +69,17 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **Echidna 2.3.0** | Eliminados Etheno, estimateGas, symExecConcolic | Si hay config de Echidna que referencie estas herramientas | Eliminar referencias; migrar a Medusa o Foundry para esas capacidades ([github.com/crytic/echidna/releases/tag/v2.3.0](https://github.com/crytic/echidna/releases/tag/v2.3.0)) |
 | **Echidna 2.3.0** | Cheatcode `difficulty` deprecado → `prevrandao` | Si hay invariant tests usando `difficulty` | Reemplazar `difficulty` por `prevrandao` en todos los specs ([github.com/crytic/echidna/releases/tag/v2.3.0](https://github.com/crytic/echidna/releases/tag/v2.3.0)) |
 | **Foundry** | `--lock-build` obligatorio para prevencir concurrent forge processes | CI con forge paralelo puede corromper build cache | Agregar `--lock-build` a todos los jobs forge ([github.com/foundry-rs/foundry/pull/16048](https://github.com/foundry-rs/foundry/pull/16048)) |
+| **Echidna 2.4.0** | `--server` sirve MCP (no SSE); args JSON de transacciones ahora valores estructurados (bytes hex strings, arrays/tuples JSON arrays); no se puede combinar seed fija con campaign timeout (usar `testLimit`) | Si hay config de Echidna con `--server`, args complejos o seed+timeout, la corrida falla | Migrar a endpoint `/mcp` para inspección, reformatar args, usar `testLimit` en vez de seed+timeout ([github.com/crytic/echidna/releases/tag/v2.4.0](https://github.com/crytic/echidna/releases/tag/v2.4.0)) |
+| **Foundry v1.9.0** | `--debug-layout` eliminado (reemplazado por SolDB en `--debug`); gas snapshots de tests con `new` deben regenerarse; `vm.getRecordedLogs` ya no devuelve logs de calls que revierten; `--resume` falla si secuencia registró revert | Spec de invariants con `--debug-layout` o snapshots de `new`; tests que leen logs de calls revertidas | Eliminar `--debug-layout`, regenerar gas snapshots, verificar que invariant tests no dependan de `vm.getRecordedLogs` post-revert ([github.com/foundry-rs/foundry/releases/tag/v1.9.0](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0)) |
 
-### Features nuevas de Foundry v1.8.5 + v1.8.0 (antes nightly-only, ahora stable)
+### Features nuevas de Foundry v1.9.0 (2026-11-02)
+
+| Feature | Uso en CryptoDuels | Fuente |
+|---|---|---|
+| `forge properties` | Swarm de agentes que prueban invariantes — nueva herramienta para las 4 invariantes del Vault (solvencia, inDuel, fee exactness, VRF idempotency) — complemento a Medusa y Certora | [github.com/foundry-rs/foundry/releases/tag/v1.9.0](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0) |
+| `forge exploit` (experimental) | Búsqueda de bugs asistida por modelo con test reproducible — útil para los 12 vectores de ataque | [github.com/foundry-rs/foundry/releases/tag/v1.9.0](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0) |
+
+### Features de Foundry v1.8.x (estable, consolidadas)
 
 | Feature | Uso en CryptoDuels | Fuente |
 |---|---|---|
@@ -91,17 +100,16 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | `forge generate` removido | Deprecated eliminado (era nightly-only) ([github.com/foundry-rs/foundry/pull/16242](https://github.com/foundry-rs/foundry/pull/16242)) | Cleanup |
 | Foundryup usa Rust por defecto | `--rustup` explícito ya no necesario ([github.com/foundry-rs/foundry/pull/15498](https://github.com/foundry-rs/foundry/pull/15498)) | Setup |
 
-### Features nuevas de Echidna v2.3.3 (desarrollo activo)
+### Features nuevas de Echidna v2.4.0 (2026-11-04)
 
 | Feature | Uso en CryptoDuels | Fuente |
 |---|---|---|
-| `excludeViewPure` | Excluir funciones view/pure del fuzzing — reducir ruido en invariant tests ([PR #1552](https://github.com/crytic/echidna/pull/1552)) | Property testing efficiency |
-| Foundry reproducers | Assertion failures generan scripts Foundry reproducibles — debug inmediato ([PR #1550](https://github.com/crytic/echidna/pull/1550)) | Debugging workflow |
-| RPC retries con exponential backoff + cooldown compartido | Crítico para RPC de Ronin que tiene rate limits (100 req/s HTTP) — reintenta automáticamente ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)) | Ronin RPC resilience |
-| `vm.expectRevert` completa | Soporte completo de la familia de cheatcodes Foundry ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)) | Cheatcode compat |
-| `assertApproxEqAbs` / `assertApproxEqRel` | Aproximate assertions para tests de fees y balances ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)) | Fee/balance testing |
-| Argumentos dinámicos en modo simbólico | Concretizados a longitud 128 — mejorar coverage en funciones con parámetros dynamic ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)) | Symbolic execution |
-| MCP server (preview) | AI-assisted fuzzing experimental — integración con LLMs para guided property generation ([github.com/crytic/echidna/releases/tag/v2.3.2-agents-preview-1](https://github.com/crytic/echidna/releases/tag/v2.3.2-agents-preview-1)) | Future: AI-assisted fuzz |
+| Servidor MCP (`--server 8080`, endpoint `/mcp`) | Inspeccionar coverage, priorizar secuencias, replay de calls desde LLM — reemplaza al preview de v2.3.2 ([github.com/crytic/echidna/releases/tag/v2.4.0](https://github.com/crytic/echidna/releases/tag/v2.4.0)) | AI-assisted fuzzing (production) |
+| `--test-mode verification` | Modo de verificación para invariantes — usar con MCP server para validación guiada | Property testing refinement |
+| Args JSON estructurados | Bytes hex strings y arrays/tuples JSON para transacciones complejas | Fuzzing de contratos con parámetros multi-tupla |
+| **Nota**: no combinar seed fija con campaign timeout — usar `testLimit` en su lugar | Previne resultados no determinísticos | Configuración de corrida |
+
+> **Echidna v2.3.3 (jul 2026) features aún válidas**: `excludeViewPure`, Foundry reproducers, RPC retries exponential backoff, `vm.expectRevert` completa, `assertApproxEqAbs`/`Rel`, argumentos dinámicos simbólicos.
 
 ### Capa de contratos
 
@@ -109,9 +117,10 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 |---|---|---|
 | **Slither** v0.11.6 | Análisis estático | `cd contracts && slither . --hardhat-ignore-compile --fail-high` |
 | **Aderyn** v0.6.8 | Análisis estático | `cd contracts && aderyn .` |
-| **Foundry** v1.8.5 | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/ --lock-build` |
+| **Foundry** v1.9.0 | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/ --lock-build`
+| **Foundry** `forge properties` | Swarm de agentes para probar las 4 invariantes del Vault | Nuevo en v1.9.0 |
 | **Medusa** v1.5.1 | Parallel fuzzing | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
-| **Certora** v8.13.0 | Verificación formal | `certoraRun --server ronin contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
+| **Certora** v8.20.3 | Verificación formal | `certoraRun --server ronin contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
 | **Solhint** | Linter | `solhint 'contracts/src/**/*.sol'` |
 
 ### Capa backend (Node.js / WebSocket)
@@ -127,7 +136,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 | Prioridad | Herramienta | Estado actual | Acción |
 |---|---|---|---|
-| **P0** | Certora Prover v8.13 | NO TENEMOS | CVL 2, `links` block, `safeCasting`, `@withrevert` |
+| **P0** | Certora Prover v8.20 | NO TENEMOS | CVL 2, `links` block, `safeCasting`, `@withrevert` |
 | **P0** | TruffleHog CI | NO TENEMOS | 800+ detectors, 0 verified secrets = pre-deploy gate |
 | **P1** | Medusa v1.5.1 | NO TENEMOS | `assert*` cheatcodes, corpus clean, parallel replay |
 | **P1** | OWASP ZAP v2.17.0 | NO TENEMOS | PTK add-on, bare Docker para CI |
@@ -179,7 +188,7 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 - [ ] Socket Certified Patches: verificar que dependencias críticas tengan patches certificados (Jul 27+, Socket.dev)
 - [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026; Large-Scale GA Abuse → cPanel Jul 22)
 - [ ] Slither + Aderyn: 0 findings HIGH/CRITICAL sin justificación documentada
-- [ ] Foundry v1.8.5 `--lock-build`: CI determinista sin concurrent forge processes
+- [ ] Foundry v1.9.0 `--lock-build` + SolDB: CI determinista sin concurrent forge processes; no usar `--debug-layout` (eliminado)
 - [ ] 4 invariantes formales del Vault: mínimo Foundry + Medusa passing
 - [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes (**CI gate: `medusa fuzz --target contracts/test/invariant/` en push a main**)
 - [ ] Coverage de tests Solidity: ≥ 95% lines, ≥ 90% branches en Vault y GameResolver
@@ -205,7 +214,7 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 | `aderyn-analysis` | 0 HIGH+ unjustified | `aderyn .` exit code |
 | `contract-invariant-testing` | 4/4 invariantes Vault verificadas | Foundry + Medusa passing reports |
 | `solidity-testing` | ≥ 95% lines, ≥ 90% branches | `forge coverage --report summary --ir-minimum` |
-| `defi-security` | OWASP SC 2026 1-10 verificados | `references/manual-review-checklist.md` checked |
+| `defi-security` | OWASP SC 2025 1-10 verificados | `references/manual-review-checklist.md` checked |
 | `blockchain-game-security` | Full-stack threat model documentado | `docs/product/SECURITY.md` updated |
 | `siwe-authentication` | Replay protection + nonce queue verified | Vitest passing + integration test |
 | `operator-wallet-management` | Volume caps + balance monitoring | Redis counter + error tracking alert configurada |
@@ -271,7 +280,7 @@ Las 4 invariantes formales del Vault — el corazón de la seguridad.
 **Ejecutar:** Ver `references/invariant-tests.md`
 
 
-> **Nota:** Echidna v2.3.3 (jul 2026) tiene desarrollo activo con features nuevas (MCP server para AI-assisted fuzzing, Foundry reproducers para assertion failures, RPC retries con exponential backoff — crítico para RPC de Ronin). Medusa v1.5.1 sigue siendo complementario para parallel coverage-guided fuzzing. Foundry fuzzing sancov-edge + Medusa parallel coverage-guided + Echidna para property testing son las herramientas de invariant testing en producción..
+> **Nota:** Echidna v2.4.0 (nov 2026) tiene servidor MCP production (`--server 8080`, endpoint `/mcp`) para AI-assisted fuzzing y `--test-mode verification`. Foundry v1.9.0 añade `forge properties` (swarm de agentes para invariantes) y `forge exploit` (experimental). Medusa v1.5.1 sigue complementario para parallel coverage-guided fuzzing. Foundry fuzzing sancov-edge + Medusa parallel coverage-guided + Echidna MCP para property testing son las herramientas de invariant testing en producción.
 
 - [ ] Foundry latest invariant tests con Sancov edges coverage
 - [ ] Medusa v1.5.1: parallelized coverage-guided fuzzing
@@ -295,7 +304,7 @@ Prueba matemática de invariantes con Certora Prover v8.13.0.
 
 **Ejecutar:** Ver `references/manual-review-checklist.md`
 
-- [ ] OWASP SC Top 10 2026 verificadas con código específico
+- [ ] OWASP SC Top 10 2025 verificadas con código específico
 - [ ] 12 vectores de ataque revisados (ver tabla abajo)
 - [ ] Backend: SIWE, WS, operator wallet, rate limiting
 - [ ] Frontend: CSP, CORS, input validation, secrets

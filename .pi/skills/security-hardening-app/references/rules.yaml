@@ -81,17 +81,17 @@ rules:
     severity: error
 
   - id: security-hardening-app/config/zod-4-prototype-pollution
-    type: config
+    type: version
     target: package.json
-    expect: "zod@>=4.5"
-    description: "Zod >= 4.5.0 obligatorio: __proto__ SIEMPRE eliminado en object/record parsers + JSON Schema error formatting. 4.4 era parcial (solo catchall). CVE-2026-6991 CUID SQLi patched en 4.4."
+    expect: "zod@>=4.6.7"
+    description: "Zod >= 4.6.7 obligatorio: __proto__ SIEMPRE eliminado (4.5.0+), CVE-2026-6991 CUID SQLi patched (4.4+). 4.6.x incluye hardening post-supply-chain."
     severity: error
 
   - id: security-hardening-app/config/zod-4-cuid-sqli
-    type: config
+    type: version
     target: package.json
-    expect: "zod@>=4.5"
-    description: "Zod >= 4.5.0 obligatorio: CVE-2026-6991 CUID handler SQL injection (CWE-74) patched en 4.4. __proto__ full hardening en 4.5."
+    expect: "zod@>=4.6.7"
+    description: "Zod >= 4.6.7 obligatorio: CVE-2026-6991 CUID handler SQL injection (CWE-74) patched en 4.4+. Supply-chain hardening en 4.6.x."
     severity: error
 
   - id: security-hardening-app/config/env-validation
@@ -153,8 +153,8 @@ rules:
   - id: security-hardening-app/config/nextjs-version
     type: version
     target: package.json
-    expect: "next.*16\\.3\\.\\d+|next@>=16\\.3\\.\\d+"
-    description: "Next.js >= 16.3.0 obligatorio — patchea CVE-2025-13465 (lodash), activa validateRSCRequestHeaders (previene RSC header injection). 16.3.3 patchea 2 CRITICAL RCEs (Windows servers + Image Optimization AVIF)."
+    expect: "next.*16\\.4\\.\\d+|next@>=16\\.4\\.\\d+"
+    description: "Next.js >= 16.4.5 obligatorio — añade 7 advisarios MODERATE de Nov 2026 (use cache, Cache Components, Edge runtime cookie exposure via x-middleware-set-cookie, Image Optimization SVG). 16.3.x y 16.4.0-4.3 carecen de estos fixes. 16.3.x patchea CVE-2025-13465 (lodash) + 2 CRITICAL RCEs (Windows + AVIF)."
     severity: error
 
   - id: security-hardening-app/config/zod-cuid2
