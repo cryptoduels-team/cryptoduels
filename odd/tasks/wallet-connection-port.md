@@ -67,14 +67,18 @@ necesario). Ya ocurrió una vez con 43 tests.
 - No se toca la configuración de wagmi ni la versión de la dependencia (bloqueada,
   ADR-0032).
 
-## Hallazgos preexistentes que este trabajo NO arregla (reportados, no silenciados)
+## Hallazgos preexistentes: cerrados en esta rama
 
-- `apps/web/src/duels/hooks/useDuelResultVerification.ts` ya tenía **431 líneas** en `main`,
-  por encima del tope de 400. Este cambio le añade una línea (el import de la costura)
-  y queda en 432. Extraer algo de ese hook es cirugía en el camino de verificación de
-  resultados: merece su propio PR, no colarla aquí.
-- El mismo archivo usa `console.error` para el log estructurado de eventos saltados.
-  Es anterior a este trabajo y también va aparte.
+- `apps/web/src/duels/hooks/useDuelResultVerification.ts` tenía **431 líneas** en `main`
+  (tope 400) y este cambio lo dejaba en 432. Ahora son **382**: el concern de
+  `sessionStorage` se movió a `useDuelVerificationPersistence.ts` y el vocabulario del
+  estado a `duels/lib/duel-verification-state.ts`, sin ciclo de imports y con la misma
+  conducta (mismas claves, mismo TTL, mismos puntos de limpieza).
+- El mismo archivo registraba los saltos de fondos con `console.error`, que no sale del
+  navegador. Ahora van por `logEvent()`, el camino de telemetría del proyecto, así que
+  llegan al rastro estructurado que pide la regla de logging. Los dos tests que fijaban
+  la llamada a consola ahora fijan el evento enviado (en rojo antes del cambio).
+- Los tres `eslint-disable` de esa ruta ahora dicen por qué existen.
 
 ## Nota de slice
 
