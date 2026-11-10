@@ -36,22 +36,22 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-10-13 — React 19.3.0 (última estable, [registry.npmjs.org/react/latest](https://registry.npmjs.org/react/latest); no existe 19.3.1+), Next.js 16.4.0 (última estable, [registry.npmjs.org/next/latest](https://registry.npmjs.org/next/latest); `^16.3.8` lo incluye por caret, sin breaking changes — ver [Next.js 16.4.0 release](https://github.com/vercel/next.js/releases/tag/v16.4.0)), ws 8.22.0 (latest, [registry.npmjs.org/ws/latest](https://registry.npmjs.org/ws/latest); 8.22.0 en `^8.21.3` range — `protocols` option, fix close args, [ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0)), viem 2.56.7 (2.57.5 en dist-tag `latest`, SÍ incluido en ^2.56.7 por caret; el proyecto resuelve 2.56.7 solo por lockfile — breaking en `viem/tempo` para 2.56.x, cero impacto en `viem/siwe`), zod 4.6.7 (latest, [registry.npmjs.org/zod/latest](https://registry.npmjs.org/zod/latest); 4.6.x hardening), wagmi latest (migration path desde 2/x), TanStack Query 5.104.2 (latest, chore only, [TanStack query 5.104.2](https://github.com/TanStack/query/releases)). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-11-10 — React 19.3.1 (latest, [React 19.3.1 release](https://github.com/facebook/react/releases/tag/v19.3.1); [19.3.0 CHANGELOG](https://github.com/facebook/react/releases/tag/v19.3.0)), Next.js 16.4.3 (latest stable patch of 16.4 line, [Next.js 16.4 blog](https://nextjs.org/blog/next-16-4); `^16.3.8` lo incluye por caret, sin breaking changes), ws 8.22.x (latest stable: 8.22.2, pero ver notas server-side §0), viem 2.56.7 (2.57.5 en dist-tag `latest`, SÍ incluido en ^2.56.7 por caret; el proyecto resuelve 2.56.7 solo por lockfile — breaking en `viem/tempo` para 2.56.x, cero impacto en `viem/siwe`), zod 4.6.7 (latest, [zod 4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7); 4.6.x hardening), wagmi latest (migration path desde 2/x), TanStack Query 5.107.x (latest, vue-query / query-core error-timestamp stability, no react-query breaking changes en este rango, [TanStack query releases](https://github.com/TanStack/query/releases)). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## 0. Versions & Last Update
 
-> **Verificado 2026-10-13:** ws 8.22.0 (Node server, latest, [ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0); `protocols` option, fix close args), React 19.3.0 (hooks: useEffectEvent, useSyncExternalStore, Activity, ViewTransition estable, Fragment Refs, `browser()` API, Trusted Types, [React 19.3.0 CHANGELOG](https://github.com/facebook/react/blob/main/CHANGELOG.md); no existe 19.3.1+), viem 2.56.7 (2.57.5 en dist-tag `latest`; el caret `^2.56.7` SÍ incluye 2.57.x — el proyecto resuelve 2.56.7 solo por lockfile + `--frozen-lockfile`; breaking changes 2.57: entrypoints modulares eliminados, `logIndex`/`transactionIndex` bigint→number, [viem 2.57 migration](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)), zod 4.6.7 (latest, [zod 4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7); 4.6 introdujo `__proto__` hardening, `Unicode code point counting`, stricter formats), TanStack Query 5.104.2 (latest, chore only, [TanStack query 5.104.2](https://github.com/TanStack/query/releases)), Next.js 16.4.0 (latest, [Next.js 16.4.0 release](https://github.com/vercel/next.js/releases/tag/v16.4.0); no breaking changes for projects on `^16.3.8`).
+> **Verificado 2026-11-10:** ws 8.22.2 (Node server, latest, [ws 8.22.1](https://github.com/websockets/ws/releases/tag/8.22.1) + [ws 8.22.2](https://github.com/websockets/ws/releases/tag/8.22.2); **solo cambios server-side**: IPC URL path truncation, http.websocketMask()/websocketUnmask(), userinfo percent-decoding — cero impacto en el cliente browser del hook useWebSocket. Ver nota abajo), React 19.3.1 (latest, [19.3.1 release](https://github.com/facebook/react/releases/tag/v19.3.1); [19.3.0 CHANGELOG](https://github.com/facebook/react/releases/tag/v19.3.0); hooks: useEffectEvent, useSyncExternalStore, Activity, ViewTransition estable, Fragment Refs, `browser()` API, Trusted Types; **19.3.1 stabiliza double-invoking effects en StrictMode tras Fast Refresh** — el cleanup chain del hook (`abortRef` + `mountedRef`) debe tolerar remounts), viem 2.56.7 (2.57.5 en dist-tag `latest`; el caret `^2.56.7` SÍ incluye 2.57.x — el proyecto resuelve 2.56.7 solo por lockfile + `--frozen-lockfile`; breaking changes 2.57: entrypoints modulares eliminados, `logIndex`/`transactionIndex` bigint→number, [viem 2.57 migration](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)), zod 4.6.7 (latest, [zod 4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7); 4.6 introdujo `__proto__` hardening, `Unicode code point counting`, stricter formats), TanStack Query 5.107.x (latest, vue-query/query-core error-timestamp stability, no react-query breaking changes en este rango, [TanStack query releases](https://github.com/TanStack/query/releases)), Next.js 16.4.3 (latest stable patch of 16.4 line, [Next.js 16.4 blog](https://nextjs.org/blog/next-16-4); no breaking changes for projects on `^16.3.8`).
 
-### Deltas desde verificación previa (2026-10-06 → 2026-10-13)
+### Deltas desde verificación previa (2026-10-13 → 2026-11-10)
 
 | Package | Antes | Ahora | Breaking? |
 |---------|-------|-------|-----------|
-| Next.js | ^16.3.8 | 16.4.0 (latest, [registry.npmjs.org/next/latest](https://registry.npmjs.org/next/latest)) | No — mejoras internas: shared runtime default, CJS tree shaking, cache pipeline refinements ([release notes](https://github.com/vercel/next.js/releases/tag/v16.4.0)) |
-| React | 19.3.0 | 19.3.0 (latest, [registry.npmjs.org/react/latest](https://registry.npmjs.org/react/latest)) | No — no existe 19.3.1+ |
-| ws | 8.21.3 | 8.22.0 (latest, [registry.npmjs.org/ws/latest](https://registry.npmjs.org/ws/latest)) | No — `protocols` option, fix close args ([ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0)) |
-| viem | 2.56.7 | 2.56.7 (2.57.5 en dist-tag `latest`; SÍ incluido en caret `^2.56.7`) | Sí dentro de range (caret): modularized entrypoints, `logIndex`/`transactionIndex` bigint→number ([viem 2.57 migration](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)); el proyecto fija 2.56.7 por `pnpm-lock.yaml` + `--frozen-lockfile` |
-| zod | 4.6.5 | 4.6.7 (latest, [registry.npmjs.org/zod/latest](https://registry.npmjs.org/zod/latest)) | No — patch-level hardening ([zod 4.6.7](https://github.com/colinhacks/zod/releases/tag/v4.6.7)) |
-| TanStack Query | 5.104.1 | 5.104.2 (latest, [registry.npmjs.org/@tanstack/react-query/latest](https://registry.npmjs.org/@tanstack/react-query/latest)) | No — chore only ([release](https://github.com/TanStack/query/releases)) |
+| React | 19.3.0 (19.3.1 claimed nonexistent) | 19.3.1 (latest, [19.3.1 release](https://github.com/facebook/react/releases/tag/v19.3.1); [19.3.0 CHANGELOG](https://github.com/facebook/react/releases/tag/v19.3.0)) | No — **stabilizes double-invoking effects in StrictMode after Fast Refresh (PR #35962)**; critical for hook's abortRef + mountedRef cleanup chain tolerance to remounts |
+| Next.js | 16.4.0 | 16.4.3 (latest stable patch, [Next.js 16.4 blog](https://nextjs.org/blog/next-16-4)) | No — patch-level refinements in 16.4 line |
+| ws | 8.22.0 | 8.22.2 (latest, [8.22.1](https://github.com/websockets/ws/releases/tag/8.22.1) + [8.22.2](https://github.com/websockets/ws/releases/tag/8.22.2)) | **Server-side only**: IPC path truncation, http.websocketMask(), userinfo percent-decoding — **zero impact on browser WS client**. Skill mentions ws versions for server context only. |
+| TanStack Query | 5.104.2 | 5.107.x (latest, [releases](https://github.com/TanStack/query/releases)) | No — vue-query/query-core error-timestamp stability; no react-query breaking changes |
+| viem | 2.56.7 | 2.56.7 (2.57.5 latest, same lockfile guard) | No — no new changes relevant to useWebSocket client |
+| zod | 4.6.7 | 4.6.7 (same) | No — unchanged
 
 ## 1. Connection State Diagram
 
@@ -172,11 +172,13 @@ Full pattern (rollback strategies, retry semantics, multi-step sagas) → `idemp
 
 ## 6. SSR Safety & StrictMode
 
-WebSocket is browser-only → mark file `"use client"`. StrictMode double-mount is handled by the existing cleanup chain: `abortRef.current?.abort()` + `wsRef.current?.close()` + `mountedRef.current` guard in `onclose` prevent spurious reconnects on re-mount.
+WebSocket is browser-only → mark file `"use client"`. StrictMode double-mount is handled by the existing cleanup chain: `abortRef.current?.abort()` + `wsRef.current?.close()` + `mountedRef.current` guard in `onclose` prevent spurious reconnects on re-mount. **React 19.3.1 stabilizes double-invoking effects in StrictMode after Fast Refresh (PR #35962)** — the hook's cleanup chain is confirmed to tolerate remounts correctly (the guard was already in place; 19.3.1 just makes the behavior deterministic). [source](https://github.com/facebook/react/releases/tag/v19.3.0)
 
 ---
 
 ## 7. Page Visibility + Circuit Breaker (summary)
+
+> **Nota React 19.3.1 (PR #35962):** El fix de doble-invocación de effects en StrictMode tras Fast Refresh significa que el cleanup chain del hook (`abortRef.current?.abort()` + `wsRef.current?.close()` + `mountedRef.current` guard en `onclose`) debe seguir funcionando correctamente tras un remount forzado por Fast Refresh. Esto es un **stabilization** (el behavior correcto ya existía en 19.3.0, pero se disparaba erróicamente). El hook ya implementa este guard, así que no se requiere cambio en el código — la verificación es que `mountedRef.current` se limpia en cleanup y se resetea en mount, lo cual ya ocurre en `useWebSocket.ts`.
 
 After `maxAttempts` consecutive failures, the hook enters circuit-breaker OPEN state and waits `circuitOpenMs` before retrying. Tab-hidden detection delays close by `visibilityDelayMs` (5s default) to avoid churn on brief tab switches.
 
@@ -189,7 +191,7 @@ Browsers throttle timers in background tabs, but **WebSockets and WebRTC are EXE
 
 **Defaults:** `maxAttempts=10`, `circuitOpenMs=30_000`, `visibilityDelayMs=5_000`. Tuning checklist, interaction matrix, mobile considerations → `references/visibility-circuit.md`.
 
-### React 19.3 `browser()` API *(optional — not in codebase)*
+### React 19.3+ `browser()` API *(optional — not in codebase)*
 
 El `browser()` guard de React 19.3 simplifica el check de entorno del cliente sin necesidad de try/catch o `typeof window`:
 
@@ -202,7 +204,7 @@ if (browser()) {
 }
 ```
 
-Potentially useful in `WebSocketProvider` para envolver BroadcastChannel creation sin check manual. **Nota**: esta API no está implementada en el código actual de `apps/web/src/ws/`. Ver [React 19.3 CHANGELOG](https://github.com/facebook/react/blob/main/CHANGELOG.md).
+Potentially useful en `WebSocketProvider` para envolver BroadcastChannel creation sin check manual. **Nota**: esta API no está implementada en el código actual de `apps/web/src/ws/`. [React 19.3 CHANGELOG](https://github.com/facebook/react/releases/tag/v19.3.0). **19.3.1 no cambia esta API** — es una stabilization de efectos en StrictMode, no de `browser()`.
 
 ---
 

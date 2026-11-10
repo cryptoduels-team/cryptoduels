@@ -48,10 +48,10 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-10-13** — version claims refresh (viem 2.57.5, TanStack Query 5.104.2, Privy JWT spec).
+> **Verificado: 2026-11-10** — version claims refresh (viem 2.57.17, TanStack Query 5.107.1, Privy JWT spec).
 > **Wagmi latest = 3.7.7 (2026-08-27)**, dist-tag `latest` ahora apunta a v3. tanto-widget sigue en Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ^2` in `package.json` (latest v2 = 2.19.5, peer `viem: 2.x` — pin decision unchanged). 3.7.7 = patch only: fixes Tempo Zone action compatibility with viem 2.56.0 + Metro connector crash; bumps @wagmi/core 3.6.5, @wagmi/connectors 8.2.0 (min `accounts` peer 0.18). [fuente: wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7), [fuente: wagmi 2.19.5 on npm](https://registry.npmjs.org/wagmi/2.19.5). See §14 and §17 for full migration map.
-> **Viem ^2.56.7 (apps/web, 2026-09)**: apps/web pinned `^2.56.7`. 2.56.0 breaking changes scoped entirely to `viem/tempo` — no impact on CryptoDuels. **2.57.x breaking changes:** (1) modular entrypoints REMOVED — import from `viem` directly; (2) `logIndex`/`transactionIndex` on `Log` changed from `bigint` to `number`; (3) `prepareRequest` → `prepareTransactionRequest` moved to `viem/actions`. Patch 2.57.4 agrega fix a `waitForTransactionReceipt` para reverted txs (#5190) — mejora UX de fail states en deposits. 2.57.5 agrega QMS Testnet y Blessing Circle chains (sin impacto CryptoDuels). npm latest = 2.57.5 (2026-10-12). See §14 for full migration details. [fuente: package.json], [fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
-> **TanStack Query 5.104.2 (npm latest)**: `queryClient.fetchQuery`, `prefetchQuery`, `ensureQueryData` DEPRECATED → use `queryClient.query()` / `queryClient.infiniteQuery()`. New exports: `FocusManager`, `OnlineManager`, `TimeoutManager` types. apps/web pin: `^5.103.1`. [fuente: TanStack Query CHANGELOG](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
+> **Viem ^2.56.7 (apps/web, 2026-09)**: apps/web pinned `^2.56.7`. 2.56.0 breaking changes scoped entirely to `viem/tempo` — no impact on CryptoDuels. **2.57.x breaking changes:** (1) modular entrypoints REMOVED — import from `viem` directly; (2) `logIndex`/`transactionIndex` on `Log` changed from `bigint` to `number`; (3) `prepareRequest` → `prepareTransactionRequest` moved to `viem/actions`. Patches: 2.57.4 fix `waitForTransactionReceipt` reverted txs (#5190); 2.57.11 default cacheTime for block number = `min(pollingInterval, chain.blockTime / 2)`; 2.57.12 `waitForTransactionReceipt` gains `replacement` param para detectar tx reemplazada antes del primer poll; `watchEvent` pasa `strict: true` al fallback `getLogs`; 2.57.17 `parseEventLogs` filter fix — ya no drop matches cuando integer event filters son JS numbers vs decoded bigints. npm latest = 2.57.17. See §14 for full migration details. [fuente: package.json], [fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
+> **TanStack Query 5.107.1 (npm latest)**: `queryClient.fetchQuery`, `prefetchQuery`, `ensureQueryData` DEPRECATED → use `queryClient.query()` / `queryClient.infiniteQuery()`. New exports: `FocusManager`, `OnlineManager`, `TimeoutManager` types. apps/web pin: `^5.103.1`. query-devtools 5.107.0 añade filter scope toggle (query key / data / both). [fuente: TanStack Query CHANGELOG](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
 > **Viem v3 en el horizonte**: dist-tag `next` de npm apunta a `3.0.0-next.13` — major v3 aún no estable. [fuente: viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags). Cuando v3 se estabilice, re-evaluar el peer `viem: 2.x` de wagmi v2 y la compatibilidad de tanto-widget. Ver §14.
 > **TanStack Query deprecations**: Si se usa `queryClient.fetchQuery`/`prefetchQuery`/`ensureQueryData` directamente (no por Wagmi), migrar a `queryClient.query()` / `queryClient.infiniteQuery()`. Ver §14.
 > **Tempo Amount objects (wagmi core #5188)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
@@ -264,6 +264,12 @@ useWatchContractEvent({
 
 **Critical rule:** Verify duel result against on-chain `DuelResolved` event, NOT only the WS message.
 
+> **viem 2.57.17 parseEventLogs filter fix:** Antes, cuando event filters en JavaScript eran números (no bigint) y los valores decodeados eran bigints, `parseEventLogs` dropaba los matches. Esto afectaba el patrón de verificación on-chain (§6). Con 2.57.17 (apps/web `^2.56.7` resuelve a este), la verificación `match.args.duelId === activeDuelId` ya no sufre de este problema. [fuente: viem 2.57.17 release — PR #5428](https://github.com/wevm/viem/releases)
+>
+> **viem 2.57.12 replacement detection:** `waitForTransactionReceipt` ahora acepta parámetro `replacement` para detectar cuando una tx fue reemplazada (dropped + rebroadcast con mayor gas) antes del primer poll. El `onReplaced` callback también dispara para confirmaciones > 1. Relevante para deposit/withdraw UX. [fuente: viem 2.57.12 release — PR #5284](https://github.com/wevm/viem/releases)
+>
+> **viem 2.57.12 watchEvent strict:** `watchEvent` ahora pasa `strict: true` al fallback `getLogs`, evitando que se emitan logs que no coinciden en RPCs sin soporte de filtros. [fuente: viem PR #5309](https://github.com/wevm/viem/releases)
+
 ---
 
 ## 7. WebSocket Client + SIWE (Client-Side)
@@ -367,7 +373,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem Updates (2026)
 
-> **Verificado 2026-10-13:** wagmi: ^2 (v3 bloqueado), viem: ^2.56.7 (breaking 2.57.x — ver abajo), tanto-widget ^0.0.5, TanStack Query ^5.103.1 (npm latest 5.104.2).
+> **Verificado 2026-11-10:** wagmi: ^2 (v3 bloqueado), viem: ^2.56.7 (breaking 2.57.x — ver abajo, latest 2.57.17), tanto-widget ^0.0.5, TanStack Query ^5.103.1 (npm latest 5.107.1).
 
 Habilitar multicall:
 ```typescript

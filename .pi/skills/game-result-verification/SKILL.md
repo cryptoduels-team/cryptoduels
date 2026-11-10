@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-10-13 — viem 2.56.7 (dist-tag `latest` = 2.57.5 since 2026-10-12; project pin ^2.56.7; 2.56.x safe — breaking changes scoped to viem/tempo only; `pnpm-lock.yaml` + CI `--frozen-lockfile` pin the project to 2.56.7), wagmi ^2 (project; latest v3 3.7.7), TanStack Query ^5.103.1 (latest 5.104.2), @sky-mavis/tanto-widget ^0.0.5 (GitHub latest 0.0.6 since 2026-02-06 — no newer release). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-10-13 — viem 2.56.7 (dist-tag `latest` = 2.57.17; project pin ^2.56.7; 2.56.x safe — breaking changes scoped to viem/tempo only; `pnpm-lock.yaml` + CI `--frozen-lockfile` pin the project to 2.56.7), wagmi ^2 (project; latest v3 3.7.7), TanStack Query ^5.103.1 (latest 5.104.2), @sky-mavis/tanto-widget ^0.0.5 (GitHub latest 0.0.6 since 2026-02-06 — no newer release). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem, v3 migration covered), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → finalized → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -98,13 +98,15 @@ Minimum TypeScript bumped to 5.9.3.
 - **wagmi `waitForTransactionReceipt` reverted tx fix** — fixed a bug where `waitForTransactionReceipt` would stay in pending state for reverted transactions instead of resolving with the correct reverted status ([wagmi fix](https://github.com/wevm/wagmi)). Relevant for the polling fallback: when `getTransactionReceipt` is called before the `DuelResolved` event arrives, a reverted duel-creating tx now correctly resolves instead of hanging the verification flow.
 - **viem v3 is on the horizon:** the npm `next` dist-tag is `3.0.0-next` ([viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)). Do not adopt a v3 major until stable; expect the verification path (`getContractEvents`/watch internals) to be re-verified at that point.
 
-**Project pin:** `viem: ^2.56.7`, `wagmi: ^2` (apps/web/package.json). dist-tag `latest` de viem = **2.57.5** (2026-10-12); the project resolves 2.56.7 via `pnpm-lock.yaml` + CI `--frozen-lockfile`, not by the caret range which includes 2.57.x. Every 2.56.0+ breaking change touches `viem/tempo` only. Wagmi v3 latest is 3.7.7; the project deliberately stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
+- **wagmi v3 is NOT available for CryptoDuels:** wagmi 3.x latest is 3.7.7 but tanto-widget 0.0.5 has `peerDependencies.wagmi: "2.x"` ([tanto-widget package.json](https://registry.npmjs.org/@sky-mavis/tanto-widget)). Do not document a v3 migration for wagmi — it's blocked by the widget's peer dependency.
+
+**Project pin:** `viem: ^2.56.7`, `wagmi: ^2` (apps/web/package.json). dist-tag `latest` de viem = **2.57.17** (Oct 2026); the project resolves 2.56.7 via `pnpm-lock.yaml` + CI `--frozen-lockfile`, not by the caret range which includes 2.57.x. Every 2.56.0+ breaking change touches `viem/tempo` only. Wagmi v3 latest is 3.7.7; the project deliberately stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
 
 ### viem 2.57.0 — Breaking Changes
 
-viem 2.57.0 was published 2026-09-29 — **inside the project's `^2.56.7` range** (`^2.56.7` = `>=2.56.7 <3.0.0`; `semver.satisfies("2.57.0", "^2.56.7")` → `true`). The project resolves **2.56.7** solely via `pnpm-lock.yaml` (CI: `pnpm install --frozen-lockfile`); a `pnpm update` would pull viem 2.57.5 (`latest`, 2026-10-12). Documented here for the next bump decision, which should be treated as a controlled migration.
+viem 2.57.0 was published 2026-09-29 — **inside the project's `^2.56.7` range** (`^2.56.7` = `>=2.56.7 <3.0.0`; `semver.satisfies("2.57.0", "^2.56.7")` → `true`). The project resolves **2.56.7** solely via `pnpm-lock.yaml` (CI: `pnpm install --frozen-lockfile`); a `pnpm update` would pull viem 2.57.17 (`latest`, Oct 2026). Documented here for the next bump decision, which should be treated as a controlled migration.
 
-Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402.57.0) · [viem@2.57.5 release](https://github.com/wevm/viem/releases/tag/viem%402.57.5) · [migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
+Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402.57.0) · [viem@2.57.17 release](https://github.com/wevm/viem/releases/tag/viem%402.57.17) · [migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
 
 **Direct impact on game result verification:**
 
@@ -122,6 +124,26 @@ Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402
 **Recommendation for bump**: Wait until project is ready to bump from `^2.56.7` to `^2.57.x` or `2.57.x`. The `logIndex`→`number` change is safe (no overflow risk) but requires code review of every `bigint` comparison on log index fields. Modular import changes are mechanical but affect `references/` files that may use subpath imports.
 
 **Patch from 2.57.0 → 2.57.5**: no additional breaking changes reported between 2.57.0 and 2.57.5 — they are patch releases on top of the 2.57.0 breaking base. The skill's code-level advice remains unchanged.
+
+### viem 2.57.x — Patches (2.57.6–2.57.17)
+
+Patch releases between 2.57.0 and 2.57.17 include improvements relevant to `DuelResolved` verification:
+
+- **viem 2.57.17: `parseEventLogs` filter fix** — no longer drops matches when an integer event filter is passed as a JS number while the decoded value is a bigint. This matters directly for filtering `DuelResolved`-style events by numeric params. ([PR #5428](https://github.com/wevm/viem/pull/5428))
+
+  Relevant for: historical lookup on the `/verify` page and the polling fallback's event normalization when filtering by `duelId`.
+
+- **viem 2.57.12: `watchEvent` strict mode** — `watchEvent` now passes `strict: true` to the `getLogs` fallback, so non-matching logs are not emitted on RPCs without filter support. ([PR #5309](https://github.com/wevm/viem/pull/5309))
+
+  Relevant for: Ronin HTTP-polling fallbacks where some RPCs may not support filter objects properly.
+
+- **viem 2.57.12: `waitForTransactionReceipt` replacement detection** — dropped-and-replaced tx detected before first poll; `onReplaced` fires for confirmations > 1. ([PR #5284](https://github.com/wevm/viem/pull/5284))
+
+  Relevant for: the polling fallback's receipt tracking — a replaced tx is no longer silently stuck.
+
+- **viem 2.57.11: block-number `cacheTime` default** — is now `min(pollingInterval, chain.blockTime / 2)`. Cached block numbers stay fresh relative to Ronin block time. ([PR #5274](https://github.com/wevm/viem/pull/5274))
+
+  Relevant for: any code using viem's block number cache (e.g., `useBlockNumber`) — stays in sync with Ronin's ~150ms block time.
 
 ### TanStack Query v5.102+ — Imperative Method Deprecation
 
