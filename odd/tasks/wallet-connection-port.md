@@ -67,6 +67,22 @@ necesario). Ya ocurrió una vez con 43 tests.
 - No se toca la configuración de wagmi ni la versión de la dependencia (bloqueada,
   ADR-0032).
 
+## Hallazgos preexistentes que este trabajo NO arregla (reportados, no silenciados)
+
+- `apps/web/src/duels/hooks/useDuelResultVerification.ts` ya tenía **431 líneas** en `main`,
+  por encima del tope de 400. Este cambio le añade una línea (el import de la costura)
+  y queda en 432. Extraer algo de ese hook es cirugía en el camino de verificación de
+  resultados: merece su propio PR, no colarla aquí.
+- El mismo archivo usa `console.error` para el log estructurado de eventos saltados.
+  Es anterior a este trabajo y también va aparte.
+
+## Nota de slice
+
+El commit de la migración son 848 líneas (12 consumidores + 12 tests), por encima del
+slice de ~400. No se parte: separar los tests del comportamiento que fijan es
+justamente lo que el repo prohíbe, y el cambio es una sola unidad mecánica (una
+sustitución de fuente de dato) verificable por type-check y por la suite completa.
+
 ## Log
 
 - **L1** (verbatim): "procede con lo pendiente (fusionar y luego mover los hooks),
