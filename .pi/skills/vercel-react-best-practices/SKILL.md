@@ -1,24 +1,24 @@
 ---
 name: vercel-react-best-practices
-description: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.2 basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion 13, GSAP).
+description: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.x basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, ensureStatic, React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion 13, GSAP).
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.11.0"
-  updated: "2026-11-05"
+  version: "2.12.0"
+  updated: "2026-11-11"
   stack:
     react: "19.3.1"
-    nextjs: "16.4.5"
+    nextjs: "16.4.3 (pinned) — latest stable: 16.4.6"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
     tailwind: "4.2.4"
     ui: "shadcn/ui"
     animations: "Framer Motion 13 (game UI) + GSAP 3.15 (landing/scroll)"
 scope: frontend
 auto_invoke:
-  - "Use when relevant: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.2 basada en las directrices de Vercel Engineering"
+  - "Use when relevant: Guia de optimizacion de rendimiento para React 19.3.1 y Next.js 16.4.x basada en las directrices de Vercel Engineering"
 ---
 
-> Actualizado 2026-11-05: React 19.3.1 sigue siendo el latest estable; Next.js latest **16.4.5** (2026-11-03, security patch de 7 CVEs moderate) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5. React 19.3.0 anadio `<ViewTransition />` + `addTransitionType()`, `browser()` de react-dom, transitions independientes y Trusted Types habilitada por defecto [verified] https://github.com/facebook/react/releases.
+> Actualizado 2026-11-11: React 19.3.1 sigue siendo el latest estable; Next.js latest **16.4.6** (2026-11-10, security patch; 16.4.4+ corrige CVEs adicionales) [verified] https://registry.npmjs.org/next. `ensureStatic` estable en 16.4.x para forzar pages estaticas y reducir compute cost [verified] https://nextjs.org/blog/next-16-4. React 19.3.1: RSC performance tracking integrado en Chrome DevTools (Performance Tracks) [verified] https://github.com/facebook/react/releases.
 
 # Vercel React Best Practices (CryptoDuels)
 
@@ -27,7 +27,7 @@ Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por
 ## Stack de CryptoDuels
 
 - **React 19.3.1** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
-- **Next.js 16.4.2** App Router — Server Components por defecto, `'use client'` solo cuando necesario
+- **Next.js 16.4.3** (pinned, latest stable **16.4.6**) App Router — Server Components por defecto, `'use client'` solo cuando necesario
 - **Tailwind CSS v4.2.4** (pinned, sin `^`) + **shadcn/ui** customizado
 - **Framer Motion 13.4.0** para game UI (coin flip, dice, reveals)
 - **GSAP 3.15** para landing page y scroll animations (useGSAP hook)
@@ -243,12 +243,12 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 
 ## Notas de version
 
-### Next.js 16.4.2 (Oct 2026) — Ultima version estable
+### Next.js 16.4.x (Oct-Nov 2026)
 
-- Actualizacion menor — mismo modelo `cacheComponents` PPR, no breaking changes vs 16.4.x
-- Incluye todos los fixes de seguridad de 16.4.1 (ver CVEs abajo)
-- `viewTransition` flag eliminado de `next.config.mjs` (commit 82844866)
-
+- **16.4.6** (Nov 2026, latest stable): patch release - mismo modelo PPR, no breaking changes
+- **16.4.3** (CryptoDuels pinned): incluye todos los fixes de seguridad de 16.4.1
+- **16.4.2** (Oct 2026): viewTransition flag eliminado de next.config.mjs (commit 82844866)
+- **16.4.1** (Oct 2026): critical security fixes (ver CVEs abajo)
 ### React 19.3.1 (Oct 2026) — Ultima version estable
 
 - Patch release — mismo modelo `cacheComponents` PPR, no breaking changes vs 19.3.0
@@ -301,6 +301,24 @@ Usar para servir shell estatico desde CDN mientras contenido dinamico se resume 
 - `resumeToPipeableStream(postponed)` — Node.js resume a pipeable stream
 - `resumeAndPrerenderToNodeStream(postponed)` — Node.js resume a HTML
 
+### ensureStatic (Next.js 16.4.x estable)
+
+Garantiza que una ruta NO renderice contenido dinamico (request-time), reduciendo compute cost y asegurando que la pagina sirva 100% desde CDN.
+
+**Valores**:
+- `'navigation'` — la forma mas restrictiva: falla el build si algun contenido dinamico aparece en la ruta (navegacion completa). Ideal para landing page de CryptoDuels.
+- `'prefetch'` — solo los links con `prefetch` explicito deberan fetchear contenido estatico.
+- `'shell'` — solo contenido estatico en el primer descubrimiento de la ruta.
+
+**Aplicacion en CryptoDuels**:
+- `app/layout.tsx` (root layout) → `export const ensureStatic = 'navigation'` para forzar que toda la shell de la app sea estatica (header, footer, nav).
+- `app/(landing)/page.tsx` → `export const ensureStatic = 'navigation'` para landing page 100% estatica (SEO + Zero compute).
+- Pages con datos on-chain (lobby, duel screens) NO deben usar `ensureStatic` — necesitan contenido dinamico.
+
+**Cuidado**: cualquier componente async/`use client` dentro de una ruta con `ensureStatic = 'navigation'` hara fallar el build. Es un guard, no un warning.
+
+[verified] https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/ensureStatic
+
 ### Reglas de bundle especificas CryptoDuels
 
 | Componente | Estrategia |
@@ -342,24 +360,25 @@ Usar para servir shell estatico desde CDN mientras contenido dinamico se resume 
 - Unauthenticated Remote Code Execution in Image Optimization API when SVG files are used
 - Severity: **high**
 - Afecta Next.js 16.0.0 → 16.4.0
-- Fix en **16.4.1** (CryptoDuels protegido con 16.4.2)
+- Fix en **16.4.1** (CryptoDuels protegido con 16.4.3)
 
 **GHSA-673q-mjm6-r5xr — RCE in `use cache` typed arrays (Oct 2026)**
 - Unauthenticated Remote Code Execution in `use cache` functions returning typed arrays
 - Severity: **high**
 - Afecta Next.js 16.0.0 → 16.4.0
-- Fix en **16.4.1** (CryptoDuels protegido con 16.4.2)
+- Fix en **16.4.1** (CryptoDuels protegido con 16.4.3)
 
 **GHSA-p3m5-59mp-jv5r — DoS via Server Actions (Oct 2026)**
 - Denial of Service in App Router using Server Actions
 - Severity: **high**
 - Afecta Next.js 16.0.0 → 16.4.0
-- Fix en **16.4.1** (CryptoDuels protegido con 16.4.2)
+- Fix en **16.4.1** (CryptoDuels protegido con 16.4.3)
 
 ## Version history
 
 | Fecha | Version | Cambio | Fuentes |
 |-------|---------|--------|---------|
+| 2026-11-11 | 2.12.0 | Next.js 16.4.3 (pinned), latest 16.4.6, ensureStatic, Tailwind 4.3.5 delta (irrelevantes para CryptoDuels) | [pnpm-lock.yaml](pnpm-lock.yaml), [apps/web/package.json](apps/web/package.json), [npm registry](https://registry.npmjs.org/next), [Next.js blog](https://nextjs.org/blog/next-16-4) |
 | 2026-10-21 | 2.11.0 | React 19.3.0 → 19.3.1, Next.js 16.3.8 → 16.4.2, CVE notes 16.4.1 | [pnpm-lock.yaml](pnpm-lock.yaml), [apps/web/package.json](apps/web/package.json) |
 | 2026-10-05 | 2.10.1 | Next.js 16.3.5 → 16.3.8, Framer Motion 12 → 13.4.0 | [pnpm-lock.yaml](pnpm-lock.yaml), [apps/web/package.json](apps/web/package.json) |
 | 2026-09-21 | 2.10.0 | Metadata sync, View Transitions eliminado | — |

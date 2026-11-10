@@ -7,7 +7,7 @@ rules:
     type: version
     target: ".pi/skills/react-doctor/SKILL.md"
     expect: "upstream:"
-    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.9.17) y version local (-cryptoduels.15)"
+    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.9.22) y version local (-cryptoduels.15)"
     severity: info
 
   - id: react-doctor/config-file
@@ -148,4 +148,32 @@ rules:
     target: ".pi/skills/react-doctor/SKILL.md"
     expect: ".use() method"
     description: "0.9.14: deja de reportar .use() locales como hooks React — directo fix para Playwright use FP"
+    severity: info
+
+  - id: react-doctor/delta-open-next-skip-0.9.22
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: ".open-next/"
+    description: "0.9.22: skip .open-next/ en security scan — Vercel-specific, sin impacto en CryptoDuels"
+    severity: info
+
+  - id: react-doctor/delta-eslint-react-hooks-pin-0.9.22
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "eslint-plugin-react-hooks 7.1.1"
+    description: "0.9.22: pin eslint-plugin-react-hooks a 7.1.1 para estabilizar diagnostics"
+    severity: info
+
+  - id: react-doctor/delta-ts-query-5105-5107
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "5.105"
+    description: "TanStack Query 5.105.x static query orphan fix, 5.107.0 timestamp fix for infinite loops"
+    severity: info
+
+  - id: react-doctor/delta-tw43-deprecations
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "inset-s-*"
+    description: "Tailwind 4.3 deprecia start-*/end-* a favor de inset-s-*/inset-e-*"
     severity: info
