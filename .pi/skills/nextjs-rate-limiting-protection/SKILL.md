@@ -2,8 +2,8 @@
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, GCRA leaky bucket, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
 version: "2.7"
-verificado: 2026-11-05
-next_version: "16.4.5"
+verificado: 2026-11-12
+next_version: "16.4.6"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -400,9 +400,52 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 ## Next.js 16.4.x Impacto en Rate Limiting
 
-Updated: 2026-10-12 (crypto-duels `next@^16.3.8` → npm latest **16.4.0**) — 16.4.0 is a bugfix release with zero breaking changes and no rate-limiting impact.
+Updated: 2026-11-12 — latest stable es **16.4.6** (2026-11-09). Los tres (16.4.4, 16.4.5, 16.4.6) son backports de bugfixes, sin breaking changes entre 16.4.3 y 16.4.6.
 
-### 16.4.0 — Latest Published (2026-10-07)
+### 16.4.6 — LTS active actual (2026-11-09)
+
+[Releases](https://github.com/vercel/next.js/releases/tag/v16.4.6) | [npm](https://registry.npmjs.org/-/package/next/dist/tags)
+
+LTS active. **Cero breaking changes** que afecten rate limiting, `proxy.ts`, o Route Handlers.
+
+#### Cambios relevantes para CryptoDuels
+
+| Cambio | Impacto | Nota |
+|--------|---------|------|
+| [#101280] Auto-compresion de respuestas de Route Handlers | **Bajo** — compresion automatica de response bodies. No cambia API de rate limiting pero reduce payload size en respuestas 429. | [v16.4.6](https://github.com/vercel/next.js/releases/tag/v16.4.6) |
+| [#100279, #100370, #101308] Fixes de GC / fugas de memoria en Turbopack dev | **Sin impacto** — dev-only (Turbopack), no prod. | [v16.4.6](https://github.com/vercel/next.js/releases/tag/v16.4.6) |
+
+### 16.4.5 — Release de SEGURIDAD (2026-11-03)
+
+[Releases](https://github.com/vercel/next.js/releases/tag/v16.4.5) | [npm](https://registry.npmjs.org/-/package/next/dist/tags)
+
+**7 CVEs moderate** directamente relevantes para el stack de CryptoDuels:
+
+| CVE | ID | Impacto en CryptoDuels |
+|-----|----|----------------------|
+| Disclosure cross-tenant en `use cache` / `unstable_cache` | GHSA-mfr8-8qww-v76h | Cache poisoning cross-tenant. CryptoDuels usa Cache Components — actualizar prioritario. |
+| Cache poisoning por placeholder params | N/A | Misma familia de cache, impacto en routes con params dinamicos. |
+| Bypass de validacion SVG en Image Optimization | N/A | CryptoDuels no usa `next/og` en rutas publicas — impacto mitigado pero actualizar. |
+| Exposicion de cookie HttpOnly en Edge runtime | N/A | `proxy.ts` usa Node.js runtime (no Edge) — impacto bajo. |
+| Disclosure cross-user con binary args en cache keys | GHSA-rhh4-g77r-r9qj | Cache key con datos de usuario expuestos. Revisar cache tags en routes de usuario. |
+| Inyeccion de respuesta cross-client | N/A | Response injection via cache. Impacto en cualquier endpoint con `use cache`. |
+
+> **CryptoDuels**: Upgrade a **16.4.6** inmediatamente (contiene los fixes de 16.4.5). Verificar `package.json` pinna `>=16.4.6`.
+
+### 16.4.4 — Bugfixes (2026-11-02)
+
+[Releases](https://github.com/vercel/next.js/releases/tag/v16.4.4) | [npm](https://registry.npmjs.org/-/package/next/dist/tags)
+
+Bugfix release. **Cero breaking changes** que afecten rate limiting.
+
+#### Cambios relevantes para CryptoDuels
+
+| Cambio | Impacto | Nota |
+|--------|---------|------|
+| CSP nonce ahora se aplica al bootstrap de Turbopack con PPR | **Medio** — refuerza CSP en dev mode. Compatible con security-hardening-app y proxy.ts nonce-based CSP. | [v16.4.4](https://github.com/vercel/next.js/releases/tag/v16.4.4) |
+| Next.js reemplaza `jsonwebtoken` por `fast-jwt` | **Bajo** — rendimiento de verificacion JWT. No cambia API. CryptoDuels usa SIWE → `viem/siwe` — impacto nulo. | [v16.4.4](https://github.com/vercel/next.js/releases/tag/v16.4.4) |
+
+### 16.4.0 — Previous (2026-10-07)
 
 [Verified](https://github.com/vercel/next.js/releases/tag/v16.4.0) | [npm](https://registry.npmjs.org/-/package/next/dist-tags)
 
@@ -413,19 +456,19 @@ Bugfix release. **Cero breaking changes** que afecten rate limiting, `proxy.ts`,
 | Cambio | Impacto | Nota |
 |--------|---------|------|
 | [#93246] Detectar `proxy.ts` con `pageExtensions` compuestos | **Mínimo** — bugfix de detección de archivos. Solo afecta proyectos que usan `pageExtensions` no-default. CryptoDuels usa defaults → **sin impacto** |
-| [#99061] Harden `next/og` SVG serialization | **Bajo** — refuerza protección contra XSS via SVG. Si se usa `next/og` (metadatos OG), ya está protegido. Ver CVE en 16.3.6 (GHSA-vcvr-r3jv-pc5j) |
+| [#99061] Harden `next/og` SVG serialization | **Bajo** — refuerza protección contra XSS via SVG. Si se usa `next/og` (metadatos OG), ya está protegido. Ver CVE en 16.3.6 (GHSA-vcvr-r3jv-pc5j) y 16.4.5 |
 | [#99057] Stabilize `forbidden()` / `unauthorized()` | **Sin impacto** — APIs de auth, no rate limiting (revertido parcialmente en #99734) |
 | `next/og` RCE (GHSA-vcvr-r3jv-pc5j) — 16.3.6 | **CRITICO** — si se usa `next/og`, actualizar a 16.3.6+. Ver sección 16.3.6 abajo |
-| Durable `use-cache` entries | **Sin impacto** — caching, no rate limiting |
+| Durable `use-cache` entries | **Sin impacto** — caching, no rate limiting. Ver también CVE cross-tenant en 16.4.5 (GHSA-mfr8-8qww-v76h) |
 | PPF `unstable_navigation()` → `navigation()`, `unstable_prefetch()` → `prefetch()` | **Sin impacto** — APIs de navegación, no rate limiting |
 
 > **Resumen**: 16.4.0 es seguro para el patrón de rate limiting de CryptoDuels. No se requieren cambios.
 
-#### Nota sobre 16.3.x (repo pinna `next@^16.3.8`)
+### 16.3.x — (pinna `next@^16.3.8`)
 
-Si el repo pinna `next@^16.3.8`, `pnpm install` puede resolver a 16.4.0 ya que 16.4.0 satisface `^16.3.8`. Para forzar 16.3.8, usar `next@16.3.8` exacto o actualizar el caret a `^16.4.0`.
+Si el repo pinna `next@^16.3.8`, `pnpm install` resuelve a 16.4.x ya que 16.4.x satisface `^16.3.8`. Para forzar 16.3.8 exacto, usar `next@16.3.8`. Para usar latest, actualizar el caret a `^16.4.6`.
 
-Drift documentado: repo pinna `^16.3.8` pero latest stable es 16.4.0.
+Drift actual: latest stable es 16.4.6. Verificar `package.json` pinna `>=16.4.6`.
 
 ### 16.3.8 — Bugfix (2026-09-30)
 

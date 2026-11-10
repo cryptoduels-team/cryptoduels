@@ -9,20 +9,20 @@ description:
 license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
-  version: '2.8.0'
+  version: '2.8.1'
   react: '19.3.1'
-  nextjs: '16.4.5'
+  nextjs: '16.4.3'
   react-compiler: 'babel-plugin-react-compiler 1.0'
   eslint-plugin-react-hooks: '7.1.1'
   tailwind: '4.2.4'
   ui: 'shadcn/ui'
-  last-verified: '2026-09-21'
+  last-verified: '2026-11-10'
 scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
 ---
 
-> Actualizado 2026-11-05: React 19.3.0 anadio `<ViewTransition />` y `addTransitionType()` para transiciones nativas, `browser()` de react-dom (usable que solo resuelve en el browser dentro de Suspense) y transitions que renderizan de forma independiente [verified] https://github.com/facebook/react/releases. Next.js latest 16.4.5 (2026-11-03) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5.
+> Actualizado 2026-11-10: Next.js 16.4.3 version del repo (corregido de 16.4.5). React 19.3.0 anadio `<ViewTransition />` y `addTransitionType()` para transiciones nativas, `browser()` de react-dom (usable que solo resuelve en el browser dentro de Suspense) y transitions que renderizan de forma independiente [verified] https://github.com/facebook/react/releases. Next.js 16.4.3 [verified] https://github.com/vercel/next.js/releases/tag/v16.4.3.
 
 # Patrones de composicion React
 
@@ -39,7 +39,7 @@ NO en carpetas genericas `components/`. Cada dominio es autocontenido.
 
 **Stack relevante:**
 - React 19.3.0 + React Compiler activo (`babel-plugin-react-compiler`)
-- Next.js 16.3.5 (App Router, Server Components por defecto)
+- Next.js 16.4.3 (App Router, Server Components por defecto)
 - Tailwind CSS v4.2.4 + shadcn/ui customizado
 - NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza
 - `useContext()` para lecturas INCONDICIONALES (canónico: `wallet/context/WalletContext.ts`); `use()` solo si el contexto se lee condicionalmente (dentro de un `if`/loop). Ref como prop regular (sin `forwardRef`)
@@ -194,7 +194,7 @@ Referir estas guias cuando:
 - `nextjs-partial-prerendering` — Next.js 16 PPR: prerender static, resume
   dynamic. Pages mixtas (SSR + SSG) en la misma ruta. El router ajusta dinamicamente
   cada segment. **CryptoDuels**: landing page (SSG) + dashboard (SSR) en la misma
-  rama sin boundary manual — PPR decide por segmento.
+  rama sin boundary manual — PPR decide por segmento (Next.js 16.4.3).
 
 ## Aplicacion en dominios CryptoDuels
 

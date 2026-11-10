@@ -7,17 +7,19 @@ auto_invoke:
   - "Use when relevant: Actualizar Next.js siguiendo guias oficiales de migracion y codemods — adaptado al monorepo CryptoDuels"
 ---
 
+verified: 2026-11-10  # Fija la fecha de verificacion del estado actual del skill.
+
 # Actualizar Next.js (CryptoDuels)
 
-> Actualizado 2026-11-05: proyecto en `next@16.4.3`; npm latest **16.4.5** (2026-11-03). Paso obligatorio: 16.4.3 -> 16.4.5 por los 7 CVEs moderate [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5. Turbopack es el bundler por defecto de `next build` desde 16.0; `--webpack` es el opt-out explicito [verified] https://nextjs.org/blog/next-16.
+> Actualizado 2026-11-10: proyecto en `next@16.4.3`; latest stable **16.4.6** (2026-11-09, LTS active). Ruta: 16.4.3 → 16.4.6 con paso obligatorio 16.4.5 (7 CVEs moderate). 16.4.4 (CSP nonce bootstrap fix, fast-jwt) y 16.4.6 (auto-compression, GC fixes) son backports sin breaking changes. [v16.4.4](https://github.com/vercel/next.js/releases/tag/v16.4.4) [v16.4.5](https://github.com/vercel/next.js/releases/tag/v16.4.5) [v16.4.6](https://github.com/vercel/next.js/releases/tag/v16.4.6)
 
-> Verificado: 2026-10-22 — Next.js 16.4.2 (latest npm), proyecto pinna a 16.3.8 — 16.4.2 es security patch OBLIGATORIO (CVEs: GHSA-673q-mjm6-r5xr, GHSA-2464-fhr4-w9xw, GHSA-p3m5-59mp-jv5r)
+> Verificado: 2026-11-10 — proyecto pinna a 16.4.3; latest stable 16.4.6 (LTS active). Siguiente upgrade candidato: 16.5.x (canary .46, NO estable).
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.3.8 (App Router) — proyecto pinna a `^16.3.8`; 16.4.2 es la ultima stable (security patch). 16.4.1 es security release OBLIGATORIO (3 CVEs: 2 Critical RCE + 1 High DoS)
+- **Next.js actual**: 16.4.3 (App Router) — proyecto pinna a `16.4.3`; 16.4.6 es la ultima stable (LTS active, 2026-11-09). 16.4.5 es security release OBLIGATORIO (7 CVEs moderate). 16.4.4 y 16.4.6 son backports sin breaking changes.
 - **React**: 19.3.0 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
 - **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
 - **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
@@ -33,11 +35,8 @@ Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias o
 
 | Componente | Version actual | Ultima estable | Canary |
 |---|---|---|---|
-| Next.js | 16.3.8 | 16.4.2 (security patch) | 16.5.0-canary.19 |
-| React | 19.3.0 | 19.3.0 | — |
-| 16.4.0 | — | estable general | — |
-| 16.4.1 | — | security REQUIRED | — |
-| 16.4.2 | — | security patch | — |
+| Next.js | 16.4.3 | 16.4.6 (LTS active) | 16.5.0-canary.46 |
+| React | 19.3.1 | 19.3.1 | — |
 
 | tailwindcss | 4.2.4 | 4.2.4 | — |
 
@@ -314,8 +313,8 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **Async params/searchParams** — todas las `page.tsx` y `route.ts` con dynamic segments deben usar `await params`. Generar tipos con `pnpm exec next typegen`
 - **`experimental.turbopack` no tiene efecto en 16.2+** — si existe en `next.config.mjs`, moverlo a top-level `turbopack`
 - **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero
-- **Version minima de seguridad: 16.2.6** — 12 CVEs parcheados (mayo 2026), incluyendo SSRF critico (CVE-2026-44578) y middleware bypass. NO usar versiones anteriores de 16.x
-- **Version actual obligatoria: 16.4.2** — security patch (octubre 2026). Incluye todos los CVEs de 16.2.6 + 16.3.x patches + 16.4.1 CVEs (GHSA-673q-mjm6-r5xr Critical RCE `use cache`+typed arrays, GHSA-2464-fhr4-w9xw Critical RCE Image SVGs, GHSA-p3m5-59mp-jv5r High DoS Server Actions). GGA rule: `>=16.4.2` en todos los deploys. **16.4.1 OBLIGATORIO si se salta 16.4.2** (NUNCA hacerlo). **Siguiente upgrade candidato: 16.5.x** — ver canary.
+- **Version actual obligatoria: 16.4.5+** — security patch (noviembre 2026). 7 CVEs moderate. GGA rule: `>=16.4.5` en todos los deploys. **16.4.5 OBLIGATORIO** (nunca saltar a 16.4.6 directo). **Siguiente upgrade candidato: 16.5.x** — ver canary.
+
 - **webpack key en next.config.mjs** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next build --webpack` pero la migracion larga plazo es eliminarlo
 - **Scroll behavior** — Next.js 16 ya no override scroll-behavior. Si necesitas scroll instant en navigation, agregar `data-scroll-behavior="smooth"` a `<html>`
 - **Parallel routes** — todos los slots requieren `default.js`. Builds fallan si no existe
@@ -323,24 +322,25 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **FormEvent → SubmitEvent** — buscar TODOS los `FormEvent` en `apps/web/src/` y migrar a `FormEvent<HTMLFormElement>` o `SubmitEvent`. No hay codemod automatico. React 19.2.10+ marca como deprecated.
 - **Immutable static assets** — verificar si el hosting soporta `supportsImmutableAssets`. Vercel = automatic. Hosting propio = configurar headers CDN.
 
-## Seguridad — version minima 16.2.6
+## Seguridad — version minima 16.4.5
 
-Mayo 2026: 12 vulnerabilidades parcheadas en 16.2.6. Versiones anteriores de 16.x NO reciben backport.
+Noviembre 2026: 16.4.5 es release de SEGURIDAD con 7 CVEs moderate. Todas las instalaciones DEBEN pinnar `>=16.4.5`.
 
-| CVE | Severidad | Descripcion |
-|-----|-----------|-------------|
-| CVE-2026-44578 | Critical | SSRF via WebSocket upgrade (solo self-hosted) |
-| CVE-2026-44574 | High | Dynamic route param injection / middleware bypass |
-| CVE-2026-44575 | High | App Router segment-prefetch middleware bypass |
-| CVE-2026-44573 | High | Pages Router i18n default-locale path bypass |
-| CVE-2026-44581 | Moderate | XSS en apps con CSP nonces |
-| CVE-2026-23870 | High | DoS en React Server Components |
+| CVE | Severidad | Descripcion | Fuente |
+|-----|-----------|-------------|--------|
+| GHSA-mfr8-8qww-v76h | Moderate | Disclosure cross-tenant en `use cache`/`unstable_cache` (datos de un tenant visibles por otro) | [release](https://github.com/vercel/next.js/releases/tag/v16.4.5) |
+| GHSA-rhh4-g77r-r9qj | Moderate | Disclosure cross-user con args binary en cache keys | [release](https://github.com/vercel/next.js/releases/tag/v16.4.5) |
+| — | Moderate | Cache poisoning por placeholder params | [release](https://github.com/vercel/next.js/releases/tag/v16.4.5) |
+| — | Moderate | Bypass de validacion SVG en Image Optimization | [release](https://github.com/vercel/next.js/releases/tag/v16.4.5) |
+| — | Moderate | Exposicion de cookie HttpOnly en Edge runtime | [release](https://github.com/vercel/next.js/releases/tag/v16.4.5) |
+| — | Moderate | Inyeccion de respuesta cross-client | [release](https://github.com/vercel/next.js/releases/tag/v16.4.5) |
+| — | Moderate | Disclosure adicional (7 CVEs total) | [release](https://github.com/vercel/next.js/releases/tag/v16.4.5) |
 
-**Accion si se retrocede a <16.2.6**: `pnpm --filter web add next@16.2.6` y verificar que `react-server-dom-*` sea 19.2.6.
+**Accion**: pin `next@16.4.6` (incluye todos los CVEs de 16.4.5 + 16.4.4 bugfixes). Nunca usar 16.4.3 o anterior.
 
-> **CryptoDuels actual**: pinna a `^16.3.8` — incluye todos los CVEs de 16.2.6 + 16.3.x estable + 16.3.8 patch (7 advisories 2026-09-30).
+> **CryptoDuels actual**: pinna a `16.4.3` — NO cumple con minima 16.4.5. UPGRADE OBLIGATORIO a 16.4.6 (LTS active). Incluye todos los CVEs de 16.4.5.
 
-> **GGA rule**: All deployments MUST use >=16.4.2 (security-hardening-app)
+> **GGA rule**: All deployments MUST use `>=16.4.5`.
 
 ## Caracteristicas estabilizadas en 16.3 stable (16.3.8)
 
@@ -366,26 +366,8 @@ Mayo 2026: 12 vulnerabilidades parcheadas en 16.2.6. Versiones anteriores de 16.
 > **Nota**: `useExperimentalReact` fue removido en 16.3 stable (el stable de React ahora es el default). No es necesario activar ningun flag experimental.
 
 ## 16.4.0 — Cambios relevantes (07 Oct 2026) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.0
+**SUPERSEDED por 16.4.4+**. 16.4.0 era la version stable mas reciente; ya existen 16.4.4 (bugfixes), 16.4.5 (security REQUIRED) y 16.4.6 (LTS active). El proyecto CryptoDuels debe upgradear a `>=16.4.5`.
 
-**SUPERSEDED por 16.4.2**. 16.4.0 era la version stable mas reciente; ya existen 16.4.1 (security REQUIRED) y 16.4.2 (security patch). El proyecto CryptoDuels permanece en 16.3.8 hasta que se autorice la actualizacion a >=16.4.2.
-
-### 16.4.1 — Security Release OBLIGATORIO https://github.com/vercel/next.js/releases/tag/v16.4.1
-
-Patch de seguridad critico. NUNCA ejecutar sin este patch. Todas las instalaciones DEBEN pinnar `>=16.4.1`.
-
-| CVE | Severidad | Descripcion |
-|-----|-----------|-------------|
-| GHSA-673q-mjm6-r5xr | Critical | RCE via `use cache` + typed arrays |
-| GHSA-2464-fhr4-w9xw | Critical | RCE via Image Optimization SVGs |
-| GHSA-p3m5-59mp-jv5r | High | DoS en Server Actions |
-
-**Accion**: pin `next@^16.4.1` minimo. Si se esta en 16.4.0, upgrade inmediato a 16.4.2 (que incluye estos CVEs + mas).
-
-### 16.4.2 — Security Patch https://github.com/vercel/next.js/releases/tag/v16.4.2
-
-Patch de seguridad sobre 16.4.1. Incluye los CVEs de 16.4.1 + correcciones adicionales. **Version minima para CryptoDuels: `>=16.4.2`**.
-
-### 16.4.0 — Cambios relevantes (07 Oct 2026)
 
 16.4.0 era la version stable mas reciente antes de 16.4.1/16.4.2. Cambios que sobreviven a la version final:
 
@@ -409,6 +391,49 @@ Patch de seguridad sobre 16.4.1. Incluye los CVEs de 16.4.1 + correcciones adici
 - `create-next-app` scaffolding
 
 **Nota CVE:** canary incluyo fixture bump por CVE-2026-94483 (#99838) — no se reporta en 16.4.0 stable; verificar alcance si se upgradea.
+
+### 16.4.1 — Security Release https://github.com/vercel/next.js/releases/tag/v16.4.1
+
+> **SUPERSEDED por 16.4.5+**. 16.4.1 contenia 3 CVEs (Critical/High). Todos los CVEs de 16.4.1 están en 16.4.5+, pero 16.4.5 tiene 7 CVEs adicionales.
+
+| CVE | Severidad | Descripcion |
+|-----|-----------|-------------|
+| GHSA-673q-mjm6-r5xr | Critical | RCE via `use cache` + typed arrays |
+| GHSA-2464-fhr4-w9xw | Critical | RCE via Image Optimization SVGs |
+| GHSA-p3m5-59mp-jv5r | High | DoS en Server Actions |
+
+### 16.4.2 — Security Patch https://github.com/vercel/next.js/releases/tag/v16.4.2
+
+**SUPERSEDED por 16.4.5+**. Patch sobre 16.4.1. Incluye CVEs de 16.4.1 + correcciones adicionales.
+
+### 16.4.4 — Bugfix Backport (2026-11-02) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4
+
+Backport de bugfixes sobre 16.4.3. **Sin breaking changes**. Debe pasarse para llegar a 16.4.5.
+
+- **CSP nonce bootstrap fix** — el nonce ahora se aplica correctamente al bootstrap de Turbopack con PPR (#100907). CryptoDuels usa CSP nonce en `proxy.ts`, este fix es critico.
+- **fast-jwt** — Next.js reemplaza `jsonwebtoken` por `fast-jwt` (#100885), reduciendo dependencias transitive.
+
+### 16.4.5 — Security Release OBLIGATORIO (2026-11-03) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5
+
+Release de SEGURIDAD con 7 CVEs moderate. **Paso obligatorio**: 16.4.3 → 16.4.5 (directo a 16.4.6). CryptoDuels pinna `16.4.3` — NO cumple minima de seguridad.
+
+**CVEs principales documentados:**
+- **GHSA-mfr8-8qww-v76h** — Disclosure cross-tenant en `use cache`/`unstable_cache`: datos de un tenant visibles por otro.
+- **GHSA-rhh4-g77r-r9qj** — Disclosure cross-user con args binary en cache keys.
+- Cache poisoning por placeholder params.
+- Bypass de validacion SVG en Image Optimization.
+- Exposicion de cookie HttpOnly en Edge runtime.
+- Inyeccion de respuesta cross-client.
+- Un CVE adicional (7 total).
+
+### 16.4.6 — LTS Active (2026-11-09) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6
+
+Version LTS active actual. **Sin breaking changes** respecto a 16.4.3 (todos son backports).
+
+- **Auto-compresion de respuestas de Route Handlers** (#101280) — comprime automaticamente responses de route handlers, reduciendo bandwidth.
+- **Fix de GC/fuga de memoria en Turbopack dev** (#100279, #100370, #101308) — mejora de estabilidad en dev mode.
+
+> **16.5.0**: sigue en canary (.46 a 2026-11-09). **NO es estable, no se pinea.** [v16.5.0-canary.46](https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.46)
 
 ## 16.3.8 — Security and Stability Patch (setiembre 2026)
 

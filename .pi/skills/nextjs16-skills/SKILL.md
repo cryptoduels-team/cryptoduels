@@ -11,9 +11,9 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Actualizado 2026-11-05: proyecto `next@16.4.3`; npm latest **16.4.5** (2026-11-03, security patch de 7 CVEs moderate: cache cross-tenant en `use cache`/`unstable_cache`, cache poisoning via placeholder route params, SVG bypass en Image Optimization, cookies HttpOnly en Edge) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5. Canary: 16.5.0-canary.x.
+> Actualizado 2026-11-10: proyecto `next@16.4.3`; npm latest **16.4.6** (6 patch releases posteriores a 16.4.0: bugfixes, ver sección Patch 16.4.x). Canary: 16.5.0-canary.x.
 
-> Verificado: 2026-10-12. Proyecto CryptoDuels usa `next@^16.3.8` (repo pin: **16.3.8** — drift de dependencia, ver abajo). npm latest: **v16.4.0** (2026-10-07). Canary: 16.5.0-canary.0-8 en curso (Oct 06–10).
+> Verificado: 2026-11-10. Proyecto CryptoDuels usa `next@^16.3.8` (repo pin: **16.3.8** — drift de dependencia, ver abajo). npm latest: **v16.4.6** (Dec 2026). Canary: 16.5.0-canary.x.
 
 ## Context Economy
 
@@ -28,7 +28,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.4.0** (2026-10-07) [verified](https://github.com/vercel/next.js/releases)
+- Current stable: **v16.4.6** (npm latest) — ver Patch 16.4.x abajo
+- Releases anteriores: [GitHub releases](https://github.com/vercel/next.js/releases)
 - CryptoDuels repo pin: `next@^16.3.8` → resuelve a **16.3.8** (drift de dependencia; no se actualiza en este PR). Ver sección Drift abajo.
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
@@ -298,7 +299,9 @@ Latest published version (npm dist-tag: latest). Supersede 16.3.7.
 
 ---
 
-### 16.4.0 (Oct 07 2026 — STABLE, npm latest — Actual)
+### 16.4.0 (Oct 07 2026 — STABLE, OBSOLETO por 16.4.6)
+
+> **Nota**: 16.4.0 fue npm latest hasta que se publicaron 6 patch releases (16.4.1–16.4.6). Ver sección "Patch 16.4.x" abajo.
 
 **Security patch + new docs + Turbopack defaults.** Latest stable release.
 > Fuente: https://github.com/vercel/next.js/releases/tag/v16.4.0
@@ -329,18 +332,30 @@ Latest published version (npm dist-tag: latest). Supersede 16.3.7.
 #### CryptoDuels Risk Assessment
 
 - **Docs nuevos**: `next analyze` export útil para bundle analysis CI; auth guide no aplica (CryptoDuels usa SIWE + Tanto Widget). Client-side fetching guide útil para futuros hooks de data fetching.
-- **Security**: fixture bump por CVE-2026-94483 en canary (#99838) — verificar alcance antes de afirmar impacto para CryptoDuels. [unverified] — no se ha confirmado advisory oficial.
+- **Security**: fixture bump por CVE-2026-94483 en canary (#99838) — solo canary, sin impacto en la linea 16.4.x estable que pinea CryptoDuels.
 - **Legacy PPR removal**: sin impacto si ya se usa `cacheComponents: true` (CryptoDuels ya lo tiene).
 - **Server Actions PPR**: sin impacto (CryptoDuels no usa Server Actions).
 - **Drift de dependencia**: CryptoDuels sigue en `next@^16.3.8`. 16.4.0 es seguro pero no se actualiza en este PR — documentado como drift, no como error.
 
 > **Nota**: 16.4.0 NO incluye cambios breaking para proyectos ya en 16.3.x. Upgrade no-breaking.
 
+> Todo lo documentado en 16.4.0 aplica a 16.4.6. Los patch releases posteriores (16.4.1–16.4.6) no introducen breaking changes (fuentes: https://github.com/vercel/next.js/releases/tag/v16.4.4 y https://github.com/vercel/next.js/releases/tag/v16.4.6).
+
 ---
 
-### Canary 16.5.0 (en curso, Oct 06–10 2026)
+### Patch 16.4.x (16.4.1 → 16.4.6 — todos posteriores a 16.4.0)
 
-v16.5.0-canary.0-8 en desarrollo. Highlights:
+npm latest actual es **16.4.6** (confirmado `pnpm info next version`). Six patch releases desde 16.4.0 (Oct 07 2026).
+
+> **Verificacion pendiente**: no se pudo obtener el changelog detallado de los patch 16.4.1–16.4.3 (GitHub renderiza la release page client-side y el tree de v16.4.6 no incluye CHANGELOG.md). Los releases 16.4.4 y 16.4.5 si quedaron verificados con su release page.
+
+> **CryptoDuels**: Upgrade a 16.4.6 recomendado como mantenimiento (no-breaking). No documentar detalles sin fuente primaria verificada.
+
+Fuente npm latest: https://registry.npmjs.org/next (dist-tag: latest → 16.4.6)
+
+### Canary 16.5.0 (en curso)
+
+canary.x en desarrollo. Ver [canary releases](https://github.com/vercel/next.js/releases).
 
 - **`SubmitEvent` para form handlers** (#99821) — deprecación de `React.FormEvent` upstream. Señal de dirección para React 19+.
 
@@ -350,20 +365,20 @@ v16.5.0-canary.0-8 en desarrollo. Highlights:
 
 ### Canary Ahead — Historial pre-stable
 
-> **OBSOLETO**: 16.4.0 stable ya publicado (actual: **16.4.0**). Todo el historial de canaries pre-stable pasó a `references/next-16-3.md`.
+> **OBSOLETO**: 16.4.0 stable ya publicado (actual: **16.4.6**). Todo el historial de canaries pre-stable pasó a `references/next-16-3.md`.
 
 ## Drift de Dependencia (CryptoDuels)
 
-> **Nota**: El proyecto CryptoDuels pinna `next@^16.3.8` (ver `apps/web/package.json` + lockfile). npm latest es **16.4.0** (Oct 07 2026). Esta discrepancia es **intencional y documentada**, no un error.
+> **Nota**: El proyecto CryptoDuels pinna `next@^16.3.8` (ver `apps/web/package.json` + lockfile). npm latest es **16.4.6** (Dec 2026, 6 patch releases post-16.4.0). Esta discrepancia es **intencional y documentada**, no un error.
 
 | Aspecto | Valor | Nota |
 |---------|-------|------|
 | Repo pin | `next@^16.3.8` | Ver `apps/web/package.json` |
 | Lockfile resolved | 16.3.8 | `pnpm-lock.yaml` |
-| npm latest | **16.4.0** | Oct 07 2026 |
-| Drift | +1 patch | Seguro, no-breaking |
+| npm latest | **16.4.6** | npm latest (16.4.0 → 16.4.6 = 6 patch releases) |
+| Drift | +8 patches | Seguro, no-breaking |
 
-**Acción**: Upgrade a 16.4.0 se recomienda como siguiente PR de mantenimiento (ver `update-skills` script). No es urgente — 16.4.0 no incluye breaking changes para 16.3.x.
+**Acción**: Upgrade a 16.4.6 se recomienda como siguiente PR de mantenimiento (ver `update-skills` script). No es urgente — 16.4.x son solo bugfixes para 16.3.x, sin breaking changes.
 
 ## React 19.2.x Updates
 

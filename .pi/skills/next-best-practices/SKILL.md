@@ -11,9 +11,9 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Actualizado 2026-11-05: proyecto pinna `next@16.4.3` en `apps/web/package.json`; npm latest **16.4.5** (2026-11-03). **UPGRADE RECOMENDADO a 16.4.5**: parchea 7 CVEs moderate — cross-tenant cache disclosure en `use cache`/`unstable_cache`, cache poisoning via placeholder route params, bypass de SVG en Image Optimization y exposicion de cookies HttpOnly en Edge runtime [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5. Canary 16.5.0-canary.x en curso. Historial de versiones en `nextjs16-skills` §Version History.
+> Actualizado 2026-11-11: proyecto pinna `next@16.4.3` en `apps/web/package.json`; npm latest **16.4.6** (2026-11-09, LTS active). **UPGRADE RECOMENDADO a 16.4.6**: LTS activo con auto-compresión de Route Handler responses (#101280) y fixes de GC/fuga memoria Turbopack dev (#100279, #100370, #101308). 16.4.5 es security release (7 CVEs moderate) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5. 16.4.4 fix CSP nonce bootstrap Turbopack+PPR (#100907) — relevante para CryptoDuels [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4. Canary 16.5.0-canary.x en curso. Historial en `nextjs16-skills` §Version History.
 
-> Verificado: 2026-10-20. Proyecto CryptoDuels usa `next@^16.3.8` → resuelto en pnpm-lock.yaml **16.3.8** (npm latest **16.4.2**, 2026-10-19). **CRITICO: UPGRADE OBLIGATORIO a 16.4.2.** 16.4.1 introduce 3 CVEs críticos (2 RCE + 1 DoS) que afectan directamente a CryptoDuels: `use cache` en game-meta/tiers, Image Optimization con SVGs, y Server Actions. 16.4.2 es patch de seguridad obligatorio. DRIFT: el repo pinna 16.3.8; 16.4.2 es latest estable [verified] https://registry.npmjs.org/-/package/next/dist-tags. Actual stable: 16.4.2 (2026-10-19, GitHub Latest) [verified] https://github.com/vercel/next.js/releases. Precedente: **16.3.8** (2026-09-30, bugfix backports), **16.3.7** (2026-09-29, bugfix backports), **16.3.6** (2026-09-22, security fix — GHSA-vcvr-r3jv-pc5j CRITICAL RCE en next/og), **16.3.5** (2026-09-11, bugfix-only), **16.3.4** (2026-08-31, bugfix-only; re-habilita AVIF #97949), **16.3.3** (2026-08-25, security release). Canary: **16.5.0-canary.x** (previews no estables). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. Ver `nextjs16-skills` §Version History.
+> Verificado: 2026-11-11. Proyecto CryptoDuels usa `next@16.4.3` (pin en `apps/web/package.json`) → resuelto en pnpm-lock.yaml **16.4.3** (npm latest **16.4.6**, LTS active). **DRIFT: el repo pinna 16.4.3; 16.4.6 es latest estable LTS.** No hay breaking changes entre 16.4.3 y 16.4.6 (backports bugfixes) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. Precedente reciente: **16.4.5** (2026-11-03, security release — 7 CVEs moderate) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5, **16.4.4** (2026-11-02, bugfixes — CSP nonce bootstrap Turbopack+PPR #100907) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4, **16.4.2** (2026-10-19, security patch) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.2. Historial completo en `nextjs16-skills` §Version History.
 
 ## Context Economy
 
@@ -415,6 +415,10 @@ async headers() {
 **16.4.2** (2026-10-19 — **PATCH DE SEGURIDAD OBLIGATORIO**): Patch de seguridad urgente sobre 16.4.1. Fixes de estabilidad en turbo-tasks snapshot, estabilidad de Turbopack dev. **Sin breaking changes** — upgrade directo sin codemods. Contiene los parches de los 3 CVEs críticos de 16.4.1 que afectan a CryptoDuels. **Upgrade inmediato obligatorio.**  
 > Fuente: https://github.com/vercel/next.js/releases/tag/v16.4.2
 
+**16.4.4** (2026-11-02 — **BUGFIX BACKPORT**): Sin CVEs nuevos. Fix crítico para CryptoDuels: **CSP nonce ahora se aplica al bootstrap de Turbopack con PPR** (#100907) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4. Next reemplaza `jsonwebtoken` por `fast-jwt` (#100885) [verified] https://github.com/vercel/next.js/releases/tag/v16.4.4. No breaking changes — backport de estabilidad.
+
+**16.4.6** (2026-11-09 — **LTS ACTIVE, UPGRADE RECOMENDADO**): Latest stable LTS. **Auto-compresión de respuestas de Route Handlers** (#101280) — compress gzip/deflate automático para responses de route handlers [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. **GC y fuga de memoria en Turbopack dev** (#100279, #100370, #101308) — mejor estabilidad en dev [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6. Sin breaking changes — backport de bugfixes.
+
 **16.4.1** (2026-10-17 — **CRITICAL SECURITY RELEASE**): Tres CVEs críticos introducidos. **Contienen vulnerabilidades directamente explotables en CryptoDuels.**
 
 | CVE | Advisory | Severity | Impacto CryptoDuels |
@@ -430,10 +434,10 @@ async headers() {
 > Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j  
 > Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.6
 
-> **Canary 16.5.0 (previews, NO estable)**: Pages Router React 18 deprecated en 16.5.0-canary.x. Ver changelog.  
+> **Canary 16.5.0 (previews, NO estable)**: Pages Router React 18 deprecated en 16.5.0-canary.x. `use cache` NO soportado dentro de proxy.ts (antes middleware.ts) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.42. `unstable_cache` NO persiste entre deployments [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.35. 16.5.0-canary.46 (2026-11-09) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.46.
 > Fuente: https://github.com/vercel/next.js/releases
 
-> **Actual stable**: **16.4.2** (2026-10-19, npm latest). **Upgrade obligatorio desde 16.3.8** por CVEs críticos de 16.4.1. Ver https://github.com/vercel/next.js/releases/tag/v16.4.2
+> **Actual stable**: **16.4.6** (2026-11-09, npm latest, LTS active). DRIFT: el repo pinna 16.4.3. Sin breaking changes entre 16.4.3 y 16.4.6 — upgrade directo [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6
 
 > **Full CVE catalog**: ver skill `nextjs16-skills` §Version History.
 

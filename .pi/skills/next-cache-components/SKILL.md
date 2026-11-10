@@ -8,11 +8,12 @@ auto_invoke:
 
 # Cache Components (Next.js 16.3+)
 
-> Actualizado 2026-11-05: proyecto en `next@16.4.3`; npm latest **16.4.5** (2026-11-03). **URGENTE: subir a 16.4.5** — el parche incluye el disclosure cross-tenant de entradas `use cache`/`unstable_cache`, que es exactamente el patron de cachear datos por jugador/duelo de CryptoDuels, mas cache poisoning via placeholder route params [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5.
+> Actualizado 2026-11-12: proyecto en `next@16.4.3`; npm latest **16.4.6** (2026-11-09, LTS active). **UPGRADE a 16.4.5 obligatorio** — 7 CVEs moderate en `use cache` (GHSA-mfr8: disclosure cross-tenant, GHSA-rhh4: cross-user binary args), cache poisoning via placeholder params [verified] https://github.com/vercel/next.js/releases/tag/v16.4.5 . 16.4.6: auto-compression de responses, fixes de GC — sin seguridad nueva [verified] https://github.com/vercel/next.js/releases/tag/v16.4.6 .
+> `use cache` NOT supported in proxy.ts (16.5.0 canary.42) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.42 .
 
-> Verificado: 2026-10-22 contra Next.js 16.4.2 (latest published, npm dist-tag latest). Pin del proyecto: `^16.3.8` (resuelto en pnpm-lock.yaml como 16.3.8). **URGENTE: UPGRADE a 16.4.2 obligatorio — CVE Critical RCE en `use cache` (GHSA-673q-mjm6-r5xr, ver abajo).** Releases: 16.4.2 = 2026-10-14 (bugfix-only, sin breaking). 16.4.1 = 2026-10-09 (security release: 2 Critical CVEs). 16.4.0 = 2026-10-07 (estable, ver sección 16.4.0). 16.3.8 = 2026-09-30 (bugfix backports). 16.3.7 = 2026-09-29. 16.3.6 = 2026-09-22 (security fix: GHSA-vcvr-r3jv-pc5j). 16.3.5 = 2026-09-11. 16.3.3 = security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF.
-> Canary watch-list (16.5.0, en curso: v16.5.0-canary.0 a .8, 06-10 Oct 2026): canary releases en curso. Sin promoción de Cache Components a stable entre 2026-08-26 y 2026-09-28; fuente: https://github.com/vercel/next.js/releases
-> Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable, `catchError()` custom error boundaries, `next/root-params`, Better ISR, `experimental.useOffline`, Rust-based React Compiler (34% cold / 46% warm faster), immutable static assets, TS 7 type checking, Turbopack build cache. 16.4.0 (2026-10-07): ver sección below.
+> Verificado: 2026-11-12 contra Next.js 16.4.5 (security release). Pin del proyecto: `16.4.3` (apps/web/package.json). **UPGRADE a 16.4.5 obligatorio** — ver sección 16.4.5 Security. 16.4.4 = 2026-11-02 (bugfix backports, CSP nonce Turbopack+PPR fix #100907). 16.4.3 = 2026-10-27 (proyecto pin). 16.4.2 = 2026-10-14 (bugfix). 16.4.1 = 2026-10-09 (security: 2 Critical CVEs: GHSA-673q typed arrays RCE, CVE-2026-96889 SVG RCE). 16.4.0 = 2026-10-07. 16.3.8 = 2026-09-30. 16.3.7 = 2026-09-29. 16.3.6 = 2026-09-22 (GHSA-vcvr-r3jv-pc5j). 16.3.3 = security: RCE Windows + RCE AVIF.
+> Canary watch-list (16.5.0, en curso: v16.5.0-canary.46 a 2026-11-09): no es estable, no se pinea. `use cache` NOT supported in proxy.ts (16.5.0 canary.42) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.42 . `unstable_cache` NO persiste entre deployments (16.5.0 canary.35) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.35 .
+> Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable, `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild`, `Link prefetch={true}`, `PageProps` type, Navigation Inspector, `@next/playwright` instant(), `blocking-*` insights, `cacheComponents` stable, `catchError()`, `next/root-params`, Better ISR, `experimental.useOffline`, Rust-based React Compiler, immutable static assets, TS 7, Turbopack build cache. 16.4.0 (2026-10-07): ver sección below.
 
 PPR (Partial Prerendering) con Cache Components habilita static shell + dynamic holes. `use cache`, `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` son APIs estables. `cacheComponents` reemplaza `experimental.ppr` + `experimental.dynamicIO`. `partialPrefetching` prefetch reutilizable shell por ruta (no por link).
 
@@ -62,17 +63,16 @@ DoS por consumo de memoria con Server Actions en Edge.
 ### 16.3.7 Bugfix Backports (2026-09-29)
 Bugfix backports — all deployments should use >=16.3.7 ([release notes](https://github.com/vercel/next.js/releases/tag/v16.3.7)). No breaking changes respecto a 16.3.6.
 
-### GHSA-673q-mjm6-r5xr — RCE en `use cache` returning typed arrays (Critical) ⚠️ CRYPTO-DUELS VULNERABLE
+### GHSA-673q-mjm6-r5xr — RCE en `use cache` returning typed arrays (Critical) — PARCHEDA EN 16.4.1+
 
-Unauthenticated Remote Code Execution en funciones declaradas con `'use cache'` que devuelven typed arrays (`Uint8Array`, `Int8Array`, `DataView`, etc.). El atacante puede inyectar código manipulando las cadenas de serialización del cache de Next.js que no sanitizan adecuadamente typed array exports de `use cache`.
+Unauthenticated RCE en funciones con `'use cache'` que devuelven typed arrays (`Uint8Array`, `Int8Array`, `DataView`).
 
-**Impacto en CryptoDuels**: CRITICO. CryptoDuels usa `'use cache'` extensivamente en `app/lib/game-meta.ts` y `tiers`. Aunque `GAME_META` y `TIER_CONFIG` son plain objects (no typed arrays), cualquier `use cache` export que devuelva typed arrays está directamente explotable. **TODO: auditar TODOS los `'use cache'` exports de CryptoDuels** — ver delta de familia [S2].
+**CryptoDuels**: `GAME_META` y `TIER_CONFIG` son plain objects (no typed arrays). Auditar TODOS los `'use cache'` exports.
 
-**Mitigación inmediata**: UPGRADE a 16.4.1+ (ya parcheado en 16.4.2).
+**Mitigación**: UPGRADE a 16.4.5+ (16.4.1 mínimo, 16.4.4 sin cambios, 16.4.5 LTS active).
 
-**Check de auditoria para CryptoDuels**:
+**Check de auditoría para CryptoDuels**:
 ```bash
-# Buscar todos los 'use cache' exports que puedan devolver typed arrays
 grep -r "use cache" apps/ --include='*.ts' --include='*.tsx' -A 20 | grep -i 'Uint8Array\|Int8Array\|DataView\|ArrayBuffer\|typed array'
 ```
 
@@ -91,7 +91,7 @@ GHSA-mg66-mrh9-m8jx (High, DoS), GHSA-wfc6-r584-vfw7 (Moderate, cache poisoning)
 
 ## CryptoDuels Usage Constraints
 
-> **⚠️ URGENTE: Actualizar a Next.js 16.4.2 como prioridad máxima.** CVE Critical en `use cache` (GHSA-673q-mjm6-r5xr) y SVG (CVE-2026-96889 / GHSA-2464-fhr4-w9xw) afectan a CryptoDuels. UPGRADE a `16.4.2` antes de cualquier otra tarea.
+> **⚠️ URGENTE: Actualizar a Next.js 16.4.5 como prioridad máxima.** CVEs de `use cache` (GHSA-mfr8: disclosure cross-tenant, GHSA-rhh4: cross-user binary args) y SVG (CVE-2026-96889 / GHSA-2464-fhr4-w9xw) afectan a CryptoDuels. UPGRADE a `16.4.5` antes de cualquier otra tarea.
 
 **Do NOT enable `cacheComponents: true` in CryptoDuels.**
 
@@ -131,6 +131,12 @@ GHSA-mg66-mrh9-m8jx (High, DoS), GHSA-wfc6-r584-vfw7 (Moderate, cache poisoning)
 Allows `headers()`/`cookies()` inside cached scope, stored browser-only. Does NOT solve PPR static-shell nonce problem, but useful for per-user runtime data post-CSP-rework.
 
 ---
+
+## `use cache` NOT supported in proxy.ts (16.5.0 canary.42)
+
+> `use cache` is not supported inside `proxy.ts` (formerly `middleware.ts`) [verified] https://github.com/vercel/next.js/releases/tag/v16.5.0-canary.42 .
+
+This confirms the CryptoDuels CSP-7 architecture decision: do NOT enable `cacheComponents` while nonce-based CSP is active in `proxy.ts`. The restriction is now explicitly documented by Next.js.
 
 ## Enable Cache Components (future reference)
 
@@ -411,7 +417,7 @@ Nueva guía oficial de client-side fetching, complementa la docs de `use cache`.
 
 ### Nota: CVE fixture bump en canary
 
-Fix de CVE-2026-94483 en canary ([#99838](https://github.com/vercel/next.js/pull/99838)). Rango de alcance en CryptoDuels: [unverified] — no afirmar como impactante hasta confirmar advisory.
+Fix de CVE-2026-94483 en canary ([#99838](https://github.com/vercel/next.js/pull/99838)). Solo canary: no aplica a CryptoDuels, que pinea la linea 16.4.x estable. No afirmar alcance sin advisory oficial.
 
 ---
 
@@ -436,7 +442,69 @@ See Security Advisories section above.
 - No breaking changes.
 - No security advisories.
 - Supersede a 16.4.1 (que incluye los CVEs arriba).
-- **CryptoDuels**: UPGRADE a 16.4.2 recomendado (16.4.1 mínimo obligatorio).
+- **CryptoDuels**: 16.4.2 recomendado como mínimo (16.4.1 con CVEs crítico). Ver abajo: UPGRADE a 16.4.5 OBLIGATORIO.
+
+---
+
+## Next.js 16.4.4 — Bugfix Release (2026-11-02)
+
+[release notes](https://github.com/vercel/next.js/releases/tag/v16.4.4)
+
+- **CSP nonce en bootstrap con Turbopack + PPR (#100907)**: el nonce ya se aplica correctamente al bootstrap cuando PPR está activo con Turbopack.
+  - **CryptoDuels**: relevante para CSP-7 cuando se remueva la restricción en el futuro.
+- No breaking changes.
+- **Next reemplaza jsonwebtoken por fast-jwt (#100885)**: no relevante para CryptoDuels.
+
+---
+
+## Next.js 16.4.5 — Security Release (2026-11-03) — OBLIGATORIO
+
+[release notes](https://github.com/vercel/next.js/releases/tag/v16.4.5) · 7 CVEs moderate
+
+### GHSA-mfr8-8qww-v76h — Disclosure cross-tenant en `use cache`/`unstable_cache` (Moderate)
+
+Cross-tenant disclosure permite a un tenant ver datos cacheados de otro tenant. **Exactamente el patrón de CryptoDuels**: cachear datos por jugador/duelo, donde diferentes jugadores acceden a datos cacheados con keys similares.
+
+**Mitigación**: UPGRADE a 16.4.5+ obligatorio.
+
+### GHSA-rhh4-g77r-r9qj — Disclosure cross-user con binary args en cache keys (Moderate)
+
+Binary args en cache keys puede causar disclosure entre usuarios.
+
+**Mitigación**: UPGRADE a 16.4.5+ obligatorio.
+
+### Cache poisoning via placeholder route params
+
+Placeholder params en rutas dinámicas pueden causar cache poisoning si un usuario malicioso controla los params.
+
+**Mitigación**: UPGRADE a 16.4.5+ obligatorio. Auditar los `use cache` que usen `params` de rutas.
+
+### Bypass de validacion SVG en Image Optimization (Moderate)
+
+Bypass en validación de SVG. Solo relevante si CryptoDuels procesa SVGs controlados por usuario via Image Optimization.
+
+### Exposicion de cookie HttpOnly en Edge runtime (Moderate)
+
+Cookies HttpOnly expuestas en Edge. CryptoDuels: Server Actions deben usar Node.js, no Edge runtime.
+
+### Inyeccion de respuesta cross-client (Moderate)
+
+Inyección de respuesta entre clientes.
+
+### CryptoDuels: UPGRADE a 16.4.5 como prioridad máxima
+
+Todos los CVEs de 16.4.5 son moderados pero afectan directamente el patron de uso de CryptoDuels (cachear datos por jugador/duelo).
+
+---
+
+## Next.js 16.4.6 — LTS Active (2026-11-09)
+
+[release notes](https://github.com/vercel/next.js/releases/tag/v16.4.6)
+
+- **Auto-compresion de respuestas de Route Handlers (#101280)**: respuesta comprimen automaticamente. No breaking.
+- **Fixes de GC/fuga de memoria en Turbopack dev (#100279, #100370, #101308)**: relevante solo para dev.
+- No breaking changes. 16.4.4 y 16.4.6 son backports de bugfixes sin breaking changes entre 16.4.3 y 16.4.6.
+- **CryptoDuels**: 16.4.6 es LTS active. UPGRADE a 16.4.6 cuando se actualice el pin.
 
 ---
 

@@ -6,14 +6,27 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
-> Actualizado 2026-11-05: `@tanstack/react-query` latest **5.106.1**; proyecto `^5.103.1` [verified] https://registry.npmjs.org/@tanstack/react-query. Breaking desde 5.102.0: se elimino la propiedad experimental `promise` de los query results y los hooks `experimental_beforeQuery`/`experimental_afterQuery`, y se quito `NoInfer` de los tipos de retorno de `useQuery` [verified] CHANGELOG #11221 #11233 #11245 en https://github.com/TanStack/query. 5.105.2 corrige el fetch de la key previa al revelar un arbol `<Activity>` con key cambiada y excluye `status` de los filtros de `isMutating`/`useIsMutating` [verified] #12230 #12480; 5.105.1 excluye `fetchStatus` de `isFetching`/`useIsFetching` [verified] #12390.
+> Actualizado 2026-11-10: `@tanstack/react-query` latest **5.107.1**; proyecto `^5.103.1` [verified] https://registry.npmjs.org/@tanstack/react-query. Breaking desde 5.102.0: se elimino la propiedad experimental `promise` de los query results y los hooks `experimental_beforeQuery`/`experimental_afterQuery`, y se quito `NoInfer` de los tipos de retorno de `useQuery` [verified] CHANGELOG #11221 #11233 #11245 en https://github.com/TanStack/query. 5.105.0-5.105.3 corrige que los static queries sin data se quedaran huerfanos tras invalidate/reset (relevante para queries de config con staleTime 0) [verified] #12497; 5.105.2 excluye `status` de los filtros de `isMutating`/`useIsMutating` (solo cuenta `pending`) y `shallowEqualObjects` compara solo own keys [verified] #12480 #10777; 5.105.1 excluye `fetchStatus` de `isFetching`/`useIsFetching` [verified] #12390; 5.107.0 fija timestamp estable en errores de `select` para evitar infinite render loops con React 19/React Compiler [verified] #12540.
 
-> Verificado: 2026-10-20. Proyecto usa `@tanstack/react-query@^5.103.1` (latest: **v5.104.5**). Peer deps: `react ^18 || ^19`.
+> Verificado: 2026-11-10. Proyecto usa `@tanstack/react-query@^5.103.1` (latest: **v5.107.1**). Peer deps: `react ^18 || ^19`.
 >
 > **No hay v6 para React**. `@tanstack/solid-query` v6.0.0-rc.1 (pre-release, 2026-08-28) trae breaking changes SOLO de Solid: `data` no-optional en query results, `mutateAsync` eliminado (`mutate` devuelve promise), API `create*` eliminada (solo `use*`), requiere solid-js >= 2.0. Sin impacto en react-query — su línea estable sigue en v5. ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Fsolid-query%406.0.0-rc.1))
 >
 > **5.103.3**: sync-only — `query-core@5.103.3` reports "No changes"; `react-query` patch: fix codemods build script (`#11647`). ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Freact-query%405.103.3))
 > **5.104.0**: build tooling — `query-core` pasa a Vite 8 (`#11650`). Sin cambios de API ni runtime. ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Freact-query%405.104.0))
+
+**5.105.x** (2026-10-28 ~):
+- **5.105.0 – 5.105.3**: `query-core` fix — static queries sin `data` ya no se quedan huerfanos tras `invalidate`/`reset`. Antes, al invalidar un query sin dato (ej: `enabled: false` → `true`, o queries de config con `staleTime: 0`), el query se desmontaba sin actualizar su estado, generando UI inconsistente. 5.105.1: `fetchStatus` excluido de `isFetching`/`useIsFetching` (PR #12390). 5.105.2: `isMutating`/`useIsMutating` solo cuenta `status: "pending"` (ignora `error`/`success`), `shallowEqualObjects` compara solo own keys (PR #12480, #10777). [fuente](https://github.com/TanStack/query/pull/12497, #12390, #12480, #10777)
+
+**5.106.x** (2026-11 ~):
+- Sin cambios de API relevantes para CryptoDuels. bump de deps. [fuente](https://github.com/TanStack/query/releases)
+
+**5.107.0** (2026-11 ~):
+- `query-core` fix — timestamp estable en errores de `select` para evitar infinite render loops cuando React 19 + React Compiler re-renderizan el selector. Relevante para CryptoDuels: queries con `select` que derivan valor de estado (ej: formateo de USDC) ya no causan loops en strict mode. [fuente](https://github.com/TanStack/query/pull/12540)
+
+**5.107.1**: version minima stable actual. ([fuente](https://github.com/TanStack/query/releases))
+
+---
 
 **5.104.1 – 5.104.5** (2026-10-19): release simultáneo de todos los paquetes TanStack.
 - `query-core@5.104.1` — **Fix: "use supplied options for optimistic fetches" (#12131)**. Impacto moderado para CryptoDuels: los optimistic fetches ahora respetan las options originales del query (staleTime, networkMode, etc.) en lugar de usar valores por defecto. Corrige un comportamiento donde las opciones del query se perdían al hacer fetch optimista tras invalidate — relevante para los flujos de withdraw/deposit con optimistic updates que dependen de staleTime corto (5s) para refetch inmediato tras invalidate.
@@ -32,7 +45,7 @@ auto_invoke:
 > **5.104.5** (2026-10-19): sin cambios adicionales sobre 5.104.1 — release simultáneo de los mismos fixes (#12131, #12117) en la línea 5.104.x. ([fuente](https://github.com/TanStack/query/releases/tag/%40tanstack%2Freact-query%405.104.5))
 
 **v5.103.2** (2026-09-21): fix(query-core) ignore stale query removals — `QueryCache.remove()` ya no destruye instancias stale / emite removed events cuando el query pasado no es la instancia cached actual. PR [#11524](https://github.com/TanStack/query/pull/11524). Relevante para races donde un query es reemplazado antes de que removal complete — común en Wagmi v2 coordination cuando queries refetch mientras son invalidados.
-> Latest stable: **5.104.5**. ([fuente 5.104.5](https://github.com/TanStack/query/releases/tag/%40tanstack%2Freact-query%405.104.5))
+> Latest stable: **5.107.1**. ([fuente](https://github.com/TanStack/query/releases))
 
 ## Context Economy
 
@@ -362,4 +375,4 @@ Retry config: `retry: (failureCount, error) => error.status < 500 ? false : fail
 ¿Wagmi hook ya existe? → Usarlo. No reimplementar.
 ```
 
-> Verificado: 2026-10-20 — @tanstack/react-query v5.104.5 latest (5.104.5/5.104.1: optimistic fetch options fix #12131, mutation state snapshot recompute #12117, no breaking; 5.104.0: Vite 8 build tooling, sin cambios API; 5.103.3: sync-only, sin cambios), v5.103.2: fix #11524 stale query removal, relevante Wagmi v2 coordination, v5.102.7/5.102.8: fixes solo preact-query, deprecated `prefetchQuery`/`fetchQuery` → `query()`/`infiniteQuery()` (v5.102.0), removed `promise` property and experimental hooks, v5.102.4 stale timeouts fix, v5.101.3 performance (partialMatchKey arrays), v5.101 environmentManager public API, maxPages for infinite queries, combine for useQueries, gcTime→cacheTime v5 rename, retryOnMount callback pattern, no v6 for React (`@tanstack/solid-query` 6.0.0-rc.1 es Solid-only: data no-optional, `mutateAsync`/`create*` eliminados — sin impacto react-query), BigInt structuralSharing workaround confirmed.
+> Verificado: 2026-11-10 — @tanstack/react-query v5.107.1 latest (5.103.1 en proyecto); 5.107.0 fix: timestamp estable en errores de `select` #12540, relevante React 19/Compiler; 5.105.x: static queries huerfanos tras invalidate #12497, `isMutating` solo pending #12480, `shallowEqualObjects` own-keys #10777, `fetchStatus` excluido de `isFetching` #12390; 5.104.x: optimistic fetch options #12131, mutation state recompute #12117, Vite 8 build; no breaking changes recientes; no v6 para React; BigInt structuralSharing workaround confirmado.
