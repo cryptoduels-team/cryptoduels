@@ -10,6 +10,7 @@ import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message
 import type { WebSocket } from 'ws';
 import type { z } from 'zod';
 import { enrichContext, runWithContext } from '../infra/async-context.js';
+import { timeOp } from '../infra/telemetry.js';
 import { logger, WideEvent } from '../logger.js';
 // Session re-validation threshold used by _handleMessageBody.
 import { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
@@ -97,10 +98,11 @@ export async function handleMessage(
     });
   };
 
-  if (deps.messageSerializer && ws.address) {
-    await deps.messageSerializer.enqueue(ws.address, handler);
+  const serializer = deps.messageSerializer;
+  if (serializer && ws.address) {
+    await timeOp('ws.message', () => serializer.enqueue(ws.address as string, handler));
   } else {
-    await handler();
+    await timeOp('ws.message', handler);
   }
 }
 

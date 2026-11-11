@@ -7,6 +7,7 @@
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import { timeOp } from '../../infra/telemetry.js';
 import { logger } from '../../logger.js';
 import { QUEUE_KEY } from '../../matchmaking/redis-queue-keys.js';
 import type { HandlerDeps } from '../types.js';
@@ -51,11 +52,16 @@ export async function pushPositionUpdatesToQueue(
 ): Promise<void> {
   if (!deps.redis) return;
   try {
-    const players = await (
-      deps.redis as unknown as {
-        zrange: (key: string, start: number, end: number) => Promise<string[]>;
-      }
-    ).zrange(QUEUE_KEY(tierId, gameType), 0, -1);
+    const players = await timeOp(
+      'queue.position_push',
+      () =>
+        (
+          deps.redis as unknown as {
+            zrange: (key: string, start: number, end: number) => Promise<string[]>;
+          }
+        ).zrange(QUEUE_KEY(tierId, gameType), 0, -1),
+      { tierId },
+    );
     if (players.length === 0) return;
     for (const addr of players) {
       try {

@@ -4,7 +4,7 @@ export default defineConfig({
   // Two processes, one build: the worker, and the keeper that has to keep running
   // when the worker does not. Separate entry points so the keeper image carries no
   // WebSocket or matchmaking code it will never execute.
-  entry: ['src/index.ts', 'src/keeper-main.ts'],
+  entry: ['src/index.ts', 'src/keeper-main.ts', 'src/otel-bootstrap.ts'],
   format: 'esm',
   target: 'node22',
   outDir: 'dist',
