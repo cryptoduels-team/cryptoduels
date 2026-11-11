@@ -34,6 +34,10 @@ import ws from 'k6/ws';
 declare const __ENV: Record<string, string>;
 
 const wsUrl = __ENV.WS_URL ?? 'ws://localhost:3000/ws';
+// The worker rejects an upgrade with no allowed Origin (CSWSH protection), so a
+// probe against a deployed worker must send one; locally it stays absent.
+const origin = __ENV.ORIGIN ?? '';
+const connectParams = origin === '' ? null : { headers: { Origin: origin } };
 const floodVus = Number(__ENV.FLOOD_VUS ?? 50);
 const floodMessages = Number(__ENV.FLOOD_MESSAGES ?? 1);
 const floodDuration = __ENV.FLOOD_DURATION ?? '30s';
@@ -132,7 +136,7 @@ function _flood(socket: { send(msg: string): void }, done: () => void): void {
 }
 
 export function flood(): void {
-  const response = ws.connect(wsUrl, null, (socket) => {
+  const response = ws.connect(wsUrl, connectParams, (socket) => {
     _flood(socket, () => {});
   });
 

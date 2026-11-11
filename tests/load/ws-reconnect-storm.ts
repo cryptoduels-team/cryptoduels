@@ -25,6 +25,10 @@ import ws from 'k6/ws';
 declare const __ENV: Record<string, string>;
 
 const wsUrl = __ENV.WS_URL ?? 'ws://localhost:3000/ws';
+// The worker rejects an upgrade with no allowed Origin (CSWSH protection), so a
+// probe against a deployed worker must send one; locally it stays absent.
+const origin = __ENV.ORIGIN ?? '';
+const connectParams = origin === '' ? null : { headers: { Origin: origin } };
 const reconnectVus = Number(__ENV.RECONNECT_VUS ?? 20);
 const reconnectDuration = __ENV.RECONNECT_DURATION ?? '30s';
 const p95Ms = Number(__ENV.P95_MS ?? 500);
@@ -93,7 +97,7 @@ function reconnectLoop(socket: { send(msg: string): void }, startedAt: number): 
 export function reconnect(): void {
   while (true) {
     const startedAt = Date.now();
-    const response = ws.connect(wsUrl, null, (socket) => reconnectLoop(socket, startedAt));
+    const response = ws.connect(wsUrl, connectParams, (socket) => reconnectLoop(socket, startedAt));
 
     check(response, {
       connectionReturned: (r) => r && r.connection !== undefined,

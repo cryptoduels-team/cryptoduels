@@ -94,6 +94,9 @@ jobs:
       github.event_name == 'workflow_dispatch'
     env:
       PERF_WS_URL: ${{ secrets.PERF_WS_URL }}
+      # A public origin from the worker's allowlist: the upgrade is rejected
+      # without one (CSWSH protection), and this is what a browser sends.
+      PERF_ORIGIN: https://cryptoduels.gg
       PERF_BASE_URL: ${{ vars.PERF_BASE_URL }}
 
     steps:
@@ -123,9 +126,12 @@ jobs:
         run: |
           # WS scenarios only: no staging target means no run, because pointing
           # these at production would create ghost players in the queues.
-          for script in tests/load/ws-*.ts; do
+          # Only the state-free scenarios. ws-matchmaking joins a real queue
+          # and would leave ghost players, so it stays manual until staging
+          # exists. globbing ws-*.ts would quietly include it again.
+          for script in tests/load/ws-message-flood.ts tests/load/ws-reconnect-storm.ts; do
             echo "--- smoke testing $script ---"
-            k6 run --vus 1 --duration 3s --env WS_URL="$PERF_WS_URL" "$script" || {
+            k6 run --vus 1 --duration 3s --env WS_URL="$PERF_WS_URL" --env ORIGIN="$PERF_ORIGIN" "$script" || {
               echo "::error title=k6 smoke::$script smoke failed"
               exit 1
             }
