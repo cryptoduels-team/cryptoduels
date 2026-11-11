@@ -8,6 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -334,6 +335,21 @@ describe('validate-skills', () => {
     });
     const checks = validateSkills({ root }).failures.map((f) => f.check);
     assert.ok(checks.includes('target-unexpectedly-present'));
+  });
+
+  test('expectedAbsent: a gitignored artifact is not an offence, it cannot be committed', () => {
+    // The real case this pins: `contracts/.env` exists on every developer's
+    // machine, is ignored, and is exactly what the anti-commit rule forbids
+    // committing. Failing on an ignored file made the gate red for everyone.
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/env', { type: 'anti-pattern', target: '**/.env' }),
+      ).replace('    severity: warn', '    severity: warn\n    expectedAbsent: true'),
+      '.gitignore': '.env\n',
+      '.env': 'SECRET=1\n',
+    });
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    assert.deepEqual(validateSkills({ root }).failures, []);
   });
 
   test('rules: none declares a skill with no machine-checkable rules', () => {
