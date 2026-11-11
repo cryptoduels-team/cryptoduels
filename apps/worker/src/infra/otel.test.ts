@@ -120,7 +120,10 @@ describe('startTelemetry', () => {
       events.push(payload),
     );
     expect(handle.enabled).toBe(true);
-    await expect(shutdownTelemetry(2_000)).resolves.toBeUndefined();
+    // The operator's only evidence that the SDK really started is this line:
+    // asserting it here keeps a silent "enabled but inert" start from passing.
+    expect(events).toContainEqual({ action: 'otel:started', level: 'info', signals: ['traces'] });
+    await expect(shutdownTelemetry(300)).resolves.toBeUndefined();
     // Second call must be inert: the handle is gone from the registry.
     await expect(shutdownTelemetry(50)).resolves.toBeUndefined();
   });

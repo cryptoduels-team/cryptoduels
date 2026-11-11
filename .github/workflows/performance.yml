@@ -8,7 +8,8 @@
 # the run instead of failing the job silently.
 #
 # Trigger: pull_request to main when tests/load/** or apps/worker/** change,
-# nightly at 04:00 UTC, and manual dispatch.
+# every four days at 04:00 UTC (the Free plan's minute budget: see
+# docs/runbooks/ci-runners.md), and manual dispatch.
 
 name: Performance
 
@@ -24,7 +25,9 @@ on:
       - 'turbo.json'
       - '.github/workflows/performance.yml'
   schedule:
-    # Minute 00 of the */4 cadence family (docs/runbooks/ci-runners.md).
+    # Every four days, not nightly: this runs against a live endpoint and the
+    # Free plan's minute budget is shared with the rest of the sweep
+    # (docs/runbooks/ci-runners.md). Day-of-month step 4 lands on 1, 5, 9 ... 29.
     - cron: '0 4 */4 * *'
   workflow_dispatch:
 
