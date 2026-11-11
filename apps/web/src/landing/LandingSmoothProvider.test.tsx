@@ -111,7 +111,7 @@ describe('LandingSmoothProvider', () => {
       expect.objectContaining({
         wrapper: '#smooth-wrapper',
         content: '#smooth-content',
-        smooth: 1.2,
+        smooth: 0.65,
         smoothTouch: false,
       }),
     );

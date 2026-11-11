@@ -81,7 +81,7 @@ describe('ScrollReveal — single mode (no staggerSelector)', () => {
     expect(fromToSpy).toHaveBeenCalledTimes(1);
     const [, fromVars, toVars] = fromToSpy.mock.calls[0];
     expect(fromVars).toEqual({ y: 24, autoAlpha: 0 });
-    expect(toVars).toMatchObject({ y: 0, autoAlpha: 1, duration: 0.8 });
+    expect(toVars).toMatchObject({ y: 0, autoAlpha: 1, duration: 0.5 });
   });
 });
 

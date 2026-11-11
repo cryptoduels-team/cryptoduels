@@ -100,7 +100,10 @@ export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) 
         (smoother as ScrollSmootherConstructor).create({
           wrapper: '#smooth-wrapper',
           content: '#smooth-content',
-          smooth: 1.2,
+          // 0.65, not 1.2: smooth is the seconds the content takes to catch up
+          // with the wheel, so 1.2 read as lag, not as polish. Below ~0.4 the
+          // smoothing stops being perceptible and only its cost remains.
+          smooth: 0.65,
           normalizeScroll: false,
           smoothTouch: false,
         });

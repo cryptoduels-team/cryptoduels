@@ -1,6 +1,7 @@
 'use client';
 
 import { useGSAP } from '@gsap/react';
+
 /**
  * HeroReveal — GSAP scrolltelling wrapper for the hero section.
  *
@@ -20,6 +21,7 @@ import gsap from 'gsap';
 import type { MouseEvent, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { getSplitText, initGsap, quickTo } from '@/landing/gsap-config';
+import { logLandingWarning } from '@/landing/landing-log';
 
 export interface HeroRevealProps {
   children: ReactNode;
@@ -64,7 +66,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
           await initGsap();
         } catch (error) {
           if (!active) return;
-          console.warn(
+          logLandingWarning(
             JSON.stringify({
               action: 'hero_gsap_retry_failed',
               attempt,
@@ -88,7 +90,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
       // this mount. Make the degradation diagnosable instead of silent —
       // this is the exact failure class the readiness gate exists for.
       if (active) {
-        console.warn(
+        logLandingWarning(
           JSON.stringify({
             action: 'hero_gsap_unavailable',
             attempts: maxAttempts,
@@ -111,7 +113,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
   useGSAP(
     () => {
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const duration = prefersReduced ? 0 : 1.0;
+      const duration = prefersReduced ? 0 : 0.7;
 
       const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration } });
       tl.fromTo('.hero-eyebrow', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 })
@@ -122,7 +124,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
         .fromTo(
           '.hero-visual',
           { autoAlpha: 0, scale: 0.97 },
-          { autoAlpha: 1, scale: 1, duration: 1 },
+          { autoAlpha: 1, scale: 1, duration: 0.7 },
           '-=0.6',
         );
     },
