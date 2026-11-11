@@ -23,7 +23,37 @@ import {
   getRunnableStages,
   isBinaryAvailable,
   runStagesConcurrent,
+  selectStages,
 } from './ci-local.mjs';
+
+describe('selectStages — re-running one stage instead of the whole gate', () => {
+  const stages = [
+    { name: 'type-check' },
+    { name: 'web-tests' },
+    { name: 'contracts', cwd: 'contracts' },
+  ];
+
+  test('no --only keeps every stage', () => {
+    assert.deepEqual(
+      selectStages(stages, []).map((s) => s.name),
+      ['type-check', 'web-tests', 'contracts'],
+    );
+  });
+
+  test('names are matched exactly, in declaration order, not in argument order', () => {
+    assert.deepEqual(
+      selectStages(stages, ['contracts', 'web-tests']).map((s) => s.name),
+      ['web-tests', 'contracts'],
+    );
+  });
+
+  test('an unknown name fails loudly instead of running the full gate', () => {
+    // The whole point is to avoid a 3-minute full gate; silently falling back
+    // to it after a typo would waste exactly the time the flag exists to save.
+    assert.throws(() => selectStages(stages, ['web-test']), /web-test/);
+    assert.throws(() => selectStages(stages, ['web-test']), /web-tests/);
+  });
+});
 
 // --- helpers -----------------------------------------------------------
 
