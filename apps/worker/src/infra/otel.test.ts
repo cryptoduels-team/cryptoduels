@@ -89,6 +89,12 @@ describe('describeMisconfiguration', () => {
       'OTEL_EXPORTER_OTLP_ENDPOINT',
     ]);
   });
+
+  it('reports a variable set to an empty value instead of staying silent', () => {
+    expect(describeMisconfiguration({ OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: '' })).toEqual([
+      'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT',
+    ]);
+  });
 });
 
 describe('startTelemetry', () => {
@@ -104,5 +110,18 @@ describe('startTelemetry', () => {
     // The shutdown sequence calls this unconditionally; with telemetry off it
     // must be an inert no-op, not a throw that aborts the drain.
     await expect(shutdownTelemetry()).resolves.toBeUndefined();
+  });
+
+  it('flushes a started SDK through the registry without waiting on the network', async () => {
+    const events: Record<string, unknown>[] = [];
+    // Port 9 is discard: the exporter cannot connect, which proves the drain
+    // completes on its own budget instead of hanging on the collector.
+    const handle = startTelemetry({ tracesEndpoint: 'http://127.0.0.1:9/v1/traces' }, (payload) =>
+      events.push(payload),
+    );
+    expect(handle.enabled).toBe(true);
+    await expect(shutdownTelemetry(2_000)).resolves.toBeUndefined();
+    // Second call must be inert: the handle is gone from the registry.
+    await expect(shutdownTelemetry(50)).resolves.toBeUndefined();
   });
 });

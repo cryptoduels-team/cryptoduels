@@ -92,8 +92,8 @@ describe('parseSlowlogEntries', () => {
     const longKey = 'k'.repeat(500);
     const entry: unknown[] = [1, 1_700_000_001, 1_000, ['GET', longKey], '127.0.0.1:1', ''];
     const command = parseSlowlogEntries([entry])[0]?.command ?? '';
-    expect(command.length).toBe('GET '.length + MAX_LOGGED_ARG_LEN + 1);
-    expect(command.endsWith('…')).toBe(true);
+    expect(command.length).toBe('GET '.length + MAX_LOGGED_ARG_LEN + '...'.length);
+    expect(command.endsWith('...')).toBe(true);
   });
 });
 

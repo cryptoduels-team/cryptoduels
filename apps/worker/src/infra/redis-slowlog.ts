@@ -86,15 +86,18 @@ export const MAX_LOGGED_ARG_LEN = 60;
  * Command plus its key, never its values.
  *
  * Enough to find the offender (`ZRANGE queue:1000000:0 0 -1`), not enough to
- * leak what it wrote. Truncation is visible so a reader can tell the shape was
- * cut rather than complete.
+ * leak what it wrote. EVAL is the exception that proves the rule: its second
+ * argument is the Lua body, so the key is the third one — logging the script
+ * would be noise on every atomic matchmaking script. Truncation is visible so
+ * a reader can tell the shape was cut rather than complete.
  */
 function describeCommand(args: readonly unknown[]): string {
-  const head = args.slice(0, 2).map((arg) => {
-    const text = typeof arg === 'string' ? arg : String(arg);
-    return text.length > MAX_LOGGED_ARG_LEN ? `${text.slice(0, MAX_LOGGED_ARG_LEN)}…` : text;
-  });
-  return head.join(' ');
+  const name = String(args[0] ?? '?');
+  const keyIndex = /^EVAL/i.test(name) ? 2 : 1;
+  const key = args[keyIndex];
+  if (key === undefined) return name;
+  const text = typeof key === 'string' ? key : String(key);
+  return `${name} ${text.length > MAX_LOGGED_ARG_LEN ? `${text.slice(0, MAX_LOGGED_ARG_LEN)}...` : text}`;
 }
 
 /**

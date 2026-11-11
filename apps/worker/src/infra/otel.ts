@@ -112,9 +112,15 @@ export function describeMisconfiguration(env: Env): readonly string[] {
   return [...new Set(broken)];
 }
 
-/** Present and non-blank. */
+/**
+ * Present at all, including as an empty string.
+ *
+ * An empty value is a misconfiguration worth reporting, not an absence: whoever
+ * set the variable wanted the signal and is not getting it. Hence `undefined`
+ * is the only value that counts as unset.
+ */
 function isSet(raw: string | undefined): boolean {
-  return raw !== undefined && raw.trim() !== '';
+  return raw !== undefined;
 }
 
 /** Handle to the running SDK, or a no-op when telemetry is off. */
@@ -134,6 +140,16 @@ export interface TelemetryHandle {
 let running: TelemetryHandle | undefined;
 
 /**
+ * Budget for the flush at shutdown.
+ *
+ * The drain watchdog force-exits at drainingSeconds - 2, so a flush that hangs
+ * on an unreachable collector would turn a clean redeploy into exit(1). The
+ * flush runs last and everything else has already closed, so abandoning it
+ * costs the last interval, not the shutdown.
+ */
+export const TELEMETRY_SHUTDOWN_TIMEOUT_MS = 5_000;
+
+/**
  * Flush and stop the running SDK. Safe to call when telemetry is off or when it
  * was already stopped.
  *
@@ -141,11 +157,32 @@ let running: TelemetryHandle | undefined;
  * dropped on every SIGTERM, which is exactly the window an operator wants to
  * inspect after a bad deploy.
  */
-export async function shutdownTelemetry(): Promise<void> {
+export async function shutdownTelemetry(
+  timeoutMs: number = TELEMETRY_SHUTDOWN_TIMEOUT_MS,
+): Promise<void> {
   const handle = running;
   running = undefined;
   if (handle === undefined) return;
-  await handle.shutdown();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      handle.shutdown(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+  } catch (err) {
+    // A failed flush must never decide the exit code of a process that is
+    // settling funds: report it and let the drain finish cleanly.
+    defaultLog({
+      action: 'otel:shutdown_failed',
+      level: 'warn',
+      error: err instanceof Error ? err.message : String(err),
+    });
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 const DISABLED: TelemetryHandle = { enabled: false, shutdown: async () => {} };

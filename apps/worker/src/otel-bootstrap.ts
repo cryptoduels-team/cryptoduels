@@ -35,7 +35,7 @@ if (misconfigured.length > 0) {
   });
 }
 
-const telemetry = startTelemetry(resolveTelemetryConfig(process.env), warn);
-
-// Keep the handle reachable for tests and tooling without starting anything else.
-export default telemetry;
+// The handle is not exported: `startTelemetry` registers it in infra/otel.ts,
+// which is how the drain reaches it. An export here would be dead code — the
+// preload is evaluated by `--import` and nothing imports this module.
+startTelemetry(resolveTelemetryConfig(process.env), warn);
