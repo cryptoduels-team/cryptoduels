@@ -16,13 +16,16 @@
  * packages/shared/src/schemas/ws-messages.ts (QueueJoinSchema).
  */
 
-import { check } from 'k6';
+import { check, Trend } from 'k6';
 import ws from 'k6/ws';
 
 declare const __ENV: Record<string, string>;
 
 const wsUrl = __ENV.WS_URL ?? 'ws://localhost:3000/ws';
 const p95Ms = Number(__ENV.P95_MS ?? 500);
+
+// queue:join → first server message, measured from the send (not the handshake).
+const joinLatency = new Trend('ws_matchmaking_join_latency', true);
 
 export const options = {
   scenarios: {
@@ -42,8 +45,10 @@ export const options = {
     // Check success rate above 99 %: the ws module never emits http_req_failed, so
     // a checks-based threshold is the only way to fail this scenario.
     'checks{endpoint:matchmaking}': ['rate>0.99'],
-    // p95 response time for the handshake + first response; overridable via P95_MS.
-    'http_req_duration{test_type:load,endpoint:matchmaking}': [`p(95)<${p95Ms}`],
+    // Round-trip of queue:join measured from the send to the first server
+    // message. `http_req_duration` was measuring the handshake, not the queue,
+    // because k6's ws module does not record message round-trips as HTTP.
+    'ws_matchmaking_join_latency{test_type:load,endpoint:matchmaking}': [`p(95)<${p95Ms}`],
   },
 };
 
@@ -70,9 +75,11 @@ function sendJoinMessage(socket: { send(msg: string): void }): void {
 
 export function matchmaking(): void {
   let gotResponse = false;
+  let sentAt = 0;
 
   const response = ws.connect(wsUrl, null, (socket) => {
     socket.on('open', () => {
+      sentAt = Date.now();
       sendJoinMessage(socket);
     });
 
@@ -81,6 +88,10 @@ export function matchmaking(): void {
       // The message may also be an auth:challenge if auth is required —
       // this is acceptable; the connection itself succeeded.
       gotResponse = typeof message === 'string' && message.length > 0;
+      if (sentAt > 0) {
+        joinLatency.add(Date.now() - sentAt);
+        sentAt = 0;
+      }
       check(
         message,
         {

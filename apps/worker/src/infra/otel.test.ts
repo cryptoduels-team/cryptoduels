@@ -9,9 +9,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeMisconfiguration,
+  getTelemetryStatus,
   resolveTelemetryConfig,
   shutdownTelemetry,
   startTelemetry,
+  watchExports,
 } from './otel.js';
 
 describe('resolveTelemetryConfig', () => {
@@ -126,5 +128,35 @@ describe('startTelemetry', () => {
     await expect(shutdownTelemetry(300)).resolves.toBeUndefined();
     // Second call must be inert: the handle is gone from the registry.
     await expect(shutdownTelemetry(50)).resolves.toBeUndefined();
+  });
+});
+
+describe('watchExports', () => {
+  it('reports the first failed export of a signal once, and keeps counting', () => {
+    const events: Record<string, unknown>[] = [];
+    const before = getTelemetryStatus().exportFailures;
+    const exporter = {
+      export: (_batch: unknown, done: (result: unknown) => void) =>
+        done({ code: 1, error: new Error('403 dataset mismatch') }),
+    };
+    const watched = watchExports(exporter, 'metrics', (payload) => events.push(payload));
+
+    watched.export([], () => {});
+    watched.export([], () => {});
+
+    expect(events.filter((event) => event.action === 'otel:export_failed')).toHaveLength(1);
+    expect(events[0]).toMatchObject({ signal: 'metrics', error: '403 dataset mismatch' });
+    // The counter keeps counting even though the log stays quiet: the health
+    // endpoint needs the trend, not just the first occurrence.
+    expect(getTelemetryStatus().exportFailures - before).toBe(2);
+  });
+
+  it('says nothing when the export succeeds', () => {
+    const events: Record<string, unknown>[] = [];
+    const exporter = {
+      export: (_batch: unknown, done: (result: unknown) => void) => done({ code: 0 }),
+    };
+    watchExports(exporter, 'traces', (payload) => events.push(payload)).export([], () => {});
+    expect(events).toEqual([]);
   });
 });

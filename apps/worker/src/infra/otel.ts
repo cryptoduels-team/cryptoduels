@@ -162,6 +162,8 @@ export async function shutdownTelemetry(
 ): Promise<void> {
   const handle = running;
   running = undefined;
+  const stoppedSignals = status.signals;
+  status = { enabled: false, signals: [] };
   if (handle === undefined) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -182,6 +184,15 @@ export async function shutdownTelemetry(
     });
   } finally {
     if (timer !== undefined) clearTimeout(timer);
+    // One line per process: how many exports were rejected while it ran. Zero
+    // here with a configured endpoint is the operator's proof that telemetry
+    // was not only started but working.
+    defaultLog({
+      action: 'otel:shutdown',
+      level: 'info',
+      exportFailures,
+      signals: stoppedSignals,
+    });
   }
 }
 
@@ -190,6 +201,75 @@ const DISABLED: TelemetryHandle = { enabled: false, shutdown: async () => {} };
 export type TelemetryLog = (payload: Record<string, unknown>) => void;
 
 const defaultLog: TelemetryLog = (payload) => console.warn(JSON.stringify(payload));
+
+/** `ExportResultCode.SUCCESS`, compared numerically to avoid importing core. */
+const EXPORT_RESULT_SUCCESS = 0;
+
+interface ExportResultLike {
+  readonly code: number;
+  readonly error?: Error;
+}
+
+export interface TelemetryStatus {
+  readonly enabled: boolean;
+  readonly signals: readonly string[];
+  readonly exportFailures: number;
+}
+
+let exportFailures = 0;
+const reportedFailureSignals = new Set<string>();
+let status: { enabled: boolean; signals: readonly string[] } = { enabled: false, signals: [] };
+
+/**
+ * What telemetry is doing right now, for the health surface.
+ *
+ * `otel:started` proves the SDK booted, not that anything reached the backend.
+ * An exporter that is rejected (wrong dataset header, dataset of the wrong kind,
+ * revoked token) retries in silence forever. This counter is how an operator
+ * tells the two apart without reading an empty dataset.
+ */
+export function getTelemetryStatus(): TelemetryStatus {
+  return { ...status, exportFailures };
+}
+
+/**
+ * Report the FIRST failed export of each signal, then stay quiet.
+ *
+ * The SDK retries on its own; logging every attempt would flood the log with the
+ * same cause. One line per signal is enough for an operator to know that
+ * `otel:started` was a lie, and the counter in {@link getTelemetryStatus} keeps
+ * counting for whoever polls the health endpoint.
+ */
+export function watchExports<E extends object>(
+  exporter: E,
+  signal: 'traces' | 'metrics',
+  log: TelemetryLog = defaultLog,
+): E {
+  const holder = exporter as unknown as { export: (...args: unknown[]) => unknown };
+  const original = holder.export.bind(exporter);
+  holder.export = (...args: unknown[]): unknown => {
+    const callback = args[args.length - 1];
+    if (typeof callback !== 'function') return original(...args);
+    const report = (result: ExportResultLike | undefined): void => {
+      if (result !== undefined && result.code !== EXPORT_RESULT_SUCCESS) {
+        exportFailures++;
+        if (!reportedFailureSignals.has(signal)) {
+          reportedFailureSignals.add(signal);
+          log({
+            action: 'otel:export_failed',
+            level: 'warn',
+            signal,
+            error: result.error?.message ?? `export result code ${result.code}`,
+            hint: 'The endpoint or its dataset header is wrong; nothing is reaching the backend',
+          });
+        }
+      }
+      (callback as (value: unknown) => void)(result);
+    };
+    return original(...args.slice(0, -1), report);
+  };
+  return exporter;
+}
 
 /**
  * Start the SDK for the configured signals.
@@ -207,13 +287,17 @@ export function startTelemetry(
     const traceExporter =
       config.tracesEndpoint === undefined
         ? undefined
-        : new OTLPTraceExporter({ url: config.tracesEndpoint });
+        : watchExports(new OTLPTraceExporter({ url: config.tracesEndpoint }), 'traces', log);
 
     const metricReader =
       config.metricsEndpoint === undefined
         ? undefined
         : new PeriodicExportingMetricReader({
-            exporter: new OTLPMetricExporter({ url: config.metricsEndpoint }),
+            exporter: watchExports(
+              new OTLPMetricExporter({ url: config.metricsEndpoint }),
+              'metrics',
+              log,
+            ),
             exportIntervalMillis: METRIC_EXPORT_INTERVAL_MS,
           });
 
@@ -233,7 +317,8 @@ export function startTelemetry(
     });
 
     sdk.start();
-    log({ action: 'otel:started', level: 'info', signals: describeSignals(config) });
+    status = { enabled: true, signals: describeSignals(config) };
+    log({ action: 'otel:started', level: 'info', signals: status.signals });
 
     let stopped = false;
     const handle: TelemetryHandle = {
