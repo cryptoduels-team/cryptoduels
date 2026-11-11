@@ -2,7 +2,9 @@
 name: update-skills
 description: >-
   Actualizar skills existentes con informacion nueva de docs oficiales y web.
-  Detecta drift de versiones, issues resueltos, y nuevas best practices.
+  Persigue cinco ejes de drift: concepto y metodo, version y breaking changes,
+  amenazas y deprecaciones, estandares de industria, y calidad de la evidencia;
+  no solo versiones.
   Acepta nombre exacto (/update-skills tanstack-query), keyword conceptual
   (/update-skills react -> busca todas las skills de React), --group para
   actualizar por dominio, o --list para ver grupos disponibles.

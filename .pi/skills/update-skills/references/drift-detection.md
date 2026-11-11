@@ -2,6 +2,14 @@
 
 ## Fuentes de drift
 
+> Una skill puede estar desactualizada sin que cambie ninguna version: el
+> **metodo** cambia antes que el numero. Estas fuentes cubren los cinco ejes
+> que persigue la automatizacion (`.pi/automations/update-skills-<grupo>.md`):
+> concepto/metodo, API/version, amenazas, ecosistema y evidencia. La tabla de
+> "Umbrales de accion" al final de este archivo dimensiona CUANTO investigar;
+> los ejes deciden QUE se busca. Un cambio de metodo (eje 1) fuerza
+> investigacion profunda aunque el bump sea patch.
+
 ### 1. Version drift (package.json vs SKILL.md)
 Extraer versiones del SKILL.md con regex:
 - `v\d+\.\d+(\.\d+)?` — formato v5.90
@@ -82,3 +90,7 @@ score = max(0, score)
 | 80-100 | Minimo: verificar links, confirmar versiones |
 | 50-79 | Medio: 1-2 docs oficiales + 2 WebSearch |
 | 0-49 | Profundo: 3 docs oficiales + 4 WebSearch (equivale a --deep) |
+
+Cualquier senal del eje 1 (concepto/metodo) sube el nivel a Profundo sin
+importar el score de version: un procedimiento obsoleto con la version correcta
+ensena el camino equivocado con apariencia de vigencia.
