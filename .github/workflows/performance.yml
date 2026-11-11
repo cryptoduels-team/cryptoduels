@@ -111,7 +111,10 @@ jobs:
       - name: Probe the public health endpoint (read-only)
         if: env.PERF_BASE_URL != ''
         run: |
-          k6 run --vus 1 --duration 5s --env BASE_URL="$PERF_BASE_URL" --env HEALTH_PATH=/healthz tests/load/api-healthcheck.ts
+          # --once, not --vus/--duration: those REPLACE the script scenarios and then
+          # demand a default export the scripts do not have (proven by a real run:
+          # "executor default: function 'default' not found in exports").
+          k6 run --once --env BASE_URL="$PERF_BASE_URL" --env HEALTH_PATH=/healthz tests/load/api-healthcheck.ts
 
       - name: Explain a skipped HTTP probe
         if: env.PERF_BASE_URL == ''
@@ -131,7 +134,7 @@ jobs:
           # exists. globbing ws-*.ts would quietly include it again.
           for script in tests/load/ws-message-flood.ts tests/load/ws-reconnect-storm.ts; do
             echo "--- smoke testing $script ---"
-            k6 run --vus 1 --duration 3s --env WS_URL="$PERF_WS_URL" --env ORIGIN="$PERF_ORIGIN" "$script" || {
+            k6 run --once --env WS_URL="$PERF_WS_URL" --env ORIGIN="$PERF_ORIGIN" "$script" || {
               echo "::error title=k6 smoke::$script smoke failed"
               exit 1
             }
