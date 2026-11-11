@@ -24,6 +24,16 @@ const nextConfig = {
       'viem',
     ],
   },
+  // The worker's OpenTelemetry packages live in this workspace but the web app
+  // never imports them (no instrumentation file). Next's file tracing runs from
+  // the monorepo root, so it lists node_modules/@opentelemetry/** anyway, and
+  // Vercel then fails packaging the deployment:
+  //   ENOENT ... lstat '/vercel/path0/node_modules/@opentelemetry/api/build/src/api/context.js'
+  // Excluding them keeps the trace honest: they are not part of this app.
+  outputFileTracingExcludes: {
+    '*': ['node_modules/@opentelemetry/**', 'node_modules/pino-opentelemetry-transport/**'],
+  },
+
   webpack: (config) => {
     // Required for WalletConnect / Waypoint / web3 libraries
     config.resolve.fallback = {
