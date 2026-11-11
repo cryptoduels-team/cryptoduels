@@ -234,6 +234,23 @@ if (!existsSync(WORKER_DOCKERFILE)) {
       );
     } else {
       ok(`${WORKER_DOCKERFILE} preloads the telemetry bootstrap (--import)`);
+
+      // Railway runs the IaC `start` command, NOT the image CMD: it overrides the
+      // entrypoint on every deploy. Guarding only the Dockerfile left production
+      // booting without the preload — the escape repeated twice, so it becomes a
+      // mechanical gate instead of another comment.
+      const startMatch = raw.match(/start\s*:\s*['"`]([^'"`]+)['"`]/);
+      if (startMatch === null) {
+        err(
+          'railway IaC declares no start command — Railway would fall back to the image CMD silently',
+        );
+      } else if (!/--import\s+\S*otel-bootstrap\.js/.test(startMatch[1])) {
+        err(
+          `railway IaC start command must carry --import ./apps/worker/dist/otel-bootstrap.js (got: ${startMatch[1]})`,
+        );
+      } else {
+        ok('railway IaC start command preloads the telemetry bootstrap (--import)');
+      }
     }
   }
 }

@@ -33,7 +33,10 @@ export default defineRailway(() => {
       dockerfilePath: 'apps/worker/Dockerfile',
       watchPatterns: ['apps/worker/**', 'packages/shared/**'],
     },
-    start: "node apps/worker/dist/index.js",
+    // Railway runs THIS command, not the image's CMD: it overrides the
+    // Dockerfile entrypoint on every deploy. The telemetry preload must be here
+    // too, or the worker boots clean and ships nothing (2026-11-11).
+    start: 'node --import ./apps/worker/dist/otel-bootstrap.js apps/worker/dist/index.js',
     healthcheck: "/healthz",
     healthcheckTimeout: 60,
     // Graceful shutdown: drain WS connections + nonce flush before restart.
