@@ -16,7 +16,7 @@ este cambio; no queda fallback transitorio.
 
 ### Cadencia
 
-**Desde 2026-11-11 no hay CI por PR ni por push: todo el árbol es schedule-only.**
+**Desde 2026-11-11 no hay CI por PR ni por push, con una única excepción: `type-check` corre en PRs que tocan código** (director, 2026-11-11). Todo lo demás es schedule-only.
 Una pasada completa cada 4 días (`cron '0 3 */4 * *'`); `workflow_dispatch`
 queda disponible pero `_policy-guard.yml` lo bloquea a propósito.
 
