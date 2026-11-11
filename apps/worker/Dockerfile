@@ -64,4 +64,8 @@ USER node
 
 # STOCKFISH_PATH is a Railway service variable (it points at /app/bin/stockfish,
 # the path this image provisions); the image does not duplicate it.
-CMD ["node", "apps/worker/dist/index.js"]
+# `--import` is load-bearing, not decoration: telemetry installs its
+# instrumentation hooks before any module graph is resolved, so the preload must
+# run before `dist/index.js`. Without it the worker boots fine and silently ships
+# no traces and no metrics — the exact failure mode this flag exists to prevent.
+CMD ["node", "--import", "./apps/worker/dist/otel-bootstrap.js", "apps/worker/dist/index.js"]
