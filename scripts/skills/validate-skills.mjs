@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 /**
  * Validates the skills layer: SKILL.md frontmatter, references/rules.yaml schema
  * and the update-skills group index.
@@ -28,6 +29,7 @@
  * Usage: node scripts/skills/validate-skills.mjs [--root <dir>]
  */
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -190,7 +192,44 @@ function buildDirFileCache(root) {
     }
   }
   walk(root, '');
+
+  // A gitignored path cannot be committed, so it cannot violate a rule that
+  // forbids committing it (`expectedAbsent: true`, e.g. `**/.env`), and it is
+  // never part of the shipped artifact the other rules describe. Dropping them
+  // here is what keeps a developer's local `contracts/.env` — a real file, with
+  // real secrets, correctly ignored — from failing the gate that forbids
+  // committing it.
+  const ignored = gitIgnoredPaths(root, [...new Set([...cache.values()].flat())]);
+  if (ignored.size > 0) {
+    for (const [dir, files] of cache) {
+      const kept = files.filter((file) => !ignored.has(file));
+      if (kept.length === 0) cache.delete(dir);
+      else cache.set(dir, kept);
+    }
+  }
+
   return cache;
+}
+
+/**
+ * Repo-relative paths git ignores. Empty when git is absent, `root` is not a
+ * repository, or nothing is ignored — in every one of those cases the walker's
+ * original view is the right one, so the caller keeps it.
+ */
+function gitIgnoredPaths(root, relPaths) {
+  if (relPaths.length === 0) return new Set();
+  try {
+    const out = execFileSync('git', ['-C', root, 'check-ignore', '--stdin', '-z'], {
+      input: relPaths.join('\0'),
+      encoding: 'utf8',
+      // stderr is discarded: a temp fixture is not a repo, and that is not an error.
+      stdio: ['pipe', 'pipe', 'ignore'],
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return new Set(out.split('\0').filter(Boolean));
+  } catch {
+    return new Set();
+  }
 }
 
 /* ---- Target existence check ---------------------------------------------- */
