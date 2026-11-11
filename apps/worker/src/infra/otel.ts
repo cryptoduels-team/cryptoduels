@@ -281,6 +281,10 @@ export function startTelemetry(
   config: TelemetryConfig | undefined,
   log: TelemetryLog = defaultLog,
 ): TelemetryHandle {
+  // Idempotent on purpose: the preload can arrive twice (the start command's
+  // --import and the static import in index.ts) and a second SDK would double
+  // every span and metric.
+  if (running !== undefined) return running;
   if (config === undefined) return DISABLED;
 
   try {

@@ -160,3 +160,12 @@ describe('watchExports', () => {
     expect(events).toEqual([]);
   });
 });
+
+describe('startTelemetry idempotency', () => {
+  it('returns the running handle instead of starting a second SDK', async () => {
+    const first = startTelemetry({ tracesEndpoint: 'http://127.0.0.1:9/v1/traces' }, () => {});
+    const second = startTelemetry({ tracesEndpoint: 'http://127.0.0.1:9/v1/traces' }, () => {});
+    expect(second).toBe(first);
+    await shutdownTelemetry(200);
+  });
+});
