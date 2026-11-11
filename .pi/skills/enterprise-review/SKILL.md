@@ -1,6 +1,6 @@
 ---
 name: enterprise-review
-version: "3.4.0"
+version: "3.5.0"
 verified: 2026-11-11
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
@@ -97,6 +97,37 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
     - `mem_search("review/{branch}/{HEAD-SHA-7}/state")` — review previo de **este HEAD exacto**.
     - **Stale check**: tras recuperar memorias, verificar que las rutas de archivo referenciadas existen en el codebase (`Test-Path` o `git ls-files`). Si una memoria referencia archivos que ya no existen → descartarla e imprimir `[ENGRAM] Stale memory discarded: {topic_key}`. Las memorias vectoriales pueden devolver contexto obsoleto; no actuar sobre él.
 5. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
+
+## Carga de skills para resolver (transversal, antes de R0)
+
+Igual que `enforce-skills`: el review no opina con lo que recuerda, resuelve las skills del
+diff y las lee completas. Sin esto, cada agente revisa con sus propias reglas.
+
+**Selección** — leer `.atl/skill-registry.md` (índice; si falta, el frontmatter de
+`.pi/skills/*/SKILL.md`) y quedarse con:
+
+- **Match por trigger**: el título y el cuerpo del PR nombran el concepto.
+- **Match por archivo**: la `scope` de la skill y sus `bashPattern`/`filePattern` cubren
+  los archivos del diff. Las skills de librería con versión exacta en `package.json` van
+  primero.
+- **UI visible** (`*.tsx` con pantalla) → `design-taste-frontend` y
+  `apple-experience-design` entran al set.
+
+**Siempre, haya o no match** (se leen completas y actúan como lente en R0-R4, no como
+ronda aparte):
+
+- `.pi/skills/clean-code/SKILL.md` — estándar de código del repo.
+- `ponytail` — skill global del arnés (`~/.pi/agent/git/github.com/DietrichGebert/ponytail/skills/ponytail/SKILL.md`):
+  ¿esto necesita existir? el cambio más pequeño que resuelve; deleción antes que adición;
+  abstracción solo si se paga.
+
+**Quién las lee**: el orquestador para clasificar y aplicar fixes, y **cada agente del
+toolkit recibe los paths** en su prompt (`## Skills to load before work`): un revisor sin
+las reglas del stack se inventa las suyas. Se pasa el path, nunca un resumen. Path
+inexistente → WARN y continuar (fail-forward), nunca inventar contenido.
+
+El set se registra en el dashboard (`Skills: {n} — {ids}`) y en Engram
+`review/{branch}/{sha7}/R0/skills`.
 
 ## Subagentes del toolkit (v3.0)
 
@@ -365,7 +396,7 @@ cause), no ajustar el threshold ni añadir ignores.
 
 ### Paso 1.2: Domain model check
 
-Cargar skill transversal `clean-code` y domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no han cambiado.
+Aplicar la lente `clean-code` ya cargada en «Carga de skills para resolver» y el domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no han cambiado.
 
 ### Paso 1.2b: Refutación de findings ≥ HIGH
 
@@ -546,6 +577,7 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen + dashboard + na
 | ...                                                                   |
 | VERDICT: {CLEARED|ESCALATED} — {summary}                            |
 | Motor: toolkit (v3.0) / code-review inline                        |
+| Skills: {n} — {ids}                                               |
 +====================================================================+
 ```
 
@@ -610,6 +642,7 @@ Falta uno de los dos → no se propone ship: se reporta como bloqueo.
 
 - **Adaptive loop**: salir por `exit_condition`, no por número de rondas. Máx 5 rondas (tope duro, escalación si alcanza).
 - **Sin evidencia del autor no hay R1** (Paso 0.0): el gate de tests del revisor no la sustituye.
+- **Skills resueltas antes de R0**: `clean-code` y `ponytail` siempre; las del diff por trigger o archivo, con sus paths pasados a cada agente.
 - **Riesgo por consecuencia**: la lista de paths críticos es el mínimo; manda el radio de impacto.
 - **Un commit por ronda** (audit trail). **Root cause siempre**: parche → rollback. **Max 2 intentos** de fix por finding → 3º intento = revert al estado GREEN + ASK-HIGH.
 - **R4 empieza con re-enfoque**, no con fixes; si el enfoque está mal, se escala.

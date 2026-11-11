@@ -24,6 +24,8 @@ S5. **Re-enfoque obligatorio (G5).** *«al entrar en R4, el primer paso no es ot
 fixes, es una nota de re-enfoque (por qué siguen saliendo hallazgos, qué cambia de
 estrategia). Y el senior gate de R3 añade "¿el enfoque es correcto?" a sus 9 preguntas.»*
 
+S7. **Skills para resolver.** *«Al igual que enforce-skills, se deben leer las skills que procedan para resolver. Y siempre se aplica de manera transversal las skills de clean-code y ponytail.»*
+
 S6. **Tres números por PR (G6).** *«3 números por PR en el sprint journal (rondas usadas,
 findings por severidad, revertidos/escapes posteriores)»*.
 
@@ -37,6 +39,7 @@ findings por severidad, revertidos/escapes posteriores)»*.
 | T4 | S3 | `docs/escaped-defects.md`; Paso 3.4 en `SKILL.md`; índice en `docs/README.md` | U3 `39c8a2de` |
 | T5 | S5 | R4 re-enfoque + pregunta de enfoque en el senior gate | U4 `816931cb` |
 | T6 | S6 | F.0 con los tres números | U4 `816931cb` |
+| T7 | S7 | «Carga de skills para resolver» en `SKILL.md` (clean-code + ponytail siempre) | U6 |
 
 ## Verificación
 
@@ -71,6 +74,8 @@ L1 (verbatim):
 > podemos sacar alguna mejora de aquí? Solo dime sin construir
 
 L2 (verbatim): «Procede con con g1 a g6»
+
+L4 (verbatim): «Ah, otra mejora, por si no está. Al igual que enforce-skills, se deben leer las skills que procedan para resolver. Y siempre se aplica de manera transversal las skills de clean-code y ponytail. Puedes leer enforce-skills para ver cómo está ahí aplicado y llevarlo a enterprise-review»
 
 L3: G1-G6 se definieron en la respuesta previa y se autorizaron con L2; las Specs
 reproducen esas definiciones literalmente. Se descartó browser-use como driver de
