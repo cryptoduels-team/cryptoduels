@@ -19,8 +19,16 @@
 
 ## Verification evidence
 
-<!-- What was observed: test output snippets, screenshot diffs, linter output. -->
+<!-- Evidence, not a claim. One block per main change:
+- How it runs: exact command or click path (Deposit -> 5 -> approve -> confirm)
+- What was observed: exit code, log line, on-screen message, DB row, WS message
+- Artifact: screenshot path, test name, pasted output
+- Counter-case: which input was rejected and what stayed intact
+Missing any of these blocks enterprise-review at R0 step 0.0. -->
 
 ## Rollback plan
 
-<!-- How to revert safely if this PR causes issues in prod. -->
+<!-- How to revert if this breaks prod: exact command or upgrade, state to verify after
+reverting, and who approves. If the PR touches critical paths (contracts/, apps/worker/,
+wallet/, auth/, shared constants, workflows, hooks), add the SLI to watch: metric,
+threshold and window. -->

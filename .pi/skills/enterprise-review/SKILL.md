@@ -1,13 +1,14 @@
 ---
 name: enterprise-review
-version: "3.3.0"
+version: "3.5.0"
 verified: 2026-11-11
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
   Discovery, Hardening, Polish. R1-R3 despachan el toolkit de 6 subagentes personales
   read-only (code-reviewer, silent-failure-hunter, pr-test-analyzer,
   type-design-analyzer, code-simplifier, comment-analyzer; model nan/qwen3.6) en
-  paralelo y sintetizan con dedupe. Review independiente y propia del repo: NO invoca
+  paralelo y sintetizan con dedupe. Puerta de evidencia del autor en R0 y refutación de
+  findings ≥ HIGH por `finding-refuter` antes de tocar código. Review independiente y propia del repo: NO invoca
   ni gestiona la review nativa de gentle-shell — ese es un flujo aparte que el director
   ejecuta por separado. Paths críticos → sugerir judgment-day standalone.
   Diff incremental, Semgrep Pro gate en R0, rollback protocol, AUTO-FIX con dry-run +
@@ -22,6 +23,7 @@ auto_invoke:
 cross-references:
   - skills/qa-visual
   - skills/ship
+  - skills/enterprise-review/references/verification-loop
   - skills/enterprise-review/references/rollback-protocol
   - skills/enterprise-review/references/auto-fix-policy
   - skills/enterprise-review/references/quality-gates
@@ -96,9 +98,40 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
     - **Stale check**: tras recuperar memorias, verificar que las rutas de archivo referenciadas existen en el codebase (`Test-Path` o `git ls-files`). Si una memoria referencia archivos que ya no existen → descartarla e imprimir `[ENGRAM] Stale memory discarded: {topic_key}`. Las memorias vectoriales pueden devolver contexto obsoleto; no actuar sobre él.
 5. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
 
+## Carga de skills para resolver (transversal, antes de R0)
+
+Igual que `enforce-skills`: el review no opina con lo que recuerda, resuelve las skills del
+diff y las lee completas. Sin esto, cada agente revisa con sus propias reglas.
+
+**Selección** — leer `.atl/skill-registry.md` (índice; si falta, el frontmatter de
+`.pi/skills/*/SKILL.md`) y quedarse con:
+
+- **Match por trigger**: el título y el cuerpo del PR nombran el concepto.
+- **Match por archivo**: la `scope` de la skill y sus `bashPattern`/`filePattern` cubren
+  los archivos del diff. Las skills de librería con versión exacta en `package.json` van
+  primero.
+- **UI visible** (`*.tsx` con pantalla) → `design-taste-frontend` y
+  `apple-experience-design` entran al set.
+
+**Siempre, haya o no match** (se leen completas y actúan como lente en R0-R4, no como
+ronda aparte):
+
+- `.pi/skills/clean-code/SKILL.md` — estándar de código del repo.
+- `ponytail` — skill global del arnés (`~/.pi/agent/git/github.com/DietrichGebert/ponytail/skills/ponytail/SKILL.md`):
+  ¿esto necesita existir? el cambio más pequeño que resuelve; deleción antes que adición;
+  abstracción solo si se paga.
+
+**Quién las lee**: el orquestador para clasificar y aplicar fixes, y **cada agente del
+toolkit recibe los paths** en su prompt (`## Skills to load before work`): un revisor sin
+las reglas del stack se inventa las suyas. Se pasa el path, nunca un resumen. Path
+inexistente → WARN y continuar (fail-forward), nunca inventar contenido.
+
+El set se registra en el dashboard (`Skills: {n} — {ids}`) y en Engram
+`review/{branch}/{sha7}/R0/skills`.
+
 ## Subagentes del toolkit (v3.0)
 
-Los 6 agentes del toolkit viven en `.pi/agents/` (scope del proyecto), son estrictamente read-only, usan `model: nan/qwen3.6` con `thinking: high`, y se instancian vía el mecanismo de subagentes del runtime de Pi.
+Los 6 agentes del equipo viven en `.pi/agents/` (scope del proyecto), son estrictamente read-only, usan `model: nan/qwen3.6` con `thinking: high`, y se instancian vía el mecanismo de subagentes del runtime de Pi. Un séptimo agente, `finding-refuter`, no pertenece a ninguna ronda: se lanza uno por cada finding ≥ HIGH (Paso 1.2b).
 
 **Team composition por ronda:**
 
@@ -131,14 +164,22 @@ Antes de iniciar rondas, clasificar el diff mecánicamente. Esto determina qué 
 | **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 | STANDARD en R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | No (salvo `--adversarial`) |
 | **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | THOROUGH en R1, STANDARD en R2/R3 | Sugerir judgment-day (paths críticos) — el director decide |
 
-**Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
+**Paths críticos** — por consecuencia, no por carpeta: `contracts/`, `apps/worker/`,
+`**/auth/**`, `**/wallet/**`, `**/operator**`, `packages/shared/src/constants/`
+(direcciones y fee caps) y la superficie de entrega y guardas: `.github/workflows/`,
+`scripts/hooks/`, `.pi/extensions/`, `turbo.json`, `pnpm-workspace.yaml`.
 
 ```bash
 FILES_CHANGED=$(git diff main...HEAD --name-only | wc -l)
-CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/worker/|auth/|wallet/|operator' | wc -l)
+CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/worker/|auth/|wallet/|operator|packages/shared/src/constants/|\.github/workflows/|scripts/hooks/|\.pi/extensions/|turbo\.json|pnpm-workspace\.yaml' | wc -l)
 # MODERATE si FILES_CHANGED <= 3 AND CRITICAL_PATHS == 0
 # SUBSTANTIAL en caso contrario
 ```
+
+La lista es el mínimo, no el techo: un archivo fuera de ella puede ser crítico igual, y
+el radio de impacto de codegraph (Gate R0) puede reclasificar de MODERATE a SUBSTANTIAL.
+
+**SUBSTANTIAL exige además**, en F.1: plan de rollback de producción y SLI a vigilar.
 
 **Reclasificación**: si durante R1 se detecta que el scope real es mayor del estimado (más archivos tocados por fixes, dependencias no previstas) → reclasificar a SUBSTANTIAL y ejecutar rondas faltantes (R0 si no se ejecutó, R2, judgment-day si toca paths críticos).
 
@@ -193,11 +234,44 @@ R0 (Pre-flight)  →  R1 (Discovery/THOROUGH)  →  R2 (Hardening/STANDARD)  →
 - R2 sólo si R1 dejó hallazgos MEDIUM o HIGH.
 - Judgment-day: NO (salvo flag `--adversarial`).
 
+### R4+ — Re-enfoque obligatorio
+
+El tope de 5 rondas frena, pero no corrige. Si `exit_condition` no se cumple al terminar
+R3, R4 **no empieza con fixes**:
+
+1. Nota de re-enfoque, 10 líneas máximo: qué patrón comparten los hallazgos que siguen
+   saliendo, dónde nace (diseño, contrato de tipos, test que falta, requisito mal
+   entendido) y qué cambia de estrategia.
+2. La nota va al dashboard (`R4 | re-enfoque`) y a Engram `review/{branch}/{sha7}/R4/reapproach`.
+3. Solo después se ejecuta la ronda con la estrategia nueva.
+
+Si el patrón es «requisito mal entendido» o «el PR es demasiado grande», la salida correcta
+es parar y escalar al director, no una quinta ronda. Detalle en
+`references/verification-loop.md` Sección 3.
+
 ---
 
 ## R0 — Pre-flight Security + Setup
 
 **Objetivo**: bloquear el pipeline ANTES de cualquier R1 si hay vulnerabilidad o el entorno no está listo.
+
+### Paso 0.0: Evidencia del autor (gate de entrada)
+
+El review no empieza en el diff: empieza comprobando que el autor ya demostró que su
+cambio funciona. Sin eso, el revisor se convierte en el primer ejecutor de la app.
+
+Exigir, leído del cuerpo del PR o de la respuesta de quien implementó: **cómo se
+ejecuta** (comando exacto o ruta de clics), **qué se observa** (exit code, log, mensaje
+en pantalla, fila en DB, mensaje WS) y **qué evidencia queda** (captura, nombre del
+test, salida pegada). Criterios de invalidez y caso contrario en
+`references/verification-loop.md` Sección 1.
+
+Si falta cualquiera de los tres para el cambio principal → **BLOQUEO** (`R0 | EVIDENCIA
+AUSENTE`) y no se abre R1. Nombra qué falta; nunca WARN silencioso, y no lo sustituye el
+gate de tests del revisor (Paso 1.5), que prueba otra cosa.
+
+Excepción única: diff TRIVIAL sin ejecución posible (documentación, config, tipografías)
+→ registrar `N/A` con la razón. Un cambio de UI sin captura no es TRIVIAL.
 
 ### Paso 0.1: Semgrep Pro (gate de entrada)
 
@@ -322,7 +396,24 @@ cause), no ajustar el threshold ni añadir ignores.
 
 ### Paso 1.2: Domain model check
 
-Cargar skill transversal `clean-code` y domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no han cambiado.
+Aplicar la lente `clean-code` ya cargada en «Carga de skills para resolver» y el domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no han cambiado.
+
+### Paso 1.2b: Refutación de findings ≥ HIGH
+
+Los agentes del toolkit **encuentran**; no validan. Antes de clasificar y tocar nada, cada
+finding ≥ HIGH pasa por `finding-refuter`: un subagente read-only con contexto fresco que
+recibe **solo** la evidencia citada (un finding, sin diff, sin el resto de hallazgos) y
+devuelve `CONFIRMED`, `REFUTED` o `UNKNOWN`.
+
+- **Default REFUTED**: sin cita reproducible que se sostenga en el archivo, el hallazgo no
+  entra al dashboard. Un refuter que confirma todo no ha refutado nada.
+- `REFUTED` → se descarta y se registra el motivo (auditoría de falsos positivos).
+- `UNKNOWN` → se trata como HIGH sin resolver, nunca como descartado.
+- Se refutan también los hallazgos de R2-R4: el sesgo del orquestador no cambia por ronda.
+
+Se lanzan en paralelo; cuestan menos que una ronda de fixes sobre un falso positivo.
+Protocolo completo en `references/verification-loop.md` Sección 2. El dashboard registra el
+recuento (`refuter: N confirmed / M refuted / K unknown`).
 
 ### Paso 1.3: Clasificar hallazgos + filtro senior ligero
 
@@ -427,9 +518,25 @@ Modo autónomo: aplicar con sanity check, registrar en Engram + dashboard final.
 
 Las 9 preguntas del Senior Gate sobre CADA archivo del diff. Ver sección original de v2.6.0 (Paso 3.3) — no ha cambiado.
 
+Pregunta adicional obligatoria (la única que puede invalidar una ronda limpia):
+
+> **¿El enfoque es el correcto?** Si mañana aparece otro defecto de la misma familia, ¿el
+> diseño lo impide o vuelve a pasar?
+
+Un `no` no se arregla con más fixes: dispara el re-enfoque de R4 o la escalada al director.
+
 ### Paso 3.4: Anotar anti-patrones (max 3)
 
-Editar la skill correspondiente añadiendo el anti-patrón. Ver sección original de v2.6.0 (Paso 3.4) — no ha cambiado.
+**La fuente es `docs/escaped-defects.md`, no la intuición de la ronda.** Leer el registro
+antes de proponer nada. Cada anti-patrón cita su fuente: **una entrada del registro**, o un
+finding que se repitió en 2+ rondas de este review. Lo que no tenga fuente no se escribe.
+
+**Un escape repetido dos veces deja de ser anti-patrón y pasa a gate mecánico** (test,
+hook o pregunta obligatoria del senior gate): la prosa no se recuerda, un gate sí. Si el
+registro está vacío, no se inventan anti-patrones: se reporta `escaped-defects: 0`.
+
+Editar la skill correspondiente añadiendo el anti-patrón. Ver sección original de v2.6.0
+(Paso 3.4) para el formato — no ha cambiado.
 
 ### Paso 3.5: Quality gates R3
 
@@ -464,12 +571,13 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen + dashboard + na
 | REVIEW DASHBOARD — R{N}                                             |
 | Round | Timestamp | SHA | Status | Gates                           |
 | R0    | {ISO}     | {s} | {S}   | sec OK                          |
-| R1    | {ISO}     | {s} | {S}   | THOROUGH (6 agents)             |
+| R1    | {ISO}     | {s} | {S}   | THOROUGH (6 agents) + refuter    |
 | R2    | {ISO}     | {s} | {S}   | STANDARD (4 agents)             |
 | R3    | {ISO}     | {s} | {S}   | STANDARD + senior gate          |
 | ...                                                                   |
 | VERDICT: {CLEARED|ESCALATED} — {summary}                            |
 | Motor: toolkit (v3.0) / code-review inline                        |
+| Skills: {n} — {ids}                                               |
 +====================================================================+
 ```
 
@@ -493,9 +601,28 @@ La narrativa es un relato, no un listado técnico. Si el director puede leerla y
 
 Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope drift, security grade, métricas. Guardar en `sprint/{branch}/{HEAD-SHA-7}`.
 
+**Tres números obligatorios** en el journal:
+
+```
+review-metrics: rounds={N} findings={B}/{H}/{M}/{L} escapes={N}
+```
+
+`findings` cuenta tras la refutación; `escapes` se corrige al registrar el escape en
+`docs/escaped-defects.md`. Sin estos números no se sabe si el pipeline sirve. Detalle en
+`references/verification-loop.md` Sección 4.
+
 ### F.1: Verificación post-review
 
 Antes de ship: verificar quality gates y diff final en verde (tests, type-check, lint). Ver sección original de v2.6.0 (Paso F.1) — no ha cambiado.
+
+Si la clasificación es SUBSTANTIAL o el diff toca paths críticos, exigir además:
+
+- **Plan de rollback de producción**: comando o upgrade exacto, estado a verificar tras
+  revertir y quién aprueba. No confundir con `references/rollback-protocol.md`, que
+  revierte **entre rondas** de review.
+- **SLI a vigilar post-merge**: métrica, umbral y ventana.
+
+Falta uno de los dos → no se propone ship: se reporta como bloqueo.
 
 ### F.2: Decisión interactiva post-review
 
@@ -514,7 +641,12 @@ Antes de ship: verificar quality gates y diff final en verde (tests, type-check,
 ## Reglas duras
 
 - **Adaptive loop**: salir por `exit_condition`, no por número de rondas. Máx 5 rondas (tope duro, escalación si alcanza).
+- **Sin evidencia del autor no hay R1** (Paso 0.0): el gate de tests del revisor no la sustituye.
+- **Skills resueltas antes de R0**: `clean-code` y `ponytail` siempre; las del diff por trigger o archivo, con sus paths pasados a cada agente.
+- **Riesgo por consecuencia**: la lista de paths críticos es el mínimo; manda el radio de impacto.
 - **Un commit por ronda** (audit trail). **Root cause siempre**: parche → rollback. **Max 2 intentos** de fix por finding → 3º intento = revert al estado GREEN + ASK-HIGH.
+- **R4 empieza con re-enfoque**, no con fixes; si el enfoque está mal, se escala.
+- **Escape repetido dos veces → gate mecánico**, no otra nota en prosa.
 - **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
 - **Topic key con SHA** `review/{branch}/{sha7}/...`.
 - **Stacked PRs**: revisar cada capa de más antiguo a más nuevo.

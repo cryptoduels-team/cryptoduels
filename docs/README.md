@@ -86,7 +86,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | **F — Ficha técnica** | [`CODE-STATE`](product/CODE-STATE.md), [`STACK`](product/STACK.md), [`RONIN`](product/RONIN.md), [`ENVIRONMENTS`](product/ENVIRONMENTS.md), [`PRE-MAINNET-CHECKLIST`](product/PRE-MAINNET-CHECKLIST.md), [`COMPETITORS`](product/COMPETITORS.md), [`HOOKS-INVENTORY`](HOOKS-INVENTORY.md), [`compliance`](compliance.md), [`dependencies`](dependencies.md), [`security/threat-model`](security/threat-model.md) |
 | **R — Recetario** | [`DEPLOY-SAIGON`](product/DEPLOY-SAIGON.md), [`SAFE-RUNBOOK`](product/SAFE-RUNBOOK.md), [`SUBGRAPH-DEPLOY`](product/SUBGRAPH-DEPLOY.md), [`SAIGON-E2E`](product/SAIGON-E2E.md), y los 15 runbooks de incidente de [`runbooks/`](runbooks/) |
 | **D — Decisión** | [`docs/adr/`](adr/) — 23 registros, inmutables, clase derivada de la ruta |
-| **X — Registro** | [`security/slither-triage`](security/slither-triage.md), [`security/static-analysis-2026-10-20`](security/static-analysis-2026-10-20.md), [`verify-resolution-2026-09-30`](verify-resolution-2026-09-30.md), [`dead-code-backlog`](dead-code-backlog.md), [`runbooks/ci-exit-code-channel`](runbooks/ci-exit-code-channel.md), [`runbooks/wsl-setup`](runbooks/wsl-setup.md) (retirado), [`NOTICE-alfred-dev`](NOTICE-alfred-dev.md) |
+| **X — Registro** | [`security/slither-triage`](security/slither-triage.md), [`security/static-analysis-2026-10-20`](security/static-analysis-2026-10-20.md), [`verify-resolution-2026-09-30`](verify-resolution-2026-09-30.md), [`dead-code-backlog`](dead-code-backlog.md), [`escaped-defects`](escaped-defects.md), [`runbooks/ci-exit-code-channel`](runbooks/ci-exit-code-channel.md), [`runbooks/wsl-setup`](runbooks/wsl-setup.md) (retirado), [`NOTICE-alfred-dev`](NOTICE-alfred-dev.md) |
 | **T — Plantilla** | [`docs/templates/`](templates/) — 5 moldes, más [`runbooks/postmortem-template`](runbooks/postmortem-template.md) |
 
 > **La taxonomía se verifica, no se recuerda.** [`scripts/hooks/check-doc-classes.mjs`](../../scripts/hooks/check-doc-classes.mjs)
@@ -287,6 +287,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | Documento | Cubre | Último cambio |
 |---|---|---|
 | [verify-resolution-2026-09-30.md](verify-resolution-2026-09-30.md) | **X** — Verificacion de resolucion de #1263 (2026-09-30) | 2026-10-27 |
+| [escaped-defects.md](escaped-defects.md) | **X** — Defectos que se escaparon del review: síntoma, causa raíz, punto ciego y regla que los atrapa | 2026-11-11 |
 
 ## Stale / a vigilar
 
