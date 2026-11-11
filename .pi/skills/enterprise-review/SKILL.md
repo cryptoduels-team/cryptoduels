@@ -473,7 +473,16 @@ Las 9 preguntas del Senior Gate sobre CADA archivo del diff. Ver sección origin
 
 ### Paso 3.4: Anotar anti-patrones (max 3)
 
-Editar la skill correspondiente añadiendo el anti-patrón. Ver sección original de v2.6.0 (Paso 3.4) — no ha cambiado.
+**La fuente es `docs/escaped-defects.md`, no la intuición de la ronda.** Leer el registro
+antes de proponer nada. Cada anti-patrón cita su fuente: **una entrada del registro**, o un
+finding que se repitió en 2+ rondas de este review. Lo que no tenga fuente no se escribe.
+
+**Un escape repetido dos veces deja de ser anti-patrón y pasa a gate mecánico** (test,
+hook o pregunta obligatoria del senior gate): la prosa no se recuerda, un gate sí. Si el
+registro está vacío, no se inventan anti-patrones: se reporta `escaped-defects: 0`.
+
+Editar la skill correspondiente añadiendo el anti-patrón. Ver sección original de v2.6.0
+(Paso 3.4) para el formato — no ha cambiado.
 
 ### Paso 3.5: Quality gates R3
 
