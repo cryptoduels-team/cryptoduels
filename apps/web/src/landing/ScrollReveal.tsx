@@ -21,7 +21,7 @@ export function ScrollReveal({
   children,
   className,
   staggerSelector,
-  stagger = 0.15,
+  stagger = 0.08,
 }: ScrollRevealProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -31,7 +31,7 @@ export function ScrollReveal({
       if (!container) return;
 
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const duration = prefersReduced ? 0 : 0.8;
+      const duration = prefersReduced ? 0 : 0.5;
 
       if (staggerSelector) {
         // Batch mode: stagger multiple children
