@@ -673,17 +673,15 @@ function runAuto(skillName, deep) {
   console.log(`  Tipo: ${info.libType.type} (x${info.libType.multipler})\n`);
 
   // Output investigation plan
-  const c7Count = deep ? 3 : 1;
+  const docsCount = deep ? 3 : 1;
   const wsCount = deep ? 4 : 2;
 
   console.log(`  Plan de investigacion para ${skillName}:\n`);
   console.log('    FASE A -- DIAGNOSTICO: completado\n');
   console.log('    FASE B -- INVESTIGACION DELTA:\n');
-  console.log('      1. API HTTP Context7: GET /api/v2/libs/search (resolver libraryId)');
+  console.log('      1. Docs oficiales: fetch de la URL del vendor (version publicada)');
   console.log(
-    '      2. API HTTP Context7: GET /api/v2/context x' +
-      c7Count +
-      ' (deltas, Bearer CONTEXT7_API_KEY)',
+    '      2. Docs oficiales: fetch x' + docsCount + ' (deltas: changelog, migracion, whats new)',
   );
   const wsQueries = [
     'site:github.com releases',

@@ -66,7 +66,7 @@ estructurado y el banner falla silenciosamente sin romper la página.
 
 ### Fuentes consultadas
 
-- Context7: Next.js 16 App Router metadata API (validación de JSON-LD con
+- Docs oficiales: Next.js 16 App Router metadata API (validación de JSON-LD con
   nonce), Tailwind v4 @theme inline (validación de colisión de tokens)
 - Skills: blockchain-game-security (CSP nonce rules), accessibility (ARIA
   validation), high-end-visual-design (oklch token patterns)
@@ -78,4 +78,4 @@ estructurado y el banner falla silenciosamente sin romper la página.
 - **Lenguaje simple**: cualquier término de dominio (Semgrep, oklch, ARIA, nonce, etc.) se define entre paréntesis la primera vez.
 - **Ejemplos antes vs. ahora**: cada finding se explica con un escenario concreto de CryptoDuels — qué pasaba antes y cómo queda después.
 - **Evidencia verificable**: la sección "Cómo se verificó" contiene datos que el director puede comprobar (tests N/N, Semgrep 0, etc.).
-- **Fuentes concretas**: Context7, web, y skills con qué aportó cada una.
+- **Fuentes concretas**: docs oficiales, web, y skills con qué aportó cada una.

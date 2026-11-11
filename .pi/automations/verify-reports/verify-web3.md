@@ -102,7 +102,7 @@ Ninguno: los greps de versión del `rules.yaml` de cada skill coinciden con
 
 ## Contexto del run
 
-- Context7 sin cuota: todo el research del refresh vino de fuentes primarias
+- Docs oficiales sin fetch: todo el research del refresh vino de fuentes primarias
   (GitHub releases/CHANGELOG, docs oficiales, registry de npm).
 - `pnpm run validate:skills` → `OK — skills layer is consistent`
   (128 skills, 115 `rules.yaml`, 1636 reglas).

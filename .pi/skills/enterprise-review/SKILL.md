@@ -1,7 +1,7 @@
 ---
 name: enterprise-review
-version: "3.2.0"
-verified: 2026-10-06
+version: "3.3.0"
+verified: 2026-11-11
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
   Discovery, Hardening, Polish. R1-R3 despachan el toolkit de 6 subagentes personales
@@ -63,15 +63,15 @@ Cualquier excepción (problema demasiado grande para esta ronda) requiere ASK ex
 
 Esto también aplica a la tabla de severidad: aunque MEDIUM diga "fix en ronda siguiente", si bloquea el flujo del review o se cruza con tests/refactor en curso, **se resuelve YA**.
 
-### 3. Context7 prioritario, web complementaria, estándares 2026
+### 3. Docs oficiales primero, web complementaria, estándares 2026
 
 Al verificar reglas, APIs, patrones o decisiones de diseño durante el review:
 
-1. **Context7 PRIMERO** — siempre que toque librería, framework, SDK, API o CLI (React 19, Next.js 16, Wagmi v2, Viem, Hardhat, Foundry, Tailwind v4, etc.). Es la doc oficial actualizada.
-2. **Web SEGUNDA** — solo cuando Context7 no aporta o el problema es un bug concreto buscable por mensaje de error (issue tracker upstream, Stack Overflow).
-3. **Mejores prácticas 2026** — al sintetizar, priorizar siempre la versión más reciente del estándar. Una skill o blog de 2024 contradicha por Context7 actual pierde.
+1. **Docs oficiales PRIMERO** — siempre que toque librería, framework, SDK, API o CLI (React 19, Next.js 16, Wagmi v2, Viem, Hardhat, Foundry, Tailwind v4, etc.). Se obtiene con `web_search` + `fetch_content` de la URL del vendor, nunca de memoria.
+2. **Web SEGUNDA** — solo cuando la doc oficial no aporta o el problema es un bug concreto buscable por mensaje de error (issue tracker upstream, Stack Overflow).
+3. **Mejores prácticas 2026** — al sintetizar, priorizar siempre la versión más reciente del estándar. Una skill o blog de 2024 contradicha por la doc oficial actual pierde.
 
-Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding del agente, contrastar contra Context7 si toca una API de librería. Marcar en el dashboard con `[CTX7]` cuando una decisión venga reforzada por doc oficial.
+Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding del agente, contrastar contra la doc oficial si toca una API de librería. Marcar en el dashboard con `[DOCS]` cuando una decisión venga reforzada por doc oficial.
 
 ## Pre-requisitos
 
@@ -483,7 +483,7 @@ Estructura fija de 5 secciones antes de Fase Final (ver `references/narrative-ex
 2. **Cómo se abordó**: rondas ejecutadas con el equipo del toolkit (listar agents que corrieron), qué encontró cada uno (1 línea), qué fixes se aplicaron.
 3. **Qué se arregló**: ejemplos concretos — antes vs ahora, qué findings se encontraron, qué impacto tenía.
 4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, judgment-day APPROVED si aplica.
-5. **Fuentes consultadas**: Context7, web (URL concreto), skills cargadas.
+5. **Fuentes consultadas**: docs oficiales (URL concreto), web (URL concreto), skills cargadas.
 
 La narrativa es un relato, no un listado técnico. Si el director puede leerla y explicársela a otro humano, cumple su propósito. Ver tabla diferenciación con dashboard en `references/narrative-example.md`.
 

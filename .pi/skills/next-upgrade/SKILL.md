@@ -7,7 +7,7 @@ auto_invoke:
   - "Use when relevant: Actualizar Next.js siguiendo guias oficiales de migracion y codemods — adaptado al monorepo CryptoDuels"
 ---
 
-verified: 2026-11-10  # Fija la fecha de verificacion del estado actual del skill.
+verified: 2026-11-11  # Fija la fecha de verificacion del estado actual del skill.
 
 # Actualizar Next.js (CryptoDuels)
 
@@ -48,7 +48,7 @@ Leer `apps/web/package.json` para identificar la version actual de Next.js y dep
 
 ### 2. Consultar guia de migracion
 
-Usar Context7 o WebFetch para obtener la documentacion oficial de upgrade:
+Obtener la documentacion oficial de upgrade con `fetch_content` sobre las URLs del vendor (nunca de memoria):
 - Codemods: https://nextjs.org/docs/app/guides/upgrading/codemods
 - Guias por version (ajustar segun corresponda):
   - https://nextjs.org/docs/app/guides/upgrading/version-16

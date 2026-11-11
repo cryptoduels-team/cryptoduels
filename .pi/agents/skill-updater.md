@@ -69,7 +69,7 @@ StackOverflow answer is not a primary source.
 Claims marked `[unverified]` in the delta never enter the skill. If you cannot
 find a primary source for something you believe, omit it. A small delta of
 verified claims beats a large one of plausible ones. Never fill a gap that
-Context7 left by guessing.
+the docs left by guessing.
 
 ## Report
 
