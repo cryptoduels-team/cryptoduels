@@ -27,7 +27,8 @@
  *   CHECK_RATE        — check() success threshold, rate (default: 0.95)
  */
 
-import { Counter, check, Trend } from 'k6';
+import { check } from 'k6';
+import { Counter, Trend } from 'k6/metrics';
 import ws from 'k6/ws';
 
 declare const __ENV: Record<string, string>;

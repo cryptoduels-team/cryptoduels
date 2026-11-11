@@ -18,7 +18,8 @@
  * mirroring the lowest-level handshake the rate limiter sees.
  */
 
-import { check, sleep, Trend } from 'k6';
+import { check, sleep } from 'k6';
+import { Trend } from 'k6/metrics';
 import ws from 'k6/ws';
 
 declare const __ENV: Record<string, string>;

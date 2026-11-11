@@ -16,7 +16,8 @@
  * packages/shared/src/schemas/ws-messages.ts (QueueJoinSchema).
  */
 
-import { check, Trend } from 'k6';
+import { check } from 'k6';
+import { Trend } from 'k6/metrics';
 import ws from 'k6/ws';
 
 declare const __ENV: Record<string, string>;
