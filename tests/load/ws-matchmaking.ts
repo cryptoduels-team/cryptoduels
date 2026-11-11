@@ -9,6 +9,7 @@
  *
  * Environment variables:
  *   WS_URL  — WebSocket server URL (default: ws://localhost:3000/ws)
+ *   P95_MS  — p95 latency threshold, ms (default: 500)
  *
  * This script does NOT perform SIWE auth — it connects directly and sends
  * a queue:join message, mirroring the inbound message shape defined in
@@ -21,6 +22,7 @@ import ws from 'k6/ws';
 declare const __ENV: Record<string, string>;
 
 const wsUrl = __ENV.WS_URL ?? 'ws://localhost:3000/ws';
+const p95Ms = Number(__ENV.P95_MS ?? 500);
 
 export const options = {
   scenarios: {
@@ -40,6 +42,8 @@ export const options = {
     // Check success rate above 99 %: the ws module never emits http_req_failed, so
     // a checks-based threshold is the only way to fail this scenario.
     'checks{endpoint:matchmaking}': ['rate>0.99'],
+    // p95 response time for the handshake + first response; overridable via P95_MS.
+    'http_req_duration{test_type:load,endpoint:matchmaking}': [`p(95)<${p95Ms}`],
   },
 };
 
