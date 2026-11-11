@@ -1,13 +1,14 @@
 ---
 name: enforce-skills
-version: "5.2.0"
-verified: 2026-11-09
+version: "5.3.0"
+verified: 2026-11-11
 description: >-
   Skill loader manual: lee los docs y ADR del área como fuente de verdad, carga
   forzada de skills del proyecto según la tarea (deep-read), diseño a partir de
-  proyectos open source validados en vez de reinventar, y memorias relacionadas en
-  Engram. Termina en un manifiesto que alimenta al arnés ODD; no abre PRs. Usar como
-  /enforce-skills <tarea>.
+  proyectos open source validados en vez de reinventar, memorias relacionadas en
+  Engram, y fija antes de escribir cómo se verifica el cambio de punta a punta
+  (clic real en UI, comando real, capturas). Termina en un manifiesto que alimenta
+  al arnés ODD; no abre PRs. Usar como /enforce-skills <tarea>.
 trigger: "cargar skills de una tarea según su contenido, leer los docs del área, buscar diseños open source validados, preparar el contexto antes de implementar"
 scope: root
 auto_invoke: false
@@ -28,6 +29,11 @@ guardas propias —bloqueo de rama al parsear cuando la tarea va a escribir, y
 autorización explícita del director para el PR— existen por decisión del director y
 no constituyen un pipeline. Duplicar cualquier otro paso del arnés es un defecto,
 no rigor.
+
+Una frontera más: **no ejecuta los gates ni el cierre** (eso es ODD). Lo que sí fija
+antes de la primera línea es **cuál es la prueba más alta aplicable y qué evidencia
+queda de ella** (paso 5). Un plan de verificación que se improvisa al final siempre
+termina en «compila y los tests pasan», que no prueba el cambio.
 
 ## Cómo se comunica
 
@@ -261,7 +267,22 @@ de que cualquier escritura ocurra.
 No guardar aquí: el protocolo de memoria del arnés ya obliga a guardar decisiones,
 bugfixes y descubrimientos cuando ocurran.
 
-### 5. Manifiesto
+### 5. Verificabilidad: ¿cómo hacemos que este cambio sea completamente verificable?
+
+Se responde **antes de la primera línea**: si no sabes cómo vas a demostrar que el
+cambio funciona, el diseño no está listo. Leer completo
+`references/verificabilidad.md` y aplicar su escalera de evidencia — clic real en el
+navegador (`agent-browser` o Playwright) → comando real de punta a punta →
+integración por interfaz pública → unitario — con los tres datos de toda afirmación
+(cómo se ejecuta, qué se observa, qué evidencia queda), el caso contrario obligatorio
+(lo que debe fallar, falla) y la lista de lo que no cuenta como prueba. El plan entra
+en el manifiesto y en el prompt de quien implementa: si el que escribe no conoce la
+prueba, se inventa una.
+
+Frontera: aquí se planifica la prueba; exigir la evidencia al cerrar es de
+`verification-before-completion`, y ejecutar los gates es de ODD.
+
+### 6. Manifiesto
 
 Output final del loader — breve y accionable:
 
@@ -276,6 +297,9 @@ Seams (solo si la tarea escribe tests):
   - <costura> — qué atrapa / qué se le escapa
 Diseño de referencia (si hubo):
   - <repo o doc> — <qué se adoptó y qué no>
+Plan de verificación (paso 5):
+  - <cómo se ejecuta> → <qué se observa> → <evidencia que queda>
+  - Caso contrario: <qué debe seguir fallando / intacto>
 Skills externas consultadas:
   - (retirado: el descubrimiento externo via MCP se eliminó el 2026-11-09)
 Memorias relevantes:
@@ -310,6 +334,7 @@ significa algo, el reporte está mal.
 | Docs del área ausentes                | Seguir con `docs/README.md` y reportarlo          |
 | Sin diseño de referencia (OSS o REA)  | Diseñar desde cero, explicarlo y decir qué buscó  |
 | Sin match local (skills y docs)        | Reportarlo en el manifiesto y continuar           |
+| Cambio no verificable hoy              | Bloqueo o decisión del director, con qué falta    |
 | Engram caído                          | Continuar sin memorias y reportarlo               |
 | Ruta o skill referenciada inexistente | WARN + continuar sin ella (fail-forward)          |
 | `gh` ausente o falla                  | WARN; PR queda pendiente de decisión del director |
