@@ -59,53 +59,36 @@ describe('B3 — Correct project file (AGENTS.md not CLAUDE.md)', () => {
   });
 });
 
-describe('B4 — Context7 HTTP API, not MCP tools', () => {
+describe('B4 — official docs are fetched, never recalled', () => {
   test('SKILL.md must not use mcp__plugin_context7 prefix', () => {
     assert.ok(
       !skillMd.includes('mcp__plugin_context7'),
-      'mcp__plugin_context7 is a Claude Code MCP naming — Pi has no MCP: Context7 is accessed via its HTTP API',
+      'mcp__plugin_context7 is a Claude Code MCP naming — Pi has no such MCP',
     );
   });
 
   test('SKILL.md must not reference MCP tool context7_resolve-library-id', () => {
-    assert.ok(
-      !skillMd.includes('context7_resolve-library-id'),
-      'context7_resolve-library-id is an MCP tool name — SKILL.md must use the HTTP API instead',
-    );
+    assert.ok(!skillMd.includes('context7_resolve-library-id'), 'MCP tool name leaked');
   });
 
   test('SKILL.md must not reference MCP tool context7_query-docs', () => {
-    assert.ok(
-      !skillMd.includes('context7_query-docs'),
-      'context7_query-docs is an MCP tool name — SKILL.md must use the HTTP API instead',
-    );
+    assert.ok(!skillMd.includes('context7_query-docs'), 'MCP tool name leaked');
   });
 
-  test('SKILL.md must reference the library search endpoint', () => {
-    assert.ok(
-      skillMd.includes('api/v2/libs/search'),
-      'Must reference GET /api/v2/libs/search endpoint for library resolution',
-    );
+  test('SKILL.md must not send the reader looking for a Context7 API key', () => {
+    // The source was removed from the runtime; a key instruction would be a dead end.
+    assert.ok(!skillMd.includes('CONTEXT7_API_KEY'), 'CONTEXT7_API_KEY is no longer obtainable');
+    assert.ok(!skillMd.includes('context7.com'), 'context7.com must not be referenced');
   });
 
-  test('SKILL.md must reference the context endpoint', () => {
-    assert.ok(
-      skillMd.includes('api/v2/context'),
-      'Must reference GET /api/v2/context endpoint for fetching documentation',
-    );
+  test('SKILL.md must document fetching the vendor docs with fetch_content', () => {
+    assert.ok(skillMd.includes('fetch_content'), 'Official docs are fetched, not recalled');
   });
 
-  test('SKILL.md must reference CONTEXT7_API_KEY environment variable', () => {
+  test('SKILL.md must forbid writing the skill from memory', () => {
     assert.ok(
-      skillMd.includes('CONTEXT7_API_KEY'),
-      'Must require CONTEXT7_API_KEY env var for HTTP API auth',
-    );
-  });
-
-  test('SKILL.md must document fail-closed dashboard instruction', () => {
-    assert.ok(
-      skillMd.includes('context7.com/dashboard'),
-      'Must instruct the user to create a free key at context7.com/dashboard when CONTEXT7_API_KEY is missing',
+      skillMd.includes('no se recuerda'),
+      'The skill must state that official docs are obtained, never recalled',
     );
   });
 });
@@ -126,7 +109,7 @@ describe('B5 — MCP removal across update-skills surfaces', () => {
     );
   });
 
-  test('update-skills automations must not reference Context7 MCP tools', () => {
+  test('update-skills automations must not reference Context7 at all', () => {
     const autoDir = join(__dirname, '..', '..', '..', 'automations');
     const files = readdirSync(autoDir).filter(
       (f) => f.startsWith('update-skills-') && f.endsWith('.md'),
@@ -136,6 +119,7 @@ describe('B5 — MCP removal across update-skills surfaces', () => {
       const md = readFileSync(join(autoDir, f), 'utf-8');
       assert.ok(!md.includes('context7_resolve-library-id'), `MCP tool name in ${f}`);
       assert.ok(!md.includes('context7_query-docs'), `MCP tool name in ${f}`);
+      assert.ok(!md.toLowerCase().includes('context7'), `Context7 reference left in ${f}`);
     }
   });
 });
@@ -163,7 +147,7 @@ describe('W1 — WebSearch adapted to runtime Bash', () => {
   test('SKILL.md must not reference WebSearch as a tool name', () => {
     assert.ok(
       !/\bWebSearch\b/.test(skillMd),
-      'WebSearch does not exist in Pi — web research goes through Bash (curl) or the Context7 HTTP API',
+      'WebSearch does not exist in Pi — web research goes through web_search + fetch_content',
     );
   });
 

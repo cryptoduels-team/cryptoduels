@@ -70,7 +70,7 @@ Si tras el merge SKILL.md supera 800 lineas:
 
 - [ ] Lei el SKILL.md completo antes de editar
 - [ ] Identifique que secciones son evergreen (no tocar)
-- [ ] Tengo evidencia (Context7/WebSearch) para cada cambio
+- [ ] Tengo evidencia (docs oficiales/WebSearch) para cada cambio
 - [ ] Los cambios son aditivos excepto donde hay razon explicita
 - [ ] Cada claim significativo esta verificado contra fuente primaria (Step 5b)
 - [ ] El resultado sera < 800 lineas

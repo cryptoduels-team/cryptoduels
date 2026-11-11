@@ -80,5 +80,5 @@ score = max(0, score)
 | Score | Nivel de investigacion |
 |-------|----------------------|
 | 80-100 | Minimo: verificar links, confirmar versiones |
-| 50-79 | Medio: 1-2 Context7 + 2 WebSearch |
-| 0-49 | Profundo: 3 Context7 + 4 WebSearch (equivale a --deep) |
+| 50-79 | Medio: 1-2 docs oficiales + 2 WebSearch |
+| 0-49 | Profundo: 3 docs oficiales + 4 WebSearch (equivale a --deep) |

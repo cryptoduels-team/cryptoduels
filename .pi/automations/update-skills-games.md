@@ -62,7 +62,7 @@ REGLA ABSOLUTA: Si en algun momento te encuentras haciendo cualquiera de
 esto, ESTAS ROTO — detente y delega a un sub-agente:
 
 - Leyendo contenido de skills (SKILL.md, references/)
-- Llamando a la API HTTP de Context7 (`curl` a `api/v2/libs/search` + `api/v2/context` con `$CONTEXT7_API_KEY`)
+- Haciendo fetch de documentación oficial (`fetch_content`)
 - Haciendo WebSearch o WebFetch
 - Leyendo package.json, AGENTS.md, o GGA-rules.md directamente
 - Escribiendo contenido en skills directamente
@@ -82,7 +82,7 @@ Capa 1 — Context Reader (1 sub-agente, al inicio):
   convenciones clave, reglas GGA relevantes.
 
 Capa 2 — Family Researchers (1 por familia, max 4 concurrentes):
-  Hace Context7 + WebSearch para una familia de skills.
+  Hace fetch de docs oficiales + WebSearch para una familia de skills.
   Lee las skills de su familia para determinar version actual.
   Devuelve delta estructurado con claims [verified] y URLs.
   Cada delta ~500-1k tokens.
@@ -152,13 +152,13 @@ Cada Family Researcher recibe:
 
 Cada Family Researcher hace (en su propio contexto, no en el del orquestador):
 
-**Context7 — las tres consultas obligatorias:**
-1. curl `https://context7.com/api/v2/libs/search?libraryName=<libreria>` con header `Authorization: Bearer $CONTEXT7_API_KEY` → extraer libraryId con `jq -r '.results[0].id'`
-2. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Whats+new+in+<libreria>+since+<version-en-skill>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
-3. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Breaking+changes+<libreria>+<version-actual>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
+**Documentación oficial — las tres consultas obligatorias:**
+1. `web_search "<libreria> official documentation"` y `fetch_content` de la URL del vendor → versión publicada y changelog como fuente primaria.
+2. `web_search "<libreria> what's new in <version-en-skill>"` y `fetch_content` de la release page o del CHANGELOG oficial.
+3. `web_search "<libreria> breaking changes <version-actual>"` y `fetch_content` de la guía de migración oficial.
 
-**Context7 — solo con --deep (opcional):**
-4. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Migration+guide+<libreria>+<version>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
+**Documentación oficial — solo con --deep (opcional):**
+4. `web_search "<libreria> migration guide <version>"` y `fetch_content` de la guía oficial.
 
 **Busqueda web (SearXNG) — siempre:**
 5. WebSearch: "site:github.com <org>/<repo> releases"
@@ -166,13 +166,13 @@ Cada Family Researcher hace (en su propio contexto, no en el del orquestador):
 7. WebSearch: "<libreria> deprecations" (solo --deep)
 8. WebSearch: "<libreria> breaking changes migration guide" (solo --deep)
 
-NOTA sobre Context7: tenemos el tier gratuito, asi que la cuota se agota y no
-siempre estara disponible. Si una consulta devuelve 429, 403 o error de cuota,
-no reintentes en bucle: continua SOLO con busqueda web, que es ilimitada, y
-anota en el delta "Context7 sin cuota esta ejecucion". La busqueda web prioriza
+NOTA sobre las fuentes: la documentación oficial se obtiene con `fetch_content`, nunca de memoria.
+Si una URL devuelve 403, 404 o un muro de pago,
+no reintentes en bucle: continua SOLO con busqueda web, y
+anota en el delta "docs oficiales sin fetch esta ejecucion". La busqueda web prioriza
 siempre sitios oficiales, repositorios legitimos del mantenedor y documentos
 oficiales; nunca un blog random ni un StackOverflow answer como fuente primaria.
-Nunca inventes informacion para rellenar el hueco que deja Context7.
+Nunca inventes informacion para rellenar el hueco que dejan las fuentes.
 
 ### Regla anti-hallucination (OBLIGATORIA — pasar a cada Family Researcher)
 
@@ -201,7 +201,7 @@ Cada Family Researcher devuelve SOLO el delta estructurado (no docs completas):
 - Nuevas best practices (con URL de docs o guide oficial)
 
 Cada delta ~500-1k tokens. El orquestador los recolecta para pasar a Capa 3.
-Esto evita que N sub-agentes hagan los mismos queries Context7 para la misma
+Esto evita que N sub-agentes hagan los mismos fetches de documentación para la misma
 libreria, y mantiene el contexto del orquestador bajo.
 
 ### Fase 3: Dispatch de sub-agentes por skill
@@ -302,7 +302,7 @@ Actualiza la skill "<nombre-skill>" en .pi/skills/<nombre-skill>/.
 <pegar aqui el delta de familia compilado por el Family Researcher, SOLO claims [verified]>
 
 ## Si el delta es insuficiente
-Puedes hacer TU PROPIO research adicional (Context7 si tiene cuota, WebSearch
+Puedes hacer TU PROPIO research adicional (docs oficiales via `fetch_content`, WebSearch
 via SearXNG siempre) para llenar huecos. El orquestador NO puede hacer esto por
 ti — tu eres el sub-agente con contexto fresco. Aplica la misma regla
 anti-hallucination: todo claim debe tener URL de fuente primaria.

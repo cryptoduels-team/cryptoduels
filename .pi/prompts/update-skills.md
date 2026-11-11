@@ -1,5 +1,5 @@
 ---
-description: Actualizar skills existentes con info nueva de Context7 y web.
+description: Actualizar skills existentes con info nueva de docs oficiales y web.
 ---
 
 Update skills with arguments: $ARGUMENTS

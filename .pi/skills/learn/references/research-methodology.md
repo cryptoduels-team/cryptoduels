@@ -2,7 +2,7 @@
 
 Tecnicas de investigacion organizadas por fuente para maximizar calidad de resultados.
 
-## Context7: Documentacion Oficial
+## Docs oficiales: fetch de la URL del vendor
 
 ### Buenos queries
 
@@ -16,18 +16,18 @@ Tecnicas de investigacion organizadas por fuente para maximizar calidad de resul
 - Demasiado vagos: `"how to use it"`
 - Sin contexto: `"middleware"` (middleware de que?)
 
-### Si `resolve-library-id` no encuentra
+### Si la busqueda no encuentra la documentacion oficial
 
 1. Probar nombres alternativos:
    - Nombre del paquete npm: `@openzeppelin/contracts` → `openzeppelin`
    - Nombre del proyecto: `hardhat` → `hardhat`
    - Organizacion: `sky-mavis/tanto-widget`
 2. Probar el framework padre si es un sub-modulo
-3. Si nada funciona → marcar como "sin Context7" e passar aos fetches com curl
+3. Si nada funciona → marcar como "sin docs oficiales" y compensar con los fetches del Step 5
 
 ### Extraccion de insights
 
-De cada respuesta de Context7, extraer:
+De cada pagina oficial, extraer:
 - **Patrones de uso**: como se usa tipicamente
 - **Configuracion**: opciones clave y defaults
 - **Gotchas**: advertencias o comportamientos inesperados
@@ -37,7 +37,7 @@ De cada respuesta de Context7, extraer:
 ## Fetches complementarios (curl)
 
 Pi no tiene un motor de busqueda web. Usar `curl` contra URLs conocidas
-para complementar Context7. Construir URLs a partir del tema y framework del proyecto.
+para complementar las docs oficiales. Construir URLs a partir del tema y framework del proyecto.
 
 ### Construccion de URLs efectivas
 
@@ -95,11 +95,11 @@ curl -sL https://wagmi.sh/react/<tema>
 
 ## Presupuesto de Investigacion
 
-| Modo | Context7 queries | fetches con curl | Tiempo esperado |
+| Modo | fetches de docs oficiales | fetches con curl | Tiempo esperado |
 |------|-----------------|-------------------|-----------------|
 | Normal | 2-3 | 2-4 | 3-5 min |
 | `--shallow` | 1 | 2 | 1-2 min |
-| Sin Context7 | 0 | 4-6 | 3-5 min |
+| Sin docs oficiales | 0 | 4-6 | 3-5 min |
 
-Maximo total de fetches por investigacion: 9 (3 Context7 + 6 curl).
+Maximo total de fetches por investigacion: 9 (3 docs oficiales + 6 curl).
 Si con 9 fetches no hay suficiente material → el tema probablemente necesita subdivision.

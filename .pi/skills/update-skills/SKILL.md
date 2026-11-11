@@ -1,7 +1,7 @@
 ---
 name: update-skills
 description: >-
-  Actualizar skills existentes con informacion nueva de Context7 y web.
+  Actualizar skills existentes con informacion nueva de docs oficiales y web.
   Detecta drift de versiones, issues resueltos, y nuevas best practices.
   Acepta nombre exacto (/update-skills tanstack-query), keyword conceptual
   (/update-skills react -> busca todas las skills de React), --group para
@@ -74,12 +74,12 @@ Para cada grupo en groups.yaml:
    - "¿Refresh rapido o profundo?" (normal vs --deep)
 7. **Checkpoint**: antes de procesar, hacer `git stash` o commit del estado actual para rollback.
 8. **Research compartida por familia**: antes de procesar skill por skill, identificar familias de skills que cubren la misma libreria/framework (ej: las 6 skills GSAP, las 3 skills TanStack). Para cada familia:
-   - Resolver Context7 + WebSearch UNA vez para la libreria compartida
+   - Fetch de docs oficiales + WebSearch UNA vez para la libreria compartida
    - Distribuir el delta a todas las skills de la familia
-   - Evita duplicar 18 queries Context7 + 24 WebSearch para 6 skills que cubren la misma libreria
+   - Evita duplicar 18 fetches de docs + 24 WebSearch para 6 skills que cubren la misma libreria
 9. **Procesar skills secuencialmente inline**: ejecutar el flujo completo de Fase A + B + C para cada skill, una a la vez. NO delegar a `sdd-apply` — ese sub-agente esta disenado para implementar tasks de SDD (specs → codigo), no para merge de documentacion. Ejecutar inline preserva el contexto acumulado entre skills de la misma familia.
     - Si una skill falla, registrar en lista de fallidas con tipo de fallo (ver #10) y continuar con la siguiente.
-10. **Retry condicional de fallidas**: al terminar el batch, re-ejecutar las skills que fallaron (max 1 retry) solo si el fallo fue por red/servicio externo (Context7 down, WebSearch timeout). Si el fallo fue por complejidad de la skill (merge conflict, contenido ambiguo), NO reintentar — reportar al usuario para decision manual.
+10. **Retry condicional de fallidas**: al terminar el batch, re-ejecutar las skills que fallaron (max 1 retry) solo si el fallo fue por red/servicio externo (docs oficiales caidas, WebSearch timeout). Si el fallo fue por complejidad de la skill (merge conflict, contenido ambiguo), NO reintentar — reportar al usuario para decision manual.
 
 ### Prompt para cada skill (ejecucion inline)
 
@@ -100,7 +100,7 @@ FASE A — DIAGNOSTICO:
 3. Calcula score de frescura (0-100) con formula de drift-detection.md
 
 FASE B — INVESTIGACION DELTA (si score < 80 o --deep):
-4. Context7: resolve-library-id + query-docs para deltas
+4. Docs oficiales: `web_search` de la URL del vendor + `fetch_content` del changelog para deltas
 5. WebSearch: site:github.com releases, CHANGELOG.md, nuevas features, breaking changes
 5b. Cross-check: verifica cada claim contra fuente primaria (GitHub releases, RFC, docs)
 6. Si no hay deltas significativos → reportar "al dia" y terminar
@@ -241,30 +241,19 @@ Para mas detalle, ver `references/drift-detection.md`.
 
 > Solo ejecutar si score < 80 (o `--deep` fuerza investigacion siempre).
 
-#### Step 4: Documentacion oficial (Context7 HTTP API)
+#### Step 4: Documentacion oficial (fetch de la URL del vendor)
 
-**Fail-closed**: Si `CONTEXT7_API_KEY` no esta definido, STOP y pedir al usuario crear una key gratuita en https://context7.com/dashboard. Nunca llamar la API sin key (limites bajos + bloqueo mensual).
+La documentacion oficial se **obtiene**, no se recuerda. Nunca actualices una skill desde la memoria del modelo ni desde una version antigua: si el vendor publica changelog, release page o guia de migracion, esa es la fuente primaria.
 
-Usar la API HTTP de Context7:
+Camino obligatorio:
 
-```bash
-AUTH="Authorization: Bearer $CONTEXT7_API_KEY"
+1. `web_search "<libreria> official documentation"` y abrir la URL del dominio del vendor (no un mirror, no un blog).
+2. `fetch_content` de esa pagina, mas del CHANGELOG o la release page.
+3. Extraer solo los **deltas** respecto a la version que ya tiene la skill: que cambio, que se depreco, que rompe.
 
-# 1. Resolver library ID
-curl -s -H "$AUTH" \
-  "https://context7.com/api/v2/libs/search?libraryName=<libreria>"
+Con `--deep`: anadir `web_search "<libreria> migration guide <version>"` + `fetch_content` de la guia oficial (total: 3 fuentes). Ademas, --deep activa verificacion contra source code del repo y/o correr la tool real para validar ejemplos.
 
-# 2. Obtener docs (enfocado en DELTAS)
-curl -s -H "$AUTH" \
-  "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Whats+new+in+<libreria>+since+<version-en-skill>"
-
-curl -s -H "$AUTH" \
-  "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Breaking+changes+<libreria>+<version-actual>"
-```
-
-Con `--deep`: anadir query: "Migration guide <libreria> <version>" (total: 3 queries Context7). Ademas, --deep activa verificacion contra source code del repo y/o correr la tool real para validar ejemplos.
-
-**Nota**: `npx ctx7 setup` solo instala el servidor MCP (eliminado de esta guia). No lo references como metodo de consulta.
+Si una URL devuelve 403, 404 o muro de pago, no reintentes en bucle: continua con el Step 5 y anota en el delta que esa fuente no se pudo leer. Un claim sin URL de fuente primaria no entra en la skill.
 
 #### Step 5: Busqueda complementaria
 
@@ -283,12 +272,12 @@ WebSearch: "<libreria> breaking changes migration guide"
 
 #### Step 5b: Cross-check de claims contra source oficial
 
-> Antes de mergear, validar que la informacion obtenida de Context7/WebSearch es correcta. No confiar ciegamente en output de LLM-harvested docs.
+> Antes de mergear, validar que la informacion obtenida de docs oficiales/WebSearch es correcta. No confiar ciegamente en output de LLM-harvested docs.
 
 Para cada claim significativo (nueva version, breaking change, nuevo patron, deprecation):
 
 1. **Identificar la fuente primaria**: GitHub release notes, RFC, CHANGELOG.md raw, docs oficiales — NO un blog de terceros
-2. **Cross-check**: comparar el claim contra la fuente primaria via `WebFetch` o la API HTTP de Context7 (`curl` a `api/v2/context`)
+2. **Cross-check**: comparar el claim contra la fuente primaria via `fetch_content` de la URL oficial o `WebFetch`
 3. **Marcar verificacion**: cada claim que entra al merge debe tener `[verified: <fuente>]` o `[unverified: <razon>]`
 
 ```
@@ -418,7 +407,7 @@ Cambios:
 - [+] rules.yaml: nueva regla <skill>/<id> (convention: <descripcion>)
 
 Fuentes:
-- Context7: <libreria> (X queries)
+- Docs oficiales: <libreria> (X fetches)
 - WebSearch: X resultados relevantes
 
 Score de frescura: 45/100 → 92/100
@@ -458,7 +447,7 @@ pnpm run test:skills
 |------|--------|
 | `--all` | Procesar todas las skills |
 | `--check-only` | Solo calcular score de frescura, no modificar nada |
-| `--deep` | 3 Context7 + 4 WebSearch + verificacion contra source code. Fuerza investigacion aunque score >= 80. --deep no es solo mas busquedas — es verificacion mas profunda: cross-check claims contra source code del repo, correr la tool real si es posible, validar ejemplos contra comportamiento actual. |
+| `--deep` | 3 docs oficiales + 4 WebSearch + verificacion contra source code. Fuerza investigacion aunque score >= 80. --deep no es solo mas busquedas — es verificacion mas profunda: cross-check claims contra source code del repo, correr la tool real si es posible, validar ejemplos contra comportamiento actual. |
 | `--group <nombre>` | Actualizar todas las skills del grupo secuencialmente inline |
 | `--list` | Mostrar tabla de grupos disponibles |
 
