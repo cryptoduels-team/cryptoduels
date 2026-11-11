@@ -99,7 +99,7 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 ## Subagentes del toolkit (v3.0)
 
-Los 6 agentes del toolkit viven en `.pi/agents/` (scope del proyecto), son estrictamente read-only, usan `model: nan/qwen3.6` con `thinking: high`, y se instancian vía el mecanismo de subagentes del runtime de Pi.
+Los 6 agentes del equipo viven en `.pi/agents/` (scope del proyecto), son estrictamente read-only, usan `model: nan/qwen3.6` con `thinking: high`, y se instancian vía el mecanismo de subagentes del runtime de Pi. Un séptimo agente, `finding-refuter`, no pertenece a ninguna ronda: se lanza uno por cada finding ≥ HIGH (Paso 1.2b).
 
 **Team composition por ronda:**
 
@@ -350,6 +350,23 @@ cause), no ajustar el threshold ni añadir ignores.
 ### Paso 1.2: Domain model check
 
 Cargar skill transversal `clean-code` y domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no han cambiado.
+
+### Paso 1.2b: Refutación de findings ≥ HIGH
+
+Los agentes del toolkit **encuentran**; no validan. Antes de clasificar y tocar nada, cada
+finding ≥ HIGH pasa por `finding-refuter`: un subagente read-only con contexto fresco que
+recibe **solo** la evidencia citada (un finding, sin diff, sin el resto de hallazgos) y
+devuelve `CONFIRMED`, `REFUTED` o `UNKNOWN`.
+
+- **Default REFUTED**: sin cita reproducible que se sostenga en el archivo, el hallazgo no
+  entra al dashboard. Un refuter que confirma todo no ha refutado nada.
+- `REFUTED` → se descarta y se registra el motivo (auditoría de falsos positivos).
+- `UNKNOWN` → se trata como HIGH sin resolver, nunca como descartado.
+- Se refutan también los hallazgos de R2-R4: el sesgo del orquestador no cambia por ronda.
+
+Se lanzan en paralelo; cuestan menos que una ronda de fixes sobre un falso positivo.
+Protocolo completo en `references/verification-loop.md` Sección 2. El dashboard registra el
+recuento (`refuter: N confirmed / M refuted / K unknown`).
 
 ### Paso 1.3: Clasificar hallazgos + filtro senior ligero
 

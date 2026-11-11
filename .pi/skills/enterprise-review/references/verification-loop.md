@@ -29,3 +29,23 @@ tipografías) → registrar `N/A` con la razón. Un cambio de UI sin captura no 
 **Caso contrario**: la evidencia incluye lo que **no** debe pasar — entrada rechazada deja
 datos y contadores intactos, un duelo bloqueado no se inicia, un usuario sin permiso
 recibe el error. Solo camino feliz = evidencia incompleta.
+
+## 2. Refutación de hallazgos (R1, tras el dedupe)
+
+Los seis agentes encuentran; no validan. Un finding CRITICAL falso cuesta una ronda y,
+peor, un fix sobre código sano. Por eso, antes de clasificar y antes de tocar nada:
+
+- Cada finding **≥ HIGH** pasa por `finding-refuter` (`.pi/agents/finding-refuter.md`): un
+  subagente read-only con contexto fresco que lee **solo** la evidencia citada y el
+  archivo, nunca el diff entero ni el resto de hallazgos.
+- Veredicto obligatorio: `CONFIRMED` (la cita sostiene el defecto), `REFUTED` (la cita no
+  lo sostiene o el código ya lo cubre), `UNKNOWN` (no se puede decidir sin ejecutar).
+- **Default REFUTED**: sin cita reproducible que se sostenga en el archivo, el hallazgo no
+  entra al dashboard. Un refuter que confirma todo no ha refutado nada.
+- `REFUTED` → se descarta y se registra el motivo (auditoría de falsos positivos).
+  `UNKNOWN` → se trata como HIGH sin resolver, nunca como descartado.
+- Se refutan también los hallazgos **de rondas posteriores**: el sesgo del orquestador no
+  cambia por ronda.
+
+Coste: un subagente read-only por finding HIGH+, en paralelo. Más barato que una ronda de
+fixes sobre un falso positivo.
