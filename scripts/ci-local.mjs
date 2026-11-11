@@ -99,6 +99,34 @@ export function getRunnableStages(stages, probeFn = isBinaryAvailable) {
 }
 
 /**
+ * Filter the stage list down to the names given on the command line.
+ *
+ * Exists for the one workflow the full gate cannot serve: a single stage just
+ * failed, or flaked, and re-running thirteen stages to learn whether it was a
+ * flake costs minutes. An unknown name throws instead of falling back to the
+ * full list: falling back after a typo would spend exactly the time the flag is
+ * there to save, while looking like it worked.
+ *
+ * @param {Object[]} stages — full stage list, in declaration order
+ * @param {string[]} only — stage names, as typed
+ * @returns {Object[]} — the selected stages, still in declaration order
+ */
+export function selectStages(stages, only) {
+  if (!only || only.length === 0) return stages;
+
+  const names = stages.map((s) => s.name);
+  const unknown = only.filter((name) => !names.includes(name));
+  if (unknown.length > 0)
+    throw new Error(
+      `unknown stage${unknown.length > 1 ? 's' : ''}: ${unknown.join(', ')}. ` +
+        `Valid stages: ${names.join(', ')}`,
+    );
+
+  const wanted = new Set(only);
+  return stages.filter((s) => wanted.has(s.name));
+}
+
+/**
  * Run stages concurrently with bounded parallelism, buffering and
  * replaying output in declaration order.
  *
@@ -281,7 +309,21 @@ if (isCli) {
   const args = process.argv.slice(2);
   const listOnly = args.includes('--list');
 
-  const stages = [
+  // --only <stage> (repeatable, comma-separated): re-run one stage, the way a
+  // flaked stage is re-checked. Also accepted as --only=<stage>.
+  const only = args
+    .flatMap((arg, i) =>
+      arg === '--only' && args[i + 1] !== undefined
+        ? [args[i + 1]]
+        : arg.startsWith('--only=')
+          ? [arg.slice('--only='.length)]
+          : [],
+    )
+    .flatMap((value) => value.split(','))
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+
+  const allStages = [
     {
       name: 'type-check',
       cwd: '.',
@@ -375,6 +417,14 @@ if (isCli) {
     },
   ];
 
+  let stages;
+  try {
+    stages = selectStages(allStages, only);
+  } catch (err) {
+    console.error(`ci-local: ${err.message}`);
+    process.exit(2);
+  }
+
   if (listOnly) {
     for (const s of stages) {
       const reason =
@@ -422,6 +472,7 @@ if (isCli) {
   // Summary table — always printed regardless of failures
   console.log(`\n${'═'.repeat(60)}`);
   console.log('CI LOCAL — SUMMARY');
+  if (only.length > 0) console.log(`  partial run — ${only.join(', ')}`);
   console.log('═'.repeat(60));
   for (const r of allResults) {
     const status = r.status === 'FAIL' ? '✗' : r.status === 'PASS' ? '✓' : '·';
