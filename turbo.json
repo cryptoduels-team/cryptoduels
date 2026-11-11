@@ -53,7 +53,8 @@
         "NEXT_PUBLIC_RONIN_RPC_URL",
         "NEXT_PUBLIC_SAIGON_RPC_URL",
         "NEXT_PUBLIC_AGENTATION_ENDPOINT",
-        "NEXT_PUBLIC_INTEGRATION_MODE"
+        "NEXT_PUBLIC_INTEGRATION_MODE",
+        "WORKER_HTTP_URL"
       ],
       "outputs": [
         ".next/**",
