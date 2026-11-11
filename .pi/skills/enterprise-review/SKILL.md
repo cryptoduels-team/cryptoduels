@@ -22,6 +22,7 @@ auto_invoke:
 cross-references:
   - skills/qa-visual
   - skills/ship
+  - skills/enterprise-review/references/verification-loop
   - skills/enterprise-review/references/rollback-protocol
   - skills/enterprise-review/references/auto-fix-policy
   - skills/enterprise-review/references/quality-gates
@@ -131,14 +132,22 @@ Antes de iniciar rondas, clasificar el diff mecánicamente. Esto determina qué 
 | **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 | STANDARD en R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | No (salvo `--adversarial`) |
 | **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | THOROUGH en R1, STANDARD en R2/R3 | Sugerir judgment-day (paths críticos) — el director decide |
 
-**Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
+**Paths críticos** — por consecuencia, no por carpeta: `contracts/`, `apps/worker/`,
+`**/auth/**`, `**/wallet/**`, `**/operator**`, `packages/shared/src/constants/`
+(direcciones y fee caps) y la superficie de entrega y guardas: `.github/workflows/`,
+`scripts/hooks/`, `.pi/extensions/`, `turbo.json`, `pnpm-workspace.yaml`.
 
 ```bash
 FILES_CHANGED=$(git diff main...HEAD --name-only | wc -l)
-CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/worker/|auth/|wallet/|operator' | wc -l)
+CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/worker/|auth/|wallet/|operator|packages/shared/src/constants/|\.github/workflows/|scripts/hooks/|\.pi/extensions/|turbo\.json|pnpm-workspace\.yaml' | wc -l)
 # MODERATE si FILES_CHANGED <= 3 AND CRITICAL_PATHS == 0
 # SUBSTANTIAL en caso contrario
 ```
+
+La lista es el mínimo, no el techo: un archivo fuera de ella puede ser crítico igual, y
+el radio de impacto de codegraph (Gate R0) puede reclasificar de MODERATE a SUBSTANTIAL.
+
+**SUBSTANTIAL exige además**, en F.1: plan de rollback de producción y SLI a vigilar.
 
 **Reclasificación**: si durante R1 se detecta que el scope real es mayor del estimado (más archivos tocados por fixes, dependencias no previstas) → reclasificar a SUBSTANTIAL y ejecutar rondas faltantes (R0 si no se ejecutó, R2, judgment-day si toca paths críticos).
 
@@ -198,6 +207,24 @@ R0 (Pre-flight)  →  R1 (Discovery/THOROUGH)  →  R2 (Hardening/STANDARD)  →
 ## R0 — Pre-flight Security + Setup
 
 **Objetivo**: bloquear el pipeline ANTES de cualquier R1 si hay vulnerabilidad o el entorno no está listo.
+
+### Paso 0.0: Evidencia del autor (gate de entrada)
+
+El review no empieza en el diff: empieza comprobando que el autor ya demostró que su
+cambio funciona. Sin eso, el revisor se convierte en el primer ejecutor de la app.
+
+Exigir, leído del cuerpo del PR o de la respuesta de quien implementó: **cómo se
+ejecuta** (comando exacto o ruta de clics), **qué se observa** (exit code, log, mensaje
+en pantalla, fila en DB, mensaje WS) y **qué evidencia queda** (captura, nombre del
+test, salida pegada). Criterios de invalidez y caso contrario en
+`references/verification-loop.md` Sección 1.
+
+Falta cualquiera de los tres para el cambio principal → **BLOQUEO** (`R0 | EVIDENCIA
+AUSENTE`) y no se abre R1. Nombra qué falta; nunca WARN silencioso, y no lo sustituye el
+gate de tests del revisor (Paso 1.5), que prueba otra cosa.
+
+Excepción única: diff TRIVIAL sin ejecución posible (documentación, config, tipografías)
+→ registrar `N/A` con la razón. Un cambio de UI sin captura no es TRIVIAL.
 
 ### Paso 0.1: Semgrep Pro (gate de entrada)
 
@@ -497,6 +524,15 @@ Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope d
 
 Antes de ship: verificar quality gates y diff final en verde (tests, type-check, lint). Ver sección original de v2.6.0 (Paso F.1) — no ha cambiado.
 
+Si la clasificación es SUBSTANTIAL o el diff toca paths críticos, exigir además:
+
+- **Plan de rollback de producción**: comando o upgrade exacto, estado a verificar tras
+  revertir y quién aprueba. No confundir con `references/rollback-protocol.md`, que
+  revierte **entre rondas** de review.
+- **SLI a vigilar post-merge**: métrica, umbral y ventana.
+
+Falta uno de los dos → no se propone ship: se reporta como bloqueo.
+
 ### F.2: Decisión interactiva post-review
 
 **OBLIGATORIO** — usar `question` tool. Mostrar dashboard + `git diff --stat` + narrativa.
@@ -514,6 +550,8 @@ Antes de ship: verificar quality gates y diff final en verde (tests, type-check,
 ## Reglas duras
 
 - **Adaptive loop**: salir por `exit_condition`, no por número de rondas. Máx 5 rondas (tope duro, escalación si alcanza).
+- **Sin evidencia del autor no hay R1** (Paso 0.0): el gate de tests del revisor no la sustituye.
+- **Riesgo por consecuencia**: la lista de paths críticos es el mínimo; manda el radio de impacto.
 - **Un commit por ronda** (audit trail). **Root cause siempre**: parche → rollback. **Max 2 intentos** de fix por finding → 3º intento = revert al estado GREEN + ASK-HIGH.
 - **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
 - **Topic key con SHA** `review/{branch}/{sha7}/...`.

@@ -22,6 +22,10 @@ Plantilla enterprise para PRs creados por el ship pipeline.
 
 {Prosa compacta. Tests verdes por paquete + builds + audits + post-merge verification (V1..V5).}
 
+Evidencia del autor por cambio principal: cómo se ejecuta (comando o ruta de clics), qué se
+observa (exit code, log, mensaje, fila en DB) y qué artefacto queda (captura, test, salida).
+Sin eso, `enterprise-review` bloquea en R0 paso 0.0.
+
 ## Plan de rollback
 
 {Obligatorio. Cómo revertir si algo falla post-merge:

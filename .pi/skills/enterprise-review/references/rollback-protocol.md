@@ -1,5 +1,9 @@
 # Rollback Protocol — Entre Rondas
 
+> Este protocolo revierte **entre rondas de review**. El rollback de **producción**
+> (comando o upgrade exacto, estado tras revertir, SLI a vigilar) es de F.1 y del PR;
+> no se resuelve aquí.
+
 Protocolo de reversión cuando una ronda posterior demuestra que un fix de ronda anterior fue incorrecto. Sin esto, el pipeline acumula errores compuestos.
 
 ## Cuándo activar rollback
