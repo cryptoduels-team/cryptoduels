@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "tsx --import ./src/otel-bootstrap.ts watch src/index.ts",
-    "dev:pretty": "tsx watch src/index.ts | pino-pretty",
+    "dev:pretty": "tsx --import ./src/otel-bootstrap.ts watch src/index.ts | pino-pretty",
     "logs:pretty": "pino-pretty",
-    "dev:e2e": "tsx --env-file=../../.env.integration watch src/index.ts",
+    "dev:e2e": "tsx --import ./src/otel-bootstrap.ts --env-file=../../.env.integration watch src/index.ts",
     "build": "tsup",
     "postbuild": "cp -r src/matchmaking/lua dist/lua",
     "start": "node --import ./dist/otel-bootstrap.js dist/index.js",

@@ -55,9 +55,9 @@ afterAll(async () => {
 
 describe('recordOp', () => {
   it('records a duration in milliseconds with its operation attribute', async () => {
-    recordOp('duel.resolve', 'ok', 42);
+    recordOp('queue.position_push', 'ok', 42);
     const points = await durationPoints();
-    const point = points.find((candidate) => candidate.attributes.op === 'duel.resolve');
+    const point = points.find((candidate) => candidate.attributes.op === 'queue.position_push');
     expect(point).toBeDefined();
     expect(point?.attributes['op.outcome']).toBe('ok');
     expect(point?.value.count).toBe(1);
@@ -84,11 +84,11 @@ describe('recordOp', () => {
 
 describe('timeOp', () => {
   it('returns the value and records ok', async () => {
-    await expect(timeOp('op.ok', async () => 'value')).resolves.toBe('value');
+    await expect(timeOp('ws.message', async () => 'value')).resolves.toBe('value');
     const points = await durationPoints();
     expect(
       points.some(
-        (point) => point.attributes.op === 'op.ok' && point.attributes['op.outcome'] === 'ok',
+        (point) => point.attributes.op === 'ws.message' && point.attributes['op.outcome'] === 'ok',
       ),
     ).toBe(true);
   });
@@ -96,22 +96,24 @@ describe('timeOp', () => {
   it('rethrows the original error and records the error outcome', async () => {
     const boom = new Error('boom');
     await expect(
-      timeOp('op.error', () => {
+      timeOp('matchmaking.try_match', () => {
         throw boom;
       }),
     ).rejects.toBe(boom);
     const points = await durationPoints();
     expect(
       points.some(
-        (point) => point.attributes.op === 'op.error' && point.attributes['op.outcome'] === 'error',
+        (point) =>
+          point.attributes.op === 'matchmaking.try_match' &&
+          point.attributes['op.outcome'] === 'error',
       ),
     ).toBe(true);
   });
 
   it('never reports a negative duration', async () => {
-    await timeOp('op.monotonic', () => undefined);
+    await timeOp('queue.position_push', () => undefined);
     const points = await durationPoints();
-    const point = points.find((candidate) => candidate.attributes.op === 'op.monotonic');
+    const point = points.find((candidate) => candidate.attributes.op === 'queue.position_push');
     expect(point?.value.sum).toBeGreaterThanOrEqual(0);
   });
 });

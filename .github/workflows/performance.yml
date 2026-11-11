@@ -47,8 +47,8 @@ jobs:
     name: k6 inspect (syntax)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Runs on every event this workflow triggers for: pull_request, push to
-    # main, schedule, and workflow_dispatch — no secret needed.
+    # Runs on every event this workflow triggers for: pull_request, schedule,
+    # and workflow_dispatch — no secret needed.
 
     steps:
       - name: Checkout
@@ -111,16 +111,15 @@ jobs:
         if: steps.ws-secret.outputs.missing == 'false'
         uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
 
+      # The scripts read __ENV.WS_URL; k6 only exposes --env values, so the
+      # secret must be forwarded explicitly. Without this the smoke silently
+      # targets ws://localhost:3000 and the gate validates nothing.
       - name: Run smoke tests
         if: steps.ws-secret.outputs.missing == 'false'
         run: |
-          # --vus 1 --duration 3s overrides a constant-vus scenario to
-          # produce a quick smoke in under 3 seconds per script.
-          # These flags exist in k6 docs and are safe for all k6 scenario
-          # executors (constant-vus, constant-arrival-rate, etc.).
           for script in tests/load/*.ts; do
             echo "--- smoke testing $script ---"
-            k6 run --vus 1 --duration 3s "$script" || {
+            k6 run --vus 1 --duration 3s --env WS_URL="$PERF_WS_URL" "$script" || {
               echo "::error title=k6 smoke::$script smoke failed"
               exit 1
             }

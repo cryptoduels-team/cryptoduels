@@ -55,17 +55,16 @@ export const options = {
 /**
  * Connect to the WS, measure the open-handshake latency, then close.
  * Repeats until the scenario duration expires.
+ *
+ * `startedAt` is taken immediately BEFORE `ws.connect()`: measuring from the
+ * previous socket's close instead (the original code) reported close→open,
+ * which folds the 100 ms reconnect sleep and the teardown itself into the
+ * "handshake" number, and produced a ~1.7e12 ms sample on the first iteration
+ * because the initial watermark was 0.
  */
-function reconnectLoop(socket: { send(msg: string): void }): void {
-  let lastCloseTime = 0;
-
+function reconnectLoop(socket: { send(msg: string): void }, startedAt: number): void {
   socket.on('open', () => {
-    // Handshake latency: wall-clock between connect() call and 'open' fire.
-    const openTime = Date.now();
-    const delta = openTime - lastCloseTime;
-    if (delta >= 0) {
-      handshakeLatency.add(delta);
-    }
+    handshakeLatency.add(Date.now() - startedAt);
     check(null, {
       'socket opened': () => true,
     });
@@ -76,7 +75,6 @@ function reconnectLoop(socket: { send(msg: string): void }): void {
   });
 
   socket.on('close', (reason: number, description: string) => {
-    lastCloseTime = Date.now();
     check(
       { code: reason, desc: description },
       {
@@ -93,7 +91,8 @@ function reconnectLoop(socket: { send(msg: string): void }): void {
 
 export function reconnect(): void {
   while (true) {
-    const response = ws.connect(wsUrl, null, reconnectLoop);
+    const startedAt = Date.now();
+    const response = ws.connect(wsUrl, null, (socket) => reconnectLoop(socket, startedAt));
 
     check(response, {
       connectionReturned: (r) => r && r.connection !== undefined,

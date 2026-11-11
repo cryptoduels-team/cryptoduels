@@ -1,4 +1,5 @@
 import { createWorkerRuntime } from './infra/bootstrap-runtime.js';
+import { shutdownTelemetry } from './infra/otel.js';
 import { connectRedis } from './infra/redis-bootstrap.js';
 import {
   configureSlowlog,
@@ -381,6 +382,11 @@ export async function main(): Promise<void> {
       wsServer.close();
       await healthServer.close();
       healthServer.httpServer.closeIdleConnections();
+
+      // Last, after every producer of spans has stopped: exports the batched
+      // spans and the final metric interval before the process exits. Without
+      // it a redeploy silently discards the window an operator wants most.
+      await shutdownTelemetry();
     },
   });
 

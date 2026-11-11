@@ -46,9 +46,19 @@ function getInstruments(): { readonly duration: Histogram; readonly errors: Coun
 
 export type OpOutcome = 'ok' | 'error';
 
+/**
+ * The operations this worker measures.
+ *
+ * A closed union, not a free string: each distinct `op` value is a separate
+ * histogram series, so a typo at one call site would split p95 in two and
+ * neither half would look wrong. Adding an operation is a one-line change here
+ * plus its call site — the compiler then refuses anything else.
+ */
+export type OpName = 'ws.message' | 'matchmaking.try_match' | 'queue.position_push';
+
 /** Record one observation. Call sites normally use {@link timeOp} instead. */
 export function recordOp(
-  op: string,
+  op: OpName,
   outcome: OpOutcome,
   durationMs: number,
   extra?: Attributes,
@@ -76,7 +86,7 @@ export function nowMs(): number {
  * worker does, and observability is not allowed to change behaviour.
  */
 export async function timeOp<T>(
-  op: string,
+  op: OpName,
   fn: () => Promise<T> | T,
   extra?: Attributes,
 ): Promise<T> {

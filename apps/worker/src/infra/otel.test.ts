@@ -7,7 +7,12 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { describeMisconfiguration, resolveTelemetryConfig, startTelemetry } from './otel.js';
+import {
+  describeMisconfiguration,
+  resolveTelemetryConfig,
+  shutdownTelemetry,
+  startTelemetry,
+} from './otel.js';
 
 describe('resolveTelemetryConfig', () => {
   it('stays disabled when nothing is configured', () => {
@@ -76,6 +81,14 @@ describe('describeMisconfiguration', () => {
       }),
     ).toEqual(['OTEL_EXPORTER_OTLP_TRACES_ENDPOINT', 'OTEL_EXPORTER_OTLP_METRICS_ENDPOINT']);
   });
+
+  it('blames the shared fallback when only the fallback is broken', () => {
+    // Naming the signal-specific variable here would send an operator to a row
+    // they never set.
+    expect(describeMisconfiguration({ OTEL_EXPORTER_OTLP_ENDPOINT: 'not a url' })).toEqual([
+      'OTEL_EXPORTER_OTLP_ENDPOINT',
+    ]);
+  });
 });
 
 describe('startTelemetry', () => {
@@ -85,5 +98,11 @@ describe('startTelemetry', () => {
     expect(handle.enabled).toBe(false);
     expect(events).toEqual([]);
     await expect(handle.shutdown()).resolves.toBeUndefined();
+  });
+
+  it('is flushable through shutdownTelemetry when nothing ever started', async () => {
+    // The shutdown sequence calls this unconditionally; with telemetry off it
+    // must be an inert no-op, not a throw that aborts the drain.
+    await expect(shutdownTelemetry()).resolves.toBeUndefined();
   });
 });

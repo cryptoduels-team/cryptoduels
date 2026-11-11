@@ -12,6 +12,7 @@ import {
   createSlowlogReporter,
   DEFAULT_SLOWLOG_MAX_LEN,
   DEFAULT_SLOWLOG_THRESHOLD_MICROS,
+  MAX_LOGGED_ARG_LEN,
   parseSlowlogEntries,
   resolveSlowlogConfig,
 } from './redis-slowlog.js';
@@ -71,6 +72,28 @@ describe('parseSlowlogEntries', () => {
 
   it('returns nothing for a non-array payload', () => {
     expect(parseSlowlogEntries({ nope: true })).toEqual([]);
+  });
+
+  it('keeps the command and its key, and drops the values', () => {
+    // Values carry session material and wallet addresses; a slow command must
+    // not turn observability into data exposure.
+    const entry: unknown[] = [
+      9,
+      1_700_000_009,
+      30_000,
+      ['SET', 'cryptoduels:session:0xabc', 'eyJhbGciOiJIUzI1NiJ9.payload.signature'],
+      '127.0.0.1:1234',
+      '',
+    ];
+    expect(parseSlowlogEntries([entry])[0]?.command).toBe('SET cryptoduels:session:0xabc');
+  });
+
+  it('truncates an oversized key instead of shipping a multi-kilobyte line', () => {
+    const longKey = 'k'.repeat(500);
+    const entry: unknown[] = [1, 1_700_000_001, 1_000, ['GET', longKey], '127.0.0.1:1', ''];
+    const command = parseSlowlogEntries([entry])[0]?.command ?? '';
+    expect(command.length).toBe('GET '.length + MAX_LOGGED_ARG_LEN + 1);
+    expect(command.endsWith('…')).toBe(true);
   });
 });
 

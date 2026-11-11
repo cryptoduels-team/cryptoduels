@@ -91,19 +91,61 @@ export function resolveTelemetryConfig(env: Env): TelemetryConfig | undefined {
  */
 export function describeMisconfiguration(env: Env): readonly string[] {
   const broken: string[] = [];
-  if (readTracesRaw(env) !== undefined && readUrl(readTracesRaw(env)) === undefined) {
+  // Name the variable the operator ACTUALLY set: blaming the signal-specific
+  // variable when only the shared fallback is broken sends them to the wrong row.
+  if (
+    readUrl(env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT) === undefined &&
+    isSet(env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT)
+  ) {
     broken.push('OTEL_EXPORTER_OTLP_TRACES_ENDPOINT');
+  } else if (isSet(readTracesRaw(env)) && readUrl(readTracesRaw(env)) === undefined) {
+    broken.push('OTEL_EXPORTER_OTLP_ENDPOINT');
   }
-  if (readMetricsRaw(env) !== undefined && readUrl(readMetricsRaw(env)) === undefined) {
+  if (
+    readUrl(env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT) === undefined &&
+    isSet(env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT)
+  ) {
     broken.push('OTEL_EXPORTER_OTLP_METRICS_ENDPOINT');
+  } else if (isSet(readMetricsRaw(env)) && readUrl(readMetricsRaw(env)) === undefined) {
+    broken.push('OTEL_EXPORTER_OTLP_ENDPOINT');
   }
-  return broken;
+  return [...new Set(broken)];
+}
+
+/** Present and non-blank. */
+function isSet(raw: string | undefined): boolean {
+  return raw !== undefined && raw.trim() !== '';
 }
 
 /** Handle to the running SDK, or a no-op when telemetry is off. */
 export interface TelemetryHandle {
   readonly enabled: boolean;
   shutdown(): Promise<void>;
+}
+
+/**
+ * The handle of the SDK this process started, if any.
+ *
+ * The preload cannot hand its export to the worker: `--import` evaluates it
+ * before the module graph exists, so nothing in the app imports it. A module
+ * level registry is the only way the graceful shutdown sequence can reach the
+ * SDK and flush it.
+ */
+let running: TelemetryHandle | undefined;
+
+/**
+ * Flush and stop the running SDK. Safe to call when telemetry is off or when it
+ * was already stopped.
+ *
+ * Without this the batched spans and the metric reader's last interval are
+ * dropped on every SIGTERM, which is exactly the window an operator wants to
+ * inspect after a bad deploy.
+ */
+export async function shutdownTelemetry(): Promise<void> {
+  const handle = running;
+  running = undefined;
+  if (handle === undefined) return;
+  await handle.shutdown();
 }
 
 const DISABLED: TelemetryHandle = { enabled: false, shutdown: async () => {} };
@@ -157,7 +199,7 @@ export function startTelemetry(
     log({ action: 'otel:started', level: 'info', signals: describeSignals(config) });
 
     let stopped = false;
-    return {
+    const handle: TelemetryHandle = {
       enabled: true,
       async shutdown(): Promise<void> {
         if (stopped) return;
@@ -165,6 +207,8 @@ export function startTelemetry(
         await sdk.shutdown();
       },
     };
+    running = handle;
+    return handle;
   } catch (err) {
     log({
       action: 'otel:start_failed',

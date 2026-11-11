@@ -73,6 +73,31 @@ export interface SlowlogEntry {
 }
 
 /**
+ * Longest argument echoed into a log line.
+ *
+ * A slow command's later arguments are VALUES: session material, serialized
+ * state, wallet addresses. Shipping them to a third-party backend turns an
+ * observability feature into a data-exposure one, and an unbounded argument
+ * turns one slow SET into a multi-kilobyte log line.
+ */
+export const MAX_LOGGED_ARG_LEN = 60;
+
+/**
+ * Command plus its key, never its values.
+ *
+ * Enough to find the offender (`ZRANGE queue:1000000:0 0 -1`), not enough to
+ * leak what it wrote. Truncation is visible so a reader can tell the shape was
+ * cut rather than complete.
+ */
+function describeCommand(args: readonly unknown[]): string {
+  const head = args.slice(0, 2).map((arg) => {
+    const text = typeof arg === 'string' ? arg : String(arg);
+    return text.length > MAX_LOGGED_ARG_LEN ? `${text.slice(0, MAX_LOGGED_ARG_LEN)}…` : text;
+  });
+  return head.join(' ');
+}
+
+/**
  * Parse `SLOWLOG GET` output defensively.
  *
  * Redis returns entries as `[id, timestamp, durationMicros, args[], clientAddr,
@@ -87,10 +112,7 @@ export function parseSlowlogEntries(raw: unknown): readonly SlowlogEntry[] {
     const [id, timestamp, durationMicros, args, clientAddr] = row as unknown[];
     if (typeof id !== 'number' || typeof timestamp !== 'number') continue;
     if (typeof durationMicros !== 'number' || !Array.isArray(args)) continue;
-    const command = args
-      .slice(0, 4)
-      .map((arg) => (typeof arg === 'string' ? arg : String(arg)))
-      .join(' ');
+    const command = describeCommand(args);
     entries.push({
       id,
       timestamp,
@@ -215,7 +237,15 @@ export function createSlowlogReporter(options: SlowlogReporterOptions): SlowlogR
     start(): void {
       if (timer !== undefined) return;
       timer = setInterval(() => {
-        void poll();
+        // A rejected poll must surface: an unhandled rejection here is the
+        // whole slow-command signal dying without a trace.
+        poll().catch((err: unknown) => {
+          log({
+            action: 'redis:slowlog_poll_failed',
+            level: 'warn',
+            error: err instanceof Error ? err.message : String(err),
+          });
+        });
       }, intervalMs);
       // A metrics reader must never hold the process open during shutdown.
       timer.unref?.();
