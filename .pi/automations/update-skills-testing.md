@@ -36,10 +36,14 @@ devuelve un resumen estructurado que se pasa a los demas sub-agentes:
 
 Esta automatizacion es un REFRESH GENERAL SEMANAL. Su proposito es mantener
 las skills al dia de forma preventiva — no responde a un bug concreto ni a
-un version bump especifico. El objetivo es detectar drift de versiones, nuevas
-best practices, deprecations, y cambios breaking antes de que se conviertan
-en problemas. Trata cada skill como documento vivo que debe reflejar el estado
-actual del ecosistema.
+un version bump especifico.
+
+Una skill no es un deposito de documentacion: es un PROCEDIMIENTO DE DECISION
+en Markdown — cuando aplica, que se hace, que no se hace nunca, como se
+verifica. El conocimiento enciclopedico va a `references/`. Por eso este
+refresh no busca solo "la ultima version": busca que el procedimiento siga
+siendo el correcto. Una skill con la version al dia y el metodo obsoleto esta
+peor que una desactualizada, porque se lee como autoridad y ya no lo es.
 
 Toda la informacion que enters en las skills debe estar ADAPTADA AL CONTEXTO
 DE CRYPTODUELS. No se trata de copiar documentacion generica — cada skill debe
@@ -50,6 +54,55 @@ Si encuentras un patron nuevo o breaking change, traducelo a como aplica
 ESPECIFICAMENTE en CryptoDuels. Conecta el delta con las zonas del monorepo
 que afecta, las convenciones que lo rodean, y las reglas GGA que aplican.
 Nunca dejes documentacion generica sin contextualizar.
+
+## Los cinco ejes de drift (que se busca)
+
+El research no persigue un solo eje. Cada uno tiene su senal de cambio y su
+propio criterio de adopcion:
+
+| Eje | Pregunta | Senal de drift | Fuente primaria |
+|-----|----------|----------------|-----------------|
+| 1. Concepto y metodo | El procedimiento que ensena la skill sigue siendo el que se usa hoy? | El vendor cambio el enfoque recomendado (un framework que pasa de memoizacion manual a compilador, de REST a RSC, de polling a streams). La skill ensena el camino viejo | Guia oficial de arquitectura o de patrones recomendados, RFC aceptado, migration guide |
+| 2. API y version | La version vigente y sus breaking changes | Major/minor nueva, simbolo deprecado, firma cambiada | Release page, CHANGELOG, migration guide |
+| 3. Amenazas y advisories | Hay una vulnerabilidad o una deprecacion de seguridad que cambia el metodo? | CVE/GHSA/OSV que alcanza a una dependencia QUE USAMOS; fin de soporte (EOL); primitiva de auth o de criptografia obsoleta | Advisory del vendor, NVD, OSV, calendario EOL oficial |
+| 4. Ecosistema y estandares | Cambio el estandar de la industria, no solo la libreria? | Estandar nuevo de plataforma (W3C, WCAG, OWASP, EIP), practica aceptada que cambia en gaming o en web3 | Spec final, OWASP, EIP, W3C, documento del organismo |
+| 5. Evidencia | La skill cita la mejor fuente disponible? | Existe doc oficial nueva o mejor que la que sostiene el claim; el claim no tiene URL | Doc oficial actual, release page |
+
+Reglas de los cinco ejes:
+
+- **Los cinco se buscan; no todos aplican a toda skill.** Una skill de estilo no
+  tiene advisories; una de seguridad no tiene "features nuevas". Reportar "sin
+  cambios" en un eje es un resultado valido y util, no un fallo.
+- **El eje 1 manda sobre el eje 2.** Si el metodo cambio, la version es el
+  detalle: actualizar la version sin cambiar el procedimiento es el error mas
+  caro, porque deja la skill con apariencia de vigente.
+- **Un advisory solo importa si alcanza al proyecto.** Un CVE en una dependencia
+  que no usamos es ruido y no entra en la skill.
+
+## Criterio de adopcion (2026)
+
+La linea de desarrollo del proyecto es produccion real: pocos jugadores al
+principio, pero disenado para miles de jugadores activos diarios y miles de
+concurrentes en pico. Ese es el criterio para decidir si algo entra en una
+skill, no la novedad.
+
+1. **Vigente, no novedoso.** Se adopta lo que la documentacion oficial declara
+   estable y recomendado. Nada marcado experimental, alpha, preview o legacy —
+   salvo que el repo ya lo use, y entonces se anota como deuda con su coste.
+2. **Oficial antes que terceros.** Doc del vendor > spec/RFC > repo oficial del
+   mantenedor > blog del mantenedor. Un blog de terceros, un curso o un
+   StackOverflow answer jamas son fuente primaria.
+3. **Dos fuentes o una primaria.** Un claim de metodo necesita la guia oficial;
+   un claim de comportamiento, la doc o el codigo del vendor.
+4. **Sostiene la carga objetivo.** Si el claim cambia comportamiento en runtime
+   (persistencia, concurrencia, red, memoria, coste on-chain), la skill dice en
+   una linea por que aguanta miles de concurrentes. Si no lo aguanta, no entra.
+5. **Gaming clasico y gaming web3.** Las dos lentes cuando la skill toca el
+   juego: retencion, fairness, anti-cheat y tiempo real por un lado; firma,
+   commit-reveal, VRF y custodia de fondos por el otro.
+6. **Ante la duda, no escribir.** Sin URL no hay claim. Mejor una skill corta y
+   correcta que una completa y plausible.
+
 
 ## Orquestacion
 
@@ -71,7 +124,7 @@ El orquestador SOLO hace:
 1. Leer groups.yaml (1 archivo pequeno, ~1k tokens)
 2. Despachar sub-agentes via task tool
 3. Recolectar resultados en tabla consolidada
-4. Ejecutar validate:skills (frontmatter, rules.yaml e indice de grupos)
+4. Ejecutar `pnpm validate:skills` y `pnpm test:skills` (frontmatter, rules.yaml, indice de grupos)
 5. Commit + push + crear PR (bash mecanico)
 
 ### Arquitectura de delegacion (3 capas)
@@ -152,19 +205,25 @@ Cada Family Researcher recibe:
 
 Cada Family Researcher hace (en su propio contexto, no en el del orquestador):
 
-**Documentación oficial — las tres consultas obligatorias:**
+**Consultas obligatorias (ejes 2, 1 y 3 — el orden importa):**
 1. `web_search "<libreria> official documentation"` y `fetch_content` de la URL del vendor → versión publicada y changelog como fuente primaria.
 2. `web_search "<libreria> what's new in <version-en-skill>"` y `fetch_content` de la release page o del CHANGELOG oficial.
 3. `web_search "<libreria> breaking changes <version-actual>"` y `fetch_content` de la guía de migración oficial.
 
-**Documentación oficial — solo con --deep (opcional):**
-4. `web_search "<libreria> migration guide <version>"` y `fetch_content` de la guía oficial.
+**Concepto y metodo (eje 1) — obligatoria:**
+4. `web_search "<libreria> recommended patterns" o "<libreria> architecture best practices"` y `fetch_content` de la guia oficial → que camino recomienda hoy el vendor, y si difiere del que ensena la skill.
+
+**Amenazas y advisories (eje 3) — obligatoria:**
+5. `web_search "<libreria> security advisory"` + `fetch_content` del advisory, y `web_search "site:github.com/advisories <libreria>"` → solo entra lo que alcanza a una dependencia que el repo usa con esa version.
+
+**Documentacion oficial — solo con --deep (opcional):**
+6. `web_search "<libreria> migration guide <version>"` y `fetch_content` de la guia oficial.
 
 **Busqueda web (SearXNG) — siempre:**
-5. WebSearch: "site:github.com <org>/<repo> releases"
-6. WebSearch: "<libreria> CHANGELOG.md"
-7. WebSearch: "<libreria> deprecations" (solo --deep)
-8. WebSearch: "<libreria> breaking changes migration guide" (solo --deep)
+7. WebSearch: "site:github.com <org>/<repo> releases"
+8. WebSearch: "<libreria> CHANGELOG.md"
+9. WebSearch: "<libreria> deprecations" (solo --deep)
+10. WebSearch: "<libreria> breaking changes migration guide" (solo --deep)
 
 NOTA sobre las fuentes: la documentación oficial se obtiene con `fetch_content`, nunca de memoria.
 Si una URL devuelve 403, 404 o un muro de pago,
@@ -194,11 +253,14 @@ con claims inventados.
 
 Cada Family Researcher devuelve SOLO el delta estructurado (no docs completas):
 
+- Concepto/metodo: el procedimiento recomendado cambio? (con URL de la guia oficial)
 - Versiones nuevas detectadas (con URL de GitHub release o CHANGELOG)
 - Breaking changes (con URL de migration guide o release notes)
 - Nuevas features relevantes (con URL de docs o blog oficial)
-- Deprecations (con URL de deprecation notice)
-- Nuevas best practices (con URL de docs o guide oficial)
+- Deprecations y EOL (con URL de deprecation notice o calendario oficial)
+- Advisories de seguridad que alcanzan al stack de la skill (con URL del advisory)
+- Estandares de industria nuevos o revisados (con URL de la spec)
+- Evidencia mejor que la que ya cita la skill (con URL)
 
 Cada delta ~500-1k tokens. El orquestador los recolecta para pasar a Capa 3.
 Esto evita que N sub-agentes hagan los mismos fetches de documentación para la misma
@@ -265,22 +327,27 @@ Cada sub-agente recibe:
 - El contexto del proyecto (stack, convenciones, GGA rules — un resumen breve)
 - Instrucciones claras y especificas (ver plantilla abajo)
 
-#### Rubrica de frescura determinista (reemplaza "score subjetivo")
+#### Rubrica de drift determinista (reemplaza "score subjetivo")
 
-El sub-agente debe calcular el score con esta rubrica OBJETIVA. Cada
-criterio vale 25 puntos. El score es la suma. No hay interpretacion:
+El sub-agente calcula el drift con esta rubrica OBJETIVA: un criterio por
+cada eje de la seccion "Los cinco ejes de drift". Cada uno vale 20 puntos y el
+score es la suma. No hay interpretacion:
 
-| Criterio | Puntos | Como verificar |
-|----------|--------|----------------|
-| Version referenciada en skill == ultima estable del research | 25 | Localizar la version en la skill: campo `version:` del frontmatter si existe; si no, la primera version de la libreria que aparezca en el cuerpo del SKILL.md. Comparar con la version del delta de familia |
-| No hay breaking changes entre la version de la skill y la ultima | 25 | Revisar delta de familia: si hay breaking changes no mencionados, 0 |
-| No hay features nuevas relevantes a CryptoDuels sin mencionar | 25 | Revisar delta: si hay features no reflejadas en la skill, 0 |
-| Skill actualizada en los ultimos 30 dias | 25 | Campo `verified:` del frontmatter si existe; si no, `git log -1 --format='%ci' -- .pi/skills/<skill>/` |
+| Eje | Puntos | Como verificar |
+|-----|--------|----------------|
+| Concepto/metodo vigente | 20 | Comparar el procedimiento de la skill con la guia oficial actual del vendor. Si recomienda otro camino, 0 |
+| Version y breaking changes | 20 | Version de la skill (campo `version:` o la primera version de la libreria en el cuerpo) vs ultima estable del delta de familia. Breaking changes sin mencionar, 0 |
+| Amenazas y deprecaciones | 20 | Advisories, EOL o primitivas deprecadas que alcanzan al stack de la skill. Si la skill ensena una primitiva deprecada, 0 |
+| Evidencia primaria | 20 | Cada claim del cuerpo con URL oficial. Claims sin URL o con fuente de terceros, 0 |
+| Verificacion reciente | 20 | Campo `verified:` del frontmatter; si no existe, `git log -1 --format='%ci' -- .pi/skills/<skill>/`. Mas de 30 dias, 0 |
 
-Score total = suma de criterios (0-100).
-- Score 100: "Al dia" — no modificar
-- Score 75: Evaluar — un criterio falla, actualizar solo ese aspecto
-- Score <= 50: "Desactualizada" — actualizacion completa
+Score total = suma de los cinco ejes (0-100).
+- Score 100 (5 PASS): "Al dia" — no modificar nada
+- Score 80 (1 FAIL): "Evaluar" — actualizar solo el eje que falla
+- Score <= 60 (2+ FAIL): "Desactualizada" — actualizacion completa, empezando por el eje 1
+
+Un eje que no aplica a la skill se reporta como `[N/A]` y cuenta como PASS: la
+ausencia de un advisory no es un fallo.
 
 Si la skill no declara la version en ningun sitio (ni campo ni cuerpo), el
 primer criterio es [FAIL] con motivo "sin version declarada" y vale 0. No se
@@ -309,29 +376,43 @@ anti-hallucination: todo claim debe tener URL de fuente primaria.
 
 ## Tu tarea
 1. Lee .pi/skills/<nombre-skill>/SKILL.md y sus references/ si existen
-2. Calcula score de frescura con la rubrica OBJETIVA:
-   - Version referenciada == ultima estable? (25 pts)
-   - No hay breaking changes sin mencionar? (25 pts)
-   - No hay features nuevas relevantes sin mencionar? (25 pts)
-   - Skill actualizada en ultimos 30 dias? (25 pts)
-   Score = suma. Reporta cada criterio como [PASS] o [FAIL].
-3. Si score == 100: reporta "Al dia" y termina sin modificar nada
-4. Si score < 100:
-   a. Merge incremental: preserva estructura, no reescribas, solo anade/modifica
+2. Calcula el drift con la rubrica de cinco ejes (20 pts cada uno). Reporta
+   cada eje como [PASS], [FAIL] o [N/A], con la evidencia que lo sostiene.
+3. Si los cinco ejes dan PASS: reporta "Al dia" y termina sin modificar nada.
+   No tocar una skill correcta no es pereza — es el resultado esperado.
+4. Si algun eje falla:
+   a. Merge incremental: preserva estructura, no reescribas, solo anade o
+      modifica. Excepcion: si falla el eje 1 (el metodo cambio), la reescritura
+      de esa seccion ES el trabajo — el camino viejo se reemplaza, no se deja
+      al lado del nuevo con un "anteriormente se hacia asi".
    b. Adapta toda la informacion al contexto CryptoDuels — no dejes
       documentacion generica, conecta con las zonas del monorepo que afecta
-   c. TODO claim que escribas debe tener fuente primaria (URL). Si no tienes
-      URL para un claim, NO lo escribas.
-   d. Quality gate: SKILL.md < 800 lineas post-merge (exceso → references/)
-   e. Si existe references/rules.yaml: sincroniza versiones y reglas (G6/G7)
-   f. Aplica los cambios al disco directamente (modo --auto)
-5. Reporta en este formato:
-   | Criterio | Resultado |
-   |----------|-----------|
-   | Version match | [PASS/FAIL] |
-   | No breaking changes | [PASS/FAIL] |
-   | No missing features | [PASS/FAIL] |
-   | Recent update | [PASS/FAIL] |
+   c. TODO claim que escribas debe tener fuente primaria (URL oficial). Si no
+      tienes URL, NO lo escribas.
+   d. Si el claim cambia comportamiento en runtime, anade la linea de carga:
+      por que aguanta miles de concurrentes (o no entra).
+   e. Quality gate: SKILL.md < 800 lineas post-merge (exceso → references/).
+      El archivo no crece por acumulacion: si entra contenido nuevo, sale el
+      que reemplaza.
+   f. Si existe references/rules.yaml: sincroniza versiones y reglas, y
+      convierte en regla machine-checkable todo claim que lo admita (G6/G7).
+      Un claim que se puede comprobar y no se comprueba es deuda.
+   g. Aplica los cambios al disco directamente (modo --auto)
+5. Autocritica antes de reportar (obligatoria, va en el reporte):
+   - Contradicciones con otra skill de la misma familia
+   - Claims sin URL, o con URL de terceros
+   - Ejemplos o comandos que ya no funcionan con la version vigente
+   - Casos limite del procedimiento que la skill no cubre
+   - Implicaciones de seguridad del metodo nuevo
+   - Crecimiento del archivo sin contenido que lo justifique
+6. Reporta en este formato:
+   | Eje | Resultado |
+   |-----|-----------|
+   | Concepto/metodo | [PASS/FAIL/N/A] |
+   | Version y breaking changes | [PASS/FAIL/N/A] |
+   | Amenazas y deprecaciones | [PASS/FAIL/N/A] |
+   | Evidencia primaria | [PASS/FAIL/N/A] |
+   | Verificacion reciente | [PASS/FAIL/N/A] |
    | Score total | XX/100 |
 
    Highlights: <que cambiaste y por que, con URLs de fuente>
@@ -424,6 +505,19 @@ Pre-responde las preguntas de alcance del skill update-skills:
 
 ### Fase 6: Verificacion final — verify-skills (PASO FINAL OBLIGATORIO si hay PR)
 
+Antes de abrir el PR, la capa de skills tiene que estar verde con los gates del
+repo. Un PR que toca `.pi/skills/` sin estos tres comandos en verde no se abre:
+
+```bash
+pnpm validate:skills   # rutas, frontmatter, reglas y targets coherentes
+pnpm test:skills       # la suite de la capa de skills
+pnpm lint              # biome sobre los .md y .mjs tocados
+```
+
+Copiar la salida real en el PR. Si un gate falla por un defecto preexistente y
+ajeno al cambio, se reporta como bloqueo aparte — no se silencia ni se comenta
+la regla.
+
 > Este paso se ejecuta SOLO si la Fase 5 abrio un PR. Si el grupo estaba al dia,
 > o si ya habia un PR abierto de este grupo, la Fase 5 termino antes y aqui no
 > hay nada que hacer: un reporte sin PR no llega a nadie y se pierde con la rama.
@@ -472,9 +566,9 @@ Devuelve SOLO el reporte estructurado con:
 Tras completar (o abortar), genera un reporte consolidado con los resultados
 de todos los sub-agentes:
 
-| Skill | Estado | Criterios | Score | Highlights |
-|-------|--------|-----------|-------|------------|
-| ... | ... | PASS/FAIL x4 | XX/100 | ... |
+| Skill | Estado | Ejes | Score | Highlights |
+|-------|--------|------|-------|------------|
+| ... | ... | PASS/FAIL x5 (con N/A) | XX/100 | ... |
 
 Totales: N actualizadas, N al dia, N con error, N skipped.
 Estado terminal: PR #N creado | PR #N previo abierto | ABORTED issue #N | Sin cambios.
