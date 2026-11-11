@@ -44,11 +44,20 @@ tick de matchmaking, resolución de duelo, push de posición en cola y comando R
 
 | ID | Spec | Cambio | Commit |
 |---|---|---|---|
-| T1 | S1 | `apps/worker/src/infra/otel.ts` + `otel-bootstrap.ts` + histogramas; deps OTel; test unitario | U1 |
-| T2 | S3 | `apps/worker/src/infra/redis-slowlog.ts` + boot y reporte periódico; test unitario | U1 |
-| T3 | S2 | `tests/load/ws-message-flood.ts`, `tests/load/ws-reconnect-storm.ts`, thresholds por entorno | U2 |
-| T4 | S4 | `.github/workflows/performance.yml` (validate en PR, smoke agendado) | U2 |
-| T5 | S1-S4 | Runbook `docs/runbooks/performance-measurement.md`, fila en `docs/dependencies.md`, `.env.example` | U3 |
+| T1 | S1 | `apps/worker/src/infra/otel.ts` + `otel-bootstrap.ts` + histogramas; deps OTel; test unitario | U1 `18436d63` |
+| T2 | S3 | `apps/worker/src/infra/redis-slowlog.ts` + boot y reporte periódico; test unitario | U1 `18436d63` |
+| T3 | S2 | `tests/load/ws-message-flood.ts`, `tests/load/ws-reconnect-storm.ts`, thresholds por entorno | U2 `51e32dbe` |
+| T4 | S4 | `.github/workflows/performance.yml` (validate en PR, smoke agendado) | U2 `51e32dbe` |
+| T5 | S1-S4 | Runbook `docs/runbooks/performance-measurement.md`, fila en `docs/dependencies.md`, `.env.example` | U3 `ce366ea8` |
+
+## Verificación ejecutada
+
+- `pnpm --filter worker test:run` → 2999 passed, 4 skipped.
+- `pnpm --filter worker type-check` → limpio.
+- `pnpm --filter worker lint` + `biome check tests/load` → limpio.
+- `pnpm --filter worker build` → `dist/otel-bootstrap.js` generado (4.1 KB).
+- `pnpm test:hooks` → 566/566.
+- Preload real: sin endpoints arranca en silencio; con `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` emite `otel:started` y el proceso sigue vivo (fail-open probado, no argumentado).
 
 ## Casos cubiertos y fuera
 
