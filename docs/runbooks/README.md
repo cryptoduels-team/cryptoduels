@@ -79,6 +79,7 @@ decisión explícita del owner, registrada.
 |---|---|
 | [logging-and-log-querying.md](logging-and-log-querying.md) | Dónde viven los logs y cómo consultarlos |
 | [log-shipping-axiom.md](log-shipping-axiom.md) | Envío de logs worker → Axiom (OTLP) |
+| [performance-measurement.md](performance-measurement.md) | Medir p95 antes/después: trazas, métricas, SLOWLOG y calibración de k6 |
 | [railway-sealed-variables.md](railway-sealed-variables.md) | Qué variables de Railway van sealed y por qué |
 | [ci-runners.md](ci-runners.md) | Política de runners de CI (schedule-only) |
 | [ci-exit-code-channel.md](ci-exit-code-channel.md) | Registro del defecto de exit codes + canary (estado: defecto resuelto, ver header) |

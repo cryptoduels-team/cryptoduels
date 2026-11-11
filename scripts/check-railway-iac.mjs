@@ -222,6 +222,20 @@ if (!existsSync(WORKER_DOCKERFILE)) {
   } else {
     ok(`${WORKER_DOCKERFILE} copies the engine into the runtime image`);
   }
+
+  // Telemetry preload. The image does NOT run `pnpm start`: it runs its own CMD,
+  // so editing package.json's start script changes nothing in production. If the
+  // preload is missing the worker boots happily and ships no traces and no
+  // metrics — a silent failure that already cost a deploy on 2026-11-11.
+  if (existsSync('apps/worker/src/otel-bootstrap.ts')) {
+    if (!/^CMD\s+\[[^\]]*--import["'\s,]+[^\]]*otel-bootstrap\.js/m.test(dockerfileRaw)) {
+      err(
+        `${WORKER_DOCKERFILE} CMD must run node with --import ./apps/worker/dist/otel-bootstrap.js — without it telemetry never starts and nothing reports the failure`,
+      );
+    } else {
+      ok(`${WORKER_DOCKERFILE} preloads the telemetry bootstrap (--import)`);
+    }
+  }
 }
 
 // ── Unknown/supported fields note ────────────────────────────────────

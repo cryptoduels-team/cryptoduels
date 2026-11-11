@@ -1,5 +1,11 @@
 import { createWorkerRuntime } from './infra/bootstrap-runtime.js';
+import { shutdownTelemetry } from './infra/otel.js';
 import { connectRedis } from './infra/redis-bootstrap.js';
+import {
+  configureSlowlog,
+  createSlowlogReporter,
+  resolveSlowlogConfig,
+} from './infra/redis-slowlog.js';
 /**
  * CryptoDuels Worker — Bootstrap / Composition Root
  *
@@ -120,6 +126,27 @@ export async function main(): Promise<void> {
     throw new Error('NonceManager requires Redis — service unavailable');
   }
   const nonceManager = new NonceManager(redis);
+
+  // ── Redis slow-command log ────────────────────────────────────────
+  // The datastore's own "slow query log": configured at boot (best effort) and
+  // read every interval, emitting one event per new slow command. See
+  // infra/redis-slowlog.ts for why a managed Redis may refuse CONFIG and why that
+  // must not stop the worker.
+  const slowlogConfig = resolveSlowlogConfig(process.env);
+  const slowlogLog = (payload: Record<string, unknown>): void => {
+    const { action, level, ...rest } = payload;
+    const name = typeof action === 'string' ? action : 'redis:slowlog';
+    if (level === 'warn') logger.warn(name, rest);
+    else logger.info(name, rest);
+  };
+  const slowlogReporter =
+    slowlogConfig === undefined
+      ? undefined
+      : createSlowlogReporter({ redis, config: slowlogConfig, log: slowlogLog });
+  if (slowlogConfig !== undefined) {
+    await configureSlowlog(redis, slowlogConfig, slowlogLog);
+    slowlogReporter?.start();
+  }
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
   const duelState = new DuelStateManager();
@@ -322,6 +349,7 @@ export async function main(): Promise<void> {
       duelReaper.stop();
       orphanKeeper?.stop();
       matchmakingTick?.stop();
+      slowlogReporter?.stop();
       stopPendingSweep();
       balanceMonitor.stop();
       pauseController.resume('OPERATOR_BALANCE_EMERGENCY');
@@ -354,6 +382,11 @@ export async function main(): Promise<void> {
       wsServer.close();
       await healthServer.close();
       healthServer.httpServer.closeIdleConnections();
+
+      // Last, after every producer of spans has stopped: exports the batched
+      // spans and the final metric interval before the process exits. Without
+      // it a redeploy silently discards the window an operator wants most.
+      await shutdownTelemetry();
     },
   });
 

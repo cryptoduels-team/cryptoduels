@@ -257,6 +257,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/stockfish-provisioning.md](runbooks/stockfish-provisioning.md) | **R** — Provision/upgrade del binary de Stockfish | 2026-11-10 |
 | [runbooks/logging-and-log-querying.md](runbooks/logging-and-log-querying.md) | **R** — Dónde viven los logs y cómo consultarlos | 2026-10-27 |
 | [runbooks/log-shipping-axiom.md](runbooks/log-shipping-axiom.md) | **R** — Envío de logs worker → Axiom (OTLP) | 2026-11-02 |
+| [runbooks/performance-measurement.md](runbooks/performance-measurement.md) | **R** — Medir p95 antes/después: histograma op.duration, SLOWLOG, calibración de k6 | 2026-11-11 |
 | [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | **R** — Variables de Railway que van sealed | 2026-10-27 |
 | [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | **R** — Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-27 |
 | [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-10-27 |

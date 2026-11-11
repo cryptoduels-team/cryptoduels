@@ -1,6 +1,7 @@
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import pLimit from 'p-limit';
+import { timeOp } from '../infra/telemetry.js';
 import { logger } from '../logger.js';
 import { checkCongestion } from './congestion.js';
 import { QUEUE_KEY } from './redis-queue-keys.js';
@@ -73,7 +74,11 @@ export function createMatchmakingTick({
 
             // Expire-then-match order is preserved inside tryMatch (redis-queue.ts
             // calls expireStaleQueueEntries as its first step, swallowing errors).
-            await queue.tryMatch(queue.gameType, queue.tierUsdc);
+            await timeOp(
+              'matchmaking.try_match',
+              () => queue.tryMatch(queue.gameType, queue.tierUsdc),
+              { tierId: queue.tierUsdc },
+            );
 
             await queue.updateStats(queue.gameType, queue.tierUsdc);
 
