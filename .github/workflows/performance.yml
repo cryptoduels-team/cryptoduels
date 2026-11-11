@@ -78,17 +78,23 @@ jobs:
           done
 
   smoke:
-    name: Smoke against live WS
+    name: Smoke against a live worker
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Only runs on schedule and workflow_dispatch.
-    # Requires the PERF_WS_URL secret; if absent, emits a warning and skips
-    # rather than failing the job silently.
+    # Only on schedule and workflow_dispatch: these talk to a deployed worker,
+    # so they must never run on a pull request.
+    #
+    # Two independent halves, each with its own target:
+    #   - HTTP probe against PERF_BASE_URL (a repository VARIABLE, not a secret:
+    #     a public URL and a read-only probe, safe against production).
+    #   - WebSocket scenarios against PERF_WS_URL (a secret), because they open
+    #     sockets and join queues: never against production.
     if: >-
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch'
     env:
       PERF_WS_URL: ${{ secrets.PERF_WS_URL }}
+      PERF_BASE_URL: ${{ vars.PERF_BASE_URL }}
 
     steps:
       - name: Checkout
@@ -96,34 +102,36 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check PERF_WS_URL secret
-        id: ws-secret
-        run: |
-          if [ -z "$PERF_WS_URL" ]; then
-            echo "::warning title=Performance smoke skipped::PERF_WS_URL secret is missing. Smoke tests require a live WebSocket endpoint to validate against. Set PERF_WS_URL in the repository secrets."
-            echo "missing=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "missing=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Skip smoke when secret absent
-        if: steps.ws-secret.outputs.missing == 'true'
-        run: echo "No PERF_WS_URL — nothing to smoke test."
-
       - name: Setup k6
-        if: steps.ws-secret.outputs.missing == 'false'
         uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1
 
-      # The scripts read __ENV.WS_URL; k6 only exposes --env values, so the
-      # secret must be forwarded explicitly. Without this the smoke silently
-      # targets ws://localhost:3000 and the gate validates nothing.
-      - name: Run smoke tests
-        if: steps.ws-secret.outputs.missing == 'false'
+      - name: Probe the public health endpoint (read-only)
+        if: env.PERF_BASE_URL != ''
         run: |
-          for script in tests/load/*.ts; do
+          k6 run --vus 1 --duration 5s --env BASE_URL="$PERF_BASE_URL" tests/load/api-healthcheck.ts
+
+      - name: Explain a skipped HTTP probe
+        if: env.PERF_BASE_URL == ''
+        run: |
+          echo "::warning title=Health probe skipped::PERF_BASE_URL repository variable is missing. Set the public base URL of the worker to enable the read-only probe."
+
+      # The scripts read __ENV.WS_URL; k6 only exposes --env values, so the
+      # secret must be forwarded explicitly. Without it the smoke silently
+      # targets ws://localhost:3000 and the gate validates nothing.
+      - name: WebSocket smoke
+        if: env.PERF_WS_URL != ''
+        run: |
+          # WS scenarios only: no staging target means no run, because pointing
+          # these at production would create ghost players in the queues.
+          for script in tests/load/ws-*.ts; do
             echo "--- smoke testing $script ---"
             k6 run --vus 1 --duration 3s --env WS_URL="$PERF_WS_URL" "$script" || {
               echo "::error title=k6 smoke::$script smoke failed"
               exit 1
             }
           done
+
+      - name: Explain a skipped WebSocket smoke
+        if: env.PERF_WS_URL == ''
+        run: |
+          echo "::warning title=Performance smoke skipped::PERF_WS_URL secret is missing. The WS scenarios need a staging worker and are not run against production."

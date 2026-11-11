@@ -11,15 +11,16 @@
  * If a dependency is down, restarting the worker won't fix it — it causes a restart loop.
  */
 
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { ResolvedDuelActivity } from '@cryptoduels/shared/types/activity';
 import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { metrics } from '../infra/metrics.js';
+import { getTelemetryStatus } from '../infra/otel.js';
 import { handleRateLimit } from '../infra/rate-limit-gateway.js';
 import { sloStatus } from '../infra/slo.js';
 import { logger } from '../logger.js';
+import { metricsAuthorized, respondNotFound } from './access.js';
 
 export type HealthState = 'starting' | 'ready' | 'draining';
 
@@ -230,8 +231,8 @@ export class HealthServer {
    * a reconnaissance surface on a fund-handling platform, so anonymous reads
    * are not allowed. */
   private handleSLO(req: IncomingMessage, res: ServerResponse): void {
-    if (!this.metricsAuthorized(req)) {
-      this.notFound(res);
+    if (!metricsAuthorized(req)) {
+      respondNotFound(res);
       return;
     }
     const status = sloStatus(metrics.snapshot());
@@ -241,12 +242,15 @@ export class HealthServer {
 
   /** Metrics endpoint — gated by optional METRICS_TOKEN env var */
   private handleMetrics(req: IncomingMessage, res: ServerResponse): void {
-    if (!this.metricsAuthorized(req)) {
-      this.notFound(res);
+    if (!metricsAuthorized(req)) {
+      respondNotFound(res);
       return;
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify(metrics.snapshot()));
+    // `telemetry` rides along because /readyz stays green while the exporter is
+    // rejected: a non-zero exportFailures is the cheap way to tell a working
+    // pipeline from one that only claims to be working.
+    res.end(JSON.stringify({ ...metrics.snapshot(), telemetry: getTelemetryStatus() }));
   }
 
   /**
@@ -379,34 +383,6 @@ export class HealthServer {
         }
       }
     });
-  }
-
-  /** True only when METRICS_TOKEN is configured and the bearer matches
-   * (constant-time). Unconfigured token means metrics endpoints stay off. */
-  private metricsAuthorized(req: IncomingMessage): boolean {
-    const token = process.env.METRICS_TOKEN;
-    if (!token) return false;
-    const auth = req.headers.authorization ?? '';
-    const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    return this._constantTimeMatch(bearer, token);
-  }
-
-  private notFound(res: ServerResponse): void {
-    res.writeHead(404, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Not found' }));
-  }
-
-  /** SHA-256 hash of a string for constant-time comparison */
-  private _hash(str: string): Buffer {
-    return createHash('sha256').update(str).digest();
-  }
-
-  /** Constant-time equality check between two strings */
-  private _constantTimeMatch(a: string, b: string): boolean {
-    const bufA = this._hash(a);
-    const bufB = this._hash(b);
-    if (bufA.length !== bufB.length) return false;
-    return timingSafeEqual(bufA, bufB);
   }
 
   /** Close the HTTP server */
