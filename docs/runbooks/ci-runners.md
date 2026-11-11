@@ -16,6 +16,23 @@ este cambio; no queda fallback transitorio.
 
 ### Cadencia
 
+**Desde 2026-11-11 no hay CI por PR ni por push: todo el árbol es schedule-only.**
+Una pasada completa cada 4 días (`cron '0 3 */4 * *'`); `workflow_dispatch`
+queda disponible pero `_policy-guard.yml` lo bloquea a propósito.
+
+Motivo medido: entre el 2026-11-01 y el 2026-11-11 se hicieron **2 500 ejecuciones
+y ~1 800 minutos facturables** (endpoint `/actions/runs/{id}/timing`) contra los
+2 000 del plan Free. Ningún workflow estaba mal configurado — 21 de 23 ya tenían
+filtros `paths:` y 22 `cancel-in-progress` — y el gasto venía del volumen: cada
+push a un PR que toca `apps/**` lanzaba ~13 gates. Con los disparadores de PR y
+push eliminados, el consumo baja a la foto de cada 4 días (~8 ejecuciones/mes).
+
+**Contrapartida aceptada por el director:** ningún PR se valida en CI antes de
+mergear. Los gates siguen existiendo en local (`pnpm ci:local`, hooks de
+pre-push y `hooks-guard`), y la pasada de cada 4 días detecta la deriva en main
+con retraso máximo de 4 días.
+
+
 Todos los checks de CI se ejecutan sobre un único sweep programado cada 4 días del mes, a las **03:00 UTC**. Todos los workflows comparten el mismo minuto a propósito: son independientes entre sí, y escalonarlos uno por minuto convertía 28 minutos de trabajo en 74 minutos de reloj (medido 2026-11-05).
 
 **Medición de partida (2026-11-05, antes de consolidar):** 16 jobs reales, 1 702 s de tiempo de job, **74 minutos de reloj** de extremo a extremo (10:35:39 → 11:49:56 UTC). La diferencia no era trabajo: era el cron, que lanzaba un workflow por minuto en minutos 02–59.

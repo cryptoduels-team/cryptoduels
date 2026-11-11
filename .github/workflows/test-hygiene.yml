@@ -31,29 +31,6 @@ on:
     # Minute 00, shared with every other scheduled workflow on purpose (see the */4 cadence
     # family in _policy-guard.yml and docs/runbooks/ci-runners.md).
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - '**/*.test.ts'
-      - '**/*.test.tsx'
-      - '**/*.spec.ts'
-      - 'scripts/check-test-hygiene.mjs'
-      - 'scripts/check-test-hygiene.test.mjs'
-      - 'scripts/test-hygiene-baseline.json'
-      - 'docs/testing/TESTING-GUIDELINES.md'
-      - '.github/workflows/test-hygiene.yml'
-  push:
-    branches: [main]
-    # Deliberately duplicated: workflow files must not rely on YAML anchors
-    paths:
-      - '**/*.test.ts'
-      - '**/*.test.tsx'
-      - '**/*.spec.ts'
-      - 'scripts/check-test-hygiene.mjs'
-      - 'scripts/check-test-hygiene.test.mjs'
-      - 'scripts/test-hygiene-baseline.json'
-      - 'docs/testing/TESTING-GUIDELINES.md'
-      - '.github/workflows/test-hygiene.yml'
   workflow_dispatch:
 
 concurrency:

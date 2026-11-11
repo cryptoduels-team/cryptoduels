@@ -4,20 +4,7 @@ run-name: Property Tests — ${{ github.ref_name }}
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  # Also gate PRs: the suite runs in seconds, and running it only nightly let
   # drift accumulate unseen (two separate regressions in Sep 2026).
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/worker/src/**'
-      - 'packages/shared/src/**'
-      - '.github/workflows/property-tests.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'apps/worker/src/**'
-      - 'packages/shared/src/**'
-      - '.github/workflows/property-tests.yml'
   workflow_dispatch:
 
 # A run is cancelled on every ref except main — a pull request (refs/pull/N/merge),

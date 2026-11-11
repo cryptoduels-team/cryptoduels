@@ -15,24 +15,6 @@ name: Security Audit
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'apps/worker/**'
-      - 'packages/shared/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/security-audit.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'apps/worker/**'
-      - 'packages/shared/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/security-audit.yml'
   workflow_dispatch:
 
 concurrency:

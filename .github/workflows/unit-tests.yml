@@ -3,38 +3,8 @@ run-name: Unit Tests — ${{ github.ref_name }}
 
 on:
   schedule:
-    # Minute 00 of the */4 cadence family (docs/runbooks/ci-runners.md). Until 2026-11-01 this workflow had no schedule at all, so it only ever ran on PR/push.
+    # Minute 00 of the */4 cadence family (docs/runbooks/ci-runners.md). Since 2026-11-11 this is the ONLY trigger: PR and push runs were removed on purpose.
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/worker/src/**'
-      - 'apps/worker/tests/**'
-      - 'apps/worker/scripts/**'
-      - 'packages/shared/src/**'
-      - 'contracts/abi/**'
-      - 'scripts/check-abi-parity.*'
-      - 'turbo.json'
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - 'apps/worker/package.json'
-      - 'packages/shared/package.json'
-      - '.github/workflows/unit-tests.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'apps/worker/src/**'
-      - 'apps/worker/tests/**'
-      - 'apps/worker/scripts/**'
-      - 'packages/shared/src/**'
-      - 'contracts/abi/**'
-      - 'scripts/check-abi-parity.*'
-      - 'turbo.json'
-      - 'pnpm-lock.yaml'
-      - 'package.json'
-      - 'apps/worker/package.json'
-      - 'packages/shared/package.json'
-      - '.github/workflows/unit-tests.yml'
   workflow_dispatch:
 
 # Cancel superseded runs on every ref except main (same policy as

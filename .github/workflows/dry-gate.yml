@@ -39,33 +39,6 @@ on:
     # plan and hosted minutes are quota-blocked outside this cadence —
     # docs/runbooks/ci-runners.md and _policy-guard.yml for the rationale.
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/**'
-      - 'packages/**'
-      - 'contracts/src/**'
-      - 'contracts/scripts/**'
-      - 'scripts/**'
-      - 'subgraph/src/**'
-      - '.jscpd.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/dry-gate.yml'
-  push:
-    branches: [main]
-    # Deliberately duplicated: workflow files must not rely on YAML anchors
-    paths:
-      - 'apps/**'
-      - 'packages/**'
-      - 'contracts/src/**'
-      - 'contracts/scripts/**'
-      - 'scripts/**'
-      - 'subgraph/src/**'
-      - '.jscpd.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/dry-gate.yml'
   workflow_dispatch:
 
 concurrency:

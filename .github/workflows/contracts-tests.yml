@@ -9,24 +9,6 @@ name: Contracts Tests
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'contracts/**'
-      - 'packages/shared/**'
-      - 'scripts/check-abi-parity.*'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/contracts-tests.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'contracts/**'
-      - 'packages/shared/**'
-      - 'scripts/check-abi-parity.*'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/contracts-tests.yml'
   workflow_dispatch:
 
 concurrency:

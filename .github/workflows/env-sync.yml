@@ -12,21 +12,6 @@ name: Env Sync
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/worker/src/**'
-      - 'apps/web/src/**'
-      - 'apps/web/app/**'
-      - 'apps/web/proxy.ts'
-      - 'apps/worker/.env.example'
-      - 'apps/web/.env.example'
-      - 'contracts/scripts/**'
-      - 'contracts/deploy/**'
-      - 'contracts/hardhat.config.ts'
-      - 'contracts/.env.example'
-      - 'scripts/check-env-sync.mjs'
-      - '.github/workflows/env-sync.yml'
   workflow_dispatch:
 
 concurrency:

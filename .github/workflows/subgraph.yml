@@ -11,20 +11,6 @@ name: Subgraph
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'subgraph/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/subgraph.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'subgraph/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/subgraph.yml'
   workflow_dispatch:
 
 concurrency:

@@ -4,24 +4,6 @@ run-name: BDD - ${{ github.event.pull_request.title || github.ref_name }}
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  push:
-    branches: [main, cryptoduels-team/**]
-    paths:
-      - 'specs/**'
-      - 'scripts/run-bdd.mjs'
-      - 'scripts/check-bdd-assertions.mjs'
-      - 'apps/worker/tests/bdd-helpers.ts'
-      - 'apps/worker/tests/bdd-mock-redis*.ts'
-      - 'apps/worker/src/**'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'specs/**'
-      - 'scripts/run-bdd.mjs'
-      - 'scripts/check-bdd-assertions.mjs'
-      - 'apps/worker/tests/bdd-helpers.ts'
-      - 'apps/worker/tests/bdd-mock-redis*.ts'
-      - 'apps/worker/src/**'
   workflow_dispatch:
 
 concurrency:

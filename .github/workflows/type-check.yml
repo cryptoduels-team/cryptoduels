@@ -33,45 +33,7 @@ name: Type Check
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'apps/worker/**'
-      - 'packages/shared/**'
-      # NOTE: 'contracts/**' is intentionally excluded. The contracts type-check
-      # imports from 'contracts/generated/artifacts/**' which is gitignored
-      # (produced by hardhat compile). On a clean checkout the artifacts do not
-      # exist, so tsc would fail. The contracts type-check lives in the
-      # Contracts Tests workflow after the compile step.
-      - 'apps/web/tsconfig*'
-      - 'apps/worker/tsconfig*'
-      - 'packages/shared/tsconfig*'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.github/workflows/type-check.yml'
-  # Also run on push to main so the gate protects main from undetected drift
   # between merges (see header comment).
-  push:
-    branches: [main]
-    # Deliberately duplicated: workflow files must not rely on YAML anchors
-    paths:
-      - 'apps/web/**'
-      - 'apps/worker/**'
-      - 'packages/shared/**'
-      # NOTE: 'contracts/**' is intentionally excluded. The contracts type-check
-      # imports from 'contracts/generated/artifacts/**' which is gitignored
-      # (produced by hardhat compile). On a clean checkout the artifacts do not
-      # exist, so tsc would fail. The contracts type-check lives in the
-      # Contracts Tests workflow after the compile step.
-      - 'apps/web/tsconfig*'
-      - 'apps/worker/tsconfig*'
-      - 'packages/shared/tsconfig*'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.github/workflows/type-check.yml'
   workflow_dispatch:
 
 # Cancel in-flight runs of this workflow when a new commit is pushed to the

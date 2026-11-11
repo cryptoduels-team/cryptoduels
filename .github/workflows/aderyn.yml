@@ -30,9 +30,6 @@ name: Aderyn
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths: ['contracts/**', '.github/workflows/aderyn.yml']
   workflow_dispatch:
 
 concurrency:
