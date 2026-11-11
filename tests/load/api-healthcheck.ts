@@ -9,6 +9,7 @@
  *
  * Environment variables:
  *   BASE_URL   — application base URL (default: http://localhost:3000)
+ *   HEALTH_PATH — probe path (default: /api/healthcheck; use /healthz for the worker)
  *   P95_MS     — p95 latency threshold, ms (default: 500)
  */
 
@@ -18,6 +19,9 @@ import http from 'k6/http';
 declare const __ENV: Record<string, string>;
 
 const baseUrl = __ENV.BASE_URL ?? 'http://localhost:3000';
+// Path is a knob because the web app and the worker expose different probes:
+// /api/healthcheck on the app, /healthz on the worker's health server.
+const healthPath = __ENV.HEALTH_PATH ?? '/api/healthcheck';
 const p95Ms = Number(__ENV.P95_MS ?? 500);
 
 export const options = {
@@ -35,16 +39,16 @@ export const options = {
   // k6 would never have evaluated these thresholds at all.
   thresholds: {
     // p95 response time must be under P95_MS ms (default: 500).
-    'http_req_duration{test_type:load,endpoint:healthcheck,http_req_method:GET,http_req_url:/api/healthcheck}':
+    [`http_req_duration{test_type:load,endpoint:healthcheck,http_req_method:GET,http_req_url:${healthPath}}`]:
       [`p(95)<${p95Ms}`],
     // Error rate below 1 %
-    'http_req_failed{test_type:load,endpoint:healthcheck,http_req_method:GET,http_req_url:/api/healthcheck}':
+    [`http_req_failed{test_type:load,endpoint:healthcheck,http_req_method:GET,http_req_url:${healthPath}}`]:
       ['rate<0.01'],
   },
 };
 
 export function healthcheck(): void {
-  const res = http.get(`${baseUrl}/api/healthcheck`);
+  const res = http.get(`${baseUrl}${healthPath}`);
 
   check(res, {
     'status is 200': (r) => r.status === 200,

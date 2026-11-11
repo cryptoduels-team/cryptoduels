@@ -108,7 +108,7 @@ jobs:
       - name: Probe the public health endpoint (read-only)
         if: env.PERF_BASE_URL != ''
         run: |
-          k6 run --vus 1 --duration 5s --env BASE_URL="$PERF_BASE_URL" tests/load/api-healthcheck.ts
+          k6 run --vus 1 --duration 5s --env BASE_URL="$PERF_BASE_URL" --env HEALTH_PATH=/healthz tests/load/api-healthcheck.ts
 
       - name: Explain a skipped HTTP probe
         if: env.PERF_BASE_URL == ''
