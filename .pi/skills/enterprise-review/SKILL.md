@@ -235,7 +235,7 @@ en pantalla, fila en DB, mensaje WS) y **qué evidencia queda** (captura, nombre
 test, salida pegada). Criterios de invalidez y caso contrario en
 `references/verification-loop.md` Sección 1.
 
-Falta cualquiera de los tres para el cambio principal → **BLOQUEO** (`R0 | EVIDENCIA
+Si falta cualquiera de los tres para el cambio principal → **BLOQUEO** (`R0 | EVIDENCIA
 AUSENTE`) y no se abre R1. Nombra qué falta; nunca WARN silencioso, y no lo sustituye el
 gate de tests del revisor (Paso 1.5), que prueba otra cosa.
 

@@ -31,12 +31,19 @@ findings por severidad, revertidos/escapes posteriores)»*.
 
 | ID | Spec | Cambio | Commit |
 |---|---|---|---|
-| T1 | S1 | `enterprise-review/SKILL.md` Paso 0.0; `references/verification-loop.md`; `.github/PULL_REQUEST_TEMPLATE.md`; `ship/references/pr-body-template.md` | U1 |
-| T2 | S4 | Clasificación por consecuencia en `SKILL.md`; nota de alcance en `references/rollback-protocol.md` | U1 |
-| T3 | S2 | `.pi/agents/finding-refuter.md`; Paso 1.3b en `SKILL.md` | U2 |
-| T4 | S3 | `docs/escaped-defects.md`; Paso 3.4 en `SKILL.md`; índice en `docs/README.md` | U3 |
-| T5 | S5 | R4 re-enfoque + pregunta de enfoque en el senior gate | U4 |
-| T6 | S6 | F.0 con los tres números | U4 |
+| T1 | S1 | `enterprise-review/SKILL.md` Paso 0.0; `references/verification-loop.md`; `.github/PULL_REQUEST_TEMPLATE.md`; `ship/references/pr-body-template.md` | U1 `f117167d` |
+| T2 | S4 | Clasificación por consecuencia en `SKILL.md`; nota de alcance en `references/rollback-protocol.md` | U1 `f117167d` |
+| T3 | S2 | `.pi/agents/finding-refuter.md`; Paso 1.2b en `SKILL.md` | U2 `bb10a25e` |
+| T4 | S3 | `docs/escaped-defects.md`; Paso 3.4 en `SKILL.md`; índice en `docs/README.md` | U3 `39c8a2de` |
+| T5 | S5 | R4 re-enfoque + pregunta de enfoque en el senior gate | U4 `816931cb` |
+| T6 | S6 | F.0 con los tres números | U4 `816931cb` |
+
+## Verificación
+
+- `node scripts/hooks/check-doc-classes.mjs` — verde (índice y clases coherentes).
+- `pnpm validate:skills` — verde: 128 skills, 0 targets muertos, 0 vacíos.
+- `pnpm check:token-size` — verde en los tres archivos nuevos.
+- `pnpm test:hooks` — 566 tests, 0 fallos.
 
 ## Log
 
