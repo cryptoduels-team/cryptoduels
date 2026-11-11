@@ -30,28 +30,6 @@ name: E2E (Playwright)
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    # Every path that can break a browser spec, plus the workspace inputs that change
-    # what gets built. Kept identical to the `push` list below on purpose — the repo
-    # already repeats these lists per event elsewhere and a shared anchor would be a
-    # new mechanism for a file this small.
-    paths:
-      - 'apps/web/**'
-      - 'packages/shared/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.github/workflows/e2e.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'packages/shared/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.github/workflows/e2e.yml'
   workflow_dispatch:
 
 # A PR push supersedes the previous run on the same ref instead of queueing behind it.

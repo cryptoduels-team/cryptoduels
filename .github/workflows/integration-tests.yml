@@ -29,25 +29,6 @@ on:
     # Minute 00, shared with every other scheduled workflow on purpose (see the */4 cadence
     # family in _policy-guard.yml and docs/runbooks/ci-runners.md).
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/worker/src/**'
-      - 'apps/worker/tests/**'
-      - 'apps/worker/vitest.integration.config.ts'
-      - 'apps/worker/package.json'
-      - 'packages/shared/src/**'
-      - '.github/workflows/integration-tests.yml'
-  push:
-    branches: [main]
-    # Deliberately duplicated: workflow files must not rely on YAML anchors
-    paths:
-      - 'apps/worker/src/**'
-      - 'apps/worker/tests/**'
-      - 'apps/worker/vitest.integration.config.ts'
-      - 'apps/worker/package.json'
-      - 'packages/shared/src/**'
-      - '.github/workflows/integration-tests.yml'
   workflow_dispatch:
 
 concurrency:

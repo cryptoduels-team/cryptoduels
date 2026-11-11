@@ -5,34 +5,6 @@ run-name: Hooks Guard — ${{ github.ref_name }}
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - '.pi/extensions/**'
-      - '.pi/tsconfig.json'
-      - 'scripts/hooks/**'
-      - 'scripts/trajectory-*.mjs'
-      - 'scripts/check-trajectory*.mjs'
-      - '.commitlintrc.json'
-      - 'biome.json'
-      - 'turbo.json'
-      - 'scripts/turbo-env-contract.test.mjs'
-      - 'package.json'
-      - '.github/workflows/hooks.yml'
-  push:
-    branches: [main]
-    paths:
-      - '.pi/extensions/**'
-      - '.pi/tsconfig.json'
-      - 'scripts/hooks/**'
-      - 'scripts/trajectory-*.mjs'
-      - 'scripts/check-trajectory*.mjs'
-      - '.commitlintrc.json'
-      - 'biome.json'
-      - 'turbo.json'
-      - 'scripts/turbo-env-contract.test.mjs'
-      - 'package.json'
-      - '.github/workflows/hooks.yml'
   workflow_dispatch:
 
 # A run is cancelled on every ref except main — a pull request (refs/pull/N/merge),

@@ -204,7 +204,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [security/slither-triage.md](security/slither-triage.md) | **X** — Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-10-27 |
 | [security/static-analysis-2026-10-20.md](security/static-analysis-2026-10-20.md) | **X** — Run manual de Slither (0 hallazgos en los 5 contratos de fondos) y estado del gate de Aderyn | 2026-10-27 |
 | [compliance.md](compliance.md) | **F** — Matriz RGPD + CRA (NIS2 excluida) | 2026-11-01 |
-| [dependencies.md](dependencies.md) | **F** — Inventario y admisión de dependencias (evaluate-dependency) | 2026-11-09 |
+| [dependencies.md](dependencies.md) | **F** — Inventario y admisión de dependencias (evaluate-dependency) | 2026-11-11 |
 | [dead-code-backlog.md](dead-code-backlog.md) | **X** — Backlog de código muerto: gate knip con baseline + deuda triada | 2026-11-06 |
 | [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | **X** — Atribución MIT de archivos derivados de alfred-dev | 2026-10-27 |
 
@@ -245,7 +245,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Incidente cubre | Último cambio |
 |---|---|---|
-| [runbooks/README.md](runbooks/README.md) | **R** — Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-11-09 |
+| [runbooks/README.md](runbooks/README.md) | **R** — Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-11-11 |
 | [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | **R** — Operator wallet caída/agotada | 2026-10-27 |
 | [runbooks/redis-loss.md](runbooks/redis-loss.md) | **R** — Pérdida de Redis (total o parcial): diagnóstico, reconstrucción por clase de durabilidad y ensayo | 2026-11-08 |
 | [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa VRF corregida 2026-11-01) | 2026-11-01 |

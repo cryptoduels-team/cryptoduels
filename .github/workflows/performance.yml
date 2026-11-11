@@ -14,16 +14,6 @@
 name: Performance
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'tests/load/**'
-      - 'apps/worker/**'
-      - 'packages/shared/src/schemas/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.github/workflows/performance.yml'
   schedule:
     # Every four days, not nightly: this runs against a live endpoint and the
     # Free plan's minute budget is shared with the rest of the sweep

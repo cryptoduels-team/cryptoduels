@@ -36,35 +36,6 @@ name: Dead Code Gate
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/**'
-      - 'packages/**'
-      - 'contracts/**'
-      - 'specs/**'
-      - 'scripts/**'
-      - 'knip.json'
-      - '.knip-baseline.json'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/dead-code.yml'
-  push:
-    branches: [main]
-    # Deliberately duplicated: workflow files must not rely on YAML anchors
-    paths:
-      - 'apps/**'
-      - 'packages/**'
-      - 'contracts/**'
-      - 'specs/**'
-      - 'scripts/**'
-      - 'knip.json'
-      - '.knip-baseline.json'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - '.github/workflows/dead-code.yml'
   workflow_dispatch:
 
 concurrency:

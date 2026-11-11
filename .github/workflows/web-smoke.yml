@@ -39,27 +39,6 @@ on:
     # scheduled workflow shares this minute on purpose: staggering them one per
     # minute turned 28 min of work into 74 min of wall clock (measured 2026-11-05).
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/web/**'
-      - 'packages/shared/**'
-      - 'scripts/check-internal-links.*'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.github/workflows/web-smoke.yml'
-  push:
-    branches: [main]
-    # Deliberately duplicated: workflow files must not rely on YAML anchors
-    paths:
-      - 'apps/web/**'
-      - 'packages/shared/**'
-      - 'scripts/check-internal-links.*'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'turbo.json'
-      - '.github/workflows/web-smoke.yml'
   workflow_dispatch:
 
 # A PR push supersedes the previous run on the same ref instead of queueing

@@ -36,17 +36,6 @@ name: Slither
 on:
   schedule:
     - cron: '0 3 */4 * *'
-  pull_request:
-    branches: [main]
-    paths:
-      - 'contracts/**'
-      - '.github/workflows/slither.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'contracts/**'
-      - '.github/workflows/slither.yml'
-
 concurrency:
   group: slither-${{ github.ref }}
   cancel-in-progress: true

@@ -19,5 +19,5 @@ jobs:
     steps:
       - name: Refuse out-of-cadence run
         run: |
-          echo "::error::SCHEDULED runs happen only every 4 days (cron '*/4' at 03:xx UTC) to stay inside the 2,000 minutes included in the Free plan. This guard covers schedule/dispatch only: pull_request and push workflows run on every qualifying push, and that is where the bulk of the minutes goes (measured 2026-11-11: 2,500 runs and ~1,800 min in 11 days): this account used 2,236 minutes in September 2026 and hosted runs were blocked until the monthly reset. A manual run is blocked by policy. Exception: type-check also runs on pull requests that touch code (director, 2026-10-09). Full rationale, quota math and billing notes: docs/runbooks/ci-runners.md. To run out of cadence anyway, remove the '&& github.event_name == schedule' guard from the real jobs for one commit."
+          echo "::error::No workflow runs on pull_request or push any more (director, 2026-11-11): the whole CI is schedule-only, one full pass every 4 days (cron '*/4' at 03:xx UTC), to stay inside the 2,000 minutes of the Free plan — the 11 days to 2026-11-11 cost ~1,800 of them. A manual run is blocked by policy. To run out of cadence anyway, remove the '&& github.event_name == schedule' guard from the real jobs for one commit."
           exit 1
