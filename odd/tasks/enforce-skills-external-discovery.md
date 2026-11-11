@@ -1,7 +1,7 @@
 # ODD — External skill discovery en enforce-skills (SEP-2640)
 
 **Feature**: `enforce-skills-external-discovery`
-**Creado**: 2026-09-16 · **Estado**: in progress
+**Creado**: 2026-09-16 · **Estado**: retirado 2026-11-09 (el servidor MCP `huggingface` se eliminó; se conserva como registro histórico)
 **Clasificación**: MODERADO (1 skill doc + 1 índice AGENTS.md; config de entorno fuera del repo)
 
 ## Objetivo

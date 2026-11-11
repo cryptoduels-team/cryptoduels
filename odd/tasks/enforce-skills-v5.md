@@ -1,5 +1,10 @@
 # enforce-skills v5.0.0 — Skill Loader
 
+> **Nota de vigencia (2026-11-09).** El paso de descubrimiento externo via MCP de
+> Hugging Face que este documento describe se **retiró** junto con el servidor: la
+> skill vigente es `.pi/skills/enforce-skills/SKILL.md` v5.2.0. Este archivo se
+> conserva como registro histórico de lo que se hizo y por qué.
+
 ## Objetivo
 
 Revertir `/enforce-skills` de pipeline P0–P13.5 (v4.2.1) a un skill loader ligero que
