@@ -49,3 +49,34 @@ peor, un fix sobre código sano. Por eso, antes de clasificar y antes de tocar n
 
 Coste: un subagente read-only por finding HIGH+, en paralelo. Más barato que una ronda de
 fixes sobre un falso positivo.
+
+## 3. Re-enfoque obligatorio (R4)
+
+El tope de 5 rondas frena, pero no corrige: seguir arreglando hallazgos en la ronda 4 es
+cómo se llega a 50 rondas. Si `exit_condition` no se cumple al terminar R3:
+
+1. R4 **no empieza con fixes**. Empieza con una nota de re-enfoque de 10 líneas como
+   máximo: qué patrón comparten los hallazgos que siguen saliendo, dónde nace (diseño,
+   contrato de tipos, test que falta, requisito mal entendido) y qué cambia de estrategia
+   (revertir el enfoque y rehacer, partir el PR, o parar).
+2. La nota va al dashboard (`R4 | re-enfoque`) y a Engram `review/{branch}/{sha7}/R4/reapproach`.
+3. Solo después se ejecuta la ronda con la estrategia nueva.
+
+Si el patrón es «requisito mal entendido» o «el PR es demasiado grande», la salida correcta
+es parar y escalar al director, no una quinta ronda.
+
+## 4. Tres números por PR (F.0)
+
+Sin estos números no hay forma de saber si el pipeline sirve; el equipo de Claude Code lo
+midió como +2x PRs mergeados y −40% reverts.
+
+En el sprint journal, una línea por PR:
+
+```
+review-metrics: rounds={N} findings={B}/{H}/{M}/{L} escapes={N}
+```
+
+- `rounds`: rondas ejecutadas (R0 no cuenta).
+- `findings`: por severidad, **tras** la refutación.
+- `escapes`: defectos hallados después del merge de este PR. Se deja en `0` y se corrige al
+  registrarlos en `docs/escaped-defects.md`: el registro es la fuente, no la memoria.

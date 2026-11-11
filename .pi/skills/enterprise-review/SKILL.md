@@ -1,13 +1,14 @@
 ---
 name: enterprise-review
-version: "3.3.0"
+version: "3.4.0"
 verified: 2026-11-11
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
   Discovery, Hardening, Polish. R1-R3 despachan el toolkit de 6 subagentes personales
   read-only (code-reviewer, silent-failure-hunter, pr-test-analyzer,
   type-design-analyzer, code-simplifier, comment-analyzer; model nan/qwen3.6) en
-  paralelo y sintetizan con dedupe. Review independiente y propia del repo: NO invoca
+  paralelo y sintetizan con dedupe. Puerta de evidencia del autor en R0 y refutación de
+  findings ≥ HIGH por `finding-refuter` antes de tocar código. Review independiente y propia del repo: NO invoca
   ni gestiona la review nativa de gentle-shell — ese es un flujo aparte que el director
   ejecuta por separado. Paths críticos → sugerir judgment-day standalone.
   Diff incremental, Semgrep Pro gate en R0, rollback protocol, AUTO-FIX con dry-run +
@@ -201,6 +202,21 @@ R0 (Pre-flight)  →  R1 (Discovery/THOROUGH)  →  R2 (Hardening/STANDARD)  →
 - R0 sólo si el diff toca `contracts/` o `apps/worker/`.
 - R2 sólo si R1 dejó hallazgos MEDIUM o HIGH.
 - Judgment-day: NO (salvo flag `--adversarial`).
+
+### R4+ — Re-enfoque obligatorio
+
+El tope de 5 rondas frena, pero no corrige. Si `exit_condition` no se cumple al terminar
+R3, R4 **no empieza con fixes**:
+
+1. Nota de re-enfoque, 10 líneas máximo: qué patrón comparten los hallazgos que siguen
+   saliendo, dónde nace (diseño, contrato de tipos, test que falta, requisito mal
+   entendido) y qué cambia de estrategia.
+2. La nota va al dashboard (`R4 | re-enfoque`) y a Engram `review/{branch}/{sha7}/R4/reapproach`.
+3. Solo después se ejecuta la ronda con la estrategia nueva.
+
+Si el patrón es «requisito mal entendido» o «el PR es demasiado grande», la salida correcta
+es parar y escalar al director, no una quinta ronda. Detalle en
+`references/verification-loop.md` Sección 3.
 
 ---
 
@@ -471,6 +487,13 @@ Modo autónomo: aplicar con sanity check, registrar en Engram + dashboard final.
 
 Las 9 preguntas del Senior Gate sobre CADA archivo del diff. Ver sección original de v2.6.0 (Paso 3.3) — no ha cambiado.
 
+Pregunta adicional obligatoria (la única que puede invalidar una ronda limpia):
+
+> **¿El enfoque es el correcto?** Si mañana aparece otro defecto de la misma familia, ¿el
+> diseño lo impide o vuelve a pasar?
+
+Un `no` no se arregla con más fixes: dispara el re-enfoque de R4 o la escalada al director.
+
 ### Paso 3.4: Anotar anti-patrones (max 3)
 
 **La fuente es `docs/escaped-defects.md`, no la intuición de la ronda.** Leer el registro
@@ -517,7 +540,7 @@ Tras la última ronda (R3 mínimo, R5 máximo), generar resumen + dashboard + na
 | REVIEW DASHBOARD — R{N}                                             |
 | Round | Timestamp | SHA | Status | Gates                           |
 | R0    | {ISO}     | {s} | {S}   | sec OK                          |
-| R1    | {ISO}     | {s} | {S}   | THOROUGH (6 agents)             |
+| R1    | {ISO}     | {s} | {S}   | THOROUGH (6 agents) + refuter    |
 | R2    | {ISO}     | {s} | {S}   | STANDARD (4 agents)             |
 | R3    | {ISO}     | {s} | {S}   | STANDARD + senior gate          |
 | ...                                                                   |
@@ -545,6 +568,16 @@ La narrativa es un relato, no un listado técnico. Si el director puede leerla y
 ### F.0: Sprint Journal
 
 Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope drift, security grade, métricas. Guardar en `sprint/{branch}/{HEAD-SHA-7}`.
+
+**Tres números obligatorios** en el journal:
+
+```
+review-metrics: rounds={N} findings={B}/{H}/{M}/{L} escapes={N}
+```
+
+`findings` cuenta tras la refutación; `escapes` se corrige al registrar el escape en
+`docs/escaped-defects.md`. Sin estos números no se sabe si el pipeline sirve. Detalle en
+`references/verification-loop.md` Sección 4.
 
 ### F.1: Verificación post-review
 
@@ -579,6 +612,8 @@ Falta uno de los dos → no se propone ship: se reporta como bloqueo.
 - **Sin evidencia del autor no hay R1** (Paso 0.0): el gate de tests del revisor no la sustituye.
 - **Riesgo por consecuencia**: la lista de paths críticos es el mínimo; manda el radio de impacto.
 - **Un commit por ronda** (audit trail). **Root cause siempre**: parche → rollback. **Max 2 intentos** de fix por finding → 3º intento = revert al estado GREEN + ASK-HIGH.
+- **R4 empieza con re-enfoque**, no con fixes; si el enfoque está mal, se escala.
+- **Escape repetido dos veces → gate mecánico**, no otra nota en prosa.
 - **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
 - **Topic key con SHA** `review/{branch}/{sha7}/...`.
 - **Stacked PRs**: revisar cada capa de más antiguo a más nuevo.
