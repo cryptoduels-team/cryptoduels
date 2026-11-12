@@ -1,3 +1,7 @@
+<!-- HARVESTED from GoogleChrome/modern-web-guidance (2026-11). Trust level: partially verified —
+     motion and INP were read from the guide text; sanitize/SRI, forms and token claims came from
+     a subagent survey. Validate against the upstream guide before acting on the unverified half. -->
+
 # HTML no confiable y subrecursos externos
 
 Origen: GoogleChrome/modern-web-guidance (`security/sanitize-untrusted-html`,

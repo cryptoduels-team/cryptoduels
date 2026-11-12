@@ -52,7 +52,11 @@ export const viewport: Viewport = {
   themeColor: BRAND_DARK,
 };
 
-const devOverlaysEnabled = process.env.NODE_ENV === 'development' && !webEnv.NEXT_PUBLIC_E2E;
+// NODE_ENV=development alone is not proof of a local machine: a host can be told to
+// run that way by mistake, and this loads a third-party script into the page. VERCEL
+// is set by the platform on every hosted environment, preview included.
+const devOverlaysEnabled =
+  process.env.NODE_ENV === 'development' && !process.env.VERCEL && !webEnv.NEXT_PUBLIC_E2E;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? '';
@@ -108,7 +112,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             }),
           }}
         />
-        {/* @security DEV ONLY: react-scan loaded from CDN without SRI.
+        {/* @security DEV ONLY: react-scan pinned to 0.5.7 and verified with SRI.
             Never enable in production/preview. Acceptable risk for local dev.
             FP for next/script: react-scan is a dev-only debugging overlay
             gated by devOverlaysEnabled — it never ships to prod

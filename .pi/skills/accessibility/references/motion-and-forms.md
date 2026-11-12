@@ -1,3 +1,7 @@
+<!-- HARVESTED from GoogleChrome/modern-web-guidance (2026-11). Trust level: partially verified —
+     motion and INP were read from the guide text; sanitize/SRI, forms and token claims came from
+     a subagent survey. Validate against the upstream guide before acting on the unverified half. -->
+
 # Motion, flashing and forms — the four rules that get missed
 
 Source: GoogleChrome/modern-web-guidance, `ui-behaviors/motion` and `forms/ime-safe-enter-submit` (2026-11).
