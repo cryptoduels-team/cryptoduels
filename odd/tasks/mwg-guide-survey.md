@@ -42,7 +42,7 @@ Consultado en @mdn/browser-compat-data, `css/at-rules/container.json`:
 |---|---|---|---|---|
 | `@container style(--token)` (style queries de custom properties) | 111 | **18** | 151 | **Adoptar con guarda** `@supports (container-type: inline-size)` + fallback por atributo |
 | `@container scroll-state(...)` | 133 | **false** | **false** | **Rechazado**: no hay Safari ni Firefox. Documentado abajo para que nadie lo use |
-| `<meta name="text-scale">` | no verificado | ? | ? | **Pendiente**: sin dato no se escribe |
+| `<meta name="text-scale" content="scale">` | shipped (chromestatus 5112244702679944) | **ignorado, sin error** | **ignorado, sin error** | **Adoptado como mejora progresiva**: seguro porque es no-op fuera de Chromium; las reglas de tipografía relativa sí son normativas hoy |
 | `form-factor-adaptation` (44px, safe-area-inset) | amplio | amplio | amplio | Solo lo ya soportado; `text-wrap: balance` requiere Safari 17.5+ |
 
 Regla que sale de esto: una feature Chrome-first no entra en una skill como
