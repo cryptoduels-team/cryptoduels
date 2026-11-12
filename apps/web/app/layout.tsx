@@ -132,7 +132,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             crossOrigin="anonymous"
             referrerPolicy="no-referrer"
             nonce={nonce}
-            suppressHydrationWarning
           />
         )}
         {/* JSON-LD structured data (seo-03, seo-11) */}

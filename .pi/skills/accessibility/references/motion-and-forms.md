@@ -1,3 +1,6 @@
+> Source: GoogleChrome/modern-web-guidance — ui-behaviors/motion, forms/*
+> Verified: 2026-11-11 (against the guide text; browser support NOT re-verified)
+
 <!-- HARVESTED from GoogleChrome/modern-web-guidance (2026-11). Trust level: partially verified —
      motion and INP were read from the guide text; sanitize/SRI, forms and token claims came from
      a subagent survey. Validate against the upstream guide before acting on the unverified half. -->
@@ -36,6 +39,9 @@ Un campo vacío al cargar la página **no es un error**: el usuario todavía no 
 hecho nada. `:invalid` se dispara igual y pinta de rojo un formulario recién
 abierto.
 
+- **Soporte**: Baseline desde 2023 (Chromium 119+, Safari 16.5+, Firefox 88+). Es
+  suficientemente amplio para usarlo, pero no como única señal: `aria-invalid` sigue
+  siendo el contrato, y `:user-invalid` la capa visual cuando existe.
 - `:user-invalid` / `:user-valid` existen justo para eso: solo aplican tras una
   interacción real (o al intentar enviar). Es el selector que corresponde a
   "este campo tiene un problema que el usuario debe corregir".

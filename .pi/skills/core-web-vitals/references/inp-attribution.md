@@ -1,3 +1,6 @@
+> Source: GoogleChrome/modern-web-guidance — performance/identify-inp-causes
+> Verified: 2026-11-11 (against the guide text; browser support NOT re-verified)
+
 <!-- HARVESTED from GoogleChrome/modern-web-guidance (2026-11). Trust level: partially verified —
      motion and INP were read from the guide text; sanitize/SRI, forms and token claims came from
      a subagent survey. Validate against the upstream guide before acting on the unverified half. -->

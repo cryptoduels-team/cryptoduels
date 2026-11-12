@@ -1,3 +1,6 @@
+> Source: GoogleChrome/modern-web-guidance — security/sanitize-untrusted-html, security/secure-external-subresources
+> Verified: 2026-11-11 (against the guide text; browser support NOT re-verified)
+
 <!-- HARVESTED from GoogleChrome/modern-web-guidance (2026-11). Trust level: partially verified —
      motion and INP were read from the guide text; sanitize/SRI, forms and token claims came from
      a subagent survey. Validate against the upstream guide before acting on the unverified half. -->
@@ -8,6 +11,10 @@ Origen: GoogleChrome/modern-web-guidance (`security/sanitize-untrusted-html`,
 `security/secure-external-subresources`), 2026-11. Contraste aplicado contra este repo.
 
 ## Inserta HTML no confiable sin `innerHTML`
+
+**Soporte**: `setHTML()`/`Sanitizer` no es universal — llegó después a Safari que a
+Chromium. Detecta antes de confiar: `typeof Element.prototype.setHTML === 'function'`,
+y el fallback de abajo es obligatorio, no teórico.
 
 `innerHTML` es el sumidero clásico de DOM-XSS. La plataforma ya tiene la API
 nativa: `Element.setHTML()` con un `Sanitizer`, o `Document.parseHTML()`. Es
@@ -51,7 +58,7 @@ controlamos lleva:
   peticiones cross-origin, y SRI falla en silencio.
 - `referrerpolicy="no-referrer"`: no filtra la URL de la app al CDN.
 
-El proyecto ya usa `crossorigin` en el overlay de desarrollo `react-scan`
-(`apps/web/app/layout.tsx:124`) pero **sin `integrity`**: en producción no se
-sirve (es dev-only), así que el riesgo es de cadena de suministro en desarrollo.
+El overlay de desarrollo `react-scan` ya cumple: versión fijada, `integrity` sha384,
+`crossorigin` y `referrerpolicy` (`apps/web/app/layout.tsx`, bloque del script).
+Cualquier subrecurso nuevo desde un CDN entra con los tres atributos o no entra.
 Si se mantiene, se le añade el hash; si estorba, se elimina.
