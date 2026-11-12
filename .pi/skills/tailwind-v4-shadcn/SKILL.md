@@ -168,119 +168,8 @@ Turbopack strips `.class-name` selectors, `:root` vars not in `@theme`. Fix: TS 
 ---
 
 ## Novedades v4
+Versiones y cambios por release (v4.0 → v4.3): ver `references/v4-changelog.md`.
 
-### v4.1 (2025)
-
-text-shadow, mask, colored drop-shadow. Bug: v4.1.18 `RangeError` con Turbopack ([#88443](https://github.com/vercel/next.js/discussions/88443)) — fix: 4.2.1+.
-
-#### v4.1.x Deprecaciones (CRITICO)
-
-- **`break-words`** → **`wrap-break-word`** (deprecated `break-words` en v4.1.15, [v4.1.15 release](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.1.15))
-- **`sr-only`**: deprecated `clip` → **`clip-path`** (v4.1.13, [v4.1.13 release](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.1.13))
-- **`@tailwindcss/vite`**: discard `default` export → usar **`module`** export (v4.1.14, [v4.1.14 release](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.1.14))
-
-#### v4.3.x Mejoras
-
-- **CSS nesting** soportado sin Lightning CSS (v4.3.3, [CSS nesting PR](https://github.com/tailwindlabs/tailwindcss/pull/20124))
-- **Hex canonicalization** case-insensitive `bg-[#fff]` → `bg-white` (v4.3.3, [PR #20298](https://github.com/tailwindlabs/tailwindcss/pull/20298))
-- **`@utility` con parámetros `--value()` / `--modifier()`** (v4.3, **breaking**): toda `@utility` funcional (que acepte valores custom como `tw-rotate-[45deg]`) debe declarar `--value(…)` y/o `--modifier(…)` en el cuerpo. Sin esto, el parser de Oxide rechaza el `@utility` ([PR #20005](https://github.com/tailwindlabs/tailwindcss/pull/20005)). Ejemplo:
-  ```css
-  /* v4.2 — OK, sin aceptar valores custom */
-  @utility tw-rotate {
-    --tw-rotate: 45deg;
-    transform: rotate(var(--tw-rotate));
-  }
-  /* v4.3+ — REQUIRED si acepta valores custom */
-  @utility tw-rotate {
-    --value(--val, <length>);
-    --tw-rotate: var(--val);
-    transform: rotate(var(--tw-rotate));
-  }
-  ```
-  CryptoDuels: rara vez se necesita `@utility` custom con parámetros (los tokens semanticos + `@theme` cubren el 99% de casos).
-
-### v4.2 → v4.2.4 (Feb–Apr 2026)
-
-- `@tailwindcss/webpack` — 2x+ más rápido
-- Nuevas paletas: `mauve`, `olive`, `mist`, `taupe`
-- Logical properties: `pbs-*`, `mbs-*`, `inline-*`, `inset-bs-*`
-- `font-features-*`, `aspect-*` multiples, `start-*`/`end-*` → `inset-s-*`/`inset-e-*`
-- v4.2.4: Vite alias fix ([#19947](https://github.com/tailwindlabs/tailwindcss/pull/19947))
-- **Bug v4.2.x**: recursion depth error con Turbopack ([#19726](https://github.com/tailwindlabs/tailwindcss/issues/19726)) — mitigado en 4.3.x
-
-> CryptoDuels: 4.3.1 en PR #395 (May 15 2026).
-
-### v4.3 (May 8 2026)
-
-- **`scrollbar-*`**: `scrollbar-thin`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-auto`, `scrollbar-none` — estiliza la scrollbar nativa ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`@container-size`**: container queries que responden a la altura del contenedor (contain: size) ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`zoom-*`**: atajo de `transform: scale()` ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`tab-*`**: controla `tab-size` ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`@variant` apilado**: `@variant hover:focus { ... }` compila a ambas variantes separadas, no anidadas ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`--default()` dentro de `--value()`**: fallbacks dentro de utilidades custom ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **Variant `in-[...]` e `in-data-*`**: selecciona por contexto del ancestro ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`@tailwindcss/turbopack`**: loader oficial para Next.js (integrado) vs `@tailwindcss/vite` para Vite (solo `module` export desde v4.1.14)
-- **Paletas nuevas**: `mauve`, `olive`, `mist`, `taupe` ([blog v4.3](https://tailwindcss.com/blog/tailwindcss-v4-3))
-- **`@tailwindcss/webpack`** 2x+ más rápido (`#19726` mitigado)
-
-### v4.3.1 (June 12 2026)
-
-- **`--silent`** `@tailwindcss/cli`: output silent (sin logs stdout/stderr) ([#20293](https://github.com/tailwindlabs/tailwindcss/pull/20293))
-- **Espaciado simplificado**: `m-0` → `0`, `m-1` → `var(--spacing)`
-- **`@apply` con CSS mixins** (#19427), **`not-*`** container negation (#20059)
-- **`drop-shadow-*`** con `calc()` (#20080)
-- **`@source`** globs con symlinks, **Rspack** compat
-
-### v4.3.2 (July 2026) ✅
-
-- Bug fixes menores (engine oxide) — sin breaking/no-break changes. Compatible con `@tailwindcss/postcss@^4.3.x`. CryptoDuels puede bump a 4.3.2 sin cambios de codigo.
-
-### v4.3.3 (July 16 2026) ✅
-
-- **`--watch --poll`** `@tailwindcss/cli`: funcional cuando filesystem events son no confiables ([#20297](https://github.com/tailwindlabs/tailwindcss/pull/20297))
-- **Canonicalizacion hex**: match case-insensitive `bg-[#fff]` → `bg-white` ([#20298](https://github.com/tailwindlabs/tailwindcss/pull/20298))
-- **Firefox `iframe:focus-visible`**: no override de outline nativo ([#20292](https://github.com/tailwindlabs/tailwindcss/pull/20292))
-- **`@tailwindcss/postcss` rebuild** cuando preprocessor (Sass) cambia CSS sin cambiar archivo en disco ([#20310](https://github.com/tailwindlabs/tailwindcss/pull/20310))
-- **`--spacing(0)`** optimizado a `0px` vs `0` (necesario en `calc()`) ([#20319](https://github.com/tailwindlabs/tailwindcss/pull/20319))
-- **CJK fonts en Windows**: fonts explicitos en vez de `system-ui` ([#20318](https://github.com/tailwindlabs/tailwindcss/pull/20318))
-- **CSS nesting** soportado sin Lightning CSS ([#20124](https://github.com/tailwindlabs/tailwindcss/pull/20124))
-- **`@tailwindcss/vite`**: no full page reload en scanned files processed by Vite ([#20336](https://github.com/tailwindlabs/tailwindcss/pull/20336))
-- **achromatic OKLCH**: no hue shift al mezclar en polar color space ([#20314](https://github.com/tailwindlabs/tailwindcss/pull/20314))
-- Bugfixes menores: `theme('colors.foo')` resolver, `@parcel/watcher`加载, `@source` nested dirs, `@upgrade` ignore subdirs. Compatible con `@tailwindcss/postcss@^4.3.x`.
-
-### v4.3.4 (Oct 2026) ✅
-
-- **Variant canonicalization fix**: regresion de compilacion de variantes (8s → 17min para projects grandes) [verificado] https://github.com/tailwindlabs/tailwindcss/pull/20663. Compatible con `@tailwindcss/postcss@^4.3.x`.
-
-### v4.3.5 (Nov 7 2026) ✅
-
-- **`color-mix()` crash**: crash cuando se usa un solo color [verificado] https://github.com/tailwindlabs/tailwindcss/pull/20658. Compatible con `@tailwindcss/postcss@^4.3.x`.
-- **WASM hang en Node 24**: `@tailwindcss/oxide-wasm32-wasi` se colgaba en Node 24 [verificado] https://github.com/tailwindlabs/tailwindcss/pull/20667. Compatible con `@tailwindcss/postcss@^4.3.x`.
-- **Variant canonicalization**: misma regresion de 4.3.4 (ya fix en 4.3.4, este es confirmacion de fix) [verificado] https://github.com/tailwindlabs/tailwindcss/pull/20663. Compatible con `@tailwindcss/postcss@^4.3.x`.
-
----
-
-### OKLCH Color Space
-
-v4 usa OKLCH (perceptualmente uniforme). Fallbacks sRGB automaticos.
-
-```css
-@theme { --color-brand: oklch(0.7 0.15 250); }
-```
-
-### Built-in (sin plugin)
-
-Container Queries (`@container`, `@md:`, `@lg:`) y Line Clamp (`line-clamp-3`) son built-in.
-
-### Plugins v4
-
-```css
-@import "tailwindcss";
-@plugin "@tailwindcss/typography";
-@plugin "@tailwindcss/forms";
-```
-
----
 
 ## shadcn/ui — base-ui Default (CRITICO)
 
@@ -412,3 +301,7 @@ Ver [references/anti-patterns.md](references/anti-patterns.md) para catalog comp
 
 Skill v4.15.0 | 2026-11-10 | tailwindcss@4.3.5 (engine pinned) | @tailwindcss/postcss@^4.3.x (adapter) | shadcn@4.23.0 | @shadcn/react@0.3.1 | tw-animate-css@1.4.0 (latest)
 Changelog: v4.15.0 Nov 10: tailwindcss bumped a 4.3.5 (4.3.4 fix variant regression PR#20663, 4.3.5 fix color-mix crash PR#20658 + WASM hang on Node 24 PR#20667 + variant canonicalization PR#20663; shadcn bumped a 4.23.0 latest stable); @tailwindcss/vite CJS removed in 4.3 but irrelevant with Turbopack loader (verified from npm release); scrollbar-* y zoom-* utilities now documented in v4.3 section with full param detail; start-*/end-* deprecation confirmed; PROJECT 4.2.4-pin vs 4.3.5 mismatch warning survives (same advice applies) | v4.14.0 Sep 4: shadcn 4.21.0 (cn package consolidation — installs cn@^0.2.4, lib/utils → export { cn } from "cn", registry imports cn from package; #11758) + 4.20.1 fix (preserve comments in migrate cn, #11742) + 4.20.0 migrate cn command documented (#11728); Tailwind 4.3.3 unchanged | v4.13.0 Aug 31: shadcn 4.19.1 (metadata-only patch, #11713) + @shadcn/react 0.3.1 (MessageScroller data-pending-scroll SSR-flash fix, #11720) — sin breaking, sin cambios de código; tw-animate-css claims corregidas vs fuentes primarias (npm registry + Wombosvideo/tw-animate-css releases): no existe release 2.0.0 — `animation-duration-*` shippeado en v1.3.0 con `duration-*` aún soportado, BREAKING real en v1.4.0 (prefix → export `tw-animate-css/prefix`); Tailwind 4.3.3 latest unchanged (no releases after 2026-08-26); PROJECT 4.2.4-pin vs 4.3.3 CRITICAL mismatch warning survives | v4.12.0 Aug 26: PROJECT version mismatch warning (4.2.4 pinned vs postcss ^4.3.3 — CRITICAL), @utility with --value()/--modifier() v4.3 breaking documented, shadcn 4.19.0 (Questionnaire + private registries), tw-animate-css 1.4.0; v4.3.3 CSS nesting; v4.3.1 v4.3.2 v4.3.3 consolidadas | v4.10.0 shadcn 4.16.0 (Jul 27): addRegistryItems explicit config, getRegistriesConfig, package.json registries; 4.15.0 programmatic addRegistryItems API; 4.14.1 Base UI Toast; 4.14.0 icon migration; 4.13.1 security patches + React Aria support. Tailwind 4.3.3 unchanged. | v4.9.0 Tailwind 4.3.3 (Jul 16): --watch --poll, hex canonicalization case-insensitive, Firefox iframe fix, postcss Sass rebuild, --spacing(0)→0px, CJK fonts on Windows, CSS nesting without Lightning CSS, no-vite-full-reload; shadcn 4.13.0 base-ui default — CRITICAL breaking change, @shadcn/react split. | v4.8.0 Tailwind 4.3.2 (Jul 2026) — engine bug fixes, no breaking changes | v4.7.0 Tailwind 4.3.1 (Jun 12): --silent flag, spacing simplification, @apply+mixins, not-* container negation, @source symlink fixes, Rspack compat; shadcn CLI v4 (Mar): --template, --base, --preset, --pointer, --diff; preset system (Apr): apply, decode, resolve, url, Partial Preset Apply; shadcn Component Composition docs; shadcn styles Nova/Sera/Rhea | v4.6.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+ faster; adapter 4.3.0 backward-compatible; Windows fatal panic #90860 documented | v4.5.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 canonicalization, v4.2.4 fixes, shadcn/ui Apr 2026 presets, @theme vs @theme inline formal | v4.4.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes, #19726 confirmado, tw-animate-css v2.0.0 breaking, shadcn/ui new-york default, Sileo vs sonner | v4.3.0 v4.1 features, v4.2 recursion bug, deprecation start-*/end-*, shadcn updates | v4.2.0 @tailwindcss/webpack, v4.2 features, v4.1.18 Turbopack bug, tree-shaking matrix → references/ | v4.1.0 Error #10 Turbopack | v4.0.0 errores #6-8, OKLCH, migracion | v3.0.0 release inicial
+
+## Tematizar por valor de token
+`@container style(--token)` (Safari 18+) con guarda y fallback:
+ver `references/token-value-theming.md`.

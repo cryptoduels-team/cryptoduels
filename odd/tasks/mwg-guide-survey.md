@@ -33,3 +33,17 @@ built-in-ai, webmcp, wasm, chrome-extensions, web-components/html (React-first),
 passkeys (usamos SIWE), autofill tradicional (wallet), `ui-components/*` y
 `ui-behaviors/*` restantes (cubiertos por shadcn/ui y las guías adoptadas),
 la mayoría de `performance/*` (cubiertos por la skill core-web-vitals y Next PPR).
+
+## Verificación de soporte (BCD, 2026-11-12)
+
+Consultado en @mdn/browser-compat-data, `css/at-rules/container.json`:
+
+| Feature | Chrome | Safari | Firefox | Decisión |
+|---|---|---|---|---|
+| `@container style(--token)` (style queries de custom properties) | 111 | **18** | 151 | **Adoptar con guarda** `@supports (container-type: inline-size)` + fallback por atributo |
+| `@container scroll-state(...)` | 133 | **false** | **false** | **Rechazado**: no hay Safari ni Firefox. Documentado abajo para que nadie lo use |
+| `<meta name="text-scale">` | no verificado | ? | ? | **Pendiente**: sin dato no se escribe |
+| `form-factor-adaptation` (44px, safe-area-inset) | amplio | amplio | amplio | Solo lo ya soportado; `text-wrap: balance` requiere Safari 17.5+ |
+
+Regla que sale de esto: una feature Chrome-first no entra en una skill como
+recomendación, entra como advertencia.
