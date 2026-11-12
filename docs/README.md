@@ -147,7 +147,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [product/MOTION.md](product/MOTION.md) | **N** — movimiento: cuándo se justifica una animación, revelado sin movimiento, qué no se anima nunca | 2026-11-07 |
 | [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida, política de red y de bloqueo | 2026-10-26 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | **F** — snapshot de mercado (2026-03); registro histórico, re-verificar antes de usarlo en decisiones | 2026-10-26 |
-| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-10-26 |
+| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-11-12 |
 | [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-26 |
 | [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-27 |
 
@@ -239,6 +239,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0031-hexagonal-scope-and-admission.md](adr/0031-hexagonal-scope-and-admission.md) | **D** — Alcance real del hexágono: 11 de 236 archivos en capas, screaming completa, criterio de admisión operativo, `infra/` declarada como capa de adaptadores | 2026-11-02 |
 | [adr/0032-wagmi-v3-migration-plan.md](adr/0032-wagmi-v3-migration-plan.md) | **D** — Migración a Wagmi v3 bloqueada: tanto-widget declara peer `wagmi: 2.x` y usa `useAccount`, que v3 renombra | 2026-11-10 |
 | [adr/0033-chance-duel-resolution-single-owner.md](adr/0033-chance-duel-resolution-single-owner.md) | **D** — Los duelos de azar tienen un único dueño de resolución: VRF si responde, fallback blockhash si no, expiración solo al final; el oráculo nunca bloquea el resultado | 2026-11-12 |
+| [adr/0034-saigon-vrf-self-operated-coordinator.md](adr/0034-saigon-vrf-self-operated-coordinator.md) | **D** — Saigon operará su propio coordinador VRF ECVRF (interfaz idéntica a mainnet, verificador witnet MIT, oráculo del keeper); mainnet conserva el coordinador canónico | 2026-11-12 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -249,7 +250,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/README.md](runbooks/README.md) | **R** — Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-11-11 |
 | [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | **R** — Operator wallet caída/agotada | 2026-10-27 |
 | [runbooks/redis-loss.md](runbooks/redis-loss.md) | **R** — Pérdida de Redis (total o parcial): diagnóstico, reconstrucción por clase de durabilidad y ensayo | 2026-11-08 |
-| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa VRF corregida 2026-11-01) | 2026-11-01 |
+| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa corregida a la escalera de ADR-0033) | 2026-11-12 |
 | [runbooks/vrf-coordinator-mismatch.md](runbooks/vrf-coordinator-mismatch.md) | **R** — Coordinador VRF desalineado: arranque rechazado o firma pausada | 2026-11-09 |
 | [runbooks/vrf-forensics.md](runbooks/vrf-forensics.md) | **R** — Forense de un duelo de azar: estado en cadena, los dos relojes del respaldo, y si el VRF se pidió y se cumplió | 2026-11-12 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-27 |
