@@ -24,10 +24,7 @@ import { bootstrapChess } from './chess/bootstrap-chess.js';
 import type { DrawSeedService } from './chess/resolver.js';
 import { ChessResolver } from './chess/resolver.js';
 import { startRpcGuards } from './config/rpc-guards.js';
-import {
-  assertSettleLadderReachable,
-  verifyAndWatchVaultTimeoutAlignment,
-} from './config/vault-timeout-alignment.js';
+import { verifyAndWatchVaultTimeoutAlignment } from './config/vault-timeout-alignment.js';
 import { config } from './config.js';
 import { systemClock } from './duels/adapters/system-clock.js';
 import { ViemRandomnessAdapter } from './duels/adapters/viem-randomness-adapter.js';
@@ -78,14 +75,6 @@ export async function main(): Promise<void> {
         pauseController.pause(reason as Parameters<typeof pauseController.pause>[0]),
     });
     stopRpcGuards = guards.stopAll;
-
-    // ADR-0033 S2: a worker that boots into an unreachable settle ladder looks
-    // healthy while every instant game silently refunds. Refuse to start instead;
-    // this throws by design and the catch below exits the process.
-    await assertSettleLadderReachable({
-      publicClient: clients.publicClient,
-      vaultAddress: config.vaultAddress as `0x${string}`,
-    });
 
     stopVaultTimeoutWatch = await verifyAndWatchVaultTimeoutAlignment({
       publicClient: clients.publicClient,

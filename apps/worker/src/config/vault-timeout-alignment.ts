@@ -138,6 +138,29 @@ export interface SettleLadderDeps {
 }
 
 /**
+ * The three values that decide whether the ladder can finish in time.
+ *
+ * Declared here rather than added to the shared `vaultAbi`, which is at its size
+ * budget: these two constants are public on the vault and read by this module only.
+ */
+const SETTLE_LADDER_ABI = [
+  {
+    inputs: [],
+    name: 'FALLBACK_MIN_AGE',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'FALLBACK_REVEAL_DISTANCE',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const;
+
+/**
  * Refuse to boot when the permissionless fallback cannot settle a chance duel
  * before expiration opens (ADR-0033 S2).
  *
@@ -158,12 +181,12 @@ export async function assertSettleLadderReachable(deps: SettleLadderDeps): Promi
   try {
     minAge = (await deps.publicClient.readContract({
       address: deps.vaultAddress,
-      abi: vaultAbi,
+      abi: SETTLE_LADDER_ABI,
       functionName: 'FALLBACK_MIN_AGE',
     })) as bigint;
     revealDistance = (await deps.publicClient.readContract({
       address: deps.vaultAddress,
-      abi: vaultAbi,
+      abi: SETTLE_LADDER_ABI,
       functionName: 'FALLBACK_REVEAL_DISTANCE',
     })) as bigint;
     expiration = (await deps.publicClient.readContract({

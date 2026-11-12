@@ -10,7 +10,6 @@
  * as before.
  */
 
-import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
 import type { z } from 'zod';
 import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
@@ -144,17 +143,10 @@ function buildConfig() {
         ? ('' as const)
         : validateAddress(raw.TESTNET_VRF_ADDRESS, 'TESTNET_VRF_ADDRESS'),
 
-    /**
-     * Require explicit opt-in to auto-fulfill VRF pending requests via a
-     * QA/local coordinator that has fulfillPending() (default false -- fail-closed).
-     * The canonical VRF coordinators (mainnet and Saigon) do NOT have
-     * fulfillPending(); they resolve duels through on-chain async VRF, so the flag
-     * is forcibly off when the configured coordinator is canonical (ADR-0033).
-     */
+    /** Opt-in to auto-fulfill via a QA coordinator with fulfillPending(); off for canonical Ronin ones (ADR-0033). */
     vrfAutoFulfillQa: resolveVrfAutoFulfillQa(
       raw.VRF_AUTO_FULFILL_QA === 'true',
       raw.TESTNET_VRF_ADDRESS,
-      [ADDRESSES.mainnet.vrf, ADDRESSES.saigon.vrf],
     ),
     /**
      * Feature flag: use XState v5 machine for VRF request lifecycle.

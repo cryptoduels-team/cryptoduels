@@ -6,6 +6,7 @@
  * are missing. A policy this small must be testable without standing up a whole
  * environment.
  */
+import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
 
 /**
  * Whether the worker may call `fulfillPending()` after `createDuel`.
@@ -19,9 +20,15 @@
 export function resolveVrfAutoFulfillQa(
   requested: boolean,
   configuredCoordinator: string,
-  canonicalCoordinators: readonly string[],
+  canonicalCoordinators: readonly string[] = CANONICAL_VRF_COORDINATORS,
 ): boolean {
   if (!requested || configuredCoordinator === '') return false;
   const target = configuredCoordinator.toLowerCase();
   return !canonicalCoordinators.some((canonical) => canonical.toLowerCase() === target);
 }
+
+/** The coordinators Ronin operates. Neither exposes `fulfillPending()`. */
+export const CANONICAL_VRF_COORDINATORS: readonly string[] = [
+  ADDRESSES.mainnet.vrf,
+  ADDRESSES.saigon.vrf,
+];

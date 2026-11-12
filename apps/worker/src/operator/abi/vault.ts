@@ -69,22 +69,6 @@ export const vaultAbi = [
     type: 'function',
   },
   {
-    // ADR-0033: the two halves of the fallback ladder. Public constants on the
-    // vault, read at boot to prove the ladder can finish before expiration opens.
-    inputs: [],
-    name: 'FALLBACK_MIN_AGE',
-    outputs: [{ name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [],
-    name: 'FALLBACK_REVEAL_DISTANCE',
-    outputs: [{ name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
     inputs: [],
     name: 'emergencyTimeoutBlocks',
     outputs: [{ name: '', type: 'uint256' }],
