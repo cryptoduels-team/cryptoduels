@@ -1,7 +1,7 @@
 # Saigon runs its own ECVRF coordinator, mirroring Ronin mainnet's architecture
 
 A self-operated, verification-on-chain VRF coordinator replaces the dead testnet
-oracle: same consumer interface as production, witnet ECVRF verifier (MIT), one
+oracle: same consumer interface as production, Chainlink ECVRF verifier (MIT), one
 keeper-operated oracle key, and the ADR-0033 settle ladder as the liveness backstop.
 
 ## Context
@@ -36,9 +36,13 @@ Measured on 2026-11-12 (see `docs/runbooks/vrf-forensics.md` for the method):
   seeds.
 - **The verifier is public and MIT-licensed.** The proof struct
   (`pk, gamma, c, s, seed, uWitness, cGammaWitness, sHashWitness, zInv`) and the
-  verifier (`verifyVRFProof`, draft-irtf-cfrg-vrf-05, secp256k1) are the witnet ECVRF
-  suite (MIT), included in the coordinator's verified sources. An on-chain verifier is
-  therefore available without reconstructing Ronin's unpublished repositories.
+  verifier (`verifyVRFProof`, draft-irtf-cfrg-vrf-05, secp256k1) are Chainlink's
+  `contracts/src/v0.8/VRF.sol` (tag v2.0.0, MIT), included verbatim in the
+  coordinator's verified sources. Verified on 2026-11-12: the file Ronin ships is
+  byte-for-byte identical to that upstream file, ignoring whitespace — **not** the
+  witnet library, whose published API (`verify`/`fastVerify` over draft-04) is a
+  different generation of the same suite. An on-chain verifier is therefore
+  available without reconstructing Ronin's unpublished repositories.
 - **ADR-0016's boundary is preserved.** That decision retired arbitrary operator seed
   injection and made the coordinator the only source of randomness. A self-operated
   oracle key stays inside it: the only seed source is a proof verified on chain
@@ -62,8 +66,9 @@ canonical coordinator unchanged.
    `msg.sender == consumer`, a per-consumer nonce, `reqHash = keccak256(request
    fields)`, and `rawFulfillRandomSeed(reqHash, seed)` back to the consumer. The vault
    and every other consumer keep compiling unchanged; only the address moves.
-2. **Verification on chain.** `fulfillRandomSeed(req, proof)` verifies the witnet
-   ECVRF proof (MIT, same suite as the verified `RoninVRFCoordinator`) against a
+2. **Verification on chain.** `fulfillRandomSeed(req, proof)` verifies the ECVRF
+   proof (Chainlink's MIT verifier, the exact file the verified `RoninVRFCoordinator`
+   runs — see `contracts/contracts/vendor/VRF.sol`) against a
    committed oracle key hash, requires the request to be open and unfulfilled
    (per-request anti-replay), and pays the fulfiller from the request's fee. The seed
    delivered is the ECVRF output — unpredictable by the requester, unverifiable to
