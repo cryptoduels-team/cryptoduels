@@ -70,6 +70,8 @@
       ],
       "passThroughEnv": [
         "OPERATOR_PRIVATE_KEY",
+        "VRF_ORACLE_KEY",
+        "VRF_COORDINATOR_ADDRESS",
         "INTERNAL_RATE_LIMIT_SECRET"
       ]
     },
@@ -85,7 +87,9 @@
         "PLAYWRIGHT_PROD"
       ],
       "passThroughEnv": [
-        "OPERATOR_PRIVATE_KEY"
+        "OPERATOR_PRIVATE_KEY",
+        "VRF_ORACLE_KEY",
+        "VRF_COORDINATOR_ADDRESS"
       ]
     },
     "test:run": {
@@ -100,7 +104,9 @@
         "PLAYWRIGHT_PROD"
       ],
       "passThroughEnv": [
-        "OPERATOR_PRIVATE_KEY"
+        "OPERATOR_PRIVATE_KEY",
+        "VRF_ORACLE_KEY",
+        "VRF_COORDINATOR_ADDRESS"
       ]
     },
     "test:coverage": {
@@ -118,7 +124,9 @@
         "PLAYWRIGHT_PROD"
       ],
       "passThroughEnv": [
-        "OPERATOR_PRIVATE_KEY"
+        "OPERATOR_PRIVATE_KEY",
+        "VRF_ORACLE_KEY",
+        "VRF_COORDINATOR_ADDRESS"
       ]
     },
     "lint": {},
@@ -159,7 +167,9 @@
         "PLAYWRIGHT_PROD"
       ],
       "passThroughEnv": [
-        "OPERATOR_PRIVATE_KEY"
+        "OPERATOR_PRIVATE_KEY",
+        "VRF_ORACLE_KEY",
+        "VRF_COORDINATOR_ADDRESS"
       ]
     },
     "test:property": {
@@ -184,7 +194,9 @@
         "PLAYWRIGHT_PROD"
       ],
       "passThroughEnv": [
-        "OPERATOR_PRIVATE_KEY"
+        "OPERATOR_PRIVATE_KEY",
+        "VRF_ORACLE_KEY",
+        "VRF_COORDINATOR_ADDRESS"
       ]
     }
   }

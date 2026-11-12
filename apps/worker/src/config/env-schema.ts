@@ -128,6 +128,10 @@ export const envSchema = z.object({
   VRF_AUTO_FULFILL_QA: stripOptionalQuotes.default('false'),
   /** Feature flag: use XState v5 machine for VRF request lifecycle (increment 1, not yet wired). */
   VRF_USE_XSTATE: stripOptionalQuotes.default('false'),
+  /** ECVRF oracle private key (secp256k1) for VRF oracle keeper — 64 hex chars (32 bytes) with 0x prefix. Empty = oracle keeper disabled. */
+  VRF_ORACLE_KEY: stripOptionalQuotes.default(''),
+  /** VRFCoordinator contract address for the oracle keeper to watch. Empty = oracle keeper disabled. */
+  VRF_COORDINATOR_ADDRESS: stripOptionalQuotes.default(''),
 
   // Internal rate-limit gateway (HMAC-SHA256 authenticated)
   /** Secret for HMAC-SHA256 signature verification of `/internal/rate-limit`. Empty = gateway disabled (404). */
