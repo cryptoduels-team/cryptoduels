@@ -22,3 +22,27 @@ Source: GoogleChrome/modern-web-guidance, `ui-behaviors/motion` and `forms/ime-s
 - **IME-safe Enter.** A form must not submit on Enter while an input method
   editor is composing: check `event.isComposing` (or `keyCode === 229`) before
   acting on `keydown`. Breaks silently for CJK/diacritic users otherwise.
+
+## Validación diferida: `:user-invalid`
+
+Origen: modern-web-guidance `forms/validate-input-after-interaction` y
+`forms/required-field-feedback` (2026-11).
+
+Un campo vacío al cargar la página **no es un error**: el usuario todavía no ha
+hecho nada. `:invalid` se dispara igual y pinta de rojo un formulario recién
+abierto.
+
+- `:user-invalid` / `:user-valid` existen justo para eso: solo aplican tras una
+  interacción real (o al intentar enviar). Es el selector que corresponde a
+  "este campo tiene un problema que el usuario debe corregir".
+- El estado ARIA no se actualiza solo: mantener `aria-invalid` sincronizado con el
+  estado de validez, o el lector de pantalla contará otra cosa que la que se ve.
+- Los mensajes de error van a **una** región `polite` compartida, no a una por
+  campo: cinco campos mal rellenados no deben producir cinco anuncios
+  consecutivos. Un retardo corto (~500 ms) evita el solapamiento.
+- El `required` visible no basta: el mensaje debe explicar **qué** falta, no solo
+  que falta.
+
+En este repo se usan `aria-invalid` manuales en `AmountInput` y `RnsAddressInput`;
+`:user-invalid` permitiría que el estado válido/inválido venga del propio campo en
+vez de duplicarse en JS.
