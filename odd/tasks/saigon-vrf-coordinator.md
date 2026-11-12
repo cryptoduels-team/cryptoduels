@@ -68,6 +68,7 @@ T6 needs T5; T7 needs T4+T5+T6; T8 closes. Everything blocked until PR #1690 mer
   `contracts/src/v0.8/VRF.sol` v2.0.0 (MIT, draft-irtf-cfrg-vrf-05), idéntico byte a
   byte al que Ronin despliega; vendorizado y probado contra una prueba REAL de
   mainnet (tx 0x5436dae1… → semilla 0x54b17009…14af1). ADR-0034 enmendado (7099e509e).
+- **L10** (2026-11-12, T4b hecho, 131333fc5): servicio del keeper ( 397 LoC) — escucha RandomSeedRequested, re-chequea fulfilled, genera la prueba con el prover y envía fulfillRandomSeed con gas estimado (+20%; fallback 3.5M tras detectar que 500k revertiría en cadena: forge mide ~2.7M). Cableado mínimo en bootstrap (400 LoC exacto) vía , env en  + turbo.json. 7 tests; suite worker 3052 verde.
 - **L9** (2026-11-12, T4a hecho, 2ca5bb573): prover TS (`apps/worker/src/vrf/prover.ts`) cross-validado — el test hardhat `VRFCoordinatorProver.test.ts` cumple una petición real con una prueba del prover y el verificador Solidity la acepta entregando keccak(3, gamma); known-answer contra el fixture de mainnet (0x54b17009…). Worker suite 3045 verde.
 - **L8** (2026-11-12, T1 hecho, a172117a0): `VRFCoordinator` 156 LoC + ProofBuilder
   (prover ECVRF de test, aritmética jacobiana mod P y escalares mod N) + 11 tests
