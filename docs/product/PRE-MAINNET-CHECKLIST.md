@@ -90,7 +90,7 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | B10 | Monitoring activo (Vercel Analytics, Grafana o equivalente) | **UNKNOWN** | Los logs estructurados existen; el pipeline a producción no está verificado | Y |
 | B11 | SLOs definidos | **PENDING** | — | Y |
 | B12 | Runbook: operator caído | **DONE** | `docs/runbooks/operator-wallet-down.md` | Y |
-| B13 | Runbook: VRF atascado | **DONE** | `docs/runbooks/vrf-callback-stuck.md` (premisa corregida a la escalera de dueño único de ADR-0033) + forense en `vrf-forensics.md` | Y |
+| B13 | Runbook: VRF atascado | **DONE** | `docs/runbooks/vrf-callback-stuck.md` (premisa corregida a la escalera de dueño único de ADR-0033) + forense en `vrf-forensics.md` (con la vía para localizar el coordinador que usa el vault: es un immutable en el bytecode, no storage). Tras ADR-0034 la liveness la sostiene el keeper (`apps/worker/src/vrf/oracle-service.ts`): si el coordinador propio tiene `keyHash == 0` o el keeper no arranca, los duelos caen en la escalera | Y |
 | B14 | Runbook: cancelación masiva | **DONE** | `docs/runbooks/mass-cancel.md` | Y |
 | B15 | ~~Runbook de pausa de emergencia~~ | **N/A** | Retirado por decisión (2026-10-14). La capacidad de pausa está cubierta en `mass-cancel.md` y `SAFE-RUNBOOK.md` | N |
 | B16 | Procedimiento de pausa probado en testnet con multisig | **PENDING** | Depende de B1 | Y |
@@ -118,7 +118,7 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | C8 | Canal de soporte para usuarios | **PENDING** | — | Y |
 | C9 | La UI muestra entrada vs. premio | **UNKNOWN** | Por verificar | N |
 | C10 | Página `/wallet` operativa | **DONE** | `apps/web/app/(app)/wallet/` con `deposit/` y `withdraw/` | N |
-| C11 | UI del RON del jugador: saldo, coste de VRF, «te falta RON» | **PENDING** | ADR-0022 | Y |
+| C11 | UI del RON del jugador: saldo, coste de VRF, «te falta RON» | **PENDING** | ADR-0022 + ADR-0034. Con el coordinador propio el coste cambia de forma: el vault reserva `vrfFeeFallback` (0,05 RON, `CryptoDuelsVaultSkill.sol:121`) al pedir, el coordinador lo retiene en escrow y **devuelve el sobrante** al `refundAddress`; el coste real es el gas de cumplimiento (~2,7M gas medido en forge × `gasPrice` de la petición). **A 30 gwei eso es ~0,081 RON: la reserva actual se queda corta y el keeper pagaría la diferencia de su bolsillo.** La UI debe mostrar la reserva por adelantado y el coste real después; calibrar `vrfFeeFallback` es requisito antes de mainnet | Y |
 | C12 | Session key con permisos visibles y revocación en un clic | **PENDING** | ADR-0022 | Y |
 
 ---
