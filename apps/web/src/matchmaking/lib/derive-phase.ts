@@ -6,19 +6,20 @@
  * limit.
  *
  * Phase precedence (top wins):
- *   1. found   — activeDuelId (truthy) + post-match phase (always wins over
+ *   1. cancelled — duel force-cancelled on-chain (expired or emergency)
+ *   2. found     — activeDuelId (truthy) + post-match phase (always wins over
  *                stale timeout)
- *   2. confirming — sentinel (PENDING_TIMEOUT_CODE): match found, waiting for
+ *   3. confirming — sentinel (PENDING_TIMEOUT_CODE): match found, waiting for
  *                   on-chain confirmation
- *   3. error   — any real lastError present (server-reported error)
- *   4. matching — matchPhase is 'pending', on-chain creation in progress
- *   5. searching — default (searching / idle / null or any other value)
+ *   4. error     — any real lastError present (server-reported error)
+ *   5. matching  — matchPhase is 'pending', on-chain creation in progress
+ *   6. searching — default (searching / idle / null or any other value)
  */
 
 import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import type { MatchPhase } from '@/ws/state/game-state';
 
-export type Phase = 'searching' | 'matching' | 'confirming' | 'found' | 'error';
+export type Phase = 'searching' | 'matching' | 'confirming' | 'found' | 'error' | 'cancelled';
 
 /** Client-only sentinel: the pending-async-creation timed out.
  * Not a WsErrorNumber — it is never sent by the server and only exists
@@ -31,9 +32,19 @@ export interface DerivePhaseInput {
   readonly lastError: WsErrorNumber | typeof PENDING_TIMEOUT_CODE | null;
   readonly activeDuelId: string | null;
   readonly matchPhase: MatchPhase;
+  /** Set by the WS reducer when the duel was force-cancelled on-chain. */
+  readonly forceCancelledDuelId?: string | null;
 }
 
-export function derivePhase({ lastError, activeDuelId, matchPhase }: DerivePhaseInput): Phase {
+export function derivePhase({
+  lastError,
+  activeDuelId,
+  matchPhase,
+  forceCancelledDuelId,
+}: DerivePhaseInput): Phase {
+  // Force-cancelled duel: terminal state — show the real outcome, not
+  // "searching" or any intermediate phase (ADR-0033, S4).
+  if (forceCancelledDuelId) return 'cancelled';
   // Truthy guard: an empty or undefined duel id (e.g. a degraded match:found
   // payload) must never render "found" — that would navigate to a ghost duel.
   if (activeDuelId && POST_MATCH_PHASES.includes(matchPhase)) return 'found';

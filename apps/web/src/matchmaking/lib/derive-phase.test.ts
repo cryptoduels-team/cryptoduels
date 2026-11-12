@@ -168,4 +168,55 @@ describe('derivePhase — phase derivation', () => {
       }),
     ).toBe('error');
   });
+
+  // ── cancelled phase (ADR-0033, S4) ─────────────────────────────────────
+
+  it('DP.15 — forceCancelledDuelId set: returns "cancelled" over everything', () => {
+    // Terminal state: a duel known to be expired/cancelled must show the
+    // real outcome, not "searching" (S4).
+    expect(
+      derivePhase({
+        lastError: null,
+        activeDuelId: null,
+        matchPhase: 'idle',
+        forceCancelledDuelId: 'duel-99',
+      }),
+    ).toBe('cancelled');
+  });
+
+  it('DP.16 — forceCancelledDuelId with matchPhase="searching": "cancelled" wins', () => {
+    // Regression: without this guard, idle+searching defaults to "searching".
+    expect(
+      derivePhase({
+        lastError: null,
+        activeDuelId: null,
+        matchPhase: 'searching',
+        forceCancelledDuelId: 'duel-99',
+      }),
+    ).toBe('cancelled');
+  });
+
+  it('DP.17 — forceCancelledDuelId with lastError: "cancelled" wins', () => {
+    // The force-cancelled state is the ultimate truth — a server error
+    // arriving from a stale reconnect must not override it.
+    expect(
+      derivePhase({
+        lastError: WsErrorCode.INTERNAL_ERROR,
+        activeDuelId: 'duel-42',
+        matchPhase: 'matched',
+        forceCancelledDuelId: 'duel-99',
+      }),
+    ).toBe('cancelled');
+  });
+
+  it('DP.18 — no forceCancelledDuelId: returns "searching" (default)', () => {
+    // Backward compatibility: omitting the field preserves the old default.
+    expect(
+      derivePhase({
+        lastError: null,
+        activeDuelId: null,
+        matchPhase: 'idle',
+      }),
+    ).toBe('searching');
+  });
 });
