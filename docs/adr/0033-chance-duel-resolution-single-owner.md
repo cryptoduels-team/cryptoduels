@@ -46,10 +46,14 @@ We will give chance-duel resolution exactly one owner per environment, with the
 oracle demoted from dependency to opportunistic acceleration:
 
 1. **One settle path.** The worker reaper is the only component that settles
-   chance duels on Saigon. The keeper no longer expires a duel that is still
-   fallback-eligible: `expireDuel` fires only after the fallback path is exhausted
-   (announce window passed without a successful execution). One process, one
-   priority ladder: VRF callback → announce+execute fallback → expire.
+   chance duels on Saigon. It already holds the operator key (it signs
+   `createDuel`), so it announces the fallback at `createdBlock + FALLBACK_MIN_AGE`
+   with no role changes. The keeper stays roleless by design
+   (`apps/worker/src/keeper-main.ts`): it never announces, and it calls
+   permissionless `expireDuel` only when `duelExpirationBlocks` have passed with no
+   fallback announcement — the backstop after the owner had its window, never a
+   rival in it. One process, one priority ladder: VRF callback → announce+execute
+   fallback → expire.
 2. **Timing guard, on-chain and in code.** A Safe transaction sets
    `duelExpirationBlocks = 900` on Saigon (bounds: `MIN_DUEL_EXPIRATION_BLOCKS=300`,
    `MAX_DUEL_EXPIRATION_BLOCKS=30 days`, `CryptoDuelsVaultAdmin.sol:30,42`), so
@@ -71,6 +75,12 @@ oracle demoted from dependency to opportunistic acceleration:
    `contracts/contracts/test/TestnetVRFCoordinator.sol`, happens only if testnet
    gameplay density demands it. Phase 1 ships no contract deployment.
 
+Phase 1 scope boundary: the player-funded VRF fee of ADR-0022 stays in place —
+`createDuel` still requests randomness and the intent still pays RON — so the
+"no RON needed beyond gas" UX is *not* part of phase 1 and
+`PRE-MAINNET-CHECKLIST` C11 remains open. Removing the testnet fee is contract
+work and belongs to phase 2 alongside the timing upgrade.
+
 This decision changes no fund flow: escrow, refunds, fees and the permissionless
 expiry of ADR-0021 are untouched; it changes only *who* resolves and *when*.
 
@@ -83,9 +93,9 @@ expiry of ADR-0021 are untouched; it changes only *who* resolves and *when*.
   of a runbook step; no new contracts; the QA flag family disappears.
 - **Negative**: the blockhash seed is proposer-influenceable in principle — an
   accepted risk on testnet stakes that must never graduate to mainnet; fallback
-  settlement costs two keeper transactions (announce + execute) and needs the
-  keeper funded with RON and holding `OPERATOR_ROLE` on Saigon (or waiting until
-  the +600 permissionless window); worst-case wait stays ~12 minutes until phase 2.
+  settlement costs two worker transactions (announce + execute); worst-case wait
+  stays ~12 minutes until phase 2, and the RON fee the player funds the oracle
+  with is unchanged until phase 2 removes it.
 - **Trade-off**: on testnet we buy guaranteed liveness with weaker randomness; on
   mainnet we keep cryptographic strength and accept VRF-bound latency, with the
   blockhash fallback as the outage insurance this incident proves is necessary.
