@@ -121,8 +121,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           // react-doctor-disable-next-line react-doctor/nextjs-no-native-script,react-doctor/rendering-script-defer-async,react-doctor/no-undeferred-third-party
           // eslint-disable-next-line @next/next/no-sync-scripts -- dev-only react-scan overlay; rationale in the comment block above
           <script
-            src="https://unpkg.com/react-scan/dist/auto.global.js"
+            // Pinned version + SRI: a floating URL is an unchecked third-party script
+            // that can change under us between runs. Bump both together.
+            src="https://unpkg.com/react-scan@0.5.7/dist/auto.global.js"
+            integrity="sha384-DDZCsimcjpG92OUulxf7DHi4rGS/fNIW7lC5DT8+5ftaTDiUKfzIq+pDTUbPjC86"
             crossOrigin="anonymous"
+            referrerPolicy="no-referrer"
             nonce={nonce}
             suppressHydrationWarning
           />
