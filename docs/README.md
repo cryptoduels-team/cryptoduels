@@ -147,7 +147,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [product/MOTION.md](product/MOTION.md) | **N** — movimiento: cuándo se justifica una animación, revelado sin movimiento, qué no se anima nunca | 2026-11-07 |
 | [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida, política de red y de bloqueo | 2026-10-26 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | **F** — snapshot de mercado (2026-03); registro histórico, re-verificar antes de usarlo en decisiones | 2026-10-26 |
-| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-10-26 |
+| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-11-12 |
 | [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-26 |
 | [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-27 |
 
@@ -250,7 +250,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/README.md](runbooks/README.md) | **R** — Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-11-11 |
 | [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | **R** — Operator wallet caída/agotada | 2026-10-27 |
 | [runbooks/redis-loss.md](runbooks/redis-loss.md) | **R** — Pérdida de Redis (total o parcial): diagnóstico, reconstrucción por clase de durabilidad y ensayo | 2026-11-08 |
-| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa VRF corregida 2026-11-01) | 2026-11-01 |
+| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa corregida a la escalera de ADR-0033) | 2026-11-12 |
 | [runbooks/vrf-coordinator-mismatch.md](runbooks/vrf-coordinator-mismatch.md) | **R** — Coordinador VRF desalineado: arranque rechazado o firma pausada | 2026-11-09 |
 | [runbooks/vrf-forensics.md](runbooks/vrf-forensics.md) | **R** — Forense de un duelo de azar: estado en cadena, los dos relojes del respaldo, y si el VRF se pidió y se cumplió | 2026-11-12 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-27 |

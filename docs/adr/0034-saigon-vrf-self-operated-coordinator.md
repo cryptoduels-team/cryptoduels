@@ -39,6 +39,11 @@ Measured on 2026-11-12 (see `docs/runbooks/vrf-forensics.md` for the method):
   verifier (`verifyVRFProof`, draft-irtf-cfrg-vrf-05, secp256k1) are the witnet ECVRF
   suite (MIT), included in the coordinator's verified sources. An on-chain verifier is
   therefore available without reconstructing Ronin's unpublished repositories.
+- **ADR-0016's boundary is preserved.** That decision retired arbitrary operator seed
+  injection and made the coordinator the only source of randomness. A self-operated
+  oracle key stays inside it: the only seed source is a proof verified on chain
+  against a committed key hash, never an operator-supplied value — and it stays
+  testnet-only, exactly where ADR-0016's mainnet prohibition has always pointed.
 - The vault consumes the coordinator through an immutable address
   (`contracts/contracts/vendor/VRFConsumer.sol`), so switching coordinators requires a
   vault implementation upgrade — the same procedure the proxy already supports.
