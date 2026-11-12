@@ -2,6 +2,15 @@
 
 > **Clase: R (recetario)**
 
+> **Premisa corregida (ADR-0033, 2026-11-12).** Un duelo de azar ya no depende de que el
+> oráculo conteste: la escalera tiene dueño único (el reaper) y el respaldo blockhash se
+> anuncia a los `FALLBACK_MIN_AGE` bloques y se ejecuta a los `+FALLBACK_REVEAL_DISTANCE`.
+> La expiración abre **después** (`duelExpirationBlocks`, 900 en Saigon), así que el
+> reembolso dejó de competir con la liquidación. Si un duelo queda ACTIVE sin resolver,
+> el sospechoso ya no es solo el oráculo: revisa primero si la escalera corrió
+> (`docs/runbooks/vrf-forensics.md`). El worker se niega a arrancar si los tiempos están
+> invertidos (`FALLBACK_MIN_AGE + FALLBACK_REVEAL_DISTANCE >= duelExpirationBlocks`).
+>
 > **Premisa corregida (2026-11-01).** Este runbook describe un callback VRF. El callback existe, pero
 > **no se llama como en el patrón de Chainlink**: es `_fulfillRandomSeed(reqHash, randomSeed)`
 > (`CryptoDuelsVault.sol:317`), heredado del consumidor VRF del vendor. Buscar

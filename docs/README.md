@@ -238,6 +238,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0030-hexagonal-layering-migration.md](adr/0030-hexagonal-layering-migration.md) | **D** — Contrato de la migración hexagonal: capas dentro de cada módulo, test de imports como criterio de hecho, orden `duels/`→`matchmaking/`→`chess/`→`events/`→frontend, `contracts/` fuera | 2026-11-01 |
 | [adr/0031-hexagonal-scope-and-admission.md](adr/0031-hexagonal-scope-and-admission.md) | **D** — Alcance real del hexágono: 11 de 236 archivos en capas, screaming completa, criterio de admisión operativo, `infra/` declarada como capa de adaptadores | 2026-11-02 |
 | [adr/0032-wagmi-v3-migration-plan.md](adr/0032-wagmi-v3-migration-plan.md) | **D** — Migración a Wagmi v3 bloqueada: tanto-widget declara peer `wagmi: 2.x` y usa `useAccount`, que v3 renombra | 2026-11-10 |
+| [adr/0033-chance-duel-resolution-single-owner.md](adr/0033-chance-duel-resolution-single-owner.md) | **D** — Los duelos de azar tienen un único dueño de resolución: VRF si responde, fallback blockhash si no, expiración solo al final; el oráculo nunca bloquea el resultado | 2026-11-12 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -250,6 +251,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/redis-loss.md](runbooks/redis-loss.md) | **R** — Pérdida de Redis (total o parcial): diagnóstico, reconstrucción por clase de durabilidad y ensayo | 2026-11-08 |
 | [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa VRF corregida 2026-11-01) | 2026-11-01 |
 | [runbooks/vrf-coordinator-mismatch.md](runbooks/vrf-coordinator-mismatch.md) | **R** — Coordinador VRF desalineado: arranque rechazado o firma pausada | 2026-11-09 |
+| [runbooks/vrf-forensics.md](runbooks/vrf-forensics.md) | **R** — Forense de un duelo de azar: estado en cadena, los dos relojes del respaldo, y si el VRF se pidió y se cumplió | 2026-11-12 |
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | **R** — Mass cancel / incidente sistémico | 2026-10-27 |
 | [runbooks/waypoint-stranded-balance.md](runbooks/waypoint-stranded-balance.md) | **R** — Jugador con saldo en dirección Waypoint no migrada (preventivo; sin casos en producción) | 2026-10-27 |
 | [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | **R** — Consent flip de bots | 2026-10-27 |

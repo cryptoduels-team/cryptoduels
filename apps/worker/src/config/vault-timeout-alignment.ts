@@ -111,8 +111,7 @@ export async function verifyVaultTimeoutAlignment(deps: VaultTimeoutAlignmentDep
  * Initial check plus periodic re-check. Returns an idempotent stop function.
  *
  * @returns Stop function (safe to call multiple times).
- */
-export async function verifyAndWatchVaultTimeoutAlignment(
+ */ export async function verifyAndWatchVaultTimeoutAlignment(
   deps: VaultTimeoutWatchDeps,
 ): Promise<() => void> {
   // Initial check at boot (non-fatal — does not throw).
@@ -129,4 +128,103 @@ export async function verifyAndWatchVaultTimeoutAlignment(
   }, intervalMs);
 
   return () => clearInterval(timer);
+}
+
+// ── Settle ladder reachability (ADR-0033) ─────────────────────────────
+
+export interface SettleLadderDeps {
+  publicClient: Pick<PublicClient, 'readContract'>;
+  vaultAddress: `0x${string}`;
+}
+
+/**
+ * The three values that decide whether the ladder can finish in time.
+ *
+ * Declared here rather than added to the shared `vaultAbi`, which is at its size
+ * budget: these two constants are public on the vault and read by this module only.
+ */
+const SETTLE_LADDER_ABI = [
+  {
+    inputs: [],
+    name: 'FALLBACK_MIN_AGE',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'FALLBACK_REVEAL_DISTANCE',
+    outputs: [{ name: '', type: 'uint256' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const;
+
+/**
+ * Refuse to boot when the permissionless fallback cannot settle a chance duel
+ * before expiration opens (ADR-0033 S2).
+ *
+ * Unlike the drift watch above, this one THROWS. A drift in
+ * `emergencyTimeoutBlocks` only delays a last-resort refund; an inverted ladder
+ * silently converts every instant game into a refund while the worker looks
+ * healthy — the failure mode of the Saigon incident on 2026-11-12. The one thing
+ * that must not happen is booting into it.
+ *
+ * Read failures are not inverted ladders: a transient RPC error logs a warning and
+ * lets the worker boot, which is what the rest of this module already promises.
+ */
+export async function assertSettleLadderReachable(deps: SettleLadderDeps): Promise<void> {
+  let minAge: bigint;
+  let revealDistance: bigint;
+  let expiration: bigint;
+
+  try {
+    minAge = (await deps.publicClient.readContract({
+      address: deps.vaultAddress,
+      abi: SETTLE_LADDER_ABI,
+      functionName: 'FALLBACK_MIN_AGE',
+    })) as bigint;
+    revealDistance = (await deps.publicClient.readContract({
+      address: deps.vaultAddress,
+      abi: SETTLE_LADDER_ABI,
+      functionName: 'FALLBACK_REVEAL_DISTANCE',
+    })) as bigint;
+    expiration = (await deps.publicClient.readContract({
+      address: deps.vaultAddress,
+      abi: vaultAbi,
+      functionName: 'duelExpirationBlocks',
+    })) as bigint;
+  } catch (err) {
+    logger.warn('vault:settle_ladder_read_failed', {
+      error: err instanceof Error ? err.message : String(err),
+      action: 'vault_settle_ladder',
+    });
+    return;
+  }
+
+  // 0 = expiration disabled: there is no refund race to lose.
+  if (expiration === 0n) {
+    logger.info('vault:settle_ladder_expiration_disabled', {
+      action: 'vault_settle_ladder',
+      vaultAddress: deps.vaultAddress,
+    });
+    return;
+  }
+
+  const earliestSettleBlock = minAge + revealDistance;
+  if (earliestSettleBlock >= expiration) {
+    throw new Error(
+      `settle ladder unreachable: FALLBACK_MIN_AGE (${minAge}) + FALLBACK_REVEAL_DISTANCE ` +
+        `(${revealDistance}) = ${earliestSettleBlock} blocks, but duelExpirationBlocks is ` +
+        `${expiration}. The permissionless fallback can never settle a chance duel before ` +
+        `the refund opens, so every instant game would silently refund (ADR-0033).`,
+    );
+  }
+
+  logger.info('vault:settle_ladder_reachable', {
+    action: 'vault_settle_ladder',
+    earliestSettleBlock: earliestSettleBlock.toString(),
+    expiration: expiration.toString(),
+    marginBlocks: (expiration - earliestSettleBlock).toString(),
+  });
 }

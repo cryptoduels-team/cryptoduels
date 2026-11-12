@@ -46,6 +46,7 @@ const { mockRouter, mockSearchParamGet, mockWs } = vi.hoisted(() => ({
     opponent: null as string | null,
     isOpponentBot: false,
     lastError: null as WsErrorNumber | null,
+    forceCancelledDuel: null as { duelId: string; reason: string } | null,
     send: vi.fn(),
     dispatch: vi.fn(),
   },
@@ -483,5 +484,58 @@ describe('Fix 3 — confirming state on pending timeout', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
 
     vi.useRealTimers();
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────
+// ADR-0033, S4: force-cancelled duel shows real outcome, not "searching"
+// ──────────────────────────────────────────────────────────────────────
+
+describe('ADR-0033, S4 — forceCancelledDuel renders CancelledState on /matchmaking', () => {
+  it('LM.S4.1 — forceCancelledDuel set: shows CancelledState heading + reason label', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.forceCancelledDuel = { duelId: 'duel-expired', reason: 'expired' };
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Duelo cancelado' })).toBeInTheDocument();
+    expect(screen.getByText('Duelo expirado')).toBeInTheDocument();
+  });
+
+  it('LM.S4.2 — forceCancelledDuel with reason=emergency: shows correct reason', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.forceCancelledDuel = { duelId: 'duel-emergency', reason: 'emergency' };
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+
+    expect(screen.getByText('Cancelado por seguridad')).toBeInTheDocument();
+  });
+
+  it('LM.S4.3 — forceCancelledDuel: "Jugar de nuevo" button fires push to /matchmaking', () => {
+    mockSearchParamGet.mockImplementation((key) =>
+      key === 'tier' ? '2' : key === 'game' ? '0' : null,
+    );
+    mockWs.forceCancelledDuel = { duelId: 'duel-42', reason: 'expired' };
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+
+    fireEvent.click(screen.getByRole('button', { name: /jugar de nuevo/i }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/matchmaking?game=0&tier=2');
+  });
+
+  it('LM.S4.4 — forceCancelledDuel: "Volver al lobby" button fires push("/lobby")', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.forceCancelledDuel = { duelId: 'duel-42', reason: 'expired' };
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+
+    fireEvent.click(screen.getByRole('button', { name: /volver al lobby/i }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/lobby');
+  });
+
+  it('LM.S4.5 — without forceCancelledDuel: defaults to "searching" (no regression)', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.forceCancelledDuel = null;
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Buscando oponente…' }),
+    ).toBeInTheDocument();
   });
 });

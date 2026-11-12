@@ -17,6 +17,7 @@ import type { Config } from '../config.js';
 import { verifyAndWatchVrfCoordinatorAlignment } from '../duels/vrf-coordinator-guard.js';
 import { logger } from '../logger.js';
 import { startChainIdWatch, verifyChainId } from '../operator/clients.js';
+import { assertSettleLadderReachable } from './vault-timeout-alignment.js';
 
 export interface RpcGuardsDeps {
   config: Pick<Config, 'chainId' | 'vaultAddress' | 'testnetVrfAddress' | 'vrfAddress'>;
@@ -82,6 +83,14 @@ export async function startRpcGuards(deps: RpcGuardsDeps): Promise<RpcGuardResul
       readContract(...args: unknown[]): Promise<unknown>;
     };
     await verifyChainId(pc, deps.config.chainId);
+
+    // Fail-fast (ADR-0033): the permissionless fallback must be able to settle a
+    // chance duel before expiration opens. Booting into the inverted timings looks
+    // healthy while every instant game silently refunds.
+    await assertSettleLadderReachable({
+      publicClient: pc as PublicClient,
+      vaultAddress: deps.config.vaultAddress as `0x${string}`,
+    });
 
     // Fail-fast + hot drift watch: coordinator must match the vault's
     // (mismatch hung every instant duel — live Saigon incident 2026-10-10).

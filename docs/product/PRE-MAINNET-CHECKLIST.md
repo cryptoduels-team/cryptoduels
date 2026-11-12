@@ -90,7 +90,7 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | B10 | Monitoring activo (Vercel Analytics, Grafana o equivalente) | **UNKNOWN** | Los logs estructurados existen; el pipeline a producción no está verificado | Y |
 | B11 | SLOs definidos | **PENDING** | — | Y |
 | B12 | Runbook: operator caído | **DONE** | `docs/runbooks/operator-wallet-down.md` | Y |
-| B13 | Runbook: VRF atascado | **DONE** | `docs/runbooks/vrf-callback-stuck.md` | Y |
+| B13 | Runbook: VRF atascado | **DONE** | `docs/runbooks/vrf-callback-stuck.md` (premisa corregida a la escalera de dueño único de ADR-0033) + forense en `vrf-forensics.md` | Y |
 | B14 | Runbook: cancelación masiva | **DONE** | `docs/runbooks/mass-cancel.md` | Y |
 | B15 | ~~Runbook de pausa de emergencia~~ | **N/A** | Retirado por decisión (2026-10-14). La capacidad de pausa está cubierta en `mass-cancel.md` y `SAFE-RUNBOOK.md` | N |
 | B16 | Procedimiento de pausa probado en testnet con multisig | **PENDING** | Depende de B1 | Y |
@@ -130,7 +130,7 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | D1 | `cancelDuel()` probado end-to-end en Saigon con 2 wallets | **UNKNOWN** | Hay tests unitarios; falta la prueba manual | Y |
 | D2 | `withdraw()` funciona con el worker caído | **DONE** | Invariante on-chain, documentada en `VAULT-CONSTITUTION.md` | Y |
 | D3 | `emergencyCancel()` probado con multisig en testnet | **PENDING** | Los tests cubren la función; el flujo con multisig depende de B1 | Y |
-| D4 | Procedimiento si el coordinador VRF está caído | **PENDING** | `cancelDuel` cubre el caso usuario por usuario; falta el procedimiento global | Y |
+| D4 | Procedimiento si el coordinador VRF está caído | **DONE** | Ya no es un procedimiento: es una propiedad estructural (ADR-0033). La escalera VRF → fallback blockhash → expiración tiene dueño único (el reaper), la expiración abre solo cuando la escalera no puede liquidar, y el worker se niega a arrancar si los tiempos se invierten. Forense: `docs/runbooks/vrf-forensics.md`; mitigación: `vrf-callback-stuck.md` | N |
 | D5 | `pause()` no bloquea `withdraw()` ni `cancelDuel()` | **DONE** | Forzado on-chain, con test | Y |
 | D6 | Rotación de la hot-key del operator, con procedimiento | **PENDING** | — | Y |
 | D7 | Backup de eventos on-chain | **PENDING** | — | N |

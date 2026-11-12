@@ -152,49 +152,25 @@ export async function handleStaleDuel(
   if (onChainStatus === ON_CHAIN_STATUS.ACTIVE) {
     const blocksElapsed = currentBlock - createdBlock;
 
-    // ADR-0021 policy: the 10-minute window IS the promise made to the player,
-    // so the permissionless refund outranks every other path. Checked first,
-    // it is what makes the refund automatic: the fallback settle path below
-    // yields with `return false` while it waits for its much longer ladder, so
-    // the previous ordering could keep an instant duel past the deadline
-    // forever — money stuck with no way out except a manual operator call.
-    if (host.config.vaultAddress && blocksElapsed >= EXPIRATION_FLOOR_BLOCKS) {
-      const expirationBlocks = await host.expirationWindow();
-      if (expirationBlocks > 0n && blocksElapsed >= expirationBlocks) {
-        const refunded = await attemptExpire(
-          {
-            creator: host.creator,
-            publicClient: host.publicClient,
-            duelState: host.duelState,
-            matchmaking: host.matchmaking,
-            sessions: host.sessions,
-            vaultAddress: host.config.vaultAddress,
-          },
-          duel,
-          duelIdStr,
-          now,
-        );
-        // The promise is automatic money back. If it cannot be delivered the
-        // player's funds stay locked, which is an incident, not a warning.
-        if (!refunded) maybeLogRefundOverdue(duelIdStr, blocksElapsed, expirationBlocks);
-        return refunded;
-      }
-    }
-
-    // Early signal that the oracle is degraded: a chance duel whose request is
-    // still unfilled long before the refund deadline. (With the shipped
-    // 300-block window the commit-to-future-block ladder below cannot finish
-    // before expiry, so it is a fallback for a longer window, not the fast
-    // path this comment once claimed.)
-    const vrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string;
-    if (!onChainIsSkill && vrfHash !== EMPTY_BYTES32) {
-      maybeLogVrfOverdue(duelIdStr, blocksElapsed);
-    }
-
-    // Instant games with no VRF hash can never resolve — settle via
-    // the two-step commit-to-future-block fallback. A matched instant duel
-    // always settles; never refunds.
+    // ADR-0033: one settle ladder per class of duel, and the ladder owns the duel.
+    //
+    // Chance duels settle first and refund only when the ladder is structurally
+    // unavailable (`escalate`). Before ADR-0033 the refund was checked first, so at
+    // the production window (announce 300, execute +50, expiration 300) the refund
+    // always won by 50 blocks: duel 10 on Saigon expired at +322 with zero
+    // FallbackAnnounced events, and every chance duel silently refunded instead of
+    // resolving. `escalate` still reaches the refund below, past the real on-chain
+    // deadline — the ladder is the owner, not a lock.
     if (!onChainIsSkill) {
+      // Early signal that the oracle is degraded: the request is still unfilled and
+      // the ladder is about to settle around it. Emitted BEFORE the ladder so a
+      // working fallback never hides a broken oracle (ADR-0033 keeps the oracle
+      // visible as a signal even after demoting it to a dependency).
+      const ladderVrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as string;
+      if (ladderVrfHash !== EMPTY_BYTES32) {
+        maybeLogVrfOverdue(duelIdStr, blocksElapsed);
+      }
+
       const selfHealDeps = {
         recovery: host.recovery,
         duelState: host.duelState,
@@ -237,6 +213,35 @@ export async function handleStaleDuel(
       // 'escalate' — the settle path is structurally unavailable. The only
       // contract-sanctioned exit left is the permissionless expiration refund
       // below, and only past its real on-chain deadline.
+    }
+
+    // ADR-0021 policy: the refund window IS the promise made to the player, so for
+    // a duel the ladder cannot settle (skill duels, and chance duels that escalated)
+    // it outranks every other path. Checked first for those classes, it is what
+    // makes the refund automatic: the fallback settle path above yields with
+    // `return false` while it waits for its ladder, so restoring the old ordering
+    // for chance duels would keep a refundable duel past the deadline forever.
+    if (host.config.vaultAddress && blocksElapsed >= EXPIRATION_FLOOR_BLOCKS) {
+      const expirationBlocks = await host.expirationWindow();
+      if (expirationBlocks > 0n && blocksElapsed >= expirationBlocks) {
+        const refunded = await attemptExpire(
+          {
+            creator: host.creator,
+            publicClient: host.publicClient,
+            duelState: host.duelState,
+            matchmaking: host.matchmaking,
+            sessions: host.sessions,
+            vaultAddress: host.config.vaultAddress,
+          },
+          duel,
+          duelIdStr,
+          now,
+        );
+        // The promise is automatic money back. If it cannot be delivered the
+        // player's funds stay locked, which is an incident, not a warning.
+        if (!refunded) maybeLogRefundOverdue(duelIdStr, blocksElapsed, expirationBlocks);
+        return refunded;
+      }
     }
 
     // Check if enough blocks have elapsed for on-chain emergency cancel.

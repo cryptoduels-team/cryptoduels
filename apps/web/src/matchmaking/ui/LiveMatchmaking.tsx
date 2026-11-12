@@ -8,6 +8,7 @@ import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { CancelledState } from '@/duels/ui/CancelledState';
 import { getGameIcon } from '@/games/registry';
 import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
@@ -98,6 +99,7 @@ function LiveMatchmakingInner() {
     lastError: ws.lastError ?? (pendingTimedOut ? PENDING_TIMEOUT_CODE : null),
     activeDuelId: ws.activeDuelId,
     matchPhase: ws.matchPhase,
+    forceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
 
   // Pending timeout: start a one-shot timer while phase='matching'. The timer
@@ -253,6 +255,7 @@ function LiveMatchmakingInner() {
   const isError = phase === 'error';
   const isConfirming = phase === 'confirming';
   const isMatching = phase === 'matching';
+  const isCancelled = phase === 'cancelled';
 
   // Show connection warning when WS is not connected
   const isWsReady = ws.state === 'connected';
@@ -311,6 +314,16 @@ function LiveMatchmakingInner() {
           ) : isMatching ? (
             <m.div key="matching" {...FADE_PROPS}>
               <MatchingState onCancel={handleCancel} />
+            </m.div>
+          ) : isCancelled ? (
+            <m.div key="cancelled" {...FADE_PROPS}>
+              <CancelledState
+                reason={ws.forceCancelledDuel?.reason ?? 'emergency'}
+                onPlayAgain={() =>
+                  push(`/matchmaking?game=${assignedGameId ?? preselectedGameId}&tier=${tierId}`)
+                }
+                onBackToLobby={() => push('/lobby')}
+              />
             </m.div>
           ) : (
             <m.div key="searching" {...FADE_PROPS}>

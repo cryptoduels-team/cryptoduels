@@ -41,7 +41,14 @@ const PAUSE_FN = vi.fn();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const MOCK_PUBLIC_CLIENT: Record<string, any> = {
   getChainId: vi.fn().mockResolvedValue(202601),
-  readContract: vi.fn(),
+  // ADR-0033: boot also proves the settle ladder can finish before expiration.
+  // A reachable ladder (300 + 50 < 900) keeps every other guard test unaffected.
+  readContract: vi.fn(async ({ functionName }: { functionName: string }) => {
+    if (functionName === 'FALLBACK_MIN_AGE') return 300n;
+    if (functionName === 'FALLBACK_REVEAL_DISTANCE') return 50n;
+    if (functionName === 'duelExpirationBlocks') return 900n;
+    return 0n;
+  }),
   getBlockNumber: vi.fn().mockResolvedValue(BigInt(123456789)),
   getBlock: vi.fn(),
 };

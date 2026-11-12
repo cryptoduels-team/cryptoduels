@@ -23,6 +23,7 @@ import {
   validateAddress,
   validatePrivateKey,
 } from './field-validators.js';
+import { resolveVrfAutoFulfillQa } from './vrf-auto-fulfill.js';
 
 // ---------------------------------------------------------------------------
 // Re-exports — preserve the public API for callers that import from
@@ -142,13 +143,11 @@ function buildConfig() {
         ? ('' as const)
         : validateAddress(raw.TESTNET_VRF_ADDRESS, 'TESTNET_VRF_ADDRESS'),
 
-    /**
-     * Require explicit opt-in to auto-fulfill VRF pending requests via a
-     * QA/local coordinator that has fulfillPending() (default false -- fail-closed).
-     * The canonical VRF coordinators (mainnet and Saigon) do NOT have
-     * fulfillPending(); they resolve duels through on-chain async VRF.
-     */
-    vrfAutoFulfillQa: raw.VRF_AUTO_FULFILL_QA === 'true',
+    /** Opt-in to auto-fulfill via a QA coordinator with fulfillPending(); off for canonical Ronin ones (ADR-0033). */
+    vrfAutoFulfillQa: resolveVrfAutoFulfillQa(
+      raw.VRF_AUTO_FULFILL_QA === 'true',
+      raw.TESTNET_VRF_ADDRESS,
+    ),
     /**
      * Feature flag: use XState v5 machine for VRF request lifecycle.
      * Increment 1 -- machine is standalone; production flows (creator,
@@ -394,7 +393,7 @@ if (config.testnetVrfAddress) {
     reason: 'testnetVrfAddress configured',
     autoFulfill: config.vrfAutoFulfillQa,
     hint: config.vrfAutoFulfillQa
-      ? 'VRF_AUTO_FULFILL_QA=true -- fulfillPending() will run after createDuel.'
-      : 'VRF_AUTO_FULFILL_QA=false (default) -- fulfillPending() is disabled. On-chain async VRF resolves duels.',
+      ? 'VRF_AUTO_FULFILL_QA=true and a non-canonical coordinator -- fulfillPending() will run after createDuel.'
+      : 'auto-fulfil is off: either VRF_AUTO_FULFILL_QA is not true, or TESTNET_VRF_ADDRESS is a canonical Ronin coordinator that has no fulfillPending(). On-chain async VRF resolves duels.',
   });
 }
