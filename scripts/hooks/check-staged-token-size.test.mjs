@@ -147,6 +147,17 @@ test('captured golden fixtures and snapshots are excluded', () => {
   assert.equal(isExcluded('apps/web/src/__snapshots__/x.snap'), true);
 });
 
+test('vendored third-party source is excluded — its value is being verbatim', () => {
+  // The ECVRF verifier Ronin's coordinator ships, copied byte for byte. Splitting
+  // it to fit a reading budget would destroy the property that makes it useful.
+  assert.equal(isExcluded('contracts/contracts/vendor/VRF.sol'), true);
+  assert.equal(isExcluded('contracts/contracts/vendor/VRFConsumer.sol'), true);
+  // Not a blanket escape hatch: an authored file merely named "vendor" deeper in
+  // the tree, or a directory that only looks similar, stays inside the budget.
+  assert.equal(isExcluded('apps/web/src/vendors-table.ts'), false);
+  assert.equal(isExcluded('docs/vendorish.md'), false);
+});
+
 test('binaries, minified bundles and editor leftovers are excluded', () => {
   for (const p of [
     'apps/web/public/logo.png',

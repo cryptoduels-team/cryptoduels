@@ -49,6 +49,11 @@ export const EXCLUDED_PATTERNS = Object.freeze([
   /(^|\/)(generated|dist|\.next|\.turbo|coverage|typechain|typechain-types|artifacts|cache|deployments|out|__generated__)\//,
   // Captured fixtures: data recorded from a run, not written.
   /(^|\/)(tests\/golden|__golden__|__snapshots__)\//,
+  // Vendored third-party source: copied verbatim on purpose, because its value is
+  // being identical to what runs on chain (contracts/contracts/vendor/VRF.sol is
+  // the ECVRF verifier Ronin's coordinator ships). Nobody authors it here, so
+  // splitting it to fit a reading budget would destroy the only reason it exists.
+  /(^|\/)vendor\//,
   // Binaries: bytes/4 means nothing and no agent reads them.
   /\.(png|jpe?g|gif|webp|avif|ico|svg|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|pdf|zip|gz|tgz|wasm|so|dll|exe|node|bin)$/i,
   // Minified bundles.
