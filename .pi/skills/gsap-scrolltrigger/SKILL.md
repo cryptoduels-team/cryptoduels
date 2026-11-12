@@ -475,6 +475,18 @@ ScrollTrigger.create({
 });
 ```
 
+## Lo que NO se puede usar todavía (verificado 2026-11-12)
+
+`@container scroll-state(scrollable: top)` y compañía sustituirían a los listeners
+de scroll para headers que se encogen, barras de progreso y sombras de
+affordance — pero según BCD están en Chrome 133 con **Safari y Firefox en
+`false`**. En este producto eso es un no: el indicador simplemente no aparecería
+en Safari. Mientras siga así, GSAP ScrollTrigger es la opción; no cambies a
+scroll-state por modernidad.
+
+`@container style(--token: value)` es distinto: Chrome 111, **Safari 18**,
+Firefox 151. Ver `tailwind-v4-shadcn`.
+
 ## Reference URLs
 
 - Official docs: https://gsap.com/docs/v3/Plugins/ScrollTrigger/
