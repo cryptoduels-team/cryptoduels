@@ -218,8 +218,13 @@ if [ -n "$SOL_FILES" ]; then
   echo "Solhint: checking staged .sol files..."
   # git diff emits repo-root-relative paths; solhint runs from contracts/ to
   # pick up .solhint.json, so strip the leading contracts/ prefix.
-  RELATIVE_FILES=$(echo "$SOL_FILES" | awk '{ sub(/^contracts\//, ""); print }')
-  if ! gate_run solhint sh -c "cd contracts && echo \"$RELATIVE_FILES\" | xargs -r npx solhint"; then
+  # Vendored third-party source is not linted: its style rules assume code we
+  # author, and the file's value is being verbatim what runs on chain (see
+  # check-staged-token-size.mjs for the same exclusion and its rationale).
+  RELATIVE_FILES=$(echo "$SOL_FILES" | awk '{ sub(/^contracts\//, ""); print }' | grep -v '^contracts/vendor/' || true)
+  if [ -z "$RELATIVE_FILES" ]; then
+    gate_skip solhint "only vendored .sol files staged"
+  elif ! gate_run solhint sh -c "cd contracts && echo \"$RELATIVE_FILES\" | xargs -r npx solhint"; then
     echo "Solhint found issues. Fix before committing."
     exit 1
   fi
