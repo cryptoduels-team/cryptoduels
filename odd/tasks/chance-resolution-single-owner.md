@@ -55,3 +55,33 @@ Spec source: `docs/adr/0033-chance-duel-resolution-single-owner.md` (approved 20
   cumplimientos en ~200 000 bloques; `duel-reaper-stale.ts:161` pone la expiración
   antes del fallback y su propio comentario admite que el fallback no puede terminar
   antes de la expiración.
+
+## Commits
+
+| Tarea | Commit | Evidencia |
+|---|---|---|
+| T1 | `191cc1471` | RED primero (`ADR-0033 S1` fallaba con 0 llamadas a `announceFallback`), luego verde. 3 tests codificaban el orden viejo y se reescribieron. `src/duels` 309/309. |
+| T2 | `ced6f6160` | 4 tests nuevos (inversión, margen, expiración deshabilitada, RPC caído). `src/config` 82/82. |
+| T3 | `25868ae54` | 5 tests nuevos del resolutor; la flag ya no puede dispararse contra un coordinador canónico. `src/duels`+`src/matchmaking` 653/653. |
+| T5 | `030d4c7ca` | Runbook `vrf-forensics.md`; los 5 scripts `diag-*.ts` eliminados tras documentarlos. |
+| T6 | `4b4729c25` | Checklist D4 → DONE; B13 con premisa corregida; runbook de callback actualizado. |
+
+Verificación acumulada: `pnpm --filter worker test:run` → **3033 passed, 4 skipped** (301 archivos).
+
+## Desviación registrada (a decisión del director)
+
+T3 se implementó como **fail-closed por dirección** (la flag se ignora si el coordinador
+configurado es el canónico de Ronin) en lugar de borrar `fulfillPendingVrf`. Motivo:
+esa ruta no es solo una flag, está cableada en la saga del bot
+(`matchmaking/bot-saga-deps.ts`) que el director usa para probar. El ADR pedía borrar el
+camino de código; borrarlo habría eliminado el bucle de QA junto con la trampa. La regla
+nueva hace la trampa imposible igual y conserva la QA contra un coordinador mock.
+
+## Pendiente de decisión del director
+
+`VRF_AUTO_FULFILL_QA` sigue presente en las variables de Railway de producción. Ya es
+inocuo (la guarda lo fuerza a off), pero el ADR pide retirarlo del entorno. Comando:
+`railway variables --service worker --remove VRF_AUTO_FULFILL_QA`.
+Además, la tx del Safe (`setDuelExpirationBlocks(900)`) es requisito para que el guard
+no aborte el arranque en Saigon: con 300 la inversión sigue vigente y el worker, por
+diseño, se negará a arrancar. **Orden obligatorio: primero la tx, después el deploy.**
