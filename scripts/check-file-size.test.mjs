@@ -78,6 +78,17 @@ describe('check-file-size — isExcluded', () => {
     assert.equal(isExcluded('contracts/scripts/e2e-deposit-test.ts'), true);
   });
 
+  it('exempts vendored third-party source — its value is being verbatim', () => {
+    // The ECVRF verifier Ronin's coordinator ships, copied byte for byte from
+    // Chainlink (MIT). Splitting it to fit the cap would break the property
+    // that makes it trustworthy.
+    assert.equal(isExcluded('contracts/contracts/vendor/VRF.sol'), true);
+    assert.equal(isExcluded('contracts/contracts/vendor/VRFConsumer.sol'), true);
+    // Not a blanket escape hatch: a file merely named like one stays capped.
+    assert.equal(isExcluded('apps/web/src/vendors-table.ts'), false);
+    assert.equal(isExcluded('contracts/contracts/VRFCoordinator.sol'), false);
+  });
+
   it('exempts .stryker-tmp/ sandboxes', () => {
     assert.equal(isExcluded('apps/web/.stryker-tmp/sandbox-x/src/foo.tsx'), true);
   });

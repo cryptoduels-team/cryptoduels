@@ -73,6 +73,12 @@ export const EXCLUDED_PATTERNS = Object.freeze([
   // honest. One-off operational scripts lose readability when split; they
   // are not shipped code paths, which is what the cap protects.
   /^scripts\//,
+  // Vendored third-party source: copied verbatim on purpose, because its value
+  // is being identical to what runs on chain. contracts/contracts/vendor/VRF.sol
+  // is the ECVRF verifier Ronin's coordinator ships (Chainlink, MIT); splitting
+  // it to fit a cap would destroy the only reason it exists. Same exclusion the
+  // token-budget and Solhint gates already carry.
+  /(^|\/)vendor\//,
   // Test infrastructure: the 400-line cap protects shipped code paths, and
   // both GGA-rules.md and the clean-code skill exempt these by name. Without
   // this pattern the rule was prose only -- the gate still capped them.
