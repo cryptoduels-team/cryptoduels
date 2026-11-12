@@ -29,16 +29,42 @@ export default deployScript(
 
     const { deployer } = namedAccounts;
 
+    // Ownable fixes the owner in the constructor, so "deploy then transfer" (the
+    // repo's usual flow for the vault) would leave a window where the deployer
+    // EOA owns a contract that can rotate the oracle key. Passing the Safe here
+    // closes that window: there is never a moment the EOA holds the power.
+    const configuredOwner = process.env.VRF_COORDINATOR_OWNER?.trim();
+    if (configuredOwner && !/^0x[0-9a-fA-F]{40}$/.test(configuredOwner)) {
+      throw new Error(`VRF_COORDINATOR_OWNER must be a 0x-prefixed address: "${configuredOwner}"`);
+    }
+    const initialOwner = (configuredOwner || deployer) as `0x${string}`;
+
     // ── Deploy the coordinator ────────────────────────────────────────
     const deployResult = await deploy('VRFCoordinator', {
       account: deployer,
       artifact: artifacts.VRFCoordinator,
-      args: [deployer],
+      args: [initialOwner],
       ...RONIN_TX_FEES,
     });
 
     // biome-ignore lint/suspicious/noConsole: structured deploy output
     console.log(`VRFCoordinator deployed at: ${deployResult.address}`);
+    // biome-ignore lint/suspicious/noConsole: structured deploy log
+    console.log(
+      JSON.stringify({
+        action: 'vrf_coordinator_deployed',
+        coordinator: deployResult.address,
+        owner: initialOwner,
+        ownerIsDeployer: initialOwner.toLowerCase() === deployer.toLowerCase(),
+        timestamp: Date.now(),
+      }),
+    );
+    if (initialOwner.toLowerCase() === deployer.toLowerCase()) {
+      console.warn(
+        '[VRF] Coordinator owned by the deployer EOA. Acceptable on testnet only; ' +
+          'on mainnet pass VRF_COORDINATOR_OWNER so the Safe owns the oracle key.',
+      );
+    }
 
     // ── Key commitment (optional but loud) ────────────────────────────
     const pkX = process.env.VRF_ORACLE_PUBKEY_X;
