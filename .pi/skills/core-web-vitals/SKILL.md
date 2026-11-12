@@ -193,7 +193,12 @@ export function WebVitals() {
 INP attribution usa Long Animation Frame entries para debug.
 [web.dev/top-cwv](https://web.dev/articles/top-cwv) — LoAF show longest script and buckets.
 
-### bfcache INP reset (2025)
+### Atribuir INP
+Input Delay / Processing Duration / Presentation Delay, LoAF (`forcedStyleDuration`
+vs `styleDuration`), `onINP()` de `web-vitals/attribution`:
+ver `references/inp-attribution.md`.
+
+## bfcache INP reset (2025)
 Cuando una pagina se restaura de bfcache, INP se resetea a 0.
 El usuario LO VE como una visita nueva. [web.dev/articles/inp#whats_in_an_interaction](https://web.dev/articles/inp#whats_in_an_interaction)
 
