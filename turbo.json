@@ -72,6 +72,7 @@
         "OPERATOR_PRIVATE_KEY",
         "VRF_ORACLE_KEY",
         "VRF_COORDINATOR_ADDRESS",
+        "VRF_QA_COORDINATOR",
         "INTERNAL_RATE_LIMIT_SECRET"
       ]
     },
@@ -89,7 +90,8 @@
       "passThroughEnv": [
         "OPERATOR_PRIVATE_KEY",
         "VRF_ORACLE_KEY",
-        "VRF_COORDINATOR_ADDRESS"
+        "VRF_COORDINATOR_ADDRESS",
+        "VRF_QA_COORDINATOR"
       ]
     },
     "test:run": {
@@ -106,7 +108,8 @@
       "passThroughEnv": [
         "OPERATOR_PRIVATE_KEY",
         "VRF_ORACLE_KEY",
-        "VRF_COORDINATOR_ADDRESS"
+        "VRF_COORDINATOR_ADDRESS",
+        "VRF_QA_COORDINATOR"
       ]
     },
     "test:coverage": {
@@ -126,7 +129,8 @@
       "passThroughEnv": [
         "OPERATOR_PRIVATE_KEY",
         "VRF_ORACLE_KEY",
-        "VRF_COORDINATOR_ADDRESS"
+        "VRF_COORDINATOR_ADDRESS",
+        "VRF_QA_COORDINATOR"
       ]
     },
     "lint": {},
@@ -169,7 +173,8 @@
       "passThroughEnv": [
         "OPERATOR_PRIVATE_KEY",
         "VRF_ORACLE_KEY",
-        "VRF_COORDINATOR_ADDRESS"
+        "VRF_COORDINATOR_ADDRESS",
+        "VRF_QA_COORDINATOR"
       ]
     },
     "test:property": {
@@ -196,7 +201,8 @@
       "passThroughEnv": [
         "OPERATOR_PRIVATE_KEY",
         "VRF_ORACLE_KEY",
-        "VRF_COORDINATOR_ADDRESS"
+        "VRF_COORDINATOR_ADDRESS",
+        "VRF_QA_COORDINATOR"
       ]
     }
   }

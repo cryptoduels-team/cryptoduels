@@ -126,6 +126,8 @@ export const envSchema = z.object({
   // VRF
   TESTNET_VRF_ADDRESS: stripOptionalQuotes.default(''),
   VRF_AUTO_FULFILL_QA: stripOptionalQuotes.default('false'),
+  /** Coordinators that expose fulfillPending() (mock/local only). Empty = QA path never fires. */
+  VRF_QA_COORDINATOR: stripOptionalQuotes.default(''),
   /** Feature flag: use XState v5 machine for VRF request lifecycle (increment 1, not yet wired). */
   VRF_USE_XSTATE: stripOptionalQuotes.default('false'),
   /** ECVRF oracle private key (secp256k1) for VRF oracle keeper — 64 hex chars (32 bytes) with 0x prefix. Empty = oracle keeper disabled. */
