@@ -40,7 +40,10 @@ export const ADDRESSES = Object.freeze({
   saigon: Object.freeze<CanonicalChainAddresses>({
     chainId: 202601,
     usdc: '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77',
-    vrf: '0xa60c1e07fa030e4b49eb54950adb298ab94dd312',
+    // ADR-0034: our own ECVRF coordinator, not Ronin's testnet one. Ronin's
+    // oracle network stopped serving Saigon (0 fulfilments in 4.6 days) and
+    // randomness is now served by our keeper. Mainnet still points at Ronin's.
+    vrf: '0x997021d723f3d91fa6491e34c1f980c6352d144b',
     vault: '0x7779d43095d3eee830b77aee9914e340d4253f20',
     gameResolver: '0xced36bca3fcd83e8ac518726721f22a028a9e8d7',
   }),

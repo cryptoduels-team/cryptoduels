@@ -31,16 +31,17 @@ verifica la prueba criptográfica del oráculo. Tres piezas cambian de sitio:
 ```bash
 export RPC=${SAIGON_RPC_URL:-https://saigon-testnet.roninchain.com/rpc}
 export VAULT=0x7779d43095d3eee830b77aee9914e340d4253f20
-export SAFE=<dirección del Safe que administra el vault>
+export OWNER=<la cuenta admin del vault>
 ```
 
-Si no sabes `$SAFE`: es la cuenta con `DEFAULT_ADMIN_ROLE` en el vault. Compruébalo
-con un candidato concreto (no hay forma de listar roles sin candidato):
+Si no sabes `$OWNER`: es la cuenta con `DEFAULT_ADMIN_ROLE` en el vault. Compruébalo
+con un candidato concreto (no hay forma de listar roles sin candidato: el vault no
+expone `owner()` ni `defaultAdmin()`, y `getRoleMemberCount` revierte en el RPC de Saigon):
 
 ```bash
 cast call $VAULT "hasRole(bytes32,address)(bool)" \
-  0x0000000000000000000000000000000000000000000000000000000000000000 $SAFE --rpc-url $RPC
-# true → ese es el admin
+  0x0000000000000000000000000000000000000000000000000000000000000000 $OWNER --rpc-url $RPC
+# true → esa es la que firma el upgrade y la que va como dueño del coordinador
 ```
 
 ## Paso 0 — Estado de partida (read-only)
@@ -74,37 +75,38 @@ van al coordinador) y `private_key` (secreta, va al keeper).
 cd contracts
 export VRF_ORACLE_PUBKEY_X=0x...
 export VRF_ORACLE_PUBKEY_Y=0x...
-export VRF_COORDINATOR_OWNER=$SAFE      # el contrato NACE del Safe: sin ventana
-npx hardhat deploy --network saigon --tags VRFCoordinator
+export VRF_COORDINATOR_OWNER=$OWNER   # ver «¿Quién es el dueño?» abajo
+npx hardhat deploy --network saigon --tags VRFCoordinator --skip-prompts
 ```
 
-Sin `VRF_COORDINATOR_OWNER` el dueño sería el deployer y el script lo avisa: aceptable
-en testnet, **nunca** en mainnet.
+### ¿Quién es el dueño? Depende de la red
+
+| Red | Dueño | Por qué |
+|---|---|---|
+| **Saigon (202601)** | la EOA del deployer | **No hay Safe en Saigon**: Safe v1.3.0 solo está desplegado en mainnet (`packages/shared/src/constants/safe.ts`, `RONIN_CONTRACT_NETWORKS` solo tiene la entrada 2020). No es una elección, es la única opción |
+| **Mainnet (2020)** | el Safe | Ahí sí existe, y la clave del oráculo no debe quedar en una sola cuenta |
+
+Sin `VRF_COORDINATOR_OWNER` el dueño es el deployer, que es lo correcto en Saigon. El script lo dice en voz alta: aceptable en testnet, **nunca** en mainnet.
 
 Anota la dirección que imprime el log (`coordinator`). A partir de aquí es
 `$COORD`.
 
 ## Paso 3 — Comprometer la clave pública
 
-El dueño es el Safe, así que esta llamada se propone y firma como transacción del Safe:
-
-```
-to:    $COORD
-value: 0
-data:  setOracleKey(uint256[2])  →  [<pubkeyX>, <pubkeyY>]
-```
-
-Con `cast` para construir el calldata (útil para pegarlo en el Safe):
+El dueño del coordinador es quien administra el vault (ver arriba según la red), así
+que esta llamada se firma con esa cuenta:
 
 ```bash
-cast calldata "setOracleKey(uint256[2])" "[$VRF_ORACLE_PUBKEY_X,$VRF_ORACLE_PUBKEY_Y]"
+cast send $COORD "setOracleKey(uint256[2])" \
+  "[$VRF_ORACLE_PUBKEY_X,$VRF_ORACLE_PUBKEY_Y]" \
+  --private-key $DEPLOYER_PRIVATE_KEY --rpc-url $RPC
 ```
 
 ## Paso 4 — Verificar el coordinador antes de tocar el vault
 
 ```bash
 cast call $COORD "keyHash()(bytes32)" --rpc-url $RPC    # NO puede ser 0x0
-cast call $COORD "owner()(address)"   --rpc-url $RPC    # debe ser $SAFE
+cast call $COORD "owner()(address)"   --rpc-url $RPC    # debe ser $OWNER
 cast call $COORD "oraclePk(uint256)(uint256)" 0 --rpc-url $RPC
 ```
 
@@ -132,7 +134,7 @@ Hoy son 0,05 RON; un cumplimiento gasta ~2,7M de gas que a 30 gwei son ~0,081 RO
 Si la reserva es menor que el coste, la diferencia la paga el keeper — nosotros.
 
 ```bash
-# Como admin del vault, vía Safe:
+# Como admin del vault ($OWNER), con la misma cuenta que firma el upgrade:
 #   setVrfFeeFallback(<nuevo valor en wei>)
 ```
 
