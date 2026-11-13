@@ -34,6 +34,7 @@
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
 import {
   type Address,
   createPublicClient,
@@ -58,7 +59,17 @@ import {
 // script as the record of what ran on-chain. Shared extraction would rewrite
 // history after the fact.
 
-const PROXY_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
+// The proxy comes from the single source of truth, not from this file. The v11
+// script hardcoded a proxy address, and when Saigon was redeployed on 2026-10-23
+// that address became a corpse: a younger contract with the modern storage
+// layout lives at the canonical one. Copying the constant forward would have
+// upgraded the abandoned vault — silently, since both expose activeDuelCount.
+// Verified here by reading the struct size back (12 fields = current impl).
+const PROXY_ADDRESS: Address = (process.env.VAULT_PROXY_ADDRESS ??
+  ADDRESSES.saigon.vault) as Address;
+if (!PROXY_ADDRESS) {
+  throw new Error('No vault proxy: set VAULT_PROXY_ADDRESS or set ADDRESSES.saigon.vault');
+}
 const IMPL_SLOT: Hex = toHex(BigInt(keccak256(toBytes('eip1967.proxy.implementation'))) - 1n, {
   size: 32,
 }) as Hex;

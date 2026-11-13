@@ -9,6 +9,25 @@
 > **Lo que este runbook NO hace**: no improvisa valores. Cada `$VARIABLE` se sustituye
 > por un dato real. Si falta uno, se para.
 
+## Estado en Saigon (2026-11-13)
+
+Ya ejecutado una vez, sirve de referencia de lo que queda en cadena:
+
+| Pieza | Dirección |
+|---|---|
+| Coordinador (nuestro) | `0x997021d723f3d91fa6491e34c1f980c6352d144b` |
+| Dueño del coordinador | `0x257cAd0e46E98c155765060Bed21DF70EbB5D11e` (deployer) |
+| Vault (proxy vivo) | `0x7779d43095d3eee830b77aee9914e340d4253f20` |
+| Implementación tras v12 | `0x2f8f6dd0bff3ded4e2eaf98c63303b3587e6fe2f` |
+
+> ⚠️ **El vault tiene un doble.** Saigon conserva un despliegue anterior en
+> `0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e` con 238 duelos y otra implementación.
+> El vivo es el de la tabla — el que usa el worker (`VAULT_ADDRESS`) y la fuente única
+> de direcciones. Se distinguen leyendo el tamaño de la struct: la implementación
+> moderna devuelve 12 palabras en `duels(id)`, la vieja 10. El script de upgrade toma
+> el proxy de `ADDRESSES.saigon.vault`, no de una constante escrita a mano: la v11
+> heredó una dirección que quedó muerta cuando Saigon se redesplegó el 2026-10-23.
+
 ## Antes de empezar: qué se está moviendo
 
 El coordinador es el contrato que entrega el azar. El vault le pide una semilla y él
