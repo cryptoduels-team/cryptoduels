@@ -1,0 +1,182 @@
+# Runbook: desplegar el coordinador VRF propio en Saigon
+
+> **Clase: R (recetario)**
+
+> **Cuándo usar esto.** Hay que poner en marcha el coordinador de ADR-0034 en Saigon:
+> primera vez, o repetir el procedimiento en otra red. Responde a "¿qué ejecuto, en qué
+> orden, y cómo sé que salió bien?".
+>
+> **Lo que este runbook NO hace**: no improvisa valores. Cada `$VARIABLE` se sustituye
+> por un dato real. Si falta uno, se para.
+
+## Antes de empezar: qué se está moviendo
+
+El coordinador es el contrato que entrega el azar. El vault le pide una semilla y él
+verifica la prueba criptográfica del oráculo. Tres piezas cambian de sitio:
+
+1. **El coordinador** — contrato nuevo, dirección nueva.
+2. **La clave del oráculo** — la tiene el keeper (el worker). Su clave pública se
+   compromete en el coordinador.
+3. **El vault** — lleva la dirección del coordinador *horneada en su código*
+   (`immutable`), así que no basta con desplegar: hay que **subir el vault** a una
+   implementación nueva.
+
+> ⚠️ **Orden obligatorio.** Si se sube el vault antes de que el coordinador tenga su
+> clave comprometida, todos los duelos de azar quedan congelados hasta que alguien
+> llame a `setOracleKey`. El script de upgrade se niega a hacerlo, pero conviene
+> saberlo: el paso 3 no es opcional ni "para después".
+
+## Variables
+
+```bash
+export RPC=${SAIGON_RPC_URL:-https://saigon-testnet.roninchain.com/rpc}
+export VAULT=0x7779d43095d3eee830b77aee9914e340d4253f20
+export SAFE=<dirección del Safe que administra el vault>
+```
+
+Si no sabes `$SAFE`: es la cuenta con `DEFAULT_ADMIN_ROLE` en el vault. Compruébalo
+con un candidato concreto (no hay forma de listar roles sin candidato):
+
+```bash
+cast call $VAULT "hasRole(bytes32,address)(bool)" \
+  0x0000000000000000000000000000000000000000000000000000000000000000 $SAFE --rpc-url $RPC
+# true → ese es el admin
+```
+
+## Paso 0 — Estado de partida (read-only)
+
+```bash
+# Sin duelos activos: el upgrade se niega si hay alguno en vuelo.
+cast call $VAULT "activeDuelCount()(uint256)" --rpc-url $RPC          # esperado: 0
+cast call $VAULT "paused()(bool)" --rpc-url $RPC                       # informativo
+# Coordinador actual: NO está en el storage, está en el bytecode de la implementación.
+cast storage $VAULT 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc --rpc-url $RPC
+```
+
+Si `activeDuelCount != 0`, **para**: espera a que resuelvan o cancélalos.
+
+## Paso 1 — Generar la clave del oráculo (en tu máquina, no en un servidor)
+
+```bash
+cd contracts && npx tsx scripts/generate-vrf-oracle-key.ts
+```
+
+> ⚠️ **La salida contiene la clave privada, y se muestra UNA sola vez.** No la peges
+> en un chat, un issue, un PR ni un log. Cópiala directamente al gestor de secretos
+> (`VRF_ORACLE_KEY` en Railway) y cierra la terminal.
+
+Del resultado guarda tres cosas: `VRF_ORACLE_PUBKEY_X`, `VRF_ORACLE_PUBKEY_Y` (públicas,
+van al coordinador) y `private_key` (secreta, va al keeper).
+
+## Paso 2 — Desplegar el coordinador
+
+```bash
+cd contracts
+export VRF_ORACLE_PUBKEY_X=0x...
+export VRF_ORACLE_PUBKEY_Y=0x...
+export VRF_COORDINATOR_OWNER=$SAFE      # el contrato NACE del Safe: sin ventana
+npx hardhat deploy --network saigon --tags VRFCoordinator
+```
+
+Sin `VRF_COORDINATOR_OWNER` el dueño sería el deployer y el script lo avisa: aceptable
+en testnet, **nunca** en mainnet.
+
+Anota la dirección que imprime el log (`coordinator`). A partir de aquí es
+`$COORD`.
+
+## Paso 3 — Comprometer la clave pública
+
+El dueño es el Safe, así que esta llamada se propone y firma como transacción del Safe:
+
+```
+to:    $COORD
+value: 0
+data:  setOracleKey(uint256[2])  →  [<pubkeyX>, <pubkeyY>]
+```
+
+Con `cast` para construir el calldata (útil para pegarlo en el Safe):
+
+```bash
+cast calldata "setOracleKey(uint256[2])" "[$VRF_ORACLE_PUBKEY_X,$VRF_ORACLE_PUBKEY_Y]"
+```
+
+## Paso 4 — Verificar el coordinador antes de tocar el vault
+
+```bash
+cast call $COORD "keyHash()(bytes32)" --rpc-url $RPC    # NO puede ser 0x0
+cast call $COORD "owner()(address)"   --rpc-url $RPC    # debe ser $SAFE
+cast call $COORD "oraclePk(uint256)(uint256)" 0 --rpc-url $RPC
+```
+
+Si `keyHash` es cero, **para**: el paso 3 no llegó a ejecutarse y el upgrade congelaría
+los duelos.
+
+## Paso 5 — Subir el vault
+
+```bash
+cd contracts
+export VRF_COORDINATOR_ADDRESS=$COORD
+npx tsx scripts/upgrade-vault-v12-vrf-coordinator.ts
+```
+
+El script verifica antes de firmar: que el coordinador nuevo tenga bytecode y `keyHash`
+distinto de cero, que no haya duelos activos, que el layout de storage cuadre y que la
+implementación actual no apunte ya ahí (idempotente). Después comprueba el slot
+EIP-1967, el fingerprint del bytecode con los `immutable` y que `duelExpirationBlocks`
+siga intacto.
+
+## Paso 6 — Calibrar el coste del azar
+
+`vrfFeeFallback` es el RON que **se le pide al jugador** al crear un duelo de azar.
+Hoy son 0,05 RON; un cumplimiento gasta ~2,7M de gas que a 30 gwei son ~0,081 RON.
+Si la reserva es menor que el coste, la diferencia la paga el keeper — nosotros.
+
+```bash
+# Como admin del vault, vía Safe:
+#   setVrfFeeFallback(<nuevo valor en wei>)
+```
+
+Recalibra cuando cambie el precio del gas o el coste del verificador.
+
+## Paso 7 — Encender el keeper
+
+En el worker (Railway), dos variables y reinicio:
+
+```
+VRF_ORACLE_KEY=<la clave privada del paso 1>
+VRF_COORDINATOR_ADDRESS=$COORD
+```
+
+Sin ellas el servicio arranca inerte y lo dice en una línea de log
+(`vrf_oracle_disabled`). Con ellas debe aparecer `vrf_oracle_starting` seguido de
+`vrf_oracle_polling_started`.
+
+## Paso 8 — Comprobación de punta a punta
+
+```bash
+# 1. Crea un duelo de azar real desde la app.
+# 2. En el coordinador, la petición debe existir y quedar cumplida:
+cast call $COORD "getRequest(bytes32)((address,address,uint256,uint256,uint256,uint256,bool,uint256))" \
+  <reqHash> --rpc-url $RPC
+# seed != 0 y fulfilled == true
+# 3. En el vault, el duelo debe haber pasado a RESOLVED.
+cast call $VAULT "duels(uint256)(...)" <duelId> --rpc-url $RPC
+```
+
+Criterio de éxito: del `createDuel` al `DuelResolved`, **menos de 60 segundos**
+(ADR-0034). Si tarda más, mira `vrf_request_seen` → `vrf_fulfill_confirmed` en los logs
+del worker: el `elapsedMs` dice dónde se fue el tiempo.
+
+## Si algo sale mal
+
+| Síntoma | Causa probable | Qué hacer |
+|---|---|---|
+| Duelos de azar no resuelven, `keyHash` es 0 | Paso 3 no ejecutado | Ejecutarlo desde el Safe |
+| `vrf_oracle_disabled` en los logs | Falta `VRF_ORACLE_KEY` o `VRF_COORDINATOR_ADDRESS` | Ponerlas y reiniciar |
+| `vrf_fulfill_failed` con revert | Prueba rechazada: la clave del keeper no es la comprometida | Comprobar `oraclePk` contra la clave del worker |
+| El vault sigue pidiendo al coordinador viejo | El upgrade no llegó a ejecutarse | Paso 5; verifica el slot EIP-1967 |
+| Todo falla y hay prisa | — | La escalera de ADR-0033 devuelve los duelos por respaldo; no se pierde dinero |
+
+**Rollback**: subir el vault a una implementación construida con el coordinador
+anterior. Es el mismo procedimiento del paso 5 con otra dirección; no migra estado
+porque el coordinador es un `immutable`.
