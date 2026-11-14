@@ -36,15 +36,21 @@ export function FloatingNav({
     <nav
       data-slot="nav"
       className={cn(
-        'pointer-events-auto mx-auto mt-6 flex w-max items-center justify-between gap-10',
-        'h-[56px] rounded-full px-7',
+        'pointer-events-auto mx-auto mt-6 flex w-max max-w-full items-center justify-between',
+        'gap-4 sm:gap-10',
+        'h-[56px] rounded-full px-4 sm:px-7',
         'border border-[var(--nav-border)] bg-[var(--nav-glass)]',
+        // Below the pill's natural width it stops growing and the row scrolls,
+        // instead of pushing the whole page sideways on a phone. The scrollbar
+        // stays hidden: the pill is a tab bar, not a data table.
+        'overflow-x-auto overflow-y-hidden',
+        '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
       )}
       aria-label="Navegación principal"
     >
       <Link
         href="/"
-        className="font-display text-[18px] font-bold tracking-[-0.3px] text-foreground hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="shrink-0 font-display text-[18px] font-bold tracking-[-0.3px] text-foreground hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         onClick={(e) => {
           if (pathname === '/') {
             e.preventDefault();
@@ -55,7 +61,7 @@ export function FloatingNav({
         CryptoDuels
       </Link>
 
-      <ul className="flex items-center gap-1 list-none m-0 p-0">
+      <ul className="flex shrink-0 items-center gap-1 list-none m-0 p-0">
         {NAV_LINKS.map(({ label, href }) => {
           const isActive = pathname === href || pathname.startsWith(`${href}/`);
           return (
@@ -84,7 +90,7 @@ export function FloatingNav({
       </ul>
 
       {variant === 'authenticated' && balance !== undefined && address !== undefined ? (
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <div className="flex items-baseline gap-1 rounded-full bg-background-elevated px-3 py-1.5">
             <span className="font-mono text-[13px] font-semibold text-foreground">{balance}</span>
             <span className="font-mono text-[11px] font-medium text-text-muted">USDC</span>
@@ -121,7 +127,7 @@ export function FloatingNav({
           )}
         </div>
       ) : (
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <Link
             href="/lobby"
             className="rounded-full px-3 py-1.5 font-display text-[14px] font-medium text-text-secondary hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
