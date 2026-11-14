@@ -43,12 +43,17 @@ export async function startVrfOracleIfConfigured(
   const oracleKey = process.env.VRF_ORACLE_KEY ?? '';
   const coordinatorAddress = process.env.VRF_COORDINATOR_ADDRESS ?? '';
   if (!resolveVrfOracleEnabled(oracleKey, coordinatorAddress)) return undefined;
-  if (!clients.wsPublicClient) return undefined;
+
+  // A dedicated WebSocket client is preferred but not required: viem's
+  // watchContractEvent polls when the transport is HTTP. Without this fallback
+  // the keeper simply never started on a poll-only deployment — silently, which
+  // reads like a dead oracle rather than a disabled one.
+  const watchClient = clients.wsPublicClient ?? clients.publicClient;
 
   const oracle = createVrfOracleService({
     publicClient: clients.publicClient,
     walletClient: clients.walletClient,
-    wsPublicClient: clients.wsPublicClient,
+    wsPublicClient: watchClient,
     coordinatorAddress: coordinatorAddress.trim() as `0x${string}`,
     oracleKey: oracleKey.trim() as `0x${string}`,
   });
