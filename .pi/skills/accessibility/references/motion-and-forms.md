@@ -56,3 +56,37 @@ abierto.
 En este repo se usan `aria-invalid` manuales en `AmountInput` y `RnsAddressInput`;
 `:user-invalid` permitiría que el estado válido/inválido venga del propio campo en
 vez de duplicarse en JS.
+
+
+## Escala de texto del sistema operativo
+
+Origen: modern-web-guidance `accessibility/respect-os-text-scale`; estado verificado
+2026-11-12 (chromestatus 5112244702674944, sin entrada en BCD).
+
+Cuando alguien sube el tamaño de texto en iOS (Dynamic Type) o Android, el navegador
+móvil lo ignora por defecto para no romper webs de píxeles fijos. `<meta
+name="text-scale" content="scale">` en el `<head>` le dice que esta página sí aguanta
+la escala y que aplique la preferencia del sistema al `1rem`.
+
+**Estado real**: función de plataforma **solo en Chromium**. En Safari y Firefox el
+meta se ignora — **sin error**. Eso la hace segura como mejora progresiva, y también
+inútil como única medida: sin tipografía relativa, escalar el `1rem` no cambia nada.
+
+Lo que sí es normativo y aplicable hoy:
+
+- Tamaños de fuente en `rem`/`em`, nunca `px`. `line-height` sin unidades, para que
+  escale con el tamaño calculado de cada elemento.
+- **No fijar `font-size` en `:root` ni en `html`**: se anula justo la escala que se
+  quiere permitir.
+- Tipografía fluida con `clamp()`, siempre con un término relativo a la fuente —
+  `clamp(2rem, 1.25rem + 2vw, 4rem)` sí; `font-size: 5vw` a secas no, porque no
+  responde a la escala del usuario.
+- Breakpoints en `em`, no en `px`, cuando el punto depende del espacio para el texto.
+- Alturas flexibles: nada de `height`/`max-height` fijos que recorten texto escalado.
+- **Aceptación**: el texto debe aguantar el 200 % sin pérdida de contenido
+  (WCAG 1.4.4) y el layout debe refluír a 320 px de ancho sin scroll horizontal
+  (WCAG 1.4.10).
+
+Estado en este repo (2026-11-12): no hay `font-size` fijado en `:root`/`html`, así
+que la base ya es correcta; el meta no está puesto y añadirlo es seguro porque los
+navegadores que no lo conocen lo ignoran.
