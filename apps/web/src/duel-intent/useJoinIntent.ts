@@ -1,5 +1,6 @@
 'use client';
 
+import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import { useCallback, useReducer, useRef } from 'react';
 import { decodeEventLog, type Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
@@ -171,7 +172,24 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint | und
         inFlightRef.current = false;
         return;
       }
-      const value = isSkillGame ? 0n : vrfFee;
+      // The price on screen can be a minute old; the amount signed must be the
+      // one the chain charges now. Underpaying does not revert — the coordinator
+      // caps the fulfiller's payment at what was paid — so a stale low price
+      // shifts the shortfall onto the platform's keeper. Read it at signing time.
+      let value = isSkillGame ? 0n : (vrfFee as bigint);
+      if (!isSkillGame && publicClient) {
+        try {
+          const fresh = (await publicClient.readContract({
+            address: VAULT_ADDRESS,
+            abi: VAULT_READ_FRAGMENTS,
+            functionName: 'vrfFeeFallback',
+          })) as bigint;
+          if (fresh > 0n) value = fresh;
+        } catch {
+          // Keep the fee already displayed: the coordinator refunds overpayment,
+          // and blocking a join on a second read would fail open on nothing.
+        }
+      }
 
       try {
         // Step 1 — request user signature.

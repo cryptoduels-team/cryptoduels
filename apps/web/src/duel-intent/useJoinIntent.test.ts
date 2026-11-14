@@ -7,9 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const mockWriteContractAsync = vi.fn();
 const mockWaitForTransactionReceipt = vi.fn();
 const _mockReadContract = vi.fn();
+const mockReadFreshFee = vi.fn();
 
 vi.mock('wagmi', () => ({
-  usePublicClient: vi.fn(() => ({ readContract: vi.fn() })),
+  usePublicClient: vi.fn(() => ({ readContract: mockReadFreshFee })),
   useWriteContract: vi.fn(),
 }));
 
@@ -124,6 +125,7 @@ function createMockReceipt(_duelId: bigint): TransactionReceipt {
 function setupMocks() {
   mockedUsePublicClient.mockReturnValue({
     waitForTransactionReceipt: mockWaitForTransactionReceipt,
+    readContract: mockReadFreshFee,
   } as unknown as ReturnType<typeof usePublicClient>);
 
   mockedUseWriteContract.mockReturnValue({
@@ -235,6 +237,36 @@ describe('useJoinIntent', () => {
     // Sending 0 reverts on chain and guessing overpays: refuse instead.
     expect(mockWriteContractAsync).not.toHaveBeenCalled();
     expect(result.current.error).toMatch(/comisión/i);
+  });
+
+  it('sends the fee read at signing time, not the one displayed', async () => {
+    setupMocks();
+    mockWriteContractAsync.mockResolvedValue(TX_HASH);
+    mockWaitForTransactionReceipt.mockResolvedValue(createMockReceipt(99n));
+    // The panel was rendered with 0.01; the chain now says 0.02.
+    mockReadFreshFee.mockResolvedValue(20_000_000_000_000_000n);
+
+    const intent = {
+      player1: OPPONENT,
+      amount: 1_000_000n,
+      expiresAt: BigInt(Math.floor(Date.now() / 1000)) + 60n,
+      tier: 1,
+      gameType: 0, // CoinFlip — chance game
+      open: true,
+    };
+
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
+
+    await act(async () => {
+      await result.current.join(intent);
+    });
+
+    expect(mockWriteContractAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ value: 20_000_000_000_000_000n }),
+    );
+    mockReadFreshFee.mockReset();
   });
 
   it('skill game sends value: 0n', async () => {

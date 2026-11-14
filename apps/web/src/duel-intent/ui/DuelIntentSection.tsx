@@ -62,7 +62,7 @@ function JoinFlow({
   const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID }) ?? null;
   const [intentInfo, setIntentInfo] = useState<JoinIntentInfo | null>(null);
-  const [_fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const joinIntent = useJoinIntent(intentId, vrfFee);
 
   // Read the intent once on mount (and when dependencies change).
@@ -113,6 +113,26 @@ function JoinFlow({
   function handleJoin() {
     if (!intentInfo) return;
     joinIntent.join(intentInfo);
+  }
+
+  // A failed read used to leave this panel on "Leyendo intent…" forever, with
+  // the message stored in state and never rendered.
+  if (fetchError && !intentInfo) {
+    return (
+      <article
+        className="w-full rounded-3xl border border-amber-500/30 bg-amber-500/10 p-5"
+        role="alert"
+      >
+        <p className="text-[14px] text-amber-400">{fetchError}</p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="mt-3 text-[13px] text-accent underline-offset-2 hover:underline"
+        >
+          Volver al lobby
+        </button>
+      </article>
+    );
   }
 
   if (!intentInfo) {
@@ -214,7 +234,11 @@ export function DuelIntentSection() {
   // exactly how a 0.05 price stayed on screen after the chain moved to 0.01.
   // Undefined now means unknown, and the panels render a dash instead of a
   // hardcoded guess.
-  const { data: vrfFee } = useReadContract({
+  const {
+    data: vrfFee,
+    isError: feeReadFailed,
+    refetch: refetchFee,
+  } = useReadContract({
     address: VAULT_ADDRESS,
     abi: VAULT_READ_FRAGMENTS,
     functionName: 'vrfFeeFallback',
@@ -222,7 +246,10 @@ export function DuelIntentSection() {
     query: {
       enabled: Boolean(VAULT_ADDRESS),
       staleTime: 60_000,
-      refetchOnWindowFocus: true,
+      // The global default is false, so this option is what makes the fix work.
+      // 'always' ignores staleness: coming back to the tab is exactly when a
+      // governance change would otherwise be quoted at the old price.
+      refetchOnWindowFocus: 'always',
       retry: 2,
     },
   });
@@ -244,6 +271,24 @@ export function DuelIntentSection() {
       className="flex w-full flex-col gap-6 lg:w-[520px] lg:shrink-0"
       aria-label="Intents de duelo"
     >
+      {feeReadFailed && (
+        <article
+          role="alert"
+          className="w-full rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4"
+        >
+          <p className="text-[13px] text-amber-400">
+            No se pudo leer la comisión de azar. Sin ese dato no se puede unir a un duelo de azar.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetchFee()}
+            className="mt-2 text-[13px] text-accent underline-offset-2 hover:underline"
+          >
+            Reintentar
+          </button>
+        </article>
+      )}
+
       {hasIntent && intentId ? (
         <JoinFlow intentId={intentId} vrfFee={vrfFee} onBack={() => window.history.back()} />
       ) : (
