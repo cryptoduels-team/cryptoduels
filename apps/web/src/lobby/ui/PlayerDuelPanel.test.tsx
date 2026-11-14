@@ -83,6 +83,15 @@ describe('PlayerDuelPanel — idle state', () => {
     expect(screen.getByText(/0\.05 RON/)).toBeInTheDocument();
   });
 
+  it('shows no price when the fee could not be read', () => {
+    renderPanel({ gameType: 0, vrfFee: undefined });
+    // A guessed number is worse than no number: the player would be quoted a
+    // price the chain no longer charges, and that is exactly what a stale
+    // hardcoded default did.
+    expect(screen.queryByText(/0.05 RON/)).not.toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
   it('shows "0 RON" Comisión VRF for skill game', () => {
     renderPanel({ gameType: 3 }); // Chess
     expect(screen.getByText('0 RON')).toBeInTheDocument();

@@ -13,6 +13,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 const mockReadContract = vi.fn();
+// vrfFeeFallback now goes through wagmi's query layer (fresh on focus).
+const mockUseReadContract = vi.fn(() => ({ data: 10_000_000_000_000_000n }));
 vi.mock('wagmi', () => ({
   useAccount: vi.fn(() => ({
     address: '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as `0x${string}`,
@@ -21,6 +23,7 @@ vi.mock('wagmi', () => ({
   usePublicClient: vi.fn(() => ({
     readContract: mockReadContract,
   })),
+  useReadContract: () => mockUseReadContract(),
   useWriteContract: vi.fn(() => ({})),
 }));
 

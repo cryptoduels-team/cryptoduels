@@ -211,6 +211,32 @@ describe('useJoinIntent', () => {
     );
   });
 
+  it('refuses a chance join when the fee could not be read', async () => {
+    setupMocks();
+    mockWriteContractAsync.mockClear();
+
+    const intent = {
+      player1: OPPONENT,
+      amount: 1_000_000n,
+      expiresAt: BigInt(Math.floor(Date.now() / 1000)) + 60n,
+      tier: 1,
+      gameType: 0, // CoinFlip — a chance game needs the fee
+      open: true,
+    };
+
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, undefined), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
+
+    await act(async () => {
+      await result.current.join(intent);
+    });
+
+    // Sending 0 reverts on chain and guessing overpays: refuse instead.
+    expect(mockWriteContractAsync).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/comisión/i);
+  });
+
   it('skill game sends value: 0n', async () => {
     setupMocks();
     const receipt = createMockReceipt(99n);

@@ -87,7 +87,7 @@ function reducer(state: JoinIntentState, action: JoinAction): JoinIntentState {
 
 // ── Hook ───────────────────────────────────────────────────────────────────
 
-export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
+export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint | undefined) {
   const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
@@ -161,6 +161,16 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
 
       // Determine the value: skill games send 0n, chance games send vrfFee.
       const isSkillGame = isSkillGameFromSnapshot(intent.skillAtCreation ?? 0, intent.gameType);
+      if (!isSkillGame && vrfFee === undefined) {
+        // The fee could not be read, so there is no honest amount to send. Sending
+        // 0 reverts on chain and guessing overpays; refuse and say why instead.
+        dispatch({
+          type: 'SET_FAILED',
+          error: 'No se pudo leer la comisión de azar. Recarga la página e inténtalo de nuevo.',
+        });
+        inFlightRef.current = false;
+        return;
+      }
       const value = isSkillGame ? 0n : vrfFee;
 
       try {

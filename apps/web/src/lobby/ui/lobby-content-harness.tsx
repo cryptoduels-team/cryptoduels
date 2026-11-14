@@ -38,6 +38,9 @@ vi.mock('@/lobby/hooks/useActiveTiers', () => ({
 
 vi.mock('wagmi', () => ({
   usePublicClient: () => null,
+  // The fee now comes from wagmi's query layer; without this the lobby tree
+  // cannot render at all under the harness.
+  useReadContract: () => ({ data: 10_000_000_000_000_000n }),
   useAccount: () => ({ address: null, isConnected: false }),
   useWriteContract: () => ({}),
 }));

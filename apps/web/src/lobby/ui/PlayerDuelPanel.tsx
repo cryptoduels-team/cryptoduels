@@ -26,7 +26,7 @@ interface PlayerDuelPanelProps {
   /** The error message, or null. */
   error: string | null;
   /** The Comisión VRF in wei (for display). */
-  vrfFee: bigint;
+  vrfFee: bigint | undefined;
   /** Callback when the user clicks "Create Duel Intent". */
   onCreate: () => void;
   /** Whether the hook is mid-transaction (show spinner). */
@@ -127,7 +127,8 @@ export function PlayerDuelPanel({
 
   const skillGame = isSkillGame(gameType);
   // RON uses 18 decimals (like ETH on OP Stack).
-  const vrfFeeRon = formatUnits(vrfFee, 18);
+  // Undefined means the read failed: show nothing rather than a guessed price.
+  const vrfFeeRon = vrfFee === undefined ? null : formatUnits(vrfFee, 18);
   const gameLabel = GAME_META[gameType as GameType]?.name ?? 'Juego';
 
   // ── State: idle (create) ───────────────────────────────────────────────
@@ -169,7 +170,7 @@ export function PlayerDuelPanel({
           <div>
             <dt className="text-text-dimmed">Comisión VRF{skillGame ? ' (no hace falta)' : ''}</dt>
             <dd className="font-mono text-[15px] font-medium text-foreground">
-              {skillGame ? '0 RON' : `${vrfFeeRon} RON`}
+              {skillGame ? '0 RON' : vrfFeeRon === null ? '—' : `${vrfFeeRon} RON`}
             </dd>
           </div>
           <div className="col-span-2 sm:col-span-1">

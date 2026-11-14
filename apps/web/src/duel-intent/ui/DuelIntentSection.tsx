@@ -6,7 +6,7 @@ import {
 } from '@cryptoduels/shared/constants/vault-abi';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { usePublicClient } from 'wagmi';
+import { usePublicClient, useReadContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { PlayerDuelPanel } from '@/lobby/ui/PlayerDuelPanel';
@@ -23,7 +23,7 @@ import { JoinIntentPanel } from './JoinIntentPanel';
  * Renders the create-intent flow: selects a game/tier and fires the create
  * hook. Uses the existing `PlayerDuelPanel`.
  */
-function CreateFlow({ vrfFee }: { vrfFee: bigint }) {
+function CreateFlow({ vrfFee }: { vrfFee: bigint | undefined }) {
   const createIntent = useCreateDuelIntent();
   const [selectedGameType, _setSelectedGameType] = useState<number>(0); // CoinFlip default
   const [selectedTierId, _setSelectedTierId] = useState<number>(1);
@@ -56,7 +56,7 @@ function JoinFlow({
   onBack,
 }: {
   intentId: bigint;
-  vrfFee: bigint;
+  vrfFee: bigint | undefined;
   onBack: () => void;
 }) {
   const { address } = useWallet();
@@ -66,7 +66,6 @@ function JoinFlow({
   const joinIntent = useJoinIntent(intentId, vrfFee);
 
   // Read the intent once on mount (and when dependencies change).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: VAULT_ADDRESS is a module-level constant
   useEffect(() => {
     if (!publicClient || !VAULT_ADDRESS || !address) return;
     const client = publicClient;
@@ -109,7 +108,7 @@ function JoinFlow({
     return () => {
       cancelled = true;
     };
-  }, [publicClient, VAULT_ADDRESS, address, intentId]);
+  }, [publicClient, address, intentId]);
 
   function handleJoin() {
     if (!intentInfo) return;
@@ -209,39 +208,24 @@ function JoinFlow({
  */
 export function DuelIntentSection() {
   const searchParams = useSearchParams();
-  const publicClient = usePublicClient({ chainId: CHAIN_ID }) ?? null;
-  const [vrfFee, setVrfFee] = useState<bigint>(50_000_000_000_000_000n); // 0.05 RON default
-  const [_loaded, setLoaded] = useState(false);
-
-  // Read vrfFeeFallback from the chain once on mount.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: VAULT_ADDRESS is a module-level constant
-  useEffect(() => {
-    if (!publicClient || !VAULT_ADDRESS) return;
-    const client = publicClient;
-
-    let cancelled = false;
-    async function read() {
-      try {
-        const result = await client.readContract({
-          address: VAULT_ADDRESS,
-          abi: VAULT_READ_FRAGMENTS,
-          functionName: 'vrfFeeFallback',
-        });
-        if (cancelled) return;
-        const fee = result as unknown as bigint;
-        if (fee > 0n) setVrfFee(fee);
-      } catch {
-        // Fallback to the default 0.05 RON — non-fatal.
-      } finally {
-        if (!cancelled) setLoaded(true);
-      }
-    }
-
-    read();
-    return () => {
-      cancelled = true;
-    };
-  }, [publicClient, VAULT_ADDRESS]);
+  // Read the fee through wagmi's query layer rather than a one-shot effect.
+  // The effect ran once on mount, so a tab opened before a governance change
+  // kept quoting the stale price for as long as it stayed open — which is
+  // exactly how a 0.05 price stayed on screen after the chain moved to 0.01.
+  // Undefined now means unknown, and the panels render a dash instead of a
+  // hardcoded guess.
+  const { data: vrfFee } = useReadContract({
+    address: VAULT_ADDRESS,
+    abi: VAULT_READ_FRAGMENTS,
+    functionName: 'vrfFeeFallback',
+    chainId: CHAIN_ID,
+    query: {
+      enabled: Boolean(VAULT_ADDRESS),
+      staleTime: 60_000,
+      refetchOnWindowFocus: true,
+      retry: 2,
+    },
+  });
 
   // Check for ?intent= query param.
   const intentParam = searchParams.get('intent');
