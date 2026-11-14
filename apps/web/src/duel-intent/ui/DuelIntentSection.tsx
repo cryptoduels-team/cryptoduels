@@ -31,7 +31,7 @@ function CreateFlow({ vrfFee }: { vrfFee: bigint }) {
   const _tier = MOCK_TIERS.find((t) => t.id === selectedTierId) ?? MOCK_TIERS[0];
 
   function handleCreate() {
-    createIntent.create(selectedGameType, selectedTierId, vrfFee);
+    createIntent.create(selectedGameType, selectedTierId);
   }
 
   return (

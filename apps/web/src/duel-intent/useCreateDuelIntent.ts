@@ -109,7 +109,7 @@ export function useCreateDuelIntent() {
    * truth, never assumed.
    */
   const create = useCallback(
-    async (gameType: number, tierId: number, vrfFee: bigint) => {
+    async (gameType: number, tierId: number) => {
       // Concurrency guard.
       if (inFlightRef.current) return;
       inFlightRef.current = true;
@@ -120,11 +120,6 @@ export function useCreateDuelIntent() {
         inFlightRef.current = false;
         return;
       }
-
-      // The fee is not sent here: the contract refuses value on this call, and
-      // `vrfFee` is only kept in the signature because callers already read it
-      // for display. Sending it is what broke chance duels.
-      void vrfFee;
 
       try {
         // Step 1 — request user signature.
