@@ -134,7 +134,7 @@ describe('DuelIntentSection', () => {
     // fix. Without an assertion here, deleting it keeps every test green and
     // brings back a tab quoting yesterday's price.
     expect(options.query?.refetchOnWindowFocus).toBe('always');
-    expect(options.query?.staleTime).toBeTypeOf('number');
+    expect(options.query?.staleTime).toBe(60_000);
   });
 
   it('shows a message and a retry when the fee cannot be read', async () => {

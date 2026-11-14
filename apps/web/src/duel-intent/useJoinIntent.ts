@@ -186,8 +186,17 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint | und
           })) as bigint;
           if (fresh > 0n) value = fresh;
         } catch {
-          // Keep the fee already displayed: the coordinator refunds overpayment,
-          // and blocking a join on a second read would fail open on nothing.
+          // Refusing is the only honest option. Falling back to the displayed
+          // fee underpay if governance raised the price, and the shortfall does
+          // not vanish: the coordinator caps the fulfiller at what was paid, so
+          // the platform's keeper eats it. The player agreed to pay this price,
+          // so the player retries instead.
+          dispatch({
+            type: 'SET_FAILED',
+            error: 'No se pudo comprobar la comisión de azar. Inténtalo de nuevo.',
+          });
+          inFlightRef.current = false;
+          return;
         }
       }
 

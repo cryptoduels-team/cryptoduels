@@ -67,6 +67,7 @@ function JoinFlow({
 
   // Read the intent once on mount (and when dependencies change).
   useEffect(() => {
+    setFetchError(null);
     if (!publicClient || !VAULT_ADDRESS || !address) return;
     const client = publicClient;
 
@@ -264,8 +265,6 @@ export function DuelIntentSection() {
     intentId = undefined;
   }
 
-  const hasIntent = intentId !== undefined && intentId > 0n;
-
   return (
     <section
       className="flex w-full flex-col gap-6 lg:w-[520px] lg:shrink-0"
@@ -289,7 +288,7 @@ export function DuelIntentSection() {
         </article>
       )}
 
-      {hasIntent && intentId ? (
+      {intentId !== undefined && intentId > 0n ? (
         <JoinFlow intentId={intentId} vrfFee={vrfFee} onBack={() => window.history.back()} />
       ) : (
         <CreateFlow vrfFee={vrfFee} />
