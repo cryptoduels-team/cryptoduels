@@ -14,7 +14,6 @@ export const partial = "worker";
 export default defineRailway(() => {
   const worker = service("worker", {
     source: github("cryptoduels-team/cryptoduels"),
-    // Focused watchPatterns: only worker + shared changes trigger a rebuild.
     // The worker bundles @cryptoduels/shared (A1 migration), whose exports
     // resolve to ./dist/*. A plain `pnpm --filter worker build` never builds it,
     // so a clean Railway checkout failed with 38 unresolved imports. Turbo honours
@@ -28,10 +27,23 @@ export default defineRailway(() => {
     // apps/worker/Dockerfile (multistage: build + runtime with the engine under
     // /app/bin). Keeping the builder here means the next deploy applies it — a
     // dashboard-only change would drift from this file.
+    // Watch patterns must cover everything the image consumes, not just the
+    // workspace packages. apps/worker/Dockerfile does `COPY . .` and then runs
+    // scripts/verify-stockfish.mjs, so a change in scripts/ used to be uploaded
+    // and skipped ("no changes detected in watch paths") while changing the
+    // image the next build would produce — the fix was invisible to the build.
     build: {
       builder: 'DOCKERFILE',
       dockerfilePath: 'apps/worker/Dockerfile',
-      watchPatterns: ['apps/worker/**', 'packages/shared/**'],
+      watchPatterns: [
+        'apps/worker/**',
+        'packages/shared/**',
+        'scripts/**',
+        'apps/worker/Dockerfile',
+        'package.json',
+        'pnpm-lock.yaml',
+        'turbo.json',
+      ],
     },
     // Railway runs THIS command, not the image's CMD: it overrides the
     // Dockerfile entrypoint on every deploy. The telemetry preload must be here
