@@ -156,7 +156,7 @@ describe('useCreateDuelIntent', () => {
       wrapper: walletWrapper({ address: ADDRESS }),
     });
 
-    // Chance game: gameType=0 (CoinFlip), must send vrfFee > 0
+    // The fee is enforced at joinDuel, not here; this exercises the error mapper.
     const vrfFee = 50_000_000_000_000_000n; // 0.05 RON
 
     await act(async () => {
@@ -220,7 +220,7 @@ describe('useCreateDuelIntent', () => {
     );
   });
 
-  it('VrfFeeRequired maps to human message', async () => {
+  it('maps VrfFeeRequired from the join step to a human message', async () => {
     setupMocks();
     const vrfFee = 50_000_000_000_000_000n;
     mockWriteContractAsync.mockRejectedValue(new Error('execution reverted: VrfFeeRequired()'));

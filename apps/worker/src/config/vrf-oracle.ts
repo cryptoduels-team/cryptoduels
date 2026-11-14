@@ -44,18 +44,28 @@ export async function startVrfOracleIfConfigured(
   const oracleKey = process.env.VRF_ORACLE_KEY ?? '';
   const coordinatorAddress = process.env.VRF_COORDINATOR_ADDRESS ?? '';
   if (!resolveVrfOracleEnabled(oracleKey, coordinatorAddress)) {
-    // The keeper being off has to be louder than the keeper being on. Silence
-    // here is what let a configured-but-unstarted oracle look like a live one:
-    // duels were requested, nobody fulfilled, and nothing in the log said why.
-    logger.warn('vrf_oracle_disabled', {
-      action: 'vrf_oracle_disabled',
-      missing: [
-        oracleKey.trim() === '' ? 'VRF_ORACLE_KEY' : null,
-        coordinatorAddress.trim() === ''
-          ? 'VRF_COORDINATOR_ADDRESS'
-          : 'VRF_COORDINATOR_ADDRESS (malformed)',
-      ].filter((v) => v !== null),
-    });
+    const key = oracleKey.trim();
+    const addr = coordinatorAddress.trim();
+    // Silence here is what let a configured-but-unstarted oracle look live: duels
+    // were requested, nobody fulfilled, and nothing in the log said why.
+    //
+    // The level separates a deliberate deployment (nothing set) from a broken one
+    // (something set, something missing or malformed). Warning on both would put
+    // the real misconfiguration in the same bucket as every dev boot, and an
+    // alert nobody reads is the same as no alert.
+    if (key === '' && addr === '') {
+      logger.debug('vrf_oracle_not_configured', {
+        action: 'vrf_oracle_not_configured',
+        hint: 'Set VRF_ORACLE_KEY and VRF_COORDINATOR_ADDRESS to run the keeper.',
+      });
+    } else {
+      const missing: string[] = [];
+      if (key === '') missing.push('VRF_ORACLE_KEY (missing)');
+      if (addr === '') missing.push('VRF_COORDINATOR_ADDRESS (missing)');
+      else if (!/^0x[0-9a-fA-F]{40}$/.test(addr))
+        missing.push('VRF_COORDINATOR_ADDRESS (malformed)');
+      logger.warn('vrf_oracle_disabled', { action: 'vrf_oracle_disabled', missing });
+    }
     return undefined;
   }
 
