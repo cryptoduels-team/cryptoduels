@@ -201,7 +201,6 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint | und
       }
 
       try {
-        // Step 1 — request user signature.
         dispatch({ type: 'SET_SIGNING', txHash: undefined });
         const txHash = await writeContractAsync({
           address: VAULT_ADDRESS,
@@ -213,7 +212,6 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint | und
         });
         dispatch({ type: 'SET_PENDING', txHash });
 
-        // Step 2 — wait for confirmation.
         const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
 
         // Step 3 — parse the DuelCreated event from logs.
@@ -233,9 +231,7 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint | und
               duelId = args.duelId;
               break;
             }
-          } catch {
-            // Not a DuelCreated event — skip.
-          }
+          } catch {}
         }
 
         if (duelId === undefined) {
