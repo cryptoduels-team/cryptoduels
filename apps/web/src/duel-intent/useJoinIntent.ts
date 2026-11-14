@@ -1,5 +1,6 @@
 'use client';
 
+import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import { useCallback, useReducer, useRef } from 'react';
 import { decodeEventLog, type Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
@@ -87,7 +88,7 @@ function reducer(state: JoinIntentState, action: JoinAction): JoinIntentState {
 
 // ── Hook ───────────────────────────────────────────────────────────────────
 
-export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
+export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint | undefined) {
   const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID });
   const { writeContractAsync } = useWriteContract();
@@ -161,10 +162,45 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
 
       // Determine the value: skill games send 0n, chance games send vrfFee.
       const isSkillGame = isSkillGameFromSnapshot(intent.skillAtCreation ?? 0, intent.gameType);
-      const value = isSkillGame ? 0n : vrfFee;
+      if (!isSkillGame && vrfFee === undefined) {
+        // The fee could not be read, so there is no honest amount to send. Sending
+        // 0 reverts on chain and guessing overpays; refuse and say why instead.
+        dispatch({
+          type: 'SET_FAILED',
+          error: 'No se pudo leer la comisión de azar. Recarga la página e inténtalo de nuevo.',
+        });
+        inFlightRef.current = false;
+        return;
+      }
+      // The price on screen can be a minute old; the amount signed must be the
+      // one the chain charges now. Underpaying does not revert — the coordinator
+      // caps the fulfiller's payment at what was paid — so a stale low price
+      // shifts the shortfall onto the platform's keeper. Read it at signing time.
+      let value = isSkillGame ? 0n : (vrfFee as bigint);
+      if (!isSkillGame && publicClient) {
+        try {
+          const fresh = (await publicClient.readContract({
+            address: VAULT_ADDRESS,
+            abi: VAULT_READ_FRAGMENTS,
+            functionName: 'vrfFeeFallback',
+          })) as bigint;
+          if (fresh > 0n) value = fresh;
+        } catch {
+          // Refusing is the only honest option. Falling back to the displayed
+          // fee underpay if governance raised the price, and the shortfall does
+          // not vanish: the coordinator caps the fulfiller at what was paid, so
+          // the platform's keeper eats it. The player agreed to pay this price,
+          // so the player retries instead.
+          dispatch({
+            type: 'SET_FAILED',
+            error: 'No se pudo comprobar la comisión de azar. Inténtalo de nuevo.',
+          });
+          inFlightRef.current = false;
+          return;
+        }
+      }
 
       try {
-        // Step 1 — request user signature.
         dispatch({ type: 'SET_SIGNING', txHash: undefined });
         const txHash = await writeContractAsync({
           address: VAULT_ADDRESS,
@@ -176,7 +212,6 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
         });
         dispatch({ type: 'SET_PENDING', txHash });
 
-        // Step 2 — wait for confirmation.
         const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
 
         // Step 3 — parse the DuelCreated event from logs.
@@ -196,9 +231,7 @@ export function useJoinIntent(intentId: bigint | undefined, vrfFee: bigint) {
               duelId = args.duelId;
               break;
             }
-          } catch {
-            // Not a DuelCreated event — skip.
-          }
+          } catch {}
         }
 
         if (duelId === undefined) {

@@ -88,9 +88,9 @@ function resolveTierParam(param: string | null, tiers: readonly MockTier[]): num
 function LobbyContentSkeleton() {
   return (
     <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
-      <div className="flex w-full max-w-[1320px] flex-col gap-12 lg:flex-row">
+      <div className="flex w-full max-w-[1320px] flex-col gap-12 xl:flex-row">
         {/* Left skeleton */}
-        <div className="flex w-full flex-col gap-7 lg:w-[760px]">
+        <div className="flex w-full min-w-0 flex-col gap-7 xl:w-[54%] xl:shrink-0">
           <div className="h-8 w-48 animate-pulse rounded bg-surface-elevated" />
           <div className="h-12 w-64 animate-pulse rounded-xl bg-surface-elevated" />
           <div className="flex flex-col gap-3.5">
@@ -100,7 +100,7 @@ function LobbyContentSkeleton() {
           </div>
         </div>
         {/* Right skeleton */}
-        <div className="flex flex-1 flex-col gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
           <div className="h-8 w-40 animate-pulse rounded bg-surface-elevated" />
           <div className="grid grid-cols-2 gap-2.5">
             {['tier-1', 'tier-2', 'tier-3', 'tier-4', 'tier-5', 'tier-6'].map((id) => (
@@ -198,9 +198,9 @@ function LobbyContentInner() {
 
   return (
     <div className="flex w-full flex-1 justify-center px-4 py-[40px] sm:px-8 lg:px-[60px]">
-      <div className="flex w-full max-w-[1320px] flex-col gap-12 lg:flex-row">
+      <div className="flex w-full max-w-[1320px] flex-col gap-12 xl:flex-row">
         {/* Left column — game selection */}
-        <div className="flex w-full flex-col gap-7 lg:w-[760px] lg:shrink-0">
+        <div className="flex w-full min-w-0 flex-col gap-7 xl:w-[54%] xl:shrink-0">
           <div className="flex flex-col gap-3">
             <EyebrowBadge>{MODE_COPY[selectedMode].eyebrow}</EyebrowBadge>
             <h1 className="font-display text-[40px] font-semibold leading-none tracking-[-0.025em] text-foreground">
@@ -250,7 +250,7 @@ function LobbyContentInner() {
         </div>
 
         {/* Right column — tier selection */}
-        <div className="flex flex-1 flex-col gap-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
           <div className="flex flex-col gap-3">
             <EyebrowBadge>TARIFA DE ENTRADA</EyebrowBadge>
             <h2 className="font-display text-[28px] font-semibold leading-none tracking-[-0.02em] text-foreground">

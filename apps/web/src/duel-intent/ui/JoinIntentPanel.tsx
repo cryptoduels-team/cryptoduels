@@ -36,7 +36,7 @@ interface JoinIntentPanelProps {
   /** The intent ID for display. */
   intentId: bigint;
   /** VRF fee in wei (for display). */
-  vrfFee: bigint;
+  vrfFee: bigint | undefined;
   /** Human-readable error, or null. */
   error: string | null;
   /** Whether the hook is busy (mid-transaction). */
@@ -82,7 +82,7 @@ export function JoinIntentPanel({
   const { address } = useWallet();
   const skillGame = isSkillGame(intent.skillAtCreation ?? 0, intent.gameType);
   const gameLabel = GAME_META[intent.gameType as GameType]?.name ?? 'Juego';
-  const vrfFeeRon = formatUnits(vrfFee, 18);
+  const vrfFeeRon = vrfFee === undefined ? null : formatUnits(vrfFee, 18);
 
   return (
     <article
@@ -126,7 +126,7 @@ export function JoinIntentPanel({
         <div>
           <dt className="text-text-dimmed">Comisión VRF{skillGame ? ' (no hace falta)' : ''}</dt>
           <dd className="font-mono text-[15px] font-medium text-foreground">
-            {skillGame ? '0 RON' : `${vrfFeeRon} RON`}
+            {skillGame ? '0 RON' : vrfFeeRon === null ? '—' : `${vrfFeeRon} RON`}
           </dd>
         </div>
       </dl>

@@ -13,6 +13,15 @@ vi.mock('next/navigation', () => ({
 }));
 
 const mockReadContract = vi.fn();
+// vrfFeeFallback now goes through wagmi's query layer (fresh on focus).
+interface FeeReadResult {
+  data?: bigint;
+  isError?: boolean;
+  refetch?: () => void;
+}
+const mockUseReadContract = vi.fn<(args?: unknown) => FeeReadResult>(() => ({
+  data: 10_000_000_000_000_000n,
+}));
 vi.mock('wagmi', () => ({
   useAccount: vi.fn(() => ({
     address: '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as `0x${string}`,
@@ -21,6 +30,7 @@ vi.mock('wagmi', () => ({
   usePublicClient: vi.fn(() => ({
     readContract: mockReadContract,
   })),
+  useReadContract: (args?: unknown) => mockUseReadContract(args),
   useWriteContract: vi.fn(() => ({})),
 }));
 
@@ -107,6 +117,34 @@ describe('DuelIntentSection', () => {
     await waitFor(() => {
       expect(screen.getByTestId('player-duel-panel')).toBeInTheDocument();
     });
+  });
+
+  it('pins the freshness config that keeps the fee from going stale', async () => {
+    mockSearchParamGet.mockReturnValue(null);
+    render(<DuelIntentSection />, {
+      wrapper: walletWrapper({ address: '0xabc1234567890abcdef1234567890abcdef12345' }),
+    });
+    await waitFor(() => {
+      expect(mockUseReadContract).toHaveBeenCalled();
+    });
+    const options = mockUseReadContract.mock.calls[0]?.[0] as unknown as {
+      query?: { refetchOnWindowFocus?: unknown; staleTime?: number };
+    };
+    // The app-wide default is refetchOnWindowFocus: false, so this option IS the
+    // fix. Without an assertion here, deleting it keeps every test green and
+    // brings back a tab quoting yesterday's price.
+    expect(options.query?.refetchOnWindowFocus).toBe('always');
+    expect(options.query?.staleTime).toBe(60_000);
+  });
+
+  it('shows a message and a retry when the fee cannot be read', async () => {
+    mockSearchParamGet.mockReturnValue(null);
+    mockUseReadContract.mockReturnValueOnce({ data: undefined, isError: true, refetch: vi.fn() });
+    render(<DuelIntentSection />, {
+      wrapper: walletWrapper({ address: '0xabc1234567890abcdef1234567890abcdef12345' }),
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(/comisión de azar/i);
+    expect(screen.getByRole('button', { name: /reintentar/i })).toBeInTheDocument();
   });
 
   it('renders the join panel with ?intent=7', async () => {

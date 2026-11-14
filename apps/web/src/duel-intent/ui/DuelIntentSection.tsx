@@ -6,7 +6,7 @@ import {
 } from '@cryptoduels/shared/constants/vault-abi';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { usePublicClient } from 'wagmi';
+import { usePublicClient, useReadContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { PlayerDuelPanel } from '@/lobby/ui/PlayerDuelPanel';
@@ -23,7 +23,7 @@ import { JoinIntentPanel } from './JoinIntentPanel';
  * Renders the create-intent flow: selects a game/tier and fires the create
  * hook. Uses the existing `PlayerDuelPanel`.
  */
-function CreateFlow({ vrfFee }: { vrfFee: bigint }) {
+function CreateFlow({ vrfFee }: { vrfFee: bigint | undefined }) {
   const createIntent = useCreateDuelIntent();
   const [selectedGameType, _setSelectedGameType] = useState<number>(0); // CoinFlip default
   const [selectedTierId, _setSelectedTierId] = useState<number>(1);
@@ -56,18 +56,18 @@ function JoinFlow({
   onBack,
 }: {
   intentId: bigint;
-  vrfFee: bigint;
+  vrfFee: bigint | undefined;
   onBack: () => void;
 }) {
   const { address } = useWallet();
   const publicClient = usePublicClient({ chainId: CHAIN_ID }) ?? null;
   const [intentInfo, setIntentInfo] = useState<JoinIntentInfo | null>(null);
-  const [_fetchError, setFetchError] = useState<string | null>(null);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const joinIntent = useJoinIntent(intentId, vrfFee);
 
   // Read the intent once on mount (and when dependencies change).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: VAULT_ADDRESS is a module-level constant
   useEffect(() => {
+    setFetchError(null);
     if (!publicClient || !VAULT_ADDRESS || !address) return;
     const client = publicClient;
 
@@ -109,11 +109,31 @@ function JoinFlow({
     return () => {
       cancelled = true;
     };
-  }, [publicClient, VAULT_ADDRESS, address, intentId]);
+  }, [publicClient, address, intentId]);
 
   function handleJoin() {
     if (!intentInfo) return;
     joinIntent.join(intentInfo);
+  }
+
+  // A failed read used to leave this panel on "Leyendo intent…" forever, with
+  // the message stored in state and never rendered.
+  if (fetchError && !intentInfo) {
+    return (
+      <article
+        className="w-full rounded-3xl border border-amber-500/30 bg-amber-500/10 p-5"
+        role="alert"
+      >
+        <p className="text-[14px] text-amber-400">{fetchError}</p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="mt-3 text-[13px] text-accent underline-offset-2 hover:underline"
+        >
+          Volver al lobby
+        </button>
+      </article>
+    );
   }
 
   if (!intentInfo) {
@@ -209,39 +229,31 @@ function JoinFlow({
  */
 export function DuelIntentSection() {
   const searchParams = useSearchParams();
-  const publicClient = usePublicClient({ chainId: CHAIN_ID }) ?? null;
-  const [vrfFee, setVrfFee] = useState<bigint>(50_000_000_000_000_000n); // 0.05 RON default
-  const [_loaded, setLoaded] = useState(false);
-
-  // Read vrfFeeFallback from the chain once on mount.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: VAULT_ADDRESS is a module-level constant
-  useEffect(() => {
-    if (!publicClient || !VAULT_ADDRESS) return;
-    const client = publicClient;
-
-    let cancelled = false;
-    async function read() {
-      try {
-        const result = await client.readContract({
-          address: VAULT_ADDRESS,
-          abi: VAULT_READ_FRAGMENTS,
-          functionName: 'vrfFeeFallback',
-        });
-        if (cancelled) return;
-        const fee = result as unknown as bigint;
-        if (fee > 0n) setVrfFee(fee);
-      } catch {
-        // Fallback to the default 0.05 RON — non-fatal.
-      } finally {
-        if (!cancelled) setLoaded(true);
-      }
-    }
-
-    read();
-    return () => {
-      cancelled = true;
-    };
-  }, [publicClient, VAULT_ADDRESS]);
+  // Read the fee through wagmi's query layer rather than a one-shot effect.
+  // The effect ran once on mount, so a tab opened before a governance change
+  // kept quoting the stale price for as long as it stayed open — which is
+  // exactly how a 0.05 price stayed on screen after the chain moved to 0.01.
+  // Undefined now means unknown, and the panels render a dash instead of a
+  // hardcoded guess.
+  const {
+    data: vrfFee,
+    isError: feeReadFailed,
+    refetch: refetchFee,
+  } = useReadContract({
+    address: VAULT_ADDRESS,
+    abi: VAULT_READ_FRAGMENTS,
+    functionName: 'vrfFeeFallback',
+    chainId: CHAIN_ID,
+    query: {
+      enabled: Boolean(VAULT_ADDRESS),
+      staleTime: 60_000,
+      // The global default is false, so this option is what makes the fix work.
+      // 'always' ignores staleness: coming back to the tab is exactly when a
+      // governance change would otherwise be quoted at the old price.
+      refetchOnWindowFocus: 'always',
+      retry: 2,
+    },
+  });
 
   // Check for ?intent= query param.
   const intentParam = searchParams.get('intent');
@@ -253,14 +265,30 @@ export function DuelIntentSection() {
     intentId = undefined;
   }
 
-  const hasIntent = intentId !== undefined && intentId > 0n;
-
   return (
     <section
       className="flex w-full flex-col gap-6 lg:w-[520px] lg:shrink-0"
       aria-label="Intents de duelo"
     >
-      {hasIntent && intentId ? (
+      {feeReadFailed && (
+        <article
+          role="alert"
+          className="w-full rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4"
+        >
+          <p className="text-[13px] text-amber-400">
+            No se pudo leer la comisión de azar. Sin ese dato no se puede unir a un duelo de azar.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refetchFee()}
+            className="mt-2 text-[13px] text-accent underline-offset-2 hover:underline"
+          >
+            Reintentar
+          </button>
+        </article>
+      )}
+
+      {intentId !== undefined && intentId > 0n ? (
         <JoinFlow intentId={intentId} vrfFee={vrfFee} onBack={() => window.history.back()} />
       ) : (
         <CreateFlow vrfFee={vrfFee} />

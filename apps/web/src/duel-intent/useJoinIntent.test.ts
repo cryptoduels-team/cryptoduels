@@ -7,9 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const mockWriteContractAsync = vi.fn();
 const mockWaitForTransactionReceipt = vi.fn();
 const _mockReadContract = vi.fn();
+const mockReadFreshFee = vi.fn();
 
 vi.mock('wagmi', () => ({
-  usePublicClient: vi.fn(() => ({ readContract: vi.fn() })),
+  usePublicClient: vi.fn(() => ({ readContract: mockReadFreshFee })),
   useWriteContract: vi.fn(),
 }));
 
@@ -124,12 +125,14 @@ function createMockReceipt(_duelId: bigint): TransactionReceipt {
 function setupMocks() {
   mockedUsePublicClient.mockReturnValue({
     waitForTransactionReceipt: mockWaitForTransactionReceipt,
+    readContract: mockReadFreshFee,
   } as unknown as ReturnType<typeof usePublicClient>);
 
   mockedUseWriteContract.mockReturnValue({
     writeContractAsync: mockWriteContractAsync,
   } as unknown as ReturnType<typeof useWriteContract>);
 
+  mockReadFreshFee.mockReset();
   mockedDecodeEventLog.mockReturnValue({
     eventName: 'DuelCreated',
     args: { duelId: 99n } as unknown as never,
@@ -208,6 +211,89 @@ describe('useJoinIntent', () => {
 
     expect(mockWriteContractAsync).toHaveBeenCalledWith(
       expect.objectContaining({ value: VRF_FEE }),
+    );
+  });
+
+  it('refuses a chance join when the fee could not be read', async () => {
+    setupMocks();
+    mockWriteContractAsync.mockClear();
+
+    const intent = {
+      player1: OPPONENT,
+      amount: 1_000_000n,
+      expiresAt: BigInt(Math.floor(Date.now() / 1000)) + 60n,
+      tier: 1,
+      gameType: 0, // CoinFlip — a chance game needs the fee
+      open: true,
+    };
+
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, undefined), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
+
+    await act(async () => {
+      await result.current.join(intent);
+    });
+
+    // Sending 0 reverts on chain and guessing overpays: refuse instead.
+    expect(mockWriteContractAsync).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/comisión/i);
+  });
+
+  it('refuses to sign when the fee cannot be re-checked', async () => {
+    setupMocks();
+    mockReadFreshFee.mockRejectedValue(new Error('rpc down'));
+    mockWriteContractAsync.mockClear();
+
+    const intent = {
+      player1: OPPONENT,
+      amount: 1_000_000n,
+      expiresAt: BigInt(Math.floor(Date.now() / 1000)) + 60n,
+      tier: 1,
+      gameType: 0, // CoinFlip — chance game
+      open: true,
+    };
+
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
+
+    await act(async () => {
+      await result.current.join(intent);
+    });
+
+    // Falling back to the fee on screen would underpay if the chain moved, and
+    // the shortfall lands on the keeper, not on the player who agreed to pay.
+    expect(mockWriteContractAsync).not.toHaveBeenCalled();
+    expect(result.current.error).toMatch(/comisión/i);
+  });
+
+  it('sends the fee read at signing time, not the one displayed', async () => {
+    setupMocks();
+    mockWriteContractAsync.mockResolvedValue(TX_HASH);
+    mockWaitForTransactionReceipt.mockResolvedValue(createMockReceipt(99n));
+    // The panel was rendered with 0.01; the chain now says 0.02.
+    mockReadFreshFee.mockResolvedValue(20_000_000_000_000_000n);
+
+    const intent = {
+      player1: OPPONENT,
+      amount: 1_000_000n,
+      expiresAt: BigInt(Math.floor(Date.now() / 1000)) + 60n,
+      tier: 1,
+      gameType: 0, // CoinFlip — chance game
+      open: true,
+    };
+
+    const { result } = renderHook(() => useJoinIntent(INTENT_ID, VRF_FEE), {
+      wrapper: walletWrapper({ address: ADDRESS }),
+    });
+
+    await act(async () => {
+      await result.current.join(intent);
+    });
+
+    expect(mockWriteContractAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ value: 20_000_000_000_000_000n }),
     );
   });
 
