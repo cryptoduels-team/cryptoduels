@@ -129,10 +129,13 @@ export const VAULT_INTENT_READ_FRAGMENTS = [
 ] as const;
 
 /**
- * Intent write surface. `createDuelIntent` and `joinDuel` are `payable` because
- * the player pays the VRF fee in `msg.value`; sending RON on a skill game is
- * rejected on chain (`RonNotAcceptedForSkillGames`), so the frontend must not
- * attach value there.
+ * Intent write surface. `joinDuel` is `payable` — the joiner pays the VRF fee in
+ * `msg.value`. `createDuelIntent` is **not** payable: the deployed vault has no
+ * `payable` on it, so attaching value reverts the transaction before it is mined.
+ * Both used to be declared payable here, and that single word made every chance
+ * duel created from the UI revert while skill games (value 0n) worked — the kind
+ * of drift a selector-based parity gate cannot see, because the selector is the
+ * same either way.
  */
 export const VAULT_INTENT_WRITE_FRAGMENTS = [
   {
@@ -142,7 +145,7 @@ export const VAULT_INTENT_WRITE_FRAGMENTS = [
     ],
     name: 'createDuelIntent',
     outputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
-    stateMutability: 'payable',
+    stateMutability: 'nonpayable',
     type: 'function',
   },
   {

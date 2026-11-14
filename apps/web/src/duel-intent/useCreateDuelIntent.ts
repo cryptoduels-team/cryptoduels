@@ -7,7 +7,6 @@ import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
 import { parseIntentError } from './errors';
 import type { IntentStep } from './machine';
-import { isSkillGameFromSnapshot } from './skill-classification';
 import { VAULT_INTENT_ABI, VAULT_INTENT_CREATED_EVENT_FRAGMENT } from './vault-abi';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -99,10 +98,11 @@ export function useCreateDuelIntent() {
   /**
    * Create a duel intent on-chain.
    *
-   * For chance games (CoinFlip, Dice, HigherLower, RockPaperScissors) the
-   * `value` is the VRF fee read from the vault. For skill games (Chess, Pong)
-   * `value` is 0n — the chain reverts with `RonNotAcceptedForSkillGames`
-   * if RON is sent.
+   * No RON is attached, for either kind of game. `createDuelIntent` is not
+   * `payable` on the deployed vault: sending the VRF fee here reverted every
+   * chance duel before it was mined, while skill games worked because they sent
+   * 0n. The fee is collected by `joinDuel`, which is the payable half of the
+   * pair — see VAULT_INTENT_WRITE_FRAGMENTS.
    *
    * After the transaction confirms, the hook parses the `DuelIntentCreated`
    * event to extract the intentId and expiresAt — these are the source of
@@ -121,11 +121,10 @@ export function useCreateDuelIntent() {
         return;
       }
 
-      // Determine the value: skill games send 0n, chance games send vrfFee.
-      // The intent does not exist yet, so there is nothing frozen to read: this is
-      // the one place the local list is still the only answer available client side.
-      const isSkillGame = isSkillGameFromSnapshot(0, gameType);
-      const value = isSkillGame ? 0n : vrfFee;
+      // The fee is not sent here: the contract refuses value on this call, and
+      // `vrfFee` is only kept in the signature because callers already read it
+      // for display. Sending it is what broke chance duels.
+      void vrfFee;
 
       try {
         // Step 1 — request user signature.
@@ -136,7 +135,6 @@ export function useCreateDuelIntent() {
           functionName: 'createDuelIntent',
           args: [gameType, tierId],
           chainId: CHAIN_ID,
-          value,
         });
         dispatch({ type: 'SET_PENDING', txHash });
 

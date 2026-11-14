@@ -66,6 +66,15 @@ async function main(): Promise<void> {
   const account = privateKeyToAccount(pk);
   const wallet = createWalletClient({ chain: saigon, account, transport: http() });
 
+  // This script mutates a live protocol parameter. On the wrong chain it would
+  // change a different vault's price, so refuse anything that is not Saigon.
+  const chainId = await publicClient.getChainId();
+  if (chainId !== saigon.id) {
+    throw new Error(
+      `refusing to run on chain ${chainId}, this script is Saigon-only (${saigon.id})`,
+    );
+  }
+
   const current = (await publicClient.readContract({
     address: vault,
     abi: ABI,

@@ -27,6 +27,13 @@
 import 'dotenv/config';
 import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
 import {
+  VAULT_DUEL_CREATED_FRAGMENT,
+  VAULT_DUELS_FRAGMENT,
+  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
+  VAULT_INTENT_WRITE_FRAGMENTS,
+  VAULT_READ_FRAGMENTS,
+} from '@cryptoduels/shared/constants/vault-abi';
+import {
   type Address,
   createPublicClient,
   createWalletClient,
@@ -47,74 +54,24 @@ const STATUS_ACTIVE = 1;
 const STATUS_RESOLVED = 2;
 
 const VAULT_ABI = [
+  // Shared fragments first; only what the shared module does not cover stays
+  // local. A hand-copied ABI desyncs silently, and this file already proved it:
+  // the shared copy declared createDuelIntent payable while the deployed vault
+  // does not, so every chance duel from the UI reverted.
+  ...VAULT_INTENT_WRITE_FRAGMENTS.filter(
+    (f) => f.name === 'createDuelIntent' || f.name === 'joinDuel',
+  ),
+  VAULT_DUELS_FRAGMENT,
+  ...VAULT_READ_FRAGMENTS.filter(
+    (f) => f.name === 'tiers' || f.name === 'vrfFeeFallback' || f.name === 'balances',
+  ),
+  // Not in the shared module: this script is the only consumer.
   {
     type: 'function',
     name: 'deposit',
     inputs: [{ name: 'amount', type: 'uint256' }],
     outputs: [],
     stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'createDuelIntent',
-    inputs: [
-      { name: 'gameType', type: 'uint8' },
-      { name: 'tierId', type: 'uint8' },
-    ],
-    outputs: [{ type: 'uint256' }],
-    stateMutability: 'nonpayable',
-  },
-  {
-    type: 'function',
-    name: 'joinDuel',
-    inputs: [{ name: 'intentId', type: 'uint256' }],
-    outputs: [{ type: 'uint256' }],
-    stateMutability: 'payable',
-  },
-  {
-    type: 'function',
-    name: 'duels',
-    inputs: [{ name: 'id', type: 'uint256' }],
-    outputs: [
-      { name: 'player1', type: 'address' },
-      { name: 'player2', type: 'address' },
-      { name: 'amount', type: 'uint256' },
-      { name: 'gameType', type: 'uint8' },
-      { name: 'tier', type: 'uint8' },
-      { name: 'status', type: 'uint8' },
-      { name: 'createdBlock', type: 'uint256' },
-      { name: 'vrfRequestHash', type: 'bytes32' },
-      { name: 'drawSeed', type: 'uint256' },
-      { name: 'drawSeedStored', type: 'bool' },
-      { name: 'feeBpsAtMatch', type: 'uint16' },
-      { name: 'skillAtMatch', type: 'uint8' },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'tiers',
-    inputs: [{ name: 'tier', type: 'uint8' }],
-    outputs: [
-      { name: 'amount', type: 'uint256' },
-      { name: 'feeBps', type: 'uint16' },
-      { name: 'active', type: 'bool' },
-    ],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'vrfFeeFallback',
-    inputs: [],
-    outputs: [{ type: 'uint256' }],
-    stateMutability: 'view',
-  },
-  {
-    type: 'function',
-    name: 'balances',
-    inputs: [{ name: 'player', type: 'address' }],
-    outputs: [{ type: 'uint256' }],
-    stateMutability: 'view',
   },
   {
     type: 'function',
@@ -126,30 +83,9 @@ const VAULT_ABI = [
 ] as const;
 
 const DUEL_EVENTS = [
-  {
-    type: 'event',
-    name: 'DuelIntentCreated',
-    inputs: [
-      { name: 'intentId', type: 'uint256', indexed: true },
-      { name: 'player', type: 'address', indexed: true },
-      { name: 'gameType', type: 'uint8', indexed: false },
-      { name: 'tier', type: 'uint8', indexed: false },
-      { name: 'amount', type: 'uint256', indexed: false },
-      { name: 'expiresAt', type: 'uint64', indexed: false },
-    ],
-  },
-  {
-    type: 'event',
-    name: 'DuelCreated',
-    inputs: [
-      { name: 'duelId', type: 'uint256', indexed: true },
-      { name: 'player1', type: 'address', indexed: true },
-      { name: 'player2', type: 'address', indexed: true },
-      { name: 'gameType', type: 'uint8', indexed: false },
-      { name: 'tier', type: 'uint8', indexed: false },
-      { name: 'amount', type: 'uint256', indexed: false },
-    ],
-  },
+  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
+  VAULT_DUEL_CREATED_FRAGMENT,
+  // Not in the shared module: no other consumer parses this event.
   {
     type: 'event',
     name: 'DuelSeedRequested',

@@ -10,6 +10,7 @@
  */
 
 import type { PublicClient, WalletClient } from 'viem';
+import { logger } from '../logger.js';
 import { createVrfOracleService } from '../vrf/oracle-service.js';
 
 /**
@@ -42,7 +43,21 @@ export async function startVrfOracleIfConfigured(
 ): Promise<(() => void) | undefined> {
   const oracleKey = process.env.VRF_ORACLE_KEY ?? '';
   const coordinatorAddress = process.env.VRF_COORDINATOR_ADDRESS ?? '';
-  if (!resolveVrfOracleEnabled(oracleKey, coordinatorAddress)) return undefined;
+  if (!resolveVrfOracleEnabled(oracleKey, coordinatorAddress)) {
+    // The keeper being off has to be louder than the keeper being on. Silence
+    // here is what let a configured-but-unstarted oracle look like a live one:
+    // duels were requested, nobody fulfilled, and nothing in the log said why.
+    logger.warn('vrf_oracle_disabled', {
+      action: 'vrf_oracle_disabled',
+      missing: [
+        oracleKey.trim() === '' ? 'VRF_ORACLE_KEY' : null,
+        coordinatorAddress.trim() === ''
+          ? 'VRF_COORDINATOR_ADDRESS'
+          : 'VRF_COORDINATOR_ADDRESS (malformed)',
+      ].filter((v) => v !== null),
+    });
+    return undefined;
+  }
 
   // A dedicated WebSocket client is preferred but not required: viem's
   // watchContractEvent polls when the transport is HTTP. Without this fallback

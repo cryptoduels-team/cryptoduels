@@ -105,10 +105,9 @@ try {
 
 // 2. Verify SHA-256
 log('verifying SHA-256 ...');
-// GNU coreutils prefixes the digest with a backslash when it escapes the file
-// name, which some shells (Git Bash on Windows) trigger. Strip it and take the
-// first whitespace-delimited token rather than assuming the output shape.
-const actualHash = (execSync(`sha256sum "${tmpTarball}"`, { encoding: 'utf-8' }) || '')
+// Normalize sha256sum output: coreutils prefixes the digest with a backslash when
+// it escapes the file name, so strip that and take the first token.
+const actualHash = execSync(`sha256sum "${tmpTarball}"`, { encoding: 'utf-8' })
   .trim()
   .replace(/^\\/, '')
   .split(/\s+/)[0]

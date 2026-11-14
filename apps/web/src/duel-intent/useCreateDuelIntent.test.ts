@@ -167,10 +167,12 @@ describe('useCreateDuelIntent', () => {
     expect(result.current.intentId).toBe(intentId);
     expect(result.current.expiresAt).toBe(expiresAt);
     expect(result.current.error).toBeNull();
-    expect(mockWriteContractAsync).toHaveBeenCalledWith(expect.objectContaining({ value: vrfFee }));
+    expect(mockWriteContractAsync).toHaveBeenCalledWith(
+      expect.not.objectContaining({ value: expect.anything() }),
+    );
   });
 
-  it('skill game sends value: 0n', async () => {
+  it('attaches no value: the call is not payable', async () => {
     const intentId = 7n;
     const expiresAt = 1700000200n;
     setupMocks({ intentId, expiresAt });
@@ -188,11 +190,13 @@ describe('useCreateDuelIntent', () => {
       await result.current.create(3, 1, 50_000_000_000_000_000n);
     });
 
-    expect(mockWriteContractAsync).toHaveBeenCalledWith(expect.objectContaining({ value: 0n }));
+    expect(mockWriteContractAsync).toHaveBeenCalledWith(
+      expect.not.objectContaining({ value: expect.anything() }),
+    );
     expect(result.current.step).toBe('open');
   });
 
-  it('chance game sends vrfFee', async () => {
+  it('chance game also attaches no value — the fee is collected at join', async () => {
     const intentId = 7n;
     const expiresAt = 1700000200n;
     setupMocks({ intentId, expiresAt });
@@ -211,7 +215,9 @@ describe('useCreateDuelIntent', () => {
       await result.current.create(0, 1, vrfFee);
     });
 
-    expect(mockWriteContractAsync).toHaveBeenCalledWith(expect.objectContaining({ value: vrfFee }));
+    expect(mockWriteContractAsync).toHaveBeenCalledWith(
+      expect.not.objectContaining({ value: expect.anything() }),
+    );
   });
 
   it('VrfFeeRequired maps to human message', async () => {
