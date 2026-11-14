@@ -24,7 +24,11 @@ export function proofToContractArgs(proof: ReturnType<typeof prove>): ProofContr
     s: proof.s,
     seed: proof.seed,
     // Truncate the 32-byte hex uWitness to address (20 bytes / 40 hex chars).
-    uWitness: `0x${proof.uWitness.slice(2, 40)}` as `0x${string}`,
+    // The offsets count hex characters AFTER the 0x prefix: starting at index 2
+    // and ending at 42 keeps 40 characters. Ending at 40 kept 38 — a 19-byte
+    // string that viem rejects as an invalid address, so every fulfilment threw
+    // `Address "0x7e5f…" is invalid` and the duel sat until it expired.
+    uWitness: `0x${proof.uWitness.slice(2, 42)}` as `0x${string}`,
     cGammaWitness: [proof.cGammaWitness[0], proof.cGammaWitness[1]],
     sHashWitness: [proof.sHashWitness[0], proof.sHashWitness[1]],
     zInv: proof.zInv,

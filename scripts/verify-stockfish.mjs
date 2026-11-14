@@ -24,7 +24,7 @@
 // Official release page: https://github.com/official-stockfish/Stockfish/releases/tag/sf_19
 
 import { execSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -105,11 +105,15 @@ try {
 
 // 2. Verify SHA-256
 log('verifying SHA-256 ...');
+// Normalize sha256sum output: coreutils prefixes the digest with a backslash when
+// it escapes the file name, so strip that and take the first token.
 const actualHash = execSync(`sha256sum "${tmpTarball}"`, { encoding: 'utf-8' })
-  .split(' ')[0]
-  .trim();
+  .trim()
+  .replace(/^\\/, '')
+  .split(/\s+/)[0]
+  .toLowerCase();
 
-if (actualHash !== manifest.sha256) {
+if (actualHash !== manifest.sha256.toLowerCase()) {
   die(`SHA-256 mismatch: expected ${manifest.sha256}, got ${actualHash}`, 3);
 }
 log('SHA-256 verified ✓');
@@ -122,10 +126,17 @@ try {
 
   // Extract the binary.  The tarball contains stockfish/<binary_name>.
   const binaryInsideTarball = manifest.binaryPathInTarball;
-  execSync(`tar -xzf "${tmpTarball}" "${binaryInsideTarball}" -C "${tmpDir}"`);
+  // `-C` is positional in tar: it only applies to the file arguments that
+  // FOLLOW it. With `-C` last, tar extracts into the current working directory
+  // and the copy below reads a path that was never written — which is exactly
+  // how this build failed (exit 0 from tar, ENOENT from cp).
+  execSync(`tar -xzf "${tmpTarball}" -C "${tmpDir}" "${binaryInsideTarball}"`);
 
   // Copy into place
   const extractedPath = join(tmpDir, binaryInsideTarball);
+  if (!existsSync(extractedPath)) {
+    die(`Extraction produced no binary at ${extractedPath} — tar reported success`, 4);
+  }
   execSync(`cp "${extractedPath}" "${installDest}"`);
   chmodSync(installDest, 0o755);
   log('installed to', installDest);

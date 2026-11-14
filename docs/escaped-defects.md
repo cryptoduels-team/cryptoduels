@@ -1,5 +1,5 @@
 ---
-Currency: 2026-11-11 (registro creado; sin entradas todavía)
+Currency: 2026-11-14 (tres entradas del review de PR #1695)
 ---
 
 # Registro: defectos que se escaparon del review
@@ -39,7 +39,40 @@ Formato de entrada:
 
 ## Registro
 
-_Sin entradas a 2026-11-11._
+### 1. La ABI compartida decía payable y el contrato no lo era
+
+- **Síntoma**: 2026-11-14, Saigon. Ningún duelo de azar podía crearse desde la UI: la
+  transacción revertía antes de minarse. Los juegos de habilidad funcionaban porque envían
+  `0n`.
+- **Causa raíz**: `packages/shared/src/constants/vault-abi.ts` declaraba
+  `createDuelIntent` como `payable`; el contrato desplegado no lo es. El gate de
+  paridad compara selectores, y `payable` no cambia el selector.
+- **Punto ciego**: `check-abi-parity` (compara firmas, no mutabilidad) | ningún agente
+  miraba la mutabilidad contra el artefacto.
+- **Regla**: paridad de `stateMutability` contra el artefacto desplegado →
+  implementada (`packages/shared/src/constants/vault-abi.mutability.test.ts`).
+
+### 2. El keeper del oráculo se apagaba sin decirlo
+
+- **Síntoma**: 2026-11-13/14, Saigon. El coordinador recibía peticiones y nadie las
+  cumplía; los duelos esperaban al vencimiento. El log no decía nada.
+- **Causa raíz**: `startVrfOracleIfConfigured` devolvía `undefined` con un `return`
+  mudo cuando faltaba el cliente WebSocket o la configuración.
+- **Punto ciego**: el review de ese PR no tenía cazador de fallos silenciosos | ningún
+  test cubría la capa de configuración.
+- **Regla**: log explícito del estado del keeper + `vrf-oracle.test.ts` sobre la
+  decisión de arranque → implementada
+  (`apps/worker/src/config/vrf-oracle.test.ts`).
+
+### 3. Un byte de menos en el uWitness
+
+- **Síntoma**: 2026-11-13, Saigon. Cada cumplimiento del oráculo fallaba con
+  `Address "0x7e5f…" is invalid`; el duelo se quedaba ACTIVE hasta expirar.
+- **Causa raíz**: `proof-args.ts` recortaba el hex con `slice(2, 40)`: 38 caracteres,
+  19 bytes, cuando el contrato espera una dirección de 20.
+- **Punto ciego**: la suite cubría el prover, no la conversión al tipo del contrato.
+- **Regla**: invariante estructural del uWitness a 20 bytes, con caso contrario → implementada
+  (`apps/worker/src/vrf/proof-args.test.ts`).
 
 ## Cómo se usa
 

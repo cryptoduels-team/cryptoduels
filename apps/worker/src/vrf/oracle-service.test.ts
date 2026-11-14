@@ -145,9 +145,13 @@ describe('fulfill (core logic)', () => {
       }
     ).mock.calls as readonly unknown[][];
     if (estimateCalls.length > 0) {
+      // The service estimates against the encoded calldata, so the call carries
+      // `data` rather than a `functionName` (it is not a readContract). This
+      // assertion used to be unreachable: the invalid 19-byte uWitness made the
+      // encode throw, estimateGas was never called, and the guard skipped it.
       expect(estimateCalls[0][0]).toMatchObject({
         to: COORDINATOR,
-        functionName: 'fulfillRandomSeed',
+        data: expect.any(String),
       });
     }
 

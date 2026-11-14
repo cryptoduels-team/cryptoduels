@@ -10,6 +10,7 @@
  */
 
 import type { PublicClient, WalletClient } from 'viem';
+import { logger } from '../logger.js';
 import { createVrfOracleService } from '../vrf/oracle-service.js';
 
 /**
@@ -42,13 +43,42 @@ export async function startVrfOracleIfConfigured(
 ): Promise<(() => void) | undefined> {
   const oracleKey = process.env.VRF_ORACLE_KEY ?? '';
   const coordinatorAddress = process.env.VRF_COORDINATOR_ADDRESS ?? '';
-  if (!resolveVrfOracleEnabled(oracleKey, coordinatorAddress)) return undefined;
-  if (!clients.wsPublicClient) return undefined;
+  if (!resolveVrfOracleEnabled(oracleKey, coordinatorAddress)) {
+    const key = oracleKey.trim();
+    const addr = coordinatorAddress.trim();
+    // Silence here is what let a configured-but-unstarted oracle look live: duels
+    // were requested, nobody fulfilled, and nothing in the log said why.
+    //
+    // The level separates a deliberate deployment (nothing set) from a broken one
+    // (something set, something missing or malformed). Warning on both would put
+    // the real misconfiguration in the same bucket as every dev boot, and an
+    // alert nobody reads is the same as no alert.
+    if (key === '' && addr === '') {
+      logger.debug('vrf_oracle_not_configured', {
+        action: 'vrf_oracle_not_configured',
+        hint: 'Set VRF_ORACLE_KEY and VRF_COORDINATOR_ADDRESS to run the keeper.',
+      });
+    } else {
+      const missing: string[] = [];
+      if (key === '') missing.push('VRF_ORACLE_KEY (missing)');
+      if (addr === '') missing.push('VRF_COORDINATOR_ADDRESS (missing)');
+      else if (!/^0x[0-9a-fA-F]{40}$/.test(addr))
+        missing.push('VRF_COORDINATOR_ADDRESS (malformed)');
+      logger.warn('vrf_oracle_disabled', { action: 'vrf_oracle_disabled', missing });
+    }
+    return undefined;
+  }
+
+  // A dedicated WebSocket client is preferred but not required: viem's
+  // watchContractEvent polls when the transport is HTTP. Without this fallback
+  // the keeper simply never started on a poll-only deployment — silently, which
+  // reads like a dead oracle rather than a disabled one.
+  const watchClient = clients.wsPublicClient ?? clients.publicClient;
 
   const oracle = createVrfOracleService({
     publicClient: clients.publicClient,
     walletClient: clients.walletClient,
-    wsPublicClient: clients.wsPublicClient,
+    wsPublicClient: watchClient,
     coordinatorAddress: coordinatorAddress.trim() as `0x${string}`,
     oracleKey: oracleKey.trim() as `0x${string}`,
   });

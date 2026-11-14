@@ -156,21 +156,22 @@ describe('useCreateDuelIntent', () => {
       wrapper: walletWrapper({ address: ADDRESS }),
     });
 
-    // Chance game: gameType=0 (CoinFlip), must send vrfFee > 0
-    const vrfFee = 50_000_000_000_000_000n; // 0.05 RON
+    // The fee is enforced at joinDuel, not here; this exercises the error mapper.
 
     await act(async () => {
-      await result.current.create(0, 1, vrfFee);
+      await result.current.create(0, 1);
     });
 
     expect(result.current.step).toBe('open');
     expect(result.current.intentId).toBe(intentId);
     expect(result.current.expiresAt).toBe(expiresAt);
     expect(result.current.error).toBeNull();
-    expect(mockWriteContractAsync).toHaveBeenCalledWith(expect.objectContaining({ value: vrfFee }));
+    expect(mockWriteContractAsync).toHaveBeenCalledWith(
+      expect.not.objectContaining({ value: expect.anything() }),
+    );
   });
 
-  it('skill game sends value: 0n', async () => {
+  it('attaches no value: the call is not payable', async () => {
     const intentId = 7n;
     const expiresAt = 1700000200n;
     setupMocks({ intentId, expiresAt });
@@ -185,14 +186,16 @@ describe('useCreateDuelIntent', () => {
 
     // Chess = gameType 3 (skill game)
     await act(async () => {
-      await result.current.create(3, 1, 50_000_000_000_000_000n);
+      await result.current.create(3, 1);
     });
 
-    expect(mockWriteContractAsync).toHaveBeenCalledWith(expect.objectContaining({ value: 0n }));
+    expect(mockWriteContractAsync).toHaveBeenCalledWith(
+      expect.not.objectContaining({ value: expect.anything() }),
+    );
     expect(result.current.step).toBe('open');
   });
 
-  it('chance game sends vrfFee', async () => {
+  it('chance game also attaches no value — the fee is collected at join', async () => {
     const intentId = 7n;
     const expiresAt = 1700000200n;
     setupMocks({ intentId, expiresAt });
@@ -205,18 +208,17 @@ describe('useCreateDuelIntent', () => {
       wrapper: walletWrapper({ address: ADDRESS }),
     });
 
-    const vrfFee = 99_000_000_000_000_000n; // 0.099 RON
-
     await act(async () => {
-      await result.current.create(0, 1, vrfFee);
+      await result.current.create(0, 1);
     });
 
-    expect(mockWriteContractAsync).toHaveBeenCalledWith(expect.objectContaining({ value: vrfFee }));
+    expect(mockWriteContractAsync).toHaveBeenCalledWith(
+      expect.not.objectContaining({ value: expect.anything() }),
+    );
   });
 
-  it('VrfFeeRequired maps to human message', async () => {
+  it('maps VrfFeeRequired from the join step to a human message', async () => {
     setupMocks();
-    const vrfFee = 50_000_000_000_000_000n;
     mockWriteContractAsync.mockRejectedValue(new Error('execution reverted: VrfFeeRequired()'));
 
     const { result } = renderHook(() => useCreateDuelIntent(), {
@@ -224,7 +226,7 @@ describe('useCreateDuelIntent', () => {
     });
 
     await act(async () => {
-      await result.current.create(0, 1, vrfFee);
+      await result.current.create(0, 1);
     });
 
     expect(result.current.step).toBe('failed');
@@ -235,7 +237,6 @@ describe('useCreateDuelIntent', () => {
 
   it('InsufficientBalance maps to human message', async () => {
     setupMocks();
-    const vrfFee = 50_000_000_000_000_000n;
     mockWriteContractAsync.mockRejectedValue(
       new Error('execution reverted: InsufficientBalance(address,uint256,uint256)'),
     );
@@ -245,7 +246,7 @@ describe('useCreateDuelIntent', () => {
     });
 
     await act(async () => {
-      await result.current.create(0, 1, vrfFee);
+      await result.current.create(0, 1);
     });
 
     expect(result.current.step).toBe('failed');
@@ -254,7 +255,6 @@ describe('useCreateDuelIntent', () => {
 
   it('TooManyOpenIntents maps to human message', async () => {
     setupMocks();
-    const vrfFee = 50_000_000_000_000_000n;
     mockWriteContractAsync.mockRejectedValue(
       new Error('execution reverted: TooManyOpenIntents(uint8,uint8)'),
     );
@@ -264,7 +264,7 @@ describe('useCreateDuelIntent', () => {
     });
 
     await act(async () => {
-      await result.current.create(0, 1, vrfFee);
+      await result.current.create(0, 1);
     });
 
     expect(result.current.step).toBe('failed');
@@ -283,7 +283,7 @@ describe('useCreateDuelIntent', () => {
     // Simulate a failure first
     mockWriteContractAsync.mockRejectedValue(new Error('reverted'));
     await act(async () => {
-      await result.current.create(0, 1, 0n);
+      await result.current.create(0, 1);
     });
 
     expect(result.current.step).toBe('failed');
@@ -303,7 +303,7 @@ describe('useCreateDuelIntent', () => {
     });
 
     await act(async () => {
-      await result.current.create(0, 1, 0n);
+      await result.current.create(0, 1);
     });
 
     expect(result.current.step).toBe('failed');
