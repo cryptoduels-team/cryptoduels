@@ -245,9 +245,13 @@ async function main(): Promise<void> {
 
   const vault = (process.env.VAULT_PROXY_ADDRESS ?? ADDRESSES.saigon.vault) as Address;
   const usdc = (process.env.USDC_ADDRESS ?? ADDRESSES.saigon.usdc) as Address;
-  const pk1 = process.env.DEPLOYER_PRIVATE_KEY as Hex | undefined;
+  const funderKey = process.env.DEPLOYER_PRIVATE_KEY as Hex | undefined;
+  const pk1 = (process.env.E2E_PLAYER1_PRIVATE_KEY ?? process.env.DEPLOYER_PRIVATE_KEY) as
+    | Hex
+    | undefined;
   const pk2 = process.env.E2E_PLAYER2_PRIVATE_KEY as Hex | undefined;
-  if (!pk1) die('DEPLOYER_PRIVATE_KEY is required', 2);
+  if (!pk1) die('E2E_PLAYER1_PRIVATE_KEY or DEPLOYER_PRIVATE_KEY is required', 2);
+  if (!funderKey) die('DEPLOYER_PRIVATE_KEY is required to fund player 2', 2);
   if (!pk2) die('E2E_PLAYER2_PRIVATE_KEY is required (the second player)', 2);
 
   const rpc = process.env.RONIN_RPC_URL ?? undefined;
@@ -262,6 +266,11 @@ async function main(): Promise<void> {
   if (chainId !== saigon.id)
     die(`refusing to run on chain ${chainId}, this script is Saigon-only (${saigon.id})`, 2);
 
+  const funder = createWalletClient({
+    chain: saigon,
+    account: privateKeyToAccount(funderKey),
+    transport,
+  });
   const wallet1 = createWalletClient({ chain: saigon, account: account1, transport });
   const wallet2 = createWalletClient({ chain: saigon, account: account2, transport });
 
@@ -305,41 +314,44 @@ async function main(): Promise<void> {
 
   // ── Fund player 2 if asked. Testnet currency, explicitly bounded. ──────────
   if (fund) {
-    const [usdcBal, ronBal] = await Promise.all([
-      publicClient.readContract({
-        address: usdc,
-        abi: erc20Abi,
-        functionName: 'balanceOf',
-        args: [account2.address],
-      }) as Promise<bigint>,
-      publicClient.getBalance({ address: account2.address }),
-    ]);
-    const needUsdc = entry * 3n;
-    const needRon = vrfFee * 3n;
-    if (usdcBal < needUsdc) {
-      const hash = await wallet1.writeContract({
-        address: usdc,
-        abi: erc20Abi,
-        functionName: 'transfer',
-        args: [account2.address, needUsdc - usdcBal],
-      });
-      await publicClient.waitForTransactionReceipt({ hash });
-      log({
-        action: 'e2e_funded_usdc',
-        to: account2.address,
-        amount: (needUsdc - usdcBal).toString(),
-        txHash: hash,
-      });
-    }
-    if (ronBal < needRon) {
-      const hash = await wallet1.sendTransaction({ to: account2.address, value: needRon - ronBal });
-      await publicClient.waitForTransactionReceipt({ hash });
-      log({
-        action: 'e2e_funded_ron',
-        to: account2.address,
-        amount: (needRon - ronBal).toString(),
-        txHash: hash,
-      });
+    // Both players, so a freshly generated key never fails on gas it never had.
+    for (const player of [account1, account2]) {
+      const [usdcBal, ronBal] = await Promise.all([
+        publicClient.readContract({
+          address: usdc,
+          abi: erc20Abi,
+          functionName: 'balanceOf',
+          args: [player.address],
+        }) as Promise<bigint>,
+        publicClient.getBalance({ address: player.address }),
+      ]);
+      const needUsdc = entry * 3n;
+      const needRon = vrfFee * 3n;
+      if (usdcBal < needUsdc) {
+        const hash = await funder.writeContract({
+          address: usdc,
+          abi: erc20Abi,
+          functionName: 'transfer',
+          args: [player.address, needUsdc - usdcBal],
+        });
+        await publicClient.waitForTransactionReceipt({ hash });
+        log({
+          action: 'e2e_funded_usdc',
+          to: player.address,
+          amount: (needUsdc - usdcBal).toString(),
+          txHash: hash,
+        });
+      }
+      if (ronBal < needRon) {
+        const hash = await funder.sendTransaction({ to: player.address, value: needRon - ronBal });
+        await publicClient.waitForTransactionReceipt({ hash });
+        log({
+          action: 'e2e_funded_ron',
+          to: player.address,
+          amount: (needRon - ronBal).toString(),
+          txHash: hash,
+        });
+      }
     }
   }
 

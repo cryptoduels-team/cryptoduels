@@ -1,0 +1,122 @@
+/**
+ * Tune `vrfFeeFallback` — the RON a player is quoted for randomness.
+ *
+ * Calibrated from measurement, not from a guess. A real chance duel on Saigon
+ * (duel 12, 2026-11-14) fulfilled in 218,977 gas at 21 gwei = 0.0046 RON, while
+ * the vault was quoting 0.05 — a 10x overcharge that the player pays.
+ *
+ * Usage:
+ *   cd contracts && npx tsx scripts/set-vrf-fee-fallback.ts --ron 0.01 [--dry-run]
+ *
+ * Env: DEPLOYER_PRIVATE_KEY (DEFAULT_ADMIN_ROLE), optional VAULT_PROXY_ADDRESS.
+ */
+
+import 'dotenv/config';
+import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
+import {
+  type Address,
+  createPublicClient,
+  createWalletClient,
+  type Hex,
+  http,
+  parseEther,
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { saigon } from './lib/saigon.js';
+
+const ABI = [
+  {
+    type: 'function',
+    name: 'setVrfFeeFallback',
+    inputs: [{ name: 'newFallback', type: 'uint256' }],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+  {
+    type: 'function',
+    name: 'vrfFeeFallback',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+    stateMutability: 'view',
+  },
+] as const;
+
+/** Contract bounds: MIN 0.001 RON, MAX 1 RON. */
+const MIN = parseEther('0.001');
+const MAX = parseEther('1');
+
+function arg(name: string): string | undefined {
+  const i = process.argv.indexOf(name);
+  return i === -1 ? undefined : process.argv[i + 1];
+}
+
+async function main(): Promise<void> {
+  const ron = arg('--ron');
+  if (!ron || !/^\d+(\.\d+)?$/.test(ron))
+    throw new Error('Usage: npx tsx scripts/set-vrf-fee-fallback.ts --ron <amount> [--dry-run]');
+  const next = parseEther(ron);
+  if (next < MIN || next > MAX)
+    throw new Error(`${ron} RON is outside the contract bounds [0.001, 1]`);
+
+  const vault = (process.env.VAULT_PROXY_ADDRESS ?? ADDRESSES.saigon.vault) as Address;
+  const pk = process.env.DEPLOYER_PRIVATE_KEY as Hex | undefined;
+  if (!pk) throw new Error('DEPLOYER_PRIVATE_KEY is required');
+
+  const publicClient = createPublicClient({ chain: saigon, transport: http() });
+  const account = privateKeyToAccount(pk);
+  const wallet = createWalletClient({ chain: saigon, account, transport: http() });
+
+  const current = (await publicClient.readContract({
+    address: vault,
+    abi: ABI,
+    functionName: 'vrfFeeFallback',
+  })) as bigint;
+  if (current === next) {
+    console.log(JSON.stringify({ action: 'vrf_fee_unchanged', vault, value: next.toString() }));
+    return;
+  }
+
+  if (process.argv.includes('--dry-run')) {
+    console.log(
+      JSON.stringify({
+        action: 'vrf_fee_dry_run',
+        vault,
+        from: current.toString(),
+        to: next.toString(),
+      }),
+    );
+    return;
+  }
+
+  const hash = await wallet.writeContract({
+    address: vault,
+    abi: ABI,
+    functionName: 'setVrfFeeFallback',
+    args: [next],
+  });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash });
+  if (receipt.status !== 'success') throw new Error(`setVrfFeeFallback reverted: ${hash}`);
+
+  const after = (await publicClient.readContract({
+    address: vault,
+    abi: ABI,
+    functionName: 'vrfFeeFallback',
+  })) as bigint;
+  if (after !== next)
+    throw new Error(`Post-verify failed: chain reports ${after}, expected ${next}`);
+
+  console.log(
+    JSON.stringify({
+      action: 'vrf_fee_updated',
+      vault,
+      from: current.toString(),
+      to: after.toString(),
+      txHash: hash,
+    }),
+  );
+}
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});

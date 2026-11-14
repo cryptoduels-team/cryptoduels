@@ -11,7 +11,7 @@ import { proofToContractArgs } from './proof-args.js';
  */
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 
-function proofWith(uWitness: `0x${string}`) {
+function proofWith(uWitness: `0x${string}`): Parameters<typeof proofToContractArgs>[0] {
   return {
     pk: [1n, 2n],
     gamma: [3n, 4n],
