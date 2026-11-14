@@ -147,6 +147,7 @@ function buildConfig() {
     vrfAutoFulfillQa: resolveVrfAutoFulfillQa(
       raw.VRF_AUTO_FULFILL_QA === 'true',
       raw.TESTNET_VRF_ADDRESS,
+      raw.VRF_QA_COORDINATOR,
     ),
     /**
      * Feature flag: use XState v5 machine for VRF request lifecycle.

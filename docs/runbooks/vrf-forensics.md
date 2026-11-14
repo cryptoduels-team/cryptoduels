@@ -32,7 +32,38 @@
 ```bash
 RPC=https://saigon-testnet.roninchain.com/rpc          # o el RPC de tu entorno
 VAULT=0x7779d43095d3eee830b77aee9914e340d4253f20      # Saigon
-COORD=0xa60c1e07fa030e4b49eb54950adb298ab94dd312      # coordinador VRF de Saigon
+COORD=0xa60c1e07fa030e4b49eb54950adb298ab94dd312      # coordinador de Ronin (desatendido desde el incidente)
+```
+
+### ¿Qué coordinador usa el vault AHORA? (ADR-0034)
+
+El coordinador vive en un **immutable** de `VRFConsumer`, es decir, dentro del
+bytecode de la implementación, no en el storage del proxy. Por eso el upgrade que
+cambia de coordinador no migra estado, y por eso el `COORD` de arriba puede estar
+equivocado sin que nada lo delate. Compruébalo antes de diagnosticar:
+
+```bash
+# 1. Implementación actual del proxy (slot EIP-1967)
+cast storage $VAULT 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc --rpc-url $RPC
+
+# 2. El coordinador está horneado en el bytecode: búscalo ahí
+cast code $(cast storage $VAULT 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc --rpc-url $RPC | sed 's/^0x000000000000000000000000/0x/') \
+  --rpc-url $RPC | grep -io "<coordinador-candidato-sin-0x>" | head -1
+```
+
+Si el coordinador propio (el que despliega `contracts/deploy/09-deploy-vrf-coordinator.ts`)
+no aparece en ese bytecode, el vault sigue apuntando al coordinador de Ronin y el
+keeper propio nunca recibirá una petición: los duelos de azar caerán en la escalera
+de respaldo. El upgrade es `contracts/scripts/upgrade-vault-v12-vrf-coordinator.ts`.
+
+**Antes de culpar al oráculo, comprueba en el coordinador propio**:
+
+```bash
+# ¿Tiene la clave del oráculo comprometida? Sin keyHash, nadie puede cumplir.
+cast call $COORD "keyHash()(bytes32)" --rpc-url $RPC
+
+# ¿Esta petición ya se cumplió? (seed == 0 significa que no)
+cast call $COORD "getRequest(bytes32)((address,address,uint256,uint256,uint256,uint256,bool,uint256))" $REQ_HASH --rpc-url $RPC
 ```
 
 ## 1. Estado del vault y de los últimos duelos

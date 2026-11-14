@@ -25,6 +25,7 @@ import type { DrawSeedService } from './chess/resolver.js';
 import { ChessResolver } from './chess/resolver.js';
 import { startRpcGuards } from './config/rpc-guards.js';
 import { verifyAndWatchVaultTimeoutAlignment } from './config/vault-timeout-alignment.js';
+import { startVrfOracleIfConfigured } from './config/vrf-oracle.js';
 import { config } from './config.js';
 import { systemClock } from './duels/adapters/system-clock.js';
 import { ViemRandomnessAdapter } from './duels/adapters/viem-randomness-adapter.js';
@@ -318,6 +319,8 @@ export async function main(): Promise<void> {
   // ── Ready ─────────────────────────────────────────────────────────
   healthServer.setState('ready');
 
+  const stopVrfOracle = await startVrfOracleIfConfigured(clients);
+
   if (config.botEnabled && config.botAddress) {
     logger.info('bot:enabled', {
       botAddress: config.botAddress,
@@ -387,6 +390,7 @@ export async function main(): Promise<void> {
       // spans and the final metric interval before the process exits. Without
       // it a redeploy silently discards the window an operator wants most.
       await shutdownTelemetry();
+      stopVrfOracle?.();
     },
   });
 
