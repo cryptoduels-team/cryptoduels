@@ -264,7 +264,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/performance-measurement.md](runbooks/performance-measurement.md) | **R** — Medir p95 antes/después: histograma op.duration, SLOWLOG, calibración de k6 | 2026-11-11 |
 | [runbooks/railway-sealed-variables.md](runbooks/railway-sealed-variables.md) | **R** — Variables de Railway que van sealed | 2026-10-27 |
 | [runbooks/duel-expiration.md](runbooks/duel-expiration.md) | **R** — Expiración de duelos (refund permissionless, ADR-0021) | 2026-10-27 |
-| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-10-27 |
+| [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | **R** — Setup QA Saigon/Railway | 2026-11-15 |
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | **R** — Cache build de Vercel envenenada (stub pnpm) | 2026-10-27 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | **T** — Plantilla de postmortem | 2026-10-27 |
 | [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | **X** — Canal de exit codes en CI (gate que no puede fallar) | 2026-10-27 |

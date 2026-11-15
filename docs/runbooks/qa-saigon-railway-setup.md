@@ -117,8 +117,8 @@ Por tanto, en Saigon debes:
 
 | Variable | Valor | Notas |
 |----------|-------|-------|
-| `ALLOWED_ORIGINS` | default ya incluye `https://cryptoduels.gg,*.vercel.app,http://localhost:3000` | verifica no romper el origin WS |
-| `SIWE_DOMAINS` | default `cryptoduels.gg,*.vercel.app` | dominios SIWE válidos |
+| `ALLOWED_ORIGINS` | default ya incluye `https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000` | responde «desde dónde puede llegar la conexión»; verifica no romper el origin WS |
+| `SIWE_DOMAINS` | default `cryptoduels.gg,www.cryptoduels.gg` | **exacto, sin comodines**: responde «a qué dominio está ligada la identidad». Un preview o un entorno local tiene que declarar su host (`localhost:3000`) o no podrá iniciar sesión |
 | `DRAINING_SECONDS` | `30` | graceful shutdown WS |
 | `TRUST_PROXY` + `TRUSTED_PROXY_CIDRS` | `true` + tu rango | Railway está detrás de proxy; para IP cap correcta |
 | `MAX_CONNECTIONS_PER_IP` | `3` | default |
