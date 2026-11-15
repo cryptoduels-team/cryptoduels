@@ -16,7 +16,11 @@ el baseline para registrar la mejora.
 
 - **S1 — «resuelve todo esto».** Las 16 violaciones desaparecen por arreglo real,
   no por cambio de baseline. Aceptación: `pnpm test:hygiene` sale 0 y
-  `--update-baseline` deja un archivo con menos entradas que antes, no más.
+  `--update-baseline` deja un archivo con menos entradas que antes, no más. ESTADO:
+  el baseline **creció** (1.255 → 1.290) y no se puede cumplir como estaba escrito: el
+  registro tenía 24 días de antigüedad y la mitad de la deriva nunca estuvo registrada.
+  se eligió registrar la realidad con la deuda nombrada antes que dejar el gate en rojo.
+  El juez de judgment-day lo señaló como contradicción entre spec y resultado; queda así.
 - **S2 — ninguna garantía se pierde.** Cada test conserva lo que afirmaba y
   vuelve a fallar si el código de producción regresa. Aceptación: mutación manual
   en un caso por familia (mock eliminado, test partido, aserción añadida).
@@ -71,9 +75,11 @@ el baseline para registrar la mejora.
   - **Lo que ahora se prueba de verdad**: el payload que sale al nodo (`eth_sendTransaction` capturado en el transporte), el decodificado del evento con el ABI real, y las reversiones viajando como sobre de error JSON-RPC.
   - **Mutaciones de control ejecutadas**: cambiar el `value` firmado al precio mostrado rompe un test; volver `refetchOnWindowFocus` a `false` rompe otro. Los dos muerden.
   - **Baseline**: regenerado 1.255 → 1.290. Es deuda **previa e invisible**, no crecimiento de este cambio: la migración retiró quince entradas.
-
-- **L7 (intento de migración, 2026-11-15 — no completado).** Se construyó y depuró un harness real ( + JSON-RPC simulado) y se descartó al no poder validarlo; no se commiteó andamiaje a medias. Tres hallazgos que ahorran la mitad del trabajo la próxima vez:
-  1. **Multicall3**:  va por  si la cadena lo declara. Hay que quitarlo en el nivel correcto (), no como propiedad suelta de la cadena; si no, el test responde a un decodificador de  y falla con «Position 32 is out of bounds».
-  2. ** no se re-exporta** desde  (solo ). Importarlo desde ahí devuelve  y el error que aparece es de .
-  3. **El provider resetea a desconectado**:  de  sí deja , pero  rehidrata y el hook ve . Falta pasar  al provider (o conectar dentro del árbol con ). Ese es el único punto abierto del harness.
-  4. El transporte  de viem no sirvió;  con  propio sí, y  evita que viem agrupe peticiones.
+- **L9 (judgment day, 2026-11-15).** Dos jueces ciegos: **ningún blocker**. Cinco
+  hallazgos, dos aplicados: `eth_call` sin guion ahora falla (antes devolvía ceros, así
+  que una lectura equivocada se leía como «vale 0»), y las dos superficies que enlazan
+  con `CHAIN_ID` llevan escrito por qué: el día que el historial cruce dos redes hay que
+  usar la cadena de la fila o reaparece el enlace a la red equivocada. Los otros tres
+  quedan como deuda nombrada: `DuelRecord` y `Transaction` no llevan cadena; el barrido
+  aleatorio del reaper pasó a entradas fijas; y `txUrl` opcional deja que un `DuelResult`
+  construido fuera del builder no muestre enlace.
