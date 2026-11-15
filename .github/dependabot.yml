@@ -39,10 +39,21 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # undici 8.x removed lib/handler/wrap-handler.js which jsdom@29 requires.
-      # Pin stays at ^7.24.5 until jsdom ships a version compatible with undici 8.
-      # See commit 44d9b80 / PR #154. Remove this entry when jsdom catches up.
+      # undici 8 removed lib/handler/wrap-handler.js which jsdom@29 required.
+      # jsdom 31 moved to undici 8 and gets it through the scoped override
+      # `jsdom>undici` in pnpm-workspace.yaml; the app's own undici stays on 7
+      # because nothing here needs 8 yet. Remove this entry when that changes.
       - dependency-name: "undici"
+        update-types: ["version-update:semver-major"]
+      # docs/dependencies.md forbids the 0.3xx/3.x OpenTelemetry line: the SDK's
+      # core must stay 2.12.x because pino pins that line, and 0.3xx breaks log
+      # shipping to Axiom. Never propose it again.
+      - dependency-name: "@opentelemetry/*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # @wagmi/connectors 8 requires @wagmi/core 3.6.9 (the wagmi 3 line), and
+      # @sky-mavis/tanto-widget declares `wagmi: 2.x`. Hold the major until the
+      # Ronin widget ships wagmi 3 support; the migration is its own project.
+      - dependency-name: "@wagmi/connectors"
         update-types: ["version-update:semver-major"]
       # ESLint 10 removed context.getFilename() which eslint-plugin-react (shipped
       # by eslint-config-next 16.3.6) still calls — measured crash:
