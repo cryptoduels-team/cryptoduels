@@ -83,7 +83,8 @@ overrides:
   # middleware bypass. Transitive via wagmi > @wagmi/connectors > porto: no hono
   # server runs here, but the code ships in the bundle. The ceiling exists because
   # 4.13.18 was four days old, inside the 7-day window; it is a review date, not a
-  # permanent answer, so on 2026-11-18 the ceiling comes off.
+  # permanent answer, so on 2026-11-18 the ceiling comes off. Dependabot opens
+  # security updates immediately, so a new hono advisory surfaces on its own.
   "hono": ">=4.13.16 <4.13.18"
   # GHSA-q3jh-wrc6-jgq8 + GHSA-8r9p-f939-6h3c (HIGH): 1.16.0 leaks credential
   # headers (array-form bypass, regex escaping). Fixed in the 1.16.1 patch.
