@@ -86,7 +86,6 @@ function ethCallScript(answers: Answers) {
 
     if (data.startsWith(SELECTOR.fee)) {
       const fee = typeof answers.fee === 'function' ? answers.fee() : (answers.fee ?? FEE);
-      console.log('[DBG-fee]', String(fee));
       if (fee instanceof Error) throw fee;
       return encodeFee(fee);
     }

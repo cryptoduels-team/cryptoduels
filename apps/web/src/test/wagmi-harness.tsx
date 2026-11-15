@@ -32,12 +32,19 @@ import {
 } from 'viem';
 import { ronin, saigon } from 'viem/chains';
 import { vi } from 'vitest';
-import { type Connector, createConfig, useAccount, useConnect, WagmiProvider } from 'wagmi';
+import {
+  type Config,
+  type Connector,
+  createConfig,
+  useAccount,
+  useConnect,
+  WagmiProvider,
+} from 'wagmi';
 import { mock } from 'wagmi/connectors';
 import { CHAIN_ID } from '@/contracts/addresses';
 
 /** Every transaction signed by the harness. */
-export const HARNESS_TX_HASH = `0x${'88'.repeat(32)}` as const;
+const HARNESS_TX_HASH = `0x${'88'.repeat(32)}` as const;
 
 /** The account the harness exposes to wagmi. */
 export const HARNESS_ADDRESS = '0xabc1234567890abcdef1234567890abcdef12345' as const;
@@ -45,12 +52,12 @@ export const HARNESS_ADDRESS = '0xabc1234567890abcdef1234567890abcdef12345' as c
 const BASE_CHAIN = CHAIN_ID === 202601 ? saigon : ronin;
 
 /** The chain the app is configured for; the provider must agree or hooks go undefined. */
-export const HARNESS_CHAIN: Chain = {
+const HARNESS_CHAIN: Chain = {
   ...BASE_CHAIN,
   contracts: { ...BASE_CHAIN.contracts, multicall3: undefined },
 };
 
-export type RpcAnswers = Readonly<Record<string, unknown | ((params: unknown) => unknown)>>;
+type RpcAnswers = Readonly<Record<string, unknown | ((params: unknown) => unknown)>>;
 
 /**
  * A `DuelCreated` receipt encoded from the real ABI fragment.
@@ -317,6 +324,14 @@ export function harness(answers: RpcAnswers = {}): Harness {
     settle: async (harnessConfig: Config) => {
       for (let i = 0; i < 200 && harnessConfig.state.status !== 'connected'; i++) {
         await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+
+      // Throwing here is the point: a silent timeout would let a test act on a
+      // disconnected client and fail later with a symptom instead of the cause.
+      if (harnessConfig.state.status !== 'connected') {
+        throw new Error(
+          `wagmi harness: account not connected after 1s (status ${harnessConfig.state.status})`,
+        );
       }
     },
   };
