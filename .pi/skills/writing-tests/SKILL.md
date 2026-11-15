@@ -140,6 +140,13 @@ it('deja el duelo pendiente y no paga si el operador revierte', async () => {
 5. **Test que no puede fallar** (tautología, `toBeDefined`, catch que se come el error) → borrar o reescribir.
 6. **Consistencia con tests históricos malos** → la guía gana; el test viejo se migra, no se copia.
 7. **Declarar verde sin ejecutar** → ejecutar el comando y pegar la salida real.
+8. **Aserción condicional** (`if (calls.length > 0) expect(...)`) → el guard convierte un
+   fallo en un silencio: si la ruta no se ejecuta, el test pasa. Se escribe la
+   precondición como aserción (`expect(calls.length).toBeGreaterThan(0)`) y luego el
+   efecto. Misma familia que el «guard que no falla» de
+   `docs/escaped-defects.md` entrada 2, visto dos veces en el review de PR #1704 —
+   `vrf-oracle.ts` devolvía `undefined` sin decir nada y `oracle-service.test.ts`
+   saltaba la aserción de `estimateGas`.
 
 ## 7. Referencias
 
