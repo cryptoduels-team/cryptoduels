@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { VrfOracleFactory } from './vrf-oracle.js';
 
 /**
  * The keeper's enable/disable decision and its watch-client choice.
@@ -8,12 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * subscribed because the deployment had no WebSocket client. Neither produced an
  * error, so the first evidence was a duel that expired.
  */
-
-const createVrfOracleService = vi.hoisted(() => vi.fn());
-
-vi.mock('../vrf/oracle-service.js', () => ({
-  createVrfOracleService: (...args: unknown[]) => createVrfOracleService(...args),
-}));
 
 const { resolveVrfOracleEnabled, startVrfOracleIfConfigured } = await import('./vrf-oracle.js');
 
@@ -53,11 +48,11 @@ describe('startVrfOracleIfConfigured', () => {
   const originalKey = process.env.VRF_ORACLE_KEY;
   const originalCoordinator = process.env.VRF_COORDINATOR_ADDRESS;
   const stop = vi.fn();
+  let oracleFactory: VrfOracleFactory;
 
   beforeEach(() => {
-    createVrfOracleService.mockReset();
     stop.mockReset();
-    createVrfOracleService.mockReturnValue({ start: async () => {}, stop });
+    oracleFactory = vi.fn().mockReturnValue({ start: async () => {}, stop });
   });
 
   afterEach(() => {
@@ -70,34 +65,33 @@ describe('startVrfOracleIfConfigured', () => {
   it('does nothing when the environment is incomplete', async () => {
     delete process.env.VRF_ORACLE_KEY;
     delete process.env.VRF_COORDINATOR_ADDRESS;
-    expect(await startVrfOracleIfConfigured(clients())).toBeUndefined();
-    expect(createVrfOracleService).not.toHaveBeenCalled();
+    expect(await startVrfOracleIfConfigured(clients(), oracleFactory)).toBeUndefined();
+    expect(oracleFactory).not.toHaveBeenCalled();
   });
 
   it('starts the keeper and returns its stop handle when configured', async () => {
     process.env.VRF_ORACLE_KEY = KEY;
     process.env.VRF_COORDINATOR_ADDRESS = COORDINATOR;
-    expect(await startVrfOracleIfConfigured(clients())).toBe(stop);
-    expect(createVrfOracleService).toHaveBeenCalledOnce();
+    expect(await startVrfOracleIfConfigured(clients(), oracleFactory)).toBe(stop);
+    expect(oracleFactory).toHaveBeenCalledOnce();
   });
 
   it('falls back to the HTTP client when the deployment has no WebSocket', async () => {
     process.env.VRF_ORACLE_KEY = KEY;
     process.env.VRF_COORDINATOR_ADDRESS = COORDINATOR;
     const http = { id: 'http' };
-    await startVrfOracleIfConfigured({ ...(clients() as object), publicClient: http } as never);
-    expect(createVrfOracleService).toHaveBeenCalledWith(
-      expect.objectContaining({ wsPublicClient: http }),
+    await startVrfOracleIfConfigured(
+      { ...(clients() as object), publicClient: http } as never,
+      oracleFactory,
     );
+    expect(oracleFactory).toHaveBeenCalledWith(expect.objectContaining({ wsPublicClient: http }));
   });
 
   it('prefers the WebSocket client when one exists', async () => {
     process.env.VRF_ORACLE_KEY = KEY;
     process.env.VRF_COORDINATOR_ADDRESS = COORDINATOR;
     const ws = { id: 'ws' };
-    await startVrfOracleIfConfigured(clients(ws));
-    expect(createVrfOracleService).toHaveBeenCalledWith(
-      expect.objectContaining({ wsPublicClient: ws }),
-    );
+    await startVrfOracleIfConfigured(clients(ws), oracleFactory);
+    expect(oracleFactory).toHaveBeenCalledWith(expect.objectContaining({ wsPublicClient: ws }));
   });
 });

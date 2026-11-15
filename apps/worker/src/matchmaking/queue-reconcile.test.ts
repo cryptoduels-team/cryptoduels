@@ -19,12 +19,6 @@ import { MatchmakingQueue } from './queue.js';
 import { reconcileQueues } from './queue-reconcile.js';
 import { addrAAA, addrBBB, addrCCC } from './test-addresses.js';
 
-// Stub viem for on-chain inDuel reads
-vi.mock('viem', async () => {
-  const actual = (await vi.importActual('viem')) as Record<string, unknown>;
-  return { ...actual, zeroAddress: '0x0000000000000000000000000000000000000000' };
-});
-
 describe('reconcileQueues (PR7)', () => {
   let redis: Redis;
   let matchmaking: MatchmakingQueue;

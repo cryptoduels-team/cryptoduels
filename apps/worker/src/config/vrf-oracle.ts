@@ -36,11 +36,23 @@ interface VrfOracleClients {
 }
 
 /**
+ * Factory type for the VRF oracle service — enables test injection without
+ * mocking our own source.
+ */
+export type VrfOracleFactory = (config: Parameters<typeof createVrfOracleService>[0]) => {
+  start: () => Promise<void>;
+  stop: () => void;
+};
+
+/**
  * Start the VRF oracle keeper when configured; `undefined` when not.
+ * @param createOracleOverride — optional factory replacement (for tests).
  */
 export async function startVrfOracleIfConfigured(
   clients: VrfOracleClients,
+  createOracleOverride?: VrfOracleFactory,
 ): Promise<(() => void) | undefined> {
+  const makeOracle = createOracleOverride ?? createVrfOracleService;
   const oracleKey = process.env.VRF_ORACLE_KEY ?? '';
   const coordinatorAddress = process.env.VRF_COORDINATOR_ADDRESS ?? '';
   if (!resolveVrfOracleEnabled(oracleKey, coordinatorAddress)) {
@@ -75,7 +87,7 @@ export async function startVrfOracleIfConfigured(
   // reads like a dead oracle rather than a disabled one.
   const watchClient = clients.wsPublicClient ?? clients.publicClient;
 
-  const oracle = createVrfOracleService({
+  const oracle = makeOracle({
     publicClient: clients.publicClient,
     walletClient: clients.walletClient,
     wsPublicClient: watchClient,

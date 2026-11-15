@@ -63,25 +63,6 @@ vi.mock('@/games/dice/DiceField', () => ({
   ),
 }));
 
-vi.mock('@/games/dice/DiceStatusText', () => ({
-  DiceStatusText: ({
-    phase,
-    displayMy,
-    displayOpponent,
-  }: {
-    phase: string;
-    displayMy: number;
-    displayOpponent: number;
-  }) => (
-    <div
-      data-testid="dice-status-stub"
-      data-phase={phase}
-      data-display-my={displayMy}
-      data-display-opponent={displayOpponent}
-    />
-  ),
-}));
-
 import { DiceAnimation } from '@/games/dice/DiceAnimation';
 
 const result = (
