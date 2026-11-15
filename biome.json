@@ -76,7 +76,6 @@
         "**/*.spec.tsx",
         "**/__tests__/**",
         "**/tests/**",
-        "**/test/**",
         "**/e2e/**",
         "specs/**",
         "contracts/test/**"
@@ -92,6 +91,16 @@
           },
           "style": {
             "noNonNullAssertion": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/test/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noComponentHookFactories": "off"
           }
         }
       }
