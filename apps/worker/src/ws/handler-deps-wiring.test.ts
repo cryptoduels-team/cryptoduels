@@ -32,7 +32,8 @@ const TYPES = join(SRC, 'ws', 'types.ts');
  * optional dependency must appear in the `new WsServer(...)` deps object.
  */
 const EXEMPT: Readonly<Record<string, string>> = {
-  messageSerializer: 'never instantiated in production; outbound sends go through deliveryManager',
+  messageSerializer:
+    'never instantiated in production; outbound sends go through deliveryManager or sessions.notifyPlayer',
   onCompensationRequeue: 'declared for bot recovery; no production caller invokes it yet',
 };
 
