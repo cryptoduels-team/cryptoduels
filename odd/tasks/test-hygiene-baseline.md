@@ -83,3 +83,9 @@ el baseline para registrar la mejora.
   quedan como deuda nombrada: `DuelRecord` y `Transaction` no llevan cadena; el barrido
   aleatorio del reaper pasó a entradas fijas; y `txUrl` opcional deja que un `DuelResult`
   construido fuera del builder no muestre enlace.
+- **L10 (intermitencia del gate, medida).** `pnpm ci:local` dio **13/0/1** en `c50211368`
+  y **12/1/1** en `c440a8245`, con la etapa que falla (`coverage`) pasando en aislamiento:
+  `pnpm --filter web test:coverage` → exit 0, 90,26% statements / 85,48% branches, 2531
+  tests. Es una carrera de la etapa bajo el gate paralelo, no una regresión de este PR.
+  Deuda del gate, no del cambio: hay que estabilizar `test:coverage` antes de usarlo como
+  criterio de merge.
