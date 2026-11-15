@@ -122,6 +122,9 @@ describe('fulfill (core logic)', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    // A spy left behind by a failing assertion would silence or duplicate log
+    // assertions in the tests that follow it.
+    vi.restoreAllMocks();
   });
 
   it('(b) fulfills a seen request — end-to-end flow', async () => {
@@ -296,7 +299,6 @@ describe('fulfill (core logic)', () => {
       'vrf_fulfill_confirmed',
       expect.objectContaining({ elapsedMs: 1234, txHash: '0x1234' }),
     );
-    infoSpy.mockRestore();
 
     service.stop();
   });

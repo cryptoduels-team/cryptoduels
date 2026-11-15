@@ -52,4 +52,16 @@ describe('BDR — txUrl follows the chain of the duel', () => {
       expect(duelResult.txHash).toBe(txHash);
     }
   });
+
+  it('BDR.4 — a valid hash on an unknown chain produces no link', () => {
+    // The third consumer of the helper: if this one ever stops failing closed, the
+    // player gets a button to an explorer that never held the settlement.
+    const { duelResult } = buildDuelResultFromEvent({
+      ...baseInput,
+      txHash: `0x${'ab'.repeat(32)}`,
+      chainId: 999_999_999,
+    });
+
+    expect(duelResult.txUrl).toBeUndefined();
+  });
 });

@@ -106,7 +106,7 @@ describe('TransactionList — txHash routing (valid vs invalid)', () => {
     const fixture: Transaction[] = [
       makeTx({ id: 'tx-1', txHash: VALID_TX_HASH, description: 'Depósito' }),
     ];
-    render(<TransactionList chainId={56} transactions={fixture} />);
+    render(<TransactionList chainId={999_999_999} transactions={fixture} />);
 
     const row = screen.getByLabelText(/Depósito — 10.00 USDC/);
     expect(row.tagName).toBe('DIV');

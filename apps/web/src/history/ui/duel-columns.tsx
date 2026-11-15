@@ -7,7 +7,11 @@ import {
   QuestionIcon,
   TrendUpIcon,
 } from '@phosphor-icons/react/dist/ssr';
-import { type ColumnDef, createColumnHelper, type stockFeatures } from '@tanstack/react-table';
+import { type ColumnDef, createColumnHelper } from '@tanstack/react-table';
+
+/** The shared table features, taken from the module rather than a named type import. */
+type TableFeatures = typeof import('@tanstack/react-table').stockFeatures;
+
 import type { DuelRecord, GameId } from '@/history/data/types';
 import { cn } from '@/shared/lib/cn';
 import { explorerTxUrl } from '@/shared/lib/explorer';
@@ -26,10 +30,10 @@ const GAME_ICON_COLOR: Record<GameId, string> = {
   'rock-paper-scissors': 'text-game-rock-paper-scissors',
 };
 
-const col = createColumnHelper<typeof stockFeatures, DuelRecord>();
+const col = createColumnHelper<TableFeatures, DuelRecord>();
 
 // biome-ignore lint/suspicious/noExplicitAny: see DataTable.tsx — TanStack Table v9 requires `any` in TValue for heterogeneous column arrays (mixed accessor value types).
-export function duelColumns(chainId: number): ColumnDef<typeof stockFeatures, DuelRecord, any>[] {
+export function duelColumns(chainId: number): ColumnDef<TableFeatures, DuelRecord, any>[] {
   return [
     col.display({
       id: 'game',
@@ -127,7 +131,20 @@ export function duelColumns(chainId: number): ColumnDef<typeof stockFeatures, Du
       cell: ({ row }) => {
         const { txHash, gameName, relativeTime } = row.original;
         const explorerUrl = explorerTxUrl(chainId, txHash ?? '');
-        if (!explorerUrl) return null;
+        // An empty cell under a column called "Verificar" reads as a missing value or a
+        // bug. A dash says the row rendered and this particular proof has no target.
+        if (!explorerUrl) {
+          return (
+            <span
+              role="img"
+              className="font-body text-[12px] text-text-dimmed"
+              title="Sin enlace al explorador para esta red"
+              aria-label="Sin enlace al explorador"
+            >
+              —
+            </span>
+          );
+        }
         return (
           <a
             href={explorerUrl}
