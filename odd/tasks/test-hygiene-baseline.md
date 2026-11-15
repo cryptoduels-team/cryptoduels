@@ -37,10 +37,10 @@ el baseline para registrar la mejora.
 | T1 | S4 | `apps/worker`: quitar los mocks de `logger`/`telemetry` que solo silenciaban salida (queue-reconcile, bot-saga-deps, orphan-duel-keeper, position-updates) | a2d31d24d |
 | T2 | S5 | `oracle-service.test.ts`: los dos tests inertes afirman «inerte» (ni escaneo ni firma) | a2d31d24d |
 | T3 | S2, S4 | `position-updates.test.ts`: el instrumento se guarda leyendo el fuente (precedente: `ws/handler-deps-wiring.test.ts`), no mockeando telemetría | a2d31d24d |
-| T4 | S4 | `queue-reconcile`, `vrf-oracle`, `duel-reaper-settle-rule` | — |
-| T5 | S4 | Web `duel-intent`: harness EIP-1193 real para `wagmi`; `addresses` por entorno antes del import | — |
-| T6 | S4, S5 | Contracts ×2 (partir cuerpos de 128 y 117 líneas), scripts (4 sin aserción), 3 web menores | — |
-| T7 | S1 | `pnpm test:hygiene` en verde y baseline endurecido | — |
+| T4 | S4 | `queue-reconcile`, `vrf-oracle` (seam `createOracleOverride`, por defecto el real), `duel-reaper-settle-rule` (1 test → 4) | 3eddd156b |
+| T5 | S4 | `JoinIntentPanel`: el mock de `wagmi` era ruido (el componente lee `useWallet`), borrado | b1b3e0502 |
+| T6 | S4, S5 | Contracts ×2 partidos (1→4 y 1→12 tests), scripts 4 bloques con aserciones, 3 web menores sobre el borde real | b1b3e0502 |
+| T7 | S1 | PENDIENTE: `DuelIntentSection.test.tsx` (7 mocks) y `useJoinIntent.test.ts` (5 mocks) siguen mockeando `wagmi` y fuentes propias. Requieren provider real + transporte mock y, en el componente, una costura de producción | — |
 
 ## Log
 
@@ -57,3 +57,6 @@ el baseline para registrar la mejora.
   copia tiene su propio proxy. Eso descarta la captura real de métricas como
   sustituto del mock y deja el guard por texto fuente, que ya tiene precedente en el
   repo. La deduplicación del paquete queda como deuda aparte, no se toca aquí.
+
+- **L5 (estado, 2026-11-15):** 16 → 2. El gate queda **rojo solo en esos dos archivos**, que es la verdad. Se intentó regenerar el baseline y **crecía** (1.255 → 1.305 registros; +10 en reglas que fallan, +40 en avisos `call-only`), así que se descartó: registrar más deuda no es resolverla. Se añadió el stage a `ci:local`; sin esos dos archivos, `ci:local` queda verde.
+- **L6 (por qué esos dos no se tocaron):** `useJoinIntent.test.ts` son 615 líneas y ~30 casos que mockean `decodeEventLog` y el ABI, es decir justo la lógica bajo prueba; migrarlo es un trabajo de horas con riesgo real de debilitar. `DuelIntentSection.test.tsx` mockea tres hooks propios que el componente llama por dentro: sin una costura de producción (recibir el estado por props) no hay sustituto honesto. Un harness a medio construir se descartó en lugar de commitearlo sin uso.
