@@ -453,8 +453,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared
       '@noble/curves':
-        specifier: ^1.9.7
-        version: 1.9.7
+        specifier: ^2.4.0
+        version: 2.4.0
       '@noble/hashes':
         specifier: ^1.8.0
         version: 1.8.0
@@ -550,8 +550,8 @@ importers:
   contracts:
     dependencies:
       '@noble/curves':
-        specifier: ^1.9.7
-        version: 1.9.7
+        specifier: ^2.4.0
+        version: 2.4.0
       '@noble/hashes':
         specifier: ^1.8.0
         version: 1.8.0

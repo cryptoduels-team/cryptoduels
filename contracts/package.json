@@ -50,7 +50,7 @@
     "ws": "8.22.2"
   },
   "dependencies": {
-    "@noble/curves": "^1.9.7",
+    "@noble/curves": "^2.4.0",
     "@noble/hashes": "^1.8.0"
   }
 }
