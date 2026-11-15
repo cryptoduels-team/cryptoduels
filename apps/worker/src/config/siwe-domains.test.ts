@@ -14,7 +14,7 @@ describe('S3 — SIWE domain defaults are exact', () => {
   it('does not trust an arbitrary *.vercel.app subdomain for authentication', () => {
     const v = OriginValidator.fromEnv(DEFAULT_SIWE_DOMAINS);
     expect(v.isAllowedDomain('evil-project.vercel.app')).toBe(false);
-    expect(v.isAllowedDomain('cryptoduels.vercel.app')).toBe(false);
+    expect(v.isAllowedDomain('cryptoduels-evil.vercel.app')).toBe(false);
   });
 
   it('still authenticates the production hosts', () => {
@@ -27,6 +27,13 @@ describe('S3 — SIWE domain defaults are exact', () => {
     const v = OriginValidator.fromEnv(DEFAULT_SIWE_DOMAINS);
     expect(v.isAllowedDomain('preview.cryptoduels.gg')).toBe(true);
     expect(v.isAllowedOrigin('https://preview.cryptoduels.gg')).toBe(true);
+  });
+
+  it('authenticates the production deployment host, which is where the app runs today', () => {
+    // Our own project's canonical URL, one exact name — not the *.vercel.app
+    // namespace. Without it, unsetting the Railway override locks everyone out.
+    const v = OriginValidator.fromEnv(DEFAULT_SIWE_DOMAINS);
+    expect(v.isAllowedDomain('cryptoduels.vercel.app')).toBe(true);
   });
 
   it('keeps the Vercel wildcard where it belongs: the WS origin allowlist', () => {

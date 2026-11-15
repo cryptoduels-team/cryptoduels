@@ -44,7 +44,8 @@ export function parseSafeInt(value: string): number {
  * domain, so this list stays exact; a preview deployment that needs real logins
  * declares its hostname through SIWE_DOMAINS.
  */
-export const DEFAULT_SIWE_DOMAINS = 'cryptoduels.gg,www.cryptoduels.gg,preview.cryptoduels.gg';
+export const DEFAULT_SIWE_DOMAINS =
+  'cryptoduels.gg,www.cryptoduels.gg,preview.cryptoduels.gg,cryptoduels.vercel.app';
 
 /**
  * Default WebSocket origin allowlist. This one keeps the Vercel wildcard on
