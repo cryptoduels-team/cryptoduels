@@ -8,6 +8,10 @@ import { createMockPublicClient, type MockPublicClient } from '@/shared/test/pub
 import type { DuelResolvedPayload, MatchPhase } from '@/ws/WebSocketProvider';
 import { useDuelOnChainResolver } from './useDuelOnChainResolver';
 
+// A component has to be a stable type; one created inside the factory below is a
+// new type on every call and remounts its subtree.
+const NoAnimation = () => null;
+
 /** VRF variant of GamePlugin — narrowed so `interpretResult` is accessible without runtime checks. */
 type VrfGamePlugin = Extract<GamePlugin, { resolutionMode: 'vrf' }>;
 
@@ -65,7 +69,7 @@ function makePlugin(gameResult?: GameResult): VrfGamePlugin {
     description: 'Cara o cruz',
     icon: 'CoinVertical',
     resolutionMode: 'vrf' as const,
-    Animation: () => null,
+    Animation: NoAnimation,
     interpretResult: vi.fn().mockReturnValue(gameResult ?? makeGameResult()),
   };
 }

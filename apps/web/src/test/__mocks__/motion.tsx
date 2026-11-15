@@ -75,12 +75,8 @@ function stripMotionProps(props: Record<string, unknown>): Record<string, unknow
 const motionProxy = new Proxy({} as Record<string, unknown>, {
   get(_target, prop) {
     if (typeof prop !== 'string') return undefined;
-    return ({
-      children,
-      ref,
-      ...rest
-      // biome-ignore lint/suspicious/noExplicitAny: motion proxy stubs untyped HTML element wrappers; no runtime type info available at proxy access time.
-    }: any) => {
+    // biome-ignore lint/suspicious/noExplicitAny: motion props are pass-through; a precise type would re-declare every DOM attribute the proxy forwards, and the values are read at runtime.
+    return ({ children, ref, ...rest }: any) => {
       const Tag = prop as keyof React.JSX.IntrinsicElements;
       return React.createElement(Tag, { ...stripMotionProps(rest), ref }, children);
     };

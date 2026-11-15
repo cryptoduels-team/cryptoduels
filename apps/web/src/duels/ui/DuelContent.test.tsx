@@ -185,6 +185,12 @@ function WalletWrapper({ children }: { children: ReactNode }) {
 
 import type { GamePlugin } from '@/games/types';
 
+// Stable type: a component created inside the plugin factory is a new type on
+// every call, so React would remount the subtree the test is inspecting.
+const GameAnimationStub = ({ result }: { result: unknown }) => (
+  <div data-testid="game-animation-stub" data-winner={(result as { winnerId: string }).winnerId} />
+);
+
 function buildVrfPlugin(): GamePlugin {
   return {
     id: 0,
@@ -192,12 +198,7 @@ function buildVrfPlugin(): GamePlugin {
     description: 'Cara o cruz',
     icon: 'CoinVertical',
     resolutionMode: 'vrf',
-    Animation: ({ result }: { result: unknown }) => (
-      <div
-        data-testid="game-animation-stub"
-        data-winner={(result as { winnerId: string }).winnerId}
-      />
-    ),
+    Animation: GameAnimationStub,
     interpretResult: vi.fn().mockReturnValue({
       winnerId: '0xwinner',
       loserId: '0xloser',

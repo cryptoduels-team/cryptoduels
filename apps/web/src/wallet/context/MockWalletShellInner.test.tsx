@@ -57,6 +57,21 @@ vi.mock('@/wallet/connect/ConnectWalletModal', () => ({
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { MockWalletShellInner } from '@/wallet/context/MockWalletShellInner';
 
+// Declared once: a component created inside a test is a new React type on every
+// call, which remounts the subtree instead of rendering it.
+const Probe = () => {
+  const ctx = useWallet();
+  return <span data-testid="probe">{ctx.isConnected ? 'yes' : 'no'}</span>;
+};
+const ProbeWithOpener = () => {
+  const ctx = useWallet();
+  return (
+    <button type="button" onClick={ctx.openConnectModal}>
+      open
+    </button>
+  );
+};
+
 // Wrapper: MockWalletShellInner internally provides WagmiProvider + MockWalletProvider,
 // so we only need QueryClient for wagmi internals.
 function testWrapper({ children }: { children: ReactNode }) {
@@ -88,10 +103,6 @@ describe('MockWalletShellInner — production-leak guard regression', () => {
 
 describe('MockWalletShellInner — composition', () => {
   it('MWSI.2 — renders children inside the MockWalletProvider context', () => {
-    function Probe() {
-      const ctx = useWallet();
-      return <span data-testid="probe">{ctx.isConnected ? 'yes' : 'no'}</span>;
-    }
     render(
       <MockWalletShellInner>
         <Probe />
@@ -112,14 +123,6 @@ describe('MockWalletShellInner — composition', () => {
   });
 
   it('MWSI.4 — openConnectModal() flips the modal visible (mocked modal appears)', () => {
-    function ProbeWithOpener() {
-      const ctx = useWallet();
-      return (
-        <button type="button" onClick={ctx.openConnectModal}>
-          open
-        </button>
-      );
-    }
     render(
       <MockWalletShellInner>
         <ProbeWithOpener />
@@ -135,14 +138,6 @@ describe('MockWalletShellInner — composition', () => {
   });
 
   it('MWSI.5 — modal onOpenChange(false): closes the modal (closeConnectModal path)', () => {
-    function ProbeWithOpener() {
-      const ctx = useWallet();
-      return (
-        <button type="button" onClick={ctx.openConnectModal}>
-          open
-        </button>
-      );
-    }
     render(
       <MockWalletShellInner>
         <ProbeWithOpener />
@@ -161,14 +156,6 @@ describe('MockWalletShellInner — composition', () => {
   });
 
   it('MWSI.6 — modal onOpenChange(true): NO-OP guard (closeConnectModal NOT called, modal stays open)', () => {
-    function ProbeWithOpener() {
-      const ctx = useWallet();
-      return (
-        <button type="button" onClick={ctx.openConnectModal}>
-          open
-        </button>
-      );
-    }
     render(
       <MockWalletShellInner>
         <ProbeWithOpener />
