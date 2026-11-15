@@ -177,6 +177,7 @@ async function doJoinQueue(
         await deps.matchmaking.clearDuel(ws.address);
         result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
       } else if (!deps.duelState.hasActiveDuel(ws.address)) {
+        stage = 'reconstruct';
         // Decision #2: Player is on-chain in a duel but worker has no record.
         // Read lastActiveDuelId + duels(duelId) to reconstruct the duel state,
         // add it to duelState, and notify the player (match:found pattern)
@@ -215,14 +216,12 @@ async function doJoinQueue(
                 dAmount: duelData[2],
                 dStatus: duelData[5],
               });
-              // Do NOT reconstruct — fall through to sendError(ALREADY_IN_DUEL).
             } else if (duelData[5] !== DuelStatus.ACTIVE) {
               logger.warn('duel:reconstruct_skip_not_active', {
                 address: ws.address,
                 duelId: lastDuelId.toString(),
                 dStatus: duelData[5],
               });
-              // Do NOT reconstruct — fall through to sendError(ALREADY_IN_DUEL).
             } else {
               const workerDuel = {
                 duelId: lastDuelId,

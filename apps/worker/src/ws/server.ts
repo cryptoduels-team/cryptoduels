@@ -213,7 +213,7 @@ export class WsServer {
             if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
               // Only the decision that closes is logged: one line per message
               // would turn a flood into a log flood.
-              logger.info('ws:auth_rate_limited', { violations: ws.rateLimitViolations });
+              logger.warn('ws:auth_rate_limited', { violations: ws.rateLimitViolations });
               ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
             }
             return;
@@ -241,6 +241,10 @@ export class WsServer {
             address: ws.address,
             error: err instanceof Error ? err.message : String(err),
           });
+          // Answer the client. Without this a rejected handler leaves the
+          // player waiting forever with no message: a Redis outage in the
+          // cooldown gate and a saga failure look identical from the browser.
+          sendError(ws, 'INTERNAL_ERROR');
         });
       });
 
@@ -315,6 +319,16 @@ export class WsServer {
             });
             // Clean up the message serializer queue to prevent memory leak.
             this.deps.messageSerializer?.disconnect(addr);
+            // Release the anti-spam cooldown, exactly like an explicit queue:leave.
+            // A dropped socket is not spam: a mobile tab that resumes inside the
+            // 2s window would otherwise be told to wait for a join it never made
+            // twice. Fire-and-forget; the key expires on its own.
+            void this.deps.redis?.del(`cryptoduels:mm:cooldown:${addr}`).catch((err: unknown) => {
+              logger.warn('ws:close_cooldown_cleanup_error', {
+                address: addr,
+                error: String(err),
+              });
+            });
           }
         }
       });
