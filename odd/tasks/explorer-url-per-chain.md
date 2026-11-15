@@ -44,11 +44,11 @@ Los duelos corren en Saigon (cadena 202601) y el enlace apuntaba a mainnet (2020
 
 | ID | Specs | Ruta | Descripción | Commit |
 |---|---|---|---|---|
-| T1 | S2, S3 | inline | `explorerTxUrl(chainId, txHash)` en `apps/web/src/shared/lib/explorer.ts`, derivada de `viem/chains`, con test de ambas cadenas y de hash inválido | — |
-| T2 | S1, S4 | inline | `ResultState` renderiza `result.txUrl`; `buildDuelResultFromEvent` lo produce con la cadena | — |
-| T3 | S1, S4 | inline | `TransactionList` y `duelColumns` reciben la cadena; tests de ambas cadenas | — |
-| T4 | S5 | inline | borrar `VerifyContent.tsx` y `verify-page.test.tsx` | — |
-| T5 | S1 | inline | evidencia: navegador real sobre el href renderizado con una tx de Saigon | — |
+| T1 | S2, S3 | inline | `explorerTxUrl(chainId, txHash)` en `apps/web/src/shared/lib/explorer.ts`, derivada de `viem/chains`, con test de ambas cadenas y de hash inválido | 5dda4d973 |
+| T2 | S1, S4 | inline | `ResultState` renderiza `result.txUrl`; `buildDuelResultFromEvent` lo produce con la cadena | 5dda4d973 |
+| T3 | S1, S4 | inline | `TransactionList` y `duelColumns` reciben la cadena; tests de ambas cadenas | 5dda4d973 |
+| T4 | S5 | inline | borrar `VerifyContent.tsx` y `verify-page.test.tsx` | 5dda4d973 |
+| T5 | S1 | inline | evidencia: navegador real sobre el href renderizado con una tx de Saigon | 5dda4d973 |
 
 ## Log
 
@@ -70,3 +70,8 @@ Los duelos corren en Saigon (cadena 202601) y el enlace apuntaba a mainnet (2020
 - **L5 (decisión):** cadena desconocida o hash inválido devuelven `undefined` (no hay
   enlace). Un enlace a la red equivocada es peor que ningún enlace: afirma una
   liquidación en una cadena donde no ocurrió.
+
+- **L6 (T9, mutación manual):** al mapear 202601 al host de mainnet, EXP.1a y BDR.1 se ponen rojos; al revertir, verde. Los tres tests son load-bearing.
+- **L7 (evidencia en navegador, 2026-11-15):** las dos transacciones reales del duelo 19 abren en `saigon-explorer.roninchain.com` con el hash en la página y el aviso «This is a testnet transaction only». Comando: `npx tsx .tmp/verify-explorer.ts` (script temporal, no commiteado).
+- **L8 (auto-crítica):** `duelColumns(CHAIN_ID)` se construía en cada render de `HistoryContent`; se elevó a constante de módulo para no cambiar la identidad del array de columnas. GGA bloqueó el commit por un `pot: _pot` muerto preexistente en el builder; se eliminó en el mismo archivo que ya se tocaba.
+- **L9 (hallazgo previo, fuera de alcance):** `pnpm test:hygiene` reporta **16 violaciones nuevas que ya existen en `main`** (medido con y sin este cambio: 16 y 16). No se toca el baseline aquí. Y `NEXT_PUBLIC_CHAIN_ID` acepta cualquier entero: una cadena desconocida deja el enlace sin pintar en vez de romper, pero la validación del enum es deuda aparte.
