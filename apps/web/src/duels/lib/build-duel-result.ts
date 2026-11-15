@@ -11,6 +11,7 @@ import { formatUnits } from 'viem';
 import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
 import type { DuelResult } from '@/duels/types';
 import type { GamePlugin, GameResult } from '@/games/types';
+import { explorerTxUrl } from '@/shared/lib/explorer';
 
 interface BuildDuelResultInput {
   winner: `0x${string}`;
@@ -21,6 +22,7 @@ interface BuildDuelResultInput {
   tierCfg: TierConfig | undefined;
   tierAmount: string;
   txHash: string;
+  chainId: number;
   resolutionSource?: 'vrf' | 'fallback';
 }
 
@@ -43,6 +45,7 @@ export function buildDuelResultFromEvent(input: BuildDuelResultInput): BuildDuel
     tierCfg,
     tierAmount,
     txHash,
+    chainId,
     resolutionSource,
   } = input;
 
@@ -56,13 +59,9 @@ export function buildDuelResultFromEvent(input: BuildDuelResultInput): BuildDuel
       : null;
 
   // @security Prize calculation uses tier config from shared constants, not WS data
-  const {
-    pot: _pot,
-    fee,
-    prize,
-  } = tierCfg
+  const { fee, prize } = tierCfg
     ? calculateDuelPrize(tierCfg.entryAmount, BigInt(tierCfg.feeBps))
-    : { pot: 0n, fee: 0n, prize: 0n };
+    : { fee: 0n, prize: 0n };
 
   const isPlayerWinner = resolved ? resolved.winnerId.toLowerCase() === lowerPlayer : isWin;
 
@@ -82,6 +81,7 @@ export function buildDuelResultFromEvent(input: BuildDuelResultInput): BuildDuel
     entryAmount: tierAmount,
     feeAmount: formatUnits(fee, 6),
     txHash,
+    txUrl: explorerTxUrl(chainId, txHash),
     resolutionSource,
   };
 

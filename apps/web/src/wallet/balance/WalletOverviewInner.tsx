@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { CHAIN_ID } from '@/contracts/addresses';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { BalanceCard } from '@/wallet/balance/BalanceCard';
@@ -75,7 +76,7 @@ export function WalletOverviewInner() {
 
         {/* Right column: transactions */}
         <div className="min-w-0 flex-1">
-          <TransactionList transactions={transactions} />
+          <TransactionList chainId={CHAIN_ID} transactions={transactions} />
         </div>
       </div>
     </div>

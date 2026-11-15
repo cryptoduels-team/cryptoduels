@@ -4,6 +4,7 @@ import { ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
 import { useQuery } from '@tanstack/react-query';
 import type { PaginationState, SortingState, Updater } from '@tanstack/react-table';
 import { useEffect, useReducer } from 'react';
+import { CHAIN_ID } from '@/contracts/addresses';
 import type { FilterId } from '@/history/data/types';
 import { applyFilter } from '@/history/lib/filters';
 import { fetchHistory, HISTORY_QUERY_KEY } from '@/history/lib/history-query';
@@ -20,6 +21,10 @@ import { Pagination } from '@/history/ui/Pagination';
 import { StatsRow } from '@/history/ui/StatsRow';
 import { DataTable } from '@/shared/ui/DataTable';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
+
+// Built once: the chain is a module constant, so a per-render array would only
+// churn the table's column identity.
+const DUEL_COLUMNS = duelColumns(CHAIN_ID);
 
 export function HistoryContent() {
   const historyQuery = useQuery({
@@ -91,7 +96,7 @@ export function HistoryContent() {
       <FilterBar activeFilter={table.activeFilter} onFilterChange={handleFilterChange} />
 
       <DataTable
-        columns={duelColumns}
+        columns={DUEL_COLUMNS}
         data={paginated}
         rowCount={filtered.length}
         sorting={table.sorting}

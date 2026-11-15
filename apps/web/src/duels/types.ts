@@ -27,6 +27,8 @@ export interface DuelResult {
   entryAmount: string; // e.g. "5.00"
   feeAmount: string; // e.g. "0.40"
   txHash: string | null; // on-chain tx hash; null until duel:resolved arrives
+  /** Explorer link for `txHash` on the chain the duel ran on; absent when there is nothing honest to link. */
+  txUrl?: string;
   /** Source of resolution: 'vrf' (normal VRF callback) or 'fallback' (operator-resolved). */
   resolutionSource?: 'vrf' | 'fallback';
 }

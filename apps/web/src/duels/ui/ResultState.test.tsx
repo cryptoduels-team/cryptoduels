@@ -99,25 +99,37 @@ describe('ResultState — outcome heading branches', () => {
   });
 });
 
-describe('ResultState — txHash on-chain link', () => {
-  const validHex = `0x${'a'.repeat(64)}`;
-  const invalidHex = '0xtoo-short';
+describe('ResultState — on-chain link', () => {
+  const saigonUrl = `https://saigon-explorer.roninchain.com/tx/0x${'a'.repeat(64)}`;
+  const mainnetUrl = `https://app.roninchain.com/tx/0x${'b'.repeat(64)}`;
 
-  it('RST.3 — txHash is a 32-byte hex string renders "Ver on-chain" external link', () => {
-    render(<ResultState {...baseProps} result={{ ...baseResult, txHash: validHex }} />);
+  it('RST.3 — a Saigon settlement link renders an external link to that exact URL', () => {
+    // The duel result carries the link built for the chain it ran on. The
+    // component must not rewrite the host: doing so is the defect this fixes.
+    render(<ResultState {...baseProps} result={{ ...baseResult, txUrl: saigonUrl }} />);
+
     const link = screen.getByRole('link', { name: /Ver transacción en Ronin/i });
-    expect(link).toHaveAttribute('href', `https://app.roninchain.com/tx/${validHex}`);
+    expect(link).toHaveAttribute('href', saigonUrl);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('RST.4 — txHash null does NOT render on-chain link', () => {
-    render(<ResultState {...baseProps} result={{ ...baseResult, txHash: null }} />);
+  it('RST.3b — a mainnet settlement link is rendered unchanged', () => {
+    render(<ResultState {...baseProps} result={{ ...baseResult, txUrl: mainnetUrl }} />);
+
+    expect(screen.getByRole('link', { name: /Ver transacción en Ronin/i })).toHaveAttribute(
+      'href',
+      mainnetUrl,
+    );
+  });
+
+  it('RST.4 — no txUrl does NOT render an on-chain link', () => {
+    render(<ResultState {...baseProps} result={{ ...baseResult, txUrl: undefined }} />);
     expect(screen.queryByRole('link', { name: /Ver transacción/i })).not.toBeInTheDocument();
   });
 
-  it('RST.5 — txHash invalid format does NOT render on-chain link', () => {
-    render(<ResultState {...baseProps} result={{ ...baseResult, txHash: invalidHex }} />);
+  it('RST.5 — an empty txUrl string does NOT render on-chain link', () => {
+    render(<ResultState {...baseProps} result={{ ...baseResult, txUrl: '' }} />);
     expect(screen.queryByRole('link', { name: /Ver transacción/i })).not.toBeInTheDocument();
   });
 });

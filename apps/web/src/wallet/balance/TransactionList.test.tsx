@@ -33,7 +33,7 @@ function makeTx(overrides: Partial<Transaction>): Transaction {
 
 describe('TransactionList — empty state', () => {
   it('TL.1 — empty transactions renders the empty-state messaging, NO list items', () => {
-    render(<TransactionList transactions={[]} />);
+    render(<TransactionList chainId={202601} transactions={[]} />);
     expect(screen.getByText('Sin transacciones aún')).toBeInTheDocument();
     expect(screen.getByText('Tu historial aparecerá aquí')).toBeInTheDocument();
     // No <li> rendered when empty.
@@ -41,12 +41,12 @@ describe('TransactionList — empty state', () => {
   });
 
   it('TL.2 — empty transactions does NOT render the "Ver todo el historial" link', () => {
-    render(<TransactionList transactions={[]} />);
+    render(<TransactionList chainId={202601} transactions={[]} />);
     expect(screen.queryByRole('link', { name: /Ver todo el historial/ })).not.toBeInTheDocument();
   });
 
   it('TL.3 — empty transactions still renders the "Transacciones" h2 heading', () => {
-    render(<TransactionList transactions={[]} />);
+    render(<TransactionList chainId={202601} transactions={[]} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Transacciones' })).toBeInTheDocument();
     expect(screen.getByText('Actividad reciente')).toBeInTheDocument();
   });
@@ -58,13 +58,13 @@ describe('TransactionList — non-empty rendering', () => {
       makeTx({ id: 'tx-1', txHash: VALID_TX_HASH }),
       makeTx({ id: 'tx-2', txHash: VALID_TX_HASH_2 }),
     ];
-    render(<TransactionList transactions={fixture} />);
+    render(<TransactionList chainId={202601} transactions={fixture} />);
 
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('TL.5 — renders "Ver todo el historial" link to /history when transactions present', () => {
-    render(<TransactionList transactions={[makeTx({})]} />);
+    render(<TransactionList chainId={202601} transactions={[makeTx({})]} />);
     const link = screen.getByRole('link', { name: /Ver todo el historial/ });
     expect(link).toHaveAttribute('href', '/history');
   });
@@ -75,13 +75,29 @@ describe('TransactionList — txHash routing (valid vs invalid)', () => {
     const fixture: Transaction[] = [
       makeTx({ id: 'tx-1', txHash: VALID_TX_HASH, description: 'Depósito' }),
     ];
-    render(<TransactionList transactions={fixture} />);
+    render(<TransactionList chainId={202601} transactions={fixture} />);
 
     const row = screen.getByLabelText(/Depósito — 10\.00 USDC/);
     expect(row.tagName).toBe('A');
-    expect(row).toHaveAttribute('href', `https://app.roninchain.com/tx/${VALID_TX_HASH}`);
+    expect(row).toHaveAttribute(
+      'href',
+      `https://saigon-explorer.roninchain.com/tx/${VALID_TX_HASH}`,
+    );
     expect(row).toHaveAttribute('target', '_blank');
     expect(row).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('TL.6b — a mainnet transaction links to the mainnet explorer', () => {
+    // Bidirectional: the same component follows the chain it is given.
+    const fixture: Transaction[] = [
+      makeTx({ id: 'tx-1', txHash: VALID_TX_HASH, description: 'Depósito' }),
+    ];
+    render(<TransactionList chainId={2020} transactions={fixture} />);
+
+    expect(screen.getByLabelText(/Depósito — 10.00 USDC/)).toHaveAttribute(
+      'href',
+      `https://app.roninchain.com/tx/${VALID_TX_HASH}`,
+    );
   });
 
   it('TL.7 — invalid txHash → row rendered as <div> (no link, semantic-neutral container)', () => {
@@ -91,7 +107,7 @@ describe('TransactionList — txHash routing (valid vs invalid)', () => {
     const fixture: Transaction[] = [
       makeTx({ id: 'tx-1', txHash: INVALID_TX_HASH, description: 'Depósito' }),
     ];
-    render(<TransactionList transactions={fixture} />);
+    render(<TransactionList chainId={202601} transactions={fixture} />);
 
     const row = screen.getByLabelText(/Depósito — 10\.00 USDC/);
     expect(row.tagName).toBe('DIV');
@@ -102,38 +118,56 @@ describe('TransactionList — txHash routing (valid vs invalid)', () => {
 
 describe('transaction-columns — cell renderers (tested via real TransactionList render)', () => {
   it('TC.1 — deposit type → "+" sign prefix on amount cell', () => {
-    render(<TransactionList transactions={[makeTx({ type: 'deposit', amount: '50.00' })]} />);
+    render(
+      <TransactionList
+        chainId={202601}
+        transactions={[makeTx({ type: 'deposit', amount: '50.00' })]}
+      />,
+    );
     expect(screen.getByText('+50.00 USDC')).toBeInTheDocument();
   });
 
   it('TC.2 — withdraw type → "-" sign prefix on amount cell', () => {
-    render(<TransactionList transactions={[makeTx({ type: 'withdraw', amount: '25.00' })]} />);
+    render(
+      <TransactionList
+        chainId={202601}
+        transactions={[makeTx({ type: 'withdraw', amount: '25.00' })]}
+      />,
+    );
     expect(screen.getByText('-25.00 USDC')).toBeInTheDocument();
   });
 
   it('TC.3 — win type → "+" sign prefix on amount cell', () => {
-    render(<TransactionList transactions={[makeTx({ type: 'win', amount: '9.60' })]} />);
+    render(
+      <TransactionList chainId={202601} transactions={[makeTx({ type: 'win', amount: '9.60' })]} />,
+    );
     expect(screen.getByText('+9.60 USDC')).toBeInTheDocument();
   });
 
   it('TC.4 — loss type → "-" sign prefix on amount cell', () => {
-    render(<TransactionList transactions={[makeTx({ type: 'loss', amount: '5.00' })]} />);
+    render(
+      <TransactionList
+        chainId={202601}
+        transactions={[makeTx({ type: 'loss', amount: '5.00' })]}
+      />,
+    );
     expect(screen.getByText('-5.00 USDC')).toBeInTheDocument();
   });
 
   it('TC.5 — pending status → "Pendiente" badge text rendered', () => {
-    render(<TransactionList transactions={[makeTx({ status: 'pending' })]} />);
+    render(<TransactionList chainId={202601} transactions={[makeTx({ status: 'pending' })]} />);
     expect(screen.getByText('Pendiente')).toBeInTheDocument();
   });
 
   it('TC.6 — confirmed status → "Confirmado" indicator (aria-label) rendered', () => {
-    render(<TransactionList transactions={[makeTx({ status: 'confirmed' })]} />);
+    render(<TransactionList chainId={202601} transactions={[makeTx({ status: 'confirmed' })]} />);
     expect(screen.getByLabelText('Confirmado')).toBeInTheDocument();
   });
 
   it('TC.7 — description and relativeTime are both rendered in the row', () => {
     render(
       <TransactionList
+        chainId={202601}
         transactions={[
           makeTx({ description: 'Victoria: Cara o cruz', relativeTime: 'Hace 3 horas' }),
         ]}
