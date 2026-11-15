@@ -291,8 +291,7 @@ export type Harness = {
   /** Provider wrapper; it must be the outermost wrapper after the query client. */
   Wrapper: (props: { children: ReactNode }) => ReactNode;
   /** Resolves once the account is connected, which the write path needs at call time. */
-  settle: (config: Config) => Promise<void>;
-  config: Config;
+  settle: () => Promise<void>;
 };
 
 /**
@@ -320,17 +319,16 @@ export function harness(answers: RpcAnswers = {}): Harness {
 
   return {
     Wrapper,
-    config,
-    settle: async (harnessConfig: Config) => {
-      for (let i = 0; i < 200 && harnessConfig.state.status !== 'connected'; i++) {
+    settle: async () => {
+      for (let i = 0; i < 200 && config.state.status !== 'connected'; i++) {
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
 
       // Throwing here is the point: a silent timeout would let a test act on a
       // disconnected client and fail later with a symptom instead of the cause.
-      if (harnessConfig.state.status !== 'connected') {
+      if (config.state.status !== 'connected') {
         throw new Error(
-          `wagmi harness: account not connected after 1s (status ${harnessConfig.state.status})`,
+          `wagmi harness: account not connected after 1s (status ${config.state.status})`,
         );
       }
     },

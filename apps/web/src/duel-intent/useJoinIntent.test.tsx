@@ -113,7 +113,7 @@ async function renderJoin(options: Options = {}) {
   );
 
   await act(async () => {
-    await config.settle(config.config);
+    await config.settle();
   });
 
   return { ...utils, harness: config };
@@ -193,7 +193,7 @@ describe('useJoinIntent', () => {
       ),
     });
     await act(async () => {
-      await config.settle(config.config);
+      await config.settle();
     });
 
     await act(async () => {
