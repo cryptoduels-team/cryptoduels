@@ -45,9 +45,7 @@ updates:
       # because nothing here needs 8 yet. Remove this entry when that changes.
       - dependency-name: "undici"
         update-types: ["version-update:semver-major"]
-      # docs/dependencies.md forbids the 0.3xx/3.x OpenTelemetry line: the SDK's
-      # core must stay 2.12.x because pino pins that line, and 0.3xx breaks log
-      # shipping to Axiom. Never propose it again.
+      # Forbidden by docs/dependencies.md: 0.3xx breaks Axiom log shipping.
       - dependency-name: "@opentelemetry/*"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
       # @wagmi/connectors 8 requires @wagmi/core 3.6.9 (the wagmi 3 line), and

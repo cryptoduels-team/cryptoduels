@@ -55,10 +55,6 @@ overrides:
   # hardhat reporters) are only patched from 7.30.1; the previous ^7.29.1 floor
   # kept resolving 7.29.1 and quietly cancelled the apps/web bump that asked for more.
   "undici": "^7.30.1"
-  # jsdom 31 moved to undici 8 (its own dependency, test-only). The global floor
-  # above forces 7 onto every consumer, so jsdom needs its own selector or it
-  # receives the fork-incompatible major.
-  "jsdom>undici": "^8.12.3"
   # Do NOT re-add a scoped floor for hardhat-utils. An override replaces the
   # declared specifier, so "@nomicfoundation/hardhat-utils>undici": "^6.28.0"
   # silently forced undici 6 onto hardhat-utils 4.2.0, which requires ^7.29.0
@@ -84,11 +80,10 @@ overrides:
   "vite": "^8.3.5"
   "axios": "^1.15.1"
   # GHSA-5r4p-p66f-jhc7 (moderate, hono < 4.13.11) plus the 4.13.16 mount()
-  # middleware bypass and the 4.13.18 validator() content-type fixes. Transitive
-  # via wagmi > @wagmi/connectors > porto: no hono server runs here, but the
-  # code ships in the bundle. The upper bound is the house rule from qs: 4.13.18
-  # is 4 days old, inside the 7-day window. Drop the bound after 2026-11-18,
-  # which is what dependabot #1693 asks for.
+  # middleware bypass. Transitive via wagmi > @wagmi/connectors > porto: no hono
+  # server runs here, but the code ships in the bundle. The ceiling exists because
+  # 4.13.18 was four days old, inside the 7-day window; it is a review date, not a
+  # permanent answer, so on 2026-11-18 the ceiling comes off.
   "hono": ">=4.13.16 <4.13.18"
   # GHSA-q3jh-wrc6-jgq8 + GHSA-8r9p-f939-6h3c (HIGH): 1.16.0 leaks credential
   # headers (array-form bypass, regex escaping). Fixed in the 1.16.1 patch.
