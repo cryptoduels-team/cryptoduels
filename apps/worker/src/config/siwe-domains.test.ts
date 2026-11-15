@@ -23,6 +23,12 @@ describe('S3 — SIWE domain defaults are exact', () => {
     expect(v.isAllowedDomain('www.cryptoduels.gg')).toBe(true);
   });
 
+  it('authenticates the project-owned preview host, which is a fixed domain we control', () => {
+    const v = OriginValidator.fromEnv(DEFAULT_SIWE_DOMAINS);
+    expect(v.isAllowedDomain('preview.cryptoduels.gg')).toBe(true);
+    expect(v.isAllowedOrigin('https://preview.cryptoduels.gg')).toBe(true);
+  });
+
   it('keeps the Vercel wildcard where it belongs: the WS origin allowlist', () => {
     const v = OriginValidator.fromEnv(DEFAULT_ALLOWED_ORIGINS);
     expect(v.isAllowedOrigin('https://cryptoduels-teams-projects.vercel.app')).toBe(true);
