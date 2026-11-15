@@ -133,8 +133,12 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
           const buttons = [...document.querySelectorAll('button')].map((b) =>
             (b.textContent ?? '').trim(),
           );
+          // The question is whether the result is visible to the player.
+          // textContent also matches aria-hidden and visually-hidden nodes, so it
+          // would let this pass for the wrong reason.
           const ended = /¡Ganaste!|Perdiste|¡Victoria!|Derrota|Empate/i.test(
-            document.body.textContent,
+            // biome-ignore lint/performance/useDomNodeTextContent: visibility is the assertion
+            document.body.innerText,
           );
           return `ended=${ended} status="${status}" buttons=${JSON.stringify(buttons)} at=${location.pathname}${location.search}`;
         }

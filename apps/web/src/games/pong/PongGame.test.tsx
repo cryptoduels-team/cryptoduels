@@ -7,12 +7,9 @@ const StubResultBadge = () => <p />;
 const StubForfeitButton = () => <button type="button" />;
 const StubProdComponent = () => <div data-testid="prod-component" />;
 const StubDisconnectBanner = () => <div data-testid="disconnect-banner-smoke" />;
-const StubForfeitButtonWithHandler = ({
-  onForfeit,
-}: {
-  confirmForfeit: boolean;
-  onForfeit: () => void;
-}) => <button type="button" onClick={onForfeit} />;
+const StubForfeitButtonWithHandler = ({ onForfeit }: { onForfeit: () => void }) => (
+  <button type="button" onClick={onForfeit} />
+);
 
 /**
  * PongGame tests — composition root. We mock all sub-hooks + sub-components
