@@ -81,6 +81,15 @@ describe('HandlerDeps wiring in bootstrap', () => {
     expect(Object.keys(EXEMPT).filter((key) => !optional.includes(key))).toEqual([]);
   });
 
+  it('rejects a dependency passed explicitly as undefined or null', () => {
+    // The historical failure was `new NonceQueue(client, address, undefined, wallet)`:
+    // present in the object, still dead. A name-presence check alone accepts it.
+    const explicitlyEmpty = optionalHandlerDeps().filter((key) =>
+      new RegExp(`^\\s*${key}\\s*:\\s*(undefined|null)\\b`, 'm').test(wsServerDepsSource()),
+    );
+    expect(explicitlyEmpty).toEqual([]);
+  });
+
   it('detects an unwired dependency (the gate can fail)', () => {
     const sample = 'new WsServer(httpServer, {\n    config,\n    sessions,\n  });';
     expect(isWired(sample, 'redis')).toBe(false);
