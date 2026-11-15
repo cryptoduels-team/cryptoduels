@@ -79,9 +79,13 @@ overrides:
   # ^8.3.5, so the override won and the installed vite stayed vulnerable.
   "vite": "^8.3.5"
   "axios": "^1.15.1"
-  # GHSA-5r4p-p66f-jhc7 (moderate): hono < 4.13.11. Transitive via
-  # wagmi > @wagmi/connectors > porto.
-  "hono": ">=4.13.11"
+  # GHSA-5r4p-p66f-jhc7 (moderate, hono < 4.13.11), the 4.13.16 mount()
+  # middleware bypass and the 4.13.18 validator() content-type fix. Transitive via
+  # wagmi > @wagmi/connectors > porto: no hono server runs here, but the code ships
+  # in the bundle. Taken ahead of the 7-day window on purpose, same as next@16.3.8
+  # was: a security release outranks the maturity rule, and a ceiling would have
+  # blocked the next patch quietly.
+  "hono": ">=4.13.18"
   # GHSA-q3jh-wrc6-jgq8 + GHSA-8r9p-f939-6h3c (HIGH): 1.16.0 leaks credential
   # headers (array-form bypass, regex escaping). Fixed in the 1.16.1 patch.
   # Reached only through the wallet SDK's axios stack.
