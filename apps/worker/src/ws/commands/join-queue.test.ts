@@ -230,6 +230,134 @@ describe('handleJoinQueue', () => {
     expect(joined).toBeDefined();
   });
 
+  // ── G4.7b: live pairing blocks stale-cleanup ──────────────────────
+
+  it('G4.7b — stale inDuel (on-chain false) + live mm:pending → clearDuel NOT called, PAIRING_IN_PROGRESS sent', async () => {
+    const queue = new MatchmakingQueue();
+    const duelState = new DuelStateManager();
+    const clearDuelSpy = vi.spyOn(queue, 'clearDuel');
+    const addPlayerSpy = vi.spyOn(queue, 'addPlayer');
+    const deps = makeDeps({
+      matchmaking: queue,
+      duelState,
+      redis: {
+        hgetall: vi.fn().mockResolvedValue({
+          partner: '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          gameType: '3',
+          tierId: '1',
+          role: 'creator',
+          roleSince: '1700000000000',
+        }),
+        set: vi.fn().mockResolvedValue('OK'),
+        zrank: vi.fn().mockResolvedValue(0),
+        zrange: vi.fn().mockResolvedValue([]),
+      } as unknown as HandlerDeps['redis'],
+    });
+    const ws = makeWs(PLAYER_A);
+
+    // Put player in duel state
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
+    await queue.tryMatch(TIER_1, CHESS);
+
+    // On-chain says NOT inDuel (stale), balance sufficient
+    vi.mocked(deps.publicClient.readContract).mockImplementation(
+      ({ functionName }: { functionName: string }) => {
+        if (functionName === 'inDuel') return Promise.resolve(false);
+        if (functionName === 'balances') return Promise.resolve(100_000000n);
+        return Promise.resolve(0n);
+      },
+    );
+
+    // Clear addPlayer spy (setup calls don't count)
+    addPlayerSpy.mockClear();
+
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
+
+    // clearDuel NOT called — pairing is live
+    expect(clearDuelSpy).not.toHaveBeenCalled();
+
+    // addPlayer called exactly once (the original call in doJoinQueue)
+    expect(addPlayerSpy).toHaveBeenCalledTimes(1);
+
+    // PAIRING_IN_PROGRESS error sent
+    const error = findMessageOrFail(sentMessages(ws), 'error');
+    expect(error.payload.code).toBe(WsErrorCode.PAIRING_IN_PROGRESS);
+
+    // Player NOT re-queued (still in inDuel from the original tryMatch)
+    expect(await queue.isInQueue(PLAYER_A)).toBe(false);
+  });
+
+  it('G4.7d — no redis dependency → the pairing check cannot run, old cleanup proceeds', async () => {
+    // HandlerDeps.redis is optional, so a caller without it must not crash and
+    // must not block the player forever. bootstrap.ts passes it (pinned by
+    // handler-deps-wiring.test.ts); this case covers a partial test/embedding.
+    const queue = new MatchmakingQueue();
+    const duelState = new DuelStateManager();
+    const clearDuelSpy = vi.spyOn(queue, 'clearDuel');
+    const deps = makeDeps({ matchmaking: queue, duelState, redis: undefined });
+    const ws = makeWs(PLAYER_A);
+
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
+    await queue.tryMatch(TIER_1, CHESS);
+
+    vi.mocked(deps.publicClient.readContract).mockImplementation(
+      ({ functionName }: { functionName: string }) => {
+        if (functionName === 'inDuel') return Promise.resolve(false);
+        if (functionName === 'balances') return Promise.resolve(100_000000n);
+        return Promise.resolve(0n);
+      },
+    );
+
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
+
+    expect(clearDuelSpy).toHaveBeenCalledWith(PLAYER_A);
+    expect(findSent(ws, 'queue:joined')).toBeDefined();
+  });
+
+  // ── G4.7c: no pending match falls through to stale-cleanup ──────
+
+  it('G4.7c — stale inDuel (on-chain false) + no pending → clearDuel called, re-queue happens', async () => {
+    const queue = new MatchmakingQueue();
+    const duelState = new DuelStateManager();
+    const clearDuelSpy = vi.spyOn(queue, 'clearDuel');
+    const deps = makeDeps({
+      matchmaking: queue,
+      duelState,
+      redis: {
+        hgetall: vi.fn().mockResolvedValue({}), // no pending match
+        set: vi.fn().mockResolvedValue('OK'),
+        zrank: vi.fn().mockResolvedValue(0),
+        zrange: vi.fn().mockResolvedValue([]),
+      } as unknown as HandlerDeps['redis'],
+    });
+    const ws = makeWs(PLAYER_A);
+
+    // Put player in duel state
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
+    await queue.tryMatch(TIER_1, CHESS);
+
+    // On-chain says NOT inDuel (stale), balance sufficient
+    vi.mocked(deps.publicClient.readContract).mockImplementation(
+      ({ functionName }: { functionName: string }) => {
+        if (functionName === 'inDuel') return Promise.resolve(false);
+        if (functionName === 'balances') return Promise.resolve(100_000000n);
+        return Promise.resolve(0n);
+      },
+    );
+
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
+
+    // clearDuel IS called — no live pairing
+    expect(clearDuelSpy).toHaveBeenCalledWith(PLAYER_A);
+
+    // Player re-queued
+    expect(await queue.isInQueue(PLAYER_A)).toBe(true);
+    expect(findSent(ws, 'queue:joined')).toBeDefined();
+  });
+
   // ── G4.8: ALREADY_IN_DUEL real ─────────────────────────────────────
 
   it('G4.8 — player genuinely in duel (on-chain true) → error sent', async () => {

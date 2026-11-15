@@ -32,6 +32,29 @@ export function parseSafeInt(value: string): number {
 }
 
 // ---------------------------------------------------------------------------
+// Defaults shared with env-validator.ts (single source of truth)
+// ---------------------------------------------------------------------------
+
+/**
+ * Default SIWE authentication domains.
+ *
+ * ERC-4361 defines `domain` as the authority requesting the signing, and the
+ * standard's anti-phishing property is that the wallet shows that exact origin.
+ * A wildcard over a free hosting provider hands anyone a valid authentication
+ * domain, so this list stays exact; a preview deployment that needs real logins
+ * declares its hostname through SIWE_DOMAINS.
+ */
+export const DEFAULT_SIWE_DOMAINS = 'cryptoduels.gg,www.cryptoduels.gg,preview.cryptoduels.gg';
+
+/**
+ * Default WebSocket origin allowlist. This one keeps the Vercel wildcard on
+ * purpose: it answers "where may the connection come from", not "whose identity
+ * is this session bound to".
+ */
+export const DEFAULT_ALLOWED_ORIGINS =
+  'https://cryptoduels.gg,https://www.cryptoduels.gg,https://preview.cryptoduels.gg,https://*.vercel.app,http://localhost:3000';
+
+// ---------------------------------------------------------------------------
 // Schema helpers
 // ---------------------------------------------------------------------------
 
@@ -99,15 +122,13 @@ export const envSchema = z.object({
   VRF_ADDRESS: stripOptionalQuotes,
 
   // SIWE
-  SIWE_DOMAINS: stripOptionalQuotes.default('cryptoduels.gg,*.vercel.app'),
+  SIWE_DOMAINS: stripOptionalQuotes.default(DEFAULT_SIWE_DOMAINS),
   SIWE_DOMAIN: stripOptionalQuotes.default(''),
   SIWE_VERBOSE_AUTH_LOG: stripOptionalQuotes.default('false'),
   NODE_ENV: stripOptionalQuotes.default('development'),
 
   // Origins
-  ALLOWED_ORIGINS: stripOptionalQuotes.default(
-    'https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000',
-  ),
+  ALLOWED_ORIGINS: stripOptionalQuotes.default(DEFAULT_ALLOWED_ORIGINS),
 
   // Limits
   DRAINING_SECONDS: intField(30),

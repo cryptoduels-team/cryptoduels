@@ -282,6 +282,7 @@ export async function main(): Promise<void> {
     duelCreator,
     duelState,
     nonceManager,
+    redis, // optional in HandlerDeps; handler-deps-wiring.test.ts pins this line
     publicClient: clients.publicClient,
     bus,
     deliveryManager,

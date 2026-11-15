@@ -18,6 +18,7 @@ import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
+import { hasLivePairing } from '../../matchmaking/pending-match.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
 import { sendError, sendMessage } from '../send-messages.js';
@@ -151,8 +152,8 @@ async function doJoinQueue(
 
   let result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
 
-  // Stale-state recovery: if rejected with ALREADY_IN_DUEL, verify on-chain
   if (!result.success && result.errorCode === 'ALREADY_IN_DUEL') {
+    let stage = 'onchain';
     try {
       const onChainInDuel = await deps.publicClient.readContract({
         address: deps.config.vaultAddress as `0x${string}`,
@@ -161,6 +162,13 @@ async function doJoinQueue(
         args: [ws.address],
       });
       if (!onChainInDuel) {
+        stage = 'pending_pairing';
+        // ADR-0026: a live proposal means the pair is still signing, not stale.
+        if (await hasLivePairing(deps.redis, ws.address)) {
+          logger.info('duel:pairing_in_progress', { address: ws.address });
+          sendError(ws, 'PAIRING_IN_PROGRESS');
+          return;
+        }
         logger.info('duel:stale_state_detected', {
           address: ws.address,
           action: 'clearing_stale_duel',
@@ -169,6 +177,7 @@ async function doJoinQueue(
         await deps.matchmaking.clearDuel(ws.address);
         result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
       } else if (!deps.duelState.hasActiveDuel(ws.address)) {
+        stage = 'reconstruct';
         // Decision #2: Player is on-chain in a duel but worker has no record.
         // Read lastActiveDuelId + duels(duelId) to reconstruct the duel state,
         // add it to duelState, and notify the player (match:found pattern)
@@ -207,14 +216,12 @@ async function doJoinQueue(
                 dAmount: duelData[2],
                 dStatus: duelData[5],
               });
-              // Do NOT reconstruct — fall through to sendError(ALREADY_IN_DUEL).
             } else if (duelData[5] !== DuelStatus.ACTIVE) {
               logger.warn('duel:reconstruct_skip_not_active', {
                 address: ws.address,
                 duelId: lastDuelId.toString(),
                 dStatus: duelData[5],
               });
-              // Do NOT reconstruct — fall through to sendError(ALREADY_IN_DUEL).
             } else {
               const workerDuel = {
                 duelId: lastDuelId,
@@ -261,8 +268,9 @@ async function doJoinQueue(
         }
       }
     } catch (err) {
-      logger.error('duel:on_chain_check_failed', {
+      logger.error('duel:recovery_check_failed', {
         address: ws.address,
+        stage,
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -300,7 +308,7 @@ async function doJoinQueue(
 
     result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
     if (!result.success) {
-      sendError(ws, result.errorCode ?? 'MATCHMAKING_ERROR');
+      sendError(ws, result.errorCode);
       return;
     }
   }

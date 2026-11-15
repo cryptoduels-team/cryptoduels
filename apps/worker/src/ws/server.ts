@@ -21,6 +21,8 @@ import {
   handleAuthMessage,
   handleMessage,
 } from './handlers.js';
+import { AUTH_MESSAGE_BUCKET, checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
+import { sendError } from './send-messages.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
 const AUTH_TIMEOUT_MS = 10_000; // 10 seconds — wallet signing should be fast
@@ -202,6 +204,20 @@ export class WsServer {
       // Message routing
       ws.on('message', (data: Buffer) => {
         if (!ws.authenticated) {
+          // Pre-auth path: ECDSA verification + Redis + RPC per message,
+          // so gate it with the auth bucket before that work starts.
+          // The global 60 msg/min cap stays in force (auth is NOT exempt).
+          if (!checkRateLimit(ws, AUTH_MESSAGE_BUCKET)) {
+            ws.rateLimitViolations++;
+            sendError(ws, 'RATE_LIMITED');
+            if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
+              // Only the decision that closes is logged: one line per message
+              // would turn a flood into a log flood.
+              logger.warn('ws:auth_rate_limited', { violations: ws.rateLimitViolations });
+              ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
+            }
+            return;
+          }
           // Stryker disable next-line BlockStatement: defensive catch body unreachable — handleAuthMessage resolves on every path
           handleAuthMessage(ws, data, this.deps).catch((err) => {
             // Stryker disable next-line CallExpression: log line; removal alters no behavior
@@ -225,6 +241,10 @@ export class WsServer {
             address: ws.address,
             error: err instanceof Error ? err.message : String(err),
           });
+          // Answer the client. Without this a rejected handler leaves the
+          // player waiting forever with no message: a Redis outage in the
+          // cooldown gate and a saga failure look identical from the browser.
+          sendError(ws, 'INTERNAL_ERROR');
         });
       });
 
@@ -299,6 +319,14 @@ export class WsServer {
             });
             // Clean up the message serializer queue to prevent memory leak.
             this.deps.messageSerializer?.disconnect(addr);
+            // Release the anti-spam cooldown: a dropped socket is not spam, and a
+            // reconnect inside the 2s window would otherwise hit a stale gate.
+            void this.deps.redis?.del(`cryptoduels:mm:cooldown:${addr}`).catch((err: unknown) => {
+              logger.warn('ws:close_cooldown_cleanup_error', {
+                address: addr,
+                error: String(err),
+              });
+            });
           }
         }
       });

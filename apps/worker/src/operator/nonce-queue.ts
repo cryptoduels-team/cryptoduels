@@ -11,11 +11,6 @@ import type { Redis } from 'ioredis';
 import type { PublicClient, WalletClient } from 'viem';
 import { logger } from '../logger.js';
 
-/** Gas for a simple self-send cancel tx. A native transfer to self always
- * costs exactly 21,000 gas — no `estimateGas` needed (no calldata, no contract).
- * Source: Ethereum Yellow Paper, §104 (base cost of a transaction). */
-const CANCEL_TX_GAS = 21_000n;
-
 import {
   buildOperatorRetrySchedule,
   DEFAULT_OPERATOR_RETRY_MAX,
@@ -28,6 +23,11 @@ import {
 } from './nonce-persist.js';
 import { redactRpcUrl } from './redact-rpc.js';
 import type { VolumeCap } from './volume-cap.js';
+
+/** Gas for a simple self-send cancel tx. A native transfer to self always
+ * costs exactly 21,000 gas — no `estimateGas` needed (no calldata, no contract).
+ * Source: Ethereum Yellow Paper, §104 (base cost of a transaction). */
+const CANCEL_TX_GAS = 21_000n;
 
 const MAX_NONCE_RETRIES = 3;
 /** How often the drain loop re-checks the pending count while waiting for receipts. */
@@ -61,14 +61,16 @@ export class NonceQueue {
   constructor(
     private readonly publicClient: PublicClient,
     private readonly operatorAddress: `0x${string}`,
-    private readonly redis?: Redis,
+    private redis?: Redis,
     private readonly walletClient?: WalletClient,
   ) {}
 
-  /**
-   * Arm the hourly operator volume cap. Wired after Redis is ready: the queue is built
-   * before the Redis client exists in bootstrap.
-   */
+  /** Attach Redis once it connects — the queue is built before the client exists. */
+  attachRedis(redis: Redis): void {
+    this.redis = redis;
+  }
+
+  /** Arm the hourly operator volume cap (same reason as attachRedis). */
   setVolumeCap(cap: VolumeCap): void {
     this.volumeCap = cap;
   }

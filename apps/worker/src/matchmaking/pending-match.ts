@@ -83,3 +83,20 @@ export async function clearPendingMatch(
   }
   await redis.del(pendingMatchKey(address), pendingMatchKey(current.partner));
 }
+
+/**
+ * Is this player inside the signing window of a live pairing?
+ *
+ * Answers the question the stale-state recovery has to ask before it treats a
+ * Redis in-duel mark as leftover state: with a live proposal the mark is
+ * correct (ADR-0026 — a proposal is not a duel yet), and clearing it would
+ * break a pair that is still signing. Without Redis, matchmaking is already
+ * fail-closed, so there is no pairing to preserve.
+ */
+export async function hasLivePairing(
+  redis: Redis | undefined,
+  address: `0x${string}`,
+): Promise<boolean> {
+  if (!redis) return false;
+  return (await readPendingMatch(redis, address)) !== null;
+}

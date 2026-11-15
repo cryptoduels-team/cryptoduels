@@ -225,6 +225,23 @@ describe('LiveMatchmaking — phase derivation', () => {
     expect(screen.getByRole('button', { name: 'Volver al lobby' })).toBeInTheDocument();
   });
 
+  it('LM.9b — ws.lastError=PAIRING_IN_PROGRESS: tells the player to wait, not to retry', () => {
+    // The server answers 4026 while a pairing is mid-signing (ADR-0026).
+    // "Go back to the lobby and try again" is the wrong advice: retrying hits
+    // the same 4026 until the proposal expires.
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.lastError = WsErrorCode.PAIRING_IN_PROGRESS;
+    render(<LiveMatchmaking />, { wrapper: CombinedWrapper });
+    expect(
+      screen.getByText(
+        'Tu emparejamiento sigue en curso mientras firmas el duelo. Termínalo o espera unos segundos.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('LM.10 — ws.lastError set BUT unknown error code: fallback generic message', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
     mockWs.lastError = 9999 as WsErrorNumber;

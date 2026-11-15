@@ -1,5 +1,5 @@
 import type { Redis } from 'ioredis';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createWorkerRuntime } from '../infra/bootstrap-runtime.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
 import { FencingToken } from './fencing-token.js';
@@ -20,9 +20,9 @@ function fakeRedis(): Redis {
   return { defineCommand: () => undefined } as unknown as Redis;
 }
 
-/** The runtime only calls `setVolumeCap` on it; the queue itself is not exercised here. */
-function fakeNonceQueue(): NonceQueue {
-  return { setVolumeCap: () => undefined } as unknown as NonceQueue;
+/** The runtime only arms the queue; the queue itself is not exercised here. */
+function fakeNonceQueue() {
+  return { setVolumeCap: vi.fn(), attachRedis: vi.fn() } as unknown as NonceQueue;
 }
 
 describe('fencing token wiring in the composition root', () => {
@@ -38,5 +38,18 @@ describe('fencing token wiring in the composition root', () => {
 
     expect(runtime.fencingToken).toBeUndefined();
     expect(runtime.playerMutex).toBeNull();
+  });
+
+  it('attaches the Redis handle to the nonce queue when Redis exists, and not otherwise', () => {
+    // The queue is built before the client, so without this the in-flight store
+    // stays dark: post-crash nonce recovery sweeps nothing and says nothing.
+    const withRedisQueue = fakeNonceQueue();
+    const redis = fakeRedis();
+    createWorkerRuntime({ redis, nonceQueue: withRedisQueue });
+    expect(withRedisQueue.attachRedis).toHaveBeenCalledWith(redis);
+
+    const withoutRedisQueue = fakeNonceQueue();
+    createWorkerRuntime({ redis: null, nonceQueue: withoutRedisQueue });
+    expect(withoutRedisQueue.attachRedis).not.toHaveBeenCalled();
   });
 });

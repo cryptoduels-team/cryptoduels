@@ -39,6 +39,8 @@ export const WsErrorCode = {
   INSUFFICIENT_BALANCE: 4024,
   /** 4025 — Cooldown active (anti-spam: player must wait before rejoining) */
   COOLDOWN_ACTIVE: 4025,
+  /** 4026 — Pairing in progress (live proposal exists; do not clear) */
+  PAIRING_IN_PROGRESS: 4026,
   /** 4030 — Auth expired (session lifetime exceeded) */
   AUTH_EXPIRED: 4030,
   /** 4031 — Auth failed (SIWE signature invalid) */
@@ -74,6 +76,7 @@ export const WsErrorName: Record<WsErrorCodeValue, string> = {
   [WsErrorCode.QUEUE_FULL]: 'QUEUE_FULL',
   [WsErrorCode.INSUFFICIENT_BALANCE]: 'INSUFFICIENT_BALANCE',
   [WsErrorCode.COOLDOWN_ACTIVE]: 'COOLDOWN_ACTIVE',
+  [WsErrorCode.PAIRING_IN_PROGRESS]: 'PAIRING_IN_PROGRESS',
   [WsErrorCode.AUTH_EXPIRED]: 'AUTH_EXPIRED',
   [WsErrorCode.AUTH_FAILED]: 'AUTH_FAILED',
   [WsErrorCode.DUEL_NOT_FOUND]: 'DUEL_NOT_FOUND',

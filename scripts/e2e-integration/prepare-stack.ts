@@ -93,7 +93,8 @@ async function main(): Promise<void> {
     'NODE_ENV=test',
     // SIWE auth domain — frontend signs with `window.location.host` which
     // resolves to `localhost:3000` under `next start` in integration. Without
-    // this override the worker's `siweDomains` default (`cryptoduels.gg,*.vercel.app`)
+    // this override the worker's `siweDomains` default
+    // (`cryptoduels.gg,www.cryptoduels.gg,preview.cryptoduels.gg`, exact hosts)
     // rejects the message → `auth:failed` → close → reconnect loop, the
     // "Conectando al servidor…" symptom of engram #1703.
     'SIWE_DOMAINS=localhost:3000',

@@ -110,6 +110,8 @@ export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<WsErrorNumber, string>>
   [WsErrorCode.QUEUE_FULL]: 'La cola está llena. Intenta de nuevo en unos segundos.',
   [WsErrorCode.INSUFFICIENT_BALANCE]: 'Saldo insuficiente para entrar a este duelo.',
   [WsErrorCode.COOLDOWN_ACTIVE]: 'Espera un momento antes de volver a entrar en la cola.',
+  [WsErrorCode.PAIRING_IN_PROGRESS]:
+    'Tu emparejamiento sigue en curso mientras firmas el duelo. Termínalo o espera unos segundos.',
   [WsErrorCode.CHOICE_INVALID]: 'Elección inválida.',
   [WsErrorCode.CHOICE_TIMEOUT]: 'Tiempo de elección agotado.',
   [WsErrorCode.AUTH_EXPIRED]: 'Sesión expirada.',
