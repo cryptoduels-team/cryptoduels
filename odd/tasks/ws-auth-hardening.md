@@ -47,9 +47,10 @@ autenticación.
 
 | ID | Spec | Ruta | Archivos | Commit |
 |---|---|---|---|---|
-| T1 | S1 | worker · WS server | `apps/worker/src/ws/rate-limiter.ts`, `apps/worker/src/ws/server.ts` + tests | 1 |
-| T2 | S2 | worker + shared · matchmaking | `apps/worker/src/ws/commands/join-queue.ts`, `packages/shared/src/types/ws-error-codes.ts`, `packages/shared/src/schemas/ws-messages.ts` + tests | 2 |
-| T3 | S3 | worker · config | `apps/worker/src/config/env-schema.ts`, `apps/worker/src/config/env-validator.ts` + tests | 3 |
+| T1 | S1 | worker · WS server | `apps/worker/src/ws/rate-limiter.ts`, `apps/worker/src/ws/server.ts` + tests | `8f7cf3675` |
+| T2 | S2 | worker + shared · matchmaking | `apps/worker/src/ws/commands/join-queue.ts`, `packages/shared/src/types/ws-error-codes.ts`, `packages/shared/src/schemas/ws-messages.ts` + tests | `aba081129` |
+| T3 | S3 | worker · config | `apps/worker/src/config/env-schema.ts`, `apps/worker/src/config/env-validator.ts` + tests | `9d5588eb2` |
+| — | docs | runbook QA | `docs/runbooks/qa-saigon-railway-setup.md` | `104b7ff82` |
 
 Cada task: test en rojo primero, fix, test en verde, suite del paquete. Docs
 (`SECURITY.md` §B2, `threat-model.md` B2) se sincronizan en el commit que cambia la
@@ -83,3 +84,20 @@ L1 (director, verbatim):
 >  origins de preview comparten un mismo wildcard, siendo dos preocupaciones distintas. Arreglo:
 >  separar las dos listas (SIWE exacto: cryptoduels.gg; origins WS conserva el wildcard para
 >  previews) — cambio de una línea + un test". Aplica mejores prácticas y estándares de 2026.
+
+L2 (corrección de mecanismo, medida): la auditoría decía «cada mensaje» sin límite; el
+bucle real es más estrecho y conviene dejarlo escrito. Cada handler de auth cierra con
+4001 al fallar, pero el handler es **asíncrono** y `server.ts` no lo espera, así que una
+ráfaga sí lanza verificaciones concurrentes. Medido con el arnés real: 10 mensajes con
+forma válida ⇒ 5 pasan el cubo, 3 violaciones ⇒ `RATE_LIMITED` ×3 y cierre **4003**;
+estable en tres ejecuciones. Quitar la llamada en `server.ts` pone el test en rojo.
+
+L3 (desvío de superficie en T2): el escritor tocó dos archivos fuera de su lista —
+`ws/send-messages.ts` (el mapa `ERROR_CODE_MAP` es `Record<ErrorCode, …>`, así que el
+código nuevo lo exige) y `__tests__/factories/handler-deps.ts` (añadir `hgetall` al mock
+de Redis, sin lo cual el guard revienta en toda la suite). Ambos mínimos y necesarios:
+se aceptan como desvío consciente, no como descuido.
+
+L4 (bloqueo): `apps/worker/.env.example` está protegido por la política de seguridad y
+no se puede editar desde aquí; su comentario aún muestra el comodín viejo. Requiere la
+mano del director o permiso explícito.
