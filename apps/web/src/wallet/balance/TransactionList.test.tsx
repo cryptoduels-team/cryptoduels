@@ -100,6 +100,19 @@ describe('TransactionList — txHash routing (valid vs invalid)', () => {
     );
   });
 
+  it('TL.8 — unknown chain: a valid hash renders the <div> fallback, never a wrong link', () => {
+    // Same reasoning as the malformed hash: a link to an explorer that never held
+    // this transaction asserts a settlement on a chain where it did not happen.
+    const fixture: Transaction[] = [
+      makeTx({ id: 'tx-1', txHash: VALID_TX_HASH, description: 'Depósito' }),
+    ];
+    render(<TransactionList chainId={56} transactions={fixture} />);
+
+    const row = screen.getByLabelText(/Depósito — 10.00 USDC/);
+    expect(row.tagName).toBe('DIV');
+    expect(row).not.toHaveAttribute('href');
+  });
+
   it('TL.7 — invalid txHash → row rendered as <div> (no link, semantic-neutral container)', () => {
     // Closes R3 cross-model HIGH (85%): the previous `<section>` was HTML5-wrong
     // (section requires thematic heading + standalone content; a row is neither).

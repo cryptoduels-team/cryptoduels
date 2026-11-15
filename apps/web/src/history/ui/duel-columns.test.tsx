@@ -132,6 +132,14 @@ describe('duel-columns — relativeTime + tx cells', () => {
     );
   });
 
+  it('DC.11 — unknown chain: a valid hash renders no link rather than a wrong one', () => {
+    // The point of taking the chain as data is that the wrong-network case is a test
+    // and not an incident: a hash from a chain we do not know has no honest explorer.
+    render(<TableHarness chainId={56} data={[makeRow({ txHash: VALID_HASH })]} />);
+
+    expect(screen.queryByRole('link', { name: /Ver transacción/ })).not.toBeInTheDocument();
+  });
+
   it('DC.10 — invalid txHash: tx cell renders null (no link)', () => {
     render(<TableHarness data={[makeRow({ txHash: '0xnot-valid' })]} />);
     expect(screen.queryByRole('link', { name: /Ver transacción/ })).not.toBeInTheDocument();
