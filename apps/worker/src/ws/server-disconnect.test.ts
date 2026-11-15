@@ -339,7 +339,7 @@ describe('D-pong: pong handleDisconnect respects session-replaced guard', () => 
     // wired in production) would answer COOLDOWN_ACTIVE to a player who
     // resumed a mobile tab inside the 2s window.
     const del = vi.fn().mockResolvedValue(1);
-    const redisHarness = await bootWsHarness({ redis: { del } as unknown });
+    const redisHarness = await bootWsHarness({ redis: { del } as never });
     try {
       const { client, serverSide } = await connectAndAuth(redisHarness, PLAYER);
 

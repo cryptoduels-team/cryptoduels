@@ -50,7 +50,7 @@ export interface WsHarnessDepsOverrides {
    * Optional Redis stub. Left undefined by default on purpose: wiring it turns
    * the mm:cooldown anti-spam gate on, and most harness tests join twice.
    */
-  redis?: unknown;
+  redis?: WsServerDeps['redis'];
 }
 
 /** Default deps for tests that only need the upgrade-handler paths. */
@@ -78,7 +78,7 @@ export function buildHarnessDeps(overrides: WsHarnessDepsOverrides = {}): WsServ
     },
     sessions,
     matchmaking,
-    redis: overrides.redis as WsServerDeps['redis'],
+    redis: overrides.redis,
     siweVerifier: { verify: vi.fn() },
     duelCreator: {},
     duelState: {},
