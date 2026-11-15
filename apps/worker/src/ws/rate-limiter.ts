@@ -20,12 +20,16 @@ interface RateLimitConfig {
   readonly refillRate: number;
 }
 
+/** Key for the pre-auth token bucket — exported so server.ts never hardcodes the literal. */
+export const AUTH_MESSAGE_BUCKET = 'auth';
+
 /**
  * Frozen via `Object.freeze` (defense in depth — `readonly` is compile-time
  * only and does not protect against runtime mutation via the browser console
  * or untyped JS callers).
  */
 const RATE_LIMITS: Record<string, RateLimitConfig> = Object.freeze({
+  [AUTH_MESSAGE_BUCKET]: Object.freeze({ capacity: 5, refillRate: 1 }),
   'queue:join': Object.freeze({ capacity: 3, refillRate: 1 }),
   'queue:leave': Object.freeze({ capacity: 3, refillRate: 1 }),
   'duel:choose': Object.freeze({ capacity: 2, refillRate: 1 }),

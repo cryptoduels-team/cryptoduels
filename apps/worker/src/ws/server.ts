@@ -21,6 +21,8 @@ import {
   handleAuthMessage,
   handleMessage,
 } from './handlers.js';
+import { AUTH_MESSAGE_BUCKET, checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
+import { sendError } from './send-messages.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
 const AUTH_TIMEOUT_MS = 10_000; // 10 seconds — wallet signing should be fast
@@ -202,6 +204,17 @@ export class WsServer {
       // Message routing
       ws.on('message', (data: Buffer) => {
         if (!ws.authenticated) {
+          // Pre-auth path: ECDSA verification + Redis + RPC per message,
+          // so gate it with the auth bucket before that work starts.
+          // The global 60 msg/min cap stays in force (auth is NOT exempt).
+          if (!checkRateLimit(ws, AUTH_MESSAGE_BUCKET)) {
+            ws.rateLimitViolations++;
+            sendError(ws, 'RATE_LIMITED');
+            if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
+              ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
+            }
+            return;
+          }
           // Stryker disable next-line BlockStatement: defensive catch body unreachable — handleAuthMessage resolves on every path
           handleAuthMessage(ws, data, this.deps).catch((err) => {
             // Stryker disable next-line CallExpression: log line; removal alters no behavior
