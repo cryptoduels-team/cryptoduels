@@ -18,13 +18,21 @@ Lo único que falta es que ese nombre apunte a un despliegue de preview.
 
 ## 1. DNS
 
-Un registro `CNAME` en el proveedor de DNS de `cryptoduels.gg`:
+Los registros que pide Vercel, tal como los devuelve `vercel domains inspect`
+(verificado el 2026-11-15; no de memoria):
 
 ```
-preview.cryptoduels.gg.  CNAME  cname.vercel-dns.com.
+cryptoduels.gg.          A      76.76.21.21
+preview.cryptoduels.gg.  A      76.76.21.21
 ```
 
-Vercel termina el TLS; no hay certificado que instalar a mano.
+La alternativa es delegar el dominio a los nameservers de Vercel
+(`ns1.vercel-dns.com`, `ns2.vercel-dns.com`), y entonces los registros se crean
+desde Vercel. Vercel termina el TLS; no hay certificado que instalar a mano.
+
+El dominio está registrado en un **registrador externo**: hasta que esos dos
+registros existan allí, `vercel domains verify` responde `action_required` con
+`invalid_configuration`, y `cryptoduels.gg` no resuelve.
 
 ## 2. Atar el dominio al entorno Preview
 
