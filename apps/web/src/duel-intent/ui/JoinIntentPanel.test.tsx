@@ -1,31 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-// ── Mocks ──────────────────────────────────────────────────────────────────
-
-vi.mock('wagmi', () => ({
-  useAccount: vi.fn(() => ({
-    address: '0xDeaDbeefdEAdbeefdEadbEEFdeadbeEFdEaDbeeF' as `0x${string}`,
-    isConnected: true,
-  })),
-}));
-
-vi.mock('@/shared/lib/cn', () => ({
-  cn: (...classes: string[]) => classes.filter(Boolean).join(' '),
-}));
-
-vi.mock('@phosphor-icons/react', async () => {
-  const actual =
-    await vi.importActual<typeof import('@phosphor-icons/react')>('@phosphor-icons/react');
-  const wrap = (name: string) => {
-    const Comp = (p: Record<string, unknown>) =>
-      React.createElement('span', { 'data-icon': name, ...p });
-    return Comp as typeof actual.InfoIcon;
-  };
-  return { ...actual, InfoIcon: wrap('info') };
-});
-
 import { walletWrapper } from '@/test/wallet-context';
 import { JoinIntentPanel } from './JoinIntentPanel';
 
@@ -56,7 +30,9 @@ function renderJoinPanel(overrides?: Partial<React.ComponentProps<typeof JoinInt
     ...overrides,
   };
 
-  return render(<JoinIntentPanel {...defaultProps} />, { wrapper });
+  return render(<JoinIntentPanel {...defaultProps} />, {
+    wrapper,
+  });
 }
 
 afterEach(() => {

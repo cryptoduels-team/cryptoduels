@@ -489,107 +489,177 @@ describe('P5 — confirmed executeFallback reconciles as RESOLUTION', () => {
 
 // ─── Combined: randomised sweep across all inputs ─────────────────────
 
-describe('Combined sweep — P1+P2+P3+P4+P5', () => {
-  it('arbitrary gameType + blocksElapsed + vrfHash + revealAt → invariants hold', async () => {
-    const SWEEP_ARBS = fc.oneof(
-      ...INSTANT_GAME_TYPES.map((g) => fc.constant(g)),
-      ...SKILL_GAME_TYPES.map((g) => fc.constant(g)),
-    );
+describe('Combined sweep — P1: instant duels never call emergencyCancel', () => {
+  it('arbitrary instant gameType + revealAt → emergencyCancel never called', async () => {
+    const INSTANT_ARBS = fc.constantFrom(...INSTANT_GAME_TYPES);
     await fc.assert(
-      fc.asyncProperty(
-        SWEEP_ARBS,
-        fc.bigInt({ min: 0n, max: 1000n }),
-        fc.oneof(fc.constant(true), fc.constant(false)),
-        fc.oneof(fc.constant(0), fc.nat(1000)),
-        async (gameType: GameType, _blocksElapsed, _hasVrfHash, revealAt) => {
-          const { reaper, mocks } = buildReaper();
+      fc.asyncProperty(INSTANT_ARBS, fc.nat(1000), async (gameType: GameType, revealAt) => {
+        const { reaper, mocks } = buildReaper();
+        const createdBlock = 1000n;
+        const duel = makeDuel({ gameType, createdAt: Date.now() - 200_000 });
+        mocks.duelState.getActiveDuels.mockReturnValue([duel]);
 
-          const createdBlock = 1000n;
-          const duel = makeDuel({ gameType, createdAt: Date.now() - 200_000 });
-          mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+        const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+        tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+        tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+        tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+        tuple[DUEL_FIELD.GAME_TYPE] = gameType as number;
+        tuple[DUEL_FIELD.TIER] = 1;
+        tuple[DUEL_FIELD.STATUS] = BigInt(1);
+        tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
+        tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+          '0x0000000000000000000000000000000000000000000000000000000000000000';
 
-          const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
-          tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
-          tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
-          tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
-          tuple[DUEL_FIELD.GAME_TYPE] = gameType as number;
-          tuple[DUEL_FIELD.TIER] = 1;
-          tuple[DUEL_FIELD.STATUS] = BigInt(1); // ACTIVE
-          tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
-          tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+        const settlePath = await import('./duel-reaper-fallback.js');
+        vi.spyOn(settlePath, 'settleInstantDuel').mockResolvedValue(
+          revealAt === 0 ? 'wait' : 'resolve',
+        );
+
+        if (revealAt > 0) {
+          const resolvedTuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+          resolvedTuple[DUEL_FIELD.STATUS] = BigInt(2);
+          resolvedTuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
+          resolvedTuple[DUEL_FIELD.VRF_REQUEST_HASH] =
             '0x0000000000000000000000000000000000000000000000000000000000000000';
+          mocks.publicClient.readContract.mockReset();
+          mocks.publicClient.readContract
+            .mockResolvedValueOnce(tuple)
+            .mockResolvedValueOnce(resolvedTuple);
+          mocks.publicClient.getContractEvents.mockResolvedValue([
+            {
+              args: { winner: PLAYER_A, seed: 42n },
+            } as unknown as import('viem').Log,
+          ]);
+        } else {
+          mocks.publicClient.readContract.mockResolvedValue(tuple);
+          mocks.publicClient.getContractEvents.mockResolvedValue([]);
+        }
 
-          const isInstant = INSTANT_GAME_TYPES.some((g) => g === (gameType as number));
-          const isSkill = SKILL_GAME_TYPES.some((s) => s === (gameType as number));
+        await reaper.tick();
 
-          if (isInstant) {
-            // Spy on settleInstantDuel — the reaper imports this directly.
-            // Build settle result based on revealAt (simulates what settleFallbackStep would dispatch).
-            const settlePath = await import('./duel-reaper-fallback.js');
-            const settleResult: import('./duel-reaper-fallback.js').SettleResult =
-              revealAt === 0
-                ? { kind: 'wait', log: 'revealAt_zero' }
-                : { kind: 'resolve', txHash: _TX_HASH };
-            vi.spyOn(settlePath, 'settleInstantDuel').mockResolvedValue(
-              settleResult.kind === 'wait' ? 'wait' : 'resolve',
-            );
+        expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+      }),
+      { numRuns: 8 },
+    );
+  });
+});
 
-            // For resolve path: selfHealResolvedDuel needs a RESOLVED tuple and
-            // a DuelResolved event so that resolveDuel gets called.
-            if (revealAt > 0) {
-              const resolvedTuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
-              resolvedTuple[DUEL_FIELD.STATUS] = BigInt(2); // RESOLVED
-              resolvedTuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
-              resolvedTuple[DUEL_FIELD.VRF_REQUEST_HASH] =
-                '0x0000000000000000000000000000000000000000000000000000000000000000';
-              mocks.publicClient.readContract.mockReset();
-              mocks.publicClient.readContract
-                .mockResolvedValueOnce(tuple) // handleStaleDuel reads duels (ACTIVE)
-                .mockResolvedValueOnce(resolvedTuple); // selfHeal reads duels (RESOLVED);
-              mocks.publicClient.getContractEvents.mockResolvedValue([
-                {
-                  args: { winner: PLAYER_A, seed: 42n },
-                } as unknown as import('viem').Log,
-              ]);
-            } else {
-              // Wait path: no self-heal is triggered.
-              mocks.publicClient.readContract.mockResolvedValue(tuple);
-              mocks.publicClient.getContractEvents.mockResolvedValue([]);
-            }
-          } else {
-            // Skill / other game types: no settle spy.
-            mocks.publicClient.readContract.mockResolvedValue(tuple);
-            mocks.publicClient.getContractEvents.mockResolvedValue([]);
-          }
+describe('Combined sweep — P2: skill duels never call fallback methods', () => {
+  it('arbitrary skill gameType → no announceFallback or executeFallback', async () => {
+    const SKILL_ARBS = fc.constantFrom(...SKILL_GAME_TYPES);
+    await fc.assert(
+      fc.asyncProperty(SKILL_ARBS, async (gameType: GameType) => {
+        const { reaper, mocks } = buildReaper();
+        const createdBlock = 1000n;
+        const duel = makeDuel({ gameType, createdAt: Date.now() - 200_000 });
+        mocks.duelState.getActiveDuels.mockReturnValue([duel]);
 
-          await reaper.tick();
+        const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+        tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+        tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+        tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+        tuple[DUEL_FIELD.GAME_TYPE] = gameType;
+        tuple[DUEL_FIELD.TIER] = 1;
+        tuple[DUEL_FIELD.STATUS] = BigInt(1);
+        tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
+        tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+          '0x0000000000000000000000000000000000000000000000000000000000000000';
 
-          // P1: instant duels never call emergencyCancel.
-          if (isInstant) {
-            expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
-          }
+        mocks.publicClient.readContract.mockResolvedValue(tuple);
+        mocks.publicClient.getContractEvents.mockResolvedValue([]);
 
-          // P2: skill duels never call announceFallback or executeFallback.
-          if (isSkill) {
-            expect(mocks.creator.announceFallback).not.toHaveBeenCalled();
-            expect(mocks.creator.executeFallback).not.toHaveBeenCalled();
-          }
+        await reaper.tick();
 
-          // P3: settle 'wait' → no mutations.
-          if (isInstant && revealAt === 0) {
-            expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
-            expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
-            expect(mocks.sessions.notifyPlayer).not.toHaveBeenCalled();
-          }
+        expect(mocks.creator.announceFallback).not.toHaveBeenCalled();
+        expect(mocks.creator.executeFallback).not.toHaveBeenCalled();
+      }),
+      { numRuns: 6 },
+    );
+  });
+});
 
-          // P5: settle 'resolve' → resolveDuel, not cancelDuel.
-          if (isInstant && revealAt > 0) {
-            expect(mocks.duelState.resolveDuel).toHaveBeenCalled();
-            expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
-          }
-        },
-      ),
-      { numRuns: 30 },
+describe('Combined sweep — P3: settle wait yields no mutations', () => {
+  it('instant gameType + revealAt=0 → no cancelDuel, clearDuel, notifyPlayer', async () => {
+    const INSTANT_ARBS = fc.constantFrom(...INSTANT_GAME_TYPES);
+    await fc.assert(
+      fc.asyncProperty(INSTANT_ARBS, async (gameType: GameType) => {
+        const { reaper, mocks } = buildReaper();
+        const createdBlock = 1000n;
+        const duel = makeDuel({ gameType, createdAt: Date.now() - 200_000 });
+        mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+
+        const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+        tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+        tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+        tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+        tuple[DUEL_FIELD.GAME_TYPE] = gameType as number;
+        tuple[DUEL_FIELD.TIER] = 1;
+        tuple[DUEL_FIELD.STATUS] = BigInt(1);
+        tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
+        tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+          '0x0000000000000000000000000000000000000000000000000000000000000000';
+
+        const settlePath = await import('./duel-reaper-fallback.js');
+        vi.spyOn(settlePath, 'settleInstantDuel').mockResolvedValue('wait');
+        mocks.publicClient.readContract.mockResolvedValue(tuple);
+        mocks.publicClient.getContractEvents.mockResolvedValue([]);
+
+        await reaper.tick();
+
+        expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
+        expect(mocks.matchmaking.clearDuel).not.toHaveBeenCalled();
+        expect(mocks.sessions.notifyPlayer).not.toHaveBeenCalled();
+      }),
+      { numRuns: 5 },
+    );
+  });
+});
+
+describe('Combined sweep — P5: settle resolve reconciles as resolution', () => {
+  it('instant gameType + revealAt>0 → resolveDuel called, cancelDuel not called', async () => {
+    const INSTANT_ARBS = fc.constantFrom(...INSTANT_GAME_TYPES);
+    await fc.assert(
+      fc.asyncProperty(INSTANT_ARBS, async (gameType: GameType) => {
+        const { reaper, mocks } = buildReaper();
+        const createdBlock = 1000n;
+        const duel = makeDuel({ gameType, createdAt: Date.now() - 200_000 });
+        mocks.duelState.getActiveDuels.mockReturnValue([duel]);
+
+        const tuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+        tuple[DUEL_FIELD.PLAYER1] = PLAYER_A;
+        tuple[DUEL_FIELD.PLAYER2] = PLAYER_B;
+        tuple[DUEL_FIELD.AMOUNT] = 1_000_000n;
+        tuple[DUEL_FIELD.GAME_TYPE] = gameType as number;
+        tuple[DUEL_FIELD.TIER] = 1;
+        tuple[DUEL_FIELD.STATUS] = BigInt(1);
+        tuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
+        tuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+          '0x0000000000000000000000000000000000000000000000000000000000000000';
+
+        const settlePath = await import('./duel-reaper-fallback.js');
+        vi.spyOn(settlePath, 'settleInstantDuel').mockResolvedValue('resolve');
+
+        const resolvedTuple: unknown[] = new Array(DUEL_FIELD.CREATED_BLOCK + 1);
+        resolvedTuple[DUEL_FIELD.STATUS] = BigInt(2);
+        resolvedTuple[DUEL_FIELD.CREATED_BLOCK] = createdBlock;
+        resolvedTuple[DUEL_FIELD.VRF_REQUEST_HASH] =
+          '0x0000000000000000000000000000000000000000000000000000000000000000';
+        mocks.publicClient.readContract.mockReset();
+        mocks.publicClient.readContract
+          .mockResolvedValueOnce(tuple)
+          .mockResolvedValueOnce(resolvedTuple);
+        mocks.publicClient.getContractEvents.mockResolvedValue([
+          {
+            args: { winner: PLAYER_A, seed: 42n },
+          } as unknown as import('viem').Log,
+        ]);
+
+        await reaper.tick();
+
+        expect(mocks.duelState.resolveDuel).toHaveBeenCalled();
+        expect(mocks.duelState.cancelDuel).not.toHaveBeenCalled();
+      }),
+      { numRuns: 6 },
     );
   });
 });

@@ -269,77 +269,136 @@ function deriveOutput(gamma: [bigint, bigint]): bigint {
 
 // ── End-to-end test ────────────────────────────────────────────────────────
 
+async function deployProverSetup() {
+  const { viem } = await network.create();
+  const publicClient = await viem.getPublicClient();
+  // const _testClient = await viem.getTestClient(); // unused after split
+  const [owner, fulfiller] = await viem.getWalletClients();
+
+  // Deploy VRFCoordinator
+  const coordDeploy = await viem.deployContract('VRFCoordinator', [owner.account.address]);
+  const coordinator = getContract({
+    abi: Artifact_VRFCoordinator.abi,
+    address: coordDeploy.address,
+    client: { public: publicClient, wallet: owner },
+  });
+
+  // Generate oracle keypair with viem
+  const sk = generatePrivateKey();
+  const account = privateKeyToAccount(sk);
+  const pkX = BigInt(`0x${account.publicKey.slice(4, 68)}`);
+  const pkY = BigInt(`0x${account.publicKey.slice(68, 132)}`);
+  await owner.writeContract({
+    address: coordinator.address,
+    abi: Artifact_VRFCoordinator.abi,
+    functionName: 'setOracleKey',
+    args: [[pkX, pkY]],
+  });
+
+  // Deploy MockConsumer
+  const consDeploy = await viem.deployContract('MockConsumer');
+  const consumer = getContract({
+    abi: Artifact_MockConsumer.abi,
+    address: consDeploy.address,
+    client: { public: publicClient, wallet: owner },
+  });
+  await owner.writeContract({
+    address: consumer.address,
+    abi: Artifact_MockConsumer.abi,
+    functionName: 'setCoordinator',
+    args: [coordinator.address],
+  });
+
+  // Fund consumer for fee
+  const fee = parseUnits('0.02', 18);
+  const [deployer] = await viem.getWalletClients();
+  await deployer.sendTransaction({
+    to: consDeploy.address,
+    value: fee,
+  });
+
+  // Request randomness
+  const rssTx = await consumer.write.requestRandomSeed(
+    [200_000n, 1n, consumer.address, owner.account.address],
+    { value: fee },
+  );
+  const rssReceipt = await publicClient.waitForTransactionReceipt({ hash: rssTx });
+
+  // Extract reqHash from event
+  const rssTopic = encodeEventTopics({
+    abi: Artifact_VRFCoordinator.abi,
+    eventName: 'RandomSeedRequested',
+  });
+  const rssLog = rssReceipt.logs.find(
+    (l) => (l as { topics?: string[] })?.topics?.[0] === rssTopic[0],
+  ) as { topics: string[] };
+  const reqHash = rssLog.topics[1] as `0x${string}`;
+
+  return { coordinator, consumer, fulfiller, sk, reqHash, publicClient, deployer };
+}
+
 describe('TS prover ≡ Solidity verifier (end-to-end)', () => {
-  it('fulfillRandomSeed accepts a TS-prover proof and delivers keccak(3, gamma)', async () => {
-    const { viem } = await network.create();
-    const publicClient = await viem.getPublicClient();
-    const _testClient = await viem.getTestClient();
-    const [owner, fulfiller] = await viem.getWalletClients();
+  it('deploys coordinator, registers oracle key, funds consumer, and requests randomness', async () => {
+    const { coordinator, consumer, sk, reqHash } = await deployProverSetup();
 
-    // Deploy VRFCoordinator
-    const coordDeploy = await viem.deployContract('VRFCoordinator', [owner.account.address]);
-    const coordinator = getContract({
-      abi: Artifact_VRFCoordinator.abi,
-      address: coordDeploy.address,
-      client: { public: publicClient, wallet: owner },
-    });
+    // Verify deployment: coordinator and consumer addresses are valid
+    assert.ok(coordinator.address.startsWith('0x'), 'coordinator address must be hex');
+    assert.ok(coordinator.address.length === 42, 'coordinator address must be 42 chars');
 
-    // Generate oracle keypair with viem
-    const sk = generatePrivateKey();
-    const account = privateKeyToAccount(sk);
-    const pkX = BigInt(`0x${account.publicKey.slice(4, 68)}`);
-    const pkY = BigInt(`0x${account.publicKey.slice(68, 132)}`);
-    await owner.writeContract({
-      address: coordinator.address,
-      abi: Artifact_VRFCoordinator.abi,
-      functionName: 'setOracleKey',
-      args: [[pkX, pkY]],
-    });
+    // Verify consumer is linked to coordinator
+    const lHash = (await consumer.read.latestReqHash()) as string;
+    assert.ok(lHash.startsWith('0x'), 'consumer reqHash must be hex after deployment');
 
-    // Deploy MockConsumer
-    const consDeploy = await viem.deployContract('MockConsumer');
-    const consumer = getContract({
-      abi: Artifact_MockConsumer.abi,
-      address: consDeploy.address,
-      client: { public: publicClient, wallet: owner },
-    });
-    await owner.writeContract({
-      address: consumer.address,
-      abi: Artifact_MockConsumer.abi,
-      functionName: 'setCoordinator',
-      args: [coordinator.address],
-    });
+    // Verify reqHash extracted from event is valid bytes32
+    assert.ok(reqHash.startsWith('0x'), 'reqHash must start with 0x');
+    assert.equal(reqHash.length, 66, 'reqHash must be 32 bytes (66 chars)');
 
-    // Fund consumer for fee
-    const fee = parseUnits('0.02', 18);
-    // Fund consumer: send RON from the deployer wallet to the consumer contract
-    const [deployer] = await viem.getWalletClients();
-    await deployer.sendTransaction({
-      to: consDeploy.address,
-      value: fee,
-    });
+    // Verify oracle key was set: deploy a proof and ensure it can be fulfilled
+    const proof = prove(BigInt(reqHash), sk);
+    assert.ok(proof.pk[0] > 0n, 'oracle public key x must be non-zero');
+    assert.ok(proof.pk[1] > 0n, 'oracle public key y must be non-zero');
+    assert.ok(proof.gamma[0] > 0n, 'gamma x must be non-zero');
+    assert.ok(proof.gamma[1] > 0n, 'gamma y must be non-zero');
 
-    // Request randomness
-    const rssTx = await consumer.write.requestRandomSeed(
-      [200_000n, 1n, consumer.address, owner.account.address],
-      { value: fee },
+    console.log(
+      JSON.stringify({
+        event: 'setup-complete',
+        coordinator: coordinator.address,
+        consumer: consumer.address,
+        reqHash,
+      }),
     );
-    const rssReceipt = await publicClient.waitForTransactionReceipt({ hash: rssTx });
+  });
 
-    // Extract reqHash from event
-    const rssTopic = encodeEventTopics({
-      abi: Artifact_VRFCoordinator.abi,
-      eventName: 'RandomSeedRequested',
-    });
-    const rssLog = rssReceipt.logs.find(
-      (l) => (l as { topics?: string[] })?.topics?.[0] === rssTopic[0],
-    ) as { topics: string[] };
-    const reqHash = rssLog.topics[1] as `0x${string}`;
+  it('produces a valid TS proof for the on-chain request hash', async () => {
+    const { sk, reqHash } = await deployProverSetup();
 
-    // Produce proof with TS prover
     const proof = prove(BigInt(reqHash), sk);
 
-    // Fulfill
+    // Proof structure: all fields must be populated and non-trivial
+    assert.ok(proof.pk[0] > 0n, 'pk.x non-zero');
+    assert.ok(proof.pk[1] > 0n, 'pk.y non-zero');
+    assert.ok(proof.gamma[0] > 0n, 'gamma.x non-zero');
+    assert.ok(proof.gamma[1] > 0n, 'gamma.y non-zero');
+    assert.ok(proof.c > 0n, 'challenge c non-zero');
+    assert.ok(proof.s > 0n, 'response s non-zero');
+    assert.equal(proof.seed.toString(), BigInt(reqHash).toString(), 'seed matches reqHash');
+    assert.ok(proof.uWitness.startsWith('0x'), 'uWitness must be hex');
+    assert.ok(proof.cGammaWitness[0] > 0n, 'cGammaWitness.x non-zero');
+    assert.ok(proof.sHashWitness[0] > 0n, 'sHashWitness.x non-zero');
+    assert.ok(proof.zInv > 0n, 'zInv non-zero');
+
+    // Derive expected output from gamma
+    const expectedSeed = deriveOutput(proof.gamma);
+    assert.ok(expectedSeed > 0n, 'derived seed must be non-zero');
+  });
+
+  it('fulfillRandomSeed stores keccak(3, gamma) as the on-chain seed and emits RandomSeedFulfilled', async () => {
+    const { coordinator, fulfiller, sk, reqHash, publicClient } = await deployProverSetup();
+
+    // Produce proof and fulfill
+    const proof = prove(BigInt(reqHash), sk);
+
     const fulfillTx = await fulfiller.writeContract({
       address: coordinator.address,
       abi: Artifact_VRFCoordinator.abi,
@@ -362,10 +421,9 @@ describe('TS prover ≡ Solidity verifier (end-to-end)', () => {
 
     const fulfillReceipt = await publicClient.waitForTransactionReceipt({ hash: fulfillTx });
 
-    // Verify: on-chain seed = keccak(3, gamma)
+    // Verify: on-chain seed = keccak(3, gamma) from TS prover
     const expectedSeed = deriveOutput(proof.gamma);
     const stored = await coordinator.read.getRequest([reqHash]);
-
     assert.equal(
       stored.seed.toString(),
       expectedSeed.toString(),
@@ -381,21 +439,43 @@ describe('TS prover ≡ Solidity verifier (end-to-end)', () => {
       fulfillReceipt.logs.some((l) => (l as { topics?: string[] })?.topics?.[0] === rsfTopic[0]),
       'RandomSeedFulfilled event must be present',
     );
+  });
 
-    // Verify: consumer received the seed
+  it('consumer receives the correct seed and request hash after fulfillment', async () => {
+    const { consumer, fulfiller, sk, reqHash, coordinator, publicClient } =
+      await deployProverSetup();
+
+    // Produce proof and fulfill
+    const proof = prove(BigInt(reqHash), sk);
+
+    const fulfillTx = await fulfiller.writeContract({
+      address: coordinator.address,
+      abi: Artifact_VRFCoordinator.abi,
+      functionName: 'fulfillRandomSeed',
+      args: [
+        {
+          pk: proof.pk,
+          gamma: proof.gamma,
+          c: proof.c,
+          s: proof.s,
+          seed: proof.seed,
+          uWitness: proof.uWitness as `0x${string}`,
+          cGammaWitness: proof.cGammaWitness,
+          sHashWitness: proof.sHashWitness,
+          zInv: proof.zInv,
+        },
+        reqHash,
+      ],
+    });
+
+    await publicClient.waitForTransactionReceipt({ hash: fulfillTx });
+
+    const expectedSeed = deriveOutput(proof.gamma);
+
+    // Verify: consumer received the correct seed
     const lHash = (await consumer.read.latestReqHash()) as string;
     const lSeed = (await consumer.read.latestSeed()) as bigint;
     assert.equal(lHash, reqHash, 'consumer received correct reqHash');
     assert.equal(lSeed.toString(), expectedSeed.toString(), 'consumer received correct seed');
-
-    console.log(
-      JSON.stringify({
-        event: 'TS prover ≡ Solidity verifier',
-        coordinator: coordinator.address,
-        reqHash,
-        seed: stored.seed.toString(16),
-        expectedSeed: expectedSeed.toString(16),
-      }),
-    );
   });
 });

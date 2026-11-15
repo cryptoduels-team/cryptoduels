@@ -340,6 +340,16 @@ if (isCli) {
       skipIf: null,
     },
     {
+      // The ratchet only ratchets if something turns it. It spent months as a
+      // hand-run command, and 16 violations accumulated on main with nobody
+      // noticing: a gate nobody runs is documentation with a timeout.
+      name: 'test-hygiene',
+      cwd: '.',
+      cmd: 'node scripts/check-test-hygiene.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
       name: 'redis-keyspace',
       cwd: '.',
       cmd: 'pnpm test:redis-keyspace',

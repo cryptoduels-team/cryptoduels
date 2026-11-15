@@ -5,31 +5,24 @@
  * own path, but the hook is the single place where a regression would hit two
  * games at once, and nothing proved that unmounting mid-sequence cancels the
  * chain or that the preference takes over while it is running.
+ *
+ * The motion preference is controlled via the `data-reduce-motion` attribute on
+ * `document.documentElement` (set in beforeEach/afterEach), which the production
+ * `usePrefersReducedMotion` hook reads before falling back to matchMedia. This
+ * avoids mocking our own source code while still giving tests precise control.
  */
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/shared/motion/reduced-motion', async () => {
-  const actual = await vi.importActual<typeof import('@/shared/motion/reduced-motion')>(
-    '@/shared/motion/reduced-motion',
-  );
-  const prefersReduced = vi.fn(() => false);
-  return {
-    ...actual,
-    prefersReducedMotion: prefersReduced,
-    usePrefersReducedMotion: () => prefersReduced(),
-  };
-});
-
 import { REVEAL_STEPS, useRevealTimeline } from '@/games/shared/useRevealTimeline';
-import { prefersReducedMotion } from '@/shared/motion/reduced-motion';
 
 const TOTAL_MS = REVEAL_STEPS.reduce((sum, step) => sum + step.delayMs, 0);
 
 describe('useRevealTimeline', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    (prefersReducedMotion as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    // Default: not reduced motion.
+    document.documentElement.setAttribute('data-reduce-motion', 'false');
   });
 
   afterEach(() => {
@@ -51,7 +44,7 @@ describe('useRevealTimeline', () => {
   });
 
   it('URT.2 — reduced motion jumps to feedback and completes after 500 ms', () => {
-    (prefersReducedMotion as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    document.documentElement.setAttribute('data-reduce-motion', 'true');
     const seen: string[] = [];
     const onComplete = vi.fn();
     renderHook(() => useRevealTimeline((phase) => seen.push(phase), onComplete));
@@ -75,7 +68,10 @@ describe('useRevealTimeline', () => {
     act(() => {
       vi.advanceTimersByTime(2_000);
     });
-    (prefersReducedMotion as ReturnType<typeof vi.fn>).mockReturnValue(true);
+
+    // Switch to reduced motion mid-sequence — the hook's MutationObserver
+    // on `data-reduce-motion` fires the store change, triggering a re-render.
+    document.documentElement.setAttribute('data-reduce-motion', 'true');
     rerender();
 
     expect(seen.at(-1)).toBe('feedback');

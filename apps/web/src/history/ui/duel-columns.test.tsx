@@ -28,11 +28,11 @@ function makeRow(overrides: Partial<DuelRecord>): DuelRecord {
   };
 }
 
-function TableHarness({ data }: { data: DuelRecord[] }) {
+function TableHarness({ data, chainId = 202601 }: { data: DuelRecord[]; chainId?: number }) {
   const table = useTable({
     features: stockFeatures,
     data,
-    columns: duelColumns,
+    columns: duelColumns(chainId),
   });
   return (
     <table>
@@ -118,9 +118,29 @@ describe('duel-columns — relativeTime + tx cells', () => {
   it('DC.9 — valid txHash: tx cell renders <a> with Ronin explorer href + target=_blank + rel=noopener', () => {
     render(<TableHarness data={[makeRow({ txHash: VALID_HASH })]} />);
     const link = screen.getByRole('link', { name: /Ver transacción en explorador/ });
-    expect(link).toHaveAttribute('href', `https://app.roninchain.com/tx/${VALID_HASH}`);
+    expect(link).toHaveAttribute('href', `https://saigon-explorer.roninchain.com/tx/${VALID_HASH}`);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('DC.9b — a mainnet duel links to the mainnet explorer', () => {
+    render(<TableHarness chainId={2020} data={[makeRow({ txHash: VALID_HASH })]} />);
+
+    expect(screen.getByRole('link', { name: /Ver transacción en explorador/ })).toHaveAttribute(
+      'href',
+      `https://app.roninchain.com/tx/${VALID_HASH}`,
+    );
+  });
+
+  it('DC.11 — unknown chain: a valid hash renders no link rather than a wrong one', () => {
+    // The point of taking the chain as data is that the wrong-network case is a test
+    // and not an incident: a hash from a chain we do not know has no honest explorer.
+    render(<TableHarness chainId={999_999_999} data={[makeRow({ txHash: VALID_HASH })]} />);
+
+    // The row has to be there, or "no link" could mean "no row".
+    expect(screen.getByText('Cara o cruz')).toBeInTheDocument();
+    expect(screen.getByLabelText('Sin enlace al explorador')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Ver transacción/ })).not.toBeInTheDocument();
   });
 
   it('DC.10 — invalid txHash: tx cell renders null (no link)', () => {

@@ -21,12 +21,7 @@ vi.mock('@/shared/lib/toast', () => ({
   notify: vi.fn(),
 }));
 
-vi.mock('@/shared/lib/log-event', () => ({
-  logEvent: vi.fn(),
-}));
-
 import { trackEvent as trackEventImport } from '@/shared/lib/analytics';
-import { logEvent as logEventImport } from '@/shared/lib/log-event';
 import { notify as notifyImport } from '@/shared/lib/toast';
 
 function getTrackEvent() {
@@ -314,7 +309,25 @@ describe('useDuelResultVerification', () => {
 
   // ── onSkip structured logging (GGA Security Logging rule) ──────────────
   describe('onSkip structured logging', () => {
+    // The browser cannot reach Axiom itself, so the log helper posts to our own
+    // /api/log. That HTTP call is the boundary, so the test replaces it and
+    // asserts the request body: the audit trail a skip has to reach.
+    function captureLogPosts(): { event: string; fields: Record<string, unknown> }[] {
+      const sent: { event: string; fields: Record<string, unknown> }[] = [];
+      vi.stubGlobal('navigator', { sendBeacon: undefined });
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string, init: { body: string }) => {
+          if (url === '/api/log') sent.push(JSON.parse(init.body));
+          return Promise.resolve(new Response('{}'));
+        }),
+      );
+      return sent;
+    }
+
     it('ships missing-args skip events to the structured log', () => {
+      const sent = captureLogPosts();
+
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
         wrapper: walletWrapper(),
       });
@@ -323,18 +336,20 @@ describe('useDuelResultVerification', () => {
         capturedOnLogs?.([{} as Record<string, never>]);
       });
 
-      // Shipped through logEvent, not console: a skip on a fund-adjacent path has to
-      // reach the structured audit trail, and console output never leaves the browser.
-      expect(logEventImport).toHaveBeenCalledTimes(1);
-      const [event, fields] = vi.mocked(logEventImport).mock.calls[0]!;
-      if (!fields) throw new Error('logEvent called without fields');
-      expect(event).toBe('duel_result_skip');
-      expect(fields.reason).toBe('missing-args');
-      expect(fields.missing).toBe('args');
-      expect(fields.duelId).toBe(DUEL_ID.toString());
+      // A skip on a fund-adjacent path has to reach the audit trail, and console
+      // output never leaves the browser.
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.event).toBe('duel_result_skip');
+      expect(sent[0]?.fields).toMatchObject({
+        reason: 'missing-args',
+        missing: 'args',
+        duelId: DUEL_ID.toString(),
+      });
     });
 
     it('surfaces the foreign log duelId on unrelated-duel skip', () => {
+      const sent = captureLogPosts();
+
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A), {
         wrapper: walletWrapper(),
       });
@@ -343,13 +358,14 @@ describe('useDuelResultVerification', () => {
         capturedOnLogs?.([makeDuelResolvedLog(99n, PLAYER_B)]);
       });
 
-      expect(logEventImport).toHaveBeenCalledTimes(1);
-      const [event, fields] = vi.mocked(logEventImport).mock.calls[0]!;
-      if (!fields) throw new Error('logEvent called without fields');
-      expect(event).toBe('duel_result_skip');
-      expect(fields.reason).toBe('unrelated-duel');
-      expect(fields.duelId).toBe(DUEL_ID.toString());
-      expect(fields.skippedLogDuelId).toBe('99');
+      // The player has to be able to tell which duel the skipped log belonged to.
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.event).toBe('duel_result_skip');
+      expect(sent[0]?.fields).toMatchObject({
+        reason: 'unrelated-duel',
+        duelId: DUEL_ID.toString(),
+        skippedLogDuelId: '99',
+      });
     });
   });
 

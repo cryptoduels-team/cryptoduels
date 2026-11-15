@@ -5,17 +5,24 @@ import { flexRender, stockFeatures, useTable } from '@tanstack/react-table';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
+import { explorerTxUrl } from '@/shared/lib/explorer';
 import { motionDurationS, motionEase } from '@/shared/lib/motion-tokens';
 import { transactionColumns } from '@/wallet/balance/transaction-columns';
 import type { Transaction } from '@/wallet/data/transaction-types';
-
-const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
 // Subtle fade applied only to opacity — no transform, no bounce. Data tables
 // are information-dense UI; use the enter token (180 ms ease-out).
 const FADE = { duration: motionDurationS.enter, ease: motionEase.out } as const;
 
 interface TransactionListProps {
+  /**
+   * Chain the transactions belong to; decides which explorer the row links to.
+   *
+   * Today it is the app's chain because `Transaction` carries no chain of its own. When
+   * transactions from more than one network are listed, this must be the row's chain, or
+   * a Saigon row will link to the mainnet explorer.
+   */
+  chainId: number;
   transactions: Transaction[];
   className?: string;
 }
@@ -29,7 +36,7 @@ function EmptyState() {
   );
 }
 
-export function TransactionList({ transactions, className }: TransactionListProps) {
+export function TransactionList({ chainId, transactions, className }: TransactionListProps) {
   const table = useTable<typeof stockFeatures, Transaction>({
     features: stockFeatures,
     data: transactions,
@@ -79,10 +86,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
             >
               {table.getRowModel().rows.map((row, index) => {
                 const tx = row.original;
-                const isValidTxHash = /^0x[\da-fA-F]{64}$/.test(tx.txHash ?? '');
-                const explorerUrl = isValidTxHash
-                  ? `${RONIN_EXPLORER_BASE}/${tx.txHash}`
-                  : undefined;
+                const explorerUrl = explorerTxUrl(chainId, tx.txHash ?? '');
                 const cells = row.getVisibleCells();
                 const rowContent = (
                   <>

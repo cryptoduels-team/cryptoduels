@@ -12,14 +12,10 @@
  * escrow would be stranded on-chain while the duel is live.
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
 import type { BotMatchDeps } from './bot-queue-handler.js';
 import { buildBotSagaDeps } from './bot-saga-deps.js';
-
-vi.mock('../logger.js', () => ({
-  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
-}));
 
 const TX = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 

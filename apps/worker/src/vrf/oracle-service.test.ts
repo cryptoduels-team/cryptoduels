@@ -14,6 +14,7 @@
 
 import type { Address, PublicClient, WalletClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '../logger.js';
 import { createVrfOracleService, type VrfOracleDeps } from './oracle-service.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
@@ -84,23 +85,32 @@ function makeDeps(overrides: Partial<VrfOracleDeps> = {}): VrfOracleDeps {
 describe('createVrfOracleService', () => {
   describe('(a) inert when env missing', () => {
     it('no-op when oracleKey is empty', async () => {
-      const service = createVrfOracleService({
-        ...makeDeps(),
-        oracleKey: '' as `0x${string}`,
-      });
+      const deps = makeDeps();
+      const service = createVrfOracleService({ ...deps, oracleKey: '' as `0x${string}` });
+
       await service.start();
-      // The service returns an inert no-op; __testFulfill does nothing.
       await service.__testFulfill(REQ_HASH, Date.now());
       service.stop();
+
+      // Inert means inert: nothing is scanned and no transaction is signed.
+      expect(deps.publicClient.readContract).not.toHaveBeenCalled();
+      expect(deps.walletClient.writeContract).not.toHaveBeenCalled();
     });
 
     it('no-op when coordinator is zero address', async () => {
+      const deps = makeDeps();
       const service = createVrfOracleService({
-        ...makeDeps(),
+        ...deps,
         coordinatorAddress: '0x0000000000000000000000000000000000000000' as Address,
       });
+
       await service.start();
+      await service.__testFulfill(REQ_HASH, Date.now());
       service.stop();
+
+      // A zero coordinator would mean subscribing to nothing and fulfilling nobody.
+      expect(deps.publicClient.readContract).not.toHaveBeenCalled();
+      expect(deps.walletClient.writeContract).not.toHaveBeenCalled();
     });
   });
 });
@@ -112,6 +122,9 @@ describe('fulfill (core logic)', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    // A spy left behind by a failing assertion would silence or duplicate log
+    // assertions in the tests that follow it.
+    vi.restoreAllMocks();
   });
 
   it('(b) fulfills a seen request — end-to-end flow', async () => {
@@ -144,16 +157,16 @@ describe('fulfill (core logic)', () => {
         mock: { calls: unknown[] };
       }
     ).mock.calls as readonly unknown[][];
-    if (estimateCalls.length > 0) {
-      // The service estimates against the encoded calldata, so the call carries
-      // `data` rather than a `functionName` (it is not a readContract). This
-      // assertion used to be unreachable: the invalid 19-byte uWitness made the
-      // encode throw, estimateGas was never called, and the guard skipped it.
-      expect(estimateCalls[0][0]).toMatchObject({
-        to: COORDINATOR,
-        data: expect.any(String),
-      });
-    }
+    // The service estimates against the encoded calldata, so the call carries
+    // `data` rather than a `functionName` (it is not a readContract). The guard
+    // that used to wrap this assertion existed because an invalid 19-byte uWitness
+    // made the encode throw and estimateGas was never reached; with that bug fixed,
+    // a fulfilment that skips estimation has to fail here instead of passing quietly.
+    expect(estimateCalls.length).toBeGreaterThan(0);
+    expect(estimateCalls[0]?.[0]).toMatchObject({
+      to: COORDINATOR,
+      data: expect.any(String),
+    });
 
     // Verify estimateFeesPerGas was called.
     expect(deps.publicClient.estimateFeesPerGas).toHaveBeenCalled();
@@ -268,6 +281,12 @@ describe('fulfill (core logic)', () => {
     const service = createVrfOracleService(deps);
     await service.start();
 
+    // Capture through the logger object the service actually calls. Reading
+    // `process.stdout` was flaky: pino writes asynchronously when stdout is a pipe,
+    // so the timer could fire before the line was flushed. The assertion is still on
+    // the field a human reads (`elapsedMs`), not merely on "it logged something".
+    const infoSpy = vi.spyOn(logger, 'info');
+
     const baseTime = Date.now();
     vi.setSystemTime(baseTime);
 
@@ -276,13 +295,10 @@ describe('fulfill (core logic)', () => {
 
     await service.__testFulfill(REQ_HASH, baseTime);
 
-    // The log should include elapsedMs field (we verify via the confirm
-    // log being present; the exact value is 1234ms).
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access -- viem mock is typed loosely by design in this test
-    const mockCalls = (
-      deps.publicClient.waitForTransactionReceipt as unknown as { mock: { calls: unknown[] } }
-    ).mock.calls;
-    expect(mockCalls.length).toBeGreaterThan(0);
+    expect(infoSpy).toHaveBeenCalledWith(
+      'vrf_fulfill_confirmed',
+      expect.objectContaining({ elapsedMs: 1234, txHash: '0x1234' }),
+    );
 
     service.stop();
   });

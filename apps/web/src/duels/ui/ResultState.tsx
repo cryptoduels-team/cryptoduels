@@ -148,10 +148,10 @@ export function ResultState({
           Jugar de nuevo
         </m.button>
 
-        {/* Secondary: view on-chain — only rendered when txHash is a valid hex */}
-        {/^0x[\da-fA-F]{64}$/.test(result.txHash ?? '') && (
+        {/* Secondary: view on-chain — the URL is built for the chain the duel ran on */}
+        {result.txUrl && (
           <a
-            href={`https://app.roninchain.com/tx/${result.txHash}`}
+            href={result.txUrl}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(

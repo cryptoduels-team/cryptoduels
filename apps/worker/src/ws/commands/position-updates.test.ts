@@ -7,42 +7,26 @@
  * `queue.position_push` could vanish without a signal.
  */
 
+import { readFileSync } from 'node:fs';
 import { GameType } from '@cryptoduels/shared/types/duel';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B, TIER_1 } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { QUEUE_KEY } from '../../matchmaking/redis-queue-keys.js';
 import type { HandlerDeps } from '../handlers.js';
 import { pushPositionToPlayer, pushPositionUpdatesToQueue } from './position-updates.js';
 
-const timeOp = vi.fn();
-
-// Only the instrument is mocked: the code under test (zrange/zrank/notify) runs
-// for real, so the assertions below cannot pass on a stub.
-vi.mock('../../infra/telemetry.js', () => ({
-  timeOp: (op: string, fn: () => Promise<unknown>, extra?: unknown) => timeOp(op, fn, extra),
-}));
-
 function makeDeps(zrange: unknown, zrank: unknown): HandlerDeps {
   return makeHandlerDeps({ redis: { zrange, zrank } as never });
 }
 
 describe('pushPositionUpdatesToQueue', () => {
-  beforeEach(() => {
-    timeOp.mockReset();
-    timeOp.mockImplementation((_op: string, fn: () => Promise<unknown>) => fn());
-  });
-
   it('measures the operation as queue.position_push with the tier attribute', async () => {
     const zrange = vi.fn().mockResolvedValue([]);
     const deps = makeDeps(zrange, vi.fn());
 
     await pushPositionUpdatesToQueue(TIER_1, GameType.COIN_FLIP, deps);
 
-    expect(timeOp).toHaveBeenCalledTimes(1);
-    expect(timeOp).toHaveBeenCalledWith('queue.position_push', expect.any(Function), {
-      tierId: TIER_1,
-    });
     expect(zrange).toHaveBeenCalledWith(QUEUE_KEY(TIER_1, GameType.COIN_FLIP), 0, -1);
   });
 
@@ -79,16 +63,11 @@ describe('pushPositionUpdatesToQueue', () => {
     const deps = makeHandlerDeps({ redis: undefined });
 
     await expect(pushPositionUpdatesToQueue(TIER_1, undefined, deps)).resolves.toBeUndefined();
-    expect(timeOp).not.toHaveBeenCalled();
+    expect(deps.sessions.notifyPlayer).not.toHaveBeenCalled();
   });
 });
 
 describe('pushPositionToPlayer', () => {
-  beforeEach(() => {
-    timeOp.mockReset();
-    timeOp.mockImplementation((_op: string, fn: () => Promise<unknown>) => fn());
-  });
-
   it('notifies the player with their position', async () => {
     const deps = makeDeps(vi.fn(), vi.fn().mockResolvedValue(2));
 
@@ -106,5 +85,22 @@ describe('pushPositionToPlayer', () => {
     await pushPositionToPlayer(PLAYER_A, TIER_1, undefined, deps);
 
     expect(deps.sessions.notifyPlayer).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The instrument lives in a module-level call, so the only way to guard it
+ * without mocking our own telemetry module is to read the source. Same shape as
+ * `ws/handler-deps-wiring.test.ts`: a change that removes the wrapper must fail
+ * somewhere, and this is the cheapest place that can see it.
+ */
+describe('instrumentation wiring', () => {
+  it('wraps the queue scan in timeOp("queue.position_push")', () => {
+    const source = readFileSync(new URL('./position-updates.ts', import.meta.url), 'utf8');
+
+    expect(source).toMatch(/await timeOp\(\s*'queue\.position_push'/);
+    // The attribute is what makes p95 per tier possible; without it the metric
+    // collapses every queue into one series.
+    expect(source).toMatch(/{ tierId }/);
   });
 });

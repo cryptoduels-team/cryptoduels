@@ -9,11 +9,10 @@
  * Run:  node --import tsx --test scripts/hooks/check-build-scripts-allowlist.test.mjs
  */
 
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { checkBuildScriptsAllowlist, parseAllowBuilds } from './check-build-scripts-allowlist.mjs';
-
-const { deepStrictEqual, strictEqual } = await import('node:assert/strict');
 
 describe('parseAllowBuilds', () => {
   it('AB.1 — returns null when the allowBuilds key is absent', () => {
@@ -23,27 +22,37 @@ describe('parseAllowBuilds', () => {
       .split('\n')
       .filter((l) => !l.match(/^\s*allowBuilds/))
       .join('\n');
-    strictEqual(parseAllowBuilds(stripped), null, 'missing allowBuilds key must return null');
+    assert.strictEqual(
+      parseAllowBuilds(stripped),
+      null,
+      'missing allowBuilds key must return null',
+    );
   });
 
   it('AB.2 — returns an empty array when allowBuilds exists but has no entries', () => {
-    deepStrictEqual(parseAllowBuilds('allowBuilds:\n'), []);
-    deepStrictEqual(parseAllowBuilds('allowBuilds: {}\n'), []);
-    deepStrictEqual(parseAllowBuilds('allowBuilds:\n  '), []);
+    assert.deepStrictEqual(parseAllowBuilds('allowBuilds:\n'), []);
+    assert.deepStrictEqual(parseAllowBuilds('allowBuilds: {}\n'), []);
+    assert.deepStrictEqual(parseAllowBuilds('allowBuilds:\n  '), []);
   });
 
   it('AB.4 — returns an empty array when allowBuilds is the last line with no newline', () => {
     // An editor that trims the trailing newline leaves `allowBuilds:` as the last
     // bytes of the file. The key is present, so this is an empty allowlist, not a
     // missing key: blocking here would be a false positive on a valid workspace.
-    deepStrictEqual(parseAllowBuilds('name: x\nallowBuilds:'), []);
+    assert.deepStrictEqual(parseAllowBuilds('name: x\nallowBuilds:'), []);
   });
 
   it('AB.3 — returns an array of approved package names when allowBuilds has entries', () => {
     const content = readFileSync('pnpm-workspace.yaml', 'utf-8');
-    // The real file has at least one entry in a working repo.
     const result = parseAllowBuilds(content);
-    strictEqual(Array.isArray(result), true);
+    assert.ok(Array.isArray(result), 'result must be an array');
+    // The real file has at least one entry in a working repo — assert the array
+    // is non-empty to prove the parser actually extracts the entries.
+    assert.strictEqual(
+      result.length > 0,
+      true,
+      'allowBuilds entries must be parsed from the real file',
+    );
   });
 });
 
@@ -68,6 +77,6 @@ describe('checkBuildScriptsAllowlist — npm: alias', () => {
       queryRegistryFn: async () => ({ hasInstallScript: true }),
       timeoutMs: 5000,
     });
-    strictEqual(result.blocked, true, 'an npm: alias must not bypass the allowlist gate');
+    assert.strictEqual(result.blocked, true, 'an npm: alias must not bypass the allowlist gate');
   });
 });

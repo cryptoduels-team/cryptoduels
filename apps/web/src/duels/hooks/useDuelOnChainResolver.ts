@@ -8,7 +8,7 @@
 import { fetchContractEventsChunks } from '@cryptoduels/shared/lib/rpc-log-range';
 import { useEffect, useRef } from 'react';
 import type { PublicClient } from 'viem';
-import { VAULT_ADDRESS } from '@/contracts/addresses';
+import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import { buildDuelResultFromEvent } from '@/duels/lib/build-duel-result';
 import { classifyDuelStatus } from '@/duels/lib/duel-status';
@@ -174,6 +174,7 @@ export function useDuelOnChainResolver({
         tierCfg,
         tierAmount: amount,
         txHash: (log.transactionHash as string) ?? '',
+        chainId: CHAIN_ID,
         resolutionSource: wsDuelResult?.resolutionSource,
       });
 
