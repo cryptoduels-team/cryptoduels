@@ -106,6 +106,27 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
     expect(cancelBotMatch).toHaveBeenCalledWith(TIER, GAME);
   });
 
+  // ── D.14: cooldown released on close ─────────────────────────────────
+
+  it('D.14 — on close, the mm:cooldown key is released so a reconnect can rejoin', async () => {
+    // A dropped socket is not spam. Without this the mm:cooldown gate (now
+    // wired in production) would answer COOLDOWN_ACTIVE to a player who
+    // resumed a mobile tab inside the 2s window.
+    const del = vi.fn().mockResolvedValue(1);
+    const redisHarness = await bootWsHarness({ redis: { del } as never });
+    try {
+      const { client, serverSide } = await connectAndAuth(redisHarness, PLAYER);
+
+      await closeAndAwaitServerSide(client, serverSide);
+      await new Promise<void>((r) => setImmediate(r));
+
+      expect(del).toHaveBeenCalledWith(`cryptoduels:mm:cooldown:${PLAYER}`);
+    } finally {
+      await (redisHarness.deps.matchmaking as unknown as MatchmakingQueue).clear();
+      await redisHarness.close();
+    }
+  });
+
   // ── D.4: SESSION_REPLACED skips ALL cleanup ──────────────────────────
 
   it('D.4 — on close, if session was REPLACED, skip ALL cleanup', async () => {
@@ -331,25 +352,5 @@ describe('D-pong: pong handleDisconnect respects session-replaced guard', () => 
 
     // The NEW socket disconnecting normally DOES trigger handleDisconnect.
     expect(pongMock.handleDisconnect).toHaveBeenCalledTimes(1);
-  });
-  // ── D.9: cooldown released on close ──────────────────────────────────
-
-  it('D.9 — on close, the mm:cooldown key is released so a reconnect can rejoin', async () => {
-    // A dropped socket is not spam. Without this the mm:cooldown gate (now
-    // wired in production) would answer COOLDOWN_ACTIVE to a player who
-    // resumed a mobile tab inside the 2s window.
-    const del = vi.fn().mockResolvedValue(1);
-    const redisHarness = await bootWsHarness({ redis: { del } as never });
-    try {
-      const { client, serverSide } = await connectAndAuth(redisHarness, PLAYER);
-
-      await closeAndAwaitServerSide(client, serverSide);
-      await new Promise<void>((r) => setImmediate(r));
-
-      expect(del).toHaveBeenCalledWith(`cryptoduels:mm:cooldown:${PLAYER}`);
-    } finally {
-      await (redisHarness.deps.matchmaking as unknown as MatchmakingQueue).clear();
-      await redisHarness.close();
-    }
   });
 });
