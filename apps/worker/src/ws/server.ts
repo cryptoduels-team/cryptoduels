@@ -319,10 +319,8 @@ export class WsServer {
             });
             // Clean up the message serializer queue to prevent memory leak.
             this.deps.messageSerializer?.disconnect(addr);
-            // Release the anti-spam cooldown, exactly like an explicit queue:leave.
-            // A dropped socket is not spam: a mobile tab that resumes inside the
-            // 2s window would otherwise be told to wait for a join it never made
-            // twice. Fire-and-forget; the key expires on its own.
+            // Release the anti-spam cooldown: a dropped socket is not spam, and a
+            // reconnect inside the 2s window would otherwise hit a stale gate.
             void this.deps.redis?.del(`cryptoduels:mm:cooldown:${addr}`).catch((err: unknown) => {
               logger.warn('ws:close_cooldown_cleanup_error', {
                 address: addr,
