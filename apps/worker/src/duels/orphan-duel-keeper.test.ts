@@ -18,10 +18,6 @@ import { OrphanDuelKeeper, type OrphanKeeperConfig } from './orphan-duel-keeper.
 // is a spy and nothing else. What these tests assert is whether the keeper asked.
 const expire = vi.fn<(duel: unknown) => Promise<boolean>>();
 
-vi.mock('../logger.js', () => ({
-  logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-}));
-
 const VAULT = '0x7779d43095d3eee830b77aee9914e340d4253f20' as const;
 const WINDOW = 300n;
 const HEAD = 10_000n;

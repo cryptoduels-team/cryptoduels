@@ -19,16 +19,6 @@ import { MatchmakingQueue } from './queue.js';
 import { reconcileQueues } from './queue-reconcile.js';
 import { addrAAA, addrBBB, addrCCC } from './test-addresses.js';
 
-// Stub the logger to silence output during tests
-vi.mock('../logger.js', () => ({
-  logger: {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  },
-}));
-
 // Stub viem for on-chain inDuel reads
 vi.mock('viem', async () => {
   const actual = (await vi.importActual('viem')) as Record<string, unknown>;

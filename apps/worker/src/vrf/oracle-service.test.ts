@@ -84,23 +84,32 @@ function makeDeps(overrides: Partial<VrfOracleDeps> = {}): VrfOracleDeps {
 describe('createVrfOracleService', () => {
   describe('(a) inert when env missing', () => {
     it('no-op when oracleKey is empty', async () => {
-      const service = createVrfOracleService({
-        ...makeDeps(),
-        oracleKey: '' as `0x${string}`,
-      });
+      const deps = makeDeps();
+      const service = createVrfOracleService({ ...deps, oracleKey: '' as `0x${string}` });
+
       await service.start();
-      // The service returns an inert no-op; __testFulfill does nothing.
       await service.__testFulfill(REQ_HASH, Date.now());
       service.stop();
+
+      // Inert means inert: nothing is scanned and no transaction is signed.
+      expect(deps.publicClient.readContract).not.toHaveBeenCalled();
+      expect(deps.walletClient.writeContract).not.toHaveBeenCalled();
     });
 
     it('no-op when coordinator is zero address', async () => {
+      const deps = makeDeps();
       const service = createVrfOracleService({
-        ...makeDeps(),
+        ...deps,
         coordinatorAddress: '0x0000000000000000000000000000000000000000' as Address,
       });
+
       await service.start();
+      await service.__testFulfill(REQ_HASH, Date.now());
       service.stop();
+
+      // A zero coordinator would mean subscribing to nothing and fulfilling nobody.
+      expect(deps.publicClient.readContract).not.toHaveBeenCalled();
+      expect(deps.walletClient.writeContract).not.toHaveBeenCalled();
     });
   });
 });
