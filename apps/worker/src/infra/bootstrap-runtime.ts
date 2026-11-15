@@ -48,6 +48,9 @@ export function createWorkerRuntime(deps: {
   if (redis) {
     const volumeCap = new VolumeCap(redis);
     nonceQueue.setVolumeCap(volumeCap);
+    // Same reason as the cap: the queue predates the client. Without the
+    // handle its in-flight store is dark and post-crash recovery sweeps nothing.
+    nonceQueue.attachRedis(redis);
     logger.info('nonce:volume_cap_armed', { maxPerHour: volumeCap.getConfig().maxPerHour });
   }
 
