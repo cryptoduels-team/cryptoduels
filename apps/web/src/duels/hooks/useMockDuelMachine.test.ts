@@ -17,6 +17,9 @@ import { RESOLVE_DURATION_MS } from '@/duels/data/duel-constants';
 import type { GamePlugin, GameResult } from '@/games/types';
 import { useMockDuelMachine } from './useMockDuelMachine';
 
+// Stable type: see the note in useDuelOnChainResolver.test.ts.
+const NoAnimation = () => null;
+
 vi.mock('@/duels/data/mock-duel', () => ({
   generateMockSeed: vi.fn(() => 1234567890n),
   generateMockResultFromSeed: vi.fn(
@@ -43,7 +46,7 @@ function makeVrfPlugin(interpretResult: VrfPlugin['interpretResult']): GamePlugi
     description: 'Dice duel',
     icon: 'GameController',
     resolutionMode: 'vrf',
-    Animation: () => null,
+    Animation: NoAnimation,
     interpretResult,
   };
 }

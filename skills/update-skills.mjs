@@ -681,7 +681,7 @@ function runAuto(skillName, deep) {
   console.log('    FASE B -- INVESTIGACION DELTA:\n');
   console.log('      1. Docs oficiales: fetch de la URL del vendor (version publicada)');
   console.log(
-    '      2. Docs oficiales: fetch x' + docsCount + ' (deltas: changelog, migracion, whats new)',
+    `      2. Docs oficiales: fetch x${docsCount} (deltas: changelog, migracion, whats new)`,
   );
   const wsQueries = [
     'site:github.com releases',

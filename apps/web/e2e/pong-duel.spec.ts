@@ -134,7 +134,7 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
             (b.textContent ?? '').trim(),
           );
           const ended = /¡Ganaste!|Perdiste|¡Victoria!|Derrota|Empate/i.test(
-            document.body.innerText,
+            document.body.textContent,
           );
           return `ended=${ended} status="${status}" buttons=${JSON.stringify(buttons)} at=${location.pathname}${location.search}`;
         }

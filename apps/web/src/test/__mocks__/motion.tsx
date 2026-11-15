@@ -75,12 +75,7 @@ function stripMotionProps(props: Record<string, unknown>): Record<string, unknow
 const motionProxy = new Proxy({} as Record<string, unknown>, {
   get(_target, prop) {
     if (typeof prop !== 'string') return undefined;
-    return ({
-      children,
-      ref,
-      ...rest
-      // biome-ignore lint/suspicious/noExplicitAny: motion proxy stubs untyped HTML element wrappers; no runtime type info available at proxy access time.
-    }: any) => {
+    return ({ children, ref, ...rest }: any) => {
       const Tag = prop as keyof React.JSX.IntrinsicElements;
       return React.createElement(Tag, { ...stripMotionProps(rest), ref }, children);
     };

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.6/schema.json",
   "assist": {
     "actions": {
       "source": {
@@ -56,7 +56,8 @@
         }
       },
       "complexity": {
-        "noForEach": "off"
+        "noForEach": "off",
+        "useMathMinMax": "off"
       }
     },
     "domains": {
@@ -75,12 +76,16 @@
         "**/*.spec.tsx",
         "**/__tests__/**",
         "**/tests/**",
+        "**/test/**",
         "**/e2e/**",
         "specs/**",
         "contracts/test/**"
       ],
       "linter": {
         "rules": {
+          "correctness": {
+            "noComponentHookFactories": "off"
+          },
           "suspicious": {
             "noExplicitAny": "off",
             "noConsole": "off"
@@ -95,6 +100,9 @@
       "includes": ["**/scripts/**", "scripts/**", "**/skills/**", "skills/**"],
       "linter": {
         "rules": {
+          "correctness": {
+            "noComponentHookFactories": "off"
+          },
           "suspicious": {
             "noConsole": "off",
             "noUndeclaredEnvVars": "off"

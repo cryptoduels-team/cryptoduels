@@ -1409,7 +1409,7 @@ function runSemgrepDecide(rcContents, batchAdded = '') {
   const r = spawnSync('bash', ['-c', script, '_', rcContents, batchAdded], {
     cwd: ROOT,
     encoding: 'utf8',
-    env: { ...process.env, GATE_LEDGER: ROOT + '/.tmp-semgrep-decide.tsv' },
+    env: { ...process.env, GATE_LEDGER: `${ROOT}/.tmp-semgrep-decide.tsv` },
   });
   return `${r.stdout || ''}${r.stderr || ''}`;
 }
@@ -1440,7 +1440,7 @@ test('semgrep_scan_body — stderr noise does not corrupt the JSON report', () =
   // emits clean JSON, and the assertion passes for the wrong reason.
   const nfs = createRequire(import.meta.url)('node:fs');
   const nos = createRequire(import.meta.url)('node:os');
-  const dir = nfs.mkdtempSync(nos.tmpdir() + '/semgrep-shim-');
+  const dir = nfs.mkdtempSync(`${nos.tmpdir()}/semgrep-shim-`);
   const shim = `${dir}/semgrep`;
   nfs.writeFileSync(
     shim,

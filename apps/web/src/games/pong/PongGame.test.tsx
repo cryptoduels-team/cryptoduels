@@ -1,3 +1,19 @@
+// Stubs the vi.doMock factories below hand to the module under test. Declared
+// once, at module scope: a component created inside a factory is a new React
+// type on every call, which remounts the subtree and makes the test observe a
+// remount instead of the render it claims to assert.
+const StubCanvas = () => <canvas />;
+const StubResultBadge = () => <p />;
+const StubForfeitButton = () => <button type="button" />;
+const StubProdComponent = () => <div data-testid="prod-component" />;
+const StubDisconnectBanner = () => <div data-testid="disconnect-banner-smoke" />;
+const StubForfeitButtonWithHandler = ({
+  onForfeit,
+}: {
+  confirmForfeit: boolean;
+  onForfeit: () => void;
+}) => <button type="button" onClick={onForfeit} />;
+
 /**
  * PongGame tests — composition root. We mock all sub-hooks + sub-components
  * so we can drive `endGame` from the test (via the captured config of
@@ -365,16 +381,16 @@ describe('PongGame — T22b selector tests', () => {
     // IS_MOCK_MODE constant, so the test changes the env and reloads.
     vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
     vi.doMock('@/games/pong/PongGameProduction', () => ({
-      PongGameProduction: () => <div data-testid="prod-component" />,
+      PongGameProduction: StubProdComponent,
     }));
     // Must re-mock PongGameMock too (resetModules clears all)
     vi.doMock('@/games/pong/usePongGameLoop', () => ({ usePongGameLoop: vi.fn() }));
     vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
-    vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
+    vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: StubCanvas }));
     vi.doMock('@/games/pong/PongForfeitButton', () => ({
-      PongForfeitButton: () => <button type="button" />,
+      PongForfeitButton: StubForfeitButton,
     }));
-    vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
+    vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: StubResultBadge }));
     const { PongGame: PongGameSelector } = await import('./PongGame');
     const { unmount } = render(<PongGameSelector {...baseProps} playerSide="first" />);
     expect(screen.getByTestId('prod-component')).toBeInTheDocument();
@@ -392,7 +408,7 @@ describe('PongGameProduction — T22b smoke', () => {
     vi.doUnmock('@/games/pong/PongGameProduction');
     // Mock all deps of PongGameProduction
     vi.doMock('@/games/pong/PongDisconnectBanner', () => ({
-      PongDisconnectBanner: () => <div data-testid="disconnect-banner-smoke" />,
+      PongDisconnectBanner: StubDisconnectBanner,
     }));
     vi.doMock('@/games/pong/usePongProductionState', () => ({
       usePongProductionState: () => ({
@@ -402,13 +418,11 @@ describe('PongGameProduction — T22b smoke', () => {
       }),
     }));
     vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
-    vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
+    vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: StubCanvas }));
     vi.doMock('@/games/pong/PongForfeitButton', () => ({
-      PongForfeitButton: ({ onForfeit }: { confirmForfeit: boolean; onForfeit: () => void }) => (
-        <button type="button" onClick={onForfeit} />
-      ),
+      PongForfeitButton: StubForfeitButtonWithHandler,
     }));
-    vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
+    vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: StubResultBadge }));
     const { PongGameProduction } = await import('./PongGameProduction');
     const { unmount } = render(<PongGameProduction {...baseProps} playerSide="first" />);
     expect(screen.getByTestId('disconnect-banner-smoke')).toBeInTheDocument();
@@ -426,11 +440,11 @@ describe('PongGameMock — mock bot dynamic import failure', () => {
     });
     vi.doMock('@/games/pong/usePongGameLoop', () => ({ usePongGameLoop: vi.fn() }));
     vi.doMock('@/games/pong/usePongInput', () => ({ usePongInput: vi.fn() }));
-    vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: () => <canvas /> }));
+    vi.doMock('@/games/pong/PongCanvas', () => ({ PongCanvas: StubCanvas }));
     vi.doMock('@/games/pong/PongForfeitButton', () => ({
-      PongForfeitButton: () => <button type="button" />,
+      PongForfeitButton: StubForfeitButton,
     }));
-    vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: () => <p /> }));
+    vi.doMock('@/games/pong/PongResultBadge', () => ({ PongResultBadge: StubResultBadge }));
     // Re-import PongGameMock with the failing bot module. Real timers — we need
     // the microtask queue for the dynamic import's catch to run.
     vi.useRealTimers();

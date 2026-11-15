@@ -11,6 +11,12 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { WalletErrorBoundary } from './error';
 
+// One component, a message per case. Declared at module scope because a
+// component created inside a test is a new React type on every call.
+const ThrowingChild = ({ message }: { message: string }) => {
+  throw new Error(message);
+};
+
 // Mock next/navigation for useRouter
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -30,13 +36,9 @@ describe('WalletErrorBoundary', () => {
   });
 
   it('WEB.2 — renders error fallback with role="alert" when child throws', () => {
-    const ThrowingChild = () => {
-      throw new Error('USDC approval failed');
-    };
-
     render(
       <WalletErrorBoundary>
-        <ThrowingChild />
+        <ThrowingChild message="USDC approval failed" />
       </WalletErrorBoundary>,
     );
 
@@ -45,13 +47,9 @@ describe('WalletErrorBoundary', () => {
   });
 
   it('WEB.3 — error fallback shows retry link', () => {
-    const ThrowingChild = () => {
-      throw new Error('Network error');
-    };
-
     render(
       <WalletErrorBoundary>
-        <ThrowingChild />
+        <ThrowingChild message="Network error" />
       </WalletErrorBoundary>,
     );
 
@@ -62,13 +60,9 @@ describe('WalletErrorBoundary', () => {
   });
 
   it('WEB.4 — error message is accessible to screen readers', () => {
-    const ThrowingChild = () => {
-      throw new Error('Transaction reverted');
-    };
-
     render(
       <WalletErrorBoundary>
-        <ThrowingChild />
+        <ThrowingChild message="Transaction reverted" />
       </WalletErrorBoundary>,
     );
 

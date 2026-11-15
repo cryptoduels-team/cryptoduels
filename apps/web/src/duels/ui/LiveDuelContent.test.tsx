@@ -189,6 +189,11 @@ import { WalletContext } from '@/wallet/context/WalletContext';
 import type { WsContextValue } from '@/ws/WebSocketProvider';
 import { WsContext } from '@/ws/WebSocketProvider';
 
+// Stable type: see the note in DuelContent.test.tsx.
+const GameAnimationStub = ({ result }: { result: { winnerId: string } }) => (
+  <div data-testid="game-animation-stub" data-winner={result.winnerId} />
+);
+
 // The value is computed on every render, so suites that mutate a ref between
 // renders see the change.
 function WalletWrapper({ children }: { children: ReactNode }) {
@@ -226,9 +231,7 @@ function buildVrfPlugin(): GamePlugin {
     description: 'Cara o cruz',
     icon: 'CoinVertical',
     resolutionMode: 'vrf',
-    Animation: ({ result }: { result: { winnerId: string } }) => (
-      <div data-testid="game-animation-stub" data-winner={result.winnerId} />
-    ),
+    Animation: GameAnimationStub,
     interpretResult: vi.fn().mockReturnValue({
       winnerId: '0xwinner',
       loserId: '0xloser',

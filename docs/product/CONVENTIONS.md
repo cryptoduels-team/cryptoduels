@@ -51,6 +51,16 @@ mirarla. Si hay discrepancia entre esta tabla y `biome.json`, gana `biome.json`.
 cualquier archivo que re-exporte algo, incluidos módulos con lógica real. Se midió: sin acotar daba
 20 falsos positivos sobre 2 barrels auténticos.
 
+### Dos reglas apagadas al subir a Biome 2.6
+
+`complexity/useMathMinMax`: su autofix cambia `a > b ? a : b` por `Math.max(a, b)`, y `Math.max`
+lanza `TypeError` con `BigInt`. Aquí el dinero es `BigInt`. Vuelve cuando distinga los tipos.
+
+`correctness/noComponentHookFactories`: deduce «componente» de la mayúscula inicial. Apagada en
+tests, `specs/**` y scripts, donde los wrappers de RTL cierran sobre su configuración y `A(...)`
+construye JSON; activa en el código de aplicación. Los 25 sitios que sí eran defecto, movidos al
+ámbito de módulo: un componente creado dentro de una función es un tipo nuevo en cada llamada.
+
 **Nota sobre AssemblyScript (`subgraph/**/*.ts`).** `useImportType` está **apagada** en ese
 directorio, y no por comodidad: `asc`, el compilador de AssemblyScript, **no parsea la sintaxis de
 import de solo tipo**. Su autofix convirtió `import { Address } from '@graphprotocol/graph-ts'` en
