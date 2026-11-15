@@ -309,6 +309,7 @@ export const WsErrorMessagePayloadSchema = z.object({
     z.literal(WsErrorCode.QUEUE_FULL),
     z.literal(WsErrorCode.INSUFFICIENT_BALANCE),
     z.literal(WsErrorCode.COOLDOWN_ACTIVE),
+    z.literal(WsErrorCode.PAIRING_IN_PROGRESS),
     z.literal(WsErrorCode.AUTH_EXPIRED),
     z.literal(WsErrorCode.AUTH_FAILED),
     z.literal(WsErrorCode.DUEL_NOT_FOUND),

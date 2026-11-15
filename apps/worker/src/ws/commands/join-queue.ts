@@ -18,6 +18,7 @@ import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
+import { readPendingMatch } from '../../matchmaking/pending-match.js';
 import { cancelQueueTimeout, restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import { vaultAbi } from '../../operator/abi.js';
 import { sendError, sendMessage } from '../send-messages.js';
@@ -161,6 +162,16 @@ async function doJoinQueue(
         args: [ws.address],
       });
       if (!onChainInDuel) {
+        // ADR-0026: the pairing is a proposal, not a duel. A live
+        // `mm:pending:{addr}` means the pair is still within the signing
+        // window (atomic-pair → player-signed createDuel). Do not clear it.
+        if (deps.redis) {
+          const proposal = await readPendingMatch(deps.redis, ws.address);
+          if (proposal) {
+            sendError(ws, 'PAIRING_IN_PROGRESS');
+            return;
+          }
+        }
         logger.info('duel:stale_state_detected', {
           address: ws.address,
           action: 'clearing_stale_duel',

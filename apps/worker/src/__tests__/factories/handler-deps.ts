@@ -26,6 +26,7 @@ export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
   return {
     redis: {
       set: vi.fn().mockResolvedValue('OK'),
+      hgetall: vi.fn().mockResolvedValue({}),
       zrank: vi.fn().mockResolvedValue(0),
       zrange: vi.fn().mockResolvedValue([]),
     } as unknown as HandlerDeps['redis'],

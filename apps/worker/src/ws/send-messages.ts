@@ -41,6 +41,7 @@ export const ERROR_CODE_MAP: Record<ErrorCode, WsErrorCodeValue> = {
   ALREADY_AUTHENTICATED: WsErrorCode.AUTH_FAILED,
   INTERNAL_ERROR: WsErrorCode.INTERNAL_ERROR,
   COOLDOWN_ACTIVE: WsErrorCode.COOLDOWN_ACTIVE,
+  PAIRING_IN_PROGRESS: WsErrorCode.PAIRING_IN_PROGRESS,
   DUPLICATE_REQUEST_ID: WsErrorCode.INVALID_MESSAGE,
   // The client's address failed validation. 4002 (INVALID_MESSAGE) is the
   // accurate wire code — the SIWE message itself is invalid — and it is a code

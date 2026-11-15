@@ -32,6 +32,7 @@ export type ErrorCode =
   | 'ALREADY_AUTHENTICATED'
   | 'INTERNAL_ERROR'
   | 'COOLDOWN_ACTIVE'
+  | 'PAIRING_IN_PROGRESS'
   | 'DUPLICATE_REQUEST_ID'
   /** The address in the client's message is malformed or has a bad EIP-55 checksum. */
   | 'INVALID_ADDRESS';
