@@ -211,6 +211,9 @@ export class WsServer {
             ws.rateLimitViolations++;
             sendError(ws, 'RATE_LIMITED');
             if (ws.rateLimitViolations >= MAX_VIOLATIONS) {
+              // Only the decision that closes is logged: one line per message
+              // would turn a flood into a log flood.
+              logger.info('ws:auth_rate_limited', { violations: ws.rateLimitViolations });
               ws.close(CLOSE_CODES.RATE_LIMITED, 'Rate limit exceeded');
             }
             return;

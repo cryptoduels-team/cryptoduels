@@ -450,7 +450,8 @@ connecting, then failed waiting for `¡oponente encontrado!`. The deployed worke
 says why: `auth:failed reason="verification_failed"`.
 
 The cause is correct behaviour. The worker's SIWE domain allowlist defaults to
-`cryptoduels.gg,*.vercel.app`; a local dev server signs `localhost:3000`, so
+`cryptoduels.gg,www.cryptoduels.gg,preview.cryptoduels.gg` (exact hosts, no
+wildcards); a local dev server signs `localhost:3000`, so
 `domainValid` is false. The harness sets `SIWE_DOMAINS=localhost:3000` for the worker it
 starts itself (that fix is recorded as `saigon-e2e/matchmaking-siwe-domains`), which is
 why this path works locally and cannot work against the deployed service. Adding

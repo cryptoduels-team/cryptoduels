@@ -152,8 +152,8 @@ async function doJoinQueue(
 
   let result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
 
-  // Stale-state recovery: if rejected with ALREADY_IN_DUEL, verify on-chain
   if (!result.success && result.errorCode === 'ALREADY_IN_DUEL') {
+    let stage = 'onchain';
     try {
       const onChainInDuel = await deps.publicClient.readContract({
         address: deps.config.vaultAddress as `0x${string}`,
@@ -162,8 +162,10 @@ async function doJoinQueue(
         args: [ws.address],
       });
       if (!onChainInDuel) {
+        stage = 'pending_pairing';
         // ADR-0026: a live proposal means the pair is still signing, not stale.
         if (await hasLivePairing(deps.redis, ws.address)) {
+          logger.info('duel:pairing_in_progress', { address: ws.address });
           sendError(ws, 'PAIRING_IN_PROGRESS');
           return;
         }
@@ -267,8 +269,9 @@ async function doJoinQueue(
         }
       }
     } catch (err) {
-      logger.error('duel:on_chain_check_failed', {
+      logger.error('duel:recovery_check_failed', {
         address: ws.address,
+        stage,
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -306,7 +309,7 @@ async function doJoinQueue(
 
     result = await deps.matchmaking.addPlayer(ws.address, tierId, gameType);
     if (!result.success) {
-      sendError(ws, result.errorCode ?? 'MATCHMAKING_ERROR');
+      sendError(ws, result.errorCode);
       return;
     }
   }

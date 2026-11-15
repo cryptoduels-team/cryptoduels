@@ -288,6 +288,34 @@ describe('handleJoinQueue', () => {
     expect(await queue.isInQueue(PLAYER_A)).toBe(false);
   });
 
+  it('G4.7d — no redis dependency → the pairing check cannot run, old cleanup proceeds', async () => {
+    // HandlerDeps.redis is optional, so a caller without it must not crash and
+    // must not block the player forever. bootstrap.ts passes it (pinned by
+    // handler-deps-wiring.test.ts); this case covers a partial test/embedding.
+    const queue = new MatchmakingQueue();
+    const duelState = new DuelStateManager();
+    const clearDuelSpy = vi.spyOn(queue, 'clearDuel');
+    const deps = makeDeps({ matchmaking: queue, duelState, redis: undefined });
+    const ws = makeWs(PLAYER_A);
+
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
+    await queue.tryMatch(TIER_1, CHESS);
+
+    vi.mocked(deps.publicClient.readContract).mockImplementation(
+      ({ functionName }: { functionName: string }) => {
+        if (functionName === 'inDuel') return Promise.resolve(false);
+        if (functionName === 'balances') return Promise.resolve(100_000000n);
+        return Promise.resolve(0n);
+      },
+    );
+
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
+
+    expect(clearDuelSpy).toHaveBeenCalledWith(PLAYER_A);
+    expect(findSent(ws, 'queue:joined')).toBeDefined();
+  });
+
   // ── G4.7c: no pending match falls through to stale-cleanup ──────
 
   it('G4.7c — stale inDuel (on-chain false) + no pending → clearDuel called, re-queue happens', async () => {

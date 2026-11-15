@@ -60,7 +60,8 @@ export function buildSaigonEnvLines(p: SaigonEnvParams): string[] {
     'NODE_ENV=test',
     // SIWE auth domain — the frontend signs with window.location.host =
     // localhost:3000 under `next start`. Without this the worker's siweDomains
-    // default (cryptoduels.gg,*.vercel.app) rejects it → auth:failed → WS never
+    // default (cryptoduels.gg,www.cryptoduels.gg,preview.cryptoduels.gg, exact
+    // hosts) rejects it → auth:failed → WS never
     // connects → queue:join never sent → matchmaking never pairs. Parity with
     // prepare-stack.ts (PR #448 / engram #1703).
     'SIWE_DOMAINS=localhost:3000',

@@ -18,7 +18,7 @@ import {
   openClient,
   type WsHarness,
 } from '../__tests__/factories/ws-test-harness.js';
-import { AUTH_MESSAGE_BUCKET, checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
+import { AUTH_MESSAGE_BUCKET, checkRateLimit } from './rate-limiter.js';
 
 /**
  * The limiter keys its buckets off the socket instance in a WeakMap, so any
@@ -78,10 +78,14 @@ describe('pre-auth rate limit (S1)', () => {
 
   it('S1.1 — an unauthenticated flood is throttled and closed with 4003', async () => {
     // 5 pass the bucket, then three violations trip MAX_VIOLATIONS.
+    const verify = vi.spyOn(harness.deps.siweVerifier, 'verify');
     const { codes, closeCode } = await floodThenClose(harness.port, 10);
 
     expect(codes).toEqual([4003, 4003, 4003]);
     expect(closeCode).toBe(4003);
+    // The invariant that survives any delivery ordering: the bucket caps the
+    // expensive work, so no more than five verifications start per socket.
+    expect(verify.mock.calls.length).toBeLessThanOrEqual(5);
   });
 
   it('S1.2 — a legitimate single attempt is not throttled', async () => {
@@ -117,10 +121,6 @@ describe('pre-auth rate limit (S1)', () => {
       // GLOBAL_EXEMPT_TYPES, so pre-auth traffic also spends the global budget.
       expect(allowed).toBe(5);
       vi.useRealTimers();
-    });
-
-    it('S1.5 — MAX_VIOLATIONS is the documented 3', () => {
-      expect(MAX_VIOLATIONS).toBe(3);
     });
   });
 });
