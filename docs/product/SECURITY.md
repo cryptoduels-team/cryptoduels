@@ -247,8 +247,9 @@ Deuda declarada (no bloquea el MVP de duelos, sí bloquea incentivos):
 
 Frontera de transporte — validar origen, rate-limit, gestionar sesiones.
 
-- **Origin validation**: whitelist de dominios en upgrade — previene CSWSH
-- **Rate limiting**: token bucket por conexión y por tipo de mensaje (`ws/rate-limiter.ts`): global 60 msg/min; `queue:join`/`queue:leave` capacity 3 + refill 1/s; `duel:choose` 2+1/s; `pong:paddle_input` 40+30/s (exenta del global); default 10+5/s. 3 violaciones → close `4003`
+- **Origin validation**: whitelist de dominios en upgrade — previene CSWSH. El allowlist de *origen* conserva el comodín `*.vercel.app` a propósito: responde «desde dónde puede llegar la conexión»
+- **SIWE domain**: lista **exacta** de autoridades (host, con puerto si no es el de por defecto) — responde «a qué dominio está ligada esta identidad». Un comodín aquí regalaría un dominio de autenticación válido a cualquiera; un preview que necesite iniciar sesión se declara por nombre en `SIWE_DOMAINS`
+- **Rate limiting**: token bucket por conexión y por tipo de mensaje (`ws/rate-limiter.ts`), **también antes de autenticar**: pre-auth `auth` capacity 5 + refill 1/s; global 60 msg/min; `queue:join`/`queue:leave` capacity 3 + refill 1/s; `duel:choose` 2+1/s; `pong:paddle_input` 40+30/s (exenta del global); default 10+5/s. 3 violaciones → close `4003`
 - **SIWE nonce**: server-side, consume en primer uso, invalida en disconnect — previene replay
 - **Sessions**: 1 por address (replace con `4002`) + heartbeat 30s. Auth token NUNCA en query string
 - **Validation**: schemas Zod en boundaries. Mensajes críticos at-least-once con ACK. Backpressure >64KB → skip

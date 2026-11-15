@@ -14,7 +14,12 @@ import type { z } from 'zod';
 import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
 import { resolveBotEnabled } from '../matchmaking/domain/bot-network-gate.js';
-import { envSchema, parseSafeInt } from './env-schema.js';
+import {
+  DEFAULT_ALLOWED_ORIGINS,
+  DEFAULT_SIWE_DOMAINS,
+  envSchema,
+  parseSafeInt,
+} from './env-schema.js';
 import {
   optional,
   optionalInt,
@@ -97,7 +102,7 @@ function buildConfig() {
 
     /** Comma-separated list of domains allowed for SIWE authentication (supports *.suffix patterns) */
     siweDomains: OriginValidator.fromEnv(
-      optional('SIWE_DOMAINS', optional('SIWE_DOMAIN', 'cryptoduels.gg,*.vercel.app')),
+      optional('SIWE_DOMAINS', optional('SIWE_DOMAIN', DEFAULT_SIWE_DOMAINS)),
     ),
     /** Integration debugging flag. When true AND nodeEnv !== production, logs
      * per-check auth failure details (engram #1707). Ignored in production.
@@ -107,12 +112,7 @@ function buildConfig() {
     nodeEnv: raw.NODE_ENV,
 
     /** Allowed origins for WebSocket upgrade (supports *.suffix patterns for Vercel previews) */
-    allowedOrigins: OriginValidator.fromEnv(
-      optional(
-        'ALLOWED_ORIGINS',
-        'https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000',
-      ),
-    ),
+    allowedOrigins: OriginValidator.fromEnv(optional('ALLOWED_ORIGINS', DEFAULT_ALLOWED_ORIGINS)),
 
     /** Graceful shutdown drain time in seconds */
     drainingSeconds: raw.DRAINING_SECONDS,

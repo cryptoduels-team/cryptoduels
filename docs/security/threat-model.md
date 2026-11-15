@@ -42,9 +42,9 @@ Andamiaje derivado de alfred-dev v0.7.0 (MIT) — ver docs/NOTICE-alfred-dev.md.
 | Manipulación | mensajes WS falsificados | esquemas de mensajes con discriminated-union de Zod validados por mensaje |
 | Repudio | acciones de cola/cancelación renegables | correlationId en cada comando, registros estructurados para crear/resolver duelos |
 | Divulgación de información | lectura de datos de duelo de otros | suscripción por sesión; el jugador solo ve sus propios duelos |
-| DoS | inundación de mensajes, thrash de join/leave | token-bucket por conexión `apps/worker/src/ws/rate-limiter.ts`; límites de cola; período de gracia por desconexión |
+| DoS | inundación de mensajes, thrash de join/leave | token-bucket por conexión `apps/worker/src/ws/rate-limiter.ts`, aplicado **también antes de autenticar** (cubo `auth`); límites de cola; período de gracia por desconexión |
 | Elevación | ops de matchmaking sin auth | el estado de auth genera límites en cada handler de comandos |
-| Manipulación (CSWSH) | secuestro de WebSocket entre sitios | lista de permitidos de origen estricta `apps/worker/src/auth/origin-validator.ts` |
+| Manipulación (CSWSH) | secuestro de WebSocket entre sitios | lista de permitidos de origen estricta `apps/worker/src/auth/origin-validator.ts` para el upgrade; el dominio SIWE usa una lista **exacta** aparte (un comodín de origen no autoriza una identidad) |
 
 ### B3 · Worker ↔ Redis
 
