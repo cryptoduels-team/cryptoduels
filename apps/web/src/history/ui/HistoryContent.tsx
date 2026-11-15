@@ -24,6 +24,10 @@ import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 // Built once: the chain is a module constant, so a per-render array would only
 // churn the table's column identity.
+//
+// The chain here is the app's, not the row's, because DuelRecord does not carry one.
+// The day history spans two networks, this must become the row's chain: otherwise a
+// Saigon row renders a mainnet explorer link, which is the defect this PR removes.
 const DUEL_COLUMNS = duelColumns(CHAIN_ID);
 
 export function HistoryContent() {

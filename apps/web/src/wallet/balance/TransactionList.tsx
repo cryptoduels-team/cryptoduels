@@ -15,7 +15,13 @@ import type { Transaction } from '@/wallet/data/transaction-types';
 const FADE = { duration: motionDurationS.enter, ease: motionEase.out } as const;
 
 interface TransactionListProps {
-  /** Chain the transactions belong to; decides which explorer the row links to. */
+  /**
+   * Chain the transactions belong to; decides which explorer the row links to.
+   *
+   * Today it is the app's chain because `Transaction` carries no chain of its own. When
+   * transactions from more than one network are listed, this must be the row's chain, or
+   * a Saigon row will link to the mainnet explorer.
+   */
   chainId: number;
   transactions: Transaction[];
   className?: string;

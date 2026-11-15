@@ -153,8 +153,10 @@ function answer(method: string, params: unknown): unknown {
       return '0x5208';
     case 'eth_getBalance':
       return '0xde0b6b3a7640000';
+    // No default on purpose: an unscripted read returning zeros would let a
+    // regression that reads the wrong function pass as "the value is 0".
     case 'eth_call':
-      return `0x${'0'.repeat(64)}`;
+      throw new Error('wagmi harness: eth_call must be scripted by the test');
     case 'eth_accounts':
       return [HARNESS_ADDRESS];
     case 'eth_getTransactionReceipt':
