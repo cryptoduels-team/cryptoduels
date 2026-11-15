@@ -70,6 +70,9 @@ jobs:
       - name: Hexagonal layer gate (ADR-0030)
         run: pnpm run check:layers
 
+      - name: Test-hygiene ratchet (T1-T3, T12)
+        run: pnpm run test:hygiene:unit && pnpm run test:hygiene
+
       - name: Hook tests (git hooks + Pi guards)
         run: pnpm run test:hooks
 
