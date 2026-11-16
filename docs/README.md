@@ -147,7 +147,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [product/MOTION.md](product/MOTION.md) | **N** — movimiento: cuándo se justifica una animación, revelado sin movimiento, qué no se anima nunca | 2026-11-07 |
 | [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida, política de red, de bloqueo y de autonomía | 2026-11-16 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | **F** — snapshot de mercado (2026-03); registro histórico, re-verificar antes de usarlo en decisiones | 2026-10-26 |
-| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-11-14 |
+| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-11-16 |
 | [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-26 |
 | [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-27 |
 
@@ -269,6 +269,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | **R** — Cache build de Vercel envenenada (stub pnpm) | 2026-10-27 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | **T** — Plantilla de postmortem | 2026-10-27 |
 | [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | **X** — Canal de exit codes en CI (gate que no puede fallar) | 2026-10-27 |
+| [runbooks/operator-wallet-custody.md](runbooks/operator-wallet-custody.md) | **R** — BOCETO: custodia, rotación con su ventana real y topes del operator wallet | 2026-11-16 |
 | [runbooks/alerts-axiom.md](runbooks/alerts-axiom.md) | **R** — crear y operar las cuatro alertas de producción y el pulso externo `/readyz` | 2026-11-16 |
 | [runbooks/vrf-fee-calibration.md](runbooks/vrf-fee-calibration.md) | **R** — medir el coste real del VRF y calibrar `vrfFeeFallback` sin riesgo | 2026-11-16 |
 | [runbooks/ci-runners.md](runbooks/ci-runners.md) | **N** — Política de runners de CI (schedule-only) | 2026-11-11 |
