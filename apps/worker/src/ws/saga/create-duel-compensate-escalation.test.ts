@@ -86,17 +86,13 @@ describe('D4.2 — saga catch-all emits CompensationEscalation', () => {
 
   it('D4.2a — saga catch-all emits CompensationEscalation with root error', async () => {
     const sagaMod = await import('./create-duel-saga.js');
-    sagaMod.resetDuelCircuitBreaker();
     sagaMod.resetProcessedEventKeys();
 
     const queue = new MatchmakingQueue();
     const busEmit = vi.fn();
 
     const deps = {
-      duelCreator: {
-        createDuel: vi.fn().mockRejectedValue(new Error('root cause: RPC timeout')),
-        txHash: undefined,
-      },
+      onChainDuelCheck: async () => true,
       matchmaking: queue,
       sessions: {
         notifyPlayers: vi.fn(),
@@ -125,19 +121,15 @@ describe('D4.2 — saga catch-all emits CompensationEscalation', () => {
 
   it('D4.2b — CompensationEscalation includes the root error message', async () => {
     const sagaMod = await import('./create-duel-saga.js');
-    sagaMod.resetDuelCircuitBreaker();
     sagaMod.resetProcessedEventKeys();
 
-    const rootError = 'root cause: contract revert';
+    const rootError = 'Player already in duel';
 
     const queue = new MatchmakingQueue();
     const busEmit = vi.fn();
 
     const deps = {
-      duelCreator: {
-        createDuel: vi.fn().mockRejectedValue(new Error(rootError)),
-        txHash: undefined,
-      },
+      onChainDuelCheck: async () => true,
       matchmaking: queue,
       sessions: {
         notifyPlayers: vi.fn(),
@@ -170,7 +162,6 @@ describe('D4.2 — saga catch-all emits CompensationEscalation', () => {
 
   it('D4.2c — saga completes when bus.emit throws (no crash)', async () => {
     const sagaMod = await import('./create-duel-saga.js');
-    sagaMod.resetDuelCircuitBreaker();
     sagaMod.resetProcessedEventKeys();
 
     const queue = new MatchmakingQueue();
@@ -180,10 +171,7 @@ describe('D4.2 — saga catch-all emits CompensationEscalation', () => {
     });
 
     const deps = {
-      duelCreator: {
-        createDuel: vi.fn().mockRejectedValue(new Error('root cause: RPC timeout')),
-        txHash: undefined,
-      },
+      onChainDuelCheck: async () => true,
       matchmaking: queue,
       sessions: {
         notifyPlayers: vi.fn(),

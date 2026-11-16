@@ -4,7 +4,6 @@
  * `create-duel-saga.property.test.ts` (lifecycle invariants 1-4).
  *
  * Properties covered here (resilience boundaries):
- *   INV-CircuitFastFail  — OPEN circuit blocks createDuel calls (fail-fast)
  *   INV-CompensationCB   — ≥1 successful re-queue → onCompensationRequeue fires
  *   INV-RetryEscalation  — exhausted clearDuel retries emit CompensationEscalation
  *
@@ -26,7 +25,7 @@ import {
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { observeWideEvents } from '../../logger.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import { createDuelSaga, resetDuelCircuitBreaker, type SagaDeps } from './create-duel-saga.js';
+import { createDuelSaga, type SagaDeps } from './create-duel-saga.js';
 
 // Wide-event capture for INV-RetryEscalation — the T1-correct way to observe
 // log output.  See infra/wide-event-observer.ts.
@@ -41,9 +40,7 @@ afterEach(() => {
   wideEvents.length = 0;
 });
 
-beforeEach(() => {
-  resetDuelCircuitBreaker();
-});
+beforeEach(() => {});
 
 // ─── Shared fixtures (mirrored from saga property test) ───────────────
 
@@ -56,7 +53,6 @@ function makeMatch(
   return { player1: p1, player2: p2, tierId, gameType };
 }
 
-type CreateDuelFn = SagaDeps['duelCreator']['createDuel'];
 type NotifyPlayersFn = SagaDeps['sessions']['notifyPlayers'];
 type BusEmitFn = (event: string, payload: Record<string, unknown>) => void;
 type OnCompensationRequeueFn = (tierId: number, gameType: GameType) => void;
@@ -70,7 +66,7 @@ function mockFn<T>(impl?: ReturnType<typeof vi.fn>): T {
 
 interface MakeDepsOpts {
   readonly matchmaking?: IMatchmakingQueue;
-  readonly createDuel?: CreateDuelFn;
+  readonly failCheck?: boolean;
   readonly notifyPlayers?: NotifyPlayersFn;
   readonly bus?: { emit: BusEmitFn };
   readonly onCompensationRequeue?: OnCompensationRequeueFn;
@@ -78,16 +74,8 @@ interface MakeDepsOpts {
 
 function makeDeps(opts: MakeDepsOpts = {}): SagaDeps {
   const queue = opts.matchmaking ?? new MatchmakingQueue();
-  const defaultCreateDuel = mockFn<CreateDuelFn>(
-    vi
-      .fn()
-      .mockResolvedValue(
-        '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
-      ),
-  );
   return {
     matchmaking: queue,
-    duelCreator: { createDuel: opts.createDuel ?? defaultCreateDuel },
     sessions: {
       notifyPlayers: opts.notifyPlayers ?? mockFn<NotifyPlayersFn>(),
       notifyPlayer: (() => true) as (
@@ -96,57 +84,12 @@ function makeDeps(opts: MakeDepsOpts = {}): SagaDeps {
       ) => boolean,
     },
     bus: opts.bus ?? { emit: mockFn<BusEmitFn>() },
+    onChainDuelCheck: opts.failCheck
+      ? ((async () => true) as NonNullable<SagaDeps['onChainDuelCheck']>)
+      : undefined,
     onCompensationRequeue: opts.onCompensationRequeue,
   };
 }
-
-// ─── INV-CircuitFastFail ───────────────────────────────────────────────
-// Constitution §1.5 — when the breaker is OPEN (3 consecutive failures),
-// the saga MUST NOT invoke duelCreator.createDuel. Protects against
-// thundering-herd retries during chain degradation.
-
-describe('INV-CircuitFastFail — OPEN circuit blocks createDuel calls', () => {
-  it('after N consecutive failures, subsequent invocations skip createDuel AND still compensate', async () => {
-    await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 1, max: 5 }), async (extraInvocations) => {
-        resetDuelCircuitBreaker();
-        const createDuel = vi.fn().mockRejectedValue(new Error('tx reverted'));
-        const notifyPlayers = vi.fn();
-        const deps = makeDeps({
-          createDuel: mockFn<CreateDuelFn>(createDuel),
-          notifyPlayers: mockFn<NotifyPlayersFn>(notifyPlayers),
-        });
-
-        // Trip the breaker (failureThreshold = 3).
-        await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
-        await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
-        await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
-
-        const callsAtOpen = createDuel.mock.calls.length;
-        const cancelledAtOpen = notifyPlayers.mock.calls.filter(
-          (c) => (c[1] as { type: string }).type === 'duel:cancelled',
-        ).length;
-
-        // Extra invocations while OPEN must NOT reach createDuel...
-        for (let i = 0; i < extraInvocations; i++) {
-          await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
-        }
-
-        expect(createDuel.mock.calls.length).toBe(callsAtOpen);
-
-        // ...AND must still compensate. Constitution §1.5 explicitly: the
-        // CircuitOpenError is treated as any other failure → compensation
-        // runs. A mutation that early-returns on circuit-open without
-        // compensating would pass the call-count assertion but fail this.
-        const cancelledAfter = notifyPlayers.mock.calls.filter(
-          (c) => (c[1] as { type: string }).type === 'duel:cancelled',
-        ).length;
-        expect(cancelledAfter - cancelledAtOpen).toBe(extraInvocations);
-      }),
-      { numRuns: 10 },
-    );
-  });
-});
 
 // ─── INV-CompensationCB ────────────────────────────────────────────────
 // Constitution §1.6 — at least ONE successful re-queue → onCompensationRequeue
@@ -177,7 +120,7 @@ describe('INV-CompensationCB — partial requeue still triggers bot reschedule',
         const onCompensationRequeue = vi.fn();
         const deps = makeDeps({
           matchmaking: queue,
-          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error('tx reverted'))),
+          failCheck: true,
           onCompensationRequeue: mockFn<OnCompensationRequeueFn>(onCompensationRequeue),
         });
 
@@ -204,7 +147,7 @@ describe('INV-CompensationCB — partial requeue still triggers bot reschedule',
     const onCompensationRequeue = vi.fn();
     const deps = makeDeps({
       matchmaking: queue,
-      createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error('tx reverted'))),
+      failCheck: true,
       onCompensationRequeue: mockFn<OnCompensationRequeueFn>(onCompensationRequeue),
     });
 
@@ -238,7 +181,7 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
     const busEmit = vi.fn();
     const deps = makeDeps({
       matchmaking: queue,
-      createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error('tx reverted'))),
+      failCheck: true,
       bus: { emit: mockFn<BusEmitFn>(busEmit) },
     });
 
@@ -291,7 +234,7 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
         const busEmit = vi.fn();
         const deps = makeDeps({
           matchmaking: queue,
-          createDuel: mockFn<CreateDuelFn>(vi.fn().mockRejectedValue(new Error('tx reverted'))),
+          failCheck: true,
           bus: { emit: mockFn<BusEmitFn>(busEmit) },
         });
 
