@@ -102,3 +102,11 @@ la segunda firma.
   no pasa nada; pero el caso contrario cuesta dinero real. Por eso worker y web van en el mismo
   release, y por eso `disableOperatorDuelCreation()` cierra la puerta **después** de desplegar, no
   antes.
+- **L6 (2026-11-16, tamaño real de T4, medido):** el cambio de la saga es pequeño (un paso: firmar →
+  avisar `match:commit_required`), pero la **infraestructura de test del worker asume que el worker
+  crea el duelo**: 15 archivos y 235 tests en `src/ws/saga` y `src/matchmaking` (mocks de
+  `duelCreator.createDuel`, aserciones de `txHash`, receipt, VRF timeout de creación, compensación).
+  Aplicado el cambio, **70 tests pasan a rojo**; revertido, 235/235 en verde. Por eso T4 no es un
+  slice pequeño: incluye reescribir esa infraestructura al modelo «un jugador crea y el evento
+  anuncia». Y no admite un slice intermedio seguro: solo entrar en la cola ya cobra dos veces, porque
+  la apuesta queda en escrow y el worker sigue debitando `balances`.
