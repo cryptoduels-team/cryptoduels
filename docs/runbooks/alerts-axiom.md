@@ -51,6 +51,19 @@ AXIOM_API_TOKEN=<token> node scripts/sync-axiom-monitors.mjs --apply   --notifie
 Un monitor que existe en la spec y no en Axiom no está protegiendo nada; el `--dry-run` es la
 forma barata de verlo antes de confiar en él.
 
+### Comprobar que Axiom coincide con la spec (solo lectura)
+
+```
+AXIOM_API_TOKEN=<token> node scripts/sync-axiom-monitors.mjs --verify --notifier "Director email"
+```
+
+Sale 0 solo si los cinco monitores existen y coinciden; si no, lista qué falta y qué difiere y sale
+1. Es la comprobación que se puede poner en un cron o en un runbook de guardia: escribir sin una
+forma de verificar el resultado es cómo un conjunto de alertas deriva de vuelta.
+
+El contrato de las alertas (que cada acción consultada exista en el worker) **sí** corre en
+`pnpm ci:local`, en la etapa `alerts`: un gate que nadie ejecuta es documentación con timeout.
+
 ## Pulso externo del worker (`/readyz`, no `/healthz`)
 
 Railway solo reinicia el contenedor si el proceso muere; **no avisa si el worker sigue vivo pero

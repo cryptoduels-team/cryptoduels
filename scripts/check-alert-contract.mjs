@@ -21,7 +21,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const ACTIONS_IN_QUERY = [/action\s*==\s*'([^']+)'/g, /action\s+in\s*\(([^)]*)\)/g];
 const REQUIRED_FIELDS = [
@@ -157,9 +157,7 @@ export function validateAlerts(spec, emittedActions, runbookExists = () => true)
   return problems;
 }
 
-const isMain =
-  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (isMain) {
+if (isMain(import.meta.url)) {
   const root = process.cwd();
   const specPath = join(root, 'ops', 'axiom-alerts.json');
   if (!existsSync(specPath)) {

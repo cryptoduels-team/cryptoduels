@@ -20,7 +20,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isMain } from './lib/is-main.mjs';
 
 const API = process.env.AXIOM_API_URL ?? 'https://api.axiom.co';
 
@@ -125,7 +125,9 @@ export function resolveNotifierIds(notifiers, requestedName) {
 
 async function api(path, init = {}) {
   const token = process.env.AXIOM_API_TOKEN;
-  if (!token) throw new Error('AXIOM_API_TOKEN is required for --apply');
+  if (!token) {
+    throw new Error('AXIOM_API_TOKEN is required to talk to Axiom (--apply and --verify)');
+  }
   const response = await fetch(`${API}${path}`, {
     ...init,
     headers: {
@@ -140,14 +142,27 @@ async function api(path, init = {}) {
   return response.json();
 }
 
+/**
+ * Read-only verdict on whether Axiom already matches the spec.
+ *
+ * `--apply` writing without a way to check the result is how a monitor set
+ * drifts back: the console is edited by hand and nobody notices until an
+ * incident is over. This answers the only question that matters afterwards.
+ */
+export function summarizeDrift(plan) {
+  const drift = plan.filter((step) => step.action !== 'unchanged');
+  return { ok: drift.length === 0, drift };
+}
+
 async function main() {
   const root = process.cwd();
   const spec = JSON.parse(readFileSync(join(root, 'ops', 'axiom-alerts.json'), 'utf8'));
   const apply = process.argv.includes('--apply');
+  const verify = process.argv.includes('--verify');
   const notifierArg = process.argv[process.argv.indexOf('--notifier') + 1];
   const requestedNotifier = process.argv.includes('--notifier') ? notifierArg : undefined;
 
-  if (!apply) {
+  if (!apply && !verify) {
     // No token needed: build the payloads so the proposed change is reviewable
     // before anything is written.
     const plan = spec.monitors.map((m) => ({
@@ -162,6 +177,21 @@ async function main() {
   const [notifiers, monitors] = await Promise.all([api('/v2/notifiers'), api('/v2/monitors')]);
   const notifierIds = resolveNotifierIds(notifiers, requestedNotifier);
   const plan = planChanges(spec, monitors, notifierIds);
+
+  if (verify) {
+    const { ok, drift } = summarizeDrift(plan);
+    if (ok) {
+      console.log(`verify: OK — ${plan.length} monitors match the spec`);
+      return;
+    }
+    console.error(`verify: ${drift.length} monitor(s) do not match the spec`);
+    for (const step of drift) {
+      const detail =
+        step.action === 'create' ? 'missing in Axiom' : `differs: ${step.changed.join(', ')}`;
+      console.error(`  - ${step.name}: ${detail}`);
+    }
+    process.exit(1);
+  }
 
   for (const step of plan) {
     if (step.action === 'unchanged') {
@@ -178,6 +208,4 @@ async function main() {
   }
 }
 
-const isMain =
-  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
-if (isMain) await main();
+if (isMain(import.meta.url)) await main();

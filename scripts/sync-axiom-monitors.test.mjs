@@ -13,6 +13,7 @@ import {
   changedFields,
   planChanges,
   resolveNotifierIds,
+  summarizeDrift,
   toAxiomMonitor,
 } from './sync-axiom-monitors.mjs';
 
@@ -76,6 +77,20 @@ test('plans an update naming the changed fields when drift exists', () => {
   assert.equal(step.action, 'update');
   assert.equal(step.id, 'mon-1');
   assert.deepEqual(step.changed, ['threshold']);
+});
+
+test('verify passes only when every monitor already matches', () => {
+  const existing = [{ id: 'mon-1', ...toAxiomMonitor(SPEC_MONITOR, NOTIFIER) }];
+  assert.equal(summarizeDrift(planChanges(spec, existing, NOTIFIER)).ok, true);
+});
+
+test('verify reports a monitor missing from Axiom, naming it', () => {
+  const { ok, drift } = summarizeDrift(planChanges(spec, [], NOTIFIER));
+  assert.equal(ok, false);
+  assert.deepEqual(
+    drift.map((s) => [s.name, s.action]),
+    [['duels-expiring', 'create']],
+  );
 });
 
 test('notifier order is not a change', () => {
