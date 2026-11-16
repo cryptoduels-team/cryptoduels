@@ -43,7 +43,7 @@
     "wire:redis": "node scripts/dev/redis-local.mjs",
     "test:abi-parity": "node --import tsx --test scripts/check-abi-parity.test.ts",
     "test:internal-links": "node --test scripts/check-internal-links.test.mjs",
-    "test:hooks": "node --import tsx --test scripts/hooks/hooks.test.mjs scripts/hooks/check-new-deps.test.mjs scripts/hooks/check-build-scripts-allowlist.test.mjs scripts/hooks/check-allowlist-expiry.test.mjs scripts/hooks/check-doc-classes.test.mjs scripts/hooks/check-staged-token-size.test.mjs scripts/check-lint-scope.test.mjs scripts/turbo-env-contract.test.mjs scripts/check-assemblyscript-syntax.test.mjs scripts/check-affected-tests.test.mjs .pi/extensions/hooks-guard/search-rules.test.ts .pi/extensions/hooks-guard/ecc-adapted-rules.test.ts .pi/extensions/hooks-guard/hooks-guard.test.ts scripts/trajectory-rules.test.mjs scripts/check-trajectory.test.mjs scripts/trajectory-advisory-report.test.mjs scripts/hooks/gate-ledger.test.mjs scripts/hooks/check-workflow-routing.test.mjs scripts/ci-local.test.mjs scripts/knip-gate.test.mjs",
+    "test:hooks": "node --import tsx --test scripts/hooks/hooks.test.mjs scripts/hooks/check-new-deps.test.mjs scripts/hooks/check-build-scripts-allowlist.test.mjs scripts/hooks/check-allowlist-expiry.test.mjs scripts/hooks/check-doc-classes.test.mjs scripts/hooks/check-staged-token-size.test.mjs scripts/check-lint-scope.test.mjs scripts/turbo-env-contract.test.mjs scripts/check-assemblyscript-syntax.test.mjs scripts/check-affected-tests.test.mjs .pi/extensions/hooks-guard/search-rules.test.ts .pi/extensions/hooks-guard/ecc-adapted-rules.test.ts .pi/extensions/hooks-guard/hooks-guard.test.ts scripts/trajectory-rules.test.mjs scripts/check-trajectory.test.mjs scripts/trajectory-advisory-report.test.mjs scripts/hooks/gate-ledger.test.mjs scripts/hooks/check-workflow-routing.test.mjs scripts/ci-local.test.mjs scripts/knip-gate.test.mjs scripts/check-alert-contract.test.mjs",
     "test:mutation:web": "pnpm --filter web run test:mutation",
     "test:mutation:worker": "pnpm --filter worker run test:mutation",
     "test:storage-drift": "node --test scripts/check-storage-on-dep-bump.test.mjs",
@@ -96,7 +96,8 @@
     "test:trajectory": "node --test scripts/trajectory-rules.test.mjs scripts/trajectory-evidence.test.mjs scripts/check-trajectory.test.mjs scripts/trajectory-advisory-report.test.mjs",
     "check:trajectory:advisory": "node scripts/trajectory-advisory-report.mjs --repo cryptoduels",
     "gates:report": "node scripts/hooks/gate-report.mjs",
-    "measure:vitals": "pnpm --filter web exec node scripts/measure-web-vitals.mjs"
+    "measure:vitals": "pnpm --filter web exec node scripts/measure-web-vitals.mjs",
+    "check:alerts": "node scripts/check-alert-contract.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/hooks/pre-commit.sh",

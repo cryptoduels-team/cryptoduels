@@ -1,9 +1,11 @@
 /**
  * Tune `vrfFeeFallback` — the RON a player is quoted for randomness.
  *
- * Calibrated from measurement, not from a guess. A real chance duel on Saigon
- * (duel 12, 2026-11-14) fulfilled in 218,977 gas at 21 gwei = 0.0046 RON, while
- * the vault was quoting 0.05 — a 10x overcharge that the player pays.
+ * Calibrated from measurement, not from a guess. Do not trust a number in this
+ * comment: run `measure-vrf-cost.ts`, which reads RandomSeedRequested.fee and
+ * RandomSeedFulfilled.paymentAmount/refundAmount from the chain and prints the
+ * recommendation. Measured 2026-11-16: median 0.002226 RON, p95 0.002740, with
+ * the vault quoting 0.01 and refunding the surplus to the player.
  *
  * Usage:
  *   cd contracts && npx tsx scripts/set-vrf-fee-fallback.ts --ron 0.01 [--dry-run]

@@ -1,0 +1,137 @@
+# Alertas de producción (Axiom) y pulso externo
+
+> **Clase: R (recetario)**
+>
+> **Qué es.** Cómo se crean las alertas que despiertan al director, qué significa cada una y qué
+> se hace cuando dispara. El **qué** vigilar está en `ops/axiom-alerts.json` (fuente única,
+> verificada por `pnpm check:alerts`); aquí va cómo se aplica y qué se hace después.
+>
+> **Por qué existe.** Un sistema cuyo código se recupera solo pero cuyo fallo nadie oye no es
+> autónomo: es un reloj que nadie escucha. Ver `docs/product/PHASES.md` §«El principio de
+> autonomía».
+
+Verificado: 2026-11-16 (sintaxis de monitores contra la documentación oficial de Axiom).
+
+---
+
+## Por qué cuatro alertas y no cuarenta
+
+Cada alerta que no corresponde a algo que el jugador sufre **enseña a ignorar el canal de
+alertas**, y ese es el fallo que ninguna herramienta arregla. Estas cuatro son síntomas:
+
+| Monitor | Qué sufre el jugador |
+|---|---|
+| `duels-expiring` | Su duelo no se resolvió y recibió devolución; el criterio de Fase 3 lo prohíbe |
+| `vrf-fulfilment-failing` | Su duelo se resolvió por la escalera, no por el oráculo |
+| `vrf-keeper-off` | Todo duelo de azar depende del fallback; el siguiente fallo agota la escalera |
+| `vrf-sla-missed` | Espera más de lo prometido |
+
+CPU, memoria y reinicios **no** están aquí: viven en los dashboards de Railway. Un reinicio que
+se recupera solo no es un incidente; un duelo que no se resuelve sí.
+
+## Crear los monitores (una vez, ~10 minutos)
+
+El dataset ya existe y está probado de punta a punta (`log-shipping-axiom.md`, verificado
+2026-10-08). Pasos en <https://app.axiom.co> → **Monitors → New monitor**:
+
+1. **Type**: `Threshold` para los cuatro.
+2. **Query**: pegar el `apl` del monitor en `ops/axiom-alerts.json`. El dataset ya viene
+   dentro de la consulta.
+3. **Threshold / comparison**: `threshold` y `comparison` del JSON. Con `threshold: 0` y
+   `above`, el monitor dispara con **una sola** ocurrencia (cuenta > 0). No usar
+   `above or equal` con umbral 0: `0 >= 0` es siempre cierto y el monitor dispararía sin parar.
+4. **Frequency / Range**: `frequencyMinutes` y `rangeMinutes` del JSON (frequency 5 = evalúa
+   cada 5 minutos; range 15 = mira los últimos 15).
+5. **Notifier**: crear uno de tipo **email** a la dirección del director y activar la app
+   móvil de Axiom para recibir push. Managed, no self-hosted: cada servicio propio es una
+   dependencia más que puede estar caída justo cuando importa.
+6. Repetir para los cuatro y **probar cada uno**: forzar el disparo (ver «Probar una alerta»).
+
+> Si el tier gratuito no incluyera notificadores, la alternativa es un **webhook** de Axiom a un
+> bot de Telegram: mismo dato, mismo esfuerzo, un destino menos que mantener.
+
+## Pulso externo del worker (`/readyz`, no `/healthz`)
+
+Railway solo reinicia el contenedor si el proceso muere; **no avisa si el worker sigue vivo pero
+no puede servir**. Para eso hace falta un monitor externo, y el endpoint correcto es `/readyz`:
+
+- `/healthz` es **liveness**: devuelve 200 siempre que el proceso exista. Un monitor aquí estaría
+  verde con el worker sin RPC y sin aceptar duelos. **No usar.**
+- `/readyz` es **readiness**: comprueba conectividad RPC y que no está drenando. Es el que
+  representa «puedo servir» (`apps/worker/src/health/server.ts`).
+
+Configuración (tier gratuito de un monitor de uptime):
+
+| Campo | Valor |
+|---|---|
+| URL | `https://worker-production-93ca.up.railway.app/readyz` |
+| Intervalo | 5 minutos (el mínimo del tier gratuito: suficiente para la promesa de 15) |
+| Aviso tras | 2 fallos consecutivos (10 min) — un fallo aislado es un despliegue, no un incidente |
+| Alerta a | El mismo canal que Axiom |
+
+## Probar una alerta (obligatorio antes de darla por hecha)
+
+Una alerta que nunca se ha visto disparar es una alerta no verificada. Para cada monitor:
+
+1. **Threshold monitors**: en el editor de la consulta, ampliar el rango temporal hasta que
+   aparezca una ocurrencia real (p. ej. `rangeMinutes` 60 en `vrf-sla-missed`), o enviar un log
+   de prueba con la acción correspondiente desde una sesión local apuntando al dataset. La
+   segunda vía es la fiable para los críticos.
+2. Confirmar que **llega el aviso** al móvil, no solo que el monitor aparece en estado
+   `Alerting` en la consola. El monitor disparando sin notificador configurado es el fallo más
+   común.
+3. Anotar fecha y hora de la prueba en el registro de abajo.
+
+## Qué hacer cuando dispara
+
+Cada monitor apunta a una sección de este runbook. Regla general, en orden:
+
+1. **No tocar nada primero.** Leer la consulta y el rango: ¿cuántas ocurrencias, en qué ventana,
+   de qué duelo? El log lleva `duelId`, `action` y `txHash`.
+2. **Comprobar la cadena antes que el worker**: `contracts/scripts/diag-duel-state.ts` para un
+   duelo concreto. Si el duelo está resuelto on-chain, el problema es de observabilidad.
+3. **Clasificar**: si el jugador ya recibió su resultado, es degradación (corregir sin prisa); si
+   espera, es incidente (ver `vrf-callback-stuck.md` y `vrf-forensics.md`).
+
+### duels-expiring
+
+Un `duel_expiration` significa que la escalera agotó su red: el oráculo no resolvió, el blockhash
+de respaldo no pudo y la expiración abrió. **Una** ocurrencia es un defecto a diagnosticar en el
+día; **dos en la misma ventana** es incidente.
+
+1. `docs/runbooks/vrf-forensics.md` para localizar el coordinador y el `reqHash`.
+2. Comprobar que el keeper está vivo y con RON (`vrf-keeper-off`, `operator-wallet-down.md`).
+3. Si la causa es el coordinador propio: `vrf-coordinator-mismatch.md`.
+
+### vrf-fulfilment-failing
+
+El keeper intentó cumplir y falló. El duelo cae a la escalera, así que el jugador no queda
+atrapado — pero la vía de azar está rota.
+
+1. ¿`vrf_prove_failed`? Revisar la clave del oráculo y el `keyHash` del coordinador
+   (`vrf-coordinator-mismatch.md`).
+2. ¿`vrf_fulfill_reverted`? Suele ser gas o `callbackGasLimit` corto: comparar con la medición de
+   `vrf-fee-calibration.md`.
+3. ¿`vrf_fulfill_failed` sin revert? Nonce o saldo del operator (`operator-wallet-down.md`).
+
+### vrf-keeper-off
+
+El keeper se apagó solo: configuración ausente, sin cuenta de wallet, o el guard del coordinador
+lo rechazó. **No se arregla solo**: sin keeper, cada duelo de azar depende del fallback.
+
+1. Revisar las variables del worker en Railway (`VRF_*`); `env-validator` dice cuál falta al
+   arrancar.
+2. Tras corregir, reiniciar el servicio y confirmar `vrf_oracle_starting` seguido de
+   `vrf_oracle_ws_subscribed` en los logs.
+
+### vrf-sla-missed
+
+Latencia por encima de la promesa. Es la única alerta de tasa, y por eso su umbral es 3: una
+sola es ruido. Si dispara de forma sostenida, medir antes de tocar el umbral — el umbral no es
+la causa.
+
+## Registro de pruebas
+
+| Fecha | Monitor | Método | Aviso recibido |
+|---|---|---|---|
+| — | — | — | — |

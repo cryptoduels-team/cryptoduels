@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+/**
+ * Alert contract gate.
+ *
+ * An alert that queries an event name nobody emits is worse than no alert: it
+ * stays green forever and nobody notices, because a monitor that never fires
+ * looks exactly like a system that never fails. Renaming a log action in the
+ * worker is a one-line change that a human would never connect to the alerts
+ * page, so the connection is checked here instead of remembered.
+ *
+ * Rules:
+ *   R1  every `action == '<x>'` / `action in (...)` token in a query is emitted
+ *       by the worker source as `action: '<x>'`
+ *   R2  every monitor has the fields a threshold monitor needs to be applied
+ *   R3  monitor names are unique and kebab-case; severity is critical|warning
+ *   R4  every runbook anchor exists in the referenced file
+ *   R5  the dataset default is used; a monitor may override it explicitly
+ *
+ * Exit 1 with the offending monitor named. Pure: reads two paths, writes stdout.
+ */
+
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const ACTIONS_IN_QUERY = [/action\s*==\s*'([^']+)'/g, /action\s+in\s*\(([^)]*)\)/g];
+const REQUIRED_FIELDS = [
+  'name',
+  'severity',
+  'why',
+  'type',
+  'apl',
+  'frequencyMinutes',
+  'rangeMinutes',
+  'threshold',
+  'comparison',
+  'runbook',
+];
+const SEVERITIES = new Set(['critical', 'warning']);
+const COMPARISONS = new Set(['above', 'above or equal', 'below', 'below or equal']);
+
+/** Every `action: '<x>'` literal the worker can emit. */
+export function collectEmittedActions(sourceFiles) {
+  const emitted = new Set();
+  const call = /action:\s*'([^']+)'/g;
+  for (const { text } of sourceFiles) {
+    for (const match of text.matchAll(call)) emitted.add(match[1]);
+  }
+  return emitted;
+}
+
+/** Action tokens a single APL query depends on. */
+export function actionsInQuery(apl) {
+  const found = new Set();
+  for (const pattern of ACTIONS_IN_QUERY) {
+    pattern.lastIndex = 0;
+    for (const match of apl.matchAll(pattern)) {
+      if (pattern.source.includes('in')) {
+        for (const raw of match[1].split(',')) {
+          const token = raw.trim().replace(/^'|'$/g, '');
+          if (token) found.add(token);
+        }
+      } else {
+        found.add(match[1]);
+      }
+    }
+  }
+  return found;
+}
+
+/**
+ * Validate the spec. Returns a list of human-readable violations, each naming
+ * the monitor, so the failure says what to fix rather than that something broke.
+ */
+export function validateAlerts(spec, emittedActions, runbookExists = () => true) {
+  const problems = [];
+  const seen = new Set();
+
+  if (!Array.isArray(spec?.monitors) || spec.monitors.length === 0) {
+    return ['spec has no monitors'];
+  }
+
+  for (const monitor of spec.monitors) {
+    const name = monitor?.name ?? '<unnamed>';
+    if (seen.has(name)) problems.push(`${name}: duplicate monitor name`);
+    seen.add(name);
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) problems.push(`${name}: name must be kebab-case`);
+
+    for (const field of REQUIRED_FIELDS) {
+      const value = monitor?.[field];
+      if (value === undefined || value === null || value === '') {
+        problems.push(`${name}: missing field "${field}"`);
+      }
+    }
+
+    if (monitor?.severity && !SEVERITIES.has(monitor.severity)) {
+      problems.push(`${name}: severity "${monitor.severity}" is not critical|warning`);
+    }
+    if (monitor?.comparison && !COMPARISONS.has(monitor.comparison)) {
+      problems.push(`${name}: comparison "${monitor.comparison}" is not a known operator`);
+    }
+    if (typeof monitor?.apl === 'string' && !monitor.apl.includes('[')) {
+      problems.push(`${name}: query does not name a dataset`);
+    }
+
+    if (typeof monitor?.apl === 'string') {
+      const actions = actionsInQuery(monitor.apl);
+      if (actions.size === 0) {
+        problems.push(`${name}: query filters on no action, so it alerts on everything`);
+      }
+      for (const action of actions) {
+        if (!emittedActions.has(action)) {
+          problems.push(
+            `${name}: queries action "${action}", which the worker never emits — the monitor would stay green forever`,
+          );
+        }
+      }
+    }
+
+    const runbook = monitor?.runbook;
+    if (typeof runbook === 'string') {
+      const [file, anchor] = runbook.split('#');
+      if (!runbookExists(file)) {
+        problems.push(`${name}: runbook ${file} does not exist`);
+      } else if (anchor && typeof runbookExists.read === 'function') {
+        // Without the file text the anchor cannot be verified; inventing a failure
+        // here would be a false positive, so the existence check stands alone.
+        const text = runbookExists.read(file) ?? '';
+        // GitHub keeps hyphens in an anchor, so `### duels-expiring` is
+        // `#duels-expiring`. Match the heading form directly, case-insensitively.
+        const present = new RegExp(
+          `^#{1,6}\\s+${anchor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`,
+          'im',
+        ).test(text);
+        if (!present)
+          problems.push(`${name}: runbook anchor #${anchor} has no matching heading in ${file}`);
+      }
+    }
+  }
+
+  return problems;
+}
+
+const isMain =
+  process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  const root = process.cwd();
+  const specPath = join(root, 'ops', 'axiom-alerts.json');
+  if (!existsSync(specPath)) {
+    console.error(`alert contract: ${specPath} is missing`);
+    process.exit(1);
+  }
+  const spec = JSON.parse(readFileSync(specPath, 'utf8'));
+
+  // Every `.ts` under apps/worker/src that declares an `action: '<x>'` literal.
+  const { execFileSync } = await import('node:child_process');
+  let files = [];
+  try {
+    files = execFileSync('git', ['grep', '-l', "action: '", '--', 'apps/worker/src'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter(Boolean);
+  } catch {
+    files = [];
+  }
+  const sourceFiles = files.map((file) => ({ text: readFileSync(join(root, file), 'utf8') }));
+  const emitted = collectEmittedActions(sourceFiles);
+
+  const runbookExists = (file) => existsSync(join(root, file));
+  runbookExists.read = (file) => readFileSync(join(root, file), 'utf8');
+
+  const problems = validateAlerts(spec, emitted, runbookExists);
+  if (problems.length > 0) {
+    console.error(`alert contract: ${problems.length} problem(s)`);
+    for (const problem of problems) console.error(`  - ${problem}`);
+    process.exit(1);
+  }
+  console.log(
+    `alert contract: OK — ${spec.monitors.length} monitors, every queried action is emitted (${emitted.size} known actions)`,
+  );
+}
