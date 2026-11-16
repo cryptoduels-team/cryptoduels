@@ -58,6 +58,51 @@ Una fase no empieza hasta que la anterior está cerrada. No hay fases solapadas.
 
 ---
 
+## El principio de autonomía
+
+> **El proyecto trabaja para nosotros. Cuanto más dependa CryptoDuels de nosotros, peor va.**
+
+Cada criterio de salida de este documento quita una dependencia humana. La fase siguiente no
+se sostiene con más horas del director, porque las horas del director son el único recurso que
+no escala.
+
+**Dos lentes, una trampa.** «¿Camina solo?» son dos preguntas distintas:
+
+- **Autonomía de código**: que el bucle —conectar, depositar, jugar, resolver, retirar— no
+  necesite intervención. Hoy está verificada en producción: VRF propio (~10 s por duelo,
+  ADR-0034), escalera de liquidación con dueño único (ADR-0033), `withdraw()` y `cancelDuel()`
+  no pausables.
+- **Autonomía de sistema**: código + un humano dormido + terceros. El código puede fallar
+  ruidosamente a las 3 a.m. y el sistema solo camina si algo despierta al humano.
+
+El código autónomo sin alerta verificada es un sistema dependiente: depende de que alguien
+mire los logs por la mañana.
+
+**La métrica.** «Camina solo» tiene definición numérica y ya está en Fase 3: **cero duelos
+`EXPIRED` por fallo técnico** en la ventana de operación. Su condición gemela es una **ruta de
+alerta al humano verificada** (checklist B10/B18): el sistema que no puede avisar no es
+autónomo, es un reloj que nadie escucha.
+
+**Regla de priorización.** Entre dos tareas de esfuerzo comparable, gana la que quita más
+dependencia humana por unidad de esfuerzo. No la más visible ni la más urgente de leer: la que
+hace que el proyecto precise menos de nosotros mañana que hoy.
+
+**Las dependencias humanas del sistema** — el estado de cada una, con fecha, vive en
+[`PRE-MAINNET-CHECKLIST.md`](PRE-MAINNET-CHECKLIST.md), no aquí:
+
+| Dependencia | Condición | Dirección de salida |
+|---|---|---|
+| Nadie despierta al director cuando algo falla | B10, B18 | Alertas desde el pipeline de logs al móvil |
+| El director subsidia cada duelo rápido | C11 | Calibrar `vrfFeeFallback` al coste real |
+| El operator wallet requiere manos | B5, B6, B7, D6 | Custodia documentada, alerta de saldo, rotación |
+| Una sola persona firma y decide | B1–B4 | Multisig (decisión del director) |
+| Terceros con calendario propio | A1, C1–C4 | Arrancarlos pronto: no cierran solos |
+
+Y el TVL cap con tiers bajos (criterios 1–2 de Fase 3) es la respuesta estructural al riesgo de
+operar con una sola persona: **daño acotado mientras la autonomía se demuestra con datos**.
+
+---
+
 ## Fase 0 — Fundación
 
 **Qué significa.** El motor del dinero existe, es correcto y está probado en aislamiento. Nadie juega
@@ -237,3 +282,4 @@ fase y qué tiene que ser verdad para darla por cerrada. Eso es lo que contiene 
 | 2.0 | 2026-10-26 | Reescrito por completo. El eje pasa de construcción a **madurez hacia producción**, con cinco fases y criterios de salida observables en lugar de tareas. Elimina las casillas de estado y el roadmap que contradecía la visión (token, torneos, gobernanza: fuera por decisión del director). Retira RPS del roadmap y lo registra como tarea de código. Añade la sección de tareas de arquitectura pendientes, con la hexagonal explícita como decisión del director. |
 | 2.1 | 2026-10-26 | Añade «Dónde se opera en cada fase»: la política de operar solo en Saigon hasta cerrar la estabilización, con el guard de mainnet como lo que la hace honesta. Sale de `ENVIRONMENTS.md`, que al reclasificarse como ficha técnica deja de ser el sitio de una regla. |
 | 2.2 | 2026-10-26 | Añade «Qué bloquea el lanzamiento»: la regla de que ninguna condición bloqueante puede seguir abierta al empezar la Fase 3, y los tres caminos con calendario externo (auditoría, multisig, legal). Sale de `PRE-MAINNET-CHECKLIST.md`, que al reclasificarse como ficha técnica deja de ser el sitio de una regla. |
+| 2.3 | 2026-11-16 | Añade «El principio de autonomía»: el proyecto trabaja para nosotros; las dos lentes (código vs sistema), la métrica numérica de «camina solo» (cero `EXPIRED` técnicos + alerta verificada), la regla de priorización por dependencia-humana-quitada, y el mapa de las cinco dependencias humanas con su condición del checklist. El estado con fecha sigue en el checklist; aquí solo la regla. |

@@ -84,6 +84,13 @@ else
   gate_skip trajectory "node not found on PATH"
 fi
 
+# === Alert contract gate ===
+if command -v node >/dev/null 2>&1; then
+  gate_run alerts node scripts/check-alert-contract.mjs || exit 1
+else
+  gate_skip alerts "node not found on PATH"
+fi
+
 # === Skills-layer gate (fail-closed on findings, fail-open when pnpm absent) ===
 # Runs validate:skills, test:skills, biome check scripts/skills skills and
 # check-rules:gate only when the push touches a skills-layer path.  Mirrors

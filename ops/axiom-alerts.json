@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "dataset": "cryptoduels-worker",
+  "why": "The product promise is that a duel resolves without anyone watching. These monitors watch that promise, not the infrastructure: every one fires on a symptom the player suffers, which is why there are four and not forty. Causes stay in the dashboards.",
+  "notifier": {
+    "kind": "axiom-native",
+    "target": "director",
+    "delivery": "email + push",
+    "why": "Managed notifier over self-hosted alerting: every extra service we run is another dependency that can be down when it matters."
+  },
+  "monitors": [
+    {
+      "name": "duels-expiring",
+      "severity": "critical",
+      "why": "The Phase 3 exit criterion, verbatim: zero duels EXPIRED by technical failure. Any single occurrence means the oracle or the keeper did not resolve a duel and the safety net had to open. One is a warning; a second one in the same window is an incident.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] == 'duel_expiration' | summarize count() by bin(_time, 5m)",
+      "frequencyMinutes": 5,
+      "rangeMinutes": 15,
+      "threshold": 0,
+      "comparison": "above",
+      "runbook": "docs/runbooks/alerts-axiom.md#duels-expiring"
+    },
+    {
+      "name": "vrf-fulfilment-failing",
+      "severity": "critical",
+      "why": "The keeper tried to fulfil and could not. The duel will fall down the ladder (VRF -> blockhash -> expiry), so the player still gets a result, but the randomness path is broken and the next failure may exhaust the ladder.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] in ('vrf_fulfill_failed', 'vrf_fulfill_reverted', 'vrf_prove_failed') | summarize count() by bin(_time, 5m)",
+      "frequencyMinutes": 5,
+      "rangeMinutes": 10,
+      "threshold": 0,
+      "comparison": "above",
+      "runbook": "docs/runbooks/alerts-axiom.md#vrf-fulfilment-failing"
+    },
+    {
+      "name": "vrf-keeper-off",
+      "severity": "critical",
+      "why": "The keeper switched itself off: missing configuration, no wallet account, or the coordinator guard rejected it. Silent by design in the logs, which is exactly why it needs an alert. With the keeper off, every chance duel depends on the fallback ladder.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] in ('vrf_oracle_disabled', 'vrf_oracle_not_configured', 'vrf_no_wallet_account') | summarize count() by bin(_time, 5m)",
+      "frequencyMinutes": 15,
+      "rangeMinutes": 30,
+      "threshold": 0,
+      "comparison": "above",
+      "runbook": "docs/runbooks/alerts-axiom.md#vrf-keeper-off"
+    },
+    {
+      "name": "vrf-sla-missed",
+      "severity": "warning",
+      "why": "Latency degradation before failure. One miss is noise; several in the same window means the keeper is falling behind the fifteen-minute promise. This is the only monitor tuned to a rate, because latency alerts are the ones that teach people to ignore alerts.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] == 'vrf_sla_missed' | summarize count() by bin(_time, 5m)",
+      "frequencyMinutes": 5,
+      "rangeMinutes": 15,
+      "threshold": 3,
+      "comparison": "above",
+      "runbook": "docs/runbooks/alerts-axiom.md#vrf-sla-missed"
+    },
+    {
+      "name": "operator-balance-low",
+      "severity": "warning",
+      "why": "The operator pays for its own gas; if it runs dry, fulfilments stop and chance duels fall to the fallback ladder. Expressed on duelsServable rather than a RON threshold so it does not go stale when gas moves, and measured against the calibration in docs/runbooks/vrf-fee-calibration.md. Requires the worker build that emits duelsServable to be deployed first: Axiom rejects a query on a field it has never ingested.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where ['attributes.action'] in ('balance:tier_change', 'balance:emergency') | where ['attributes.duelsServable'] < 2000 | summarize count() by bin(_time, 1h)",
+      "frequencyMinutes": 30,
+      "rangeMinutes": 120,
+      "threshold": 0,
+      "comparison": "above",
+      "runbook": "docs/runbooks/operator-wallet-custody.md#3-alerta-de-saldo-en-duelos-servibles-no-en-ron",
+      "requiresDeployedField": [
+        "attributes.duelsServable"
+      ]
+    }
+  ]
+}

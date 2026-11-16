@@ -128,7 +128,11 @@ describe('Mutation hardening: balance-monitor', () => {
       expect(monitor.getCommittedTier()).toBe('HEALTHY');
       expect(onTierChange).not.toHaveBeenCalled();
       // Verify initial tier is logged
-      expect(logger.info).toHaveBeenCalledWith('balance:initial_tier', { tier: 'HEALTHY' });
+      expect(logger.info).toHaveBeenCalledWith('balance:initial_tier', {
+        tier: 'HEALTHY',
+        // 10 RON / 0.002226 RON per fulfilment, the measured cost.
+        duelsServable: 4492,
+      });
     });
 
     it('initial check from WARNING tier: committedTier is WARNING, matchmakingPaused false', async () => {
@@ -308,6 +312,8 @@ describe('Mutation hardening: balance-monitor', () => {
       expect(logger.info).toHaveBeenCalledWith('balance:tier_change', {
         from: 'HEALTHY',
         to: 'WARNING',
+        // The alert reads this field, so the transition must carry it.
+        duelsServable: 898,
       });
     });
 

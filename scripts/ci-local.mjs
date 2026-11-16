@@ -350,6 +350,16 @@ if (isCli) {
       skipIf: null,
     },
     {
+      // Same reason as test-hygiene: the alert contract only protects anything
+      // while it runs. A monitor whose log action was renamed stays green
+      // forever, which looks exactly like a system that never fails.
+      name: 'alerts',
+      cwd: '.',
+      cmd: 'node --test scripts/check-alert-contract.test.mjs scripts/sync-axiom-monitors.test.mjs scripts/lib/is-main.test.mjs && node scripts/check-alert-contract.mjs',
+      linux: false,
+      skipIf: null,
+    },
+    {
       name: 'redis-keyspace',
       cwd: '.',
       cmd: 'pnpm test:redis-keyspace',
