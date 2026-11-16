@@ -1,0 +1,143 @@
+'use client';
+
+import { GAME_META } from '@cryptoduels/shared/constants/games';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import { CheckCircleIcon, InfoIcon } from '@phosphor-icons/react';
+import { formatUnits } from 'viem';
+import { cn } from '@/shared/lib/cn';
+import type { useEnterQueue } from '../useEnterQueue';
+
+/**
+ * Idle card of the queue entry — the "Entrar en la cola" CTA.
+ *
+ * Extracted from QueueSection.tsx to stay under the 400-line file cap (GGA
+ * F3-G7). Pure display plus one button handler; the enter hook is passed in so
+ * the parent owns the transaction state.
+ */
+export interface QueueIdleCardProps {
+  readonly gameType: number;
+  readonly tierId: number;
+  readonly vrfFee: bigint | undefined;
+  readonly isConnected: boolean;
+  readonly entryLoading: boolean;
+  readonly enterQueue: ReturnType<typeof useEnterQueue>;
+  readonly onBack?: () => void;
+}
+
+export function QueueIdleCard({
+  gameType,
+  tierId,
+  vrfFee,
+  isConnected,
+  entryLoading,
+  enterQueue,
+  onBack,
+}: QueueIdleCardProps) {
+  const gameLabel = GAME_META[gameType as GameType]?.name ?? 'Juego';
+
+  return (
+    <section
+      className="flex w-full flex-col gap-6 lg:w-[520px] lg:shrink-0"
+      aria-label="Cola de emparejamiento"
+    >
+      <article
+        className={cn(
+          'w-full rounded-3xl border border-border/50 bg-surface-elevated/50 p-5 sm:p-6',
+          'transition-colors duration-[var(--motion-interaction)]',
+        )}
+        aria-label="Entrar en la cola"
+      >
+        <header className="flex items-center gap-2.5">
+          <CheckCircleIcon size={20} weight="fill" className="text-accent" aria-hidden="true" />
+          <h2 className="font-display text-[16px] font-semibold text-foreground">
+            Entrar en la cola
+          </h2>
+        </header>
+
+        {/* Game + tier badges */}
+        <div className="mt-3 flex items-center gap-2">
+          <span className="inline-flex items-center rounded-full bg-accent/10 px-3 py-1 font-display text-[12px] font-medium text-accent">
+            {gameLabel}
+          </span>
+          <span className="inline-flex items-center rounded-full bg-surface-subtle px-3 py-1 font-display text-[12px] font-medium text-text-secondary">
+            Tier {tierId}
+          </span>
+        </div>
+
+        {/* Cost breakdown */}
+        <dl className="mt-4 grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-3">
+          <div>
+            <dt className="text-text-dimmed">Entrada</dt>
+            <dd className="font-mono text-[15px] font-medium text-foreground">
+              {/* Tier amount is a string — use as-is for display */}— USDC
+            </dd>
+          </div>
+          <div>
+            <dt className="text-text-dimmed">
+              Comisión VRF{gameType === 3 || gameType === 4 ? ' (no hace falta)' : ''}
+            </dt>
+            <dd className="font-mono text-[15px] font-medium text-foreground">
+              {gameType === 3 || gameType === 4
+                ? '0 RON'
+                : vrfFee == null
+                  ? '—'
+                  : `${formatUnits(vrfFee, 18)} RON`}
+            </dd>
+          </div>
+        </dl>
+
+        {/* Error */}
+        {enterQueue.error && (
+          <div
+            role="alert"
+            className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-[13px] text-red-400"
+          >
+            <InfoIcon size={16} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{enterQueue.error}</span>
+          </div>
+        )}
+
+        {/* CTA */}
+        {isConnected ? (
+          <button
+            type="button"
+            onClick={() => void enterQueue.enter(gameType, tierId)}
+            disabled={enterQueue.isBusy || entryLoading}
+            className={cn(
+              'mt-4 flex w-full h-[48px] items-center justify-center gap-2 rounded-full',
+              'bg-accent font-display text-[15px] font-semibold text-accent-foreground',
+              'hover:bg-accent/90 active:scale-[0.98]',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              'transition-[transform,background-color] duration-[var(--motion-interaction)]',
+              'disabled:cursor-not-allowed disabled:opacity-50',
+            )}
+            aria-label="Entrar en la cola"
+          >
+            {enterQueue.isBusy ? 'Entrando…' : 'Entrar en la cola'}
+          </button>
+        ) : (
+          <p className="mt-2 text-center text-[13px] text-text-dimmed">
+            Conecta tu billetera para entrar en la cola.
+          </p>
+        )}
+
+        {enterQueue.isBusy && (
+          <p className="mt-2 text-center text-[12px] text-text-dimmed">
+            Confirma la transacción en tu billetera…
+          </p>
+        )}
+
+        {/* Back to lobby — only if explicitly offered */}
+        {onBack && (
+          <button
+            type="button"
+            onClick={onBack}
+            className="mt-2 text-[13px] text-text-dimmed underline-offset-2 hover:text-foreground hover:underline"
+          >
+            Volver al lobby
+          </button>
+        )}
+      </article>
+    </section>
+  );
+}
