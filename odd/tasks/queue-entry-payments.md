@@ -93,3 +93,12 @@ la segunda firma.
   worker → **después** el upgrade del proxy → **después** `disableOperatorDuelCreation()`.
   Nada de esto está desplegado: el vault en Saigon sigue siendo el anterior, así que el sistema
   desplegado es coherente y solo la rama representa el estado futuro.
+- **L5 (2026-11-16, T4+T5 son atómicos por un riesgo de doble cobro):** el paso 3 de la saga
+  (`create-duel-saga-steps.ts` → `submitCreateDuel`) es donde el operator firma `createDuel`, y
+  `createDuel` **debita `balances[p1]` y `balances[p2]`**. Con la entrada de cola, la apuesta ya está
+  en escrow. Si durante la transición el worker crea un duelo mientras el jugador conserva saldo
+  libre, el jugador paga **dos veces** por un solo duelo: una en `enterQueue` y otra en `createDuel`.
+  Si es el cliente el que crea primero, el `createDuel` del worker revierte por saldo insuficiente y
+  no pasa nada; pero el caso contrario cuesta dinero real. Por eso worker y web van en el mismo
+  release, y por eso `disableOperatorDuelCreation()` cierra la puerta **después** de desplegar, no
+  antes.
