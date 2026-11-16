@@ -46,6 +46,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
       pendingGameStart: null,
       pendingPongGameStart: null,
       pongOpponentDisconnect: null,
+      commitRequired: null,
       // Clear lastError: derivePhase() freezes UI on stale errors (RESET_MATCH = explicit start-over).
       lastError: null,
       // NOTE: lastDuelId is intentionally NOT cleared here. It persists through
@@ -68,6 +69,8 @@ export function gameReducer(state: GameState, action: Action): GameState {
         lastError: msg.payload.code,
         // Reset to idle if still searching — the queue:join failed
         matchPhase: state.matchPhase === 'searching' ? 'idle' : state.matchPhase,
+        // A connection error kills the match:commit_required state
+        commitRequired: null,
       };
     case 'queue:joined': {
       // Guard: only accept from idle, searching, or resolved (play-again flow).
@@ -87,6 +90,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchPhase: 'searching',
         duelResult: null,
         lastError: null,
+        commitRequired: null,
       };
     }
     case 'queue:left':
@@ -106,6 +110,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         matchedTierId: null,
         forceCancelledDuel: null,
         pendingGameStart: null,
+        commitRequired: null,
       };
     case 'queue:position_update':
       // Only meaningful during active queue search — stale position pings
@@ -167,6 +172,29 @@ export function gameReducer(state: GameState, action: Action): GameState {
         duelResult: null,
         // Hygiene: clear any transient error so a stale `lastError` does not
         // survive a confirmed match (Fix 5 — matchmaking feedback hardening).
+        lastError: null,
+        // The duel is now on-chain — clear the commit-required state.
+        commitRequired: null,
+      };
+    }
+    case 'match:commit_required': {
+      // Guard: only process from 'searching' — the server only sends this
+      // after pairing a player who is actively waiting. A stale commit
+      // required from a previous session must not resurrect the state.
+      if (state.matchPhase !== 'searching') return state;
+      // Hygiene: clear stale errors so the commit-required CTA is visible.
+      return {
+        ...state,
+        opponent: msg.payload.opponent,
+        matchedGameType: msg.payload.gameType,
+        matchedTierId: msg.payload.tier,
+        matchPhase: 'searching',
+        commitRequired: {
+          opponent: msg.payload.opponent,
+          gameType: msg.payload.gameType,
+          tier: msg.payload.tier,
+          expiresAt: Math.floor(Date.now() / 1000) + Math.floor(msg.payload.expiresInMs / 1000),
+        },
         lastError: null,
       };
     }
@@ -232,6 +260,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
           pendingGameStart: null,
           pendingPongGameStart: null,
           pongOpponentDisconnect: null,
+          commitRequired: null,
         };
       }
       return {
@@ -244,6 +273,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         pendingGameStart: null,
         pendingPongGameStart: null,
         pongOpponentDisconnect: null,
+        commitRequired: null,
       };
     case 'duel:force_cancelled': {
       const { duelId, reason } = msg.payload ?? {};
@@ -288,6 +318,7 @@ export function gameReducer(state: GameState, action: Action): GameState {
         pendingPongGameStart: null,
         pongOpponentDisconnect: null,
         forceCancelledDuel: { duelId, reason: effectiveReason },
+        commitRequired: null,
       };
     }
     case 'chess:game_start':

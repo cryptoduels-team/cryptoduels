@@ -211,8 +211,13 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
     await triggerBotJoin();
 
-    // The saga completes successfully (no throw)
-    // This verifies the notification flow doesn't throw
+    // The observable of "completed without throwing": the pair was notified to
+    // commit. A test that only waits and asserts nothing cannot fail.
+    const notifyCalls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
+    const commitCalls = notifyCalls.filter(
+      (c) => (c[1] as { type?: string })?.type === 'match:commit_required',
+    );
+    expect(commitCalls.length).toBe(2);
   });
 
   it('C1.4 -- Bot saga sends notifications without relying on duelCreator', async () => {

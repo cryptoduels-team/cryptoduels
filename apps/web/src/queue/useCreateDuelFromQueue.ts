@@ -1,0 +1,183 @@
+'use client';
+
+import {
+  VAULT_DUEL_CREATED_FRAGMENT,
+  VAULT_QUEUE_WRITE_FRAGMENTS,
+  VAULT_READ_FRAGMENTS,
+} from '@cryptoduels/shared/constants/vault-abi';
+import { useCallback, useReducer, useRef } from 'react';
+import { decodeEventLog, type Hash } from 'viem';
+import { usePublicClient, useWriteContract } from 'wagmi';
+import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { useWallet } from '@/wallet/context/WalletContext';
+import { parseQueueError } from './errors';
+import { isSkillGame } from './skill-classification';
+
+// ── Types ──────────────────────────────────────────────────────────────────
+
+export interface CreateDuelFromQueueState {
+  step: 'idle' | 'signing' | 'pending' | 'failed';
+  /** Populated on success — the duelId from the `DuelCreated` event. */
+  duelId: bigint | undefined;
+  error: string | null;
+  txHash: Hash | undefined;
+}
+
+const INITIAL_STATE: CreateDuelFromQueueState = {
+  step: 'idle',
+  duelId: undefined,
+  error: null,
+  txHash: undefined,
+};
+
+type Action =
+  | { type: 'SET_SIGNING' }
+  | { type: 'SET_PENDING'; txHash: Hash }
+  | { type: 'SET_CREATED'; duelId: bigint }
+  | { type: 'SET_FAILED'; error: string }
+  | { type: 'RESET' };
+
+function reducer(state: CreateDuelFromQueueState, action: Action): CreateDuelFromQueueState {
+  switch (action.type) {
+    case 'SET_SIGNING':
+      return { ...state, step: 'signing', error: null, txHash: undefined };
+    case 'SET_PENDING':
+      return { ...state, step: 'pending', error: null, txHash: action.txHash };
+    case 'SET_CREATED':
+      return { ...state, step: 'idle', duelId: action.duelId, error: null };
+    case 'SET_FAILED':
+      return { ...state, step: 'failed', error: action.error, txHash: undefined };
+    case 'RESET':
+      return INITIAL_STATE;
+    default:
+      return state;
+  }
+}
+
+// ── Hook ───────────────────────────────────────────────────────────────────
+
+interface CreateArgs {
+  p1: `0x${string}`;
+  p2: `0x${string}`;
+  gameType: number;
+  tierId: number;
+}
+
+export function useCreateDuelFromQueue() {
+  const { address } = useWallet();
+  const publicClient = usePublicClient({ chainId: CHAIN_ID });
+  const { writeContractAsync } = useWriteContract();
+  const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
+  const inFlightRef = useRef(false);
+
+  /**
+   * Create a duel from the on-chain queue.
+   *
+   * Both players must be waiting for the same tier and game type. The first
+   * call wins; a second call reverts with `NotReady`.
+   *
+   * For chance games the caller pays the VRF fee via `msg.value`. For skill
+   * games `msg.value` is 0n. The fee is read fresh at signing time to avoid
+   * stale pricing.
+   */
+  const create = useCallback(
+    async (args: CreateArgs) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+
+      if (!address || !VAULT_ADDRESS || !publicClient) {
+        dispatch({ type: 'SET_FAILED', error: 'Billetera no conectada o RPC no disponible.' });
+        inFlightRef.current = false;
+        return;
+      }
+
+      const isSkill = isSkillGame(args.gameType);
+
+      // Read the VRF fee at signing time — if the fee changed, sending a
+      // stale amount underpays and the coordinator caps the fulfiller's
+      // payment at what was sent, shifting the shortfall. For skill games
+      // we send 0n regardless.
+      let value = isSkill ? 0n : undefined;
+      if (!isSkill && publicClient) {
+        try {
+          const fresh = (await publicClient.readContract({
+            address: VAULT_ADDRESS,
+            abi: VAULT_READ_FRAGMENTS,
+            functionName: 'vrfFeeFallback',
+          })) as bigint;
+          value = fresh > 0n ? fresh : 0n;
+        } catch {
+          dispatch({
+            type: 'SET_FAILED',
+            error: 'No se pudo comprobar la comisión de azar. Inténtalo de nuevo.',
+          });
+          inFlightRef.current = false;
+          return;
+        }
+      }
+
+      try {
+        dispatch({ type: 'SET_SIGNING' });
+        const txHash = await writeContractAsync({
+          address: VAULT_ADDRESS,
+          abi: VAULT_QUEUE_WRITE_FRAGMENTS,
+          functionName: 'createDuelFromQueue',
+          args: [args.p1, args.p2, args.gameType, args.tierId],
+          chainId: CHAIN_ID,
+          value,
+        });
+        dispatch({ type: 'SET_PENDING', txHash });
+
+        const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+
+        // Parse the DuelCreated event from the receipt.
+        let duelId: bigint | undefined;
+        for (const log of receipt.logs) {
+          try {
+            const parsed = decodeEventLog({
+              abi: [VAULT_DUEL_CREATED_FRAGMENT],
+              data: log.data,
+              topics: log.topics,
+            });
+            if (parsed.eventName === 'DuelCreated') {
+              const a = parsed.args as unknown as { duelId: bigint };
+              duelId = a.duelId;
+              break;
+            }
+          } catch {
+            // Not a DuelCreated event — skip.
+          }
+        }
+
+        if (duelId === undefined) {
+          dispatch({
+            type: 'SET_FAILED',
+            error: 'No se pudo leer el duelo de la transacción. Inténtalo de nuevo.',
+          });
+          return;
+        }
+
+        dispatch({ type: 'SET_CREATED', duelId });
+      } catch (err) {
+        dispatch({ type: 'SET_FAILED', error: parseQueueError(err) });
+      } finally {
+        inFlightRef.current = false;
+      }
+    },
+    [address, publicClient, writeContractAsync],
+  );
+
+  const reset = useCallback(() => {
+    dispatch({ type: 'RESET' });
+  }, []);
+
+  const isBusy = state.step === 'signing' || state.step === 'pending';
+
+  return {
+    ...state,
+    create,
+    reset,
+    isBusy,
+    canRetry: state.step === 'failed' || state.step === 'idle',
+  };
+}
