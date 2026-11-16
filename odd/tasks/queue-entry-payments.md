@@ -76,3 +76,12 @@ la segunda firma.
   (`LiveMatchmaking`) no la monta nadie. El camino de cola con `createDuel` del operator paga gas y
   fee del VRF desde nuestra wallet y no lo ofrece ninguna pantalla. `operatorDuelCreationDisabled ==
   false` en Saigon.
+- **L3 (2026-11-16, T1+T3 ejecutados en el contrato):** la entrada de cola existe
+  (`enterQueue`/`leaveQueue`/`renewEntry`, TTL 10 min) y las intenciones ya no existen. El compilador
+  forzó el orden: el vault compilaba en 24 560 bytes con 16 de margen, y los mocks de los tests de
+  upgrade tampoco cabían; borrar las intenciones libera ~3 KB y deja 21 585 bytes. `releaseExpiredEntry`
+  se retiró (el jugador siempre puede salir). `CryptoDuelsVaultAdmin` estaba en el cap de 400 líneas,
+  así que eventos y errores se movieron a `CryptoDuelsVaultDeclarations` (sin storage, layout intacto).
+  Suite de contratos: 676/676. **Deuda nombrada**: `contracts/scripts/e2e-chance-duel.ts`,
+  `e2e/duel-saigon.ts` y `e2e/keeper-saigon.ts` siguen llamando `joinDuel` y fallarán en runtime hasta
+  T2/T6, que es cuando el camino de creación vuelve a existir.
