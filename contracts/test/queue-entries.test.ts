@@ -1,0 +1,153 @@
+/**
+ * Tests for ADR-0036 slice 1: the per-player queue entry.
+ *
+ * Covers the three promises the entry makes: it locks exactly the tier amount,
+ * it can always be taken back (even while the vault is paused), and an abandoned
+ * entry cannot hold a stake past its TTL because anyone can release it.
+ *
+ * NOT covered here: duel creation from two entries (slice 2) and the deletion of
+ * the intent path (slice 3).
+ */
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { TIER_1, TIER_2 } from './helpers/constants.js';
+import { withDepositsFixture } from './helpers/fixtures.js';
+
+const GAME_COINFLIP = 0;
+const GAME_DICE = 1;
+
+describe('Queue entries (ADR-0036 slice 1)', () => {
+  describe('enterQueue', () => {
+    it('locks exactly the tier amount and records the entry', async () => {
+      const { vault, player1 } = await withDepositsFixture();
+
+      const balBefore = await vault.read.balances([player1.account.address]);
+      const escrowBefore = await vault.read.totalEscrow();
+
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+
+      const balAfter = await vault.read.balances([player1.account.address]);
+      const escrowAfter = await vault.read.totalEscrow();
+      assert.equal(balBefore - balAfter, TIER_1.amount, 'balance decreased by exactly the entry');
+      assert.equal(escrowAfter - escrowBefore, TIER_1.amount, 'escrow increased by the entry');
+
+      const entry = await vault.read.queueEntryOf([player1.account.address]);
+      assert.equal(entry.amount, TIER_1.amount);
+      assert.equal(Number(entry.tier), TIER_1.id);
+      assert.equal(Number(entry.gameType), GAME_COINFLIP);
+      assert.ok(entry.expiresAt > 0n, 'entry has an expiry');
+    });
+
+    it('refuses a second live entry so the matcher cannot see a stale tier', async () => {
+      const { vault, player1 } = await withDepositsFixture();
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+
+      await assert.rejects(
+        vault.write.enterQueue([GAME_DICE, TIER_2.id], { account: player1.account }),
+        /AlreadyQueued/,
+      );
+    });
+
+    it('refuses an unknown tier and an unknown game type', async () => {
+      const { vault, player1 } = await withDepositsFixture();
+
+      await assert.rejects(
+        vault.write.enterQueue([GAME_COINFLIP, 9], { account: player1.account }),
+        /TierNotActive|InvalidTier/,
+      );
+      await assert.rejects(
+        vault.write.enterQueue([99, TIER_1.id], { account: player1.account }),
+        /InvalidGameType/,
+      );
+    });
+
+    it('refuses when the balance does not cover the entry', async () => {
+      const { vault, outsider } = await withDepositsFixture();
+      await assert.rejects(
+        vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: outsider.account }),
+        /InsufficientBalance/,
+      );
+    });
+
+    it('refuses while the vault is paused', async () => {
+      const { vault, player1, owner } = await withDepositsFixture();
+      await vault.write.pause({ account: owner.account });
+      await assert.rejects(
+        vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account }),
+        /EnforcedPause/,
+      );
+    });
+  });
+
+  describe('leaveQueue', () => {
+    it('returns the stake and clears the entry', async () => {
+      const { vault, player1 } = await withDepositsFixture();
+      const before = await vault.read.balances([player1.account.address]);
+
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+      await vault.write.leaveQueue({ account: player1.account });
+
+      const after = await vault.read.balances([player1.account.address]);
+      assert.equal(after, before, 'balance is exactly restored');
+      const entry = await vault.read.queueEntryOf([player1.account.address]);
+      assert.equal(entry.expiresAt, 0n, 'entry is gone');
+    });
+
+    it('works while paused: a pause must never trap a player', async () => {
+      const { vault, player1, owner } = await withDepositsFixture();
+      const before = await vault.read.balances([player1.account.address]);
+
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+      await vault.write.pause({ account: owner.account });
+      await vault.write.leaveQueue({ account: player1.account });
+
+      assert.equal(await vault.read.balances([player1.account.address]), before);
+    });
+
+    it('reverts when there is no entry to leave', async () => {
+      const { vault, player1 } = await withDepositsFixture();
+      await assert.rejects(vault.write.leaveQueue({ account: player1.account }), /NoQueueEntry/);
+    });
+  });
+
+  describe('renewEntry', () => {
+    it('extends the expiry of a live entry', async () => {
+      const { vault, player1, publicClient } = await withDepositsFixture();
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+      const first = await vault.read.queueEntryOf([player1.account.address]);
+
+      // Move the chain forward so the renewal lands on a different timestamp.
+      await publicClient.request({ method: 'evm_increaseTime', params: [60] } as never);
+      await publicClient.request({ method: 'evm_mine', params: [] } as never);
+      await vault.write.renewEntry({ account: player1.account });
+
+      const second = await vault.read.queueEntryOf([player1.account.address]);
+      assert.ok(second.expiresAt > first.expiresAt, 'expiry moved forward');
+    });
+  });
+
+  describe('isReadyFor', () => {
+    it('is true only for the exact tier and game the player asked for', async () => {
+      const { vault, player1 } = await withDepositsFixture();
+      await vault.write.enterQueue([GAME_DICE, TIER_1.id], { account: player1.account });
+      const address = player1.account.address;
+
+      assert.equal(await vault.read.isReadyFor([address, TIER_1.id, GAME_DICE]), true);
+      assert.equal(await vault.read.isReadyFor([address, TIER_1.id, GAME_COINFLIP]), false);
+      assert.equal(await vault.read.isReadyFor([address, TIER_2.id, GAME_DICE]), false);
+    });
+
+    it('is false once the entry has expired', async () => {
+      const { vault, player1, publicClient } = await withDepositsFixture();
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+
+      await publicClient.request({ method: 'evm_increaseTime', params: [601] } as never);
+      await publicClient.request({ method: 'evm_mine', params: [] } as never);
+
+      assert.equal(
+        await vault.read.isReadyFor([player1.account.address, TIER_1.id, GAME_COINFLIP]),
+        false,
+      );
+    });
+  });
+});

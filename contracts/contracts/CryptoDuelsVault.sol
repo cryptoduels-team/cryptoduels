@@ -4,13 +4,13 @@ pragma solidity 0.8.38;
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {StorageSlot} from "@openzeppelin/contracts/utils/StorageSlot.sol";
-import {CryptoDuelsVaultIntents} from "./CryptoDuelsVaultIntents.sol";
+import {CryptoDuelsVaultQueue} from "./CryptoDuelsVaultQueue.sol";
 
 /**
  * @title CryptoDuelsVault
  * @author CryptoDuels
  * @notice Custodial vault for P2P duels on Ronin — deposits, escrows, fee claims.
- * @dev UUPS via hardhat-deploy. Inherits CryptoDuelsVaultIntents which provides
+ * @dev UUPS via hardhat-deploy. Inherits CryptoDuelsVaultQueue (over CryptoDuelsVaultIntents) which provides
  *      intent lifecycle (createDuelIntent, joinDuel) and VRF resolution.
  *      Admin/config surface lives in CryptoDuelsVaultAdmin (transitive parent —
  *      owns the full sequential storage layout, see its STORAGE LAYOUT CONTRACT).
@@ -23,13 +23,13 @@ import {CryptoDuelsVaultIntents} from "./CryptoDuelsVaultIntents.sol";
  *          refunds the pot minus the entry commission and the keeper bounty —
  *          never the full entry, because the commission is earned at match time.
  */
-contract CryptoDuelsVault is CryptoDuelsVaultIntents
+contract CryptoDuelsVault is CryptoDuelsVaultQueue
 {
     using SafeERC20 for IERC20;
     using StorageSlot for bytes32;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
-    constructor(address _vrfCoordinator) CryptoDuelsVaultIntents(_vrfCoordinator) { _disableInitializers(); }
+    constructor(address _vrfCoordinator) CryptoDuelsVaultQueue(_vrfCoordinator) { _disableInitializers(); }
 
     /// @notice One-shot V2 init for existing V1 proxies. Idempotent via `reinitializer(2)`. @dev admin-gated to close front-run window on non-atomic upgrade.
     function reinitializeV2() public reinitializer(2) onlyRole(DEFAULT_ADMIN_ROLE) {

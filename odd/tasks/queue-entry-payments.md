@@ -50,8 +50,14 @@ flujo vivo. Esa es la razón de que sea un upgrade de contrato con ADR y no una 
 | T5 | S5 | **Web: un solo flujo.** El lobby firma `enterQueue`, espera, y al emparejarse envía `createDuel` con el fee. Se borra `DuelIntentSection`, `JoinIntentPanel`, `useCreateDuelIntent`, `useJoinIntent` y `LiveMatchmaking` con sus tests. | frontend | — |
 | T6 | S1, S4 | **Verificación end-to-end en Saigon** con dos wallets reales: entrar en cola, emparejar, crear, resolver, y un duelo que expira con reembolso. Sin esto no se declara hecho. | contracts + worker | — |
 
-**Orden obligatorio**: T1 → T2 → T3 (el contrato primero, porque T4 y T5 dependen de sus firmas) y
-T6 al final. T4 y T5 pueden ir en paralelo tras T2.
+**Orden obligatorio, corregido por el límite de bytecode**: T1 → **T3** → T2 → T4/T5 (en paralelo) → T6.
+
+Medido el 2026-11-16: con la entrada de cola añadida el vault compila en **24 560 bytes** frente al
+límite EIP-170 de **24 576**: 16 bytes de margen. La entrada ya obligó a recortar
+`releaseExpiredEntry` (el jugador siempre puede salir con `leaveQueue`, así que no aportaba garantía).
+**T2 no cabe sin borrar antes las intenciones**: sus ~2-3 KB son el espacio que necesita
+`createDuel` permissionless. Por eso el borrado (T3) va antes que la creación nueva (T2), y por eso
+ambos forman un solo upgrade: no se pueden desplegar por separado.
 
 **Lo que no entra**: verificación del emparejamiento (el worker sigue decidiendo el par; un worker
 comprometido puede emparejar dos jugadores cualesquiera del mismo tier — documentado como riesgo

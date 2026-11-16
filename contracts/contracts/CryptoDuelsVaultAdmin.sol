@@ -47,6 +47,15 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     // ─── Enums & Structs ────────────────────────────────────────────────
     enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED }
     struct TierConfig { uint256 amount; uint16 feeBps; bool active; }
+
+    /// @notice One queue entry per player (ADR-0036). A player expresses a tier
+    ///         and a game type, never an opponent.
+    struct QueueEntry {
+        uint96 amount;   // stake locked from balances
+        uint64 expiresAt;// unix seconds; 0 means no entry
+        uint8 tier;      // tierId the stake belongs to
+        uint8 gameType;  // game the player wants to play
+    }
     /// @notice Represents a pending duel offer from a single player.
     struct DuelIntent {
         address player1;
@@ -182,7 +191,12 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     ///         Bounded by MAX_EXPIRATION_BOUNTY so it can never eat a pot.
     ///         Appended BEFORE the gap with __gap shrunk 28→27 (V12).
     uint256 public expirationBounty;
-    uint256[22] private __gap;
+    /// @notice Per-player queue entry (ADR-0036). Declared here, before the gap,
+    ///         because this is where the vault stops growing: a field added to an
+    ///         intermediate base would shift the gap and break upgrade safety.
+    ///         Appended BEFORE the gap with __gap shrunk 22→21 (V13).
+    mapping(address => QueueEntry) internal _queue;
+    uint256[21] private __gap;
 
     // ─── Admin Events ───────────────────────────────────────────────────
     event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
