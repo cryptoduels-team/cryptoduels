@@ -17,6 +17,7 @@ import {
  */
 
 import 'dotenv/config';
+import { publicActions } from 'viem';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
 import { startBackgroundServices } from './bootstrap-background.js';
@@ -32,6 +33,7 @@ import { ViemRandomnessAdapter } from './duels/adapters/viem-randomness-adapter.
 import { ViemVaultAdapter } from './duels/adapters/viem-vault-adapter.js';
 import { DuelCreator } from './duels/creator.js';
 import { DrawSeedServiceImpl } from './duels/draw-seed-service.js';
+import type { ReaperWriter } from './duels/duel-reaper-attempts.js';
 import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
 import { EventListener } from './events/listener.js';
@@ -311,7 +313,18 @@ export async function main(): Promise<void> {
       sessions,
       duelState,
       duelCreator,
-      publicClient: clients.publicClient,
+      // The reaper refunds with this client, so it must be able to write. The
+      // plain publicClient cannot, and the reaper threw "a read-only client
+      // cannot refund a duel" on every expiry attempt instead of returning
+      // money. publicActions adds the reads a wallet client lacks, so one client
+      // serves both halves, and the type assertion below makes a regression a
+      // build failure rather than a 3 a.m. surprise.
+      publicClient: ((): typeof clients.publicClient => {
+        const reaperClient = clients.walletClient.extend(publicActions);
+        const canRefund: ReaperWriter = reaperClient;
+        void canRefund;
+        return reaperClient as unknown as typeof clients.publicClient;
+      })(),
       operatorAddress: clients.operatorAccount.address,
       pauseController,
       config,
