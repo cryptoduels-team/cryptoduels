@@ -52,6 +52,10 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
 
     error AlreadyQueued(address player, uint64 expiresAt);
     error NoQueueEntry(address player);
+    /// @notice One of the two players is not waiting for this tier and game.
+    error NotReady(address player, uint8 tierId, uint8 gameType);
+    /// @notice Two entries of different tiers cannot share a pot.
+    error QueueAmountMismatch(address player1, address player2);
 
     // ─── Entry lifecycle ──────────────────────────────────────────────
 
@@ -124,6 +128,101 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         entry.expiresAt = expiresAt;
 
         emit QueueRenewed(msg.sender, expiresAt);
+    }
+
+    // ─── Duel creation from two entries ────────
+
+    /**
+     * @notice Build the duel from two waiting entries. Permissionless.
+     * @dev This is the transaction that replaces the operator's `createDuel`
+     *      (ADR-0036): the stakes were already escrowed by `enterQueue`, so this
+     *      only consumes the two marks and creates the duel. Whoever is online —
+     *      either player, or the worker as a nudge — sends it and pays the gas.
+     *
+     *      Both entries must match the same tier and game type: a player accepted
+     *      a tier and a game, never an opponent, so any two compatible entries are
+     *      a valid pair. Consuming the marks is what makes it atomic: a second
+     *      call for the same pair finds nothing ready and reverts, so one pair can
+     *      never produce two duels.
+     *
+     *      For chance games `msg.value` is the randomness fee and is forwarded to
+     *      the coordinator. For skill games it must be zero: the vault never holds
+     *      RON (ADR-0022), so value sent with a skill duel would be trapped here.
+     * @param p1 First waiting player.
+     * @param p2 Second waiting player.
+     * @param gameType Game both entries waited for.
+     * @param tierId Tier both entries waited for.
+     * @return duelId The new duel.
+     */
+    function createDuelFromQueue(address p1, address p2, uint8 gameType, uint8 tierId)
+        external
+        payable
+        nonReentrant
+        whenNotPaused
+        returns (uint256 duelId)
+    {
+        if (p1 == address(0) || p2 == address(0)) revert ZeroAddress();
+        if (p1 == p2) revert SelfDuel(p1);
+        _validateGameType(gameType);
+
+        if (!isReadyFor(p1, tierId, gameType)) revert NotReady(p1, tierId, gameType);
+        if (!isReadyFor(p2, tierId, gameType)) revert NotReady(p2, tierId, gameType);
+
+        // A player already in a duel cannot be pulled into another one: the flag
+        // is the single guard against a second concurrent duel.
+        if (inDuel[p1]) revert PlayerInDuel(p1);
+        if (inDuel[p2]) revert PlayerInDuel(p2);
+
+        QueueEntry memory e1 = _queue[p1];
+        QueueEntry memory e2 = _queue[p2];
+        // The two entries must be the same tier, otherwise the pot is not the pot
+        // both players agreed to.
+        if (e1.amount != e2.amount) revert QueueAmountMismatch(p1, p2);
+
+        // Consume both marks before any interaction: this is the atomic claim.
+        _consumeQueueEntry(p1);
+        _consumeQueueEntry(p2);
+
+        uint256 amount = e1.amount;
+        uint8 skill = _skillSnapshot(gameType);
+        bytes32 reqHash;
+        if (skill == SKILL_TRUE) {
+            if (msg.value != 0) revert RonNotAcceptedForSkillGames();
+        } else {
+            uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
+            reqHash = _requestRandomness(
+                msg.value,
+                VRF_CALLBACK_GAS_LIMIT,
+                gasPriceToFulfill,
+                address(this),
+                msg.sender
+            );
+        }
+
+        duelId = ++duelCounter;
+        duels[duelId] = Duel({
+            player1: p1,
+            player2: p2,
+            amount: amount,
+            gameType: gameType,
+            tier: tierId,
+            status: DuelStatus.ACTIVE,
+            createdBlock: block.number,
+            vrfRequestHash: reqHash,
+            drawSeed: 0,
+            drawSeedStored: false,
+            feeBpsAtMatch: tiers[tierId].feeBps,
+            skillAtMatch: skill
+        });
+        if (reqHash != bytes32(0)) vrfRequestToDuelId[reqHash] = duelId;
+
+        inDuel[p1] = true;
+        inDuel[p2] = true;
+        lastActiveDuelId[p1] = duelId;
+        lastActiveDuelId[p2] = duelId;
+        activeDuelCount++;
+
+        emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
     }
 
     // ─── Views ────────────────────────────────────────────────────────
