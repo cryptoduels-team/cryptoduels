@@ -18,53 +18,40 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 12.5.1 + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-10-06. Latest: checkout@v7.0.1, setup-node@v7.0.0, upload-artifact@v7, download-artifact@v8.0.1, cache@v6.1.0, codeql-action@v4.38.x (bundle v2.27.1), pnpm/setup@v3.0.0, release-please-action@v5.0.0. Runner: ubuntu-latest → Ubuntu 26.04 rollout Oct 19 – Nov 19, 2026. **Oct 2026**: Stateless GitHub App tokens rolled out (Oct 2) — `ghs_APPID_JWT` format. npm trusted publishing configs sin validar ahora expiran (Oct 2). npm staged publishing soporta crear paquetes nuevos (Oct 2). Secret scanning añade Lovable, Supabase (Oct 5). Copilot code review: API support + new default effort level. Ubuntu 26.04 rollout Oct 19 – Nov 19. pnpm/setup@v3 BREAKING: runid in cache key, auto-detect Node version files. **Sep 2026**: `vulnerability-alerts: read` permission para GITHUB_TOKEN (Sep 3), `job.workflow_ref`/`workflow_sha`/`workflow_repository`/`workflow_file_path` context properties (Sep 3), REST API runner version deprecations (Sep 3), download-artifact@v8.0.1 CJK support (Sep 5), codeql-action@v4.37.x bundle v2.26.4+ (Sep 5), `cache-private: true` para caches read-only en triggers no confiables (Sep 3). [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]. **CRITICAL DEADLINE: Oct 1, 2026** — Actions retention expansion: checks, workflow runs y statuses pasan a seguir retention de artifacts/logs (default 90 días; antes 400+). Public repos capped a 90 días. Revisar retention setting del repo ANTES de Oct 1 si se necesita historial > 90 días. [fuente: https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/]. **Aug 2026**: pnpm/setup GA, CodeQL 2.26.3 SelfHostedQuery BREAKING, Code Quality billing path separation, Copilot Code Review effort levels GA, Dependabot branch name customization, CodeQL Action v4.37.5. **Jul 2026**: self-repository syntax `$/`, npm publish-time malware scanning, GH Actions holds malicious workflows, Dependabot alerts across ecosystems, npm bypass-2FA restrictions, Actions steps parallel execution, Dependabot package cooldown, Agentic autofix, Code scanning AI detections, GitHub Code Quality GA, npm install-time security. **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
+> Verificado: 2026-11-16 (estado de CI, contra docs/runbooks/ci-runners.md). Pins: 2026-10-06. Latest: checkout@v7.0.1, setup-node@v7.0.0, upload-artifact@v7, download-artifact@v8.0.1, cache@v6.1.0, codeql-action@v4.38.x (bundle v2.27.1), pnpm/setup@v3.0.0, release-please-action@v5.0.0. Runner: ubuntu-latest → Ubuntu 26.04 rollout Oct 19 – Nov 19, 2026. **Oct 2026**: Stateless GitHub App tokens rolled out (Oct 2) — `ghs_APPID_JWT` format. npm trusted publishing configs sin validar ahora expiran (Oct 2). npm staged publishing soporta crear paquetes nuevos (Oct 2). Secret scanning añade Lovable, Supabase (Oct 5). Copilot code review: API support + new default effort level. Ubuntu 26.04 rollout Oct 19 – Nov 19. pnpm/setup@v3 BREAKING: runid in cache key, auto-detect Node version files. **Sep 2026**: `vulnerability-alerts: read` permission para GITHUB_TOKEN (Sep 3), `job.workflow_ref`/`workflow_sha`/`workflow_repository`/`workflow_file_path` context properties (Sep 3), REST API runner version deprecations (Sep 3), download-artifact@v8.0.1 CJK support (Sep 5), codeql-action@v4.37.x bundle v2.26.4+ (Sep 5), `cache-private: true` para caches read-only en triggers no confiables (Sep 3). [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]. **CRITICAL DEADLINE: Oct 1, 2026** — Actions retention expansion: checks, workflow runs y statuses pasan a seguir retention de artifacts/logs (default 90 días; antes 400+). Public repos capped a 90 días. Revisar retention setting del repo ANTES de Oct 1 si se necesita historial > 90 días. [fuente: https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/]. **Aug 2026**: pnpm/setup GA, CodeQL 2.26.3 SelfHostedQuery BREAKING, Code Quality billing path separation, Copilot Code Review effort levels GA, Dependabot branch name customization, CodeQL Action v4.37.5. **Jul 2026**: self-repository syntax `$/`, npm publish-time malware scanning, GH Actions holds malicious workflows, Dependabot alerts across ecosystems, npm bypass-2FA restrictions, Actions steps parallel execution, Dependabot package cooldown, Agentic autofix, Code scanning AI detections, GitHub Code Quality GA, npm install-time security. **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
-## Estado actual del proyecto: CI parcialmente activo
+## Estado actual del proyecto: CI en cadencia, solo programado
 
-GitHub Actions tiene workflows activos parcial (Agosto 2026):
+**La fuente de verdad es `docs/runbooks/ci-runners.md` (clase N, norma).** Si esta tabla y
+el runbook se contradicen, manda el runbook y este archivo se corrige.
 
-```
-.github/
-├── dependabot.yml                       # Activo (npm ecosystem, weekly para github-actions pendiente)
-└── workflows/
-    ├── aderyn.yml                       # ACTIVO — Aderyn static analysis (cyfrin/aderyn)
-    ├── bdd.yml                          # ACTIVO — BDD tests (Cucumber/Playwright)
-    └── type-check.yml.disabled          # DESACTIVADO — listo para reactivación
-```
+Desde 2026-11-11 **no hay CI por pull request ni por push**, con una única excepción:
 
-**Notas de activación**:
-- `aderyn.yml` usa SHA pinning (v4.3.1) con comentario de versión — pattern correcto para OpenSSF Scorecard
-- `bdd.yml` usa `@v4` refs (no SHA pin) — actualiza a v7+ cuando se reactive para consistencia
-- `bdd.yml` usa `--no-frozen-lockfile` — intencional para BDD que instala Playwright browsers
+| Disparador | Qué corre | Por qué |
+|---|---|---|
+| `schedule` `0 3 */4 * *` | los ~23 workflows del árbol, todos en el mismo minuto | una pasada completa cada 4 días |
+| `pull_request` que toca código | **solo** `type-check` | es el gate más barato y el que cazó un error de tipos que vivió en main |
+| `push` a main | nada | el PR ya validó el mismo árbol |
+| `workflow_dispatch` | nada | `_policy-guard.yml` lo rechaza a propósito |
 
-**Cobertura actual**:
-- ✅ Aderyn static analysis de contracts — cubierto en `aderyn.yml`
-- ✅ BDD tests de worker — cubierto en `bdd.yml`
-- ❌ Type-check (Turborepo) — `type-check.yml.disabled`, pendiente de reactivación
-- ❌ Vitest unit tests — NO cubierto (aún no hay workflow)
-- ❌ Hardhat compile + tests — NO cubierto (aún no hay workflow)
-- ❌ Slither — NO cubierto (Aderyn es suficiente post-Skynet sunset)
-- ❌ Lint (Biome) — NO cubierto (Vercel ya lo hace para web)
+**El motivo fue el volumen, no la duración** (medido en el runbook): 2 500 ejecuciones y
+~1 800 minutos facturables entre el 2026-11-01 y el 2026-11-11, contra los 2 000 del plan
+Free. 21 de 23 workflows ya tenían filtros `paths:` y 22 `cancel-in-progress`; el gasto
+venía de la cantidad de ejecuciones, no de que estuvieran mal configurados.
 
-**Por qué `type-check.yml` está desactivado**:
-1. Pre-revenue, free tier (2,000 min/mes) demasiado ajustado para monorepo con contracts + worker + web
-2. Local quality gates ya cubren la superficie: `pnpm -w turbo run type-check`, vitest, hardhat test, pre-commit/pre-push hooks (el wiring de hooks del runtime)
-3. Equipo 1-dev + AI — el AI valida pre-commit antes de push
-4. **Vercel native checks** ya hacen lint/typecheck en build de `apps/web` (paralelo a deploy) — duplicar en GH Actions sería desperdicio
+**Consecuencia operativa:** ningún PR se valida en CI antes de mergear. La señal vive en
+local: `pnpm ci:local` (el gate completo, 13 etapas verdes en ~2 m), los hooks de
+pre-commit y pre-push (que incluyen `scripts/check-affected-tests.mjs`, que corre solo las
+pruebas que el diff puede alcanzar) y `hooks-guard`.
 
-**Cómo reactivar `type-check.yml`** (cuando llegue revenue o crezca el equipo):
+**Antes de proponer "activar CI en PRs", leer el runbook y traer números.** Activar el
+disparador de PR sobre este árbol lanzaba ~13 gates por push; sin un plan de cuota, el
+resultado es la cuenta bloqueada otra vez.
 
-```bash
-git mv .github/workflows/type-check.yml.disabled .github/workflows/type-check.yml
-# Verificar versions de pnpm/Node, actualizar SHA pins a v7+, validar branch protection
-```
-
-GitHub Actions solo carga archivos `.yml`/`.yaml` bajo `.github/workflows/`. Renombrar con `.disabled` preserva contenido para reactivación, sin que el runner lo ejecute.
-
-**Decisión persistida**: `project_ci_postponed.md` (memory) + comentario completo en el archivo `.disabled`.
-
-> Antes de reactivar, leer `references/free-tier-optimization.md` (estimación de minutes y patrones de ahorro) y `references/security-hardening.md` (checklist pre-reactivación).
+> Los templates de este archivo (checkout, setup-node, pnpm/setup, caché, matrix,
+> seguridad) siguen siendo válidos para cuando se reactive. Lo que ya no es cierto es el
+> inventario de workflows y el estado de `type-check.yml`: hoy está **activo** en la
+> cadencia, no `.disabled`.
 
 ## Workflow del proyecto (preservado en `.disabled`)
 
@@ -154,209 +141,14 @@ jobs:
 - NO usar `pull_request_target` — reforzado (antes era "no necesario", ahora es "vector crítico conocido")
 - Revisar que Dependabot bump de actions/pnpm pase cooldown antes de merge
 
-## CRITICAL: Checkout v6.1.0 — pull_request_target bloqueado
-
-**Fecha de enforcement**: 20 de julio de 2026 (backport a v6, v5, v4, v3, v2). [fuente: https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/]
-
-`actions/checkout@v7.0.1` (successor de v6.1.0) mantiene `pull_request_target` from forks **BLOCKED BY DEFAULT**. No se hace checkout del código del PR — el runner no ejecuta código no confiable con accesos a secrets. No se hace checkout del código del PR — el runner no ejecuta código no confiable con accesos a secrets.
-
-### Comportamiento nuevo
-
-```yaml
-# ANTES (v6.0.x y anteriores) — el PR head se chequeaba por defecto:
-- uses: actions/checkout@v6   # fork + secrets = vector de ataque abierto
-
-# AHORA (v7+) — fork PR se bloquea automáticamente:
-- uses: actions/checkout@v7.0.1   # fork PR → error, sin checkout (checkout v7.x blocks unsafe fork PRs by default)
-```
-
-### Workarounds habilitados
-
-1. **`allow-unsafe-pr-checkout: true`** — opt-in explícito (RECOMENDADO NO USAR):
-   ```yaml
-   - uses: actions/checkout@v7.0.1
-     with:
-       allow-unsafe-pr-checkout: true
-   ```
-   Requiere `pull_request_target` + `contents: read` extra. **NO recomendado** — cada vez que uses esto, estás reabriendo el vector de ataque Wave 4.
-
-2. **`pull_request` en vez de `pull_request_target`** — la alternativa segura:
-   ```yaml
-   on:
-     pull_request:   # NO pull_request_target
-       branches: [main]
-   ```
-   No tiene acceso a secrets de repo, pero para jobs de lint/typecheck/test no es necesario.
-
-3. **`pull_request_target` + `if: github.event.pull_request.head.repo.full_name == github.repository`** — seguro condicional:
-   ```yaml
-   steps:
-     - if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-       uses: actions/checkout@v7.0.1
-     - if: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
-       run: echo "Skipping fork PR checkout for security"
-   ```
-
-### Impacto en CryptoDuels
-
-- El workflow de CI planificado ya usa `pull_request: branches: [main]`, **no usa `pull_request_target`** — zero impacto.
-- Dependabot crea PRs desde forks para `github-actions` ecosystem — los checks de tipo/lint/test seguirán funcionando (`pull_request` funciona, solo `secrets` no accesibles).
-- Si se añade un workflow con `pull_request_target` (ej. para approval bots, assign labels, webhooks externos), debe actualizar pins a `@v7+` y evaluar si se necesita `allow-unsafe-pr-checkout`.
-
-### Dependabot cooldown (2026-07-15)
-
-Dependabot introduce default package cooldown: las actualizaciones de dependencias se ralentizan automáticamente (días de espera obligatorios antes de auto-merge). Esto protege contra supply-chain attacks — un atacante con acceso a un paquete comprometido tiene ~24h window, no instantáneo. [fuente: https://github.blog/changelog/2026-07-15/dependabot-package-cooldown/]
-
-- Alineado con cooldown de 14 días post-Mini Shai-Hulud Wave 4 — Dependabot ahora fuerza el cooldown nativamente.
-- Si se usa `release-please-action`, verificar compatibilidad con cooldown (release-please mantiene sus propios timelines semver).
-
-### npm v12 — Security model (Jul 2026)
-
-npm v12 introduces security changes for CI workflows using npm (CryptoDuels uses pnpm, but npm global steps exist): [fuente: https://github.blog/changelog/2026-07-08-npm-install-time-security-deprecates/]
-
-- `allowScripts` defaults to `off` — npm install does NOT run postinstall scripts by default
-- `npm approve-scripts --allow-scripts-pending` — workflow to review and approve pending scripts
-- npm v12 deprecates install-time security features (Jul 8 changelog) — migrate to `pnpm audit`
-
-**Impacto en CryptoDuels**: `npm install -g @railway/cli` en Railway deploy step — verificar `allowScripts`. Si se usa npm en algún step, añadir `--ignore-scripts` explícito.
-
-### GitHub Code Quality GA (Jul 2026)
-
-GitHub Code Quality is now generally available (Jul 20, 2026). Permite definir quality gates via rulesets — el merge se bloquea si no pasa el quality gate. [fuente: https://github.blog/changelog/2026-07-20-github-code-quality-is-now-generally-available/]
-
-- **Configuración**: Settings → Branches → Branch protection rules → Add required status checks → GitHub Code Quality
-- **Organization-level targeting** (Jul 9): se puede aplicar a nivel de organization, no solo repo
-- **License estimate** (Jul 13): public preview — estima el coste de licencias GitHub Enterprise basado en usage
-- **Relevante para CryptoDuels**: cuando se reactive CI, se puede usar como gate adicional sobre type-check/lint/tests
-
-### GitHub MCP Server (Jul 2026)
-
-GitHub introduce agentic autofix para code scanning alerts (public preview, Jul 10). [fuente: https://github.blog/changelog/2026-07-10/agentic-autofix-for-code-scanning-alerts-in-public-preview/]
-
-- **Relevante para CryptoDuels**: Si se activa `slither.yml`, alerts de Slither autofixed por Copilot agent — reduce fix time de horas a minutos. Preview — verificar quality del fix antes de merge.
-
-### gh CLI v2.97.0 — 4 CRITICAL CVEs (Jul 31)
-
-**CRITICO**: Actualizar `gh` a v2.97.0 inmediatamente. [fuente: https://github.com/cli/cli/releases/tag/v2.97.0]
-
-| CVE | Severidad | Impacto |
-|-----|-----------|---------|
-| GHSA-3m3g-3wcr-px46 | CRITICAL | Escape sequence injection en `gh gist view`, `gh api`, `gh pr diff` |
-| GHSA-4fjg-2h4q-fwg3 | HIGH | URL path injection — valores con metacharacteres alteran el path |
-| GHSA-cg6r-mpgc-h9mm | MEDIUM | `gh auth status` imprime token en plaintext para `github_pat_*` |
-| GHSA-mm27-mwq9-fr5g | CRITICAL | `gh attestation verify` — regex injection en `--signer-repo` |
-
-**Impacto en CryptoDuels**: `gh` se usa en pre-commit hooks y posiblemente en CI workflows. Asegurar que el runner tenga `gh >= v2.97.0`.
-
-### Self-repository syntax `$/` (Jul 30)
-
-GitHub permite ahora referenciar actions/workflows propios sin `./` ni checkout. Un `uses:` que empieza con `$/` resuelve al repositorio del workflow actual en el commit exacto de ejecución. [fuente: https://github.blog/changelog/2026-07-30-reference-same-repository-actions-with-self-repository-syntax/]
-
-- **Relevante para CryptoDuels**: Cuando se cree un reusable workflow (`_setup-pnpm.yml`), se puede referenciar con `uses: $/.github/workflows/_setup-pnpm.yml` sin checkout explícito.
-- Requiere runner >= v2.336.0.
-- Mejora el SHA pinning: los refs internos se alinean automáticamente con el commit del workflow caller.
-
-### npm publish-time malware scanning (Jul 28)
-
-npm escanea paquetes publish-time antes de hacerlos disponibles. Delay típico ~5 min, hasta 15+ min en picos. [fuente: https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/]
-
-- **Impacto en CryptoDuels**: `npm install -g @railway/cli` en CI — verificar delay. `npm dist-tag` funciona mientras scanning está pendiente. `contentPolicy` + `DISCLOSURE` para dual-use content.
-
-### GitHub Actions holds malicious workflows (Jul 28)
-
-GitHub Actions now holds certain workflow runs for approval before they start — detecta workflows potencialmente maliciosos de supply chain attacks. [fuente: https://github.blog/changelog/2026-07-28-github-actions-holds-potentially-malicious-workflows-for-approval/]
-
-- **Impacto en CryptoDuels**: Si se reactiva CI, algunos workflow runs pueden ser "held" para approval si se detectan patrones sospechosos. Un collaborator con write access debe aprobar via web.
-- Solo aplica a repos publicos por ahora. GitHub Enterprise Server no aplica.
-
-### Dependabot alerts on malicious packages across more ecosystems (Jul 28)
-
-Dependabot alerts expand beyond npm to GitHub Actions, Docker, pip, etc. (Jul 28, 2026). [fuente: https://github.blog/changelog/2026-07-28-dependabot-alerts-on-malicious-packages-across-more-ecosystems/]. Cuando se reactive CI, Dependabot creará alerts para `github-actions` ecosystem también.
-
-### Restricting npm bypass-2FA granular access tokens (Jul 31)
-
-npm restringe el uso de granular access tokens que bypass-2FA para publishing de dual-use packages. [fuente: https://github.blog/changelog/2026-07-31-restricting-npm-bypass-2fa-granular-access-tokens/]
-
-- **Impacto en CryptoDuels**: No aplica directamente (no publish npm packages).
-
-### Xcode 27 runner image public preview (Jul 16)
-
-Nuevo runner image Xcode 27 en public preview. [fuente: https://github.blog/changelog/2026-07-16-xcode-27-runner-image-now-in-public-preview/]
-
-- **Impacto en CryptoDuels**: No aplica (no build iOS/macOS).
-
-### Actions steps can now run in parallel (Jun 25)
-
-GitHub Actions permite steps en paralelo dentro de un job. [fuente: https://github.blog/changelog/2026-06-25-actions-steps-can-now-be-run-in-parallel/]
-
-- **Impacto futuro**: Podría acelerar CI de CryptoDuels — pasos de setup (pnpm + node) en paralelo.
-
-## CRITICAL: Ubuntu 26.04 rollout (Oct 19 – Nov 19, 2026)
-
-El `ubuntu-latest` label migrará de Ubuntu 24.04 a Ubuntu 26.04 durante un rollout de varias semanas comenzando el 19 de octubre de 2026, completándose el 19 de noviembre de 2026. [fuente: https://github.com/actions/runner-images/issues/14748]
-
-**Cambios de toolchain en Ubuntu 26.04**:
-- GCC 13.3 → GCC 14.x
-- Python 3.12 → Python 3.12 (actualizada)
-- OpenSSL 3.0 → OpenSSL 3.3
-- Node.js 22/24 siguen soportados
-- glibc 2.35 → glibc 2.39
-
-**Impacto en CryptoDuels**:
-1. Hardhat ^3.17.0 — probar que compila en Ubuntu 26.04 (el rollout es gradual, se puede verificar en el mismo job si se necesita)
-2. pnpm 12.5.1 — no debería afectar (JavaScript puro, no nativo)
-3. Node 22 — soportado en Ubuntu 26.04 (Node.js LTS soporta 3 releases de Ubuntu)
-4. Si algún paso tiene dependencias nativas (ej. esbuild, sharp, node-gyp), verificar compatibilidad
-
-**Recomendación de pinning**:
-- Para workflows que sean **críticos y no tolerantes a cambios** en toolchain, fijar `runs-on: ubuntu-24.04` explícito hasta confirmar compatibilidad post-rollout
-- Para workflows nuevos, usar `ubuntu-24.04` hasta que Hardhat 3 y las dependencias nativas se verifiquen en Ubuntu 26.04
-- `ubuntu-slim` — verificar que también migra a Ubuntu 26.04 base (probablemente sí, por consistencia)
-
-**Ejemplo de pinning explícito**:
-```yaml
-# Fijar a ubuntu-24.04 hasta confirmar compatibilidad con Ubuntu 26.04
-jobs:
-  compile-contracts:
-    runs-on: ubuntu-24.04  # Pin explícito, no usa ubuntu-latest
-    timeout-minutes: 15
-```
-
-**Verificación post-rollout** (luego de Nov 19):
-- Cambiar `runs-on: ubuntu-24.04` → `runs-on: ubuntu-latest` (ahora = 26.04)
-- Verificar que `pnpm install --frozen-lockfile` y `hardhat compile` pasan
-- Si algo falla, pin temporal a `ubuntu-24.04` mientras se hace el fix
-
-## pnpm/setup@v3.0.0 — BREAKING CHANGES (Sep 20, 2026)
-
-`pnpm/setup`@v3.0.0 introduce dos breaking changes. [v3.0.0](https://github.com/pnpm/setup/releases/tag/v3.0.0)
-
-### BREAKING 1: runid incluido en cache key
-La key de cache ahora incluye el workflow run ID. Esto invalida la compatibilidad de cache entre runs del mismo commit.
-
-**Impacto en CryptoDuels**: 
-- Después de migrar a v3, la primera ejecución de cada workflow perderá la cache de pnpm (se regenera en el primer run)
-- A partir del segundo run, la cache se conserva correctamente
-- No es un problema de funcionalidad, solo un hit de rendimiento en el primer run post-migración
-
-### BREAKING 2: Auto-detección de Node.js version files
-v3 ahora detecta automáticamente la versión de Node.js desde `.nvmrc`, `.node-version`, `engines.node`, o el `packageManager` field. [PR #49](https://github.com/pnpm/setup/pull/49)
-
-**Impacto en CryptoDuels**:
-- El workflow de tipo-check.yml.disabled explicita `node-version: '22'` — esto sigue funcionando (explicit preference wins)
-- Sin embargo, si se añade un `.nvmrc` o `.node-version` con otro valor, la detección automática puede sobrescribir el explicito en casos edge
-- **Recomendación**: Mantener `node-version` explícito en setup-node como fuente de verdad, usar `.nvmrc` solo para dev local
-
-### Migración
-
-```yaml
-# ANTES (v2):
-- uses: pnpm/setup@v2
-  with: { version: '12.5.1' }
-
-# AHORA (v3) — mismo formato, pero considerar auto-detect:
-- uses: pnpm/setup@v3  # v3 auto-detects pnpm 12.5.1 from packageManager (omitir version)
-```
+## Version pins y seguridad (referencia fechada)
+
+Los avisos de versiones y seguridad de 2025-2026 (checkout v6.1.0, Ubuntu 26.04,
+pnpm/setup v3, release-please v5, secret scanning, tokens stateless) ya viven en
+[`references/templates-por-tipo-de-workflow.md`](references/templates-por-tipo-de-workflow.md),
+que es donde apunta la sección «Material de referencia». Estaban también copiados aquí
+dentro, y esa duplicación es lo que empujaba al archivo por encima del presupuesto de
+tokens: se borra la copia, no se crea una tercera.
 
 ## CRITICAL: release-please-action@v5.0.0 — BREAKING (Node 24)
 
