@@ -85,3 +85,11 @@ la segunda firma.
   Suite de contratos: 676/676. **Deuda nombrada**: `contracts/scripts/e2e-chance-duel.ts`,
   `e2e/duel-saigon.ts` y `e2e/keeper-saigon.ts` siguen llamando `joinDuel` y fallarán en runtime hasta
   T2/T6, que es cuando el camino de creación vuelve a existir.
+- **L4 (2026-11-16, restricción de despliegue):** T4 y T5 **no se pueden separar**. Si el worker
+  llama a `createDuelFromQueue` mientras los jugadores entran por Redis y no por la cola on-chain,
+  revierte `NotReady`; y si se queda con `createDuel`, seguimos pagando gas y fee. Peor: **actualizar
+  el proxy antes de T5 rompe el producto**, porque el lobby vivo llama `createDuelIntent`, que ya no
+  existe en el contrato nuevo. Orden obligatorio: T5 + T4 en el mismo release → desplegar web y
+  worker → **después** el upgrade del proxy → **después** `disableOperatorDuelCreation()`.
+  Nada de esto está desplegado: el vault en Saigon sigue siendo el anterior, así que el sistema
+  desplegado es coherente y solo la rama representa el estado futuro.
