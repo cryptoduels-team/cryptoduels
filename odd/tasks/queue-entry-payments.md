@@ -1,0 +1,72 @@
+# queue-entry-payments — el jugador paga todo: una entrada por jugador, sin intenciones
+
+Origen: el director pide eliminar las intenciones de duelo y que el jugador pague todo al entrar
+en la cola. Decisión de diseño en `docs/adr/0036-entry-per-player-replaces-duel-intent.md`.
+
+Hallazgo que define el alcance (verificado 2026-11-16): **el lobby en producción ya usa intenciones**
+(`LobbyContentInner.tsx:304` monta `DuelIntentSection`), y `LiveMatchmaking` —la UI de la cola— no
+la monta nadie: solo la importan sus tests. Por tanto esto no es borrar código muerto: es cambiar el
+flujo vivo. Esa es la razón de que sea un upgrade de contrato con ADR y no una limpieza.
+
+## Specs
+
+- **S1 — «Nosotros no ponemos nada nunca. Todo debería correr a cargo del jugador, siempre».**
+  Ninguna transacción del camino normal de un duelo la firma el operator. Aceptación: crear duelo,
+  pagar el fee del VRF, resolver y reembolsar son enviados por un jugador o por cualquiera con un
+  incentivo; el operator no aparece en ninguno.
+
+- **S2 — «El jugador pague todo al unirse a la cola».** Al entrar se bloquea la apuesta de su saldo
+  y nada más. Aceptación: `enterQueue` descuenta exactamente el importe del tier y suma a
+  `totalEscrow`; no se mueve RON del jugador en ese momento.
+
+- **S3 — «Que comience el duelo directamente cuando lo empareje».** Al haber dos entradas
+  compatibles, la transacción que crea el duelo la envía cualquiera (típicamente el cliente de uno de
+  los dos). Aceptación: `createDuel` sin rol, exige que ambos estén esperando el mismo tier y juego,
+  consume ambas marcas de forma atómica, y una segunda llamada para el mismo par no crea un segundo
+  duelo.
+
+- **S4 — «Que ya ponga esa comisión también para que se devuelva el dinero en el caso de que haya un
+  bug, caiga el worker y viceversa».** La devolución se financia con la comisión del propio duelo y
+  paga a quien la ejecute. Aceptación: `expireDuel` sigue permissionless, cobra la comisión del tier,
+  paga el bounty (hoy 0,1 USDC) topado a la mitad de lo que queda tras la comisión, y devuelve el
+  resto a los dos jugadores. Nada de esto cambia con la entrada.
+
+- **S5 — «Las intenciones hay que eliminarlas».** No queda ninguna función, tipo ni UI de intención.
+  Aceptación: `createDuelIntent`, `joinDuel` y `cancelDuelIntent` no existen; `pgrep`/`git grep` de
+  `DuelIntent` solo devuelve el histórico del ADR y las migraciones de storage.
+
+- **S6 — ningún camino nuevo para atrapar dinero.** Una entrada vive como máximo 10 minutos y
+  `leaveQueue` la devuelve siempre, incluso en pausa. Aceptación: test de que tras el TTL el importe
+  se puede recuperar sin intervención; test de que `leaveQueue` no se pausa.
+
+## Tasks
+
+| ID | Spec | Tarea | Ruta | Commit |
+|---|---|---|---|---|
+| T1 | S2, S6 | **Contrato: entrada de cola.** `enterQueue(tierId, gameType)`, `leaveQueue()`, `renewEntry()`, TTL 10 min, storage nuevo con hueco. Tests: bloqueo exacto, devolución, no pausable, TTL vencido. | contracts | — |
+| T2 | S3 | **Contrato: `createDuel` permissionless con doble readiness.** Consumo atómico, mismo tier y juego, idempotente por par, sin `onlyRole`. Tests: doble llamada, par cruzado, readiness insuficiente, skill vs azar. | contracts | — |
+| T3 | S5 | **Contrato: borrar intenciones.** Vaciar storage (sin romper el layout), quitar las tres funciones y sus eventos. `storage:check` verde. | contracts | — |
+| T4 | S1 | **Worker: emparejar entradas, no firmar.** El matcher deja de llamar `createDuel`; publica el par y dispara la creación del lado del cliente. Tests de que no se envía ninguna tx del operator en el camino normal. | worker | — |
+| T5 | S5 | **Web: un solo flujo.** El lobby firma `enterQueue`, espera, y al emparejarse envía `createDuel` con el fee. Se borra `DuelIntentSection`, `JoinIntentPanel`, `useCreateDuelIntent`, `useJoinIntent` y `LiveMatchmaking` con sus tests. | frontend | — |
+| T6 | S1, S4 | **Verificación end-to-end en Saigon** con dos wallets reales: entrar en cola, emparejar, crear, resolver, y un duelo que expira con reembolso. Sin esto no se declara hecho. | contracts + worker | — |
+
+**Orden obligatorio**: T1 → T2 → T3 (el contrato primero, porque T4 y T5 dependen de sus firmas) y
+T6 al final. T4 y T5 pueden ir en paralelo tras T2.
+
+**Lo que no entra**: verificación del emparejamiento (el worker sigue decidiendo el par; un worker
+comprometido puede emparejar dos jugadores cualesquiera del mismo tier — documentado como riesgo
+aceptado en el ADR). Tampoco sesiones de firma anticipada (C12 del checklist), que son lo que quitará
+la segunda firma.
+
+## Log
+
+- **L1 (2026-11-16, director):** «La intención de duelo hay que borrarla. Por tanto, hay que trabajar
+  la forma de que el jugador pague todo al unirse a la cola. Nosotros no ponemos nada. Tal vez […]
+  que el jugador pague por adelantado para que comience el duelo directamente cuando lo empareje con
+  otro jugador. Y fuera. Y que ya ponga esa comisión también para que se devuelva el dinero en el
+  caso de que haya un bug, caiga el worker y viceversa». Después: «adelante. Lo apruebo. Procede con
+  el plan completo. Y las intenciones hay que eliminarlas».
+- **L2 (2026-11-16, verificación previa):** el lobby vivo usa intenciones; la UI de cola
+  (`LiveMatchmaking`) no la monta nadie. El camino de cola con `createDuel` del operator paga gas y
+  fee del VRF desde nuestra wallet y no lo ofrece ninguna pantalla. `operatorDuelCreationDisabled ==
+  false` en Saigon.
