@@ -60,6 +60,14 @@ test('slugifies headings the way GitHub anchors do', () => {
   assert.equal(slugifyHeading('duels-expiring'), 'duels-expiring');
 });
 
+test('reads the real Axiom field form, where OTLP flattens to attributes.action', () => {
+  assert.deepEqual([...actionsInQuery("| where ['attributes.action'] == 'a'")], ['a']);
+  assert.deepEqual([...actionsInQuery("| where ['attributes.action'] in ('a', 'b')")].sort(), [
+    'a',
+    'b',
+  ]);
+});
+
 test('reads both equality and in-list filters', () => {
   assert.deepEqual([...actionsInQuery("| where action == 'a'")], ['a']);
   assert.deepEqual([...actionsInQuery("| where action in ('a', 'b')")].sort(), ['a', 'b']);

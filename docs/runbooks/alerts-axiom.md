@@ -29,6 +29,24 @@ alertas**, y ese es el fallo que ninguna herramienta arregla. Estas cuatro son s
 CPU, memoria y reinicios **no** están aquí: viven en los dashboards de Railway. Un reinicio que
 se recupera solo no es un incidente; un duelo que no se resuelve sí.
 
+## El esquema real: `attributes.<campo>`
+
+El transporte OTLP **aplana los campos con prefijo**: el evento que el logger escribe como
+`{ action, duelId }` llega a Axiom como `attributes.action` y `attributes.duelId`, junto con
+`severity_text`, `resource.*` y `service.name`. APL direcciona esos nombres entre corchetes:
+`['attributes.action']`.
+
+Consecuencia práctica, medida el 2026-11-16: una query con `where action == 'x'` **falla con
+`invalid field: "action"`**, y Axiom valida la query antes de guardar el monitor, así que el
+alta no se crea. Las cinco queries de este repositorio se validaron contra el dataset real con
+`axiom query` (el CLI, ya autenticado) antes de tocar la consola: cuatro devuelven filas, la de
+saldo queda pendiente porque su campo aún no existe (ver abajo).
+
+**Un monitor sobre un campo nunca ingerido no se puede crear.** `operator-balance-low` filtra por
+`attributes.duelsServable`, que solo emite el worker que incluya ese campo: hasta que ese build
+esté desplegado, el sync lo marca `pending-deploy` con el motivo y sigue con el resto, en vez de
+abortar a medias. Tras el despliegue, una segunda ejecución de `--apply` lo crea.
+
 ## Crear los monitores: un comando, no cinco clics
 
 Los monitores se crean desde `ops/axiom-alerts.json`, que es la fuente única. El script es

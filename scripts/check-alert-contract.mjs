@@ -23,7 +23,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isMain } from './lib/is-main.mjs';
 
-const ACTIONS_IN_QUERY = [/action\s*==\s*'([^']+)'/g, /action\s+in\s*\(([^)]*)\)/g];
+// Axiom stores an OTLP attribute as `attributes.action`, which APL addresses as
+// ['attributes.action']. The optional quote/bracket tail matches both that form
+// and the bare `action` a fixture or a different exporter may use.
+const ACTIONS_IN_QUERY = [/action['\]]*\s*==\s*'([^']+)'/g, /action['\]]*\s+in\s*\(([^)]*)\)/g];
 const REQUIRED_FIELDS = [
   'name',
   'severity',

@@ -79,6 +79,28 @@ test('plans an update naming the changed fields when drift exists', () => {
   assert.deepEqual(step.changed, ['threshold']);
 });
 
+test('a monitor waiting on a deployed field is pending, not a failure and not dropped', () => {
+  const specWithPending = {
+    monitors: [
+      { ...SPEC_MONITOR, name: 'operator-balance-low', requiresDeployedField: ['attributes.x'] },
+    ],
+  };
+  const [step] = planChanges(specWithPending, [], NOTIFIER);
+  assert.equal(step.action, 'pending-deploy');
+  assert.match(step.reason, /attributes.x/);
+  const { ok, pending } = summarizeDrift([step]);
+  assert.equal(ok, true);
+  assert.equal(pending.length, 1);
+});
+
+test('pending monitors can be forced, for the run after deployment', () => {
+  const specWithPending = {
+    monitors: [{ ...SPEC_MONITOR, requiresDeployedField: ['attributes.x'] }],
+  };
+  const [step] = planChanges(specWithPending, [], NOTIFIER, { includePending: true });
+  assert.equal(step.action, 'create');
+});
+
 test('verify passes only when every monitor already matches', () => {
   const existing = [{ id: 'mon-1', ...toAxiomMonitor(SPEC_MONITOR, NOTIFIER) }];
   assert.equal(summarizeDrift(planChanges(spec, existing, NOTIFIER)).ok, true);

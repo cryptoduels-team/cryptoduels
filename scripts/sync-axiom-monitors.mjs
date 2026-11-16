@@ -94,10 +94,20 @@ export function changedFields(existing, desired) {
 }
 
 /** What to do for every monitor in the spec, given what already exists. */
-export function planChanges(spec, existing, notifierIds) {
+export function planChanges(spec, existing, notifierIds, { includePending = false } = {}) {
   const byName = new Map(existing.map((m) => [m.name, m]));
   return spec.monitors.map((specMonitor) => {
     const desired = toAxiomMonitor(specMonitor, notifierIds);
+    // Axiom rejects a query that references a field it has never ingested, so a
+    // monitor waiting on a worker deployment would abort the whole apply
+    // halfway through. It is reported as pending instead of silently dropped.
+    if (specMonitor.requiresDeployedField && !includePending) {
+      return {
+        action: 'pending-deploy',
+        name: desired.name,
+        reason: `needs ${specMonitor.requiresDeployedField.join(', ')} ingested first`,
+      };
+    }
     const found = byName.get(desired.name);
     if (!found) return { action: 'create', name: desired.name, payload: desired };
     const changed = changedFields(found, desired);
@@ -150,8 +160,11 @@ async function api(path, init = {}) {
  * incident is over. This answers the only question that matters afterwards.
  */
 export function summarizeDrift(plan) {
-  const drift = plan.filter((step) => step.action !== 'unchanged');
-  return { ok: drift.length === 0, drift };
+  const drift = plan.filter(
+    (step) => step.action !== 'unchanged' && step.action !== 'pending-deploy',
+  );
+  const pending = plan.filter((step) => step.action === 'pending-deploy');
+  return { ok: drift.length === 0, drift, pending };
 }
 
 async function main() {
@@ -179,9 +192,12 @@ async function main() {
   const plan = planChanges(spec, monitors, notifierIds);
 
   if (verify) {
-    const { ok, drift } = summarizeDrift(plan);
+    const { ok, drift, pending } = summarizeDrift(plan);
+    for (const step of pending) console.log(`pending    ${step.name} (${step.reason})`);
     if (ok) {
-      console.log(`verify: OK — ${plan.length} monitors match the spec`);
+      console.log(
+        `verify: OK — ${plan.length - pending.length} monitors match the spec, ${pending.length} pending deployment`,
+      );
       return;
     }
     console.error(`verify: ${drift.length} monitor(s) do not match the spec`);
@@ -196,6 +212,10 @@ async function main() {
   for (const step of plan) {
     if (step.action === 'unchanged') {
       console.log(`unchanged  ${step.name}`);
+      continue;
+    }
+    if (step.action === 'pending-deploy') {
+      console.log(`pending    ${step.name} (${step.reason}) — run again after deploying`);
       continue;
     }
     if (step.action === 'create') {
