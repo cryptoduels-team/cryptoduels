@@ -44,47 +44,6 @@ export interface MaterializeDeps {
   readonly deliveryManager?: DuelCreatedDeps['deliveryManager'];
 }
 
-/**
- * Source shape for building the fast-path callback. duelState/vaultAddress are
- * optional at the source (BotDeps may lack them) — but the builder only emits
- * a fast-path when BOTH are present. A fast-path without vaultAddress would
- * register the duel and then block the EventProcessor via hasDuel, silently
- * skipping VRF timeout tracking forever.
- */
-export type OnReceiptSource = Omit<MaterializeDeps, 'duelState' | 'vaultAddress'> & {
-  readonly duelState?: DuelStateManager;
-  readonly vaultAddress?: `0x${string}`;
-  readonly fulfillPendingVrf?: (txHash: string) => Promise<void>;
-};
-
-/**
- * Emits the fast-path callback only when the caller can materialize fully
- * (duelState + vaultAddress present — VRF tracking included). Without both,
- * returns undefined and the saga relies on EventProcessor catch-up +
- * idempotency. Shared by join-queue and both bot paths so the fast-path
- * contract lives in one place.
- */
-export function buildOnReceiptSuccess(
-  deps: OnReceiptSource,
-): ((txHash: string) => Promise<void>) | undefined {
-  const { duelState, vaultAddress } = deps;
-  if (!duelState || !vaultAddress) return undefined;
-  return async (txHash: string) => {
-    await materializeDuelFromReceipt(
-      {
-        publicClient: deps.publicClient,
-        duelState,
-        vaultAddress,
-        sessions: deps.sessions,
-        bus: deps.bus,
-        deliveryManager: deps.deliveryManager,
-      },
-      txHash,
-    );
-    await deps.fulfillPendingVrf?.(txHash);
-  };
-}
-
 export async function materializeDuelFromReceipt(
   deps: MaterializeDeps,
   txHash: string,

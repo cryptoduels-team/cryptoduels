@@ -38,10 +38,9 @@ import { vaultAbi as webVaultAbi } from '../apps/web/src/contracts/vault-abi.js'
 import { DUEL_FIELD, DUEL_FIELD_NAMES, vaultAbi } from '../apps/worker/src/operator/abi.js';
 import {
   VAULT_DUELS_FRAGMENT,
-  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
-  VAULT_INTENT_EVENT_FRAGMENT,
-  VAULT_INTENT_READ_FRAGMENTS,
-  VAULT_INTENT_WRITE_FRAGMENTS,
+  VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
+  VAULT_QUEUE_READ_FRAGMENTS,
+  VAULT_QUEUE_WRITE_FRAGMENTS,
 } from '../packages/shared/src/constants/vault-abi.js';
 
 /**
@@ -56,10 +55,9 @@ export const SHARED_ABI_FRAGMENTS: readonly AbiItemLike[] = [
   // caught that on its own — the signature is `duels(uint256)` either way — but it
   // does stop the worse case, a renamed function or a changed mutability.
   VAULT_DUELS_FRAGMENT,
-  ...VAULT_INTENT_READ_FRAGMENTS,
-  ...VAULT_INTENT_WRITE_FRAGMENTS,
-  VAULT_INTENT_EVENT_FRAGMENT,
-  VAULT_INTENT_CREATED_EVENT_FRAGMENT,
+  ...VAULT_QUEUE_READ_FRAGMENTS,
+  ...VAULT_QUEUE_WRITE_FRAGMENTS,
+  VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
 ];
 export const SHARED_ABI_PATH = 'packages/shared/src/constants/vault-abi.ts';
 /**

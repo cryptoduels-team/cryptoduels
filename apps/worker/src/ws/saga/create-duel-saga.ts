@@ -123,7 +123,6 @@ export interface SagaOptions {
   readonly eventKey?: string;
 }
 
-export { clearDuelWithRetry, compensate } from './create-duel-compensate.js';
 export {
   generateMatchEventKey,
   resetProcessedEventKeys,

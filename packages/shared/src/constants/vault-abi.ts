@@ -85,115 +85,114 @@ export const VAULT_DUELS_FRAGMENT = {
 } as const;
 
 /**
- * Duel-intent surface (ADR-0022): the player-funded creation path.
+ * Queue-entry surface (ADR-0036): the player-funded path that replaced duel
+ * intents. A player locks one tier's stake with enterQueue and waits; the duel
+ * is built later by createDuelFromQueue, which any player's client may send.
  *
- * Both the frontend (a player creates or joins with their own signature) and
- * the worker (reads open intents for matchmaking and expiry) need these, so
- * they live here instead of being copied into two hand-maintained ABIs — the
- * failure mode this module already fixed once for `balances`/`duels`.
+ * Both the frontend (a player enters, leaves, renews and creates with their own
+ * signature) and the worker (reads entries for pairing checks) need these, so
+ * they live here instead of being copied into two hand-maintained ABIs.
  *
- * Amounts are `uint96`/`uint64` on chain because the struct packs them; the
- * ABI declares the packed widths, not `uint256`, or viem decodes the wrong
- * offsets.
+ * Mutability is part of the contract, not a detail: leaveQueue is NOT pausable
+ * (a pause must never trap a player's stake), enterQueue and renewEntry ARE
+ * (a pause stops new commitments), and createDuelFromQueue is payable because
+ * for chance games msg.value is the randomness fee forwarded to the coordinator.
+ * The mutability test pins all four; the deployed vault has exactly these.
  */
-export const VAULT_INTENT_READ_FRAGMENTS = [
+export const VAULT_QUEUE_READ_FRAGMENTS = [
   {
-    inputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
-    name: 'readDuelIntent',
+    inputs: [{ internalType: 'address', name: 'player', type: 'address' }],
+    name: 'queueEntryOf',
     outputs: [
-      { internalType: 'address', name: 'player', type: 'address' },
-      { internalType: 'uint256', name: 'amount', type: 'uint256' },
-      { internalType: 'uint256', name: 'expiresAt', type: 'uint256' },
-      { internalType: 'uint8', name: 'tier', type: 'uint8' },
-      { internalType: 'uint8', name: 'gameType', type: 'uint8' },
-      { internalType: 'bool', name: 'open', type: 'bool' },
-      { internalType: 'uint8', name: 'skillAtCreation', type: 'uint8' },
+      {
+        components: [
+          { internalType: 'uint96', name: 'amount', type: 'uint96' },
+          { internalType: 'uint64', name: 'expiresAt', type: 'uint64' },
+          { internalType: 'uint8', name: 'tier', type: 'uint8' },
+          { internalType: 'uint8', name: 'gameType', type: 'uint8' },
+        ],
+        internalType: 'struct CryptoDuelsVaultAdmin.QueueEntry',
+        name: '',
+        type: 'tuple',
+      },
     ],
     stateMutability: 'view',
     type: 'function',
   },
   {
-    inputs: [{ internalType: 'address', name: 'player', type: 'address' }],
-    name: 'getOpenIntentCount',
-    outputs: [{ internalType: 'uint8', name: 'count', type: 'uint8' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [],
-    name: 'getNextIntentId',
-    outputs: [{ internalType: 'uint256', name: 'id', type: 'uint256' }],
+    inputs: [
+      { internalType: 'address', name: 'player', type: 'address' },
+      { internalType: 'uint8', name: 'tierId', type: 'uint8' },
+      { internalType: 'uint8', name: 'gameType', type: 'uint8' },
+    ],
+    name: 'isReadyFor',
+    outputs: [{ internalType: 'bool', name: '', type: 'bool' }],
     stateMutability: 'view',
     type: 'function',
   },
 ] as const;
 
-/**
- * Intent write surface. `joinDuel` is `payable` — the joiner pays the VRF fee in
- * `msg.value`. `createDuelIntent` is **not** payable: the deployed vault has no
- * `payable` on it, so attaching value reverts the transaction before it is mined.
- * Both used to be declared payable here, and that single word made every chance
- * duel created from the UI revert while skill games (value 0n) worked — the kind
- * of drift a selector-based parity gate cannot see, because the selector is the
- * same either way.
- */
-export const VAULT_INTENT_WRITE_FRAGMENTS = [
+export const VAULT_QUEUE_WRITE_FRAGMENTS = [
   {
     inputs: [
       { internalType: 'uint8', name: 'gameType', type: 'uint8' },
       { internalType: 'uint8', name: 'tierId', type: 'uint8' },
     ],
-    name: 'createDuelIntent',
-    outputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
+    name: 'enterQueue',
+    outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
   },
   {
-    inputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
-    name: 'joinDuel',
+    inputs: [],
+    name: 'leaveQueue',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [],
+    name: 'renewEntry',
+    outputs: [],
+    stateMutability: 'nonpayable',
+    type: 'function',
+  },
+  {
+    inputs: [
+      { internalType: 'address', name: 'p1', type: 'address' },
+      { internalType: 'address', name: 'p2', type: 'address' },
+      { internalType: 'uint8', name: 'gameType', type: 'uint8' },
+      { internalType: 'uint8', name: 'tierId', type: 'uint8' },
+    ],
+    name: 'createDuelFromQueue',
     outputs: [{ internalType: 'uint256', name: 'duelId', type: 'uint256' }],
     stateMutability: 'payable',
-    type: 'function',
-  },
-  {
-    inputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
-    name: 'cancelDuelIntent',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-  {
-    inputs: [{ internalType: 'uint256', name: 'intentId', type: 'uint256' }],
-    name: 'expireDuelIntent',
-    outputs: [],
-    stateMutability: 'nonpayable',
     type: 'function',
   },
 ] as const;
 
 /**
- * Emitted when a player opens an intent. This is the ONLY way a client learns
- * the new `intentId`: a transaction does not return the values of its call, so
- * without this event the UI cannot address, poll or cancel the intent it just
- * created. `DuelIntentConsumed` covers the other half (a join).
+ * Emitted when a player enters the queue. This is the ONLY way a client learns
+ * its own entry's expiry without an extra view call, and the worker uses the
+ * event stream to keep pairing state warm.
  */
-export const VAULT_INTENT_CREATED_EVENT_FRAGMENT = {
+export const VAULT_QUEUE_ENTERED_EVENT_FRAGMENT = {
   anonymous: false,
   inputs: [
-    { indexed: true, internalType: 'uint256', name: 'intentId', type: 'uint256' },
     { indexed: true, internalType: 'address', name: 'player', type: 'address' },
-    { indexed: false, internalType: 'uint8', name: 'gameType', type: 'uint8' },
-    { indexed: false, internalType: 'uint8', name: 'tier', type: 'uint8' },
-    { indexed: false, internalType: 'uint256', name: 'amount', type: 'uint256' },
+    { indexed: true, internalType: 'uint8', name: 'gameType', type: 'uint8' },
+    { indexed: true, internalType: 'uint8', name: 'tierId', type: 'uint8' },
+    { indexed: false, internalType: 'uint96', name: 'amount', type: 'uint96' },
     { indexed: false, internalType: 'uint64', name: 'expiresAt', type: 'uint64' },
   ],
-  name: 'DuelIntentCreated',
+  name: 'QueueEntered',
   type: 'event',
 } as const;
 
 /**
- * Emitted when a duel is created (via createDuel, createDuelIntent, or joinDuel).
- * The frontend uses it to know the duelId after a join tx confirms.
+ * Emitted when a duel is created (via operator createDuel or the permissionless
+ * createDuelFromQueue). The frontend uses it to know the duelId after the
+ * creation tx confirms; the worker pairs it with match:found delivery.
  */
 export const VAULT_DUEL_CREATED_FRAGMENT = {
   anonymous: false,
@@ -206,17 +205,5 @@ export const VAULT_DUEL_CREATED_FRAGMENT = {
     { internalType: 'uint256', name: 'amount', type: 'uint256' },
   ],
   name: 'DuelCreated',
-  type: 'event',
-} as const;
-
-/** Emitted when a join consumes an intent; the frontend uses it to follow the duel. */
-export const VAULT_INTENT_EVENT_FRAGMENT = {
-  anonymous: false,
-  inputs: [
-    { indexed: true, internalType: 'uint256', name: 'intentId', type: 'uint256' },
-    { indexed: true, internalType: 'uint256', name: 'duelId', type: 'uint256' },
-    { indexed: true, internalType: 'address', name: 'joiner', type: 'address' },
-  ],
-  name: 'DuelIntentConsumed',
   type: 'event',
 } as const;
