@@ -282,7 +282,18 @@ prueba, se inventa una.
 Frontera: aquí se planifica la prueba; exigir la evidencia al cerrar es de
 `verification-before-completion`, y ejecutar los gates es de ODD.
 
-### 6. Manifiesto
+### 6. Permanencia: la corrección se vuelve regla
+
+Cada vez que en esta tarea se corrija algo que un agente repetiría, el manifiesto nombra
+el **destino mecánico**, no el arreglo del archivo: regla de `biome.json`, entrada de
+`rules.yaml` del área, `scripts/check-*.mjs` con su test, o `docs/escaped-defects.md` si
+escapó a producción. **Entra en este mismo cambio.** Si es incomputable —juicio, diseño,
+producto— va a un ADR, nunca a una regla en prosa suelta.
+
+Procedimiento, criterio de elección y cómo verificar que la regla dispara:
+`.pi/skills/enterprise-review/references/permanencia.md`.
+
+### 7. Manifiesto
 
 Output final del loader — breve y accionable:
 
@@ -295,6 +306,8 @@ Workflow obligatorio (paso 3b):
   - .pi/workflow/mattpocock/<carpeta>/SKILL.md — <por qué esta fila>
 Seams (solo si la tarea escribe tests):
   - <costura> — qué atrapa / qué se le escapa
+Permanencia (paso 6):
+  - <corrección> → <regla mecánica creada, o por qué es incomputable>
 Diseño de referencia (si hubo):
   - <repo o doc> — <qué se adoptó y qué no>
 Plan de verificación (paso 5):

@@ -538,6 +538,13 @@ registro está vacío, no se inventan anti-patrones: se reporta `escaped-defects
 Editar la skill correspondiente añadiendo el anti-patrón. Ver sección original de v2.6.0
 (Paso 3.4) para el formato — no ha cambiado.
 
+#### Cada corrección es permanente
+
+Todo finding aplicado —no solo el escape repetido— responde antes de cerrar la ronda: *¿qué
+regla mecánica impide que un agente lo repita?* El destino (Biome, `rules.yaml`, script con
+test, `escaped-defects.md`) y cómo verificar que dispara: [`references/permanencia.md`](references/permanencia.md).
+La regla entra en este mismo PR; lo incomputable va a un ADR, no a prosa suelta.
+
 ### Paso 3.5: Quality gates R3
 
 Mutation score + type coverage 99%+ + bundle size dentro de threshold. Ver sección original de v2.6.0 (Paso 3.5) — no ha cambiado.
