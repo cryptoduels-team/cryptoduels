@@ -1,24 +1,49 @@
 # Cada corrección es permanente
 
-Un escape repetido ya obliga a un gate. **Todo finding aplicado** —aunque sea la primera vez— pasa
-por la misma pregunta antes de cerrar la ronda: *¿qué regla mecánica impide que un agente lo
-vuelva a escribir?* Arreglar el archivo corrige el síntoma; la regla corrige la clase. Sin esa
-pregunta, la review produce parches que el siguiente agente deshace.
+Un escape repetido ya obliga a un gate. **Todo finding aplicado** —aunque sea la primera vez—
+responde antes de cerrar la ronda a una sola pregunta: *¿cómo impido que un agente lo vuelva a
+escribir, sin que nadie tenga que cazarlo a mano?* Arreglar el archivo corrige el síntoma; la
+salida permanente corrige la clase. Sin esa pregunta, la review produce parches que el siguiente
+agente deshace.
 
-| Si el defecto… | Se convierte en | Dónde |
+**Una regla escrita es una de cinco salidas, no la predeterminada.** Casi siempre hay una más
+barata y más dura.
+
+## Las cuatro preguntas, en este orden
+
+Se para en la primera que sirva. El orden es de más barato-a-mantener a más caro-a-mantener.
+
+1. **¿Puedo rediseñar para que el error sea imposible?** No «detectarlo»: que no exista la forma de
+   escribirlo. Es la única salida que no necesita que nadie recuerde nada.
+2. **¿Lo detecta un linter o un tipo?** Sintaxis o patrón de texto: lo más barato que existe.
+3. **¿Puede el agente detectarlo ejecutando y revisando su propio trabajo?** Necesita lógica,
+   estado o datos reales: script con test, contrato o property test.
+4. **¿Necesita una regla escrita?** Solo si nada de lo anterior puede computarlo.
+
+## Las cinco salidas
+
+| Salida | Cuándo | En este repo ya significa |
 |---|---|---|
-| lo detecta un patrón de sintaxis | regla de Biome en nivel `error` | `biome.json` |
-| lo detecta un patrón de texto | entrada `rules.yaml` del área | `.pi/skills/<área>/references/rules.yaml` |
-| necesita lógica (varios archivos, JSON, git) | script + su test | `scripts/check-*.mjs` |
-| escapó a producción | entrada del registro | `docs/escaped-defects.md` |
+| **Rediseño** | el error existe porque la API lo permite | `scripts/check-layer-imports.mjs` (imports cruzados imposibles), React Compiler (prohíbe memo manual), `noBarrelFile` |
+| **Lint** | patrón superficial, sintaxis o texto | regla de Biome en `error` · entrada de `rules.yaml` del área |
+| **Verificación** | hace falta ejecutar: estado, fondos, contratos, datos | `scripts/check-*.mjs` + su test · property tests · invariantes de Foundry |
+| **Regla escrita** | juicio humano que hoy no se computa | ADR (`docs/adr/`) + skill del área · `docs/escaped-defects.md` si escapó |
+| **Revisión humana** | decisión de producto o riesgo aceptado | senior gate · judgment-day · la pregunta obligatoria en R3 |
 
-**La regla entra en este mismo PR.** Una regla prometida para después es una regla que no
-existe; el diff de la review es el único momento en que el defecto está fresco.
+**Regla escrita y revisión humana son legítimas, no un fracaso.** Lo que no se acepta es una
+regla en prosa suelta disfrazada de solución: si no la lee nadie en el momento correcto, no
+protege. Un ADR al menos se cita, y el trajectory gate bloquea un `biome-ignore` sin razón
+declarada.
 
-**Verificar que dispara**, no solo que existe: escribir la violación real y ver que el lint
-lo marca (regla del propio repo en `docs/product/CONVENTIONS.md` §«Cómo se verifica un
-cambio de lint»). Una regla que nunca se ha visto fallar es una regla no verificada.
+## Lo que no cambia
 
-**Si nada puede computarlo** —juicio, diseño, producto, prioridad— no se escribe una regla
-en prosa suelta: se propone ADR y se dice por qué es incomputable. La prosa no se recuerda;
-un ADR al menos se cita, y el trajectory gate bloquea un `biome-ignore` sin razón declarada.
+**La salida entra en este mismo PR.** Prometida para después es prometida para nunca: el diff de
+la review es el único momento en que el defecto está fresco y el contexto a mano.
+
+**Verificar que dispara**, no solo que existe: escribir la violación real y ver que el gate la
+marca (regla del propio repo en `docs/product/CONVENTIONS.md` §«Cómo se verifica un cambio de
+lint»). Un gate que nunca se ha visto fallar es un gate no verificado.
+
+**Si el rediseño es caro, se dice el precio y se decide.** Un rediseño que cuesta una semana
+para un defecto de una vez al año no es la respuesta: se elige la salida de abajo y se anota el
+porqué en el ADR. Lo que no vale es elegir la prosa por comodidad y llamarlo decisión.

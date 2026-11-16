@@ -282,15 +282,20 @@ prueba, se inventa una.
 Frontera: aquí se planifica la prueba; exigir la evidencia al cerrar es de
 `verification-before-completion`, y ejecutar los gates es de ODD.
 
-### 6. Permanencia: la corrección se vuelve regla
+### 6. Permanencia: la corrección se vuelve permanente
 
-Cada vez que en esta tarea se corrija algo que un agente repetiría, el manifiesto nombra
-el **destino mecánico**, no el arreglo del archivo: regla de `biome.json`, entrada de
-`rules.yaml` del área, `scripts/check-*.mjs` con su test, o `docs/escaped-defects.md` si
-escapó a producción. **Entra en este mismo cambio.** Si es incomputable —juicio, diseño,
-producto— va a un ADR, nunca a una regla en prosa suelta.
+Cada vez que en esta tarea se corrija algo que un agente repetiría, el manifiesto nombra la
+**salida permanente**, no el arreglo del archivo. Cuatro preguntas en orden, parando en la
+primera que sirva: **¿puedo rediseñar para que el error sea imposible?** → ¿lo detecta un
+linter o un tipo? → ¿puede el agente detectarlo ejecutando su propio trabajo? → ¿necesita una
+regla escrita? Una regla escrita es **una de cinco salidas, no la predeterminada**: rediseño,
+lint (Biome en `error` o `rules.yaml` del área), verificación (`scripts/check-*.mjs` con test),
+regla escrita (ADR + skill), o revisión humana con el porqué declarado.
 
-Procedimiento, criterio de elección y cómo verificar que la regla dispara:
+**Entra en este mismo cambio.** Si el rediseño es caro, se dice el precio y se decide; lo que no
+vale es prosa suelta disfrazada de solución.
+
+Procedimiento, tabla de salidas y cómo verificar que el gate dispara:
 `.pi/skills/enterprise-review/references/permanencia.md`.
 
 ### 7. Manifiesto
@@ -307,7 +312,7 @@ Workflow obligatorio (paso 3b):
 Seams (solo si la tarea escribe tests):
   - <costura> — qué atrapa / qué se le escapa
 Permanencia (paso 6):
-  - <corrección> → <regla mecánica creada, o por qué es incomputable>
+  - <corrección> → <rediseño / lint / verificación / regla escrita / revisión humana>
 Diseño de referencia (si hubo):
   - <repo o doc> — <qué se adoptó y qué no>
 Plan de verificación (paso 5):

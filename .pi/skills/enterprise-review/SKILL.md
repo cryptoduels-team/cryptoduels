@@ -540,10 +540,12 @@ Editar la skill correspondiente añadiendo el anti-patrón. Ver sección origina
 
 #### Cada corrección es permanente
 
-Todo finding aplicado —no solo el escape repetido— responde antes de cerrar la ronda: *¿qué
-regla mecánica impide que un agente lo repita?* El destino (Biome, `rules.yaml`, script con
-test, `escaped-defects.md`) y cómo verificar que dispara: [`references/permanencia.md`](references/permanencia.md).
-La regla entra en este mismo PR; lo incomputable va a un ADR, no a prosa suelta.
+Todo finding aplicado —no solo el escape repetido— responde antes de cerrar la ronda: *¿cómo
+impido que un agente lo repita sin que nadie lo cace a mano?* Cuatro preguntas en orden —
+rediseñar para que sea imposible, linter o tipo, verificación ejecutable, y solo al final una
+regla escrita — y cinco salidas, ninguna predeterminada: [`references/permanencia.md`](references/permanencia.md).
+La salida entra en este mismo PR; si el rediseño es caro se dice su precio y se decide, no se
+sustituye por prosa.
 
 ### Paso 3.5: Quality gates R3
 
