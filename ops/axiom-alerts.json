@@ -57,6 +57,18 @@
       "threshold": 3,
       "comparison": "above",
       "runbook": "docs/runbooks/alerts-axiom.md#vrf-sla-missed"
+    },
+    {
+      "name": "operator-balance-low",
+      "severity": "warning",
+      "why": "The operator pays for its own gas; if it runs dry, fulfilments stop and chance duels fall to the fallback ladder. Expressed on duelsServable rather than a RON threshold so it does not go stale when gas moves, and measured against the calibration in docs/runbooks/vrf-fee-calibration.md.",
+      "type": "threshold",
+      "apl": "['cryptoduels-worker'] | where action in ('balance:tier_change', 'balance:emergency') | where duelsServable < 2000 | summarize count() by bin(_time, 1h)",
+      "frequencyMinutes": 30,
+      "rangeMinutes": 120,
+      "threshold": 0,
+      "comparison": "above",
+      "runbook": "docs/runbooks/operator-wallet-custody.md#3-alerta-de-saldo-en-duelos-servibles-no-en-ron"
     }
   ]
 }

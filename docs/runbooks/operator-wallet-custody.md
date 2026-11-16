@@ -72,8 +72,12 @@ discutir, no medidas contra tráfico real porque aún no hay tráfico.
 Añadir un segundo umbral mínimo **absoluto** para break-glass: `emergencyCancel` cuesta gas y no
 puede depender de que el saldo esté por encima del umbral de duelos.
 
-Esto requiere un log periódico desde el worker (`operator_balance_low` con el saldo y los duelos
-servibles) porque Axiom consulta logs, no la cadena. **[sin construir]**.
+**Construido** (2026-11-16): `OperatorBalanceMonitor` ya emitía `balance:tier_change` y
+`balance:emergency`; ahora ambos llevan `duelsServable`, calculado por la función pura
+`servableDuels` de `apps/worker/src/operator/balance-monitor.ts` con el coste medido como valor
+por defecto. El monitor `operator-balance-low` de `ops/axiom-alerts.json` filtra por
+`duelsServable < 2000`, así que el umbral se lee en la misma unidad que el riesgo y se recalcula
+solo cuando se re-mide el coste.
 
 ## 4. Volume cap: convertir pérdida total en pérdida acotada
 

@@ -39,14 +39,34 @@ const REQUIRED_FIELDS = [
 const SEVERITIES = new Set(['critical', 'warning']);
 const COMPARISONS = new Set(['above', 'above or equal', 'below', 'below or equal']);
 
-/** Every `action: '<x>'` literal the worker can emit. */
+/** Every action the worker can emit, in either call style. */
 export function collectEmittedActions(sourceFiles) {
   const emitted = new Set();
-  const call = /action:\s*'([^']+)'/g;
+  // `logger.info('action:name', details)` — the documented signature: the first
+  // argument IS the action and lands in the `action` field.
+  const positional = /logger\.(?:info|warn|error|debug)\(\s*'([^']+)'/g;
+  // `action: 'name'` inside a details object or a helper that builds one.
+  const field = /action:\s*'([^']+)'/g;
   for (const { text } of sourceFiles) {
-    for (const match of text.matchAll(call)) emitted.add(match[1]);
+    for (const pattern of [positional, field]) {
+      pattern.lastIndex = 0;
+      for (const match of text.matchAll(pattern)) emitted.add(match[1]);
+    }
   }
   return emitted;
+}
+
+/**
+ * GitHub's heading slug: lowercase, drop punctuation except hyphens and spaces,
+ * spaces to hyphens. Needed because a heading like `## 3. Saldo: en duelos`
+ * becomes `#3-saldo-en-duelos` — a literal comparison would never match.
+ */
+export function slugifyHeading(text) {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .replace(/\s+/g, '-');
 }
 
 /** Action tokens a single APL query depends on. */
@@ -126,14 +146,10 @@ export function validateAlerts(spec, emittedActions, runbookExists = () => true)
         // Without the file text the anchor cannot be verified; inventing a failure
         // here would be a false positive, so the existence check stands alone.
         const text = runbookExists.read(file) ?? '';
-        // GitHub keeps hyphens in an anchor, so `### duels-expiring` is
-        // `#duels-expiring`. Match the heading form directly, case-insensitively.
-        const present = new RegExp(
-          `^#{1,6}\\s+${anchor.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`,
-          'im',
-        ).test(text);
-        if (!present)
+        const headings = [...text.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => slugifyHeading(m[1]));
+        if (!headings.includes(slugifyHeading(anchor))) {
           problems.push(`${name}: runbook anchor #${anchor} has no matching heading in ${file}`);
+        }
       }
     }
   }
@@ -152,20 +168,27 @@ if (isMain) {
   }
   const spec = JSON.parse(readFileSync(specPath, 'utf8'));
 
-  // Every `.ts` under apps/worker/src that declares an `action: '<x>'` literal.
+  // Worker files that can emit an action, in either call style.
   const { execFileSync } = await import('node:child_process');
   let files = [];
   try {
-    files = execFileSync('git', ['grep', '-l', "action: '", '--', 'apps/worker/src'], {
-      cwd: root,
-      encoding: 'utf8',
-    })
+    files = execFileSync(
+      'git',
+      ['grep', '-lE', "action: '|logger\\.(info|warn|error|debug)\\(", '--', 'apps/worker/src'],
+      { cwd: root, encoding: 'utf8' },
+    )
       .split('\n')
       .filter(Boolean);
   } catch {
     files = [];
   }
-  const sourceFiles = files.map((file) => ({ text: readFileSync(join(root, file), 'utf8') }));
+  const sourceFiles = files
+    .map((file) => ({ text: readFileSync(join(root, file), 'utf8') }))
+    // The `action: '<x>'` style also appears on non-log objects (saga steps,
+    // command metadata). Only files that log at all can contribute a log action,
+    // which keeps the vocabulary from becoming a superset of everything named
+    // "action" in the tree.
+    .filter(({ text }) => text.includes('logger.'));
   const emitted = collectEmittedActions(sourceFiles);
 
   const runbookExists = (file) => existsSync(join(root, file));

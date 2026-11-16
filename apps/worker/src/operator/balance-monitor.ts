@@ -32,6 +32,34 @@ const EMERGENCY_THRESHOLD = parseEther('0.1');
 const POLL_INTERVAL_MS = 60_000;
 const DEBOUNCE_COUNT = 2;
 
+/**
+ * What one VRF fulfilment actually costs the operator, measured on Saigon over
+ * four real fulfilments on 2026-11-16 (median 0.002226 RON). See
+ * `docs/runbooks/vrf-fee-calibration.md`.
+ *
+ * This is the unit that makes the balance meaningful: an absolute RON threshold
+ * goes stale the moment gas moves, while "how many duels can I still serve"
+ * self-corrects when this constant is re-measured. Re-measure it after any
+ * upgrade that changes the fulfilment path.
+ */
+const MEASURED_FULFILMENT_COST_WEI = parseEther('0.002226');
+
+/**
+ * How many fulfilments the balance still pays for.
+ *
+ * Pure so the alert payload and its test share one definition. A zero or
+ * negative cost would divide by zero, so it degrades to 0 — the caller is
+ * already in trouble if the constant is wrong, and throwing from a periodic
+ * balance check would kill the monitor instead of reporting.
+ */
+export function servableDuels(
+  balanceWei: bigint,
+  costWei: bigint = MEASURED_FULFILMENT_COST_WEI,
+): number {
+  if (costWei <= 0n || balanceWei <= 0n) return 0;
+  return Number(balanceWei / costWei);
+}
+
 export type BalanceTierChangeCallback = (newTier: BalanceTier, previousTier: BalanceTier) => void;
 
 export class OperatorBalanceMonitor {
@@ -145,7 +173,10 @@ export class OperatorBalanceMonitor {
       this.lastObservedTier = newTier;
       this.consecutiveAgree = 1;
       // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
-      logger.info('balance:initial_tier', { tier: newTier });
+      logger.info('balance:initial_tier', {
+        tier: newTier,
+        duelsServable: servableDuels(operatorWei),
+      });
       return {
         tier: newTier,
         operatorRon: operatorWei,
@@ -161,17 +192,30 @@ export class OperatorBalanceMonitor {
       this.committedTier = newTier;
       this.consecutiveAgree = 0;
       // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
-      logger.info('balance:tier_change', { from: prevCommitted, to: newTier });
+      logger.info('balance:tier_change', {
+        from: prevCommitted,
+        to: newTier,
+        duelsServable: servableDuels(operatorWei),
+      });
       this.onTierChange(newTier, prevCommitted);
     }
 
     // Per-tier logging
     if (newTier === 'EMERGENCY') {
-      logger.warn('balance:emergency', { balanceWei: operatorWei.toString() });
+      logger.warn('balance:emergency', {
+        balanceWei: operatorWei.toString(),
+        duelsServable: servableDuels(operatorWei),
+      });
     } else if (newTier === 'CRITICAL') {
-      logger.error('balance:critical', { balanceWei: operatorWei.toString() });
+      logger.error('balance:critical', {
+        balanceWei: operatorWei.toString(),
+        duelsServable: servableDuels(operatorWei),
+      });
     } else if (newTier === 'WARNING') {
-      logger.warn('balance:warning', { balanceWei: operatorWei.toString() });
+      logger.warn('balance:warning', {
+        balanceWei: operatorWei.toString(),
+        duelsServable: servableDuels(operatorWei),
+      });
     }
 
     return {

@@ -8,10 +8,16 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { actionsInQuery, collectEmittedActions, validateAlerts } from './check-alert-contract.mjs';
+import {
+  actionsInQuery,
+  collectEmittedActions,
+  slugifyHeading,
+  validateAlerts,
+} from './check-alert-contract.mjs';
 
 const EMITTED = collectEmittedActions([
   { text: "logger.info({ action: 'duel_expiration' }, 'x');" },
+  { text: "logger.info('balance:tier_change', { duelsServable: 1 });" },
   { text: "logger.warn({ action: 'vrf_sla_missed', meta: 1 }, 'y');" },
   { text: "logger.error({ action: 'vrf_fulfill_failed' }, 'z');" },
 ]);
@@ -30,12 +36,28 @@ const monitor = (over = {}) => ({
   ...over,
 });
 
-test('collects every emitted action literal', () => {
+test('collects every emitted action literal, in both call styles', () => {
   assert.deepEqual([...EMITTED].sort(), [
+    'balance:tier_change',
     'duel_expiration',
     'vrf_fulfill_failed',
     'vrf_sla_missed',
   ]);
+});
+
+test('collects the positional logger style, which is the documented signature', () => {
+  const collected = collectEmittedActions([
+    { text: "logger.error('balance:emergency', { x: 1 });" },
+  ]);
+  assert.deepEqual([...collected], ['balance:emergency']);
+});
+
+test('slugifies headings the way GitHub anchors do', () => {
+  assert.equal(
+    slugifyHeading('3. Alerta de saldo: en duelos servibles, no en RON'),
+    '3-alerta-de-saldo-en-duelos-servibles-no-en-ron',
+  );
+  assert.equal(slugifyHeading('duels-expiring'), 'duels-expiring');
 });
 
 test('reads both equality and in-list filters', () => {
