@@ -29,26 +29,27 @@ alertas**, y ese es el fallo que ninguna herramienta arregla. Estas cuatro son s
 CPU, memoria y reinicios **no** están aquí: viven en los dashboards de Railway. Un reinicio que
 se recupera solo no es un incidente; un duelo que no se resuelve sí.
 
-## Crear los monitores (una vez, ~10 minutos)
+## Crear los monitores: un comando, no cinco clics
 
-El dataset ya existe y está probado de punta a punta (`log-shipping-axiom.md`, verificado
-2026-10-08). Pasos en <https://app.axiom.co> → **Monitors → New monitor**:
+Los monitores se crean desde `ops/axiom-alerts.json`, que es la fuente única. El script es
+idempotente por nombre: crea el que falta, actualiza el que difiere y no toca el que ya coincide.
 
-1. **Type**: `Threshold` para los cuatro.
-2. **Query**: pegar el `apl` del monitor en `ops/axiom-alerts.json`. El dataset ya viene
-   dentro de la consulta.
-3. **Threshold / comparison**: `threshold` y `comparison` del JSON. Con `threshold: 0` y
-   `above`, el monitor dispara con **una sola** ocurrencia (cuenta > 0). No usar
-   `above or equal` con umbral 0: `0 >= 0` es siempre cierto y el monitor dispararía sin parar.
-4. **Frequency / Range**: `frequencyMinutes` y `rangeMinutes` del JSON (frequency 5 = evalúa
-   cada 5 minutos; range 15 = mira los últimos 15).
-5. **Notifier**: crear uno de tipo **email** a la dirección del director y activar la app
-   móvil de Axiom para recibir push. Managed, no self-hosted: cada servicio propio es una
-   dependencia más que puede estar caída justo cuando importa.
-6. Repetir para los cuatro y **probar cada uno**: forzar el disparo (ver «Probar una alerta»).
+```
+node scripts/sync-axiom-monitors.mjs --dry-run          # imprime lo que enviaría, sin token
+AXIOM_API_TOKEN=<token> node scripts/sync-axiom-monitors.mjs --apply   --notifier "Director email"                            # crea o actualiza
+```
 
-> Si el tier gratuito no incluyera notificadores, la alternativa es un **webhook** de Axiom a un
-> bot de Telegram: mismo dato, mismo esfuerzo, un destino menos que mantener.
+- El token se crea en Axiom → **Settings → API tokens** con permiso de **Monitors** (no hace falta
+  acceso de escritura a los datos). Se pasa por entorno, nunca se escribe en el repositorio.
+- `--notifier` es el **nombre** del notificador de email en Axiom; el script lo resuelve a su id y
+  falla listando los disponibles si el nombre no existe. Si solo hay uno, se puede omitir.
+- Pedir el correo como destino es deliberado: llega al móvil por la app de correo y deja rastro
+  para el postmortem, a diferencia de una notificación efímera.
+- `alertOnNoData` va activo en todos: si el worker deja de enviar logs, la ausencia es la señal.
+  Un monitor que solo mira "cuenta > 0" estaría verde precisamente cuando no hay datos.
+
+Un monitor que existe en la spec y no en Axiom no está protegiendo nada; el `--dry-run` es la
+forma barata de verlo antes de confiar en él.
 
 ## Pulso externo del worker (`/readyz`, no `/healthz`)
 

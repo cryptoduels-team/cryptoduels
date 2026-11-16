@@ -240,6 +240,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0032-wagmi-v3-migration-plan.md](adr/0032-wagmi-v3-migration-plan.md) | **D** — Migración a Wagmi v3 bloqueada: tanto-widget declara peer `wagmi: 2.x` y usa `useAccount`, que v3 renombra | 2026-11-10 |
 | [adr/0033-chance-duel-resolution-single-owner.md](adr/0033-chance-duel-resolution-single-owner.md) | **D** — Los duelos de azar tienen un único dueño de resolución: VRF si responde, fallback blockhash si no, expiración solo al final; el oráculo nunca bloquea el resultado | 2026-11-12 |
 | [adr/0034-saigon-vrf-self-operated-coordinator.md](adr/0034-saigon-vrf-self-operated-coordinator.md) | **D** — Saigon operará su propio coordinador VRF ECVRF (interfaz idéntica a mainnet, verificador witnet MIT, oráculo del keeper); mainnet conserva el coordinador canónico | 2026-11-12 |
+| [adr/0035-operator-wallet-custody-and-spending-limits.md](adr/0035-operator-wallet-custody-and-spending-limits.md) | **D** — custodia sellada, rotación con ventana aceptada, saldo en duelos servibles y tope de gasto | 2026-11-16 |
 
 ## Runbooks — `docs/runbooks/`
 
