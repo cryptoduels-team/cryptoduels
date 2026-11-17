@@ -50,9 +50,9 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-11-10 — Foundry v1.9.0 ([release](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0)): `forge properties` (swarm invariant testing), `forge exploit` (model-assisted bug search), fork reuse (~26×), invariant shrinking (~35×), `vm.storeTransient`/`loadTransient`, gas snapshots regenerate con `new` (dynamic linking via `vm.deployCode`), `--debug` SolDB, `getRecordedLogs` excludes reverted logs, `always_use_create_2_factory` cambia msg.sender; OZ v5.7.0 stable (29-Jul-2026): EIP712 ShortString ≤31 bytes (PR #6631), Create3 (PR #6402), RateLimiter (PR #6490), SimulateCall (PR #6290), Paymaster (PR #6576), `.at()` → `.pos()` (PR #6494), `StorageLayoutUpgradeable` → `ProxyStorageSlot` (PR #6348), Governor events renamed (PR #6582), AccessManager `canCall` fix (PR #6388), ERC721/ERC1155 operator(0x0) restriction (PR #6171), Defender sunset; Slither 0.11.6; Medusa 1.5.1 con `assert*` cheatcodes (PR #806); Echidna v2.4.0 ([release](https://github.com/crytic/echidna/releases/tag/v2.4.0)): `--server` MCP (no SSE), structured JSON args, seed no combina con campaign timeout, `symExecSolverMemory` default 16384 MB, `--test-mode verification`; Aderyn 0.6.8. Verificar periodicamente versiones — ver [Slither releases](https://github.com/crytic/slither/releases), [Echidna releases](https://github.com/crytic/echidna/releases), [Foundry releases](https://github.com/foundry-rs/foundry/releases).
+> **Verificado**: 2026-11-17 — Foundry v1.9.0 ([release](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0)): `forge properties` (swarm invariant testing), `forge exploit` (model-assisted bug search), fork reuse (~26×), invariant shrinking (~35×), `vm.storeTransient`/`loadTransient`, gas snapshots regenerate con `new` (dynamic linking via `vm.deployCode`), `--debug` SolDB, `getRecordedLogs` excludes reverted logs, `always_use_create_2_factory` cambia msg.sender; OZ v5.7.0 stable (29-Jul-2026): EIP712 ShortString ≤31 bytes (PR #6631), Create3 (PR #6402), RateLimiter (PR #6490), SimulateCall (PR #6290), Paymaster (PR #6576), `.at()` → `.pos()` (PR #6494), `StorageLayoutUpgradeable` → `ProxyStorageSlot` (PR #6348), Governor events renamed (PR #6582), AccessManager `canCall` fix (PR #6388), ERC721/ERC1155 operator(0x0) restriction (PR #6171), Defender sunset; Slither 0.11.6; Medusa 1.5.1 con `assert*` cheatcodes (PR #806); Echidna v2.4.0 ([release](https://github.com/crytic/echidna/releases/tag/v2.4.0)): `--server` MCP (no SSE), structured JSON args, seed no combina con campaign timeout, `symExecSolverMemory` default 16384 MB, `--test-mode verification`; Solidity 0.8.38 optimizer bug (Yul stale storage/memory knowledge, LOADRESOLVER/EqualStoreEliminator — [release](https://github.com/argotorg/solidity/releases/tag/v0.8.38)); Aderyn 0.6.8 **RETIRED** (2026-11-13, [release](https://github.com/Cyfrin/aderyn/releases)). Verificar periodicamente versiones — ver [Slither releases](https://github.com/crytic/slither/releases), [Echidna releases](https://github.com/crytic/echidna/releases), [Foundry releases](https://github.com/foundry-rs/foundry/releases).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
-> **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna->Medusa/Halmos toolchain (ver skills hermanas).
+> **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Echidna->Medusa/Halmos toolchain (ver `slither-analysis`, `foundry-fuzz-testing`); Aderyn RETIRADO (ver NOTA abajo).
 
 ## 2026 Threat Landscape Summary
 
@@ -270,6 +270,10 @@ Fuente: [release](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0)
 - **Fork reuse (~26× mas rapido) e invariant shrinking (~35× mas rapido)**: acelerar fuzzing e invariant tests significativamente. **CryptoDuels**: reducir tiempo de CI en fuzzing.
 - **`vm.storeTransient` / `vm.loadTransient`**: acceso a transient storage (EIP-1153). **CryptoDuels**: si se usa EIP-7702 delegations en post-MVP, estas cheatcodes permiten testear transient storage en callbacks.
 
+### Solidity 0.8.38 — Optimizer Bug (2026-10)
+
+- **Yul stale storage/memory knowledge**: Un bug del optimizador Yul hacia conocimiento obsoleto de relaciones entre storage y memory, permitiendo que `LoadResolver` reemplazara loads por valores viejos y que `EqualStoreEliminator` eliminara stores necesarios. **CryptoDuels**: asegura compilación con 0.8.38+, no pin a 0.8.37 ni anterior. ([release](https://github.com/argotorg/solidity/releases/tag/v0.8.38))
+
 ## Echidna v2.4.0 — Breaking Changes (2026-11-04)
 
 Fuente: [release](https://github.com/crytic/echidna/releases/tag/v2.4.0)
@@ -291,7 +295,7 @@ Fuente: [release](https://github.com/crytic/echidna/releases/tag/v2.4.0)
 
 ```
 1. Threat Model    → Identificar superficies de ataque (este documento)
-2. Static Analysis → Slither 0.11.6 (CI, 95+ detectors) + Aderyn (segunda pasada)
+2. Static Analysis → Slither 0.11.6 (CI, 95+ detectors)
 3. Upgradeability  → slither-check-upgradeability
 4. Symbolic Exec   → Mythril + Halmos (bounded model checking)
 5. Fuzzing         → Medusa (parallel) + Echidna (targeted) / Foundry (invariant)
@@ -301,7 +305,7 @@ Fuente: [release](https://github.com/crytic/echidna/releases/tag/v2.4.0)
 9. Post-deploy     → `cast events` para verificar eventos on-chain en Ronin (PR #16238), storage hooks (PR #16286)
 ```
 
-**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.6** (Jul 2026, latest): new `msg-value-in-nonpayable` detector (PR #2923), `reentrancy-balance` detector (PR #2919), `--timing` (phase-level perf breakdown), `--exclude-location` (hide file locations), `--warn-unused-ignores` (detect unnecessary slither-disable), C3 linearization printer, ERC7201 comptime support (Sol 0.8.35), Hardhat v3 compat, `uninitialized-state` fix, `divide-before-multiply` false positive fix, dead-code FP fix, `unprotected-upgrade` accepts `onlyDelegateCall` modifier (PR #3014 — reduce FPs en UUPS), perf improvements 17-27% (transitive closure worklist, O(1) membership). **Medusa** 1.5.1 (2026): `assert*` cheatcodes soportados (PR [#806](https://github.com/crytic/medusa/pull/806)); supera a Echidna en campaigns paralelas. **Foundry**: mantener actualizado via `foundryup` con la última estable ([release](https://github.com/foundry-rs/foundry/releases)). **Echidna** 2.4.0 ([release](https://github.com/crytic/echidna/releases/tag/v2.4.0)): `--server` MCP (no SSE), structured JSON args, seed no combina con campaign timeout, `symExecSolverMemory` default 16384 MB, `--test-mode verification`; v2.3.3: RPC retries con exponential backoff (critico para Ronin RPC transitorio), `excludeViewPure`, `vm.expectRevert` family, auto-reproducers Foundry, `assertApproxEqAbs`/`assertApproxEqRel`, dynamic args symbolic; v2.3.0 [breaking] eliminados Etheno/estimateGas/symExecConcolic + `difficulty`→`prevrandao` (CryptoDuels no usa Etheno). **Aderyn v0.6.8** (latest): static analysis segunda pasada complementaria.
+**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.6** (Jul 2026, latest): new `msg-value-in-nonpayable` detector (PR #2923), `reentrancy-balance` detector (PR #2919), `--timing` (phase-level perf breakdown), `--exclude-location` (hide file locations), `--warn-unused-ignores` (detect unnecessary slither-disable), C3 linearization printer, ERC7201 comptime support (Sol 0.8.35), Hardhat v3 compat, `uninitialized-state` fix, `divide-before-multiply` false positive fix, dead-code FP fix, `unprotected-upgrade` accepts `onlyDelegateCall` modifier (PR #3014 — reduce FPs en UUPS), perf improvements 17-27% (transitive closure worklist, O(1) membership). **Medusa** 1.5.1 (2026): `assert*` cheatcodes soportados (PR [#806](https://github.com/crytic/medusa/pull/806)); supera a Echidna en campaigns paralelas. **Foundry**: mantener actualizado via `foundryup` con la última estable ([release](https://github.com/foundry-rs/foundry/releases)). **Echidna** 2.4.0 ([release](https://github.com/crytic/echidna/releases/tag/v2.4.0)): `--server` MCP (no SSE), structured JSON args, seed no combina con campaign timeout, `symExecSolverMemory` default 16384 MB, `--test-mode verification`; v2.3.3: RPC retries con exponential backoff (critico para Ronin RPC transitorio), `excludeViewPure`, `vm.expectRevert` family, auto-reproducers Foundry, `assertApproxEqAbs`/`assertApproxEqRel`, dynamic args symbolic; v2.3.0 [breaking] eliminados Etheno/estimateGas/symExecConcolic + `difficulty`→`prevrandao` (CryptoDuels no usa Etheno). **Aderyn v0.6.8**: RETIRADO por Cyfrin el 2026-11-13 ([release](https://github.com/Cyfrin/aderyn/releases)) — ya no se instala ni distribuye.
 
 > **Slither 0.11.6 key detectors** (fuente: [0.11.6 release](https://github.com/crytic/slither/releases/tag/0.11.6)):
 
@@ -318,6 +322,8 @@ Fuente: [release](https://github.com/crytic/echidna/releases/tag/v2.4.0)
 | `dead-code` | Info | Codigo inutilizable (FP fix 0.11.6 para library/virtual) |
 
 > **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md) — setup commands, CI integration, Foundry handler pattern
+
+> **NOTA**: Aderyn fue RETIRADO por Cyfrin el 2026-11-13. Binarios, archives y Homebrew manifests eliminados; URLs imprimen aviso de retiro. [Fuente](https://github.com/Cyfrin/aderyn/releases). Para segunda pasada post-Slither usar: Foundry `forge properties` (swarm invariant testing) + Medusa paralela.
 
 ### Manual Review Checklist (17 items)
 

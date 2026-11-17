@@ -25,7 +25,7 @@
 | 19 | NO COEP+COOP isolation on `/chess/*` routes (anti-WASM-thread) | Frontend |
 | 20 | Vercel preview WS allow-list scoped to staging worker only | Worker |
 | 21 | `next-resume` header blocked at reverse proxy/WAF (CVE-2026-27979) | Edge |
-| 22 | `ws` dependency pinned to `>=8.21.3` (memory exhaustion DoS fix + permessage-deflate) | Worker |
+| 22 | `ws` dependency pinned to `>=8.23.0` (GHSA-37g9 memory exhaustion via auto-pong + fragment DoS + permessage-deflate) | Worker |
 | 23 | Next.js pinned to `>=16.3.8` (GHSA-vcvr-r3jv-pc5j RCE in `next/og` + AVIF re-enabled after 16.3.3 disable + 6 GHSAs from 16.3.8) | Frontend |
 | 24 | `i18n.locales` multi-value if single locale → proxy bypass risk (CVE-2026-64642) | Frontend |
 | 25 | Next.js `>=16.3.0` for CVE-2025-13465 + `validateRSCRequestHeaders` default on | Frontend |
@@ -36,7 +36,7 @@ See `references/security-examples.md` → `anti-patterns.md` for the full table
 (27 entries). Key ones:
 
 - `origin: '*'` — allows any domain; WS hijacking
-- **Using ws < 8.21.3** — memory exhaustion DoS via tiny fragments + permessage-deflate attack
+- **Using ws < 8.23.0** — memory exhaustion DoS via auto-pong flooding (GHSA-37g9) + tiny fragments (GHSA-96hv/GHSA-58qx) + permessage-deflate
 - **Using next.js < 16.3.8** — missing GHSA-vcvr-r3jv-pc5j RCE in `next/og` ImageResponse + 4 HIGH from 16.2.11 (Server Actions DoS, proxy bypass, SSRF rewrites, SSRF custom server) + 6 GHSAs from 16.3.8 (SSRF Image Optimization HIGH). Also missing AVIF fix (16.3.3 disabled AVIF due to sharp/libvips RCE; 16.3.4 re-enabled).
 - **Using next.js < 16.3.0** — missing CVE-2025-13465 (lodash), `validateRSCRequestHeaders` not enabled by default
 - `unsafe-inline` in CSP `script-src` — nullifies XSS protection
@@ -86,6 +86,10 @@ The following topics live in `references/operational-defense.md` — load it
 Full code examples: `references/security-examples.md`
 
 ---
+
+## Verified 2026-11-17
+
+- **ws 8.23.0** (Nov 12: security fix). **GHSA-37g9-w4hg-h9qr** — Memory exhaustion DoS via unbounded automatic pong responses. Affects `>=8.0.0 <8.23.0` (includes 8.22.2 pinned by CryptoDuels). Mitigated by `maxPendingAutoPongs` (default 30). [Advisory](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr), [release](https://github.com/websockets/ws/releases/tag/8.23.0)
 
 ## Verified 2026-10-06
 

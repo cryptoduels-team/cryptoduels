@@ -55,6 +55,13 @@ rules:
     description: "maxFragments: 256 en server.ts:42 — DoS defense (ws 8.21.0+)."
     severity: info
 
+  - id: ws-security-testing/max-pending-auto-pongs
+    type: n/a
+    target: "apps/worker/src/ws/server.ts"
+    expect: "maxPendingAutoPongs.*100"
+    description: "N/A hasta subir a ws 8.23.0: el pin actual es 8.22.2 y aun no configura maxPendingAutoPongs (GHSA-37g9-w4hg-h9qr). Pasa a `type: config` cuando se aplique la mitigacion."
+    severity: info
+
   # Rate Limiting
   - id: ws-security-testing/rate-limit-token-bucket
     type: config
@@ -133,8 +140,8 @@ rules:
   - id: ws-security-testing/memory-exhaustion-test
     type: n/a
     target: "apps/worker/src/**/*.test.ts"
-    expect: "memory.*exhaustion.*test"
-    description: "N/A: Memory exhaustion tests. maxPayload 4KB y maxBufferedChunks/maxFragments ya configueados en server.ts."
+    expect: "maxPendingAutoPongs|GHSA-37g9-w4hg-h9qr|auto-pong"
+    description: "N/A: no existe test de memory exhaustion por pong automatico (GHSA-37g9-w4hg-h9qr). maxPayload 4KB y maxFragments ya estan configurados en server.ts; el vector nuevo requiere ws 8.23.0."
     severity: info
 
   - id: ws-security-testing/connection-exhaustion-test

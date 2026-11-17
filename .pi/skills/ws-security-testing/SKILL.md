@@ -28,12 +28,12 @@ metadata:
   bashPattern:
     - "ws|websocket|security.*test"
   priority: 85
-  updated: 2026-11-10
+  updated: 2026-11-17
 ---
 
 # WebSocket Security Testing — CryptoDuels
 
-> Verificado: 2026-11-10. `ws` latest: **8.22.2** (2026-11-08; bugfixes — userinfo percent-decoding, no `url.URL` mutation — **sin cambios de seguridad**; CVEs: GHSA-96hv-2xvq-fx4p/High y GHSA-58qx-3vcg-4xpx/Moderate de mayo 2026 aún vigentes). Mínimo seguro del proyecto: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.6.5** (`^4.6` — all 4.5.x security features + JSON Schema `__proto__` hardening, stricter string format validation, `z.compile()`/`z.validate()`). `ioredis` **6.0.0** (RESP3 protocol, `ioredis-mock` deprecated). OWASP WSTG v4.1 WebSocket testing, [OWASP GenAI LLM Top 10 2026](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) (publicada 2026-08-03), [Securing Agentic Applications V2](https://genai.owasp.org/) y [LLM Exploit Generation Guide 2.0](https://genai.owasp.org/) (2026-11-10, OWASP GenAI oficial). OWASP WS Security Cheat Sheet URLs devuelven 404 — no se citan como fuente verificada. MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
+> Verificado: 2026-11-17. `ws` **8.22.2** → **recomendado upgrade a 8.23.0**: [GHSA-37g9-w4hg-h9qr](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr) (High, 2026-11-12) — Memory exhaustion DoS via unbounded automatic pong responses (`maxPendingAutoPongs`); los CVEs de mayo (GHSA-96hv-2xvq-fx4p/fragmentos diminutos, GHSA-58qx-3vcg-4xpx/memoria no inicializada) **ya están parcheados en 8.22.2** (8.21.0 / 8.20.1), no se reportan como pendientes. Mínimo seguro del proyecto: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.6.5** (`^4.6` — all 4.5.x security features + JSON Schema `__proto__` hardening, stricter string format validation, `z.compile()`/`z.validate()`). `ioredis` **6.0.0** (RESP3 protocol, `ioredis-mock` deprecated). OWASP WSTG v4.1 WebSocket testing, [OWASP GenAI LLM Top 10 2026](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) (publicada 2026-08-03), [Securing Agentic Applications V2](https://genai.owasp.org/) y [LLM Exploit Generation Guide 2.0](https://genai.owasp.org/) (2026-11-10, OWASP GenAI oficial). OWASP WS Security Cheat Sheet URLs devuelven 404 — no se citan como fuente verificada. MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
 
 ## Test Frameworks
 
@@ -95,6 +95,36 @@ metadata:
 
 - Custom close codes: **4000–4999** only. Never use 1005/1006/1015 (reserved by ws runtime).
 - Document each close code with its semantic meaning (see `close-codes.ts`).
+
+### 0.7 Memory Exhaustion — Unbounded Auto Pong (GHSA-37g9-w4hg-h9qr)
+
+> **High** — [GHSA-37g9-w4hg-h9qr](https://github.com/websockets/ws/security/advisories/GHSA-37g9-w4hg-h9qr) (2026-11-12). `ws >= 8.0.0 < 8.23.0` vulnerable. CryptoDuels: **8.22.2 → upgrade a 8.23.0**.
+>
+> Un peer malicioso inunda al servidor con Ping frames y detiene lectura. El servidor responde automáticamente con un Pong por cada Ping (RFC 6455 §5.5.2). Sin límite, la memoria crece hasta OOM.
+>
+> **Mitigación**: `maxPendingAutoPongs: 100` (8.23.0+). Acota el buffer a ~3.6 KB de Pong frames bajo ataque. [Changelog](https://github.com/websockets/ws/releases/tag/8.23.0).
+
+```typescript
+describe("Unbounded auto-pong DoS (GHSA-37g9-w4hg-h9qr)", () => {
+  it("rejects ping flood when maxPendingAutoPongs set", async () => {
+    // Server created with maxPendingAutoPongs: 100
+    // Attacker sends 500 pings rapidly while not reading responses
+    // After 100 pending pongs, server rejects further pings
+  });
+
+  it("ws version >= 8.23.0 before starting server", async () => {
+    // Startup gate: this FAILS on 8.22.2 (option doesn't exist)
+    const { version } = await import("ws/package.json");
+    const [major, minor] = version.split(".").map(Number);
+    expect(major > 8 || (major === 8 && minor >= 23)).toBe(true);
+  });
+
+  it("server memory stays bounded under ping flood", async () => {
+    // Measure RSS before/after 1000 pings
+    // Patched: RSS increase ≤ 100 × pong_frame_size (~3.6 KB)
+  });
+});
+```
 
 ---
 

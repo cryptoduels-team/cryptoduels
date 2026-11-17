@@ -19,7 +19,7 @@ metadata:
   filePattern:
     - "docs/security/**"
     - "docs/templates/threat-model.md"
-  updated: "2026-11-10"
+  updated: "2026-11-17"
 ---
 
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
@@ -76,10 +76,23 @@ checklist — it informs, it never gates.
 5. **Fund-adjacent deep dives** (reentrancy, oracle/VRF manipulation,
    griefing, stuck operator nonce): reference `contract-security` and
    `self-security-audit` instead of duplicating their checklists.
-6. **Write the gap table**: gap, severity, owner, target date. Feed
-   reportable-event classification into `docs/runbooks/` via
-   incident-response.
-7. **Date the document** in its header; record reviewer sign-off at the bottom.
+6. **CRA Art. 14 reportable-event mapping** (vigente desde 2026-09-11;
+   fuente: <https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act-summary-legislative-text>).
+   Cada amenaza catalogada debe responder: ¿se reporta? ¿plazo (early
+   warning 24h, notification 72h, final ≤14d)? ¿canal (ENISA SRP)?
+   ¿evidencia? La columna `Severidad` del gap table usa CVSS 4.0
+   (spec v1.2, FIRST —
+   <https://www.first.org/cvss/specification-document> y
+   <https://www.first.org/cvss/v4.0/user-guide>): grupos Base / Threat /
+   Environmental / Supplemental, Attack Requirements (AT) explícitos,
+   impacto scoped al sistema vulnerable y subsecuentes (Scope de CVSS
+   3.1 eliminado). La skill `compliance-check` mantiene la matriz C5 que
+   liga plazos CRA al inventario de brechas.
+7. **Write the gap table**: gap, severity (CVSS 4.0 base score + vector),
+   owner, target date, CRA reportability (`yes`/`no`, `24h`/`72h`/`14d`/`n/a`),
+   evidence source. Feed reportable-event classification into
+   `docs/runbooks/` via incident-response.
+8. **Date the document** in its header; record reviewer sign-off at the bottom.
 
 ## External references
 

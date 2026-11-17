@@ -1,119 +1,69 @@
 # Reglas verificables — Skill: aderyn-analysis
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Constraint (2026-08-26): No se crean GitHub Actions workflows.
-# Reglas CI-dependent (target: .github/workflows/*.yml) están documentadas como NImpl
-# en verify-security.md. Ver sdd/skills-security-verify-findings en Engram.
+# NOTE: Aderyn is RETIRED (2026-11-13). Rules below capture what remains
+# relevant as anti-patterns, not as active Aderyn procedures.
 
 rules:
-  - id: aderyn-analysis/aderyn-config
-    type: config
-    target: "contracts/aderyn.toml"
-    expect: "version.*=.*1"
-    description: "Aderyn configuration file must exist with version = 1"
-    severity: warn
-
-  - id: aderyn-analysis/exclude-test-paths
-    type: config
-    target: "contracts/aderyn.toml"
-    expect: "exclude.*test|exclude.*mocks|exclude.*node_modules"
-    description: "Aderyn config must exclude test/, mocks/, and node_modules/ paths"
-    severity: warn
-
-  - id: aderyn-analysis/pragma-suppression
-    type: config
-    target: "contracts/aderyn.toml"
-    expect: "unspecific-solidity-pragma"
-    description: "Aderyn must suppress unspecific-solidity-pragma since project pins 0.8.28"
-    severity: warn
-
-  - id: aderyn-analysis/push-zero-suppression
-    type: config
-    target: "contracts/aderyn.toml"
-    expect: "push-zero-opcode"
-    description: "Aderyn must suppress push-zero-opcode for Solidity 0.8.28 which uses PUSH0"
-    severity: warn
-
-  - id: aderyn-analysis/highs-only-quick-check
-    type: config
-    target: ".github/workflows/*.yml"
-    expect: "highs-only|--highs-only"
-    description: "Quick pre-commit checks should use --highs-only flag for speed"
-    severity: warn
-
-  - id: aderyn-analysis/json-output
-    type: config
-    target: ".github/workflows/*.yml"
-    expect: "--output.*\\.json|aderyn-results\\.json"
-    description: "Aderyn emits JSON reports (SARIF unsupported in v0.6.x)"
-    severity: warn
-
-  - id: aderyn-analysis/centralization-risk
-    type: pattern
-    target: "contracts/**/*.sol"
-    expect: "onlyOwner|onlyRole"
-    description: "Centralization-risk detector must be run — owner/operator patterns flagged"
-    severity: warn
-
-  - id: aderyn-analysis/weak-randomness
-    type: anti-pattern
-    target: "contracts/**/*.sol"
-    expect: "block\\.timestamp.*random|blockhash.*random|block\\.timestamp.*seed|blockhash.*seed"
-    description: "block.timestamp and blockhash must NOT be used as randomness sources"
-    severity: error
-
-  - id: aderyn-analysis/unprotected-initializer
-    type: anti-pattern
-    target: "contracts/**/*.sol"
-    expect: "function initialize[^{]*\\{[^}]*__UUPSUpgradeable_init"
-    description: "initialize() must have the initializer modifier — detected by unprotected-initializer"
-    severity: error
-
-  - id: aderyn-analysis/require-with-string
-    type: anti-pattern
-    target: "contracts/**/*.sol"
-    expect: 'require.*"[^"]+"'
-    description: "require with string messages is forbidden — detected by require-with-string detector"
-    severity: error
-
-  - id: aderyn-analysis/state-variable-changes-without-events
-    type: anti-pattern
-    target: "contracts/**/*.sol"
-    expect: "balances\\[|duel\\[|inDuel\\["
-    description: "State changes must emit events — detected by state-variable-changes-without-events (renamed from state-change-without-event)"
-    severity: warn
-
-  - id: aderyn-analysis/state-variable-could-be-constant
-    type: pattern
-    target: "contracts/**/*.sol"
-    expect: "uint256|address|bool"
-    description: "State variables that never change should be constant — detected by state-variable-could-be-constant"
-    severity: info
-
-  - id: aderyn-analysis/state-variable-could-be-immutable
-    type: pattern
-    target: "contracts/**/*.sol"
-    expect: "uint256|address|bool"
-    description: "State variables set in constructor should be immutable — detected by state-variable-could-be-immutable"
-    severity: info
-
-  - id: aderyn-analysis/version-up-to-date
+  - id: aderyn-analysis/retirement-stated
     type: config
     target: ".pi/skills/aderyn-analysis/SKILL.md"
-    expect: "version_tracked:\\s*\"0\\.6\\.8\""
-    description: "version_tracked must match the latest Aderyn release (0.6.8); the verified date has its own rule"
-    severity: info
+    expect: "RETIRED"
+    description: "SKILL.md must explicitly state Aderyn is retired"
+    severity: error
+
+  - id: aderyn-analysis/retirement-quote
+    type: config
+    target: ".pi/skills/aderyn-analysis/SKILL.md"
+    expect: "release downloads withdrawn.*November.*2026"
+    description: "SKILL.md must include the literal retirement notice with date"
+    severity: error
+
+  - id: aderyn-analysis/no-install-procedure
+    type: anti-pattern
+    target: ".pi/skills/aderyn-analysis/SKILL.md"
+    expect: "npm install -g @cyfrin/aderyn|brew install cyfrin/tap/aderyn|aderyn-installer.sh"
+    description: "Installation commands must NOT appear as valid procedures; only as deprecated examples with clear warnings"
+    severity: error
 
   - id: aderyn-analysis/verified-date-current
     type: config
     target: ".pi/skills/aderyn-analysis/SKILL.md"
-    expect: "verified:\\s*2026-11-10"
-    description: "verified date must be refreshed on every deep refresh (one field per line: a single regex cannot span both fields)"
+    expect: "verified:\\s*2026-11-17"
+    description: "verified date must be refreshed on every deep refresh"
     severity: info
 
-  - id: aderyn-analysis/mcp-server-available
+  - id: aderyn-analysis/version-tracked-notation
     type: config
-    target: ".github/workflows/*.yml"
-    expect: "aderyn mcp"
-    description: "MCP server should be available for AI-assisted triage of findings"
+    target: ".pi/skills/aderyn-analysis/SKILL.md"
+    expect: "version_tracked:.*0\\.6\\.8.*RETIRED"
+    description: "version_tracked must note the retirement alongside the last version number"
     severity: info
+
+  - id: aderyn-analysis/weak-randomness-anti-pattern
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "block\\.timestamp.*random|blockhash.*random|block\\.timestamp.*seed|blockhash.*seed"
+    description: "block.timestamp and blockhash must NOT be used as randomness sources (domain invariant, regardless of tool)"
+    severity: error
+
+  - id: aderyn-analysis/unprotected-initializer-anti-pattern
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "function initialize[^{]*\\{[^}]*__UUPSUpgradeable_init"
+    description: "initialize() must have the initializer modifier (domain invariant, regardless of tool)"
+    severity: error
+
+  - id: aderyn-analysis/require-with-string-anti-pattern
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: 'require.*"[^"]+"'
+    description: "require with string messages is forbidden — enforced via gga rules, not Aderyn"
+    severity: error
+
+  - id: aderyn-analysis/state-variable-changes-without-events-anti-pattern
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "balances\\[|duel\\[|inDuel\\["
+    description: "State changes must emit events (domain invariant, regardless of tool)"
+    severity: warn
