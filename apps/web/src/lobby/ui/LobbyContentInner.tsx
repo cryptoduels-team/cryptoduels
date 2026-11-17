@@ -1,5 +1,6 @@
 'use client';
 
+import { VAULT_READ_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
 import {
   CircleIcon,
   ClockIcon,
@@ -12,16 +13,19 @@ import { m } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useOptimistic, useState, useTransition } from 'react';
-import { DuelIntentSection } from '@/duel-intent/ui/DuelIntentSection';
+import { useReadContract } from 'wagmi';
+import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import type { MockStats, MockTier } from '@/lobby/data/lobby-types';
 import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { useActiveTiers } from '@/lobby/hooks/useActiveTiers';
 import { TierGrid } from '@/lobby/tier-select/TierGrid';
 import { GameCard } from '@/lobby/ui/GameCard';
 import { SearchButton } from '@/lobby/ui/SearchButton';
+import { QueueSection } from '@/queue/ui/QueueSection';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { useWallet } from '@/wallet/context/WalletContext';
+import { useWsContext } from '@/ws/WebSocketProvider';
 
 // ─── Stagger variants for game card list (D3: staggered orchestration) ───
 // Parent and children MUST reside in the identical Client Component tree.
@@ -154,6 +158,31 @@ function LobbyContentInner() {
   const [mockStats, setMockStats] = useState<MockStats | null>(null);
 
   const { inactiveTierIds } = useActiveTiers();
+
+  // VRF fee — read once, shared by the QueueSection.
+  const {
+    data: vrfFee,
+    isError: feeReadFailed,
+    refetch: refetchFee,
+  } = useReadContract({
+    address: VAULT_ADDRESS,
+    abi: VAULT_READ_FRAGMENTS,
+    functionName: 'vrfFeeFallback',
+    chainId: CHAIN_ID,
+    query: {
+      enabled: Boolean(VAULT_ADDRESS),
+      staleTime: 60_000,
+      refetchOnWindowFocus: 'always',
+      retry: 2,
+    },
+  });
+
+  // Game type derived from the selected mode — used by the QueueSection.
+  const gameType = selectedMode === 'chess' ? 3 : selectedMode === 'pong' ? 4 : 0;
+
+  // Commit required from WS (null when not paired).
+  const wsCtx = useWsContext();
+  const commitRequired = wsCtx?.commitRequired ?? null;
 
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
@@ -300,8 +329,35 @@ function LobbyContentInner() {
             label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}
           />
 
-          {/* Duel intent — create or join */}
-          <DuelIntentSection />
+          {/* Queue entry — enter, wait, create */}
+          {selectedTierId !== null && (
+            <QueueSection
+              gameType={gameType}
+              tierId={selectedTierId}
+              vrfFee={vrfFee}
+              commitRequired={commitRequired}
+              onBack={undefined}
+            />
+          )}
+
+          {feeReadFailed && (
+            <article
+              role="alert"
+              className="w-full rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4"
+            >
+              <p className="text-[13px] text-amber-400">
+                No se pudo leer la comisión de azar. Sin ese dato no se puede crear un duelo de
+                azar.
+              </p>
+              <button
+                type="button"
+                onClick={() => void refetchFee()}
+                className="mt-2 text-[13px] text-accent underline-offset-2 hover:underline"
+              >
+                Reintentar
+              </button>
+            </article>
+          )}
 
           {/* Secondary CTA — practice mode */}
           <Link

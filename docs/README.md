@@ -241,6 +241,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0033-chance-duel-resolution-single-owner.md](adr/0033-chance-duel-resolution-single-owner.md) | **D** — Los duelos de azar tienen un único dueño de resolución: VRF si responde, fallback blockhash si no, expiración solo al final; el oráculo nunca bloquea el resultado | 2026-11-12 |
 | [adr/0034-saigon-vrf-self-operated-coordinator.md](adr/0034-saigon-vrf-self-operated-coordinator.md) | **D** — Saigon operará su propio coordinador VRF ECVRF (interfaz idéntica a mainnet, verificador witnet MIT, oráculo del keeper); mainnet conserva el coordinador canónico | 2026-11-12 |
 | [adr/0035-operator-wallet-custody-and-spending-limits.md](adr/0035-operator-wallet-custody-and-spending-limits.md) | **D** — custodia sellada, rotación con ventana aceptada, saldo en duelos servibles y tope de gasto | 2026-11-16 |
+| [adr/0036-entry-per-player-replaces-duel-intent.md](adr/0036-entry-per-player-replaces-duel-intent.md) | **D** — una entrada por jugador sustituye la intención de duelo; el jugador paga gas y fee | 2026-11-16 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -251,7 +252,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [runbooks/README.md](runbooks/README.md) | **R** — Playbook maestro de respuesta a incidentes (severidad, roles, catálogo) | 2026-11-11 |
 | [runbooks/operator-wallet-down.md](runbooks/operator-wallet-down.md) | **R** — Operator wallet caída/agotada | 2026-10-27 |
 | [runbooks/redis-loss.md](runbooks/redis-loss.md) | **R** — Pérdida de Redis (total o parcial): diagnóstico, reconstrucción por clase de durabilidad y ensayo | 2026-11-08 |
-| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa corregida a la escalera de ADR-0033) | 2026-11-12 |
+| [runbooks/vrf-callback-stuck.md](runbooks/vrf-callback-stuck.md) | **R** — Callback VRF atascado (premisa corregida a la escalera de ADR-0033) | 2026-11-16 |
 | [runbooks/vrf-coordinator-mismatch.md](runbooks/vrf-coordinator-mismatch.md) | **R** — Coordinador VRF desalineado: arranque rechazado o firma pausada | 2026-11-09 |
 | [runbooks/vrf-forensics.md](runbooks/vrf-forensics.md) | **R** — Forense de un duelo de azar: qué coordinador usa el vault (immutable, no storage), los dos relojes del respaldo, y si el VRF se pidió y se cumplió | 2026-11-14 |
 | [runbooks/vrf-coordinator-deploy.md](runbooks/vrf-coordinator-deploy.md) | **R** — Poner en marcha el coordinador VRF propio: clave del oráculo, deploy, upgrade del vault, calibración del coste y comprobación de punta a punta | 2026-11-13 |

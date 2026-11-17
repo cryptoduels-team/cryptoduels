@@ -14,8 +14,18 @@ import type { Redis } from 'ioredis';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { probeWireRedis, useWireRedis } from '../../../test-support/redis-wire.js';
 import { COIN_FLIP, TIER_1 } from '../../__tests__/factories/constants.js';
-import { createDuelSaga, resetProcessedEventKeys } from './create-duel-saga.js';
+import { createDuelSaga, resetProcessedEventKeys, type SagaDeps } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
+
+/**
+ * A saga run is observable by the two commit notifications it sends — one per
+ * player. notifyPending uses notifyPlayers, so this counts only commit_required.
+ */
+function commitCount(deps: SagaDeps): number {
+  const mock = deps.sessions.notifyPlayer as unknown as ReturnType<typeof vi.fn>;
+  return mock.mock.calls.filter((c) => (c[1] as { type: string }).type === 'match:commit_required')
+    .length;
+}
 
 const PROCESSED_KEY = 'saga:processed-events';
 const TTL_BASE_SECONDS = 7 * 24 * 3600;
@@ -85,10 +95,10 @@ describe.skipIf(!available)('Idempotency key saga — Redis path (wire)', () => 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey });
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey });
 
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+    expect(commitCount(deps)).toBe(2);
   });
 
-  it('creates one duel when two sagas claim the same event key at the same time', async () => {
+  it('runs the saga once when two sagas claim the same event key at the same time', async () => {
     const redis = wire();
     const deps = makeDeps({ redis: redis as never });
     const eventKey = '0xrace:0';
@@ -99,7 +109,7 @@ describe.skipIf(!available)('Idempotency key saga — Redis path (wire)', () => 
       createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey }),
     ]);
 
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+    expect(commitCount(deps)).toBe(2);
   });
 
   it('lets different event keys through independently', async () => {
@@ -109,7 +119,7 @@ describe.skipIf(!available)('Idempotency key saga — Redis path (wire)', () => 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey: '0xaaa:0' });
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey: '0xbbb:1' });
 
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+    expect(commitCount(deps)).toBe(4);
     expect(await wire().scard(PROCESSED_KEY)).toBe(2);
   });
 
@@ -120,7 +130,7 @@ describe.skipIf(!available)('Idempotency key saga — Redis path (wire)', () => 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+    expect(commitCount(deps)).toBe(4);
     expect(await redis.exists(PROCESSED_KEY)).toBe(0);
   });
 
@@ -129,8 +139,10 @@ describe.skipIf(!available)('Idempotency key saga — Redis path (wire)', () => 
     const deps = makeDeps({
       redis: redis as never,
       matchmaking: compensatedMatchmaking() as never,
+      // The only failure source left: the pre-flight check raises
+      // PlayerAlreadyInDuelError, the saga compensates, the key is removed.
+      onChainDuelCheck: async () => true,
     });
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValueOnce(new Error('tx reverted'));
 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey: '0xfail:0' });
 
@@ -142,13 +154,13 @@ describe.skipIf(!available)('Idempotency key saga — Redis path (wire)', () => 
     const deps = makeDeps({
       redis: redis as never,
       matchmaking: compensatedMatchmaking() as never,
+      onChainDuelCheck: async () => true,
     });
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValueOnce(new Error('tx reverted'));
 
     await expect(
       createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey: '0xfail-srem:0' }),
     ).resolves.toBeUndefined();
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+    expect(commitCount(deps)).toBe(0);
   });
 
   it('falls back to the in-memory set when Redis is unreachable', async () => {
@@ -159,6 +171,6 @@ describe.skipIf(!available)('Idempotency key saga — Redis path (wire)', () => 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps, { eventKey });
 
     // The outage must not disable deduplication: the second call is still a replay.
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(1);
+    expect(commitCount(deps)).toBe(2);
   });
 });

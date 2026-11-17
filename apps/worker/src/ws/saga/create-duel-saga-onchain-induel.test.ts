@@ -9,18 +9,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
-import {
-  createDuelSaga,
-  resetDuelCircuitBreaker,
-  resetProcessedEventKeys,
-} from './create-duel-saga.js';
+import { createDuelSaga, resetProcessedEventKeys } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ── Tests ─────────────────────────────────────────────────────────────
 
 describe('createDuelSaga — on-chain inDuel check', () => {
   beforeEach(() => {
-    resetDuelCircuitBreaker();
     resetProcessedEventKeys();
   });
 
@@ -37,7 +32,7 @@ describe('createDuelSaga — on-chain inDuel check', () => {
     expect(onChainCheck).toHaveBeenCalledWith(PLAYER_2);
 
     // createDuel still called
-    expect(deps.duelCreator.createDuel).toHaveBeenCalled();
+    expect(deps.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
   });
 
   it('O.2 — player1 already inDuel → saga aborts, compensation clears both players', async () => {
@@ -56,7 +51,7 @@ describe('createDuelSaga — on-chain inDuel check', () => {
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
     // createDuel NOT called (check failed before submit step)
-    expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+    expect(deps.sessions.notifyPlayer).not.toHaveBeenCalled();
 
     // Both players compensated (inDuel cleared + requeued)
     expect(await queue.isInDuel(PLAYER_1)).toBe(false);
@@ -79,7 +74,7 @@ describe('createDuelSaga — on-chain inDuel check', () => {
     const match = makeMatch();
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-    expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+    expect(deps.sessions.notifyPlayer).not.toHaveBeenCalled();
     expect(await queue.isInDuel(PLAYER_1)).toBe(false);
     expect(await queue.isInDuel(PLAYER_2)).toBe(false);
   });
@@ -90,18 +85,16 @@ describe('createDuelSaga — on-chain inDuel check', () => {
 
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-    expect(deps.duelCreator.createDuel).toHaveBeenCalled();
+    expect(deps.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
   });
 
   it('O.5 — onChainDuelCheck throws → best-effort: skip check, proceed', async () => {
-    const deps = makeDeps();
-    // Override with a throwing check (simulates RPC error)
-    deps.onChainDuelCheck = vi.fn().mockRejectedValue(new Error('RPC down'));
+    const deps = makeDeps({ onChainDuelCheck: vi.fn().mockRejectedValue(new Error('RPC down')) });
 
     const match = makeMatch();
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
     // Should still call createDuel — RPC failure is best-effort, not fatal
-    expect(deps.duelCreator.createDuel).toHaveBeenCalled();
+    expect(deps.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
   });
 });

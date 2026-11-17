@@ -77,6 +77,30 @@ export interface GameState {
    * `match:found` — preserving the R.22 disconnect-stale contract.
    */
   readonly lastDuelId: string | null;
+  /**
+   * Matchmaking paired the player — either side must sign createDuelFromQueue.
+   *
+   * The WS sends `match:commit_required` with the opponent address, game type,
+   * tier and the TTL window. The client stores it so the lobby queue section
+   * can render a "Create duel" CTA. Cleared by `match:found` (the duel is now
+   * registered on-chain) and by `RESET_MATCH` / `RESET`.
+   */
+  readonly commitRequired: CommitRequired | null;
+}
+
+/**
+ * Payload of the `match:commit_required` WS message.
+ *
+ * Carries everything the client needs to offer a "Create duel" button: the
+ * opponent to pass to createDuelFromQueue, the game/tier, and the absolute
+ * deadline so the UI can count down.
+ */
+export interface CommitRequired {
+  readonly opponent: `0x${string}`;
+  readonly gameType: GameType;
+  readonly tier: number;
+  /** Unix seconds when this pairing window expires. */
+  readonly expiresAt: number;
 }
 
 // `Object.freeze` mirrors the pattern used for `ERROR_DESCRIPTIONS` below —
@@ -99,6 +123,7 @@ export const INITIAL_GAME_STATE: GameState = Object.freeze({
   pendingPongGameStart: null,
   pongOpponentDisconnect: null,
   lastDuelId: null,
+  commitRequired: null,
 });
 
 /** Human-readable descriptions for server error codes. */

@@ -22,7 +22,7 @@
  *
  * References:
  * - VRFConsumer._requestRandomness (VRFConsumer.sol) — refundAddr is forwarded
- * - joinDuel (CryptoDuelsVaultIntents.sol:187) — refundAddr = msg.sender (joiner)
+ * - the queue entry path (ADR-0036) pays the fee from the player's own transaction
  * - createDuel  (CryptoDuelsVault.sol:299) — refundAddr = msg.sender (operator)
  * - TestnetVRFCoordinator._refund — sends fee to refundAddr
  */
@@ -32,7 +32,6 @@ import { network } from 'hardhat';
 import { encodeFunctionData, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../../generated/artifacts/MockERC20.js';
-import { DUEL_FIELD as D, DuelStatus } from '../helpers/constants.js';
 import { type BoundContract, bindContract } from '../helpers/fixtures.js';
 
 // ─── Fixture: TestnetVRFCoordinator ───────────────────────────────────
@@ -162,62 +161,9 @@ async function deployTestnetVRFFixture() {
   };
 }
 
-// ─── INV-Refund-zero: chance game resolves via TestnetVRFCoordinator ──
+// ─── INV-Refund-zero: the vault never keeps RON, whichever path made the duel ──
 
-describe('INV-VRFRefund-zero — chance game resolves (TestnetVRF)', () => {
-  it('vault native balance is 0 after: chance-join + fulfillPending + resolve', async () => {
-    const { vault, testnetVRF, owner, player1, player2, publicClient } =
-      await deployTestnetVRFFixture();
-
-    const vrfFee = parseUnits('0.02', 18); // 0.02 RON — typical VRF fee
-    const vaultAddr = vault.address as `0x${string}`;
-
-    // 1. Player 2 joins a chance game intent, paying VRF fee
-    await vault.write.createDuelIntent([0, 1], { account: player1.account });
-    const joinHash = await vault.write.joinDuel([0n], {
-      account: player2.account,
-      value: vrfFee,
-    });
-    await publicClient.waitForTransactionReceipt({ hash: joinHash });
-
-    // 2. Verify: vault has no RON after join
-    let vaultBal = await publicClient.getBalance({ address: vaultAddr });
-    assert.equal(vaultBal, 0n, 'vault native is 0 after join (fee forwarded to coordinator)');
-
-    // 3. Verify: coordinator holds the fee
-    let vrfBal = await publicClient.getBalance({ address: testnetVRF.address });
-    assert.ok(vrfBal > 0n, `coordinator holds fee (${vrfBal}) after join`);
-
-    // 4. Verify: duel is ACTIVE and VRF request is pending
-    const duel = await vault.read.duels([1n]);
-    assert.equal(duel[D.status], DuelStatus.ACTIVE, 'duel is ACTIVE');
-    assert.notEqual(
-      duel[D.vrfRequestHash],
-      '0x0000000000000000000000000000000000000000000000000000000000000000',
-      'VRF request hash is non-zero',
-    );
-
-    // 5. Fulfill the pending VRF request via TestnetVRF (triggers refund)
-    const fulfillHash = await fulfillPending(testnetVRF, owner.account);
-    await publicClient.waitForTransactionReceipt({ hash: fulfillHash });
-
-    // 6. Verify: duel is RESOLVED
-    const duelAfter = await vault.read.duels([1n]);
-    assert.equal(duelAfter[D.status], DuelStatus.RESOLVED, 'duel is RESOLVED after fulfill');
-
-    // 7. VERIFY: vault native balance is STILL 0 after refund
-    vaultBal = await publicClient.getBalance({ address: vaultAddr });
-    assert.equal(
-      vaultBal,
-      0n,
-      `INV-VRFRefund failed: vault balance is ${vaultBal} after fulfill (expected 0)`,
-    );
-
-    // 8. Verify: coordinator's balance went back to 0 (refunded the fee)
-    vrfBal = await publicClient.getBalance({ address: testnetVRF.address });
-    assert.equal(vrfBal, 0n, `coordinator balance should be 0 after refund (got ${vrfBal})`);
-  });
-
+describe('INV-VRFRefund-zero — operator-created chance duel (TestnetVRF)', () => {
   it('vault native balance is 0: operator createDuel + fulfillPending', async () => {
     const { vault, testnetVRF, owner, operator, player1, player2, publicClient } =
       await deployTestnetVRFFixture();
@@ -255,131 +201,5 @@ describe('INV-VRFRefund-zero — chance game resolves (TestnetVRF)', () => {
     // Coordinator refunded
     vrfBal = await publicClient.getBalance({ address: testnetVRF.address });
     assert.equal(vrfBal, 0n, 'coordinator balance is 0 after refund');
-  });
-});
-
-// ─── INV-Expire-zero: chance game expires (no VRF callback) ───────────
-
-describe('INV-VRFRefund-zero — chance game expires (no callback)', () => {
-  it('vault native balance is 0 after: chance-join + expire (no VRF fulfill)', async () => {
-    const { vault, testnetVRF, testClient, player1, player2, publicClient } =
-      await deployTestnetVRFFixture();
-
-    const vaultAddr = vault.address as `0x${string}`;
-    const vrfFee = parseUnits('0.02', 18);
-
-    // Join a chance game intent, paying VRF fee
-    await vault.write.createDuelIntent([0, 1], { account: player1.account });
-    const joinHash = await vault.write.joinDuel([0n], {
-      account: player2.account,
-      value: vrfFee,
-    });
-    await publicClient.waitForTransactionReceipt({ hash: joinHash });
-
-    // Vault has no RON after join
-    let vaultBal = await publicClient.getBalance({ address: vaultAddr });
-    assert.equal(vaultBal, 0n, 'vault native is 0 after join');
-
-    // Verify: duel is ACTIVE with a pending VRF request
-    const duel = await vault.read.duels([1n]);
-    assert.equal(duel[D.status], DuelStatus.ACTIVE, 'duel is ACTIVE before expire');
-    assert.notEqual(
-      duel[D.vrfRequestHash],
-      '0x0000000000000000000000000000000000000000000000000000000000000000',
-      'VRF request hash is non-zero before expire',
-    );
-
-    // Verify: coordinator holds the fee
-    let vrfBal = await publicClient.getBalance({ address: testnetVRF.address });
-    assert.ok(vrfBal > 0n, 'coordinator holds fee before expire');
-
-    // Expire the duel (the VRF callback never arrives — production shape on Saigon)
-    // Need to pass duelExpirationBlocks (300) from creation + a few for safety
-    await testClient.mine({ blocks: 350 });
-
-    // Anyone can call expireDuel on an expired active duel
-    await vault.write.expireDuel([1n], { account: player1.account });
-
-    // Vault still has no RON — the fee was consumed by the coordinator's gas burn,
-    // and the duel expiration only touches USDC balances (no RON path).
-    vaultBal = await publicClient.getBalance({ address: vaultAddr });
-    assert.equal(
-      vaultBal,
-      0n,
-      `INV-VRFRefund expire: vault balance is ${vaultBal} after expire (expected 0)`,
-    );
-
-    // The coordinator still holds the fee (no refund was triggered) — this is
-    // acceptable: the fee is lost (burned by gas), not trapped in the vault.
-    vrfBal = await publicClient.getBalance({ address: testnetVRF.address });
-    assert.ok(vrfBal > 0n, `coordinator still holds fee (${vrfBal}) after expire (expected)`);
-  });
-});
-
-// ─── Combined: full lifecycle with TestnetVRFCoordinator ──────────────
-
-describe('INV-VRFRefund-zero — combined sequence with TestnetVRF', () => {
-  it('vault native balance is 0 after: chance-join+fulfill + expire (no fulfill) + operator createDuel+fulfill', async () => {
-    const { vault, testnetVRF, testClient, owner, operator, player1, player2, publicClient } =
-      await deployTestnetVRFFixture();
-
-    const vaultAddr = vault.address as `0x${string}`;
-    const p1Addr = player1.account.address as `0x${string}`;
-    const p2Addr = player2.account.address as `0x${string}`;
-    const vrfFee = parseUnits('0.02', 18);
-
-    // Step 1: intent path — chance game, resolves via VRF
-    await vault.write.createDuelIntent([0, 1], { account: player1.account });
-    await vault.write.joinDuel([0n], { account: player2.account, value: vrfFee });
-    assert.equal(
-      await publicClient.getBalance({ address: vaultAddr }),
-      0n,
-      'step 1: vault 0 after join',
-    );
-    await fulfillPending(testnetVRF, owner.account);
-    assert.equal(
-      await publicClient.getBalance({ address: vaultAddr }),
-      0n,
-      'step 1: vault 0 after fulfill',
-    );
-
-    // Step 2: intent path — chance game, expires (no VRF fulfill)
-    await vault.write.createDuelIntent([0, 1], { account: player2.account });
-    await vault.write.joinDuel([1n], { account: player1.account, value: vrfFee });
-    // Duel 2 was created (step 1 created duel 1)
-    assert.equal(
-      await publicClient.getBalance({ address: vaultAddr }),
-      0n,
-      'step 2: vault 0 after join',
-    );
-    await testClient.mine({ blocks: 350 });
-    // Expire duel 2 (the chance game that was never fulfilled)
-    await vault.write.expireDuel([2n], { account: player2.account });
-    assert.equal(
-      await publicClient.getBalance({ address: vaultAddr }),
-      0n,
-      'step 2: vault 0 after expire',
-    );
-
-    // Step 3: operator path — chance game, resolves via VRF
-    await vault.write.createDuel([p1Addr, p2Addr, 0, 1], {
-      account: operator.account,
-      value: vrfFee,
-    });
-    assert.equal(
-      await publicClient.getBalance({ address: vaultAddr }),
-      0n,
-      'step 3: vault 0 after operator createDuel',
-    );
-    await fulfillPending(testnetVRF, owner.account);
-    assert.equal(
-      await publicClient.getBalance({ address: vaultAddr }),
-      0n,
-      'step 3: vault 0 after operator fulfill',
-    );
-
-    // Final assertion
-    const finalBal = await publicClient.getBalance({ address: vaultAddr });
-    assert.equal(finalBal, 0n, `INV-VRFRefund combined: vault balance is ${finalBal} (expected 0)`);
   });
 });

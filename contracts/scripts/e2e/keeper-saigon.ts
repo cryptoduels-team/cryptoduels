@@ -251,15 +251,16 @@ async function main(): Promise<void> {
     await write(player, vault, VAULT_ART.abi, 'deposit', [DEPOSIT]);
   }
 
-  const intentReceipt = await write(playerA, vault, VAULT_ART.abi, 'createDuelIntent', [0, TIER]);
-  const intent = findEvent(intentReceipt.logs, VAULT_ART.abi, 'DuelIntentCreated');
-  if (!intent) throw new Error('DuelIntentCreated missing');
+  // ADR-0036: both players enter the queue, then player A builds the duel.
+  for (const player of [playerA, playerB]) {
+    await write(player, vault, VAULT_ART.abi, 'enterQueue', [0, TIER]);
+  }
   const joinReceipt = await write(
-    playerB,
+    playerA,
     vault,
     VAULT_ART.abi,
-    'joinDuel',
-    [intent.intentId],
+    'createDuelFromQueue',
+    [playerA.account.address, playerB.account.address, 0, TIER],
     JOIN_VALUE,
   );
   const duelCreated = findEvent(joinReceipt.logs, VAULT_ART.abi, 'DuelCreated');

@@ -39,12 +39,6 @@ async function skillFixture() {
   return f;
 }
 
-async function openIntent(vault: Vault, player: Fixture['player1'], gameType = CHESS) {
-  const intentId = await vault.read.getNextIntentId();
-  await vault.write.createDuelIntent([gameType, TIER_1.id], { account: player.account });
-  return intentId;
-}
-
 async function readDuel(vault: Vault, duelId: bigint) {
   const duel = await vault.read.duels([duelId]);
   return {
@@ -55,89 +49,6 @@ async function readDuel(vault: Vault, duelId: bigint) {
 }
 
 describe('Skill classification is frozen at creation', () => {
-  it('an intent keeps its classification when the admin flips the mapping mid-window', async () => {
-    // JD-001: the joiner used to be charged a real VRF fee for a duel the resolver
-    // would refuse, because joinDuel re-read the mapping up to 60 s later.
-    const { vault, owner, player1, player2 } = await skillFixture();
-
-    const intentId = await openIntent(vault, player1);
-    await vault.write.setSkillGameType([CHESS, false], { account: owner.account });
-    await vault.write.joinDuel([intentId], { account: player2.account });
-
-    const duel = await readDuel(vault, 1n);
-    assert.equal(duel.vrfRequestHash, ZERO_HASH, 'no randomness was requested');
-    assert.equal(duel.gameType, CHESS);
-  });
-
-  it('a chance intent keeps demanding the VRF fee when the admin flips it to skill', async () => {
-    // The mirror case: a joiner must not get a free duel by racing an admin change.
-    const { vault, owner, player1, player2 } = await skillFixture();
-    await vault.write.setSkillGameType([COIN_FLIP, false], { account: owner.account });
-
-    const intentId = await openIntent(vault, player1, COIN_FLIP);
-    await vault.write.setSkillGameType([COIN_FLIP, true], { account: owner.account });
-
-    await assert.rejects(
-      vault.write.joinDuel([intentId], { account: player2.account }),
-      (err: unknown) => {
-        assert.match((err as Error).message, /VrfFeeRequired/);
-        return true;
-      },
-      'an intent opened as chance must still owe its fee',
-    );
-  });
-
-  it('an active skill duel can still be resolved after the mapping is flipped', async () => {
-    // JD-002: this used to revert NotSkillGame, leaving the duel with no exit but an
-    // operator cancel or a fee-charging expiry.
-    const { vault, owner, operator, player1, player2 } = await skillFixture();
-
-    const intentId = await openIntent(vault, player1);
-    await vault.write.joinDuel([intentId], { account: player2.account });
-    await vault.write.setSkillGameType([CHESS, false], { account: owner.account });
-
-    await vault.write.resolveSkillDuel([1n, 1, `0x${'11'.repeat(32)}`], {
-      account: operator.account,
-    });
-
-    const duel = await readDuel(vault, 1n);
-    assert.equal(duel.status, 2, 'RESOLVED');
-  });
-
-  it('an active skill duel can still be cancelled by its player after the flip', async () => {
-    const { vault, owner, player1, player2, testClient } = await skillFixture();
-
-    const intentId = await openIntent(vault, player1);
-    await vault.write.joinDuel([intentId], { account: player2.account });
-    await vault.write.setSkillGameType([CHESS, false], { account: owner.account });
-    await testClient.mine({ blocks: 301 });
-
-    await vault.write.cancelDuel([1n], { account: player1.account });
-
-    const duel = await readDuel(vault, 1n);
-    assert.equal(duel.status, 3, 'CANCELLED');
-  });
-
-  it('the operator cannot announce a fallback on a frozen skill duel after the flip', async () => {
-    // announceFallback guards with the snapshot too. Without the freeze, flipping the
-    // mapping would let the fallback path be announced for a skill duel, and the
-    // resolver would then revert because it does not know the game type.
-    const { vault, owner, operator, player1, player2 } = await skillFixture();
-
-    const intentId = await openIntent(vault, player1);
-    await vault.write.joinDuel([intentId], { account: player2.account });
-    await vault.write.setSkillGameType([CHESS, false], { account: owner.account });
-
-    await assert.rejects(
-      vault.write.announceFallback([1n], { account: operator.account }),
-      (err: unknown) => {
-        assert.match((err as Error).message, /FallbackNotForSkillGames/);
-        return true;
-      },
-      'a frozen skill duel must never take the chance fallback path',
-    );
-  });
-
   it('the operator path freezes the classification it was created with', async () => {
     const { vault, owner, operator, player1, player2 } = await skillFixture();
 

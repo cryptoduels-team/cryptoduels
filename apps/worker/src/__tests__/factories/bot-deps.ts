@@ -2,6 +2,9 @@
  * Shared BotDeps factory for worker tests.
  *
  * Creates a fully-mocked BotDeps (subset of HandlerDeps) with sensible defaults.
+ * After ADR-0036: the saga no longer calls duelCreator.createDuel.
+ * The saga uses sessions.notifyPlayer (match:commit_required) instead.
+ * Failure injection for saga compensation: provide onChainDuelCheck.
  */
 
 import { vi } from 'vitest';
@@ -13,9 +16,13 @@ import { BOT, BOT_DELAY, CHAIN_ID, DEFAULT_BALANCE, RPC_URL, VAULT } from './con
  * Create a BotDeps object with sensible defaults for testing.
  *
  * Uses real MatchmakingQueue (in-memory). All I/O deps are mocked.
- * Supports deep overrides for config.
+ * Supports deep overrides for config and onChainDuelCheck injection.
  */
-export function makeBotDeps(overrides?: Partial<BotDeps>): BotDeps {
+export function makeBotDeps(
+  overrides?: Partial<BotDeps> & {
+    onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
+  },
+): BotDeps {
   const queue = overrides?.matchmaking ?? new MatchmakingQueue();
   return {
     matchmaking: queue,
@@ -43,6 +50,7 @@ export function makeBotDeps(overrides?: Partial<BotDeps>): BotDeps {
       roninRpcUrl: RPC_URL,
       ...overrides?.config,
     } as unknown as BotDeps['config'],
+    onChainDuelCheck: overrides?.onChainDuelCheck,
     ...overrides,
-  };
+  } as BotDeps;
 }

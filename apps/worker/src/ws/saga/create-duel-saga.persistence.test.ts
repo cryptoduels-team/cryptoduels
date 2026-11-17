@@ -170,7 +170,7 @@ describe('createDuelSaga — Redis persistence', () => {
       exec: vi.fn().mockRejectedValue(new Error('Redis connection failed')),
     };
 
-    const createDuelSpy = vi.fn();
+    const notifyPlayerSpy = vi.fn();
 
     const deps = makeDeps();
     Object.assign(deps, {
@@ -180,7 +180,10 @@ describe('createDuelSaga — Redis persistence', () => {
         srem: vi.fn().mockResolvedValue(1),
         sadd: vi.fn().mockResolvedValue(1),
       } as unknown as Redis,
-      duelCreator: { createDuel: createDuelSpy },
+      sessions: {
+        notifyPlayers: vi.fn(),
+        notifyPlayer: notifyPlayerSpy,
+      },
     });
 
     const match = makeMatch();
@@ -188,8 +191,9 @@ describe('createDuelSaga — Redis persistence', () => {
     // createDuelSaga returns void on success; the return value is always undefined.
     await expect(createDuelSaga(match, COIN_FLIP, TIER_1, deps)).resolves.not.toThrow();
 
-    // The duel creator step was called — steps execute despite persistence failure.
-    expect(createDuelSpy).toHaveBeenCalled();
+    // The notify step was called — steps execute despite persistence failure.
+    // After ADR-0036: saga sends match:commit_required to both players
+    expect(notifyPlayerSpy).toHaveBeenCalledTimes(2);
 
     // Some pipeline calls were attempted (even though they failed).
     expect(brokenPipeline.hset).toHaveBeenCalled();

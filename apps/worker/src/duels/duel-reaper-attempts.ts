@@ -19,7 +19,25 @@ import { reapDuel } from './duel-reaper-ops.js';
 import type { EmergencyCancelResult } from './ports/vault-port.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
+/**
+ * The capability the reaper needs to refund: one write.
+ *
+ * Declared as its own type instead of `PublicClient &` because viem's two client
+ * types differ in account variance, but the point is the same: production spent
+ * an unknown number of expiry attempts throwing "a read-only client cannot refund
+ * a duel". The wiring site asserts this type, so a read-only client fails the
+ * build instead of failing at 3 a.m.
+ */
+export type ReaperWriter = {
+  // `never` params on purpose: the check is "this client can send a write", not
+  // the shape of one call. viem's writeContract is heavily generic, and a narrow
+  // parameter type is not assignable from it — which would make the guard fail on
+  // a client that can in fact write.
+  writeContract: (...args: never[]) => Promise<`0x${string}`>;
+};
+
 /** Dependencies required by reaper attempt methods. */
+
 export interface ReaperAttemptDeps {
   readonly creator: DuelCreator;
   readonly publicClient: PublicClient;

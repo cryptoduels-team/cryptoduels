@@ -20,16 +20,10 @@
  *    acting: the write path reads the connection at call time, not at render time.
  */
 
-import { VAULT_DUEL_CREATED_FRAGMENT } from '@cryptoduels/shared/constants/vault-abi';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect } from 'react';
 import type { Chain } from 'viem';
-import {
-  encodeAbiParameters,
-  encodeEventTopics,
-  type Hex,
-  http,
-  type TransactionReceipt,
-} from 'viem';
+import { http, type TransactionReceipt } from 'viem';
 import { ronin, saigon } from 'viem/chains';
 import { vi } from 'vitest';
 import {
@@ -43,11 +37,11 @@ import {
 import { mock } from 'wagmi/connectors';
 import { CHAIN_ID } from '@/contracts/addresses';
 
-/** Every transaction signed by the harness. */
-const HARNESS_TX_HASH = `0x${'88'.repeat(32)}` as const;
+import { HARNESS_ADDRESS, HARNESS_TX_HASH } from './harness-constants';
 
-/** The account the harness exposes to wagmi. */
-export const HARNESS_ADDRESS = '0xabc1234567890abcdef1234567890abcdef12345' as const;
+export { HARNESS_ADDRESS, HARNESS_TX_HASH };
+
+/** Every transaction signed by the harness. */
 
 const BASE_CHAIN = CHAIN_ID === 202601 ? saigon : ronin;
 
@@ -57,93 +51,37 @@ const HARNESS_CHAIN: Chain = {
   contracts: { ...BASE_CHAIN.contracts, multicall3: undefined },
 };
 
-type RpcAnswers = Readonly<Record<string, unknown | ((params: unknown) => unknown)>>;
+export type RpcAnswers = Readonly<Record<string, unknown | ((params: unknown) => unknown)>>;
+
+// Receipt builders live in harness-receipts.ts: same real-ABI encoding, split
+// off so this file stays under the 400-line cap.
+export {
+  receiptWithDuelCreated,
+  receiptWithQueueEntered,
+} from './harness-receipts';
 
 /**
- * A `DuelCreated` receipt encoded from the real ABI fragment.
- *
- * Encoding it with viem rather than hand-writing topics is the point: a change to
- * the event shape makes the migrated tests fail, which is what a test is for.
- */
-export function receiptWithDuelCreated(args: {
-  duelId: bigint;
-  player1: `0x${string}`;
-  player2: `0x${string}`;
-  to: `0x${string}`;
-}): TransactionReceipt {
-  const topics = encodeEventTopics({
-    abi: [VAULT_DUEL_CREATED_FRAGMENT],
-    eventName: 'DuelCreated',
-    args: { duelId: args.duelId, player1: args.player1, player2: args.player2 },
-  });
-
-  const data = encodeAbiParameters(
-    [
-      { type: 'uint8', name: 'gameType' },
-      { type: 'uint8', name: 'tier' },
-      { type: 'uint256', name: 'amount' },
-    ],
-    [0, 1, 1_000_000n],
-  );
-
-  return {
-    blockHash: `0x${'11'.repeat(32)}`,
-    blockNumber: 100n,
-    contractAddress: null,
-    cumulativeGasUsed: 21_000n,
-    effectiveGasPrice: 20_000_000_000n,
-    from: args.player1,
-    gasUsed: 21_000n,
-    logs: [
-      {
-        address: args.to,
-        blockHash: `0x${'11'.repeat(32)}`,
-        blockNumber: 100n,
-        data,
-        logIndex: 0,
-        removed: false,
-        topics: topics as unknown as [Hex, ...Hex[]],
-        transactionHash: HARNESS_TX_HASH,
-        transactionIndex: 0,
-      },
-    ],
-    logsBloom: `0x${'00'.repeat(256)}`,
-    status: 'success',
-    to: args.to,
-    transactionHash: HARNESS_TX_HASH,
-    transactionIndex: 0,
-    type: 'eip1559',
-  };
-}
-
-/** A receipt for a transaction that emitted nothing. */
-export function receiptWithoutEvents(to: `0x${string}`): TransactionReceipt {
-  return {
-    ...receiptWithDuelCreated({
-      duelId: 0n,
-      player1: HARNESS_ADDRESS,
-      player2: HARNESS_ADDRESS,
-      to,
-    }),
-    logs: [],
-  };
-}
-
 /** The answers the current test declared. */
 let currentAnswers: RpcAnswers = {};
 
 function answer(method: string, params: unknown): unknown {
   const scripted = currentAnswers[method];
 
-  if (typeof scripted === 'function') return (scripted as (p: unknown) => unknown)(params);
+  if (typeof scripted === 'function') {
+    const result = (scripted as (p: unknown) => unknown)(params);
+    return result;
+  }
   if (scripted !== undefined) return scripted;
 
   // Protocol-correct defaults: polling must never be what makes a test fail.
   switch (method) {
     case 'eth_chainId':
       return `0x${HARNESS_CHAIN.id.toString(16)}`;
+    // One block past the scripted receipt (block 100): viem waits for the
+    // transaction to have CONFIRMATIONS blocks beneath it, and a chain stuck
+    // at the receipt's own block hangs waitForTransactionReceipt forever.
     case 'eth_blockNumber':
-      return '0x64';
+      return '0x65';
     case 'eth_getTransactionCount':
       return '0x0';
     case 'eth_gasPrice':
@@ -213,11 +151,6 @@ function answer(method: string, params: unknown): unknown {
 export type SentTransaction = { to?: string; value?: bigint | string; data?: string };
 
 let sentTransactions: SentTransaction[] = [];
-
-/** The transactions this test sent, oldest first. */
-export function sent(): readonly SentTransaction[] {
-  return sentTransactions;
-}
 
 /**
  * Passed to the transport as `fetchFn`, not through `globalThis.fetch`: the real
@@ -310,13 +243,16 @@ export function harness(answers: RpcAnswers = {}): Harness {
   // `vi.unstubAllGlobals()` in afterEach.
   vi.stubGlobal('fetch', harnessFetch);
   const config = createHarnessConfig();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    // reconnectOnMount would wipe the connection this tree establishes itself.
-    <WagmiProvider config={config} reconnectOnMount={false}>
-      <ConnectOnMount />
-      {children}
-    </WagmiProvider>
+    <QueryClientProvider client={queryClient}>
+      {/* reconnectOnMount would wipe the connection this tree establishes itself. */}
+      <WagmiProvider config={config} reconnectOnMount={false}>
+        <ConnectOnMount />
+        {children}
+      </WagmiProvider>
+    </QueryClientProvider>
   );
 
   return {

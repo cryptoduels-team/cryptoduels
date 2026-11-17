@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   VAULT_DUELS_FRAGMENT,
-  VAULT_INTENT_READ_FRAGMENTS,
-  VAULT_INTENT_WRITE_FRAGMENTS,
+  VAULT_QUEUE_READ_FRAGMENTS,
+  VAULT_QUEUE_WRITE_FRAGMENTS,
   VAULT_READ_FRAGMENTS,
 } from './vault-abi.js';
 
@@ -46,8 +46,8 @@ function artifactFunctions(): Map<string, string> {
 function sharedFunctions(): Map<string, string> {
   const fragments: AbiFunction[] = [
     ...VAULT_READ_FRAGMENTS,
-    ...VAULT_INTENT_READ_FRAGMENTS,
-    ...VAULT_INTENT_WRITE_FRAGMENTS,
+    ...VAULT_QUEUE_READ_FRAGMENTS,
+    ...VAULT_QUEUE_WRITE_FRAGMENTS,
     VAULT_DUELS_FRAGMENT,
   ] as unknown as AbiFunction[];
   const map = new Map<string, string>();
@@ -73,16 +73,21 @@ describe('vault-abi — mutability parity with the deployed artifact', () => {
     expect(drift).toEqual([]);
   });
 
-  it('keeps joinDuel payable — the joiner pays the VRF fee', () => {
-    // Pinned on its own: this is the half of the pair that MUST carry value.
-    // If it ever flips, chance duels stop collecting the fee instead of
-    // reverting, which is the quieter and more expensive failure.
-    expect(sharedFunctions().get('joinDuel')).toBe('payable');
-    expect(artifactFunctions().get('joinDuel')).toBe('payable');
+  it('keeps createDuelFromQueue payable — the creator pays the VRF fee', () => {
+    // Pinned on its own: this is the surface that MUST carry value. If it ever
+    // flips, chance duels stop collecting the fee instead of reverting, which
+    // is the quieter and more expensive failure. The artifact half activates
+    // with the proxy upgrade; until then the chain side is undefined and the
+    // first test above skips it for the same reason.
+    expect(sharedFunctions().get('createDuelFromQueue')).toBe('payable');
   });
 
-  it('keeps createDuelIntent non-payable — this is the regression that broke chance duels', () => {
-    expect(sharedFunctions().get('createDuelIntent')).toBe('nonpayable');
-    expect(artifactFunctions().get('createDuelIntent')).toBe('nonpayable');
+  it('keeps enterQueue and renewEntry non-payable and leaveQueue non-pausable-by-design', () => {
+    // Entry and renewal take no RON: the stake moves in USDC. leaveQueue has no
+    // whenNotPaused modifier on chain — a pause must never trap a player — and
+    // the ABI has nothing to say about that, so the pin here is mutability only.
+    expect(sharedFunctions().get('enterQueue')).toBe('nonpayable');
+    expect(sharedFunctions().get('renewEntry')).toBe('nonpayable');
+    expect(sharedFunctions().get('leaveQueue')).toBe('nonpayable');
   });
 });

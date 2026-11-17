@@ -17,11 +17,13 @@ import {
   http,
   type PublicClient,
   parseGwei,
+  publicActions,
   type WalletClient,
   webSocket,
 } from 'viem';
 import { nonceManager, type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
+import type { ReaperWriter } from '../duels/duel-reaper-attempts.js';
 import { wrapWithResilience } from '../infra/effect-rpc-layer.js';
 import { logger } from '../logger.js';
 
@@ -254,6 +256,29 @@ export function createClients(cfg: Config): Clients {
  *
  * @internal Composition-root use only (bootstrap.ts)
  */
+/**
+ * Build the chain client the duel reaper needs.
+ *
+ * The reaper refunds, so it needs a client that can write; it also reads, which a
+ * wallet client alone cannot. One client with both halves avoids the class of bug
+ * that lived in production: the reaper was handed a read-only publicClient and
+ * every expiry attempt ended in "a read-only client cannot refund a duel". The
+ * ReaperWriter return type makes that wiring mistake a build failure.
+ */
+export type ReaperChainClient = PublicClient & ReaperWriter;
+
+export function createReaperChainClient(walletClient: WalletClient): ReaperChainClient {
+  // publicActions is a builder applied to the client, not a function called with
+  // it. The cast goes through unknown because viem's two client types differ in
+  // account variance; the narrow return type is the guard.
+  const withReads = walletClient.extend(publicActions);
+  // Compile-time guard: this is the assertion that would have caught the
+  // production bug. A client without writeContract cannot be assigned here.
+  const canRefund: ReaperWriter = withReads;
+  void canRefund;
+  return withReads as unknown as ReaperChainClient;
+}
+
 export class ChainIdMismatchError extends Error {
   constructor(
     public readonly expected: number,

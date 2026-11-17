@@ -5,6 +5,10 @@
  * Groups A (state leak), B (cross-game contamination), C (pendingTimers).
  *
  * Uses REAL MatchmakingQueue (in-memory). Only external deps are mocked.
+ *
+ * After ADR-0036: the saga sends match:commit_required notifications
+ * via sessions.notifyPlayer, not duelCreator.createDuel. commitCount(deps)
+ * counts those calls. One successful match = 2 notifications.
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
@@ -27,6 +31,7 @@ import {
   resetBotRecoveryState,
   scheduleBotMatch,
 } from './bot.js';
+import { commitCount } from './bot-test-helpers.js';
 import { MatchmakingQueue } from './queue.js';
 
 // ── Local aliases (preserve test readability) ────────────────────────
@@ -100,7 +105,7 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       const deps = makeDeps({ matchmaking: queue });
 
       await fullGame(deps, PLAYER, T1, COIN);
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+      expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
 
       // Simulate async clearDuel with 500ms delay (event poller lag)
       setTimeout(async () => {
@@ -110,7 +115,7 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       await vi.advanceTimersByTimeAsync(600);
 
       await fullGame(deps, PLAYER, T1, COIN);
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+      expect(commitCount(deps)).toBe(4); // 2 matches = 4 notifications
     });
 
     it('A.2 — play-again before clearDuel(bot): bot retries after stale inDuel', async () => {
@@ -121,7 +126,7 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       const deps = makeDeps({ matchmaking: queue });
 
       await fullGame(deps, PLAYER, T1, COIN);
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+      expect(commitCount(deps)).toBe(2);
 
       await queue.clearDuel(PLAYER); // bot NOT cleared yet
 
@@ -132,7 +137,7 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       await queue.clearDuel(BOT); // event poller finally clears bot
       await vi.advanceTimersByTimeAsync(5_000); // retry fires
 
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+      expect(commitCount(deps)).toBe(4); // 2 matches = 4 notifications
     });
 
     it('A.3 — 5 consecutive games with clearDuel delay on each', async () => {
@@ -148,7 +153,7 @@ describe('Adversarial Matchmaking (Part 1)', () => {
         await queue.clearDuel(BOT);
         await vi.advanceTimersByTimeAsync(300);
       }
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(5);
+      expect(commitCount(deps)).toBe(10); // 5 matches = 10 notifications
     });
 
     it('A.4 — play-again sends queue:leave + queue:join rapidly', async () => {
@@ -167,7 +172,7 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       scheduleBotMatch(T1, COIN, deps);
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
 
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+      expect(commitCount(deps)).toBe(4); // 2 matches = 4 notifications
     });
   });
 
@@ -186,8 +191,12 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       scheduleBotMatch(T1, CHESS, deps);
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
 
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER, BOT, CHESS, T1);
+      expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
+      // Verify both players received the notification
+      const calls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
+      const playerAddrs = calls.map((c) => c[0]);
+      expect(playerAddrs).toContain(PLAYER);
+      expect(playerAddrs).toContain(BOT);
     });
 
     it('B.2 — join chess without cancel (auto-leave clears old queue)', async () => {
@@ -201,8 +210,14 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       expect(result).toBe('success');
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
 
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER, BOT, CHESS, T1);
+      expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
+      const calls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
+      const gameTypes = calls
+        .filter((c) => (c[1] as { type?: string })?.type === 'match:commit_required')
+        .map((c) => (c[1] as { payload: { gameType: number } }).payload.gameType);
+      // All notifications should be for CHESS (the gameType after auto-leave)
+      expect(new Set(gameTypes)).toContain(CHESS);
+      // Coinflip queue should be empty
       expect(await queue.queueDepth(T1, COIN)).toBe(0);
     });
 
@@ -216,7 +231,8 @@ describe('Adversarial Matchmaking (Part 1)', () => {
 
       await queue.tryMatch(T1, COIN);
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
-      expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+      // No notifications (human matched human, no saga involved)
+      expect(commitCount(deps)).toBe(0);
     });
   });
 
@@ -232,7 +248,7 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       await queue.removePlayer(PLAYER);
 
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
-      expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
+      expect(commitCount(deps)).toBe(0);
     });
 
     it('C.2 — two scheduleBotMatch same key: only one timer fires', async () => {
@@ -242,7 +258,7 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       scheduleBotMatch(T1, COIN, deps);
 
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+      expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
     });
 
     it('C.3 — timer self-deletes then scheduleBotMatch again: new timer works', async () => {
@@ -250,13 +266,13 @@ describe('Adversarial Matchmaking (Part 1)', () => {
       const deps = makeDeps({ matchmaking: queue });
 
       await fullGame(deps, PLAYER, T1, COIN);
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+      expect(commitCount(deps)).toBe(2);
       await resolve(deps, PLAYER, BOT);
 
       await queue.addPlayer(PLAYER, T1, COIN);
       scheduleBotMatch(T1, COIN, deps);
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+      expect(commitCount(deps)).toBe(4); // 2 matches = 4 notifications
     });
 
     it('C.4 — cancelBotMatch for nonexistent key: no-op, no crash', () => {
