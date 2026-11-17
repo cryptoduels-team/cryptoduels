@@ -1,131 +1,124 @@
-# Verify-skills — Grupo security (2026-11-10)
+# Verify-skills — Grupo security (2026-11-17)
 
-Verificación del contenido real de las 13 skills del grupo `security` contra el código
-del monorepo, ejecutada tras el refresh profundo de esta fecha. Tres porciones en
-paralelo (13 skills → 3 sub-agentes), modo inline (`--no-agents`), read-only: no se
-editó código ni skills durante la verificación.
+Verificación de las 13 skills del grupo contra el código real del repositorio, en la
+rama `cryptoduels-team/auto-a-skills-security-run-12-20261117T0500` (PR #1718).
+Metodología: `.pi/skills/verify-skills/SKILL.md`, en 3 porciones despachadas como
+sub-agentes read-only. Cada `rules.yaml` se comprobó por `target` + `expect` contra
+el árbol del repo (`git grep`, nunca `grep -r`).
 
-Clasificación: **OK** implementado y alineado · **Viol** el código contradice la regla ·
-**NImpl** la regla no está implementada · **Drift** el contenido describe algo distinto a
-lo vigente · **N/A** la regla no aplica por decisión documentada del proyecto.
+Criterio de los estados: `OK` = regla implementada y coincide; `NOT_IMPL` = la regla
+describe algo que el código todavía no tiene; `VIOLATION` = el código contradice la
+regla; `DRIFT` = la skill afirma algo distinto de la realidad del repo o de la
+herramienta; `UNKNOWN` = no se puede comprobar mecánicamente.
 
-## Resumen por skill
+## Tabla consolidada
 
-| Skill | OK | Viol | NImpl | Drift | N/A | Coverage | Estado |
-|---|---|---|---|---|---|---|---|
-| aderyn-analysis | 13 | 0 | 1 | 0 | 0 | 93% | Parcial |
-| blockchain-game-security | 23 | 1 | 2 | 0 | 0 | 92% | Atención |
-| bountyforge | 7 | 0 | 0 | 0 | 0 | 100% | Completo |
-| compliance-check | 5 | 0 | 0 | 0 | 0 | 100% | Completo |
-| defi-security | 14 | 0 | 0 | 0 | 0 | 100% | Completo |
-| mcp-security | 0 | 0 | 0 | 0 | 52 | 100% | Completo (todo N/A por diseño) |
-| rag-security | 0 | 0 | 0 | 0 | 41 | 100% | Completo (todo N/A por diseño) |
-| security-hardening-app | 19 | 0 | 1 | 2 | 1 | 82% | Drift |
-| self-security-audit | 6 | 0 | 3 | 1 | 2 | 67% | NImpl |
-| slither-analysis | 16 | 0 | 1 | 0 | 1 | 94% | Parcial |
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|-------|----|------|-------|-------|-----|----------|--------|
+| aderyn-analysis | 8 | 0 | 0 | 0 | 0 | 100% | Completo |
+| slither-analysis | 7 | 0 | 2 | 0 | 3 | 70% | Parcial |
+| defi-security | 12 | 0 | 0 | 0 | 4 | 75% | Parcial |
+| self-security-audit | 9 | 0 | 3 | 0 | 1 | 75% | Parcial |
+| blockchain-game-security | 18 | 0 | 3 | 0 | 4 | 82% | Parcial |
+| security-hardening-app | 23 | 0 | 1 | 0 | 0 | 96% | Parcial |
+| ws-security-testing | 12 | 0 | 7 | 0 | 1 | 63% | Parcial |
+| vulnerability-scanner | 9 | 0 | 5 | 0 | 0 | 64% | Parcial |
+| bountyforge | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
+| mcp-security | 60 | 0 | 0 | 0 | 0 | 100% | Completo |
+| rag-security | 52 | 0 | 0 | 0 | 0 | 100% | Completo |
+| compliance-check | 4 | 1 | 0 | 0 | 0 | 80% | Con hallazgo |
 | threat-model | 5 | 0 | 0 | 0 | 0 | 100% | Completo |
-| vulnerability-scanner | 9 | 0 | 4 | 0 | 1 | 64% | Parcial |
-| ws-security-testing | 16 | 0 | 3 | 0 | 3 | 80% | Parcial |
 
-Totales: 1 violación (severidad error), 16 NOT_IMPL, 3 Drift, 1 falso positivo descartado.
+Totales: 13 skills, 0 violaciones de código, 21 reglas `NOT_IMPL` declaradas,
+1 defecto introducido por este PR (corregido abajo), 2 hallazgos fuera de alcance.
 
-## VIOLATION (1, severidad error)
+## Defecto introducido por este PR — corregido
 
-- [ ] `blockchain-game-security/config/nextjs-version` — `apps/web/package.json:51` fija
-      `next@16.4.3`, por debajo del mínimo `16.4.5` que exige la propia skill. Queda alcanzado
-      por los advisories de noviembre 2026 (GHSA-pc58-hwjq-p385, GHSA-rhh4-g77r-r9qj,
-      GHSA-vvgp-ww4w-46vf, GHSA-7qx7-33qx-rqx2, GHSA-mfr8-8qww-v76h, GHSA-vc7v-qv4w-wrv8,
-      GHSA-f3mh-rxg3-f5g2). Aplicabilidad juzgada contra `apps/web`:
-      las cuatro de `use cache`/Cache Components y la de self-hosted **no aplican**
-      (cero uso de `use cache`, deploy en Vercel); la de SVG es **LOW** (se usa `next/og`,
-      no `next/image`); la de Edge `x-middleware-set-cookie` es la única con impacto real,
-      y `apps/web/proxy.ts` declara explícitamente que la lógica de auth no vive ahí.
-      **Decisión pendiente del director**: bump de dependencia. Fuera del alcance de esta
-      automatización, que solo escribe bajo `.pi/skills/`.
+- [x] **URL muerta del CRA.** `compliance-check` y `threat-model` citaban
+      `https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act-summary-legislative-text`,
+      que devuelve 404. Sustituida por
+      `https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act`
+      (verificada en vivo, HTTP 200). El claim regulatorio en sí no cambia.
 
-## NOT_IMPL con evidencia
+## Hallazgos fuera de alcance de esta automatización — no tocados
 
-- [ ] `aderyn-analysis/mcp-server-available` — `grep "aderyn mcp" .github/workflows/aderyn.yml`
-      sin resultados; el workflow solo ejecuta `--highs-only` y `--output`. El MCP server de
-      Aderyn es opcional para triage asistido, no parte del gate actual.
-- [ ] `blockchain-game-security/config/game-sequence-validation` — la regla espera
-      `WAITING.*MATCHED.*ACTIVE.*RESOLVED`; el código usa `PENDING → ACTIVE → RESOLVED |
-      CANCELLED | EXPIRED` en `apps/worker/src/duels/domain/duel-state-machine.ts:74-123`.
-      Funcionalmente equivalente; la regla debe retargetearse a los nombres reales.
-- [ ] `security-hardening-app/config/zod-cuid2` — sin `z.cuid2()` en `packages/shared/src`:
-      el proyecto usa ULID (`packages/shared/src/lib/ulid.ts`).
-- [ ] `security-hardening-app/config/zod-strip` — sin instancias de `.strip()` en
-      `apps/worker/src`: en Zod 4 el stripping es el comportamiento por defecto del object
-      parsing, así que el patrón no es observable como texto.
-- [ ] `self-security-audit/config/semgrep-owasp` — Semgrep aparece solo en comentarios de
-      `.github/workflows/security-audit.yml` (líneas 5 y 11), nunca como paso ejecutable.
-- [ ] `self-security-audit/config/oZ-monitor` — OZ Monitor no está configurado; el workflow
-      declara que sustituye herramientas comerciales por equivalentes OSS.
-- [ ] `self-security-audit/config/code-freeze` — sin gate de code freeze en workflows.
-- [ ] `self-security-audit/config/certiK-or-equivalent` — sin CertiK ni equivalente en CI.
-- [ ] `self-security-audit/config/gnosis-safe-owner` — `contracts/scripts/safe/upgrade-vault-via-safe.ts:15`
-      lee `SAFE_ADDRESS` del entorno; no hay evidencia de `owner` configurado como Safe en
-      el contrato ni en CI.
-- [ ] `slither-analysis/upgradeability-check` — `slither-check-upgradeability` no se invoca
-      en `scripts/security-slither-wsl.sh` ni en `slither.yml`, que lo declara como gap
-      intencional ("Upgrade safety is NOT covered here").
-- [ ] `vulnerability-scanner/config/semgrep-pro` — sin `semgrep --pro` ni `--supply-chain`
-      en `.github/workflows/`.
-- [ ] `vulnerability-scanner/config/semgrep-guardian` — sin `guardian` ni reglas AI Security.
-- [ ] `vulnerability-scanner/config/semgrep-mcp` — `.vscode/` no existe en el repo.
-- [ ] `vulnerability-scanner/config/cross-validate-two-scanners` — sin `trivy`, `grype` ni
-      `osv` en CI; solo TruffleHog para secretos, no para dependencias.
-- [ ] `vulnerability-scanner/config/persistence-daemon-check` — sin `gh-token-monitor` ni
-      chequeo de daemons de persistencia en la documentación de la skill.
-- [ ] `ws-security-testing/{fuzzing-property-based, multi-instance-rate-limit,
-      compression-dos-test, memory-exhaustion-test, connection-exhaustion-test}` — los cinco
-      tests de fuzzing/exhaustión no existen todavía. **Están marcados `n/a` (pre-implementación)
-      en el propio `rules.yaml` de la skill**, así que se registran como pendientes conocidos,
-      no como hallazgos. El rate limiting es hoy in-memory (`WeakMap`), no Redis cross-réplica.
+- [ ] **`docs/compliance.md` C5 no recoge el plazo de 1 mes ni el canal SRP.** La
+      matriz actual dice `24h/72h/14d`; el artículo 14 del CRA añade el informe final
+      de incidente a 1 mes y el canal es la Single Reporting Platform de ENISA. La
+      skill de `compliance-check` ya instruye al autor de la matriz a cerrar esa fila;
+      el documento no lo está. Es trabajo de la próxima pasada de `compliance-check`,
+      no de un refresh de skills: `docs/` queda fuera de la superficie de este flujo.
+- [ ] **`rag-security` tiene identificadores `G#` duplicados** en `SKILL.md`
+      (G14 en líneas 184 y 219, y lo mismo con G15, G16, G17 y G19). Defecto
+      preexistente, no introducido por este PR: el checklist
+      `references/security-checklist.md` sí está numerado sin duplicados, así que la
+      discrepancia es entre el cuerpo y el checklist. Una renumeración completa es una
+      edición propia, no un delta de research; queda como deuda declarada.
+- [ ] **Fuentes de terceros en `mcp-security`.** Las estadísticas de prevalencia
+      (82% path traversal, 43% command injection, 36.7% SSRF) siguen apoyadas en
+      `blog.bonfy.ai`, y tres CVE en Noma y Pluto Security. No son fuentes primarias.
+      Este PR sustituyó tres referencias a `developersdigest.tech` por la
+      especificación oficial; estas quedan pendientes de encontrar su advisory
+      original o de retirarse.
 
-## Drift
+## NOT_IMPL declarados (21 reglas)
 
-- [ ] `security-hardening-app/config/nextjs-version` — mismo hallazgo que la violación:
-      la skill describe el mínimo `>=16.4.5` y el repo fija `16.4.3`.
-- [x] `security-hardening-app/config/zod-4-prototype-pollution` y `config/zod-4-cuid-sqli` —
-      verificados correctos: `zod@4.6.7` en `apps/web/package.json:62` y `^4.6.7` en
-      `apps/worker/package.json:44`.
+Codebase no implementa todavía el comportamiento que la regla describe. Cada uno se
+comprobó contra el árbol real y no es un falso positivo.
 
-## Falsos positivos descartados
+- [x] `security-hardening-app/config/zod-cuid2` — `packages/shared/src/**/*.ts` no usa `z.cuid2()`.
+- [x] `ws-security-testing/fuzzing-property-based` — sin tests `fast-check` para WS.
+- [x] `ws-security-testing/multi-instance-rate-limit` — rate limiting por `WeakMap` en proceso, sin respaldo Redis.
+- [x] `ws-security-testing/compression-dos-test` — sin tests CRIME/DoS. `perMessageDeflate: false` cubre el vector.
+- [x] `ws-security-testing/memory-exhaustion-test` — sin test del vector GHSA-37g9; requiere ws 8.23.0.
+- [x] `ws-security-testing/connection-exhaustion-test` — sin test de agotamiento de conexiones.
+- [x] `ws-security-testing/max-pending-auto-pongs` — `apps/worker/src/ws/server.ts` no configura la opción (ws 8.22.2).
+- [x] `vulnerability-scanner/config/socket-dev` — Socket.dev sin integrar en CI.
+- [x] `slither-analysis/upgradeability-check` — `slither-check-upgradeability` no está en el pipeline.
+- [x] `self-security-audit/config/code-freeze` — el code freeze es procedimiento operativo, no código.
+- [x] `self-security-audit/config/certiK-or-equivalent` — CertiK AI Auditor no se ejecuta en CI.
+- [x] `self-security-audit/config/oZ-monitor` — OZ Monitor no configurado; el gap está documentado en la propia skill.
 
-- [x] `blockchain-game-security/anti-pattern/csp-nonce-cache-poisoning` — el verificador lo
-      marcó como anti-pattern incumplido. Es un falso positivo: la protección existe en
-      `apps/web/src/security/csp/csp-config.ts:35` (`sanitizeNonce()`) y se aplica en la
-      línea 54. La regla está mal categorizada, no incumplida.
-- [x] `self-security-audit/config/coverage-target` — reportado como drift porque el patrón
-      `95.*lines|90.*branches` aparece en un **comentario** de `contracts/foundry.toml:55`.
-      Un comentario no es configuración activa: la regla no es verificable tal como está
-      escrita y debería retargetearse a un artefacto real de cobertura o retirarse.
+## Afirmaciones de versión comprobadas contra el repo
 
-## N/A justificadas por decisión del proyecto
+- [x] Aderyn 0.6.8 aparece solo como RETIRADO (13 nov 2026). Ninguna de las cinco
+      skills que lo citaban lo presenta ya como herramienta instalable.
+- [x] Slither 0.11.6 coincide con `scripts/security-slither-wsl.sh`.
+- [x] Foundry v1.9.0 coincide con `foundry.toml` y `foundry/invariant/`.
+- [x] Next.js 16.4.5 coincide con `apps/web/package.json`.
+- [x] OpenZeppelin 5.7.0 coincide con `contracts/package.json`; sin `StorageLayoutUpgradeable`
+      ni `.at()`.
+- [x] ws 8.22.2 coincide con `apps/worker/package.json`. La skill pide 8.23.0 y el repo
+      no lo tiene: es un action item declarado, no una afirmación falsa.
+- [x] Zod 4.6.7 coincide.
+- [x] Los advisories de mayo de 2026 de `ws` están correctamente descritos como ya
+      parcheados en 8.22.2 (no son falsas alarmas pendientes).
 
-- [x] `mcp-security` — 52 reglas `n/a`: CryptoDuels no implementa servidores MCP; los
-      clientes MCP se migraron a CLI/skills el 2026-09-09. Las reglas existen para detectar
-      reintroducciones.
-- [x] `rag-security` — 41 reglas `n/a`: no hay pipeline RAG. `codegraph` es un grafo SQLite
-      local y `engram` usa FTS5, ninguno es un vector store.
-- [x] `vulnerability-scanner/config/socket-dev` — reemplazado a propósito por equivalentes
-      OSS, según el propio `security-audit.yml`.
-- [x] `slither-analysis/hatchling-build` — herramienta externa (pip/Python), fuera del código
-      del monorepo.
-- [x] `self-security-audit/config/aderyn` y `config/4-invariants` — `contracts/aderyn.toml`
-      existe y las cuatro invariantes están implementadas en
-      `contracts/foundry/invariant/` (`AccountingInvariant`, `InDuelConsistency`,
-      `FeeExactness`, `VRFIdempotency`).
+## Contradicciones entre skills
 
-## Conclusión
+- [x] CVSS: `threat-model`, `vulnerability-scanner` y `bountyforge` usan CVSS 4.0 con
+      la misma referencia a FIRST. Sin contradicción.
+- [x] ws 8.22.2 vulnerable: `security-hardening-app`, `ws-security-testing` y
+      `blockchain-game-security` coinciden en versión afectada, versión de parche y
+      opción de mitigación.
+- [x] Alcance: las cuatro skills advisory (`compliance-check`, `threat-model`,
+      `vulnerability-scanner`, `rag-security`) siguen declarándose advisory y ninguna
+      se presenta como gate. Sin violación de alcance.
 
-Ocho skills con contenido alineado al código (`bountyforge`, `compliance-check`,
-`defi-security`, `mcp-security`, `rag-security`, `threat-model`, `aderyn-analysis` y
-`ws-security-testing` salvo tests pre-implementación). El resto son brechas ya conocidas y
-documentadas, no regresiones introducidas por este refresh: Semgrep/OZ Monitor/code freeze
-no existen en CI, `slither-check-upgradeability` es un gap declarado, y el único bloqueante
-real es la versión de Next.js, que es una decisión de dependencias ajena a este pipeline.
+## Gaps conocidos, no bloqueantes
 
-Verify-skills no bloquea la automatización: el único item accionable aquí queda como decisión
-del director en el PR.
+- [ ] `mcp-security` describe el escenario de un MCP server HTTP con OAuth 2.1 (PRM,
+      RFC 8707, RFC 9207, CIMD) sin marcarlo explícitamente como no implementado. No es
+      una afirmación falsa sobre el repo, pero un lector puede asumirlo. Candidato a
+      clarificar en el próximo refresh.
+- [ ] `threat-model` describe las seis fronteras de confianza en inglés y el documento
+      real (`docs/security/threat-model.md`) las nombra en español. Mismo contenido,
+      mismo número; discrepancia de idioma, no de alcance.
+
+## Gates de este run
+
+```
+pnpm validate:skills  → 128 skills | 115 rules.yaml | 1645 reglas | 0 targets muertos → OK
+pnpm test:skills      → 93 tests, 93 pass, 0 fail
+pnpm lint             → Checked 1803 files, no fixes applied
+```
