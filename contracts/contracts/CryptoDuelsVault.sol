@@ -197,6 +197,33 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
         uint256 requiredBlock = duel.createdBlock + duelExpirationBlocks;
         if (block.number < requiredBlock) revert DuelExpiredTooEarly(duelId, block.number, requiredBlock);
 
+        _expireStuckDuel(duelId);
+    }
+
+    /// @dev Lazy-expire the caller's own stuck duel. The deadline is stored on-chain
+    ///      (createdBlock + duelExpirationBlocks), so the check needs no external
+    ///      information: if it passed, the refund executes here and the caller earns
+    ///      the bounty for triggering it. Mirrors expireDuel exactly, minus the
+    ///      permissionless wrapper — this path is reserved for the duel's own
+    ///      participants, so a bystander cannot grief an active duel by "helping".
+    function _lazyExpireOwnDuel() internal override {
+        uint256 duelId = lastActiveDuelId[msg.sender];
+        if (duelId == 0) return;
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) return;
+        if (duelExpirationBlocks == 0) return;
+        if (block.number < duel.createdBlock + duelExpirationBlocks) return;
+
+        _expireStuckDuel(duelId);
+        delete lastActiveDuelId[msg.sender];
+    }
+
+    /// @dev Shared by expireDuel (permissionless, reverting guards) and the lazy
+    ///      expiry on interaction (silent, participants-only). One body so the two
+    ///      paths can never drift apart on how a refund is computed. The caller is
+    ///      credited the bounty either way: they are the one who moved the money.
+    function _expireStuckDuel(uint256 duelId) internal {
+        Duel storage duel = duels[duelId];
         duel.status = DuelStatus.EXPIRED;
         uint256 pot = duel.amount * 2;
         // The entry fee is charged exactly as a played duel would charge it: the

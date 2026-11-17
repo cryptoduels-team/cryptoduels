@@ -71,6 +71,13 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
      * @param tierId Tier whose amount is locked. Tier 0 is not a tier.
      */
     function enterQueue(uint8 gameType, uint8 tierId) external nonReentrant whenNotPaused {
+        // Lazy expiry of the actor's own stuck duel, BEFORE the inDuel guard: without
+        // this, a player whose duel passed the deadline would be locked out of every
+        // entry path forever (PlayerInDuel reverts first), and the only escape would
+        // be a manual expireDuel somebody must remember to send. Gas is bounded to one
+        // duel — the actor's own — so this is not a sweep and cannot be turned into a
+        // DoS vector by enumerating other people's duels.
+        _lazyExpireOwnDuel();
         if (inDuel[msg.sender]) revert PlayerInDuel(msg.sender);
         _validateGameType(gameType);
 
@@ -277,6 +284,11 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         delete _queue[player];
     }
 
+    /// @dev Hook the derived vault overrides with its lazy duel expiry. Empty here:
+    ///      the queue base cannot reference Vault-owned state, so the override lives
+    ///      next to _expireStuckDuel and this call costs nothing until then.
+    function _lazyExpireOwnDuel() internal virtual {}
+
     /// @dev Retire the entry and give the stake back. The ONLY place a queue stake
     ///      leaves escrow without becoming a duel, so no path can forget the refund.
     function _settleEntry(address player) internal {
@@ -293,4 +305,5 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         QueueEntry storage entry = _queue[player];
         if (entry.expiresAt != 0 && entry.expiresAt <= block.timestamp) _settleEntry(player);
     }
+
 }

@@ -11,8 +11,8 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { TIER_1, TIER_2 } from './helpers/constants.js';
-import { withDepositsFixture } from './helpers/fixtures.js';
+import { DUEL_FIELD, DuelStatus, TIER_1, TIER_2 } from './helpers/constants.js';
+import { withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 const GAME_COINFLIP = 0;
 const GAME_DICE = 1;
@@ -237,6 +237,71 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
 
       const second = await vault.read.queueEntryOf([player1.account.address]);
       assert.ok(second.expiresAt > first.expiresAt, 'expiry moved forward');
+    });
+  });
+
+  describe('duel lazy expiry on interaction', () => {
+    // The guarantee the director asked for: the system cleans itself up while it
+    // breathes. When an actor with a stuck duel interacts with the vault, that duel
+    // is expired as a side effect — no keeper, no manual action, no enumeration of
+    // other people's duels (which would be a gas-bounded DoS vector).
+    it("entering the queue expires the actor's own stuck duel and pays them the bounty", async () => {
+      const f = await withActiveDuelFixture();
+      const { vault, player1, publicClient } = f;
+      const balBefore = await vault.read.balances([player1.account.address]);
+
+      const deadline = BigInt(f.receipt.blockNumber) + (await vault.read.duelExpirationBlocks());
+      while ((await publicClient.getBlockNumber()) < deadline) {
+        await publicClient.request({ method: 'evm_mine', params: [] } as never);
+      }
+
+      await vault.write.enterQueue([0, TIER_1.id], { account: player1.account });
+
+      const duel = await vault.read.duels([f.duelId]);
+      assert.equal(duel[DUEL_FIELD.status], DuelStatus.EXPIRED, 'the stuck duel expired');
+      assert.equal(await vault.read.inDuel([player1.account.address]), false, 'player freed');
+
+      // Expected split derived from the contract itself, per ADR-0021: fee charged
+      // as a played duel, bounty to whoever triggered the cleanup — here the player
+      // who entered the queue. Nothing hardcoded, so a fee change cannot rot this.
+      // The new entry escrow is then charged, so it is subtracted back out.
+      const amount = BigInt(duel[DUEL_FIELD.amount]);
+      const bounty = await vault.read.expirationBounty();
+      const fee = (amount * 2n * BigInt(duel[DUEL_FIELD.feeBpsAtMatch])) / 10_000n;
+      const refundEach = (amount * 2n - fee - bounty) / 2n;
+
+      const balAfter = await vault.read.balances([player1.account.address]);
+      assert.equal(
+        balAfter,
+        balBefore + refundEach + bounty - TIER_1.amount,
+        'refund + bounty credited, then the new entry escrowed',
+      );
+      assert.equal(await vault.read.activeDuelCount(), 0n);
+      // The only escrow left is the fresh queue entry the player just opened.
+      assert.equal(await vault.read.totalEscrow(), TIER_1.amount);
+    });
+
+    it("interaction only expires the ACTOR's duel: other stuck duels stay untouched", async () => {
+      const f = await withActiveDuelFixture();
+      const { vault, usdc, operator, publicClient } = f;
+      const deadline = BigInt(f.receipt.blockNumber) + (await vault.read.duelExpirationBlocks());
+      while ((await publicClient.getBlockNumber()) < deadline) {
+        await publicClient.request({ method: 'evm_mine', params: [] } as never);
+      }
+
+      // A third party interacts; player1 and player2's duel must not be expired by
+      // it: a global sweep would be a gas-bounded DoS vector and would rob the
+      // bounty from the player whose duel it is. The operator has no stuck duel, so
+      // the lazy hook is a no-op for them.
+      await usdc.write.mint([operator.account.address, TIER_1.amount], {
+        account: operator.account,
+      });
+      await usdc.write.approve([vault.address, TIER_1.amount], { account: operator.account });
+      await vault.write.deposit([TIER_1.amount], { account: operator.account });
+
+      const duel = await vault.read.duels([f.duelId]);
+      assert.equal(duel[DUEL_FIELD.status], DuelStatus.ACTIVE, 'stuck duel stays ACTIVE');
+      assert.equal(await vault.read.activeDuelCount(), 1n);
     });
   });
 

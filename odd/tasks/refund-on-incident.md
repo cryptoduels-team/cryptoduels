@@ -120,3 +120,20 @@ y el pago del VRF quedan como pérdida pequeña y asumida.
   el resultado no depende de que nosotros queramos— y el incentivo, porque el ejecutor cobra el bounty
   y cualquiera puede hacerlo. Si el keeper cae, un tercero cobra lo mismo. Eso es lo más cerca del
   «camina solo» que permite la cadena, y ya está en producción.
+
+- **L10 (barrido por interacción aprobado y compilado, GREEN).** El director aprobó el barrido y pidió
+  además una sección manual en la web. Diseño elegido: **cobro perezoso por actor, nunca un barrido
+  global** — barrer todos los duelos vencidos en una transacción es un vector de DoS por gas sin
+  techo. Cuando un actor con duelo atascado entra en la cola, el contrato expira SU duelo como efecto
+  secundario y le acredita el bounty a él. Resuelta la confusión del bounty: el que activa cobra
+  **del bote** (lo que sería comisión nuestra); los jugadores reciben siempre su reembolso; el gas lo
+  paga quien ya estaba interactuando. Coste para la plataforma: cero.
+  - Implementación: hook virtual \`_lazyExpireOwnDuel\` en \`CryptoDuelsVaultQueue\` (base no puede
+    referenciar estado del derivado) con override en \`CryptoDuelsVault\`, y el cuerpo de \`expireDuel\`
+    extraído a \`_expireStuckDuel\` para que ambos caminos compartan la aritmética exacta.
+  - El guard \`inDuel\` iba antes del barrido: un jugador con duelo atascado quedaba bloqueado para
+    siempre en \`PlayerInDuel\`. El test RED lo demostró con el revert exacto.
+  - Contra-caso: la interacción de un tercero NO expira duelos ajenos (robaría el bounty al jugador
+    cuyo duelo es).
+  - Gates: contratos **692/692**, bytecode **23 578 / 24 576** (margen 998), storage verde, ABI
+    paridad OK, tsc limpio. Falta: sección web «Recuperar fondos» y upgrade del proxy.
