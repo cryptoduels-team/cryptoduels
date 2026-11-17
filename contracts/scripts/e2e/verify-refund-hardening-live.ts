@@ -36,6 +36,7 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { saigon } from '../lib/saigon.js';
+import { encodeErc20Transfer, sendWithRetry, sleep, writeWithRetry } from '../lib/tx-helpers.js';
 
 const PROXY = (process.env.VAULT_PROXY_ADDRESS ??
   '0x7779d43095d3eee830b77aee9914e340d4253f20') as Address;
@@ -61,9 +62,6 @@ const VAULT_ABI = parseAbi([
 
 const TIER_A = 1n; // 1 USDC on Saigon
 const TIER_B = 2n; // 5 USDC on Saigon
-const _FEE_PAYER = 0n; // skill-free read paths
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 let failures = 0;
 function check(label: string, actual: unknown, expected: unknown): void {
@@ -127,75 +125,44 @@ async function main() {
   const pWallet = createWalletClient({ account: p, chain: saigon, transport: http(RPC) });
 
   const fund = async (who: { address: Address }, usdc: bigint, ron: bigint) => {
-    const ronHash = await deployerWallet.sendTransaction({ to: who.address, value: ron });
-    await pub.waitForTransactionReceipt({ hash: ronHash });
-    const usdcHash = await deployerWallet.sendTransaction({
-      to: USDC,
-      data: encodeTransfer(who.address, usdc),
-    });
-    await pub.waitForTransactionReceipt({ hash: usdcHash });
+    await sendWithRetry(
+      pub,
+      deployerWallet,
+      { to: who.address, value: ron },
+      { label: 'fund.ron' },
+    );
+    await sendWithRetry(
+      pub,
+      deployerWallet,
+      { to: USDC, data: encodeErc20Transfer(who.address, usdc) },
+      { label: 'fund.usdc' },
+    );
   };
 
-  // viem write helpers with explicit gas parameters (AGENTS.md: never hardcode gas).
-  const fees = async () => {
-    const f = await pub.estimateFeesPerGas();
-    const priority =
-      f.maxPriorityFeePerGas > 20_000_000_000n ? f.maxPriorityFeePerGas : 20_000_000_000n;
-    return { maxFeePerGas: f.maxFeePerGas, maxPriorityFeePerGas: priority };
-  };
-
-  /**
-   * Send with a pending-nonce read and retries. This RPC lags the nonce after a
-   * burst (learned live in october's A21 run, engram #6313): the tx comes back
-   * "nonce too low" and viem caches the stale value. Every write goes through
-   * here, including the releaseExpiredEntry call from a fresh third party whose
-   * first-ever tx raced exactly this lag.
-   */
+  // Contract writes go through the shared nonce-safe helper; the vault writes
+  // retry on nonce lag only — every prerequisite here is awaited to receipt, so
+  // a persistent failure must fail the run instead of hiding behind retries.
   const write = async (
     wallet: typeof pWallet,
     fn: string,
     args: readonly unknown[],
     value?: bigint,
   ) => {
-    for (let attempt = 1; attempt <= 6; attempt++) {
-      try {
-        const nonce = await pub.getTransactionCount({
-          address: wallet.account.address,
-          blockTag: 'pending',
-        });
-        const hash = await wallet.writeContract({
-          address: PROXY,
-          abi: VAULT_ABI,
-          functionName: fn as never,
-          args: args as never,
-          value,
-          nonce,
-          ...(await fees()),
-        });
-        const receipt = await pub.waitForTransactionReceipt({ hash });
-        if (receipt.status !== 'success') throw new Error(`${fn} reverted: ${hash}`);
-        return receipt;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (attempt === 6 || !msg.includes('nonce')) throw err;
-        console.log(`  ${fn} rejected (attempt ${attempt}: nonce lag), retrying`);
-        await sleep(4_000);
-      }
-    }
-    throw new Error(`${fn}: unrecoverable after retries`);
+    await writeWithRetry(
+      pub,
+      wallet,
+      { address: PROXY, abi: VAULT_ABI, functionName: fn, args, value },
+      { label: fn },
+    );
   };
 
   const usdcWrite = async (wallet: typeof pWallet, fn: string, args: readonly unknown[]) => {
-    const hash = await wallet.writeContract({
-      address: USDC,
-      abi: erc20Abi,
-      functionName: fn as never,
-      args: args as never,
-      ...(await fees()),
-    });
-    const receipt = await pub.waitForTransactionReceipt({ hash });
-    if (receipt.status !== 'success') throw new Error(`usdc.${fn} reverted: ${hash}`);
-    return receipt;
+    await writeWithRetry(
+      pub,
+      wallet,
+      { address: USDC, abi: erc20Abi, functionName: fn, args },
+      { label: `usdc.${fn}` },
+    );
   };
 
   const bal = () =>
@@ -314,11 +281,6 @@ async function main() {
   console.log(`\nP1-P5 done. failures so far: ${failures}`);
   console.log('P6 (duel expiry, 450 blocks) runs in verify-refund-duel-expiry-live.ts');
   process.exit(failures === 0 ? 0 : 1);
-}
-
-function encodeTransfer(to: Address, amount: bigint): `0x${string}` {
-  const data = `a9059cbb${to.slice(2).toLowerCase().padStart(64, '0')}${amount.toString(16).padStart(64, '0')}`;
-  return `0x${data}`;
 }
 
 main().catch((err) => {

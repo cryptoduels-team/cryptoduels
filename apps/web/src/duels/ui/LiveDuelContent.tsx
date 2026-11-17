@@ -63,7 +63,10 @@ function toDuelId(raw: string | null): bigint | undefined {
   try {
     const id = BigInt(raw);
     return id > 0n ? id : undefined;
-  } catch {
+  } catch (err) {
+    // Observed-silence is not zero-cost: a corrupted URL hiding the recovery
+    // affordance must be debuggable from the console.
+    console.warn('Malformed duelId in URL:', raw, err);
     return undefined;
   }
 }

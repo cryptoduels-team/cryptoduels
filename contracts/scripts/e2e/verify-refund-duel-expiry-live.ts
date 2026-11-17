@@ -34,6 +34,7 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 import { saigon } from '../lib/saigon.js';
 import { VAULT_TIER_FRAGMENT } from '../lib/tier-fragment.js';
+import { sendWithRetry, writeWithRetry } from '../lib/tx-helpers.js';
 
 const PROXY = (process.env.VAULT_PROXY_ADDRESS ??
   '0x7779d43095d3eee830b77aee9914e340d4253f20') as Address;
@@ -59,7 +60,6 @@ const VAULT_ABI = parseAbi([
 ]);
 
 const TIER = 1n;
-const _GAME_COINFLIP = 0n;
 
 let failures = 0;
 function check(label: string, actual: unknown, expected: unknown): void {
@@ -113,86 +113,38 @@ async function main() {
     }),
   );
 
-  const fees = async () => {
-    const f = await pub.estimateFeesPerGas();
-    const priority =
-      f.maxPriorityFeePerGas > 20_000_000_000n ? f.maxPriorityFeePerGas : 20_000_000_000n;
-    return { maxFeePerGas: f.maxFeePerGas, maxPriorityFeePerGas: priority };
-  };
+  /**
+   * Plain funding transfer from the deployer through the shared nonce-safe
+   * helper: funding bursts are exactly where this RPC lags first.
+   */
+  const fundFromDeployer = async (to: Address, value: bigint): Promise<`0x${string}`> =>
+    sendWithRetry(pub, deployerWallet, { to, value }, { label: 'fund' });
 
   /**
-   * Plain funding transfer from the deployer with the same nonce-safe retry as
-   * the contract writes: funding bursts are exactly where this RPC lags first.
+   * The vault writes of this script retry on nonce AND allowance: the allowance
+   * error here is the documented transient (approve on-chain, node read lagging
+   * behind — october's A21 run), not a permanent permission failure. This is the
+   * one intentional divergence from the P1-P5 script, kept explicit per call.
    */
-  const fundFromDeployer = async (to: Address, value: bigint): Promise<`0x${string}`> => {
-    for (let attempt = 1; attempt <= 6; attempt++) {
-      try {
-        const nonce = await pub.getTransactionCount({
-          address: deployer.address,
-          blockTag: 'pending',
-        });
-        const hash = await deployerWallet.sendTransaction({ to, value, nonce });
-        await pub.waitForTransactionReceipt({ hash });
-        return hash;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (attempt === 6 || !msg.includes('nonce')) throw err;
-        console.log(`  funding rejected (attempt ${attempt}: nonce lag), retrying`);
-        await sleep(4_000);
-      }
-    }
-    throw new Error('funding: unrecoverable after retries');
-  };
-
-  /**
-   * Send with a pending-nonce read and retries. This RPC lags the nonce after a
-   * burst (learned live in october's A21 run): the tx comes back "nonce too low"
-   * and viem caches the stale value. Every write goes through here.
-   */
-  const send = async (
+  const write = async (
     wallet: { account?: { address: Address } | undefined; writeContract: unknown },
     fn: string,
     args: readonly unknown[],
     value?: bigint,
     target?: Address,
-  ) => {
-    for (let attempt = 1; attempt <= 6; attempt++) {
-      try {
-        if (!wallet.account) throw new Error(`: wallet has no account`);
-        const nonce = await pub.getTransactionCount({
-          address: wallet.account.address,
-          blockTag: 'pending',
-        });
-        const hash = await (
-          wallet.writeContract as (params: Record<string, unknown>) => Promise<`0x${string}`>
-        )({
-          address: target ?? PROXY,
-          abi: target === undefined ? [...VAULT_ABI, VAULT_TIER_FRAGMENT] : erc20Abi,
-          functionName: fn,
-          args: args as unknown[],
-          value,
-          nonce,
-          ...(await fees()),
-        });
-        const receipt = await pub.waitForTransactionReceipt({ hash });
-        if (receipt.status !== 'success') throw new Error(`${fn} reverted on-chain: ${hash}`);
-        return receipt;
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (attempt === 6 || !(msg.includes('nonce') || msg.includes('allowance'))) throw err;
-        console.log(`  ${fn} rejected (attempt ${attempt}: ${msg.slice(0, 60)}), retrying`);
-        await sleep(4_000);
-      }
-    }
-    throw new Error(`${fn}: unrecoverable after retries`);
-  };
-
-  const write = async (
-    wallet: ReturnType<typeof createWalletClient>,
-    fn: string,
-    args: readonly unknown[],
-    value?: bigint,
-  ) => send(wallet, fn, args, value);
+  ) =>
+    writeWithRetry(
+      pub,
+      wallet,
+      {
+        address: target ?? PROXY,
+        abi: target === undefined ? [...VAULT_ABI, VAULT_TIER_FRAGMENT] : erc20Abi,
+        functionName: fn,
+        args: args as unknown[],
+        value,
+      },
+      { label: fn, retryOn: ['nonce', 'allowance'] },
+    );
 
   const bal = (who: Address) =>
     pub.readContract({ address: PROXY, abi: VAULT_ABI, functionName: 'balances', args: [who] });
@@ -222,8 +174,8 @@ async function main() {
     await pub.waitForTransactionReceipt({ hash: usdcHash });
     // Approve first: the vault pulls USDC, and this exact per-deposit allowance
     // is what production requires too. Same nonce-safe send as the vault writes.
-    await send(wallet, 'approve', [PROXY, entry], undefined, USDC);
-    await send(wallet, 'deposit', [entry]);
+    await write(wallet, 'approve', [PROXY, entry], undefined, USDC);
+    await write(wallet, 'deposit', [entry]);
     return wallet;
   };
 
@@ -269,12 +221,8 @@ async function main() {
     // The duel is built by player A with their own signature; B's stake was already
     // escrowed at entry, so creation debits nobody's balance twice.
     const balABeforeCreate = (await bal(addrA)) as bigint;
-    const createReceipt = await write(
-      a,
-      'createDuelFromQueue',
-      [addrA, addrB, STUCK_GAME, TIER],
-      undefined,
-    );
+    const createHash = await write(a, 'createDuelFromQueue', [addrA, addrB, STUCK_GAME, TIER]);
+    const createReceipt = await pub.waitForTransactionReceipt({ hash: createHash });
     const createdLog = createReceipt.logs
       .map((log) => {
         try {
@@ -333,19 +281,24 @@ async function main() {
     const outHash = await fundFromDeployer(outsider.account.address, parseUnits('0.2', 18));
     await pub.waitForTransactionReceipt({ hash: outHash });
 
-    const _aBefore = (await bal(addrA)) as bigint;
-    const _bBefore = (await bal(addrB)) as bigint;
-    const _escrowBeforeExpire = (await pub.readContract({
-      address: PROXY,
-      abi: VAULT_ABI,
-      functionName: 'totalEscrow',
-    })) as bigint;
+    // No pre-expire balance reads here: the terminal-state check below is the
+    // assertion, and absolute escrow/balance claims cannot hold while another
+    // verification run shares the chain (that exact race produced two false
+    // reds in earlier rounds).
 
     await write(outsider, 'expireDuel', [duelId]).catch((err) => {
       // The production keeper/worker may settle or cancel the stuck duel before
-      // our outsider arrives (it did for duels 23 and 25). That is the system
-      // working — the attempt is then unnecessary, not failed.
-      console.log(`  expireDuel could not run: ${String(err).slice(0, 90)}`);
+      // our outsider arrives (it did for duels 23 and 25). Classify the failure
+      // instead of hiding it: an on-chain revert is the expected race; anything
+      // else (network, nonce) is surfaced loudly because the terminal-state
+      // assertion below still decides the outcome.
+      const msg = err instanceof Error ? err.message : String(err);
+      const onChainRevert = msg.includes('revert') || msg.includes('Duel');
+      console.log(
+        onChainRevert
+          ? `  expireDuel not needed — duel already settled by the keeper/worker: ${msg.slice(0, 80)}`
+          : `  expireDuel FAILED unexpectedly (check manually): ${msg.slice(0, 120)}`,
+      );
     });
 
     const finalState = (await pub.readContract({

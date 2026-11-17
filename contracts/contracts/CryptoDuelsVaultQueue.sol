@@ -287,6 +287,13 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
     /// @dev Hook the derived vault overrides with its lazy duel expiry. Empty here:
     ///      the queue base cannot reference Vault-owned state, so the override lives
     ///      next to _expireStuckDuel and this call costs nothing until then.
+    ///
+    ///      MUST be overridden by CryptoDuelsVault for the stuck-duel recovery to
+    ///      work: an empty override compiles and runs but never expires anything,
+    ///      and the compiler cannot catch that silence. If a refactor ever moves
+    ///      this hook between bases, assert the override still answers — the
+    ///      "entering the queue expires the actor's own stuck duel" test is the
+    ///      mechanical check.
     function _lazyExpireOwnDuel() internal virtual {}
 
     /// @dev Retire the entry and give the stake back. The ONLY place a queue stake

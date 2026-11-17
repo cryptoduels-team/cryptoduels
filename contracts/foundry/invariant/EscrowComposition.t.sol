@@ -22,7 +22,7 @@ interface IVaultRawView {
         uint256 createdBlock;
         bytes32 reqHash;
         uint256 drawSeed;
-        bool seedStored;
+        bool drawSeedStored;
         uint16 feeBps;
         uint8 skill;
     }

@@ -14,7 +14,7 @@ import type { Address, SignTypedDataParameters } from 'viem';
 import { decodeEventLog, keccak256, parseUnits, toBytes } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { DUEL_FIELD, DuelStatus, GameType, TIER_1 } from './helpers/constants.js';
-import { type DeployFixture, deployFixture } from './helpers/fixtures.js';
+import { type DeployFixture, deployFixture, withActiveDuelFixture } from './helpers/fixtures.js';
 
 // ─── Typed data helpers ───────────────────────────────────────────────
 const DOMAIN_NAME = 'CryptoDuels';
@@ -361,6 +361,35 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
       const signature = await signEIP712(
         { duelId: 1n, winner: 1, replayHash },
         operator,
+        vault.address,
+      );
+      await assert.rejects(
+        vault.write.settleSkillDuel([1n, 1, replayHash, signature]),
+        /DuelNotActive/,
+      );
+    });
+
+    it('reverts with DuelNotActive for RESOLVED duels (the enum-alignment case)', async () => {
+      // The CANCELLED and EXPIRED cases above share one guard, but a VRF-resolved
+      // duel is the most common "already settled" shape in production: if the
+      // status enum ever misaligned, double-paying the prize would come through
+      // exactly here. Resolve a chance duel through the fallback ladder, then
+      // attempt a skill settlement on it.
+      const { vault, testClient, publicClient, operator, outsider } = await withActiveDuelFixture();
+
+      await testClient.mine({ blocks: 301 });
+      const announceHash = await vault.write.announceFallback([1n], { account: operator.account });
+      const announceReceipt = await publicClient.waitForTransactionReceipt({ hash: announceHash });
+      const revealAt = BigInt(announceReceipt.blockNumber) + 50n;
+      await testClient.mine({ blocks: Number(revealAt - BigInt(announceReceipt.blockNumber)) + 2 });
+      await vault.write.executeFallback([1n], { account: operator.account });
+
+      assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.RESOLVED);
+
+      const replayHash: `0x${string}` = `0x${'77'.repeat(32)}`;
+      const signature = await signEIP712(
+        { duelId: 1n, winner: 1, replayHash },
+        outsider,
         vault.address,
       );
       await assert.rejects(

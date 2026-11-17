@@ -34,6 +34,51 @@ function* errorChain(start: unknown): Generator<Error> {
   }
 }
 
+// ── Duel recovery error map ──────────────────────────────────────────────
+
+const DUEL_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  DuelNotActive:
+    'El duelo ya no está activo — otro jugador o el sistema ya lo resolvió. Actualiza la página.',
+  DuelExpiredTooEarly:
+    'Aún no pasan los 15 minutos del duelo. Espera un poco e inténtalo de nuevo.',
+};
+
+function firstUserRejection(chain: readonly Error[]): string | null {
+  for (const link of chain) {
+    if (link.message.includes('User rejected')) return 'Transacción cancelada.';
+  }
+  return null;
+}
+
+function firstMappedError(
+  chain: readonly Error[],
+  map: Readonly<Record<string, string>>,
+): string | null {
+  for (const link of chain) {
+    for (const [name, message] of Object.entries(map)) {
+      if (link.message.includes(name)) return message;
+    }
+  }
+  return null;
+}
+
+/**
+ * Map a Solidity revert on the duel-recovery path to a user-friendly Spanish
+ * string. Same contract as `parseQueueError`: one place where contract → UI
+ * error mapping lives, so a single edit updates every consumer.
+ */
+export function parseDuelError(err: unknown): string {
+  if (!(err instanceof Error)) {
+    return 'La transacción falló. Inténtalo de nuevo.';
+  }
+  const chain = [...errorChain(err)];
+  return (
+    firstUserRejection(chain) ??
+    firstMappedError(chain, DUEL_ERROR_MESSAGES) ??
+    'La transacción falló. Inténtalo de nuevo.'
+  );
+}
+
 /**
  * Map a Solidity revert to a user-friendly Spanish string.
  *

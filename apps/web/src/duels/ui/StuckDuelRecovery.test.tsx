@@ -70,7 +70,7 @@ function buildDuelCallAnswer(options: {
       );
     }
     if (selector === '0x168e222a') {
-      return '0x' + encodeUint(options.expiryBlocks);
+      return `0x${encodeUint(options.expiryBlocks)}`;
     }
     return '0x';
   };
@@ -106,7 +106,7 @@ describe('StuckDuelRecovery', () => {
     render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
     await settle();
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Recuperar fondos/ })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Recuperar fondos/ })).toBeInTheDocument();
     });
   });
 
@@ -160,10 +160,16 @@ describe('StuckDuelRecovery', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole('status')).toBeTruthy();
+      expect(screen.getByRole('status')).toBeInTheDocument();
     });
     expect(sentExpireDuel).toBe(true);
-    expect(screen.getByText(/Fondos recuperados/)).toBeTruthy();
+    expect(screen.getByText(/Fondos recuperados/)).toBeInTheDocument();
+    // The done state surfaces the mined transaction, so the player can verify
+    // the refund on the explorer without leaving the screen.
+    expect(screen.getByRole('link', { name: /Ver transacci/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining(HARNESS_TX_HASH.slice(2, 10)),
+    );
   });
 
   it('SR.6 — a reverted expiry surfaces an error and the button again', async () => {
@@ -185,8 +191,60 @@ describe('StuckDuelRecovery', () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(screen.getByRole('alert')).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /Recuperar fondos/ })).toBeTruthy();
+    // parseDuelError maps the contract's revert name to the actionable message.
+    expect(screen.getByText(/ya no está activo/)).toBeInTheDocument();
+    // The failed path re-enables the button: a retry must be possible.
+    expect(screen.getByRole('button', { name: /Recuperar fondos/ })).not.toBeDisabled();
+  });
+
+  it('SR.7 — a transaction mined as reverted surfaces the revert message', async () => {
+    const { Wrapper, settle } = makeWrapper(
+      {
+        eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
+        eth_sendTransaction: () => HARNESS_TX_HASH,
+        eth_getTransactionReceipt: receiptWithoutEvents(
+          '0x3333333333333333333333333333333333333333',
+          '0x0',
+        ),
+      },
+      HARNESS_ADDRESS,
+    );
+    render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
+    await settle();
+
+    const button = await screen.findByRole('button', { name: /Recuperar fondos/ });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+    expect(screen.getByText(/se revirtió/)).toBeInTheDocument();
+  });
+
+  it('SR.8 — a wallet rejection reads as cancelled, not as a failure', async () => {
+    const { Wrapper, settle } = makeWrapper(
+      {
+        eth_call: buildDuelCallAnswer({ status: 1, createdBlock: 40n, expiryBlocks: 50n }),
+        eth_sendTransaction: () => {
+          throw new Error('User rejected the request.');
+        },
+      },
+      HARNESS_ADDRESS,
+    );
+    render(<StuckDuelRecovery duelId={DUEL_ID} />, { wrapper: Wrapper });
+    await settle();
+
+    const button = await screen.findByRole('button', { name: /Recuperar fondos/ });
+    await act(async () => {
+      fireEvent.click(button);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Transacción cancelada.')).toBeInTheDocument();
+    });
   });
 });

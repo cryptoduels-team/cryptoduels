@@ -206,6 +206,33 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
       assert.equal(entry.expiresAt, 0n, 'entry is gone');
     });
 
+    // The composition case: a third party released the stake, so it lives in
+    // `balances` now. The original player's withdraw must still succeed against
+    // the released entry — a double-settle here would be a real fund bug.
+    it('withdraw succeeds after a third party released the entry', async () => {
+      const { vault, player1, player2, publicClient, usdc } = await withDepositsFixture();
+      const deposited = await vault.read.balances([player1.account.address]);
+
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+      await letEntryExpire(publicClient as never);
+      await vault.write.releaseExpiredEntry([player1.account.address], {
+        account: player2.account,
+      });
+      const afterRelease = await vault.read.balances([player1.account.address]);
+      assert.equal(afterRelease, deposited, 'the released stake is back in balances');
+
+      // Full withdrawal after the release: must not re-settle anything or revert.
+      await vault.write.withdraw([afterRelease], { account: player1.account });
+      assert.equal(
+        await vault.read.balances([player1.account.address]),
+        0n,
+        'balances drained exactly once',
+      );
+      assert.equal(await vault.read.totalEscrow(), 0n, 'escrow clean after release+withdraw');
+      const walletNow = await usdc.read.balanceOf([player1.account.address]);
+      assert.ok(walletNow > 0n, 'the funds are in the wallet, not stuck on-chain');
+    });
+
     // The contra-case: settling must depend on the entry having expired. If withdraw
     // cleared a live entry, a waiting player could pull the stake back while the
     // matcher still holds the mark, and the escrow would be short the moment a duel

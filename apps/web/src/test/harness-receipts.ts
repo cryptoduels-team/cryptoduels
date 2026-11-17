@@ -98,7 +98,7 @@ export function receiptWithDuelCreated(args: {
 }
 
 /** A receipt for a queue write (enter/leave/renew) that emitted nothing. */
-export function receiptWithoutEvents(to: `0x${string}`): RpcReceipt {
+export function receiptWithoutEvents(to: `0x${string}`, status: '0x1' | '0x0' = '0x1'): RpcReceipt {
   return {
     blockHash: `0x${'11'.repeat(32)}`,
     blockNumber: 100n,
@@ -109,7 +109,7 @@ export function receiptWithoutEvents(to: `0x${string}`): RpcReceipt {
     gasUsed: 21_000n,
     logs: [],
     logsBloom: `0x${'00'.repeat(256)}`,
-    status: '0x1',
+    status,
     to,
     transactionHash: HARNESS_TX_HASH,
     transactionIndex: 0,

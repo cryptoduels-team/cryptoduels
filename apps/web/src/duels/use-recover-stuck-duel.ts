@@ -7,10 +7,28 @@ import {
 import { useReducer } from 'react';
 import { useBlockNumber, usePublicClient, useReadContract, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
+import { parseDuelError } from '@/queue/errors';
 import { useWallet } from '@/wallet/context/WalletContext';
 
 /** DuelStatus.ACTIVE on-chain: NONE=0, ACTIVE=1, RESOLVED=2, CANCELLED=3, EXPIRED=4. */
 const STATUS_ACTIVE = 1;
+
+/**
+ * Named indices into the `duels(uint256)` return tuple, mirroring the field
+ * order of VAULT_DUELS_FRAGMENT. Magic `raw[5]` access was how this hook read
+ * status and createdBlock before R1 of the #1720 review — readable, but the
+ * field names travel with the ABI so a reorder is caught by review instead of
+ * silently misreading on-chain state.
+ */
+const DUEL_FIELD = {
+  PLAYER1: 0,
+  PLAYER2: 1,
+  AMOUNT: 2,
+  GAME_TYPE: 3,
+  TIER: 4,
+  STATUS: 5,
+  CREATED_BLOCK: 6,
+} as const;
 
 /**
  * The player-facing mirror of the contract's own guard (ADR-0037): a duel is
@@ -47,10 +65,10 @@ export function useStuckDuel(duelId: bigint | undefined) {
   const blockQuery = useBlockNumber({ chainId: CHAIN_ID });
 
   const raw = duelsQuery.data as readonly unknown[] | undefined;
-  const status = raw !== undefined ? Number(raw[5]) : undefined;
-  const createdBlock = raw !== undefined ? BigInt(raw[6] as bigint) : undefined;
-  const expiryBlocks =
-    expiryQuery.data !== undefined ? BigInt(expiryQuery.data as bigint) : undefined;
+  const status = raw !== undefined ? Number(raw[DUEL_FIELD.STATUS]) : undefined;
+  const createdBlock =
+    raw !== undefined ? BigInt(raw[DUEL_FIELD.CREATED_BLOCK] as bigint) : undefined;
+  const expiryBlocks = expiryQuery.data !== undefined ? BigInt(expiryQuery.data) : undefined;
   const currentBlock = blockQuery.data;
 
   const isStuck =
@@ -139,8 +157,10 @@ export function useRecoverStuckDuel() {
         return;
       }
       dispatch({ type: 'SET_DONE', txHash });
-    } catch {
-      dispatch({ type: 'SET_FAILED', error: 'No se pudo recuperar el duelo. Inténtalo de nuevo.' });
+    } catch (err) {
+      // Same convention as the queue write machine: one error-mapping module,
+      // so wallet cancellation and on-chain reverts read differently.
+      dispatch({ type: 'SET_FAILED', error: parseDuelError(err) });
     }
   };
 
