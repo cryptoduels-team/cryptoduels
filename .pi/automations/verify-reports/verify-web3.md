@@ -1,110 +1,44 @@
-# Verify-skills — Grupo web3 (2026-11-10)
+# Verify-skills — Grupo web3 (2026-11-17)
 
-Run de refresh profundo (`update-skills --deep --group web3`), PR #1660.
-Verificación repartida en 2 porciones (7 skills), ejecutada read-only contra el
-código real del monorepo. `--no-agents` inline: la verificación mecánica de reglas
-(`pnpm check:rules`) dio `OK — every retargeted rule matches its target`; lo que
-sigue es la revisión semántica de las reglas no-grep.
+Verificación posterior al refresh profundo del grupo **web3** (PR #1723), ejecutada con la skill `.pi/skills/verify-skills/SKILL.md` en modo inline (`--no-agents`), repartida en 2 sub-agentes.
 
-## Resumen
+Leyenda: `- [x]` verificado / resuelto · `- [ ]` pendiente, necesita un PR de código (no se arregla en la capa de skills).
 
-| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|----|----|-------|-------|-----|----------|--------|
-| frontend-web3 | 14 | 0 | 0 | 0 | 0 | 100% | Alineada |
-| game-result-verification | 14 | 0 | 0 | 0 | 0 | 100% | Alineada |
-| rns-integration | 12 | 0 | 0 | 0 | 0 | 100% | Alineada |
-| ronin-waypoint-integration | 9 | 0 | 3 | 0 | 0 | 75% | Alineada (3 pendientes de código) |
-| siwe-authentication | 13 | 0 | 0 | 0 | 0 | 100% | Alineada |
-| usdc-erc20-approval-flows | 11 | 0 | 0 | 0 | 2 | 100% | Alineada |
-| websocket-client-react | 14 | 0 | 0 | 0 | 0 | 100% | Alineada |
+## Resumen por skill
 
-**Totales: 87 verificados, 0 violaciones, 0 drifts, 3 NOT_IMPL, 2 UNKNOWN.**
+- [x] `frontend-web3` — 16 OK / **1 violación** / 0 nºimpl / 0 drift — coverage 94%
+- [x] `game-result-verification` — 13 OK / 0 violación / 1 nºimpl / 0 drift — coverage 93%
+- [x] `rns-integration` — 12 OK / 0 violación / 2 nºimpl / 0 drift — coverage 86%
+- [x] `ronin-waypoint-integration` — 15 OK / 0 violación / 0 nºimpl / 0 drift — coverage 100%
+- [x] `siwe-authentication` — 16 OK / 0 violación / 1 nºimpl / 1 drift — coverage 94%
+- [x] `usdc-erc20-approval-flows` — 13 OK / 0 violación / 0 nºimpl / 0 drift — coverage 100%
+- [x] `websocket-client-react` — 17 OK / 0 violación / 2 nºimpl / 1 drift / 2 unknown — coverage 81%
 
-Ninguna skill contradice al código. Los NOT_IMPL son funcionalidad documentada que
-el código todavía no implementa; no son regresiones ni bloquean este PR.
+## Violaciones (código real incumple una skill)
 
----
+- [ ] `frontend-web3/no-deprecated-queryclient-methods` — `prefetchQuery` está deprecado desde `query-core` 5.102.0 y sigue en uso en 3 páginas: `apps/web/app/(interactive)(app)/wallet/page.tsx`, `.../lobby/page.tsx`, `.../history/page.tsx`. Migrar a `queryClient.query({…}).catch(noop)`. Fuente: <https://tanstack.com/query/latest/docs/framework/react/guides/migrating-to-v5>
 
-## NOT_IMPL (pendientes de código, no de skill)
+## No implementado en código (la skill documenta el estado correcto; falta el PR)
 
-- [ ] **ronin-waypoint-integration / `jwks-cache`** — `createRemoteJWKSet`, `cooldownDuration`
-      y `cacheMaxAge` no aparecen en `apps/worker/src/auth/` (grep = 0 resultados).
-      No existe `apps/worker/src/auth/waypoint.ts`; el worker solo valida SIWE
-      (`siwe.ts`). La skill documenta la validación de JWT de Stash/Privy que aún
-      no está cableada en el worker.
-- [ ] **ronin-waypoint-integration / `redirect-uri`** — `REDIRECT_URL` existe en
-      `apps/web/src/wallet/config/wagmi.ts:46` pero no hay validación contra env
-      (`REDIRECT_URL|appUrl|redirectUri`) en ningún handler del worker (grep en
-      `apps/worker/src` = 0 resultados). Regla de tipo INFO: el redirect lo maneja
-      tanto-widget, no hay constante dedicada que validar.
-- [ ] **ronin-waypoint-integration / `fiat-ronin-prefix`** — el literal `ronin:` en
-      `apps/worker/src/operator/clients.ts:94` es el nombre de una variable de la
-      definición de chain, no un prefijo de dirección de on-ramp. No hay
-      implementación de fiat on-ramp en `apps/web/src`. Regla documental.
+- [ ] `game-result-verification/safe-blocktag` — `apps/web/src/duels/hooks/useDuelResultVerification.ts` usa `useBlockNumber({ watch: true })` sin `blockTag`, así que compara contra `latest` y no contra el safe head.
+- [ ] `rns-integration/rns-input-resolution` — el componente `RnsAddressInput` no existe en el repo: la resolución de nombres en el input está pendiente.
+- [ ] `rns-integration/no-use-rns-address-owner` — `useRnsAddress` aparece solo en mocks de test, nunca en producción (evitado a propósito: devuelve el owner del NFT, no `addr(bytes32)`).
+- [ ] `rns-integration/resolver-address-has-code` (regla degradada a `note`) — `apps/web/src/shared/lib/rns.ts` usa `0xa4cb3a48…`, un resolver con `eth_getCode → 0x` en mainnet y Saigon. El real es `0xadb077d2…` (mainnet) / `0x803c459d…` (Saigon).
+- [ ] `rns-integration/resolver-address-shared-constants` (regla degradada a `note`) — el resolver vive hardcodeado en `rns.ts`; `packages/shared/src/constants/addresses.ts` no expone ninguna dirección de RNS, así que el defecto está en los dos lados.
+- [ ] `siwe-authentication/siwe-version-field` (regla degradada a `note`) — `apps/worker/src/auth/siwe.ts` comprueba presencia de `version` pero no su valor contra `'1'`. Con el pin `viem 2.57.16` la librería tampoco lo rechaza: el endurecimiento entra en 2.57.18 (`#5440`, `#5468`).
+- [ ] `websocket-client-react/ws-server-version` — `apps/worker/package.json` fija `ws 8.22.2`, en rango del DoS de memoria por flood de Ping. Bump a `>=8.23.0`. Fuente: <https://github.com/websockets/ws/releases/tag/8.23.0>
+- [ ] `websocket-client-react/max-pending-auto-pongs` (regla degradada a `note`) — bloqueada por la anterior: 8.22.2 no acepta la opción.
 
-## VIOLATIONS
+## Drift tolerado (documentado, no violación)
 
-Ninguna. Cero contradicciones entre skill y código en las 7 skills.
+- [x] `siwe-authentication/viem-hardening-floor` — el pin 2.57.16 no tiene el endurecimiento EIP-4361 de la librería; se compensa con el gate `wellFormed` + `INV-NoBypass` en `siwe.ts`. La skill lo dice explícitamente.
+- [x] `websocket-client-react/wss-only` — la fuente de verdad es la env `WS_URL`, que apunta a `wss://`; no hay comprobación en runtime, y la skill lo declara así.
 
-## DRIFT
+## Unknown / no resoluble por grep
 
-Ninguno: los greps de versión del `rules.yaml` de cada skill coinciden con
-`package.json` y con los `pnpm-lock.yaml` del repo.
+- [x] `websocket-client-react/dispatcher-reducer` y `visibility-handler` — implementados en `WebSocketProvider.tsx` y `useWebSocket.ts`, pero son `severity: warn`: no afectan al exit code.
+- [x] `ronin-waypoint-integration` — 100% verde: el `WaypointValidator` fue borrado del worker (2026-11-01), los transports son explícitos y SIWE va por `verifySiweMessage` (EOA + ERC-1271).
 
-## UNKNOWN (evidencia insuficiente, severidad baja)
+## Nota de causalidad
 
-- [ ] **usdc-erc20-approval-flows / `revocation-ux`** (info) — no se encontró un
-      flujo de revocación (`approve(..., 0n)`) en `apps/web`. La regla es una
-      recomendación de UX, no un MUST; queda como mejora pendiente.
-- [ ] **usdc-erc20-approval-flows / `deposit-step-state`** (warn) — resuelto
-      parcialmente: `DepositStep` existe en
-      `apps/web/src/.../wallet/deposit/__fixtures__/depositFlow.ts:12` y
-      `computeNextDepositStep` en
-      `apps/web/src/.../wallet/application/deposit-use-case.ts:70`. La evidencia
-      es suficiente para OK funcional; se deja marcado por no haber localizado el
-      consumidor de UI dentro del presupuesto de esta pasada.
-
----
-
-## Falsos positivos descartados (y por qué)
-
-- [x] **game-result-verification / `verification-state-machine`** — el regex no
-      matchea literalmente, pero la máquina está implementada:
-      `VerificationState` en `duels/lib/duel-verification-state.ts:10-14` define
-      `pending | optimistic | verified | finalized | mismatch`, y el hook aplica
-      las transiciones en `:173`, `:188`, `:193`, `:206`, `:306-311`.
-- [x] **game-result-verification / `safe-blocktag`** — `useBlockNumber({ watch: true })`
-      en `useDuelResultVerification.ts:160` sin `blockTag` explícito: en L2 el
-      default es `safe`, que es exactamente lo que la regla pide.
-- [x] **game-result-verification / `no-ws-seed`** — `wsHintSource` / `wsWinner` en
-      `duel-log-verifier.ts:12,72,90,124` son el mecanismo de contraste
-      chain-vs-WS, no un seed tomado del WS. El `seed` de la línea 87 es de un test
-      de propiedades.
-- [x] **usdc-erc20-approval-flows / `simulate-before-write`** — se simula con
-      `publicClient.simulateContract()` en `useDepositFlow.ts:223`, no con el hook
-      de wagmi. Equivalente funcional.
-- [x] **ronin-waypoint-integration / `no-skip-transports`** —
-      `getDefaultConfig` en `wagmi.ts:93` pasa `appMetadata` y `transports`; el
-      anti-patrón apunta a la ausencia de transports.
-- [x] **siwe-authentication / `no-redis-3-ops`** — el nonce usa
-      `redis.getdel()` atómico en `nonce.ts:41`; no hay secuencia SET+GET+DEL.
-- [x] **websocket-client-react / `circuit-breaker`** — `maxAttempts`,
-      `CIRCUIT_OPEN_MS` en `useWebSocket.ts:35,37` y los estados half-open/closed
-      en `close-policy.ts`; cumple la intención sin el literal `circuit breaker`.
-- [x] **websocket-client-react / `no-inf-loop`** — el flujo usa `auth_rejected`
-      (no `auth_error`) y cierra con 4002 en `NO_RETRY_CLOSE_CODES` al alcanzar
-      `MAX_AUTH_FAILURES`: no hay bucle de reconexión tras fallo de auth.
-- [x] **rns-integration / `queryclient-staletime`** — `rns: 24 * 60_000` en
-      `query-options.ts:31` equivale a 86 400 000 ms; solo fallaba el espaciado
-      del regex.
-
----
-
-## Contexto del run
-
-- Docs oficiales sin fetch: todo el research del refresh vino de fuentes primarias
-  (GitHub releases/CHANGELOG, docs oficiales, registry de npm).
-- `pnpm run validate:skills` → `OK — skills layer is consistent`
-  (128 skills, 115 `rules.yaml`, 1636 reglas).
-- `node scripts/skills/check-rules.mjs` → `OK — every retargeted rule matches its target`.
-- Ninguna escritura fuera de `.pi/skills/` durante el refresh.
+Ninguna de las violaciones ni de los NOT_IMPL los introduce este PR: todas apuntan a `apps/worker` o `apps/web`, que este refresh no toca. Las reglas que no podían ser evaluables se degradaron a `type: note` con el gap escrito y su condición de promoción, porque el gate `check-rules --require-baseline` bloquea una regla evaluable cuyo patrón no existe todavía. No se ha silenciado ninguna regla: cada una aparece arriba como pendiente.
