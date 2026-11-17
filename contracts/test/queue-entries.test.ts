@@ -180,6 +180,48 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
         /NoQueueEntry/,
       );
     });
+
+    // The guarantee the director asked for: recovery must not be an operation.
+    // The player pulls their money out and the expired stake comes with it, with no
+    // cleanup call, no keeper and no knowledge that the entry expired.
+    it('withdrawing settles the expired entry: no cleanup call by anyone', async () => {
+      const { vault, player1, publicClient, usdc } = await withDepositsFixture();
+      const deposited = await vault.read.balances([player1.account.address]);
+      const walletBefore = await usdc.read.balanceOf([player1.account.address]);
+
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+      await letEntryExpire(publicClient as never);
+
+      // The escrowed stake is not in `balances`, so this only succeeds if withdraw
+      // settled the entry first. That is the whole assertion.
+      await vault.write.withdraw([deposited], { account: player1.account });
+
+      assert.equal(
+        await usdc.read.balanceOf([player1.account.address]),
+        walletBefore + deposited,
+        'the escrowed stake came back with the withdrawal',
+      );
+      assert.equal(await vault.read.totalEscrow(), 0n, 'escrow is clean');
+      const entry = await vault.read.queueEntryOf([player1.account.address]);
+      assert.equal(entry.expiresAt, 0n, 'entry is gone');
+    });
+
+    // The contra-case: settling must depend on the entry having expired. If withdraw
+    // cleared a live entry, a waiting player could pull the stake back while the
+    // matcher still holds the mark, and the escrow would be short the moment a duel
+    // is built from it.
+    it('withdrawing leaves a live entry alone', async () => {
+      const { vault, player1 } = await withDepositsFixture();
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+      const live = await vault.read.queueEntryOf([player1.account.address]);
+
+      await vault.write.withdraw([1n], { account: player1.account });
+
+      const after = await vault.read.queueEntryOf([player1.account.address]);
+      assert.equal(after.expiresAt, live.expiresAt, 'live entry untouched');
+      assert.equal(after.amount, live.amount, 'stake still escrowed');
+      assert.equal(await vault.read.totalEscrow(), TIER_1.amount, 'escrow still backs the entry');
+    });
   });
 
   describe('renewEntry', () => {

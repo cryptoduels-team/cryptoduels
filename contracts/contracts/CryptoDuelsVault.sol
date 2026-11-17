@@ -125,8 +125,15 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
         emit Deposited(msg.sender, actualReceived);
     }
     /// @notice Withdraw USDC. NEVER paused — users must always access funds. @security CEI pattern, msg.sender-only target.
+    /// @dev Any expired queue entry is settled first, so a player never has to know
+    ///      the entry expired or call a cleanup function to get their stake back:
+    ///      interacting with the vault is enough. This is the lazy-accrual pattern
+    ///      (ERC-4626 settles on deposit/withdraw rather than on a timer) applied to
+    ///      escrow, and it is what makes recovery a property of the accounting
+    ///      instead of an operation somebody must remember to run.
     function withdraw(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
+        _settleExpiredEntry(msg.sender);
         uint256 bal = balances[msg.sender];
         if (bal < amount) revert InsufficientBalance(msg.sender, amount, bal);
         balances[msg.sender] = bal - amount;

@@ -285,4 +285,12 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         balances[player] += amount;
         totalEscrow -= amount;
     }
+
+    /// @dev Settle the entry only if it already expired. Called from paths the player
+    ///      drives anyway (withdraw, re-entering the queue), so the stake returns
+    ///      without anyone — player, keeper or third party — performing a cleanup.
+    function _settleExpiredEntry(address player) internal {
+        QueueEntry storage entry = _queue[player];
+        if (entry.expiresAt != 0 && entry.expiresAt <= block.timestamp) _settleEntry(player);
+    }
 }
