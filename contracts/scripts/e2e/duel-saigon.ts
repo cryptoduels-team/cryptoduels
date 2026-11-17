@@ -285,25 +285,26 @@ async function main(): Promise<void> {
     );
   }
 
-  const intentReceipt = await write(playerA, vault, VAULT_ART.abi, 'createDuelIntent', [0, TIER]);
-  const intent = findEvent(intentReceipt.logs, VAULT_ART.abi, 'DuelIntentCreated');
-  if (!intent) throw new Error('DuelIntentCreated event missing');
-  console.log(`\nintent ${intent.intentId} created (tx ${intentReceipt.transactionHash})`);
+  // ADR-0036: each player locks their stake in the queue, then one of them
+  // builds the duel. Nobody needs the operator for either step.
+  for (const player of [playerA, playerB]) {
+    await write(player, vault, VAULT_ART.abi, 'enterQueue', [0, TIER]);
+  }
 
-  const joinReceipt = await write(
-    playerB,
+  const createReceipt = await write(
+    playerA,
     vault,
     VAULT_ART.abi,
-    'joinDuel',
-    [intent.intentId],
+    'createDuelFromQueue',
+    [playerA.account.address, playerB.account.address, 0, TIER],
     JOIN_VALUE,
   );
-  const duelCreated = findEvent(joinReceipt.logs, VAULT_ART.abi, 'DuelCreated');
-  const randomness = findEvent(joinReceipt.logs, MOCK_ART.abi, 'RandomnessRequested');
+  const duelCreated = findEvent(createReceipt.logs, VAULT_ART.abi, 'DuelCreated');
+  const randomness = findEvent(createReceipt.logs, MOCK_ART.abi, 'RandomnessRequested');
   if (!duelCreated || !randomness)
     throw new Error('DuelCreated / RandomnessRequested events missing');
   const duelId = duelCreated.duelId;
-  console.log(`duel ${duelId} created (tx ${joinReceipt.transactionHash})`);
+  console.log(`duel ${duelId} created (tx ${createReceipt.transactionHash})`);
 
   check('escrow holds both entries', await readBig(vault, VAULT_ART.abi, 'totalEscrow'), POT);
 
@@ -404,15 +405,15 @@ async function main(): Promise<void> {
     const aBefore = await readBig(vault, VAULT_ART.abi, 'balances', [playerA.account.address]);
     const bBefore = await readBig(vault, VAULT_ART.abi, 'balances', [playerB.account.address]);
 
-    const stuckIntent = await write(playerA, vault, VAULT_ART.abi, 'createDuelIntent', [0, TIER]);
-    const stuckIntentEvent = findEvent(stuckIntent.logs, VAULT_ART.abi, 'DuelIntentCreated');
-    if (!stuckIntentEvent) throw new Error('DuelIntentCreated missing on the stuck duel');
+    for (const player of [playerA, playerB]) {
+      await write(player, vault, VAULT_ART.abi, 'enterQueue', [0, TIER]);
+    }
     const stuckJoin = await write(
-      playerB,
+      playerA,
       vault,
       VAULT_ART.abi,
-      'joinDuel',
-      [stuckIntentEvent.intentId],
+      'createDuelFromQueue',
+      [playerA.account.address, playerB.account.address, 0, TIER],
       JOIN_VALUE,
     );
     const stuckDuel = findEvent(stuckJoin.logs, VAULT_ART.abi, 'DuelCreated');

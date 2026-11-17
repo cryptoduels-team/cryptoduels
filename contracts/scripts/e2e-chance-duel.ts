@@ -18,6 +18,11 @@
  *   npx tsx scripts/e2e-chance-duel.ts --tier 1 --game 0 --timeout 120
  *   npx tsx scripts/e2e-chance-duel.ts --no-fund       # do not top up player 2
  *
+ * PRECONDITION (ADR-0036): the vault implementation behind the proxy must
+ * expose `enterQueue` and `createDuelFromQueue`. On a vault that still has the
+ * intent functions this script fails on the first write with "function not
+ * found", which is the honest signal - do not "fix" it by reverting to `joinDuel`.
+ *
  * Env: DEPLOYER_PRIVATE_KEY (player 1), E2E_PLAYER2_PRIVATE_KEY (player 2),
  *      optional VAULT_PROXY_ADDRESS, RONIN_RPC_URL, USDC_ADDRESS.
  *
@@ -29,6 +34,7 @@ import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
 import {
   VAULT_DUEL_CREATED_FRAGMENT,
   VAULT_DUELS_FRAGMENT,
+  VAULT_QUEUE_READ_FRAGMENTS,
   VAULT_QUEUE_WRITE_FRAGMENTS,
   VAULT_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
@@ -60,6 +66,7 @@ const VAULT_ABI = [
   ...VAULT_QUEUE_WRITE_FRAGMENTS.filter(
     (f) => f.name === 'enterQueue' || f.name === 'createDuelFromQueue',
   ),
+  ...VAULT_QUEUE_READ_FRAGMENTS.filter((f) => f.name === 'queueEntryOf'),
   VAULT_DUELS_FRAGMENT,
   ...VAULT_READ_FRAGMENTS.filter(
     (f) => f.name === 'tiers' || f.name === 'vrfFeeFallback' || f.name === 'balances',
@@ -377,6 +384,24 @@ async function main(): Promise<void> {
     createBlock: createReceipt.blockNumber.toString(),
     elapsedMs: Date.now() - startedAt,
   });
+
+  // The queue's own invariant: creating the duel consumes BOTH entries. If it
+  // did not, a player would keep a live stake after being paired and could be
+  // matched into a second duel while the first one is running.
+  for (const [label, addr] of [
+    ['player1', account1.address],
+    ['player2', account2.address],
+  ] as const) {
+    // viem decodes a struct return as a named object, not a tuple array.
+    const entry = (await publicClient.readContract({
+      address: vault,
+      abi: VAULT_ABI,
+      functionName: 'queueEntryOf',
+      args: [addr],
+    })) as { amount: bigint };
+    if (entry.amount > 0n) die(`${label} still holds a queue entry after the duel was created`);
+    log({ action: 'e2e_entry_consumed', player: addr, amount: entry.amount.toString() });
+  }
 
   // ── Wait for settlement ────────────────────────────────────────────────────
   const deadline = startedAt + timeoutSec * 1000;
