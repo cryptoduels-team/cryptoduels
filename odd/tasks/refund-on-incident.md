@@ -61,3 +61,25 @@ y el pago del VRF quedan como pérdida pequeña y asumida.
      `leaveQueue`. Si no vuelve, el escrow queda varado para siempre y `totalEscrow` miente.
   6. **El Handler de Foundry no tiene ni una acción de cola**, por eso el invariante de escrow no
      atrapó el fallo aunque exista como test de Hardhat en tres momentos fijos.
+
+- **L3 (implementado y en verde).**
+  - **T1 hecho.** `enterQueue` liquida la entrada caducada con `_settleEntry` antes de reescribir; el
+    test RED falló por el bug real («only the new stake is held») y pasa. Cubre también el cambio de
+    tier, que es donde el importe viejo y el nuevo difieren.
+  - **T2 hecho.** `releaseExpiredEntry(player)` permissionless, reembolso íntegro, sin comisión ni
+    bounty. Tres tests: liquida una entrada ajena, rechaza una entrada viva con
+    `QueueEntryNotExpired` y rechaza una dirección que nunca entró.
+  - **T3 hecho.** `duelExpirationBlocks = 450` en `initialize` y en el test de ventana por defecto.
+    El script `set-duel-expiration.ts` exige `--force` por debajo de 550 (escalera de fallback): la
+    ejecución en cadena lleva `--force "ADR-0037"` y queda como paso de despliegue.
+  - **T4 verificado sin añadir test duplicado**: `duel-expiration.test.ts` ya tenía «reverts
+    DuelNotActive for a RESOLVED duel»; `cancelDuel` exige ACTIVE igual. S1 queda pinado.
+  - **Gates**: contratos **688/688**, bytecode **23 410 / 24 576** (margen 1 166), `storage:check`
+    verde, ABI paridad **OK** con 214 firmas (`releaseExpiredEntry` y `QueueEntryNotExpired`
+    añadidas al snapshot), `tsc` limpio, `check:file-size` limpio. `CryptoDuelsVaultQueue.sol` 288 LoC.
+- **L4 (hallazgo al preparar T5).** El invariante contable de Foundry **no comprueba lo que su
+  docstring dice**: calcula `sumEscrows` y nunca lo usa, y afirma solo `sum(balances) ==
+  balanceOf(vault)`. Es la razón de fondo de que el fallo de la cola no se detectara: el escrow no
+  forma parte de ninguna aserción. T5 debe (a) añadir acciones de cola al `Handler`, y (b) cambiar la
+  aserción a `sum(balances) + vault.totalEscrow() == balanceOf(vault)`, que es la identidad real y la
+  que cubre la cola. Requiere su propio ciclo de `forge test`.
