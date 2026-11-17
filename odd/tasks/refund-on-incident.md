@@ -107,3 +107,16 @@ y el pago del VRF quedan como pérdida pequeña y asumida.
   struct `Duel` de 12 campos en Solidity con el enum `DuelStatus` intercalado no compila por
   conversión implícita, así que la versión derivada del vault necesita un helper tipado. Sin esto,
   otro bug de esta familia vuelve a pasar en silencio.
+
+- **L8 (la pregunta simple, respondida).** «¿Es posible que un duelo activo más de 15 minutos se cancele
+  de forma determinista y se devuelvan los fondos?» — **Sí, y ya está construido**: `expireDuel` es
+  permissionless, solo exige estado ACTIVE y el deadline cumplido, y devuelve a ambos jugadores. No
+  hace falta código nuevo. Probado de punta a punta en cadena: duelo creado, ventana cumplida,
+  expirado por una cuenta ajena sin participación del worker, 850 000 por jugador y escrow a 0.
+  Lo único que faltaba era el número: el proxy tenía **900 bloques (30 min)** y ahora tiene **450
+  (15 min)**, tx `0x58aedf7a…` bloque 57818121, verificado por lectura independiente.
+- **L9 (matiz que conviene decir sin adornos).** En una blockchain un contrato no puede dispararse
+  solo: alguien envía la transacción. Lo determinista es **la regla** —el deadline está en la cadena,
+  el resultado no depende de que nosotros queramos— y el incentivo, porque el ejecutor cobra el bounty
+  y cualquiera puede hacerlo. Si el keeper cae, un tercero cobra lo mismo. Eso es lo más cerca del
+  «camina solo» que permite la cadena, y ya está en producción.
