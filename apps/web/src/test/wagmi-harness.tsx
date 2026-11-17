@@ -57,7 +57,6 @@ export type RpcAnswers = Readonly<Record<string, unknown | ((params: unknown) =>
 // off so this file stays under the 400-line cap.
 export {
   receiptWithDuelCreated,
-  receiptWithoutEvents,
   receiptWithQueueEntered,
 } from './harness-receipts';
 
@@ -152,11 +151,6 @@ function answer(method: string, params: unknown): unknown {
 export type SentTransaction = { to?: string; value?: bigint | string; data?: string };
 
 let sentTransactions: SentTransaction[] = [];
-
-/** The transactions this test sent, oldest first. */
-export function sent(): readonly SentTransaction[] {
-  return sentTransactions;
-}
 
 /**
  * Passed to the transport as `fetchFn`, not through `globalThis.fetch`: the real
