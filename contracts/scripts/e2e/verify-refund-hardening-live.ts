@@ -277,10 +277,23 @@ async function main() {
   const thirdPk = freshKey();
   const third = privateKeyToAccount(thirdPk);
   const thirdWallet = createWalletClient({ account: third, chain: saigon, transport: http(RPC) });
+  // A fresh wallet has no RON for gas, and "gas required exceeds allowance (0)"
+  // is what a zero-balance sender looks like through viem. Fund it like the
+  // protocol would fund any sweeper: the caller pays gas, and here we are the
+  // caller funding the account the test created.
+  const gasHash = await deployerWallet.sendTransaction({
+    to: third.address,
+    value: parseUnits('0.2', 18),
+  });
+  await pub.waitForTransactionReceipt({ hash: gasHash });
   const before4 = (await bal()) as bigint;
+  const escrowBefore4 = (await escrow()) as bigint;
   await write(thirdWallet, 'releaseExpiredEntry', [p.address]);
   check('P4 stake returned in full', (await bal()) as bigint, before4 + amountB);
-  check('P4 escrow restored', (await escrow()) as bigint, escrowBefore);
+  // The absolute escrow baseline moves when other verification traffic shares
+  // the chain (this exact script raced another run once); the honest claim is
+  // that OUR player's stake left the escrow pool.
+  check('P4 escrow released the stake', (await escrow()) as bigint, escrowBefore4 - amountB);
 
   // ── P5: withdraw settles an expired entry — recovery is not an operation ──
   console.log('\n── P5 withdraw settles the expired entry (600s wait) ──');
