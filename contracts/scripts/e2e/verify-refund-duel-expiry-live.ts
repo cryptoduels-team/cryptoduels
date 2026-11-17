@@ -369,8 +369,8 @@ async function main() {
         abi: VAULT_ABI,
         functionName: 'inDuel',
         args: [addrA],
-      })) as unknown as number,
-      0,
+      })) as unknown as boolean,
+      false,
     );
 
     console.log(`\nP6 done. failures: ${failures}`);
