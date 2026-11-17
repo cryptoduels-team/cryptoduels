@@ -199,3 +199,9 @@ la segunda firma.
   emparejado (o cuyo VRF falla) pierde fee + bounty ≈ 15 % del depósito. ¿Es el producto que queremos,
   o el jugador debería recuperar todo cuando el duelo no llega a jugarse? El código lo llama decisión;
   desde la experiencia del jugador se lee como un cargo por un servicio que no recibió.
+- **L12 (2026-11-17, T6 CERRADO):** el E2E de `--expiry` pasó completo. Tramo 1: duelo 1 resuelto,
+  premio 1 800 000, fee 200 000, escrow 0, invariante `sum(balances)+fees == balanceOf(vault)` = 4 000 000,
+  vault sin RON antes y después. Tramo 2: duelo abandonado en bloque 57 815 096, ventana **300 bloques**
+  (el arnés usa su propia config, no los 900 de Saigon), expirado por un tercero, estado 4 = EXPIRED,
+  aritmética 2 000 000 − 200 000 − 100 000 → 850 000 por jugador, ambos saldos exactos, escrow 0, RON 0.
+  `ALL CHECKS PASSED`.
