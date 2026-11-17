@@ -19,10 +19,12 @@
  */
 import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
+import { VAULT_DUEL_CREATED_FRAGMENT } from '@cryptoduels/shared/constants/vault-abi';
 import {
   type Address,
   createPublicClient,
   createWalletClient,
+  decodeEventLog,
   erc20Abi,
   formatUnits,
   http,
@@ -116,26 +118,55 @@ async function main() {
     return { maxFeePerGas: f.maxFeePerGas, maxPriorityFeePerGas: priority };
   };
 
+  /**
+   * Send with a pending-nonce read and retries. This RPC lags the nonce after a
+   * burst (learned live in october's A21 run): the tx comes back "nonce too low"
+   * and viem caches the stale value. Every write goes through here.
+   */
+  const send = async (
+    wallet: { account?: { address: Address } | undefined; writeContract: unknown },
+    fn: string,
+    args: readonly unknown[],
+    value?: bigint,
+    target?: Address,
+  ) => {
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      try {
+        if (!wallet.account) throw new Error(`: wallet has no account`);
+        const nonce = await pub.getTransactionCount({
+          address: wallet.account.address,
+          blockTag: 'pending',
+        });
+        const hash = await (
+          wallet.writeContract as (params: Record<string, unknown>) => Promise<`0x${string}`>
+        )({
+          address: target ?? PROXY,
+          abi: target === undefined ? [...VAULT_ABI, VAULT_TIER_FRAGMENT] : erc20Abi,
+          functionName: fn,
+          args: args as unknown[],
+          value,
+          nonce,
+          ...(await fees()),
+        });
+        const receipt = await pub.waitForTransactionReceipt({ hash });
+        if (receipt.status !== 'success') throw new Error(`${fn} reverted on-chain: ${hash}`);
+        return receipt;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (attempt === 6 || !(msg.includes('nonce') || msg.includes('allowance'))) throw err;
+        console.log(`  ${fn} rejected (attempt ${attempt}: ${msg.slice(0, 60)}), retrying`);
+        await sleep(4_000);
+      }
+    }
+    throw new Error(`${fn}: unrecoverable after retries`);
+  };
+
   const write = async (
     wallet: ReturnType<typeof createWalletClient>,
     fn: string,
     args: readonly unknown[],
     value?: bigint,
-  ) => {
-    const hash = await (
-      wallet.writeContract as (params: Record<string, unknown>) => Promise<`0x${string}`>
-    )({
-      address: PROXY,
-      abi: [...VAULT_ABI, VAULT_TIER_FRAGMENT],
-      functionName: fn,
-      args: args as unknown[],
-      value,
-      ...(await fees()),
-    });
-    const receipt = await pub.waitForTransactionReceipt({ hash });
-    if (receipt.status !== 'success') throw new Error(`${fn} reverted: ${hash}`);
-    return receipt;
-  };
+  ) => send(wallet, fn, args, value);
 
   const bal = (who: Address) =>
     pub.readContract({ address: PROXY, abi: VAULT_ABI, functionName: 'balances', args: [who] });
@@ -162,17 +193,9 @@ async function main() {
     });
     await pub.waitForTransactionReceipt({ hash: usdcHash });
     // Approve first: the vault pulls USDC, and this exact per-deposit allowance
-    // is what production requires too.
-    type Writer = (params: Record<string, unknown>) => Promise<`0x${string}`>;
-    const writeUsdc = wallet.writeContract as unknown as Writer;
-    await writeUsdc({
-      address: USDC,
-      abi: erc20Abi,
-      functionName: 'approve',
-      args: [PROXY, entry],
-      ...(await fees()),
-    });
-    await write(wallet, 'deposit', [entry]);
+    // is what production requires too. Same nonce-safe send as the vault writes.
+    await send(wallet, 'approve', [PROXY, entry], undefined, USDC);
+    await send(wallet, 'deposit', [entry]);
     return wallet;
   };
 
@@ -182,6 +205,11 @@ async function main() {
   const addrA = a.account.address;
   const addrB = b.account.address;
 
+  const escrowAtStart = (await pub.readContract({
+    address: PROXY,
+    abi: VAULT_ABI,
+    functionName: 'totalEscrow',
+  })) as bigint;
   await write(a, 'enterQueue', [GAME_COINFLIP, TIER]);
   await write(b, 'enterQueue', [GAME_COINFLIP, TIER]);
   check(
@@ -203,9 +231,23 @@ async function main() {
     [addrA, addrB, GAME_COINFLIP, TIER],
     feeValue,
   );
-  const createdLog = createReceipt.logs[0];
-  if (!createdLog) throw new Error('no logs on create receipt');
-  const duelId = BigInt((createdLog.topics[1] ?? '0x0') as string);
+  const createdLog = createReceipt.logs
+    .map((log) => {
+      try {
+        return decodeEventLog({
+          abi: [VAULT_DUEL_CREATED_FRAGMENT],
+          data: log.data,
+          topics: log.topics,
+        });
+      } catch {
+        return null;
+      }
+    })
+    .find(
+      (decoded): decoded is NonNullable<typeof decoded> => decoded?.eventName === 'DuelCreated',
+    );
+  if (!createdLog) throw new Error('DuelCreated missing from the create receipt');
+  const duelId = (createdLog.args as { duelId: bigint }).duelId;
   const duel = (await pub.readContract({
     address: PROXY,
     abi: VAULT_ABI,
@@ -226,7 +268,7 @@ async function main() {
       abi: VAULT_ABI,
       functionName: 'totalEscrow',
     })) as bigint,
-    entry * 2n,
+    escrowAtStart + entry * 2n,
   );
   check('P6 no double charge on the creator', (await bal(addrA)) as bigint, balABeforeCreate);
 

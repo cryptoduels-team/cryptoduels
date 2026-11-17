@@ -144,23 +144,45 @@ async function main() {
     return { maxFeePerGas: f.maxFeePerGas, maxPriorityFeePerGas: priority };
   };
 
+  /**
+   * Send with a pending-nonce read and retries. This RPC lags the nonce after a
+   * burst (learned live in october's A21 run, engram #6313): the tx comes back
+   * "nonce too low" and viem caches the stale value. Every write goes through
+   * here, including the releaseExpiredEntry call from a fresh third party whose
+   * first-ever tx raced exactly this lag.
+   */
   const write = async (
     wallet: typeof pWallet,
     fn: string,
     args: readonly unknown[],
     value?: bigint,
   ) => {
-    const hash = await wallet.writeContract({
-      address: PROXY,
-      abi: VAULT_ABI,
-      functionName: fn as never,
-      args: args as never,
-      value,
-      ...(await fees()),
-    });
-    const receipt = await pub.waitForTransactionReceipt({ hash });
-    if (receipt.status !== 'success') throw new Error(`${fn} reverted: ${hash}`);
-    return receipt;
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      try {
+        const nonce = await pub.getTransactionCount({
+          address: wallet.account.address,
+          blockTag: 'pending',
+        });
+        const hash = await wallet.writeContract({
+          address: PROXY,
+          abi: VAULT_ABI,
+          functionName: fn as never,
+          args: args as never,
+          value,
+          nonce,
+          ...(await fees()),
+        });
+        const receipt = await pub.waitForTransactionReceipt({ hash });
+        if (receipt.status !== 'success') throw new Error(`${fn} reverted: ${hash}`);
+        return receipt;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (attempt === 6 || !msg.includes('nonce')) throw err;
+        console.log(`  ${fn} rejected (attempt ${attempt}: nonce lag), retrying`);
+        await sleep(4_000);
+      }
+    }
+    throw new Error(`${fn}: unrecoverable after retries`);
   };
 
   const usdcWrite = async (wallet: typeof pWallet, fn: string, args: readonly unknown[]) => {
