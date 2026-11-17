@@ -1,123 +1,53 @@
-# Verify-skills — Grupo blockchain (2026-11-10)
+# Verify-skills — Grupo blockchain (2026-11-17)
 
-Run de `update-skills --deep --group blockchain` (PR #1656). Verificación read-only
-contra el código real del repo con la metodología de `.pi/skills/verify-skills/SKILL.md`
-(ejecutada inline con `--no-agents`, 1 sub-agente para las 4 skills del grupo).
+Run: `update-skills --deep --group blockchain`. PR: #1717.
+Skills verificadas: `gnosis-safe-multisig`, `solidity-ronin`, `subgraph-indexing`, `uups-proxy-patterns`.
 
-Script base: `pnpm check:rules` (`scripts/skills/check-rules.mjs`).
+## Gates ejecutados (salida real)
 
-## Resumen
+- [x] `pnpm validate:skills` → `skills: 128 | rules.yaml files: 115 | rules: 1646 | dead targets (typos): 0 | empty targets (not implemented): 0` · `OK — skills layer is consistent.` (exit 0)
+- [x] `pnpm test:skills` → `tests 93 | pass 93 | fail 0` (exit 0)
+- [x] `pnpm lint` → `Checked 1803 files in 2s. No fixes applied.` (exit 0)
+- [x] `pnpm check:rules` → `OK — every retargeted rule matches its target.` (exit 0)
+- [x] `pnpm check:rules:gate` → `evaluated 903 | changed 0 | stale-changed 0 | stale-total 152 | unresolved 0` (exit 0)
+- [x] `pnpm --filter contracts run type-check` → clean (exit 0)
+- [x] `node scripts/check-alert-contract.mjs` → `OK — 5 monitors, every queried action is emitted (772 known actions)` (exit 0)
+- [x] `node scripts/check-trajectory.mjs --diff <range> --enforce` → exit 0
+- [x] Pre-push `Affected-tests gate` → `PASS (77.6s)` en el push que creó la rama del PR
 
-| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|----|------|-------|-------|-----|----------|--------|
-| gnosis-safe-multisig | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
-| solidity-ronin | 16 | 0 | 1 | 0 | 0 | 94% | Completo |
-| subgraph-indexing | 13 | 0 | 1 | 0 | 0 | 93% | Completo |
-| uups-proxy-patterns | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
+## Estado por skill
 
-- **Violaciones (severity: error): 0**
-- **Drift de versión: 0**
-- **Coverage gap (`references/rules.yaml` ausente): 0** — las 4 skills tienen `rules.yaml` válido.
+Cobertura y estado derivados de los gates mecánicos (`validate:skills`, `check:rules`, `check:rules:gate`) más la revisión de reglas del run.
 
-## NOT_IMPL (pre-implementación documentada, no defectos)
+| Skill | Estado | Reglas | Observaciones |
+|-------|--------|--------|---------------|
+| gnosis-safe-multisig | OK | 12/12 sin hallazgos mecánicos | Sin VIOLATION ni regla stale. `RONIN_CONTRACT_NETWORKS` confirmado en `packages/shared/src/constants/safe.ts`; `safeVersion: '1.3.0'` es el contrato de uso en Ronin. |
+| solidity-ronin | OK (1 STALE preexistente) | 17 evaluables | `solidity-ronin/nonce-mgmt` (`expect: getFeeData` sobre `contracts/**/*.sol`) reporta `no-match`: **preexistente y por diseño** (la gestión de fee vive en el worker/operator, no en contratos). No introducida en este run. |
+| subgraph-indexing | OK | 14 evaluables | `subgraph/subgraph.yaml` coincide con `subgraph/abis/CryptoDuelsVault.json` y con la declaración de `DuelResolved` en `contracts/contracts/CryptoDuelsVaultSkill.sol:47`. Ver "Falso positivo descartado". |
+| uups-proxy-patterns | OK | 12/12 sin hallazgos mecánicos | Sin cambios en este run (`Al día`, 100/100). |
 
-### `solidity-ronin/nonce-mgmt` — N/A por diseño
+Ninguna VIOLATION con `severity: error` en el grupo. `check:rules:gate` reporta `stale-changed 0`: ninguna regla retargeteada en este run quedó sin match.
 
-- **Regla:** `getFeeData` presente en el target de la regla.
-- **Evidencia:** `rg 'getFeeData' contracts/contracts/` → 0 matches.
-- **Causa:** el `rules.yaml` de la skill ya lo declara: *"N/A for contracts — fee management
-  lives in the worker/operator by design; contracts cannot call getFeeData. Applicable to
-  `scripts/**` only."* Un contrato no puede llamar a `provider.getFeeData()`.
-- **Acción:** ninguno; la regla es inaplicable a su target actual por diseño.
+## NOT_IMPL (preexistentes, por diseño)
 
-### `subgraph-indexing/graphql-first-limit` — sin consumidores GraphQL aún
+- [x] `solidity-ronin/nonce-mgmt` — marcada N/A: la gestión de fee/nonce vive en `apps/worker`, no en `contracts/`.
+- [x] `subgraph-indexing/graphql-first-limit` — pre-implementación: todavía no hay consumidor GraphQL en producción (`apps/web` no consulta el subgraph).
 
-- **Regla:** `first:` en las queries GraphQL de `apps/web/`.
-- **Evidencia:** `rg 'first:' apps/web/src/` devuelve coincidencias, pero todas son
-  pseudo-clases CSS de Tailwind (`first:pt-0`, `first:pb-0`).
-  `rg 'from.*urql|from.*apollo|from.*graphql-request' apps/web/src/` → 0 matches.
-  `apps/web/src/` usa TanStack Query, no un cliente GraphQL.
-- **Causa:** pre-implementación, ya registrada en `docs/verify-resolution-2026-09-30.md`
-  (*"pre-impl: no production GraphQL consumers yet"*).
-- **Acción:** ninguno; se convierte en VIOLATION el día que exista un consumidor real.
+## Falso positivo descartado
 
-## Falsos positivos descartados
+- [x] **`subgraph-indexing/abi-match` (reportado como VIOLATION `severity: error`, descartado).** La afirmación era que `subgraph/subgraph.yaml:26` declaraba `seed` como `indexed`. Comprobado contra el ABI real:
+  - `subgraph/subgraph.yaml:26` → `DuelResolved(indexed uint256,indexed address,uint256,uint8,uint256,uint256)`
+  - `subgraph/abis/CryptoDuelsVault.json` → `duelId` indexed, `winner` indexed, `seed`/`gameType`/`prize`/`fee` **no** indexed
+  - `contracts/contracts/CryptoDuelsVaultSkill.sol:47` → `event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee)`
 
-- [x] `subgraph-indexing/graphql-first-limit` — `first:pt-0` / `first:pb-0` son CSS Tailwind,
-  no GraphQL. Descartado como falso positivo del grep y reclasificado a NOT_IMPL.
+  Las tres fuentes coinciden: no hay mismatch. El verificador leyó la posición del `indexed` de forma incorrecta. Sin acción.
 
-## Detalle
+## Defectos de infraestructura observados (no causados por este run)
 
-### gnosis-safe-multisig — 12/12 OK
+- [ ] **Pre-push en worktrees vinculados: `GIT_DIR` se filtra a los procesos hijos.** Git exporta `GIT_DIR` absoluto al hook; dentro de él, `git grep` muere con `fatal: this operation must be run in a work tree`, así que `scripts/check-alert-contract.mjs` reporta 10 falsos problemas (no encuentra las 772 acciones del worker), y el test `expectedAbsent: a gitignored artifact is not an offence, it cannot be committed` de `scripts/skills/validate-skills.test.mjs` falla porque su `git init` en un directorio temporal hereda ese `GIT_DIR`. Ambos pasan en ejecución directa desde la raíz del worktree. Arreglo sugerido: que `pre-push.sh` haga `unset GIT_DIR GIT_WORK_TREE` antes de invocar gates que usen git en subprocesos, o que esos gates resuelvan su raíz con `git rev-parse --show-toplevel` en lugar de `process.cwd()`.
+- [ ] **`scripts/hooks/gate-ledger-lib.sh:28`** escribe en `${GIT_DIR:-.git}/gate-ledger.tsv`; en un worktree vinculado `.git` es un archivo, así que el ledger no se escribe (`Not a directory`). El gate no falla por eso, pero el registro se pierde.
+- [ ] **`apps/web/src/wallet/deposit/DepositPage.test.tsx`** falló una vez con `Hook timed out in 30000ms` en `beforeAll` (import dinámico, 48 workers) y pasó en el reintento. Flakiness por entorno de carga, no regresión.
 
-- [x] `safe-version-ronin` — `safeVersion: '1.3.0'` en `packages/shared/src/constants/safe.ts:17`
-- [x] `contract-networks` — `RONIN_CONTRACT_NETWORKS` export en `packages/shared/src/constants/safe.ts:55`
-- [x] `authorize-upgrade-safe` — `onlyRole(DEFAULT_ADMIN_ROLE)` en `contracts/contracts/CryptoDuelsVault.sol:151`
-- [x] `initialize-with-safe` — `__AccessControl_init()` en `contracts/contracts/CryptoDuelsVaultSkill.sol:108`; `DEFAULT_ADMIN_ROLE` en `contracts/scripts/post-deploy/transfer-ownership.ts`
-- [x] `threshold-minimum` — 2-of-3 MVP → 3-of-5 post-revenue en `docs/product/SAFE-RUNBOOK.md`
-- [x] `singleton-address` — `0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552` en `packages/shared/src/constants/safe.ts:58`
-- [x] `timelock-guard` — sección 5 de `docs/product/SAFE-RUNBOOK.md`
-- [x] `hardware-wallet` — Ledger/Trezor en sección 3 de `docs/product/SAFE-RUNBOOK.md`
-- [x] `owner-operator-separation` — `_owner`/`_operator`/`DEFAULT_ADMIN_ROLE`/`OPERATOR_ROLE` en `CryptoDuelsVaultSkill.sol:55-56,74,109-110`
-- [x] `signing-verification` — EIP-712 + `safe-tx-hashes` + `decode-tx` en `docs/product/SAFE-RUNBOOK.md:28-37`
-- [x] `no-active-duels-upgrade` — gate `activeDuelCount > 0n` en `contracts/scripts/upgrade-vault-v11-duel-expiration.ts` y `upgrade-vault-via-safe.ts`
-- [x] `ui-domain` — `ronin.safe.onchainden.com` en `packages/shared/src/constants/safe.ts:74-78` y `docs/product/RONIN.md`
+## Cómo se leyó este reporte
 
-### solidity-ronin — 16 OK, 1 NOT_IMPL
-
-- [x] `solidity-version` — `version: '0.8.38'` en `contracts/hardhat.config.ts:30`
-- [x] `uups-only` — 0 matches de `TransparentUpgradeableProxy` en `contracts/contracts/*.sol`
-- [x] `hardhat-deploy-only` — 0 matches de `@openzeppelin/hardhat-upgrades` en `contracts/hardhat.config.ts`
-- [x] `custom-errors` — 0 matches de `require.*"[^"]+"` en `contracts/contracts/*.sol`
-- [x] `no-selfdestruct` — 0 matches en `contracts/contracts/*.sol`
-- [x] `initialize-not-constructor` — 0 matches de `constructor` de inicialización en `contracts/contracts/*.sol`
-- [x] `disable-initializers` — `_disableInitializers()` en `contracts/contracts/CryptoDuelsVault.sol:21`
-- [x] `authorize-upgrade` — `_authorizeUpgrade` en `contracts/contracts/CryptoDuelsVault.sol:151`
-- [x] `vrf-no-subscriptions` — 0 matches de `VRFCoordinatorV2` en `contracts/contracts/*.sol`
-- [x] `vrf-callback-check` — `_fulfillRandomSeed` en `contracts/contracts/CryptoDuelsVault.sol:187`
-- [x] `cei-pattern` — `SafeERC20` import + `using SafeERC20` en `contracts/contracts/CryptoDuelsVault.sol:7,40`
-- [x] `evm-version-pinned` — `evmVersion: 'prague'` en `contracts/hardhat.config.ts:34`
-- [x] `pragma-pinned` — 0 matches de `pragma solidity ^` en `contracts/contracts/*.sol`
-- [ ] `nonce-mgmt` — NOT_IMPL: N/A por diseño (ver arriba)
-- [x] `foundry-err-cheatcode` — 0 matches de `vm.error(` en `contracts/`
-- [x] `slither-ci` — `.github/workflows/slither.yml`
-- [x] `aderyn-ci` — `.github/workflows/aderyn.yml`
-
-### subgraph-indexing — 13 OK, 1 NOT_IMPL
-
-- [x] `spec-version` — `specVersion: 1.3.0` en `subgraph/subgraph.yaml:1`
-- [x] `api-version` — `apiVersion: 0.0.10` en `subgraph/subgraph.yaml:12`
-- [x] `network-name` — `network: ronin` en `subgraph/subgraph.yaml:4`
-- [x] `startblock-configured` — `startBlock: 56756660` en `subgraph/subgraph.yaml:8`
-- [x] `abi-match` — `Deposited`/`Withdrawn` en `subgraph/subgraph.yaml:16-17`
-- [x] `schema-entities` — `Duel`/`Player`/`Deposit`/`Withdrawal` en `subgraph/schema.graphql`
-- [x] `player-aggregates` — `wins`/`totalDuels`/`totalEntered`/`totalWon` en `subgraph/schema.graphql`
-- [x] `derived-from` — `@derivedFrom(field: "player")` en `subgraph/schema.graphql:23-26`
-- [x] `codegen-step` — `graph codegen` en `.github/workflows/subgraph.yml`
-- [x] `graph-build` — `graph build` en `.github/workflows/subgraph.yml`
-- [ ] `graphql-first-limit` — NOT_IMPL: sin consumidores GraphQL (ver arriba)
-- [x] `not-for-live-state` — `docs/product/SUBGRAPH-DEPLOY.md:13`
-- [x] `assemblyscript-null-check` — `if (player == null)` / `if (duel == null)` en `subgraph/src/mapping.ts`
-- [x] `entity-save` — 14 llamadas `.save()` en `subgraph/src/mapping.ts`
-
-### uups-proxy-patterns — 12/12 OK
-
-- [x] `uups-only` — 0 matches de `TransparentUpgradeableProxy` en `contracts/contracts/*.sol`
-- [x] `disable-initializers` — `contracts/contracts/CryptoDuelsVault.sol:21`
-- [x] `authorize-upgrade-access-control` — `onlyRole(DEFAULT_ADMIN_ROLE)` en `contracts/contracts/CryptoDuelsVault.sol:151`
-- [x] `initializer-modifier` — `reinitializer(1)` en `contracts/contracts/CryptoDuelsVaultSkill.sol:103` (aceptado por nota del rules.yaml)
-- [x] `storage-gap` — `uint256[22] private __gap;` en `contracts/contracts/CryptoDuelsVaultAdmin.sol:35`
-- [x] `oz-v5-imports` — `UUPSUpgradeable` desde `@openzeppelin/contracts-upgradeable/...` en `CryptoDuelsVaultAdmin.sol:2`
-- [x] `no-upgradeTo` — 0 matches de `upgradeTo(` en `contracts/contracts/*.sol`
-- [x] `proxy-deploy` — `proxyContract: 'UUPS'` en `contracts/deploy/002_deploy_vault.ts`
-- [x] `oz-unsafe-annotation` — `@custom:oz-upgrades-unsafe-allow constructor` en `CryptoDuelsVault.sol`, `CryptoDuelsVaultAdmin.sol`, `CryptoDuelsVaultIntents.sol`
-- [x] `reinitializer-pattern` — `reinitializer(1)`…`reinitializer(12)` en `CryptoDuelsVault.sol` y `CryptoDuelsVaultSkill.sol`
-- [x] `storage-layout-validation` — `pnpm run storage:check` en `.github/workflows/contracts-tests.yml`
-- [x] `proxiable-uuid` — heredado de `UUPSUpgradeable` (`CryptoDuelsVaultAdmin.sol:2`)
-
-## Notas
-
-- Las 4 skills del grupo están en estado `Completo` con coverage ≥ 93%.
-- Los 2 NOT_IMPL son pre-implementación documentada, no defectos de código ni de skill.
-- El refresh de este run no introdujo reglas nuevas en `rules.yaml`; solo actualizó
-  versiones y notas de frescura en `SKILL.md`, así que la superficie verificable no cambió.
+Los estados vienen de gates mecánicos con exit code observado, no de juicio del modelo. Los dos ejes que el gate mecánico no cubre —concepto/método vigente y evidencia primaria— se revisaron en el run de research y quedan documentados en las propias skills con sus URLs.
