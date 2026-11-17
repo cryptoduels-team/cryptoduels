@@ -276,10 +276,18 @@ function LiveDuelContentInner() {
         aria-live="polite"
       >
         <AnimatePresence mode="wait">
+          {/* The stuck-duel affordance is phase-independent and mounts on every
+              non-result phase: a duel can cross its on-chain deadline while the
+              WS flow sits in resolving OR verifying (skill attestation, reconnect),
+              and the player must be able to recover from wherever they are. It
+              renders null itself unless the chain really says stuck. */}
+          {phase !== 'result' && phase !== 'cancelled' && (
+            <StuckDuelRecovery duelId={toDuelId(duelId)} />
+          )}
+
           {phase === 'resolving' && (
             <m.div key="resolving" {...PHASE_PANEL_PROPS}>
               <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />
-              <StuckDuelRecovery duelId={toDuelId(duelId)} />
             </m.div>
           )}
 

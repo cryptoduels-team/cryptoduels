@@ -12,7 +12,7 @@
  * `pending` nonce and retries on rejection with a short backoff.
  */
 
-import type { Address, Hex, PublicClient, WalletClient } from 'viem';
+import type { Address, Hex, PublicClient } from 'viem';
 
 const MIN_PRIORITY_FEE = 20_000_000_000n; // 20 gwei floor (AGENTS.md)
 
@@ -36,7 +36,7 @@ export async function eip1559Fees(pub: PubClient) {
 export interface NonceSafeWallet {
   account?: { address: Address } | undefined;
   writeContract: unknown;
-  sendTransaction?: unknown;
+  sendTransaction: unknown;
 }
 
 /**
@@ -46,12 +46,12 @@ export interface NonceSafeWallet {
  */
 export async function sendWithRetry(
   pub: PubClient,
-  wallet: WalletClient,
+  wallet: NonceSafeWallet,
   params: { to: Address; value?: bigint; data?: Hex },
   opts: { label: string; retries?: number } = { label: 'tx' },
 ): Promise<`0x${string}`> {
   const retries = opts.retries ?? 6;
-  const account = (wallet as unknown as NonceSafeWallet).account;
+  const account = wallet.account;
   if (!account) throw new Error(`${opts.label}: wallet has no account`);
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
@@ -59,9 +59,10 @@ export async function sendWithRetry(
         address: account.address,
         blockTag: 'pending',
       });
-      const send = (wallet.sendTransaction ?? wallet.writeContract) as (
-        p: Record<string, unknown>,
-      ) => Promise<`0x${string}`>;
+      // viem WalletClient always carries sendTransaction; a missing one is a
+      // caller bug and must fail loudly, not fall through to a contract call.
+      const send = wallet.sendTransaction as (p: Record<string, unknown>) => Promise<`0x${string}`>;
+      if (!send) throw new Error(`${opts.label}: wallet has no sendTransaction`);
       const hash = await send({ ...params, nonce, ...(await eip1559Fees(pub)) });
       const receipt = await pub.waitForTransactionReceipt({ hash });
       if (receipt.status !== 'success') throw new Error(`${opts.label} reverted: ${hash}`);
@@ -98,6 +99,7 @@ export async function writeWithRetry(
   const retries = opts.retries ?? 6;
   const retryOn = opts.retryOn ?? ['nonce'];
   if (!wallet.account) throw new Error(`${opts.label}: wallet has no account`);
+  let lastError: Error | undefined;
   for (let attempt = 1; attempt <= retries; attempt++) {
     try {
       const nonce = await pub.getTransactionCount({
@@ -113,11 +115,16 @@ export async function writeWithRetry(
       const msg = err instanceof Error ? err.message : String(err);
       const retryable = retryOn.some((needle) => msg.includes(needle));
       if (attempt === retries || !retryable) throw err;
+      lastError = err instanceof Error ? err : new Error(msg);
       console.log(`  ${opts.label} rejected (attempt ${attempt}: ${msg.slice(0, 60)}), retrying`);
       await sleep(4_000);
     }
   }
-  throw new Error(`${opts.label}: unrecoverable after retries`);
+  // Preserve the original failure for diagnostics: wrapping without `cause`
+  // discarded the reason (nonce vs allowance vs network) at the boundary.
+  throw Object.assign(new Error(`${opts.label}: unrecoverable after retries`), {
+    cause: lastError,
+  });
 }
 
 /** ERC-20 `transfer(address,uint256)` calldata — hand-encoded so no ABI import is needed. */

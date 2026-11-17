@@ -13,6 +13,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DUEL_FIELD, DuelStatus, TIER_1, TIER_2 } from './helpers/constants.js';
 import { withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
+import { findQueueSettled } from './helpers/queue-settled.js';
 
 const GAME_COINFLIP = 0;
 const GAME_DICE = 1;
@@ -132,12 +133,21 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
 
       // A different tier on purpose: the refund must use the OLD amount, not the
       // new one, or a tier change silently moves money between players' stakes.
-      await vault.write.enterQueue([GAME_DICE, TIER_2.id], { account: player1.account });
+      const reEnterHash = await vault.write.enterQueue([GAME_DICE, TIER_2.id], {
+        account: player1.account,
+      });
 
       const after = await vault.read.balances([player1.account.address]);
       assert.equal(after, before - TIER_2.amount, 'only the new stake is held');
       const escrow = await vault.read.totalEscrow();
       assert.equal(escrow, TIER_2.amount, 'escrow holds exactly the one live entry');
+
+      // The old entry's settlement is observable with its OLD amount: an indexer
+      // replaying QueueSettled must see the stake that left escrow, not the new one.
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: reEnterHash });
+      const settledLog = findQueueSettled(receipt);
+      assert.ok(settledLog, 'the re-entry settlement emits QueueSettled');
+      assert.equal(settledLog.args.amount, TIER_1.amount, 'settled amount is the OLD stake');
     });
 
     it('anyone can release an expired entry the player abandoned', async () => {
@@ -149,7 +159,7 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
 
       // Not the owner, not the operator: the whole point is that cleanup does not
       // depend on the player coming back or on a privileged role.
-      await vault.write.releaseExpiredEntry([player1.account.address], {
+      const releaseHash = await vault.write.releaseExpiredEntry([player1.account.address], {
         account: player2.account,
       });
 
@@ -161,6 +171,15 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
       const entry = await vault.read.queueEntryOf([player1.account.address]);
       assert.equal(entry.expiresAt, 0n, 'entry is gone');
       assert.equal(await vault.read.totalEscrow(), 0n, 'escrow is clean');
+
+      // The settled fund movement is observable: whatever settles an entry —
+      // release, withdraw or re-entering the queue — emits QueueSettled so the
+      // off-chain indexer never loses track of escrow returning to balances.
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: releaseHash });
+      const settledLog = findQueueSettled(receipt);
+      assert.ok(settledLog, 'QueueSettled must be emitted when an entry is settled');
+      assert.equal(settledLog.args.player.toLowerCase(), player1.account.address.toLowerCase());
+      assert.equal(settledLog.args.amount, TIER_1.amount);
     });
 
     it('refuses to release a live entry: a matcher may already hold it', async () => {
@@ -194,7 +213,14 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
 
       // The escrowed stake is not in `balances`, so this only succeeds if withdraw
       // settled the entry first. That is the whole assertion.
-      await vault.write.withdraw([deposited], { account: player1.account });
+      const withdrawHash = await vault.write.withdraw([deposited], { account: player1.account });
+
+      // The lazy refund is a fund movement and must be observable: the withdraw
+      // receipt carries QueueSettled even though nobody called a "leave" function.
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: withdrawHash });
+      const settledLog = findQueueSettled(receipt);
+      assert.ok(settledLog, 'the lazy withdraw settlement emits QueueSettled');
+      assert.equal(settledLog.args.amount, TIER_1.amount);
 
       assert.equal(
         await usdc.read.balanceOf([player1.account.address]),

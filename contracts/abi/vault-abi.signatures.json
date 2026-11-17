@@ -110,6 +110,7 @@
     "event:QueueEntered(address,uint8,uint8,uint96,uint64)",
     "event:QueueLeft(address,uint96)",
     "event:QueueRenewed(address,uint64)",
+    "event:QueueSettled(address,uint96)",
     "event:RoleAdminChanged(bytes32,bytes32,bytes32)",
     "event:RoleGranted(bytes32,address,address)",
     "event:RoleRevoked(bytes32,address,address)",

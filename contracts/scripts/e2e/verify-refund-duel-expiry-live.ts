@@ -34,7 +34,7 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 import { saigon } from '../lib/saigon.js';
 import { VAULT_TIER_FRAGMENT } from '../lib/tier-fragment.js';
-import { sendWithRetry, writeWithRetry } from '../lib/tx-helpers.js';
+import { sendWithRetry, sleep, writeWithRetry } from '../lib/tx-helpers.js';
 
 const PROXY = (process.env.VAULT_PROXY_ADDRESS ??
   '0x7779d43095d3eee830b77aee9914e340d4253f20') as Address;
@@ -70,7 +70,6 @@ function check(label: string, actual: unknown, expected: unknown): void {
   );
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const freshKey = (): `0x${string}` => `0x${randomBytes(32).toString('hex')}`;
 
 async function main() {
@@ -133,9 +132,11 @@ async function main() {
     value?: bigint,
     target?: Address,
   ) =>
+    // Only the writeContract shape is needed here; the structural narrowing
+    // keeps the script honest about which method it actually drives.
     writeWithRetry(
       pub,
-      wallet,
+      { account: wallet.account, writeContract: wallet.writeContract, sendTransaction: undefined },
       {
         address: target ?? PROXY,
         abi: target === undefined ? [...VAULT_ABI, VAULT_TIER_FRAGMENT] : erc20Abi,
@@ -288,14 +289,13 @@ async function main() {
 
     await write(outsider, 'expireDuel', [duelId]).catch((err) => {
       // The production keeper/worker may settle or cancel the stuck duel before
-      // our outsider arrives (it did for duels 23 and 25). Classify the failure
-      // instead of hiding it: an on-chain revert is the expected race; anything
-      // else (network, nonce) is surfaced loudly because the terminal-state
-      // assertion below still decides the outcome.
+      // our outsider arrives (it did for duels 23 and 25). Classify by what the
+      // writeWithRetry contract guarantees: a mined revert throws "<label>
+      // reverted: <hash>", everything else is transport-level and unexpected.
       const msg = err instanceof Error ? err.message : String(err);
-      const onChainRevert = msg.includes('revert') || msg.includes('Duel');
+      const minedRevert = msg.includes(' reverted: 0x');
       console.log(
-        onChainRevert
+        minedRevert
           ? `  expireDuel not needed — duel already settled by the keeper/worker: ${msg.slice(0, 80)}`
           : `  expireDuel FAILED unexpectedly (check manually): ${msg.slice(0, 120)}`,
       );

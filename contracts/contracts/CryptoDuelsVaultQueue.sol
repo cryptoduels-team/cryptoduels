@@ -46,6 +46,12 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         uint64 expiresAt
     );
     event QueueLeft(address indexed player, uint96 amount);
+    /// @notice A settled entry returned the stake to `balances` WITHOUT the player
+    ///         calling leaveQueue — the lazy path (withdraw, re-entering the queue)
+    ///         or the permissionless release. Fund movement, always observable: the
+    ///         off-chain indexer must see escrow return to `balances` even when no
+    ///         one called an explicit "leave" function.
+    event QueueSettled(address indexed player, uint96 amount);
     event QueueRenewed(address indexed player, uint64 expiresAt);
     // ─── Errors ───────────────────────────────────────────────────────
 
@@ -298,11 +304,15 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
 
     /// @dev Retire the entry and give the stake back. The ONLY place a queue stake
     ///      leaves escrow without becoming a duel, so no path can forget the refund.
+    ///      Emits QueueSettled: a lazy settlement is a fund movement and every fund
+    ///      movement is observable (the explicit leaveQueue/releaseExpiredEntry paths
+    ///      additionally emit QueueLeft with their own semantics).
     function _settleEntry(address player) internal {
         uint96 amount = _queue[player].amount;
         delete _queue[player];
         balances[player] += amount;
         totalEscrow -= amount;
+        emit QueueSettled(player, amount);
     }
 
     /// @dev Settle the entry only if it already expired. Called from paths the player

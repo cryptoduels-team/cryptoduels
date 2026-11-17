@@ -64,7 +64,7 @@ function firstMappedError(
 
 /**
  * Map a Solidity revert on the duel-recovery path to a user-friendly Spanish
- * string. Same contract as `parseQueueError`: one place where contract → UI
+ * string. Same pattern as `parseQueueError` — one place where contract → UI
  * error mapping lives, so a single edit updates every consumer.
  */
 export function parseDuelError(err: unknown): string {
@@ -93,6 +93,8 @@ export function parseQueueError(err: unknown): string {
 
   const chain = [...errorChain(err)];
 
+  // Wallet cancellation first: a rejected signature must read as a deliberate
+  // "no", never as a failure of the system.
   for (const link of chain) {
     if (link.message.includes('User rejected')) {
       return 'Transacción cancelada.';
