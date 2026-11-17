@@ -285,19 +285,16 @@ async function shutdown(signal: string, deps: ShutdownDeps): Promise<void> {
 
 ---
 
-## railway.toml reference
+## Railway config reference (`.railway/railway.ts`)
 
-```toml
-# railway.toml (worker service root)
-[build]
-builder = "nixpacks"
+Este repo no tiene `railway.toml`: la config vive en `.railway/railway.ts` (deploy config generada).
 
-[deploy]
-startCommand    = "node dist/index.js"
-healthcheckPath = "/health"        # maps to GET /health → livenessHandler
-drainingSeconds = 30               # SIGTERM → SIGKILL gap in seconds
-restartPolicyType = "on_failure"
-restartPolicyMaxRetries = 3
+```ts
+// .railway/railway.ts (extracto)
+start: 'node --import ./apps/worker/dist/otel-bootstrap.js apps/worker/dist/index.js',
+healthcheck: "/healthz",
+healthcheckTimeout: 60,
+deploy: { drainingSeconds: 30, restartPolicyType: "ALWAYS" },
 ```
 
-`drainingSeconds = 30` is the window between Railway sending `SIGTERM` and `SIGKILL`. The worker sets its internal drain deadline to `28s` (2s margin) to ensure `process.exit(0)` fires before the forced kill.
+`drainingSeconds = 30` is the window between Railway sending `SIGTERM` and `SIGKILL`. The worker sets its internal drain deadline to `(config.drainingSeconds - 2) * 1000` = `28s` (`apps/worker/src/bootstrap.ts:346`) so `process.exit(0)` fires before the forced kill. `DRAINING_SECONDS` can override it per environment (`apps/worker/src/config/env-validator.ts`).

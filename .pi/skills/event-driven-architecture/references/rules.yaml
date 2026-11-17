@@ -86,3 +86,43 @@ rules:
     expect: '\\.on\\([\x27\x22]\\*[\x27\x22]\\)'
     description: MUST NOT use wildcard listeners — all subscriptions MUST be explicit by event name
     severity: warn
+
+  - id: event-driven-architecture/effect-race-floor
+    type: version
+    target: "apps/worker/package.json"
+    expect: "effect@>=4.1.3"
+    description: "effect MUST be >=4.1.3 — below that, Effect.race/timeoutOption can let a loser finish after the race settles and drop its result (#10367). Latest stable 4.1.4, no breaking changes in Schedule/timeout/Fiber/Ref. https://github.com/Effect-TS/effect/pull/10367"
+    severity: warn
+
+  - id: event-driven-architecture/ws-ping-flood-floor
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ws@>=8.23.0"
+    description: "ws MUST be >=8.23.0 — >=8.0.0 <8.23.0 is vulnerable to memory-exhaustion DoS via auto-pong buffering under ping flood. https://github.com/websockets/ws/releases/tag/8.23.0"
+    severity: warn
+
+
+  - id: event-driven-architecture/outbox-dedup-ttl
+    type: pattern
+    target: "apps/worker/src/Notifications/outbox.ts"
+    expect: "PROCESSED_TTL_SECONDS"
+    description: "Outbox producer MUST claim the dedup key (txHash:logIndex) with SET NX + TTL before XADD; the TTL bounds memory, the on-chain checkpoint is what makes replay idempotent"
+    severity: error
+
+  - id: event-driven-architecture/outbox-claim-atomicity
+    type: note
+    target: "apps/worker/src/Notifications/outbox.ts"
+    description: "KNOWN GAP: the SET NX claim and the XADD are two separate round-trips, so a crash in between drops the outbox entry while the dedup key survives 24h. Wrap in MULTI/EXEC or a Lua script before relying on the outbox for fund-adjacent notifications. Redis 8.6+ XADD IDMP/IDMPAUTO collapses both steps into one command (https://redis.io/docs/latest/develop/whats-new/8-6/)"
+    severity: warn
+
+  - id: event-driven-architecture/outbox-drain-budget
+    type: note
+    target: "apps/worker/src/Notifications/outbox.ts"
+    description: "No XREAD consumer exists yet. When one is added it MUST bound the reply with MAXCOUNT (cumulative entries) / MAXSIZE (bytes) — Redis 8.10+ (https://redis.io/docs/latest/commands/xread/) — so drain cost is O(batch) and not O(backlog) at thousands of concurrent duels"
+    severity: warn
+
+  - id: event-driven-architecture/pubsub-at-most-once
+    type: note
+    target: "apps/worker/src/infra/pubsub.ts"
+    description: "Redis pub/sub is at-most-once and unpersisted: a subscriber reconnecting mid-publish loses the message forever (https://redis.io/docs/latest/develop/pubsub/). Do not add retries in publish(); durable notifications belong in the outbox stream, and the WS client resyncs from chain on reconnect"
+    severity: warn

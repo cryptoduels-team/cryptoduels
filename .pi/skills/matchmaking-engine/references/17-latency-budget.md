@@ -108,21 +108,26 @@ await shardedPub.publish('matchmaking:notifications', JSON.stringify({ type: 'MA
 
 ### p-limit v7.3.x — Opciones Nuevas
 
-p-limit v7.3.0+ añade opciones que mejoran matchmaking tick:
+p-limit 7.3.3 (pin real del worker) añade opciones que mejoran el tick:
 
 ```typescript
 import { pLimit } from 'p-limit';
 
-// v7.3.0+: options object (reemplaza primer arg como concurrency)
-const limit = pLimit({ concurrency: 2 });
+// Options object (v7.3.0+); equivale a pLimit(2)
 const limit = pLimit({ concurrency: 2, rejectOnClear: true });
 
-// Uso en tick: limitar pairing concurrent por gameType+tier
-// Detached .map() fix (v7.3.1): usar .map() directamente awaiteado, nunca en variable:
-// CORRECTO: const r = await limit.map(items, fn); INCORRECTO: const f = limit.map(...); await f;
+// .map() solo acepta (iterable, mapper): el tercer argumento de concurrencia NO existe.
+// Awaited directamente (fix v7.3.1 para llamadas "detached"):
+const results = await limit.map(items, fn);
+
+// Tick real: UNA instancia para todo el proceso
+export const MAX_TICK_CONCURRENCY = 8;
+const tickLimit = pLimit(MAX_TICK_CONCURRENCY);
+```
 
 ### Claim: [verified] v7.3.0 `rejectOnClear` + options object. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.0>
 ### Claim: [verified] v7.3.1 fix detached `limit.map` calls. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1>
+### Claim: `map(iterable, mapperFunction)` — sin parámetro de concurrencia. Source: <https://github.com/sindresorhus/p-limit/blob/v7.3.3/index.d.ts>
 
 ## 20. Cross-References
 
@@ -232,69 +237,53 @@ ioredis v5.11.0+ expone **TracingChannel** via Node.js `diagnostics_channel` (di
 | `ioredis:connect` | `{ connectionStatus, id }` lifecycle |
 
 **SLO correlation**: los spans de Redis (ZPOPMIN, ZCARD, Lua scripts) se correlacionan con la latencia del matchmaking tick de §17 — permite debug de timeouts y detección de Redis lento en produccion.
+
+### Fuentes
+
+| Fuente | URL |
+|---|---|
 | ioredis v6 upgrade guide | <https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6> |
 | p-limit v7.3.1 release | <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1> |
 | p-limit v7.3.0 release | <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.0> |
 | diagnostics_channel PR #2089 | <https://github.com/redis/ioredis/pull/2089> |
 
-## 24. Cross-Worker Pub/Sub, SLO Congestion y Fail-Closed (2026-08-06)
+## 24. Cross-Worker Pub/Sub, SLO Congestion y Fail-Closed (2026-11-17)
 
-### RedisPubSub — Manager de pub/sub cross-worker
+### RedisPubSub — pub/sub cross-worker
 
-El worker usa pub/sub para coordinar matchmaking entre multiples instancias Railway:
+Implementacion real: `apps/worker/src/infra/pubsub.ts` (`RedisPubSub`). Contrato:
 
-```typescript
-// src/lib/pubsub.ts — RedisPubSub manager
-// Self-message filtering: el mismo worker no procesa sus propios mensajes
-this.redis.on('message', (channel, message) => {
-  if (channel === 'matchmaking:notifications') {
-    this.handleNotification(JSON.parse(message));
-  }
-});
-// Degraded mode: si Redis pub/sub falla, log + skip (fail-closed)
-```
+- `publish(channel, message)` serializa JSON; si el cliente esta `degraded`, hace no-op en vez de tirar.
+- `subscribe(channel, handler)`; `subscribe()` que rechaza marca `degraded` en el siguiente microtask (antes del proximo tick).
+- **Self-filtering**: cada mensaje lleva `instanceId`; el subscriber descarta el mensaje si coincide con `ownInstanceId` (opcion del constructor). Así un worker no reprocesa su propia notificacion en multi-instancia.
+- Canales en tests: `cryptoduels:mm:notifications` (no `matchmaking:notifications`).
+
+**Estado de wiring**: `createMatchmakingTick` acepta `pubsubDegraded?: () => boolean`, pero `bootstrap-background.ts` **no lo pasa hoy**; el guard fail-closed esta implementado y probado, pendiente de cablear. No lo describas como activo en produccion hasta que el bootstrap lo inyecte.
 
 ### SLO Congestion Alerts
 
-Deteccion basada en SLO de latencia — alerta cuando wait time supera 80% del timeout:
+`checkCongestion(queueKey, maxWaitMs, tierUsdc)` (`matchmaking/congestion.ts`): alerta cuando `maxWaitMs > getQueueTimeout(tier) * 1000 * 0.8`. Dedupe por queue key durante `ALERT_DEDUP_WINDOW_MS = 30_000`, log `mm:congestion_alert` con `{ queueKey, maxWaitMs, thresholdMs, tierUsdc }`. Devuelve `true` solo cuando emite (primer cruce del umbral dentro de la ventana).
 
-```typescript
-// src/matchmaking/congestion.ts — isCongested(queueKey, timeoutMs)
-// Retorno: true si waitMs > timeoutMs * 0.8
-```
-
-Cuando congested:
-1. Log `queue_congestion` con `{ gameType, tier, waitMs, timeoutMs, p95 }`
-2. No re-queue players — dejar timeout natural actuar
-3. Si congestion persistente (>5 min): considerar reducir tick interval
+Al congestionarse: no re-encolar jugadores — el timeout por tier (`QUEUE_TIMEOUT_S`) drena la cola. Subir el tick o re-encolar empeora el pico.
 
 ### Fail-Closed Redis Degradation
 
-Cuando Redis no esta disponible (timeout, desconexion, NOSCRIPT):
+- Redis caido / commandTimeout: `tryMatch` lanza, el catch por cola loguea `matchmaking:tick_error` y **no** se reintenta pairing en ese tick. Sin Redis no hay cola: nunca "pairing local".
+- `NOSCRIPT`: ioredis re-carga el script (`defineCommand` fallback) — no requiere accion.
+- Pub/sub degradado: el tick puede saltar pairing entero si `pubsubDegraded` esta cableado (ver arriba).
+- WS publish falla: `notifyPlayer` es fire-and-forget sobre sesiones en memoria; el estado Redis ya esta escrito, y el reconnect lo recupera.
 
-```typescript
-// src/matchmaking/tick.ts — fail-closed guard
-if (!redisPingOk()) {
-  logger.error({ err }, 'Redis unavailable — matchmaking tick skipped (fail-closed)');
-  return; // NUNCA intentar pairing sin Redis
-}
-```
+**No** hay `redisPingOk()` ni ping por tick: la senal es el error real de las llamadas Redis.
 
-**Reglas fail-closed:**
-- Si Redis ping falla → skip tick completo, NUNCA intentar pairing
-- Si Lua script falla (NOSCRIPT) → re-load script, skip solo ese tick
-- Si WS publish falla → `publishSafe()` catch + log, NUNCA crash
-- Al reconnectar → reiniciar timers de timeout (no persisten, safe porque players reintentan)
+### Timeout / grace on reconnect
 
-**ADR 0008**: `docs/adr/0008-redis-fail-closed.md`.
+El grace **si** persiste: `cryptoduels:mm:grace:{addr}` con `{tierId, gameType, joinedAt}` y 15s TTL (`atomic-remove.lua`). Al rejoin con el mismo tier+game se restaura el score FIFO original; con otro tier se ignora el grace (se conserva la key por si corrige). No hay timers de grace en memoria (SKILL.md §6).
 
-### Timeout restart on reconnect
-
-Cuando un player se reconecta, los timers de grace period se reinician. No se necesita persistencia — el player re-entera la cola si lo desea.
+---
 
 ### Fuentes
 
-- Commit `2f3ca706`: pub/sub cross-worker, SLO congestion, fail-closed
+- `apps/worker/src/infra/pubsub.ts`, `matchmaking/congestion.ts`, `matchmaking/tick.ts` (verificado 2026-11-17)
 - ADR 0008: `docs/adr/0008-redis-fail-closed.md`
-- Congestion tests: `src/matchmaking/congestion.test.ts` (14 nuevos tests)
-- PubSub tests: `src/matchmaking/pubsub.test.ts` (254 lineas de tests)
+- Congestion tests: `apps/worker/src/matchmaking/congestion.test.ts`
+- PubSub tests: `apps/worker/src/matchmaking/pubsub.test.ts`

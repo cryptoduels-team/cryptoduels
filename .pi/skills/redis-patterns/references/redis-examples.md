@@ -2,6 +2,8 @@
 
 Full TypeScript reference implementations using ioredis.
 
+> **Corregido 2026-11-17.** El bloque `KEYS` de este archivo era un keyspace **inventado** que nunca existio: `cryptoduels:lock:player:*` (real: `lock:player:*`), `cryptoduels:session:*` (las sesiones WS estan en memoria), `cryptoduels:ratelimit:{ip}` (real: `cryptoduels:rl:{sha256}`), `cryptoduels:queue:tier:{n}` (real: `cryptoduels:mm:queue:{tierId}:{game}`), `cryptoduels:checkpoint:block` (real: `worker:lastProcessedBlock`). Se reescribio contra el codigo real. El inventario autoritativo es `docs/product/REDIS-KEYSPACE.md`; si un ejemplo de aqui no coincide con el, gana el documento y este archivo esta mal.
+
 ---
 
 ## redis-client.ts
@@ -151,9 +153,10 @@ import { redis, redisSub } from "./redis-client"
 // Channel names
 // ---------------------------------------------------------------------------
 export const CHANNELS = {
-  DUEL_RESOLVED: "duel:resolved",
-  PLAYER_CONNECTED: "player:connected",
-  MATCHMAKING_PAIRED: "matchmaking:paired",
+  // Reales (apps/worker/src/infra/redis-pubsub.ts). No existen `duel:resolved`,
+  // `player:connected` ni `matchmaking:paired` en el worker.
+  BROADCAST: "worker:broadcast",
+  notify: (address: string) => `worker:notify:${address.toLowerCase()}`,
 } as const
 
 // ---------------------------------------------------------------------------
@@ -176,49 +179,58 @@ export interface MatchmakingPairedPayload {
 }
 
 // ---------------------------------------------------------------------------
-// Publisher helpers (use primary redis client)
+// Publisher (use primary redis client). Replica el patron real de
+// apps/worker/src/infra/redis-pubsub.ts: local-first, publica solo si el
+// jugador no esta en esta instancia.
 // ---------------------------------------------------------------------------
-export async function publishDuelResolved(payload: DuelResolvedPayload): Promise<void> {
-  await redis.publish(CHANNELS.DUEL_RESOLVED, JSON.stringify(payload))
+export async function notifyPlayer(
+  address: string,
+  payload: { readonly type: string; readonly [k: string]: unknown },
+  isLocal: (addr: string) => boolean,
+): Promise<void> {
+  if (isLocal(address)) return // el jugador esta aqui: entrega directa, sin Redis
+  await redis.publish(CHANNELS.notify(address), JSON.stringify(payload))
 }
 
-export async function publishMatchmakingPaired(payload: MatchmakingPairedPayload): Promise<void> {
-  await redis.publish(CHANNELS.MATCHMAKING_PAIRED, JSON.stringify(payload))
+export async function broadcast(payload: { readonly type: string }): Promise<void> {
+  await redis.publish(CHANNELS.BROADCAST, JSON.stringify(payload))
 }
 
 // ---------------------------------------------------------------------------
-// Subscriber setup (use dedicated redisSub client)
+// Subscriber (dedicated redisSub client). Se suscribe por JUGADOR cuando ese
+// jugador conecta a esta instancia, no a un canal por tipo de evento: asi el
+// fan-out escala con las replicas, no con los duelos.
 // ---------------------------------------------------------------------------
 const INSTANCE_ID = process.env.RAILWAY_REPLICA_ID ?? `worker-${process.pid}`
 
-type MessageHandler<T> = (payload: T) => void
+type MessageHandler = (channel: string, payload: { type: string; [k: string]: unknown }) => void
 
-let duelResolvedHandler: MessageHandler<DuelResolvedPayload> | null = null
-let matchmakingPairedHandler: MessageHandler<MatchmakingPairedPayload> | null = null
+let handler: MessageHandler | null = null
 
-export function onDuelResolved(handler: MessageHandler<DuelResolvedPayload>): void {
-  duelResolvedHandler = handler
+export function onMessage(h: MessageHandler): void {
+  handler = h
 }
 
-export function onMatchmakingPaired(handler: MessageHandler<MatchmakingPairedPayload>): void {
-  matchmakingPairedHandler = handler
+export async function subscribePlayer(address: string): Promise<void> {
+  await redisSub.subscribe(CHANNELS.notify(address))
+}
+
+export async function unsubscribePlayer(address: string): Promise<void> {
+  await redisSub.unsubscribe(CHANNELS.notify(address))
 }
 
 export async function startSubscriber(): Promise<void> {
-  await redisSub.subscribe(CHANNELS.DUEL_RESOLVED, CHANNELS.MATCHMAKING_PAIRED)
+  await redisSub.subscribe(CHANNELS.BROADCAST)
 
   redisSub.on("message", (channel, message) => {
     try {
-      const payload = JSON.parse(message) as { instanceId: string }
+      const payload = JSON.parse(message) as { type: string; instanceId?: string }
 
-      // Discard messages originating from this instance — we already handled them locally
+      // Self-filtering: discards messages this instance published itself.
+      // Con local-first en notifyPlayer es una red de seguridad, no el mecanismo principal.
       if (payload.instanceId === INSTANCE_ID) return
 
-      if (channel === CHANNELS.DUEL_RESOLVED && duelResolvedHandler) {
-        duelResolvedHandler(payload as DuelResolvedPayload)
-      } else if (channel === CHANNELS.MATCHMAKING_PAIRED && matchmakingPairedHandler) {
-        matchmakingPairedHandler(payload as MatchmakingPairedPayload)
-      }
+      handler?.(channel, payload)
     } catch (err) {
       console.error("[pubsub] failed to parse message", { channel, err })
     }
@@ -250,44 +262,44 @@ export const TTL = {
 } as const
 
 /**
- * All Redis keys used by the CryptoDuels worker.
- * Use tagged template or function form so keys are traceable.
+ * Familias reales del worker (2026-11-17). El inventario autoritativo es
+ * docs/product/REDIS-KEYSPACE.md — esto es un espejo parcial de lo que cada
+ * ejemplo usa, no una segunda fuente de verdad.
+ * Ojo: tres familias NO llevan prefijo `cryptoduels:` y no se renombran aqui.
  */
 export const KEYS = {
-  // Concurrency — concurrency-patterns skill
-  playerLock: (address: string) =>
-    `cryptoduels:lock:player:${address.toLowerCase()}`,
+  // Concurrency — concurrency-patterns skill (sin prefijo, congelado por contrato)
+  playerLock: (address: string) => `lock:player:${address.toLowerCase()}`,
 
-  // Auth — siwe-authentication skill
-  nonce: (address: string) =>
-    `cryptoduels:nonce:${address.toLowerCase()}`,
+  // Auth — siwe-authentication skill (sin prefijo, declarado en REDIS-KEYSPACE.md)
+  nonce: (nonce: string) => `siwe:nonce:${nonce}`,
 
-  // Sessions — redis-patterns skill
-  session: (address: string) =>
-    `cryptoduels:session:${address.toLowerCase()}`,
+  // Sesiones WS: EN MEMORIA (apps/worker/src/ws/sessions.ts) — no hay clave de sesion en Redis
 
-  // Cache — caching-strategies skill
-  cacheBalance: (address: string) =>
-    `cryptoduels:cache:balance:${address.toLowerCase()}`,
-  cacheBlock: (blockNumber: number) =>
-    `cryptoduels:cache:block:${blockNumber}`,
+  // Cache de lecturas RPC: ver docs/product/REDIS-KEYSPACE.md antes de inventar una familia;
+  // hoy el worker no cachea balances en Redis, no hay `cryptoduels:cache:*`.
 
-  // Rate limiting — redis-patterns skill (rate limiting section)
-  rateLimitIp: (ip: string, window: number) =>
-    `cryptoduels:ratelimit:${ip}:${window}`,
+  // Rate limiting — redis-patterns §11: GCRA, la clave del llamador va hasheada
+  rateLimit: (sha256Key: string) => `cryptoduels:rl:${sha256Key}`,
 
-  // Matchmaking queue — redis-patterns skill
-  matchmakingQueue: (tierId: number) =>
-    `cryptoduels:queue:tier:${tierId}`,
+  // Matchmaking — redis-patterns §4 (dueño: matchmaking-engine)
+  matchmakingQueue: (tierId: number, game: string) =>
+    `cryptoduels:mm:queue:${tierId}:${game}`,
+  matchmakingPlayer: (address: string) =>
+    `cryptoduels:mm:player:${address.toLowerCase()}`,
+  matchmakingInDuel: "cryptoduels:mm:induel",
 
   // Duel saga — saga-orchestration skill
-  saga: (duelId: string) =>
-    `cryptoduels:saga:${duelId}`,
+  saga: (sagaId: string) => `cryptoduels:saga:create-duel:${sagaId}`,
 
-  // Event checkpoint — evm-event-listener skill
-  CHECKPOINT_BLOCK: "cryptoduels:checkpoint:block",
+  // Event checkpoint — on-chain-event-listener (sin prefijo, declarado en REDIS-KEYSPACE.md)
+  CHECKPOINT_BLOCK: "worker:lastProcessedBlock",
 
-  // Leaderboards — redis-patterns skill (permanent, no TTL)
+  // Outbox de notificaciones — sin TTL, sin consumidor: deuda abierta (SKILL.md §8)
+  OUTBOX_STREAM: "ws:outbox",
+  processedMarker: (dedupKey: string) => `ws:processed:${dedupKey}`,
+
+  // Leaderboards — diseno, NO implementado
   LEADERBOARD_WINS: "cryptoduels:leaderboard:wins",
   LEADERBOARD_EARNED: "cryptoduels:leaderboard:earned",
 } as const
@@ -404,12 +416,15 @@ export async function setManyKeys(
 > Requiere Redis 8.0+. Railway provisiona Redis 7.x por defecto — verificar con `INFO server` al startup antes de activar.
 
 ```typescript
-// apps/worker/src/infra/session-store-r8.ts
-// Solo usar si redis.info('server') confirma version >= 8.0.0
+// apps/worker/src/infra/field-ttl.ts
+// Disponible: el runtime real es 8.2.11 (>= 8.0.0). Verificar con
+// redis.info('server') en el boot, no asumirlo desde la doc.
 
 import { type Redis } from "ioredis"
 
-const SESSION_KEY = (address: string) => `cryptoduels:session:${address}`
+// Familia real de estado de matchmaking. NO existe `cryptoduels:session:*`:
+// las sesiones WS viven en memoria (ws/sessions.ts).
+const PLAYER_KEY = (address: string) => `cryptoduels:mm:player:${address.toLowerCase()}`
 
 /** Escribe un campo efímero con TTL propio (OTP, temp_token) — atomico sin Lua */
 export async function setEphemeralField(
@@ -420,7 +435,7 @@ export async function setEphemeralField(
   ttlSeconds: number,
 ): Promise<void> {
   await redis.call(
-    "HSETEX", SESSION_KEY(address),
+    "HSETEX", PLAYER_KEY(address),
     "EX", ttlSeconds,
     "FIELDS", 1, field, value,
   )
@@ -434,7 +449,7 @@ export async function getAndRefreshField(
   ttlSeconds: number,
 ): Promise<string | null> {
   const result = await redis.call(
-    "HGETEX", SESSION_KEY(address),
+    "HGETEX", PLAYER_KEY(address),
     "EX", ttlSeconds,
     "FIELDS", 1, field,
   ) as string[]
@@ -448,7 +463,7 @@ export async function consumeOnceField(
   field: string,
 ): Promise<string | null> {
   const result = await redis.call(
-    "HGETDEL", SESSION_KEY(address),
+    "HGETDEL", PLAYER_KEY(address),
     "FIELDS", 1, field,
   ) as string[]
   return result?.[0] ?? null

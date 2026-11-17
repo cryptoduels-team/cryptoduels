@@ -1,9 +1,23 @@
 # Reglas verificables — Skill: worker-resilience
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Actualizado: 2026-10-19 — Effect-TS 4.0.5 (npm latest, repo pin rc.115); viem 2.57; OTLP flushLogger en shutdown; Cause.isTimeoutError fix
+# Actualizado: 2026-11-17 — effect 4.1.2 (repo pin) / 4.1.4 latest, piso 4.1.3 (#10367 race loser); ws 8.22.2 pin vs 8.23.0 advisory; viem 2.57.16 pin, 2.58.0 latest; OTLP flushLogger en shutdown; deploy config en .railway/railway.ts
 
 rules:
+  - id: worker-resilience/version/effect
+    type: version
+    target: "apps/worker/package.json"
+    expect: "effect@4.1.2"
+    description: "Pin actual (verificado 2026-11-17). Piso requerido 4.1.3 para que race/timeout terminen el loser (#10367); hasta entonces el abort explícito del controller es obligatorio."
+    severity: warn
+
+  - id: worker-resilience/version/ws
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ws@8.22.2"
+    description: "Pin actual (verificado 2026-11-17). Expuesto al Ping-flood OOM corregido en 8.23.0; ver worker-resilience/ws-ping-flood-guard."
+    severity: error
+
   - id: worker-resilience/circuit-breaker-on-rpc
     type: pattern
     target: "apps/worker/src/**/*.ts"
@@ -100,15 +114,23 @@ rules:
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "maxFragments"
-    description: WebSocket server MUST configure maxFragments and maxBufferedChunks to prevent DoS (ws >= 8.21.3)
+    description: WebSocket server MUST configure maxFragments and maxBufferedChunks to prevent DoS (ws >= 8.21.3). Pin 8.22.2 is also exposed to the Ping-flood memory exhaustion fixed in 8.23.0 (maxPendingAutoPongs) — see worker-resilience/ws-ping-flood-guard.
     severity: error
+
+
+  - id: worker-resilience/readiness-outside-breaker
+    type: note
+    target: "apps/worker/src/health/server.ts"
+    expect: "getBlockNumber"
+    description: '/readyz calls publicClient.getBlockNumber() on the breaker-wrapped client (src/operator/clients.ts:210), so an OPEN breaker reports 503 without probing the RPC — the instance leaves rotation while healthy, and a restart cannot fix an RPC outage. Health probes MUST bypass the breaker (onRejection:"allow" on Effect 4.1.1+, or an unwrapped client).'
+    severity: warn
 
   - id: worker-resilience/effect-resilience-path
     type: note
     target: "apps/worker/src/infra/effect-rpc-layer.ts"
     expect: "wrapWithResilience"
-    description: "RPC resilience uses Effect-TS rc.115 (repo pin); 4.0.3 is npm latest — CB/Schedule/Fiber compatible. Cause.isTimeoutError fix (#8607). Defense-in-depth timeout + AbortSignal.any merge."
-    note: "Production path: Effect-TS rc.115 (repo pin). 4.0.5 npm latest (maintenance patch). RC→stable breaking changes verified compatible. src/infra/effect-rpc-layer.ts:203 (Cause.isTimeoutError fix), src/infra/effect-rpc-layer.ts:177-181 (defense-in-depth timer), src/shutdown.ts:84,95 (flushLogger before exit), src/health/server.ts (/healthz, /readyz, /metricsz, /sloz, /activityz). viem 2.57: WS/IPC subscription leak fix, http transport timeout, waitForTransactionReceipt lost replacement tx."
+    description: "RPC resilience uses Effect-TS 4.1.2 (repo pin); 4.1.4 is latest with no breaking changes to CB/Schedule/timeout/Fiber/Layer/Ref. Upgrade floor 4.1.3 for correct race loser termination (#10367); on 4.1.2 the explicit controller.abort() in effect-rpc-layer.ts is what kills a timed-out fetch. Cause.isTimeoutError public brand (#8607)."
+    note: "src/infra/effect-rpc-layer.ts (isTimeoutCause uses Cause.isTimeoutError; defense-in-depth timer aborting the controller), src/shutdown.ts:84,95 (flushLogger before exit, flushLogger in src/logger.ts:367), src/health/server.ts (/healthz, /readyz, /metricsz, /sloz, /activityz, /internal/rate-limit), .railway/railway.ts:58 (drainingSeconds 30, restartPolicyType ALWAYS). viem 2.57: WS/IPC subscription leak fix, http transport timeout, waitForTransactionReceipt lost replacement tx; 2.57.18 adds signal to waitForTransactionReceipt (not in pin)."
     severity: warn
 
   - id: worker-resilience/otlp-flush-on-shutdown

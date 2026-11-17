@@ -1,12 +1,14 @@
 # Streams + Cluster Mode — referencia detallada
 
 > Cargar solo cuando: (a) implementando o debugging consumer groups en streams, o (b) preparando migracion a Redis Cluster.
+>
+> **Corregido 2026-11-17 contra el codigo real**: hoy el outbox `ws:outbox` (`apps/worker/src/Notifications/outbox.ts`) tiene **productor solamente** — `XADD` sin `MAXLEN`, sin `XGROUP`, sin consumidor. Todo lo de consumer groups aqui es el plan a implementar, no una descripcion del worker. La seccion de Cluster es post-MVP: la instancia real es single-node `redis:8.2.11`.
 
 ## 1. Streams — Outbox y Consumer Groups
 
-Redis Streams = log durable ordenado con consumer groups. Cada mensaje se acknowledge explicito; sin ACK se puede reclamar a otro consumer. **CryptoDuels usa Streams para el outbox de eventos on-chain** (ver `idempotency-patterns`) — patron exactly-once entre VRF callback → broadcast WS.
+Redis Streams = log durable ordenado con consumer groups. Cada mensaje se acknowledge explicito; sin ACK se puede reclamar a otro consumer. **CryptoDuels escribe el outbox de eventos on-chain en `ws:outbox`** (ver `idempotency-patterns`) — el objetivo es exactly-once entre VRF callback → broadcast WS, pero falta el consumidor.
 
-| Feature | Set (matchmaking queue) | Stream (outbox/eventos) |
+| Feature | Sorted set (matchmaking queue) | Stream (outbox/eventos) |
 |---------|--------------------------|--------|
 | Durabilidad | Ninguna (lost en crash) | Persistente |
 | Consumer groups | No | Si (consumidores paralelos) |
@@ -105,11 +107,13 @@ Sin hash tags, keys del mismo dominio se distribuyen entre slots distintos → n
 
 ```
 cryptoduels:saga:{0xabc...}              ← saga state
-cryptoduels:lock:player:{0xabc...}        ← lock del mismo player
-cryptoduels:session:{0xabc...}            ← session
+lock:player:{0xabc...}                   ← lock del mismo player (prefijo real, no cryptoduels:*)
+cryptoduels:mm:player:{0xabc...}         ← estado en cola del mismo player
 ```
 
-Todos hashean al mismo slot porque comparten `{0xabc...}`. Permite operaciones atomicas sobre keys de un mismo player. Sin hash tag, el lock y la saga del mismo player podrian estar en shards distintos.
+> Las sesiones WS **no** estan en Redis: viven en un `Map` del proceso (`apps/worker/src/ws/sessions.ts`). No hay `cryptoduels:session:*` que co-locar.
+
+Todos hashean al mismo slot porque comparten `{0xabc...}`. Permite operaciones atomicas sobre keys de un mismo player. Sin hash tag, el lock y la saga del mismo player podrian estar en shards distintos. En single-node (hoy) el hash tag no hace nada; se anade el dia que haya cluster, no antes — YAGNI.
 
 ### Pipelines en cluster
 

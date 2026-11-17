@@ -43,9 +43,16 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Refresh 2026-11-05 (deep)** — Deltas de la familia redis-ioredis que tocan el event bus y el pub/sub cross-worker: Redis 8.8 añade **notificaciones a nivel de field de hash** (subkey notifications), lo que da granularidad más fina que `__keyspace@` para invalidar estado de duelo sin notificar la key completa; añade también **`XNACK`** para que un consumidor libere explícitamente mensajes pendientes (útil si el outbox pasa a streams) y `ZUNION`/`ZINTER`/`ZUNIONSTORE`/`ZINTERSTORE` con agregador `COUNT` ([what's new 8.8](https://redis.io/docs/latest/develop/whats-new/8-8/)). Redis 8.10 añade `SUNIONCARD`/`SDIFFCARD` (cardinalidad sin materializar), `LMOVEM`/`BLMOVEM`, **compact hashes** (~3-5× menos memoria para hashes con schema compartido — aplica a `cryptoduels:saga:{duelId}` y sesiones), `XREAD`/`XREADGROUP` con `MAXCOUNT`/`MAXSIZE` y `BACKUP` ([what's new 8.10](https://redis.io/docs/latest/develop/whats-new/8-10/)). ioredis `v6.1.0-beta.1` (2026-10-12) es **beta, no adoptar**: añade sharded pub/sub (`SUNSUBSCRIBE` sin argumentos), Smart client handoffs (SCH) para ride-through de mantenimiento y rol de nodo configurable para subscribers en cluster; corrige decodificación RESP3 (doubles como `Number`, enteros exactos hasta `MAX_SAFE_INTEGER`, attribute replies que ya no rompen la conexión) ([release](https://github.com/redis/ioredis/releases/tag/v6.1.0-beta.1)). `EVAL`/`EVALSHA` **no** están deprecados: Redis Functions (`FCALL`) son complemento, no reemplazo ([release notes 8.10](https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/redisce/redisos-8.10-release-notes/)). Nota: la afirmación sobre `ioredis-mock` como deprecado sigue **sin fuente primaria verificable** en esta ejecución — no se refuerza.
+> **Refresh 2026-11-17 (deep, familia resiliencia/durabilidad)** — lo que toca al bus, al fan-out cross-worker y al outbox:
 >
-> Verificado: 2026-10-05. TypedEventBus en `apps/worker/src/infra/event-bus.ts` usa `node:events` EventEmitter (built-in) con `DomainEvents` type map y error handling integrado (sync catch + async .catch()). Redis pub/sub — `apps/worker/src/infra/pubsub.ts` (RedisPubSub wrapper con fail-closed, degraded mode, instance-aware self-filtering) y `apps/worker/src/infra/redis-pubsub.ts` (PubSubCoordinator para notificaciones cross-worker multi-instancia). Matchmaking congestion alerts — `apps/worker/src/matchmaking/congestion.ts` (SLO-based, 80% threshold, 30s dedup). ioredis v6.0.0 RESP3: permite emitir commands while subscribed (alivia limitation de subscriber/publisher separado), pero el codigo actual sigue usando clientes separados por compatibilidad y stability. Redis 8.10 stream idempotency (deduplicacion por stream entry ID): fortalece el patron de outbox (§15 de `eda-evolution.md`) para at-least-once → effectively-exactly-once. XState 5.32.x latest — no aplica a EDA del worker. Vitest 5.0+ stable.`clearMocks` default `true`.
+> - **Effect: pin `4.1.2` → última estable `4.1.4`**, sin breaking en `Schedule`/`timeout`/`Fiber`/`Layer`/`Ref` ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md), [npm](https://registry.npmjs.org/effect/latest)). **`4.1.3` es un piso real**: corrige que `Effect.race`/`raceFirst`/`raceAll`/`raceAllFirst` y `timeoutOption` dejaban terminar al loser después de que la carrera se resolviera y podían perder su resultado, p. ej. un elemento ya tomado de una `Queue` ([#10367](https://github.com/Effect-TS/effect/pull/10367)). El worker corre `4.1.2` y `apps/worker/src/events/effect-listener-resilience.ts:withTimeout` envuelve con `Effect.timeout` el trabajo por evento: un loser que se cuela es una entrega perdida. Bump a `4.1.4` antes de tocar ese archivo (ver §11.1).
+> - **Effect `4.1.1`**: `CircuitBreaker.execute` acepta `onRejection: "allow"` — la llamada que el breaker rechazaría corre sin registrarse, para health probes ([#10142](https://github.com/Effect-TS/effect/pull/10142)); y `classify` recibe `{ probe }`, así un clasificador puede contar como fallo un rechazo ignorado y reabrir el circuit en HalfOpen ([#10169](https://github.com/Effect-TS/effect/pull/10169)). **No aplica al worker**: el breaker es propio (`infra/effect-circuit-breaker.ts` + `infra/cb-state-machine.ts`, ADR 0009: funciones + `Effect.Ref`, sin `Layer`). No migrar por esto.
+> - **Effect `4.1.x` añade `Workflow`, `DurableQueue`, `PersistedQueue` (con `deduplicate: "untilExecuted"`, [#10316](https://github.com/Effect-TS/effect/pull/10316)) y `ClusterWorkflowEngine`**: alternativa nativa a persistir estado de saga/outbox fuera de Redis ([CHANGELOG](https://github.com/Effect-TS/effect/blob/main/packages/effect/CHANGELOG.md)). **No adoptadas**: ver el balance en §15 de `eda-evolution.md`.
+> - **Redis: última estable `8.10.3`** (2026-10-26) — parche de seguridad que corrige un heap buffer overflow al propagar `PUBLISH`/`SPUBLISH` de más de 4GB por el cluster bus; en single-node (Railway) no aplica, pero fija el piso ([release](https://github.com/redis/redis/releases/tag/8.10.3)). `8.10` añade **`MAXCOUNT`/`MAXSIZE` a `XREAD`/`XREADGROUP`** para acotar el reply acumulado y **compact hashes** (menos memoria con schema compartido, aplica a `cryptoduels:saga:{duelId}` y sesiones) ([what's new 8.10](https://redis.io/docs/latest/develop/whats-new/8-10/)) — presupuesto de drain del outbox en §15.
+> - **`ws 8.23.0`** corrige un DoS de agotamiento de memoria por flood de Ping (`maxPendingAutoPongs`). Afecta a `>=8.0.0 <8.23.0` y el worker pinna `8.22.2` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)). Detalle y mitigación interina en §11.1.
+> - **`xstate 5.33.4`** == pin == latest ([releases](https://github.com/statelyai/xstate/releases)); `6.0.0-beta.3` (2026-11-15) es **beta con breaking** (serialización `$`→`@`, `xstate/fsm` exige objetos, codemod obligatorio) — no adoptar. `pino 10.4.0` == pin, sin CVEs en el core 10.x ([releases](https://github.com/pinojs/pino/releases)). Sin advisories publicadas para effect 4.x, xstate 5.x ni `@opentelemetry/*` en esta fecha ([advisories](https://github.com/advisories)).
+>
+> Verificado: 2026-11-17 (repo + docs). TypedEventBus en `apps/worker/src/infra/event-bus.ts` usa `node:events` EventEmitter (built-in) con `DomainEvents` type map y error handling integrado (sync catch + async `.catch()`). Redis pub/sub — `apps/worker/src/infra/pubsub.ts` (RedisPubSub wrapper con fail-closed, degraded mode, instance-aware self-filtering) y `apps/worker/src/infra/redis-pubsub.ts` (PubSubCoordinator para notificaciones cross-worker multi-instancia). Outbox — `apps/worker/src/Notifications/outbox.ts` (producer: `SET NX EX 86400` + `XADD ws:outbox *`; **no hay consumidor `XREAD` todavía**, ver §15 de `eda-evolution.md`). Matchmaking congestion alerts — `apps/worker/src/matchmaking/congestion.ts` (SLO-based, 80% threshold, 30s dedup). ioredis `^6.0.0` (latest estable `6.0.0`): RESP3 permite emitir comandos estando suscrito, pero el código mantiene clientes separados publisher/subscriber por estabilidad. Pins del worker leídos de `apps/worker/package.json`. Nota de coherencia: `resilience-patterns` y `saga-orchestration` siguen documentando el pin `effect 4.0.0-rc.115`; el pin real hoy es `4.1.2` — ese drift es de esas skills, no de esta.
 
 # Event-Driven Architecture — CryptoDuels Worker
 
@@ -110,6 +117,7 @@ All events are PascalCase identifiers defined in `DomainEvents` interface. Paylo
 | `DuelCreated`           | Vault `DuelCreated` log                  | Notify both players, mark duel PENDING           |
 | `DuelResolved`          | Vault `DuelResolved` log                 | Notify winner/loser, update balance cache, stats |
 | `DuelCancelled`         | Vault `DuelCancelled` log or timeout     | Notify player, remove from activeDuels           |
+| `DuelExpired`           | Vault `DuelExpired` log (ADR-0021 permissionless refund) | Notify player, remove from activeDuels (`events/commands/expired.ts`) |
 | `PlayerMatched`         | Two players matched in queue             | Build `createDuel` tx, send via operator wallet  |
 | `MatchmakingUpdated`    | Matchmaking queue state changed          | State sync for lobby UI                           |
 | `BalanceChanged`        | Vault `Deposited` / `Withdrawn` log      | Update cached balance, notify player via WS      |
@@ -226,22 +234,18 @@ Each handler receives only the event payload. If it needs external dependencies 
 
 ## 6. Bridging Blockchain → Domain Events
 
-The on-chain listener emits raw `ethers.Log` objects. A bridge layer converts these to typed domain events before they touch the bus. This isolates all ABI / decoding knowledge in one place.
+The on-chain listener (`apps/worker/src/events/listener.ts`) emits raw viem `Log` objects. The bridge — `apps/worker/src/events/processor.ts` — claims the log, decodes it with `decodeEventLog`, and only then emits a typed domain event. This isolates all ABI / decoding knowledge in one place.
 
 ```typescript
-// event-bridge.ts — example pattern
-vaultContract.on('DuelResolved', (duelId, winner, loser, prizeAmount, seed, gameType, event) => {
-  const domainEvent: DomainEvents['DuelResolved'] = {
-    duelId: duelId.toString(),
-    winner: winner.toLowerCase() as `0x${string}`,
-    loser:  loser.toLowerCase() as `0x${string}`,
-    prize: prizeAmount.toString(), // BigInt → string
-    seed: seed,
-    gameType,
-    txHash: event.transactionHash,
-  };
-  bus.emit('DuelResolved', domainEvent);
-});
+// processor.ts — shape of the bridge (viem 2.57.x)
+private async processLog(log: Log): Promise<void> {
+  // Claim BEFORE decoding: decode + handling is the expensive part and a
+  // duplicate delivery is normal during a reorg.
+  if (!this.processed.claim(log.transactionHash ?? '', log.logIndex ?? 0, log.removed === true)) return;
+
+  const decoded = decodeEventLog({ abi: vaultAbi, data: log.data, topics: log.topics });
+  // switch (decoded.eventName) → build the typed payload (BigInt → string) → bus.emit(...)
+}
 ```
 
 Rules for the bridge:
@@ -249,6 +253,7 @@ Rules for the bridge:
 - Normalize addresses to lowercase
 - Include `blockNumber` and `txHash` for auditability
 - Never emit partially-constructed events — validate before emitting
+- Claim before decode, and **release on failure** (`processed.release(...)`): each downstream mutation is idempotent per `duelId`, so a retry is the only way a transient RPC failure gets a second chance
 
 ## 7. CQRS Lite
 
@@ -353,43 +358,28 @@ it('DuelResolved updates cache and notifies', async () => {
 
 **Async handlers** — the `TypedEventBus` auto-wraps async handlers in `.catch()`, so unhandled rejections log a structured error instead of crashing. In tests, use `vi.useFakeTimers()` to flush async promises before assertions.
 
-**Conditional mocking with `vi.when()`** — when the same handler should behave differently based on arbitrary conditions (e.g., WS server is in a specific state, balance cache has a value, or a certain event has been emitted), use `vi.when()` instead of `vi.fn().mockReturnValue()`. This creates a conditional mock that only activates when its predicate returns true:
+**Per-argument behavior with `vi.when()` (Vitest 5)** — when a handler calls the same dependency with different arguments and each needs its own answer (WS send per player, balance cache hit/miss), register behaviors per argument instead of stacking `mockReturnValue` calls. Real API: `vi.when(spy)`, then `.calledWith(...).thenReturn|thenResolve|thenThrow(...)`; arguments are matched with `toEqual` deep equality and accept asymmetric matchers ([docs](https://vitest.dev/api/vi#vi-when)).
 
 ```typescript
-it('sends confirmation only if not already active', () => {
-  const ws = { sendToPlayer: vi.fn() };
-  const activeDuels = new Map<string, Duel>();
-  const handler = makeDuelCreatedHandler(ws, activeDuels);
-  const mockDuelEvent: DomainEvents['DuelCreated'] = {
-    duelId: 'd-1',
-    player1: '0x1111',
-    player2: '0x2222',
-    entryFee: '5000000',
-    gameType: 'COINFLIP',
-    tier: 'BRONZE',
-    timestamp: Date.now(),
-  };
+it('notifies each player with its own payload', () => {
+  const ws = { sendToPlayer: vi.fn<(addr: string, msg: unknown) => boolean>() };
 
-  // vi.when creates a conditional wrapper: only calls the inner function
-  // when the predicate (evaluated at call time) returns true.
-  // If predicate is false, returns undefined — no side effect.
-  const conditionalNotify = vi.when(
-    () => !activeDuels.has(mockDuelEvent.duelId),
-    (player: string, msg: { type: string }) => ws.sendToPlayer(player, msg),
-  );
+  // onUnmatched: 'throw' — a call with unexpected args fails the test instead of
+  // falling through, which is how payload drift gets caught early.
+  vi.when(ws.sendToPlayer, { onUnmatched: 'throw' })
+    .calledWith('0x1111', expect.objectContaining({ type: 'DuelCreated' }))
+    .thenReturn(true)
+    .calledWith('0x2222', expect.objectContaining({ type: 'DuelCreated' }))
+    .thenReturn(false); // second player already gone — assert the fallback path
 
-  // Emit event through handler — predicate is true, so WS message is sent
   handler(mockDuelEvent);
-  expect(ws.sendToPlayer).toHaveBeenCalledWith(
-    mockDuelEvent.player1,
-    expect.objectContaining({ type: 'DuelCreated' })
-  );
+  expect(ws.sendToPlayer).toHaveBeenCalledTimes(2);
 });
 ```
 
-Key difference from `vi.fn()`: the predicate is evaluated **at call time**, not at mock setup time. This means changing shared state between setup and the actual call can affect whether the condition fires — ideal for testing guards and state-dependent handlers.
+Notes that bite: behaviors for the same arguments are consumed **last-in-first-out**, `{ times: n }` limits one to n calls before falling back to earlier ones, and `using w = vi.when(spy)` restores the original implementation when the block exits (Explicit Resource Management) — the `w` handle also supports `toHaveBeenExhausted()`.
 
-**Vitest v5 `clearMocks` default change** — Vitest v5 beta changes `clearMocks` from `false` to `true` by default. If your test files call `vi.clearAllMocks()` manually, they will double-clear, silently dropping mock state before assertions. In v4 (current stable), you must call `vi.clearAllMocks()` explicitly. Check for manual `vi.clearAllMocks()` calls in `beforeEach` and remove them when upgrading to v5.
+**Vitest 5 `clearMocks` default** — Vitest 5 (repo pin `^5.1.0`) defaults `clearMocks` to `true`: `vi.clearAllMocks()` runs before every test, so a mock no longer carries calls from one test into the next ([migration guide](https://github.com/vitest-dev/vitest/blob/main/docs/guide/migration/index.md)). Mocks recorded outside the test body — setup file, module top level, `beforeAll` — lose that history and the assertion silently sees zero. The worker sets `clearMocks: false` in all three configs (`vitest.config.ts`, `vitest.property.config.ts`, `vitest.integration.config.ts`) for exactly that reason: keep it, and do not add manual `vi.clearAllMocks()` in `beforeEach` on top.
 
 **Listener cleanup** — `bus.on()` returns an unsubscribe function. Use it to avoid duplicate listeners in tests:
 ```typescript
@@ -408,18 +398,7 @@ Each layer in the CryptoDuels stack has different native delivery guarantees. Un
 
 Chain reorgs can replay events: a block gets reverted, its logs disappear, and a new block with the same (or different) transactions takes its place. The listener sees the event again. Additionally, if the worker restarts, it replays from `lastProcessedBlock`, which may re-emit events already processed.
 
-Deduplication key: `txHash + logIndex`. Store processed event keys in a `Set<string>` (in-memory) or persist to disk for crash recovery.
-
-```typescript
-const processedEvents = new Set<string>();
-
-function isDuplicate(txHash: string, logIndex: number): boolean {
-  const key = `${txHash}:${logIndex}`;
-  if (processedEvents.has(key)) return true;
-  processedEvents.add(key);
-  return false;
-}
-```
+Deduplication key: `txHash + logIndex + removed`. The `removed` flag is part of the key on purpose — a reorg re-delivers the *same* `txHash:logIndex` with `removed: true` and that delivery exists to undo the first one. Keying on the hash alone (what this skill used to recommend) drops the removal as a duplicate and the handlers never run backwards (`apps/worker/src/events/processed-events.ts`). The in-memory set is a rolling window (`MAX_PROCESSED_EVENTS`), not a ledger: the chain is the authority on what happened.
 
 **VRF callback** — **At-most-once**
 
@@ -448,12 +427,12 @@ Mitigation:
 
 | Layer | Native Semantics | Dedup Key | Mitigation Strategy |
 |-------|-----------------|-----------|-------------------|
-| On-chain events (`getLogs`) | At-least-once | `txHash + logIndex` | Deduplicate in event bridge before emitting to bus |
+| On-chain events (`getLogs`) | At-least-once | `txHash + logIndex + removed` | Deduplicate in the bridge before emitting to the bus |
 | VRF callback | At-most-once | N/A (single attempt) | Monitor stuck duels + alert + manual cancel/refund |
 | WebSocket → client | At-most-once | `correlationId` | ACK + retry for critical messages (see `ws-protocol`) |
 | Internal event bus | At-most-once | N/A | try/catch per handler + structured error logging |
 | Operator tx submission | At-least-once | `nonce` | Nonce queue ensures ordering; tx hash dedup on confirmation |
-| HTTP polling fallback | At-least-once | `txHash + logIndex` | Same dedup as getLogs — polling replays overlap ranges |
+| HTTP polling fallback | At-least-once | `txHash + logIndex + removed` | Same dedup as getLogs — polling replays overlap ranges |
 
 ### Design Implications
 
@@ -464,6 +443,22 @@ Mitigation:
 3. **The internal bus is ephemeral.** If the worker crashes mid-event-processing, any in-flight side effects are lost. This is acceptable because crash recovery replays on-chain events (event sourcing lite), which re-triggers all handlers. The replay must suppress WS notifications (`dryRun` mode) to avoid stale messages.
 
 4. **End-to-end exactly-once is impossible.** The system achieves effectively-exactly-once by combining: at-least-once delivery + idempotent processing (dedup at each boundary). This is a standard distributed systems pattern — true exactly-once requires distributed transactions, which are impractical here.
+
+### 11.1 Pins de runtime que cambian la entrega
+
+Dos versiones por debajo de su fix hacen que una entrega se pierda sin que ningún handler lo note. Míralas antes de tocar el bus o el fan-out.
+
+| Pin hoy | Qué rompe | Acción | Por qué pesa a escala CryptoDuels |
+|---|---|---|---|
+| `ws 8.22.2` (`apps/worker/src/ws/server.ts`) | Un peer que manda Ping y no lee obliga al servidor a buffear Pongs de auto-respuesta hasta OOM. `maxPayload: 4*1024` no lo frena: son frames de control, no payloads. Corregido en `8.23.0` con `maxPendingAutoPongs` ([release](https://github.com/websockets/ws/releases/tag/8.23.0)) | Bump a `8.23.0` y fijar `maxPendingAutoPongs`; interino: `autoPong: false` + rate-limit por conexión sobre el heartbeat ya existente | Una sola conexión hostil tumba el proceso que sirve el fan-out de WS a todos sus jugadores; con miles de concurrentes por instancia, un flood es caída total de esa réplica, no degradación. |
+| `effect 4.1.2` (`apps/worker/package.json`) | `Effect.timeout`/`race` podían dejar terminar al loser y perder su resultado; arreglado en `4.1.3` ([#10367](https://github.com/Effect-TS/effect/pull/10367)) | Bump a `4.1.4` (sin breaking) antes de añadir handlers que compitan por un recurso (`Queue`, pool de conexiones) | `withTimeout` envuelve el trabajo por evento on-chain en `events/effect-listener-resilience.ts`: un resultado perdido del loser es una entrega perdida en el camino más caliente del worker. |
+
+### 11.2 Casos límite que el bus no cubre solo
+
+- **Replay duplicado tras la ventana de dedup.** El productor del outbox marca `ws:processed:{txHash}:{logIndex}` con `SET NX EX 86400` y luego `XADD`. Un reorg o un backfill que llegue más de 24h después vuelve a encolar el mismo evento. El `TTL` acota memoria, no garantiza idempotencia: el checkpoint on-chain es la única fuente de "ya aplicado".
+- **Evento fuera de orden.** El replay ordena por `blockNumber + logIndex`, pero el tramo final del backfill y la suscripción en vivo se solapan: mantén un watermark monótono `(blockNumber, logIndex)` por `duelId` y descarta lo anterior antes de emitir al bus.
+- **Instancia muerta a mitad del fan-out.** Redis pub/sub es at-most-once y sin persistencia: si el subscriber está reconectando, el mensaje se pierde para siempre ([delivery semantics](https://redis.io/docs/latest/develop/pubsub/)). Por eso el cliente WS resincroniza desde la cadena al reconectar, y lo que no puede perderse va al outbox (stream), no al canal pub/sub.
+- **Fail-closed, no fail-silent.** En modo degradado `publish()` retorna sin reintentar (§19 de `17-event-sourcing-pattern.md`). No añadas retry infinito ahí: la pérdida es la decisión, y el consumidor que necesita certeza lee del stream o de la cadena.
 
 ---
 
@@ -484,6 +479,7 @@ Quick rules without loading the file:
 - **Versioning**: bump version on any breaking shape change; upcast at the bridge, not in handlers.
 - **CQRS**: stay lite (single worker, blockchain IS the log). Commands live in `events/commands/`. Revisit on multi-instance or > 100/s duels.
 - **Broker**: stay on `node:events` + TypedEventBus for in-process. Outbox to Redis Streams ONLY for events that must survive a crash.
+- **Upgrade floors** (§11.1): `effect >=4.1.3` (race loser fix) y `ws >=8.23.0` (ping-flood DoS). Por debajo, una entrega puede perderse sin que ningún handler lo note.
 
 ## 17. Anti-Patterns
 
@@ -503,6 +499,9 @@ Quick rules without loading the file:
 | Silent Redis pub/sub failure          | Multi-worker coordination fails silently            | Track `degraded` flag; fail-closed (§19)         |
 | Blocking congestion alerts            | Alert storms flood logs and WS layer                 | Dedup within 30s window per queue key (§20)      |
 | Emitting during DryRunReplay         | Sends stale WS notifications on startup             | Use `DryRunReplay` class in `events/dry-run-replay.ts` to gate |
+| Outbox drain without a reply budget   | `XREAD`/`XREADGROUP` sin cota devuelve todo el backlog en un reply y el worker se queda sin memoria | Acotar con `MAXCOUNT`/`MAXSIZE` (Redis 8.10, [what's new](https://redis.io/docs/latest/develop/whats-new/8-10/)) |
+| Trusting the bus/pub-sub to retry     | Neither `node:events` nor Redis pub/sub retry a lost message | Durabilidad = outbox stream; pub/sub solo para lo lossy-tolerable ([semantics](https://redis.io/docs/latest/develop/pubsub/)) |
+| WS auto-pong unbounded               | Ping flood sin `maxPendingAutoPongs` agota la memoria del proceso (`ws <8.23.0`) | Bump a `8.23.0` y fijar el límite (§11.1) |
 
 ## Reference material
 

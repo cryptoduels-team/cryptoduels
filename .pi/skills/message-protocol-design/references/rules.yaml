@@ -1,14 +1,15 @@
 # Reglas verificables — Skill: message-protocol-design
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Actualizado 2026-11-17: códigos de error, códigos de cierre, heartbeat y defaults de ws alineados con el código.
 
 rules:
   - id: message-protocol-design/envelope-fields
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "type"
-    description: "Every WS message MUST use the standard envelope: { type, v?, correlationId? }"
-    note: "Envelope base: type (required), v (optional, default 1), correlationId (optional ULID). Message-specific fields live under payload. See packages/shared/src/schemas/ws-messages.ts"
+    description: "Every WS message MUST use the standard envelope: { type, v?, correlationId?, payload }"
+    note: "Envelope base: type (required), v (optional, default 1), correlationId (optional, UUID or ULID 1-64). Message-specific fields live under payload. No `ts`, no `cid`, no `data`. See packages/shared/src/schemas/ws-messages.ts and apps/worker/src/ws/schemas.ts"
     severity: error
 
   - id: message-protocol-design/bigint-to-string
@@ -16,19 +17,20 @@ rules:
     target: "apps/worker/src/ws/**/*.ts"
     expect: "bigint"
     description: All on-chain numeric values in WS messages MUST be serialized as strings — never raw BigInt or Number
+    note: "Wire format is the DECIMAL string of a bigint (duelId, intentId, entryAmount, seed), not hex — see packages/shared/src/types/message-server.ts"
     severity: error
 
-  - id: message-protocol-design/correlation-id-requests
+  - id: message-protocol-design/correlation-id-tolerance
     type: pattern
-    target: "apps/worker/src/ws/**/*.ts"
-    expect: "correlationId"
-    description: All client requests MUST include a ULID correlationId (tolerant validator in packages/shared/src/schemas/ws-messages.ts — accepts UUID or ULID) — the server echoes it in the response
-    severity: warn
+    target: "apps/worker/src/ws/schemas.ts"
+    expect: "CorrelationId"
+    description: "The inbound gate MUST accept the tolerant CorrelationId (UUID with/without hyphens or ULID, 1-64 chars) — the server echoes it in the response"
+    severity: error
 
   - id: message-protocol-design/request-timeout
-    type: config
-    target: "apps/web/src/**/*.ts"
-    expect: "10"
+    type: pattern
+    target: "apps/web/src/ws/hooks/useWebSocket.ts"
+    expect: "CLIENT_REQUEST_TIMEOUT_MS"
     description: Client MUST enforce a 10-second timeout per request — no response → reject promise
     severity: warn
 
@@ -54,12 +56,15 @@ rules:
     target: "apps/worker/src/ws/**/*.ts"
     expect: safeParse
     description: Message validation MUST use Zod safeParse — never .parse() which throws in the message handler
+    note: "z.compile() is NOT in production today; packages/shared/src/schemas/ws-messages.compile.test.ts only proves compiled==standard equivalence"
     severity: warn
+
   - id: message-protocol-design/protocol-version-bump
     type: pattern
     target: "packages/shared/src/schemas/ws-messages.ts"
     expect: "versionField"
-    description: Protocol version field MUST be forward-compatible (`z.number().int().min(1).default(1).optional()`); worker MUST accept both v1 and v2 during migration window
+    description: Protocol version field MUST stay forward-compatible (`z.number().int().min(1).default(1).optional()`)
+    note: "No handler gates on `v` today. A future v2 gate must NOT reuse 4010 (that is CONNECTION_THROTTLED / AUTH_EXPIRED)"
     severity: warn
 
   - id: message-protocol-design/checksum-addresses
@@ -69,44 +74,60 @@ rules:
     description: "Addresses are canonicalized to lowercase for identity, but mixed-case inputs are validated against their EIP-55 checksum via viem getAddress — a bad checksum is rejected (typo / address-poisoning protection)"
     severity: error
 
-  - id: message-protocol-design/error-code-format
+  - id: message-protocol-design/error-code-registry
     type: pattern
-    target: "packages/shared/src/**/*.ts"
-    expect: "code"
-    description: Error messages MUST use standardized error codes (4001=auth_failed, 4010=invalid_message, etc.) — never ad-hoc
+    target: "packages/shared/src/types/ws-error-codes.ts"
+    expect: "WsErrorCode"
+    description: "Error codes MUST come from the WsErrorCode registry (4000-4044, 4500) — never ad-hoc literals; the worker maps internal ErrorCode strings via ERROR_CODE_MAP"
+    severity: error
+
+  - id: message-protocol-design/internal-error-4500
+    type: pattern
+    target: "packages/shared/src/types/ws-error-codes.ts"
+    expect: "4500"
+    description: "Internal errors use 4500 (INTERNAL_ERROR). 5000/5001 never existed in this repo"
     severity: warn
 
   - id: message-protocol-design/serialize-once-broadcast
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "JSON.stringify"
-    description: When broadcasting the same message to multiple recipients, MUST serialize once and reuse the buffer
+    description: When broadcasting the same message to multiple recipients, MUST serialize once and reuse the string
+    note: "StatsBroadcaster (matchmaking:stats every 5s) is the fan-out that pays off; personalized messages (match:found, chess:game_start) serialize per recipient by design"
     severity: warn
 
-  - id: message-protocol-design/heartbeat-60s-timeout
-    type: config
-    target: "apps/worker/src/ws/**/*.ts"
-    expect: "4008"
-    description: Worker MUST close connections with code 4008 after 60s of no ping — client sends ping every 30s
-    severity: warn
+  - id: message-protocol-design/heartbeat-close-4004
+    type: pattern
+    target: "apps/worker/src/ws/heartbeat.ts"
+    expect: "CLOSE_CODES.HEARTBEAT_TIMEOUT"
+    description: "Heartbeat is server-initiated protocol ping every 30s; 1 missed pong closes with 4004 and schedules terminate() after 1s"
+    note: "4008 is POLICY_VIOLATION as a close code and HEARTBEAT_TIMEOUT as an error code — do not use 4008 for the heartbeat close"
+    severity: error
 
   - id: message-protocol-design/fire-and-forget-vs-reqresp
     type: pattern
-    target: "packages/shared/src/**/*.ts"
-    expect: "type"
-    description: Request/response messages (auth:siwe, auth:resume, queue:join, queue:leave, ping) MUST include correlationId; server push events (queue:position_update, queue:heartbeat, duel:*) MUST NOT
+    target: "packages/shared/src/types/message-server.ts"
+    expect: "readonly correlationId"
+    description: "Correlated server messages (auth:success, queue:joined, match:found, duel:resolved, chess:game_start) declare readonly correlationId; push events (queue:position_update, duel:resolving, chess:move_made) must not"
     severity: warn
 
   - id: message-protocol-design/max-buffered-chunks
     type: config
     target: "apps/worker/src/ws/**/*.ts"
     expect: "maxBufferedChunks"
-    description: "ws 8.21.0+ — WebSocketServer MUST set maxBufferedChunks to prevent fragmented frame DoS attacks (default 1M is too high)"
+    description: "ws 8.21.0+ — WebSocketServer MUST set maxBufferedChunks to prevent fragmented frame DoS (ws default is 16384, above what a 4KB JSON protocol needs)"
     severity: error
 
   - id: message-protocol-design/max-fragments
     type: config
     target: "apps/worker/src/ws/**/*.ts"
     expect: "maxFragments"
-    description: "ws 8.21.0+ — WebSocketServer MUST set maxFragments to prevent fragmented frame DoS attacks (default 131K is too high)"
+    description: "ws 8.21.0+ — WebSocketServer MUST set maxFragments to prevent fragmented frame DoS (ws default is 16384, above what a 4KB JSON protocol needs)"
+    severity: error
+
+  - id: message-protocol-design/compression-disabled
+    type: config
+    target: "apps/worker/src/ws/**/*.ts"
+    expect: "perMessageDeflate"
+    description: "permessage-deflate MUST stay disabled (CRIME/BREACH per OWASP WebSocket Security Cheat Sheet) — perMessageDeflate: false"
     severity: error

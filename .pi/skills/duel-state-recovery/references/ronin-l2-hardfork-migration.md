@@ -8,7 +8,7 @@
 
 | Aspecto | Pre-L2 (sidechain) | Post-L2 (OP Stack) |
 |---|---|---|
-| Block time | ~3s | 100-200ms |
+| Block time | ~3s | ~2s (mainnet 2020 y Saigon 202601, [network](https://docs.roninchain.com/developers/network/)) |
 | Finality | 6s (Shillin fast finality, 22 validators DPoS) | `safe` ~10-30 min (batch a L1), `finalized` ~12-15 min (ZK proof) |
 | Reorg model | Shallow reorgs raros | Sequencer reorgs hasta `safe`; cero post-`finalized` |
 | Confirmation primitive | `CONFIRMATION_DEPTH = 5` (15s buffer) | Block tag `safe` (~30 min buffer criptoeconómico) |
@@ -49,9 +49,9 @@ const CONFIRMATION_DEPTH = 5n;
 
 **Pre-L2**: 200-block chunks a ~3s/block → 600s = 10 min de chain por chunk. 24h downtime = ~36k bloques = ~180 chunks = 360 RPC requests.
 
-**Post-L2**: 200-block chunks a ~200ms/block → 40s de chain por chunk. 24h downtime = ~432k bloques = ~2160 chunks = 4320 RPC requests. Sigue dentro de la cuota diaria (140k/día), throughput trivial (~0.05 req/s sostenido).
+**Post-L2**: 200-block chunks a ~2s/block ([network](https://docs.roninchain.com/developers/network/)) → ~7 min de chain por chunk. 24h downtime = ~43 200 bloques = ~216 chunks; y como el replay hace un solo `getContractEvents` por chunk, son ~216 RPC requests en total (~0.6 req/s sostenido).
 
-**Recomendación post-L2**: subir `CHUNK_SIZE` a 500-1000 bloques una vez confirmado el límite del nuevo RPC (probable que sea más permisivo en OP Stack que el `200` heredado de Ronin geth).
+**Recomendación post-L2**: mantener `CHUNK_SIZE = 200` y tunear por env (`RONIN_MAX_BLOCK_RANGE`) solo si un proveedor documenta un límite mayor; subirlo sin medir convierte el checkpoint por chunk en un checkpoint más grueso (más replay tras crash). `blockRange`/`iterateLogs` de viem ≥ 2.57.18 hacen el splitting automático ([release](https://github.com/wevm/viem/releases/tag/viem%402.57.18)), pero no son la doc oficial todavía.
 
 ## Riesgos del cutover
 

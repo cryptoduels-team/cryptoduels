@@ -1,5 +1,7 @@
 # on-chain-event-listener — material de referencia
 
+> Verificado: 2026-11-17. Block time Ronin ~2 s (https://docs.roninchain.com/developers/network/): los umbrales de lag y latencia de este documento están recalculados a 2 s/bloque. Las secciones 13a-13d son histórico de viem 2.55.x/2.56.x y se mantienen solo como contexto; el pin real del repo es 2.57.16.
+
 ## Change Data Capture (CDC) Pattern
 
 What CryptoDuels does with on-chain events IS Change Data Capture (CDC): capturing state changes from the smart contract and propagating them to the worker. This framing helps reason about delivery guarantees, consumer lag, and exactly-once processing.
@@ -13,7 +15,7 @@ What CryptoDuels does with on-chain events IS Change Data Capture (CDC): capturi
 | Change events    | INSERT/UPDATE/DELETE | `Deposited`, `DuelCreated`, `DuelResolved` |
 | Capture mechanism| Debezium             | `getLogs` / `watchContractEvent` via viem  |
 | Consumer         | Kafka consumer       | Worker event handlers                      |
-| Offset           | Consumer offset      | `lastProcessedBlock` (file or Redis)       |
+| Offset           | Consumer offset      | `lastProcessedBlock` (Redis `worker:lastProcessedBlock`) |
 
 Key insight: **we capture changes as events** instead of polling contract state (`readContract`).
 
@@ -27,12 +29,12 @@ Reorgs are analogous to **compensating events**: `log.removed === true` signals 
 
 | Consumer | Purpose | Latency |
 |----------|---------|---------|
-| Internal State (`balanceCache`, `activeDuels`) | Real-time game state | < 1 block (~3s) |
+| Internal State (`balanceCache`, `activeDuels`) | Real-time game state | < 1 block (~2s) |
 | WebSocket Notifications | Push updates to players | < 1 block |
 | Analytics / Stats | Player history, statistics | Best-effort |
 | Reconciliation | Verify `sum(balances) == USDC.balanceOf(vault)` | Periodic |
 
-Consumer lag is explicit: `blockLag = currentHead - lastProcessedBlock`. Alert if > 50 blocks (~2.5 min). Always recoverable via checkpoint replay.
+Consumer lag is explicit: `blockLag = currentHead - lastProcessedBlock`. Alert if > 100 blocks (~3.5 min a 2 s/bloque). Always recoverable via checkpoint replay.
 
 ### Cross-References
 
@@ -49,7 +51,7 @@ USDC is a proxy contract. If Circle upgrades the implementation, behavior could 
 - **`Paused()` / `Unpaused()`** on USDC — enter/exit degraded mode (block new deposits, allow withdrawals).
 - **`Blacklisted(address indexed account)`** — detect if any deposited player is affected. If so, flag their account and prevent new duels.
 
-These are rare events. Poll every 100 blocks (~5 min on Ronin), not real-time WS subscription:
+These are rare events. Poll every 100 blocks (~3.3 min on Ronin a 2 s/bloque), not real-time WS subscription:
 
 ```ts
 // USDC proxy monitoring — separate from main Vault event loop

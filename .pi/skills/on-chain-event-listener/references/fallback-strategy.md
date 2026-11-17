@@ -1,115 +1,72 @@
-# WS ↔ HTTP Fallback Strategy — Detailed Implementation
+# WS ↔ HTTP ↔ degradado — comportamiento real
 
-> Verificado: 2026-05-01. Cubre detalles del WS→HTTP→degraded mode lifecycle. La sección compacta vive en `SKILL.md` (Mode Lifecycle + Fallback Triggers).
+> Verificado: 2026-11-17 contra `apps/worker/src/events/listener.ts` y `effect-listener-resilience.ts`. La versión compacta vive en `SKILL.md` (§ Fallback).
 
-## Replay on WS Recovery
+## Lo que hace el código
 
-When WS reconnects after operating in HTTP fallback mode, replay the gap before re-subscribing:
+```
+start()
+  ├─ replayMissedEvents (HTTP, checkpoint → head, timeout 120s)
+  └─ wsClient?
+       ├─ sí → startWsSubscription
+       │        ├─ handle  → WS MODE
+       │        └─ null    → startPolling
+       └─ no → startPolling
+
+onError del watch / subscribe throw
+  → switchToPolling(): unwatch(), startPolling()
+  → cada tick de polling: tryReconnectWs() → resilientResubscribe()
+        ├─ handle devuelto → deja de pollar, WS MODE
+        └─ null            → sigue pollando (events:ws_reconnect_failed_keep_polling)
+```
+
+No hay un modo "degraded" separado en el código: el estado degradado **es** polling con el circuit breaker abierto (se salta el tick hasta que expira `resetTimeoutMs`). Las métricas de degradado que esta skill describía antes (`degradedTotalMs`, alerta por `blockLag > 600`) no existen en el repo; se retiran.
+
+## Replay al volver a WS
+
+El replay no es una función aparte: lo hace el propio barrido. El polling y el replay comparten `sweepBlocks`, así que al reactivar el WS no hace falta "recuperar el hueco primero y suscribirse después":
+
+1. `lastProcessedBlock` solo avanza tras procesar un chunk (y persiste a Redis fire-and-forget).
+2. Al volver el WS, el siguiente tick de polling ya no existe; lo que falta lo cubre el siguiente `sweepBlocks` si el WS falla otra vez, o el replay del próximo arranque.
+3. El solape WS↔HTTP se resuelve con dedup (`ProcessedEvents`), no con lógica de ventana.
+
+Consecuencia práctica: entre la caída del WS y el siguiente tick de polling hay como máximo `EVENTS_POLL_INTERVAL_MS` (2000 ms) de latencia añadida. Aceptable frente a la alternativa (dos caminos con estado propio sincronizándose).
+
+## Circuit breaker
 
 ```ts
-async function switchToWs(wsClient: PublicClient, handlers: EventHandlers): Promise<void> {
-  // 1. Stop HTTP polling
-  stopHttpPolling()
-
-  // 2. Replay missed blocks (HTTP poll may have a small gap)
-  const lastBlock = await loadCheckpoint()
-  const head = await httpClient.getBlockNumber()
-  if (lastBlock < head) {
-    // Pre-L2 use 200n, post-L2 use 2000n (see post-l2-hardfork.md)
-    await backfillLogs(httpClient, contracts, lastBlock + 1n, head, GETLOGS_BATCH_SIZE)
-  }
-
-  // 3. Subscribe via WS — events from head onward
-  state.unwatch = subscribeVaultEvents(wsClient, VAULT_ADDRESS, handlers)
-  state.mode = 'ws'
-  metrics.modeSwitch('http', 'ws')
-
-  logger.info({ fromBlock: lastBlock, toBlock: head }, 'Replayed and switched back to WS')
-}
+// effect-listener-resilience.ts — valores reales del listener
+failureThreshold: 3      // 3 fallos consecutivos → OPEN
+resetTimeoutMs:   30_000 // OPEN → HALF_OPEN al expirar
+halfOpenMax:      1      // una sonda en HALF_OPEN
 ```
 
-## Deduplication Across Mode Switches
+- Fallo cuenta: cualquier excepción del tick (RPC caído, `-32602`, timeout del barrido).
+- Éxito cuenta: tick completo con `recordListenerSuccess` → resetea contadores.
+- OPEN → el tick retorna sin trabajo (`checkListenerCB` falla) y no se gasta RPC.
 
-Mode transitions (WS→HTTP, HTTP→WS) create overlap windows where the same event may arrive from both `getLogs` backfill and WS subscription. The `txHash:logIndex` dedup key handles this — no additional logic needed:
+El backoff 30 s → 60 s → 120 s → cap 5 min que documentaba la versión anterior **no está implementado**; el intervalo entre intentos lo fija `EVENTS_POLL_INTERVAL_MS` y la espera del CB. No lo describas como si existiera.
 
-- In-memory `Set<string>` catches intra-session duplicates
-- DB unique key catches cross-restart duplicates
+## Métricas y alertas que sí se pueden observar
 
-See SKILL.md "Event Deduplication" section for the canonical dedup function.
+| Señal | Dónde vive | Cuándo mirar |
+|---|---|---|
+| `events:checkpoint_loaded` / `events:first_run` / `events:first_run_from_deploy` | `listener.ts` | arranque: ¿el checkpoint es plausible? |
+| `events:replaying` (`fromBlock`, `toBlock`, `strategy`) | `listener.ts` | hueco de arranque: ¿acotado o gigante? |
+| `events:replay_failed_continue_polling` | `event-replay.ts` | replay no terminó; el worker escucha, pero con hueco |
+| `events:ws_error` / `events:ws_subscribed` / `events:ws_reconnect_failed_keep_polling` | `ws-manager.ts`, `listener.ts` | salud del canal WS |
+| `events:polling_error`, `events:polling_started` | `listener.ts` | salud del canal HTTP |
+| `event:poll_sweep_lag` (`safe`, `latest`, `lag`) | `listener-recovery-strategy.ts` | cadena estancada o `safe` raro |
+| `events:checkpoint_persist_failed` | `listener.ts` | Redis escribiendo mal |
+| `events:log_removed` / `events:reconciliation_failed` | `reorg-handler.ts` | reorg |
+| `events:skipping_reverted_tx` | `processor.ts` | tx revertidas llegando donde no deberían |
+| `events:unhandled_event` | `processor.ts` | handler ausente tras un upgrade del ABI |
 
-## Circuit Breaker (HTTP Polling Failures)
+Umbral razonable de lag: `checkpoint` vs head > 100 bloques (**~3.5 min** a 2 s/bloque) sostenido. Ojo con los 600 bloques de versiones anteriores: ese número asumía 250 ms/bloque, una cifra sin fuente que este refresh retira.
 
-If HTTP polling also fails (3 consecutive failures), enter degraded mode. Track state:
+## Qué hacer cuando entra en bucle malo
 
-```ts
-interface CircuitBreakerState {
-  httpConsecutiveFailures: number
-  mode: 'ws' | 'http' | 'degraded'
-  degradedSince: number | null   // timestamp
-  wsRetryAt: number | null       // next WS retry timestamp
-}
-```
-
-In degraded mode:
-- Retry HTTP polling with exponential backoff: **30s → 60s → 120s, cap 5 min**
-- Attempt WS reconnect every 5 minutes
-- **No events are processed** — the worker is aware it has a gap
-- On recovery, replay from `lastProcessedBlock + 1` to current head before resuming
-- Alert ops team via error tracking / PagerDuty / Discord immediately on entering degraded mode
-
-## Listener Metrics
-
-```ts
-interface ListenerMetrics {
-  currentMode: 'ws' | 'http' | 'degraded'
-  modeSwitchCount: number          // WS↔HTTP switches since startup
-  wsDisconnects: number            // Total WS disconnections
-  wsSubsUsedToday: number          // Toward 100/day limit
-  httpPollErrors: number           // Total HTTP poll failures
-  lastProcessedBlock: bigint       // Current checkpoint
-  blockLag: bigint                 // headBlock - lastProcessedBlock
-  lastEventAt: number              // Last processed event timestamp
-  degradedTotalMs: number          // Cumulative degraded mode time
-}
-```
-
-**Alerting thresholds** (sintonizar por época):
-- Pre-L2: alert if `blockLag > 50` (~2.5 min at 3s/block) or `degradedTotalMs > 0` in 5 min window
-- Post-L2: alert if `blockLag > 600` (~2.5 min at 250ms/block) — same temporal threshold, 12× more blocks
-
-## Network-Aware batchSize
-
-The backfill function accepts `batchSize`. Use the right value per network/era:
-
-```ts
-const GETLOGS_BATCH_SIZE = isPostL2() ? 2000n : 200n
-
-// Pre-L2 Ronin (sidechain): max ~200 blocks per call
-await backfillLogs(httpClient, VAULT_ADDRESS, VAULT_ABI, lastBlock + 1n, currentHead, 200n)
-
-// Post-L2 (OP Stack): paid RPC supports 2000-10000 (Chainstack/Alchemy)
-await backfillLogs(httpClient, VAULT_ADDRESS, VAULT_ABI, lastBlock + 1n, currentHead, 2000n)
-```
-
-For boundary-crossing backfills, use `backfillSafeAcrossHardfork()` from `post-l2-hardfork.md`.
-
-## State Machine Visualization
-
-```
-                ┌──────┐  WS recovered + replay
-        ┌──────►│  WS  │◄──────────────────┐
-        │       └──┬───┘                   │
-        │          │ onError /             │
-WS OK   │          │ 3 reconnect fails     │
-on init │          ▼                       │
-        │       ┌──────┐                   │
-        └───────│ HTTP │───────────────────┘
-                └──┬───┘
-                   │ 3 HTTP fails
-                   ▼
-                ┌──────────┐
-                │ DEGRADED │ ──[retry exp backoff]──┐
-                └──────────┘                        │
-                     ▲                              │
-                     └──────────────────────────────┘
-```
+1. `events:ws_error` repetido + `events:polling_error` repetido → problema de endpoint, no de código: mira `RONIN_RPC_FALLBACK_URLS`.
+2. `getContractEvents` devolviendo `-32602` → rango. El chunk debería ser 200; si alguien subió `RONIN_MAX_BLOCK_RANGE`, vuelve a 200.
+3. Polling sano pero sin eventos y lag subiendo → el chequeo es de la chain (RPC devolviendo bloques sin logs) o el `vaultAddress` está mal configurado.
+4. `events:replay_failed_continue_polling` en cada arranque → el hueco no cabe en `RECOVERY_TIMEOUT_MS` (120 s). Mide: 120 s a 5 chunks/s ≈ 600 chunks ≈ 120.000 bloques ≈ 66 h de downtime. Si el hueco es mayor, sube el timeout o asume el replay por fases; no lo dejes reintentando en bucle.

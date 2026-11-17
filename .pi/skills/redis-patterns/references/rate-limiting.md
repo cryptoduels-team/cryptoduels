@@ -1,5 +1,7 @@
 # Redis Rate Limiting — Deep Dive Reference
 
+> **Corregido 2026-11-17.** Este archivo compara algoritmos; **no describe el codigo del worker**. Lo que corre hoy es **GCRA** en un solo script Lua (`apps/worker/src/infra/rate-limit-gateway.ts`, clave `cryptoduels:rl:{sha256}`), documentado en §11 del `SKILL.md`. Ni el sliding window log ni el token bucket de abajo estan implementados, y sus nombres de clave (`rl:*`, `tb:*`, `ip:*:conn`) violan la convencion `cryptoduels:` — no los copies a codigo nuevo. "Penalty escalation" tampoco existe. Lo que sigue vale como comparativa para decidir, no como referencia de implementacion.
+
 Detailed Lua scripts, algorithm comparisons, penalty escalation, and full RateLimiter class.
 Load this file only when implementing or debugging rate limiting in the worker.
 
@@ -12,9 +14,10 @@ Load this file only when implementing or debugging rate limiting in the worker.
 | Sliding window counter | Good — weighted prev+current | Low | Good | Medium | High-volume global counters |
 | Token bucket | Good | Low — just tokens + timestamp | Excellent — controlled burst | Medium | Global per-player (30/min burst of 10) |
 
-**Decision for CryptoDuels:**
-- Per-message-type limits → **sliding window log** (sorted set + Lua)
-- Global per-player limit → **token bucket**
+**Decision for CryptoDuels (historica, superada por el codigo):**
+- ~~Per-message-type limits → **sliding window log** (sorted set + Lua)~~
+- ~~Global per-player limit → **token bucket**~~
+- **Real, 2026-11-17: GCRA en Lua** para todo — dos campos (`t`, `c`) por clave, sin borde de ventana, un solo `EVAL` por decision. Ver §11 del SKILL.md.
 
 ---
 

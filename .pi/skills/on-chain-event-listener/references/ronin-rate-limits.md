@@ -1,110 +1,70 @@
-# Ronin RPC Rate Limits y Estrategia de Throttling
+# Ronin RPC / WS — qué límites son dato y cuáles no
 
-> Verificado: 2026-05-15 (post hardfork L2 12-may-2026). Sky Mavis Skynet SUNSET confirmado.
-> Fuente: docs.roninchain.com/developers/tools/node-providers, dwellir.com/blog/top-ronin-rpc-providers-2026.
+> Verificado: 2026-11-17. `docs.roninchain.com` publica la doc de red y la lista de node providers; **no publica** rate limits numéricos de RPC/WS por proveedor. Cualquier cifra concreta de req/s, req/día o subs/día depende del contrato que tengas firmado: se mide en tu dashboard, no se copia de un blog.
 
-## Proveedores Recomendados — Post-L2 (2026)
+## Dato duro (verificado)
 
-| Proveedor | WS | Ronin L2 | Saigon | Modelo precio | Notas |
-|-----------|-----|----------|--------|---------------|-------|
-| **Chainstack** | ✅ | ✅ | ✅ | 1 RU/call (flat) | Free tier 3M req; archive desde plan paid. Mejor predicibilidad. |
-| **Alchemy** | ✅ Smart WS | ✅ | ✅ | CU-based (60 CU / getLogs) | Free tier 300M CU; mejor DX y Smart WebSockets. |
-| **Dwellir** | ✅ | ✅ | ✅ | 1 crédito/respuesta | Distributed global; determinismo de coste por método. |
-| **dRPC** | ✅ (~2s latencia) | ✅ | ✅ | $6/1M flat, 20 CU/método | Multi-region 5000 RPS. WS ~2s `eth_subscribe` latency — no usar como WS primario; idóneo como fallback HTTP. |
-| **QuickNode** | ✅ | ✅ | ✅ | CU-based (variable) | WS subscriptions premium en paid tiers. |
-| ~~Sky Mavis Skynet~~ | ❌ | ❌ | ❌ | DEPRECATED | Sunset confirmado. Migrar ASAP. |
+| Hecho | Valor | Fuente |
+|---|---|---|
+| Block time | ~2 s, mainnet y Saigon | https://docs.roninchain.com/developers/network/ |
+| Finality | ~12 min | misma página |
+| Rango máximo `eth_getLogs` | 200 bloques inclusive (201 → `-32602`) | medición propia 2026-10-25 + `rpc-log-range.ts` |
+| Stack de consenso | OP Stack | docs de red |
+| `safe` vs head | 5-6 min de lag | `getBlockNumberSafe()` / `listener-safe-block-tag.test.ts` |
 
-**Nota dRPC WS**: la latencia ~2s en `eth_subscribe` hace que dRPC sea subóptimo para el canal WS primario de tiempo real. Usar como proveedor HTTP fallback, o cuando Alchemy/Chainstack WS no estén disponibles.
+## Lo retirado de esta skill
 
-## Límites Ronin Public RPC (sin proveedor)
+Las versiones anteriores afirmaban, sin fuente primaria: "Ronin HTTP limita 100 req/s, 140k/día", "100 subs/día por WS", "público 100 req/min", "Chainstack free 3M req", "dRPC $6/1M a ~2s de `eth_subscribe`", "5000 RPS". Nada de eso es verificable hoy y una cifra inventada en un skill se convierte en una decisión de diseño equivocada (el re-tuning `200n → 2000n` salió justo de ahí). Se elimina.
 
-| Método | Límite |
-|--------|--------|
-| Requests | 100 req/min (no req/s) |
-| WebSocket JSON-RPC | NO expuesto |
+Regla: si no está en la doc del proveedor que **usas** o en una medición del repo con fecha, no entra.
 
-El RPC público es solo para desarrollo. **No usar en producción** para worker event listener.
+## Proveedores
 
-## Rate Limits por Proveedor (referencia)
+Lista viva mantenida por Ronin: https://docs.roninchain.com/developers/tools/node-providers
 
-### Chainstack
-- HTTP: hasta RPS ilimitado en Growth tier (1 RU/call)
-- WS: hasta 10 conexiones simultáneas en Starter; más en Growth
+Criterios que sí se pueden exigir a cualquiera de ellos (verificables en su doc/panel, no en un ranking):
 
-### Alchemy
-- HTTP: 60 CU por `eth_getLogs`, 10 CU por `eth_getBlockNumber`, 25 CU por `eth_call`
-- WS: Smart WebSockets incluidos; push real-time blocks/logs
+1. Soporte Ronin L2 (mainnet y Saigon si despliegas a testnet).
+2. `eth_subscribe` con `logs` (el listener cae a polling sin él, y eso se nota en latencia).
+3. Rango de `eth_getLogs` ≥200 inclusive — si fuera menor, baja `RONIN_MAX_BLOCK_RANGE`.
+4. Auth WS: por URL/query param (lo que `buildWsUrl()` soporta) o header (requiere transport custom).
+5. Endpoint de archive si vas a hacer backfill desde un deploy block antiguo.
 
-### dRPC
-- HTTP/WS: $6/1M requests flat; Growth tier 5.000 RPS
-- WS: soportado pero con ~2s de latencia `eth_subscribe` (validado en benchmarks 2026)
+## Cómo se dimensiona en este repo
 
-## Presupuesto de Requests por Época
-
-### Pre-L2 (referencia histórica — block < 55,577,490)
 ```
-Block time: ~3s
-POLLING_INTERVAL_MS: 4_000
-GETLOGS_BATCH_SIZE:  200n
+tick de polling (WS caído)  = getBlock(latest) + getBlock(safe) + 1 getContractEvents      ≈ 3 req / EVENTS_POLL_INTERVAL_MS
+catch-up                    = 2 + ceil(bloques_del_hueco / 200)                            = 5 req para 30 min
+WS mode                     = 1 subscription; 0 req/s en régimen
 ```
 
-| Operación | Frecuencia | Req/día estimado |
-|-----------|-----------|-----------------|
-| getLogs polling (steady) | 1 req/4s | ~21.600 |
-| getBlockNumber (watchdog) | 1 req/60s | ~1.440 |
-| Operator txs | Variable | ~5.000 |
-| getTransactionReceipt | 1 por tx | ~5.000 |
-| Nonce queries | 1 por tx | ~5.000 |
-| **Total estimado** | | **~38.000** |
+- `EVENTS_POLL_INTERVAL_MS` default **2000**. A 2 s/bloque es ~1 bloque por tick: más rápido no reduce latencia, solo multiplica requests.
+- Un solo listener por worker. Miles de jugadores concurrentes no mueven estas cifras porque el fan-out es WS a clientes, no RPC a la chain.
+- En modo WS el coste RPC es prácticamente cero; el riesgo real es de **suscripción**, no de throughput.
 
-### Post-L2 (block ≥ 55,577,490 mainnet / ≥ 45,528,550 Saigon)
-```
-Block time: ~250ms
-POLLING_INTERVAL_MS: 1_000
-GETLOGS_BATCH_SIZE:  2000n  (paid RPC — misma cobertura temporal, 1/10 requests)
-```
-
-| Operación | Frecuencia | Req/día estimado |
-|-----------|-----------|-----------------|
-| getLogs polling (steady) | 1 req/1s | ~86.400 |
-| getBlockNumber (watchdog) | 1 req/10s | ~8.640 |
-| Operator txs | Variable | ~5.000 |
-| getTransactionReceipt | 1 por tx | ~5.000 |
-| Nonce queries | 1 por tx | ~5.000 |
-| **Total estimado** | | **~110.040** |
-
-**Por qué no más rápido que 1s/poll**: 250ms saturaría el budget con múltiples consumidores. 1s = 4 bloques/ciclo, ~86.400 req/día; ~29% del budget Chainstack free tier (3M). Margen aceptable.
-
-**Con batchSize = 2000n**: en catch-up, cada request cubre ~8 min de historia L2 (2000 × 0.25s). En steady, solo ~4 bloques por ciclo → 1 getLogs por poll. La clave es que paid RPCs OP Stack soportan hasta 10.000n; 2000n es conservador.
-
-## Estrategia WS
-
-Límites típicos post-L2 (por proveedor, verificar en dashboard):
-- Suscripciones simultáneas: 3 (Vault + VRF + watchdog heartbeat) — bien dentro de cualquier límite
-- Reconexiones/día: conservar ≤ 50 (max 5 intentos × posibles incidentes/día)
+## Autenticación
 
 ```ts
-// Suscripciones activas típicas en CryptoDuels
-// 1. Vault contract events (eth_subscribe logs) = 1 sub
-// 2. VRF Coordinator events (eth_subscribe logs) = 1 sub
-// 3. watchBlocks heartbeat (eth_subscribe newHeads) = 1 sub
-// Total: 3 suscripciones simultáneas
-```
-
-## Headers y Autenticación
-
-```ts
-// HTTP con proveedor (Chainstack/Alchemy/dRPC)
-// Autenticación típica vía URL (no header) — compatibles con viem webSocket()
-// Ejemplo Chainstack: wss://ronin-mainnet.core.chainstack.com/<api-key>
-// Ejemplo Alchemy: wss://ronin-mainnet.g.alchemy.com/v2/<api-key>
-
-// HTTP viem (header auth si el proveedor lo requiere)
+// HTTP: header o URL, según proveedor. viem respeta fetchOptions.headers desde 2.57.17.
 transport: http(process.env.RONIN_RPC_URL!, {
   fetchOptions: { headers: { 'x-api-key': process.env.RONIN_API_KEY! } },
+  timeout: 10_000,
 })
 
-// WS viem — NO hay soporte nativo de headers en viem webSocket()
-// Solución: embeber key en URL (Chainstack/Alchemy/dRPC lo soportan vía URL)
-// Alternativa: custom transport — ver custom-ws-transport.md
+// WS: query param, lo que hace buildWsUrl() en operator/clients.ts
+// wss://host/path?apiKey=<encoded>   (o &apiKey= si la URL ya trae query)
+transport: webSocket(buildWsUrl(cfg.roninWsUrl, cfg.roninWsApiKey ?? ''))
 ```
+
+`readyState`/`wss://` obligatorio: `createClients()` solo crea `wsPublicClient` si `RONIN_WS_URL` empieza por `wss://`. Un `ws://` en producción deja el worker en polling silencioso.
+
+Si el proveedor exige header en el handshake: `custom-ws-transport.md`.
+
+## Si el proveedor te limita
+
+Orden de reacción, de menos a más invasivo:
+
+1. Subir `EVENTS_POLL_INTERVAL_MS` (menos requests, misma cobertura; el replay compensa el lag).
+2. Añadir `RONIN_RPC_FALLBACK_URLS` (el transport `fallback()` rota endpoints; aísla credenciales por endpoint).
+3. Mover el WS a un proveedor con `eth_subscribe` y dejar HTTP donde está.
+4. Bajar `RONIN_MAX_BLOCK_RANGE` si el rechazo viene por rango, no por frecuencia (`-32602` vs `429`: no son lo mismo).

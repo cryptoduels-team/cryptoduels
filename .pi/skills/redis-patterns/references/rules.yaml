@@ -1,35 +1,101 @@
 # Reglas verificables — Skill: redis-patterns
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Sync 2026-11-17 contra código real: GCRA (no sliding window/token bucket), canales reales de
+# pub/sub, mutex `lock:player:{addr}` 10 s, streams `ws:outbox` en uso.
 
 rules:
   - id: redis-patterns/key-naming-convention
     type: pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "cryptoduels:mm:"
+    description: |-
+      Matchmaking keys MUST use cryptoduels:mm:{...} built by redis-queue-keys.ts / intent-index.ts.
+      El prefijo se escribe en el constructor de la clave: no hay `keyPrefix` en el cliente.
+    severity: error
+
+  - id: redis-patterns/key-naming-exceptions
+    type: note
     target: "apps/worker/src/**/*.ts"
-    expect: "cryptoduels:"
-    description: All Redis keys MUST follow pattern cryptoduels:{scope}:{identifier} with lowercase, colon separator
+    expect: "lock:player:"
+    description: |-
+      Varias familias declaradas en docs/product/REDIS-KEYSPACE.md viven fuera de `cryptoduels:`
+      y NO se renombran desde este skill: `lock:player:{addr}` (infra/player-mutex.ts, congelado por
+      INFRA-CONSTITUTION INV-MutexNXSemantics), `worker:lastProcessedBlock` (infra/checkpoint-store.ts),
+      `siwe:nonce:{nonce}` (auth/nonce), `ws:dedup:*` / `ws:processed:*` / `ws:resume:{hash}`,
+      `idem:req|out:*` y `duel:resolution-lock:{duelId}`. `ws:outbox` tambien vive fuera pero NO esta
+      declarada: es deuda, no precedente. La convencion `cryptoduels:` obliga solo a familias nuevas.
     severity: warn
+
+  - id: redis-patterns/rate-limit-key
+    type: pattern
+    target: "apps/worker/src/infra/rate-limit-gateway.ts"
+    expect: "cryptoduels:rl:"
+    description: Rate-limit keys MUST be cryptoduels:rl:{sha256(key)} — the caller key is hashed so player addresses never appear in plaintext in the keyspace
+    severity: error
+
+  - id: redis-patterns/rate-limit-is-gcra
+    type: pattern
+    target: "apps/worker/src/infra/rate-limit-gateway.ts"
+    expect: "GCRA_LUA"
+    description: |-
+      Rate limiting MUST stay GCRA in a single atomic Lua script (two hash fields t/c, one EVAL per
+      decision). Sliding window log (`rl:*` ZSET) and token bucket (`tb:*`) are documented comparisons
+      only — never implemented, and they do not exist in the keyspace.
+    severity: error
+
+  - id: redis-patterns/rate-limit-fail-open
+    type: pattern
+    target: "apps/worker/src/infra/rate-limit-gateway.ts"
+    expect: "allowed: true"
+    description: |-
+      On Redis error the GCRA MUST fail open (allowed: true + ratelimitDegraded metric). A Redis
+      outage relaxing limits is acceptable; blocking user traffic is not. Opposite policy to pub/sub.
+    severity: error
+
+  - id: redis-patterns/rate-limit-ttl
+    type: note
+    target: "apps/worker/src/infra/rate-limit-gateway.ts"
+    expect: "PEXPIRE"
+    description: |-
+      OPEN DEBT (2026-11-17): GCRA_LUA stores t/c with HSET and never expires the key, so one
+      2-field hash per ever-limited key lives forever. REDIS-KEYSPACE.md declares the family with a
+      window TTL — the code does not honour it. Fix belongs inside the Lua (redis.call('PEXPIRE', key, theta)),
+      not as a follow-up JS command. Until fixed, `cryptoduels:rl:*` is an unbounded-memory family under noeviction.
+    severity: warn
+
+  - id: redis-patterns/player-mutex-key
+    type: pattern
+    target: "apps/worker/src/infra/player-mutex.ts"
+    expect: "lock:player:"
+    description: |-
+      Player mutex key MUST be lock:player:{address} with SET ... PX ttlMs NX and a 10 s TTL, released
+      by compare-and-delete in Lua. Do not introduce a second naming: `player:{addr}:lock` and
+      `cryptoduels:lock:player:{addr}` are stale/never-existed respectively.
+    severity: error
 
   - id: redis-patterns/ttl-on-transient-keys
     type: note
     target: "apps/worker/src/**/*.ts"
     expect: "TTL"
-    description: "Every transient Redis key MUST have a TTL — leaderboards and checkpoints are the only exceptions — verify with Redis INFO keyspace monitoring"
-    note: "RULE-BUG: original expect 'EXPIRE' was over-broad (matches all Redis TTL code). Updated to 'TTL' for manual verification via Redis INFO keyspace"
+    description: |-
+      Every transient Redis key MUST have a TTL — leaderboards and event checkpoints are the only
+      designed exceptions. Known violations to catch: `cryptoduels:rl:*` (no PEXPIRE) and `ws:outbox`
+      (no MAXLEN, no consumer). Verify with SCAN + TTL sampling, never KEYS.
     severity: error
 
   - id: redis-patterns/two-clients-pubsub
     type: pattern
     target: "apps/worker/src/infra/pubsub.ts"
     expect: "subClient"
-    description: Pub/Sub MUST use two separate ioredis clients — one for commands, one for subscribe only
+    description: Pub/Sub MUST use two separate ioredis clients — one for commands/publish, one for subscribe only
     severity: error
 
   - id: redis-patterns/auto-pipelining
     type: config
     target: "apps/worker/src/**/*.ts"
     expect: "enableAutoPipelining"
-    description: "ioredis client SHOULD have enableAutoPipelining: true for 35-50% throughput gain"
+    description: "ioredis client SHOULD have enableAutoPipelining: true on the command client, and MUST be false on the subscriber client (subscribe mode does not batch)"
     severity: warn
 
   - id: redis-patterns/no-keys-command
@@ -44,9 +110,21 @@ rules:
     target: "apps/worker/package.json"
     expect: "ioredis@6"
     description: |-
-      ioredis dependency MUST be v6+ for ESM named import, RESP3 support, and
-      full Cluster/Sentinel support. v6 requires Node.js 20+, RESP3 by default,
-      replyMapping uses legacy shape to maintain v5 types
+      ioredis dependency MUST stay on the v6 stable line (pin ^6.0.0, package.json). v6.1.0-beta.1 is
+      beta (sharded pub/sub, Smart client handoffs, RESP3 fixes) — do not adopt without re-reading
+      https://github.com/redis/ioredis/releases. v6 requires Node 20+, RESP3 by default, replyMapping
+      legacy to keep v5 shapes.
+    severity: warn
+
+  - id: redis-patterns/redis-server-floor
+    type: note
+    target: "apps/worker/src/**/*.ts"
+    expect: "redis_version"
+    description: |-
+      Production Redis is measured at 8.2.11 (image redis:8.2), below the 8.10.x floor that carries the
+      CVE fixes and the 8.10.3 PUBLISH/SPUBLISH heap-overflow patch. Anything marked 8.8+/8.10+ in this
+      skill (INCREX, compact hashes, MAXCOUNT/MAXSIZE, HOTKEYS, XREADGROUP CLAIM) is NOT available at
+      runtime. Verify post-deploy: redis-cli INFO server | grep redis_version.
     severity: warn
 
   - id: redis-patterns/pipeline-batch-limit
@@ -59,44 +137,74 @@ rules:
   - id: redis-patterns/multi-exec-atomicity
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "\\.multi\\(\\)|defineCommand|redis\\.call\\("
-    description: Related key updates MUST use MULTI/EXEC or Lua scripts for atomicity — not separate commands
-    note: "Atomicity is provided via Lua scripts (redis-queue-lua.ts), not MULTI/EXEC — Lua scripts are the canonical atomic path in this repo"
+    expect: "\\.multi\\(\\)|defineCommand|redis\\.call\\(|redis\\.eval\\("
+    description: Related key updates MUST be atomic — single EVAL (GCRA, mutex release, queue pop, checkpoint set-if-greater) is the canonical path in this repo, not MULTI/EXEC
+    note: "Atomicity is provided via Lua scripts (redis-queue-lua.ts, rate-limit-gateway.ts GCRA_LUA, checkpoint-store, player-mutex release)"
     severity: warn
 
   - id: redis-patterns/stream-trim
     type: note
-    target: "apps/worker/src/**/*.ts"
-    expect: "XADD"
-    description: "Redis Streams MUST have MAXLEN trim on XADD to prevent unbounded growth — no Streams in use currently; add if outbox/streams added later"
-    note: "NO-GO: no Redis Streams in use (no XADD/XREAD/XGROUP). Add MAXLEN if Streams are added in future"
+    target: "apps/worker/src/Notifications/outbox.ts"
+    expect: "MAXLEN"
+    description: |-
+      OPEN DEBT (2026-11-17): `ws:outbox` IS in use (enqueueNotification does SET ws:processed:{txHash}:{logIndex}
+      NX EX 86400 for idempotency, then XADD ws:outbox *) but with no MAXLEN, no XTRIM and no consumer group.
+      A stream with no TTL and nobody draining it grows until maxmemory, and under noeviction that becomes
+      failed writes elsewhere (matchmaking ZADD). Either drain it with a consumer group or trim on XADD.
     severity: warn
+
+  - id: redis-patterns/pubsub-fail-closed
+    type: pattern
+    target: "apps/worker/src/infra/pubsub.ts"
+    expect: "degraded"
+    description: |-
+      PubSubBus MUST degrade closed (degraded flag + pubsub:publish_error log) instead of throwing when
+      Redis pub/sub is down, and MUST NOT assume delivery while degraded. isDegraded() must be consulted
+      before multi-instance notification is trusted.
+    severity: error
+
+  - id: redis-patterns/pubsub-self-filter
+    type: pattern
+    target: "apps/worker/src/infra/pubsub.ts"
+    expect: "ownInstanceId"
+    description: Cross-worker pub/sub messages MUST be filtered by instanceId so an instance does not re-deliver its own message to a local client
+    severity: error
 
   - id: redis-patterns/redis-error-handler
     type: pattern
-    target: "apps/worker/src/infra/pubsub.ts"
+    target: "apps/worker/src/infra/redis.ts"
     expect: "\\.on\\('error'"
-    description: ioredis instance MUST have an error handler attached — unhandled errors crash Node.js
+    description: ioredis instance MUST have an error handler attached — unhandled 'error' events crash Node.js (both command and subscriber clients)
     severity: error
 
   - id: redis-patterns/redis-retry-strategy
     type: config
-    target: "apps/worker/src/**/*.ts"
+    target: "apps/worker/src/infra/redis.ts"
     expect: "retryStrategy"
-    description: ioredis client MUST have retryStrategy configured with exponential backoff and max retries
+    description: ioredis client MUST have retryStrategy configured with capped backoff and a max attempt count (returns null after 10)
     severity: warn
 
   - id: redis-patterns/max-retries-per-request
     type: config
-    target: "apps/worker/src/**/*.ts"
+    target: "apps/worker/src/infra/redis.ts"
     expect: "maxRetriesPerRequest"
     description: ioredis maxRetriesPerRequest MUST be set (recommended 3) — null causes infinite retry loops
     severity: warn
 
+  - id: redis-patterns/railway-ipv6
+    type: config
+    target: "apps/worker/src/infra/redis.ts"
+    expect: "family: 0"
+    description: |-
+      ioredis MUST be constructed with family: 0 (dual-stack DNS). Railway's internal network is
+      IPv6-only and ioredis defaults to family: 4, which fails with ECONNREFUSED 0.0.0.0:6379 or
+      getaddrinfo ENOTFOUND depending on platform.
+    severity: error
+
   - id: redis-patterns/hash-for-entities
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "hset"
+    expect: "hset|HSET"
     description: Objects with named fields MUST use Redis Hash (HSET) — not separate string keys per field
     severity: warn
 
@@ -105,4 +213,14 @@ rules:
     target: "apps/worker/src/**/*.ts"
     expect: "PUBLISH"
     description: Pub/Sub MUST NOT be relied upon for durable delivery — use Streams for durability guarantees
+    severity: error
+
+  - id: redis-patterns/queue-is-zset-not-set
+    type: anti-pattern
+    target: "apps/worker/src/matchmaking/**/*.ts"
+    expect: "SADD cryptoduels:mm:queue"
+    description: |-
+      Matchmaking queues are Sorted Sets (cryptoduels:mm:queue:{tierId}:{game}, score = joinedAt;
+      cryptoduels:mm:intents:{gameType}:{tierId}, score = expiresAt), never Sets. Sunioncard/Sdiffcard
+      and other S* cardinality commands do not apply to them.
     severity: error
