@@ -37,6 +37,7 @@ import { initialLiveDuelState, liveDuelReducer } from '@/duels/ui/live-duel-redu
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
 import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
+import { StuckDuelRecovery } from '@/duels/ui/StuckDuelRecovery';
 import { VerifyingState } from '@/duels/ui/VerifyingState';
 import { getGame, getGameIcon } from '@/games/registry';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
@@ -52,6 +53,21 @@ import { useWsContext } from '@/ws/WebSocketProvider';
 // Shared motion props for the phase panels inside the AnimatePresence below.
 // Each panel keeps its own literal `key` (AnimatePresence tracks enter/exit by
 // key) and varies only its children — the transition config is identical.
+/**
+ * The URL param is validated as a positive-int string, but a malformed value
+ * that slipped through a test double must not crash the duel screen: an
+ * unusable id simply means the recovery affordance cannot render.
+ */
+function toDuelId(raw: string | null): bigint | undefined {
+  if (raw === null) return undefined;
+  try {
+    const id = BigInt(raw);
+    return id > 0n ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const PHASE_PANEL_PROPS = {
   variants: phaseVariants,
   initial: 'initial',
@@ -260,6 +276,7 @@ function LiveDuelContentInner() {
           {phase === 'resolving' && (
             <m.div key="resolving" {...PHASE_PANEL_PROPS}>
               <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />
+              <StuckDuelRecovery duelId={toDuelId(duelId)} />
             </m.div>
           )}
 

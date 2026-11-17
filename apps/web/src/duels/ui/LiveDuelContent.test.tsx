@@ -64,6 +64,12 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('wagmi', () => ({
   usePublicClient: () => ({}),
+  // StuckDuelRecovery reads these; in this suite the duels under test are not
+  // stuck (no scripted chain), so every read returns empty and the component
+  // renders null. Writes must never be reachable from here.
+  useReadContract: () => ({ data: undefined, isLoading: false }),
+  useBlockNumber: () => ({ data: undefined }),
+  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
 }));
 
 vi.mock('@cryptoduels/shared/constants/tiers', () => ({
