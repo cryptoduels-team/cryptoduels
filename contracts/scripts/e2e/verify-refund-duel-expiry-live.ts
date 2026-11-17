@@ -38,6 +38,7 @@ const USDC = (process.env.USDC_ADDRESS ?? '0x067FBFf8990c58Ab90BaE3c97241C5d7360
 const RPC = process.env.SAIGON_RPC_URL || 'https://saigon-testnet.roninchain.com/rpc';
 
 const VAULT_ABI = parseAbi([
+  'function deposit(uint256 amount)',
   'function enterQueue(uint8 gameType, uint8 tierId)',
   'function createDuelFromQueue(address p1, address p2, uint8 gameType, uint8 tierId) payable returns (uint256)',
   'function expireDuel(uint256 duelId)',
@@ -159,6 +160,17 @@ async function main() {
         (entry * 2n).toString(16).padStart(64, '0')) as `0x${string}`,
     });
     await pub.waitForTransactionReceipt({ hash: usdcHash });
+    // Approve first: the vault pulls USDC, and this exact per-deposit allowance
+    // is what production requires too.
+    type Writer = (params: Record<string, unknown>) => Promise<`0x${string}`>;
+    const writeUsdc = wallet.writeContract as unknown as Writer;
+    await writeUsdc({
+      address: USDC,
+      abi: erc20Abi,
+      functionName: 'approve',
+      args: [PROXY, entry],
+      ...(await fees()),
+    });
     await write(wallet, 'deposit', [entry]);
     return wallet;
   };
