@@ -1,8 +1,8 @@
 # framer-motion-game-animations — reference material
 
-## 14. Version Notes (Latest: 14.11.1 — Nov 2026)
+## 14. Version Notes (Latest: 14.14.0 — Nov 2026)
 
-**Latest on npm**: **v14.11.1** (2026-11-09). CryptoDuels: `motion@^14.8.0` (resolves to latest 14.x). No breaking changes in v14 — only removal of internal `framer-motion` compatibility shims.
+**Latest on npm**: **v14.14.0** (2026-11-13). CryptoDuels: `motion@^14.8.0` (resolves to latest 14.x). No breaking changes in v14 — only removal of internal `framer-motion` compatibility shims.
 
 **v14 migration**: MAJOR version bump but NO user-facing breaking changes. Only removal of internal `framer-motion` compatibility shims for smaller bundle. Same imports, same APIs. [Migration guide](https://motion.dev/docs/react-upgrade-guide#140).
 
@@ -17,6 +17,16 @@
 **v14.3.1**: `cubicBezier` 2x faster and more accurate. [Changelog #1431](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1431)
 
 **v14.6.0**: `processFrame`/`stepFrames` for tests; shared layout animations no longer apply scale/x/y twice. [Changelog #1460](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1460)
+
+**v14.5.0**: `scopeMotion`/`useScopeMotion` — scope animations, gestures, default transitions, root elements, media queries, and easy cleanup. [Changelog #1450](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1450)
+
+**v14.12.0**: `visualDuration`/`bounce` respect `velocity` — springs more natural on touch. [Changelog #14120](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#14120)
+
+**v14.13.0**: `layout` preserves spring velocity in animated layers (better mobile scroll/list perf). `mass: "auto"` — spring mass relative to element size. [Changelog #14130](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#14130)
+
+**v14.14.0**: `LazyMotion` async hydration blink fix (prevents UI flicker on mobile SSR/hydration). [Changelog #14140](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#14140)
+
+**New sub-paths (14.x)**: `motion/react-animate-view` (dedicated AnimateView entry), `motion/react-mini` (mini React build). [npm exports](https://registry.npmjs.org/motion/latest)
 
 **v14.7.0**: `transition.out` for exit-only transitions; mutable timeline sequences; `useScroll` returns `scrollXLength`/`scrollYLength` in addition to `scrollY`. [Changelog #1470](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1470)
 

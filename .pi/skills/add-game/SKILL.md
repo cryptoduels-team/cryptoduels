@@ -36,15 +36,16 @@ metadata:
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files upfront. Load only when the topic applies:
-> - `references/layer-implementation.md` — code patterns for all layers (shared, contract, worker, frontend). Read once you start implementing
+> - `references/layer-implementation.md` — code patterns for layers 1-3 (shared, contract, worker). Read once you start implementing
+> - `references/frontend-and-parity.md` — layer 4 (frontend plugin) and the Solidity <-> TypeScript parity harness
 > - `references/rps-example.md` — when implementing a VRF game with bit-decoded choices (RPS-style template)
 > - `references/animation-a11y-patterns.md` — when implementing animation error boundary, Page Visibility, screen reader, color-blind feedback
 >
 > VRF-instant games (CoinFlip, Dice, HigherLower, RPS): the VRF seed assigns both player values and determines the winner via `GamePlugin.winnerFromAssignment()` — the player never chooses (except CoinFlip with pre-choice). Skill games (Chess, Pong): worker is authoritative.
 
-> Verificado: 2026-11-10 (version bump — Solidity 0.8.38, Hardhat 3.21.2).
-> **Current stack**: Next.js 16.4.3 + React 19.3.1 + Wagmi v2 + viem 2.56.7 + Tailwind 4.2.4 + `motion/react` (Framer Motion rebrand) + ws 8.21.3 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.38 + Hardhat 3.21.2 + Foundry 1.9.0 + OpenZeppelin 5.7.0 + rocketh 0.21 + xstate 5.33 + ioredis 6 + Effect 4.0.0-rc.115.
-> **VRF event**: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §8.
+> Verificado: 2026-11-17.
+> **Current stack**: Next.js 16.4.5 + React 19.3.1 + Wagmi v2 + viem 2.57.16 + Tailwind 4.2.4 + `motion@^14.8.0` (Framer Motion rebrand) + ws 8.22.2 + Zod 4.6.7 + chess.js 1.4 + Solidity 0.8.38 + Hardhat 3.21.2 + Foundry 1.9.0 + OpenZeppelin 5.7.0 + rocketh 0.26.2 + xstate 5.33 + ioredis ^6.0.0 + Effect 4.1.2 (STABLE).
+> **VRF callback**: No blockchain event — coordinator calls `rawFulfillRandomSeed()` → `_fulfillRandomSeed()` → resolve → emit `DuelResolved`. Worker/filters listen on `DuelResolved`, not on a VRF callback event. — ver §8.
 > **Critical architecture**: VRF games use `GamePlugin` interface + `GamePluginRegistry` in shared for resolution logic. `GameResolver.sol` mirrors on-chain. Skill games use `resolutionMode: 'skill'` in `GamePlugin` discriminated union + worker state machines.
 
 # Add Game — End-to-End Guide
@@ -65,15 +66,17 @@ metadata:
 | 4 | `PONG` | pong | Skill (worker authoritative) | Active |
 | 5 | `ROCK_PAPER_SCISSORS` | rock-paper-scissors | VRF (system-assigned, no ties) | Active |
 | 6+ | Reserved for new games | — | — | — |
+| 7+ | Reserved (skillAtMatch snapshot: 0=legacy, 1=chance, 2=skill in Duel struct) | — | — | — |
 
 **Rules:**
 - `gameType` is `uint8`, sequential, starting from 0. Max 255 types.
 - Same ID MUST be used in `GameType` enum, `GAME_META`, `GamePluginRegistry`, contract, and frontend registry. NEVER reuse IDs.
 - VRF games: on-chain `GameResolver.sol` + shared `GamePlugin` resolve via seed. Frontend `interpretResult` is a mirror (parity test mandatory).
 - Skill games: backend worker is authoritative; contract has `resolveSkillDuel(duelId, winner, replayHash)` (operator-only) and `settleSkillDuel(...)` (EIP-712 attestation). For draws: `resolveSkillDraw(duelId, replayHash)` — resolves with winner via `keccak256(seed, replayHash) % 2 + 1`, NOT full refund.
-- The VRF/skill split is controlled by `mapping(uint8 => bool) public isSkillGameType` (CryptoDuelsVaultSkill.sol) + admin `setSkillGameType(uint8, bool)`. When `isSkillGameType[gameType] == true`, `createDuel` skips VRF request (`reqHash = bytes32(0)`).
+- The VRF/skill split uses a 3-valued classification frozen at match time: `skillAtMatch` field in `Duel` struct (CryptoDuelsVaultAdmin.sol) — `SKILL_UNSET=0` (legacy), `SKILL_CHANCE=1` (VRF), `SKILL_TRUE=2` (skill). When `skillAtMatch != SKILL_UNSET`, it reflects `isSkillGameType[gameType]` at match time; once set, it NEVER changes even if admin flips `setSkillGameType`. This snapshot prevents mid-duel classification changes from altering terms of play.
 - Instant VRF games are matchmade in a UNIFIED queue (worker picks random `gameType` from `INSTANT_GAME_TYPES`); skill games each get a DEDICATED queue. Player may preselect a skill game via `QueueJoinSchema.gameType = SKILL_GAME_TYPE` (Zod literal union `3 | 4`).
-- **Commit-reveal**: VRF games may use player pre-choice via `duel:choose` (CoinFlip CARA/CRUZ). The system supports `commit:submit` / `reveal:submit` for future VRF games with player choice. On-chain: `createDuelIntent`, `cancelIntent`, `resolveIntent`.
+- **Commit-reveal**: VRF games with player pre-choice (CoinFlip CARA/CRUZ) use `duel:choose` + on-chain `commitChoice`/`revealChoice` via `createDuelIntent`/`cancelIntent`/`resolveIntent`. Worker sends `DuelCommittedSchema` → `OpponentCommittedSchema` → `DuelRevealedSchema` → `TimeoutClaimedSchema` or `DuelCommittedResolveSchema` (when both committed, resolve immediately).
+- **Skill draw resolution**: Skill games that reach a draw state call `vault.requestDuelSeed(duelId)` (operator-only, payable) → VRF callback stores `drawSeed` + `drawSeedStored=true` → `vault.resolveSkillDraw(duelId, replayHash)` (operator-only) resolves winner via `keccak256(seed, replayHash) % 2 + 1` and distributes prize+fee. `replayHash` must be non-zero (`InvalidReplayHash()` revert).
 - ONLY P2P (1v1). NEVER casino/house-vs-player.
 - Fees per tier, NOT per game type.
 
@@ -159,10 +162,10 @@ Order matters. For code patterns, see [references/layer-implementation.md](refer
 - [ ] **Step 2** — Add ID to `GameType` enum + `GameMeta` entry in `packages/shared/src/types/duel.ts` and `packages/shared/src/constants/games.ts`
 - [ ] **Step 3** — Add to `INSTANT_GAME_TYPES` (VRF) or `SKILL_GAME_TYPES` (skill) in `duel.ts`
 - [ ] **Step 4** — VRF: add `GamePlugin` class + register in `GamePluginRegistry` in `packages/shared/src/types/game-plugin.ts`
-- [ ] **Step 5** — VRF: add `_resolveXxx()` + `getAssignment` case in `GameResolver.sol` (Solidity)
+- [ ] **Step 5** — VRF: add `_resolveXxx()` + `getAssignment` case in `GameResolver.sol` (Solidity). Use `_distinctPair` for no-tie guarantee.
 - [ ] **Step 6** — VRF: write Solidity tests (distinct pair values + known seeds). Skill: write engine + invariant tests
-- [ ] **Step 7** — VRF: deploy new `GameResolver` to Saigon, Sourcify verify (cross-ref `deploy-ronin`)
-- [ ] **Step 8** — VRF: call `vault.setGameResolver()` — ONLY when no `ACTIVE` duels
+- [ ] **Step 7** — VRF: deploy new `GameResolver` to Saigon with hardhat-deploy v2 (rocketh 0.26.x), Sourcify verify (cross-ref `deploy-ronin`)
+- [ ] **Step 8** — VRF: call `vault.setGameResolver()` — ONLY when no `ACTIVE` duels exist (check `DuelCreated` events without matching resolved/cancelled). For skill games: use `vault.setSkillGameType(gameType, true)` instead.
 - [ ] **Step 9** — Frontend: create `apps/web/src/games/<slug>/` with `config.ts`, `<Name>Animation.tsx` (VRF) or `<Name>Game.tsx` (skill), registry entry
 - [ ] **Step 10** — Update `docs/product/GAMES.md` with new game spec
 
@@ -217,7 +220,7 @@ Source: [Motion changelog](https://github.com/motiondivision/motion/blob/main/CH
 
 Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `delayChildren: stagger()`. [Fuente](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12220).
 
-> **Latest (npm 14.0.0)**: The latest version on npm is 14.0.0 (verified on registry, 2026-10-06). Major version bump from 13.x — review the [Motion changelog](https://motion.dev/changelog) and its migration guide with primary sources before upgrading; no v14 change details are documented here. The repo lockfile stays on `motion@^13.4.0` until that review happens.
+> **Current (npm `^14.8.0`)**: The app workspace uses `motion@^14.8.0`. The [Motion changelog](https://motion.dev/changelog) is the primary source for migration notes. The rebrand to `motion/react` is confirmed for all versions ≥14.x.
 
 ---
 
@@ -231,7 +234,7 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 - [ ] `setGameResolver()` con cero duelos `ACTIVE`
 - [ ] Parity test Solidity ↔ TypeScript passing for all seeds
 - [ ] VRF callback: verificar `duel.status == ACTIVE` (late callbacks pueden llegar tras cancel)
-- [ ] Escuchar evento `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — **NO** `RandomSeedFulfilled` (nombre antiguo incorrecto, fix PR #401). El worker y el frontend listener DEBEN usar el nombre correcto.
+- [ ] VRF callback NO es un evento blockchain — el coordinador llama directamente `rawFulfillRandomSeed()` → `_fulfillRandomSeed()` → resolve → `emit DuelResolved`. El worker y el frontend DEBEN escuchar `DuelResolved` (no `RandomSeedFulfilled` ni `RandomnessFulfilled`, ninguno existe como evento). — ver §8.1 flow clarification
 - [ ] **Ronin VRF gas**: `gasPriceToFulfill = block.basefee + vrfGasPriceOffset`. Floor `maxPriorityFeePerGas` = 20 gwei (EIP-1559 post-L2). Callback gas limit recomendado = 500,000 gas (fuente: [Ronin VRF docs](https://docs.roninchain.com/developers/tools/vrf)). Fee = `service_charge` (0.01 USD en RON) + `fulfillment_gas_fee`. VRF sin subscription → `msg.value` directo. Base contract: `VRFConsumerBase` con `rawFulfillRandomSeed` + `_fulfillRandomSeed` hook. Ver [solidity-ronin](references/layer-implementation.md) para patrón de deploy.
 - [ ] CoinFlip con-choice: `duel:choose` + `commit:submit` / `reveal:submit` flow (ver §8)
 
@@ -270,13 +273,47 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 | 9 | **Olvidar `getAssignment()` case en `GameResolver.sol`** | Frontend no puede mostrar valores asignados | Añadir case paralelo a `_resolveXxx` |
 | 10 | **Solidity 0.8.36+ default EVM** — `osaka` por defecto | `evmVersion` implicito puede no coincidir con Ronin | NO es necesario explicitar `evmVersion` para Ronin L2 (compatible OP Stack). Ver [rules.yaml](references/rules.yaml) §evm-version-explicit. |
 | 11 | **`replayHash == bytes32(0)` en `resolveSkillDuel`** | Revert `InvalidReplayHash()` — operator-only guard de auditoría obligatorio | Siempre pasar hash no nulo del replay log (`CryptoDuelsVaultSkill.sol:207`) |
-| 12 | **Usar `resolveSkillDuelDraw` para refund** | La función NO refund — resuelve con ganador via VRF seed (`CryptoDuelsVaultSkill.sol:270`) | Si el juego tiene empate, el draw se resuelve on-chain, no se refund |
+| 12 | **Usar `resolveSkillDuelDraw` para refund** | La función `resolveSkillDraw` NO refund — resuelve con ganador via VRF seed (`CryptoDuelsVaultSkill.sol:270`) | Si el juego tiene empate, el draw se resuelve on-chain, no se refund |
 | 13 | **Animations sin `prefers-reduced-motion` respect** | Accesibilidad WCAG 2.2 rota | Nunca saltar §11 checklist. Usar `dataset.reduceMotion`. |
 | 14 | **`import { motion } from 'framer-motion'`** post-Q2 | Bundler warning / eventual break | Usar `motion/react` rebrand (Q2 2026) |
-| 15 | **`RandomSeedFulfilled`** en listener VRF | Event nunca dispara — duelo se queda bloqueado | Usar `RandomnessFulfilled` (PR #401) |
+| 15 | **VRF callback como evento en blockchain** | Listener VRF nunca dispara — duelo se queda bloqueado | El callback es una llamada directa `rawFulfillRandomSeed` del coordinador, NO un evento blockchain. El worker escucha `DuelResolved` emitido tras la resolución. Ver §8.1. |
 | 16 | **Skill game encolado en queue unificado** | No machea (queue separada) | Añadir a `SKILL_GAME_TYPES`, usar `SKILL_GAME_TYPE` Zod literal en `QueueJoinSchema` |
 | 17 | **Olvidar `settleSkillDuel` alternative** | Solo operator puede resolver skill duels | `settleSkillDuel` permite resolvers con EIP-712 attestation por cualquier attester con `ATTESTOR_ROLE` |
 | 18 | **Commit-reveal olvidado** | Si el juego necesita player pre-choice, no hay canal de submit/reveal | Registrar `CommitRevealSubmitSchema` / `CommitRevealRevealSchema` + handlers en worker |
+| 19 | **`skillAtMatch` no se captura al match** | Admin cambia `setSkillGameType` y un duelo activo cambia de VRF a skill (o viceversa) sin aviso | La clasificación se snapshot en `Duel.skillAtMatch` en el momento del match — `SKILL_UNSET/CHANCE/TRUE`. Nunca cambia después. |
+| 20 | **`setGameResolver()` para skill games** | Se intenta deploy un nuevo GameResolver para un skill game | Skill games NO tienen GameResolver — su lógica vive en el worker. Para marcar un gameType como skill: `vault.setSkillGameType(gameType, true)` (admin only). |
+
+---
+
+## 8.1 VRF Flow Clarification (no blockchain event)
+
+> Critical: the VRF callback is a direct contract call, NOT a blockchain event.
+
+**VRF instant games**:
+```
+Player A + Player B matched
+  → vault.createDuelIntent(player, gameType, tier, amount)  // intent-based flow
+  → coordinator.rawFulfillRandomSeed(reqHash, seed)         // direct call, no event!
+  → _fulfillRandomSeed(reqHash, seed)                        // VaultSkill override
+  → resolveDuel(duelId, seed)                               // calls GameResolver
+  → emit DuelResolved(duelId, winner, seed, ...)            // THIS is the event
+  → worker/filters hear DuelResolved
+```
+
+**Skill game draw resolution**:
+```
+Skill game reaches draw state
+  → operator.requestDuelSeed(duelId)                         // payable VRF call
+  → coordinator.rawFulfillRandomSeed(reqHash, seed)         // direct call
+  → _fulfillRandomSeed(reqHash, seed)
+  → duel.drawSeed = seed; duel.drawSeedStored = true        // stored in Duel struct
+  → operator.resolveSkillDraw(duelId, replayHash)            // resolves with on-chain VRF
+  → winner = keccak256(seed, replayHash) % 2 + 1
+  → emit SkillDuelDrawDecided(...)
+```
+
+Worker side: listen on `DuelResolved` + `SkillDuelResolved` + `SkillDuelDrawDecided` events.
+No VRF callback event exists — it's an internal function call from the coordinator.
 
 ---
 
@@ -299,7 +336,8 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 
 | Reference | Content | Read When |
 |-----------|---------|-----------|
-| [references/layer-implementation.md](references/layer-implementation.md) | Code patterns all layers + parity test | Implementing |
+| [references/layer-implementation.md](references/layer-implementation.md) | Code patterns layers 1-3 (shared, contract, worker) | Implementing |
+| [references/frontend-and-parity.md](references/frontend-and-parity.md) | Layer 4 frontend plugin + parity test harness | Building the UI or the parity tests |
 | [references/rps-example.md](references/rps-example.md) | VRF template with distinct-pair (RPS example) | Referencing the distinct-pair pattern for a new VRF game |
 | [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md) | ErrorBoundary, Page Visibility, screen reader, color-blind, focus | Implementing animation o a11y |
 | `solidity-ronin` skill | UUPS, hardhat-deploy v2, VRF native | Writing/deploying contract |

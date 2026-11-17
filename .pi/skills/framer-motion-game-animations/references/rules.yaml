@@ -7,8 +7,9 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "motion@^14"
-    description: "CryptoDuels usa motion (framer-motion) v13+ — importar desde motion/react"
+    description: "CryptoDuels usa motion (framer-motion) v14+ — importar desde motion/react"
     severity: error
+    notes: "npm latest 14.14.0. Pinned to ^14.8.0 in package.json, resolves to latest 14.x in lockfile."
 
   - id: framer-motion-game-animations/anti-pattern/width-height-animate
     type: anti-pattern
