@@ -187,3 +187,15 @@ la segunda firma.
   con un guion fijo en lugar del importe del tier. Cosmético; pendiente.
 - **Deuda de tests de integración:** `apps/web/e2e-integration/fixtures/*` siguen llamando
   `createDuel`, que ahora revierte por diseño. Hay que migrarlos a `createDuelFromQueue`.
+- **L11 (2026-11-17, el E2E de expiración encontró una expectativa obsoleta y una regla de producto
+  que hay que decidir):** el duelo abandonado **sí** expira correctamente (estado 4, `totalEscrow` 0,
+  vault sin RON), pero la aserción «reembolsado íntegro» falló: a cada jugador le faltaban 150 000
+  unidades. **No es un bug**: `expireDuel` cobra la comisión de match y paga `expirationBounty` a quien
+  expira, con el comentario explícito «the commission is earned at match time, not at settlement, so a
+  refund never becomes a free option on the matchmaker». Aritmética verificada: pot 2 000 000 − fee
+  200 000 (10 %) − bounty 100 000 = 1 700 000 → 850 000 por jugador, que es exactamente lo observado.
+  La aserción se reescribió para fijar esa fórmula en vez de la obsoleta.
+  **Decisión pendiente para el director:** con esta regla, un jugador inocente que espera y nunca es
+  emparejado (o cuyo VRF falla) pierde fee + bounty ≈ 15 % del depósito. ¿Es el producto que queremos,
+  o el jugador debería recuperar todo cuando el duelo no llega a jugarse? El código lo llama decisión;
+  desde la experiencia del jugador se lee como un cargo por un servicio que no recibió.

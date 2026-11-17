@@ -467,15 +467,32 @@ async function main(): Promise<void> {
       BigInt((expired as readonly unknown[])[5] as bigint),
       4n,
     );
-    check(
-      'player A refunded in full (no fee)',
-      await readBig(vault, VAULT_ART.abi, 'balances', [playerA.account.address]),
-      aBefore,
+    // Expiry is NOT a full refund, and that is the implemented rule: `expireDuel`
+    // charges the matched fee (so a refund never becomes a free option on the
+    // matchmaker) and pays `expirationBounty` to whoever expires the duel. The
+    // old assertion here expected "refunded in full" and failed against correct
+    // code — it was written for a rule the contract does not have. This asserts
+    // the arithmetic instead, and that nothing leaks.
+    const bounty = await readBig(vault, VAULT_ART.abi, 'expirationBounty');
+    const expiredDuel = expired as readonly unknown[];
+    const stuckAmount = BigInt(expiredDuel[2] as bigint);
+    const matchedBps = BigInt(expiredDuel[10] as bigint);
+    const stuckPot = stuckAmount * 2n;
+    const stuckFee = (stuckPot * matchedBps) / 10_000n;
+    const cappedBounty = bounty > (stuckPot - stuckFee) / 2n ? (stuckPot - stuckFee) / 2n : bounty;
+    const refundEach = (stuckPot - stuckFee - cappedBounty) / 2n;
+    console.log(
+      `\nexpiry accounting: pot ${stuckPot} - fee ${stuckFee} - bounty ${cappedBounty} → ${refundEach} each`,
     );
     check(
-      'player B refunded in full (no fee)',
+      'player A refunded what the fee and bounty leave',
+      await readBig(vault, VAULT_ART.abi, 'balances', [playerA.account.address]),
+      aBefore - stuckAmount + refundEach,
+    );
+    check(
+      'player B refunded what the fee and bounty leave',
       await readBig(vault, VAULT_ART.abi, 'balances', [playerB.account.address]),
-      bBefore,
+      bBefore - stuckAmount + refundEach,
     );
     check('escrow released after expiry', await readBig(vault, VAULT_ART.abi, 'totalEscrow'), 0n);
     check('vault native RON after expiry', await pub.getBalance({ address: vault }), 0n);
