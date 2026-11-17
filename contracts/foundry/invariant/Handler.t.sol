@@ -80,6 +80,31 @@ contract VaultHandler is Test {
         ghost_totalWithdrawn += amount;
     }
 
+    /// @notice Join the queue, which moves the stake from `balances` into escrow
+    ///         without creating a duel. This is the state the escrow identity has to
+    ///         survive, and the state it was blind to before ADR-0037.
+    function enterQueue(uint256 tierId, uint256 gameType, uint256 actorSeed)
+        external
+        useActor(actorSeed)
+    {
+        uint8 boundedTier = uint8(bound(tierId, 1, 5));
+        uint256 amount = _tierAmount(boundedTier);
+        if (amount == 0) return;
+        if (vault.balances(currentActor) < amount) return;
+        try vault.enterQueue(uint8(bound(gameType, 0, 2)), boundedTier) {} catch {}
+    }
+
+    /// @notice Leave the queue. Legal in every state, so the only revert is "no entry".
+    function leaveQueue(uint256 actorSeed) external useActor(actorSeed) {
+        try vault.leaveQueue() {} catch {}
+    }
+
+    /// @notice Let time pass, so entries and duels reach their deadlines and the
+    ///         lazy settlement paths get exercised instead of staying hypothetical.
+    function warpAhead(uint256 secondsAhead) external {
+        vm.warp(block.timestamp + bound(secondsAhead, 1, 3_600));
+    }
+
     /// @notice Create a duel between two random actors via operator.
     function createDuel(uint256 p1Seed, uint256 p2Seed, uint8 tierId, uint8 gameType) external {
         if (actors.length <= 1) revert NeedTwoActors();

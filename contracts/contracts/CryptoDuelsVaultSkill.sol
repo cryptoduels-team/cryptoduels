@@ -120,7 +120,7 @@ abstract contract CryptoDuelsVaultSkill is
         emergencyTimeoutBlocks = 300; // 10 min @ 2s Saigon
         vrfFeeFallback = 0.05 ether; // covers Ronin Saigon fee + buffer
         upgradeDelay = 0; // testnet — increase before mainnet
-        duelExpirationBlocks = 300; // 10 min @ 2 s — the player-facing VRF SLA (ADR-0021)
+        duelExpirationBlocks = 450; // 15 min @ 2 s — the player-facing refund promise (ADR-0037)
         expirationBounty = 100_000; // 0.10 USDC: ~100x the gas cost of expireDuel, so anyone is paid to do it
         _reentrancyGuardStorageSlot().getUint256Slot().value = 1; // OZ v5.6 RG constructor doesn't run in proxies
     }

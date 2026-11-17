@@ -46,12 +46,21 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         uint64 expiresAt
     );
     event QueueLeft(address indexed player, uint96 amount);
+    /// @notice A queue stake returned from escrow to `balances`. Emitted from the
+    ///         single settlement point on EVERY path — leaveQueue,
+    ///         releaseExpiredEntry, withdraw (lazy) and re-entry after expiry — so
+    ///         an indexer reconciling escrow never misses a fund movement. On the
+    ///         explicit exits it fires alongside `QueueLeft`; on the lazy paths it
+    ///         is the only observable record of the refund.
+    event QueueSettled(address indexed player, uint96 amount);
     event QueueRenewed(address indexed player, uint64 expiresAt);
-
     // ─── Errors ───────────────────────────────────────────────────────
 
     error AlreadyQueued(address player, uint64 expiresAt);
     error NoQueueEntry(address player);
+    /// @dev Raised when cleanup is asked for an entry that is still live: the
+    ///      matcher may already hold it, so releasing it would race a duel.
+    error QueueEntryNotExpired(address player, uint64 expiresAt);
     /// @notice One of the two players is not waiting for this tier and game.
     error NotReady(address player, uint8 tierId, uint8 gameType);
     /// @notice Two entries of different tiers cannot share a pot.
@@ -69,6 +78,13 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
      * @param tierId Tier whose amount is locked. Tier 0 is not a tier.
      */
     function enterQueue(uint8 gameType, uint8 tierId) external nonReentrant whenNotPaused {
+        // Lazy expiry of the actor's own stuck duel, BEFORE the inDuel guard: without
+        // this, a player whose duel passed the deadline would be locked out of every
+        // entry path forever (PlayerInDuel reverts first), and the only escape would
+        // be a manual expireDuel somebody must remember to send. Gas is bounded to one
+        // duel — the actor's own — so this is not a sweep and cannot be turned into a
+        // DoS vector by enumerating other people's duels.
+        _lazyExpireOwnDuel();
         if (inDuel[msg.sender]) revert PlayerInDuel(msg.sender);
         _validateGameType(gameType);
 
@@ -80,6 +96,10 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         // A live entry is a commitment: overwrite would silently change the tier
         // the player is waiting for while the matcher already holds the old one.
         if (entry.expiresAt > block.timestamp) revert AlreadyQueued(msg.sender, entry.expiresAt);
+        // An expired entry is not "no entry": its stake is still escrowed. Every
+        // write path goes through _settleEntry so the money comes back before the
+        // slot is reused. Without this the previous stake lost its owner on-chain.
+        if (entry.expiresAt != 0) _settleEntry(msg.sender);
 
         uint256 amount = tier.amount;
         if (amount > type(uint96).max) revert AmountTooLarge(amount);
@@ -108,11 +128,31 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         QueueEntry memory entry = _queue[msg.sender];
         if (entry.expiresAt == 0) revert NoQueueEntry(msg.sender);
 
-        delete _queue[msg.sender];
-        balances[msg.sender] += entry.amount;
-        totalEscrow -= entry.amount;
+        _settleEntry(msg.sender);
 
         emit QueueLeft(msg.sender, entry.amount);
+    }
+
+    /**
+     * @notice Clean up an abandoned entry once its TTL passed. Permissionless.
+     * @dev The player can always leave on their own, so this is not how a stake
+     *      comes back — it is how the escrow stops depending on them coming back.
+     *      A lost key or an abandoned wallet would otherwise leave USDC escrowed
+     *      forever with `totalEscrow` asserting a claim nobody can spend.
+     *
+     *      Full refund: no service was delivered and no randomness was paid for,
+     *      so there is nothing to charge and no bounty to fund. The caller pays
+     *      its own gas, exactly like the worker's keeper does.
+     * @param player The entry to release.
+     */
+    function releaseExpiredEntry(address player) external nonReentrant {
+        QueueEntry memory entry = _queue[player];
+        if (entry.expiresAt == 0) revert NoQueueEntry(player);
+        if (entry.expiresAt > block.timestamp) revert QueueEntryNotExpired(player, entry.expiresAt);
+
+        _settleEntry(player);
+
+        emit QueueLeft(player, entry.amount);
     }
 
     /**
@@ -250,4 +290,38 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
     function _consumeQueueEntry(address player) internal {
         delete _queue[player];
     }
+
+    /// @dev Hook the derived vault overrides with its lazy duel expiry. Empty here:
+    ///      the queue base cannot reference Vault-owned state, so the override lives
+    ///      next to _expireStuckDuel and this call costs nothing until then.
+    ///
+    ///      MUST be overridden by CryptoDuelsVault for the stuck-duel recovery to
+    ///      work: an empty override compiles and runs but never expires anything,
+    ///      and the compiler cannot catch that silence. If a refactor ever moves
+    ///      this hook between bases, assert the override still answers — the
+    ///      "entering the queue expires the actor's own stuck duel" test is the
+    ///      mechanical check.
+    function _lazyExpireOwnDuel() internal virtual {}
+
+    /// @dev Retire the entry and give the stake back. The ONLY place a queue stake
+    ///      leaves escrow without becoming a duel, so no path can forget the refund.
+    ///      Emits QueueSettled: a lazy settlement is a fund movement and every fund
+    ///      movement is observable (the explicit leaveQueue/releaseExpiredEntry paths
+    ///      additionally emit QueueLeft with their own semantics).
+    function _settleEntry(address player) internal {
+        uint96 amount = _queue[player].amount;
+        delete _queue[player];
+        balances[player] += amount;
+        totalEscrow -= amount;
+        emit QueueSettled(player, amount);
+    }
+
+    /// @dev Settle the entry only if it already expired. Called from paths the player
+    ///      drives anyway (withdraw, re-entering the queue), so the stake returns
+    ///      without anyone — player, keeper or third party — performing a cleanup.
+    function _settleExpiredEntry(address player) internal {
+        QueueEntry storage entry = _queue[player];
+        if (entry.expiresAt != 0 && entry.expiresAt <= block.timestamp) _settleEntry(player);
+    }
+
 }

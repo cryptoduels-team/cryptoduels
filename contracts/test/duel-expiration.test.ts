@@ -46,9 +46,13 @@ describe('Duel Expiration (ADR-0021)', () => {
   // silent change of the default cannot pass: every other deadline test derives
   // its numbers from the contract and would still pass at 7200.
   describe('default window', () => {
-    it('is 300 blocks — 10 minutes at the measured 2 s block time', async () => {
+    // 450 blocks at the measured 2.000 s block time is 15 minutes. The comment
+    // above is why this assertion stays a literal: every other deadline test
+    // derives its numbers from the contract, so only a literal can catch a silent
+    // change of the promise the player is given.
+    it('is 450 blocks — 15 minutes at the measured 2 s block time', async () => {
       const { vault } = await deployFixture();
-      assert.equal(await vault.read.duelExpirationBlocks(), 300n);
+      assert.equal(await vault.read.duelExpirationBlocks(), 450n);
     });
   });
 
@@ -678,7 +682,7 @@ describe('Duel Expiration (ADR-0021)', () => {
       );
       assert.equal(
         await vault.read.duelExpirationBlocks(),
-        300n,
+        450n,
         'value must be untouched after revert',
       );
     });

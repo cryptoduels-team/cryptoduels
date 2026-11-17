@@ -34,6 +34,51 @@ function* errorChain(start: unknown): Generator<Error> {
   }
 }
 
+// ── Duel recovery error map ──────────────────────────────────────────────
+
+const DUEL_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  DuelNotActive:
+    'El duelo ya no está activo — otro jugador o el sistema ya lo resolvió. Actualiza la página.',
+  DuelExpiredTooEarly:
+    'Aún no pasan los 15 minutos del duelo. Espera un poco e inténtalo de nuevo.',
+};
+
+function firstUserRejection(chain: readonly Error[]): string | null {
+  for (const link of chain) {
+    if (link.message.includes('User rejected')) return 'Transacción cancelada.';
+  }
+  return null;
+}
+
+function firstMappedError(
+  chain: readonly Error[],
+  map: Readonly<Record<string, string>>,
+): string | null {
+  for (const link of chain) {
+    for (const [name, message] of Object.entries(map)) {
+      if (link.message.includes(name)) return message;
+    }
+  }
+  return null;
+}
+
+/**
+ * Map a Solidity revert on the duel-recovery path to a user-friendly Spanish
+ * string. Similar error-chain pattern to `parseQueueError`, with a simpler
+ * message map: only the duel-recovery errors differ from the generic fallback.
+ */
+export function parseDuelError(err: unknown): string {
+  if (!(err instanceof Error)) {
+    return 'La transacción falló. Inténtalo de nuevo.';
+  }
+  const chain = [...errorChain(err)];
+  return (
+    firstUserRejection(chain) ??
+    firstMappedError(chain, DUEL_ERROR_MESSAGES) ??
+    'La transacción falló. Inténtalo de nuevo.'
+  );
+}
+
 /**
  * Map a Solidity revert to a user-friendly Spanish string.
  *
@@ -48,6 +93,8 @@ export function parseQueueError(err: unknown): string {
 
   const chain = [...errorChain(err)];
 
+  // Wallet cancellation first: a rejected signature must read as a deliberate
+  // "no", never as a failure of the system.
   for (const link of chain) {
     if (link.message.includes('User rejected')) {
       return 'Transacción cancelada.';
@@ -64,7 +111,7 @@ export function parseQueueError(err: unknown): string {
     }
 
     if (msg.includes('reverted') || msg.includes('execution reverted')) {
-      return 'La transacción fue rechazada. Inténtalo de nuevo.';
+      return 'Error en la ejecución on-chain. Inténtalo de nuevo.';
     }
   }
 

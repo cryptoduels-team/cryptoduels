@@ -34,9 +34,9 @@ describe('parseQueueError', () => {
     expect(parseQueueError(err)).toBe('Transacción cancelada.');
   });
 
-  it('QE.3 — an unmapped revert says the transaction was rejected', () => {
+  it('QE.3 — an unmapped revert says the execution failed on-chain', () => {
     expect(parseQueueError(new Error('execution reverted'))).toBe(
-      'La transacción fue rechazada. Inténtalo de nuevo.',
+      'Error en la ejecución on-chain. Inténtalo de nuevo.',
     );
   });
 

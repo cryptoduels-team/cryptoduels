@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   VAULT_DUELS_FRAGMENT,
+  VAULT_EXPIRE_DUEL_FRAGMENT,
   VAULT_QUEUE_READ_FRAGMENTS,
   VAULT_QUEUE_WRITE_FRAGMENTS,
   VAULT_READ_FRAGMENTS,
@@ -49,6 +50,7 @@ function sharedFunctions(): Map<string, string> {
     ...VAULT_QUEUE_READ_FRAGMENTS,
     ...VAULT_QUEUE_WRITE_FRAGMENTS,
     VAULT_DUELS_FRAGMENT,
+    VAULT_EXPIRE_DUEL_FRAGMENT,
   ] as unknown as AbiFunction[];
   const map = new Map<string, string>();
   for (const item of fragments) {

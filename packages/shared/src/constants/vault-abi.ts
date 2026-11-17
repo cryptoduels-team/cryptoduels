@@ -85,6 +85,20 @@ export const VAULT_DUELS_FRAGMENT = {
 } as const;
 
 /**
+ * The permissionless cleanup call (ADR-0021/0037): anyone may expire an ACTIVE
+ * duel past its block deadline, the caller earns the bounty. This is what the
+ * player-facing "Recuperar fondos" button calls, so a stuck duel never depends
+ * on the keeper being alive.
+ */
+export const VAULT_EXPIRE_DUEL_FRAGMENT = {
+  inputs: [{ internalType: 'uint256', name: 'duelId', type: 'uint256' }],
+  name: 'expireDuel',
+  outputs: [],
+  stateMutability: 'nonpayable',
+  type: 'function',
+} as const;
+
+/**
  * Queue-entry surface (ADR-0036): the player-funded path that replaced duel
  * intents. A player locks one tier's stake with enterQueue and waits; the duel
  * is built later by createDuelFromQueue, which any player's client may send.
