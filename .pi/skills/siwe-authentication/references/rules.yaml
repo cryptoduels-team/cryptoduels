@@ -4,25 +4,55 @@
 
 rules:
   # --- Version rules ---
+  # Pins reales (2026-11-17): viem 2.57.16 exacto en los 5 package.json, jose 6.2.15 exacto,
+  # ws 8.22.2 exacto, ioredis ^6.0.0. Latest upstream: viem 2.58.0, jose 6.2.17, ws 8.22.2.
   - id: siwe-authentication/viem-version
     type: version
     target: "apps/worker/package.json"
-    expect: "viem@^2.56.7"
-    description: "viem debe ser ^2.56.7 — viem/siwe integrado (2.57.5 dist-tag `latest`; ^2.56.7 SÍ incluye 2.57.x por caret; el proyecto resuelve 2.56.7 por lockfile; see SKILL.md for breaking changes and migration plan)"
+    expect: "viem@>=2.57.16"
+    description: "Floor viem 2.57.16 (pin exacto actual). Gap documentado: el hardening SIWE de 2.57.18 (#5440 nonce<8 alfanumerico y version != 1; #5468 zero address) no esta aplicado — se cubre localmente con el gate wellFormed + INV-NoBypass en apps/worker/src/auth/siwe.ts. Bump pendiente en PR propio. https://github.com/wevm/viem/blob/main/src/CHANGELOG.md"
     severity: error
+
+  - id: siwe-authentication/viem-hardening-floor
+    type: version
+    target: "apps/worker/package.json"
+    expect: "viem@>=2.57.18"
+    description: "Objetivo: 2.57.18 mueve a la libreria el rechazo de zero address y de version != 1 (defense in depth). Mientras no se alcance, el gate local es la unica defensa. DRIFT esperado hasta el bump."
+    severity: warn
 
   - id: siwe-authentication/jose-version
     type: version
     target: "apps/worker/package.json"
-    expect: "jose@^6.2.12"
-    description: "jose ^6.2.12 — zero-dep, ESM-native, auto key rotation; latest 6.2.17 (6.2.13 rename PEMImportOptions→KeyImportOptions; 6.2.16–6.2.17 reject negative maxTokenAge/cacheDuration/clockTolerance — no break for valid positive JWKS configs)"
+    expect: "jose@>=6.2.15"
+    description: "Pin 6.2.15 (exacto). 6.2.15 ya rechaza cacheDuration/clockTolerance negativos; 6.2.16 expone opciones invalidas en JWS/JWE y 6.2.17 rechaza maxTokenAge negativo (latest 6.2.17). Sin breaking para configs positivas. https://github.com/panva/jose/blob/main/CHANGELOG.md"
     severity: warn
 
   - id: siwe-authentication/ws-version
     type: version
     target: "apps/worker/package.json"
-    expect: "ws@>=8.21.3"
-    description: "ws >= 8.21.3 — current pin ^8.21.3; latest is 8.22.1 (IPC URL path truncation fix, http.websocketMask()/websocketUnmask(), permessage-deflate reject fix, close() invalid args fix #2337) — bump to ^8.22.1 on next ws version bump"
+    expect: "ws@>=8.22.2"
+    description: "ws 8.22.2 (pin actual): incluye 8.22.1 (rechazo de client_max_window_bits < configurado, close() con args invalidos #2337, fix de path en IPC URLs) y el fix de percent-decoding de userinfo. https://github.com/websockets/ws/releases/tag/8.22.1"
+    severity: error
+
+  - id: siwe-authentication/ioredis-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ioredis@>=6.0.0"
+    description: "ioredis 6 exige Node 20+ (repo: Node 24) y habla RESP3 por defecto; protocol: 2 solo si un proxy/Redis antiguo no negocia RESP3. https://github.com/redis/ioredis/releases/tag/v6.0.0"
+    severity: warn
+
+  - id: siwe-authentication/no-generate-siwe-nonce
+    type: anti-pattern
+    target: "apps/**/*.{ts,tsx}"
+    expect: "generateSiweNonce"
+    description: "Prohibido generateSiweNonce de viem: hasta 2.58.0 generaba nonces consecutivos que compartian 95 de 96 caracteres (fix en 2.58.0, PR #5543); el repo fija 2.57.16. Usar randomBytes(16).toString('hex') como apps/worker/src/auth/nonce.ts"
+    severity: error
+
+  - id: siwe-authentication/siwe-version-field
+    type: pattern
+    target: "apps/worker/src/auth/*.ts"
+    expect: "version\\s*===?\\s*'1'|version\\s*!==\\s*'1'"
+    description: "El gate wellFormed debe comparar el valor de version contra '1', no solo su presencia: con viem < 2.57.18 un Version: 2 firmado pasa (EIP-4361 exige 1). https://github.com/wevm/viem/pull/5440"
     severity: warn
 
   # --- Anti-patterns ---
@@ -103,6 +133,20 @@ rules:
     expect: "wss://"
     description: "WS debe usar wss:// — SIWE signatures solo seguras sobre transport encriptado"
     severity: warn
+
+  - id: siwe-authentication/resume-token-hash-at-rest
+    type: pattern
+    target: "apps/worker/src/ws/resume-tokens.ts"
+    expect: "createHash\\('sha256'\\)"
+    description: "El resume token (64 hex, single-use, TTL 900s) se guarda como sha256 en Redis, nunca en claro, y se rota en cada auth (GETDEL del viejo)"
+    severity: error
+
+  - id: siwe-authentication/eip1271-path-present
+    type: pattern
+    target: "apps/worker/src/auth/siwe.ts"
+    expect: "verifySiweMessage"
+    description: "El camino EIP-1271 no es opcional: Ronin Stash (Privy) firma como smart wallet y Privy emite firmas ERC-1271. Sustituirlo por recoverMessageAddress (solo EOA) rompe el login keyless. https://docs.privy.io/recipes/evm/erc-1271-signatures"
+    severity: error
 
   - id: siwe-authentication/nonce-ttl
     type: pattern

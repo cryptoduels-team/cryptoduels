@@ -6,7 +6,7 @@
 
 ## 1. Page Visibility API integration
 
-When a user switches tabs or minimizes the browser, browsers (especially Safari and mobile Chrome) aggressively throttle background tabs. WebSocket connections may be silently dropped by the OS or paused by the browser.
+When a user switches tabs or minimizes the browser, browsers aggressively throttle timers in background tabs. **Los WebSockets están exentos de ese throttling de timers** ([MDN — Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API)), así que el evento de visibilidad aquí **no** sirve para "evitar que el navegador mate el socket": sirve para UX y latencia de reconexión (reconectar al instante en vez de esperar a un `setTimeout` congelado) y para no dejar un socket ocioso ocupando una conexión del worker. En móvil el proceso completo puede suspenderse, pero la recuperación sigue siendo por reconnect, no por truco de visibilidad.
 
 The hook handles this with a delayed close + immediate-on-visible reconnect:
 
@@ -17,7 +17,7 @@ Tab visible → cancel pending close (if still open) | reconnect fresh (if close
 
 ### Why a delay before close?
 
-Brief tab switches (checking a sibling tab for 2 seconds) should NOT tear down the connection. The 5-second delay avoids unnecessary reconnect churn during normal user behavior (tab-switching to confirm an address, paste a value, etc.).
+Brief tab switches (checking a sibling tab for 2 seconds) should NOT tear down the connection. The 5-second delay avoids unnecessary reconnect churn during normal user behavior (tab-switching to confirm an address, paste a value, etc.). Nota: closing on hide es una decisión de producto (liberar el slot del worker), no una necesidad del navegador — si el lobby debe seguir recibiendo `duel_matched` en background, sube `visibilityDelayMs` o desactiva el cierre.
 
 ### Mobile-specific behavior
 

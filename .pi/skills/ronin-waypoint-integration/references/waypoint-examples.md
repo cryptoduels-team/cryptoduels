@@ -1,5 +1,10 @@
 # Waypoint Code Examples
 
+> **ESTADO 2026-11-17: Waypoint está retirado (plazo vencido 2026-10-16).** Estos ejemplos son **patrón de referencia**, no código a copiar:
+> - `waypoint-jwt-validator.ts` y `waypoint-headless-delegation.ts` describen un backend que ya no existe (`apps/worker/src/auth/waypoint.ts` se borró el 2026-11-01).
+> - `waypoint-config.ts` / `waypoint-deposit.tsx` sirven solo para leer la forma de la configuración de `tanto-widget` (modal de conexión + fiat on-ramp), no para keyless.
+> - La ruta keyless vigente es Privy directo (SKILL.md §5).
+
 ## waypoint-config.ts
 
 Full tanto-widget configuration with Waypoint for CryptoDuels.
@@ -87,7 +92,7 @@ export default nextConfig;
 
 ---
 
-## waypoint-jwt-validator.ts
+## waypoint-jwt-validator.ts — RETIRADO (patrón histórico)
 
 Backend JWT validation with **`jose`** (`createRemoteJWKSet` + `jwtVerify`). This is the implemented project pattern in `apps/worker/src/auth/waypoint.ts` — the worker uses `jose@^6.2.10`, NOT `jwks-rsa`/`jsonwebtoken` (do not install those; `jose` is already in `apps/worker/package.json`). Latest `6.2.12` adds JWKS dedup and AES-GCM performance optimizations — no API breaks, beneficial for concurrent player authentication under load.
 
@@ -365,7 +370,7 @@ export function useAuthMethod() {
 
 ---
 
-## waypoint-headless-delegation.ts
+## waypoint-headless-delegation.ts — RETIRADO (Waypoint no firma)
 
 Headless SDK delegation flow — for advanced custom auth outside tanto-widget.
 

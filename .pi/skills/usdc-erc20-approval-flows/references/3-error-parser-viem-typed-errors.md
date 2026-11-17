@@ -131,7 +131,8 @@ If the user closes the tab after approve but before deposit: on mount, `useDepos
 | Using `increaseAllowance` on Ronin USDC | CCIP Bridged USDC has no `increaseAllowance` — use plain `approve(spender, amount)` |
 | Using `client.token.getBalance({ token: "usdc" })` without `tokens[]` config | viem 2.54+ requires `tokens: [defineToken({...})]` on the client, or use `read`/`useReadContract` explicitly (§2.6) |
 | Assuming `client.token.getBalance()` returns `bigint` | viem 2.54+ returns `Amount` object `{ amount, decimals, formatted }` for Token Actions (§2.6) |
-| Assuming a viem *minor* never breaks (`^2.55.19` auto-pulls 2.56.x) | viem breaks `viem/tempo` in minors (2.56.0). Inerte para CryptoDuels (Tempo no usado); si se adopta, fijar version exacta o `~2.56.1` (§1.3.2) |
+| Assuming a viem *minor* never breaks | viem rompe `viem/tempo` en minors (2.54, 2.55.8, 2.56.0). Inerte para CryptoDuels (Tempo no usado); el pin exacto `2.57.16` ya lo impide — no cambiarlo a caret ni a `~` (§1.3.2) |
+| Pasar `signal` a `waitForTransactionReceipt` en el pin actual | `signal` llega en viem 2.57.18, el repo fija 2.57.16 — type-check falla. Subir a 2.58.0 primero (§1.5.6) |
 
 ---
 
