@@ -5,7 +5,7 @@ import {
   VAULT_QUEUE_WRITE_FRAGMENTS,
   VAULT_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
-import { useCallback, useReducer, useRef } from 'react';
+import { useReducer, useRef } from 'react';
 import { decodeEventLog, type Hash } from 'viem';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
@@ -80,96 +80,93 @@ export function useCreateDuelFromQueue() {
    * games `msg.value` is 0n. The fee is read fresh at signing time to avoid
    * stale pricing.
    */
-  const create = useCallback(
-    async (args: CreateArgs) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
+  const create = async (args: CreateArgs) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
 
-      if (!address || !VAULT_ADDRESS || !publicClient) {
-        dispatch({ type: 'SET_FAILED', error: 'Billetera no conectada o RPC no disponible.' });
+    if (!address || !VAULT_ADDRESS || !publicClient) {
+      dispatch({ type: 'SET_FAILED', error: 'Billetera no conectada o RPC no disponible.' });
+      inFlightRef.current = false;
+      return;
+    }
+
+    const isSkill = isSkillGame(args.gameType);
+
+    // Read the VRF fee at signing time — if the fee changed, sending a
+    // stale amount underpays and the coordinator caps the fulfiller's
+    // payment at what was sent, shifting the shortfall. For skill games
+    // we send 0n regardless.
+    let value = isSkill ? 0n : undefined;
+    if (!isSkill && publicClient) {
+      try {
+        const fresh = (await publicClient.readContract({
+          address: VAULT_ADDRESS,
+          abi: VAULT_READ_FRAGMENTS,
+          functionName: 'vrfFeeFallback',
+        })) as bigint;
+        value = fresh > 0n ? fresh : 0n;
+      } catch {
+        dispatch({
+          type: 'SET_FAILED',
+          error: 'No se pudo comprobar la comisión de azar. Inténtalo de nuevo.',
+        });
         inFlightRef.current = false;
         return;
       }
+    }
 
-      const isSkill = isSkillGame(args.gameType);
+    try {
+      dispatch({ type: 'SET_SIGNING' });
+      const txHash = await writeContractAsync({
+        address: VAULT_ADDRESS,
+        abi: VAULT_QUEUE_WRITE_FRAGMENTS,
+        functionName: 'createDuelFromQueue',
+        args: [args.p1, args.p2, args.gameType, args.tierId],
+        chainId: CHAIN_ID,
+        value,
+      });
+      dispatch({ type: 'SET_PENDING', txHash });
 
-      // Read the VRF fee at signing time — if the fee changed, sending a
-      // stale amount underpays and the coordinator caps the fulfiller's
-      // payment at what was sent, shifting the shortfall. For skill games
-      // we send 0n regardless.
-      let value = isSkill ? 0n : undefined;
-      if (!isSkill && publicClient) {
+      const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+
+      // Parse the DuelCreated event from the receipt.
+      let duelId: bigint | undefined;
+      for (const log of receipt.logs) {
         try {
-          const fresh = (await publicClient.readContract({
-            address: VAULT_ADDRESS,
-            abi: VAULT_READ_FRAGMENTS,
-            functionName: 'vrfFeeFallback',
-          })) as bigint;
-          value = fresh > 0n ? fresh : 0n;
-        } catch {
-          dispatch({
-            type: 'SET_FAILED',
-            error: 'No se pudo comprobar la comisión de azar. Inténtalo de nuevo.',
+          const parsed = decodeEventLog({
+            abi: [VAULT_DUEL_CREATED_FRAGMENT],
+            data: log.data,
+            topics: log.topics,
           });
-          inFlightRef.current = false;
-          return;
-        }
-      }
-
-      try {
-        dispatch({ type: 'SET_SIGNING' });
-        const txHash = await writeContractAsync({
-          address: VAULT_ADDRESS,
-          abi: VAULT_QUEUE_WRITE_FRAGMENTS,
-          functionName: 'createDuelFromQueue',
-          args: [args.p1, args.p2, args.gameType, args.tierId],
-          chainId: CHAIN_ID,
-          value,
-        });
-        dispatch({ type: 'SET_PENDING', txHash });
-
-        const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
-
-        // Parse the DuelCreated event from the receipt.
-        let duelId: bigint | undefined;
-        for (const log of receipt.logs) {
-          try {
-            const parsed = decodeEventLog({
-              abi: [VAULT_DUEL_CREATED_FRAGMENT],
-              data: log.data,
-              topics: log.topics,
-            });
-            if (parsed.eventName === 'DuelCreated') {
-              const a = parsed.args as unknown as { duelId: bigint };
-              duelId = a.duelId;
-              break;
-            }
-          } catch {
-            // Not a DuelCreated event — skip.
+          if (parsed.eventName === 'DuelCreated') {
+            const a = parsed.args as unknown as { duelId: bigint };
+            duelId = a.duelId;
+            break;
           }
+        } catch {
+          // Not a DuelCreated event — skip.
         }
-
-        if (duelId === undefined) {
-          dispatch({
-            type: 'SET_FAILED',
-            error: 'No se pudo leer el duelo de la transacción. Inténtalo de nuevo.',
-          });
-          return;
-        }
-
-        dispatch({ type: 'SET_CREATED', duelId });
-      } catch (err) {
-        dispatch({ type: 'SET_FAILED', error: parseQueueError(err) });
-      } finally {
-        inFlightRef.current = false;
       }
-    },
-    [address, publicClient, writeContractAsync],
-  );
 
-  const reset = useCallback(() => {
+      if (duelId === undefined) {
+        dispatch({
+          type: 'SET_FAILED',
+          error: 'No se pudo leer el duelo de la transacción. Inténtalo de nuevo.',
+        });
+        return;
+      }
+
+      dispatch({ type: 'SET_CREATED', duelId });
+    } catch (err) {
+      dispatch({ type: 'SET_FAILED', error: parseQueueError(err) });
+    } finally {
+      inFlightRef.current = false;
+    }
+  };
+
+  const reset = () => {
     dispatch({ type: 'RESET' });
-  }, []);
+  };
 
   const isBusy = state.step === 'signing' || state.step === 'pending';
 

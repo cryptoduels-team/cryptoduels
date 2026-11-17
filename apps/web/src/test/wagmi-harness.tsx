@@ -20,7 +20,11 @@
  *    acting: the write path reads the connection at call time, not at render time.
  */
 
-import { VAULT_DUEL_CREATED_FRAGMENT } from '@cryptoduels/shared/constants/vault-abi';
+import {
+  VAULT_DUEL_CREATED_FRAGMENT,
+  VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
+} from '@cryptoduels/shared/constants/vault-abi';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useEffect } from 'react';
 import type { Chain } from 'viem';
 import {
@@ -57,10 +61,10 @@ const HARNESS_CHAIN: Chain = {
   contracts: { ...BASE_CHAIN.contracts, multicall3: undefined },
 };
 
-type RpcAnswers = Readonly<Record<string, unknown | ((params: unknown) => unknown)>>;
+export type RpcAnswers = Readonly<Record<string, unknown | ((params: unknown) => unknown)>>;
 
 /**
- * A `DuelCreated` receipt encoded from the real ABI fragment.
+ * A `DuelCreated` receipt encoded from the queue ABI fragment.
  *
  * Encoding it with viem rather than hand-writing topics is the point: a change to
  * the event shape makes the migrated tests fail, which is what a test is for.
@@ -70,36 +74,37 @@ export function receiptWithDuelCreated(args: {
   player1: `0x${string}`;
   player2: `0x${string}`;
   to: `0x${string}`;
+  gameType?: number;
+  tier?: number;
+  amount?: bigint;
 }): TransactionReceipt {
+  const gameType = args.gameType ?? 0;
+  const tier = args.tier ?? 1;
+  const amount = args.amount ?? 1_000_000n;
+
   const topics = encodeEventTopics({
     abi: [VAULT_DUEL_CREATED_FRAGMENT],
     eventName: 'DuelCreated',
     args: { duelId: args.duelId, player1: args.player1, player2: args.player2 },
   });
 
-  const data = encodeAbiParameters(
-    [
-      { type: 'uint8', name: 'gameType' },
-      { type: 'uint8', name: 'tier' },
-      { type: 'uint256', name: 'amount' },
-    ],
-    [0, 1, 1_000_000n],
-  );
-
   return {
     blockHash: `0x${'11'.repeat(32)}`,
     blockNumber: 100n,
     contractAddress: null,
-    cumulativeGasUsed: 21_000n,
+    cumulativeGasUsed: 80_000n,
     effectiveGasPrice: 20_000_000_000n,
     from: args.player1,
-    gasUsed: 21_000n,
+    gasUsed: 80_000n,
     logs: [
       {
         address: args.to,
         blockHash: `0x${'11'.repeat(32)}`,
         blockNumber: 100n,
-        data,
+        data: encodeAbiParameters(
+          [{ type: 'uint8' }, { type: 'uint8' }, { type: 'uint256' }],
+          [gameType, tier, amount],
+        ),
         logIndex: 0,
         removed: false,
         topics: topics as unknown as [Hex, ...Hex[]],
@@ -116,16 +121,67 @@ export function receiptWithDuelCreated(args: {
   };
 }
 
-/** A receipt for a transaction that emitted nothing. */
+/** A receipt for a queue write (enter/leave/renew) that emitted nothing. */
 export function receiptWithoutEvents(to: `0x${string}`): TransactionReceipt {
   return {
-    ...receiptWithDuelCreated({
-      duelId: 0n,
-      player1: HARNESS_ADDRESS,
-      player2: HARNESS_ADDRESS,
-      to,
-    }),
+    blockHash: `0x${'11'.repeat(32)}`,
+    blockNumber: 100n,
+    contractAddress: null,
+    cumulativeGasUsed: 21_000n,
+    effectiveGasPrice: 20_000_000_000n,
+    from: HARNESS_ADDRESS,
+    gasUsed: 21_000n,
     logs: [],
+    logsBloom: `0x${'00'.repeat(256)}`,
+    status: 'success',
+    to,
+    transactionHash: HARNESS_TX_HASH,
+    transactionIndex: 0,
+    type: 'eip1559',
+  };
+}
+
+/** A receipt for a `QueueEntered` event. */
+export function receiptWithQueueEntered(
+  player: `0x${string}`,
+  gameType: number,
+  tierId: number,
+  _amount: bigint,
+  _expiresAt: bigint,
+): TransactionReceipt {
+  const topics = encodeEventTopics({
+    abi: [VAULT_QUEUE_ENTERED_EVENT_FRAGMENT],
+    eventName: 'QueueEntered',
+    args: { player, gameType, tierId },
+  });
+
+  return {
+    blockHash: `0x${'11'.repeat(32)}`,
+    blockNumber: 100n,
+    contractAddress: null,
+    cumulativeGasUsed: 210_000n,
+    effectiveGasPrice: 20_000_000_000n,
+    from: player,
+    gasUsed: 210_000n,
+    logs: [
+      {
+        address: '0xc36fb6069f7104447553415d73b25eb9ffde3cac' as `0x${string}`,
+        blockHash: `0x${'11'.repeat(32)}`,
+        blockNumber: 100n,
+        data: '0x',
+        logIndex: 0,
+        removed: false,
+        topics: topics as unknown as [Hex, ...Hex[]],
+        transactionHash: HARNESS_TX_HASH,
+        transactionIndex: 0,
+      },
+    ],
+    logsBloom: `0x${'00'.repeat(256)}`,
+    status: 'success',
+    to: '0xc36fb6069f7104447553415d73b25eb9ffde3cac' as `0x${string}`,
+    transactionHash: HARNESS_TX_HASH,
+    transactionIndex: 0,
+    type: 'eip1559',
   };
 }
 
@@ -135,15 +191,21 @@ let currentAnswers: RpcAnswers = {};
 function answer(method: string, params: unknown): unknown {
   const scripted = currentAnswers[method];
 
-  if (typeof scripted === 'function') return (scripted as (p: unknown) => unknown)(params);
+  if (typeof scripted === 'function') {
+    const result = (scripted as (p: unknown) => unknown)(params);
+    return result;
+  }
   if (scripted !== undefined) return scripted;
 
   // Protocol-correct defaults: polling must never be what makes a test fail.
   switch (method) {
     case 'eth_chainId':
       return `0x${HARNESS_CHAIN.id.toString(16)}`;
+    // One block past the scripted receipt (block 100): viem waits for the
+    // transaction to have CONFIRMATIONS blocks beneath it, and a chain stuck
+    // at the receipt's own block hangs waitForTransactionReceipt forever.
     case 'eth_blockNumber':
-      return '0x64';
+      return '0x65';
     case 'eth_getTransactionCount':
       return '0x0';
     case 'eth_gasPrice':
@@ -310,13 +372,16 @@ export function harness(answers: RpcAnswers = {}): Harness {
   // `vi.unstubAllGlobals()` in afterEach.
   vi.stubGlobal('fetch', harnessFetch);
   const config = createHarnessConfig();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   const Wrapper = ({ children }: { children: ReactNode }) => (
-    // reconnectOnMount would wipe the connection this tree establishes itself.
-    <WagmiProvider config={config} reconnectOnMount={false}>
-      <ConnectOnMount />
-      {children}
-    </WagmiProvider>
+    <QueryClientProvider client={queryClient}>
+      {/* reconnectOnMount would wipe the connection this tree establishes itself. */}
+      <WagmiProvider config={config} reconnectOnMount={false}>
+        <ConnectOnMount />
+        {children}
+      </WagmiProvider>
+    </QueryClientProvider>
   );
 
   return {

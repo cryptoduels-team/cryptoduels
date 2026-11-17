@@ -4,7 +4,7 @@ import {
   VAULT_QUEUE_ENTERED_EVENT_FRAGMENT,
   VAULT_QUEUE_READ_FRAGMENTS,
 } from '@cryptoduels/shared/constants/vault-abi';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { decodeEventLog } from 'viem';
 import { useReadContract, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
@@ -66,8 +66,18 @@ export function useQueueEntry() {
     }
 
     try {
-      const raw = entryRaw as unknown as [bigint, bigint, number, number];
-      const [amount, expiresAt, tier, gameType] = raw;
+      // viem decodes a struct return as a named object; accept both shapes so a
+      // change in viem's output shape fails loudly in tests instead of silently
+      // parsing undefineds.
+      const raw = entryRaw as unknown as
+        | [bigint, bigint, number, number]
+        | { amount: bigint; expiresAt: bigint; tier: number; gameType: number };
+      const values = Array.isArray(raw) ? raw : [raw.amount, raw.expiresAt, raw.tier, raw.gameType];
+      const [amountRaw, expiresAtRaw, tierRaw, gameTypeRaw] = values;
+      const amount = BigInt(amountRaw);
+      const expiresAt = BigInt(expiresAtRaw);
+      const tier = Number(tierRaw);
+      const gameType = Number(gameTypeRaw);
       const now = BigInt(Math.floor(Date.now() / 1000));
       const active = now < expiresAt && amount > 0n;
       const secondsRemaining = active ? Number(expiresAt - now) : 0;
@@ -118,9 +128,9 @@ export function useQueueEntry() {
   }, []);
 
   // Expose manual refetch for button clicks.
-  const manualRefetch = useCallback(async () => {
+  const manualRefetch = async () => {
     await refetch();
-  }, [refetch]);
+  };
 
   return {
     entry: entry ?? null,

@@ -1,7 +1,7 @@
 'use client';
 
 import { VAULT_QUEUE_WRITE_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
-import { useCallback, useReducer, useRef } from 'react';
+import { useReducer, useRef } from 'react';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -60,41 +60,38 @@ export function useEnterQueue() {
    * After confirmation the hook just tracks state transitions — the entry
    * itself is read back via useQueueEntry which watches QueueEntered events.
    */
-  const enter = useCallback(
-    async (gameType: number, tierId: number) => {
-      if (inFlightRef.current) return;
-      inFlightRef.current = true;
+  const enter = async (gameType: number, tierId: number) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
 
-      if (!address || !VAULT_ADDRESS || !publicClient) {
-        dispatch({ type: 'SET_FAILED', error: 'Billetera no conectada o RPC no disponible.' });
-        inFlightRef.current = false;
-        return;
-      }
+    if (!address || !VAULT_ADDRESS || !publicClient) {
+      dispatch({ type: 'SET_FAILED', error: 'Billetera no conectada o RPC no disponible.' });
+      inFlightRef.current = false;
+      return;
+    }
 
-      try {
-        dispatch({ type: 'SET_SIGNING' });
-        const txHash = await writeContractAsync({
-          address: VAULT_ADDRESS,
-          abi: VAULT_QUEUE_WRITE_FRAGMENTS,
-          functionName: 'enterQueue',
-          args: [gameType, tierId],
-          chainId: CHAIN_ID,
-        });
-        dispatch({ type: 'SET_PENDING', txHash });
-        await publicClient.waitForTransactionReceipt({ hash: txHash });
-        dispatch({ type: 'RESET' });
-      } catch (err) {
-        dispatch({ type: 'SET_FAILED', error: parseQueueError(err) });
-      } finally {
-        inFlightRef.current = false;
-      }
-    },
-    [address, publicClient, writeContractAsync],
-  );
+    try {
+      dispatch({ type: 'SET_SIGNING' });
+      const txHash = await writeContractAsync({
+        address: VAULT_ADDRESS,
+        abi: VAULT_QUEUE_WRITE_FRAGMENTS,
+        functionName: 'enterQueue',
+        args: [gameType, tierId],
+        chainId: CHAIN_ID,
+      });
+      dispatch({ type: 'SET_PENDING', txHash });
+      await publicClient.waitForTransactionReceipt({ hash: txHash });
+      dispatch({ type: 'RESET' });
+    } catch (err) {
+      dispatch({ type: 'SET_FAILED', error: parseQueueError(err) });
+    } finally {
+      inFlightRef.current = false;
+    }
+  };
 
-  const reset = useCallback(() => {
+  const reset = () => {
     dispatch({ type: 'RESET' });
-  }, []);
+  };
 
   const isBusy = state.step === 'signing' || state.step === 'pending';
 

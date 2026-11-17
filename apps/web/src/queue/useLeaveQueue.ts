@@ -1,7 +1,7 @@
 'use client';
 
 import { VAULT_QUEUE_WRITE_FRAGMENTS } from '@cryptoduels/shared/constants/vault-abi';
-import { useCallback, useReducer, useRef } from 'react';
+import { useReducer, useRef } from 'react';
 import { usePublicClient, useWriteContract } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -51,7 +51,7 @@ function useQueueWrite(fnName: 'leaveQueue' | 'renewEntry') {
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
   const inFlightRef = useRef(false);
 
-  const execute = useCallback(async () => {
+  const execute = async () => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
 
@@ -78,11 +78,11 @@ function useQueueWrite(fnName: 'leaveQueue' | 'renewEntry') {
     } finally {
       inFlightRef.current = false;
     }
-  }, [address, fnName, publicClient, writeContractAsync]);
+  };
 
-  const reset = useCallback(() => {
+  const reset = () => {
     dispatch({ type: 'RESET' });
-  }, []);
+  };
 
   const isBusy = state.step === 'signing' || state.step === 'pending';
 

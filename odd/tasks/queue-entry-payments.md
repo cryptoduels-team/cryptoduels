@@ -110,3 +110,21 @@ la segunda firma.
   slice pequeño: incluye reescribir esa infraestructura al modelo «un jugador crea y el evento
   anuncia». Y no admite un slice intermedio seguro: solo entrar en la cola ya cobra dos veces, porque
   la apuesta queda en escrow y el worker sigue debitando `balances`.
+- **L7 (2026-11-16, T4 y T5 ejecutados):** el worker ya no firma: la saga notifica
+  \`match:commit_required\` a ambos jugadores (rol "creator" para ambos, el contrato resuelve quién
+  gana) y el anuncio llega por el evento \`DuelCreated\`, que no depende de nadie. 15 archivos de test
+  con conducta eliminada se borraron; los de conducta conservada (dedup, compensación, check inDuel)
+  se reescribieron al nuevo observable. 2 archivos de producción muertos tras el cambio
+  (fast-path de receipt y su check) eliminados. La web tiene el módulo \`queue/\`: \`useEnterQueue\`,
+  \`useLeaveQueue\`, \`useRenewEntry\`, \`useCreateDuelFromQueue\`, \`useQueueEntry\`, \`QueueSection\`
+  montada donde estaba \`DuelIntentSection\`. El estado WS guarda \`commitRequired\` (rival, juego,
+  tier, expiración). ABI compartido: fragmentos de cola + mutability pins. Suites: contratos 685/685,
+  worker 2986 pass, web 2503 pass, coberturas sobre umbral en ambas apps.
+- **Ventana de despliegue (corrección de L4):** con la cola on-chain, el orden "web+worker antes del
+  upgrade" deja una **ventana de emparejamiento roto**: la web nueva llama \`enterQueue\`, que el
+  vault viejo no tiene. Es simétrico al orden inverso (el lobby viejo llama \`createDuelIntent\`, que
+  el vault nuevo no tiene). En Saigon la ventana se acepta; en mainnet habrá que coordinar el cutover
+  o añadir un feature flag de entrada a cola. Anotado para el plan de despliegue, no para esta rama.
+- **Follow-up UX nombrado:** la página \`/matchmaking\` (\`LiveMatchmaking\`) no renderiza el CTA de
+  crear al llegar \`commit_required\`; el CTA está en el lobby. Funciona porque el duelo se anuncia
+  por evento, pero la página queda en "buscando". Corregir antes del E2E de dos jugadores reales.
