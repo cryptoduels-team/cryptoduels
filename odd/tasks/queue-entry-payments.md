@@ -146,3 +146,15 @@ la segunda firma.
   recibir \`commit_required\`; el CTA vive en el lobby. Arreglar antes del E2E de T6.
 - **Estado de la rama:** contratos 685/685, worker 2986/2986, web 2503/2503, coberturas sobre
   umbral, todos los gates de pre-push en verde.
+- **L9 (2026-11-17, T6 preparado y BLOQUEADO por la secuencia de release):** los tres scripts
+  Saigon (`e2e-chance-duel.ts`, `e2e/duel-saigon.ts`, `e2e/keeper-saigon.ts`) ya conducen la cola
+  (dos `enterQueue` + un `createDuelFromQueue`) y compilan; el script de chance además verifica que
+  ambas entradas quedan consumidas. Lo que falta no es código, es permiso y orden:
+  1. merge de la rama a `main` (decisión del director),
+  2. deploy de la web y el worker (llevan `enterQueue`/`createDuelFromQueue` y el matcher sin firma),
+  3. **después** upgrade del proxy en Saigon (si se hace antes, el lobby desplegado —que aún llama
+     `createDuelIntent`— deja de funcionar),
+  4. `disableOperatorDuelCreation()` cuando 1-3 estén verificados,
+  5. ejecutar `npx tsx scripts/e2e-chance-duel.ts` y `npx tsx scripts/e2e/duel-saigon.ts` con las dos
+     claves reales; el segundo incluye el duelo que expira y se reembolsa.
+  En el vault actual el primer write falla con "function not found": es la señal honesta, no un bug.
