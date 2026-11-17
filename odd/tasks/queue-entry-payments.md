@@ -128,3 +128,21 @@ la segunda firma.
 - **Follow-up UX nombrado:** la página \`/matchmaking\` (\`LiveMatchmaking\`) no renderiza el CTA de
   crear al llegar \`commit_required\`; el CTA está en el lobby. Funciona porque el duelo se anuncia
   por evento, pero la página queda en "buscando". Corregir antes del E2E de dos jugadores reales.
+- **L8 (2026-11-16/17, T5 ejecutado):** la web tiene el módulo \`queue/\`: \`useEnterQueue\`,
+  \`useLeaveQueue\`/\`useRenewEntry\`, \`useCreateDuelFromQueue\`, \`useQueueEntry\` y \`QueueSection\`
+  en el punto de montaje de la expuesta \`DuelIntentSection\`. El ABI compartido declara los
+  fragmentos de cola con mutability pins (createDuelFromQueue payable; enter/renew no). El módulo
+  \`duel-intent\` completo se borró junto con el panel huérfano \`PlayerDuelPanel\`. El flujo de
+  escritura compartido vive en \`useQueueWrite\` (entrada/salida/renovación).
+- **Corrección de producción encontrada por la migración de tests:** \`useQueueEntry\` hacía
+  destrukturación array sobre un struct que viem devuelve como objeto con nombres (\`raw[0]\` era
+  \`undefined\`); el parser acepta ambas formas ahora. El arnés wagmi (\`test/wagmi-harness.tsx\` +
+  \`harness-receipts.ts\` + \`harness-constants.ts\`) volvió a ser la base de los tests de cola,
+  con dos semánticas restauradas (receipts scripts y confirmación de bloque).
+- **Ventana de despliegue (L7, mantiene):** la web nueva llama \`enterQueue\`, que el vault viejo
+  no tiene; y la web vieja llama \`createDuelIntent\`, que el vault nuevo no tiene. En Saigon la
+  ventana se acepta; en mainnet, cutover coordinado o flag.
+- **Follow-up UX pendiente:** \`/matchmaking\` (\`LiveMatchmaking\`) no renderiza el CTA de crear al
+  recibir \`commit_required\`; el CTA vive en el lobby. Arreglar antes del E2E de T6.
+- **Estado de la rama:** contratos 685/685, worker 2986/2986, web 2503/2503, coberturas sobre
+  umbral, todos los gates de pre-push en verde.
