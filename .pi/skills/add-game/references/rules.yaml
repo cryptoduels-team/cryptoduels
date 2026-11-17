@@ -84,7 +84,7 @@ rules:
     severity: error
 
   - id: add-game-no-distinct-pair
-    type: anti-pattern
+    type: pattern
     target: "contracts/contracts/GameResolver.sol|packages/shared/src/types/game-plugin.ts"
     expect: "_distinctPair|distinctPair"
     description: "VRF games MUST use _distinctPair/distinctPair to guarantee different values per player — ties are structurally impossible. Using modular arithmetic with tiebreaker bits (old pattern) should be abandoned for new games."
@@ -112,7 +112,7 @@ rules:
     severity: error
 
   - id: add-game-skill-draw-no-refund
-    type: anti-pattern
+    type: pattern
     target: "contracts/contracts/CryptoDuelsVaultSkill.sol"
     expect: "resolveSkillDraw"
     description: "resolveSkillDraw does NOT do full refund — it resolves with a winner using on-chain VRF seed + replayHash (keccak256(seed, replayHash) % 2 + 1). Prize and fee are distributed. Old docs claiming 'full refund' are incorrect."
