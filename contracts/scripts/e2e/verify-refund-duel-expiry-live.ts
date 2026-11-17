@@ -121,6 +121,30 @@ async function main() {
   };
 
   /**
+   * Plain funding transfer from the deployer with the same nonce-safe retry as
+   * the contract writes: funding bursts are exactly where this RPC lags first.
+   */
+  const fundFromDeployer = async (to: Address, value: bigint): Promise<`0x${string}`> => {
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      try {
+        const nonce = await pub.getTransactionCount({
+          address: deployer.address,
+          blockTag: 'pending',
+        });
+        const hash = await deployerWallet.sendTransaction({ to, value, nonce });
+        await pub.waitForTransactionReceipt({ hash });
+        return hash;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (attempt === 6 || !msg.includes('nonce')) throw err;
+        console.log(`  funding rejected (attempt ${attempt}: nonce lag), retrying`);
+        await sleep(4_000);
+      }
+    }
+    throw new Error('funding: unrecoverable after retries');
+  };
+
+  /**
    * Send with a pending-nonce read and retries. This RPC lags the nonce after a
    * burst (learned live in october's A21 run): the tx comes back "nonce too low"
    * and viem caches the stale value. Every write goes through here.
@@ -182,16 +206,18 @@ async function main() {
       transport: http(RPC),
     });
     const who = wallet.account.address;
-    const ronHash = await deployerWallet.sendTransaction({
-      to: who,
-      value: feeValue * 5n + parseUnits('0.4', 18),
-    });
+    const ronHash = await fundFromDeployer(who, feeValue * 5n + parseUnits('0.4', 18));
     await pub.waitForTransactionReceipt({ hash: ronHash });
+    const mintNonce = await pub.getTransactionCount({
+      address: deployer.address,
+      blockTag: 'pending',
+    });
     const usdcHash = await deployerWallet.sendTransaction({
       to: USDC,
       data: ('0xa9059cbb' +
         who.slice(2).toLowerCase().padStart(64, '0') +
         (entry * 2n).toString(16).padStart(64, '0')) as `0x${string}`,
+      nonce: mintNonce,
     });
     await pub.waitForTransactionReceipt({ hash: usdcHash });
     // Approve first: the vault pulls USDC, and this exact per-deposit allowance
@@ -304,10 +330,7 @@ async function main() {
       chain: saigon,
       transport: http(RPC),
     });
-    const outHash = await deployerWallet.sendTransaction({
-      to: outsider.account.address,
-      value: parseUnits('0.2', 18),
-    });
+    const outHash = await fundFromDeployer(outsider.account.address, parseUnits('0.2', 18));
     await pub.waitForTransactionReceipt({ hash: outHash });
 
     const _aBefore = (await bal(addrA)) as bigint;
