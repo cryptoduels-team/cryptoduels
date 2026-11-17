@@ -83,3 +83,27 @@ y el pago del VRF quedan como pérdida pequeña y asumida.
   forma parte de ninguna aserción. T5 debe (a) añadir acciones de cola al `Handler`, y (b) cambiar la
   aserción a `sum(balances) + vault.totalEscrow() == balanceOf(vault)`, que es la identidad real y la
   que cubre la cola. Requiere su propio ciclo de `forge test`.
+
+- **L5 (corrección del director: la recuperación no puede ser una operación).** `releaseExpiredEntry`
+  no debe ser algo que accione el jugador ni nosotros. Se reescribe el mecanismo como **cobro
+  perezoso**: `withdraw` liquida la entrada caducada antes de mirar el saldo, así que el jugador
+  saca su dinero y el stake sale con él, sin saber que la entrada caducó y sin ninguna segunda
+  llamada. `releaseExpiredEntry` se queda como válvula de higiene, no como camino obligatorio.
+  Contra-caso pinado: retirar con una entrada **viva** no la toca (si la tocara, un jugador podría
+  sacar el stake mientras el emparejador aún tiene la marca y el escrow quedaría corto).
+  Verificado: 17/17 en cola, suite completa **690/690**, bytecode **23 476 / 24 576** (margen 1 100).
+- **L6 (lo que el invariante NO caza, comprobado por experimento).** Se añadieron al `Handler` las
+  acciones `enterQueue`, `leaveQueue` y `warpAhead`, y `AccountingInvariant` pasa a afirmar
+  `sum(balances) + totalEscrow == balanceOf(vault)` en vez de sumar una variable muerta.
+  **Con el bug del stake reintroducido a propósito, el invariante sigue en verde**: el dinero está
+  en el vault de todos modos; lo que miente es el escrow contra las entradas vivas.
+- **L7 (el invariante que sí generaliza, especificado y NO implementado).** Es la composición:
+  `totalEscrow == 2 × (suma de importes de duelos ACTIVE) + (suma de importes de entradas abiertas)`.
+  Con el bug, el segundo término suma un stake y el primero cuenta dos: falla. Dos trampas medidas
+  antes de tocarlo: (a) el ghost del Handler es una **pila** (`escrowOf[activeDuelCount]`), y
+  `fulfillVrfNext` libera la última ranura aunque el duelo resuelto no sea el último creado — con
+  importes distintos por tier el ghost miente y el invariante daría un falso positivo; hay que
+  indexar por `vrfRequestToDuelId(reqHash)` o derivar el importe del propio vault; (b) destripar el
+  struct `Duel` de 12 campos en Solidity con el enum `DuelStatus` intercalado no compila por
+  conversión implícita, así que la versión derivada del vault necesita un helper tipado. Sin esto,
+  otro bug de esta familia vuelve a pasar en silencio.
