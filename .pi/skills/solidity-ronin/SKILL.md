@@ -3,7 +3,8 @@ name: solidity-ronin
 description: >-
   Smart contract development on Ronin blockchain (now Ethereum L2 via OP Stack, migrated 2026-05-12)
   with Solidity 0.8.38 (project pin, `evmVersion: "prague"` — ADR-0028), UUPS proxy via hardhat-deploy,
-  Ronin VRF integration, OpenZeppelin v5.7.0 (stable), Slither 0.11.x + Aderyn static analysis,
+  Ronin VRF integration, OpenZeppelin v5.7.0 (stable), Slither 0.11.x static analysis
+  (Aderyn retired 2026-11-13 — npm publisher removed),
   Foundry v1.9.0 (test patterns). Sourcify verification. Hardhat ^3.17.0 (project pin) / 3.21.2 (latest).
   Use when writing Solidity contracts, deploying to Ronin/Saigon, integrating VRF, or working with
   hardhat-deploy and UUPS proxies. Triggers on .sol files, hardhat.config, deploy/ scripts,
@@ -18,7 +19,7 @@ auto_invoke:
   - "verificar en Sourcify"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  lastVerified: "2026-10-13"
+  lastVerified: "2026-11-17"
   filePattern:
     - "contracts/**/*.sol"
     - "**/hardhat.config.*"
@@ -354,18 +355,18 @@ test/
 
 > **Deep dive**: See [references/testing-patterns.md](references/testing-patterns.md)
 
-## Static Analysis — Slither 0.11.x + Aderyn
+## Static Analysis — Slither 0.11.x
 
-Usar Slither + Aderyn como segundo opinion post-compilacion. El CI debe ejecutar ambos antes de deploy.
+Usar Slither como analisis estatico principal. **Aderyn está retirado**: upstream [README](https://github.com/cyfrin/aderyn) indica literalmente "Aderyn is retired and no longer maintained. There are no supported installation or upgrade paths." — sin nuevas releases ni soporte. El repo sigue teniendo el script `security:aderyn` (en `contracts/package.json`) y el workflow `.github/workflows/aderyn.yml` (cron, no bloqueante en PRs); es deuda declarada. Retirar script + workflow es decision del director, no de un refresh de skills.
 
 | Herramienta | Version | Proposito | Comando base |
 |-------------|---------|-----------|-------------|
-| **Slither** | 0.11.6+ | Analisis estatico — detecta anti-patterns, vulnerabilidades, centralization risks | `slither .` (desde carpeta `contracts/`) |
-| **Aderyn** | 0.6.8+ | Analisis estatico complementario — deteccion de vulnerabilidades semânticas | `aderyn .` (desde carpeta `contracts/`) |
+| **Slither** | 0.11.6+ | Analisis estatico — detecta anti-patterns, vulnerabilidades, centralization risks | `bash scripts/security-slither-wsl.sh` (desde root del repo) |
+| **Aderyn** | ~~0.6.8+~~ RETIRADO | Upstream retirado (README oficial, sin soporte) | Deuda declarada en repo — script y workflow existentes |
+
+> Slither es una herramienta Python (`slither-analyzer` pip), no un paquete npm. `pnpm dlx slither` siempre falla. El repo lo ejecuta a través de `scripts/security-slither-wsl.sh` (invocado por [`.github/workflows/slither.yml`](https://github.com/cryptoduels/cryptoduels/blob/main/.github/workflows/slither.yml)). El script configura un venv con Python ≤ 3.13 (0.11.6 crashea en 3.14) e instala `slither-analyzer==0.11.6` via pip.
 
 **Slither 0.11.6** (latest, 2026-07-28, [release](https://github.com/crytic/slither/releases/tag/0.11.6)): soporte para `solc 0.8.35` ERC7201 comptime builtin ([PR #3015](https://github.com/crytic/slither/pull/3015)), soporte Hardhat v3 y Sourcify, y 17-27% mas rapido en el transitive closure. Detectores nuevos relevantes para los flujos de fondos de CryptoDuels: `msg-value-in-nonpayable`, `reentrancy-balance` (chequeos de balance dentro de funciones mutables) y `unindexed-event-address` (afecta los logs estructurados de movimientos de fondos). Flags nuevos: `--warn-unused-ignores` (detecta `slither-disable` innecesarios — util porque el repo arrastra supresiones por los false positives de UUPS) y el printer `entry-points` (lista las externals que cambian estado). `similar-names` fue eliminado en 0.11.0 por lento. Compatibilidad con OZ v5.7 — verificar false positives en UUPS + Ronin. Slither MCP server disponible para integrar en CI/CD.
-
-**Aderyn 0.6.8** (latest, 2026-01-22, [release](https://github.com/Cyfrin/aderyn/releases/tag/aderyn-v0.6.8)): MCP server en produccion (integrable junto al de Slither), API de grep para filtrar hallazgos y migracion del Makefile interno a justfile. No cambia el reporte que consume `contracts/`.
 
 **Ronin-specific false positives comunes**:
 - `solc-version` — False positive: el detector compara con el último release y el pin del proyecto es deliberado (0.8.38 + `prague`, ADR-0028). Ignorar solo mientras el pin sea 0.8.38 o superior.
@@ -374,30 +375,31 @@ Usar Slither + Aderyn como segundo opinion post-compilacion. El CI debe ejecutar
 
 **CI recommended**:
 ```bash
-cd contracts
-npx slither . --detectable-assertions 2>/dev/null | tee slither-report.md
-npx aderyn . --output aderyn-report.md --json aderyn-report.json
+# Desde root del repo (workflow .github/workflows/slither.yml)
+bash scripts/security-slither-wsl.sh "$PWD" "$PWD/skellier-results.json"
 ```
 
 Ver `slither-analysis` skill para configuracion avanzada de detectores, false positive handling para UUPS + OZ v5, Ronin-specific patterns, y triage-by-severity.
-Ver `aderyn-analysis` skill para configuracion centralization risks, report interpretation, y auditor-mode.
+Ver `aderyn-analysis` skill para configuracion centralization risks, report interpretation, y auditor-mode — aunque Aderyn está retirado, la skill existe como referencia histórica.
 
 ## Deploy & Verify
 
 ### Deploy with hardhat-deploy
 
-**Version note**: CryptoDuels pins `hardhat-deploy: ^2.0.26` and `rocketh: ^0.21.0` (`contracts/package.json`), and the lockfile resolves 2.0.26 / 0.21.0. The project has **not yet adopted** 2.0.30 / 0.23.x. Adoption requires editing `package.json` and running `pnpm install` (never edit `pnpm-lock.yaml` manually). This decision is scope for a separate dependency task — not automatically rolled into a skill version refresh.
+**Version note**: CryptoDuels pins `hardhat-deploy: ^2.3.0` and `rocketh: ^0.26.2` (`contracts/package.json`), resolved from lockfile. Deployment uses `contracts/package.json` scripts that encode preflight + compile + deploy.
 
 ```bash
-cd contracts && npx hardhat deploy --network saigon    # testnet
-cd contracts && npx hardhat deploy --network ronin      # mainnet
+pnpm --filter contracts run deploy:saigon    # testnet (preflight → compile → deploy)
+pnpm --filter contracts run deploy:mainnet   # mainnet (preflight → compile → deploy)
 ```
 
-**hardhat-deploy 2.0.30 / rocketh 0.23.1** (npm latest, [CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/hardhat-deploy/CHANGELOG.md)):
-- **rocketh 0.23.0** (2026-09-27, minor): non-fork runs **reject** startup when the node reports a chain ID different from the environment's declared one, instead of warning — a hostile or wrong RPC could otherwise collect transactions signed for mainnet ([daa5edc](https://github.com/wighawag/rocketh/commit/daa5edc)). Private keys are redacted in named-account resolution errors (`<redacted>`) ([f001ace](https://github.com/wighawag/rocketh/commit/f001ace)). Fork runs are unchanged — use `--is-fork` instead of `HARDHAT_FORK`.
-- **rocketh 0.23.1** (2026-09-30, patch): local dev chains (31337/1337) warn and continue on chain-id mismatch again, restoring `anvil --fork-url` as `localhost` workflows that 0.23.0 broke; every other environment still refuses a mismatch off a fork, and the error lists its fixes ([CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/rocketh/CHANGELOG.md)).
-- **hardhat-deploy 2.0.30** (patch): dependency bump to rocketh 0.23.0; no other changes ([CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/hardhat-deploy/CHANGELOG.md)).
-- **rocketh 0.22.0** (minor): `legacy` transaction support — chains that reject EIP-1559 can use `transactionType: 'legacy'` in deploy/tx configs ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.22.0)). Useful for testing on legacy-only chains.
+**hardhat-deploy 2.3.0 / rocketh 0.26.2** (npm latest, [CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/hardhat-deploy/CHANGELOG.md) · [rocketh releases](https://github.com/wighawag/rocketh/releases)).
+
+> **Historic notes** (outdated versions kept for reference):
+> - **rocketh 0.23.0** (2026-09-27, minor): non-fork runs **reject** startup on chain-id mismatch ([daa5edc](https://github.com/wighawag/rocketh/commit/daa5edc)). Private keys redacted in errors (`<redacted>`) ([f001ace](https://github.com/wighawag/rocketh/commit/f001ace)).
+> - **rocketh 0.23.1** (2026-09-30, patch): restored `anvil --fork-url` on dev chains ([CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/rocketh/CHANGELOG.md)).
+> - **hardhat-deploy 2.0.30** (patch): bumped rocketh to 0.23.0 ([CHANGELOG](https://raw.githubusercontent.com/wighawag/rocketh/main/packages/hardhat-deploy/CHANGELOG.md)).
+> - **rocketh 0.22.0** (minor): `legacy` transaction support (`transactionType: 'legacy'`) ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.22.0)).
 
 Deploy scripts go in `deploy/` directory with numbered prefixes:
 
@@ -460,9 +462,13 @@ export default func;
 
 ### Verify with Sourcify
 
+hardhat-deploy no tiene script dedicado para Sourcify; el comando canonico usa el binario local:
+
 ```bash
-cd contracts && npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
+pnpm --filter contracts exec hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
 ```
+
+Nunca `pnpm dlx hardhat` — `dlx` descarga una copia aislada fuera del proyecto. Usa el hardhat local instalado en `node_modules/` de `contracts/`.
 
 **Note trailing slash** in the endpoint URL. Without it: 404 error.
 

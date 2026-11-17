@@ -17,7 +17,7 @@
 | Goldsky Ronin chain page | https://docs.goldsky.com/chains/ronin |
 | Goldsky deploy subgraphs | https://docs.goldsky.com/subgraphs/deploying-subgraphs |
 | Goldsky deploy instant subgraph (--from-abi) | https://docs.goldsky.com/subgraphs/guides/create-a-low-code-subgraph |
-| Goldsky Mirror pipelines docs | https://docs.goldsky.com/mirror/introduction |
+| Goldsky Mirror pipelines docs (retired 2026-08-19, historical only) | https://docs.goldsky.com/turbo/mirror-to-turbo |
 | Goldsky Turbo pipelines docs | https://docs.goldsky.com/turbo-pipelines/introduction |
 | Goldsky Compose docs | https://docs.goldsky.com/compose/introduction |
 | Goldsky supported networks | https://docs.goldsky.com/chains/supported-networks.md |
