@@ -47,11 +47,13 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
     );
     event QueueLeft(address indexed player, uint96 amount);
     event QueueRenewed(address indexed player, uint64 expiresAt);
-
     // ─── Errors ───────────────────────────────────────────────────────
 
     error AlreadyQueued(address player, uint64 expiresAt);
     error NoQueueEntry(address player);
+    /// @dev Raised when cleanup is asked for an entry that is still live: the
+    ///      matcher may already hold it, so releasing it would race a duel.
+    error QueueEntryNotExpired(address player, uint64 expiresAt);
     /// @notice One of the two players is not waiting for this tier and game.
     error NotReady(address player, uint8 tierId, uint8 gameType);
     /// @notice Two entries of different tiers cannot share a pot.
@@ -80,6 +82,10 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         // A live entry is a commitment: overwrite would silently change the tier
         // the player is waiting for while the matcher already holds the old one.
         if (entry.expiresAt > block.timestamp) revert AlreadyQueued(msg.sender, entry.expiresAt);
+        // An expired entry is not "no entry": its stake is still escrowed. Every
+        // write path goes through _settleEntry so the money comes back before the
+        // slot is reused. Without this the previous stake lost its owner on-chain.
+        if (entry.expiresAt != 0) _settleEntry(msg.sender);
 
         uint256 amount = tier.amount;
         if (amount > type(uint96).max) revert AmountTooLarge(amount);
@@ -108,11 +114,31 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
         QueueEntry memory entry = _queue[msg.sender];
         if (entry.expiresAt == 0) revert NoQueueEntry(msg.sender);
 
-        delete _queue[msg.sender];
-        balances[msg.sender] += entry.amount;
-        totalEscrow -= entry.amount;
+        _settleEntry(msg.sender);
 
         emit QueueLeft(msg.sender, entry.amount);
+    }
+
+    /**
+     * @notice Clean up an abandoned entry once its TTL passed. Permissionless.
+     * @dev The player can always leave on their own, so this is not how a stake
+     *      comes back — it is how the escrow stops depending on them coming back.
+     *      A lost key or an abandoned wallet would otherwise leave USDC escrowed
+     *      forever with `totalEscrow` asserting a claim nobody can spend.
+     *
+     *      Full refund: no service was delivered and no randomness was paid for,
+     *      so there is nothing to charge and no bounty to fund. The caller pays
+     *      its own gas, exactly like the worker's keeper does.
+     * @param player The entry to release.
+     */
+    function releaseExpiredEntry(address player) external nonReentrant {
+        QueueEntry memory entry = _queue[player];
+        if (entry.expiresAt == 0) revert NoQueueEntry(player);
+        if (entry.expiresAt > block.timestamp) revert QueueEntryNotExpired(player, entry.expiresAt);
+
+        _settleEntry(player);
+
+        emit QueueLeft(player, entry.amount);
     }
 
     /**
@@ -249,5 +275,14 @@ abstract contract CryptoDuelsVaultQueue is CryptoDuelsVaultIntents {
     ///      been escrowed since `enterQueue`, so only the mark is cleared.
     function _consumeQueueEntry(address player) internal {
         delete _queue[player];
+    }
+
+    /// @dev Retire the entry and give the stake back. The ONLY place a queue stake
+    ///      leaves escrow without becoming a duel, so no path can forget the refund.
+    function _settleEntry(address player) internal {
+        uint96 amount = _queue[player].amount;
+        delete _queue[player];
+        balances[player] += amount;
+        totalEscrow -= amount;
     }
 }

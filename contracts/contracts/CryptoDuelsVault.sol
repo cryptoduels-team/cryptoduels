@@ -55,15 +55,17 @@ contract CryptoDuelsVault is CryptoDuelsVaultQueue
         // reinitializer cannot be replayed on a future upgrade.
     }
 
-    /// @notice One-shot V9 init: seeds `duelExpirationBlocks=300` (10 min @ 2 s) if zero.
+    /// @notice One-shot V9 init: seeds `duelExpirationBlocks=450` (15 min @ 2 s) if zero.
     ///         Version 9 (not 7): proxies upgraded through the V7/V8 series already
     ///         consumed reinitializer(7)/reinitializer(8), which would revert here and
     ///         leave the value unseeded. Failure mode is safe by construction: while
     ///         the value is 0, expireDuel reverts DuelExpirationNotSeeded (expiration
     ///         disabled, no instant-expiry drain) until the admin seeds it — via this
     ///         init or `setDuelExpirationBlocks`.
+    ///         The window is a player promise, not a gas budget: a live proxy retunes it
+    ///         with `setDuelExpirationBlocks`, so this only seeds fresh deployments.
     function reinitializeV9() public reinitializer(9) onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (duelExpirationBlocks == 0) { duelExpirationBlocks = 300; emit DuelExpirationBlocksUpdated(0, 300, msg.sender); }
+        if (duelExpirationBlocks == 0) { duelExpirationBlocks = 450; emit DuelExpirationBlocksUpdated(0, 450, msg.sender); }
     }
 
     /// @notice One-shot V12 init: seeds the refund bounty on a proxy deployed

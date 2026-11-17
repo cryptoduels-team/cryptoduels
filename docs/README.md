@@ -242,6 +242,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [adr/0034-saigon-vrf-self-operated-coordinator.md](adr/0034-saigon-vrf-self-operated-coordinator.md) | **D** — Saigon operará su propio coordinador VRF ECVRF (interfaz idéntica a mainnet, verificador witnet MIT, oráculo del keeper); mainnet conserva el coordinador canónico | 2026-11-12 |
 | [adr/0035-operator-wallet-custody-and-spending-limits.md](adr/0035-operator-wallet-custody-and-spending-limits.md) | **D** — custodia sellada, rotación con ventana aceptada, saldo en duelos servibles y tope de gasto | 2026-11-16 |
 | [adr/0036-entry-per-player-replaces-duel-intent.md](adr/0036-entry-per-player-replaces-duel-intent.md) | **D** — una entrada por jugador sustituye la intención de duelo; el jugador paga gas y fee | 2026-11-16 |
+| [adr/0037-refund-window-and-deterministic-queue-cleanup.md](adr/0037-refund-window-and-deterministic-queue-cleanup.md) | **D** — reembolso a los 15 min con comisión retenida; ningún duelo jugado se reembolsa; `releaseExpiredEntry` limpia la cola | 2026-11-17 |
 
 ## Runbooks — `docs/runbooks/`
 

@@ -3,7 +3,8 @@
  *
  * Covers the three promises the entry makes: it locks exactly the tier amount,
  * it can always be taken back (even while the vault is paused), and an abandoned
- * entry cannot hold a stake past its TTL because anyone can release it.
+ * entry cannot hold a stake past its TTL because `releaseExpiredEntry` liquidates
+ * it for anyone (ADR-0037).
  *
  * NOT covered here: duel creation from two entries (slice 2) and the deletion of
  * the intent path (slice 3).
@@ -107,6 +108,77 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
     it('reverts when there is no entry to leave', async () => {
       const { vault, player1 } = await withDepositsFixture();
       await assert.rejects(vault.write.leaveQueue({ account: player1.account }), /NoQueueEntry/);
+    });
+  });
+
+  describe('expired entries', () => {
+    /** Move the chain past the queue TTL so the entry is no longer live. */
+    const letEntryExpire = async (publicClient: {
+      request: (args: never) => Promise<unknown>;
+    }): Promise<void> => {
+      await publicClient.request({ method: 'evm_increaseTime', params: [601] } as never);
+      await publicClient.request({ method: 'evm_mine', params: [] } as never);
+    };
+
+    // The bug this pins: an expired entry is not "no entry". Re-entering used to
+    // charge the new stake and leave the old one escrowed with no owner, so the
+    // USDC was gone for good. Nothing in the system could pay it back.
+    it('re-entering after expiry returns the previous stake, tier change included', async () => {
+      const { vault, player1, publicClient } = await withDepositsFixture();
+      const before = await vault.read.balances([player1.account.address]);
+
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+      await letEntryExpire(publicClient as never);
+
+      // A different tier on purpose: the refund must use the OLD amount, not the
+      // new one, or a tier change silently moves money between players' stakes.
+      await vault.write.enterQueue([GAME_DICE, TIER_2.id], { account: player1.account });
+
+      const after = await vault.read.balances([player1.account.address]);
+      assert.equal(after, before - TIER_2.amount, 'only the new stake is held');
+      const escrow = await vault.read.totalEscrow();
+      assert.equal(escrow, TIER_2.amount, 'escrow holds exactly the one live entry');
+    });
+
+    it('anyone can release an expired entry the player abandoned', async () => {
+      const { vault, player1, player2, publicClient } = await withDepositsFixture();
+      const before = await vault.read.balances([player1.account.address]);
+
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+      await letEntryExpire(publicClient as never);
+
+      // Not the owner, not the operator: the whole point is that cleanup does not
+      // depend on the player coming back or on a privileged role.
+      await vault.write.releaseExpiredEntry([player1.account.address], {
+        account: player2.account,
+      });
+
+      assert.equal(
+        await vault.read.balances([player1.account.address]),
+        before,
+        'full stake returned, no fee and no bounty',
+      );
+      const entry = await vault.read.queueEntryOf([player1.account.address]);
+      assert.equal(entry.expiresAt, 0n, 'entry is gone');
+      assert.equal(await vault.read.totalEscrow(), 0n, 'escrow is clean');
+    });
+
+    it('refuses to release a live entry: a matcher may already hold it', async () => {
+      const { vault, player1, player2 } = await withDepositsFixture();
+      await vault.write.enterQueue([GAME_COINFLIP, TIER_1.id], { account: player1.account });
+
+      await assert.rejects(
+        vault.write.releaseExpiredEntry([player1.account.address], { account: player2.account }),
+        /QueueEntryNotExpired/,
+      );
+    });
+
+    it('refuses to release an address that never queued', async () => {
+      const { vault, player1, player2 } = await withDepositsFixture();
+      await assert.rejects(
+        vault.write.releaseExpiredEntry([player2.account.address], { account: player1.account }),
+        /NoQueueEntry/,
+      );
     });
   });
 

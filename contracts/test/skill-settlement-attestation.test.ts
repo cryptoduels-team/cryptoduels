@@ -319,8 +319,11 @@ describe('ADR-0024: Skill Duel Attestation Settlement', () => {
       );
       const replayHash: `0x${string}` = `0x${'44'.repeat(32)}`;
 
-      // First advance enough blocks and expire the duel explicitly
-      await testClient.mine({ blocks: 300 });
+      // First advance enough blocks and expire the duel explicitly. Derived from
+      // the contract, never hardcoded: a literal here silently rots the day the
+      // promised window changes, and it fails as "too early" instead of explaining itself.
+      const expiryWindow = Number(await vault.read.duelExpirationBlocks());
+      await testClient.mine({ blocks: expiryWindow + 1 });
       await vault.write.expireDuel([1n], {});
       assert.equal((await vault.read.duels([1n]))[DUEL_FIELD.status], DuelStatus.EXPIRED);
 
