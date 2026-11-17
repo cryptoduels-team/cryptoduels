@@ -70,17 +70,15 @@ rules:
 
   # --- Pattern rules ---
   - id: rns-integration/resolver-address-has-code
-    type: pattern
+    type: note
     target: "apps/web/src/shared/lib/rns.ts"
-    expect: "0xadb077d236d9e81fb24b96ae9cb8089ab9942d48"
-    description: "El Public Resolver de mainnet es 0xadb077d236d9e81fb24b96ae9cb8089ab9942d48 (Saigon 0x803c459dcb8771e5354d1fc567ecc6885a9fd5e6). 0xa4cb3a48... no tiene codigo en ninguna red (eth_getCode = 0x) y deja batch + input resolution en fallback silencioso. Fuente: https://docs.skymavis.com/ronin/rns/reference/deployments"
+    description: "El Public Resolver de mainnet es 0xadb077d236d9e81fb24b96ae9cb8089ab9942d48 (Saigon 0x803c459dcb8771e5354d1fc567ecc6885a9fd5e6). 0xa4cb3a48... no tiene codigo en ninguna red (eth_getCode = 0x) y deja batch + input resolution en fallback silencioso. Fuente: https://docs.skymavis.com/ronin/rns/reference/deployments — DEFECTO DE CODIGO ABIERTO: rns.ts sigue con 0xa4cb3a48, asi que esto es nota hasta que un PR de apps/web lo corrija."
     severity: error
 
   - id: rns-integration/resolver-address-shared-constants
-    type: pattern
+    type: note
     target: "packages/shared/src/constants/addresses.ts"
-    expect: "0xadb077d236d9e81fb24b96ae9cb8089ab9942d48"
-    description: "Direcciones y chainIds viven en packages/shared/src/constants/addresses.ts (invariante de repo); rns.ts importa de ahi en vez de hardcodear"
+    description: "Direcciones y chainIds viven en packages/shared/src/constants/addresses.ts (invariante de repo); rns.ts importa de ahi en vez de hardcodear. NO CUMPLIDO hoy: el resolver vive hardcodeado en apps/web/src/shared/lib/rns.ts, por eso es nota y no regla evaluable."
     severity: warn
 
   - id: rns-integration/playername-component

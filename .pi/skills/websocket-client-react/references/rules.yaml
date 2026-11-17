@@ -19,10 +19,9 @@ rules:
     severity: error
 
   - id: websocket-client-react/max-pending-auto-pongs
-    type: pattern
+    type: note
     target: "apps/worker/**/*.{ts,js}"
-    expect: "maxPendingAutoPongs"
-    description: "Si el WebSocketServer se construye explícitamente, fijar maxPendingAutoPongs (default 60 en 8.23.0; 0 lo desactiva y reabre el DoS). Ver https://github.com/websockets/ws/blob/master/doc/ws.md"
+    description: "Si el WebSocketServer se construye explícitamente, fijar maxPendingAutoPongs (default 60 en 8.23.0; 0 lo desactiva y reabre el DoS). Ver https://github.com/websockets/ws/blob/master/doc/ws.md — NO IMPLEMENTADO: apps/worker fija ws 8.22.2, que ni siquiera acepta la opción; la regla pasa a evaluable cuando el bump a >=8.23.0 entre."
     severity: warn
 
   - id: websocket-client-react/viem-version

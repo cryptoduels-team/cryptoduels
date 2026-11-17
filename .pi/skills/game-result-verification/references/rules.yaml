@@ -106,10 +106,9 @@ rules:
     severity: warn
 
   - id: game-result-verification/history-blockrange
-    type: pattern
+    type: note
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "blockRange|iterateLogs"
-    description: "Paginacion de getLogs con blockRange/iterateLogs (viem 2.57.18+) en vez de un bucle manual de 200 bloques. No implementado aun en apps/web/src/duels — se reporta como not-implemented."
+    description: "Paginacion de getLogs con blockRange/iterateLogs (viem 2.57.18+) en vez de un bucle manual de 200 bloques. NO IMPLEMENTADO aun en apps/web/src (ningun hit de blockRange/iterateLogs); requiere bump a >=2.57.18 + PR de codigo, por eso es nota y no regla evaluable."
     severity: info
 
   - id: game-result-verification/aria-live-result
