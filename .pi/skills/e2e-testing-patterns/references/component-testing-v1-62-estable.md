@@ -137,7 +137,7 @@ Two browser contexts (Player A + Player B), each with a connected wallet, execut
 ### `twoPlayers` Fixture
 
 ```typescript
-// tests/e2e/fixtures/two-players.ts
+// apps/web/e2e/fixtures/two-players.ts
 import { test as base, type BrowserContext, type Page } from '@playwright/test';
 import { WalletPage } from '../pages/WalletPage';
 import { interceptWebSocket } from '../helpers/ws-interceptor';
@@ -175,7 +175,7 @@ export { expect } from '@playwright/test';
 ### The Test (condensed — full version in `references/duel-lifecycle-e2e.md`)
 
 ```typescript
-// tests/e2e/duel-lifecycle.spec.ts
+// apps/web/e2e/duel-lifecycle.spec.ts
 import { test, expect } from './fixtures/two-players';
 import { DuelPage } from './pages/DuelPage';
 import { assertDuelWSProtocol } from './helpers/ws-interceptor';
@@ -313,8 +313,8 @@ await expect(page.getByText('Depósito confirmado')).toBeVisible({ timeout: 30_0
 | Patron 2026 | Por que importa | One-liner |
 |-------------|-----------------|-----------|
 | **v1.63 Test locks** | MockVRFCoordinator es shared resource — 2 tests concurrently lo rompen | `test('duel A', { lock: 'mock-vrf' }, async () => {...})` |
-| Regla del 5-10 | Test que pasa 1 vez NO es estable | `npx playwright test x.spec.ts --repeat-each=10 --max-failures=1` |
-| `trace: 'on-first-retry'` (solo duel-lifecycle) | `on-all-retries` solo recomendado en `duel-lifecycle.spec.ts` y `withdraw.spec.ts` (VRF + on-chain reads). Resto: `on-first-retry` para reducir storage CI |
+| Regla del 5-10 | Test que pasa 1 vez NO es estable | `pnpm --filter web exec playwright test x.spec.ts --repeat-each=10 --max-failures=1` |
+| `trace: 'retain-on-failure'` (CI) / `off` (local) | `on-all-retries` solo recomendado en `duel-lifecycle.spec.ts` y `withdraw.spec.ts` (VRF + on-chain reads). El resto ya corre sin trace en local y con trace del fallo en CI |
 | Fixtures JSON versionados | Mock + codigo en el mismo PR cuando cambia API | Externos al test, NO inline |
 | `route.continue()` fallback | Unmatched request cuelga 30s sin error util | SIEMPRE: `if (...) fulfill else continue` |
 | `serviceWorkers: 'block'` | Serwist (PWA CryptoDuels) intercepta antes que `page.route()` | `browser.newContext({ serviceWorkers: 'block' })` |
@@ -323,18 +323,18 @@ await expect(page.getByText('Depósito confirmado')).toBeVisible({ timeout: 30_0
 
 ### v1.59 highlights aplicables a CryptoDuels
 
-- `npx playwright test duel-lifecycle --debug=cli` — agente Claude Code ataca tests fallidos
-- `npx playwright init-agents --loop=claude` — genera agent files para Claude
+- `pnpm --filter web exec playwright test duel-lifecycle --debug=cli` — agente Claude Code ataca tests fallidos
+- `pnpm --filter web exec playwright init-agents --loop=claude` — genera agent files para Claude
 - `page.screencast.start()` + `showOverlay({ html })` — video receipts con chapter titles para PRs del flow connect→deposit→duel→withdraw
 - `browser.bind('session-name')` — multi-agente debugging compartiendo el mismo navegador
 
 ### CryptoDuels — Reglas no-tx en CI (CRITICO)
 
-1. **NEVER** correr E2E contra mainnet Ronin. Solo Saigon o mock RPC (`tests/e2e/fixtures/ronin-rpc.ts`).
+1. **NEVER** correr E2E contra mainnet Ronin. Solo Saigon o mock RPC (`apps/web/e2e/fixtures/ronin-rpc.ts`).
 2. **NEVER** wallets con fondos reales en CI. Generar ephemeras desde seed conocido.
 3. **MockVRFCoordinator** desplegado en Saigon es la unica forma sana del flujo completo (real VRF: 3-12s rompe CI).
 4. **WS interceptor antes de `page.goto()`** + `serviceWorkers: 'block'` — Serwist precachea y rompe la 1ra conexion WS.
-5. **trace `on-all-retries` solo** en flujos con VRF + on-chain reads. Resto: `on-first-retry`.
+5. **trace `on-all-retries` solo** en flujos con VRF + on-chain reads. Resto: `retain-on-failure` en CI / `off` en local (config del repo).
 6. **`retryStrategy: 'isolated'`** en `testConfig` para `duel-lifecycle` — retries VRF en un worker unico, no compiten por mock.
 7. **WebP screenshots** — usar `.webp` como extension del nombre en `toHaveScreenshot()` para reducir CI storage. Misma API, 40-60% menos disk. `page.screenshot()` acepta `type: 'webp'` con calidad configurable.
 8. **`locator.waitForFunction()`** en lugar de `waitForTimeout()` para Framer Motion animations — esperar paint frame, no delay arbitrario.

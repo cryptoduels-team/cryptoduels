@@ -1,6 +1,6 @@
 # Referencia Gherkin + Cucumber (deep)
 
-Fuente: documentación oficial Cucumber (cucumber.io/docs), verificada 2026-09-22.
+Fuente: documentación oficial Cucumber (cucumber.io/docs), verificada 2026-11-17.
 
 ## 1. Keywords Gherkin
 
@@ -64,7 +64,7 @@ Given the following users exist:
 - Se colocan sobre: `Feature`, `Rule`, `Scenario`, `Scenario Outline`, `Examples`. NO sobre Background ni steps.
 - **Herencia**: Feature → Rule/Scenario/Outline/Examples. Outline → Examples.
 - **Expresiones**: `@fast`, `@wip and not @slow`, `@smoke and @fast`, `@gui or @database`, paréntesis para precedencia.
-- **Filtro CLI**: `--tags "@smoke and not @slow"`. En el proyecto: config base `"@bdd and not @skip"`, override con `node scripts/run-bdd.mjs --tags "..."`.
+- **Filtro CLI**: `--tags "@smoke and not @slow"`. En el proyecto: config base en `specs/cucumber.json` y en el runner — `(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @auth-siwe or @chess or @game-resolution) and not @skip`; override con `node scripts/run-bdd.mjs --tags "..."` (el flag se añade después del filtro base, así que lo sustituye).
 
 ## 5. Hooks
 
@@ -100,6 +100,9 @@ Given the following users exist:
 | `{biginteger}` | int | BigInteger |
 | `{byte}`/`{short}`/`{long}` | int | 8/16/64-bit |
 
+- **Exponente** (`cucumber-expressions` 20.1.0): `{float}`, `{double}` y `{bigdecimal}` aceptan `E+`/`E-` (`1.5E+3`, `2E-4`). Antes no matcheaban y el step salía `undefined`. Ver [CHANGELOG](https://github.com/cucumber/cucumber-expressions/blob/main/CHANGELOG.md) y la [guía oficial](https://cucumber.io/docs/cucumber/cucumber-expressions/).
+- **20.0.0 es ESM puro** (breaking): nada de `require('@cucumber/cucumber-expressions')`; `import` o `.mjs`. Aquí lo absorben `tsx` + `module: NodeNext` en `specs/tsconfig.json`. Ver [CHANGELOG](https://github.com/cucumber/cucumber-expressions/blob/main/CHANGELOG.md).
+
 ### Sintaxis especial
 
 - **Texto opcional**: `I have {int} cucumber(s)` — paréntesis = opcional, NO capture group (a diferencia de regex).
@@ -134,7 +137,7 @@ Args: `name`, `regexp` (puede tener capture groups), `type`, `transformer` (asyn
 - **Ambiguous colons en formats** (v13.0.0): paths con `:` en `format` (ej. `html:file://hostname/report.html`) ahora deben ir entre comillas dobles clave-value para evitar ambigüedad: `"html":"file://hostname/report.html"`. Verificad cucumber.json — si tiene `file://` o `://` en paths de formatter, añadir comillas. [UPGRADING](https://github.com/cucumber/cucumber-js/blob/main/UPGRADING.md#ambiguous-colons-in-formats).
 - **`SummaryFormatter` / `ProgressFormatter` deprecatos** (v13.0.0): nueva arquitectura de formatters subyacente. Los formatters por defecto (progress, junit, html) siguen funcionando como wrappers; no cambiad config a menos que tengais formatters custom que las extiendan directamente.
 - **Invalid installation**: Cucumber es stateful — si se importan 2 instancias (dependencia duplicada o instalación global) falla con "You're calling functions on an instance of Cucumber that isn't running". Diagnosticar con `npm why @cucumber/cucumber`.
-- **Parallel**: `--parallel N`; workers usan `worker_threads` (no `child_process`), comparten memoria con el hilo principal. Si hay OOM, dar más memoria a Node. El proyecto además valida pass-rate ≥ 90% post-run. [PR #2710](https://github.com/cucumber/cucumber-js/pull/2710).
+- **Parallel**: `--parallel N`; workers usan `worker_threads` (no `child_process`), comparten memoria con el hilo principal. Si hay OOM, dar más memoria a Node. [PR #2710](https://github.com/cucumber/cucumber-js/pull/2710). En CryptoDuels está **desactivado**: `scripts/run-bdd.mjs` parsea `--parallel` pero no lo reenvía (CWD roto de `worker_threads` en Windows con `tsx`); el paralelismo son los shards `--shard i/4`, y el chequeo de pass-rate del runner lee `report.stats`, que el JSON de Cucumber no tiene, así que no se evalúa.
 
 ## 9. Troubleshooting
 

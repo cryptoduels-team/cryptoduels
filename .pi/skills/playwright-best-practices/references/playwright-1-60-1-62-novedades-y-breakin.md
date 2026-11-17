@@ -35,8 +35,9 @@ Las agent definitions son definitions optimizadas para cada modelo. Después de 
 ---
 
 > [!IMPORTANT]
-> **Windows**: pin a **1.65.0+** (verificar compatibilidad con version de Node).
-> **Verificar version**: `pnpm exec playwright` debe devolver `1.65.0` — coincide con `@playwright/test` version en `package.json`.
+> **Windows**: pin a **1.65.0** exacto (lo que el repo tiene); upstream ya está en **1.65.1** (2026-11-13, 2 bugfixes, sin breaking).
+> **Node**: Playwright 1.65 deja de testear Node 20 — usar 22, 24 o 26 (repo: `engines: node 24.x`); las imagenes Docker oficiales pasan a Node 26. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
+> **Verificar version**: `pnpm exec playwright --version` debe devolver `1.65.0` — coincide con `@playwright/test` en `apps/web/package.json`.
 > **Playwright MCP**: bundleado desde 1.62 — `npx playwright mcp` y `npx playwright cli` disponibles sin instalaciones extra.
 
 ### Synpress / Auth / a11y — ver referencia

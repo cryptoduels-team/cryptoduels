@@ -10,6 +10,7 @@ auto_invoke:
   - "decidir si un test debe ser unitario, de integración o E2E"
   - "eliminar mocks de storage o de módulos propios"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+verified: 2026-11-17
 ---
 
 # Writing tests — estándar anti-slop
@@ -31,8 +32,13 @@ test no prueba nada.
 1. **Enumerar las reglas** que introduce el cambio, una frase cada una. Sin reglas no hay tests, hay relleno.
 2. **Elegir el tier** con la tabla de §2 (es una propiedad del código, no una preferencia).
 3. **Particionar los inputs** en clases de equivalencia donde el sistema se comporta igual. Un test por clase (T7).
-   Ejemplo `parseAmount`: vacío, espacios, no numérico, negativo, cero, precisión sub-unidad, máximo exacto,
-   por encima de `uint256`, separador local → 9 clases, no 40 valores.
+   Clases obligatorias para dinero (USDC 6 decimales, `parseUnits(valor, 6)`): cero, sub-unidad
+   (`1n` = 0.000001 USDC), wager normal (`10_000_000n` = 10 USDC), máximo exacto de `uint256`, uno por encima
+   de `uint256`, fracción que redondea hacia abajo. Para `feeBps`: `0` (sin fee), `1` (mínimo no-cero),
+   `250` (el fee real del producto), `9999` (casi todo el pozo), `10000` (todo el pozo: comprobar en el contrato
+   si es legal o revert) y `>10000` (boundary de validación).
+   Ejemplo `parseAmount` (el de la guía): vacío, espacios, no numérico, negativo, cero, precisión sub-unidad,
+   máximo exacto, por encima de `uint256`, separador local → 9 clases, no 40 valores.
 4. **Filtrar cada test candidato** (T8). Preguntas que hay que poder responder:
    - ¿Qué edición del código de producción lo haría fallar? Nombra archivo y edición.
    - ¿Esa edición es un bug o un refactor legal? Si es legal, el test es change detector: bórralo o reescríbelo.
@@ -62,7 +68,12 @@ pnpm --filter web test:run               # componente/página (jsdom)
 pnpm --filter web test:e2e               # Playwright
 pnpm --filter contracts test             # Hardhat
 pnpm test:hygiene                        # gate de esta skill
+pnpm test:mutation:worker                # Stryker (tier mutación, §10)
+pnpm test:mutation:web
 ```
+
+Tiers de la guía §4 que no se repiten arriba: **golden** (fixtures pinneados de decoders/payloads,
+`apps/worker/tests/golden/`) y **load/soak** (k6, `tests/load/ws-matchmaking.ts`).
 
 ## 3. Prohibiciones duras y su sustituto
 
@@ -127,6 +138,8 @@ it('deja el duelo pendiente y no paga si el operador revierte', async () => {
 - [ ] Cuerpo ≤ 45 líneas; datos inline; ninguna aserción escondida en un helper.
 - [ ] Asertados todos los efectos observables de la regla (valor, estado, evento, y "no pasó nada" cuando aplica).
 - [ ] El test falla si rompo el producto a mano (probado, no supuesto).
+- [ ] Si es money path (`contracts/`, Vault, GameResolver): mutación ≥75% verificada con `pnpm test:mutation:*`
+      en una toolchain Post-10.1.0 (§10).
 - [ ] Nada de `skip`, `todo`, `setTimeout`, reloj real ni aleatoriedad sin semilla.
 - [ ] `pnpm test:hygiene` sin violaciones nuevas.
 - [ ] Si es money path, existe además el caso de idempotencia y el de fallo con estado intacto.
@@ -157,36 +170,46 @@ it('deja el duelo pendiente y no paga si el operador revierte', async () => {
 - Google Testing Blog, *Change-Detector Tests Considered Harmful* — https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html
 - Google Testing Blog, *Test Behavior, Not Implementation* — https://testing.googleblog.com/2013/08/testing-on-toilet-test-behavior-not.html
 
-## 8. Lint de tests — Biome 2.6.2+ (reglas nursery → stable)
+## 8. Lint de tests — Biome 2.6.6 (qué está activo de verdad)
 
-Biome 2.6.2 movió 59 reglas de `nursery` a `stable`, incluyendo 10 específicas de tests que aplican directo al estándar anti-slop de CryptoDuels. Todas estas reglas son `error` (no `warn`): violarlas es un fallo de hygiene gate.
+Estado verificado en este repo: `@biomejs/biome` 2.6.6 ([package.json:9](../../../package.json)) y
+`biome.json` declara solo los dominios `next`, `react`, `playwright` y `project` ([biome.json:63-68](../../../biome.json)),
+sin bloque `linter.nursery`.
 
-| Regla | Qué prohíbe | Por qué importa |
+**Consecuencia operativa: no des por hecho que `pnpm lint` cubre tests.** `biome.json` no activa el dominio
+`test` ni `linter.nursery`, y las reglas de test que Biome etiqueta como dominio `test` no corren sin él. Las
+tres promocionadas a `suspicious` (recommended) son las únicas que podrían estar activas por grupo; no lo
+asumas: la comprobación es `pnpm lint` sobre un archivo con `it.only` y mirar la salida.
+
+Lo que Biome 2.6.2 sí hizo (59 reglas `nursery` → stable, [PR #12108](https://github.com/biomejs/biome/pull/12108)):
+
+| Regla | Grupo destino | Severidad |
 |---|---|---|
-| `useExpect` | `assert`, `should`, `chai-style` | Unificar a `expect()` — más legible, mejor diff |
-| `noIdenticalTestTitle` | Tests con el mismo `it(...)` título dentro del mismo `describe` | Cambiar un título sin renombrar el otro genera duplicados silenciosos |
-| `noConditionalExpect` | `expect` dentro de `if` sin `else` o `throw` | El test no detecta la rama que no entra al `if` |
-| `noUnusedExpectingValues` | `expect(x)` sin método de aserción (`expect(x).toBe(...)`) | El test no aserta nada — tautología compilable |
-| `useValidTestTitle` | Títulos que no describen el comportamiento (ej. `it('test', ...)` `it('1', ...)`) | El título es el mensaje cuando falla: debe ser descriptivo |
-| `noTestPrefix` | `it('test ...')`, `it('should ...')`, `it('test ...')` | Prefijos vacíos; el título debe describir la regla, no anunciar que es un test |
-| `useConsistentTestIt` | Mezclar `it` y `test` en el mismo archivo/proyecto | Consistencia — Biome fuerza uno u otro por configuración |
-| `noSkippedTests` | `it.skip`, `describe.skip` | Ningún test `skip` sobrevive a `pnpm test:hygiene` — solo se permite `skip` con motivo en comentario |
-| `noFocusedTests` | `it.only`, `describe.only` | `only` que se escapa a main es un test que no debería estar ahí |
-| `noDuplicateTitle` | (similar a `noIdenticalTestTitle`, aplica a scope cruzado) | Duplicación accidental de cobertura |
+| `noConditionalExpect`, `useExpect` | `suspicious` | error |
+| `noIdenticalTestTitle` | `suspicious` (recommended) | error |
+| `useConsistentTestIt`, `useTestHooksInOrder`, `useTestHooksOnTop` | `style` | **information** |
+| `noSkippedTests`, `noFocusedTests`, `useValidTestTitle`, `useExpectToContain`, `useCalledWith` | `test` domain (varias siguen `nursery` en 2.6.8) | nursery / según grupo |
 
-**Fuente**: [biomejs/biome@2.6.2 release notes](https://github.com/biomejs/biome/releases) — rules that moved from nursery to stable.
+Esas seis promociones **no** son diez reglas `error`: las de `style` entran con severidad `information` y las
+demás siguen en `nursery`. Última release publicada: 2.6.8
+([CHANGELOG](https://github.com/biomejs/biome/blob/main/packages/%40biomejs/biome/CHANGELOG.md)).
 
-### Integración con CryptoDuels
+### Quién bloquea `.only` / `.skip` / `.todo` hoy
 
-El gate `pnpm test:hygiene` ya filtra por archivos (`**/*.test.ts`), así que estas reglas de Biome operan como **primera línea de detección**: el linter captura el patrón en segundos, antes de que el test se ejecute. El pipeline recomendado es:
+No es Biome. Es `scripts/check-skip-todo-markers.mjs`, invocado desde
+[scripts/hooks/pre-commit.sh:129](../../../scripts/hooks/pre-commit.sh): `.only` falla siempre
+([check-skip-todo-markers.mjs:109-116](../../../scripts/check-skip-todo-markers.mjs)) y `skip`/`todo` exigen
+los marcadores `// BLOCKED-BY:` / `// TODO-SPEC:` documentados en `rules/testing.md`.
 
-1. `pnpm lint` → Biome catches `noSkippedTests`, `noIdenticalTestTitle`, `noConditionalExpect`, etc.
-2. `pnpm test:hygiene` → Biome test-hygiene rules (mock detection, body size, missing assertions)
-3. `pnpm --filter <pkg> test:run` → ejecución real
+Pipeline real:
 
-La sinergia es aditiva: Biome lint rules detectan patrones anti-slop estructurales; test-hygiene detecta patrones de mocking y estructura de aserciones. Juntos forman una red de detección en tres capas.
+1. `scripts/check-skip-todo-markers.mjs` (pre-commit) → `.only`, `.skip`, `.todo` sin marcador.
+2. `pnpm test:hygiene` → mocks prohibidos, cuerpos > 45/80 líneas, tests sin aserción (ratchet contra
+   `scripts/test-hygiene-baseline.json`).
+3. `pnpm --filter <pkg> test:run` → ejecución real.
 
-**Nota de migration**: al actualizar Biome a 2.6.2+, las reglas que antes eran `nursery` (no reportadas) pasan a ser `error`. El primer `pnpm lint` tras la actualización generará errores reales. Solución: corregirlos con `pnpm lint:fix` o manualmente. No se pueden ignorar — un error de linter es un fallo de hygiene gate.
+Si quieres que Biome cubra también lo estructural, la palanca es añadir `"test": "recommended"` a
+`linter.domains` — cambio de configuración, fuera del alcance de esta skill, y aparecerán violaciones nuevas.
 
 ## 9. Vitest 5.1.0 (2026-11)
 
@@ -239,7 +262,28 @@ vi.useFakeTimers();
 
 **Fuente**: [vitest-dev/vitest v5.1.0 release](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)
 
-## 10. ioredis-mock — status confirmado
+## 10. Mutación — cuándo es parte de "test terminado"
+
+`rules/testing.md:16` exige mutación ≥75% en la lógica financiera crítica (Vault, GameResolver) como gate de
+CI, no de pre-commit. Comandos: `pnpm test:mutation:worker` / `pnpm test:mutation:web` ([package.json:47-48](../../../package.json)),
+que ejecutan `stryker run` por paquete ([apps/worker/package.json:22](../../../apps/worker/package.json)).
+Pin: `@stryker-mutator/core` y `vitest-runner` `^10.1.1`.
+
+Dos consecuencias para el método de esta skill:
+
+- **T9 primero, Stryker después.** Cada test nuevo se rompe a mano (una edición, verlo rojo, revertir). Stryker
+  extiende esa prueba al diff completo y es donde aparece el mutante equivalente: excluirlo con justificación
+  escrita, nunca bajando el umbral.
+- **No reutilices un score anterior a 10.1.0.** En `vitest-runner` < 10.1.0 un fallo de recolección de tests se
+  reportaba como mutante superviviente, así que el score estaba inflado
+  ([#6269](https://github.com/stryker-mutator/stryker-js/pull/6269)); 10.1.0 también añade soporte de Vitest 5
+  ([#6214](https://github.com/stryker-mutator/stryker-js/pull/6214)), que es el pin de este repo. Recalcular la
+  baseline antes de gatear 75%.
+
+Detalle de tooling (config, thresholds por zona, mutadores): `test-driven-development/references/mutation-testing.md`.
+Esta skill solo decide cuándo entra en el checklist de cierre.
+
+## 11. ioredis-mock — status confirmado
 
 El §3 ya lo prohíbe explícitamente. La razón de la prohibición está confirmada: ioredis-mock fue **deprecado upstream** por la comunidad ioredis y diverge del comportamiento wire real, especialmente en:
 

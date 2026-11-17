@@ -3,6 +3,29 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 
 rules:
+  - id: agent-browser/declared-version
+    type: pattern
+    target: ".pi/skills/agent-browser/SKILL.md"
+    expect: "0\\.43\\.0"
+    description: "La skill debe declarar la ultima stable de agent-browser (0.43.0, 2026-11-12)"
+    note: "El CLI no es dependencia del repo, asi que no hay package.json que comparar: se verifica que el doc nombre la version vigente. Fuente: https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0"
+    severity: warn
+
+  - id: agent-browser/no-dead-flow-commands
+    type: anti-pattern
+    target: ".pi/skills/agent-browser/**/*.md"
+    expect: "record-flow"
+    description: "record-flow no existe: los saved flows se graban con `open --capture flow` + `flow save` y se lanzan con `flow run`"
+    note: "El comando correcto esta en la skill que sirve el CLI: https://raw.githubusercontent.com/vercel-labs/agent-browser/main/skill-data/core/SKILL.md"
+    severity: warn
+
+  - id: agent-browser/no-npx
+    type: anti-pattern
+    target: ".pi/skills/agent-browser/references/commands-reference.md"
+    expect: "^\\s*npx\\s+agent-browser"
+    description: "Usar el binario global `agent-browser`, nunca `npx agent-browser` (lees .npmrc, avisos por comando, ~150ms vs ~1ms)"
+    severity: info
+
   - id: agent-browser/chrome-cdp
     type: pattern
     target: "apps/web/**/*.ts"

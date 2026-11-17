@@ -1,7 +1,7 @@
 # TDD por Layer en CryptoDuels
 
-> Verificado: 2026-10-21
-> Stack: Hardhat 3 + node:test (contracts), Vitest 5.0.1+ (resuelto en pnpm-lock.yaml; última estable npm 5.0.5) (worker + frontend), Biome 2.5.15 (lint)
+> Verificado: 2026-11-17
+> Stack: Hardhat 3 + mocha (`pnpm --filter contracts test`) y Foundry (`forge test`) para contracts, Vitest 5.1.0 (worker + frontend), Biome 2.6.6 (lint), Cucumber 13.3.0 (`specs/`)
 
 ## Overview
 
@@ -9,14 +9,16 @@ Cada layer del stack tiene su test runner, mock pattern y fixture convention. TD
 
 | Layer | Runner | Mocks | Key Pattern |
 |---|---|---|---|
-| Worker (`apps/worker/`) | Vitest 5.0+ `pool:forks` | `vi.fn()` en I/O, real queues | `createMockDeps()` factory |
-| Contracts (`contracts/`) | `node:test` + Hardhat EDR | Solidity mock contracts | `loadFixture()` 3-tier chain |
-| Frontend (`apps/web/`) | Vitest 5.0+ + jsdom | Almost none (pure functions) | Message builder helpers |
+| Worker (`apps/worker/`) | Vitest 5.1 `pool:forks` | doble de transporte o Redis real (`*.wire.test.ts`); nunca `vi.mock` de `src` propio (T1) | harness en `apps/worker/test-support/` |
+| Contracts (`contracts/`) | `hardhat test` (node:test y mocha conviven) + `forge test` | Solidity mock contracts; cero mocks de EVM | `loadFixture()` (REQUIRE en GGA) |
+| Frontend (`apps/web/`) | Vitest 5.1 + jsdom | provider tree real; MSW solo HTTP | `renderWithProviders` |
+| BDD (`specs/`) | Cucumber 13 (`pnpm test:bdd`) | stack real o Saigon | `BDDWorld` + step definitions |
 
 **Reglas por layer**:
-- **Worker**: real `MatchmakingQueue`/`DuelStateManager`, mock `duelCreator`/`sessions`/`publicClient`
-- **Contract**: real EVM siempre. Mock contracts en Solidity, NUNCA en JS
-- **Frontend**: testea reducers y resolvers como pure functions. Component render tests opcional vía React Testing Library
+- **Worker**: `MatchmakingQueue`/`DuelStateManager` reales; el límite se cruza en el transporte (EIP-1193 fake, `undici` MockAgent)
+- **Contract**: real EVM siempre. Mocks de Solidity solo como contrato adversario, NUNCA `vi.mock` de viem
+- **Frontend**: reducers y resolvers como pure functions; render tests con RTL y provider tree real
+- **BDD**: escenarios en español (RAE), un escenario = un comportamiento; el step no implementa lógica de negocio
 
 ## Worker Layer
 
@@ -59,9 +61,9 @@ export function createMockDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
 ### Run
 
 ```bash
-cd apps/worker && npx vitest run
-cd apps/worker && npx vitest --reporter=agent  # output structured for AI
-cd apps/worker && npx vitest run src/auth/origin-validator.test.ts
+pnpm --filter worker exec vitest run
+pnpm --filter worker exec vitest run --reporter=agent  # output structured for AI
+pnpm --filter worker exec vitest run src/auth/origin-validator.test.ts
 ```
 
 ### Gaps actuales (2026-08)
@@ -75,17 +77,17 @@ cd apps/worker && npx vitest run src/auth/origin-validator.test.ts
 ### Setup
 
 ```typescript
-// hardhat.config.ts ya configurado para Hardhat 3 + viem + node:test
+// hardhat.config.ts ya configurado para Hardhat 3 + viem; `hardhat test` ejecuta ambos runners
 // network "saigon" para testnet, "hardhat" para EDR local
 ```
 
 ### Test pattern
 
 ```typescript
-// test/CryptoDuelsVault.test.ts
-import { test } from 'node:test';
-import { loadFixture } from '@nomicfoundation/hardhat-toolbox-viem/network-helpers';
+// test/CryptoDuelsVault.test.ts — familia node:test (62 de los ~86 test files de contracts/*.ts)
 import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { loadFixture } from '@nomicfoundation/hardhat-toolbox-viem/network-helpers';
 
 async function deployVault() {
   // 3-tier fixture chain:
@@ -95,7 +97,7 @@ async function deployVault() {
   // ...
 }
 
-test('rejects deposit below minimum', async () => {
+it('rejects deposit below minimum', async () => {
   const { vault, alice, usdc } = await loadFixture(deployVault);
   await usdc.write.approve([vault.address, 500_000n]);
   await assert.rejects(
@@ -108,10 +110,11 @@ test('rejects deposit below minimum', async () => {
 ### Run
 
 ```bash
-cd contracts && npx hardhat compile
-cd contracts && npx hardhat test
-cd contracts && npx hardhat test test/CryptoDuelsVault.test.ts
-cd contracts && npx hardhat coverage  # si configurado
+pnpm --filter contracts exec hardhat compile
+pnpm --filter contracts test          # hardhat test (mocha)
+pnpm --filter contracts exec hardhat test test/CryptoDuelsVault.test.ts
+pnpm --filter contracts exec forge test
+pnpm --filter contracts test:coverage # forge coverage
 ```
 
 ### Mock contracts (Solidity)
@@ -171,8 +174,8 @@ Ver skill `react-component-testing` para Vitest + React Testing Library + TanSta
 ### Run
 
 ```bash
-cd apps/web && pnpm vitest run
-cd apps/web && pnpm vitest run src/games/coin-flip/
+pnpm --filter web exec vitest run
+pnpm --filter web exec vitest run src/games/coin-flip/
 ```
 
 ### Gaps actuales (2026-05)
@@ -193,8 +196,10 @@ cd apps/web && pnpm vitest run src/games/coin-flip/
 
 | Layer | RED command | GREEN command |
 |---|---|---|
-| Worker | `pnpm vitest run path/to/test.test.ts` | misma |
-| Contracts | `npx hardhat test path/to/test.ts` | misma |
-| Frontend | `pnpm vitest run src/path/to/test.test.tsx` | misma |
+| Worker | `pnpm --filter worker exec vitest run src/path/to/test.ts` | misma |
+| Contracts (Hardhat) | `pnpm --filter contracts exec hardhat test test/X.test.ts` (node:test: `--test-name-pattern`; mocha: `--grep`) | misma |
+| Contracts (Foundry) | `pnpm --filter contracts exec forge test --match-path 'test/X.t.sol' -vvv` | misma |
+| Frontend | `pnpm --filter web exec vitest run src/path/to/test.tsx` | misma |
+| BDD | `pnpm test:bdd -- --tags @<tag>` (el runner filtra por tag o `--module`) | misma |
 
 Verificar siempre el reporter: si dice `PASS` antes de implementar, el test no testeaba lo que pensabas.

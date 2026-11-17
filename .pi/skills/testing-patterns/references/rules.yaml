@@ -1,34 +1,49 @@
 # Reglas verificables — Skill: testing-patterns
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Sincronizado 2026-11-17 contra package.json (raíz, apps/web, apps/worker) y pnpm-lock.yaml.
 
 rules:
   - id: testing-patterns/version/vitest
     type: version
     target: package.json
-    expect: "vitest@^5.0.1"
-    description: "CryptoDuels usa Vitest ^5.0.1 (resuelto a 5.0.1 en pnpm-lock.yaml; última estable upstream 5.1.0, 2026-11). Patches 5.0.2-5.0.5 NO activos hasta bump; features 5.1.0 (--last-failed, --since-last-run, vi.waitFor con message, fake timers node:timers) NO activos. Breaking changes v4→v5: clearMocks default true, vi.when() stable, --repeats CLI. Config migration en references/vitest-v5-config.md. Fuentes: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0 y https://github.com/vitest-dev/vitest/releases"
+    expect: "vitest@^5.1.0"
+    description: "CryptoDuels usa Vitest ^5.1.0 (resuelto a 5.1.0 en pnpm-lock.yaml, igual a la última estable upstream). Las features de 5.1.0 están activas: --last-failed, --since-last-run, fake timers para node:timers y node:timers/promise, resultado por intento de retry/repeat, vi.setSystemTime con Temporal. Breaking changes v4→v5: clearMocks default true, vi.when() stable, --repeats CLI. Config en references/vitest-v5-config.md. Fuentes: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0"
     severity: warn
 
   - id: testing-patterns/version/biome
     type: version
     target: package.json
-    expect: "@biomejs/biome@^2.5.10"
-    description: "CryptoDuels usa Biome ^2.5.10 (pin de proyecto). Upstream latest 2.6.6 (2026-10-20). 2.6.2 movió 59 reglas de nursery a stable incluyendo test rules (useExpect, noIdenticalTestTitle, noConditionalExpect, noUnusedExpectingValues, useValidTestTitle, noTestPrefix, useConsistentTestIt, noSkippedTests, noFocusedTests, noDuplicateTitle). 2.6.3 añadió noPlaywrightNthMethods (nursery). Pin NO actualizado aún. Full list en references/12-mutation-testing-property-based-testi.md §14b. Fuentes: https://github.com/biomejs/biome/releases"
+    expect: "@biomejs/biome@2.6.6"
+    description: "CryptoDuels usa Biome 2.6.6 (pin exacto en la raíz). Upstream latest 2.6.8. Las reglas de testing estabilizadas en 2.6.2 (useExpect, noIdenticalTestTitle, noConditionalExpect, noUnusedExpectingValues, useValidTestTitle, noTestPrefix, useConsistentTestIt, noSkippedTests, noFocusedTests, noDuplicateTitle) están activas. 2.6.5–2.6.8 solo añaden reglas nursery (no activas por defecto): noArrayForEach, noAwaitInPromiseMethods, noChainedComparison, noBufferConstructor, noConfusingArraySplice, noDynamicRequire, noAsyncPromiseFinally, noDuplicateTypeConstituents. Sin breaking. Full list en references/12-mutation-testing-property-based-testi.md §14b. Fuentes: https://github.com/biomejs/biome/releases"
     severity: warn
 
   - id: testing-patterns/version/playwright
     type: version
     target: package.json
-    expect: "playwright@^1.63.0"
-    description: "CryptoDuels usa Playwright 1.63.0 (pin de proyecto). Upstream latest 1.65. 7 breaking changes: inert attribute, RFC 6265 cookies, aria snapshots format change, test.skip/test.fail sin function, failures reporter, -exclusive- lock, y otros. NO hacer bump sin migrar. Full details en references/12-mutation-testing-property-based-testi.md §14f. Fuentes: https://github.com/microsoft/playwright/releases"
+    expect: "@playwright/test@1.65.0"
+    description: "CryptoDuels usa @playwright/test 1.65.0 (pin exacto en apps/web); upstream latest 1.65.1. Los cambios de 1.65 ESTÁN ACTIVOS: test.skip/fixme/fail/slow aceptan solo una descripción (la forma con callback ya no es válida), reporter failures + opción onlyFailures, test lock -exclusive- (opt-in), runner bajo Bun. No existen los breaking changes sobre inert, RFC 6265 ni formato de aria snapshots que afirmaba la versión anterior de esta skill: no aparecen en las notas de 1.63–1.65. Full details en references/12-mutation-testing-property-based-testi.md §14f. Fuentes: https://github.com/microsoft/playwright/releases/tag/v1.65.0"
     severity: warn
+
+  - id: testing-patterns/anti-pattern/playwright-skip-callback
+    type: anti-pattern
+    target: "apps/web/e2e/**/*.ts"
+    expect: "test\\.(skip|fixme|fail|slow)\\([^)]*,"
+    description: "Playwright 1.65 eliminó la firma con callback: test.skip/fixme/fail/slow aceptan SOLO una descripción. Usar test.skip('motivo'), no test.skip('motivo', () => {}) — esta segunda forma ya no es válida. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0"
+    severity: error
 
   - id: testing-patterns/anti-pattern/playwright-nth
     type: anti-pattern
     target: "**/*.test.ts"
     expect: "\\.nth\\("
-    description: "Evitar nth(0), nth(1), etc. de Playwright. Playwright 1.65 rompió estos métodos. Usar getByRole/getByLabel/getByTestId en su lugar. Regla nursery en Biome 2.6.3: noPlaywrightNthMethods. Fuentes: https://github.com/microsoft/playwright/releases, https://github.com/biomejs/biome/releases"
+    description: "Evitar nth(0), nth(1), etc. de Playwright: es un selector posicional acoplado al orden del DOM. Usar getByRole/getByLabel/getByTestId. Regla nursery en Biome 2.6.3+: noPlaywrightNthMethods. Fuentes: https://github.com/biomejs/biome/releases"
+    severity: warn
+
+  - id: testing-patterns/pattern/tier-decision
+    type: pattern
+    target: "**/*.test.ts"
+    expect: "wire\\.test|golden|\\.contract\\.test|integration\\.spec"
+    description: "El tier lo decide la forma del código, no la preferencia (docs/testing/TESTING-GUIDELINES.md §4, regla T6): unit sin I/O para lógica pura; *.wire.test.ts con Redis real para lógica con estado; golden para decoding/ABI/payloads; integration con Redis real + fork para flujos que cruzan worker+chain; component con jsdom + provider tree para UI React; E2E Playwright solo donde el dinero o el auth es visible. Dos tiers candidatos ⇒ el más alto. La chain nunca se mockea."
     severity: warn
 
   - id: testing-patterns/pattern/aaa-pattern
@@ -92,13 +107,13 @@ rules:
     type: pattern
     target: "**/*.test.ts"
     expect: "vi\\.useFakeTimers|vi\\.advanceTimersByTimeAsync"
-    description: "Para logica basada en tiempo: vi.useFakeTimers() + vi.advanceTimersByTimeAsync(). No setTimeout real en tests."
+    description: "Para logica basada en tiempo: vi.useFakeTimers() + vi.advanceTimersByTimeAsync(). No setTimeout real en tests. En Vitest 5.1 los timers nativos de Node (node:timers, node:timers/promise) también son mockeables. Fuente: https://github.com/vitest-dev/vitest/releases/tag/v5.1.0"
     severity: warn
 
-  - id: testing-patterns/anti-pattern/test-file-400-lines
+  - id: testing-patterns/anti-pattern/test-file-800-lines
     type: anti-pattern
     target: "**/*.test.ts"
-    expect: "archivo de test > 400 LoC"
+    expect: "archivo de test > 800 LoC"
     description: "Archivo de test > 800 LoC — dividir por comportamiento o extraer factories/fixtures compartidas."
     note: "Aligned with clean-code/max-file-lines (800 for test files). 400 was too restrictive."
     severity: warn
@@ -113,20 +128,20 @@ rules:
   - id: testing-patterns/version/fast-check
     type: version
     target: package.json
-    expect: "fast-check@^4.10.1"
-    description: "CryptoDuels usa fast-check ^4.10.1. Upstream latest 4.10.2 (patch, sin breaking). PBT con @fast-check/vitest adapter. Integración con Biome 2.5.12+ para test.prop() layout. Fuentes: https://registry.npmjs.org/fast-check, https://github.com/biomejs/biome/releases"
+    expect: "fast-check@^4.10.2"
+    description: "CryptoDuels usa fast-check ^4.10.2 (resuelto 4.10.2, igual a upstream latest). 4.10.0 introdujo la Plugin API y deprecó el ciclo de vida por parámetros: reporter/asyncReporter, timeout, onFinished/beforeRun, onPropertyFailure/afterFailure y pathBuilder → sustituir por plugins (beforeEach, afterEach, timeout, interruptAfterTimeLimit). PBT con @fast-check/vitest. Fuentes: https://github.com/dubzzz/fast-check/releases/tag/v4.10.0"
     severity: info
 
   - id: testing-patterns/version/stryker
     type: version
     target: package.json
-    expect: "@stryker-mutator/core@^10.0.0"
-    description: "CryptoDuels usa Stryker 10.0.0 (Node 22+, Babel v8, diff-scoped mutation testing). Pin activo. Fuentes: https://github.com/stryker-mutator/stryker-js/releases"
+    expect: "@stryker-mutator/core@^10.1.1"
+    description: "CryptoDuels usa @stryker-mutator/core + vitest-runner ^10.1.1 (resuelto 10.1.1, igual a upstream latest). 10.1.0 corrige dos formas de inflar el score: los fallos de recolección de mutantes se reportan en vez de contarse como survived, y no se seleccionan tests cuyo nombre solo empieza por el filtrado. Timing por fase opt-in vía reporter sidecar. Node 22+ (repo usa Node 24). Fuentes: https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0"
     severity: info
 
   - id: testing-patterns/version/jsdom
     type: version
     target: package.json
-    expect: "jsdom@^30.1.0"
-    description: "CryptoDuels usa jsdom ^30.1.0 (Node >= 22.22.2 required). Afecta tests de apps/web (jsdom env). No afecta worker/shared. Fuentes: https://github.com/jsdom/jsdom/releases"
+    expect: "jsdom@30.1.3"
+    description: "CryptoDuels usa jsdom 30.1.3 (pin exacto en apps/web); upstream latest 31.0.1. Migrar a 31 es una PR propia: CSS reescrito (cascade layers, nesting, @scope, @property; computed values pueden diferir), canvas pasa de 'canvas' a '@napi-rs/canvas' v1.0.13+, JSDOM.fromURL()/fromFile() pueden devolver documentos parcialmente parseados (esperar DOMContentLoaded/load), 'load' solo dispara en window. Engines de 31: ^22.22.2 || ^24.15.0 || >=26. Solo afecta a apps/web (environment jsdom); worker y shared no. Fuentes: https://github.com/jsdom/jsdom/releases/tag/v31.0.0"
     severity: warn

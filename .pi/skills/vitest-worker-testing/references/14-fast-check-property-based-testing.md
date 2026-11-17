@@ -2,9 +2,23 @@
 
 ## 14. fast-check Property-Based Testing
 
-fast-check (^4.10.2, repo pin ^4.10.1) para property-based testing en el worker. **No requiere adapter package** — usa `fc.assert` + `fc.property`/`fc.asyncProperty` de `fast-check` directamente con Vitest.
+fast-check **^4.10.2** (repo pin, activo en `apps/worker/package.json:60`; último stable 4.10.2) para property-based testing en el worker. **No requiere adapter package** — usa `fc.assert` + `fc.property`/`fc.asyncProperty` de `fast-check` directamente con Vitest.
 
-**4.10.2 fix**: fake-timer compatibility en timeout y interrupt plugins ([v4.10.2](https://github.com/dubzzz/fast-check/releases/tag/v4.10.2)). Critical para worker tests que usan `vi.useFakeTimers()` con `fc.assert` + `fc.asyncProperty` (heartbeat, reconnect tests). Sin este fix, los plugins de fast-check interferían con los timers falsos causando falsos positivos.
+**4.10.1 es el release que arregla fake timers**, no 4.10.2 ([CHANGELOG](https://github.com/dubzzz/fast-check/blob/main/packages/fast-check/CHANGELOG.md)): "Capture timer globals for `timeout` plugin" (#7292) y "Capture timers for `interruptAfterTimeLimit` plugin" (#7293). Crítico para tests del worker que usan `vi.useFakeTimers()` con `fc.assert` + `fc.asyncProperty` (heartbeat, reconnect): sin el fix, los plugins de fast-check capturaban los timers reales y los tests de timing daban falsos positivos. **4.10.2** arregla otra cosa: el plugin `interruptAfterTimeLimit` que lanzaba (#7333).
+
+### 14.1 fast-check 4.10.0 — Plugin API y deprecaciones (camino a v5)
+
+[Release 4.10.0](https://github.com/dubzzz/fast-check/releases/tag/v4.10.0) — "New plugin API and deprecations ahead of v5":
+
+| Cambio | Qué hacer |
+|---|---|
+| Plugin API (`beforeEach`, `afterEach`, `timeout`, `interruptAfterTimeLimit`, `unbiased`, drop-runs, `onAllRunsComplete`) | configurar el ciclo de vida con plugins, no con callbacks en las opciones |
+| `reporter` / `asyncReporter` deprecados (#7240) | usar el plugin de reporting |
+| `timeout` en parámetros deprecado (#7237) | usar el plugin `timeout` |
+| `onFinished` / `beforeRun`, `onPropertyFailure` / `afterFailure` deprecados (#7232) | `beforeEach` / `afterEach` |
+| parámetros sustituidos por plugins deprecados (#7260), removals de v5 anunciados (#7261) | no escribir API nueva sobre las opciones viejas |
+
+Ninguno de esos parámetros aparece hoy en el worker (`fc.assert(..., { numRuns, verbose })` y poco más), así que no hay migración pendiente: la regla es **no introducirlos** en tests nuevos. El adaptador `@fast-check/vitest` no es necesario y `@fast-check/vitest-v4` no existe como paquete.
 
 ### Setup
 
@@ -78,14 +92,11 @@ await fc.assert(
 
 ## 15. Biome — Lint & Rule Enforcement en Tests
 
-Biome 2.5.7 integrado para verificación estática de tests del worker. Ejecutar antes de commit y en CI.
+Biome **2.6.6** (raíz `package.json:9`; último stable 2.6.8, patch) integrado para verificación estática de tests del worker. Ejecutar antes de commit y en CI.
 
 ### 15.1 Setup
 
-```bash
-# En worker
-pnpm add -D @biomejs/biome@^2.5.7
-```
+Ya instalado en la raíz del monorepo — `pnpm lint` / `pnpm lint:fix` lo invocan; no agregues una segunda copia en el worker.
 
 Script en `package.json`:
 ```json
@@ -174,13 +185,13 @@ El goal es **cero `console.log` y cero valores arbitrarios de Tailwind en tests*
 
 ## 16. Vitest 5 — Migración completada
 
-Migración completada en commit db098455. El worker ya está en Vitest 5.0.1 ([5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0), [5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)). pnpm-lock.yaml y package.json apuntan a `vitest@^5.0.1` y `@vitest/coverage-v8@^5.0.1`.
+Migración completada en commit db098455; el repo está hoy en **vitest `^5.1.0`** y `@vitest/coverage-v8@^5.1.0` (`apps/worker/package.json:65` y `:59`). [5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0), [5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0).
 
 ### Breaking changes aplicados (todos resueltos en migration commit)
 
 | Cambio | Resolución aplicada |
 |---|---|
-| `clearMocks: true` default (PR [#10613](https://github.com/vitest-dev/vitest/pull/10613)) | Comportamiento por defecto ahora más seguro — verificar que tests no dependan de mocks persistentes entre tests. Se activa en `vitest.config.ts`. |
+| `clearMocks: true` default (PR [#10613](https://github.com/vitest-dev/vitest/pull/10613)) | **El worker lo desactiva** (`clearMocks: false` en las cuatro configs): los guards de production-leak afirman llamadas hechas en module-load y el default las borraba. No revertir. |
 | Async assertions deben esperarse (PR [#10868](https://github.com/vitest-dev/vitest/pull/10868)) | Revisar `expect().resolves` / `expect().rejects` — deben ir en chain awaitable. `await expect(promise).resolves.toBe(...)` |
 | `[reporters]` output → `.vitest/` dir (PR [#10621](https://github.com/vitest-dev/vitest/pull/10621)) | Output de reportes ahora en `.vitest/` — stdout solo para CI reporters explícitos |
 | `detectAsyncLeaks` con `setImmediate` (PR [#10608](https://github.com/vitest-dev/vitest/pull/10608)) | Validar que no haya falsos positivos post-migración. Leak detection mejorado. |
@@ -229,8 +240,8 @@ Sin impacto — el worker no usa browser testing.
 |---|---|
 | **Shared WS test harness (canónico)** | `apps/worker/src/__tests__/factories/ws-test-harness.ts` |
 | Full examples (mock factories, WS setup, fixtures, templates) | `references/vitest-examples.md` |
-| Redis testing completo (ioredis-mock, testcontainers, queues, nonces, rate limit) | `references/redis-testing.md` |
-| Stryker mutation testing diff-scoped y fixtures | §13 |
+| Redis testing completo (dobles en `test-support/`, tier wire Memurai/CI, queues, nonces, rate limit) | `references/redis-testing.md` |
+| Stryker: config real (11 archivos mutados), opciones del runner y thresholds | §13 |
 | General test best practices | `.pi/skills/testing-patterns` |
 | Hardhat + Chai (contracts) | `.pi/skills/solidity-testing` |
 | WebSocket protocol spec | `.pi/skills/ws-protocol` |
@@ -240,8 +251,7 @@ Sin impacto — el worker no usa browser testing.
 | Vitest config docs | https://vitest.dev/config/ |
 | viem test utilities | https://viem.sh/docs/utilities/getContract |
 | ws library API | https://github.com/websockets/ws |
-| ioredis-mock | https://github.com/stipsan/ioredis-mock |
-| testcontainers | https://node.testcontainers.org/ |
+| Redis real local (Memurai) | `pnpm wire:redis start` · `docs/testing/TESTING-GUIDELINES.md` §5.1 |
 | Stryker docs | https://stryker-mutator.io/docs/stryker-js/vitest-runner/ |
 | fast-check docs | https://fast-check.dev/ |
 | fast-check `fc.assert` / `fc.property` | https://fast-check.dev/latest/api/classes/fast_check.Assert.html |

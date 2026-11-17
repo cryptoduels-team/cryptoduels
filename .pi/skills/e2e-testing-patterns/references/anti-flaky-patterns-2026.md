@@ -9,12 +9,12 @@ Antes de **clonar** un patrón de test al resto del suite, ejecutalo 5-10 veces 
 
 ```bash
 # Validacion rapida — 10 corridas seguidas, fallar al primer error
-npx playwright test duel-lifecycle.spec.ts --repeat-each=10 --max-failures=1
+pnpm --filter web exec playwright test duel-lifecycle.spec.ts --repeat-each=10 --max-failures=1
 ```
 
 ## Trace mode para flaky (nuevo en 2026)
 
-`trace: 'on-first-retry'` solo guarda 1 trace. Si tu test pasa al retry y falla en CI, no podes comparar. El nuevo modo retiene **TODOS los attempts** cuando alguno falla:
+`trace: 'on-first-retry'` solo guarda 1 trace. Si tu test pasa al retry y falla en CI, no podes comparar. El nuevo modo retiene **TODOS los attempts** cuando alguno falla. Ojo con la config real del repo: CI usa `retain-on-failure` y local `off` (`apps/web/playwright.config.ts`), asi que `on-all-retries` es una escalada puntual por archivo, no el default:
 
 ```typescript
 // playwright.config.ts — comparar passing vs failing retry
@@ -22,7 +22,7 @@ use: {
   trace: { mode: 'on-all-retries', screenshots: true, snapshots: true, sources: true },
 }
 // Para CryptoDuels: usar este modo SOLO en duel-lifecycle.spec.ts y withdraw.spec.ts (VRF timing variable)
-// Para el resto del suite: 'on-first-retry' sigue siendo lo correcto (storage)
+// Para el resto del suite: `retain-on-failure` en CI y `off` en local, como ya hace el config (storage)
 ```
 
 Diff entre traces revela: timing de red, elementos faltantes, race conditions VRF callback vs UI render.
@@ -32,7 +32,7 @@ Diff entre traces revela: timing de red, elementos faltantes, race conditions VR
 CryptoDuels NUNCA debe ejecutar tx reales en CI. Mock viem RPC con `page.route()` + fixture JSON versionado:
 
 ```typescript
-// tests/e2e/fixtures/ronin-rpc.ts — mock determinista del RPC
+// apps/web/e2e/fixtures/ronin-rpc.ts — mock determinista del RPC
 import { test as base } from '@playwright/test';
 
 const RPC_FIXTURES: Record<string, string> = {
@@ -74,7 +74,7 @@ export const test = base.extend({
 - **`serviceWorkers: 'block'`** en `browser.newContext()` cuando faltan eventos de network — Serwist (PWA) intercepta antes que `page.route()`. CryptoDuels usa Serwist 9.5, **siempre bloquear SW en E2E**.
 
 ```typescript
-// tests/e2e/fixtures/two-players.ts — añadir serviceWorkers block
+// apps/web/e2e/fixtures/two-players.ts — añadir serviceWorkers block
 const context = await browser.newContext({ serviceWorkers: 'block' });
 ```
 
@@ -92,10 +92,10 @@ await context.routeFromHAR('./recordings/duel-flow.har', { update: false });
 
 ```bash
 # Agente puede atacar tests fallidos via CLI
-npx playwright test duel-lifecycle.spec.ts --debug=cli
+pnpm --filter web exec playwright test duel-lifecycle.spec.ts --debug=cli
 
 # Genera agent files para Claude Code (loop nativo)
-npx playwright init-agents --loop=claude
+pnpm --filter web exec playwright init-agents --loop=claude
 
 # Video receipts del E2E (con overlays de chapter titles)
 # Util para PRs visuales del flow connect→deposit→duel→withdraw
@@ -130,7 +130,7 @@ const { endpoint } = await browser.bind('cryptoduels-debug-session', {
 2. **NEVER** usar wallets con fondos reales en CI. Generar wallets ephemeras por test (deterministicas desde seed conocido).
 3. **MockVRFCoordinator** desplegado en Saigon es la unica forma sana de testear el flujo completo (real VRF: 3-12s timing variable rompe CI).
 4. **WS interceptor antes de `page.goto()`** — Serwist puede precachear y romper la primera conexion WS si no se bloquea.
-5. **trace `on-all-retries` solo** en `duel-lifecycle.spec.ts` y `withdraw.spec.ts` (los dos flujos con VRF + on-chain reads). El resto del suite: `on-first-retry`.
+5. **trace `on-all-retries` solo** en `duel-lifecycle.spec.ts` y `withdraw.spec.ts` (los dos flujos con VRF + on-chain reads). El resto del suite: `retain-on-failure` en CI / `off` en local, como el config del repo.
 
 ## AI-powered failure classification (direccion 2026)
 
@@ -170,7 +170,7 @@ Synpress v4.1.1 soporta MetaMask y wallets que exponen extensiones de Chrome. **
 Tanto Widget detecta `window.ronin.provider` o `window.ethereum` al montar. Inyectar un mock antes de que la pagina cargue intercepta la deteccion:
 
 ```typescript
-// tests/e2e/fixtures/tanto-provider-mock.ts
+// apps/web/e2e/fixtures/tanto-provider-mock.ts
 import { test as base, type BrowserContext } from '@playwright/test';
 import { E2E_CONFIG } from '../env';
 
@@ -248,7 +248,7 @@ export const test = base.extend({
 Tests de animaciones (resultado del duelo, transiciones de lobby) deben verificar comportamiento con `prefers-reduced-motion: reduce`. WCAG 2.2 criterio 2.3.3 (AAA) pero recomendado para todos los flujos con animacion:
 
 ```typescript
-// tests/e2e/accessibility.spec.ts
+// apps/web/e2e/accessibility.spec.ts
 test('resultado del duelo con reduced motion', async ({ page }) => {
   // Emular preferencia del sistema ANTES de navegar
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -270,7 +270,7 @@ test('resultado del duelo con reduced motion', async ({ page }) => {
 CryptoDuels usa `min-h-[100dvh]` en lugar de `h-screen` para evitar el bug de Safari iOS con la barra de URL (viewport height incorrect). Verificar en webkit local o BrowserStack:
 
 ```typescript
-// tests/e2e/ios-safari.spec.ts
+// apps/web/e2e/ios-safari.spec.ts
 import { test, expect, devices } from '@playwright/test';
 
 // Playwright incluye webkit — valida el fix de viewport sin BrowserStack

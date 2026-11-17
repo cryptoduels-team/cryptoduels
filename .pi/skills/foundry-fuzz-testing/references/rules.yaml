@@ -40,42 +40,42 @@ rules:
 
   - id: foundry-fuzz-testing/vrf-late-callback-test
     type: pattern
-    target: "contracts/test/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "lateCallback|cancel.*fulfill|fulfill.*cancel"
     description: "Tests must include late VRF callback scenario (cancel then fulfill)"
     severity: error
 
   - id: foundry-fuzz-testing/vrf-double-callback-test
     type: pattern
-    target: "contracts/test/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "doubleCallback|fulfillTwice|duplicate.*fulfill"
     description: "Tests must include double VRF callback scenario — must be idempotent no-op"
     severity: error
 
   - id: foundry-fuzz-testing/cheatcode-prank
     type: pattern
-    target: "contracts/test/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "vm\\.prank|vm\\.startPrank|vm\\.stopPrank"
     description: "Fuzz tests must use vm.prank for impersonating players"
     severity: warn
 
   - id: foundry-fuzz-testing/cheatcode-deal
     type: pattern
-    target: "contracts/test/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "vm\\.deal|deal\\("
     description: "Fuzz tests must use deal() to fund test players with USDC"
     severity: warn
 
   - id: foundry-fuzz-testing/custom-error-assertion
     type: pattern
-    target: "contracts/test/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "vm\\.expectRevert|expectRevert"
     description: "Tests must assert custom error selectors, not generic reverts"
     severity: error
 
   - id: foundry-fuzz-testing/invariant-handler
     type: pattern
-    target: "contracts/test/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "invariant_|targetContract.*handler|targetContract.*Handler"
     description: "Invariant tests must use Handler pattern with targetContract()"
     severity: error
@@ -91,7 +91,7 @@ rules:
     type: config
     target: "contracts/foundry.toml"
     expect: "solc_version"
-    description: "Foundry must use the same Solidity version as hardhat (0.8.28)"
+    description: "Foundry must use the same Solidity version as hardhat: 0.8.38 (ADR-0028)"
     severity: error
 
   - id: foundry-fuzz-testing/foundryup-pin
@@ -99,37 +99,21 @@ rules:
     target: ".github/workflows/**/*.yml"
     expect: "foundry-toolchain@[0-9a-f]{40}|version:\\s*v1\\.8\\.3"
     description: "CI must pin Foundry to an immutable release (40-char foundry-toolchain SHA) and pin the installed foundryup version"
-    note: "Workflow lines: foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf (# v1.9.2) and version: v1.8.3. Hardhat 3.21.2 latest."
+    note: "Workflow lines: foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf (# v1.9.2) and version: v1.8.3. Hardhat installed 3.21.2, latest stable 3.22.0 (2026-11-12). Foundry installed 1.8.3, latest stable 1.9.0 (no 1.9.1)."
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert
     type: pattern
-    target: "contracts/test/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "assumeNoRevert"
     description: "Modern fuzz tests should use vm.assumeNoRevert() for pre-condition filtering (forge-std v1.10+)"
     severity: warn
-
-  - id: foundry-fuzz-testing/err-keyword
-    type: pattern
-    target: "contracts/test/**/*.sol"
-    expect: "err\\("
-    description: "Foundry 0.8.35+ compatibility: use err() instead of error() cheatcode (keyword reserved in 0.8.35+)"
-    severity: info
-
   - id: foundry-fuzz-testing/invariant-assert-macros
     type: pattern
     target: "contracts/foundry/**/*.t.sol"
     expect: "assert(Gt|Eq|Lt|Ge|Le|Eq|NotEq|NotEq|ApproxEq|ApproxEq|NaN|NotNaN|ZeroAddress|NotZeroAddress|NotEq|NotEq)"
     description: "Invariant functions should use assert* macros, not return bool (forge-std v1.16.1+ warns on bool returns)"
     severity: warn
-
-  - id: foundry-fuzz-testing/expect-and-mock-call
-    type: pattern
-    target: "contracts/test/**/*.sol"
-    expect: "expectAndMockCall"
-    description: "forge-std v1.16.0+ prefer expectAndMockCall over separate expectCall + mockCall for cleaner VRF mocks"
-    severity: info
-
   - id: foundry-fuzz-testing/coverage-fuzz-seed
     type: pattern
     target: "contracts/foundry.toml"
@@ -139,21 +123,21 @@ rules:
 
   - id: foundry-fuzz-testing/last-frame-gas
     type: anti-pattern
-    target: "contracts/foundry/**/*.t.sol|contracts/test/**/*.sol|contracts/test/**/*.ts"
+    target: "contracts/foundry/**/*.t.sol|contracts/foundry/**/*.sol|contracts/test/**/*.ts"
     expect: "lastCallGas|snapshotGasLastCall"
     description: "Hardhat 3.20.0 (#8710) deprecates lastCallGas/snapshotGasLastCall in favor of lastFrameGas/snapshotGasLastFrame (which also records CREATE/CREATE2 frames); Foundry docs also deprecate lastCallGas. Do not write new tests with the deprecated cheatcodes — startSnapshotGas/stopSnapshotGas remain valid."
     severity: warn
 
   - id: foundry-fuzz-testing/expect-emit-preserve-revert
     type: pattern
-    target: "contracts/test/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "expectEmit.*revert|revert.*expectEmit|rawFulfillRandomSeed.*expectEmit"
     description: "VRF mock tests should use expectEmit with revert assertions — v1.7.1+ preserve reverts under expectEmit, use full event+state verification"
     severity: info
 
   - id: foundry-fuzz-testing/expect-revert-evm-errors
     type: pattern
-    target: "contracts/test/**/*.sol"
+    target: "contracts/foundry/**/*.sol"
     expect: "expectRevert|vm\\.expectRevert"
     description: "Foundry 1.8.0+: expectRevert now matches EVM errors (not just custom errors). Both patterns should be used for comprehensive revert testing."
     severity: info
@@ -164,31 +148,58 @@ rules:
     expect: "cast.*events|cast\\s+log"
     description: "Foundry 1.8.0+: cast events subcommand for querying on-chain events. Use for post-deploy verification of DuelResolved events on Saigon."
     severity: info
-
-  - id: foundry-fuzz-testing/expect-delegate-call
-    type: pattern
-    target: "contracts/test/**/*.sol"
-    expect: "expectDelegateCall|delegatecall.*test|_authorizeUpgrade.*test"
-    description: "Foundry 1.8.0+: expectDelegateCall cheatcode for testing delegatecall patterns. Useful for UUPS proxy upgrade tests."
-    severity: info
-
-  - id: foundry-fuzz-testing/ffi-typed-outputs
-    type: pattern
-    target: "contracts/test/**/*.sol"
-    expect: "ffi.*uint256|ffi.*bytes32|ffi.*address"
-    description: "Foundry 1.8.0+: ffi cheatcode now returns typed outputs. Prefer typed assertions over string parsing for external script calls."
-    severity: info
-
-  - id: foundry-fuzz-testing/storage-hooks-stable
-    type: pattern
-    target: "contracts/test/**/*.sol"
-    expect: "registerSloadHook|registerSstoreHook|registerMappingSstoreHook"
-    description: "Foundry nightly 2026-08-20+: storage hooks stabilized — use for invariant storage testing"
-    severity: info
-
   - id: foundry-fuzz-testing/foundry-version
     type: config
     target: ".github/workflows/contracts-tests.yml"
     expect: "foundry-toolchain|version:\\s*v1\\.8\\.3"
     description: "CI must reference Foundry explicitly: foundry-toolchain action with a pinned SHA (v1.9.1) and the foundryup version input (v1.8.3)"
+    severity: error
+
+  - id: foundry-fuzz-testing/fuzz-seed-explicit
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "^seed\\s*=\\s*\"?0x[0-9a-fA-F]+\"?|^seed\\s*=\\s*[0-9]+"
+    description: "Foundry 1.7+ genera seed aleatorio si [fuzz] seed no está fijado, así que forge test deja de ser determinista. El repo fija seed = \"0x1\"."
+    severity: error
+
+  - id: foundry-fuzz-testing/isolate-default
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "isolate\\s*=\\s*true"
+    description: "Foundry 1.8+ default isolate = true: cada call de primer nivel en su propio contexto EVM/tx. El repo lo declara explícito porque cambia gas snapshots y addresses CREATE."
+    severity: warn
+
+  - id: foundry-fuzz-testing/invariant-corpus-dir
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "corpus_dir\\s*="
+    description: "Coverage-guided invariant fuzzing (Foundry v1.3+) requiere corpus_dir persistido; el repo usa foundry/corpus."
+    severity: warn
+
+  - id: foundry-fuzz-testing/nightly-only-flags
+    type: anti-pattern
+    target: "contracts/foundry/**/*.sol|contracts/package.json|.github/workflows/*.yml|contracts/foundry.toml"
+    expect: "call_gas_limit|forge minimize|--minimize|forge equivalence|--equivalence"
+    description: "call_gas_limit (#18250), forge minimize (#18195/#18391) y forge equivalence (#18065) son nightly posterior a 1.9.0. El CI instala v1.8.3, donde no existen: introducirlos rompe el gate. Solo entran cuando el pin suba, en el mismo PR que el pin."
+    severity: error
+
+  - id: foundry-fuzz-testing/mutation-vault
+    type: pattern
+    target: "contracts/package.json"
+    expect: "\"mutation:vault\""
+    description: "GGA exige mutation testing >=75% en CryptoDuelsVault. El runner es scripts/mutation/cli.ts con config Gambit; sin este script no hay evidencia de la métrica."
+    severity: error
+
+  - id: foundry-fuzz-testing/mutation-resolver
+    type: pattern
+    target: "contracts/package.json"
+    expect: "\"mutation:resolver\""
+    description: "GGA exige mutation testing >=75% en GameResolver. Mismo runner Gambit que el vault, config separada."
+    severity: error
+
+  - id: foundry-fuzz-testing/coverage-ir-minimum
+    type: pattern
+    target: "contracts/package.json"
+    expect: "forge coverage.*--ir-minimum"
+    description: "forge coverage sobre el vault no compila sin --ir-minimum (la instrumentación supera el stack limit incluso con via_ir). El script test:coverage debe pasarlo."
     severity: error

@@ -8,8 +8,15 @@ description: >-
   handler contracts, target selectors, guided vs unguided fuzzing,
   and VRF callback edge case testing.
   Triggers on invariant, fuzz, property-based, Echidna, forge invariant,
-  stateful testing, accounting invariant, balance check, handler.
+  stateful testing, accounting invariant, INV-Accounting, balance check, handler.
 trigger: "cuando se implementan invariant tests o property-based tests"
+verified: 2026-11-17
+version: "2.1.0"
+foundry_version: "1.8.3 (CI pin) / 1.9.0 latest"
+forge_std_version: "bf647bd6 (repo pin) / v1.17.0 latest"
+hardhat_version: "3.22.0 latest / 3.21.2 installed"
+echidna_version: "2.4.0 latest (maintenance mode)"
+medusa_version: "1.5.1 latest"
 scope: contracts
 auto_invoke:
   - "Writing invariant or property-based tests"
@@ -20,12 +27,12 @@ allowed-tools: Read Edit Write Glob Grep Bash
 metadata:
   filePattern:
     - "**/*.t.sol"
-    - "**/test/invariant/**"
-    - "**/test/fuzz/**"
+    - "contracts/foundry/invariant/**"
+    - "contracts/foundry/fuzz/**"
   priority: 80
 ---
 
-> **Verificado: 2026-11-10** -- Foundry **v1.9.0** (latest, 2026-11-02, fuente: https://github.com/foundry-rs/foundry/releases/tag/v1.9.0): **BREAKING** — Solidity compiler upgraded from 0.8.28→0.8.38 (#17743); `--debug` now opens SolDB (memory 27.6→0.92 GiB), `--dump` writes SolDB bundle; gas snapshots must be regenerated due to `dynamic_test_linking` creation gas change (#17732); `vm.getRecordedLogs` no longer returns logs from reverted calls/creations (#17866); `Vm.Gas.gasTotalUsed` (isolate) reports regular gas before refunds, gasRefunded separated; flamegraph/evm-profile exclude refunds now (#17728); `forge properties` + `forge exploit` new agents. forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0): **BREAKING** — `Vm.Gas` gains `gasStateUsed` field. Hardhat **3.21.2** (latest, 2026-11-02, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.2): EDR v0.25.0; gas accounting changes (EIP-8037 state gas); forge-std v1.17.0 in init templates. OZ v5.7.0: `at()`→`pos()` deprecation (#6494). Pin `foundryup --version v1.9.0` en CI.
+> **Verificado: 2026-11-17** -- Foundry **v1.9.0** sigue siendo la ultima estable (2026-11-02, https://github.com/foundry-rs/foundry/releases/tag/v1.9.0); **el CI y la maquina local corren v1.8.3** (`contracts-tests.yml`: `version: v1.8.3`). Breaking v1.9.0: solc 0.8.28→0.8.38 (#17743), `--debug` abre SolDB, gas snapshots a regenerar (#17732), `vm.getRecordedLogs` ya no devuelve logs de reverts (#17866), `Vm.Gas.gasTotalUsed` (isolate) separa `gasRefunded`, flamegraph/evm-profile excluyen refunds (#17728). forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0): `Vm.Gas` gana `gasStateUsed`. Hardhat **3.22.0** nueva ultima estable (2026-11-12, https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.22.0); el lockfile fija **3.21.2**. Echidna **v2.4.0** (2026-11-04, https://github.com/crytic/echidna/releases/tag/v2.4.0) sigue en maintenance mode con MCP experimental. Medusa **v1.5.1** sin cambios. OZ v5.7.0: `at()`→`pos()` deprecation (#6494).
 
 ## Context Economy
 
@@ -67,16 +74,47 @@ Use fuzz for individual functions; use invariant for cross-function, cross-state
 
 ## 3. CryptoDuels Formal Invariants
 
-| # | Name | Condition | Solidity Assertion |
-|---|------|-----------|-------------------|
-| 1 | Accounting balance | sum(balances[]) + sum(escrows[]) == USDC.balanceOf(vault) | `assertEq(sumBalances + sumEscrows, usdc.balanceOf(address(vault)))` |
-| 2 | inDuel consistency | `inDuel[player] == true` iff player has an active duel | `assertEq(inDuel[p], activeDuelExists(p))` |
-| 3 | Fee exactness | `fee == (2 x entryAmount x feeBps) / 10000` -- no rounding loss | `assertEq(collectedFees, ghost_expectedFees)` |
-| 4 | VRF idempotency | `duel.status == ACTIVE` checked before resolution -- late callbacks are no-ops | Resolving a RESOLVED/CANCELLED duel changes no state |
+Source of truth: `docs/product/SECURITY.md` §«Invariantes del Contrato» (normative) + the NatSpec header of `contracts/CryptoDuelsVault.sol` line 18 and `contracts/CryptoDuelsVaultIntents.sol` line 14. Both spell the same accounting identity; if the skill and the contract disagree, the contract wins.
 
-All four must be asserted in `invariant_` functions that run after every fuzzer call.
+| # | ID (normativo) | Condition | Solidity Assertion |
+|---|----------------|-----------|-------------------|
+| 1 | `INV-Accounting` | `sum(balances[]) + totalEscrow + sum(accumulatedFees[uniq receivers]) == USDC.balanceOf(vault)` | `assertEq(sumBalances + vault.totalEscrow() + sumFees, usdc.balanceOf(address(vault)))` |
+| 2 | `INV-InDuel` | `inDuel[p] == true` iff `p` participa en un duelo `ACTIVE`; nunca dos simultaneos | `assertEq(vault.inDuel(p), hasActiveDuel(p))` |
+| 3 | `INV-FeeExactness` | `fee == (pot * feeBpsAtMatch) / 10_000` con floor; `prize = pot - fee`; split 20/20/60 con resto a `feeOps` | `assertEq(vault.accumulatedFees(r) , ghost_expectedFees(r))` |
+| 4 | `INV-VRFIdempotency` | el callback solo entra por `rawFulfillRandomSeed` del coordinator y exige `duel.status == ACTIVE`; duplicados/tardios son no-op | callback duplicado deja estado y accounting intactos |
+
+Tres correcciones sobre la version anterior de esta tabla, todas verificadas en codigo:
+
+1. **`accumulatedFees` es parte de la identidad contable.** Los fees usan pull pattern (`accumulatedFees[receiver]`, `CryptoDuelsVaultAdmin.sol:141`) y se reclaman con `claimFees`; el USDC sigue en el vault hasta el claim. Una asercion que compare solo `sum(balances) + escrows` falla en cuanto existe un fee devengado. Es la forma que hoy usa `foundry/invariant/AccountingInvariant.t.sol` (asserta `sumBalances == vaultBalance`), mas estricta que la identidad normativa: solo se sostiene mientras el handler no cree escrows. Canonizar el assert completo es la correccion pendiente; con miles de duelos concurrentes hay fees devengados por resolucion, asi que la forma estricta no puede aguantar carga real.
+2. **El fee se calcula con el snapshot `feeBpsAtMatch`**, no con `tiers[tier].feeBps` (`_matchedFeeBps`, `CryptoDuelsVaultAdmin.sol:90`). Un `setTier` del admin mientras hay duelos en vuelo no cambia el fee de esos duelos. Un invariante 3 que lea el tier actual rompe en produccion bajo cualquier cambio de tier con duelos activos.
+3. **El fee se parte 20/20/60** (`_distributeFee`, `CryptoDuelsVaultSkill.sol:176`): `feeRON = fee * 2_000 / 10_000`, `feeTreasury = feeRON`, `feeOps = fee - feeRON - feeTreasury` (el resto, no un 60% redondeado). El invariante debe sumar los tres receivers **deduplicados** — `feeReceiverRON`/`Treasury` son inmutables, `feeReceiverOps` es mutable y puede colisionar.
+
+All four must be asserted in `invariant_` functions that run after every fuzzer call. `docs/product/SECURITY.md` lleva ademas `INV-StructFieldsAlignment` y `INV-NoDraw`; no son invariantes contables y los cubren `solidity-testing` (centinela `DUEL_FIELD`) y los tests de expiracion, no esta skill.
 
 ---
+
+## 3.0 Rutas reales del repo (antes de escribir un solo test)
+
+La raiz de tests de Foundry **no es `test/`**: `contracts/foundry.toml` declara `test = "foundry"`. Los comandos y rutas que importan:
+
+| Lo que hay | Ruta real |
+|---|---|
+| Suites de invariantes | `contracts/foundry/invariant/*.t.sol` |
+| Fuzz stateless | `contracts/foundry/fuzz/*.t.sol` |
+| Mocks (`MockUSDC`, `MockVRFCoordinator`, `MockGameResolver`) | `contracts/foundry/mocks/` |
+| Corpus de invariantes | `contracts/foundry/corpus/` (`corpus_dir`) |
+| Harness compartido | `foundry/invariant/VaultInvariantBase.t.sol` (`_deployVaultCore`) |
+
+```bash
+cd contracts
+forge test                                   # lo que corre el CI: todo el arbol foundry/
+forge test --match-path "foundry/invariant/**" # solo invariantes
+forge test --match-contract AccountingInvariantTest -vv
+```
+
+No existe `contracts/test/invariant/` ni `contracts/test/fuzz/`: `contracts/test/` es la suite de Hardhat/viem (`.test.ts`). `forge test --match-path "test/invariant/**"` no matchea nada y termina en verde sin haber ejecutado un invariante — fallo silencioso, no error.
+
+Ademas, `VaultInvariantBase._deployVaultCore()` ya despliega el vault **detras de un `ERC1967Proxy` UUPS** con `initialize()` (`CryptoDuelsVaultSkill.initialize`), el tier de test (`setTier(1, 100e6, 200, true)`) y `OPERATOR_ROLE` al handler. Un `setUp` nuevo debe llamar a `_deployVaultCore()` en lugar de redeployar: replicar el deploy a mano es como se desincronizan storage layout y firmas de `initialize()` entre cinco copias.
 
 ## 3a. Breaking -- Unresolved Imports Fail Compilation
 
@@ -88,126 +126,43 @@ Si el suite tiene imports de contratos eliminados (ej. mocks), el compile fallar
 
 ## 3b. copyStorage / setArbitraryStorage Marcados Unsafe (v1.7.1+)
 
-Foundry v1.7.1+ marca `copyStorage` y `setArbitraryStorage` como `unsafe` (#13882). Aun funcionan pero emiten warning. Para invariant tests:
-
-```solidity
-// ANTES: usado para snapshot de estado
-copyStorage(address(target), address(snapshot));
-
-// AHORA: funciona pero warning
-// Recomendado: patron deep-copy manual
-contract StateSnapshot {
-    uint256 public balanceA;
-    uint256 public balanceB;
-    uint256 public escrow;
-    // ... read all state vars explicitly
-}
-```
-
-Para invariant tests de CryptoDuels esto no es problema -- no usamos `copyStorage`/`setArbitraryStorage` (ya usamos ghost variables en el handler, S5). El warning es solo si algun test intermedio usa estos cheatcodes.
+Foundry v1.7.1+ marca `copyStorage` y `setArbitraryStorage` como `unsafe` (#13882): siguen funcionando y emiten warning. Los invariantes de CryptoDuels no los usan — el harness lee estado real (`vault.totalEscrow()`, `vault.accumulatedFees()`) y ghosts acumulativos en el handler (S5). Si un test intermedio los usa para snapshotear estado, sustituirlo por lectura explicita de cada variable. Detalle: `references/foundry-notes.md`.
 
 ---
 
 ## 3c. forge-std v1.16.1 -- `error()` a `err()` (Solidity 0.8.35)
 
-Solidity 0.8.35 reserva `error` como keyword futura para tipos de errores personalizados. forge-std v1.16.1 renombro el cheatcode `error()` a `err()` para evitar colision (#854):
-
-```solidity
-// ANTES (v1.16.0 -- ya no compila en 0.8.35)
-error("Vault: amount must be > 0");
-
-// DESPUES (v1.16.1 -- compatible con 0.8.28 y 0.8.35)
-err("Vault: amount must be > 0");
-```
-
-Si los tests aun usan `error()` en handlers o invariantes, actualizar a `err()`. Esto no afecta handlers que usan `vm.expectRevert()` -- ese cheatcode no cambia de nombre.
+Solidity 0.8.35 reserva `error` como keyword: forge-std v1.16.1 renombro el cheatcode `error()` a `err()` (#854). Si un handler o invariante aun usa `error(...)`, cambia a `err(...)`. `vm.expectRevert()` no cambia de nombre. El repo compila con 0.8.38, asi que `err()` es la unica forma valida.
 
 ---
 
 ## 3d. Breaking -- `env` / `envOr` Revert on Malformed Values (v1.8.5)
 
-Foundry **v1.8.5** changed `env` and `envOr` to **revert** on malformed values instead of silently falling back to defaults ([#16924](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)). This is a **BREAKING** change for invariant and fuzz profiles that read `FOUNDRY_` environment variables via `envOr`.
+Desde **v1.8.5**, `env` y `envOr` **revientan** con valores malformados en vez de caer al default ([#16924](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)). Para perfiles que leen `FOUNDRY_*`:
 
 ```solidity
-// ANTES (v1.8.4 y anteriores) -- silently used default on bad value
-uint256 depth = vm.envUint("FOUNDRY_INVARIANT_DEPTH");
-// or
-uint256 depth = vm.envOr("FOUNDRY_INVARIANT_DEPTH", uint256(100)); // fallback 100
-
-// AHORA (v1.8.5+) -- reverts if FOUNDRY_INVARIANT_DEPTH is not a valid uint256
-// Must wrap in try/catch or ensure env is always valid:
-try vm.envUint("FOUNDRY_INVARIANT_DEPTH") returns (uint256 d) {
-    depth = d;
-} catch {
-    depth = 100; // explicit default
-}
+// v1.8.4 y antes: default silencioso. v1.8.5+: revierte si el valor no es uint256 valido
+try vm.envUint("FOUNDRY_INVARIANT_DEPTH") returns (uint256 d) { depth = d; }
+catch { depth = 100; }
 ```
 
-**Impacto para CryptoDuels:** si el CI setea `FOUNDRY_INVARIANT_*` env vars, verificar que los valores sean siempre cadenas decimales validas. Fuzz profiles que usen `vm.envOr("FOUNDRY_FUZZ_SEED", ...)` ahora revertiran si el env var esta vacio o contiene datos no numericos.
-
-> **Nota:** `cast decode-tx --json` (v1.8.5, [#17317](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)) output now structured JSON -- useful for parsing decode results in shell scripts.
+**Impacto CryptoDuels:** si el CI exporta `FOUNDRY_INVARIANT_*` o `FOUNDRY_FUZZ_SEED`, los valores deben ser decimales validos o el test revierte antes de fuzzear. Con `seed = "0x1"` fijado en `foundry.toml`, un `FOUNDRY_FUZZ_SEED` vacio en el runner ya no cae al default.
 
 ---
 
 ## 3e. forge-std v1.17.0 -- `gasStateUsed`, StdStorage Fixes, New Cheatcodes
 
-forge-std **v1.17.0** (2026-09-30, fuente: https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0) introduces:
+forge-std **v1.17.0** (2026-09-30, https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0):
 
-### `gasStateUsed` in `Vm.Gas` -- BREAKING compat change
-
-`Vm.Gas` struct gains a `gasStateUsed` field. If handlers or invariant tests explicitly initialize a `Vm.Gas` struct, the struct layout changed:
-
-```solidity
-// ANTES (pre-v1.17.0)
-Vm.Gas memory g = Vm.Gas({
-    gasConsumed: 0,
-    gasCovered: 0,
-    gasRefunded: 0
-});
-
-// AHORA (v1.17.0+) -- requires Foundry >=1.8.3
-Vm.Gas memory g = Vm.Gas({
-    gasConsumed: 0,
-    gasCovered: 0,
-    gasRefunded: 0,
-    gasStateUsed: 0  // new field
-});
-```
-
-### StdStorage improvements (relevant for handler contracts)
-
-- Short strings and `bytes` storage reads now reliable
-- Signed `<256 bits` storage slots handled correctly
-- More robust `sload`/`sstore` targeting -- fewer false positives on handler ghost variables
-
-### New cheatcodes
-
-- `StdSecp256k1` -- elliptic curve key derivation
-- `Vm::slotNumber()` -- read block slot number (EIP-7843)
-- `eth_getProof` helper
-- JSON/FFI helpers for structured data parsing
-
-### Chain config-only mode
-
-Some chain configurations are now read-only (no write operations). Useful for invariant tests that simulate multi-chain scenarios.
+- **`Vm.Gas` gana `gasStateUsed`** (breaking si inicializas el struct a mano): `Vm.Gas({gasConsumed: 0, gasCovered: 0, gasRefunded: 0, gasStateUsed: 0})`. Requiere Foundry >= 1.8.3.
+- **StdStorage:** lecturas de short strings/`bytes` y slots `int<256` ya son fiables — menos falsos positivos al apuntar a ghosts del handler.
+- **Cheatcodes nuevos:** `StdSecp256k1`, `Vm::slotNumber()` (EIP-7843), helper `eth_getProof`, helpers JSON/FFI.
+- **`Vm::slotNumber()` — aviso:** depende del hardfork; en EVM pre-Amsterdam no existe `block.slotnum`. El repo compila con `evm_version = "prague"` (ADR-0028) y Ronin es OP Stack, no Amsterdam: no lo uses aqui.
+- **Chain config-only mode:** algunas configuraciones de cadena pasan a read-only.
 
 ### Repo pin note: bf647bd6 is pre-v1.17.0
 
-El repo CryptoDuels tiene forge-std **pinned al SHA bf647bd6** (en `contracts/package.json`) que es **pre-v1.17.0**. Para obtener estos cambios, actualizar el pin:
-
-```bash
-# Check current forge-std version
-cd contracts && cat package.json | grep forge-std
-# Upgrade path:
-# Option A: Pin to latest tag (simpler, tested)
-npm pkg set forge-std='github:foundry-rs/forge-std#v1.17.0'
-# Option B: Pin to a newer commit after v1.17.0
-git ls-remote --tags https://github.com/foundry-rs/forge-std.git | grep v1.17
-```
-
-Luego correr `forge reinit` para asegurar consistencia de submódulos (recomendado post-upgrade).
-
-**No tocar foundry.toml ni package.json** -- la pin se actualiza en la siguiente tarea de infraestructura. La skill documenta el upgrade path para que el desarrollador sepa que el pin actual no incluye estos cambios.
+El repo fija forge-std al SHA **bf647bd6** en `contracts/package.json` (`github:foundry-rs/forge-std#bf647bd6...`), que es **pre-v1.17.0**. Ese pin no incluye lo anterior. **No tocar `foundry.toml` ni `package.json` desde esta skill:** el bump del pin es tarea de infraestructura y va en el mismo commit que la revision de remappings (`libs = ["../node_modules", ...]` resuelve forge-std desde node_modules; no hay submódulos, asi que `forge reinit` no aplica).
 
 ---
 
@@ -306,22 +261,38 @@ Foundry is the primary tool. Install Forge and add a `foundry.toml` to `contract
 
 ### `foundry.toml` -- `[invariant]` section
 
+Lo que hay hoy en `contracts/foundry.toml` (no inventar otra cosa; `pnpm --filter contracts exec forge config` lo confirma):
+
 ```toml
+[profile.default]
+src        = "contracts"
+test       = "foundry"          # NO "test" — contracts/test es la suite de Hardhat
+out        = "out-foundry"
+solc_version = "0.8.38"
+evm_version  = "prague"         # ADR-0028: Ronin no es Amsterdam
+via_ir     = true               # paridad con hardhat.config.ts; el legacy pipeline desborda el stack
+optimizer  = true
+optimizer_runs = 200
+libs       = ["../node_modules", "node_modules", "lib"]
+isolate    = true               # default desde 1.8.0, explicito aqui
+
 [invariant]
-runs            = 500     # call sequences per group
-depth           = 100     # calls per sequence (runs x depth total)
-fail_on_revert  = true    # handler must not revert
-show_metrics    = true    # selector call counts (debug)
-shrink_run_limit = 5000   # minimize failing sequence
-corpus_dir      = "cache/invariant-corpus"  # coverage-guided replay + v1.8.0 corpus seeding
-workers         = auto    # v1.7.1+ default
-assert_all      = true    # v1.7.1+ default
-check_interval  = 2       # v1.7.1+ -- ~3.6x speedup (#13133)
-max_time_delay  = 0       # max seconds between blocks (see S11a)
-max_block_delay = 0       # max blocks between calls
+runs      = 500
+depth     = 100
+fail_on_revert = false          # valor actual del repo, ver nota
+shrink_run_limit = 5000
+show_metrics = true
+corpus_dir = "foundry/corpus"   # no "cache/invariant-corpus"
+
+[fuzz]
+runs = 10000
+seed = "0x1"                    # determinista: 1.7+ usa seed aleatorio por defecto
+max_test_rejects = 65536
 ```
 
 Set `fail_on_revert = true` once handler bounds all inputs. Notes: `assert_all = true` evalua todas las `invariant_*` por run (#12587), `check_interval = 2` es la sweet spot para CryptoDuels (#13133), workers `auto` usa todos los cores (#15726).
+
+**Estado real y su coste:** el repo tiene `fail_on_revert = false`. Con ese valor, un handler que revierte se descarta en silencio y la campana sigue: no hay error, no hay aviso, y los invariantes se evaluan sobre secuencias mas cortas de lo que sugiere `runs x depth`. Si el handler llama a `createDuel{value: VRF_FEE}` y la cuenta no tiene ETH para el fee de VRF, esa rama nunca se ejerce y ningun invariante de escrow la ve. Regla practica: cada funcion del handler debe salir por `return` con precondiciones no cumplidas (patron que ya usa `Handler.t.sol`) y solo llamar al vault cuando la precondicion se cumple; entonces `fail_on_revert = true` es seguro y la unica forma de detectar que una rama se perdio.
 
 ### Gas Snapshot Changes in v1.8.3
 
@@ -335,13 +306,13 @@ Foundry **v1.8.4** added full invariant failure replay for persisted failures ([
 
 - Corpus entries from failed invariant runs are preserved
 - CI can deterministically replay the exact failing sequence
-- Combined with `corpus_dir = "cache/invariant-corpus"`, this enables reproducible CI runs
+- Combined with `corpus_dir = "foundry/corpus"`, this enables reproducible CI runs
 
 ```bash
 # v1.8.4+ — run invariant tests with corpus replay
-forge test --match-path "test/invariant/**" -vv
+forge test --match-path "foundry/invariant/**" -vv
 # If failure found, it's automatically replayable from corpus
-cd cache/invariant-corpus && ls -la  # should contain failure sequences
+ls -la foundry/corpus  # should contain failure sequences
 ```
 
 This improves CI determinism significantly — invariant failures found in dev can now be reliably reproduced in CI without guessing the fuzz seed.
@@ -364,14 +335,15 @@ The handler wraps Vault calls with:
 
 ```solidity
 contract VaultHandler is Test {
-    Vault public vault;
-    IERC20Metadata public usdc;
+    CryptoDuelsVault public vault;
+    MockUSDC public usdc;
+    MockVRFCoordinator public mockVRF;
 
-    // Ghost variables -- track expected state
+    // Ghost variables -- track expected state. Solo acumulativos: lo que el
+    // contrato ya expone (totalEscrow, accumulatedFees) se lee del contrato.
     uint256 public ghost_totalDeposited;
     uint256 public ghost_totalWithdrawn;
     uint256 public ghost_expectedFees;
-    uint256 public ghost_activeDuels;
 
     address[] public actors;
     address internal currentActor;
@@ -383,24 +355,32 @@ contract VaultHandler is Test {
         vm.stopPrank();
     }
 
-    constructor(Vault _vault, IERC20Metadata _usdc) {
-        vault = _vault;
-        usdc = _usdc;
-        for (uint256 i = 0; i < 5; i++) {
+    // El harness real inyecta las dependencias despues del constructor
+    // (VaultInvariantBase._deployVaultCore): el handler se despliega primero y
+    // luego recibe vault/usdc/vrf, porque el vault necesita el proxy ERC1967 y
+    // el handler necesita OPERATOR_ROLE sobre el vault ya inicializado.
+    function setUpState(CryptoDuelsVault _vault, MockUSDC _usdc, MockVRFCoordinator _vrf) external {
+        vault = _vault; usdc = _usdc; mockVRF = _vrf;
+    }
+
+    constructor() {
+        for (uint256 i = 0; i < 8; i++) {           // 8 actores: 2+ concurrentes por tier
             actors.push(makeAddr(string(abi.encode("player", i))));
         }
     }
 
     function deposit(uint256 amount, uint256 actorSeed) external useActor(actorSeed) {
-        amount = bound(amount, 1e6, 10_000e6); // 1 USDC to 10,000 USDC
-        deal(address(usdc), currentActor, amount);
-        usdc.approve(address(vault), amount);
+        amount = bound(amount, 1e6, 10_000e6); // 1 USDC to 10,000 USDC (6 decimales)
+        usdc.mint(currentActor, amount);
+        usdc.approve(address(vault), amount);   // approve EXACTA, nunca MaxUint256
         vault.deposit(amount);
         ghost_totalDeposited += amount;
     }
-    // ... withdraw, createDuel, resolveDuel, cancelDuel
+    // ... withdraw, createDuel, fulfillVrfNext, fulfillVrfTwice, reentryAttack
 }
 ```
+
+El handler necesita `OPERATOR_ROLE` en el vault para `createDuel` (ADR-0022: el operator no participa en el camino normal del duelo, solo break-glass y creacion; la liquidacion de skill duels es de `ATTESTOR_ROLE`). Sin ese `grantRole` en el `setUp`, `createDuel` revierte y — con `fail_on_revert = false` — la rama de escrow desaparece de la campana sin avisar. Con miles de duelos concurrentes en produccion, el escrow es justo la mitad del invariante 1 que se pierde.
 
 Full handler and invariant test in `references/invariant-examples.md`.
 
@@ -410,49 +390,106 @@ Full handler and invariant test in `references/invariant-examples.md`.
 
 ### `invariant_accountingBalance`
 
+Forma canonica (identidad completa: balances + escrow + fees devengados). Es la que asserta `foundry/invariant/VRFIdempotency.t.sol` y la que declara el NatSpec del vault:
+
 ```solidity
-function invariant_accountingBalance() public {
-    uint256 sumBalances;
-    uint256 sumEscrows;
+function invariant_accountingBalance() public view {
     address[] memory players = handler.getActors();
+    uint256 sumBalances;
     for (uint256 i = 0; i < players.length; i++) {
         sumBalances += vault.balances(players[i]);
     }
-    for (uint256 i = 0; i < handler.activeDuelCount(); i++) {
-        sumEscrows += handler.escrowOf(i);
+
+    // Fees devengados (pull pattern): USDC sigue en el vault hasta claimFees().
+    // Deduplicar: feeReceiverOps es mutable y puede colisionar con RON/Treasury.
+    uint256 sumFees;
+    address[3] memory raw = [vault.feeReceiverRON(), vault.feeReceiverTreasury(), vault.feeReceiverOps()];
+    for (uint256 i = 0; i < 3; i++) {
+        bool dup;
+        for (uint256 j = 0; j < i; j++) if (raw[i] == raw[j]) dup = true;
+        if (!dup) sumFees += vault.accumulatedFees(raw[i]);
     }
-    assertEq(sumBalances + sumEscrows, usdc.balanceOf(address(vault)));
+
+    assertEq(sumBalances + vault.totalEscrow() + sumFees, usdc.balanceOf(address(vault)), "INV1");
 }
 ```
+
+`totalEscrow` y `accumulatedFees` son getters publicos (`CryptoDuelsVaultAdmin.sol:140-141`): leelos del contrato en vez de acumularlos en un ghost. Un ghost de escrow que se desincronice hace fallar el invariante por el ghost, no por el contrato — y con `fail_on_revert = false` ese falso positivo se investiga tarde.
 
 ### `invariant_inDuelConsistency`
 
+El harness real no puede inventarse `hasActiveDuel(player)`: lo deriva del estado on-chain. Ojo con la **tupla de 12 campos** del `struct Duel` (`INV-StructFieldsAlignment`): desestructurar de menos compila y lee el campo equivocado.
+
 ```solidity
-function invariant_inDuelConsistency() public {
+function invariant_inDuelConsistency() public view {
     address[] memory players = handler.getActors();
     for (uint256 i = 0; i < players.length; i++) {
-        bool flag = vault.inDuel(players[i]);
-        bool hasActive = handler.hasActiveDuel(players[i]);
-        assertEq(flag, hasActive, "inDuel flag inconsistent");
+        address player = players[i];
+        bool hasActive;
+        uint256 total = vault.duelCounter();
+        for (uint256 d = 1; d <= total && !hasActive; d++) {
+            (address p1, address p2, , , , DuelStatus st, , , , , , ) = vault.duels(d);
+            if (st == DuelStatus.ACTIVE && (p1 == player || p2 == player)) hasActive = true;
+        }
+        assertEq(vault.inDuel(player), hasActive, "INV2: inDuel inconsistent");
     }
 }
 ```
 
+Coste real: O(actores x duelos) por check. Con `check_interval = 2` y `duelCounter` creciendo a lo largo de la campana, esto es el check mas caro del suite. Si la campana se hace lenta con miles de duelos, acotar con un índice de duelos activos en el handler en vez de escanear historia completa — el invariante no cambia, solo el coste.
+
 ### `invariant_feeExactness`
 
+Dos asserts, no uno: el de igualdad solo vale si el ghost se incrementa de verdad en la ruta de resolucion; el de cota superior vale siempre y es el que detecta extraccion de fees.
+
 ```solidity
-function invariant_feeExactness() public {
-    assertEq(vault.collectedFees(), handler.ghost_expectedFees());
+function invariant_feeExactness() public view {
+    // Ghost incrementado en handler.resolve()/fulfill(): si nadie lo incrementa,
+    // esto compara 0 == 0 y pasa para siempre (invariante vacio).
+    uint256 actual = vault.accumulatedFees(vault.feeReceiverRON())
+                   + vault.accumulatedFees(vault.feeReceiverTreasury())
+                   + vault.accumulatedFees(vault.feeReceiverOps());
+    assertEq(actual, handler.ghost_expectedFees(), "INV3: fee mismatch");
+}
+
+function invariant_feeNoOverflow() public view {                        // cota que siempre muerde
+    uint256 expected;
+    uint256 total = vault.duelCounter();
+    for (uint256 id = 1; id <= total; id++) {
+        (,, uint256 amount, , uint8 tier, DuelStatus st, , , , , , ) = vault.duels(id);
+        if (st == DuelStatus.RESOLVED) {
+            (, uint16 feeBps,) = vault.tiers(tier);
+            expected += (amount * 2 * feeBps) / 10_000;
+        }
+    }
+    uint256 actual = vault.accumulatedFees(vault.feeReceiverRON())
+                   + vault.accumulatedFees(vault.feeReceiverTreasury())
+                   + vault.accumulatedFees(vault.feeReceiverOps());
+    assertLe(actual, expected, "INV3a: fees exceed tier bps");   // <=, no ==: claimFees() pone a cero
 }
 ```
+
+Con duelos resueltos de por medio, `actual < expected` es legitimo (alguien reclamó), por eso la igualdad exacta exige leer el valor **antes** de cualquier claim o acumular el ghost por resolucion. El `<=` no tiene ese problema y es el que sobrevive a miles de duelos concurrentes con claims intercalados.
 
 ### `invariant_vrfIdempotency`
 
+El assert real es la identidad contable **despues** de cualquier callback (incluido el duplicado), no un delta que el handler acumula a mano:
+
 ```solidity
-function invariant_vrfIdempotency() public {
-    assertEq(handler.ghost_duplicateResolveDelta(), 0);
+function invariant_vrfIdempotency() public view {
+    uint256 internalFunds;
+    address[] memory players = handler.getActors();
+    for (uint256 i = 0; i < players.length; i++) internalFunds += vault.balances(players[i]);
+    internalFunds += vault.totalEscrow();
+    // + accumulatedFees de los receivers deduplicados
+    assertEq(internalFunds + sumFees, usdc.balanceOf(address(vault)), "INV4: callback broke accounting");
 }
 ```
+
+Dos avisos que cuestan caro en revision:
+
+1. La idempotencia la da el **vault** (`duel.status != ACTIVE` en `_settleDuel`, que revierte `DuelNotSettleable`), no el dedupe del mock (`_alreadyFulfilled`). Si el invariante solo pasa porque el mock bloquea el segundo callback, no prueba nada del contrato.
+2. `invariant_vrfResolvesToResolved` (el segundo check del suite real) cierra el hueco inverso: todo duelo con `vrfRequestHash != 0` debe estar `RESOLVED` o `CANCELLED`. Un duelo que quedo `ACTIVE` con request abierto es un inDuel colgado y un escrow congelado.
 
 Full implementations for accounting balance and inDuel consistency in `references/invariant-examples.md`.
 
@@ -460,27 +497,26 @@ Full implementations for accounting balance and inDuel consistency in `reference
 
 ## 7. Echidna (Maintenance Mode)
 
-Echidna (Trail of Bits) is a property-based fuzzer written in Haskell with coverage-guided mutation and a Slither-fed seed dictionary. **Status as of 2026-09**: in maintenance -- Trail of Bits has shifted active development to Medusa (see S7b). Use Echidna only if your audit pipeline already depends on it; new projects should default to Medusa.
+Echidna (Trail of Bits) is a property-based fuzzer written in Haskell with coverage-guided mutation and a Slither-fed seed dictionary. **Status as of 2026-11**: in maintenance -- Trail of Bits has shifted active development to Medusa (see S7b). Use Echidna only if your audit pipeline already depends on it; new projects should default to Medusa.
 
 **When Echidna still fits:**
 - Existing audit pipeline already uses `crytic-compile` + `echidna.yaml` and migration cost is high
 - Need `dappfoundry` mode to run `invariant_*` Foundry tests through the Echidna engine
 - Long multi-week campaigns where Echidna mature shrinking is more reliable than Medusa incipient sequence shrinking
-- Last meaningful release tracked: `2.3.3` (Aug 2026 -- RPC retry improvements, Foundry reproducers)
+- Last release: **`v2.4.0`** (2026-11-04 -- MCP server experimental, hevm symbolic improvements; ver S7a)
 
-### Echidna v2.3.3 -- Latest Release (2026-07-27)
+### Echidna v2.4.0 -- Latest Release (2026-11-04)
 
-Full changelog: [v2.3.2...v2.3.3](https://github.com/crytic/echidna/compare/v2.3.2...v2.3.3)
+Full changelog: [v2.3.3...v2.4.0](https://github.com/crytic/echidna/compare/v2.3.3...v2.4.0). Release notes: https://github.com/crytic/echidna/releases/tag/v2.4.0
 
-| Change | PR | Impact CryptoDuels |
-|--------|-----|-------------------|
-| **`excludeViewPure` option** | [#1552](https://github.com/crytic/echidna/pull/1552) | **CRITICAL**: evita falsos positivos en propiedades view/pure. Configurar `excludeViewPure: true` en `echidna.yaml`. |
-| **Consistent failure reason reporting** | [#1572](https://github.com/crytic/echidna/pull/1572) | Mejora la legibilidad de logs de invariant failures en CI. |
-| **Foundry reproducers con events** | [#1550](https://github.com/crytic/echidna/pull/1550) | Reproducers validan eventos alongside state -- util para Invariant 4 (VRF idempotency). |
-| **Corpus distributed evenly across workers** | [#1565](https://github.com/crytic/echidna/pull/1565), [#1583](https://github.com/crytic/echidna/pull/1583) | Mejor distribucion de corpus en multi-worker. |
-| **TLS/Alchemy fix** | [#1581](https://github.com/crytic/echidna/pull/1581) | Fix TLS handshake failures con RPC providers. |
-| **hevm update** -- RPC retries with exponential backoff, `expectRevert` family support | [#1575](https://github.com/crytic/echidna/pull/1575), [#1580](https://github.com/crytic/echidna/pull/1580) | Menos false negatives contra Ronin RPC (backoff en HTTP 429). |
-| **Two memory leaks fixed** | [#1577](https://github.com/crytic/echidna/pull/1577), [#1587](https://github.com/crytic/echidna/pull/1587) | Estabilidad en campanas largas. |
+| Change | Issue/PR | Impact CryptoDuels |
+|--------|----------|-------------------|
+| **MCP server (`--server`) experimental** | [#1607](https://github.com/crytic/echidna/pull/1607) | Inspeccionar cobertura y fallos de una campana viva desde un cliente MCP. Util para triage post-CI; APIs aun inestables. |
+| **hevm simbolico: aritmetica abstracta** | [#1639](https://github.com/crytic/echidna/pull/1639) | `mulDiv` con redondeo (fee) es justo el caso que antes exigia bitvectors caros. |
+| **`symExecSolverMemory` default 1024→16384 MB** | [#1642](https://github.com/crytic/echidna/pull/1642) | Consultas grandes al solver dejan de morir por memoria; cuidado con la RAM del runner en CI. |
+| **Mejor compatibilidad Foundry** (nombres `invariant_*`, `expectRevert`, seleccion de tests stateless) | v2.4.0 | `dappfoundry` mode deja de tropezar con nombres de invariantes. |
+| **`--server` sirve MCP, no SSE** | v2.4.0 | **BREAKING** si algo parsea el SSE anterior. |
+| **Seed fijo + timeout ya no se combinan** | v2.4.0 | **BREAKING para CI:** un campaign con `--seed` fijo y `--timeout` falla. Acotar con `testLimit`/`--test-limit`. |
 
 **v2.3.0 breaking (2025-12-15):** Etheno integration, gas estimation, and concolic execution removed. None affect CryptoDuels. [Full changelog](https://github.com/crytic/echidna/releases/tag/v2.3.0).
 
@@ -496,7 +532,7 @@ testLimit: 100000
 seqLen: 100
 corpusDir: "echidna-corpus"
 coverage: true
-excludeViewPure: true         # v2.3.3+
+excludeViewPure: true         # v2.3.3+ (sigue existiendo en 2.4.0)
 ```
 
 ## 7b. Medusa (Successor -- 2026 Standard)
@@ -533,16 +569,16 @@ Full `check_*` examples and pre-deploy CI workflow in `references/medusa-halmos.
 | Tool | Strength | CryptoDuels Role |
 |------|----------|------------------|
 | **Foundry `forge invariant`** | Native handler/ghost ergonomics, fast iteration | **Primary** -- all 4 invariants, dev loop |
-| **Foundry `forge symbolic`** | Symbolic stateful invariant paths (opt-in preview, Z3) | **Complement** -- precision-loss in invariants 1+3 |
+| **Foundry `forge test --symbolic`** | Symbolic stateful invariant paths (opt-in flag, Z3) | **Complement** -- precision-loss in invariants 1+3 |
 | **Foundry `forge test --mutate`** | Mutation testing -- validates test suite catches bugs | **Audit complement** -- validates invariant test quality |
-| **Foundry `forge fuzz`** | Corpus replay, inspection, minimization | **Debug tool** -- reproduce + minimize invariant failures |
+| **Foundry `forge fuzz`** | Corpus replay (`replay`), inspeccion (`show`), minimizado (`cmin`/`tmin`) | **Debug tool** -- reproduce + minimize invariant failures |
 | **Medusa v1.5.1** | Parallel coverage-guided fuzzing, deeper campaigns | **Audit gate** -- overnight/CI campaigns, replaces Echidna |
 | **Halmos** | Symbolic execution, proves bug absence | **Pre-audit gate** -- invariant 3 (fee math precision) |
-| Echidna `2.3.3` | Mature Haskell engine, `dappfoundry` mode | Optional -- only if pipeline already integrated |
+| Echidna `2.4.0` | Mature Haskell engine, `dappfoundry` mode | Optional -- only if pipeline already integrated |
 | Certora | Industrial formal verification | Out of scope for solo MVP |
 | **Recon / create-chimera-app** | Unified scaffold running Foundry+Echidna+Medusa+Halmos | **Recommended starter** for new invariant repos |
 
-**CryptoDuels strategy:** Foundry `forge invariant` primary in dev. Foundry `forge symbolic` complement for precision-loss. Medusa nightly in CI on `main`. Halmos as pre-deploy gate for fee/accounting math. Skip Echidna unless we hit a Medusa regression.
+**CryptoDuels strategy:** Foundry `forge invariant` primary in dev. `forge test --symbolic` complement for precision-loss. Medusa nightly in CI on `main`. Halmos as pre-deploy gate for fee/accounting math. Skip Echidna unless we hit a Medusa regression. No existe un subcomando `forge symbolic`: el entrypoint es `forge test --symbolic` (verificado contra `forge 1.8.3 --help`).
 
 ---
 
@@ -550,7 +586,7 @@ Full `check_*` examples and pre-deploy CI workflow in `references/medusa-halmos.
 
 CryptoDuels uses Hardhat as the primary toolchain (deploy scripts, `hardhat-deploy`, Saigon testnet). Foundry handles invariant/fuzz testing exclusively.
 
-**Integration approach:** Foundry tests live in `contracts/test/invariant/` and `contracts/test/fuzz/`. They share the same Solidity source files via `foundry.toml` remappings.
+**Integration approach:** Foundry tests live in `contracts/foundry/invariant/` and `contracts/foundry/fuzz/` (`test = "foundry"` in `foundry.toml`). They share the same Solidity source files via `foundry.toml` remappings.
 
 ```toml
 # contracts/foundry.toml
@@ -569,14 +605,14 @@ depth = 100
 fail_on_revert = true
 ```
 
-Run invariant tests: `forge test --match-path "test/invariant/**"`
-Run alongside Hardhat: add `forge test` as a step in CI after `npx hardhat test`.
+Run invariant tests: `forge test --match-path "foundry/invariant/**"` (o `forge test` a secas, que es lo que corre el CI).
+Run alongside Hardhat: `forge test` ya es un step de `.github/workflows/contracts-tests.yml` (despues de `pnpm exec turbo run test --filter=./contracts`, que es Hardhat via turbo).
 
 Hardhat does NOT have native invariant testing -- use Foundry for that.
 
 ### Hardhat 3.18.0 -- Test Profiles y Breaking Changes
 
-Hardhat **3.18.0 latest (2026-09-24, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)**; proyecto instala **3.17.0**.
+Hardhat **3.18.0 (2026-09-24, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)**; **el lockfile del repo fija 3.21.2**.
 
 #### Solidity Test Profiles (#8590 / PR #8590)
 
@@ -605,7 +641,7 @@ Hardhat 3.18.0 remueve los hardforks pre-Byzantium (`chainstart`, `homestead`, `
 
 ### Hardhat 3.19.0 -- Amsterdam Hardfork Experimental (2026-10-08)
 
-Hardhat **3.19.0 latest (2026-10-08, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0)**; proyecto instala **3.17.0**.
+Hardhat **3.19.0 (2026-10-08, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0)**; el repo fija **3.21.2**.
 
 #### Amsterdam hardfork (experimental) -- EIP-7976/7981/7997/8024/8037
 
@@ -628,7 +664,7 @@ module.exports = {
 
 ### Hardhat 3.21.x — EDR v0.25.0 + Gas Accounting Changes (2026-11-02)
 
-Hardhat **3.21.2 latest** (2026-11-02, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.2); proyecto instala **3.17.0**.
+Hardhat **3.21.2** (2026-11-02, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.2); **el lockfile del repo fija 3.21.2** (`pnpm-lock.yaml`: `hardhat@3.21.2`), aunque `contracts/package.json` declara `^3.21.2`.
 
 #### EDR upgraded to v0.25.0
 
@@ -642,6 +678,21 @@ Hardhat 3.21.x init templates now use forge-std v1.17.0 by default, which aligns
 
 > **Impacto para CryptoDuels:** si se usa Hardhat como herramienta híbrida con Foundry tests (S8), las nuevas versiones de Hardhat y Foundry convergen en EDR + forge-std v1.17.0+. Esto reduce inconsistencias entre los dos toolchains.
 
+### Hardhat 3.22.0 — Dimensiones de gas Amsterdam + cheatcodes EIP-7843 (2026-11-12)
+
+Hardhat **3.22.0** es la nueva ultima estable (2026-11-12, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.22.0). Lo que toca a invariantes, y por que **no** se usa aqui:
+
+| Cambio | Efecto en CryptoDuels |
+|---|---|
+| `rollSlot(uint64)` / `getSlotNumber()` para `block.slotnum` (EIP-7843) | **Ambos revierten en EVM pre-Amsterdam.** El repo compila con `evm_version = "prague"` (ADR-0028) y Ronin es OP Stack: meterlos en un `invariant_*` o en un cheat test revierte el test. Advertencia, no recomendacion. |
+| EIP-8038 (repricing de state access) en el Amsterdam experimental | Solo con `hardfork: "amsterdam"`, que Ronin no usa. Mueve numeros de gas, no aserciones. |
+| Dimensiones EIP-8037 en `debug_traceTransaction`/`debug_traceCall` (`executionGasUsed`, `stateGasUsed`, `gasRefund`, `stateGasReservoir`) + `stateGasTracer` | Sirven para diagnosticar un invariante que muere por out-of-gas en una llamada del handler; valen cero antes de Amsterdam, asi que en este repo no aportan. |
+| `isIsolateMode()` | Confirmar en test que `isolate = true` esta activo: es lo que hace que una llamada del handler = una tx (y el transient storage se limpie entre secuencias). |
+| `--coverage` + `--no-compile` sin instrumentacion ahora es error | Rompe la combinacion si algun workflow la usa. El repo usa `forge coverage --ir-minimum`, no Hardhat coverage. |
+| Fix `--snapshot-check` con CRLF en Windows (HHE803) | Elimina falsos positivos de snapshot check en este workspace (Windows). |
+
+**No subir a 3.22.0 por los cheatcodes.** Mientras el repo compile en `prague`, `rollSlot`/`getSlotNumber` son una trampa que solo se descubre al ejecutar. Subir por EDR y fixes, y validar el upgrade con la suite entera (`pnpm --filter contracts test` + `forge test`), no con un smoke test.
+
 ---
 
 ### CI determinism -- pin foundryup
@@ -649,8 +700,10 @@ Hardhat 3.21.x init templates now use forge-std v1.17.0 by default, which aligns
 Foundry release pipeline inmutable (#14496). Para CI:
 
 ```bash
-foundryup --version v1.9.0   # en el workflow de CI
+foundryup --version v1.9.0   # v1.9.0 es la ultima; el CI instala v1.8.3 (ver abajo)
 ```
+
+**Realidad del CI (verificada 2026-11-17):** `.github/workflows/contracts-tests.yml` usa `foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2` con `with: version: v1.8.3`. El step se llama «Run invariant tests (Foundry)» y ejecuta `forge test` dentro de `contracts/`. Consecuencia: los invariantes se validan con **v1.8.3**, no con v1.9.0. Un test que dependa de algo de 1.9.0 (SolDB, `--report gaps`, defaults nuevos) pasa en local y falla — o no compila — en CI. Subir el pin es tarea de infraestructura, no de esta skill.
 
 Pin la SHA del release para evitar breakage por nightly features. `foundryup` sin `--version` ok para dev-local.
 
@@ -663,13 +716,13 @@ Foundry v1.7.1+ cambio fuzz seed a aleatorio (#13309). Reproducir failures repor
 ```bash
 # Invariant corpus preservation: v1.8.3 preserves useful corpus entries (#16837)
 # Previously some corpus entries were incorrectly discarded
-corpus_dir = "cache/invariant-corpus"  # persists between runs
+corpus_dir = "foundry/corpus"  # persiste entre runs (ruta real del repo)
 ```
 
 ```yaml
-- run: forge test --match-path "test/invariant/**" -vv
+- run: forge test --match-path "foundry/invariant/**" -vv
 - if: failure()
-  run: forge test --match-path "test/invariant/**" --fuzz-seed $(grep -oP 'Fuzzer seed: \K[0-9a-f]+' test-results.txt || echo 0)
+  run: forge test --match-path "foundry/invariant/**" --fuzz-seed $(grep -oP 'Fuzzer seed: \K[0-9a-f]+' test-results.txt || echo 0)
 ```
 
 O `--fuzz-seed=counter` para secuencial deterministico en CI. Para coverage max: usar aleatoriedad natural (`--fuzz-seed` sin flag; flaky failures requieren pasos extra para reproducir).
@@ -678,7 +731,7 @@ O `--fuzz-seed=counter` para secuencial deterministico en CI. Para coverage max:
 
 ## 9. VRF Callback Edge Cases
 
-The Ronin VRF sends a callback to `_fulfillRandomSeed(bytes32 requestId, uint256 seed)`. Edge cases to test:
+The Ronin VRF calls the consumer through `rawFulfillRandomSeed(bytes32,uint256)` on the coordinator side (`contracts/VRFCoordinator.sol:146`), which lands in the vault's `internal override _fulfillRandomSeed(bytes32,uint256)` (`contracts/CryptoDuelsVault.sol:317`, `nonReentrant`). `_fulfillRandomSeed` es **internal**: ningun mock puede llamarlo desde fuera. Los casos limite se disparan a traves de `foundry/mocks/MockVRFCoordinator.sol`. Edge cases to test:
 
 | Scenario | How to trigger in tests |
 |----------|------------------------|
@@ -688,19 +741,16 @@ The Ronin VRF sends a callback to `_fulfillRandomSeed(bytes32 requestId, uint256
 | Callback after vault paused | Pause vault, fire callback |
 | Two concurrent duels, callbacks in reverse order | Create duel A and B, fulfill B then A |
 
-**MockVRF** fires controlled callbacks:
+**`MockVRFCoordinator` (el del repo) fires controlled callbacks:**
 
 ```solidity
-contract MockVRF {
-    function fulfill(bytes32 requestId, uint256 seed, address consumer) external {
-        IVRFConsumer(consumer)._fulfillRandomSeed(requestId, seed);
-    }
-    function fulfillTwice(bytes32 requestId, uint256 seed, address consumer) external {
-        IVRFConsumer(consumer)._fulfillRandomSeed(requestId, seed);
-        IVRFConsumer(consumer)._fulfillRandomSeed(requestId, seed); // must be no-op
-    }
-}
+// foundry/mocks/MockVRFCoordinator.sol — firmas reales
+function fulfill(bytes32 reqHash, uint256 seed) external;
+function fulfill(bytes32 reqHash, uint256 seed, address consumer) external;
+function fulfillTwice(bytes32 reqHash, uint256 seed) external;            // el segundo debe ser no-op
 ```
+
+Un mock propio que llame a `_fulfillRandomSeed` no compila (es `internal`) y, si lo "arreglas" llamando a `rawFulfillRandomSeed` sin ser el coordinator, el vault revierte por el check de caller: el test acaba probando tu mock, no el contrato.
 
 The VRF idempotency invariant checks that a second callback for an already-RESOLVED or CANCELLED duel changes no state (balances, escrows, inDuel flags all unchanged).
 
@@ -718,9 +768,10 @@ Ghost variables live in the handler, not in the contract under test. They track 
 |----------------|--------|-------------------|
 | `ghost_totalDeposited` | Sum of all deposits | Cross-check accounting balance |
 | `ghost_totalWithdrawn` | Sum of all withdrawals | Accounting lower bound |
-| `ghost_expectedFees` | Sum of `(2 x entry x feeBps) / 10000` per resolved duel | `invariant_feeExactness` |
-| `ghost_activeDuels` | Set of active duel IDs | `invariant_inDuelConsistency` |
-| `ghost_duplicateResolveDelta` | State delta after duplicate VRF callback | `invariant_vrfIdempotency` |
+| `ghost_expectedFees` | Sum of `(pot * feeBpsAtMatch) / 10_000` per resolved duel | `invariant_feeExactness` |
+| `activeDuelCount` + `escrowOf[duelId]` | Duelos abiertos y su escrow | `invariant_accountingBalance` (cota) / residuo de reentry |
+
+**El ghost solo vale si alguien lo incrementa.** Un ghost declarado y nunca escrito hace que `assertEq(actual, ghost)` pase para siempre comparando `0 == 0`: el invariante existe, corre en cada call, y no puede fallar. Pasa hoy con `ghost_expectedFees` en `foundry/invariant/Handler.t.sol` (declarado, nunca incrementado en `createDuel`/`fulfillVrfNext`). Antes de confiar en un invariante de fees, meter una mutacion a proposito (romper el split 20/20/60) y comprobar que la campana se pone roja; si sigue verde, el assert es decorativo. Eso ademas es el requisito GGA de mutation >= 75% en logica financiera: un invariante que no mata mutantes no cuenta como cobertura.
 
 **Caution:** Ghost variables that replicate contract logic can mask bugs if both the ghost and the contract have the same bug. Prefer reading state directly from the contract wherever possible; use ghosts only for cross-call accumulation that the contract does not expose.
 
@@ -728,4 +779,12 @@ Ghost variables live in the handler, not in the contract under test. They track 
 
 ## Reference material
 
-El contenido de profundidad de este documento vive en [`references/11-guided-fuzzing.md`](references/11-guided-fuzzing.md): 11. Guided Fuzzing, 11a. Foundry v1.8.3 -- Updates from v1.7.1 to v1.8.3, 11b. Hardhat 3.x Invariant Config, 11f. Slither 0.11.6 -- Solidity 0.8.35 + ERC7201, 12. Anti-Patterns, 13. Reference Map.
+El contenido de profundidad de este documento vive en:
+
+- [`references/11-guided-fuzzing.md`](references/11-guided-fuzzing.md): 11. Guided Fuzzing, 12. Anti-Patterns, 13. Reference Map.
+- [`references/11a-toolchain-and-hardhat-config.md`](references/11a-toolchain-and-hardhat-config.md): 11a. Foundry v1.8.3 (updates desde v1.7.1), 11b. Hardhat 3.x Invariant Config, 11f. Slither 0.11.6.
+- [`references/invariant-examples.md`](references/invariant-examples.md): `foundry.toml`, `MockVRFCoordinator.sol` y `VaultHandler.sol` completos.
+- [`references/invariant-test-and-echidna-examples.md`](references/invariant-test-and-echidna-examples.md): `VaultInvariantTest.t.sol`, ghost variables de fee y property file de Echidna.
+- [`references/medusa-halmos.md`](references/medusa-halmos.md): config de Medusa, mapping Echidna→Medusa, patrones Halmos `check_*`.
+- [`references/foundry-notes.md`](references/foundry-notes.md): notas de versiones Foundry/Hardhat, anti-patrones de config.
+- [`references/rules.yaml`](references/rules.yaml): reglas machine-checkable (rutas, versiones, forma de los 4 invariantes).

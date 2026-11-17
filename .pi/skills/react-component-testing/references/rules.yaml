@@ -6,8 +6,8 @@ rules:
   - id: react-component-testing/version-vitest
     type: version
     target: "apps/web/package.json"
-    expect: "vitest@^5.0.5"
-    description: "CryptoDuels usa Vitest ^5.0.5 (stable, delta 5.1: --last-failed, --since-last-run, testCase.attempts, stepFrames, vi.waitFor message, fakeTimers node:timers). Pool: forks, coverage v8."
+    expect: "vitest@^5.1.0"
+    description: "CryptoDuels resuelve vitest 5.1.0 (lockfile 2026-11-17): --last-failed, --since-last-run, testCase.attempts(), vi.waitFor message (experimental en 5.1.0), fakeTimers node:timers. Pool: forks, coverage v8. Los fixes 5.0.2-5.0.5 ya vienen incluidos."
     severity: error
 
   - id: react-component-testing/version-testing-library
@@ -20,9 +20,23 @@ rules:
   - id: react-component-testing/version-user-event
     type: version
     target: "apps/web/package.json"
-    expect: "@testing-library/user-event@^14.6.8"
-    description: "user-event ^14.6.8 (latest 14.6.9) para interacciones realistas"
+    expect: "@testing-library/user-event@14.6.8"
+    description: "user-event 14.6.8 con pin exacto (sin rango). Latest 14.6.12 (2026-11-16): maxlength en tel, value en shadow DOM, submit implicito segun spec, value string en number inputs. Solo fixes, sin breaking."
     severity: warn
+
+  - id: react-component-testing/version-jsdom
+    type: version
+    target: "apps/web/package.json"
+    expect: "jsdom@30.1.3"
+    description: "jsdom 30.1.3 con pin exacto. NO subir a 31.x sin migrar canvas -> @napi-rs/canvas v1.0.13+, parsing asincrono y reescritura del motor CSS (cascade layers, @scope, @property, adoptedStyleSheets). Latest: 31.0.1 (2026-11-13)."
+    severity: warn
+
+  - id: react-component-testing/version-motion
+    type: version
+    target: "apps/web/package.json"
+    expect: "motion@^14.8.0"
+    description: "motion 14.8.0 resuelto (latest 14.14.0). stepFrames disponible desde 14.6.0 pero NO expuesto por src/test/__mocks__/motion.tsx."
+    severity: info
 
   - id: react-component-testing/version-jest-dom
     type: version
@@ -31,18 +45,25 @@ rules:
     description: "jest-dom 7.0.1 — toContainAnyBy*/toContainOneBy* matchers, toMatchAriaSnapshot fix (5.0.1), requires Node.js 22"
     severity: error
 
-  - id: react-component-testing/version-jsdom
+  - id: react-component-testing/pattern-jsdom-node-engine
     type: version
     target: "apps/web/package.json"
-    expect: "jsdom@^30.1.3"
-    description: "jsdom ^30.1.3 para Node 22+ (requiere Node 22.22.2+). NO actualizar a 31.0.0 sin migrar canvas→@napi-rs/canvas, async parsing, y CSS parser. Patch 30.x: Request Blob body, DOMException stack trace."
-    severity: warn
+    expect: "jsdom@30.1.3"
+    description: "jsdom 30.1.3 y 31.x exigen node ^22.22.2 || ^24.15.0 || >=26.0.0; el repo corre Node 24.21.0 (engines 24.x)."
+    severity: error
 
-  - id: react-component-testing/version-jsdom-node-compat
-    type: version
-    target: "apps/web/package.json"
-    expect: "jsdom@^30.1.3"
-    description: "jsdom ^30.1.3 requiere Node 22.22.2+; CryptoDuels ejecuta en Node 24 ✅"
+  - id: react-component-testing/config-include-app
+    type: config
+    target: "apps/web/vitest.config.mts"
+    expect: "app/\\\\*\\\\*"
+    description: "vitest.config.mts debe incluir app/**/*.test.{ts,tsx} ademas de src/** (los route handlers de app/api se testean)."
+    severity: error
+
+  - id: react-component-testing/config-setup-jest-dom-vitest
+    type: config
+    target: "apps/web/src/test/setup.ts"
+    expect: "@testing-library/jest-dom/vitest"
+    description: "El setup debe importar el entrypoint /vitest de jest-dom (extiende el expect de Vitest, no el de Jest)."
     severity: error
 
   - id: react-component-testing/config-pool-forks
@@ -151,10 +172,18 @@ rules:
     description: "QueryClient de tests debe tener retry: false para evitar timeouts en error paths"
     severity: warn
 
+  - id: react-component-testing/anti-pattern-module-mock-wagmi
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
+    expect: "vi.mock\\('(wagmi|viem)'"
+    description: "Sustituir el modulo wagmi/viem prohibido por TESTING-GUIDELINES T1: el borde sancionado es src/test/wagmi-harness.tsx (WagmiProvider + connector mock + http() reales, respuestas JSON-RPC guionizadas)."
+    note: "Deuda medida 2026-11-17: 27 archivos con vi.mock('wagmi'), 10 con vi.mock('viem'), 2 con el harness. No sumar suites nuevas."
+    severity: info
+
   - id: react-component-testing/pattern-test-tags
     type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
     expect: "tags"
-    description: "Vitest 5.0+: usar test tags para ejecutar subconjuntos de tests en CI"
+    description: "Vitest 4.1+: usar test tags para ejecutar subconjuntos de tests en CI. Una tag no declarada en test.tags hace fallar el test antes de arrancar (salvo strictTags: false)."
     note: "pre-impl — test tags not yet adopted"
     severity: info

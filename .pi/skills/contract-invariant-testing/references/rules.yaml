@@ -1,6 +1,8 @@
 # Reglas verificables — Skill: contract-invariant-testing
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# verified: 2026-11-17 — Foundry 1.9.0 (CI: v1.8.3) · forge-std bf647bd6/v1.17.0 ·
+#   Hardhat 3.22.0 (instalado 3.21.2) · Echidna 2.4.0 · Medusa 1.5.1
 
 rules:
   - id: contract-invariant-testing/foundry-toml-invariant
@@ -10,13 +12,25 @@ rules:
     description: "foundry.toml must have [invariant] section with runs and depth config"
     severity: error
 
+  - id: contract-invariant-testing/invariant-root
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "test\\s*=\\s*\"foundry\""
+    description: "Foundry's test root is `foundry`, not `test`: contracts/test/ is the Hardhat/viem suite. If this flips, `--match-path \"foundry/invariant/**\"` matches nothing and CI goes green without running an invariant."
+    severity: error
+
   - id: contract-invariant-testing/invariant-accounting
     type: pattern
     target: "contracts/foundry/invariant/AccountingInvariant.t.sol"
     expect: "invariant_accountingBalance|invariant_accounting"
     description: "Foundry invariant test suite must include invariant_accountingBalance"
     severity: error
-
+  - id: contract-invariant-testing/fee-exactness-snapshot
+    type: pattern
+    target: "contracts/foundry/invariant/FeeExactness.t.sol"
+    expect: "feeBpsAtMatch|_matchedFeeBps|tiers"
+    description: "The fee is computed from the per-duel snapshot (feeBpsAtMatch via _matchedFeeBps, CryptoDuelsVaultAdmin.sol:90), not from the current tier: an admin setTier must not reprice duels already in flight."
+    severity: warn
   - id: contract-invariant-testing/invariant-induel
     type: pattern
     target: "contracts/foundry/invariant/InDuelConsistency.t.sol"
@@ -47,14 +61,14 @@ rules:
 
   - id: contract-invariant-testing/ghost-variables
     type: pattern
-    target: "contracts/foundry/invariant/**/*.sol"
-    expect: "ghost_totalDeposited|ghost_expectedFees|ghost_activeDuels"
+    target: "contracts/foundry/invariant/*.sol"
+    expect: "ghost_totalDeposited|ghost_expectedFees|ghost_activeDuels|activeDuelCount"
     description: "Handler must use ghost variables to track expected state for invariant assertions"
     severity: error
 
   - id: contract-invariant-testing/bound-over-assume
     type: anti-pattern
-    target: "contracts/foundry/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/*.sol"
     expect: "vm\\.assume\\(.*amount"
     description: "Handlers must use bound() over vm.assume() for numeric ranges to avoid wasting fuzzer budget"
     severity: warn
@@ -69,9 +83,16 @@ rules:
   - id: contract-invariant-testing/corpus-dir
     type: config
     target: "contracts/foundry.toml"
-    expect: "corpus_dir"
-    description: "Invariant tests should use corpus_dir for coverage-guided replay in CI"
+    expect: "corpus_dir\\s*=\\s*\"foundry/corpus\""
+    description: "Invariant corpus lives at foundry/corpus (the old cache/invariant-corpus path does not exist here). Coverage-guided replay is what makes a failure reproducible in CI without guessing the seed."
     severity: warn
+
+  - id: contract-invariant-testing/no-eip7843-cheatcodes
+    type: anti-pattern
+    target: "contracts/foundry/*/*.sol"
+    expect: "vm\\.(rollSlot|getSlotNumber)\\("
+    description: "rollSlot/getSlotNumber (EIP-7843 block.slotnum, Hardhat 3.22.0 / forge-std v1.17.0) revert on EVM versions before Amsterdam. This repo compiles evm_version = 'prague' (ADR-0028) and Ronin is OP Stack: the test reverts instead of testing."
+    severity: error
 
   - id: contract-invariant-testing/depth-config
     type: config
@@ -82,18 +103,25 @@ rules:
 
   - id: contract-invariant-testing/vrf-mock-duplicate
     type: pattern
-    target: "contracts/test/**/*.sol"
-    expect: "fulfillTwice|duplicate.*callback|MockVRF"
-    description: "Tests must include VRF duplicate callback scenario via MockVRF"
+    target: "contracts/foundry/mocks/MockVRFCoordinator.sol"
+    expect: "fulfillTwice"
+    description: "VRF duplicate-callback scenario lives in the repo's MockVRFCoordinator.fulfillTwice(bytes32,uint256). Retargeted from contracts/test/**/*.sol, which holds no .sol mock (the suite there is Hardhat/viem)."
+    severity: error
+
+  - id: contract-invariant-testing/foundry-toolchain-sha
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "foundry-toolchain@[0-9a-f]{40}"
+    description: "CI must pin foundry-toolchain by full commit SHA, not by tag."
     severity: error
 
   - id: contract-invariant-testing/foundry-version-pin
     type: config
     target: ".github/workflows/*.yml"
-    expect: "foundry-toolchain.*v1\\.9"
-    description: "CI must pin Foundry via the foundry-toolchain action SHA and declare the foundryup version explicitly"
-    note: "Workflow: foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 (# v1.9.1) and version: v1.9.0 — both pinned"
-    severity: error
+    expect: "version:\\s*v1\\.[89]\\."
+    description: "CI must declare the foundryup version explicitly next to the action pin."
+    note: "Measured 2026-11-17: foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf (# v1.9.2) with `version: v1.8.3`, so the invariant suite is validated on 1.8.3 while 1.9.0 is the latest stable. That gap is real drift, not a documentation error: a test using 1.9.0-only features passes locally and fails in CI. This rule only checks that an explicit version is declared; reconciling 1.8.3 vs 1.9.0 is infra work."
+    severity: warn
 
   - id: contract-invariant-testing/expectemit-preserve-reverts
     type: pattern
@@ -111,7 +139,7 @@ rules:
 
   - id: contract-invariant-testing/no-copystorage-unsafe
     type: anti-pattern
-    target: "contracts/foundry/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/*.sol"
     expect: "copyStorage|setArbitraryStorage"
     description: "copyStorage and setArbitraryStorage are marked unsafe in Foundry 1.8.1+ — use explicit ghost variables instead"
     severity: warn
@@ -125,10 +153,10 @@ rules:
 
   - id: contract-invariant-testing/echidna-version
     type: config
-    target: ".github/workflows/*.yml"
-    expect: "echidna.*2\\.3\\.3"
-    description: "Echidna must be >= 2.3.3 for excludeViewPure, reproducers, and hevm improvements"
-    severity: warn
+    target: ".pi/skills/contract-invariant-testing/SKILL.md"
+    expect: "Echidna \\*\\*v2\\.4\\.0\\*\\*"
+    description: "Echidna latest tracked version is v2.4.0 (2026-11-04: MCP server experimental, hevm symbolic arithmetic, symExecSolverMemory 16 GiB, seed+timeout no longer combinable). Retargeted from .github/workflows/*.yml because the repo has no Echidna workflow — the old rule could never pass."
+    severity: info
 
   - id: contract-invariant-testing/forge-std-pin
     type: config

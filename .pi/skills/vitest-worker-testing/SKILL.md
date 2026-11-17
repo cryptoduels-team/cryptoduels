@@ -1,18 +1,21 @@
 ---
 name: vitest-worker-testing
 description: >-
-      Vitest 5.0+ testing patterns for CryptoDuels backend. Vitest 5.1:
-      --last-failed, --since-last-run, testCase.attempts(), vi.waitFor message,
-      node:timers fake timers. pool:forks, viem/ws mocking (nunca mockeados),
-      BigInt assertions, duel fixtures, async leak detection, Redis integration
-      (vi.fn() factories, testcontainers). Stryker ^10.1.1: vitest runner fixes,
-      poolOptions nativo, mutant duration. fast-check 4.10.2 fake-timer compat.
+      Vitest 5.1 testing patterns for CryptoDuels backend. Vitest ^5.1.0 activo:
+      --last-failed, --since-last-run, attempts() por retry/repeat, vi.waitFor
+      message, node:timers fake timers. Los 4 configs reales (worker +
+      worker-golden projects, integration/wire tier, property), clearMocks:false
+      y thresholds 83/74/84/84. pool:forks, viem/ws nunca mockeados, BigInt
+      assertions, duel fixtures, async leak detection, Redis real (Memurai/DB 15,
+      maxWorkers 1, isolate true). Stryker ^10.1.1: perTest forzado, vitest.related,
+      break=100, mutant duration. fast-check ^4.10.2: plugin API y deprecaciones.
       Triggers on vitest, test.ts, spec.ts, viem mock, ws mock, fake timers,
       pool:forks, BigInt assertions, duel fixture, heartbeat test, redis test,
-      stryker, mutation testing, fast-check, property-based testing,
-      last-failed, since-last-run, testCase.attempts().
+      wire test, stryker, mutation testing, fast-check, property-based testing,
+      last-failed, since-last-run, attempts(), clearMocks, projects, thresholds.
 trigger: "cuando se escriben o depuran tests del worker Node.js con Vitest"
 scope: backend
+verified: 2026-11-17
 auto_invoke:
   - "Writing or debugging worker tests with Vitest"
   - "Mocking viem clients or contract interactions in tests"
@@ -25,22 +28,24 @@ auto_invoke:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/vitest-examples.md` — implementaciones concretas (mock factories, WS server setup, fixture factories, templates completos).
-> - `references/redis-testing.md` — patrones Redis: ioredis-mock vs testcontainers, `vi.hoisted` Cluster mock, `globalSetup` con `provide`/`inject`, MatchmakingQueue/NonceManager/RateLimiter completos.
+> - `references/redis-testing.md` — patrones Redis: doble inyectado (unit) vs Redis real Memurai/CI (wire), `globalSetup` con `provide`/`inject`, MatchmakingQueue/NonceManager/RateLimiter completos.
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-11-10. **Node 24** — pnpm 12.5.1, TypeScript 7.0.2, Vitest 5.0.1 (repo pin), upstream latest 5.1.0 (2026-11-02, [releases](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)). fast-check **^4.10.2** (repo pin ^4.10.1, 4.10.2 patch aplica sobre pin). Stryker **^10.1.1** (repo pin ^10.0.0, 10.1.1 release). V8 coverage AST-based. ioredis latest **6.0.0** (sin drift).
+> Verificado: 2026-11-17. **Node 24** — pnpm 12.5.1, TypeScript 7.0.2. Versiones **activas** en el repo (no hay "pendiente de bump": el bump ya ocurrió):
 >
-> **Fixes notables por release upstream** (5.0.1 ya está incluido en la versión resuelta del repo; 5.0.2/5.0.3/5.0.4/5.0.5 NO activos hasta bump):
-> - **5.0.1 — ACTIVO en el repo** ([v5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)): UI trace improvements, fakeTimers `queueMicrotask`/`nextTick` fix, trace UI layout (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype fix (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value fix (#11208), deepMerge prototype handling (#11215), deprecated `deps.optimizer.web` warning (#11214), `--allow-threads` CLI flag.
-> - **5.0.2 — NO activo hasta bump** ([v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2)): detect-async-leaks ignora handles de `process.stdio` (#11333), bind `process` si global sobrescrito (#11343), hanging-process reporter usa entrypoint ESM (#11316), reporters manejan `createReport` concurrente (#11278), spy stack overflow con `Set.prototype.add` (#11299), `toMatchObject` con asymmetric matchers (#11100), jsdom Request con Blob body en jsdom 28+ (#11295).
-> - **5.0.3 — NO activo hasta bump** ([v5.0.3](https://github.com/vitest-dev/vitest/releases/tag/v5.0.3), 2026-09-30): `result.status` aislado entre `repeats` runs (#11218) — protege anti-flaky con `--repeats` (útil para heartbeat tests); no retry cuando `test.fails` espera falla (#11219); cache key generators con scope por project.
-> - **5.0.4 — NO activo hasta bump** ([v5.0.4](https://github.com/vitest-dev/vitest/releases/tag/v5.0.4), 2026-10-12): `fsModuleCache` habilitado por defecto (performance cache, safe sin config); `--changed` flag para CI incremental (ideal para pipeline del worker); `--cache-deps` experimental; trace viewer con fit/zoom; UI theme experimental; contadores de tests con `--changed`; `CACHEDIR.TAG` auto-generated.
-> - **5.0.5 — NO activo hasta bump** ([v5.0.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5), 2026-10-15): `fs.deny` mantiene api token file por defecto; `--changed` ahora soporta quoted file names; async leak detector skip builtin loading (reduce false positives); hook cleanups se ejecutan cuando un hook posterior falla; mocks de archivos terminados se liberan correctamente; `process.kill()` cancela tests corriendo con `--force-exit`.
+> | Paquete | Repo | Último stable | Fuente primaria |
+> |---|---|---|---|
+> | vitest + @vitest/coverage-v8 | ^5.1.0 (`apps/worker/package.json:65`, `:59`) | 5.1.0 | [v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) · [npm latest](https://registry.npmjs.org/vitest/latest) |
+> | @stryker-mutator/core + vitest-runner | ^10.1.1 (`:55`, `:56`) | 10.1.1 | [CHANGELOG 10.1.0/10.1.1](https://github.com/stryker-mutator/stryker-js/blob/master/CHANGELOG.md) |
+> | fast-check | ^4.10.2 (`:60`) | 4.10.2 | [CHANGELOG](https://github.com/dubzzz/fast-check/blob/main/packages/fast-check/CHANGELOG.md) |
+> | @biomejs/biome | 2.6.6 (root `package.json:9`) | 2.6.8 (patch) | [npm latest](https://registry.npmjs.org/@biomejs%2Fbiome/latest) |
 >
-> **Vitest 5.0.0 (stable)** ([v5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0)): async assertions must be awaited, `vi.when()`, `clearMocks: true` default, `[reporters]` output to `.vitest/` dir, duration breakdown as percentages, support nested projects, shared Vite server, `parseSpecifications` promoted out of experimental, `clearCache` promoted out of experimental, @sinonjs/fake-timers con Temporal mocking, htmlescape() removed.
+> **Vitest 5.0 → 5.1 (ACTIVO, `^5.1.0` en el repo)** ([v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0), 2026-11-02): `--last-failed` (#11558), `--since-last-run` (#11516), `attempts()` — resultado por retry/repeat (#11696 y "Expose per-retry/repeat attempt result"), `message` en `vi.waitFor`/`vi.waitUntil` (#11754), fake timers para `node:timers` y `node:timers/promise` (#10899), `Temporal.Instant`/`ZonedDateTime` en `vi.setSystemTime()`, trace view solo-en-fallos.
 >
-> **Vitest 4→5 breaking (ya aplicado al repo; mismo release [v5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0)):** `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA** (fix: spread `importOriginal()`), Tinypool eliminado, `vi.mock()` strict importers, `vi.spyOn()` strict, `vi.doMock()` importers required, webdriverio removed, `--browser` removed, `@vitest/runner` inlined.
+> **Vitest 5.0.0 (stable)** ([v5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0)): async assertions deben esperarse, `vi.when()`, `clearMocks: true` por defecto (el worker lo desactiva a propósito — §2), `[reporters]` a `.vitest/`, duration breakdown, projects anidados, `parseSpecifications`/`clearCache` promovidos, `@sinonjs/fake-timers` con Temporal, `htmlescape()` eliminado.
+>
+> **Vitest 4→5 breaking (ya aplicado al repo; mismo release [v5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0)):** `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA** (fix: spread `importOriginal()` — remedio técnico, no permiso: §3), Tinypool eliminado, `vi.mock()`/`vi.spyOn()` strict importers, webdriverio removed, `--browser` removed, `@vitest/runner` inlined.
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -49,7 +54,7 @@ auto_invoke:
 La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la operativa es `.pi/skills/writing-tests/SKILL.md`; esta skill no las contradice. Principio: *ejercitar el nivel más alto que puede observar el comportamiento, con la mínima cantidad de mocks posible*.
 
 - **Nunca** `vi.mock('ioredis')`, `vi.mock('viem')`, `vi.mock('wagmi')`, de un módulo propio (`@/...`, rutas relativas) ni de `logger`. Sustituyen el producto por una afirmación sobre el producto.
-- Storage real: el tier `*.wire.test.ts` ya existe en este repo (`apps/worker/vitest.integration.config.ts`: Memurai/Redis local, servicio real en CI, DB 15, `maxWorkers: 1`, `isolate: false`). Si no puedes usar el real, la respuesta es una **costura en producción** (cliente/reloj/logger inyectados), no un fake en el test.
+- Storage real: el tier `*.wire.test.ts` ya existe en este repo (`apps/worker/vitest.integration.config.ts`: Memurai/Redis local, servicio real en CI, DB 15, `maxWorkers: 1`, `isolate: true` — la isolation se queda ON a propósito: con `isolate: false` los archivos de auth filtraban env a nivel de módulo entre sí, ver el comentario en `vitest.integration.config.ts:20-24`). Si no puedes usar el real, la respuesta es una **costura en producción** (cliente/reloj/logger inyectados), no un fake en el test.
 - `ioredis-mock` está prohibido: reimplementa semántica que no reproduce concurrencia, pipelines ni Lua — justo lo que hay que probar en matchmaking, nonce queue e idempotencia.
 - Money paths (deposit, withdraw, creación/resolución de duelo, fee split, nonce queue) se prueban a nivel wire, con su caso de idempotencia y su caso de fallo con estado intacto.
 - Gate: `pnpm test:hygiene`; KPIs con `pnpm test:hygiene:report`.
@@ -66,47 +71,81 @@ La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la o
 
 The CryptoDuels worker uses ESM (`"type": "module"` in package.json). Vitest handles this natively.
 
-## 2. vitest.config.ts — Canonical Config
+## 2. Configs reales del worker — no hay un `vitest.config.ts` único
+
+El worker tiene **cuatro** configs, cada una con su script. Cualquier cambio de método tiene que entrar en la config que corre ese tier, no en "el" config.
+
+| Config | Script | `include` | Rasgo que manda |
+|---|---|---|---|
+| `vitest.config.ts` | `pnpm --filter worker test:run` | `src/**/*.test.ts`, `src/**/*.spec.ts`, `tests/**/*.test.ts` | dos projects: `worker` y `worker-golden` |
+| `vitest.integration.config.ts` | `pnpm --filter worker test:integration` | `src/**/*.wire.test.ts` | Redis real, `maxWorkers: 1`, `isolate: true`, `testTimeout: 30_000` |
+| `vitest.wire.config.ts` | `pnpm --filter worker test:wire` | `src/**/*.wire.test.ts` | misma familia, `detectAsyncLeaks: false`, 20 s; es la que invoca CI |
+| `vitest.property.config.ts` | `pnpm --filter worker test:property` | `**/*.property.test.ts` | `passWithNoTests: false` (un glob vacío falla, no "PASS") |
 
 ```typescript
-// apps/worker/vitest.config.ts
+// apps/worker/vitest.config.ts — forma real (resumida; el archivo tiene los porqués)
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    environment: 'node',          // NEVER 'jsdom' — server-side only
-    pool: 'forks',                // Isolated processes — prevents cross-test WS/Redis leaks
-    globals: false,               // Explicit imports only: import { describe, it, expect } from 'vitest'
-    setupFiles: ['./test/setup.ts'],
+    clearMocks: false,       // NO el default de Vitest 5: los guards de production-leak afirman
+                             // llamadas hechas en module-load, y clearMocks las borra
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'lcov'],
+      reporter: ['text', 'json', 'html'],
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/types/**'],
+      exclude: [
+        '**/*.test.ts', '**/*.spec.ts', '**/*.property.test.ts', '**/*.wire.test.ts',
+        'test-support/**',     // dobles y harnesses: medir un mock no dice nada del código que sustituye
+        'src/__tests__/**',    // factories del worker
+        'src/index.ts',        // composition root: se verifica por E2E, no por unit
+      ],
+      thresholds: { statements: 83, branches: 74, functions: 84, lines: 84 }, // baseline − 2pp; solo suben
     },
-    testTimeout: 10_000,
-    hookTimeout: 15_000,
-    detectAsyncLeaks: true,       // async_hooks-based leak detection — see §8 (Vitest 5.0.5: skip builtin loading, hook cleanup guarantee)
-    clearMocks: true,             // Vitest 5.0+ default — reset mocks/spies/timers before each test
+    projects: [
+      {
+        test: {
+          name: 'worker',
+          pool: 'forks',
+          environment: 'node',
+          globals: false,
+          include: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'tests/**/*.test.ts'],
+          exclude: ['**/*.wire.test.ts', '**/*.property.test.ts', 'tests/golden/**'],
+          detectAsyncLeaks: true,
+          setupFiles: ['./test/setup.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'worker-golden',
+          pool: 'forks',
+          include: ['tests/golden/**/*.test.ts'],
+          testTimeout: 20_000,   // CPU-bound junto a web+contracts en turbo test:coverage
+          detectAsyncLeaks: true,
+          setupFiles: ['./test/setup.ts'],
+        },
+      },
+    ],
   },
 });
 ```
 
-**`pool: 'forks'` is mandatory** — el `ws.Server` bindea puertos. Sin process isolation, los test files paralelos comparten el mismo event loop de Node.js y las instancias `ws` se filtran entre archivos. Además, `pool: 'forks'` es necesario porque varios componentes del worker usan APIs de proceso (`process.chdir`, signal handlers para graceful shutdown) que NO están disponibles en `worker_threads`. El tradeoff es ~10-20% más lento que `threads`, aceptable para el tamaño del worker.
+**`pool: 'forks'` es obligatorio** ([`vitest.config.ts`](../../../apps/worker/vitest.config.ts)) — el `ws.Server` bindea puertos. Sin isolation de proceso, los test files paralelos comparten event loop y las instancias `ws` se filtran entre archivos. Además, varios componentes usan APIs de proceso (`process.chdir`, signal handlers) que no existen en `worker_threads`. Coste: ~10-20 % más lento que `threads`.
 
-**`singleFork: true` removido** → `maxWorkers: 1, isolate: false`. Útil para debug local de un test file específico, NUNCA en CI.
+**`clearMocks: false` es deliberado y está en las cuatro configs.** Si copias una config de otro repo con el default `true`, los tests de production-leak pasan a verde-falso. No lo "arregles".
 
-Run commands:
+**`singleFork: true` removido** → `maxWorkers: 1, isolate: false`. Útil para debug local de un archivo, NUNCA en CI (y en el wire tier ni siquiera local: ver el comentario de `isolate` en la config de integración).
+
+Run commands (siempre `pnpm`, nunca `npx` — ver `AGENTS.md`):
 ```bash
-npx vitest --pool=forks              # Default: watch mode
-npx vitest run                       # CI: single pass, no watch
-npx vitest --reporter=agent          # AI-friendly output (reduced noise)
-npx vitest run --coverage            # With coverage report
-npx vitest run --allow-threads       # Vitest 5.0.1+ allow Web Workers (if needed)
-npx vitest run --changed=main        # Vitest 5.0.4+: CI incremental — solo tests afectados desde main (5.0.5: quoted filenames handled)
-npx vitest run --cache-deps          # Vitest 5.0.4: experimental cache para dependency resolution
-npx vitest run --last-failed         # Vitest 5.1.0: solo tests que fallaron en run anterior
-npx vitest run --since-last-run      # Vitest 5.1.0: tests afectados desde última run (git diff)
+pnpm --filter worker test:run                  # CI: single pass, no watch
+pnpm --filter worker exec vitest --pool=forks  # watch con pool explícito
+pnpm --filter worker test:coverage             # coverage + thresholds
+pnpm --filter worker exec vitest --reporter=agent   # output reducido para agentes
+pnpm --filter worker exec vitest run --last-failed      # Vitest 5.1: solo lo que falló la última vez
+pnpm --filter worker exec vitest run --since-last-run   # Vitest 5.1: afectados desde la última run
+pnpm --filter worker exec vitest run --changed=main     # Vitest 5.0.4+: afectados por el diff vs main
+pnpm --filter worker test:wire                 # tier Redis real (skips si no hay server)
 ```
 
 ## 3. viem — se sustituye el wire, no el módulo (T1)
@@ -127,6 +166,8 @@ No se mockea el módulo. Dos opciones, en este orden:
 2. **Inyectar el cliente** (costura en producción) con el doble de transporte de §3: solo para casos que un fork no puede provocar (timeout de RPC, revert raro, respuesta malformada).
 
 El spread de `importOriginal()` no es una alternativa: aunque Vitest lo permita, sigue siendo un mock de módulo y queda fuera del estándar. `ioredis` cae en la misma regla: se usa el Redis real del tier wire.
+
+**Deuda existente, no patrón**: el repo todavía contiene mocks de módulo heredados — `vi.mock('viem', async (importOriginal) => ...)` en `apps/worker/src/auth/siwe.test.ts:38` y `apps/worker/src/auth/siwe.property.test.ts:33`, `vi.mock('ioredis', ...)` en `apps/worker/src/infra/redis.test.ts:38` y `apps/worker/src/infra/redis-blocking-timeout.test.ts:36`. Son violaciones de T1 (`docs/testing/TESTING-GUIDELINES.md` §3), no un permiso: el gate `pnpm test:hygiene` las cuenta por archivo contra `scripts/test-hygiene-baseline.json` y solo puede bajar. No copies ese patrón en tests nuevos.
 
 ### Pre-MVP — patrón canónico para CryptoDuels
 
@@ -254,8 +295,8 @@ afterEach(() => { vi.useRealTimers(); }); // ALWAYS restore
 - Use `vi.advanceTimersByTimeAsync(ms)`, NOT `vi.advanceTimersByTime(ms)` — the async version resolves promise-based timer callbacks correctly
 - Heartbeat: advance 30_000ms → check `ws.ping` called → advance 5_000ms more → check `ws.terminate`
 - Queue timeout: advance 60_000ms → check `queue.size() === 0`
-- **Vitest 5 fakeTimers** usa `@sinonjs/fake-timers` con soporte para Temporal API mocking (si se necesita). Vitest 5.0.1 fix: `queueMicrotask` y `nextTick` se fuerzan a no-fake con `toNotFake` — evita race conditions en timers asíncronos. Vitest 5.1.0 extiende fakeTimers a `node:timers` y `node:timers/promise` nativos.
-- **fast-check 4.10.2** fix: fake-timer compatibility en timeout y interrupt plugins ([v4.10.2](https://github.com/dubzzz/fast-check/releases/tag/v4.10.2)). Relevant para tests del worker que usan fake timers con fast-check property-based testing (heartbeat, reconnect tests con `fc.assert` + `fc.asyncProperty`). Sin este fix, los plugins de fast-check podían interferir con `vi.useFakeTimers()` causando falsos positivos en tests de timing del worker. Para el worker (heartbeat, queue timeouts, reconnect), los patrones clásicos siguen vigentes.
+- **Vitest 5 fakeTimers** usa `@sinonjs/fake-timers` con soporte para Temporal API mocking. Vitest 5.0.1 dejó `queueMicrotask`/`nextTick` fuera del fake — evita races en timers asíncronos. Vitest 5.1.0 ([v5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0)) extiende fakeTimers a `node:timers` y `node:timers/promise`; el worker no importa `node:timers` hoy (usa los globales), así que el beneficio es que un futuro `import { setTimeout } from 'node:timers/promises'` dentro del código bajo test sigue siendo controlable con `vi.useFakeTimers()`.
+- **fast-check 4.10.x** ([CHANGELOG](https://github.com/dubzzz/fast-check/blob/main/packages/fast-check/CHANGELOG.md)): **4.10.1** es el release que arregla la compatibilidad con fake timers — "Capture timer globals for `timeout` plugin" (#7292) y "Capture timers for `interruptAfterTimeLimit` plugin" (#7293); **4.10.2** arregla otra cosa (plugin `interruptAfterTimeLimit` que lanzaba, #7333). La primera versión con el fix de fake timers es 4.10.1, no 4.10.2. El worker corre `fc.assert` + `fc.asyncProperty` (118 llamadas) sin pasar `timeout:`/`reporter:` — deprecaciones de 4.10.0 y qué usar en su lugar: `references/14-fast-check-property-based-testing.md` §14.1.
 
 ### Graceful shutdown drain (30s)
 
@@ -308,26 +349,42 @@ expect(balance).toBe(50_000_000n);          // literal BigInt
 expect(balance).toEqual(BigInt('50000000')); // from string
 ```
 
-Custom `toBeBigInt` matcher and JSON serialization test patterns: **see `references/vitest-examples.md`.**
+Custom `toBeBigInt` matcher y patrones de serialización JSON: **ver `references/vitest-examples.md`** (es un template, no está registrado en el repo: si lo quieres, va con `expect.extend` dentro de `test/setup.ts`, que ya carga cada project).
 
 ## 7. Duel State Fixtures
 
-Use factory functions: `pendingDuel(overrides?)`, `activeDuel(overrides?)`, `resolvedDuel(winner, overrides?)`, `cancelledDuel(overrides?)`, `playerFixture(address?, overrides?)`.
+T4 (DAMP) manda: el dato del test se escribe inline, no se esconde detrás de una factory con parámetros. Lo que sí es compartido es la **construcción mecánica** — tuplas on-chain, deps de handler, deps de bot:
 
-Full implementations in `test/fixtures/duels.ts`: **see `references/vitest-examples.md`.**
+| Helper | Path real | Qué arma |
+|---|---|---|
+| `onChainTuple` | `src/__tests__/factories/on-chain-tuple.ts` | tuplas de struct tal como las devuelve viem |
+| `handlerDeps` | `src/__tests__/factories/handler-deps.ts` | deps inyectables de un handler WS |
+| `botDeps` | `src/__tests__/factories/bot-deps.ts` | deps del bot de matchmaking |
+| `mockWs` | `src/__tests__/factories/mock-ws.ts` | cliente WS mínimo para aserciones de frames |
+
+Un fixture de duelo con estado (`pendingDuel`/`activeDuel`/`resolvedDuel`) **no existe en el repo**: cada test escribe su duelo con los campos que la regla bajo prueba necesita. Si te encuentras queriendo una factory con `overrides` para todo, el test está cubriendo varias reglas — se parte (T3).
 
 ## 8. Async Leak Detection
 
-El worker abre WS servers, conexiones Redis y interval timers. Tests deben limpiar:
+El worker abre WS servers, conexiones Redis y interval timers. El cleanup vive **una sola vez** en `apps/worker/test/setup.ts` (cargado vía `setupFiles` por cada project) — no lo copies en cada archivo:
 
 ```typescript
-// test/setup.ts
-afterEach(async () => {
+// apps/worker/test/setup.ts — forma real
+import { afterAll, afterEach, vi } from 'vitest';
+
+afterEach(() => {
+  vi.useRealTimers();      // un test que activa fake timers no los filtra al siguiente
+});
+
+afterAll(() => {
   vi.useRealTimers();
-  vi.clearAllMocks();
   vi.clearAllTimers();
+  vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 ```
+
+Por eso `rules.yaml` apunta la regla `fake-timers-cleanup` a `test/setup.ts` y no a `**/*.test.ts`: exigir el bloque en 339 archivos no cubriría al que se olvida de copiarlo.
 
 **`detectAsyncLeaks: true`** usa `async_hooks` internamente para reportar resources async sin cerrar al final de cada test file. Combinable con `--detect-async-leaks` CLI. CryptoDuels lo activa por defecto en `vitest.config.ts`.
 
@@ -359,71 +416,24 @@ it('logs incluyen correlationId', async () => {
 
 **Gotcha conocido (issue #5858 vitest)**: si en lugar de `aroundEach` envuelves `vi.fixture` con `als.run(...)`, el contexto se **pierde** antes de que corra el test body. Workaround: usar `aroundEach`, o `AsyncResource.bind(fn)` para capturar el contexto, o `als.snapshot()` para thenables. Con `pool: 'forks'`, además, el contexto NO se propaga entre archivos (cada fork es un proceso fresh) — útil porque garantiza aislamiento.
 
-### Vitest 5.0.5 — Features/Fixes relevantes para el worker
+### Vitest 5.1.0 — features ACTIVAS (el repo ya está en `^5.1.0`)
 
-Vitest 5.0.5 ([v5.0.5](https://github.com/vitest-dev/vitest/releases/tag/v5.0.5), 2026-10-15) introduce mejoras en estabilidad de CI y behavior de leaks:
+[Vitest 5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) (2026-11-02). Nada de esto espera un bump: `apps/worker/package.json:65` ya declara `^5.1.0`.
 
-| Fix | Impacto en worker |
+| Feature | Impacto en worker |
 |---|---|
-| Skip builtin loading in async leak detector | Menos false-positivos en `detect-async-leaks` cuando Node.js internals están activos (relevante para los WS server tests que levantan conexiones) |
-| Run hook cleanups when a later hook fails | Garante que `afterEach` cleanup (timers, Redis quit, WS close) se ejecute incluso si un `it()` falla — previene leak accumulation en suites largas |
-| Release mocks of finished test files | Los mocks de `vi.fn()` se liberan al terminar el test file — importante con `pool: 'forks'` para evitar memory buildup en suites grandes |
-| Abort all running tests on cancel (con `--force-exit`) | Cuando CI cancela un job, todos los tests corriendo se abortan limpiamente — previene hangs en CI |
-| Handle quoted file names in `--changed` | El flag `--changed` ahora maneja correctamente nombres de archivo con espacios — relevante si hay tests con nombres especiales |
-| Keep vite default fs.deny with api token file | El worker no toca archivos con tokens API, pero esta mejora previene accidentalmente que `fs.deny` bloqueé archivos de config de CI |
+| `--last-failed` | Repetir solo lo que falló en la run anterior — el loop corto antes de correr el paquete entero: `pnpm --filter worker exec vitest run --last-failed` |
+| `--since-last-run` | Afectados desde la última run (git diff) — mismo uso que `--changed=main`, sin depender de la rama base |
+| `attempts()` en el objeto `Test` (`ctx.task.attempts()`) | Devuelve `{ state, errors, duration, startTime, retryIndex, repeatIndex }` por attempt — afirmar comportamiento de reintentos sin leer contadores globales |
+| `message` en `vi.waitFor`/`vi.waitUntil` | El fallo dice qué se esperaba: en tests WS, un timeout pelado no distingue "no llegó el frame" de "llegó otro" |
+| Fake timers para `node:timers` y `node:timers/promise` | Cubre el día que heartbeat o backoff importen `setTimeout` desde `node:timers/promises` en vez del global |
+| Trace view solo en fallos | Deja de escribir traces en cada run de CI y mantiene el detalle cuando hay rojo |
 
-### Vitest 5.0.3/5.0.4 — Features relevantes para el worker
-
-#### `--changed` para CI incremental (5.0.4)
-El flag `--changed` ejecuta solo los tests afectados por cambios en archivos del proyecto. Ideal para CI incremental del worker en GitHub Actions:
-
-```bash
-# Solo tests que toquen archivos modificados desde main
-npx vitest run --changed=main
-```
-
-Reduce tiempo de CI para PRs pequeños del worker sin sacrificar cobertura. Combinable con `--reporter=agent` para output limpio.
-
-#### `result.status` aislado entre `repeats` (5.0.3)
-`test.fails` con `--repeats` ya no comparten `result.status` entre runs (#11218). Además, 5.0.3 no retry cuando `test.fails` espera una falla (#11219). Protege tests anti-flaky como heartbeat con `--repeats 3` que verifican timing behavior.
-
-#### `fsModuleCache` por defecto (5.0.4)
-`fsModuleCache` está habilitado por defecto en 5.0.4 — mejora performance de cache de módulos sin necesidad de config explícita. Safe sin cambios de config. `CACHEDIR.TAG` se genera automáticamente en el directorio de cache.
-
-### Vitest 5.0.2 — Fixes relevantes para el worker
-
-Vitest 5.0.2 ([v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2)) incluye varios fixes que impactan directamente los tests del worker:
-
-| Fix | Issue | Impacto en worker |
-|---|---|---|
-| `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | **CRÍTICO** — El worker abre WS servers, Redis, signal handlers. Este fix previene false-positivos de leaks cuando `process.stdout`/`process.stderr` handles están activos durante tests. Sin este fix, los tests del worker reportaban leaks falsos de `process.stdout`/`process.stderr`. |
-| Bindea `process` si global sobrescrito | [#11343](https://github.com/vitest-dev/vitest/issues/11343) | Importante si el worker o sus deps reemplazan `global.process` (ej. para interceptar console/exit). Los mocks de `process` ya no rompen `detect-async-leaks`. |
-| Spy stack overflow con `Set.prototype.add` | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | Los tests WS usan `spyOn` para `ws.on`, `ws.ping`, `ws.terminate`. Sin este fix, tests con múltiples spys en el mismo objeto colgaban. |
-| Reporters manejan `createReport` concurrente | [#11278](https://github.com/vitest-dev/vitest/issues/11278) | Relevante para CI: `vitest run --reporter=agent` y `--reporter=verbose` concurrentes no crash. |
-| Hanging-process reporter usa entrypoint ESM | [#11316](https://github.com/vitest-dev/vitest/issues/11316) | El reporter hanging-process ahora funciona con ESM correctamente. Mejora la legibilidad de hangs en CI. |
-
-**`detect-async-leaks` + worker**: El worker usa `detectAsyncLeaks: true` (config line 14). Antes de 5.0.2, los tests del worker podían reportar "async leak" por `process.stdout`/`stderr` handles que se mantienen abiertos. Con 5.0.2, estos handles se ignoran automáticamente, eliminando noise en los reports de leaks y permitiendo detectar leaks reales (WS connections no cerradas, Redis clients no quit, interval timers no cleared).
-
-**Recomendación**: actualizar a Vitest 5.0.2 en `apps/worker/package.json` para beneficiarse de estos fixes sin cambios de código.
+Si alguna sección de esta skill decía "NO ACTIVE HASTA BUMP", estaba desactualizada. Las 5.0.2–5.0.5 quedaron absorbidas por 5.1.0; de esa tanda sobrevive un comportamiento que importa aquí: el leak detector ignora handles de `process.stdio` ([#11333](https://github.com/vitest-dev/vitest/issues/11333)) — sin eso, `detectAsyncLeaks: true` reportaba leaks falsos por `process.stdout`/`stderr` en los tests de WS.
 
 ### File-scoped fixtures
 
 `test.extend('db', { scope: 'file' }, () => createDatabase())` crea la fixture una vez por archivo. Reemplaza patrones `beforeAll/afterAll` con cleanup ordenado vía `onCleanup`. Ideal para `keyPrefix` Redis isolated por file (ver §12) o un único `wss` por file que se reutiliza entre `it`. Scope `'worker'` (compartido entre archivos del mismo worker pool) NO aplica a CryptoDuels porque `pool: 'forks'` aísla cada file en su propio proceso.
-
-### Vitest 5.1.0 — FEATURES (NO ACTIVE HASTA BUMP)
-
-[Vitest 5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0) (2026-11-02) introduce features relevantes para el worker:
-
-| Feature | Impacto en worker |
-|---|---|
-| `--last-failed` flag | Ejecutar solo tests que fallaron en run anterior — ideal iteración rápida en desarrollo del worker antes de `--changed` en CI |
-| `--since-last-run` flag | Ejecutar tests afectados desde última run — similar a `--changed` pero basado en git diff, útil para CI incremental en repos con múltiples branches |
-| `testCase.attempts()` (per-retry result) | Acceder al attempt actual en tests con `--repeats` — útil para heartbeat tests que verifican timing behavior con repeats |
-| `vi.waitFor`/`vi.waitUntil` con `message` option | Mejora DX en tests WS: mensajes de error claros cuando `waitFor` falla al esperar conexión o mensaje |
-| Fake timers para `node:timers` y `node:timers/promise` | Extiende fakeTimers a timers nativos de Node — relevante si el worker usa `node:timers/promise` para intervalos con `setTimeout` nativo (heartbeat, reconnect backoff) |
-| Trace View estable por defecto | Solo guarda traces en fallos — reduce disk I/O en CI del worker. Capture aria snapshot disponible para trace view |
-
-**Recomendación**: bump a `vitest@^5.1.0` cuando se necesiten `--last-failed` (CI iterativo) o fake timers para `node:timers`/`node:timers/promise`. No urgente — estas features son complementarias, no correctivas.
 
 ## 9. Test Tags and Filtering
 
@@ -463,7 +473,10 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `@fast-check/vitest-v4` package | 404 — package no longer exists as separate npm package | Use `fc.assert` + `fc.property`/`fc.asyncProperty` from `fast-check` directly (`fc.assertProperty` does not exist in fast-check 4.10.x) |
 | Missing `afterAll(engine.stop)` | Interval keeps firing after test ends, logs noise | Always stop engines/intervals in `afterAll` |
 | `globals: true` in config | Implicit globals hide import errors | Use `globals: false`, import explicitly |
-| `vi.mock('viem', () => ({ ... }))` sin spread | Vitest 4 LANZA al importar export no listado | Spread `...await importOriginal()` siempre |
+| `vi.mock('viem', () => ({ ... }))` | Mock de módulo: T1 lo prohíbe y Vitest LANZA al importar un export no listado | Doble de transporte inyectado, o fork de cadena — §3 |
+| `clearMocks: true` (default de Vitest 5) en la config del worker | Los guards de production-leak pasan a verde-falso: afirma llamadas hechas en module-load y el default las borra | Dejar `clearMocks: false`, ya está en las cuatro configs |
+| `npx vitest` | `npm/npx` ignora el workspace y resuelve otro binario | `pnpm --filter worker exec vitest ...` (`AGENTS.md`) |
+| `stryker run --testFiles` o `vitest.poolOptions` | No existen: el CLI filtra con `--mutate`/`--incremental` y el schema del runner 10.1.1 solo admite `configFile`/`dir`/`related`/`pool` | §13 |
 | `vitest-websocket-mock` para tests del worker | mock-socket implementa solo browser API, falla con `ws` lib | Usar `ws.Server` real en puerto random |
 | `als.run()` envolviendo `vi.fixture` | Contexto AsyncLocalStorage se pierde antes del test body | Usar `aroundEach` o `AsyncResource.bind()` |
 | `provide({ container })` con instancia compleja | Solo serializable cruza el boundary `provide`/`inject` | Pasar URL/string, NO instancia |
@@ -475,107 +488,51 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 
 ## 12. Redis Integration Testing — Resumen
 
-El worker usa Redis para matchmaking queues, nonce management, rate limiting y player state. Dos estrategias por tier de test:
+El worker usa Redis para matchmaking queues, nonce management, rate limiting y player state. La pregunta no es "qué mock" sino **en qué tier** (matriz completa: `docs/testing/TESTING-GUIDELINES.md` §4-§5).
 
-| Contexto | Estrategia | Por qué |
+| Tier | Infraestructura | Qué prueba |
 |---|---|---|
-| CI (GitHub Actions free tier) | `vi.fn()` factories (patrón canónico del worker) | Sin dependencia externa, fast, in-process |
-| Tests locales de integración | Real Redis via `testcontainers` | Captura race conditions y atomicidad Lua |
+| Unit (`*.test.ts`) | dobles inyectados por DI (`test-support/mock-redis-*.ts`) | forma del comando, ramas de error, serialización |
+| Wire (`*.wire.test.ts`) | Redis real: Memurai local, service container en CI, DB 15, `maxWorkers: 1` | atomicidad Lua, orden de `ZPOPMIN`, `EXPIRE`, pub/sub, concurrencia |
 
-**`ioredis-mock` eliminado**: el paquete no soporta ioredis v6 (último release apunta a v5). El worker usa `vi.fn()` factories para mockear Redis en unit tests (ver `dependency-injection-node` para patrón DI). Para testcontainers, ver `references/redis-testing.md`.
+- **`ioredis-mock` está prohibido**: reimplementa semántica que no reproduce concurrencia, pipelines ni Lua — exactamente lo que hay que probar en matchmaking, nonce queue e idempotencia.
+- **Local = Memurai, no testcontainers**: `pnpm wire:redis start` → `pnpm --filter worker test:integration` → `pnpm wire:redis stop` (`docs/testing/TESTING-GUIDELINES.md` §5.1). CI usa el servicio Redis del workflow (`.github/workflows/unit-tests.yml`, paso `pnpm --filter worker test:wire`). **Nunca** contra el Redis de producción: un `flush` ahí es un incidente, no un test.
+- **Divergencia de versiones declarada**: Memurai reporta API 8.2, CI corre `redis:8.x-alpine`. Un test wire usa solo comandos presentes en el más viejo; si necesita uno más nuevo, guard de versión explícito, nunca un pass silencioso.
+- **`keyPrefix` único por test** (`randomUUID().slice(0, 8)`) para evitar contaminación cruzada. Con `pool: 'forks'` cada archivo ya está en su proceso, pero la DB compartida del wire tier sigue exigiendo prefijo.
+- **`globalSetup` + `provide`/`inject`**: solo cruza el boundary data serializable (URL string), no instancias. Un `beforeAll` que flushea la DB afecta a las suites que corren en paralelo.
+- **`isolate: true` en el wire tier**: no lo apagues "para ir más rápido". Con `isolate: false` los archivos de auth filtran env de módulo entre sí y solo falla en la run combinada (`vitest.integration.config.ts:20-24`).
 
-**Patrón crítico**: cada test obtiene un `keyPrefix` único (`randomUUID().slice(0,8)`) para prevenir cross-test contamination — funciona tanto en `ioredis-mock` como en real Redis. Con `pool: 'forks'`, además, cada test file está en su proceso, evitando colisión cross-file.
+## 13. Stryker Mutation Testing — la config real
 
-**test.extend + scope: 'file'** pattern: usar `test.extend('redis', { scope: 'file' }, ...)` con `onCleanup` para reemplazar `beforeEach`/`afterEach` boilerplate.
+`apps/worker/stryker.config.json` es la fuente de verdad: **11 archivos mutados** (`matchmaking/queue.ts`, `matchmaking/redis-queue.ts`, `ws/saga/create-duel-saga.ts`, `duels/duel-reaper.ts`, `events/processor.ts`, `operator/nonce-queue.ts`, `auth/siwe.ts`, `events/listener.ts`, `ws/server.ts`, `duels/vrf-fee-estimator.ts`, `duels/seed-courier.ts`), `testRunner: vitest`, `coverageAnalysis: perTest`, `thresholds: { high: 80, low: 60, break: 100 }`, `concurrency: 2`, `timeoutMS: 60000`, `mutator.excludedMutations: [StringLiteral, ObjectLiteral]`, `vitest.configFile: vitest.config.ts`.
 
-**Vitest + parallelism gotcha**: con `globalSetup` arrancando un container compartido, usar `provide('redisUrl', ...)` + `inject('redisUrl')` para cruzar el boundary — solo serializable data (URL string), NO instancias. Un `beforeAll` que dropea/flushea afecta otros suites todavía corriendo en paralelo.
+`break: 100` significa que **cualquier mutante nuevo no justificado rompe el gate** en esos archivos. El suelo de GGA es otro y más laxo: ≥75 % en lógica financiera (`rules/testing.md:16`). Los dos coexisten: 75 % es el mínimo de la regla, 100 % es lo que el worker exige hoy sobre su `mutate` set. `pnpm test:mutation:worker` desde la raíz.
 
-**`ioredis-mock` eliminado** (no soporta v6) — el worker usa `vi.fn()` factories para unit tests. Para testcontainers (real Redis), ver `references/redis-testing.md`.
+`StringLiteral`/`ObjectLiteral` están excluidos a propósito: dominan los argumentos de `logger.{info,warn,error,debug}` y validar cada línea de log como contrato es over-engineering — los logs son observabilidad, no especificación de comportamiento.
 
-## 13. Stryker Mutation Testing — Avanzado
+### Opciones que el runner sí acepta (y las que no)
 
-Stryker (^10.0.0) integrado en worker para mutation testing con ≥75% coverage en logica critica (matchmaking, VRF handler, operator nonce). Stryker 10 requiere Node >=22 (ya cumplido), soporta Babel 8 y mutant filtering nativo.
+Opciones de `@stryker-mutator/vitest-runner` 10.1.1, según su schema publicado (`additionalProperties: false`): `vitest.configFile`, `vitest.dir`, `vitest.related` (**default `true`**), `vitest.pool` (`threads`|`forks`|`vmThreads`|`vmForks`, default `threads`). [Docs del runner](https://stryker-mutator.io/docs/stryker-js/vitest-runner/)
 
-### Diff-scoped mutation testing
-
-Stryker 10.0.0 soporta `--testFiles` para ejecutar mutation tests solo sobre archivos que cambiaron respecto a `main`. Ideal en CI para no hacer mutation testing full en cada PR.
-
-```bash
-# Solo mutar archivos del PR + tests relacionados
-npx stryker run --testFiles "src/**/*.ts" --testFiles "!src/**/*.test.ts"
-
-# CI: solo archivos tocados por el commit actual
-npx stryker run --testFiles "$(git diff --name-only main -- '*.ts' | grep -v '.test')"
-```
-
-### Vitest fixtures (`test.extend`) support
-
-Stryker 10.0.0 reconoce nativamente fixtures creadas con `test.extend()`. Si tus tests usan:
-
-```typescript
-const { test, expect } = await import('./test/fixtures/duels.ts');
-
-test('duel creates correctly', async ({ duel }) => {
-  expect(duel.status).toBe('ACTIVE');
-});
-```
-
-Stryker detecta automaticamente las dependencias de fixture y las muta correctamente. No necesitas configuracion adicional.
-
-### `vitest related` mode
-
-Stryker 10.0.0 ejecuta mutation tests solo sobre tests relacionados con el codigo mutado (usa coverage para mapear mutation → test).
+- **No existe `vitest.poolOptions`.** Si lo escribes, el schema no lo admite; las "pool options" que anuncia el CHANGELOG de 10.1.0 son el `vitest.pool` tipado, no un pasamanos de `poolOptions`.
+- **El runner ya fija un solo worker**: con Vitest ≥4 pasa `{ pool, maxWorkers: 1 }` al crear Vitest ([`vitest-test-runner.ts`](https://github.com/stryker-mutator/stryker-js/blob/master/packages/vitest-runner/src/vitest-test-runner.ts)). No hay que configurar `maxWorkers` ni `isolate` para los tests de WS/Redis: ya viene acotado. Si necesitas paridad con la config del proyecto, lo que se declara es `"vitest": { "pool": "forks" }`.
+- **`coverageAnalysis` se ignora**: el vitest runner siempre usa `perTest` (docs, sección "Non overridable options"). El `"perTest"` del JSON del worker es documental, no una palanca; `"off"` no se puede activar.
+- **No existe `stryker run --testFiles`.** El filtrado por diff se hace con `--mutate` (archivos o patrones, CLI o config) o con `--incremental`, que reusa el reporte de la run anterior ([config reference](https://stryker-mutator.io/docs/stryker-js/configuration/)).
 
 ```bash
-# Config en stryker.config.mjs
-export default async (config) => {
-  Object.assign(config, {
-    mutator: ['@stryker-mutator/javascript'],
-    testRunner: 'vitest',
-    coverageAnalysis: 'off', // or 'perTest' for vitest related
-    reporters: ['progress'],
-    workers: {
-      // v10.0.0: percentage-based concurrency (50% CPU)
-      concurrency: '50%CPUT',
-    },
-  });
-};
+pnpm --filter worker test:mutation                       # set completo del config
+pnpm --filter worker exec stryker run --mutate "src/matchmaking/*.ts"
+pnpm --filter worker exec stryker run --incremental       # reusa resultados previos
 ```
 
-### Stryker 10.1.1 — FEATURES (NO ACTIVE HASTA BUMP)
+### Stryker 10.1.0/10.1.1 — qué cambió (activo: `^10.1.1`)
 
-[Stryker 10.1.1](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.1) añade features relevantes para el worker:
-
-| Feature | Impacto en worker |
-|---|---|
-| `vitest-runner: report test locations` | Los reports de Stryker ahora incluyen ubicaciones exactas de tests — facilita debug de mutantes que pasan |
-| `vitest-runner: report mutant collection failures` | Stryker reporta fallos reales de recolección de mutantes — evita silenciar problemas de coverage |
-| `vitest-runner: support vitest pool options` | Soporta `poolOptions` nativamente — permite configurar `maxWorkers: 1, isolate: false` desde Stryker config para tests de WS/Redis |
-| `vitest-runner: do not select tests whose name only starts with filtered name` | Fix: filtrado de tests por nombre no coincide prefix-match — evita ejecutar tests no deseados |
-| `core: prevent test runners racing to populate shared caches` | Fix de race condition en test runners concurrentes — relevante con `concurrency: '50%CPUT'` |
-| `core: report mutant duration` | Stryker reporta duración de cada mutante — útil para perfilar tests lentos en mutation suite |
-
-**`poolOptions` nativo**: con Stryker 10.1.1 puedes configurar pool options directamente en `stryker.config.mjs`:
-```javascript
-Object.assign(config, {
-  testRunner: 'vitest',
-  vitest: {
-    poolOptions: {
-      forks: {
-        maxWorkers: 1,  // necesario para tests WS/Redis reales
-        isolate: false,
-      },
-    },
-  },
-});
-```
-
-Recomendación: bump a `@stryker-mutator/core@^10.1.1` y `@stryker-mutator/vitest-runner@^10.1.1` para usar poolOptions nativo (evita workarounds en config).
+Según el [CHANGELOG](https://github.com/stryker-mutator/stryker-js/blob/master/CHANGELOG.md) (10.1.0 y 10.1.1, ambas 2026-10-23): soporte de **Vitest v5** en el runner (#6214), `vitest.pool` tipado (#6268), test locations en el reporte (#6188), fallos de recolección de mutantes reportados como tales en vez de "survived" (#6269), `duration` por mutante en el reporte (#6252), reporter sidecar opt-in de timing por fase (#5866), fix de carrera al poblar caches compartidos (#6251) y filtrado de tests sin prefix-match accidental (#6246). 10.0.0 ya había traído `empty-expression-mutator`, mutant filtering, guardado del reporte incremental parcial ante salida inesperada, **Node 22+ (Node 20 fuera)** y Babel 8.
 
 ### Performance tip
 
-Con `pool: 'forks'`, Stryker lanza un proceso por test file. Configurar `concurrency: '50%CPUT'` en vez de un numero fijo de workers ajusta automaticamente segun el CPU disponible del CI runner.
+`concurrency` acepta número o porcentaje (`--concurrency 50%`) y por defecto es `n-1` CPUs. El worker usa `2` fijo porque el runner ya corre de a un worker por mutante: subir la concurrencia multiplica procesos de Vitest, no acelera un solo mutante.
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/14-fast-check-property-based-testing.md`](references/14-fast-check-property-based-testing.md): 14. fast-check Property-Based Testing, 15. Biome — Lint & Rule Enforcement en Tests, 16. Vitest 5 — Migración completada, 17. Reference Map, 12. Anti-Pattern: Dynamic Imports Inside Tests (added 2026-08-29).
+El contenido de profundidad de este documento vive en [`references/14-fast-check-property-based-testing.md`](references/14-fast-check-property-based-testing.md): 14. fast-check Property-Based Testing (+ §14.1 Plugin API y deprecaciones 4.10.0), 15. Biome — Lint & Rule Enforcement en Tests, 16. Vitest 5 — Migración completada, 17. Reference Map, 12. Anti-Pattern: Dynamic Imports Inside Tests (added 2026-08-29).

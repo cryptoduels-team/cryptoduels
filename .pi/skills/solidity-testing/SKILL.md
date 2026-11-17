@@ -1,14 +1,20 @@
 ---
 name: solidity-testing
 description: >-
-  Hardhat testing patterns for CryptoDuels Solidity contracts: loadFixture, assertions,
-  network helpers (time, mine, snapshots), UUPS upgrade testing, coverage, gas reporting,
-  mock patterns, security test mapping, CI pipeline, property-based/fuzz testing, anti-patterns.
-  Triggers on test, testing, Hardhat test, loadFixture, coverage, gas report, upgrade test,
-  mock, fixture, describe, it, expect, revertedWithCustomError, emit, mine, time, snapshot,
-  CI, property-based, fuzz, .test.ts, .t.sol, hardhat-network-helpers, test-profiles,
-  changeTokenBalance.
+  Hardhat 3 testing patterns for CryptoDuels Solidity contracts: fixtures via network.create(),
+  assertions with node:assert + viem, testClient block/time control, UUPS upgrade tests with
+  upgradeToAndCall, Gambit mutation >=75%, fee boundary values, gas/coverage with forge, mocks,
+  CI pipeline, anti-patterns.
+  Triggers on test, testing, Hardhat test, coverage, gas report, upgrade test,
+  mock, fixture, describe, it, expect, emits, mine, blocks, snapshot,
+  CI, property-based, fuzz, .test.ts, .t.sol, test-profiles, Gambit, mutation.
 trigger: "cuando escribas tests de Hardhat, coverage, gas reports, o tests de upgrades"
+verified: 2026-11-17
+hardhat_version: "3.22.0 latest (2026-11-12) / 3.21.2 installed"
+foundry_version: "1.8.3 installed + CI pin / 1.9.0 latest stable"
+forge_std_version: "bf647bd6 (repo pin) / v1.17.0 (init templates)"
+echidna_version: "2.4.0 latest, sin config en contracts/"
+medusa_version: "1.5.1"
 scope: contracts
 auto_invoke:
   - "escribir tests de contratos"
@@ -25,17 +31,18 @@ metadata:
     - "**/hardhat.config.*"
   bashPattern:
     - "hardhat test"
-    - "hardhat coverage"
-    - "hardhat gas"
+    - "test:coverage"
+    - "test:gas"
     - "forge test"
-    - "forge snapshot"
+    - "mutation:vault"
+    - "storage:check"
   priority: 80
 ---
 
 ## Context Economy
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
-> - `references/hardhat-helpers.md` — load only when using network helpers (time, mine, snapshots)
+> - `references/hardhat-helpers.md` — load only when moving blocks/time with the viem `testClient`
 > - `references/solidity-fuzz-testing.md` — load only when setting up fuzz/property-based tests
 > - `references/test-organization.md` — load only when structuring the test suite or CI pipeline
 > - `references/upgrade-testing.md` — load only when writing UUPS upgrade tests
@@ -56,279 +63,144 @@ La norma del repo es `docs/testing/TESTING-GUIDELINES.md` (reglas T1-T12) y la o
 - Los caminos de dinero se fijan además con invariantes (contabilidad, `inDuel`, exactitud del fee, idempotencia de VRF), no solo con casos.
 - Gate: `pnpm test:hygiene` (aplica a los tests en `.ts`; los `.t.sol` de Foundry siguen sus propias reglas).
 
-> Verificado: 2026-11-10 — Hardhat **3.21.2** es la última release (2026-11-08+). **Proyecto instala 3.17.0** (`^3.17.0` en contracts/package.json). `hardhat-node-test-runner` **3.1.1**, rocketh **0.21.0** (Node 22+), fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). **forge-std v1.17.0**: `Vm.Gas.gasStateUsed` BREAKING (initializers explicitos requieren change). **Foundry v1.9.0** (2026-11-02): SolDB, `gasTotalUsed` isolate, `forge exploit/properties`, forge-std init templates. Echidna **v2.3.3**. Medusa **v1.5.1**. Stryker **10.0.0**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
->> **HH 3.18.0**: Solidity test profiles — test settings varían por entorno (local vs CI); remoción de hardforks pre-Byzantium (chainstart, homestead, dao, tangerineWhistle, spuriousDragon) de valores aceptados de `hardfork`/`hardforkHistory` porque EDR no puede ejecutarlos; EDR v0.22.0 (mejor performance de claves secp256k1); `hardhat-mocha` template ahora con mocha@12. PRs: [#8590](https://github.com/NomicFoundation/hardhat/pull/8590), [#8574](https://github.com/NomicFoundation/hardhat/pull/8574), [#8635](https://github.com/NomicFoundation/hardhat/pull/8635), [#8595](https://github.com/NomicFoundation/hardhat/pull/8595).
->> **HH 3.14 Breaking**: gas snapshots usan **BigInt** ([#8488](https://github.com/NomicFoundation/hardhat/pull/8488)); counterexamples hex strings ([#8500](https://github.com/NomicFoundation/hardhat/pull/8500)); setUp() stack traces fix ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)); resolver containment ([#8514](https://github.com/NomicFoundation/hardhat/pull/8514)).
->> **HH 3.13.0**: `--tolerance` drift % ([#8487](https://github.com/NomicFoundation/hardhat/pull/8487)); stack traces → `-vvvvv`+ ([#8454](https://github.com/NomicFoundation/hardhat/pull/8454)).
->> **HH 3.12.0**: `--grep-exclude` ([#8442](https://github.com/NomicFoundation/hardhat/pull/8442)); stack traces fix ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
->> **HH 3.9.1**: `--snapshot-check` → READ-ONLY. Ver `references/hardhat-changelog.md`.
+> **Verificado: 2026-11-17** — tres estados que no se mezclan:
+> **instalado / CI** = Hardhat **3.21.2** (`^3.21.2` en `contracts/package.json`), `hardhat-node-test-runner` **^3.1.2**, `hardhat-viem` **^3.1.0**, rocketh **^0.26.2**, `hardhat-deploy` ^2.3.0, fast-check **^4.10.1**, `@openzeppelin/contracts` **^5.7.0**, viem **2.57.16**, TypeScript **7.0.2**;
+> **última estable** = Hardhat **3.22.0** (2026-11-12, [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.22.0)) — delta abajo;
+> **no instalado** = `@openzeppelin/hardhat-upgrades`, `ethers` y chai: este repo no los usa ni en tests ni en config (verificado 2026-11-17).
+> Foundry **1.8.3** instalado y pinneado en CI / **1.9.0** estable; Echidna **2.4.0** estable (no hay config de Echidna en `contracts/`); Medusa **1.5.1**. Historial de HH 3.9→3.21: [references/hardhat-changelog.md](references/hardhat-changelog.md).
 
-## ⚠️ Foundry v1.7.x — Breaking Changes Críticos para CryptoDuels
+## Foundry en este repo — configuración real y reparto de responsabilidades
 
-Foundry **v1.7.x** (2026-05-08+) introduce cambios que ROMPEN tests no determinísticos. **Obligatorio aplicar.**
+`contracts/foundry.toml` es la fuente de verdad. El detalle de fuzzing e invariantes vive en las
+skills hermanas (**`foundry-fuzz-testing`** para cheatcodes/corpus/fuzz, **`contract-invariant-testing`**
+para las 4 invariantes y Medusa/Echidna); aquí solo lo que afecta a escribir y ejecutar la suite.
 
-### Breaking 1: Fuzz seed aleatorio por defecto — Tests ahora no determinísticos
+| Setting | Valor real | Por qué |
+|---|---|---|
+| `evm_version` | **`"prague"`** | ADR-0028 (`docs/adr/0028-solc-0.8.38-and-prague-evm.md`): Ronin L2 demuestra Prague (`requestsHash`, EIP-7685) en Saigon block 56.833.230. **Osaka no se fija**: no añade campo de bloque que lo pruebe, y fijar un fork por encima de la cadena produce bytecode que puede fallar en runtime. Coincide con `evmVersion: 'prague'` en `contracts/hardhat.config.ts`. |
+| `solc_version` | `"0.8.38"` | ADR-0028: corrige SOL-2026-7 (bug de optimizador Yul, afecta 0.8.19–0.8.37). |
+| `via_ir` + `optimizer_runs` | `true`, `200` | Paridad con el pipeline de producción; sin `via_ir` el struct `Duel` (12 campos) revienta el stack. |
+| `isolate` | `true` | Default desde Foundry 1.8; gas snapshots y direcciones CREATE reproducibles. |
+| `[fuzz]` | `runs = 10000`, `seed = "0x1"` | Foundry 1.7+ usa seed aleatorio: sin pin, el corpus cambia en cada ejecución y CI deja de ser reproducible. |
+| `[invariant]` | `runs = 500`, `depth = 100`, `corpus_dir` | Campaign de invariantes; contenido en `contracts/foundry/invariant/`. |
+| `skip` + `[profile.ffi]` | `foundry/cheats/FFITests.t.sol` fuera del perfil default | FFI ejecuta comandos externos: solo bajo `forge test --profile ffi`. |
 
-Foundry v1.7.x cambia el fuzzing a usar semilla randómica por defecto. `forge test` ya NO es deterministico sin flag explícito.
+**Versiones (tres estados, no mezclar)**: instalado y pinneado en CI = Foundry **1.8.3**
+(`forge --version`; `.github/workflows/contracts-tests.yml` → `version: v1.8.3`). Última estable =
+**1.9.0** (2026-11-02, [release](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0); no existe
+1.9.1). `forge-std` = pin `bf647bd6` en `contracts/package.json`, v1.17.0 como template de init.
 
-**Impacto CryptoDuels**: el `foundry.toml` tiene 10,000 fuzz runs. Sin pin de seed, cada `forge test` genera corpus diferente → resultados inconsistentes en CI (false positives/negatives en invariants).
+### Comandos que corren en este repo
 
-**Fix**: agregar `seed` a `[fuzz]` en `foundry.toml` (see [config full](references/foundry-breaking.md#fuzz-seed)).
-
-> [PR #13309](https://github.com/foundry-rs/foundry/pull/13309) — Fuzz tests use random seed by default; reproducing requires pinning.
-
-### Breaking 2: Compilation falla con imports no resueltos
-
-Antes continuaba silenciosamente — ahora **fail the build**. Resolver todos los imports antes de compilar. [Source](https://github.com/foundry-rs/foundry/pull/12848)
-
-### Breaking 3: Osaka hardfork por defecto
-
-Osaka reemplaza al hardfork previo. Cambia semántica de `block.number`, `block.timestamp` y añade precompiles. **Actualizar foundry.toml:**
-
-```toml
-# foundry.toml — required en Foundry v1.8.x
-evm_version = "osaka"
-[fuzz]
-runs = 10000
-seed = "0xdeadbeef"  # Determinístico, Foundry v1.7.x breaking
-[lint]
-severity = ["high", "medium", "low"]  # v1.8.0: all severities by default
+```bash
+cd contracts && forge test                      # step "Run invariant tests (Foundry)" en CI
+pnpm --filter contracts test:gas                # forge test --gas-report
+pnpm --filter contracts test:coverage           # forge coverage --report lcov --ir-minimum
 ```
 
-[Source](https://github.com/foundry-rs/foundry/pull/13112)
-
-### Breaking 4: Cheatcodes copyStorage y setArbitraryStorage marcados Unsafe
-
-Marcados como inseguros en Foundry v1.7+. Generarán warnings pero no breakan. [Source](https://github.com/foundry-rs/foundry/pull/13882)
-
-### Breaking 5: forge-lint nuevas reglas
-
-Reglas: `incorrect_erc20_interface_check`, `incorrect_erc721_interface_check`, `block-timestamp`, `custom_errors`. v1.8.0: incluye todas las severidades por defecto — restaurar filtro con `[lint] severity = ["high", "medium", "low"]`. [Source](https://github.com/foundry-rs/foundry/pull/14428), [#15331](https://github.com/foundry-rs/foundry/pull/15331)
-
-### Patch v1.7.1 — Regresiones
-
-- `expectRevert`: corrige revert solo para CREATE frames (antes rebotaba en call frames)
-- `expectEmit`: ahora preserva reverts correctamente
-
-[Source](https://github.com/foundry-rs/foundry/pull/14615)
-
-## ⚠️ Foundry v1.8.x — Breaking Changes y Features para CryptoDuels
-
-Foundry **v1.8.0** (2026-08+) introduce breaking changes significativos y features nuevas. **Obligatorio aplicar.**
-
-### Breaking 8: `--isolate` ahora es DEFAULT
-
-Cada top-level call corre en contexto EVM/tx separado. Cambia gas snapshots, traces, y direcciones CREATE.
-
-**Impacto CryptoDuels**: gas snapshots de `forge snapshot` serán diferentes a v1.7.x (cada call aislado = más overhead). Tests que dependen de estado compartido entre calls (raro pero posible en invariant helpers) fallarán.
-
-**Fix**: si algún test depende de estado compartido, agregar `--no-isolate` o `isolate = false` en `foundry.toml`. Para la mayoría de tests, el default aislado es más correcto.
-
-> [PR #15226](https://github.com/foundry-rs/foundry/pull/15226)
-
-### Breaking 9: `forge lint` incluye TODAS las severidades por defecto
-
-Antes solo mostraba high/medium/low. Ahora incluye Info, Gas, CodeSize.
-
-**Impacto CryptoDuels**: `forge lint` producirá mucho más output ruidoso. Restaurar filtro en `foundry.toml`:
-
-```toml
-[lint]
-severity = ["high", "medium", "low"]
-```
-
-> [PR #15331](https://github.com/foundry-rs/foundry/pull/15331)
-
-### Deprecation: `forge generate` REMOVIDO
-
-Ya no existe `forge generate`. Usar `forge fuzz` para corpus management.
-
-> [PR #16242](https://github.com/foundry-rs/foundry/pull/16242)
-
-### Deprecation: paquetes npm `@foundry-rs/*` sin versiones nuevas
-
-Usar `foundryup` o GitHub releases directamente.
-
-> [PR #14811](https://github.com/foundry-rs/foundry/pull/14811)
-
-### Deprecation: bash `foundryup` → Rust foundryup default
-
-> [PR #15498](https://github.com/foundry-rs/foundry/pull/15498)
-
-### New: Symbolic Testing nativo
-
-`forge test --symbolic` ejecuta symbolic execution con Z3 local (opt-in preview). Exporta counterexamples como regression tests con `--emit-regression`.
-
-**CryptoDuels**: útil para validar exhaustivamente que `GameResolver.resolve()` cubre todos los paths sin fallos. Complementa fuzz testing.
-
-> [PR #14796](https://github.com/foundry-rs/foundry/pull/14796)
-
-### New: Mutation Testing nativo (`forge test --mutate`)
-
-Alternativa/complemento a Stryker sin config externa. Genera mutaciones del bytecode y verifica que tests las matan.
-
-**CryptoDuels**: complementa Stryker (`@stryker-mutator/core` 10.0.0) que ya usamos para Vault/GameResolver. `forge test --mutate` es más rápido pero menos configurable. Usar ambos: `forge test --mutate` para quick feedback, Stryker para detailed report. HH 3.17.0 cambia el `gasEstimationMode` default a `"noInternalOutOfGas"` — previene resultados engañosos cuando llamadas internas se quedan sin gas. Config: `gasEstimationMode` en network config.
-
-> [PR #13091](https://github.com/foundry-rs/foundry/pull/13091)
-
-### New: Assembly Robustness (`forge test --brutalize`)
-
-Ensucia high bits, scratch memory, free-memory pointer para detectar code que depende de estado EVM no garantizado.
-
-**CryptoDuels**: ejecutar una vez contra contratos con assembly inline (si aplica) para detectar fragilidad.
-
-> [PR #13342](https://github.com/foundry-rs/foundry/pull/13342)
-
-### New: `forge fuzz` CLI
-
-Gestión de fuzz cases persistidos: `forge fuzz run`, `forge fuzz replay`, `forge fuzz inspect`, `forge fuzz minimize`.
-
-**CryptoDuels**: guardar corpus de invariant tests y minimizar inputs para debug rápido de failures en CI.
-
-> [PR #14522](https://github.com/foundry-rs/foundry/pull/14522)
-
-### New: Fuzzer mejorado (~18-19% más rápido)
-
-Corpus seeding desde calls observados, constant folding, edge coverage sin colisiones, campaign sharding.
-
-**CryptoDuels**: con 10k fuzz runs, ahorro de ~1.8-1.9k runs equivalentes de tiempo. CI más rápido sin perder cobertura.
-
-> [PR #15220](https://github.com/foundry-rs/foundry/pull/15220)
-
-### Patch v1.8.5 — envOr revert + cast decode-tx --json + cast interface
-
-**Foundry v1.8.5** (2026-10-05) introduces:
-- **`envOr` revert on malformed values** — ANTES fallaba a fallback value, AHORA reverte. **Impacto CryptoDuels**: setups de test que lean env vars (`FOUNDRY_*`) con valores malformados ahora CRASH en vez de silenciosamente usar fallback. Si algun test depende de `FOUNDRY_ETH_BEARER` u otras vars que NO esten configuradas en CI, ahora `forge test` fallara.
-  > [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)
-- **`cast decode-tx --json`** — output JSON estructurado en vez de texto plano. Mejora parsing en scripts de test/post-processing.
-  > [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)
-- **`cast interface` emite ABI de implementacion** en proxies verificados — permite generar interfaces para implementación de proxies Transparent/UUPS directamente desde address verificado.
-  > [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)
-
-> [v1.8.5 Release](https://github.com/foundry-rs/foundry/releases/tag/v1.8.5)
-
-### Patch v1.8.3 — Security fix + Glamsterdam + bugfixes
-
-**v1.8.2 fue skipped** (no publicado) por RUSTSEC-2026-0285 en `rustls`. Las binaries parcheadas se distribuyen como v1.8.3.
-
-Novedades v1.8.3:
-- **Glamsterdam hardfork** soporte extendido (T13 support via Tempo)
-- **nested broadcast nonce fix** bajo isolation: nonces de sender avanzan correctamente cuando nested broadcast call no se ejecuta como tx separado
-- **dynamic test linking fix**: malformed Solidity para constructor expressions con parentesis `(new Target){value: 1 ether}()` y calls sin options
-- **`forge reinit`** subcommand: force-restore Git submodules a revisiones grabadas
-- **runtime `--hardfork` override** para Forge y Chisel
-- **Cast `safe` y `token` commands** añadidos
-- **Gas snapshot compatibility** — updated execution gas accounting, `startSnapshotGas`/`stopSnapshotGas` preserve post-refund measurements
-- **Invariant corpus preservation** fix (#16837)
-- **Symbolic follow-up** improvement with branch-frontier artifacts (#16614, #16823)
-
-> [v1.8.3 Release](https://github.com/foundry-rs/foundry/releases/tag/v1.8.3)
-> [PR #16853](https://github.com/foundry-rs/foundry/pull/16853) — nested broadcast nonce
-> [PR #16854](https://github.com/foundry-rs/foundry/pull/16854) — dynamic test linking
-> [PR #16508](https://github.com/foundry-rs/foundry/pull/16508) — `forge reinit`
-
-### Patch v1.8.1 — Regression fixes (historical, superseded by v1.8.3)
-
-> **SUPERSeded by v1.8.3**. Kept for reference only.
-
-- `expectRevert`: corrige revert solo para CREATE frames (antes rebotaba en call frames)
-- `expectEmit`: ahora preserva reverts correctamente
-
-> [PR #14615](https://github.com/foundry-rs/foundry/pull/14615)
-
-### forge-std v1.17.0 — Breaking: `gasStateUsed` initializer explicito
-
-forge-std v1.17.0 (2026-09-30) hace **BREAKING** el uso de `Vm.Gas{}` con initializers explicitos.
-
-> **Repo pin**: bf647bd6 (pre-v1.17.0). El SHA actual del repo es ANTERIOR a v1.17.0 — la version de forge-std en el repo NO tiene este breaking. Pero si en el futuro se actualiza el pin a bf647bd6+ o a v1.17.0+:
-
-- `Vm.Gas` ahora requiere el campo `gasStateUsed` de forma explicita si se usan initializers
-- Tests que crean `Vm.Gas` con initializers explicitos deben migrar a la nueva interfaz
-- Se añadio `StdSecp256k1` (nueva biblioteca de criptografia)
-- `StdStorage` mas fiable con deteccion de storage collisions
-- Chains son config-only (no se pueden modificar en runtime)
-
-> [forge-std v1.17.0](https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0)
-
-### Breaking 6 (OZ 5.7.0): Proxy init mandan + EIP712 fallback removal
-
-OZ Contracts 5.7.0 hace **mandatoria** la initialization durante construcción de proxy. Antes permitía construct sin initialize. También se removió fallback name/version para EIP712 — ambos deben caber en ShortString (≤31 bytes).
-
-**Deprecation**: `at()` en Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet → `pos()` ([#6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494)).
-
-Nuevas utilities OZ 5.7.0 relevantes para testing: `RateLimiter`, `SimulateCall`, `Create3`, `ERC1967Clones`, `BlockHeader`, `SafeERC20.tryGetDecimals`. Ver [OZ 5.7.0](#openzeppelin-contracts-570-breaking-changes-para-testing) para tests completos.
-
-> [PR #5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906) / [PR #6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)
-### Breaking 7 (Echidna v2.3.0): Etheno/gas estimation/symExec removidos
-
-Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más abajo. Resumen: etheno, gas estimation, symExec removidos. Foundry reproducers, RPC retries, console.log, dynamic args añadidos. [PR #1550](https://github.com/crytic/echidna/pull/1550) / [PR #1575](https://github.com/crytic/echidna/pull/1575)
+`--ir-minimum` no es opcional: la instrumentación de coverage revienta el stack del vault incluso con
+`via_ir`. Los umbrales comentados en `foundry.toml` (líneas ≥95 %, ramas ≥90 %) son **objetivo, no
+gate**: no hay step de coverage en CI y forge 1.8.3 no tiene `--fail-under`.
+
+### Delta Foundry 1.9.0 — lo que toca esta suite
+
+- `--debug` abre **SolDB** (nuevo debugger), no el debugger anterior.
+- `Vm.Gas.gasTotalUsed` con `isolate` mide gas regular **antes** de refunds (`gasRefunded` aparte) →
+  **regenerar gas snapshots** ([#17732](https://github.com/foundry-rs/foundry/pull/17732)).
+- `vm.getRecordedLogs` ya no devuelve logs de calls/creations revertidas
+  ([#17866](https://github.com/foundry-rs/foundry/pull/17866)).
+- Compilador por defecto 0.8.28 → 0.8.38; el repo ya fija 0.8.38, sin impacto.
+- Experimental, no usado aquí: `forge properties`, `forge exploit`, symbolic, `--brutalize`.
+
+### forge-std v1.17.0 — `gasStateUsed` en `Vm.Gas`
+
+`Vm.Gas{}` con initializers explícitos exige ahora el campo `gasStateUsed`
+([v1.17.0](https://github.com/foundry-rs/forge-std/releases/tag/v1.17.0)). El repo pinnea `bf647bd6`,
+anterior al breaking: hoy no aplica, pero al subir el pin hay que migrar los tests que construyen el
+struct a mano. Detalle por cheatcode: `foundry-fuzz-testing`.
+
+### OZ Contracts 5.7.0 y Echidna 2.4.0 — efecto en tests
+
+OZ **5.7.0**: `initialize()` obligatorio al construir el proxy y el nombre/versión EIP712 deben caber en
+`ShortString` (≤31 bytes); `at()` → `pos()` en Checkpoints/EnumerableMap/Set
+([v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)). Echidna **2.4.0**
+(2026-11-04) es la última: `seed` y `timeout` ya no se combinan, `--server` pasa a MCP
+([release](https://github.com/crytic/echidna/releases/tag/v2.4.0)). Medusa **1.5.1** sin cambios.
 
 ## Testing Stack
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.21.2** última release (2026-11-08+: EDR v0.25.0, gas accounting changes `Vm.Gas.gasTotalUsed` for isolate, forge-std v1.17.0 in init templates). Proyecto instala **3.17.0** (gasEstimationMode default "noInternalOutOfGas", EDR v0.20.0, crypto deps @noble v2/v3; BigInt gas snapshots, hex counterexamples, resolver containment) |
-| Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
-| Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
-| Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.1** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
-| Deploy (HH3) | `hardhat-deploy` ^2.0.26 + `rocketh` **0.21.0** | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles`. ⚠️ rocketh 0.21.0 requiere **Node 22+** |
-| Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` **3.1.3** | Incluye `anyValue` predicate |
-| Forge Std | **v1.17.0** (init templates; repo pin bf647bd6 pre-v1.17.0) | **BREAKING**: `Vm.Gas.gasStateUsed` changed (initializers explicitos). gasTotalUsed for isolate. Native named cheatcodes (no raw selector). StdSecp256k1 nuevo. Chains config-only. |
-| Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
-| Upgrade Testing | `@openzeppelin/hardhat-upgrades` **4.1.0** | Solo tests locales — NO usar para deploy en Ronin; peer dep HH ≥3.6.0 |
-| Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
-| Gas Reporter | Built-in (HH3 `--gas-stats`) o `hardhat-gas-reporter` v2.3+ (HH2) | — |
-| Property testing | `fast-check` **4.10.2** | latest; 4.7 features still valid (see below) |
-| Mutation testing | `@stryker-mutator/core` **10.0.0** + Foundry `--mutate` (v1.8.0) | ≥75% en Vault/GameResolver (GGA rules); Foundry `--mutate` para quick feedback. Stryker 10.x: @inquirer/prompts v8, commander v14, execa v9 |
-| Fuzzing (Solidity) | Foundry `forge test` **v1.9.0** | 10k runs default; symbolic (`--symbolic`), mutation (`--mutate`), brutalize (`--brutalize`), flamegraph. v1.9.0: SolDB (debugger → SolDB), `gasTotalUsed` isolate (regular gas before refunds), `forge exploit/properties`, fork reuse 26x faster, invariant shrinking 35x faster, transient storage cheatcodes (`vm.storeTransient`/`loadTransient`), `fork_prefetch`, `forge coverage --report gaps`, gas reporting ya no incluye refunds. v1.8.3: Glamsterdam, nested broadcast nonce fix, `forge reinit`, gas snapshot compatibility fix. r1.8.2 no publicado por RUSTSEC-2026-0285. |
-| Medusa | **v1.5.1** | Cheatcodes `assertEq`/`assertGte` (paridad forge-std); [Source](https://github.com/crytic/medusa/pull/806) |
-| Language | TypeScript (strict) | 6.0.x (6.0.3 en proyecto) |
+| Framework | Hardhat | **instalado 3.21.2** (`^3.21.2`); **última 3.22.0** (2026-11-12) — delta abajo |
+| Test runner | `@nomicfoundation/hardhat-node-test-runner` | **^3.1.2** — `node:test` nativo, sin deps externas |
+| Cliente de test | `@nomicfoundation/hardhat-viem` | **^3.1.0** — contratos tipados desde `contracts/generated/artifacts/` |
+| Deploy | `hardhat-deploy` ^2.3.0 + rocketh **^0.26.2** | ESM nativo; fixtures vía `loadAndExecuteDeploymentsFromFiles` |
+| Forge Std | pin `bf647bd6` / v1.17.0 (init) | `Vm.Gas.gasStateUsed` breaking en v1.17.0, no en el pin actual |
+| Network helpers | **`viem.getTestClient()`** | `testClient.mine({ blocks })`, `testClient.request({ method: 'evm_increaseTime' })`. No hay `networkHelpers` en el repo |
+| Upgrade testing | **`vault.write.upgradeToAndCall`** + `pnpm --filter contracts storage:check` | `@openzeppelin/hardhat-upgrades` **no está instalado**; ver sección de upgrades |
+| Coverage | `forge coverage --report lcov --ir-minimum` | Sobre `.t.sol`; config de Hardhat no instrumenta |
+| Gas | `forge test --gas-report`; HH3 `--gas-stats`/`--snapshot` (BigInt) | Sin baseline commiteado en CI |
+| Property testing | `fast-check` **^4.10.1** | Tests TS (`test/invariants/*.property.test.ts`) |
+| Mutation testing | **Gambit** vía `scripts/mutation/cli.ts` (`gambit-config-vault.json`, `gambit-config-resolver.json`) | ≥75 % en Vault/GameResolver (GGA `rules/testing.md`). Stryker es del worker, **no** de contratos |
+| Fuzzing (Solidity) | Foundry **1.8.3** instalado / 1.9.0 estable | 10k runs; config en `foundry.toml` |
+| Medusa | **1.5.1** | Sin uso en este repo; ver `contract-invariant-testing` |
+| Language | TypeScript strict | 7.0.2 (pin en `contracts/package.json`) |
 
-> Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.1.1 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
->> **HH 3.19.0**: Amsterdam experimental — EIP-7976 (calldata floor 64 gas/byte), EIP-7981 (access list +64 gas/byte), EIP-7997 (CREATE2 factory genesis), EIP-8024 (DUPN/SWAPN/EXCHANGE), EIP-8037 (execution gas vs state gas split). Ronin no está en Amsterdam — solo afecta si se activa el hardfork en config de test. Guia: [Amsterdam Support](https://hardhat.org/docs/reference/amsterdam-support). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.19.0)
->> **HH 3.18.1**: Bugfix release, sin breaking declarado. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.1)
->> **HH 3.18.0**: Solidity test profiles (test settings por entorno), remoción de hardforks pre-Byzantium, EDR v0.22.0, `hardhat-mocha` con mocha@12. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)
->> **HH 3.17.0**: `gasEstimationMode` default a `"noInternalOutOfGas"` (evita resultados engañosos eth_estimateGas), EDR v0.20.0, crypto deps update (@noble/hashes 2, @noble/ciphers 2, ethereum-cryptography 3). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
->> **HH 3.15.0**: compilación de Solidity tests más rápida (config parsing portado a Rust). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)
->> **HH 3.16.0**: plugin opt-in `hardhat-slang-solx` para compilation más rápida. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)
->> **HH 3.17.0**: gas estimation mode `noInternalOutOfGas`, improved Ethers test performance, cryptography deps update (@noble/hashes → 2, ethereum-cryptography → 3, micro-eth-signer → 0.19). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
->> **HH 3.12.0 Bugfix**: stack traces vacíos en Solidity test failures con `-vvv` ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)); stack traces faltantes cuando invariant falla en check inicial ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
-> **forge-std** (SHA `bf647bd6`): SOLC_LATEST 0.8.35, `error`→`err`, new: `expectAndMockCall`, `console.table`, `currentFilePath()`. [Source](https://github.com/foundry-rs/forge-std/pull/854)
-> **hardhat-viem 2.1.4**: Load `viem` via `require` instead of dynamic import. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/%40nomicfoundation%2Fhardhat-viem%402.1.4)
-> **rocketh v0.21.0**: Latest. ESM nativo, `rocketh/config.ts`, `deployViaProxy` declarativo. ⚠️ **Requiere Node 22+**. [Source](https://www.npmjs.com/package/rocketh/v/0.21.0)
+> Init oficial si se re-bootstrapea: `pnpm dlx hardhat --init` → "TypeScript + Node Test Runner + Viem".
+> ESM obligatorio en `hardhat.config.ts`. El repo **no** usa `hardhat-toolbox-viem` (arrastra ethers);
+> registra los plugins sueltos (`HardhatViem`, `HardhatNodeTestRunner`, `HardhatDeploy`).
 
 ## Test Runner: node:test vs Mocha (HH3)
 
-En HH3 el runner es un plugin más; **CryptoDuels usa `node:test` + `hardhat-toolbox-viem`** (recomendación oficial Nomic, alineado con `vitest` del worker). Mocha solo si arrastras tests HH2 que no compensa migrar.
+En HH3 el runner es un plugin más; **CryptoDuels usa `node:test` + `@nomicfoundation/hardhat-node-test-runner` + `@nomicfoundation/hardhat-viem`** (recomendación oficial Nomic, alineado con `vitest` del worker). Mocha solo si arrastras tests HH2 que no compensa migrar.
 
 > Comparativa completa, init recomendado, ejemplos `node:test` + viem assertions y anti-patterns: [references/runner-stack.md](references/runner-stack.md)
 
 ## Test File Organization
 
+Estructura real (verificada 2026-11-17; los nombres inventados tipo `*.fees.test.ts` no existen):
+
 ```
-test/
-├── CryptoDuelsVault.test.ts          -- deposit, withdraw, createDuel, resolution, cancel
-├── CryptoDuelsVault.fees.test.ts     -- fee math, distribution 20/20/60
-├── CryptoDuelsVault.security.test.ts -- access control, reentrancy, edge cases
-├── CryptoDuelsVault.upgrade.test.ts  -- V1→V2 upgrade, storage preservation
-├── GameResolver.test.ts              -- game logic with known seeds
-└── helpers/
-    ├── fixtures.ts                   -- deployFixture + composed fixtures
-    ├── constants.ts                  -- tier configs, amounts, roles
-    └── assertions.ts                 -- checkInvariant(), expectFeeDistribution()
+contracts/
+├── test/                                  — Hardhat 3 + node:test + viem
+│   ├── CryptoDuelsVault.test.ts           — deposit, withdraw, createDuel, resolution, cancel
+│   ├── GameResolver.test.ts               — lógica de juego con seeds conocidos
+│   ├── vrf-fulfillment.test.ts            — callback VRF, fee exacto, reverts
+│   ├── duel-join.test.ts / duel-intents.test.ts / duel-expiration.test.ts
+│   ├── fee-dust-rounding.test.ts          — redondeo del fee (pot * feeBps / 10_000)
+│   ├── e2e-duel-flow.test.ts              — flujo completo de duelo
+│   ├── security/                          — initialize-guards, reentrancy, self-match,
+│   │                                        overflow-fees, upgrade-authorization, vrf-*-safety
+│   ├── invariants/                        — *.property.test.ts (fast-check) + README
+│   ├── integration/ · post-deploy/ · scripts/
+│   └── helpers/                           — fixtures.ts, constants.ts, assertions.ts,
+│                                            duels.ts, assignment.ts, types-shim.ts
+├── foundry/                               — forge test
+│   ├── invariant/                         — AccountingInvariant, FeeExactness, InDuelConsistency,
+│   │                                        VRFIdempotency, Handler (call target único)
+│   ├── fuzz/ · vrf/ · proxy/ · cheats/ · mocks/
+├── contracts/test/                        — mocks: MockERC20, MockVRFCoordinator,
+│                                            ReentrancyAttacker, CryptoDuelsVaultV2Mock
+├── foundry.toml                           — perfil default + perfil ffi
+└── hardhat.config.ts
 ```
 
 > Deep dive: [references/test-organization.md](references/test-organization.md)
 
-## Fixture Pattern (loadFixture)
+## Fixture Pattern (fixtures async, no `loadFixture`)
 
-**REGLA**: SIEMPRE `loadFixture` — NUNCA `beforeEach` con deploy.
+**Regla de este repo**: cada fixture es una función `async` exportada que llama a
+`network.create()` y despliega; **no** hay `loadFixture` ni `beforeEach` con deploy (verificado
+2026-11-17: cero ocurrencias de `loadFixture` o `networkHelpers` en `contracts/test/`).
 
-`loadFixture` ejecuta el fixture una vez y restaura un snapshot en cada test. Hasta 10x más rápido que re-deploy en cada test.
+> Nota: `rules/testing.md` (GGA) pide `loadFixture` como patrón de setup. En HH3 el snapshot wrapper
+> equivalente es `networkHelpers.loadFixture`, que aquí **no** se usa: el coste de re-desplegar en un
+> nodo EDR en memoria es aceptable y el estado queda aislado por test. Cualquier migración futura es una
+> decisión de rendimiento, no un requisito.
 
 ### Composición de Fixtures (HH3 + viem + node:test)
 
-**CryptoDuels usa el patrón real de HH3**: cada fixture es una función async que llama a `network.connect()` internamente. Sin `loadFixture` wrapper — cada `describe` block es auto-contenido.
+**Patrón real de HH3** (y de este repo): cada fixture es una función `async` que llama a `network.create()` y despliega; cada `describe` es auto-contenido y pide el fixture por nombre.
 
 ```typescript
 // helpers/fixtures.ts — patrón real del proyecto
@@ -337,7 +209,7 @@ import { parseUnits } from 'viem';
 
 // Base: deploy all contracts
 export async function deployFixture() {
-  const { viem } = await network.connect();
+  const { viem } = await network.create();
   // deploy usdc, vrfCoordinator, resolver, vault (ERC1967 proxy via viem.deployContract)
   return { vault, usdc, resolver, vrfCoordinator, owner, operator, player1, player2, publicClient };
 }
@@ -356,7 +228,7 @@ export async function withActiveDuelFixture() {
   const base = await withDepositsFixture();
   await base.vault.write.createDuel(
     [base.player1.account.address, base.player2.account.address, 0, 1],
-    { account: base.operator.account, value: parseEther('0.02') }
+    { account: base.operator.account, value: parseUnits('0.02', 18) } // VRF fee en RON, no USDC
   );
   return { ...base, duelId: 1n };
 }
@@ -378,9 +250,9 @@ describe('CryptoDuelsVault', () => {
 });
 ```
 
-> **Fixture completo**: Ver `solidity-ronin/references/testing-patterns.md` — NO duplicar aquí.
+> **Fixture completo**: ver `solidity-ronin/references/testing-patterns.md` — NO duplicar aquí.
 
-**Anti-pattern HH3**: No usar `loadFixture` de `hardhat-toolbox/network-helpers` — en este proyecto cada fixture hace su propio `network.connect()`. Si en el futuro se adopta `networkHelpers.loadFixture()` (optimización snapshot), verificar que el fixture no cierre la conexión antes del test.
+**Anti-pattern HH3**: no reintroducir `loadFixture` de `hardhat-toolbox/network-helpers` (arrastra ethers) ni un `beforeEach` que despliegue: los fixtures de `helpers/fixtures.ts` ya son el punto de composición.
 
 ## Assertion Patterns (HH3 + node:assert + viem)
 
@@ -428,128 +300,127 @@ it('withdraw transfers USDC to player', async () => {
 });
 ```
 
+## Mutation testing y valores frontera del fee
+
+**Gate GGA** (`rules/testing.md`): mutación **≥75 %** en la lógica financiera (`CryptoDuelsVault`,
+`GameResolver`), en CI y no en pre-commit. El runner es **Gambit**, no Stryker (Stryker cubre el worker):
+
+```bash
+pnpm --filter contracts mutation:vault      # gambit-config-vault.json  (100 mutantes)
+pnpm --filter contracts mutation:resolver   # gambit-config-resolver.json
+pnpm --filter contracts mutation:fixture    # smoke: Calculator.sol, rápido en local
+```
+
+Cada comando escribe `mutation-report-*.md`; los mutantes sobreviven si ningún test de la suite se pone
+rojo. Matar mutantes es trabajo de aserciones de **valor**, no de line coverage.
+
+**Valores frontera obligatorios** (REQUIRE de GGA) — el fee se calcula una sola vez, en la resolución:
+`fee = (pot * feeBps) / 10_000`, con `pot = 2 * amount`. El techo real no es 10 000:
+`MAX_FEE_BPS = 1000` (10 %) y `setTier` revierte con `FeeBpsTooHigh(feeBps, MAX_FEE_BPS)`
+(`contracts/contracts/CryptoDuelsVaultAdmin.sol`). Por eso la partición de `feeBps` es
+**0, 1, 999, 1000 (válidos) y 1001 (revierte)**, no 9999/10000.
+
+| Caso | Esperado |
+|---|---|
+| `feeBps = 0` | el ganador recibe el pot completo (`prize = pot - fee`); `if (fee > 0)` evita acreditar `accumulatedFees` a los tres receivers |
+| `feeBps = 1` | fee = `(2 * amount) / 10_000`; si trunca a 0, el dust **no** se pierde: queda en el pot del ganador |
+| `feeBps = 1000` | fee máximo; reparto 20 % RON / 20 % treasury / 60 % ops, con el resto (dust) para ops (`_distributeFee`) |
+| `feeBps = 1001` | `setTier` revierte con `FeeBpsTooHigh` |
+| `amount` mínimo | `1` unidad de USDC (10⁻⁶) y `0` (debe revertir) |
+| Dust | `pot * feeBps % 10_000 != 0` → cubierto por `test/fee-dust-rounding.test.ts` |
+
+> Reparto del fee (20 % RON / 20 % treasury / 60 % ops) y su aserción: `test/helpers/assertions.ts`.
+> Los invariantes de contabilidad y exactitud del fee viven en `contract-invariant-testing`, no aquí.
+
 ## Test Filtering (HH 3.12.0+)
 
 `--grep` filtra tests por nombre. `--grep-exclude` (HH 3.12.0+) aplica exclusión DESPUÉS del include.
 
 ```bash
-npx hardhat test --grep "Vault" --grep-exclude "integration"
+pnpm --filter contracts exec hardhat test --grep "Vault" --grep-exclude "integration"
 ```
 
 > `--grep` (HH2→HH3) include/regex. `--grep-exclude` (HH 3.12.0+) negación post-include. Útil para CI: fast tests en PR, integration en push. [Source](https://github.com/NomicFoundation/hardhat/pull/8442)
 
-## Hardhat Network Helpers
+## Network Helpers → `testClient` de viem
 
 > Deep dive: [references/hardhat-helpers.md](references/hardhat-helpers.md)
 
-### Funciones Críticas para CryptoDuels (HH3)
-
-En HH3, los network helpers vienen de `networkHelpers` obtenido de `network.connect()`:
+HH3 expone `networkHelpers` dentro de `network.create()`, pero **este repo no lo usa**: el manejo de
+bloques y tiempo va por el `TestClient` de viem, que es el mismo objeto que devuelven los fixtures.
 
 ```typescript
-import { network } from 'hardhat';
+const { viem } = await network.create();
+const testClient = await viem.getTestClient();
 
-const { networkHelpers } = await network.connect();
-
-// Avanzar bloques — cancelDuel requiere CANCEL_DELAY bloques
-await networkHelpers.mine(101);
-
-// Avanzar tiempo
-await networkHelpers.time.increase(3600); // +1 hora
-await networkHelpers.time.increaseTo(targetTimestamp);
-
-// Timestamp exacto para siguiente bloque
-await networkHelpers.time.setNextBlockTimestamp(1710000000n);
-
-// Fondear cuenta con ETH
-await networkHelpers.setBalance(operator.address, 10n ** 18n);
-
-// Impersonar cuenta
-await networkHelpers.impersonateAccount(vrfCoordinatorAddress);
-
-// Timestamp actual
-const latest = await networkHelpers.time.latest();
+await testClient.mine({ blocks: 301 });                                  // CANCEL_DELAY / reveal window
+await testClient.request({ method: 'evm_increaseTime', params: [toHex(65n)] });
+await testClient.mine({ blocks: 1 });                                    // materializar el avance
 ```
 
-> **Migración HH2→HH3**: reemplazar `import { mine, time } from "@nomicfoundation/hardhat-network-helpers"` por el patrón `network.connect()` de arriba. Ver `references/runner-stack.md` para guía completa.
+Reglas que ya mordieron (ver `test/duel-expiration.test.ts`):
+
+- **Cada `write` mina su propio bloque.** Para que una tx caiga en el bloque `deadline - 1`, se mina a
+  `deadline - 2` y se deja que la tx mine el siguiente. Contar un bloque de más rompe el test.
+- `evm_increaseTime` **no** mina: hace falta `mine({ blocks: 1 })` después.
+- `mine({ blocks })` recibe `number`, no BigInt: `Number(revealAt - BigInt(blockNumber))`.
+- No hay atajo de `setBalance`/`impersonate` fuera del `TestClient`: para fondear al operator se usa
+  `testClient.setBalance`/`testClient.impersonateAccount` o se despliega con `viem.deployContract`.
 
 ## Testing Upgrades UUPS
 
 > Deep dive: [references/upgrade-testing.md](references/upgrade-testing.md)
 
-**Nota Ronin**: `@openzeppelin/hardhat-upgrades` NO funciona para deploy en Ronin (ProxyAdmin no whitelisted), pero SÍ funciona para tests locales en Hardhat Network. Deploy real → `hardhat-deploy`.
-
-### Patrón de Test de Upgrade (HH3)
-
-> **Nota**: `@openzeppelin/hardhat-upgrades` aún usa la API de ethers internamente. En HH3 + viem, los upgrade tests mezclan ethers (para el plugin OZ) con viem (para leer state). Mantener separados.
+`@openzeppelin/hardhat-upgrades` **no está instalado** en `contracts/` y `ethers` tampoco: el patrón de
+este repo es desplegar una implementación V2 de prueba y llamar a `upgradeToAndCall` desde viem, más el
+gate de storage layout en CI (`pnpm --filter contracts storage:check`, step "Storage layout drift gate").
 
 ```typescript
-import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-import { ethers, upgrades } from 'hardhat'; // OZ plugin requiere ethers
+// test/security/upgrade-authorization.test.ts — patrón real
+const { vault, vrfCoordinator, owner, viem } = await deployFixture();
+const v2Impl = await viem.deployContract('CryptoDuelsVaultV2Mock', [vrfCoordinator.address]);
 
-describe('Upgrade V1 → V2', () => {
-  async function deployV1Fixture() {
-    const [owner, operator] = await ethers.getSigners();
-    const V1 = await ethers.getContractFactory('CryptoDuelsVault');
-    const proxy = await upgrades.deployProxy(V1, [
-      owner.address, operator.address, /* init args */
-    ], { kind: 'uups' });
-    return { proxy, owner, operator };
-  }
+await vault.write.upgradeToAndCall([v2Impl.address, '0x'], { account: owner.account });
 
-  it('preserves storage after upgrade', async () => {
-    const { proxy, owner } = await deployV1Fixture();
-    const balanceBefore = await proxy.balances(owner.address);
-
-    const V2 = await ethers.getContractFactory('CryptoDuelsVaultV2');
-    const upgraded = await upgrades.upgradeProxy(await proxy.getAddress(), V2);
-
-    assert.equal(await upgraded.balances(owner.address), balanceBefore);
-  });
-
-  it('rejects upgrade from non-admin', async () => {
-    const { proxy, operator } = await deployV1Fixture();
-    const V2 = await ethers.getContractFactory('CryptoDuelsVaultV2', operator);
-
-    await assert.rejects(
-      upgrades.upgradeProxy(await proxy.getAddress(), V2),
-      (e: unknown) => {
-        assert.ok((e as Error).message.includes('AccessControlUnauthorizedAccount'));
-        return true;
-      }
-    );
-  });
-
-  it('validates storage layout compatibility', async () => {
-    const { proxy } = await deployV1Fixture();
-    const V2Bad = await ethers.getContractFactory('CryptoDuelsVaultV2Bad');
-    await assert.rejects(
-      upgrades.validateUpgrade(await proxy.getAddress(), V2Bad, { kind: 'uups' })
-    );
-  });
-});
+const v2 = await viem.getContractAt('CryptoDuelsVaultV2Mock', vault.address);
+assert.equal(await v2.read.versionV2(), 2n);
 ```
+
+Qué cubre la suite de upgrade (no reinventar):
+
+| Caso | Archivo |
+|---|---|
+| Admin puede upgragear; operator/outsider revierten con `AccessControlUnauthorizedAccount` | `test/security/upgrade-authorization.test.ts` |
+| Timelock de upgrade | `test/security/upgrade-timelock.test.ts` |
+| Cambio de coordinador VRF por upgrade conserva storage | `test/VaultUpgradeVrfCoordinator.test.ts` |
+| `initialize()` no se puede llamar dos veces / `_disableInitializers` en la impl | `test/security/initialize-guards.test.ts`, `test/safe-initialization.test.ts` |
+| Layout de storage | `pnpm --filter contracts storage:check` (CI, bloqueante) |
+
+**Ronin**: el upgrade real en mainnet se ejecuta como tx `upgradeToAndCall` firmada por el owner
+(Safe multisig) vía `hardhat-deploy`; `@openzeppelin/hardhat-upgrades` no aplica en Ronin. Ver
+`uups-proxy-patterns` y `gnosis-safe-multisig`.
 
 ## Mock Patterns
 
 | Mock | Propósito | Ubicación |
 |------|-----------|-----------|
-| `MockERC20` | USDC con `mint()` público | `contracts/test/MockERC20.sol` |
-| `MockVRFCoordinator` | `requestRandomness` + `fulfillRandomSeed` helper | `contracts/test/MockVRFCoordinator.sol` |
-| `ReentrancyAttacker` | Contrato que intenta re-entrar en `withdraw` | `contracts/test/ReentrancyAttacker.sol` |
+| `MockERC20` | USDC con `mint()` público (6 decimales) | `contracts/contracts/test/MockERC20.sol` |
+| `MockVRFCoordinator` | `requestRandomSeed` + `fulfillRandomSeed` | `contracts/contracts/test/MockVRFCoordinator.sol` |
+| `ReentrancyAttacker` | Re-entra en `withdraw` / `cancelDuel` | `contracts/contracts/test/ReentrancyAttacker.sol` |
+| `CryptoDuelsVaultV2Mock` | Implementación V2 para tests de upgrade (`versionV2()`) | `contracts/contracts/test/CryptoDuelsVaultV2Mock.sol` |
+| `MockUSDC` / `MockGameResolver` | Versiones Solidity para `foundry/` | `contracts/foundry/mocks/` |
 
 > **Código de mocks**: Ver `solidity-ronin/references/testing-patterns.md` para MockERC20 y MockVRFCoordinator completos.
 
 ### ReentrancyAttacker Pattern
 
-Ver implementación completa en `contracts/test/ReentrancyAttacker.sol`. Test con HH3 + viem + node:assert:
+Ver implementación completa en `contracts/contracts/test/ReentrancyAttacker.sol`. Test con HH3 + viem + node:assert (el attacker recibe vault **y** usdc):
 
 ```typescript
 it('withdraw is protected against reentrancy', async () => {
-  const { vault } = await deployFixture();
-  const { viem } = await network.connect();
-  const attacker = await viem.deployContract('ReentrancyAttacker', [vault.address]);
+  const { vault, usdc } = await deployFixture();
+  const { viem } = await network.create();
+  const attacker = await viem.deployContract('ReentrancyAttacker', [vault.address, usdc.address]);
 
   await assert.rejects(
     attacker.write.attack([parseUnits('5', 6)]),
@@ -563,55 +434,22 @@ it('withdraw is protected against reentrancy', async () => {
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/security-checklist-test-cases.md`](references/security-checklist-test-cases.md): Security Checklist → Test Cases, Coverage & Gas Reporting, CI Integration para Tests, Hardhat 3: Solidity Tests & Fuzz Nativo, OpenZeppelin Contracts 5.7.0 — Breaking Changes para Testing, Echidna v2.3.x — Testing Invariant, Foundry v1.8.x — Features Nuevas para CryptoDuels, fast-check 4.x: Highlights para CryptoDuels, Slither 0.11.x — Notas de Version, Anti-Patterns, Reference Map, Gotchas — Errores Comunes en Testing.
+El contenido de profundidad de este documento vive en [`references/security-checklist-test-cases.md`](references/security-checklist-test-cases.md): Security Checklist → Test Cases, Coverage & Gas Reporting, CI Integration para Tests, Hardhat 3: Solidity Tests & Fuzz Nativo, OpenZeppelin Contracts 5.7.0 — Breaking Changes para Testing, Echidna 2.4.0 — Testing Invariant, fast-check 4.x: Highlights para CryptoDuels, Slither 0.11.x — Notas de Version. Los anti-patrones, el mapa de referencias y los gotchas viven en [`references/anti-patterns-and-gotchas.md`](references/anti-patterns-and-gotchas.md).
 
 ---
 
-## Hardhat 3.18.0 — Solidity Test Profiles (NUEVO)
+## Hardhat 3.18.0 — Solidity test profiles
 
-`hardhat.config.ts` puede definir **test profiles** para variar settings de compilación y test por entorno:
+HH 3.18.0 añadió **test profiles**: los settings de test pueden variar por entorno (local vs CI) sin
+duplicar la config. [PR #8590](https://github.com/NomicFoundation/hardhat/pull/8590).
 
-```ts
-import { defineConfig, solcProfile } from "hardhat/config";
+**Este repo no los usa**: `contracts/hardhat.config.ts` declara un único bloque
+`solidity: { version: '0.8.38', settings: { optimizer: { enabled: true, runs: 200 }, viaIR: true, evmVersion: 'prague' } }`
+y `foundry.toml` un único `[profile.default]`. No hay perfil `ci`, y el CI no pasa `--profile`: corre los
+mismos settings que local. Motivo: la paridad de bytecode entre local, CI y producción es un requisito
+(ADR-0028), no una optimización de tiempo de build.
 
-export default defineConfig({
-  solidity: {
-    version: "0.8.28",
-    profiles: {
-      ci: solcProfile({
-        optimizer: { enabled: true, runs: 999999 },
-        testSettings: { gasReporting: false }
-      }),
-      default: solcProfile({
-        optimizer: { enabled: true, runs: 200 },
-        testSettings: { gasReporting: true }
-      })
-    }
-  },
-  testProfile: process.env.CI ? "ci" : "default"
-});
-```
-
-### CryptoDuels — CI vs Local
-
-| Entorno | Profile | Comportamiento |
-|---------|---------|----------------|
-| Local dev | `default` | Gas reporting enabled, optimizer runs=200 (build más rápida) |
-| CI (PR) | `ci` | Gas reporting disabled, optimizer runs=999999 (build optimizada) |
-| CI (push + snapshots) | `ci` | Igual, pero `--snapshot-check --tolerance 5` para drift detection |
-
-**Ejecución**:
-```bash
-# Local: usa profile default
-npx hardhat test
-
-# CI: usa profile ci
-CI=true npx hardhat test
-# o explícito:
-npx hardhat test --profile ci
-```
-
-> [PR #8590](https://github.com/NomicFoundation/hardhat/pull/8590) — Solidity test profiles
+Si algún día se adoptan: los settings de test cambian, el compiler de producción no.
 
 ## Hardhat 3.18.0 → 3.19.0 — Breaking: Pre-Byzantium Hardforks Removidos
 
@@ -670,7 +508,7 @@ HH 3.20.0 fix: config values containing $, $&, $`` or '$' no longer altered when
 
 HH 3.20.0 fija race condition en solc downloader que causaba `spawn ... EACCES` en Windows.
 
-**Impacto CryptoDuels**: en Windows, `npx hardhat compile` ya no falla intermitentemente por permisos de descarga de solc.
+**Impacto CryptoDuels**: en Windows, `pnpm exec hardhat compile` ya no falla intermitentemente por permisos de descarga de solc.
 
 > [PR #8572](https://github.com/NomicFoundation/hardhat/pull/8572)
 
@@ -686,114 +524,32 @@ HH 3.20.0 actualiza EDR a v0.23.0; HH 3.21.2 a v0.25.0. Mejoras internas de perf
 
 > [HH 3.20.0 Release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0)
 
-## Hardhat 3.21.x — Latest Release (2026-11-08+)
+## Hardhat 3.22.0 — última estable (2026-11-12)
 
-### HH 3.21.2 [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.2)
-- **EDR v0.25.0** upgrade — EVM interno puede variar comportamiento
-- **Gas accounting**: `Vm.Gas.gasTotalUsed` para tests con `isolate`. `snapshotGasLastCall`/`snapshotGasLastFrame` changed.
-- **forge-std v1.17.0** en init templates — cheatcodes now named (no raw selector)
-- **hardhat-slang 0.1.0-alpha.1**: experimental slang compiler support
+[Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.22.0)
 
-### HH 3.21.1 [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.1)
-- Bugfix release; ver PR [#8753](https://github.com/NomicFoundation/hardhat/pull/8753)
+- **EDR v0.25.1**.
+- **Cheatcodes nuevos `rollSlot(uint64)` y `getSlotNumber()`** (EIP-7843, `block.slotnum`), para tests
+  Solidity. **Revierten en EVM versiones anteriores a Amsterdam** → **no usables en este repo**, que
+  compila con `prague` (`foundry.toml`, `hardhat.config.ts`, ADR-0028). No introducirlos en `.t.sol`.
+- **Fix**: `block.slotnum` devolvía 0 en tests Solidity forkeados.
+- **Fix**: los tests Solidity ya no saltan al hardfork por defecto tras `vm.createSelectFork` /
+  `vm.selectFork` / `vm.rollFork`; conservan el hardfork configurado o el `evm_version` inline.
+- **Fix**: `--snapshot-check` fallaba con **HHE803** cuando `.gas-snapshot` tiene line endings CRLF
+  (checkouts Windows) — relevante en este repo.
+- Amsterdam experimental: EIP-8038 (state-access gas repricing), EIP-8037 en `debug_trace*`.
 
-### HH 3.21.0 [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.0)
-- Misma base de cambios que 3.21.2 (EDR v0.25.0, gas accounting, forge-std init templates)
-- PR de lanzamiento: [#8732](https://github.com/NomicFoundation/hardhat/pull/8732)
+### 3.21.x — lo que corre hoy el repo
 
-**Impacto CryptoDuels**: El proyecto instala `3.17.0`. Al actualizar a 3.21.x:
-- Verificar que `isolate` (default en Foundry v1.8+) no afecte gas snapshots de HH3
-- EDR v0.25.0 puede cambiar ligeramente el comportamiento de EVM interno
+```bash
+cd contracts && pnpm test                  # hardhat test (node:test, viem)
+pnpm exec turbo run test --filter=./contracts   # como en CI: build de @cryptoduels/shared antes
+```
 
----
+- **3.21.2**: EDR v0.25.0, gas accounting de tests con `isolate` (`Vm.Gas.gasTotalUsed`), forge-std
+  v1.17.0 en init templates, `hardhat-slang 0.1.0-alpha.1`. [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.2)
+- **3.21.1**: bugfix ([#8753](https://github.com/NomicFoundation/hardhat/pull/8753)).
+- **3.21.0**: base de 3.21.2 ([#8732](https://github.com/NomicFoundation/hardhat/pull/8732)).
 
-## Foundry v1.9.0 — Breaking Changes y Features (2026-11-02)
-
-[Source](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0)
-
-### Breaking: Debugger → SolDB
-
-`--debug` ahora abre SolDB (nuevo debugger). `--dump` escribe bundle SolDB.
-
-**CryptoDuels**: si algún script de test usa `--debug` para debugging interactiv, debe actualizarse a SolDB.
-
-### Breaking: `Vm.Gas.gasTotalUsed` con `isolate`
-
-Con `isolate`, `gasTotalUsed` ahora mide regular gas antes de refunds. `gasRefunded` está separado.
-
-**CryptoDuels**: gas snapshots de tests que deploy contratos cambiaran en valor (dynamic_test_linking creation gas). Regenerar snapshots.
-
-> [PR #17732](https://github.com/foundry-rs/foundry/pull/17732)
-
-### Breaking: `vm.getRecordedLogs` ya no retorna logs de calls/creations revertidos
-
-> [PR #17866](https://github.com/foundry-rs/foundry/pull/17866)
-
-### Breaking: Gas reporting flamegraph/evm-profile ya no incluyen refunds
-
-> [PR #17728](https://github.com/foundry-rs/foundry/pull/17728)
-
-### Breaking: CREATE2 factory con `always_use_create_2_factory`
-
-Salted `vm.deployCode` ahora via CREATE2 factory.
-
-> [PR #17471](https://github.com/foundry-rs/foundry/pull/17471)
-
-### Breaking: Remappings absolute cambian bytecode metadata
-
-Dentro del project root, remappings absolute cambian metadata del bytecode.
-
-> [PR #17507](https://github.com/foundry-rs/foundry/pull/17507)
-
-### Breaking: Solidity 0.8.38 (upgrade de 0.8.28)
-
-Foundry 1.9.0 actualiza el compiler de 0.8.28 a 0.8.38.
-
-> [PR #17743](https://github.com/foundry-rs/foundry/pull/17743)
-
-### Anvil immediate mining default
-
-Cada tx se minea al llegar. `--transaction-coalescing-window 5` restaura comportamiento 1.8.
-
-> [PR #17578](https://github.com/foundry-rs/foundry/pull/17578)
-
-### New: `forge properties` — swarm testing
-
-Swarm de agents que prueban bugs con tests generados.
-
-**CryptoDuels**: experimental, no se requiere.
-
-> [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0)
-
-### New: `forge exploit` — model-based bug finder
-
-Model en Tempo Gateway que busca bugs y los prueba con test.
-
-**CryptoDuels**: experimental, no se requiere.
-
-> [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.9.0)
-
-### New: Fork reuse 26x más rápido
-
-**CryptoDuels**: fork tests son más rápidos en CI.
-
-### New: Invariant shrinking 35x más rápido
-
-**CryptoDuels**: invariant tests se resuelven más rápido cuando fallan.
-
-### New: Transient storage cheatcodes
-
-`vm.storeTransient`, `vm.loadTransient`.
-
-**CryptoDuels**: útil para tests que manipulan transient storage (EIP-1153).
-
-### New: `fork_prefetch` opt-in
-
-Setting que warms fork blocks para performance.
-
-### New: `forge coverage --report gaps`
-
-Escribe cada item no cubierto como JSON.
-
-**CryptoDuels**: complemento a `--coverage` tradicional, útil para auditoría de cobertura.
-
+**Al subir a 3.22.0**: no hay breaking declarado para este repo; el único cambio de comportamiento es el
+hardfork tras `vm.*Fork`, que ya se comportaba como se espera al no usar forks en tests Solidity.

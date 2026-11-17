@@ -68,9 +68,9 @@ Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas P
 
 1.64.1 (2026-10-14): sin breaking changes, sin nuevas features — solo bugfixes y mejoras menores. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.64.1).
 
-### v1.65 (Nov 2026) — Estable con 7 breaking changes
+### v1.65 (Nov 2026) — Estable con 10 notable changes
 
-1.65.0 (2026-11-05) es la version estable actual. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.65.0).
+1.65.1 (2026-11-13) es la ultima estable: patch, 2 bugfixes, sin features ni breaking. 1.65.0 (2026-11-05) trae 10 notable changes y nuevas features. Ver [release notes 1.65.1](https://github.com/microsoft/playwright/releases/tag/v1.65.1) y [1.65.0](https://github.com/microsoft/playwright/releases/tag/v1.65.0).
 
 **Breaking changes:**
 

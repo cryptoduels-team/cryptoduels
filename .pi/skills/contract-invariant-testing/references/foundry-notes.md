@@ -6,9 +6,24 @@
 
 ---
 
-## 0. Hardhat 3.20.0 — Gas Tracking Breaking + EDR v0.23.0 (2026-10-15)
+## 0. Hardhat 3.22.0 — Amsterdam + EIP-7843 cheatcodes (2026-11-12)
 
-Current stable: **3.20.0** (released 2026-10-15). Source: [3.19.0...3.20.0](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0).
+Current stable: **3.22.0** (2026-11-12, [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.22.0)); el repo instala **3.21.2** (lockfile) y el CI de Foundry corre **v1.8.3**.
+
+| Cambio | Accion en este repo |
+|---|---|
+| `rollSlot(uint64)` / `getSlotNumber()` (`block.slotnum`, EIP-7843) | **No usar.** Ambos revierten en EVM pre-Amsterdam y el repo compila `evm_version = "prague"` (ADR-0028). Es una advertencia, no una recomendacion. |
+| EIP-8038 state-access repricing (Amsterdam experimental) | Solo afecta si se activa `hardfork: "amsterdam"`; Ronin no lo usa. |
+| Dimensiones EIP-8037 en `debug_trace*` (`executionGasUsed`, `stateGasUsed`, `gasRefund`, `stateGasReservoir`) + `stateGasTracer` | Cero antes de Amsterdam: no aportan a este repo. |
+| `isIsolateMode()` | Verifica que `isolate = true` (una llamada del handler = una tx). |
+| `--coverage` con `--no-compile` sin instrumentar ahora es error | El repo usa `forge coverage --ir-minimum`, no Hardhat coverage. |
+| Fix `--snapshot-check` con CRLF en Windows (HHE803) | Relevante: este workspace es Windows. |
+
+---
+
+## 0b. Hardhat 3.20.0 — Gas Tracking Breaking + EDR v0.23.0 (2026-10-15)
+
+Released **3.20.0** (2026-10-15). Source: [3.20.0](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.20.0).
 
 ### **BREAKING**: `lastCallGas` / `snapshotGasLastCall` → `lastFrameGas` / `snapshotGasLastFrame` (#8710)
 
@@ -102,7 +117,7 @@ Vm.Gas memory g = Vm.Gas({
 ### New Cheatcodes
 
 - `StdSecp256k1` — elliptic curve key derivation
-- `Vm::slotNumber()` — read block slot number (EIP-7843)
+- `Vm::slotNumber()` — read block slot number (EIP-7843). **Aviso:** requiere un hardfork >= Amsterdam; con `evm_version = "prague"` (el del repo) no existe `block.slotnum`. No usar aqui.
 - `eth_getProof` helper
 - JSON/FFI helpers for structured data parsing
 

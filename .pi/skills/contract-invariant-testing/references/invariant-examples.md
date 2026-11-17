@@ -4,37 +4,49 @@
 
 ```toml
 [profile.default]
-src      = "contracts"
-test     = "test"
-out      = "out-foundry"
-libs     = ["node_modules", "lib"]
-solc     = "0.8.28"
+src        = "contracts"
+test       = "foundry"          # raiz real de los tests de Foundry (no "test")
+out        = "out-foundry"
+libs       = ["../node_modules", "node_modules", "lib"]
+solc_version = "0.8.38"
+evm_version  = "prague"         # ADR-0028: Ronin no es Amsterdam
+via_ir       = true             # paridad con hardhat.config.ts (y sin esto el stack revienta)
 optimizer        = true
 optimizer_runs   = 200
+isolate          = true
 remappings = [
-    "@openzeppelin/=node_modules/@openzeppelin/",
+    "@openzeppelin/contracts/=../node_modules/@openzeppelin/contracts/",
+    "@openzeppelin/contracts-upgradeable/=../node_modules/@openzeppelin/contracts-upgradeable/",
+    "forge-std/=../node_modules/forge-std/src/",
 ]
 
 [fuzz]
-runs             = 1000
+runs             = 10000
+seed             = "0x1"
 max_test_rejects = 65536
 
 [invariant]
 runs             = 500
 depth            = 100
-fail_on_revert   = true
+fail_on_revert   = false        # valor actual del repo; subir a true cuando el handler acote todo
 show_metrics     = true
 shrink_run_limit = 5000
-corpus_dir       = "cache/invariant-corpus"
+corpus_dir       = "foundry/corpus"
 ```
+
+Copia literal de `contracts/foundry.toml` (2026-11-17). Si tu `foundry.toml` difiere de esto, la diferencia es el drift: el CI compila con `via_ir` y `solc 0.8.38`, y un suite de invariantes que compile distinto valida bytecode que mainnet nunca ve.
 
 ---
 
-## 2. `MockVRF.sol` — Controlled VRF Callbacks
+## 2. `MockVRFCoordinator.sol` — Controlled VRF Callbacks
+
+> **El mock real del repo es `contracts/foundry/mocks/MockVRFCoordinator.sol`**, con `fulfill(bytes32,uint256)`, `fulfill(bytes32,uint256,address)`, `fulfillTwice(...)` y un `_alreadyFulfilled[reqHash]` interno. Usa ese, no el de abajo.
+>
+> **Aviso de estructura:** el vault expone `internal override _fulfillRandomSeed(bytes32,uint256)` (`CryptoDuelsVault.sol:317`). Un mock **no puede** llamar a una funcion `internal` de otro contrato: el mock debe llamar al entrypoint externo del coordinator (`rawFulfillRandomSeed`) o, mejor, replicar el coordinator y llamar a la ruta que el vault ya tiene cableada. El ejemplo siguiente es didactico (el vault antiguo exponia el callback como external); si lo copias tal cual, no compila.
 
 ```solidity
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.38;   // el repo compila 0.8.38; 0.8.28 rompe contra el resto del arbol
 
 interface IVRFConsumer {
     function _fulfillRandomSeed(bytes32 requestId, uint256 seed) external;
@@ -83,9 +95,20 @@ contract MockVRF {
 
 ## 3. `VaultHandler.sol` — Handler Contract
 
+> **Nombres reales vs. este ejemplo.** El handler didactico de abajo usa una interfaz `IVault` con `collectedFees()` y `feeBps()`. **El `CryptoDuelsVault` no tiene ninguna de las dos.** Traduccion antes de copiar:
+>
+> | Ejemplo | Real (`contracts/contracts/`) |
+> |---|---|
+> | `collectedFees()` | `accumulatedFees(address receiver)` — pull pattern, un slot por receiver (`CryptoDuelsVaultAdmin.sol:141`) |
+> | `feeBps()` | `tiers(uint8).feeBps` **o** `duel.feeBpsAtMatch` via `_matchedFeeBps(duel)` (snapshot al emparejar) |
+> | `createDuel(opponent, entryAmount, gameType)` | `createDuel(address p1, address p2, uint8 gameType, uint8 tierId) payable` + `OPERATOR_ROLE` |
+> | `MockVRF` | `MockVRFCoordinator` (`foundry/mocks/`) |
+>
+> Un handler que llame a `feeBps()` no compila; uno que calcule el fee con el tier **actual** en vez del snapshot falla en produccion en cuanto el admin toca `setTier` con duelos vivos.
+
 ```solidity
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
+pragma solidity 0.8.38;
 
 import {Test, stdMath} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -301,224 +324,4 @@ contract VaultHandler is Test {
 
 ---
 
-## 4. `VaultInvariantTest.t.sol` — Full Invariant Test
-
-```solidity
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
-
-import {Test, StdInvariant} from "forge-std/Test.sol";
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {MockVRF}      from "./MockVRF.sol";
-import {VaultHandler} from "./VaultHandler.sol";
-// import {Vault} from "../../contracts/vault/Vault.sol";
-// import {MockUSDC} from "../mocks/MockUSDC.sol";
-
-/// @title VaultInvariantTest
-/// @notice Asserts CryptoDuels' 4 formal invariants from docs/product/SECURITY.md
-///         using stateful Foundry fuzzing via a handler contract.
-///
-/// Run: forge test --match-path "test/invariant/VaultInvariantTest.t.sol" -vv
-contract VaultInvariantTest is StdInvariant, Test {
-    // Vault        internal vault;
-    // MockUSDC     internal usdc;
-    MockVRF      internal mockVrf;
-    VaultHandler internal handler;
-    IERC20       internal usdc;
-
-    function setUp() public {
-        // Deploy mocks
-        // usdc   = new MockUSDC();
-        // vault  = new Vault(address(usdc), address(mockVrf), 100); // 100 bps = 1%
-        mockVrf = new MockVRF();
-
-        // Deploy handler and register as the only fuzz target
-        // handler = new VaultHandler(vault, IERC20(address(usdc)), mockVrf);
-        targetContract(address(handler));
-
-        // Expose only the handler's public action functions to the fuzzer
-        bytes4[] memory selectors = new bytes4[](5);
-        selectors[0] = VaultHandler.deposit.selector;
-        selectors[1] = VaultHandler.withdraw.selector;
-        selectors[2] = VaultHandler.createDuel.selector;
-        selectors[3] = VaultHandler.cancelDuel.selector;
-        selectors[4] = VaultHandler.duplicateVrfCallback.selector;
-        targetSelector(FuzzSelector({ addr: address(handler), selectors: selectors }));
-    }
-
-    // ── Invariant 1: Accounting Balance ──────────────────────────────────
-    /// @dev sum(balances[]) + sum(escrows[]) == USDC.balanceOf(vault)
-    function invariant_accountingBalance() public {
-        address[] memory players = handler.getActors();
-
-        uint256 sumBalances;
-        for (uint256 i = 0; i < players.length; i++) {
-            // sumBalances += vault.balances(players[i]);
-        }
-
-        uint256 sumEscrows;
-        uint256 duelCount = handler.activeDuelCount();
-        for (uint256 i = 0; i < duelCount; i++) {
-            uint256 duelId = handler.activeDuelIds(i);
-            sumEscrows += handler.escrowOf(duelId);
-        }
-
-        // assertEq(
-        //     sumBalances + sumEscrows,
-        //     usdc.balanceOf(address(vault)),
-        //     "Invariant 1 broken: accounting balance mismatch"
-        // );
-    }
-
-    // ── Invariant 2: inDuel Consistency ──────────────────────────────────
-    /// @dev vault.inDuel[player] == true iff player has an active duel
-    function invariant_inDuelConsistency() public {
-        address[] memory players = handler.getActors();
-        for (uint256 i = 0; i < players.length; i++) {
-            address player  = players[i];
-            // bool onChain    = vault.inDuel(player);
-            bool inHandler  = handler.hasActiveDuel(player);
-            // assertEq(
-            //     onChain,
-            //     inHandler,
-            //     string(abi.encodePacked("Invariant 2: inDuel mismatch for ", player))
-            // );
-        }
-    }
-
-    // ── Invariant 3: Fee Exactness ────────────────────────────────────────
-    /// @dev fee == (2 * entryAmount * feeBps) / 10000, no rounding loss
-    function invariant_feeExactness() public {
-        // assertEq(
-        //     vault.collectedFees(),
-        //     handler.ghost_expectedFees(),
-        //     "Invariant 3: fee accounting mismatch"
-        // );
-    }
-
-    // ── Invariant 4: VRF Idempotency ─────────────────────────────────────
-    /// @dev A duplicate VRF callback for an already-resolved/cancelled duel
-    ///      must not change any state (fees, balances, inDuel flags).
-    function invariant_vrfIdempotency() public {
-        assertEq(
-            handler.ghost_duplicateResolveDelta(),
-            0,
-            "Invariant 4: duplicate VRF callback changed state"
-        );
-    }
-
-    // ── Call Summary (debug aid) ──────────────────────────────────────────
-    /// @dev Not a real invariant — prints selector call distribution.
-    ///      Useful with show_metrics = true to verify fuzzer coverage.
-    function invariant_callSummary() public view {
-        // console.log("deposit calls:              ", handler.callCount(VaultHandler.deposit.selector));
-        // console.log("withdraw calls:             ", handler.callCount(VaultHandler.withdraw.selector));
-        // console.log("createDuel calls:           ", handler.callCount(VaultHandler.createDuel.selector));
-        // console.log("cancelDuel calls:           ", handler.callCount(VaultHandler.cancelDuel.selector));
-        // console.log("duplicateVrfCallback calls: ", handler.callCount(VaultHandler.duplicateVrfCallback.selector));
-    }
-}
-```
-
----
-
-## 5. Ghost Variable Pattern — Fee Tracking Detail
-
-This pattern ensures fee exactness (Invariant 3) without reading internal contract state:
-
-```solidity
-// In VaultHandler:
-
-// Track expected fees on each duel creation
-function createDuel(/* ... */) external {
-    // ... preconditions ...
-
-    uint256 duelId = vault.createDuel(opponent, entry, gameType);
-
-    // fee formula: (pot * feeBps) / 10000 where pot = 2 * entry
-    uint256 expectedFee = (2 * entry * vault.feeBps()) / 10000;
-    ghost_expectedFees += expectedFee;
-}
-
-// Undo fee expectation on cancel (no fee charged on cancel)
-function cancelDuel(/* ... */) external {
-    uint256 entry = escrowOf[duelId] / 2;
-    uint256 fee   = (2 * entry * vault.feeBps()) / 10000;
-    ghost_expectedFees -= fee;
-    vault.cancelDuel(duelId);
-}
-
-// In VaultInvariantTest:
-function invariant_feeExactness() public {
-    assertEq(vault.collectedFees(), handler.ghost_expectedFees());
-}
-```
-
-The ghost accumulates expected fees independently. If the Vault's fee math uses integer division differently, the invariant catches the discrepancy.
-
----
-
-## 6. Echidna Property File (Alternative)
-
-```solidity
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.28;
-
-// import {Vault} from "../../contracts/vault/Vault.sol";
-// import {MockUSDC} from "../mocks/MockUSDC.sol";
-
-/// @dev Echidna property file — run with:
-///      echidna contracts/test/invariant/EchidnaVaultTest.sol \
-///        --config echidna.yaml --contract EchidnaVaultTest
-contract EchidnaVaultTest {
-    // Vault    internal vault;
-    // MockUSDC internal usdc;
-
-    address[] internal actors;
-    uint256   internal ghost_expectedFees;
-
-    constructor() {
-        actors.push(address(0x10000));
-        actors.push(address(0x20000));
-        actors.push(address(0x30000));
-    }
-
-    // Invariant 1 — accounting balance
-    function echidna_accounting_balance() external returns (bool) {
-        uint256 sumBalances;
-        for (uint256 i = 0; i < actors.length; i++) {
-            // sumBalances += vault.balances(actors[i]);
-        }
-        // return sumBalances <= usdc.balanceOf(address(vault));
-        return true; // placeholder
-    }
-
-    // Invariant 3 — fee exactness
-    function echidna_fee_exactness() external returns (bool) {
-        // return vault.collectedFees() == ghost_expectedFees;
-        return true; // placeholder
-    }
-
-    // Invariant 4 — VRF idempotency via assertion mode
-    function resolveAlreadyResolved(bytes32 requestId, uint256 seed) external {
-        // vault._fulfillRandomSeed(requestId, seed);
-        // uint256 feesBefore = vault.collectedFees();
-        // vault._fulfillRandomSeed(requestId, seed); // should no-op
-        // assert(vault.collectedFees() == feesBefore);
-    }
-}
-```
-
-```yaml
-# echidna.yaml
-testMode: "property"
-testLimit: 100000
-seqLen: 100
-corpusDir: "echidna-corpus"
-coverage: true
-deployer: "0x30000"
-sender:
-  - "0x10000"
-  - "0x20000"
-  - "0x30000"
-```
+> Suite `VaultInvariantTest.t.sol`, ghost variables y property file de Echidna → [`invariant-test-and-echidna-examples.md`](invariant-test-and-echidna-examples.md)

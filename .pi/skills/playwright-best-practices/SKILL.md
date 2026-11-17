@@ -4,21 +4,21 @@ description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion S
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
-  version: "2.8"
-  stack: "Next.js 16.4.3, React 19, pnpm, Vitest (unit), Playwright 1.65.0 (E2E)"
+  version: "2.9"
+  stack: "Next.js 16.4.5, React 19.3.1, Node 24, pnpm 12.5.1, Vitest 5.1 (unit), Playwright 1.65.0 pin / 1.65.1 latest (E2E), axe-core 4.14.1"
   related_skills:
     - e2e-testing-patterns
     - qa-visual
     - agent-browser
     - frontend-web3
     - siwe-authentication
-  last_verified: "2026-11-10"
+  last_verified: "2026-11-17"
 scope: frontend
 auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-11-10. Playwright **1.65.0** (ultima estable, 2026-11-05 — https://github.com/microsoft/playwright/releases/tag/v1.65.0). 1.65.0 introduce 7 breaking changes — ver seccion "Breaking changes 1.65" abajo. 1.64.x estable, 1.64.0 → 1.64.1: sin breaking changes, sin nuevas features — solo bugfixes y mejoras menores. 1.64.0 (Oct 2026): **video `style`** (CSS in-line para personalizar point/highlight/title en videos — reemplaza `fontSize`, ahora DEPRECATO; util para grabar duel flows en CI con tipografia legible), **`fps` custom** en video config (control de framerate), **WebMCP** (`page.webmcp()` / `frame.webmcp()` — testear tools que la pagina registra via la API experimental WebMCP; Playwright MCP los expone como `webmcp_<tool>`, opt-out `--no-webmcp`; playwright-cli `webmcp-list`/`webmcp-call`); **`testProject.default`** (projects configurados sin ejecutarse por defecto — ideal para projects mobile-vs-desktop sin ejecutar mobile por error), **`video: 'on-first-failure'`** mode (video solo al primer fallo, no en retry), **`--reporter=perfetto`** ya no experimental, **`video: 'on-all-retries'`** y `retain-on-first-failure` ya estables. Todas las opciones de video disponibles en MCP y playwright-cli. 1.63.0 (Sep 2026): **test locks** (named locks previenen acceso concurrente a recursos compartidos entre workers — ideal para matchmaking queue y operator wallet compartidos), **`locator.visible()`** (reemplaza `:visible` CSS pseudo, locators que solo matchean elementos visibles), **aria y screen snapshots en traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging a11y directo desde traces), **Perfetto reporter** (Trace Event Format para Perfetto UI / `chrome://tracing`), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en lugar de YAML para snapshots), **`page.on("dialogclosed")`** event, **`opfs`** en storage state, **typed API responses** (`request.get<User>("/api/users")` con `.json()` tipado), **`--add-reporter`** CLI option. Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` packages EOL — usar `fixtures.mount()` stories model. 1.62.1 (Jul 2026): aria-snapshot fixes #41985 y #42013. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions, **WebP screenshots**, `Reporter.preprocess()`, `testConfig.retryStrategy: "isolated"`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado, `playwright-cli`, `credentials` en storage state, scroll action option (`"auto"`/`"none"`), `mergeFiles` reporter option, `init-agents --loop`, component testing con stories (`mount()`). Breaking 1.62: Debian 11 no soportado, `@playwright/experimental-ct-react/vue/svelte` REMOVED. agent-browser **0.34.0** (2026-08-11): persistent session-to-tab binding, doctor fixed on Windows. 0.33.0: a11y nativo. 0.32.0: domain allowlists. 1.61 (Jun 2026): WebAuthn passkeys, apiResponse.securityDetails(), video modes, fullConfig.argv. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-11-17. Playwright **1.65.1** (ultima estable, 2026-11-13 — https://github.com/microsoft/playwright/releases/tag/v1.65.1): 2 bugfixes, sin features ni breaking (clase decorada con campo `static` bajo `useDefineForClassFields: false`; columna de test location bajo Bun 1.4.4). El repo pinea **1.65.0** exacto (`apps/web/package.json`), que introduce 10 notable changes — ver "Breaking changes 1.65" abajo. **1.65 deja de testear Node 20**: usar 22, 24 o 26 (repo: `engines: node 24.x`); las imagenes Docker oficiales pasan a Node 26. axe-core **4.14.1** (2026-11-16) corrige falsos positivos de `color-contrast` y `target-size` con elementos `absolute`/`fixed`, y `meta-viewport-scale` ahora marca `user-scalable`/`maximum-scale` invalidos — https://github.com/dequelabs/axe-core/releases/tag/v4.14.1. Ultimas anteriores: 1.64.x estable, 1.64.0 → 1.64.1: sin breaking changes, sin nuevas features — solo bugfixes y mejoras menores. 1.64.0 (Oct 2026): **video `style`** (CSS in-line para personalizar point/highlight/title en videos — reemplaza `fontSize`, ahora DEPRECATO; util para grabar duel flows en CI con tipografia legible), **`fps` custom** en video config (control de framerate), **WebMCP** (`page.webmcp()` / `frame.webmcp()` — testear tools que la pagina registra via la API experimental WebMCP; Playwright MCP los expone como `webmcp_<tool>`, opt-out `--no-webmcp`; playwright-cli `webmcp-list`/`webmcp-call`); **`testProject.default`** (projects configurados sin ejecutarse por defecto — ideal para projects mobile-vs-desktop sin ejecutar mobile por error), **`video: 'on-first-failure'`** mode (video solo al primer fallo, no en retry), **`--reporter=perfetto`** ya no experimental, **`video: 'on-all-retries'`** y `retain-on-first-failure` ya estables. Todas las opciones de video disponibles en MCP y playwright-cli. 1.63.0 (Sep 2026): **test locks** (named locks previenen acceso concurrente a recursos compartidos entre workers — ideal para matchmaking queue y operator wallet compartidos), **`locator.visible()`** (reemplaza `:visible` CSS pseudo, locators que solo matchean elementos visibles), **aria y screen snapshots en traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging a11y directo desde traces), **Perfetto reporter** (Trace Event Format para Perfetto UI / `chrome://tracing`), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en lugar de YAML para snapshots), **`page.on("dialogclosed")`** event, **`opfs`** en storage state, **typed API responses** (`request.get<User>("/api/users")` con `.json()` tipado), **`--add-reporter`** CLI option. Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` packages EOL — usar `fixtures.mount()` stories model. 1.62.1 (Jul 2026): aria-snapshot fixes #41985 y #42013. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions, **WebP screenshots**, `Reporter.preprocess()`, `testConfig.retryStrategy: "isolated"`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado, `playwright-cli`, `credentials` en storage state, scroll action option (`"auto"`/`"none"`), `mergeFiles` reporter option, `init-agents --loop`, component testing con stories (`mount()`). Breaking 1.62: Debian 11 no soportado, `@playwright/experimental-ct-react/vue/svelte` REMOVED. agent-browser **0.43.0** (2026-11-12 — https://github.com/vercel-labs/agent-browser/releases/tag/v0.43.0): snapshot hints para controles con nombre accesible vacio o compartido, comando sobre pestaña ya cerrada falla con `Target closed` en vez de agotar el timeout, recordings con device scale emulado a densidad completa. Requiere Node 22+ desde 0.42.0. Detalle completo en [agent-browser](../agent-browser/). 1.61 (Jun 2026): WebAuthn passkeys, apiResponse.securityDetails(), video modes, fullConfig.argv. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -106,21 +106,31 @@ await page.waitForTimeout(2000);
 expect(await page.textContent('[data-testid="vault-balance"]')).toBe('10.00');
 ```
 
-### Trace viewer en CI (obligatorio)
+### Retries, trace y workers — la config real
+
+La config viva es `apps/web/playwright.config.ts`. Extracto de lo que manda, con el motivo al lado:
 
 ```typescript
-// playwright.config.ts
-export default defineConfig({
-  retries: process.env.CI ? 1 : 0,
-  use: {
-    trace: process.env.CI ? 'on-first-retry' : 'off',
-    screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
-  },
-});
+// apps/web/playwright.config.ts — extracto
+workers: process.env.CI ? 1 : 2,
+retries: process.env.CI ? 2 : 0,
+failOnFlakyTests: !!process.env.CI,
+reporter: process.env.CI
+  ? [['html', { open: 'never' }], ['github']]
+  : [['html', { open: 'on-failure' }]],
+use: {
+  trace: process.env.CI ? 'retain-on-failure' : 'off',
+  screenshot: 'only-on-failure',
+  locale: 'es-ES',
+  timezoneId: 'Europe/Madrid',
+},
 ```
 
-`on-first-retry`: los tests que pasan no generan artefactos (barato). Los que fallan y reintentan capturan trace completo (útil). Sin retries habilitados, usar `retain-on-failure` en su lugar.
+- **`retries: 2` solo es aceptable porque `failOnFlakyTests: true`** convierte en fallo del run cualquier test que solo pasa en retry. Retries sin esa guarda esconden el defecto y estan prohibidos en este repo: un flaky es un fallo, no un pase barato.
+- **`trace: 'retain-on-failure'`, no `on-first-retry`**: se conserva el trace del primer fallo aunque el retry luego pase. Con `on-first-retry` el artefacto del fallo original se pierde. Usar `on-first-retry` solo si el coste de tracing por test empieza a doler; nunca en los money paths.
+- **`workers: 1` en CI** no es lentitud gratuita: 2 vCPU comparten dos browsers, el server Next y el build; los specs de game loop fallaban con un par distinto cada noche (medido 2026-09-15, 2 de 126, pares rotativos). Un fallo que cambia de identidad es contencion, no defecto — se corrige bajando paralelismo, nunca subiendo retries. Para forzar otro valor: `pnpm exec playwright test --workers=N`.
+
+Fuente: https://playwright.dev/docs/trace-viewer · https://playwright.dev/docs/test-retries
 
 ### AbortSignal — timeout custom (v1.62+)
 
@@ -326,6 +336,10 @@ export const test = base.extend<Web3Fixtures>({
 });
 ```
 
+> **Convencion del repo**: `apps/web/e2e/fixtures/web3.ts` exporta las fixtures como funciones sueltas (`mockWalletFixture`, `authedContextFixture`, `rpcInterceptorFixture`) y el `test` extendido vive en `fixtures.extend.spec.ts`, porque el parser estatico de Playwright rechaza `base.extend` en un archivo que no puede resolver. Al añadir una fixture nueva: funcion pura + su spec, no `extend` suelto.
+>
+> **chainId**: no hardcodear hex. Fuente unica `packages/shared/src/constants/addresses.ts` (Ronin mainnet `2020` → `0x7e4`; Saigon `202601`).
+
 ### Wallet mocking (window.ethereum)
 
 ```typescript
@@ -426,6 +440,27 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
 
 ---
 
+### Accesibilidad — axe-core 4.14.x con `@axe-core/playwright`
+
+Patron vivo: `apps/web/e2e/a11y.spec.ts` y `routes.spec.ts` usan `@axe-core/playwright` (`^4.14.0` en `apps/web/package.json`), no `page.accessibility` (eliminado en 1.57).
+
+```typescript
+import AxeBuilder from '@axe-core/playwright';
+
+await page.emulateMedia({ reducedMotion: 'reduce' }); // congela GSAP/Framer antes del scan
+const results = await new AxeBuilder({ page })
+  .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+  .analyze();
+const criticalOrSerious = results.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious');
+expect(criticalOrSerious).toHaveLength(0); // floor de severidad, no zero-violations
+```
+
+- **axe-core 4.14.0 activa por defecto `label-content-name-mismatch`**: el conteo de violaciones sube sin tocar la UI. Con floor de severidad, revisar si entra como `serious` antes de subir la version. Fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
+- **4.14.1 corrige falsos positivos** (`empty-table-header`, `link-in-text-block`, `target-size`, `aria-valid-attr-value`) y posiciona bien elementos `absolute`/`fixed` en `color-contrast`/`target-size` — resultados pueden moverse en ambas direcciones. Fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
+- **`page.emulateMedia({ reducedMotion: 'reduce' })` es obligatorio antes del scan** en páginas con animación de entrada: un scan sobre un elemento animado mide opacidad/contraste intermedios y produce violaciones fantasma.
+
+---
+
 ## Playwright 1.64.1 (Oct 2026) — Features nuevas
 
 1.64.1 es la version estable actual (2026-10-14). No introduce breaking changes ni nuevas features respecto a 1.64.0 — incluye bugfixes y mejoras menores. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.64.1).
@@ -446,9 +481,13 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
 
 ---
 
-## Playwright 1.65.0 (Nov 2026) — Estable con breaking changes
+## Playwright 1.65.1 (Nov 2026) — Ultima estable
 
-1.65.0 (2026-11-05) es la version estable actual. Incluye 7 breaking changes y nuevas features. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.65.0).
+1.65.1 (2026-11-13) es patch: 2 bugfixes, sin features ni breaking changes — clase decorada con campo `static` bajo `useDefineForClassFields: false` (#43936) y columna de test location bajo Bun 1.4.4 (#43934). El repo pinea 1.65.0 exacto; subir a 1.65.1 es seguro y no requiere cambios. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.65.1).
+
+## Playwright 1.65.0 (Nov 2026) — Estable con notable changes
+
+1.65.0 (2026-11-05) trae 10 notable changes (la lista oficial completa; antes esta skill decia 7) y nuevas features. Ver [release notes](https://github.com/microsoft/playwright/releases/tag/v1.65.0).
 
 ### Breaking changes 1.65
 
@@ -461,6 +500,11 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
 | **Texto no renderizado excluido de aria snapshots y accessible names**. | **CRITICO**: `getByRole()` con `name` y `ariaSnapshot()` pueden cambiar resultados si hay texto oculto en shadow DOM o slots. Revisar tests que dependen de nombres accesibles con texto oculto. | Revisar todos los `getByRole` con `name` en tests que usan shadow DOM, slots o texto oculto. `ariaSnapshot()` sera mas estricto. |
 | **CSS/SCSS imports en tests**: ahora se cargan como módulos vacíos (antes se removían). El archivo DEBE existir. | Si los tests importan CSS/SCSS de archivos que no existen, fallaran en runtime. El archivo debe existir (puede estar vacio). | Asegurarse que todos los archivos importados en tests existan. Crear archivos vacíos si es necesario. |
 | **Sharded run**: falla con "No tests found" si ningún shard tiene tests. `--pass-with-no-tests` para permitir. | En CI con sharding, si un shard no tiene tests asignados, el shard falla. | Usar `--pass-with-no-tests` en CI sharded. Revisar configuracion de sharding en GitHub Actions. |
+| **`params` en `APIRequestContext`**: valores string y `URLSearchParams` se AGREGAN a la query que la URL ya tiene, en vez de reemplazarla. | Tests de API con query preexistente cambian de resultado. | Revisar los `request.get('...?x=1', { params: { y: 2 } })` que esperaban reemplazo. |
+| **Blob reporter**: vuelve a borrar el contenido de su directorio de salida antes de escribir (1.64 lo conservaba). | Artefactos de runs anteriores ya no quedan mezclados en el report. | No archivar nada manualmente en ese directorio entre runs. |
+| **Test locations de llamadas importadas en CommonJS**: apuntan al inicio del callee (`a.spec.ts:3:7`) igual que en ESM. | Lineas citadas en HTML report / docs se mueven. | Recalibrar lineas si alguna captura las cita. |
+
+**Entorno (anuncio de la release)**: Playwright deja de testear Node 20 — usar **22, 24 o 26** (repo: `engines: node 24.x`, `pnpm env`). Las imagenes Docker oficiales pasan a Node 26 aunque el runner local siga en 24. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.65.0
 
 ### Nuevas features 1.65
 

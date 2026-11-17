@@ -1,60 +1,36 @@
-## 9. Viem / Wagmi Mocking
+## 9. Borde wallet — harness, no `vi.mock('wagmi')`
 
-### viem publicClient mock
-
-```tsx
-vi.mock('viem', () => ({
-  createPublicClient: vi.fn(() => ({
-    getBalance: vi.fn().mockResolvedValue(BigInt('5000000000')),
-    getContract: vi.fn(),
-    readContract: vi.fn(),
-    waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
-  })),
-}));
-```
-
-### viem walletClient mock
+El camino sancionado es `src/test/wagmi-harness.tsx`: `WagmiProvider` + connector `mock` de wagmi + `http()` reales, con las respuestas JSON-RPC guionizadas. El test solo aporta el guión, nunca el módulo.
 
 ```tsx
-vi.mock('viem', () => ({
-  createWalletClient: vi.fn(() => ({
-    signMessage: vi.fn().mockResolvedValue('0x...'),
-    sendTransaction: vi.fn().mockResolvedValue('0x...'),
-  })),
-}));
+// ✅ el harness monta el árbol real; solo las respuestas están guionizadas
+render(<DepositPanel />, { wrapper: ({ children }) => <Harness>{children}</Harness> });
+await settle();                                  // la cuenta se conecta en un efecto
+await user.click(screen.getByRole('button', { name: /depositar/i }));
+expect(await screen.findByRole('status')).toMatchTextContent(/confirm/i);
 ```
 
-### Wagmi simulateContract mock
+Tres trampas que el harness ya resuelve y que un mock de módulo esconde: Multicall3 debe eliminarse en `contracts.multicall3` (si no, `readContract` se batchea por `aggregate3` y revienta con "Position 32 is out of bounds"); `WagmiProvider` llama `reconnect()` al montar y tumba una conexión previa; y la cuenta se conecta en un efecto, así que hay que `await settle()` antes de actuar.
 
 ```tsx
-vi.mock('wagmi', () => ({
-  useSimulateContract: vi.fn(() => ({
-    data: { request: { address: '0x...', functionName: 'deposit', args: [BigInt(1000000)] } },
-    isLoading: false,
-    error: null,
-  })),
-  useWriteContract: vi.fn(() => ({
-    writeContract: vi.fn(),
-    data: null,
-    isError: false,
-    isSuccess: false,
-  })),
-}));
+// ❌ deuda existente (27 archivos), NO patrón. Un cambio en cómo el hook envía la tx
+// no rompe ningún test porque el módulo entero está sustituido. TESTING-GUIDELINES T1.
+vi.mock('wagmi', () => ({ useWriteContract: () => ({ writeContract: vi.fn() }) }));
 ```
 
-### vi.when() for delayed mock resolution (Vitest 5 stable)
+### `vi.when(spy)` — comportamiento por argumentos (Vitest 5.0)
 
 ```tsx
-const writeTx = vi.fn();
-vi.when(() => writeTx.mock.calls.length > 0, async () => {
-  return { hash: '0x1234...' };
-});
+const readBalance = vi.fn();
 
-// thenResolve accepts awaited values in Vitest 5
-vi.when(() => writeTx.mock.calls.length > 0).thenResolve(
-  Promise.resolve({ hash: '0x1234...' })
-);
+vi.when(readBalance)
+  .calledWith('0xabc')                 // deep equal, admite expect.any / expect.objectContaining
+  .thenResolve(BigInt('5000000000'))
+  .calledWith('0xdef')
+  .thenThrow(new Error('RPC down'));
 ```
+
+Sin `calledWith` se cae a la implementación original (default `onUnmatched: 'passthrough'`). Detalle y `toHaveBeenExhausted`: [docs `vi.when`](https://vitest.dev/api/vi#vi-when).
 
 ## 10. Motion Mocking
 
@@ -68,7 +44,7 @@ vi.mock('motion/react', () => {
 });
 ```
 
-> **Global mock**: `src/test/__mocks__/motion.tsx` handles this via `resolve.alias`. Only needed in tests that import motion directly without the alias target.
+> **Global mock**: `src/test/__mocks__/motion.tsx` handles this via `resolve.alias`. Only needed in tests that import motion directly without the alias target. Motion 14.8.0 resuelto; `stepFrames` (14.6.0+) no está expuesto por el mock.
 
 ## 11. Coverage Gates (GATE-A)
 
@@ -97,16 +73,18 @@ CryptoDuels uses multiple Vitest configs for different test categories:
 
 | Config | Location | Purpose |
 |--------|----------|---------|
-| Unit (web) | `apps/web/vitest.config.mts` | Standard React component tests |
-| Property (web) | `apps/web/vitest.property.config.ts` | Property-based / fast-check tests |
-| Unit (worker) | `apps/worker/vitest.config.ts` | Worker backend tests |
-| Integration (worker) | `apps/worker/vitest.integration.config.ts` | Worker integration tests |
-| Shared | `packages/shared/vitest.config.ts` | Shared package tests |
-| Property (shared) | `packages/shared/vitest.property.config.ts` | Shared property-based tests |
+| Unit (web) | `apps/web/vitest.config.mts` | React component tests (`src/**` + `app/**`) |
+| Property (web) | `apps/web/vitest.property.config.mts` | fast-check |
+| Unit (worker) | `apps/worker/vitest.config.ts` | backend, `environment: 'node'` |
+| Integration (worker) | `apps/worker/vitest.integration.config.ts` | integración |
+| Property (worker) | `apps/worker/vitest.property.config.ts` | fast-check |
+| Wire (worker) | `apps/worker/vitest.wire.config.ts` | contrato de mensajes WS |
+| Shared | `packages/shared/vitest.config.ts` | tipos/schemas/state machines |
+| Property (shared) | `packages/shared/vitest.property.config.ts` | fast-check |
 
 ## 13. RSC & Server Components
 
-> React 19.2.8 + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code.
+> React 19.3.1 + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code.
 
 > **`act` in React 19**: Import from `@testing-library/react` or `react` — NOT from `react-dom/test-utils` (deprecated). React 19 downgrades unwrapped-update warnings from `console.error` → `console.warn`.
 
@@ -132,11 +110,11 @@ it('renders resolved value from use()', async () => {
 });
 ```
 
-## 14. jsdom 30 — Node.js requirement
+## 14. jsdom — Node.js requirement
 
-jsdom 30.x requires Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels on Node 22.23.2 ✅.
+jsdom 30.1.3 y 31.x declaran el mismo rango: `"node": "^22.22.2 || ^24.15.0 || >=26.0.0"` ([jsdom v30.1.3 package.json](https://github.com/jsdom/jsdom/blob/v30.1.3/package.json)). CryptoDuels corre Node **24.21.0** ✅; un 24.14.x queda fuera del rango.
 
-If the worker runs on Node 20, use jsdom **v29.x** instead.
+Para migrar a jsdom 31.0.1: `@napi-rs/canvas` v1.0.13+ como devDependency, y revisar suites que dependan de parsing asíncrono (`JSDOM.fromURL()` espera `DOMContentLoaded`).
 
 ## 15. Visual Regression
 

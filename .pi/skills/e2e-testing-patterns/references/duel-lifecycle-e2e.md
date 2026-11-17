@@ -7,7 +7,7 @@
 ### WalletPage — Wallet Connection + USDC Deposit
 
 ```typescript
-// tests/e2e/pages/WalletPage.ts
+// apps/web/e2e/pages/WalletPage.ts
 import { expect, type Locator, type Page } from '@playwright/test';
 
 export class WalletPage {
@@ -53,7 +53,7 @@ export class WalletPage {
 ### DuelPage — Game Selection + Queue + Result
 
 ```typescript
-// tests/e2e/pages/DuelPage.ts
+// apps/web/e2e/pages/DuelPage.ts
 import { expect, type Locator, type Page } from '@playwright/test';
 
 export class DuelPage {
@@ -167,7 +167,7 @@ contract MockVRFCoordinator {
 ## WebSocket Test Helpers — Extended
 
 ```typescript
-// tests/e2e/helpers/ws-interceptor.ts
+// apps/web/e2e/helpers/ws-interceptor.ts
 import type { Page } from '@playwright/test';
 
 export interface WSMessage {
@@ -269,7 +269,7 @@ export async function assertDuelWSProtocol(
 ## Environment Setup for E2E Test Mode
 
 ```typescript
-// tests/e2e/env.ts
+// apps/web/e2e/env.ts
 export const E2E_CONFIG = {
   // Use mock VRF contract address deployed on Saigon for E2E
   VRF_ADDRESS: process.env.E2E_VRF_ADDRESS || '0x...mock-vrf-on-saigon...',

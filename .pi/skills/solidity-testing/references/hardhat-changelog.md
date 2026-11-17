@@ -1,6 +1,23 @@
 # Hardhat Changelog — Versiones Anteriores
 
-> **Lazy-load**: Solo leer si necesitas detalles históricos de HH ≥3.9. Para trabajo actual, HH 3.20+ es la versión de referencia.
+> **Lazy-load**: Solo leer si necesitas detalles históricos de HH ≥3.9. Para trabajo actual: instalado **3.21.2**, última **3.22.0**.
+
+## HH 3.22.0 — última estable (2026-11-12)
+
+- **EDR v0.25.1**.
+- **New**: cheatcodes `rollSlot(uint64)` y `getSlotNumber()` (EIP-7843, `block.slotnum`) para tests Solidity. **Revierten antes del hardfork Amsterdam** → inutilizables en este repo (`prague`).
+- **Fix**: `block.slotnum` devolvía 0 en tests Solidity forkeados.
+- **Fix**: los tests Solidity ya no saltan al hardfork por defecto tras `vm.createSelectFork`/`vm.selectFork`/`vm.rollFork`; conservan el hardfork configurado o el `evm_version` inline.
+- **Fix**: `--snapshot-check` fallaba con **HHE803** cuando `.gas-snapshot` tenía CRLF (checkouts Windows).
+- **Amsterdam experimental**: EIP-8038 (state-access gas repricing), EIP-8037 en `debug_trace*`, `stateGasTracer`.
+> [Release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.22.0)
+
+## HH 3.21.x — instalado en este repo (Nov 2026)
+
+- **3.21.2**: EDR v0.25.0, gas accounting de tests con `isolate` (`Vm.Gas.gasTotalUsed`), forge-std v1.17.0 en init templates, `hardhat-slang 0.1.0-alpha.1`.
+- **3.21.1**: bugfix ([#8753](https://github.com/NomicFoundation/hardhat/pull/8753)).
+- **3.21.0**: base de 3.21.2 ([#8732](https://github.com/NomicFoundation/hardhat/pull/8732)).
+> [Release 3.21.2](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.21.2)
 
 ## HH 3.20.0 — Breaking: gas cheatcode rename (Oct 2026)
 
@@ -76,7 +93,7 @@ Soporte experimental para hardfork Amsterdam (Ethereum L1).
 
 - **`--grep-exclude`** — excluye tests por nombre (Solidity + Mocha). Complementa `--grep`.
   ```bash
-  npx hardhat test --grep "Vault" --grep-exclude "integration"
+  pnpm exec hardhat test --grep "Vault" --grep-exclude "integration"
   ```
   > [Source](https://github.com/NomicFoundation/hardhat/pull/8442)
 - **Stack traces vacíos en Solidity failures** — fix para `-vvv` (HH 3.12+) y invariant initial check.
