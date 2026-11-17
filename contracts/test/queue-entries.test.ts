@@ -147,6 +147,7 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
       const receipt = await publicClient.waitForTransactionReceipt({ hash: reEnterHash });
       const settledLog = findQueueSettled(receipt);
       assert.ok(settledLog, 'the re-entry settlement emits QueueSettled');
+      assert.equal(settledLog.args.player.toLowerCase(), player1.account.address.toLowerCase());
       assert.equal(settledLog.args.amount, TIER_1.amount, 'settled amount is the OLD stake');
     });
 
@@ -220,6 +221,7 @@ describe('Queue entries (ADR-0036 slice 1)', () => {
       const receipt = await publicClient.waitForTransactionReceipt({ hash: withdrawHash });
       const settledLog = findQueueSettled(receipt);
       assert.ok(settledLog, 'the lazy withdraw settlement emits QueueSettled');
+      assert.equal(settledLog.args.player.toLowerCase(), player1.account.address.toLowerCase());
       assert.equal(settledLog.args.amount, TIER_1.amount);
 
       assert.equal(

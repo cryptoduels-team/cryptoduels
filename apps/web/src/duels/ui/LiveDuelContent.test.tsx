@@ -427,13 +427,13 @@ describe('LiveDuelContent — handlers wiring', () => {
 });
 
 describe('LiveDuelContent — Bot indicator + DuelNav wiring', () => {
-  it('LDC.10 — ws.isOpponentBot=true shows "Jugando contra Bot" badge', () => {
+  it('LDC.12 — ws.isOpponentBot=true shows "Jugando contra Bot" badge', () => {
     wsContextRef.current.isOpponentBot = true;
     render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByText(/Jugando contra Bot/i)).toBeInTheDocument();
   });
 
-  it('LDC.11 — phase !== "result" sets DuelNav hideBalance=true', () => {
+  it('LDC.13 — phase !== "result" sets DuelNav hideBalance=true', () => {
     render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });

@@ -200,7 +200,11 @@ async function main() {
     args: [STUCK_GAME],
   })) as boolean;
   try {
-    await write(deployerWallet as never, 'setSkillGameType', [STUCK_GAME, true]);
+    await write(
+      { account: deployerWallet.account, writeContract: deployerWallet.writeContract },
+      'setSkillGameType',
+      [STUCK_GAME, true],
+    );
 
     const escrowAtStart = (await pub.readContract({
       address: PROXY,
@@ -331,7 +335,11 @@ async function main() {
   } finally {
     // Restore the skill flag no matter what happened, and prove the restore by
     // printing the final value — a failed run must be visible, never silent.
-    await write(deployerWallet as never, 'setSkillGameType', [STUCK_GAME, skillBefore]);
+    await write(
+      { account: deployerWallet.account, writeContract: deployerWallet.writeContract },
+      'setSkillGameType',
+      [STUCK_GAME, skillBefore],
+    );
     const restored = (await pub.readContract({
       address: PROXY,
       abi: VAULT_ABI,

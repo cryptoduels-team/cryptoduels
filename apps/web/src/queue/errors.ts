@@ -64,8 +64,8 @@ function firstMappedError(
 
 /**
  * Map a Solidity revert on the duel-recovery path to a user-friendly Spanish
- * string. Same pattern as `parseQueueError` — one place where contract → UI
- * error mapping lives, so a single edit updates every consumer.
+ * string. Similar error-chain pattern to `parseQueueError`, with a simpler
+ * message map: only the duel-recovery errors differ from the generic fallback.
  */
 export function parseDuelError(err: unknown): string {
   if (!(err instanceof Error)) {
@@ -111,7 +111,7 @@ export function parseQueueError(err: unknown): string {
     }
 
     if (msg.includes('reverted') || msg.includes('execution reverted')) {
-      return 'La transacción fue rechazada. Inténtalo de nuevo.';
+      return 'Error en la ejecución on-chain. Inténtalo de nuevo.';
     }
   }
 
