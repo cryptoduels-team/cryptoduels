@@ -23,6 +23,7 @@ import {
   type Address,
   createPublicClient,
   createWalletClient,
+  erc20Abi,
   formatUnits,
   http,
   parseAbi,
