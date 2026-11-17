@@ -55,7 +55,7 @@ must cite an artifact that exists in this repo or names a real gap.
   15 M EUR or 2.5 % of worldwide turnover; micro-enterprises exempt from the 24 h
   penalty.
 
-  Primary source: https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act-summary-legislative-text
+  Primary source: https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act
   Interpretation guide (27 jul 2026): https://digital-strategy.ec.europa.eu/en/news/commission-publishes-new-guidance-support-businesses-implementation-cyber-resilience-act
 - **NIS2: out.** Gaming is not an Annex high-criticality sector; re-assess
   only if the business moves into payments infrastructure or identity

@@ -77,7 +77,7 @@ checklist — it informs, it never gates.
    griefing, stuck operator nonce): reference `contract-security` and
    `self-security-audit` instead of duplicating their checklists.
 6. **CRA Art. 14 reportable-event mapping** (vigente desde 2026-09-11;
-   fuente: <https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act-summary-legislative-text>).
+   fuente: <https://digital-strategy.ec.europa.eu/en/policies/cyber-resilience-act>).
    Cada amenaza catalogada debe responder: ¿se reporta? ¿plazo (early
    warning 24h, notification 72h, final ≤14d)? ¿canal (ENISA SRP)?
    ¿evidencia? La columna `Severidad` del gap table usa CVSS 4.0
