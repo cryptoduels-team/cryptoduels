@@ -4,6 +4,7 @@ import { GAME_META } from '@cryptoduels/shared/constants/games';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import { CheckCircleIcon, InfoIcon } from '@phosphor-icons/react';
 import { formatUnits } from 'viem';
+import { MOCK_TIERS } from '@/lobby/data/lobby-types';
 import { cn } from '@/shared/lib/cn';
 import type { useEnterQueue } from '../useEnterQueue';
 
@@ -34,6 +35,10 @@ export function QueueIdleCard({
   onBack,
 }: QueueIdleCardProps) {
   const gameLabel = GAME_META[gameType as GameType]?.name ?? 'Juego';
+  // The entry amount is a per-tier value the player is about to lock, so it has
+  // to come from the tier table. This used to be a hardcoded em dash, which read
+  // as "the amount is unknown" at the one moment the player needs it most.
+  const tierAmount = MOCK_TIERS.find((t) => t.id === tierId)?.amount;
 
   return (
     <section
@@ -69,7 +74,7 @@ export function QueueIdleCard({
           <div>
             <dt className="text-text-dimmed">Entrada</dt>
             <dd className="font-mono text-[15px] font-medium text-foreground">
-              {/* Tier amount is a string — use as-is for display */}— USDC
+              {tierAmount ? `${tierAmount} USDC` : '— USDC'}
             </dd>
           </div>
           <div>

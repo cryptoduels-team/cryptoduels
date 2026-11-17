@@ -124,6 +124,26 @@ describe('QueueSection', () => {
     });
   });
 
+  it('QS.3b — idle state shows the tier entry amount, not a placeholder', async () => {
+    const { Wrapper, settle } = idleHarness();
+    render(
+      <QueueSection
+        gameType={0}
+        tierId={1}
+        vrfFee={4_100_000_000_000_000n}
+        commitRequired={null}
+      />,
+      { wrapper: Wrapper },
+    );
+    await settle();
+    // The player is about to lock this amount; an em dash here reads as
+    // "unknown" at the one moment the number matters.
+    await waitFor(() => {
+      expect(screen.getByText('1.00 USDC')).toBeTruthy();
+    });
+    expect(screen.queryByText('— USDC')).toBeNull();
+  });
+
   it('QS.4 — commit_required state shows "Crear duelo" CTA', async () => {
     const opAddr = '0x1111111111111111111111111111111111111111' as `0x${string}`;
     const expiresAt = Math.floor(Date.now() / 1000) + 60;
