@@ -158,3 +158,32 @@ la segunda firma.
   5. ejecutar `npx tsx scripts/e2e-chance-duel.ts` y `npx tsx scripts/e2e/duel-saigon.ts` con las dos
      claves reales; el segundo incluye el duelo que expira y se reembolsa.
   En el vault actual el primer write falla con "function not found": es la señal honesta, no un bug.
+- **L10 (2026-11-17, ejecución real en Saigon):** la secuencia de release se cumplió en orden.
+  1. **PR #1714** mergeado → `a8382c883`. El check de CI en rojo era el **billing de GitHub Actions**
+     (el job nunca arrancó, «recent account payments have failed»), no el código; la validación real
+     fue `ci:local` 15/15.
+  2. **Deploy**: Railway `worker` (`e48814cf`) y `keeper` (`5ffee4f4`) en `SUCCESS` a las 09:52:35Z;
+     `/healthz` → `{"status":"ok","state":"ready"}`. Vercel producción con `a8382c88`.
+  3. **Upgrade del proxy** vía `scripts/upgrade-vault-v13-queue-entry.ts` (nuevo, con dry-run y
+     `--apply`): impl `0xd1c92b298fffeaf4db3cd4bb2dd5df5da03ec54d`, deploy tx `0xf33f0e13…`,
+     `scheduleUpgrade` `0x84d5b63a…`, `executeUpgrade` `0x60b15a46…`. `upgradeDelay` en Saigon es **0**,
+     pero se usó el camino auditado (schedule+execute) igual. Post-verificación: fingerprint de bytecode
+     (192 bytes de inmutables enmascarados), **storage sin deriva** (coordinator, duelCounter 20,
+     expirationBlocks 900, bounty 100000, vrfFee 0.0041, operatorDisabled), `queueEntryOf` responde.
+  4. **E2E de la cola**: duelo 21 creado por el jugador con `createDuelFromQueue`, resuelto en
+     **9 343 ms / 2 bloques** (SLA 60 s), seed VRF real `8720715…`, premio 1,8 USDC, fee 0,2 USDC, y
+     **ambas entradas consumidas** (`queueEntryOf` → 0).
+  5. **`disableOperatorDuelCreation`** ejecutado (tx `0x3ee16093…`). **Irreversible**, así que el script
+     se niega si `isReadyFor` no responde — cerrar la puerta sin la vía del jugador viva dejaría el
+     sistema sin forma de crear duelos.
+- **Hallazgo de código muerto:** `DuelCreator.createDuel` + `ViemVaultAdapter.createDuel` siguen
+  cableados en `bootstrap.ts` y en los resolvers de ajedrez/pong (que solo usan `resolveSkillDuel`),
+  pero **ningún sitio de producción los llama** desde T4. Ahora que el operator está cerrado, una
+  llamada accidental revierte en vez de cobrar dos veces. Limpiarlo es un follow-up, no un riesgo.
+- **Corregido en el arnés E2E** (`e2e/duel-saigon.ts`): hardcodeaba `JOIN_VALUE = 1 RON` y asumía
+  wallets con fondos, así que fallaba tras gastar gas. Ahora lee `vrfFeeFallback` del vault y fondea a
+  ambos jugadores desde el deployer.
+- **Defecto de UI detectado en producción:** `QueueSection` en estado idle muestra «Entrada — USDC»
+  con un guion fijo en lugar del importe del tier. Cosmético; pendiente.
+- **Deuda de tests de integración:** `apps/web/e2e-integration/fixtures/*` siguen llamando
+  `createDuel`, que ahora revierte por diseño. Hay que migrarlos a `createDuelFromQueue`.

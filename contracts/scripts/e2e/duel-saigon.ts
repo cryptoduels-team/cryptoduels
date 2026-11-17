@@ -89,7 +89,6 @@ const POT = AMOUNT * 2n;
 const EXPECTED_FEE = (POT * BigInt(FEE_BPS)) / 10_000n; // 0.80 USDC
 const EXPECTED_PRIZE = POT - EXPECTED_FEE; // 9.20 USDC
 const DEPOSIT = AMOUNT + 1_000_000n; // entry + 1 USDC buffer
-const JOIN_VALUE = 1_000_000_000_000_000_000n; // 1 RON — see SAIGON-E2E.md
 const SEED = 0x1234_5678_9abc_def0_1234_5678_9abc_def0n;
 
 /**
@@ -118,8 +117,10 @@ const pub = createPublicClient({ transport: http(RPC) });
 interface ScriptWallet {
   readonly account: { readonly address: Address };
   sendTransaction(args: {
-    data: Hex;
-    gas: bigint;
+    data?: Hex;
+    to?: Address;
+    value?: bigint;
+    gas?: bigint;
     maxFeePerGas: bigint;
     maxPriorityFeePerGas: bigint;
   }): Promise<Hex>;
@@ -272,6 +273,26 @@ async function main(): Promise<void> {
   }
   const ronAtStart = await pub.getBalance({ address: vault });
 
+  // The fee a duel creator forwards is a vault setting, not a constant: the
+  // script hardcoded 1 RON and then failed on a wallet holding less, after gas
+  // had already been spent. Read it, and top both players up so a rerun on a
+  // drained wallet proves the contract instead of the wallet's balance.
+  const vrfFee = await readBig(vault, VAULT_ART.abi, 'vrfFeeFallback');
+  console.log(`\nvrfFeeFallback on this vault: ${vrfFee} wei`);
+  for (const player of [playerA, playerB]) {
+    const need = vrfFee * 4n;
+    const have = await pub.getBalance({ address: player.account.address });
+    if (have < need) {
+      const hash = await deployer.sendTransaction({
+        to: player.account.address,
+        value: need - have,
+        ...FEES,
+      });
+      await pub.waitForTransactionReceipt({ hash });
+      console.log(`  funded ${player.account.address} with ${need - have} wei (${hash})`);
+    }
+  }
+
   for (const [label, player] of [
     ['A', playerA],
     ['B', playerB],
@@ -297,7 +318,7 @@ async function main(): Promise<void> {
     VAULT_ART.abi,
     'createDuelFromQueue',
     [playerA.account.address, playerB.account.address, 0, TIER],
-    JOIN_VALUE,
+    vrfFee,
   );
   const duelCreated = findEvent(createReceipt.logs, VAULT_ART.abi, 'DuelCreated');
   const randomness = findEvent(createReceipt.logs, MOCK_ART.abi, 'RandomnessRequested');
@@ -414,7 +435,7 @@ async function main(): Promise<void> {
       VAULT_ART.abi,
       'createDuelFromQueue',
       [playerA.account.address, playerB.account.address, 0, TIER],
-      JOIN_VALUE,
+      vrfFee,
     );
     const stuckDuel = findEvent(stuckJoin.logs, VAULT_ART.abi, 'DuelCreated');
     if (!stuckDuel) throw new Error('DuelCreated missing on the stuck duel');
