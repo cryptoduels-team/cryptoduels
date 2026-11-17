@@ -137,7 +137,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos, hueco real del lint. Medido y fechado | 2026-10-27 |
 | [product/DEPLOY-SAIGON.md](product/DEPLOY-SAIGON.md) | **R** — desplegar, configurar tipos de juego, verificar, límites conocidos del pipeline | 2026-10-26 |
 | [product/STACK.md](product/STACK.md) | **F** — stack y dependencias por workspace, leídas de los `package.json` | 2026-11-09 |
-| [product/ECONOMY.md](product/ECONOMY.md) | **N** — tiers, escalera de fees, reparto, quién paga qué, reembolso, coste marginal medido | 2026-10-26 |
+| [product/ECONOMY.md](product/ECONOMY.md) | **N** — tiers, escalera de fees, reparto, quién paga qué, reembolso a 15 min, coste marginal medido | 2026-11-17 |
 | [product/GAMES.md](product/GAMES.md) | **N** — reglas de juego, animaciones, plugin system, anti-cheat | 2026-11-01 |
 | [product/RONIN.md](product/RONIN.md) | **F** — ecosistema Ronin (post-L2), SDKs, gas, account abstraction, direcciones | 2026-10-26 |
 | [product/SECURITY.md](product/SECURITY.md) | **N** — invariantes, edge cases, colusión, checklist auditoría | 2026-11-15 |
