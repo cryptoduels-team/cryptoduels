@@ -2,6 +2,13 @@
 
 Complete example implementing clean architecture patterns in a TypeScript monorepo with Next.js 16 frontend, Node.js worker backend, and Solidity smart contracts.
 
+> **Ojo con las rutas.** Este ejemplo escribe `@cryptoduels/shared/domain/*` en muchos sitios: ese
+> paquete **no existe** y no debe crearse (`packages/shared` solo lleva tipos, constantes, schemas y
+> máquinas de estado). Traduce cada `shared/domain/...` a la capa real del módulo:
+> `apps/worker/src/<dominio>/{domain,ports,adapters}` — ver
+> [`ADR-0030`](../../../../docs/adr/0030-hexagonal-layering-migration.md). Las ideas (capas, puertos,
+> inyección por constructor) son válidas; las rutas, no.
+
 ## Project Structure
 
 ```

@@ -6,7 +6,7 @@ description: >-
   modelo de cualquier potencia. Usar desde enterprise-review o standalone.
   Trigger: revisar un diff/PR de forma agnóstica.
 trigger: "revisar codigo o PR de forma agnostica al agente"
-verified: 2026-11-10
+verified: 2026-11-18
 scope: root
 auto_invoke:
   - "revisar diff multidimension"
@@ -14,7 +14,7 @@ auto_invoke:
 allowed-tools: Read, Glob, Grep, Bash
 ---
 
-# Code Review — Motor agnóstico multi-dimensión (actualizado 2026-10-06)
+# Code Review — Motor agnóstico multi-dimensión (actualizado 2026-11-18)
 
 ## Por qué existe
 
@@ -26,10 +26,16 @@ El pipeline de review es un procedimiento **mecánico y portable**: un procedimi
 
 "Invocar `code-review`" significa **cargar estas reglas y aplicarlas tú mismo, inline** — NO delegar a un sub-agente. Por DEFECTO un solo agente ejecuta el procedimiento completo sobre el diff. Si el host expone sub-agentes (OpenCode parallel agents), pueden usarse como MEJORA opcional (una pasada por dimensión en paralelo); cobertura y salida son idénticas. Si no hay sub-agentes o el provider limita tokens, el modo inline cubre el 100%.
 
+## Pins y gates del repo (cítalos, no los reimplementes)
+
+- Package manager: solo `pnpm` (`pnpm dlx`, nunca `npx`). Runtime Node 24.
+- TypeScript dual: `typescript 7.0.2` compila el repo; `@typescript/typescript6 6.0.2` está instalado para herramientas que aún no soportan TS 7 (p. ej. typescript-eslint). 6.0.2 no es la versión del proyecto.
+- Gates que el finding debe citar: `pnpm lint` (`biome check --error-on-warnings .`), `pnpm type-check`, `pnpm check:file-size`, `pnpm check:dead-code:gate`, `pnpm test:dry:gate`.
+
 ## Procedimiento inline (sigue estos pasos en orden)
 
 1. **Capturar el diff**: `git diff {BASE}...HEAD` (incremental; `{BASE}` lo aporta la ronda en enterprise-review, o usa `origin/main`/el commit base del PR en standalone). Lista los ficheros tocados.
-2. **Escanear por dimensión**: para cada dimensión D1-D4 (abajo), busca en el diff + los ficheros tocados SUS patrones concretos. Anota cada candidato como `{dimension, location, issue}`.
+2. **Escanear por dimensión**: para cada dimensión D1-D4 (abajo), busca en el diff + los ficheros tocados SUS patrones concretos. Anota cada candidato como `{dimension, location, issue}`. Para confirmar si un patrón se repite fuera del diff: `tgrep <patrón> .` (indexado) o `codegraph` para «quién llama a qué»; **`grep -r` recursivo lo deniega `hooks-guard`** en este árbol. Cita rutas reales del monorepo (`apps/web/src`, `apps/worker/src`, `packages/shared/src`, `contracts/`).
 3. **Clasificar**: a cada candidato asígnale DOS cosas INDEPENDIENTES — `confidence` 0-100 (¿es REAL, no falsa alarma?) y `severity` (qué impacto tiene SI es real; ver "Severidad"). Guía de **confianza** (mide certeza, NO impacto): **0-25** falso positivo · **26-50** dudoso/nitpick · **51-75** probablemente real pero sin evidencia directa que lo confirme · **76-90** casi seguro, evidencia directa en el diff · **91-100** certeza, patrón explícito presente. (Un bug MEDIUM del que estás 100% seguro = severity MEDIUM, confidence 95 → pasa el gate.)
 4. **Gate anti-ruido (CLAVE — es el valor de esta skill)**: el agente real `code-reviewer` reporta SOLO `confidence >= 80` ("filter aggressively, quality over quantity"). Reporta solo los findings con **confidence >= 80**. **Excepción CryptoDuels**: un finding de **seguridad o fund-loss** se reporta aunque `confidence < 80` (mejor un falso positivo que perder fondos) — márcalo para ASK humano. Descarta el resto y cuenta cuántos.
 5. **Deduplicar**: funde los findings que apuntan al mismo `fichero:línea` desde distintas dimensiones (toma la severidad máxima).
@@ -56,19 +62,25 @@ Responsabilidad #1: **cumplimiento explícito de `AGENTS.md`** (imports, convenc
 - Falta de `redactDeep` en logs que contienen datos sensibles (signatures, addresses) → HIGH
 - WideEvent sin campos obligatorios (`action`, `playerId`, `success`, `timestamp`) → MEDIUM
 
-**Biome 2.5.x linting** (repo pin 2.5.14): las reglas `correctness.noUnusedImports`, `correctness.noUnusedVariables`, y `suspicious.noExplicitAny` están activas como `warn`. Un finding D1 debe flaggear:
+**Biome 2.6.x linting** (repo pin 2.6.6 — `biome.json` `$schema` 2.6.6; línea de patch 2.6.8 sin breaking, solo reglas nursery nuevas que no están activas porque el preset es `recommended`): las reglas `correctness.noUnusedImports`, `correctness.noUnusedVariables` y `suspicious.noExplicitAny` están **activas como `error`** (no `warn` como en 2.5.x), junto con `correctness.noUnusedFunctionParameters`, `suspicious.noImportCycles`, `style.noEnum` y `style.useImportType`. El lint lo ejecuta Biome CLI — no lo reimplementes con grep: cita `pnpm lint` o la línea de `biome.json`. Un finding D1 debe flaggear:
 - `noUnusedImports` → el import no se usa en el diff ni en el archivo → MEDIUM
 - `noUnusedVariables` → variable declarada sin uso → MEDIUM
 - `noExplicitAny` en business logic → debería ser `unknown` + type guard → MEDIUM
+- `suspicious.noConsole` (allow `error`/`warn`/`info`) → `console.log` / `console.debug` en cualquier zona → HIGH
+- `style.noRestrictedImports` → `sonner` (usar Sileo), `lucide-react` y `@fortawesome/*` (usar `@phosphor-icons/react`) → MEDIUM
 
-**jscpd 5.4 DRY + dead-code gate**: `package.json` define `test:dry` (jscpd baseline), `test:dry:gate` (fail-on-new-clones), `check:dead-code` (confidence≥75, threshold=100), `check:semantic` (semantic clones). Un finding D1/D2 flaggear:
-- Clones nuevos (no existentes en base) → HIGH
-- Código muerto (`jscpd --dead-code`, confidence≥75) → MEDIUM
-- Clones semánticos (mismas operaciones lógicas con nombres distintos) → MEDIUM
+Biome v2.6 promovió 59 reglas nursery a grupos estables (2026-10-15) y este repo usa `preset: recommended` + `domains: next/react/playwright`: ya disparan en el gate, así que el finding debe coincidir con lo que reporta `pnpm lint`. correctness (error, recommended): `noComponentHookFactories` (el repo ya lo apaga en los overrides de tests), `noJsxNamespace`, `useReactAsyncServerFunction`, `noPlaywrightMissingAwait` · suspicious: `noReactStringRefs`, `noPlaywrightWaitForTimeout`, `noPlaywrightNetworkidle`, `noPlaywrightForceOption`, `noPlaywrightPagePause`, `noPlaywrightWaitForNavigation` · security (error): `useIframeSandbox` · performance (warn): `useDomNodeTextContent`. Las reglas Tailwind v4-aware (`noTailwindRawColors`, `noTailwindRestyledComponents`, `useTailwindStaticClassStrings`) son el candidato mecánico al «cero hex literals / todo por token `@theme`», pero confirma su severidad efectiva con `biome inspect config` antes de citarlas como gate. [Sources: [Biome v2.6](https://biomejs.dev/blog/biome-v2-6/), [releases 2.6.3–2.6.8](https://github.com/biomejs/biome/releases)]
 
-**400-line source cap** (convención `clean-code`): archivos de producción `apps/*/src/`, `packages/*/src/`, `contracts/` → máx 400 líneas. Tests/scripts → máx 800. El diff de creación/modificación de un archivo que excede este límite es un finding D2 → MEDIUM.
+**DRY (jscpd 5.4.3) + dead-code (knip 6.44.1)** — dos herramientas distintas; jscpd no detecta código muerto aquí:
+- `pnpm test:dry` / `test:dry:gate` → `jscpd --baseline-from-ref origin/main --fail-on-new-clones`, `.jscpd.json` con `minTokens 100`, `minLines 10`, `threshold 5`; solo falla en clones **nuevos**.
+- `pnpm check:semantic` → `--semantic --kind semantic --threshold 100`.
+- `pnpm check:dead-code:gate` → **knip**, baseline en `.knip-baseline.json` vía `scripts/knip-gate.mjs` (falla solo en issues nuevos; `COLLAPSE_FLOOR = 10`). El viejo `jscpd --threshold 100` no podía fallar nunca — lo documenta la cabecera de `scripts/knip-gate.mjs`.
 
-**Zod 4.6** (`zod ^4.6`): breaks de v3 → v4 (`__proto__` removal stricter, string format validation stricter, `.exactPartial()` nuevo, `z.compile()`/`z.validate()` para hot paths WS). Verificar que los nuevos schemas no usen `z.any()` (debería ser `z.unknown()` + guard) y que los schemas de validación en WS usen `z.compile()` para rendimiento → MEDIUM/HIGH.
+Un finding D1/D2 flaggear: clone nuevo → HIGH · clone semántico (misma lógica con otros nombres) → MEDIUM · export/archivo muerto nuevo ausente del baseline → MEDIUM
+
+**File-size gate** (`scripts/check-file-size.mjs`, pre-push + `pnpm check:file-size`): `MAX_LOC = 400` para código y `SKILL_DOC_MAX_LOC = 500` para `SKILL.md` bajo `.pi/skills/`. Es **diferencial**: bloquea solo si el push cruza el umbral, no la deuda heredada. Exentos: tests (`.test.*` / `.spec.*`), `contracts/scripts/`, generados y docs planas. Un archivo de código que cruza 400 LoC en el diff → finding D2 → MEDIUM.
+
+**Zod 4.6.7** (`zod ^4.6.7` en `apps/*` y `packages/shared`): breaks de v3 → v4 (`__proto__` removal stricter, string format validation stricter, `.exactPartial()` nuevo, `z.compile()`/`z.validate()` para hot paths WS). Verificar que los nuevos schemas no usen `z.any()` (debería ser `z.unknown()` + guard) y que los schemas de validación en WS usen `z.compile()` para rendimiento → MEDIUM/HIGH.
 
 ### D2 — Simplificación  (agentes: code-simplifier + `/simplify`)
 **Preservar funcionalidad EXACTA** — nunca cambies QUÉ hace el código, solo CÓMO (los tests verdes lo garantizan). Duplicación (DRY), código muerto, abstracciones innecesarias, naming genérico (`data`/`result`/`temp`), funciones que hacen demasiado, anidación profunda. **Evita ternarios anidados** (usa `switch`/`if-else`). **Claridad > brevedad**: no priorices "menos líneas" (one-liners densos, código clever). NO over-simplifiques: no combines responsabilidades ni quites abstracciones útiles.
@@ -107,10 +119,10 @@ El plugin real tenía **6** agentes; v2 los mapea así (nada se pierde):
 - **Tests** (era pr-test-analyzer): NO aquí — lo cubren los quality-gates de coverage + la fase TDD del pipeline `enforce-skills`.
 - **Seguridad profunda** (paths de fondos: `contracts/`, `auth/`, `wallet/`, `operator`): D1 hace el triage inline; el toolchain completo (Slither/Semgrep/invariants/OWASP SC Top 10) lo aporta la skill `self-security-audit`, que `enterprise-review` carga en R0.5. code-review NO la reemplaza.
 - **Pino / WideEvent** (worker: fund-moving ops, structured logging): D1 cubre compliance WideEvent, `redactDeep`, `console.log` anti-pattern.
-- **Biome 2.5.x** (linting repo-wide): D1 cubre `noUnusedImports`, `noUnusedVariables`, `noExplicitAny`.
-- **jscpd 5.4** (DRY dead-code gate): D2 cubre new clones, semantic clones, dead-code.
-- **400-line cap** (clean-code convención): D2 cubre línea count de archivos del diff.
-- **Zod 4.6** (schema validation): D1 cubre `z.any()`→`z.unknown()`, `z.compile()` WS hot paths, stricter formats.
+- **Biome 2.6.x** (linting repo-wide, pin 2.6.6): D1 cubre `noUnusedImports`, `noUnusedVariables`, `noExplicitAny` (los tres en `error`), `noUnusedFunctionParameters`, `noImportCycles`. Diff entre severidad declarada (`error`) y evidencia → el finding se reporta contra la config, no contra la regla. [Source: Biome CHANGELOG](https://github.com/biomejs/biome/blob/main/packages/@biomejs/biome/CHANGELOG.md) · [biome.json config reference](https://biomejs.dev/reference/configuration/)
+- **jscpd 5.4.3 + knip 6.44.1** (DRY + dead-code): D2 cubre clones nuevos, clones semánticos y dead-code contra `.knip-baseline.json`.
+- **File-size gate** (`scripts/check-file-size.mjs`): D2 cubre archivos que cruzan 400 LoC.
+- **Zod 4.6.7** (schema validation): D1 cubre `z.any()`→`z.unknown()`, `z.compile()` WS hot paths, stricter formats.
 
 ## Severidad (dos ejes distintos — NO duplicar la escala)
 
@@ -150,7 +162,4 @@ Code-review **NO evalúa tests** directamente — lo cubren los quality-gates de
 
 ## GitHub Code Review Updates (2026-08)
 
-- [verified] **Copilot code review effort levels GA** (2026-08-07) — las effort levels (minimal/standard/thorough) ahora GA. Para reviews de código críticas, usar `thorough` para máxima cobertura. [Source: GitHub changelog](https://github.blog/changelog/2026-08-07-copilot-code-review-effort-levels-are-generally-available)
-- [verified] **Copilot ya no se añade como reviewer automáticamente** (2026-08-07) — si usas Copilot code review, el reviewer se añade manualmente. Verificar que los reviews se asignan correctamente. [Source: GitHub changelog](https://github.blog/changelog/2026-08-07-github-code-quality-no-longer-adds-copilot-as-a-reviewer)
-- [verified] **CodeQL 2.26.3** mejoras en queries para GitHub Actions y JavaScript modeling (2026-08-19). [Source: GitHub changelog](https://github.blog/changelog/2026-08-19-codeql-2-26-3-improves-github-actions-queries-and-javascript-modeling)
-- [verified] **GitHub Code Quality**: code coverage now automatic enablement (2026-08-04), separate GitHub Actions path for code quality (2026-08-20), organization-level code quality trends tracking (2026-08-19). [Sources: [1](https://github.blog/changelog/2026-08-04-code-coverage-automatic-enablement-in-code-quality-settings), [2](https://github.blog/changelog/2026-08-20-separate-github-actions-path-for-github-code-quality), [3](https://github.blog/changelog/2026-08-19-track-organization-code-quality-trends)]
+Changelog de noticias (Copilot effort levels GA, Copilot reviewer manual, CodeQL 2.26.3, Code Quality automation) movido a `references/github-changelog-2026-08.md` (gate de token budget). Consultarlo solo si se revisa con GitHub Copilot/Code Quality.

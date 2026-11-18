@@ -73,3 +73,39 @@ rules:
     expect: "setup\\(\\).*createMachine"
     description: "XState v5 must use setup().createMachine(), not createMachine() directly"
     severity: warn
+
+  # --- Sync 2026-11-17: pin de version + reloj inyectable (XState 5.33.4 / Effect 4.1.x) ---
+  - id: state-machine-patterns/xstate-v5-pin
+    type: config
+    target: "apps/worker/package.json"
+    expect: "\"xstate\": \"\\^5\\."
+    description: "XState must stay on 5.33.x — v6 (6.0.0-beta.3, 2026-11-15) is beta and must NOT be adopted (see SKILL.md § XState 6 beta)"
+    severity: error
+
+  - id: state-machine-patterns/effect-4-pin
+    type: config
+    target: "apps/worker/package.json"
+    expect: "\"effect\": \"4\\."
+    description: "Effect pin is 4.1.2 at verification time; latest stable 4.1.4 (2026-11-11). Stay on major 4 (LTS bugfixes until Sep 2029) — no 5.x migration"
+    severity: warn
+
+  - id: state-machine-patterns/vrf-injectable-clock
+    type: pattern
+    target: "apps/worker/src/vrf/vrf-request-machine.ts"
+    expect: "nowMs"
+    description: "VRF timeout must come from the TIMEOUT event clock (required nowMs, block-derived), never Date.now() inside a guard and never `after:` timers — timers do not survive worker restart"
+    severity: error
+
+  - id: state-machine-patterns/no-after-timer
+    type: anti-pattern
+    target: "apps/worker/src/**/*machine*.ts"
+    expect: "after:\\s*\\{"
+    description: "No wall-clock `after:` delays in worker machines: one reaper tick per block replaces N live timers and survives redeploy"
+    severity: error
+
+  - id: state-machine-patterns/xstate-context-factory
+    type: pattern
+    target: "apps/worker/src/**/*machine*.ts"
+    expect: "init\\.input|context: buildContext"
+    description: "XState v5: initial context must be a factory reading init.input — createActor(machine, { context }) does NOT override context baked into createMachine()"
+    severity: warn

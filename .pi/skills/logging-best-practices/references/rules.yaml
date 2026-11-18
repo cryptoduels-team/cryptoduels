@@ -1,6 +1,7 @@
 # Reglas verificables — Skill: logging-best-practices
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# verified: 2026-11-18
 
 rules:
   - id: logging-best-practices/single-logger
@@ -71,14 +72,30 @@ rules:
     type: config
     target: "apps/worker/package.json"
     expect: '"pino": "^10'
-    description: "Worker uses pino v10.x (^10.4.0 latest) — Node 24 LTS recommended, no @pinojs/redact (uses inline redact.paths + redactDeep boundary layer). v10.1.0 moved redact to @pinojs/redact package but skill's dual-layer approach is unaffected."
+    description: "Worker uses pino 10.x (10.4.0 = npm latest). v10.0.0's only breaking change is dropping Node 18; pino-std-serializers ^7 and thread-stream ^4 are dependency bumps, not API migrations. pino declares no engines field. @pinojs/redact ^0.4.0 is a hard dependency since 10.1.0, so redact.paths runs through it — the worker never imports it directly. Worker keeps redact.paths + redactDeep boundary layer."
     severity: info
+
+  - id: logging-best-practices/pino-timestamp-default
+    type: config
+    target: "apps/worker/src/logger.ts"
+    expect: "isoTime|stdTimeFunctions|WideEvent"
+    description: "pino's default timestamp is epoch millis (stdTimeFunctions.epochTime), NOT ISO 8601. The worker does not pass `timestamp` to pino(), so the `time` key is numeric and does not satisfy the AGENTS.md ISO-8601 `timestamp` requirement by itself — that field must come from the wide event payload. Set `timestamp: pino.stdTimeFunctions.isoTime` if range queries on `time` need ISO strings."
+    note: "Documented gap, not a code change request: verify-skills flags this while the logger relies on the wide event's own timestamp. Source: https://raw.githubusercontent.com/pinojs/pino/main/docs/api.md"
+    severity: warn
+
+  - id: logging-best-practices/pino-multitarget-level
+    type: anti-pattern
+    target: "apps/worker/src/logger.ts"
+    expect: "formatters:[^}]*level"
+    description: "Worker runs pino in multi-target mode when OTLP is on (pino.multistream([stdout, otlp])). In that mode the record must keep a numeric `level` for per-target routing: formatters.level cannot replace or rename it. `timestamp` customization remains allowed."
+    note: "Anti-pattern rule: a match is a finding. Source: https://raw.githubusercontent.com/pinojs/pino/main/docs/api.md"
+    severity: warn
 
   - id: logging-best-practices/otel-v3
     type: config
     target: "apps/worker/package.json"
-    expect: '"pino-opentelemetry-transport": "^4'
-    description: "Worker emits OTel logs through pino-opentelemetry-transport ^4.x — the only versioned OTel surface in the repo. apps/web has no explicit OTel SDK. OTel JS 3.0.0+ breaking changes (sdk-trace-node → sdk-trace, OT shim/Jaeger removed, tsdown build breaks deep imports) apply transitively to that dependency. Requires Node >=22.15.0; CryptoDuels uses Node 24."
+    expect: '"@opentelemetry/sdk-metrics": "[23]'
+    description: "Worker explicitly pins the OTel SDK: api 1.10.0 (latest), sdk-node 0.223.x, sdk-metrics 2.12.x, exporters 0.223.x, plus pino-opentelemetry-transport ^4.x. sdk-node 0.223.x depends on sdk-trace-node@2.12.x, which OTel JS v3.0.0 removed (sdk-trace-node / sdk-trace-base / sdk-trace-web -> @opentelemetry/sdk-trace, plus the ./platform subpath removal). sdk-node 0.301.2 already depends on sdk-trace@3.1.1 and, like sdk-metrics 3.1.1, requires engines.node >= 22.15.0 (CryptoDuels: Node 24). Crossing to the 3.x line is opt-in today; this rule only asserts the pin stays on a known line."
     severity: warn
 
   - id: logging-best-practices/wide-event-class

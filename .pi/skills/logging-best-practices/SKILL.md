@@ -9,9 +9,10 @@ auto_invoke:
   - "configurar wide events"
   - "mejorar debugging con logs"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+verified: 2026-11-18
 ---
 
-> Verificado: 2026-11-10 (pino v10.4.0 ✅; OTel JS 3.1.1 ✅; Node 24 LTS; OTel v3.0.0 migration documented; pino-pretty v13)
+> Verificado: 2026-11-18 (pino 10.4.0 = npm `latest`; OTel JS 3.1.1 stable, worker pinnea la linea anterior `sdk-node 0.223.0` / `sdk-metrics 2.12.0`; pino-pretty 13.2.0; Node 24)
 
 # Logging Best Practices
 
@@ -138,19 +139,29 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
 
 - JSON estructurado en produccion, pretty-print en desarrollo
 - Configurar una sola instancia en `src/lib/logger.ts` e importar en toda la app
-- Pino sigue siendo ~6x mas rapido que Winston en benchmarks 2026 (~222k ops/s vs ~36k ops/s)
-- **Pino v10.4.0** (npm latest, dist-tags) — requiere Node.js 20+ (24 LTS recomendado). Pino v10 elimina soporte para Node 18 y TypeScript 5.x type stripping.
-- **Breaking changes en v10.x:**
-  - `pino-std-serializers` → v7 (breaking): cambios en serializacion de errores, requests/responses, y errores HTTP. Migrar imports y verificar custom serializers.
-  - `thread-stream` → v4.0.0 (breaking): mejor manejo de hilos, menos leaks, API actualizada. Compatible con Node 20+.
-  - `pino.formatters.timestamp` eliminado: Pino 10+ emite ISO 8601 via `time` key por defecto; no se necesita `formatters.timestamp` explicito.
-  - **pino v10.1.0**: `@pinojs/redact` package introduced (redact moved from inline code to this package); redact censor fn signature changed (fix). The worker does NOT use `@pinojs/redact` — it uses `redact.paths` inline + `redactDeep()` boundary layer, so no migration needed. Source: [pino v10.4.0 release](https://github.com/pinojs/pino/releases/tag/v10.4.0).
-- **pino-pretty v13** (dev deps en dev): pretty-print con colores, timestamp relativo, y formateo mejorado para ambiente de desarrollo.
+- **Pino 10.4.0** es la version `latest` en npm (`dist-tags`) y la que pinnea `apps/worker` (`^10.4.0`). El paquete **no declara `engines`**: la unica restriccion publicada es la del release [v10.0.0](https://github.com/pinojs/pino/releases/tag/v10.0.0).
+- **Breaking change de v10.0.0: solo se elimina el soporte de Node 18** (textual del release). Los demas movimientos son bumps de dependencia dentro de la misma API: `pino-std-serializers ^7` y `thread-stream ^4` (verificables en el `package.json` de 10.4.0), no roturas que obliguen a migrar codigo propio.
+- **`timestamp` NO es ISO por defecto**: el default de pino sigue siendo epoch en milisegundos — `pino.stdTimeFunctions.epochTime` esta documentado como *Default*; ISO 8601 requiere `timestamp: pino.stdTimeFunctions.isoTime`. El worker no pasa `timestamp` al `pino()`, asi que la clave `time` sale numerica.
+  - Impacto CryptoDuels: el contrato de fund-move (`timestamp` ISO 8601 de AGENTS.md) lo cumple el campo del wide event, no la clave `time`. Consecuencia practica: los filtros de rango sobre `time` en Railway son numericos; los de `timestamp` son strings ISO. Elegir uno por query, no mezclarlos.
+  - Coste: cada linea paga su propio formateo; los bindings de un child se serializan **una sola vez** al crearlo. Por eso el contexto de entorno va en `child()` (como hace `logAt`) y no en cada llamada.
+- **v10.1.0**: `redact` se extrajo a `@pinojs/redact` ([#2321](https://github.com/pinojs/pino/releases/tag/v10.1.0)). En 10.4.0 es dependencia dura (`@pinojs/redact ^0.4.0`), o sea la opcion `redact` del logger pasa por ese paquete **aunque el worker no lo importe nunca**. Sin migracion: `redact.paths` sigue siendo la API publica y la capa `redactDeep()` no cambia.
+- **v10.1.1 / v10.2.0**: mejora de perf de `JSON.stringify` (solo Node 25+, no aplica a Node 24) y fix de memory leak con preload `--import` + transports (aplica si el OTLP transport se mueve a `--import`; hoy se instancia con `pino.transport`). Fuente: [releases](https://github.com/pinojs/pino/releases).
+- **Advisories**: cero advisories publicados en el repo de pino ([security advisories](https://github.com/pinojs/pino/security/advisories)). Cuando aparezca el primero entra por `pnpm audit` / `vulnerability-scanner`, no por esta skill.
+- **pino-pretty 13.2.0** (devDependency del worker): pretty-print para desarrollo local. Nunca en el path de produccion — Railway parsea JSON, y pretty-print rompe el parseo.
 - Referencias:
   - Pino npm latest: `https://registry.npmjs.org/-/package/pino/dist-tags`
+  - Pino API docs (fuente primaria, Markdown del repo): `https://raw.githubusercontent.com/pinojs/pino/main/docs/api.md`
   - Pino docs: `https://getpino.io`
-  - pino-std-serializers: `https://github.com/pinojs/pino-std-serializers`
-  - thread-stream: `https://github.com/mcollina/thread-stream`
+
+### Opciones de pino que cambian el diseno de un wide event
+
+Tres semantica verificadas en la API oficial que afectan directamente al worker:
+
+1. **Multi-target limita `formatters.level`.** El worker usa `pino.multistream([stdout, otlpStream])` cuando hay OTLP configurado, y eso es *multi-target*. En ese modo el record debe conservar un `level` **numerico** para el routing por target: `formatters.level` no puede reemplazarlo por un string ni renombrarlo. La personalizacion de `timestamp` si sigue funcionando. Si algun dia se quiere `level` como string legible, hay que apagar el segundo target.
+2. **`depthLimit` (5) y `edgeLimit` (100) no son limites de tamano.** Pino usa el fallback serializer —y por lo tanto esos limites— **solo despues de que `JSON.stringify` lanza**. Un grafo sin ciclos con referencias repetidas se serializa entero, sin aplicar ninguno de los dos. Corolario para CryptoDuels: un wide event que meta un payload WS grande se emite completo; el limite lo pone la proyeccion de campos en el callsite, no pino.
+3. **`mixin` muta el objeto que devuelve** (por performance; se controla con `mixinMergeStrategy`). Para metadata estatica la doc recomienda child logger. El worker no usa `mixin`: usa `child()` por llamada, que es el camino barato (bindings serializados una vez).
+
+Fuente: [pino docs/api.md](https://raw.githubusercontent.com/pinojs/pino/main/docs/api.md)
 
 ### Vercel Observability
 
@@ -161,7 +172,7 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
 
 - Next.js tiene soporte built-in para OpenTelemetry via `@vercel/otel`
 - Configurar en `instrumentation.ts` (archivo de convencion Next.js)
-- **Estado real en CryptoDuels**: `apps/web` no tiene SDK OTel configurado hoy (ni `@vercel/otel` ni `@opentelemetry/*` en su `package.json`). La unica superficie OTel versionada del repo es `pino-opentelemetry-transport ^4.0.2` en `apps/worker`, que arrastra el SDK de OpenTelemetry de forma transitiva. Los cambios de version OTel de abajo aplican a esa dependencia transitiva, no a un pin explicito nuestro.
+- **Estado real en CryptoDuels**: `apps/web` no tiene SDK OTel (ni `@vercel/otel` ni `@opentelemetry/*` en su `package.json`). `apps/worker` **si pinnea el SDK explicitamente**: `@opentelemetry/api 1.10.0` (= `latest`), `@opentelemetry/sdk-node 0.223.0`, `@opentelemetry/sdk-metrics 2.12.0`, exporters `0.223.0` (trace/metrics OTLP-proto, instrumentation-http) y `pino-opentelemetry-transport ^4.0.2`. Salvo `api`, esos pines estan en la **linea anterior** (`latest-2` en npm): `sdk-node` ya va por `0.301.x` y `sdk-metrics` por `3.1.1`. Los breaking changes de OTel v3 de abajo aplican a un pin nuestro, no a una dependencia transitiva — la migracion es opt-in, pero un bump sin rango fijo la cruza.
 - Proporciona traceId/spanId automaticos para correlacion de requests
 - Combinar con wide events: incluir `traceId` en cada wide event para unir logs con traces
 - **OTel JS v3.0.0** (2026-10-20): breaking changes — ver migracion abajo
@@ -174,14 +185,15 @@ OTel JS v3.0.0 rompio compatibilidad con v2.x:
 
 | Cambio v3.0.0 | Impacto CryptoDuels | Accion |
 |---|---|---|
-| `@opentelemetry/sdk-trace-node` → `@opentelemetry/sdk-trace` | Ningun paquete de CryptoDuels importa `sdk-trace-node` directamente; el riesgo aparece al subir `pino-opentelemetry-transport` a una version que adopte el SDK v3 | No importar `sdk-trace-node` en codigo propio; al actualizar el transport, correr el gate de tests del worker |
-| OpenTracing shim removido | Si se usaba `opentelemetry/core` OT shim, se rompe | Eliminar shim; CryptoDuels no usa OT span context en logs |
-| Jaeger exporter/propagator removidos | Si se exportaba a Jaeger, se rompe | Migrar a OTLP exporter |
-| tsc → tsdown (build) | Deep imports (`@opentelemetry/sdk-trace-node/build/...`) ya no resuelven | Import solo del path publico (root), no deep import |
+| `sdk-trace-node`, `sdk-trace-base` y `sdk-trace-web` eliminados; todos pasan a `@opentelemetry/sdk-trace` | Ningun archivo del repo los importa, pero `sdk-node@0.223.x` **depende** de `sdk-trace-node@2.12.x`; `sdk-node@0.301.2` ya depende de `sdk-trace@3.1.1` | Subir `sdk-node` (0.223.x → 0.301.x) y `sdk-metrics` (2.12.x → 3.1.1) junto con los exporters a la misma linea, y correr los tests del worker |
+| Subpath exports `./platform` y `./platform/browser` removidos | Deep imports del SDK dejan de resolver | Importar solo desde el root del paquete, nunca `.../build/...` ni `.../platform` |
+| OpenTracing shim y exporter/propagator Jaeger removidos | CryptoDuels no los usa (exporters: OTLP-proto) | Nada que hacer |
+| `TracerProviderOptions.forceFlushTimeoutMillis` removido | Solo aplica si se construye el `TracerProvider` a mano | El worker usa `sdk-node`; no construye providers propios |
+| `tsc → tsdown` en el build de los paquetes | Los nombres de archivo internos del SDK cambian | Misma regla: import publico |
 
-Nota: el pin real es `pino-opentelemetry-transport ^4.0.2` en `apps/worker/package.json`; si se agrega OTel explicito en `apps/web`, revisar esta tabla antes.
+Requisito de runtime: `sdk-node@0.301.2` y `sdk-metrics@3.1.1` declaran `engines.node >= 22.15.0` (la linea `sdk-node 0.223.x` declara `^18.19 || >=20.6`). CryptoDuels corre Node 24, ✅.
 
-Requisito: Node >=22.15.0 (v3.0.0 raised minimum) — CryptoDuels usa Node 24, ✅
+Evidencia: [v3.0.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.0.0) · `dist-tags` de [sdk-node](https://registry.npmjs.org/-/package/@opentelemetry/sdk-node/dist-tags) y [sdk-metrics](https://registry.npmjs.org/-/package/@opentelemetry/sdk-metrics/dist-tags).
 
 Source: [OTel JS v3.0.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.0.0)
 
@@ -213,12 +225,12 @@ En Next.js no hay middleware con request context nativo. Opciones:
 ### Stack actual (pino — implementado)
 
 El worker usa **pino** (`apps/worker/src/logger.ts`) como logger principal:
-- **pino v10.x** configurado con `redact.paths` inline + función `redactDeep()` boundary layer (dual-layer redaction)
+- **pino v10.x** configurado con `redact.paths` (la implementacion la aporta `@pinojs/redact` desde v10.1.0; lo importa pino, no el worker) + función `redactDeep()` boundary layer (dual-layer redaction)
 - Salida dual: **stdout** (12-factor, Railway parsea JSON) + opcional **file tee** vía `WORKER_LOG_FILE` env (path containment + probe write)
 - **WideEvent** class (builder pattern `new WideEvent('fund:deposit').add(...).info()`) — garantiza una sola línea por operacion
 - **Child loggers** por operacion: `baseLogger.child({ ...envCtx, action })` donde `envCtx` viene de `@cryptoduels/shared/lib/env-context` (`version`, `commit`, `region`, `instance`)
 - **AsyncLocalStorage** para `connectionId`/`playerId`/`traceId` — overhead <2% en Node.js 22+ (V8 async context slot, O(1) lookup)
-- **OTel SDK** opcional para correlacion logs↔traces; inyectar `trace_id`/`span_id` en cada wide event
+- **OTel SDK** pineado en `apps/worker/package.json` (no transitivo) para correlacion logs↔traces; inyectar `trace_id`/`span_id` en cada wide event
 - **LogLevel** type export: `'info' | 'warn' | 'error' | 'debug' | 'off'`
 - Public API: `logger.info/warn/error/debug(action, details?)` — `redactDeep()` se aplica en la frontera del logger
 
@@ -454,6 +466,10 @@ References:
 - [Wide Logging - Stripe pattern (2026)](https://blog.alcazarsec.com/tech/posts/wide-logging)
 - [Pino docs](https://getpino.io)
 - [Pino v10.4.0 release](https://github.com/pinojs/pino/releases/tag/v10.4.0)
+- [Pino v10.0.0 release — único breaking change: Node 18](https://github.com/pinojs/pino/releases/tag/v10.0.0)
+- [Pino v10.1.0 release — @pinojs/redact](https://github.com/pinojs/pino/releases/tag/v10.1.0)
+- [Pino API docs (fuente primaria)](https://raw.githubusercontent.com/pinojs/pino/main/docs/api.md)
+- [Pino security advisories](https://github.com/pinojs/pino/security/advisories)
 - [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/)
 - [OTel JS v3.1.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.1.0)
 - [OTel JS v3.0.0 release](https://github.com/open-telemetry/opentelemetry-js/releases/tag/v3.0.0)

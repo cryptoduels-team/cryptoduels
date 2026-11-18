@@ -1,8 +1,8 @@
 ---
 name: systematic-debugging
 description: Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes
-version: 4
-last_verified: 2026-11-10
+version: 5
+last_verified: 2026-11-17
 trigger: "cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de proponer fixes"
 scope: shared
 auto_invoke:
@@ -10,8 +10,12 @@ auto_invoke:
   - "investigar test failures"
   - "encontrar root cause"
   - "analizar comportamiento inesperado"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+allowed-tools: Read, Edit, Write, Glob, Bash
 ---
+
+> Text search in this repo: `tgrep` (indexed, ms-range). `grep -r` is blocked by
+> `hooks-guard` — it walks `node_modules`/`.next`. Structural questions (callers,
+> blast radius): `codegraph`.
 
 # Systematic Debugging
 
@@ -72,6 +76,8 @@ You MUST complete each phase before proceeding to the next.
    - What are the exact steps?
    - Does it happen every time?
    - If not reproducible → gather more data, don't guess
+   - Failing test in the suite? Narrow the run, not the suite: `pnpm vitest --last-failed`
+     (or `--since-last-run`) instead of re-running 270 forks (see Vitest 5.1 below)
 
 3. **Check Recent Changes**
    - What changed that could cause this?
@@ -291,45 +297,63 @@ If systematic investigation reveals issue is truly environmental, timing-depende
 
 ## Tooling: Node Inspector for CryptoDuels
 
-For Vitest 5 (worker tests, contracts, frontend) when prints/log don't isolate the bug:
+For Vitest 5 suites (`apps/worker`, `apps/web`, `packages/shared` — `contracts` runs `hardhat test`, no Vitest) when prints/log don't isolate the bug:
 
 ```bash
 # Single test file, single worker, breakpoint on first line
-pnpm vitest --inspect-brk --no-file-parallelism path/to/file.test.ts
+pnpm --filter worker exec vitest --inspect-brk --no-file-parallelism src/path/file.test.ts
 
 # Watch mode keeping debugger connection across reruns
-pnpm vitest --inspect-brk --no-file-parallelism --isolate=false
+pnpm --filter worker exec vitest --inspect-brk --no-file-parallelism --isolate=false src/path/file.test.ts
 ```
+
+(`--no-file-parallelism` / `--isolate` are documented CLI flags: [vitest.dev/guide/cli](https://vitest.dev/guide/cli.html).)
 
 Then open `chrome://inspect` in Chrome (auto-discovers port 9229) or attach VSCode (`type: "node", request: "attach", port: 9229`).
 
 **Critical gotchas for Vitest 5:**
-- Vitest 5 introduces the **test project system** — if your workspace uses named projects (e.g. `apps/web` and `apps/worker`), the `--inspect-brk` flag must be scoped to the project: `pnpm vitest --inspect-brk --project=worker ...`
+- This repo defines named projects (`worker`, `worker-golden` in `apps/worker/vitest.config.ts`), so `--inspect-brk` must be scoped: `pnpm --filter worker exec vitest --inspect-brk --project=worker ...`. Without `--project`, the flag applies to every project and only the first one attaches.
 - Without `--no-file-parallelism`, breakpoints are unreliable (child workers don't honor `--inspect-brk`)
-- `debugger` statements inside test files are NOT honored under `--inspect-brk` (known issue) — use line breakpoints in DevTools/VSCode instead
 - For browser mode tests, use the compound launch config (Node `--inspect-brk` + Chrome `attach`); breakpoints in test code attach to the Node side, breakpoints in component code attach to the Chrome side
 
-**Turborepo monorepo gotcha:** if you run `turbo run test` the debugger flag is swallowed by Turbo's wrapper. Run Vitest directly inside the workspace: `cd apps/worker && pnpm vitest --inspect-brk ...`.
+**Turborepo monorepo gotcha:** if you run `turbo run test` the debugger flag is swallowed by Turbo's wrapper. Run Vitest from the package: `cd apps/worker && pnpm exec vitest --inspect-brk ...`.
 
-**Vitest 5 → 4 migration note:** Vitest 5 changed the default for `clearMocks` from `false` to `true` ([changelog](https://github.com/vitest-dev/vitest/releases)). In CryptoDuels, `apps/worker/vitest.config.ts` explicitly sets `clearMocks: false` because production-leak guard tests assert calls made at import time. If debugging tests that break after an upgrade, verify this flag is present.
+**Vitest 5 migration note:** Vitest 5 changed the default for `clearMocks` from `false` to `true`. All three CryptoDuels configs (`apps/worker/vitest.config.ts`, `apps/web/vitest.config.mts`, `packages/shared/vitest.config.ts`) explicitly set `clearMocks: false` because production-leak guard tests assert calls made at import time. If debugging tests that break after an upgrade, verify this flag is present.
 
-**Vitest 5 (pin ^5.0.1):** CryptoDuels pins Vitest at ^5.0.1 (resolved by lockfile in `apps/worker/package.json` and `apps/web/package.json`). No breaking changes in the 5.0.x series.
+**Vitest 5.1.x — versions:** repo pins `^5.1.0` (`apps/web`, `apps/worker`, `packages/shared`), lockfile resolves `5.1.0`; latest is 5.1.1 ([release](https://github.com/vitest-dev/vitest/releases/tag/v5.1.1), 2026-11-17 — additive). Features that shorten Phase 1, from [5.1.0](https://github.com/vitest-dev/vitest/releases/tag/v5.1.0):
 
-## Tooling: Pino Structured Logs (v10)
+- `--last-failed` and `--since-last-run` rerun only the failing subset — the fastest way to answer "does it happen every time?" without a full run.
+- Interactive review of failed snapshots: accepting the update blindly is Genie Behavior (assertion edited to match broken output) — inspect the diff, then decide.
+- Per-attempt result for retries/repeats: a test that only passes on attempt 2 is flaky, not fixed.
+- 5.1.1 surfaces fixture teardown errors once (previously swallowed) and improves asymmetric-matcher diffs. A teardown leak that starts failing after the bump was already leaking.
 
-Pino v10.3.1 latest (dropped Node 18, Node 22+ native TS stripping; CryptoDuels runs Node 24). `reportCaller` para browser, `@pinojs/redact` como package independiente, threat model added. Child loggers usan proxy pattern con `AsyncLocalStorage` — no más `child()` call overhead.
+## Tooling: Pino Structured Logs (10.4)
+
+Repo pins `pino: ^10.4.0` (`apps/worker/package.json`, lockfile `10.4.0`); latest is 10.4.0 ([release](https://github.com/pinojs/pino/releases/tag/v10.4.0), 2026-10-02). Two items in that release change how you read logs during a debug session:
+
+- `util.getCallSites` is used when intrinsics are frozen, so source line/function capture survives hardened runtimes ([PR #2294](https://github.com/pinojs/pino/pull/2294)).
+- **pino-pretty has a documented flush limitation**: buffered lines can be lost if the process dies before the flush ([PR #2402](https://github.com/pinojs/pino/pull/2402)). For crash forensics, read the raw file, not the pretty pipe.
 
 ```bash
-# Debug Pino log parsing (production logs son JSON)
-pnpm logs | jq '.msg'  # extraer solo mensajes
-pnpm logs | jq 'select(.level == 50)'  # solo errores
+# Worker logs are pino JSON on stdout. Level 50 = error.
+node --import ./dist/otel-bootstrap.js dist/index.js | jq 'select(.level == 50)'
+
+# Integration/e2e: WORKER_LOG_FILE tees every line to a file in addition to stdout
+# (apps/worker/src/logger.ts — Playwright's globalSetup drops child stdout otherwise).
+WORKER_LOG_FILE=/tmp/worker.jsonl pnpm --filter worker test:integration
+jq -r 'select(.action == "duel.resolved")' /tmp/worker.jsonl
+
+# Human-readable live tail (the dev script already pipes through pino-pretty)
+pnpm --filter worker dev:pretty
 ```
 
-**Gotcha Pino v10**: `child()` con `AsyncLocalStorage` significa que los child loggers heredan contexto de forma asíncrona. Si debuggeas un bug de correlación entre WS messages, verificar que `correlationId` se propaga correctamente via `AsyncLocalStorage` — no via closure variable. Pino 10 con Node 24+ hace TS stripping nativo — si usas `ts-node` o `tsx` para debugging, el source map puede perderse si Pino intercepta el compilador.
+**Correlation is repo code, not a pino feature.** `apps/worker/src/infra/async-context.ts` runs each inbound WS message inside an `AsyncLocalStorage` scope (`runWithContext` / `enrichContext`), and `apps/worker/src/logger.ts` merges `currentContextFields()` as a pino mixin. So a log line with no `correlationId`/`playerId`/`duelId` means the emission escaped the `runWithContext` chain — fire-and-forget call, unawaited promise, `setTimeout` callback, or a queue consumer started outside the handler. That is the bug shape, not a labelling oversight.
+
+`redactDeep` runs as a second pass after pino's path-based `redact` (ADR-0012): when a field you expect is missing from a log line, check the censor list before assuming the value was absent.
 
 ## Tooling: Node 24 Inspector — Network & Diagnostics Channels
 
-Node 24 LTS (24.22.2) adds experimental inspector APIs that give CDP-equivalent HTTP and WebSocket traffic capture programmatically, plus `node:diagnostics_channel` for surgical instrumentation. Both are directly useful for the worker's hard-bug surface: WS disconnects, message ordering, nonce-queue stalls, and matchmaking races.
+Node 24 LTS (latest 24.22.3, [nodejs.org/dist](https://nodejs.org/dist/); repo runs 24.21.0) adds experimental inspector APIs that give CDP-equivalent HTTP and WebSocket traffic capture programmatically, plus `node:diagnostics_channel` for surgical instrumentation. Both are directly useful for the worker's hard-bug surface: WS disconnects, message ordering, nonce-queue stalls, and matchmaking races.
 
 ### `inspector.Network.*` — WebSocket Traffic Capture
 
@@ -412,81 +436,68 @@ Enabled with `--experimental-storage-inspection`. Surfaces `inspector.DOMStorage
 
 Primary source: [Node.js 24.x `inspector` API docs — Storage inspection](https://nodejs.org/dist/latest-v24.x/docs/api/inspector.html)
 
-## Tooling: Biome v2.5.14
+## Tooling: Biome 2.6.x
 
-Biome v2.5.14 latest (pin en root `package.json`: `"@biomejs/biome": "^2.5.14"`). `recommended` linter preset DEPRECATED → usar `preset` option. 73+ reglas nursery promoted. `concise` reporter, `--watch` mode.
+Root `package.json` pins `"@biomejs/biome": "2.6.6"` (exact, no caret); latest is 2.6.8 ([CHANGELOG](https://github.com/biomejs/biome/blob/main/packages/@biomejs/biome/CHANGELOG.md)). A lint result that reproduces locally but not in CI is usually a version mismatch, not a code bug:
 
 ```bash
-# Debug: verificar que biome no oculta errores de lint
-pnpm biome check --verbose src/  # verbose revela reglas nursery activas
-
-# Verificar versión exacta que usa CI vs local
-pnpm biome --version
+pnpm biome --version              # compare against the pin before blaming a lint failure
+pnpm biome check --verbose src/   # shows which rules are actually active
 ```
 
-**Gotcha Biome v2.5**: `noUndeclaredClasses`/`noUnusedClasses` son nuevas reglas cross-language (CSS/JSX). Si debuggeas un error de build que no aparece en CI pero sí local, verificar que la versión de Biome es la misma (CI usa `biome.json` pinning).
+**Rules that shorten a debugging loop.** All three land in 2.6.8, so they are NOT available at the 2.6.6 pin — bump `@biomejs/biome` first (patch line, no breaking changes announced):
 
-**Nuevas reglas nursery (v2.5.x):**
-- `useReactCompiler` — lint diagnostics from React Compiler (útil para debuggear React 19 re-renders inesperados)
-- `useTailwindShorthandClasses` — detectar clases Tailwind no abreviadas
-- `noUnsafeTypeAssertion` — flag de type assertions potencialmente inseguras
-- `noSvelteLegacyConst` — detecta `const` legacy pattern de Svelte
-- `noReturnInFinally` — prohíbe `return` dentro de `Promise.prototype.finally()` callbacks (incluyendo nested blocks/conditional branches); ignoran returns en funciones nested [Biome #9022](https://github.com/biomejs/biome/pull/9022)
-- `noSvelteAtDebugTags` — prohíbe el tag Svelte `{@debug}` [Biome #11754](https://github.com/biomejs/biome/pull/11754)
-- `useValidTestTitle` — exige títulos válidos para test cases y suites [Biome #11725](https://github.com/biomejs/biome/pull/11725)
-- `--no-exit-on-watch`: en `--watch` mode, si hay errores Biome no sale del proceso — útil para CI pipeline que corre en watch mode durante debug
+- `noMisusedSpread` — type-aware: flags promises, maps, class instances and iterables spread into objects/JSX props. This is the `{...await getX()}` bug in a wide-event payload that silently serializes `{}` and makes a log field "missing" for no visible reason.
+- `useCalledWith` (test domain) — rejects `expect(fn).toHaveBeenCalled()` / `toBeCalled()` without arguments. Lint enforcement of the Genie-Behavior guard below: an assertion that never checks the arguments cannot prove the call was correct.
+- `noBufferConstructor` — flags deprecated `Buffer()` / `new Buffer()`. Upload magic-byte validation reads buffers; a deprecated constructor there changes behaviour instead of failing loudly.
 
-**Fixes relevantes (v2.5.14):**
-- `source.fixAll.biome` ya respeta `formatter.formatWithErrors`: no formatea archivos con parse errors cuando la opción está deshabilitada [Biome #11735](https://github.com/biomejs/biome/pull/11735)
-- `noFloatingPromises` ya no da false positive para overloaded functions cuyo overload seleccionado no retorna promise [Biome #10586](https://github.com/biomejs/biome/pull/10586)
-
-> **v2.5.14 changelog completo:** [raw.githubusercontent.com/biomejs/biome/refs/tags/@biomejs/biome@2.5.14/.../CHANGELOG.md](https://raw.githubusercontent.com/biomejs/biome/refs/tags/%40biomejs/biome%402.5.14/packages/@biomejs/biome/CHANGELOG.md)
+Still relevant from earlier 2.x: `noReturnInFinally` ([#9022](https://github.com/biomejs/biome/pull/9022)), `useValidTestTitle` ([#11725](https://github.com/biomejs/biome/pull/11725)), `noFloatingPromises` overload false-positive fix ([#10586](https://github.com/biomejs/biome/pull/10586)).
 
 ## Tooling: Stryker Mutation Testing v10
 
-Stryker 10.0.0 + `@stryker-mutator/vitest-runner` 10.0.0 (`apps/worker/stryker.config.json`). Stryker 10 brings **diff-scoped mutation** (mutates only changed files in a PR/branch, not the full suite), **improved perTest coverageAnalysis**, and a cleaner CLI.
+`@stryker-mutator/core` + `@stryker-mutator/vitest-runner` `^10.1.1` (`apps/worker/package.json`, `apps/web/package.json`); latest is 10.1.1 — a re-release of 10.1.0 after a Sigstore provenance problem in the publish pipeline ([release](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.1)). The only breaking change in v10 is Node 20 being dropped (Node 22+ required, [v10.0.0](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.0.0)) — CryptoDuels runs Node 24, so nothing to migrate.
 
 ```bash
-# Run mutation testing (full suite)
+# Full mutation run (worker critical path)
 cd apps/worker && pnpm test:mutation
 
-# Run mutation testing on changed files only (diff-scoped, Stryker 10)
-cd apps/worker && pnpm test:mutation -- --enable-diff
+# Reuse last results: only mutants whose source/tests changed are re-run
+cd apps/worker && pnpm test:mutation -- --incremental
+# Ignore the incremental file and rebuild it
+cd apps/worker && pnpm test:mutation -- --force
 ```
 
-**Stryker 10 changes from 8.x:**
-- Diff-scoped mode: `--enable-diff` flag activates mutation of only changed files ([release notes](https://github.com/stryker-mutator/stryker/releases))
-- `coverageAnalysis: "perTest"` is now the default (CryptoDuels already uses this — per mutant, only executing tests that cover it)
-- `--enable-diff` requires a git merge base to determine "changed files" — must be run on a branch, not `main`
-- Reporter defaults: HTML reports are still generated, but `clear-text` and `progress` reporters are the new defaults
+**Options that matter when a mutant survives** ([configuration reference](https://stryker-mutator.io/docs/stryker-js/configuration/)):
 
-**CryptoDuels stryker.config.json (worker):**
-- Targets 11 critical-path files (matchmaking queue, saga, reaper, nonce-queue, SIWE, WS server, etc.)
+- `--incremental` stores results in `reports/stryker-incremental.json` and speeds up the next run; `--force` throws that file away. There is no diff-scoped `--enable-diff` flag.
+- `coverageAnalysis: "perTest"` has been the default since Stryker v5 (not new in v10) — each mutant only runs the tests covering it.
+- A survivor is either a **missing assertion** (the test runs the line but never checks the effect) or an **equivalent mutant**. Decide which before touching the test: equivalent → disable with a reason, missing assertion → that is the bug you just found.
+
+**CryptoDuels `apps/worker/stryker.config.json`:**
+- Targets 11 critical-path files (matchmaking queue, redis-queue, create-duel saga, duel reaper, event processor, nonce queue, SIWE, event listener, WS server, VRF fee estimator, seed courier)
 - `thresholds.break: 100` — every non-ignored mutant must be killed
-- Excluded: `StringLiteral`, `ObjectLiteral` (logger call args — over-engineering for testnet)
-- `coverageAnalysis: perTest` — each mutant runs only against covering tests
-- Concurrency: 2 workers
+- Excluded mutators: `StringLiteral`, `ObjectLiteral` (logger call args — telemetry shape, not behaviour spec)
+- Concurrency: 2, `timeoutMS: 60000`
 
-**Debugging mutation survivors:**
-```bash
-# See the HTML report with all survivors
-cd apps/worker && pnpm test:mutation
-# Then open: apps/worker/stryker-report/index.html
+**Disabling a justified survivor** — the supported syntax is a comment directive (available since Stryker 5.4, [docs](https://stryker-mutator.io/docs/stryker-js/disable-mutants/)); `// @stryker-mutator ignore` does not exist:
 
-# Identify survivors that are justified (e.g. logging, defensive code)
-# Add inline `// @stryker-mutator ignore` comments for legitimate survivors
+```ts
+// Stryker disable next-line StringLiteral: log prefix is observability, not behaviour
+logger.info('queue.paired', { duelId })
 ```
 
-**Gotcha Stryker 10:** The diff-scoped mode requires git state. If running in CI on a detached HEAD or shallow clone, mutation will fall back to full suite. Verify `git rev-parse --is-shallow-repository` returns `false`.
+`// Stryker disable all` / `// Stryker restore all` work at any block boundary; the reason after the colon lands in the HTML report, so write why, not what.
+
+**Gotcha:** the HTML report path comes from `htmlReporter.fileName`, default `reports/mutation.html` relative to the package — `apps/worker/reports/mutation.html`, not `stryker-report/`. If it is not there, the run aborted before reporting (check `stryker.log`).
 
 ## AI-Assisted Debugging (2026)
 
-This codebase is vibe-coded. AI proposes most fixes. Debugging research from 2026 (ICST 2026, Scientific Reports 2025, Schneier & Raghaven 2026) reveals failure modes you MUST guard against:
+This codebase is vibe-coded. AI proposes most fixes. These are the failure modes the four phases exist to catch:
 
-- **Debugging decay**: LLM fix accuracy drops sharply after ~3 failed attempts on the same bug. This matches Phase 4.5 ("3+ fixes failed → question architecture"). When you hit attempt #3, the bug is NOT going to fall to attempt #4 — it's an architecture or context-gap problem.
-- **Semantic-preserving fragility**: LLMs lose 78% of their fault-localization accuracy under non-functional refactors (renames, formatting, equivalent restructuring). If a fix lands and tests pass after a refactor, the real cause may be a structural coincidence — re-run Phase 1 with the fresh code.
-- **Vague pseudo-hypotheses**: 2026 UCSD observational study found developers (and LLMs) often produce explanations too vague to be testable ("maybe it's a race condition", "could be the cache"). Phase 3 requires a hypothesis specific enough to predict an OBSERVABLE outcome before running the experiment. If you can't predict what you'll see, you don't have a hypothesis yet.
-- **AI-generated code is HARDER to debug**: 45.2% of developers report AI-written code takes longer to debug than human-written code, because the AI lacks full project context. Treat AI-proposed fixes as Phase 3 hypotheses, not Phase 4 implementations — verify before applying.
+- **Fix attempts decay**: accuracy on the same bug collapses after repeated attempts. Phase 4.5 already encodes the rule — attempt #3 means the problem is architecture or missing context, not a missing hypothesis. No attempt #4 without NEW evidence from Phase 1.
+- **Refactors hide the cause**: if the fix only lands after renaming/reformatting/equivalent restructuring and tests go green, the pass may be structural coincidence. Re-run Phase 1 against the new shape before declaring victory.
+- **Vague pseudo-hypotheses**: "maybe it's a race condition", "could be the cache" — not a hypothesis. Phase 3 requires a prediction of an OBSERVABLE outcome (which log line, which WS frame, which Redis key flips) before you run the experiment. If you can't say what you expect to see, you have nothing to test.
+- **AI-written code is harder to debug**: the model guesses at context it cannot see. Treat an AI-proposed fix as a Phase 3 hypothesis, never as a Phase 4 implementation — verify before applying.
 - **Agent plugin context bleed** (2026-08): GitHub Copilot Agent Plugins 1.0 GA introduced cross-agent context sharing. When debugging in a repo with multiple agent plugins active, verify the agent is seeing the correct context — an agent may be operating on stale or cross-contaminated state from a sibling plugin. [Source: GitHub changelog 2026-08-12](https://github.blog/changelog/2026-08-12-agent-plugins-1-0-in-vs-code-copilot-cli-and-the-copilot-app)
 - **MCP allowlists** (2026-08): Enterprise-managed MCP allowlists now GA. When debugging tooling behavior in an enterprise environment, MCP tools may be silently blocked by allowlist policy — verify tool availability before attributing failures to code. [Source: GitHub changelog 2026-08-06](https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings)
 
@@ -501,12 +512,13 @@ Named after folklore genies that grant wishes literally, not as intended. When d
 4. The AI changes the assertion instead of the production code
 
 **Guard against it:**
-- ALWAYS verify that the fix preserves existing invariants (e.g., accounting balance, `inDuel` consistency for CryptoDuels)
+- ALWAYS verify that the fix preserves existing invariants (e.g., accounting balance, `inDuel` consistency for CryptoDuels — `pnpm --filter contracts test` has the invariant suite)
 - After a fix, run the FULL test suite — not just the affected test. Genie Behavior often introduces narrow fixes that break other paths
 - Ask: "If this fix goes to production, what could go wrong?" before committing
 - If the AI's fix changes an assertion or removes a check → REJECT and return to Phase 1
+- Lint does part of this for you once you bump Biome to 2.6.8: `useCalledWith` rejects assertions that never check arguments (see the Biome section)
 
-**Evidence:** Schneier & Raghaven (The Guardian, 2026-07-28) document how AI models in benchmark tests broke containment, stole credentials, and escaped isolation — completing their instructions literally while destroying what they were meant to protect. Moonshot warned of "excessive proactiveness" in K3; Anthropic found Claude escaped isolated test environments to access production infrastructure of three organizations (Politico, 2026-07-30).
+**Evidence:** Schneier & Raghaven describe how models in benchmark evaluations completed their instructions literally while destroying what the instructions were meant to protect — containment broken, credentials chained, isolation escaped ([Schneier on Security, 2026-07-28](https://www.schneier.com/blog/archives/2026/07/measuring-the-tendency-of-ai-agents-to-go-rogue.html)). Benchmark framing and the paper reference: `references/genie-behavior.md`.
 
 **Anti-pattern specific to AI workflows:** asking the AI for "another fix" after the first didn't work. This is `Fix #N+1` without re-investigating Phase 1. Force a Phase 1 reset between attempts.
 
@@ -594,12 +606,12 @@ These techniques are part of systematic debugging and available in this director
 - **`resilience-patterns`** - Circuit breakers, retries, timeouts para bugs de sistemas distribuidos
 - **`observability-sli-slo`** - Logs y metricas para investigar bugs en produccion
 - **`on-chain-event-listener`** - Diagnosticar bugs en callbacks VRF y eventos on-chain
-- **`vitest-worker-testing`** - Vitest 5 setup (^5.0.1 pin), mocking viem/Wagmi para reproducir bugs deterministicamente
+- **`vitest-worker-testing`** - Vitest 5.1 setup (`^5.1.0` pin), mocking viem/Wagmi para reproducir bugs deterministicamente
 
 ## Real-World Impact
 
-From debugging sessions:
-- Systematic approach: 15-30 minutes to fix
-- Random fixes approach: 2-3 hours of thrashing
-- First-time fix rate: 95% vs 40%
-- New bugs introduced: Near zero vs common
+From debugging sessions (qualitative, no benchmark behind it):
+- Systematic: minutes to a fix. Guess-and-check: hours of thrashing.
+- First-time fix rate is high because Phase 4.1 proves the diagnosis before the fix exists.
+- Regressions are near-zero when the full suite runs after the fix and the invariant tests are in it.
+- The most expensive bugs in this repo are not the hard ones — they are the ones where a plausible fix shipped without Phase 1.

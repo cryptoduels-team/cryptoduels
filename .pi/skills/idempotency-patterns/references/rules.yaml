@@ -38,12 +38,20 @@ rules:
     description: "Idempotency keys must be deterministic — never include timestamps"
     severity: error
 
-  - id: idempotency-patterns/idempotency-key-generation
+  - id: idempotency-patterns/idempotency-claim-protocol
     type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "generateIdempotencyKey"
-    description: "Idempotency keys must use SHA-256 hash of entityId:action:params"
+    target: "apps/worker/src/ws/request-id-registry.ts"
+    expect: "claimForReplay[\\s\\S]*storeOutcome"
+    description: "Idempotency claims live in claimForReplay + storeOutcome (claim key separate from outcome key), not in an ad-hoc helper"
     severity: warn
+
+  - id: idempotency-patterns/idempotency-outcome-key-separate
+    type: pattern
+    target: "apps/worker/src/ws/request-id-registry.ts"
+    expect: "idem:out:"
+    description: "Outcome must be stored under its own key, never overwriting the claim key — a single key cannot distinguish inFlight from replay"
+    severity: error
+
 
   - id: idempotency-patterns/no-error-caching
     type: anti-pattern

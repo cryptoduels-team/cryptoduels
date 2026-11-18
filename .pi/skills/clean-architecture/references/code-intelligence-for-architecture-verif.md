@@ -52,8 +52,8 @@ codegraph impact <symbol>
 
 | Skill | Relationship |
 |-------|-------------|
-| `dependency-injection-node` | DI without frameworks — constructor injection and composition root. Directly implements the Dependency Inversion principle used here. Worker's `index.ts` is the composition root that wires all port implementations. |
-| `event-driven-architecture` | Internal event bus, domain events (`duel:resolved`, `matchmaking:paired`), CQRS lite, and event sourcing lite for startup recovery. Handlers implement SRP — one side effect per handler. |
-| `state-machine-patterns` | `DuelStateMachine` is the canonical domain model for state transitions — pure logic, no infrastructure. |
+| `dependency-injection-node` | DI without frameworks — constructor injection and composition root. Directly implements the Dependency Inversion principle used here. Worker's `bootstrap.ts` is the composition root that wires all port implementations. |
+| `event-driven-architecture` | Internal event bus (`apps/worker/src/infra/event-bus.ts`: `DuelResolved`, `DuelCreated`, `MatchmakingPaired`), CQRS lite, and event sourcing lite for startup recovery. Handlers implement SRP — one side effect per handler. |
+| `state-machine-patterns` | `DuelStateMachine` (`packages/shared/src/types/duel-state-machine.ts`) is the canonical domain model for state transitions — pure logic, no infrastructure; la variante con guardas vive en `apps/worker/src/duels/domain/`. |
 | `resilience-patterns` | Retry and circuit-breaker wrappers implement the same port interfaces — transparent to domain code. |
 | `testing-patterns` | Unit tests for pure domain models (no mocks), integration tests mock port interfaces via DI. |

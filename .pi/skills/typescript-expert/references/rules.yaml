@@ -6,9 +6,16 @@ rules:
   - id: typescript-expert/version
     type: version
     target: "**/package.json"
-    expect: "\"typescript\" (7.0.2) + \"@typescript/typescript6\" (6.0.2) in root; npm:@typescript/typescript6@6.0.2 alias in apps/web; 7.0.2 in apps/worker"
-    description: "CryptoDuels dual-TS: root has both 7.0.2 (Go-native) and @typescript/typescript6@6.0.2 (alias for side-by-side tooling). apps/web uses npm alias for wagmi-cli+typescript-eslint. apps/worker uses 7.0.2 directly. Latest stable: 7.0.2, TS 7.1 beta 2026-10-20 (not migrating). Source: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ | https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/"
+    expect: "\"typescript\" (7.0.2) + \"@typescript/typescript6\" (6.0.2) in root; npm:@typescript/typescript6@6.0.2 alias in apps/web; 7.0.2 in apps/worker, contracts, packages/shared"
+    description: "CryptoDuels dual-TS: root has 7.0.2 (Go-native) + @typescript/typescript6@6.0.2. apps/web alone uses the npm alias because eslint-config-next -> typescript-eslint imports the JS compiler API, which TS 7 does not ship (typescript-eslint rejects TS 7 in every published version; peer >=4.8.4 <6.1.0). Exit condition: https://github.com/typescript-eslint/typescript-eslint/issues/10940. Latest stable: 7.0.2; TS 7.1 beta 2026-10-20 (preview only). Source: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/ | https://devblogs.microsoft.com/typescript/announcing-typescript-7-1-beta/"
     severity: warn
+
+  - id: typescript-expert/web-ts6-alias
+    type: version
+    target: "apps/web/package.json"
+    expect: '"typescript": "npm:@typescript/typescript6@6.0.2"'
+    description: "apps/web MUST stay on the TS 6 alias until typescript-eslint accepts TS 7. Bumping it to 7.0.2 breaks `pnpm --filter web lint` (eslint-config-next aborts: 'typescript-eslint does not support TS 7.0'). Not technical debt — division by competence."
+    severity: error
 
   - id: typescript-expert/strict-true
     type: config
@@ -73,3 +80,17 @@ rules:
     expect: "tsbuildinfo"
     description: "Turborepo typecheck task should cache .tsbuildinfo for incremental builds"
     severity: warn
+
+  - id: typescript-expert/stable-type-ordering
+    type: config
+    target: "tsconfig.json"
+    expect: '"stableTypeOrdering": true'
+    description: "Root tsconfig must declare stableTypeOrdering: true so TS 6 (apps/web) infers types in the same order as TS 7 (default + irreversible there). Source: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/"
+    severity: warn
+
+  - id: typescript-expert/no-baseUrl
+    type: anti-pattern
+    target: "**/tsconfig.json"
+    expect: '"baseUrl"'
+    description: "baseUrl was removed in TS 7.0 (hard error). Map paths relative to the project root instead. Source: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/"
+    severity: error

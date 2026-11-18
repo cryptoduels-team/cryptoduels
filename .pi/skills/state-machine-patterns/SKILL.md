@@ -13,9 +13,10 @@ auto_invoke:
   - "operator transaction states"
   - "wallet UI states"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+verified: 2026-11-17
 ---
 
-> Verificado: 2026-11-10 (XState v5.33.4 stable; repo pin `^5.33.3` → `pnpm install` lo incluye automáticamente, no breaking change. v6.0.0-beta.1 confirmado 2026-11-06 pero NO migrar — breaking changes masivos listados abajo). State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
+> Verificado: 2026-11-17 (XState `5.33.4` stable — repo pin `"xstate": "^5.33.4"` (`apps/worker/package.json:51`), sin salto de versión pendiente. `6.0.0-beta.3` (2026-11-15) es beta: **NO migrar**, tabla abajo. Effect pin `4.1.2` vs latest `4.1.4` (2026-11-11) — mismo major, ver § Effect. State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts) y la versión XState viva del worker en `apps/worker/src/vrf/vrf-request-machine.ts`.
 
 # State Machine Patterns
 
@@ -191,10 +192,10 @@ REQUESTED → PENDING_CALLBACK → FULFILLED
 | Transition | Trigger | Guard |
 |---|---|---|
 | `REQUESTED → PENDING_CALLBACK` | `vrfRequestId` recibido del coordinador | `requestId != bytes32(0)` |
-| `PENDING_CALLBACK → FULFILLED` | `_fulfillRandomSeed` llamado | `duel.status == ACTIVE` antes de resolver |
-| `PENDING_CALLBACK → TIMED_OUT` | Tiempo elapsed > `VRF_TIMEOUT_MS` | Timestamp check en worker |
+| `PENDING_CALLBACK → FULFILLED` | `_fulfillRandomSeed` llamado | `duelStatus !== 'RESOLVED'` (ACTIVE/VRF_PENDING/CANCELLED pasan; un callback tardío sobre CANCELLED sí resuelve) |
+| `PENDING_CALLBACK → TIMED_OUT` | Evento `TIMEOUT { nowMs }` del reaper de bloques | `event.nowMs - context.requestedAtMs > vrfTimeoutMs` |
 
-**Invariante de doble-check**: cuando llega el callback VRF, verificar `duel.status === ACTIVE` en worker Y en contrato. El contrato hace el guard final; el worker es defensa en profundidad (evita enviar txs inútiles).
+**Invariante de doble-check**: el contrato hace el guard final (`duel.status != ACTIVE → return`); el worker filtra antes para no enviar txs inútiles. Ojo: el guard del worker **no** copia literalmente el del contrato — solo `RESOLVED` bloquea, porque on-chain manda (un callback tardío sobre un duelo `CANCELLED` igualmente resuelve). Ver `apps/worker/src/vrf/vrf-request-machine.ts:126-148`.
 
 ---
 
@@ -298,50 +299,92 @@ Las relaciones entre machines son invariantes del dominio. Violarlas = bug crít
 Solo cuando el árbol de decisión apunta a XState (worker, duel lifecycle complejo).
 
 ```typescript
-import { setup, createActor, fromPromise } from 'xstate'
+// apps/worker/src/vrf/vrf-request-machine.ts — patrón real del repo (no el `after:` de los ejemplos genéricos)
+import { assign, createActor, setup } from 'xstate'
+
+interface VrfCtx {
+  duelId: bigint
+  requestId: `0x${string}` | null
+  requestedAtMs: number
+  vrfTimeoutMs: number
+  duelStatus: 'ACTIVE' | 'VRF_PENDING' | 'RESOLVED' | 'CANCELLED'
+  seed: bigint | null
+}
+
+type VrfEvent =
+  | { type: 'REQUEST_SENT'; requestId: `0x${string}` }
+  | { type: 'CALLBACK_RECEIVED'; seed: bigint }
+  | { type: 'TIMEOUT'; nowMs: number }          // reloj obligatorio, no opcional
+  | { type: 'STATUS_CHANGED'; status: VrfCtx['duelStatus'] }
+
+const ZERO_BYTES32 = '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}` // bytes32(0)
+
+// v5: `createActor(machine, { context })` NO sobreescribe el context horneado en
+// `.createMachine()`. Se pasa `input` y la factory lee `init.input` (nota del repo).
+// biome-ignore lint/suspicious/noExplicitAny: init wrapper de XState v5
+const buildContext = (init: any): VrfCtx => {
+  const input = (init.input ?? {}) as { duelId: bigint; requestedAtMs?: number; vrfTimeoutMs?: number }
+  return {
+    duelId: input.duelId,
+    requestId: null,
+    requestedAtMs: input.requestedAtMs ?? 0,
+    vrfTimeoutMs: input.vrfTimeoutMs ?? 30_000,
+    duelStatus: 'ACTIVE',
+    seed: null,
+  }
+}
 
 const vrfMachine = setup({
-  types: {
-    context: {} as { duelId: bigint; requestId: string | null; seed: bigint | null },
-    events: {} as
-      | { type: 'REQUEST_SENT'; requestId: string }
-      | { type: 'CALLBACK_RECEIVED'; seed: bigint }
-      | { type: 'TIMEOUT' },
-  },
+  types: {} as { context: VrfCtx; events: VrfEvent },
   guards: {
-    duelIsActive: ({ context }) => context.duelId > 0n,
+    requestIdValid: ({ event }) => event.type === 'REQUEST_SENT' && event.requestId !== ZERO_BYTES32,
+    duelStillActive: ({ context }) => context.duelStatus !== 'RESOLVED',
+    // Tiempo SIEMPRE desde el evento: el reaper multipropósito (bloques) lo inyecta.
+    callbackTimedOut: ({ context, event }) =>
+      event.type === 'TIMEOUT' && event.nowMs - context.requestedAtMs > context.vrfTimeoutMs,
   },
   actions: {
-    logFulfilled: ({ context, event, transitionMeta }) => {
-      /* structured JSON log — transitionMeta: { from: 'pendingCallback', to: 'fulfilled' } */
-    },
+    assignRequestId: assign(({ event }) => (event.type === 'REQUEST_SENT' ? { requestId: event.requestId } : {})),
+    assignSeed: assign(({ event }) => (event.type === 'CALLBACK_RECEIVED' ? { seed: event.seed } : {})),
+    assignDuelStatus: assign(({ event }) => (event.type === 'STATUS_CHANGED' ? { duelStatus: event.status } : {})),
   },
 }).createMachine({
   id: 'vrfRequest',
-  initial: 'requested',
-  context: { duelId: 0n, requestId: null, seed: null },
+  initial: 'REQUESTED',
+  context: buildContext,                    // ← factory, no objeto literal
   states: {
-    requested: {
-      on: { REQUEST_SENT: { target: 'pendingCallback', actions: assign({ requestId: ({ event }) => event.requestId }) } },
-    },
-    pendingCallback: {
-      after: { 30000: 'timedOut' },
+    REQUESTED: {
       on: {
-        CALLBACK_RECEIVED: {
-          target: 'fulfilled',
-          guard: 'duelIsActive',
-          actions: [assign({ seed: ({ event }) => event.seed }), 'logFulfilled'],
-        },
+        REQUEST_SENT: { target: 'PENDING_CALLBACK', guard: 'requestIdValid', actions: 'assignRequestId' },
+        STATUS_CHANGED: { actions: 'assignDuelStatus' },
       },
     },
-    fulfilled: { type: 'final' },
-    timedOut:  { type: 'final' },
+    PENDING_CALLBACK: {
+      on: {
+        CALLBACK_RECEIVED: { target: 'FULFILLED', guard: 'duelStillActive', actions: 'assignSeed' },
+        TIMEOUT: { target: 'TIMED_OUT', guard: 'callbackTimedOut' },
+        STATUS_CHANGED: { actions: 'assignDuelStatus' },
+      },
+    },
+    FULFILLED: { type: 'final' },
+    TIMED_OUT: { type: 'final' },
   },
 })
 
-const actor = createActor(vrfMachine, { input: { duelId: 1n } })
+const actor = createActor(vrfMachine, { input: { duelId: 1n, requestedAtMs: blockTimeMs } }) // blockTimeMs = block.timestamp del reaper
 actor.start()
 ```
+
+**Tres desviaciones deliberadas respecto a los ejemplos de `after` — y por qué:**
+
+1. **Sin `after: { 30000: 'timedOut' }`.** `after` crea un timer vivo por actor: no sobrevive a un restart/redeploy del worker y produce snapshots distintos en cada tick, inutilizándolos para tests deterministas. En su lugar, un reaper multipropósito basado en bloques encola `TIMEOUT { nowMs }`.
+   *Carga*: con N requests VRF abiertos, `after` son N timers de heap que hay que reconstruir tras cada deploy; un solo tick de reaper por bloque es O(1) en timers y sobrevive al restart. El reloj sale de `block.timestamp`, la única fuente que el contrato también usa (`_fulfillRandomSeed`).
+2. **Estado del duelo llega por evento (`STATUS_CHANGED`), nunca por lectura del store.** Si el guard leyera el store, la máquina deja de ser pura y no es testeable por tick.
+3. **Contexto por `input` + factory**, como arriba — sin esto `duelId` se queda en `0n` y el guard rechaza el callback en silencio.
+
+> `nowMs` es **requerido** en `TIMEOUT` (garantía de tipo, no runtime): un default `0` da delta negativo y el timeout nunca dispara — VRF colgado hasta el `cancelDuel` manual.
+
+Cierra el ciclo con [`references/cryptoduels-machines.md`](references/cryptoduels-machines.md) § VRF Request: los guards de referencia usaban `Date.now()` dentro del guard; la implementación real los sustituye por reloj inyectable.
 
 **APIs clave v5 (no usar equivalentes v4):**
 
@@ -360,7 +403,13 @@ actor.start()
 
 **Widen types para evitar unsafe-argument warnings (v5.33.1)**: `AnyStateNode`, `AnyStateNodeDefinition`, `AnyTransitionDefinition` se widen para evitar warnings de argumentos inseguros. No afecta funcionalidad, solo typing. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate@5.33.1)`
 
-> **XState 6 beta** (v6.0.0-beta.1, 2026-11-06): Beta confirmado. El inline-function model reemplaza TODOS los action creators (`assign`, `raise`, `sendTo`, `spawnChild` eliminados). Breaking changes v5→v6 (`[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-beta.1)`):
+**`assertEvent` con genéricos (v5.33.4, 2026-11-07)**: `assertEvent` también estrecha el tipo cuando el evento está detrás de un parámetro genérico (`function f<TEvent extends SomeEventUnion>(event: TEvent)`), cuando `type` es unión de literales (`{ type: 'a' | 'b' }`), y conserva el prefijo desnudo en wildcards parciales. Antes compilaba pero todo acceso a propiedad posterior fallaba con "Property does not exist". Aplica a cualquier helper genérico del worker que estreche por `event.type`. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%405.33.4)`
+
+**Seguridad**: cero security advisories publicados en el repo de XState (consulta 2026-11-17). No hay CVE de runtime que justifique un upgrade de emergencia fuera del pin. `[fuente](https://github.com/statelyai/xstate/security/advisories)`
+
+> **XState 6 beta** (`6.0.0-beta.3`, 2026-11-15): beta abierta, **NO migrar**. Según el criterio de adopción del repo, una beta no entra: `5.33.x` sigue siendo la ruta principal (worker, duel lifecycle, VRF, operator tx).
+>
+> Modelo inline-function: los action creators `assign`, `raise`, `sendTo`, `spawnChild` ya no existen en v6; los targets de string del FSM quedan prohibidos (`[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-beta.1)`). Existe `@xstate/codemod` (`0.1.0-beta.3`, 2026-11-15) para la migración futura — **no** lo ejecutes mientras sea beta (`[fuente](https://registry.npmjs.org/@xstate/codemod)`).
 >
 > | v5 existente | v6 beta cambio | Impacto CryptoDuels |
 > |---|---|---|
@@ -368,41 +417,67 @@ actor.start()
 > | `xstate.done.actor.<id>` events | Genérico `xstate.done.actor` con payload filter | Cambiar listeners de actor |
 > | `snapshot._nodes` | `snapshot.nodes` | **Si se persisten snapshots en Redis → breaking** |
 > | `systemId` | `registryKey` | **Si se serializa en snapshots → breaking** |
+> | Campos serializados con prefijo `$`/`_` (`$actor`) | Renombrados (`'@actor'`) porque Mongo/Convex los rechazan | **Si guardas `JSON.stringify(snapshot)` en Redis → migrar claves** (`[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-beta.2)`) |
 > | `fromPromise(...)` | `createAsyncLogic(...)` | Refactorizar async actors |
 > | `@xstate/inspect` | Inline option en `setup()` | Remover import |
-> | `tsTypes: []` (typegen) | `schemas` (Zod/Standard Schema) | Cambiar config |
+> | `tsTypes: []` (typegen) | `schemas` (Zod/Standard Schema) | Cambiar config; Zod 4 ya cubre esto (`zod-4`) |
 > | `@xstate/immer` | Eliminado | Remover si se usa |
 >
-> **Snapshots Redis — verificación**: si CryptoDuels serializa `snapshot._nodes` o `systemId` en Redis, el upgrade a v6 requerirá migrar las claves a `snapshot.nodes` y `registryKey`. **Recomendación**: mantener v5.33.x hasta que v6 sea STABLE.
+> **`@xstate/effect` 1.0.0-beta.2** (2026-11-15) añade `causeFromError` para inspeccionar fallos de actor tipados — beta, no adoptar (`[fuente](https://github.com/statelyai/xstate/releases/tag/%40xstate/effect%401.0.0-beta.2)`).
+>
+> **Snapshots en Redis — estado del repo**: hoy no se persisten snapshots XState en Redis (solo aserciones en memoria: `apps/worker/src/vrf/vrf-request-machine.test.ts:206`). Cuando se persistan para recuperar tras restart, tres campos cambian nombre en v6 (`snapshot.nodes`, `registryKey`, prefijos `$`/`_`). Las *durable executions* (`durable.checkpoint/restore`, incluye inbox de eventos) siguen en beta (`[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-beta.2)`); la recuperación por replay de eventos on-chain (`duel-state-recovery`) cubre ese hueco hoy.
 >
 > **Decision para CryptoDuels**: XState v5 se mantiene como ruta principal (worker, duel lifecycle, VRF, operator tx). **No iniciar migración a v6** mientras esté en beta.
+
+---
+
+## Effect en el worker — frontera con las máquinas
+
+La máquina decide; Effect ejecuta. `apps/worker/package.json:43` pina `"effect": "4.1.2"`; latest stable `4.1.4` (2026-11-11) — mismo major, sin migración pendiente (`[fuente](https://registry.npmjs.org/effect)`).
+
+| Regla | Por qué |
+|---|---|
+| Guards y `assign` puros: cero `Effect.runPromise`, cero `await` | Un guard con I/O rompe los tests por tick y las aserciones de snapshot |
+| El actor recibe eventos; el worker convierte el `done`/estado terminal en un efecto (resolve, cancel, log) | El actor no conoce Redis, viem ni el store |
+| I/O del efecto con `CircuitBreaker`/`Schedule` de `resilience-patterns` | RPC y Redis fallan; reintento con backoff, no dentro de la transición |
+| Una sola capa por frontera (XState → Effect) | Dos orquestadores sobre el mismo flujo = doble resolución de duelo, fondos movidos dos veces |
+
+**Effect 4.1.3 / 4.1.4** (mismo minor, adoptables sin refactor): 4.1.3 añade el tipo `Rational` y arregla proto pollution en `Schema`; 4.1.4 añade helpers `WorkloadIdentity`, `HttpApi.RedactedNames` y arregla el finalizer de interrupción de `TestClock` (afecta tests con reloj falso — relevante aquí, donde los timeouts son eventos de reloj inyectable). Único breaking de 4.1.4: la generación de schema OpenRouter exige campos nuevos en fixtures, limitado a tool schemas MCP/OpenAI/Anthropic — ninguna ruta del worker los usa. `[4.1.3](https://github.com/Effect-TS/effect/releases/tag/effect%404.1.3)` · `[4.1.4](https://github.com/Effect-TS/effect/releases/tag/effect%404.1.4)`
+
+**LTS**: la línea 4.x recibe bug fixes hasta septiembre 2029 (mínimo 3 años desde cualquier 5.0), así que la máquina puede quedarse en `4.1.x` sin presión de major. `[fuente](https://effect.website/blog/releases/effect/40)`
 
 ---
 
 ## Testing
 
 ```typescript
-// Vitest — off-chain transitions
-describe('DuelStateMachine', () => {
-  it.each([
-    ['IDLE', 'MATCHED'],
-    ['MATCHED', 'DEPOSITED_BOTH'],
-    ['ACTIVE', 'VRF_PENDING'],
-    ['VRF_PENDING', 'RESOLVED'],
-    ['RESOLVED', 'CLAIMED'],
-  ] as const)('%s → %s es válida', (from, to) => {
-    expect(() => DuelStateMachine.validate(from, to)).not.toThrow()
-  })
+// packages/shared/src/types/duel-state-machine.test.ts — patrón real
+import { DuelStatus } from './duel.js'
+import { DuelStateMachine, InvalidTransitionError } from './duel-state-machine.js'
 
-  it.each([
-    ['IDLE', 'RESOLVED'],      // salto ilegal
-    ['RESOLVED', 'ACTIVE'],    // estado terminal
-    ['CLAIMED', 'MATCHED'],    // estado terminal
-  ] as const)('%s → %s lanza InvalidTransitionError', (from, to) => {
-    expect(() => DuelStateMachine.validate(from, to)).toThrow(InvalidTransitionError)
-  })
+// DuelStateMachine está tipado como Record<DuelStatus, ...>: los argumentos son
+// numéricos (0..4). Strings tipo 'IDLE'/'MATCHED' NO compilan aquí — esos son
+// estados de orquestación off-chain (§ Player Session), no DuelStatus.
+
+it.each([
+  [DuelStatus.PENDING, DuelStatus.ACTIVE],
+  [DuelStatus.PENDING, DuelStatus.CANCELLED],
+  [DuelStatus.ACTIVE, DuelStatus.RESOLVED],
+  [DuelStatus.ACTIVE, DuelStatus.EXPIRED],   // ADR-0021
+])('%s → %s es válida', (from, to) => {
+  expect(() => DuelStateMachine.validate(from, to)).not.toThrow()
+})
+
+it.each([
+  [DuelStatus.PENDING, DuelStatus.RESOLVED],   // salto ilegal
+  [DuelStatus.RESOLVED, DuelStatus.ACTIVE],    // terminal
+  [DuelStatus.EXPIRED, DuelStatus.ACTIVE],     // terminal
+])('%s → %s lanza InvalidTransitionError', (from, to) => {
+  expect(() => DuelStateMachine.validate(from, to)).toThrow(InvalidTransitionError)
 })
 ```
+
+**XState — test por tick con reloj inyectable**: para la machine del worker, enviar `TIMEOUT { nowMs }` con un valor del test (no `vi.useFakeTimers()`) y asertar `actor.getSnapshot().value` contra `'FULFILLED'` / `'TIMED_OUT'`. Patrón vivo: `apps/worker/src/vrf/vrf-request-machine.test.ts:206`.
 
 **Propiedad clave a testear**: cada estado debe ser alcanzable (no orphan states) y tener al menos un predecesor — excepto el estado inicial.
 

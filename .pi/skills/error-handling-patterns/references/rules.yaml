@@ -3,6 +3,41 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 
 rules:
+  - id: error-handling-patterns/version-effect
+    type: version
+    target: "apps/worker/package.json"
+    expect: "effect@^4.1.2"
+    description: "Effect 4.x (pin 4.1.2; latest 4.1.4 — 4.1.4 no cambia CircuitBreaker/Schedule/Cause)"
+    severity: warn
+
+  - id: error-handling-patterns/version-zod
+    type: version
+    target: "apps/worker/package.json"
+    expect: "zod@^4.6.7"
+    description: "Zod 4.6.7 — lazy error maps (4.6.0+), bounds de array/set/map antes de parsear (4.6.6+)"
+    severity: warn
+
+  - id: error-handling-patterns/version-viem
+    type: version
+    target: "apps/worker/package.json"
+    expect: "viem@^2.57.16"
+    description: "viem 2.57.16 en el worker: los fixes de error handling de 2.57.18+ (AbiDecodingSizeLimitExceededError, timeout sin poller huerfano, TypeError en OP Stack) quedan pendientes de bump"
+    severity: warn
+
+  - id: error-handling-patterns/version-pino
+    type: version
+    target: "apps/worker/package.json"
+    expect: "pino@^10.4.0"
+    description: "pino 10.4.0 — wide events de fondos en una linea con redact configurado"
+    severity: warn
+
+  - id: error-handling-patterns/zod-array-max
+    type: pattern
+    target: "packages/shared/src/**/*.ts"
+    expect: "\\.max\\("
+    description: "Arrays de entrada del cliente (WS) deben declarar .max() — Zod 4.6.6+ corta antes de parsear elementos"
+    severity: warn
+
   - id: error-handling-patterns/custom-errors-solidity
     type: anti-pattern
     target: "contracts/**/*.sol"

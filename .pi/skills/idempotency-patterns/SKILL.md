@@ -3,6 +3,7 @@ name: idempotency-patterns
 description: Patrones de idempotencia para operaciones on-chain, VRF callbacks, y WebSocket handlers en TypeScript. Exactly-once semantics, deduplicacion, retry-safe operations.
 trigger: "cuando implementes idempotencia, deduplicacion, retry-safe, o exactly-once semantics"
 scope: shared
+last_verified: 2026-11-17
 auto_invoke:
   - "implementar idempotencia"
   - "disenar operaciones retry-safe"
@@ -19,9 +20,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-22. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.56.x + ioredis 6.0.0 / Redis 8.x), frontend (viem 2.56.x), Ronin VRF nativo. Adaptado a CryptoDuels.
+> Verificado: 2026-11-17. Stack: Solidity 0.8.38 (Hardhat 3), worker Node 24 (viem 2.57.16 pin del repo, 2.58.0 estable; ioredis 6.0.x), Redis 8.2.x desplegado (IDMP exige servidor ≥8.6), Ronin VRF nativo. Adaptado a CryptoDuels.
 >
-> **Refresh 2026-09-22**: viem actualizado de 2.55.x a 2.56.x (additive changes: chains, QuickNode retry -32007 en 2.56.6 — https://github.com/wevm/viem/pull/5083, sin impacto en patrones de idempotencia). ioredis 6.0.0 estable.
+> **Refresh 2026-11-17**: viem 2.56.x → 2.57.16 (2.58.0 estable 2026-11-17), sin breaking changes en los patrones de esta skill. Tres cambios que sí tocan idempotencia: `waitForTransactionReceipt` acepta `signal` (2.57.18), `NonceManager.reset` acepta `nonce` (2.57.15) y `sendTransactionSync` ya no libera el nonce cuando el nodo aceptó la tx pero cortó la espera del receipt (2.57.15). Corregida la sección de streams: `NOMKSTREAM` **no** es idempotencia; la idempotencia real es `XADD ... IDMP` desde Redis 8.6. Fuente: https://github.com/wevm/viem/releases · https://redis.io/docs/latest/commands/xadd/
 
 # Idempotency Patterns
 
@@ -51,11 +52,23 @@ Hash determinista SHA-256 con `node:crypto`. Misma entrada = misma clave siempre
 Esta función actúa también como **request fingerprint**: si el mismo `key` llega con parámetros distintos, es un uso incorrecto (el cliente cambió el intent). Stripe devuelve HTTP 400 en ese caso — mismo comportamiento recomendado aquí. Ver `references/stripe-pattern.md`.
 
 ```typescript
-// pattern: apps/worker/src/infra/<module>.ts — this file does not exist yet.
-// There is no live idempotency-key helper in the worker today; the queue and
-// saga paths key on `eventKey`/ULID instead (see create-duel-saga-idempotency.ts).
-// Add one here when a path needs a deterministic request fingerprint.
+// pattern: not yet in the repo — the live paths key on `eventKey`
+// (create-duel-saga-idempotency.ts) and on client `requestId`
+// (ws/request-id-registry.ts). Add this only when a path needs a fingerprint
+// derived from server-side params, not a client-supplied id.
 import { createHash } from 'node:crypto'
+
+/** Serializacion canonica: claves ordenadas en TODOS los niveles. */
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value)
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return `{${entries
+    .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`)
+    .join(',')}}`
+}
 
 /** Genera clave de idempotencia determinista. */
 export function generateIdempotencyKey(opts: {
@@ -63,11 +76,7 @@ export function generateIdempotencyKey(opts: {
   action: string
   params?: Record<string, unknown>
 }): string {
-  let content = `${opts.entityId}:${opts.action}`
-  if (opts.params) {
-    const sorted = JSON.stringify(opts.params, Object.keys(opts.params).sort())
-    content += `:${sorted}`
-  }
+  const content = `${opts.entityId}:${opts.action}:${canonicalJson(opts.params ?? {})}`
   return createHash('sha256').update(content).digest('hex').slice(0, 32)
 }
 
@@ -78,6 +87,8 @@ const key = generateIdempotencyKey({
   params: { winner: '0xabc...', seed: '12345' },
 })
 ```
+
+> **Trampa**: `JSON.stringify(params, Object.keys(params).sort())` **no** ordena nada. El segundo argumento de `JSON.stringify` es una whitelist de propiedades que filtra en todos los niveles: `{a:{b:1}}` serializa como `{"a":{}}`, asi que dos params distintos colisionan en la misma clave y la dedup descarta una operacion legitima. Ordena las claves a mano (arriba).
 
 ## On-Chain Idempotency (Smart Contract)
 
@@ -141,11 +152,11 @@ export async function markEventProcessed(
 
 **Atención con reorgs**: verificar siempre el campo `removed: true` del log antes de procesar — un evento `removed` indica rollback por reorganización de cadena. Nunca procesar logs con `removed: true`.
 
+**Si esperas un receipt antes de procesar**: viem ≤ 2.57.16 devolvia un receipt **descartado** por reorg mientras esperaba confirmaciones; corregido en 2.57.17. Con el pin actual (2.57.16) un `waitForTransactionReceipt` con `confirmations` puede cerrar sobre un receipt que ya no existe — el `removed: true` del log sigue siendo la unica fuente segura. Fuente: https://github.com/wevm/viem/releases/tag/viem%402.57.17
+
 > Patrón completo con pipeline transaccional → `saga-orchestration §6`. En CryptoDuels el guard real de la saga no es este `SISMEMBER` sino **el valor de retorno de `SADD`** (`claimProcessed` en `create-duel-saga-idempotency.ts`): un `SISMEMBER` previo es check-then-act y deja pasar dos sagas concurrentes.
 
 ## Redis-Backed Idempotency (Worker)
-
-Para operaciones del worker que no son atomicas on-chain:
 
 > **ioredis 6.0.0 — RESP3 default** (BREAKING para connexiones existentes):
 > ioredis 6.x cambia el wire protocol a RESP3 por defecto. Para mantener RESP2
@@ -161,103 +172,77 @@ Para operaciones del worker que no son atomicas on-chain:
 > formato serializado diferente (arrays map vs array plain). Ver:
 > https://github.com/redis/ioredis/releases/tag/v6.0.0
 
-Para operaciones del worker que no son atomicas on-chain:
+Para operaciones del worker que no son atomicas on-chain. El worker **ya tiene** esta pieza viva: `apps/worker/src/ws/request-id-registry.ts` (`claimForReplay` + `storeOutcome`). Se usan **dos claves** por request, no una:
+
+| Clave | Comando | Para que |
+|---|---|---|
+| `idem:req:{scope}:{requestId}` | `SET 1 PX <window> NX` | claim atomico, first-writer-wins |
+| `idem:out:{scope}:{requestId}` | `SET <json> PX <window>` | outcome real, escrito **despues** de que el handler termina |
+
+**Tres estados, no dos**: `first` (ejecutar), `replay` (reenviar el outcome almacenado), `inFlight` (claim tomado, sin outcome → **no ejecutar**). Colapsar `inFlight` en `replay` es el bug que paga dos veces: el reintento leeria el sentinel de "en proceso" y lo trataria como resultado final.
 
 ```typescript
-// pattern: apps/worker/src/infra/<module>.ts — illustrative, not a real file.
-import { Redis } from 'ioredis'
+// apps/worker/src/ws/request-id-registry.ts — real, no ilustrativo
+export type ClaimResult =
+  | { kind: 'first' }                    // ganaste el claim → ejecuta el handler
+  | { kind: 'replay'; outcome: Outcome } // ya hay outcome → reenvia, no ejecutes
+  | { kind: 'inFlight' }                 // claim sin outcome → NO ejecutes
 
-const redis = new Redis(process.env.REDIS_URL!)
-const PREFIX = 'idem:'
-
-interface IdempotencyOptions {
-  ttlSeconds?: number   // Default: 3600 (1h)
-}
-
-/**
- * Execute an operation idempotently using Redis as dedup store.
- * Pattern: SET NX (atomic claim) → execute → keep key as proof.
- * If key exists → operation already processed, return cached result.
- */
-export async function withIdempotency<T>(
-  key: string,
-  handler: () => Promise<T>,
-  options: IdempotencyOptions = {},
-): Promise<{ result: T; wasDuplicate: boolean }> {
-  const { ttlSeconds = 3600 } = options
-  const cacheKey = `${PREFIX}${key}`
-
-  // Check for cached result
-  const cached = await redis.get(cacheKey)
-  if (cached) {
-    return { result: JSON.parse(cached), wasDuplicate: true }
-  }
-
-  // Atomic claim with SET NX (prevents race conditions)
-  const claimed = await redis.set(cacheKey, JSON.stringify({ processing: true }), 'EX', 60, 'NX')
-  if (!claimed) {
-    // Another worker is processing this — wait and return
-    await new Promise(r => setTimeout(r, 1000))
-    const result = await redis.get(cacheKey)
-    if (result) return { result: JSON.parse(result), wasDuplicate: true }
-    throw new Error(`Idempotency key ${key} claimed but no result after wait`)
-  }
-
-  try {
-    const result = await handler()
-    // Store result with TTL
-    await redis.set(cacheKey, JSON.stringify(result), 'EX', ttlSeconds)
-    return { result, wasDuplicate: false }
-  } catch (error) {
-    // Delete claim to allow retry
-    await redis.del(cacheKey)
-    throw error
-  }
-}
+// Protocolo (Stripe-style):
+const claimed = await redis.set(reqKey, '1', 'PX', windowMs, 'NX')
+// claimed === 'OK'   → first (o replay si outKey ya existia)
+// claimed === null   → get(outKey): hay outcome → replay | no hay → inFlight
 ```
+
+Reglas que se derivan de eso:
+
+- El claim **nunca** guarda el resultado. Un solo key obliga a sobrescribir el claim con el outcome: dos escrituras no atomicas, y ante un crash entre ejecucion y escritura el reintento lee el sentinel.
+- La ventana del outcome debe ser **la misma** que la del claim (`windowMs`), o el replay caduca antes que el claim.
+- **FAIL-OPEN declarado**: ante error de Redis el registry loguea `idempotency:redis_error` y devuelve `first` — disponibilidad sobre idempotencia estricta, porque `dedup.ts` (correlationId) y los guards de dominio siguen tapando el duplicado.
 
 ### Uso en VRF callback handler
 
 ```typescript
-// apps/worker/src/handlers/vrf-callback.ts
-import { withIdempotency, generateIdempotencyKey } from '../lib/idempotency'
+// apps/worker/src/events/processor.ts — patron, no archivo literal
+const WINDOW_MS = 60 * 60 * 1000  // 1h: callbacks tardios > 1h son anomalia on-chain
+const scope = `vrf:${chainId}`
 
-async function handleVRFCallback(requestId: string, randomSeed: bigint) {
-  const key = generateIdempotencyKey({
-    entityId: requestId,
-    action: 'vrf_callback',
-    params: { seed: randomSeed.toString() },
-  })
+const claim = await claimForReplay(redis, requestId, scope, WINDOW_MS)
+if (claim.kind === 'replay') return replay(claim.outcome)   // duplicado: reenvia, no ejecutes
+if (claim.kind === 'inFlight') return                       // otra instancia la tiene
 
-  const { result, wasDuplicate } = await withIdempotency(key, async () => {
-    // On-chain the contract also checks DuelStatus.ACTIVE — defense in depth
-    const duelId = await vaultContract.read.requestIdToDuelId([requestId])
-    const duel = await vaultContract.read.duels([duelId])
+// El contrato tambien chequea DuelStatus.ACTIVE — defense in depth
+const duel = await readDuelByRequestId(requestId)
+// Duplicado: skip silencioso, sin outcome. La primera ejecucion ya fue exitosa.
+if (duel.status !== DuelStatus.ACTIVE) return
 
-    if (duel.status !== DuelStatus.ACTIVE) {
-      return { duelId: duelId.toString(), skipped: true, reason: 'not_active' }
-    }
-
-    // The contract handles the resolution atomically
-    // Worker just needs to notify players via WebSocket
-    notifyDuelResolved(duelId, duel)
-    return { duelId: duelId.toString(), resolved: true }
-  })
-
-  if (wasDuplicate) {
-    logger.info('Duplicate VRF callback ignored', { requestId })
-  }
-}
+// La resolucion ocurre on-chain; el worker solo notifica
+const messages = await notifyDuelResolved(duel)
+await storeOutcome(redis, requestId, scope, WINDOW_MS, messages)
 ```
+
+Guardar el outcome **despues** de `notifyDuelResolved` es deliberado: si el push WS falla, no se persiste outcome y el reintento re-ejecuta la notificacion en vez de reenviar un `replay` vacio.
 
 ## Operator Nonce Queue (Transaction Idempotency)
 
 El operator envia transacciones on-chain — para evitar nonce collisions y duplicados, dos opciones:
 
-- **Opcion A (recomendada)**: viem 2.56.x `nonceManager` nativo (>= 2.16). Account-level, automatico, in-memory.
+- **Opcion A (recomendada, es la que el worker usa)**: viem `nonceManager` nativo (>= 2.16), importado en `apps/worker/src/operator/clients.ts`. Account-level, automatico, in-memory.
 - **Opcion B**: Mutex manual con `async-mutex` cuando necesitas control total (reset on failure, instrumentacion custom).
 
 Tradeoff clave: viem nativo es in-memory; si necesitas persistencia entre restarts del worker (multi-instance), combinar con Redis INCR — ver skill `operator-wallet-management`.
+
+### Los tres fixes de viem que deciden si un retry duplica o atasca la tx
+
+| Version | Cambio | Por que importa aqui |
+|---|---|---|
+| 2.57.15 | `sendTransactionSync`/`writeContractSync` ya no fallan ni liberan el nonce cuando el nodo acepto la tx pero corto la espera del receipt (`eth_sendRawTransactionSync`, error code 4) — y `fallback` deja de reenviar esa tx al siguiente nodo | Antes, un code 4 devolvia fallo con la tx ya aceptada: el retry reenviaba la misma operacion = segunda tx, y el nonce liberado invitaba a reusarlo |
+| 2.57.15 | `NonceManager.reset` acepta `nonce`, y `sendTransaction`/`sendTransactionSync` lo setean al nonce consumido cuando el send falla tras `consume` | Sin esto un fallo de red dejaba un hueco de nonce y todas las tx siguientes quedaban atascadas detras |
+| 2.57.18 | `waitForTransactionReceipt({ signal })` | Un `AbortSignal` con deadline corta la espera y rechaza con la razon del signal, en vez de dejar colgado el step de la saga |
+
+Fuente: https://github.com/wevm/viem/releases/tag/viem%402.57.15 · https://github.com/wevm/viem/releases/tag/viem%402.57.18
+
+**Carga**: con N duelos concurrentes todas las resoluciones comparten un solo operator y un solo nonce sequence. Un unico nonce filtrado congela la cola entera — estos tres paths son los que producian el filtrado, no un detalle cosmetico.
 
 > Ver detalle completo (ambas implementaciones, codigo) en `references/viem-nonce-manager.md`.
 
@@ -373,15 +358,23 @@ async function handleWsMessage(ws: WebSocket, raw: string) {
 
 Ver tambien: `message-protocol-design`, `ws-protocol`, `websocket-client-react`.
 
-## Redis 8.x Stream Idempotency (nuevo)
+## Redis Streams — produccion idempotente (`IDMP`, Redis ≥ 8.6)
 
-Redis 8.6 (Q1 2026) introdujo idempotencia nativa via streams — `XADD` con el flag `NOMKSTREAM` y `XADD ... MAXLEN ~ N` combinado con consumer groups permiten deduplicacion de eventos con semantica de exactly-once integrada en el motor de Redis.
+`XADD ... IDMP producer-id idempotent-id` da **produccion at-most-once** desde Redis 8.6: si el par `producer-id/idempotent-id` ya se uso, el comando devuelve el ID del entry original en lugar de crear un duplicado. `IDMPAUTO producer-id` genera y recuerda el `iid` solo. Solo aplica con ID autogenerado (`*`). La retencion se configura por stream con `XCFGSET key IDMP-DURATION/IDMP-MAXSIZE`, o global con `stream-idmp-duration`/`stream-idmp-maxsize`.
 
-Para CryptoDuels, esto podria reemplazar el patron manual de `SISMEMBER` en `events:processed` por un Redis Stream con consumer group dedicado para el event listener del worker. La ventaja: Redis gestiona el ack de idempotencia internamente en lugar de un Set manual.
+**Correccion de la version anterior de esta skill**: `NOMKSTREAM` (Redis 6.2) **no** es idempotencia — solo evita crear la clave si no existe. `MAXLEN ~` es trimming y los consumer groups son ack de entrega, no dedup de produccion. Nada de eso da exactly-once.
 
-> **Estado actual (MVP)**: El patron `SISMEMBER` de la seccion "On-Chain Event Dedup" sigue siendo valido y suficiente. Migrar a streams de Redis 8.x cuando se actualice el Redis server a 8.6+.
+Que cambia para CryptoDuels: el enqueue del Outbox pasa de dos escrituras (`SETNX` + `XADD`, no atomicas — un crash entre ambas pierde el mensaje o lo duplica) a **un comando**:
+
+```bash
+# un solo comando en vez de SETNX + XADD (dos escrituras, no atomicas)
+XADD ws:outbox IDMP worker-1 0xabc123:7 * dedupKey 0xabc123:7 duelId 42
+#                  └ producer └ iid     └ id *    └ field-value pairs
+```
+
+> **Estado actual (MVP): NO migrar todavia.** La instancia desplegada esta en la linea 8.2 (`docs/runbooks/redis-loss.md`), que no reconoce el token `IDMP` (cualquier Redis anterior a 8.6 lo rechaza en el parser de `XADD`). Gate de migracion: servidor ≥ 8.6 **y** `appendonly yes` con `aof-use-rdb-preamble yes` (los release notes piden evitar `IDMP`/`IDMPAUTO` cuando se corre `appendonly yes` con `aof-use-rdb-preamble no`). Hasta entonces el `SADD`/`SISMEMBER` de la seccion anterior es el patron vigente.
 >
-> Fuente: https://redis.io/docs/latest/develop/whats-new/8-6
+> Fuente: https://redis.io/docs/latest/commands/xadd/ · https://redis.io/docs/latest/commands/xcfgset/ · https://github.com/redis/redis/blob/8.6/00-RELEASENOTES
 
 ## Key Decisions
 
@@ -433,6 +426,8 @@ Cuando el worker detecta `DuelResolved` on-chain y debe notificar a los jugadore
 - **Outbox (worker)**: clave dedup `txHash:logIndex`, persistido en Redis Stream `ws:outbox` con SETNX antes de enqueue. Si push WS falla, el mensaje queda en stream para retry.
 - **Inbox (cliente)**: set de `dedupKey`/`correlationId` en `sessionStorage`, LRU 1000 keys. Mensajes con dedupKey ya visto se descartan.
 
+El `SETNX` + `XADD` del outbox son dos escrituras: un crash entre ambas deja la clave de dedup tomada sin mensaje en el stream (perdida silenciosa). La version de una sola escritura es `XADD ... IDMP <txHash>:<logIndex>` (Redis ≥8.6) — ver §Redis Streams para el gate de migracion.
+
 **Resultado**: end-to-end exactly-once. Outbox garantiza at-least-once durable; Inbox descarta duplicados. Combinado con `DuelStatus` on-chain, hay **3 capas defensivas**.
 
 > Ver detalle completo (codigo Outbox + Inbox, fuentes) en `references/outbox-inbox-patterns.md`.
@@ -447,7 +442,7 @@ Toda clave de idempotencia tiene una **ventana de validez** — pasada esa venta
 | Mensaje WS (`correlationId`) | 5 min | Ventana de reconnect |
 | HTTP `Idempotency-Key` | 24 h | Estándar Stripe / IETF draft |
 | Saga step (approve receipt) | 24 h | Ventana de retry de transacción |
-| VRF callback (Redis `withIdempotency`) | 1 h | Callbacks tardíos > 1h son anomalías on-chain |
+| VRF callback (`claimForReplay`, Redis) | 1 h | Callbacks tardíos > 1h son anomalías on-chain |
 
 **Regla**: siempre usar `SET key val NX EX ttl` (atómico) en lugar de `SETNX` + `EXPIRE` separados. Un crash entre los dos comandos deja la clave sin TTL — deadlock permanente.
 
@@ -487,6 +482,8 @@ TTL: 24 horas (estándar Stripe / IETF RFC draft). El header `X-Idempotent-Repla
 ## Replay Protection On-Chain (post-MVP)
 
 CryptoDuels MVP no usa firmas off-chain de jugadores (operator hace todas las tx). Si en el futuro se agregan firmas (gasless deposits, meta-transactions), aplicar EIP-712 + per-user nonces / Permit2 bitmap / EIP-3009 según caso.
+
+**Antes de firmar nada, subir a viem ≥ 2.57.20**: en ≤ 2.57.19 `getTypesForEIP712Domain` omitia los campos del domain que llegaban como `undefined`/`null`, asi que un domain con `chainId` **string** (payload JSON) se hasheaba y firmaba **sin chainId** — la misma firma vale en cualquier chain, que es exactamente el replay cross-chain que el nonce deberia bloquear. Fuente: https://github.com/wevm/viem/releases/tag/viem%402.57.20
 
 > Ver detalle (matriz EIP-712/3009/1344, antipatrón ECDSA malleability, RFC links) en `references/onchain-replay-protection.md`.
 

@@ -40,9 +40,9 @@ rules:
 
   - id: api-patterns/opaque-cursors
     type: pattern
-    target: "apps/web/src/**/*.ts"
-    expect: "Base64|opaque"
-    description: "Pagination cursors must be opaque (Base64-encoded), never raw DB IDs"
+    target: "apps/worker/src/infra/cursor-pagination.ts"
+    expect: "hmac|sign|encrypt|createCipher|randomUUID"
+    description: "Cursors must be non-parseable (AIP-158: base64 of JSON is NOT opacity, https://google.aip.dev/158). Current encodeCursor() is btoa(JSON.stringify(...)) — insufficient; needs HMAC/blob/server-side key"
     severity: warn
 
   - id: api-patterns/ulid-correlation
