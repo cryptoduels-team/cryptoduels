@@ -58,6 +58,16 @@ Solo teoría de cómo debe ser; nada de código ni estado actual.
   infra); (b) responsabilidad de la infraestructura — capacidad (Cloudflare, Railway, Vercel)
   que se paga cuando la carga lo exige, no se programa. Perspectiva Ponytail contra la
   sobreingeniería.
+- S11: MVP confirmado tal cual: «el MVP es poder entrar a CryptoDuels y que se cumpla la
+  visión principal». Excluidos (torneos, token, apuestas de terceros, KYC) quedan en el
+  papel como posibilidad futura, prácticamente excluidos; si algún día surge la razón, se
+  reabren con ADR.
+- S12: Juegos del MVP: «justo tal y como está ahora» — 3 de azar (Cara o Cruz, Dados,
+  Mayor o Menor) + Ajedrez y Pong. «No puede haber menos, no tiene que haber más. Ese es
+  el MVP y no se mueve de ahí.»
+- S13: Historial de duelos: requisito de primer día. «El jugador tiene que poder ver su
+  historial de duelos en todo momento. Es una función que no es muy complicada, tiene que
+  estar implementada, no es difícil.»
 
 ## Tasks
 
@@ -89,3 +99,14 @@ Solo teoría de cómo debe ser; nada de código ni estado actual.
 - L6 (2026-11-18): S9-S10 — criterios de lanzamiento confirmados + criterio nuevo de
   operación probada 30 días (propuesta del arquitecto aceptada); §10 reescrita con la división
   código/infraestructura y anti-patrón de sobreingeniería. VISION bump a 3.0.
+- L7 (2026-11-18): S11-S13 — SPEC v2.0: flujo de intents sustituido por cola por jugador
+  (ADR-0036), MVP en una frase, cinco juegos congelados, historial de primer día. Commit
+  ba1b153f4.
+- L8 (2026-11-18): ECONOMY 1.2 — apartados 1 y 2 (tiers+bounty) confirmados sin cambios;
+  palancas comerciales reescritas (Gas Sponsoring bloqueada por wallet del MVP, Fiat On-Ramp
+  variante enlace externo, Proof of Distribution activa para mainnet). Commit previo al L9.
+- L9 (2026-11-18): aclaración del director: «el jugador paga TODO: VRF, gas, RON...
+  Nosotros NADA» — verificado contra código real (createDuelFromQueue permisionless y
+  payable, worker no firma, settleSkillDuel permisionless pero hoy lo presenta el worker).
+  ECONOMY «Quién paga qué» + asimetría VRF + patrón escrow reescritos al estado ADR-0036;
+  SPEC §4.5 alineada. Commit ef750c6a4.
