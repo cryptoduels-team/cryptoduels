@@ -1,7 +1,7 @@
 # Vault — Constitución del dominio
 
 > **Status**: Active · **Versión**: 1.1 · **Última actualización**: 2026-05-04
-> **Currency**: partially verified 2026-11-01. ✅ CryptoDuelsVault.sol exists with AccessControl, UUPS, VRF, emergencyCancel, createDuel, withdraw, pause. ✅ Intent surface verified: `createDuelIntent`/`joinDuel`/`cancelDuelIntent`/`expireDuelIntent` in CryptoDuelsVaultIntents.sol, with events `DuelIntentCreated` (VaultAdmin.sol), `DuelIntentConsumed` (VaultIntents.sol) and `SkillGameTypeUpdated` (VaultAdmin.sol). ✅ Skill classification setter verified (VaultAdmin.sol). ✅ Expiration and fallback verified: `expireDuel()` (permissionless) sets `DuelStatus.EXPIRED` and emits `DuelExpired`, and the announce/execute fallback pair exists in the reaper path. Storage-layout baselines exist. ❌ Not verified: all INV-X test file paths and traceability; the historical 100% mutation score was not re-run. · **Owner**: cryptoduels-team
+> **Currency**: partially verified 2026-11-18 (§2 escrow actualizado a ADR-0036: enterQueue/createDuelFromQueue; intents superseded). ✅ CryptoDuelsVault.sol exists with AccessControl, UUPS, VRF, emergencyCancel, createDuel, withdraw, pause. ✅ Intent surface verified: `createDuelIntent`/`joinDuel`/`cancelDuelIntent`/`expireDuelIntent` in CryptoDuelsVaultIntents.sol, with events `DuelIntentCreated` (VaultAdmin.sol), `DuelIntentConsumed` (VaultIntents.sol) and `SkillGameTypeUpdated` (VaultAdmin.sol). ✅ Skill classification setter verified (VaultAdmin.sol). ✅ Expiration and fallback verified: `expireDuel()` (permissionless) sets `DuelStatus.EXPIRED` and emits `DuelExpired`, and the announce/execute fallback pair exists in the reaper path. Storage-layout baselines exist. ❌ Not verified: all INV-X test file paths and traceability; the historical 100% mutation score was not re-run. · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del contrato custodio de fondos.
 > **NO es** documentación del código (eso vive en `CryptoDuelsVault.sol` y `docs/SECURITY.md`).
 > **SÍ es** la base que cualquier upgrade o nuevo flujo del vault debe respetar y por la cual se le valida.
@@ -40,15 +40,14 @@ El vault es el **único custodio** de los USDC del sistema. Recibe depósitos, e
                      credita `actualReceived = after - before` (USDC fee-on-transfer safe);
                      emite `Deposited`
 
-[2] ESCROW           v3.0: el jugador que lleva más tiempo en cola firma
-                     `createDuelIntent` (bloquea su `entry`); el segundo firma
-                     `joinDuel` (bloquea la suya). El vault resta de `balances`
-                     de cada uno, suma a `duels[id].escrow`, marca
-                     `inDuel[A] = inDuel[B] = true`, pide VRF si el juego es de
-                     azar y emite `DuelCreated` + `DuelIntentConsumed`.
-                     *(Legacy, tras el interruptor `operatorDuelCreationDisabled`:
-                     el operator firmaba `createDuel(A, B, gameType, tier)`.
-                     Ver ADR-0022 y ADR-0026.)*
+[2] ESCROW           v3.1 (ADR-0036): el jugador bloquea su stake al firmar
+                     `enterQueue` (el escrow nace en la cola, no en el duelo);
+                     cualquiera de los dos firma `createDuelFromQueue`, que
+                     consume ambas marcas atómicamente, marca
+                     `inDuel[A] = inDuel[B] = true`, pide VRF con el `msg.value`
+                     del firmante si el juego es de azar y emite `DuelCreated`.
+                     *(Superseded: `createDuelIntent`/`joinDuel` de ADR-0022/0026;
+                     antes de eso, el operator firmaba `createDuel`. Ver ADR-0036.)*
 
 [3] RESOLVE          azar: VRF coordinator invoca `_fulfillRandomSeed`;
                      skill: operator invoca `resolveSkillDuel(id, winner, replayHash)`;

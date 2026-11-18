@@ -89,7 +89,6 @@ const POT = AMOUNT * 2n;
 const EXPECTED_FEE = (POT * BigInt(FEE_BPS)) / 10_000n; // 0.80 USDC
 const EXPECTED_PRIZE = POT - EXPECTED_FEE; // 9.20 USDC
 const DEPOSIT = AMOUNT + 1_000_000n; // entry + 1 USDC buffer
-const JOIN_VALUE = 1_000_000_000_000_000_000n; // 1 RON — see SAIGON-E2E.md
 const SEED = 0x1234_5678_9abc_def0_1234_5678_9abc_def0n;
 
 /**
@@ -118,8 +117,10 @@ const pub = createPublicClient({ transport: http(RPC) });
 interface ScriptWallet {
   readonly account: { readonly address: Address };
   sendTransaction(args: {
-    data: Hex;
-    gas: bigint;
+    data?: Hex;
+    to?: Address;
+    value?: bigint;
+    gas?: bigint;
     maxFeePerGas: bigint;
     maxPriorityFeePerGas: bigint;
   }): Promise<Hex>;
@@ -272,6 +273,26 @@ async function main(): Promise<void> {
   }
   const ronAtStart = await pub.getBalance({ address: vault });
 
+  // The fee a duel creator forwards is a vault setting, not a constant: the
+  // script hardcoded 1 RON and then failed on a wallet holding less, after gas
+  // had already been spent. Read it, and top both players up so a rerun on a
+  // drained wallet proves the contract instead of the wallet's balance.
+  const vrfFee = await readBig(vault, VAULT_ART.abi, 'vrfFeeFallback');
+  console.log(`\nvrfFeeFallback on this vault: ${vrfFee} wei`);
+  for (const player of [playerA, playerB]) {
+    const need = vrfFee * 4n;
+    const have = await pub.getBalance({ address: player.account.address });
+    if (have < need) {
+      const hash = await deployer.sendTransaction({
+        to: player.account.address,
+        value: need - have,
+        ...FEES,
+      });
+      await pub.waitForTransactionReceipt({ hash });
+      console.log(`  funded ${player.account.address} with ${need - have} wei (${hash})`);
+    }
+  }
+
   for (const [label, player] of [
     ['A', playerA],
     ['B', playerB],
@@ -285,25 +306,26 @@ async function main(): Promise<void> {
     );
   }
 
-  const intentReceipt = await write(playerA, vault, VAULT_ART.abi, 'createDuelIntent', [0, TIER]);
-  const intent = findEvent(intentReceipt.logs, VAULT_ART.abi, 'DuelIntentCreated');
-  if (!intent) throw new Error('DuelIntentCreated event missing');
-  console.log(`\nintent ${intent.intentId} created (tx ${intentReceipt.transactionHash})`);
+  // ADR-0036: each player locks their stake in the queue, then one of them
+  // builds the duel. Nobody needs the operator for either step.
+  for (const player of [playerA, playerB]) {
+    await write(player, vault, VAULT_ART.abi, 'enterQueue', [0, TIER]);
+  }
 
-  const joinReceipt = await write(
-    playerB,
+  const createReceipt = await write(
+    playerA,
     vault,
     VAULT_ART.abi,
-    'joinDuel',
-    [intent.intentId],
-    JOIN_VALUE,
+    'createDuelFromQueue',
+    [playerA.account.address, playerB.account.address, 0, TIER],
+    vrfFee,
   );
-  const duelCreated = findEvent(joinReceipt.logs, VAULT_ART.abi, 'DuelCreated');
-  const randomness = findEvent(joinReceipt.logs, MOCK_ART.abi, 'RandomnessRequested');
+  const duelCreated = findEvent(createReceipt.logs, VAULT_ART.abi, 'DuelCreated');
+  const randomness = findEvent(createReceipt.logs, MOCK_ART.abi, 'RandomnessRequested');
   if (!duelCreated || !randomness)
     throw new Error('DuelCreated / RandomnessRequested events missing');
   const duelId = duelCreated.duelId;
-  console.log(`duel ${duelId} created (tx ${joinReceipt.transactionHash})`);
+  console.log(`duel ${duelId} created (tx ${createReceipt.transactionHash})`);
 
   check('escrow holds both entries', await readBig(vault, VAULT_ART.abi, 'totalEscrow'), POT);
 
@@ -404,16 +426,16 @@ async function main(): Promise<void> {
     const aBefore = await readBig(vault, VAULT_ART.abi, 'balances', [playerA.account.address]);
     const bBefore = await readBig(vault, VAULT_ART.abi, 'balances', [playerB.account.address]);
 
-    const stuckIntent = await write(playerA, vault, VAULT_ART.abi, 'createDuelIntent', [0, TIER]);
-    const stuckIntentEvent = findEvent(stuckIntent.logs, VAULT_ART.abi, 'DuelIntentCreated');
-    if (!stuckIntentEvent) throw new Error('DuelIntentCreated missing on the stuck duel');
+    for (const player of [playerA, playerB]) {
+      await write(player, vault, VAULT_ART.abi, 'enterQueue', [0, TIER]);
+    }
     const stuckJoin = await write(
-      playerB,
+      playerA,
       vault,
       VAULT_ART.abi,
-      'joinDuel',
-      [stuckIntentEvent.intentId],
-      JOIN_VALUE,
+      'createDuelFromQueue',
+      [playerA.account.address, playerB.account.address, 0, TIER],
+      vrfFee,
     );
     const stuckDuel = findEvent(stuckJoin.logs, VAULT_ART.abi, 'DuelCreated');
     if (!stuckDuel) throw new Error('DuelCreated missing on the stuck duel');
@@ -445,15 +467,32 @@ async function main(): Promise<void> {
       BigInt((expired as readonly unknown[])[5] as bigint),
       4n,
     );
-    check(
-      'player A refunded in full (no fee)',
-      await readBig(vault, VAULT_ART.abi, 'balances', [playerA.account.address]),
-      aBefore,
+    // Expiry is NOT a full refund, and that is the implemented rule: `expireDuel`
+    // charges the matched fee (so a refund never becomes a free option on the
+    // matchmaker) and pays `expirationBounty` to whoever expires the duel. The
+    // old assertion here expected "refunded in full" and failed against correct
+    // code — it was written for a rule the contract does not have. This asserts
+    // the arithmetic instead, and that nothing leaks.
+    const bounty = await readBig(vault, VAULT_ART.abi, 'expirationBounty');
+    const expiredDuel = expired as readonly unknown[];
+    const stuckAmount = BigInt(expiredDuel[2] as bigint);
+    const matchedBps = BigInt(expiredDuel[10] as bigint);
+    const stuckPot = stuckAmount * 2n;
+    const stuckFee = (stuckPot * matchedBps) / 10_000n;
+    const cappedBounty = bounty > (stuckPot - stuckFee) / 2n ? (stuckPot - stuckFee) / 2n : bounty;
+    const refundEach = (stuckPot - stuckFee - cappedBounty) / 2n;
+    console.log(
+      `\nexpiry accounting: pot ${stuckPot} - fee ${stuckFee} - bounty ${cappedBounty} → ${refundEach} each`,
     );
     check(
-      'player B refunded in full (no fee)',
+      'player A refunded what the fee and bounty leave',
+      await readBig(vault, VAULT_ART.abi, 'balances', [playerA.account.address]),
+      aBefore - stuckAmount + refundEach,
+    );
+    check(
+      'player B refunded what the fee and bounty leave',
       await readBig(vault, VAULT_ART.abi, 'balances', [playerB.account.address]),
-      bBefore,
+      bBefore - stuckAmount + refundEach,
     );
     check('escrow released after expiry', await readBig(vault, VAULT_ART.abi, 'totalEscrow'), 0n);
     check('vault native RON after expiry', await pub.getBalance({ address: vault }), 0n);

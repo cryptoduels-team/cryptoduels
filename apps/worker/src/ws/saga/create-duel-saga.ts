@@ -1,15 +1,19 @@
 /**
- * Create Duel Saga — orchestrates the match→createDuel→notify flow with compensation.
+ * Create Duel Saga — orchestrates the match→notify→compensation flow.
  *
- * Refactored from a 333-line monolith into a step-based architecture:
- *   1. notifyPlayers (best-effort)
- *   2. acquireFencingToken (optional)
- *   3. submitCreateDuel (on-chain, with timeout + circuit breaker)
- *   4. fastPathOnReceiptSuccess (optional, trust-chain)
+ * After ADR-0036 (queue-entry-payments T4), the worker no longer signs
+ * createDuel. The pairing saga now only notifies both players to call
+ * createDuelFromQueue() themselves (permissionless in the new contract;
+ * stakes already escrowed by enterQueue).
  *
- * On failure: receipt-check guard → compensate (clearDuel, requeue, notify, log).
- * After the irreversible boundary (resolveDuel), compensation is skipped and
- * the saga is marked failed-needs-manual with a DLQ entry.
+ * Steps:
+ *   1. notifyPlayers (match:pending) — best-effort
+ *   2. on-chain inDuel pre-flight check — best-effort guard
+ *   3. notify both players (match:commit_required) — best-effort
+ *
+ * On failure: requeue both players (clearDuel + requeue + notify + log).
+ * The duel announcement does NOT depend on the worker — apps/worker/src/events/commands/created.ts
+ * handles DuelCreated and sends match:found.
  *
  * The top-level API is unchanged — all existing tests pass without modification.
  */
@@ -17,30 +21,17 @@
 import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
-import type { FencingToken } from '../../concurrency/fencing-token.js';
-import { DuelTxHashError } from '../../duels/creator.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { logger, WideEvent } from '../../logger.js';
-import {
-  receiptConfirmsNoCompensation,
-  compensate as sagaCompensate,
-} from './create-duel-compensate.js';
+import { compensate as sagaCompensate } from './create-duel-compensate.js';
 import {
   emitDedupRejected,
   errorMsg,
   removeProcessedSafe,
   runDedupGate,
 } from './create-duel-saga-idempotency.js';
-import {
-  createFencingTokenStep,
-  createNotifyPendingStep,
-  createOnReceiptSuccessStep,
-  createSubmitDuelStep,
-  resetDuelCircuitBreaker,
-} from './create-duel-saga-steps.js';
-
-export { resetDuelCircuitBreaker };
+import { createNotifyCommitStep, createNotifyPendingStep } from './create-duel-saga-steps.js';
 
 import {
   createRedisSagaEngine,
@@ -96,61 +87,35 @@ export interface DuelSagaContext extends SagaContext {
   player2: `0x${string}`;
   gameType: GameType;
   tierId: number;
-  txHash?: `0x${string}`;
-  fenceTokenValue?: bigint;
   eventKey?: string;
   redis?: Redis;
   error?: string;
 }
 
-// ── Receipt-check helper (extracted to create-duel-compensate.ts) ────
-
-// ── SagaDeps interface ───────────────────────────────────────────────
+// ── SagaDeps interface ────────────────────────────────────────────────
 
 export interface SagaDeps {
   /**
-   * Optional pre-flight: reads `vault.inDuel(player)` before the createDuel tx.
+   * Optional pre-flight: reads `vault.inDuel(player)` before the notification.
    *
-   * The authority is the vault, not this check: `openDuelIntent` and `joinDuel`
-   * both revert with `PlayerInDuel` when either player is already in a duel
-   * (CryptoDuelsVaultIntents.sol:77 and :191-192). This only avoids sending a
-   * transaction that is already doomed, so it stays optional on purpose and no
-   * production path wires it.
+   * The authority is the vault, not this check: `createDuelFromQueue`
+   * requires both players to be escrowed for the same tier and game type.
+   * This only avoids a notification that is already doomed, so it stays
+   * optional on purpose and no production path wires it.
    */
   readonly onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
-  readonly duelCreator: {
-    createDuel(
-      p1: `0x${string}`,
-      p2: `0x${string}`,
-      gameType: GameType,
-      tierId: number,
-    ): Promise<`0x${string}`>;
-    cancelDuel?(duelId: bigint): Promise<`0x${string}`>;
-  };
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: {
     notifyPlayers(addresses: `0x${string}`[], msg: Record<string, unknown>): void;
     notifyPlayer(address: `0x${string}`, msg: Record<string, unknown>): boolean;
   };
-  /**
-   * Optional receipt check, and optional on purpose: when it is absent, the
-   * compensation step still runs (MK-10 pins this). The alternative — refusing to
-   * compensate because the outcome is unknown — leaves the player worse off. Every
-   * production path wires it through `buildBotSagaDeps`.
-   */
-  readonly receiptCheck?: (txHash: string) => Promise<{ status: 'success' | 'failure' } | null>;
-  readonly onReceiptSuccess?: (txHash: string) => Promise<void>;
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
-  readonly config?: {
-    vrfTimeoutMs?: number;
-  };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
   readonly onRequeuedTimeout?: (
     player: `0x${string}`,
     tierId: number,
     gameType: GameType,
   ) => Promise<void>;
-  readonly fencingToken?: FencingToken;
   readonly redis?: Redis;
 }
 
@@ -158,7 +123,6 @@ export interface SagaOptions {
   readonly eventKey?: string;
 }
 
-export { clearDuelWithRetry, compensate } from './create-duel-compensate.js';
 export {
   generateMatchEventKey,
   resetProcessedEventKeys,
@@ -189,9 +153,7 @@ export async function createDuelSaga(
   const steps: SagaStep<DuelSagaContext>[] = [
     createNotifyPendingStep(deps),
     createOnChainInDuelCheckStep(deps),
-    createFencingTokenStep(deps),
-    createSubmitDuelStep(deps),
-    createOnReceiptSuccessStep(deps),
+    createNotifyCommitStep(deps),
   ];
 
   // Durable saga ID — used as the Redis key suffix so a crash can be
@@ -222,7 +184,6 @@ export async function createDuelSaga(
     await engine;
     new WideEvent('saga:duel:create')
       .add('playerId', player1)
-      .add('duelId', ctx.txHash?.toString())
       .add('gameType', gameType)
       .add('tierId', tierId)
       .add('outcome', 'ok')
@@ -231,9 +192,6 @@ export async function createDuelSaga(
     return; // Success — all steps completed
   } catch (err) {
     ctx.error = err instanceof Error ? err.message : String(err);
-    if (err instanceof DuelTxHashError) {
-      ctx.txHash = err.txHash;
-    }
   }
 
   // ── Compensation path ──
@@ -243,35 +201,8 @@ export async function createDuelSaga(
     await removeProcessedSafe(options.eventKey, deps.redis);
   }
 
-  // Trust-chain: if a receipt confirms the duel went on-chain, do NOT
-  // compensate — the ok wide event fires inside the helper.
-  if (
-    await receiptConfirmsNoCompensation(
-      ctx,
-      { player1, player2 },
-      gameType,
-      tierId,
-      deps,
-      _wideStart,
-    )
-  ) {
-    return;
-  }
-
-  // ── Irreversible boundary wiring point ──
-  // NOTE: createDuelSaga does NOT consume ctx._pastIrreversibleBoundary today
-  // because no step declares irreversibleBoundaryIndex (the engine supports
-  // it; see saga-step.ts). When a future step (e.g. an in-saga resolveDuel)
-  // declares one, wire here:
-  //   if (ctx._pastIrreversibleBoundary) {
-  //     await handleIrreversibleBoundary(ctx, { player1, player2 }, deps,
-  //       ctx.txHash, _wideStart);
-  //     return; // Do NOT compensate — funds are already on-chain
-  //   }
-  // The handler + contract tests (IRREV.1-3) live in
-  // create-duel-saga-irreversible.ts and already cover the semantics.
-
   // Compensate as usual (pre-resolve failures)
+  // Stryker disable next-line CallExpression: log line; removal alters no behavior
   logger.error('saga:duel:failed', { player1, player2, error: ctx.error });
   const result = await sagaCompensate(match, gameType, tierId, deps, ctx.error);
   // D4.2: saga catch-all emits CompensationEscalation with root error.
@@ -306,7 +237,6 @@ export async function createDuelSaga(
   // ── Wide event (canonical log line) ─────────────────────────────
   new WideEvent('saga:duel:create')
     .add('playerId', player1)
-    .add('duelId', ctx.txHash?.toString())
     .add('gameType', gameType)
     .add('tierId', tierId)
     .add('outcome', 'error')

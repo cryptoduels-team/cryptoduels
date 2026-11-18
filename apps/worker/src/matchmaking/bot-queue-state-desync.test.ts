@@ -87,7 +87,7 @@ describe('bot queue state desync recovery', () => {
     expect(removePlayerSpy).toHaveBeenCalledWith(BOT);
   });
 
-  it('BD.4 — bot in queue with matching info AND tryMatch returns a pair: bot:match_found is logged', async () => {
+  it('BD.4 — bot in queue with matching info AND tryMatch returns a pair: bot:match_found is logged and saga notifications fire', async () => {
     // Regression: the new `botInThisQueue` gate must not block the happy path.
     await deps.matchmaking.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
     await deps.matchmaking.addPlayer(BOT, TIER_1, COIN_FLIP);
@@ -98,7 +98,10 @@ describe('bot queue state desync recovery', () => {
     expect(capture.fields('info', 'bot:match_found')).toContainEqual(
       expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
     );
-    expect(vi.mocked(deps.duelCreator.createDuel)).toHaveBeenCalledOnce();
+    // After ADR-0036: the saga sends notifications, not duelCreator.createDuel
+    // at least 3 calls: 1x match:pending + 2x match:commit_required (one per player)
+    expect(vi.mocked(deps.sessions.notifyPlayers).mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(vi.mocked(deps.sessions.notifyPlayer).mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
   it('BD.5 — desync recovery is capped: after MAX attempts logs exhausted and stops', async () => {

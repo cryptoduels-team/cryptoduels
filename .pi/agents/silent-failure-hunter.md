@@ -1,7 +1,7 @@
 ---
 name: silent-failure-hunter
 description: "Detects silent failures, swallowed errors, and hidden edge cases in PR changes"
-model: nan/qwen3.6
+model: qdivzero/unlimited:qwen/qwen-3.8-27b
 thinking: high
 tools:
   - "*": false

@@ -4,6 +4,11 @@
  * Groups D (auto-leave/stale-state), E (duel lifecycle timing), F (stress/chaos).
  *
  * Uses REAL MatchmakingQueue (in-memory). Only external deps are mocked.
+ *
+ * After ADR-0036: the saga sends match:commit_required notifications
+ * via sessions.notifyPlayer, not duelCreator.createDuel. commitCount(deps)
+ * counts those calls. One successful match = 2 notifications.
+ * Failure injection: onChainDuelCheck returns true → compensation.
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
@@ -26,6 +31,7 @@ import {
   resetBotRecoveryState,
   scheduleBotMatch,
 } from './bot.js';
+import { commitCount } from './bot-test-helpers.js';
 import { MatchmakingQueue } from './queue.js';
 
 // ── Local aliases (preserve test readability) ────────────────────────
@@ -110,8 +116,13 @@ describe('Adversarial Matchmaking (Part 2)', () => {
       expect(info?.gameType).toBe(DICE);
 
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER, BOT, DICE, T1);
+      expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
+      // Verify gameType is DICE (the one after auto-leave)
+      const calls = vi.mocked(deps.sessions.notifyPlayer).mock.calls;
+      const gameTypes = calls
+        .filter((c) => (c[1] as { type?: string })?.type === 'match:commit_required')
+        .map((c) => (c[1] as { payload: { gameType: number } }).payload.gameType);
+      expect(new Set(gameTypes)).toContain(DICE);
     });
 
     it('D.2 — player in duel (stale), joins new game: stale-state recovery', async () => {
@@ -129,7 +140,7 @@ describe('Adversarial Matchmaking (Part 2)', () => {
       expect(result).toBe('success');
 
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+      expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
     });
   });
 
@@ -137,20 +148,29 @@ describe('Adversarial Matchmaking (Part 2)', () => {
 
   describe('E: Duel lifecycle timing', () => {
     it('E.1 — createDuel fails: compensation clears both, human requeued', async () => {
-      // When createDuel throws, compensateFailedDuel clears inDuel
+      // When onChainDuelCheck returns true, compensation clears inDuel
       // for both players and re-queues the human.
       const queue = new MatchmakingQueue();
-      const deps = makeDeps({ matchmaking: queue });
-      (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-        new Error('tx reverted'),
-      );
 
-      await fullGame(deps, PLAYER, T1, COIN);
+      // Pre-populate: bot first, then human
+      await queue.addPlayer(BOT, T1, COIN);
+      await queue.addPlayer(PLAYER, T1, COIN);
+
+      const deps = makeDeps({
+        matchmaking: queue,
+        onChainDuelCheck: async (address: `0x${string}`) =>
+          address.toLowerCase() === BOT.toLowerCase(),
+      });
+
+      // Use scheduleBotMatch → handleBotAlreadyInQueue → compensation
+      scheduleBotMatch(T1, COIN, deps);
+      await vi.advanceTimersByTimeAsync(200);
 
       expect(await queue.isInDuel(PLAYER)).toBe(false);
       expect(await queue.isInDuel(BOT)).toBe(false);
       expect(await queue.isInQueue(PLAYER)).toBe(true);
-      expect(deps.sessions.notifyPlayers).toHaveBeenCalled();
+      // Compensation doesn't send commit notifications
+      expect(commitCount(deps)).toBe(0);
     });
 
     it('E.2 — createDuel succeeds: both in duel, queue empty', async () => {
@@ -162,6 +182,8 @@ describe('Adversarial Matchmaking (Part 2)', () => {
       expect(await queue.isInDuel(PLAYER)).toBe(true);
       expect(await queue.isInDuel(BOT)).toBe(true);
       expect(await queue.queueDepth(T1, COIN)).toBe(0);
+      // 1 match = 2 notifications
+      expect(commitCount(deps)).toBe(2);
     });
 
     it('E.3 — DuelResolved: clearDuel for both -> both can rejoin', async () => {
@@ -198,7 +220,8 @@ describe('Adversarial Matchmaking (Part 2)', () => {
       await queue.clearDuel(BOT);
 
       await fullGame(deps, PLAYER, T1, COIN);
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+      // 2 matches = 4 notifications
+      expect(commitCount(deps)).toBe(4);
     });
   });
 
@@ -237,7 +260,7 @@ describe('Adversarial Matchmaking (Part 2)', () => {
       // Player "disconnects" — no cleanup
       await vi.advanceTimersByTimeAsync(BOT_DELAY + 100);
 
-      expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
+      expect(commitCount(deps)).toBe(2); // 1 match = 2 notifications
     });
 
     it('F.3 — same player queue:join twice rapidly: no duplicate entries', async () => {

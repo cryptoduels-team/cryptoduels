@@ -64,6 +64,12 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('wagmi', () => ({
   usePublicClient: () => ({}),
+  // StuckDuelRecovery reads these; in this suite the duels under test are not
+  // stuck (no scripted chain), so every read returns empty and the component
+  // renders null. Writes must never be reachable from here.
+  useReadContract: () => ({ data: undefined, isLoading: false }),
+  useBlockNumber: () => ({ data: undefined }),
+  useWriteContract: () => ({ writeContractAsync: vi.fn() }),
 }));
 
 vi.mock('@cryptoduels/shared/constants/tiers', () => ({
@@ -421,13 +427,13 @@ describe('LiveDuelContent — handlers wiring', () => {
 });
 
 describe('LiveDuelContent — Bot indicator + DuelNav wiring', () => {
-  it('LDC.10 — ws.isOpponentBot=true shows "Jugando contra Bot" badge', () => {
+  it('LDC.12 — ws.isOpponentBot=true shows "Jugando contra Bot" badge', () => {
     wsContextRef.current.isOpponentBot = true;
     render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByText(/Jugando contra Bot/i)).toBeInTheDocument();
   });
 
-  it('LDC.11 — phase !== "result" sets DuelNav hideBalance=true', () => {
+  it('LDC.13 — phase !== "result" sets DuelNav hideBalance=true', () => {
     render(<LiveDuelContent />, { wrapper: CombinedWrapper });
     expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });

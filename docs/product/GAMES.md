@@ -1,6 +1,6 @@
 # CryptoDuels — Juegos
 
-> **Status: normative** · **Clase N** para reglas de juego y catálogo · Versión **1.1** · 2026-10-25
+> **Status: normative** · **Clase N** para reglas de juego y catálogo · Versión **1.2** · 2026-11-18
 >
 > El catálogo con columna `Estado` y las reglas de resolución viven en
 > [`SPEC.md`](SPEC.md) §5. Este documento las desarrolla: fórmulas, animaciones, plugins y
@@ -82,28 +82,14 @@ Lógica frontend (display):
 > lado. La forma correcta es `(seed >> 8) % 2`, que es la que aparece en el bloque de código y la
 > que debe implementar el resolver.
 
-### Fase de elección (v2) — `[PENDIENTE]`, NO vigente
+### Fase de elección (v2) — **RETIRADA** (decisión del director, 2026-11-18)
 
-> **Estado: especificado, no aprobado.** Esta fase no forma parte del MVP y **no** debe
-> implementarse sin un ADR que la apruebe. Razón: añade un `setChoice()` on-chain, es decir **una
-> transacción más por duelo**, y el modelo de costes de `ECONOMY.md` está medido sobre el flujo sin
-> ella. Aprobarla cambia el coste marginal por duelo y la máquina de estados de `SPEC.md` §6.
-
-Bajo esta propuesta, tras el emparejamiento uno de los dos jugadores (elegido 50/50 por el
-servidor) tendría 10 segundos para elegir Cara o Cruz:
-
-1. `match:found` — ambos jugadores notificados
-2. `duel:choice_required` — servidor elige al azar quien decide
-3. El jugador elegido tiene 10s para enviar `duel:choose` con `CARA` o `CRUZ`
-4. Si no elige en 10s — servidor asigna lado aleatoriamente
-5. `duel:choice_made` — ambos notificados
-6. `setChoice()` on-chain — contrato almacena la elección
-7. VRF request — `duel:resolving` — `duel:resolved`
-
-**On-chain**: `setChoice(duelId, choice)` almacena la elección antes del VRF.
-La resolución usa la elección: `isHeads ? caraPlayer : cruzPlayer`.
-
-**Probabilidad**: 50/50 sin cambio. La elección solo da agencia psicológica al jugador.
+> **Estado: retirada definitivamente.** Esta fase no forma parte del MVP ni de ninguna versión
+> futura: el director la mató el 2026-11-18 durante la revalidación de los documentos. No debe
+> implementarse; si algún día se quiere algo parecido, se razona de cero con un ADR nuevo.
+> Razón de la retirada: la elección solo daba agencia psicológica (la probabilidad seguía siendo
+> 50/50), al precio de una transacción on-chain más por duelo y de tocar la máquina de estados.
+> Complejidad sin valor: se quita del papel.
 
 ---
 
@@ -175,7 +161,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 |---------|---------|
 | **Game Type** | `3` |
 | **Resolución** | Worker aplica las reglas con `chess.js` y liquida via `resolveSkillDuel()`. Si se alcanza una posición de tablas, **gana quien tenga más tiempo restante** (ver «Sin empates») |
-| **Duración** | **60 s de reloj** por jugador (regla de producto: ninguna partida pasa de 90 s). No es configurable por tier: el techo de duración es normativo (`VISION.md` §7.2) |
+| **Duración** | **60 s de reloj** por jugador (regla de producto: la partida vive en la horquilla 60–90 s, `VISION.md` §7.2). No es configurable por tier: la horquilla de duración es normativa |
 | **Stack** | `chess.js` (reglas + validación UCI), `ChessGameManager`, `ChessBot`, `OrphanHandler` |
 
 **Stack de ajedrez**:
@@ -252,7 +238,7 @@ seguirlas. Un duelo de CryptoDuels no es FIDE-rated, así que la desviación es 
 **Armageddon se evaluó y se descarta, por producto y no por justicia.** El formato estándar FIDE para
 una partida que debe tener ganador es Armageddon: blancas 5 min, negras 4 min, y **el empate gana para
 negras** (FIDE Handbook D0417, art. 3.3.6, verificado). Es justo, es estándar, y **no cabe**: son
-nueve minutos de partida contra un techo de producto de 90 segundos.
+nueve minutos de partida contra una horquilla de producto de 60–90 segundos.
 
 ### Cómo se cumple en cada juego
 
@@ -431,6 +417,7 @@ Los juegos multi-turno requieren un patrón diferente: escrow sin VRF, backend g
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa. Catálogo de seis juegos y desarrollo de cada uno. |
 | 1.1 | 2026-10-25 | Añade la sección **«Sin empates»**, que gobierna todos los juegos: fundamento económico, compatibilidad con las Leyes FIDE, descarte razonado de Armageddon por incompatibilidad con el techo de 90 s, y el mecanismo de cada juego (Pong: punto de oro + azar; Ajedrez: gana quien tenga más reloj; estancado: `expireDuel`). Corrige la duración del ajedrez (decía «5-60 min»; es 60 s de reloj). Retira RPS del catálogo a `histórico`. Aclara que el loop de Pong despierta a 125 Hz y avanza a 60 Hz. |
+| 1.2 | 2026-11-18 | Revalidación con el director: la **fase de elección (v2) se retira definitivamente** — el jugador nunca elige cara o cruz; se le asigna un lado y el VRF decide. Razón: la elección solo daba agencia psicológica (50/50 igual) al precio de una transacción más por duelo. El catálogo de juegos futuros queda como está (Trivia/Quiz como único candidato registrado). |
 
 ---
 

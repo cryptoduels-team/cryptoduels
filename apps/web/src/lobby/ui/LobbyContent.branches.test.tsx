@@ -19,11 +19,10 @@ import {
   setWalletOverrides,
   WalletWrapper,
   walletOverrides,
+  loadWalletWrapper,
 } from './lobby-content-harness';
 
 import { importWithMockMode } from '@/test/mock-mode';
-
-import { loadWalletWrapper } from '@/test/wallet-context';
 
 import { LobbyContentBody } from '@/lobby/ui/LobbyContentInner';
 

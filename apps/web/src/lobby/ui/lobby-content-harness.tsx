@@ -43,11 +43,15 @@ vi.mock('wagmi', () => ({
   useReadContract: () => ({ data: 10_000_000_000_000_000n }),
   useAccount: () => ({ address: null, isConnected: false }),
   useWriteContract: () => ({}),
+  useWatchContractEvent: () => vi.fn(),
+  useBalance: () => ({ data: undefined }),
 }));
 
 import { makeWalletValue } from '@/test/wallet-context';
+import { makeWsValue } from '@/test/ws-context';
 import type { WalletContextValue } from '@/wallet/context/WalletContext';
 import { WalletContext } from '@/wallet/context/WalletContext';
+import { WsContext } from '@/ws/WebSocketProvider';
 
 // Each test sets the wallet it needs, then renders. The wrapper reads the current
 // overrides, so the real context carries the value — no module mock involved.
@@ -58,12 +62,30 @@ export function setWalletOverrides(next: Partial<WalletContextValue>): void {
   walletOverrides = next;
 }
 
+/** A provider wrapper that re-reads walletOverrides on every render. */
 export function WalletWrapper({ children }: { children: ReactNode }) {
   return (
     <WalletContext.Provider value={makeWalletValue(walletOverrides)}>
-      {children}
+      <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
     </WalletContext.Provider>
   );
+}
+
+/** Re-reads walletOverrides on every render — for tests that reload the component under test. */
+export async function loadWalletWrapper(overrides?: Partial<WalletContextValue>) {
+  const wcMod = await import('@/wallet/context/WalletContext');
+  const { makeWalletValue } = await import('@/test/wallet-context');
+  const { makeWsValue } = await import('@/test/ws-context');
+  const { WsContext } = await import('@/ws/WebSocketProvider');
+  // biome-ignore lint/correctness/noComponentHookFactories: dynamic factory for reloaded module graph
+  function ReloadedWalletWrapper({ children }: { children: ReactNode }) {
+    return (
+      <wcMod.WalletContext.Provider value={makeWalletValue(overrides ?? walletOverrides)}>
+        <WsContext.Provider value={makeWsValue()}>{children}</WsContext.Provider>
+      </wcMod.WalletContext.Provider>
+    );
+  }
+  return ReloadedWalletWrapper;
 }
 
 import { resetMockMode } from '@/test/mock-mode';

@@ -4,13 +4,13 @@ pragma solidity 0.8.38;
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {StorageSlot} from "@openzeppelin/contracts/utils/StorageSlot.sol";
-import {CryptoDuelsVaultIntents} from "./CryptoDuelsVaultIntents.sol";
+import {CryptoDuelsVaultQueue} from "./CryptoDuelsVaultQueue.sol";
 
 /**
  * @title CryptoDuelsVault
  * @author CryptoDuels
  * @notice Custodial vault for P2P duels on Ronin — deposits, escrows, fee claims.
- * @dev UUPS via hardhat-deploy. Inherits CryptoDuelsVaultIntents which provides
+ * @dev UUPS via hardhat-deploy. Inherits CryptoDuelsVaultQueue (over CryptoDuelsVaultIntents) which provides
  *      intent lifecycle (createDuelIntent, joinDuel) and VRF resolution.
  *      Admin/config surface lives in CryptoDuelsVaultAdmin (transitive parent —
  *      owns the full sequential storage layout, see its STORAGE LAYOUT CONTRACT).
@@ -23,13 +23,13 @@ import {CryptoDuelsVaultIntents} from "./CryptoDuelsVaultIntents.sol";
  *          refunds the pot minus the entry commission and the keeper bounty —
  *          never the full entry, because the commission is earned at match time.
  */
-contract CryptoDuelsVault is CryptoDuelsVaultIntents
+contract CryptoDuelsVault is CryptoDuelsVaultQueue
 {
     using SafeERC20 for IERC20;
     using StorageSlot for bytes32;
 
     /// @custom:oz-upgrades-unsafe-allow constructor
-    constructor(address _vrfCoordinator) CryptoDuelsVaultIntents(_vrfCoordinator) { _disableInitializers(); }
+    constructor(address _vrfCoordinator) CryptoDuelsVaultQueue(_vrfCoordinator) { _disableInitializers(); }
 
     /// @notice One-shot V2 init for existing V1 proxies. Idempotent via `reinitializer(2)`. @dev admin-gated to close front-run window on non-atomic upgrade.
     function reinitializeV2() public reinitializer(2) onlyRole(DEFAULT_ADMIN_ROLE) {
@@ -55,15 +55,17 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         // reinitializer cannot be replayed on a future upgrade.
     }
 
-    /// @notice One-shot V9 init: seeds `duelExpirationBlocks=300` (10 min @ 2 s) if zero.
+    /// @notice One-shot V9 init: seeds `duelExpirationBlocks=450` (15 min @ 2 s) if zero.
     ///         Version 9 (not 7): proxies upgraded through the V7/V8 series already
     ///         consumed reinitializer(7)/reinitializer(8), which would revert here and
     ///         leave the value unseeded. Failure mode is safe by construction: while
     ///         the value is 0, expireDuel reverts DuelExpirationNotSeeded (expiration
     ///         disabled, no instant-expiry drain) until the admin seeds it — via this
     ///         init or `setDuelExpirationBlocks`.
+    ///         The window is a player promise, not a gas budget: a live proxy retunes it
+    ///         with `setDuelExpirationBlocks`, so this only seeds fresh deployments.
     function reinitializeV9() public reinitializer(9) onlyRole(DEFAULT_ADMIN_ROLE) {
-        if (duelExpirationBlocks == 0) { duelExpirationBlocks = 300; emit DuelExpirationBlocksUpdated(0, 300, msg.sender); }
+        if (duelExpirationBlocks == 0) { duelExpirationBlocks = 450; emit DuelExpirationBlocksUpdated(0, 450, msg.sender); }
     }
 
     /// @notice One-shot V12 init: seeds the refund bounty on a proxy deployed
@@ -123,8 +125,15 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         emit Deposited(msg.sender, actualReceived);
     }
     /// @notice Withdraw USDC. NEVER paused — users must always access funds. @security CEI pattern, msg.sender-only target.
+    /// @dev Any expired queue entry is settled first, so a player never has to know
+    ///      the entry expired or call a cleanup function to get their stake back:
+    ///      interacting with the vault is enough. This is the lazy-accrual pattern
+    ///      (ERC-4626 settles on deposit/withdraw rather than on a timer) applied to
+    ///      escrow, and it is what makes recovery a property of the accounting
+    ///      instead of an operation somebody must remember to run.
     function withdraw(uint256 amount) external nonReentrant {
         if (amount == 0) revert ZeroAmount();
+        _settleExpiredEntry(msg.sender);
         uint256 bal = balances[msg.sender];
         if (bal < amount) revert InsufficientBalance(msg.sender, amount, bal);
         balances[msg.sender] = bal - amount;
@@ -188,6 +197,33 @@ contract CryptoDuelsVault is CryptoDuelsVaultIntents
         uint256 requiredBlock = duel.createdBlock + duelExpirationBlocks;
         if (block.number < requiredBlock) revert DuelExpiredTooEarly(duelId, block.number, requiredBlock);
 
+        _expireStuckDuel(duelId);
+    }
+
+    /// @dev Lazy-expire the caller's own stuck duel. The deadline is stored on-chain
+    ///      (createdBlock + duelExpirationBlocks), so the check needs no external
+    ///      information: if it passed, the refund executes here and the caller earns
+    ///      the bounty for triggering it. Mirrors expireDuel exactly, minus the
+    ///      permissionless wrapper — this path is reserved for the duel's own
+    ///      participants, so a bystander cannot grief an active duel by "helping".
+    function _lazyExpireOwnDuel() internal override {
+        uint256 duelId = lastActiveDuelId[msg.sender];
+        if (duelId == 0) return;
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) return;
+        if (duelExpirationBlocks == 0) return;
+        if (block.number < duel.createdBlock + duelExpirationBlocks) return;
+
+        _expireStuckDuel(duelId);
+        delete lastActiveDuelId[msg.sender];
+    }
+
+    /// @dev Shared by expireDuel (permissionless, reverting guards) and the lazy
+    ///      expiry on interaction (silent, participants-only). One body so the two
+    ///      paths can never drift apart on how a refund is computed. The caller is
+    ///      credited the bounty either way: they are the one who moved the money.
+    function _expireStuckDuel(uint256 duelId) internal {
+        Duel storage duel = duels[duelId];
         duel.status = DuelStatus.EXPIRED;
         uint256 pot = duel.amount * 2;
         // The entry fee is charged exactly as a played duel would charge it: the

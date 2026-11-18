@@ -4,6 +4,9 @@
 >
 > Registro de una ejecución concreta en un vault ya retirado (`0xc1f3…`). El stack canónico vigente está en `ENVIRONMENTS.md`. No usar sus direcciones ni sus tiers (5 USDC @ 8 %) como configuración actual.
 >
+> **Flujo superseded:** esta ejecución documenta el camino de intents (createDuelIntent →
+> joinDuel), retirado por ADR-0036. Se conserva como registro histórico de transacciones reales.
+
 > **Clase R e histórico:** los pasos se Quitaron de una ejecución que ya no es reproducible — el
 > vault que usaron está retirado. Se conserva para interpretar el historial de transacciones. La
 > clasificación está definida en [`docs/README.md`](../README.md).

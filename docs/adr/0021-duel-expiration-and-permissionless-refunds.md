@@ -1,5 +1,7 @@
 # Expiración on-chain de duelos y refunds permissionless
 
+> Superseded by ADR-0037 (ventana de 15 minutos, comisión retenida y limpieza determinista de la cola).
+
 **Estado**: Propuesto
 **Fecha**: 2026-11-26
 **Origen**: feature `odd/tasks/rea-platform-study.md` — convergencia de tres
