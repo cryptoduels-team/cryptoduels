@@ -6,14 +6,14 @@ rules:
   - id: vercel-react-best-practices/version-react
     type: version
     target: "apps/web/package.json"
-    expect: "react@^19.3.0"
-    description: "CryptoDuels usa React 19.3.0 con React Compiler 1.0 estable"
+    expect: "react@^19.3.1"
+    description: "CryptoDuels usa React 19.3.1 con React Compiler 1.0 estable (19.3.1 parchea GHSA-xqc2-xf4c-x3h3 y GHSA-h3gv-c5rc-p453 — no bajar de 19.3.1)"
     severity: error
   - id: vercel-react-best-practices/version-nextjs
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.4.3"
-    description: "CryptoDuels usa Next.js 16.4.3 (pinned) con cacheComponents OFF (nonce CSP incompatible con PPR — ver la regla anti-pattern config-cache-components de este mismo fichero)"
+    expect: "next@16.4.5"
+    description: "CryptoDuels usa Next.js 16.4.5 (pinned) — latest estable 16.4.6; con cacheComponents OFF (nonce CSP incompatible con PPR — ver la regla anti-pattern config-cache-components de este mismo fichero)"
     severity: error
   - id: vercel-react-best-practices/version-compiler
     type: version
@@ -45,6 +45,12 @@ rules:
     expect: "forwardRef"
     description: "React 19 pasa ref como prop — NO usar forwardRef"
     severity: error
+  - id: vercel-react-best-practices/anti-pattern-unstable-viewtransition
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
+    expect: "unstable_ViewTransition"
+    description: "<ViewTransition> es estable en React 19.3 — importar de 'react', no el alias unstable_ https://react.dev/blog/2026/09/09/react-19-3"
+    severity: warn
   - id: vercel-react-best-practices/config-cache-components
     type: anti-pattern
     target: "apps/web/next.config.*"

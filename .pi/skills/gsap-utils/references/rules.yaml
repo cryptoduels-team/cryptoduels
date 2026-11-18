@@ -6,8 +6,8 @@ rules:
   - id: gsap-utils/version-gsap
     type: version
     target: "apps/web/package.json"
-    expect: "gsap@^3.15.0"
-    description: "gsap.utils disponible en gsap 3.15.0 — no requiere registerPlugin. Helpers standalone import via 'gsap/helpers'"
+    expect: "gsap@^3.15.1"
+    description: "gsap.utils disponible en gsap 3.15.1 — no requiere registerPlugin. Helpers extra: snippet copiado a modulo propio, NUNCA import de 'gsap/helpers' (no existe)"
     severity: error
 
   - id: gsap-utils/pattern-maprange-function-form
@@ -100,3 +100,17 @@ rules:
     expect: "toArray"
     description: "toArray para convertir selector string, NodeList, o elemento unico a array real"
     severity: info
+
+  - id: gsap-utils/anti-pattern-helper-import
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "gsap/helpers"
+    description: "Import de 'gsap/helpers' o '@gsap/utils' rompe el bundle: ningun entry point asi existe en el tarball de gsap 3.15.1. Copiar el snippet desde https://gsap.com/docs/v3/HelperFunctions/"
+    severity: error
+
+  - id: gsap-utils/pattern-quickTo
+    type: pattern
+    target: "apps/web/src/landing/gsap-config.ts"
+    expect: "quickTo"
+    description: "gsap.quickTo() NO es un gsap.utils: se consume por el wrapper quickTo() de gsap-config.ts (prop canonica rotationY, skip de no-ops, seed validado)"
+    severity: warn

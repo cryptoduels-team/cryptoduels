@@ -1,4 +1,4 @@
-# Reglas verificables — Skill: nextjs16-skills (verificado 2026-11-10)
+# Reglas verificables — Skill: nextjs16-skills (verificado 2026-11-17)
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 
@@ -6,9 +6,23 @@ rules:
   - id: nextjs16-skills/version-next
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.3.8"
-    description: "CryptoDuels declara next: ^16.3.8, resuelto 16.3.8 en pnpm-lock.yaml. >=16.3.6 obligatorio por GHSA-vcvr-r3jv-pc5j (RCE en next/og); 16.3.8 patches 7 advisories disclosed 2026-09-30 (GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv). Drift notado: npm latest 16.4.6 (Dec 2026, 6 patch releases post-16.4.0) — repo pin no actualizado, documentado como drift intencional en SKILL.md -> 'Drift de Dependencia'."
+    expect: "next@16.4.5"
+    description: "CryptoDuels declara next 16.4.5 (pin exacto, sin caret), resuelto 16.4.5 en pnpm-lock.yaml. Incluye el security release 16.4.5 (7 advisories Moderate: use cache/unstable_cache, fallback shells de Cache Components, bypass SVG en Image Optimization, cookie HttpOnly en Edge) https://github.com/vercel/next.js/releases/tag/v16.4.5 y supersede los fixes previos (GHSA-vcvr-r3jv-pc5j RCE en next/og). Drift abierto: npm latest 16.4.6 (2026-11-09) — backports sin breaking https://github.com/vercel/next.js/releases/tag/v16.4.6. Paquetes acoplados: @next/bundle-analyzer y eslint-config-next tambien en 16.4.5."
     severity: error
+
+  # GUARD: la ausencia es el estado deseado. next.config.mjs hoy NO declara
+  # cacheComponents (verificado: 0 matches en apps/web/), y asi debe seguir hasta
+  # que el roadmap lo adopte. anti-pattern es el unico vehiculo correcto para
+  # "este patron NO debe aparecer": check-rules.mjs no evalua anti-patterns
+  # (GREP_TYPES = pattern | config), asi que no lo marca STALE por no encontrar
+  # el expect. Verificado 2026-11-17.
+  - id: nextjs16-skills/anti-pattern/no-cache-components-claim
+    type: anti-pattern
+    target: "apps/web/next.config.mjs"
+    expect: "cacheComponents"
+    description: "next.config.mjs NO debe declarar cacheComponents hasta que el proyecto adopte Cache Components (hoy es roadmap, no estado real; verificado 0 matches). Cualquier doc o skill que afirme 'cacheComponents activo' es drift. Al activarlo: re-check de CSP-7 en proxy.ts (skill next-cache-components) y actualizar SKILL.md §Config real en el mismo PR."
+    note: "Si aparece cacheComponents en el config, actualizar SKILL.md §Config real + skill next-cache-components en el mismo PR"
+    severity: warn
 
   - id: nextjs16-skills/version-node
     type: config
@@ -20,15 +34,15 @@ rules:
   - id: nextjs16-skills/anti-pattern/middleware-ts
     type: anti-pattern
     target: "apps/web/proxy.ts"
-    expect: "middleware"
-    description: "middleware.ts deprecado en Next.js 16 — usar proxy.ts"
+    expect: "export function middleware"
+    description: "middleware.ts y `export function middleware` estan deprecados en Next.js 16 — usar proxy.ts con `export default async function proxy`. runtime fijo nodejs (Edge no soportado) https://nextjs.org/docs/app/api-reference/file-conventions/middleware"
     severity: error
 
   - id: nextjs16-skills/pattern/proxy-ts
     type: pattern
     target: "apps/web/proxy.ts"
-    expect: "export function proxy"
-    description: "proxy.ts debe exportar función 'proxy' (no 'middleware')"
+    expect: "export default async function proxy"
+    description: "proxy.ts debe exportar la funcion `proxy` con default export async (no `middleware`)"
     severity: error
 
   - id: nextjs16-skills/anti-pattern/unsafe-eval-prod
@@ -79,8 +93,8 @@ rules:
   - id: nextjs16-skills/version-minimum
     type: version
     target: "apps/web/package.json"
-    expect: "16.2.6"
-    description: "Versión mínima: 16.2.6 (12 CVEs parcheados). NO usar versiones anteriores de 16.x"
+    expect: "16.4.5"
+    description: "Versión mínima tolerada: 16.4.5 (security release, 7 advisories Moderate). NO bajar a 16.3.x ni a 16.2.x — reintroduce CVEs de proxy bypass, SSRF en image optimizer y RCE en next/og https://github.com/vercel/next.js/releases/tag/v16.4.5"
     severity: error
 
   - id: nextjs16-skills/anti-pattern/formevent-deprecated

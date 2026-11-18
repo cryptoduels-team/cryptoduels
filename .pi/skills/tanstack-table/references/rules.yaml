@@ -7,8 +7,15 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "@tanstack/react-table@^9"
-    description: "CryptoDuels usa TanStack Table v9 — usar useTable (tableOptions API)"
+    description: "CryptoDuels usa TanStack Table v9 — usar useTable (tableOptions API). Verificado 2026-11-17: 9.3.1 es el latest publicado y el pin del proyecto es ^9.3.1"
     severity: error
+
+  - id: tanstack-table/version-virtual
+    type: version
+    target: "apps/web/package.json"
+    expect: "@tanstack/react-virtual@^3"
+    description: "Virtualización con @tanstack/react-virtual (3.14.26 → virtual-core 3.19.11). Sin virtual-core no hay fixes de ResizeObserver/shrink"
+    severity: warn
 
   - id: tanstack-table/anti-pattern/manual-false
     type: anti-pattern
@@ -18,7 +25,7 @@ rules:
     severity: error
 
   - id: tanstack-table/anti-pattern/no-rowcount
-    type: anti-pattern
+    type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "manualPagination: true"
     description: "manualPagination requiere rowCount prop para calcular pageCount"
@@ -34,9 +41,30 @@ rules:
   - id: tanstack-table/anti-table/no-memo-directive
     type: anti-pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
-    expect: "useReactTable"
-    description: "useReactTable SIN 'use no memo' — React Compiler PR #31820 incompatibilidad"
+    expect: "'use no memo'"
+    description: "v9 es compatible con React Compiler — 'use no memo' en un componente de tabla es drift de v8 (enforce: apps/web/src/shared/ui/react-table-compiler-optout.test.ts)"
     severity: error
+
+  - id: tanstack-table/anti-pattern/stock-features-only
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "features: stockFeatures,"
+    description: "stockFeatures NO incluye coreRowModelsFeature — sin fusionar, table.getRowModel() falla en runtime. Patrón: { ...stockFeatures, ...coreRowModelsFeature }"
+    severity: error
+
+  - id: tanstack-table/pattern/manual-pagination-no-autoreset
+    type: pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "autoResetPageIndex: false"
+    description: "Con paginación controlada, el auto-reset de TanStack entra en un update cycle infinito (paginación congelada); resetear pageIndex: 0 en el handler"
+    severity: error
+
+  - id: tanstack-table/pattern/nested-table-objects-subscribe
+    type: pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "Subscribe"
+    description: "Componente hijo que recibe solo row/cell/column/header puede ser saltado por React Compiler — necesita Subscribe/useSelector DENTRO del hijo sobre la slice mínima que lee"
+    severity: warn
 
   - id: tanstack-table/pattern/column-helper
     type: pattern
@@ -77,7 +105,14 @@ rules:
     type: anti-pattern
     target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "column.getSize"
-    description: "column.getSize() en cada celda durante resize causa lag — usar CSS vars pattern"
+    description: "column.getSize() en cada celda durante resize causa lag — CSS vars sin useMemo, calculadas una vez por actualización (React Compiler memoiza)"
+    severity: warn
+
+  - id: tanstack-table/anti-pattern/registry-spread
+    type: anti-pattern
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
+    expect: "...sortFns"
+    description: "filterFns/sortFns/aggregationFns están deprecados en v9 — registrar solo funciones individuales (sortFn_alphanumeric, filterFn_includesString...) o pasarlas directas en la column def"
     severity: warn
 
   - id: tanstack-table/anti-pattern/virtualization-no-strict

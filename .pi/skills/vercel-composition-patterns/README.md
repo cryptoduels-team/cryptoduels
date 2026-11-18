@@ -3,7 +3,7 @@
 Repositorio estructurado de patrones de composicion React que escalan.
 Estos patrones ayudan a evitar la proliferacion de boolean props usando
 compound components, elevando estado, y componiendo internals.
-Adaptado para CryptoDuels (React 19, Next.js 16.2, React Compiler).
+Adaptado para CryptoDuels (React 19.3, Next.js 16.4, React Compiler).
 
 ## Estructura
 
@@ -35,7 +35,9 @@ Adaptado para CryptoDuels (React 19, Next.js 16.2, React Compiler).
 
 ### APIs de React 19 (ALTO)
 
-- `react19-no-forwardref.md` - Sin forwardRef, use() en vez de useContext()
+- `react19-no-forwardref.md` - Sin forwardRef; useContext() incondicional, use() condicional
+- `react19-browser.md` - `use(browser())` para optar un componente fuera del SSR
+- `react19-actions-composition.md` - Actions, useActionState, useOptimistic
 
 ### React Compiler (ALTO) - NUEVO
 
@@ -44,6 +46,7 @@ Adaptado para CryptoDuels (React 19, Next.js 16.2, React Compiler).
 ### Server/Client composition (ALTO) - NUEVO
 
 - `nextjs-server-client-boundary.md` - Server Components por defecto, boundaries
+- `nextjs-context-in-server-components.md` - `<Context value>` desde RSC sin Provider wrapper
 
 ## Principios core
 
@@ -54,7 +57,7 @@ Adaptado para CryptoDuels (React 19, Next.js 16.2, React Compiler).
 4. **Variantes explicitas** - Crear ThreadComposer, EditComposer, no Composer
    con isThread
 5. **Sin memoizacion manual** - React Compiler optimiza automaticamente
-6. **Server-first** - Server Components por defecto en Next.js 16
+6. **Server-first** - Server Components por defecto en Next.js 16.4
 
 ## Niveles de impacto
 

@@ -6,22 +6,22 @@ rules:
   - id: sileo-toast-notifications/version-sileo
     type: version
     target: "apps/web/package.json"
-    expect: "sileo@^0.1.5"
-    description: "Sileo v0.1.5 — libreria de toasts con spring physics + SVG morphing"
+    expect: "sileo@^0.1.6"
+    description: "Sileo v0.1.6 (latest en npm, 2026-10-13) — toasts con spring physics + SVG morphing"
     severity: error
 
   - id: sileo-toast-notifications/version-motion
     type: version
     target: "apps/web/package.json"
-    expect: "motion@^13"
-    description: "Sileo requiere motion ^13.4.0 como dependencia runtime"
+    expect: "motion@^14"
+    description: "apps/web usa motion ^14.8.0 (Framer Motion). OJO: sileo@0.1.6 trae su PROPIA copia de motion ^12.34.0 (resuelta 12.43.0) — no deduplicable, por eso el contenedor es lazy."
     severity: warn
 
   - id: sileo-toast-notifications/config-toaster-layout
     type: config
-    target: "apps/web/app/layout.tsx"
+    target: "apps/web/app/(interactive)/layout.tsx"
     expect: "theme=\"light\""
-    description: "Toaster de Sileo en app/layout.tsx con theme=\"light\" (light text on dark fill) y position=\"bottom-right\""
+    description: "Toaster de Sileo montado via LazyToaster en (interactive)/layout.tsx con theme=\"light\" (light text on dark fill) y position=\"bottom-right\". El layout raiz NO importa sileo (lazy-motion-boundary.test.ts)."
     severity: error
 
   - id: sileo-toast-notifications/config-sileo-styles
@@ -54,7 +54,7 @@ rules:
 
   - id: sileo-toast-notifications/config-position
     type: config
-    target: "apps/web/app/layout.tsx"
+    target: "apps/web/app/(interactive)/layout.tsx"
     expect: "bottom-right"
     description: "Toaster position debe ser bottom-right para no obstruir area de juego"
     severity: warn
@@ -76,16 +76,16 @@ rules:
   - id: sileo-toast-notifications/pattern-promise-toasts
     type: pattern
     target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
-    expect: "sileo.promise"
-    description: "Usar sileo.promise para flujos async (deposit, withdraw, approval) — loading → success/error"
+    expect: "toast.promise"
+    description: "Usar toast.promise / toast.txPending (wrapper, NO sileo.promise) para flujos async: deposit, withdraw, approval — loading → success/error"
     severity: warn
 
   - id: sileo-toast-notifications/pattern-accessibility
     type: pattern
-    target: "apps/web/app/layout.tsx"
-    expect: "aria-live"
-    description: "Sileo usa aria-live='polite' — verificar en runtime para toasts de acciones de usuario"
-    severity: warn
+    target: "apps/web/src/shared/providers/LazyToaster.tsx"
+    expect: "ssr: false"
+    description: "Invariante a11y del contenedor: se aplaza via next/dynamic con ssr: false, asi que el Toaster se monta solo tras hidratacion (nunca en servidor) y la live region la aporta el viewport del paquete (aria-live='polite' hardcodeado, sin prop). NO se configura aria-live ni roundness desde aqui; ambos van fuera de las props del <Toaster>."
+    severity: info
 
   - id: sileo-toast-notifications/config-max-stack
     type: config

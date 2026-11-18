@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: next-upgrade
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Actualizado: 2026-11-10
+# Actualizado: 2026-11-17
 
 rules:
   - id: next-upgrade/version-minimum
@@ -14,29 +14,29 @@ rules:
   - id: next-upgrade/version-latest
     type: version
     target: "apps/web/package.json"
-    expect: "next@16.4.3"
-    description: "Pin del proyecto: 16.4.3 resuelto en pnpm-lock.yaml. UPGRADE OBLIGATORIO a 16.4.6 (LTS active, 2026-11-09). Siguiente upgrade candidato: 16.5.x (canary)."
+    expect: "next@16.4.5"
+    description: "Pin actual del proyecto: 16.4.5 (minima de seguridad cumplida). Siguiente paso: 16.4.6 (LTS active, 2026-11-09) — patch sin breaking changes. Minor 16.5.x solo cuando salga stable (hoy 16.5.0-canary.54)."
     severity: warn
 
   - id: next-upgrade/config/proxy-exists
     type: config
     target: "apps/web/proxy.ts"
-    expect: "export function proxy"
-    description: "proxy.ts debe existir con función proxy() exportada (no middleware.ts)"
+    expect: "export default async function proxy"
+    description: "proxy.ts debe existir exportando la funcion proxy() (default export con nombre proxy) — no middleware.ts"
     severity: error
 
-  - id: next-upgrade/anti-pattern/middleware-ts
+  - id: next-upgrade/anti-pattern/skip-middleware-url-normalize
     type: anti-pattern
-    target: "apps/web/proxy.ts"
-    expect: "middleware"
-    description: "No debe existir middleware.ts — CryptoDuels migrado a proxy.ts"
+    target: "apps/web/next.config.mjs"
+    expect: "skipMiddlewareUrlNormalize"
+    description: "El flag se renombro a skipProxyUrlNormalize en v16 — skipMiddlewareUrlNormalize no debe aparecer"
     severity: error
 
   - id: next-upgrade/anti-pattern/biome-eslint-codemod
     type: anti-pattern
     target: "apps/web/eslint.config.mjs"
     expect: "eslint"
-    description: "NO ejecutar codemod next-lint-to-eslint-cli — CryptoDuels usa Biome 2.4"
+    description: "NO ejecutar codemod next-lint-to-eslint-cli — el lint del repo es Biome 2.6.6"
     severity: error
 
   - id: next-upgrade/config/turbopack-dev-flag

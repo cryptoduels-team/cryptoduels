@@ -6,6 +6,7 @@ description: |
   Use when initializing React projects with Tailwind v4, or fixing colors not working, tw-animate-css errors, @theme inline dark mode conflicts, @apply breaking, v3 migration issues, Turbopack CSS stripping, custom CSS variables disappearing, style prop design tokens.
 trigger: "cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme inline"
 scope: frontend
+verified: 2026-11-18
 auto_invoke:
   - "inicializar Tailwind v4 + shadcn"
   - "arreglar colores/dark mode"
@@ -14,7 +15,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Actualizado 2026-11-10: `tailwindcss` **4.3.5** es el latest (2026-11-07); proyecto en 4.2.4 [verified] https://registry.npmjs.org/tailwindcss. 4.3.4 fija regresion de canonicalizacion de variantes que causaba compilation time 8s→17min [verified] https://github.com/tailwindlabs/tailwindcss/pull/20663. 4.3.5 fija: crash de color-mix() con un solo color, hang de `@tailwindcss/oxide-wasm32-wasi` en Node 24, regresion de variante [verified] https://github.com/tailwindlabs/tailwindcss/pull/20658 https://github.com/tailwindlabs/tailwindcss/pull/20667 https://github.com/tailwindlabs/tailwindcss/pull/20663. `start-*`/`end-*` deprecadas → `inset-s-*`/`inset-e-*` [verified] https://tailwindcss.com/blog/tailwindcss-v4-3. 4.3: `@container-size`, `scrollbar-*`, `zoom-*`, `tab-*`, `@variant` apilado, `--default(...)` en `--value(...)`, `@tailwindcss/turbopack` [verified] mismo enlace. Paletas nuevas en 4.2: `mauve`, `olive`, `mist`, `taupe` [verified] mismo enlace. shadcn/ui **4.23.0** [verified] https://github.com/shadcn-ui/ui/releases.
+> Actualizado 2026-11-18: `tailwindcss` **4.3.5** es el latest (publicado 2026-11-06T15:16Z); proyecto en 4.2.4 [verified] https://registry.npmjs.org/tailwindcss. 4.3.4 fija regresion de canonicalizacion de variantes que causaba compilation time 8s→17min [verified] https://github.com/tailwindlabs/tailwindcss/pull/20663. 4.3.5 fija: crash de color-mix() con un solo color, hang de `@tailwindcss/oxide-wasm32-wasi` en Node 24, regresion de variante [verified] https://github.com/tailwindlabs/tailwindcss/pull/20658 https://github.com/tailwindlabs/tailwindcss/pull/20667 https://github.com/tailwindlabs/tailwindcss/pull/20663. `start-*`/`end-*` deprecadas → `inset-s-*`/`inset-e-*` [verified] https://tailwindcss.com/blog/tailwindcss-v4-3. 4.3: `@container-size`, `scrollbar-*`, `zoom-*`, `tab-*`, `@variant` apilado, `--default(...)` en `--value(...)`, `@tailwindcss/turbopack` (loader oficial) [verified] mismo enlace, en npm desde 4.3.3 (latest 4.3.5) [verified] https://registry.npmjs.org/@tailwindcss%2Fturbopack. shadcn/ui **4.23.0** [verified] https://github.com/shadcn-ui/ui/releases.
 
 ## Context Economy
 
@@ -23,11 +24,13 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > - `references/common-gotchas.md` — debugging errors 1-10
 > - `references/turbopack-tree-shaking.md` — Turbopack CSS tree-shaking
 > - `references/anti-patterns.md` — hardcoded colors, shadow conflicts, class ordering, cn()
+> - `references/utilities-by-version.md` — tabla utilities 4.2 vs 4.3 por pin
+> - `references/shadcn-releases.md` — catálogo de releases shadcn 4.9 → 4.21
 
 # Tailwind v4 + shadcn/ui Production Stack
 
 Versions: tailwindcss@4.x (tested 4.0.6…4.3.5) | tailwindcss@**4.3.5** latest (Nov 7 2026)
-Adapter: `@tailwindcss/postcss@^4.3.x`. Bundler: `@tailwindcss/vite` (Vite, **`module`** export only since v4.1.14), `@tailwindcss/postcss` (Next.js), `@tailwindcss/webpack` (webpack, 2x+ faster 4.3).
+Adapter: `@tailwindcss/postcss@^4.3.x`. Bundler: `@tailwindcss/vite` (Vite, **`module`** export only since v4.1.14), `@tailwindcss/postcss` (Next.js), `@tailwindcss/webpack` (v4.2, 2.17x más rápido que `@tailwindcss/postcss`: 932ms → 429ms), `@tailwindcss/turbopack` (loader nativo, npm desde 4.3.3). [fuente](https://tailwindcss.com/blog/tailwindcss-v4-3)
 shadcn/ui: `shadcn@4.23.0` · `@shadcn/react@0.3.1` (Questionnaire). **base-ui now default** (was Radix UI). React Aria support added in 4.13.1 ([#11208](https://github.com/shadcn-ui/ui/pull/11208)). 4.23.0 / @shadcn/react 0.3.1 (Nov 2026): latest stable ([npm](https://registry.npmjs.org/@shadcn%2Freact)). Verificado 2026-11-10.
 
 > **CryptoDuels version mismatch (CRITICAL):** `tailwindcss` pinned a `4.2.4` en `apps/web/package.json` pero `@tailwindcss/postcss` usa `^4.3.x`. Deben alinearse — `tailwindcss` debe bump a `4.3.5` (pinned) para que el engine oxide sea consistente. El postcss adapter 4.3.x puede fallar si el core package es 4.2.x. Fix: `pnpm add tailwindcss@4.3.5` (pinned, no caret).
@@ -157,6 +160,7 @@ Mapear via `@theme` o usar style prop.
 | CSS vars vacias en `:root` | Mapear via `@theme` |
 | `.class-name` eliminada | Style prop; Turbopack strips non-element selectors |
 | Recursion depth (v4.2.x) | Mitigado en 4.3.x |
+| `scrollbar-*`/`@container-size`/`tab-*` sin efecto | Requieren 4.3.x; el pin es 4.2.4 |
 | Fatal panic + `nul` en Windows | `next dev --webpack` ([#90860](https://github.com/vercel/next.js/issues/90860)) |
 
 Tabla completa 16 entradas: [references/common-gotchas.md](references/common-gotchas.md)
@@ -169,6 +173,17 @@ Turbopack strips `.class-name` selectors, `:root` vars not in `@theme`. Fix: TS 
 
 ## Novedades v4
 Versiones y cambios por release (v4.0 → v4.3): ver `references/v4-changelog.md`.
+
+### Utilities v4.2 / v4.3 — qué compila HOY
+
+Proyecto pinneado en `tailwindcss@4.2.4`: `scrollbar-*`, `@container-size`, `zoom-*`, `tab-*` y `--default()`
+requieren **4.3.x**. Sobre el pin 4.2.4 no rompen el build: **no emiten la clase** (fallo silencioso).
+`zoom-*` es la propiedad CSS `zoom` (entra en layout/reflow), **no** `transform: scale()` — las animaciones
+de duelo siguen en `transform`. Paletas `mauve`/`olive`/`mist`/`taupe` son **v4.2**. `@tailwindcss/webpack`
+es de la v4.2 (2.17x: 932ms→429ms), no de la 4.3. `@tailwindcss/turbopack` existe desde 4.3.3.
+`start-*`/`end-*` deprecadas → `inset-s-*`/`inset-e-*`.
+
+Detalle: `references/utilities-by-version.md`.
 
 
 ## shadcn/ui — base-ui Default (CRITICO)
@@ -202,35 +217,11 @@ npx shadcn add dialog --overwrite
 
 ### Novedades shadcn 4.20–4.21 (Sep 2026)
 
-- **4.21.0** (Sep 4 2026) — cn package consolidation:
-  - Instala `cn@^0.2.4` y genera `export { cn } from "cn"` en `lib/utils` al inicializar ([#11758](https://github.com/shadcn-ui/ui/pull/11758))
-  - Components del registry importan `cn` desde el paquete `cn` (no más `tailwind-merge`+`clsx` en `lib/utils`)
-  - Internamente usa `twMerge` desde `cn` en vez de `tailwind-merge` ([#11758](https://github.com/shadcn-ui/ui/pull/11758))
-  - **Impacto CryptoDuels:** si se inicializa shadcn, `lib/utils.ts` cambiara a `export { cn } from "cn"`. `cn` es un thin-wrapper de `tailwind-merge`+`clsx`. No cambia la API (sigue siendo `cn(...)`), si cambia la dependencia.
+- **4.21.0** (Sep 4 2026) — cn package consolidation: instala `cn@^0.2.4`, `lib/utils` → `export { cn } from "cn"`, registry importa `cn` del paquete ([#11758](https://github.com/shadcn-ui/ui/pull/11758)).
+  **CryptoDuels:** el repo NO usa shadcn como dependencia — usa `clsx`+`tailwind-merge` en `apps/web/src/shared/lib/cn.ts`, así que el paquete `cn` es recomendación, no estado. La API `cn(...)` no cambia.
+- **4.20.0/4.20.1** (Sep 2 2026) — `npx shadcn migrate cn` reemplaza `clsx`+`tailwind-merge`+`cnfast` por `cn` ([#11728](https://github.com/shadcn-ui/ui/pull/11728)); 4.20.0 rompe comentarios/formateo, fixed en 4.20.1 ([#11742](https://github.com/shadcn-ui/ui/pull/11742)). **Siempre 4.20.1+ para migrate.**
 
-- **4.20.1** (Sep 2 2026) — fix: preserve leading comments cuando se corre `npx shadcn migrate cn` ([#11742](https://github.com/shadcn-ui/ui/pull/11742))
-
-- **4.20.0** (Sep 2 2026) — BREAKING: `npx shadcn migrate cn` rompe comentarios y formateo (fixed en 4.20.1). Este comando reemplaza `clsx`+`tailwind-merge`+`cnfast` por `cn` package en proyectos Tailwind v4 ([#11728](https://github.com/shadcn-ui/ui/pull/11728)). **Siempre usar 4.20.1+ para migrate.**
-
-### Novedades shadcn 4.11–4.19
-
-- **4.19.1** (Aug 31 2026): patch metadata-only — web oficial shadcn/ui añadida al package metadata ([#11713](https://github.com/shadcn-ui/ui/pull/11713))
-- **`@shadcn/react@0.3.1`** (Aug 31 2026): patch — `data-pending-scroll` en root/viewport de MessageScroller hasta aplicar `defaultScrollPosition` (`"end"`/`"last-anchor"`), evita el flash SSR del inicio del thread en reload ([#11720](https://github.com/shadcn-ui/ui/pull/11720))
-- **4.19.0**: Private GitHub registries support, Questionnaire component (multi-step forms, keyboard nav) ([#11307](https://github.com/shadcn-ui/ui/pull/11307))
-- **`@shadcn/react@0.3.0`**: Questionnaire component para forms multi-paso con validación, navegación keyboard y step indicators
-- **4.16.0**: `addRegistryItems` acepta config explicita (sin `components.json`), `getRegistriesConfig` + registries en package.json ([#11307](https://github.com/shadcn-ui/ui/pull/11307), [#11304](https://github.com/shadcn-ui/ui/pull/11304))
-- **4.15.0**: Public API `addRegistryItems` para instalar registry items programaticamente sin CLI ([#11276](https://github.com/shadcn-ui/ui/pull/11276))
-- **4.14.1**: Base UI Toast support ([#11266](https://github.com/shadcn-ui/ui/pull/11266))
-- **4.14.0**: Icon migration support ([#11241](https://github.com/shadcn-ui/ui/pull/11241))
-- **4.13.1**: Security patches (credential leakage, path traversal, flag injection) + React Aria support ([#11196](https://github.com/shadcn-ui/ui/pull/11196), [#11191](https://github.com/shadcn-ui/ui/pull/11191), [#11195](https://github.com/shadcn-ui/ui/pull/11195), [#11208](https://github.com/shadcn-ui/ui/pull/11208))
-- **4.13.0**: base-ui default, MessageScroller fixes (scrollAnchor)
-- **4.12.0**: `scroll-fade` y `shimmer` utilities
-- **4.11.1**: `node-fetch` → native fetch, preserve dependency specifiers
-- **4.11.0**: search command improvements
-- **4.10.0**: GitHub registries support
-- **4.9.0**: `npx shadcn eject`
-
-> Ver [changelog shadcn/ui](https://github.com/shadcn-ui/ui/releases) para detalles.
+Catálogo completo 4.9 → 4.19: `references/shadcn-releases.md`.
 
 ---
 
@@ -299,8 +290,8 @@ Ver [references/anti-patterns.md](references/anti-patterns.md) para catalog comp
 
 ---
 
-Skill v4.15.0 | 2026-11-10 | tailwindcss@4.3.5 (engine pinned) | @tailwindcss/postcss@^4.3.x (adapter) | shadcn@4.23.0 | @shadcn/react@0.3.1 | tw-animate-css@1.4.0 (latest)
-Changelog: v4.15.0 Nov 10: tailwindcss bumped a 4.3.5 (4.3.4 fix variant regression PR#20663, 4.3.5 fix color-mix crash PR#20658 + WASM hang on Node 24 PR#20667 + variant canonicalization PR#20663; shadcn bumped a 4.23.0 latest stable); @tailwindcss/vite CJS removed in 4.3 but irrelevant with Turbopack loader (verified from npm release); scrollbar-* y zoom-* utilities now documented in v4.3 section with full param detail; start-*/end-* deprecation confirmed; PROJECT 4.2.4-pin vs 4.3.5 mismatch warning survives (same advice applies) | v4.14.0 Sep 4: shadcn 4.21.0 (cn package consolidation — installs cn@^0.2.4, lib/utils → export { cn } from "cn", registry imports cn from package; #11758) + 4.20.1 fix (preserve comments in migrate cn, #11742) + 4.20.0 migrate cn command documented (#11728); Tailwind 4.3.3 unchanged | v4.13.0 Aug 31: shadcn 4.19.1 (metadata-only patch, #11713) + @shadcn/react 0.3.1 (MessageScroller data-pending-scroll SSR-flash fix, #11720) — sin breaking, sin cambios de código; tw-animate-css claims corregidas vs fuentes primarias (npm registry + Wombosvideo/tw-animate-css releases): no existe release 2.0.0 — `animation-duration-*` shippeado en v1.3.0 con `duration-*` aún soportado, BREAKING real en v1.4.0 (prefix → export `tw-animate-css/prefix`); Tailwind 4.3.3 latest unchanged (no releases after 2026-08-26); PROJECT 4.2.4-pin vs 4.3.3 CRITICAL mismatch warning survives | v4.12.0 Aug 26: PROJECT version mismatch warning (4.2.4 pinned vs postcss ^4.3.3 — CRITICAL), @utility with --value()/--modifier() v4.3 breaking documented, shadcn 4.19.0 (Questionnaire + private registries), tw-animate-css 1.4.0; v4.3.3 CSS nesting; v4.3.1 v4.3.2 v4.3.3 consolidadas | v4.10.0 shadcn 4.16.0 (Jul 27): addRegistryItems explicit config, getRegistriesConfig, package.json registries; 4.15.0 programmatic addRegistryItems API; 4.14.1 Base UI Toast; 4.14.0 icon migration; 4.13.1 security patches + React Aria support. Tailwind 4.3.3 unchanged. | v4.9.0 Tailwind 4.3.3 (Jul 16): --watch --poll, hex canonicalization case-insensitive, Firefox iframe fix, postcss Sass rebuild, --spacing(0)→0px, CJK fonts on Windows, CSS nesting without Lightning CSS, no-vite-full-reload; shadcn 4.13.0 base-ui default — CRITICAL breaking change, @shadcn/react split. | v4.8.0 Tailwind 4.3.2 (Jul 2026) — engine bug fixes, no breaking changes | v4.7.0 Tailwind 4.3.1 (Jun 12): --silent flag, spacing simplification, @apply+mixins, not-* container negation, @source symlink fixes, Rspack compat; shadcn CLI v4 (Mar): --template, --base, --preset, --pointer, --diff; preset system (Apr): apply, decode, resolve, url, Partial Preset Apply; shadcn Component Composition docs; shadcn styles Nova/Sera/Rhea | v4.6.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+ faster; adapter 4.3.0 backward-compatible; Windows fatal panic #90860 documented | v4.5.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 canonicalization, v4.2.4 fixes, shadcn/ui Apr 2026 presets, @theme vs @theme inline formal | v4.4.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes, #19726 confirmado, tw-animate-css v2.0.0 breaking, shadcn/ui new-york default, Sileo vs sonner | v4.3.0 v4.1 features, v4.2 recursion bug, deprecation start-*/end-*, shadcn updates | v4.2.0 @tailwindcss/webpack, v4.2 features, v4.1.18 Turbopack bug, tree-shaking matrix → references/ | v4.1.0 Error #10 Turbopack | v4.0.0 errores #6-8, OKLCH, migracion | v3.0.0 release inicial
+Skill v4.16.0 | 2026-11-18 | tailwindcss@4.3.5 (engine pinned) | @tailwindcss/postcss@^4.3.x (adapter) | shadcn@4.23.0 | @shadcn/react@0.3.1 | tw-animate-css@1.4.0 (latest)
+Changelog: v4.17.0 Nov 18: split por límite del gate `check-staged-token-size` (<20KB) — tabla "Utilities v4.2/v4.3" movida a references/utilities-by-version.md y catálogo de releases shadcn a references/shadcn-releases.md; el resumen de correcciones (fallo silencioso 4.3 sobre pin 4.2.4, `zoom-*` vs `transform`, `@tailwindcss/webpack` 4.2 2.17x, paletas v4.2, turbopack desde 4.3.3, `cn` como recomendación) se queda en SKILL.md | v4.16.0 Nov 18: sección "Utilities v4.2 / v4.3 — qué compila HOY" (tabla de disponibilidad por pin + `start-*`/`end-*` deprecadas + `zoom-*` vs `transform`); corregida fecha de publicacion de 4.3.5 (2026-11-06 UTC, registry) y atribucion de `@tailwindcss/webpack` a 4.2 con 2.17x (blog v4.3); `@tailwindcss/turbopack` existe desde 4.3.3 en npm; turbopack-tree-shaking.md marcado como observacion local sin doc upstream; rules.yaml + verified en frontmatter | v4.15.0 Nov 10: tailwindcss bumped a 4.3.5 (4.3.4 fix variant regression PR#20663, 4.3.5 fix color-mix crash PR#20658 + WASM hang on Node 24 PR#20667 + variant canonicalization PR#20663; shadcn bumped a 4.23.0 latest stable); @tailwindcss/vite CJS removed in 4.3 but irrelevant with Turbopack loader (verified from npm release); scrollbar-* y zoom-* utilities now documented in v4.3 section with full param detail; start-*/end-* deprecation confirmed; PROJECT 4.2.4-pin vs 4.3.5 mismatch warning survives (same advice applies) | v4.14.0 Sep 4: shadcn 4.21.0 (cn package consolidation — installs cn@^0.2.4, lib/utils → export { cn } from "cn", registry imports cn from package; #11758) + 4.20.1 fix (preserve comments in migrate cn, #11742) + 4.20.0 migrate cn command documented (#11728); Tailwind 4.3.3 unchanged | v4.13.0 Aug 31: shadcn 4.19.1 (metadata-only patch, #11713) + @shadcn/react 0.3.1 (MessageScroller data-pending-scroll SSR-flash fix, #11720) — sin breaking, sin cambios de código; tw-animate-css claims corregidas vs fuentes primarias (npm registry + Wombosvideo/tw-animate-css releases): no existe release 2.0.0 — `animation-duration-*` shippeado en v1.3.0 con `duration-*` aún soportado, BREAKING real en v1.4.0 (prefix → export `tw-animate-css/prefix`); Tailwind 4.3.3 latest unchanged (no releases after 2026-08-26); PROJECT 4.2.4-pin vs 4.3.3 CRITICAL mismatch warning survives | v4.12.0 Aug 26: PROJECT version mismatch warning (4.2.4 pinned vs postcss ^4.3.3 — CRITICAL), @utility with --value()/--modifier() v4.3 breaking documented, shadcn 4.19.0 (Questionnaire + private registries), tw-animate-css 1.4.0; v4.3.3 CSS nesting; v4.3.1 v4.3.2 v4.3.3 consolidadas | v4.10.0 shadcn 4.16.0 (Jul 27): addRegistryItems explicit config, getRegistriesConfig, package.json registries; 4.15.0 programmatic addRegistryItems API; 4.14.1 Base UI Toast; 4.14.0 icon migration; 4.13.1 security patches + React Aria support. Tailwind 4.3.3 unchanged. | v4.9.0 Tailwind 4.3.3 (Jul 16): --watch --poll, hex canonicalization case-insensitive, Firefox iframe fix, postcss Sass rebuild, --spacing(0)→0px, CJK fonts on Windows, CSS nesting without Lightning CSS, no-vite-full-reload; shadcn 4.13.0 base-ui default — CRITICAL breaking change, @shadcn/react split. | v4.8.0 Tailwind 4.3.2 (Jul 2026) — engine bug fixes, no breaking changes | v4.7.0 Tailwind 4.3.1 (Jun 12): --silent flag, spacing simplification, @apply+mixins, not-* container negation, @source symlink fixes, Rspack compat; shadcn CLI v4 (Mar): --template, --base, --preset, --pointer, --diff; preset system (Apr): apply, decode, resolve, url, Partial Preset Apply; shadcn Component Composition docs; shadcn styles Nova/Sera/Rhea | v4.6.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+ faster; adapter 4.3.0 backward-compatible; Windows fatal panic #90860 documented | v4.5.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 canonicalization, v4.2.4 fixes, shadcn/ui Apr 2026 presets, @theme vs @theme inline formal | v4.4.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes, #19726 confirmado, tw-animate-css v2.0.0 breaking, shadcn/ui new-york default, Sileo vs sonner | v4.3.0 v4.1 features, v4.2 recursion bug, deprecation start-*/end-*, shadcn updates | v4.2.0 @tailwindcss/webpack, v4.2 features, v4.1.18 Turbopack bug, tree-shaking matrix → references/ | v4.1.0 Error #10 Turbopack | v4.0.0 errores #6-8, OKLCH, migracion | v3.0.0 release inicial
 
 ## Tematizar por valor de token
 `@container style(--token)` (Safari 18+) con guarda y fallback:

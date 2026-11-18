@@ -7,11 +7,26 @@ auto_invoke:
   - "Use when the user asks to \"critique this page,\" \"add design annotations,\" \"review the UI,\" \"self-driving mode,\" \"auto-annotate,\" or wants an AI agent to autonomously add design feedback annotations to a web page via the browser"
 ---
 
-> Actualizado 2026-11-05: agentation 3.1.2 sigue siendo el latest en npm (2026-09-22, sin cambios) [verified] https://registry.npmjs.org/agentation.
+> Verified 2026-11-16: `agentation@3.1.2` is still the latest on npm (published 2026-09-22). Repo pin is `^3.1.2` in `apps/web/package.json` and the lockfile resolves `3.1.2`; no release or advisory since, no breaking change from 3.0.x. Sources: <https://registry.npmjs.org/agentation>, <https://agentation.com/changelog>, <https://github.com/benjitaylor/agentation/security>.
 
 # Agentation Self-Driving Mode
 
 Autonomously critique a web page by adding design annotations via the Agentation toolbar — in a visible headed browser so the user can watch the agent work in real time, like watching a self-driving car navigate.
+
+Upstream calls this **critique mode**: the agent annotates and stops. "Self-driving mode" is the same loop plus reading the source, fixing each annotation and calling `agentation_resolve`. This skill does the annotating half; the fixing half is the ordinary edit loop. Source: <https://agentation.com/mcp>.
+
+## Preconditions (CryptoDuels)
+
+Checked against the repo, not the upstream demo:
+
+| Requirement | Reality in `apps/web` |
+|---|---|
+| Dev server | `pnpm --filter web dev`. A production build has `NODE_ENV=production`, so no toolbar. |
+| Mount point | `apps/web/app/(interactive)/layout.tsx:58` — `{devOverlaysEnabled && <Agentation endpoint={webEnv.NEXT_PUBLIC_AGENTATION_ENDPOINT} />}` |
+| Gate | `devOverlaysEnabled = process.env.NODE_ENV === 'development' && !webEnv.NEXT_PUBLIC_E2E`. The toolbar is **absent** when `NEXT_PUBLIC_E2E=true`, which is how Playwright runs — do not critique under the E2E env. |
+| Route coverage | Only the `(interactive)` group. `/privacy`, `not-found` and `~offline` sit on the bare root layout and have **no toolbar by design**, so "toolbar not found" there is correct behaviour, not a broken install. |
+| Root layout | Do not move it. `apps/web/src/shared/providers/lazy-motion-boundary.test.ts` asserts `app/layout.tsx` imports no client provider including `agentation`; one client component there puts React's hydration runtime back on five static routes. |
+| MCP sync | `endpoint` reads `NEXT_PUBLIC_AGENTATION_ENDPOINT` (`apps/web/src/config/env.ts:85`, `apps/web/.env.example:48`). Unset = annotations stay in the toolbar until Copy/Send. |
 
 ## Launch — Always Headed
 
@@ -30,25 +45,43 @@ command -v agent-browser >/dev/null || { echo "ERROR: agent-browser not found. I
 agent-browser --headed open <url> 2>&1 || { agent-browser close 2>/dev/null; agent-browser --headed open <url>; }
 ```
 
-Then verify the Agentation toolbar is present and expand it:
+Then verify the Agentation toolbar is present and expand it. **Everything the toolbar draws lives in a shadow root** (3.1.0+), so the checks go through the `<agentation-toolbar>` host element:
 
 ```bash
-# 1. Check toolbar exists on the page (data-feedback-toolbar is the root marker)
-agent-browser eval "document.querySelector('[data-feedback-toolbar]') ? 'toolbar found' : 'NOT FOUND'"
-# If "NOT FOUND": Agentation is not installed on this page — stop and tell the user
+# 1. Presence: the host custom element is in the light DOM; its contents are not
+agent-browser eval "document.querySelector('agentation-toolbar') ? 'toolbar found' : 'NOT FOUND'"
+# "NOT FOUND": the (interactive) route is not loaded or the dev gate is off — see Preconditions
 
-# 2. Expand ONLY if collapsed (clicking when already expanded collapses it)
-agent-browser eval "document.querySelector('[data-feedback-toolbar][class*=expanded]') ? 'already expanded' : (document.querySelector('[class*=toggleContent]')?.click(), 'expanding')"
+# 2. State: the launcher button's label flips when the toolbar is active
+agent-browser eval "(() => { const r = document.querySelector('agentation-toolbar')?.shadowRoot; if (!r) return 'no shadow root'; if (r.querySelector('button[aria-label=Exit]')) return 'already expanded'; r.querySelector('button[aria-label^=Start]')?.click(); return 'expanding'; })()"
 
 # 3. Verify: take a snapshot and look for toolbar controls
 agent-browser snapshot -i
 # If expanded: you'll see "Block page interactions" checkbox, color buttons (Purple, Blue, etc.)
-# If collapsed: you'll only see the small toggle button — retry step 2
+# If collapsed: you'll only see the small launcher button — retry step 2
 ```
 
 "Block page interactions" must be checked (default: on).
 
-> **eval quoting rule**: Always use `[class*=toggleContent]` (no quotes around the attribute value) in eval strings. Do not use double-bang in eval because bash treats it as history expansion. Do not use backslash-escaped inner quotes either, as they break unpredictably across shells.
+> **eval quoting rule**: prefer unquoted attribute values inside eval strings (`[aria-label^=Start]`, `[class*=toolbarContainer]`) so no nested quoting is needed. Do not use double-bang in eval because bash treats it as history expansion. Do not use backslash-escaped inner quotes either, as they break unpredictably across shells.
+
+## Shadow DOM (3.1.0+) — query through the host
+
+3.1.0 moved the toolbar, popup, markers and hover highlights into a shadow root attached to `<agentation-toolbar>` ("Toolbar styles render inside Shadow DOM", <https://agentation.com/changelog#v3.1.0>). Verified against the published 3.1.2 bundle:
+
+- The real toolbar node carries both `data-feedback-toolbar` and `data-agentation-toolbar`, but it is inside the shadow tree. A light-DOM `[data-feedback-toolbar]` can also be a help tooltip that portals into `document.body` while it is visible — so `document.querySelector(['data-feedback-toolbar'])` is a false negative most of the time and a false positive occasionally. Never use it as the presence check.
+- `document.querySelectorAll('[data-annotation-marker]')` returns 0 even with annotations on the page.
+- The expanded/collapsed class sits on the inner `[class*=toolbarContainer]` node, not on `[data-feedback-toolbar]`.
+- A marker being submitted is rendered with `[data-annotation-pending]` instead of `[data-annotation-marker]`, so a count taken mid-submit reads one short.
+- The annotation dialog carries `[data-annotation-popup]`; its comment box still defaults to placeholder "What should change?" and its submit button still reads "Add".
+
+Every read inside the toolbar goes through the host:
+
+```bash
+agent-browser eval "document.querySelector('agentation-toolbar').shadowRoot.querySelectorAll('[data-annotation-marker]').length"
+```
+
+If a snapshot does not surface the dialog's textbox or `Add` button (snapshot shadow coverage is version dependent — selector-scoped snapshots lost shadow content until 0.39.0, <https://github.com/vercel-labs/agent-browser/releases/tag/v0.39.0>), fall back to: locate the node's rect via shadow eval, coordinate-click it, then `agent-browser keyboard type "..."` (keystrokes with no selector, 0.29.0+). The binary installed in this environment is **0.27.0**, so that fallback needs an upgrade to ≥0.29.0 first — on 0.27.0 the selector-less form is not available.
 
 ## Critical: How to Create Annotations
 
@@ -87,27 +120,13 @@ agent-browser fill @<textboxRef> "Your critique here"
 agent-browser click @<addRef>
 ```
 
-If no dialog appears after clicking, the toolbar may have collapsed. Re-expand (only if collapsed) and retry:
+If no dialog appears after clicking, the toolbar may have collapsed. Re-expand (only if collapsed) and retry — same shadow-aware check as the launch step:
 
 ```bash
-agent-browser eval "document.querySelector('[data-feedback-toolbar][class*=expanded]') ? 'ok' : (document.querySelector('[class*=toggleContent]')?.click(), 'expanded')"
+agent-browser eval "(() => { const r = document.querySelector('agentation-toolbar')?.shadowRoot; if (!r) return 'no shadow root'; if (r.querySelector('button[aria-label=Exit]')) return 'already expanded'; r.querySelector('button[aria-label^=Start]')?.click(); return 'expanding'; })()"
 ```
 
-### Building CSS selectors from snapshots
-
-The snapshot shows element roles, names, and refs. Map them to CSS selectors:
-
-| Snapshot line | CSS selector |
-|--------------|-------------|
-| `heading "Point at bugs." [ref=e10]` | `h1` or `h1:first-of-type` |
-| `button "npm install agentation Copy" [ref=e15]` | `button:has(code)` or by text content via eval |
-| `link "Star on GitHub" [ref=e28]` | `a[href*=github]` |
-| `paragraph (long text...) [ref=e20]` | Target by section: `section:nth-of-type(2) p` |
-
-When in doubt, use a broader selector and verify with eval:
-```bash
-agent-browser eval "document.querySelector('h2').textContent"
-```
+Snapshot line → CSS selector mapping, and when to widen a selector: `references/agent-browser-pitfalls.md`.
 
 ## The Loop
 
@@ -127,8 +146,9 @@ Work top-to-bottom through the page. For each annotation:
 After submitting each annotation, confirm the count increased:
 
 ```bash
-agent-browser eval "document.querySelectorAll('[data-annotation-marker]').length"
+agent-browser eval "document.querySelector('agentation-toolbar').shadowRoot.querySelectorAll('[data-annotation-marker]').length"
 # Should return the expected count (1 after first, 2 after second, etc.)
+# A plain document.querySelectorAll returns 0 — the markers live in the shadow root
 ```
 
 If the count didn't increase, the submission failed silently — re-snapshot and check if the dialog is still open.
@@ -146,6 +166,16 @@ Aim for 5-8 annotations per page unless told otherwise.
 | **Key taglines** | Whether resonant lines get enough visual emphasis |
 | **CTAs and footer** | Conversion weight, visual separation, final actions |
 
+### CryptoDuels critique targets
+
+Same loop, but judged against this repo's rules — a finding that asks for the opposite of them is noise:
+
+- **Spanish (RAE) UI copy.** Every annotation is written in Spanish: imperative, no anglicisms ("Entrar en cola", not "Join queue"). Flag English leftovers and `tú`/`usted` mixing.
+- **Tokens only.** Colours, radii and spacing must come from `@theme` tokens. "Use #3b82f6" is not a finding; "use the accent token" is. Zero hex literals is the invariant.
+- **Viewport height.** `min-h-[100dvh]` on full-height game surfaces, never `h-screen` (mobile browser chrome).
+- **Fund paths stay legible.** Depot/retiro and duel stakes are the highest-stakes screens: annotation on hierarchy, amount formatting (`formatUnits`, USDC 6 decimals), and the two-step approve flow.
+- **Do not propose `useMemo`/`useCallback`.** React Compiler is active in `apps/web`; a memoisation suggestion is rejected at review.
+
 ## Critique Style
 
 2-3 sentences max per annotation:
@@ -160,79 +190,48 @@ Good: "This bullet list reads like docs, not a showcase. Use a 3-column card gri
 
 ## Install
 
-The skill must be symlinked into the agent's skills directory (the shared repo registry `.pi/skills/`) for the runtime to discover it:
-
-```bash
-ln -s "$(pwd)/skills/agentation-self-driving" .pi/skills/agentation-self-driving
-```
-
-Restart Claude Code after installing. Verify with `/agentation-self-driving` — if it loads the skill instructions, the symlink is working.
+Nothing to install: this skill already lives at `.pi/skills/agentation-self-driving/` and the runtime discovers it there. The upstream `ln -s "$(pwd)/skills/agentation-self-driving" ~/.claude/skills/...` step exists for Claude Code installs and does not apply here (<https://agentation.com/mcp>). What must exist is the `agentation` devDependency (pinned `^3.1.2` in `apps/web/package.json`) and the `agent-browser` binary.
 
 ## Troubleshooting
 
-- **"Browser not launched. Call launch first."**: Stale session from a previous run — run `agent-browser close 2>/dev/null` then retry the `--headed open` command
-- **Toolbar not found on page**: Agentation isn't installed — run `/agentation` to set it up first
-- **No dialog after clicking**: Toolbar collapsed — re-expand with the state-aware eval (check `[class*=expanded]` first), retry
-- **Wrong element targeted**: Click Cancel, scroll to intended element, retry with correct coordinates
-- **Add button stays disabled**: Text wasn't filled — re-snapshot and fill the textbox
-- **Page navigated**: "Block page interactions" is off — enable via toolbar settings
-- **Annotation count didn't increase**: Submission failed — dialog may still be open, re-snapshot and check
-- **Interrupted mid-run (Ctrl+C)**: The browser stays open with whatever state it was in. Run `agent-browser close` to clean up before starting a new session
+Symptom → fix list: `references/troubleshooting.md`. The first check is always the Preconditions table above — "toolbar not found" on `/privacy`, `not-found` or `~offline` is correct behaviour, and `NEXT_PUBLIC_E2E=true` hides the toolbar on purpose.
 
 ## agent-browser Pitfalls
 
-These will silently break the workflow if you're not aware of them:
-
-| Pitfall | What happens | Fix |
-|---------|-------------|-----|
-| `scrollintoview @ref` | Crashes: "Unsupported token @ref while parsing css selector" | Use `eval "document.querySelector('sel').scrollIntoView({block:'center'})"` |
-| `get box @ref` | Same crash — `get box` parses refs as CSS selectors | Use `eval "((r)=>r.x+','+r.y+','+r.width+','+r.height)(document.querySelector('sel').getBoundingClientRect())"` |
-| `eval` with double-bang | Bash expands double-bang as history substitution before the command runs | Use `expr !== null` or `expr ? true : false` instead |
-| `eval` with backslash-escaped quotes | Escaped inner quotes break across shells | Drop the quotes: `[class*=toggleContent]` works for simple values without spaces |
-| `snapshot -i \| head -50` | Annotation dialog refs (`textbox "What should change?"`, `Add`, `Cancel`) appear at the BOTTOM of the snapshot | Always read the **full** snapshot output — never truncate |
-| `click @ref` on overlay elements | The click goes through to the real DOM, bypassing the Agentation overlay | Use `mouse move` → `mouse down left` → `mouse up left` for coordinate-based clicks that the overlay intercepts |
-| `--headed open` fails with "Browser not launched" | Stale sessions from previous runs block new launches | Run `agent-browser close 2>/dev/null` then retry the open command |
+The silent breakers — stale session on `--headed open`, `scrollintoview @ref`, `get box @ref`, `@ref` on overlay clicks, truncated snapshots, double-bang and escaped quotes in `eval`, light-DOM toolbar queries: `references/agent-browser-pitfalls.md`.
 
 **Rule of thumb**: `@ref` works for interaction commands (`click`, `fill`, `type`, `hover`). For everything else (`eval`, `get`, `scrollintoview`), use CSS selectors via `querySelector` in an eval.
 
 ## Agentation 3.1.x — New Features
 
-Latest stable: **3.1.2** (npm: <https://registry.npmjs.org/agentation>). No breaking changes from 3.0.x.
+Latest stable: **3.1.2** (npm: <https://registry.npmjs.org/agentation>). No breaking changes from 3.0.x. Full catalogue — same-origin iframes, keyboard shortcuts, programmatic props, annotation metadata, 3.1.1/3.1.2 patches: `references/agentation-3.1-features.md`.
 
-### Iframe support (3.1.0+)
+**Also affects the loop** — global shortcuts are on by default. Coordinate clicks never fire them, stray keystrokes do: never send a bare `keyboard type` while the page (not the dialog) holds focus, because `L` opens layout mode and the next coordinate click places a layout box instead of an annotation. Focus the comment box first.
 
-Same-origin iframes now support element picking, nested frames, open shadow roots, and frame navigation. Saved single-element markers track their child document and hide while outside the frame's viewport.
+### License — source-available, not Open Source
 
-**Self-driving impact**: When annotating pages with iframes, the agent can select and annotate elements inside same-origin iframes using the same coordinate-click workflow. Cross-origin frames remain a security boundary — only the frame element itself is selectable, not its contents.
+`agentation@3.1.2` and `agentation-mcp@1.3.2` both ship under **PolyForm Shield 1.0.0** (<https://registry.npmjs.org/agentation>, <https://registry.npmjs.org/agentation-mcp>). Treat it as dev-only tooling: keep it out of shipped production behaviour, do not vendor or redistribute it, and treat any proposal to copy its code into `apps/web` as an ADR-level decision, not a refactor.
 
-### Keyboard shortcuts
-
-Agentation ships with global keyboard shortcuts enabled by default (`enableKeyboardShortcuts` prop). The self-driving workflow uses coordinate-based mouse events exclusively, so shortcuts won't interfere.
-
-### New programmatic props
-
-| Prop | Default | Relevance to self-driving |
-|------|---------|--------------------------|
-| `copyFormat` | `"markdown"` | Changes Copy output format; Send still receives structured markdown |
-| `identifyingAttributes` | `["data-testid", "data-test", "data-qa", "data-cy", "data-component"]` | Custom attributes for element identification; replaces defaults |
-| `enableKeyboardShortcuts` | `true` | Global shortcuts; self-driving uses mouse clicks only |
-| `portalContainer` | `document.body` | Place toolbar inside a host modal/popover boundary |
-| `useHashLocation` | `false` | Separate notes by URL hash fragment |
-| `webhookUrl` | - | Receive annotation events via HTTP webhook — useful when sending to MCP from an embedded page (e.g., Tanto Widget / Ronin Stash iframe in CryptoDuels) |
-
-### Enhanced annotation metadata
-
-Annotations now include additional fields when available: `computedStyles`, `accessibility`, `isMultiSelect`, `isFixed`, and `reactComponents` (via Agent Sync). When Agentation is connected to MCP, these enrich the structured output sent to the listening agent.
-
-Source: [npm — agentation](https://registry.npmjs.org/agentation)
-
-## Two-Session Workflow (Full Self-Driving)
+## Two-Session Workflow (MCP)
 
 With MCP connected (toolbar shows "MCP Connected"), annotations auto-send to any listening agent. This enables:
 
-- **Session 1** (this skill): Watches the page, adds critique annotations in the visible browser
-- **Session 2**: Runs `agentation_watch_annotations` in a loop, receives annotations, edits code to address each one
+- **Session 1** (this skill): watches the page, adds critique annotations in the visible browser
+- **Session 2**: runs `agentation_watch_annotations` in a loop, receives the batch, then `agentation_acknowledge` → fix → verify in the browser → `agentation_resolve`
 
-The MCP server runs on a separate port (**4747**) via `npx -y agentation-mcp server`. Configure the browser-side toolbar with `endpoint="http://localhost:4747"` to point to it. The user watches Session 1 drive through the page in the browser while Session 2 fixes issues in the codebase — fully autonomous design review and implementation.
+Start the server (this repo never uses `npx`; `pnpm dlx` runs it without touching the workspace):
 
-> **Self-driving inside embedded pages** (CryptoDuels): The Tanto Widget / Ronin Stash embeds are same-origin iframes. Agentation 3.1.0+ can pick and annotate elements inside them via the iframe support (same-origin picking, nested frames, open shadow roots). Use `portalContainer` to scope the toolbar to the embed's focus boundary and `enableKeyboardShortcuts={false}` to avoid shortcut conflicts with the host page.
+```bash
+pnpm dlx agentation-mcp server            # HTTP on 4747 + MCP over stdio
+pnpm dlx agentation-mcp doctor            # Node, server, client config
+pnpm dlx agentation-mcp server --port 4747 --mcp-only --http-url http://127.0.0.1:4747
+pnpm dlx agentation-mcp server --host 0.0.0.0   # browsers on another machine
+```
+
+Point the toolbar at it with `NEXT_PUBLIC_AGENTATION_ENDPOINT=http://127.0.0.1:4747` — the `endpoint` prop is already wired in `apps/web` (see Preconditions). Leave `AGENTATION_CORS_ORIGINS` unset in dev; the default already covers localhost origins, and `*` is not authentication.
+
+Nine tools reach the agent: `agentation_list_sessions`, `agentation_get_session`, `agentation_get_pending`, `agentation_get_all_pending`, `agentation_acknowledge`, `agentation_resolve`, `agentation_dismiss`, `agentation_reply`, `agentation_watch_annotations`. Resolve only after verifying the fix; leave questions unresolved and answer with `agentation_reply`.
+
+`agentation-mcp` requires Node ≥ 20 (engine field) and the docs recommend Node 24, which is this repo's runtime. State persists to SQLite at `~/.agentation/store.db` unless `AGENTATION_STORE=memory`. Sources: <https://agentation.com/mcp>, <https://registry.npmjs.org/agentation-mcp>.
+
+> **Embedded pages** (CryptoDuels): only **same-origin** frames can be inspected — "Cross-origin contents cannot be inspected. You can still select the iframe element itself" (<https://agentation.com/api>). Wallet embeds (Tanto Widget, Ronin Stash) must be checked for origin before assuming they are annotatable: if the frame is cross-origin, the whole iframe is the only selectable target, so critique the host page's frame placement instead. For annotatable same-origin embeds, `portalContainer` scopes the toolbar to the embed's focus boundary and `enableKeyboardShortcuts={false}` avoids shortcut collisions with the host page.

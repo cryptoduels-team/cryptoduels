@@ -1,6 +1,7 @@
 # Reglas verificables — Skill: agentation-self-driving
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Última verificación: 2026-11-16 (agentation 3.1.2, agentation-mcp 1.3.2)
 
 rules:
   - id: agentation-self-driving/preflight-agent-browser
@@ -23,3 +24,52 @@ rules:
     expect: "--headed"
     description: "Browser must be launched in headed mode so the user can watch the agent work"
     severity: error
+
+  - id: agentation-self-driving/shadow-root-piercing
+    type: pattern
+    target: ".pi/skills/agentation-self-driving/SKILL.md"
+    expect: "agentation-toolbar.*shadowRoot"
+    description: "3.1.0+ renders toolbar, popup and markers inside a shadow root on <agentation-toolbar>; every DOM query must pierce the host's shadowRoot (document.querySelector('[data-feedback-toolbar]') is unreliable)"
+    severity: error
+
+  - id: agentation-self-driving/anti-pattern-light-dom-toolbar-check
+    type: anti-pattern
+    target: ".pi/skills/agentation-self-driving/SKILL.md"
+    expect: "querySelector\\(\\['data-feedback-toolbar'\\]\\)"
+    description: "Do not use a light-DOM [data-feedback-toolbar] query as the toolbar presence check — the real node is in the shadow tree and a help tooltip can port the attribute into document.body"
+    severity: error
+
+  - id: agentation-self-driving/toggle-by-aria-label
+    type: pattern
+    target: ".pi/skills/agentation-self-driving/SKILL.md"
+    expect: "aria-label=Exit"
+    description: "Expanded state is read from the launcher button label (Start feedback mode / Exit); the expanded class lives on the inner [class*=toolbarContainer], not on [data-feedback-toolbar]"
+    severity: warn
+
+  - id: agentation-self-driving/anti-pattern-npx
+    type: anti-pattern
+    target: ".pi/skills/agentation-self-driving/SKILL.md"
+    expect: "npx (-y )?agentation"
+    description: "CryptoDuels never uses npx (pnpm-only repo): run the MCP server with pnpm dlx agentation-mcp"
+    severity: error
+
+  - id: agentation-self-driving/version-agentation
+    type: version
+    target: "apps/web/package.json"
+    expect: "agentation@^3.1.2"
+    description: "Pin del proyecto = latest estable (3.1.2, 2026-09-22); 3.1.0 introdujo Shadow DOM + iframes same-origin, 3.1.1/3.1.2 el MCP --host y doctor"
+    severity: error
+
+  - id: agentation-self-driving/mount-point
+    type: pattern
+    target: "apps/web/app/(interactive)/layout.tsx"
+    expect: "<Agentation"
+    description: "The toolbar mounts only in the (interactive) route group, gated by devOverlaysEnabled; root-layout routes (privacy, not-found, ~offline) have no toolbar by design"
+    severity: error
+
+  - id: agentation-self-driving/dev-gate
+    type: pattern
+    target: "apps/web/app/(interactive)/layout.tsx"
+    expect: "NEXT_PUBLIC_E2E"
+    description: "The toolbar must stay off under NEXT_PUBLIC_E2E (Playwright), otherwise third-party DOM pollutes accessibility scans"
+    severity: warn

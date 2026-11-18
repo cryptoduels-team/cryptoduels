@@ -43,5 +43,5 @@ export async function proxy(request: NextRequest) {
 
 - `geolocation()` e `ipAddress()` son de `@vercel/functions` — solo disponibles en Vercel.
 - El geo-blocking en proxy.ts es apropiado (es una decisión de routing, no de seguridad de datos).
-- El bloqueo de body-stream DoS se hace con `proxyClientMaxBodySize` en `next.config.mjs` — no con código en proxy.ts.
+- El bloqueo de body-stream DoS se hace con `experimental.proxyClientMaxBodySize` en `next.config.mjs` — no con código en proxy.ts. Ojo con el anidamiento: va bajo `experimental`, y al exceder el límite Next.js bufferea solo los primeros N bytes, loguea un warning y **sigue procesando** la request ([docs](https://nextjs.org/docs/app/api-reference/config/next-config-js/proxyClientMaxBodySize)).
 - Para bloqueos declarativos sin código: usar Vercel WAF custom rules (más eficiente, sin redeploy).

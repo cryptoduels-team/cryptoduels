@@ -1,5 +1,10 @@
 # Turbopack CSS Tree-Shaking: Matriz Completa de Supervivencia (Dev Only)
 
+> **Evidencia:** matriz medida localmente en CryptoDuels (Next.js 16 + Turbopack dev + `@tailwindcss/postcss`
+> sobre `tailwindcss@4.2.4`). **No hay doc upstream que respalde estas filas** — tratalas como observacion
+> empírica, no como garantia. Re-medir tras cada bump de `tailwindcss` o de Next.js: si una fila deja de
+> reproducirse, borrarla en vez de ajustar el relato.
+
 Turbopack (Next.js 16 dev) + `@tailwindcss/postcss` aplica **tree-shaking agresivo** a globals.css. Probado exhaustivamente en 6 sesiones — solo produccion (webpack) NO esta afectado.
 
 ## Lo que Turbopack ELIMINA de globals.css
