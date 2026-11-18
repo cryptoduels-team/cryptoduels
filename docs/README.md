@@ -129,7 +129,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [product/VISION.md](product/VISION.md) | **N** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-26 |
+| [product/VISION.md](product/VISION.md) **N** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-11-18 |
 | [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-11-01 |
 | [product/CAPACITY.md](product/CAPACITY.md) | **N** — qué debe cumplir el sistema para poder crecer: pregunta de control, cuatro corolarios, definición de éxito bajo carga | 2026-10-26 |
 | [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-11-01 |
