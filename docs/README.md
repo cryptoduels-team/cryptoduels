@@ -129,25 +129,25 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Cubre | Último cambio |
 |---|---|---|
-| [product/VISION.md](product/VISION.md) | **N** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-10-26 |
-| [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-11-01 |
+| [product/VISION.md](product/VISION.md) **N** — problema, audiencia, propuesta, no-objetivos, principios, métricas, criterios de lanzamiento, escala | 2026-11-18 |
+| [product/SPEC.md](product/SPEC.md) | **N** — alcance, glosario, modelo de dinero, catálogo de juegos, máquina de estados, confianza, mapa de fuentes de verdad | 2026-11-18 |
 | [product/CAPACITY.md](product/CAPACITY.md) | **N** — qué debe cumplir el sistema para poder crecer: pregunta de control, cuatro corolarios, definición de éxito bajo carga | 2026-10-26 |
-| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-11-01 |
+| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | **N** — High-level, flujo de duelo, componentes, gas/AA, arquitectura hexagonal, índice de trade-offs | 2026-11-18 |
 | [product/REDIS-KEYSPACE.md](product/REDIS-KEYSPACE.md) | **N** — qué vive en Redis: convención de nombres, política de cambio de forma, inventario por familia con clase de durabilidad, y cómo se verifica | 2026-11-08 |
 | [product/CODE-STATE.md](product/CODE-STATE.md) | **F** — dónde está el código hoy: capas hexagonales creadas, acoplamiento, tests, lint, riesgos vivos, atascos, hueco real del lint. Medido y fechado | 2026-10-27 |
 | [product/DEPLOY-SAIGON.md](product/DEPLOY-SAIGON.md) | **R** — desplegar, configurar tipos de juego, verificar, límites conocidos del pipeline | 2026-10-26 |
 | [product/STACK.md](product/STACK.md) | **F** — stack y dependencias por workspace, leídas de los `package.json` | 2026-11-09 |
-| [product/ECONOMY.md](product/ECONOMY.md) | **N** — tiers, escalera de fees, reparto, quién paga qué, reembolso a 15 min, coste marginal medido | 2026-11-17 |
-| [product/GAMES.md](product/GAMES.md) | **N** — reglas de juego, animaciones, plugin system, anti-cheat | 2026-11-01 |
+| [product/ECONOMY.md](product/ECONOMY.md) | **N** — tiers, escalera de fees, reparto, quién paga qué, reembolso a 15 min, coste marginal medido | 2026-11-18 |
+| [product/GAMES.md](product/GAMES.md) | **N** — reglas de juego, animaciones, plugin system, anti-cheat | 2026-11-18 |
 | [product/RONIN.md](product/RONIN.md) | **F** — ecosistema Ronin (post-L2), SDKs, gas, account abstraction, direcciones | 2026-10-26 |
-| [product/SECURITY.md](product/SECURITY.md) | **N** — invariantes, edge cases, colusión, checklist auditoría | 2026-11-15 |
+| [product/SECURITY.md](product/SECURITY.md) | **N** — invariantes, edge cases, colusión, checklist auditoría | 2026-11-18 |
 | [product/ENVIRONMENTS.md](product/ENVIRONMENTS.md) | **F** — direcciones canónicas de Saigon, configuración leída de cadena, clasificación de juegos, vaults retirados. Mainnet no existe | 2026-10-26 |
-| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-11-15 |
+| [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-11-18 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | **N** — convenciones de desarrollo: ejecutable, documento y decisión | 2026-11-15 |
 | [product/MOTION.md](product/MOTION.md) | **N** — movimiento: cuándo se justifica una animación, revelado sin movimiento, qué no se anima nunca | 2026-11-07 |
-| [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida, política de red, de bloqueo y de autonomía | 2026-11-16 |
+| [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida verificables (formato triple, sin falsos positivos), política de red, de bloqueo y de autonomía | 2026-11-18 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | **F** — snapshot de mercado (2026-03); registro histórico, re-verificar antes de usarlo en decisiones | 2026-10-26 |
-| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-11-16 |
+| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-11-18 |
 | [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-26 |
 | [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | **R** — despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-27 |
 
@@ -155,19 +155,19 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 
 | Documento | Dominio | Último cambio |
 |---|---|---|
-| **N** — [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-11-01 |
+| **N** — [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-11-18 |
 | **N** — [constitutions/RESOLVER-CONSTITUTION.md](constitutions/RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-10-14 |
 | **N** — [constitutions/SIWE-CONSTITUTION.md](constitutions/SIWE-CONSTITUTION.md) | worker/auth | 2026-11-06 |
 | **N** — [constitutions/SCHEMAS-CONSTITUTION.md](constitutions/SCHEMAS-CONSTITUTION.md) | shared/schemas | 2026-11-06 |
 | **N** — [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-11-06 |
 | **N** — [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-11-06 |
 | **N** — [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-10-14 |
-| **N** — [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-11-06 |
+| **N** — [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking — invariantes y flujo (v3.0: cola off-chain, compromiso on-chain por jugador) | 2026-11-18 |
 | **N** — [constitutions/NONCE-QUEUE-CONSTITUTION.md](constitutions/NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-11-06 |
 | **N** — [constitutions/WS-SAGA-CONSTITUTION.md](constitutions/WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-11-06 |
 | **N** — [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-10-05 |
 | **N** — [constitutions/WS-SERVER-CONSTITUTION.md](constitutions/WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-11-06 |
-| **N** — [constitutions/CHESS-CONSTITUTION.md](constitutions/CHESS-CONSTITUTION.md) | worker/chess | 2026-09-19 |
+| **N** — [constitutions/CHESS-CONSTITUTION.md](constitutions/CHESS-CONSTITUTION.md) | worker/chess | 2026-11-18 |
 | **N** — [constitutions/WALLET-CONSTITUTION.md](constitutions/WALLET-CONSTITUTION.md) | web/wallet | 2026-09-19 |
 | **N** — [constitutions/DUEL-GAMES-CONSTITUTION.md](constitutions/DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-11-01 |
 | **N** — [constitutions/MATCHMAKING-WS-CONSTITUTION.md](constitutions/MATCHMAKING-WS-CONSTITUTION.md) | web/matchmaking + web/ws cliente | 2026-09-20 |

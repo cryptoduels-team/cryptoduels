@@ -1,7 +1,7 @@
 ---
 name: comment-analyzer
 description: "PR comment and discussion analysis — synthesizes feedback threads and unresolved concerns"
-model: nan/qwen3.6
+model: qdivzero/unlimited:qwen/qwen-3.8-27b
 thinking: high
 tools:
   - "*": false

@@ -1,6 +1,6 @@
 # CryptoDuels — Modelo Económico
 
-> **Status: normative** · **Clase N** · Versión **1.1** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · **Clase N** · Versión **1.2** · Aprobado 2026-11-18 · Owner: director de producto
 >
 > Este documento es la **única fuente de verdad** de tiers, comisión, reparto y reembolso. Ningún
 > otro documento repite estos números: se enlaza aquí.
@@ -73,29 +73,30 @@ Fee total (ej: 0.60 USDC en tier de 5 USDC)   // Tier 2 = 600 bps, ver tabla can
 
 ## Quién paga qué
 
-ADR-0022 fija el modelo: la plataforma no aporta cripto en ningún flujo. La tabla
-describe el **modelo objetivo** y marca por fila si ya está implementado.
-`createDuelIntent` y `joinDuel` existen en
-`contracts/contracts/CryptoDuelsVaultIntents.sol`, pero **nada en `apps/` ni en
-`packages/` las llama**: el worker sigue creando duelos con `createDuel`, que es
-`onlyRole(OPERATOR_ROLE)` y paga el operator (`apps/worker/src/duels/creator.ts`,
-`value: vrfFee`). Ver `PRE-MAINNET-CHECKLIST.md` A20.
+ADR-0022 fija el modelo y ADR-0036 lo hace realidad en cadena: **el jugador paga TODO el
+flujo on-chain — VRF, gas, RON — y la plataforma no aporta cripto en ningún flujo.** El worker
+solo decide quién empareja con quién; **no firma nada**
+(`apps/worker/src/ws/saga/create-duel-saga-steps.ts:21-24`).
 
 | Concepto | Pagado por | Estado |
 |----------|-----------|--------|
 | Gas de `deposit` / `withdraw` | Jugador | **Implementado** (siempre fue así) |
-| Gas de creación del duelo | Jugador que se une al intent | **Objetivo**: hoy lo paga el operator en `createDuel` |
-| Fee de VRF (**0,2043 RON medido**, desglose en «Coste marginal por duelo») | Jugador que se une, vía `msg.value` | **Objetivo**: hoy lo paga el operator. El vault no adelanta ni retiene RON |
-| Gas de resolución de skill duel | Quien reclama el resultado | **Objetivo**: hoy lo paga el operator. Mecanismo en ADR-0024 |
+| Gas de `enterQueue` / `leaveQueue` | Jugador | **Implementado** (ADR-0036) |
+| Gas de creación del duelo (`createDuelFromQueue`) | Uno de los dos jugadores: quien envía la transacción | **Implementado** (ADR-0036 D2: permisionless, el worker no firma) |
+| Fee de VRF (**0,2043 RON medido**, desglose en «Coste marginal por duelo») | El mismo jugador que envía la creación, vía `msg.value` | **Implementado** (ADR-0036 D3). El vault no adelanta ni retiene RON |
+| Gas de liquidación de duelo de habilidad | Quien presenta la atestación | **Implementado, con matiz**: `settleSkillDuel` es permisionless, pero hoy lo presenta el worker, así que ese gas lo adelanta la plataforma (mecanismo en ADR-0024) |
 | Gas del reembolso automático a los 15 minutos | Quien ejecuta `expireDuel` (keeper del worker) | **Implementado**, y se autofinancia con el bounty: la plataforma no gasta RON. Permissionless: si el keeper falla, cualquier tercero cobra lo mismo |
 | Infraestructura (worker, RPC, hosting, subgraph) | Plataforma | Fuera de la cadena, sin exposición a precio de token |
 
-En el modelo objetivo el jugador paga en total: USDC de la entrada (con la
+La regla que lo resume: **en el flujo de azar, el jugador paga todo y nosotros nada**; en el flujo
+de habilidad queda un único gas que hoy adelanta el worker (la liquidación), permisionless por
+diseño — presentable por cualquiera — y único resto del modelo objetivo pendiente de cerrar.
+
+En el modelo implementado el jugador paga en total: USDC de la entrada (con la
 comisión ya incluida en el reparto del bote) + RON de gas y aleatoriedad, y la
-plataforma ingresa el fee sin adelantar nada. **Hoy, en el camino que corre, la
-plataforma sí adelanta**: el operator envía `msg.value` en `createDuel` y
-recupera ese RON con el fee en USDC, así que asume el precio de RON entre la
-transacción y el cobro.
+plataforma ingresa el fee sin adelantar nada. **El estado «la plataforma adelanta el RON de
+createDuel» quedó cerrado con ADR-0036**: el operator dejó de crear duelos y de enviar
+`msg.value` en el camino de azar.
 
 ### Las dos monedas que el jugador necesita, y por qué son dos
 
@@ -125,9 +126,11 @@ activo y su invariante contable se puede comprobar con una sola resta.
 
 ### Quién paga la fee de aleatoriedad: la asimetría abierta
 
-Hoy `joinDuel` exige que **el segundo jugador** envíe el `msg.value` completo del
-VRF (`contracts/contracts/CryptoDuelsVaultIntents.sol:175,209`). El que crea el
-duelo no paga nada de oráculo.
+Con ADR-0036 el worker ya no firma nada: cuando el emparejador une a dos jugadores, **cualquiera
+de los dos** puede enviar `createDuelFromQueue`, y quien lo hace paga **todo** el `msg.value`
+del VRF y el gas de la creación. El otro jugador de la pareja no paga nada de oráculo. Las dos
+transacciones que llegan tarde revierten: el contrato consume las marcas atómicamente y la
+segunda encuentra la pareja ya consumida.
 
 Eso es correcto en cuanto a *quién* lo paga (el jugador, no la plataforma) e
 **incorrecto en cuanto a reparto**: dos jugadores que arriesgan lo mismo no pagan
@@ -135,15 +138,14 @@ lo mismo. Con los números medidos:
 
 | Tier | Comisión | VRF | Lo paga | Peso sobre la comisión |
 |---|---|---|---|---|
-| Nano | 0,20 USDC | 0,0118 USD | Solo el jugador 2 | **5,9 %** |
-| Micro | 0,60 USDC | 0,0118 USD | Solo el jugador 2 | 2,0 % |
-| Standard | 1,00 USDC | 0,0118 USD | Solo el jugador 2 | 1,2 % |
-| Champion | 5,00 USDC | 0,0118 USD | Solo el jugador 2 | 0,2 % |
+| Nano | 0,20 USDC | 0,0118 USD | Solo quien envía la creación | **5,9 %** |
+| Micro | 0,60 USDC | 0,0118 USD | Solo quien envía la creación | 2,0 % |
+| Standard | 1,00 USDC | 0,0118 USD | Solo quien envía la creación | 1,2 % |
+| Champion | 5,00 USDC | 0,0118 USD | Solo quien envía la creación | 0,2 % |
 
-En Nano el jugador que se une paga un **6 % más** que el que creó el duelo, por la
-misma partida y el mismo premio. En un producto de partidas de 60–90 segundos, un
-jugador que siempre crea duelos juega sistemáticamente más barato que uno que
-siempre se une. Esto se nota.
+En Nano, el jugador que envía la creación paga un **6 % más** que su rival, por la
+misma partida y el mismo premio. En un producto de partidas de 60–90 segundos, el
+jugador que sistemáticamente deja que el otro firme juega más barato. Esto se nota.
 
 **Estado: deuda declarada, no defecto aceptado.** La corrección propuesta, que
 requiere ADR porque cambia el reparto, es **cobrar el coste del oráculo al bote**
@@ -154,9 +156,9 @@ el modelo de custodia ni introducir RON en el vault. Coste: el premio del ganado
 baja en la mitad de la fee de oráculo, lo que obliga a revisar si la comisión se
 calcula antes o después de ese descuento.
 
-Mientras esa decisión no se tome, la interfaz **debe** mostrar al jugador que se
-une cuánto RON va a consumir antes de confirmar, para que la asimetría al menos
-sea visible y no una sorpresa en el recibo.
+Mientras esa decisión no se tome, la interfaz **debe** mostrar cuánto RON consume la
+creación del duelo antes de confirmar, para que la asimetría al menos sea visible
+y no una sorpresa en el recibo.
 
 ### Reembolso cuando un duelo se queda colgado
 
@@ -257,14 +259,19 @@ tuvo — el operator enviaba `msg.value` directamente.
 | Concepto | Coste | Nota |
 |----------|-------|------|
 | Deploy contratos (Proxy + Implementation) | **$0** | Ronin Developer Console sponsorea el gas de deployment |
-| Fondeo de RON para VRF | **$0** (objetivo) | ADR-0022: lo paga cada jugador en su `joinDuel`. **Hoy el operator envía `msg.value` en `createDuel`** (~0,22 RON por duelo), así que su wallet necesita saldo hasta que A20 cierre |
+| Fondeo de RON para VRF | **$0** | ADR-0022 + ADR-0036 (vigente): lo paga el jugador que firma la creación vía `msg.value`. El operator dejó de crear duelos de azar; solo la liquidación de habilidad sigue saliendo de su wallet |
 | Cuenta de bundler (ERC-4337) | Coste operativo | Se paga por userOp enviado, no por gas del jugador |
 
 ### Palancas comerciales (opcionales, no arquitectura)
 
-- **Gas Sponsoring de Ronin**: campaña con grant y cupo que cubriría `deposit()` y `withdraw()` para usuarios nuevos. Si se activa, es una mejora de conversión; si no, el jugador paga y la UI lo dice. Nunca se usa para crear duelos ni para el VRF.
-- **Fiat On-Ramp**: Transak/Ramp/MoonPay integrados en Ronin. Los usuarios compran USDC con tarjeta sin salir de la app.
-- **Revenue Share**: Programa de Ronin para revenue sharing por usuarios onboarded.
+Verificadas contra la documentación de Ronin el 2026-11-18. Estado tras la decisión de
+VISION §5 (solo wallet de firma propia, sin Stash en el MVP):
+
+| Palanca | Estado | Condición |
+|---|---|---|
+| **Gas Sponsoring** | **Bloqueada por decisión de producto** | Solo aplica a wallets Stash (keyless); la wallet de extensión del MVP no es elegible. Revive únicamente si se reabre la puerta a Stash con una razón estructural nueva |
+| **Fiat On-Ramp (enlace externo)** | Papel, fase 2 | Un enlace a Transak/MoonPay donde el jugador compra USDC (y RON para gas) con tarjeta en SU wallet; el KYC lo hace el proveedor, no la plataforma, así que no toca la exclusión de «no KYC» de `VISION.md` §6 (esa exclusión es sobre custodiar fiat nosotros). El modal integrado in-app es de Stash/Privy y sigue la misma condición que Gas Sponsoring |
+| **Proof of Distribution** (antes «Revenue Share») | **Palanca activa para mainnet** | Programa vigente de Ronin: registras los contratos en el Developer Console y Ronin paga RON cada época según la actividad on-chain que generan. Compatible con todo el MVP (sin wallet social, sin custodia); el RON que ingresa es justo lo que paga el gas del operator y la infraestructura. Acción concreta: registrar el vault al llegar a mainnet. La fórmula por época se verifica al registrarnos |
 
 ### Coste de infraestructura y punto de equilibrio
 
@@ -307,24 +314,26 @@ come un 6 % de la comisión (ver «Quién paga la fee de aleatoriedad»).
 ## Patrón de Balance/Escrow
 
 ```
-1. Depositar (1 tx)     → USDC sale de wallet → balance[jugador] += amount
-2. createDuel (0 tx*)   → balance[p1] -= entry, balance[p2] -= entry
-                           escrow[duelId] = 2 × entry
-3. Resolución VRF       → balance[ganador] += (escrow - fee)
-                           fee se transfiere a las 3 wallets de fee
-                           escrow[duelId] = 0
-4. Retirar (1 tx)       → balance[jugador] -= amount → USDC vuelve a wallet
+1. Depositar (1 tx por jugador)  → USDC sale de wallet → balance[jugador] += amount
+2. enterQueue (1 tx por jugador) → balance[jugador] -= entry, escrow += entry
+3. createDuelFromQueue (1 tx, la firma UNO de los dos jugadores)
+                                → escrow mantiene ambos stakes; el duelo nace ACTIVE
+                                  y el firmante paga el VRF con msg.value
+4. Resolución VRF               → balance[ganador] += (escrow - fee)
+                                  fee se transfiere a las 3 wallets de fee
+                                  escrow[duelId] = 0
+5. Retirar (1 tx)               → balance[jugador] -= amount → USDC vuelve a wallet
 
-* Estado v1 (el que corre): el jugador no firma tx para jugar porque el operator
-  wallet envía `createDuel()`. Bajo ADR-0022 el paso 2 se parte en dos
-  transacciones del propio jugador (`createDuelIntent` + `joinDuel`), firmadas
-  con session key.
+* Estado ADR-0036 (el que corre): el jugador firma su entrada en la cola y uno de
+  los dos jugadores firma la creación con la fee de aleatoriedad. El worker solo
+  decide el emparejamiento y notifica; no firma transacciones de duelo.
 ```
 
-**Nota**: Los fondos se bloquean en escrow al momento de `createDuel()`, NO en la resolución. El perdedor no necesita una deducción adicional — sus fondos ya fueron movidos a escrow. La resolución solo acredita al ganador y distribuye el fee.
+**Nota**: Los fondos se bloquean en escrow al momento de `enterQueue()`, NO en la resolución. El perdedor no necesita una deducción adicional — sus fondos ya fueron movidos a escrow. La resolución solo acredita al ganador y distribuye el fee.
 
 **Ventajas:**
-- El usuario paga gas solo 2 veces (depositar + retirar)
+- El usuario paga gas en cada transacción propia: depositar, entrar en la cola, y quien firma la
+  creación paga además el VRF; retirar es la cuarta
 - Puede jugar múltiples partidas sin firmar transacciones
 - Retiro disponible en cualquier momento, sin depender del backend
 
@@ -344,3 +353,4 @@ come un 6 % de la comisión (ver «Quién paga la fee de aleatoriedad»).
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa. Fija tiers, escalera de comisiones, reparto 20/20/60, reembolso por expiración y coste marginal medido en cadena. |
 | 1.1 | 2026-10-25 | Añade: las dos monedas que el jugador necesita y por qué el RON nunca entra al vault; las cuatro alternativas de pago de gas evaluadas y descartadas, con su razón; la asimetría abierta de la fee de aleatoriedad en `joinDuel`, con la corrección propuesta y su coste; y el punto de equilibrio sobre los planes reales de Railway Hobby y Vercel Pro, con la advertencia de que Hobby prohíbe el uso comercial. |
+| 1.2 | 2026-11-18 | Revalidación con el director: tabla de tiers y bounty de 0,10 USDC confirmados sin cambios (verificados en cadena). **El jugador paga todo: VRF, gas, RON — la plataforma no aporta cripto en ningún flujo**: «Quién paga qué» reescrito al estado real de ADR-0036 (el worker no firma; la única excepción on-chain es la liquidación de habilidad, permisionless pero presentada hoy por el worker); asimetría del VRF reformulada al flujo de cola (la paga quien envía la creación); patrón balance/escrow actualizado; la nota «el operator adelanta RON» queda cerrada como historia. Palancas comerciales reescritas con su estado real verificado contra docs de Ronin: Gas Sponsoring bloqueada por la decisión de wallet del MVP (solo Stash); Fiat On-Ramp al papel en su única variante compatible (enlace externo, KYC del proveedor); Revenue Share renombrada a Proof of Distribution y promovida a palanca activa para mainnet (registrar el vault en el Developer Console). |
