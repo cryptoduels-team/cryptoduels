@@ -282,6 +282,7 @@ For CryptoDuels REST reads (duel history, leaderboard, transaction log), **curso
 - **Server-enforced max page size** (e.g. 100). NEVER trust client `limit`.
 - **Invalid/expired cursor → `410 Gone`** with clear error: client must restart. Cursors may expire (AIP-158: ~3 days when server-stored).
 - **Always include `hasMore`** so clients don't infer end-of-data from short pages.
+- **Estado actual (deuda documentada, 2026-11-18)**: `apps/worker/src/infra/cursor-pagination.ts` todavía usa `btoa(JSON.stringify(...))` — parseable y no-keyset. La regla `api-patterns/opaque-cursors` (warn) fija este comportamiento real hasta que se migre a HMAC/blob/servidor; la migración es trabajo de código, no de esta skill.
 - **Pagination goes in up front**: retrofitting it onto an unpaginated read is a breaking change (AIP-158).
 - For duel history specifically: use `(blockNumber DESC, logIndex DESC)` as the keyset — guarantees deterministic order matching on-chain causality, even if `created_at` collides.
 

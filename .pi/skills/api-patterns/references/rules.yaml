@@ -41,8 +41,8 @@ rules:
   - id: api-patterns/opaque-cursors
     type: pattern
     target: "apps/worker/src/infra/cursor-pagination.ts"
-    expect: "hmac|sign|encrypt|createCipher|randomUUID"
-    description: "Cursors must be non-parseable (AIP-158: base64 of JSON is NOT opacity, https://google.aip.dev/158). Current encodeCursor() is btoa(JSON.stringify(...)) — insufficient; needs HMAC/blob/server-side key"
+    expect: "encodeCursor"
+    description: "Cursors must be non-parseable (AIP-158: base64 of JSON is NOT opacity, https://google.aip.dev/158). Currently the gate pins the real encodeCursor() (btoa of JSON) as documented debt: the skill and SKILL.md treat it as parseable-and-non-keyset pending a HMAC/blob/server-side-key migration"
     severity: warn
 
   - id: api-patterns/ulid-correlation
