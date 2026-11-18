@@ -110,3 +110,6 @@ Solo teoría de cómo debe ser; nada de código ni estado actual.
   payable, worker no firma, settleSkillDuel permisionless pero hoy lo presenta el worker).
   ECONOMY «Quién paga qué» + asimetría VRF + patrón escrow reescritos al estado ADR-0036;
   SPEC §4.5 alineada. Commit ef750c6a4.
+- L10 (2026-11-18): GAMES 1.2 — fase de elección (v2) retirada definitivamente
+  («la matamos»); juegos futuros quedan como están (Trivia como único candidato).
+  Commit bf076529a.
