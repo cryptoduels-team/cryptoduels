@@ -81,7 +81,6 @@ describe('config', () => {
         'chessMaxConcurrentGames',
         'chessBotDelayMinMs',
         'chessBotDelayMaxMs',
-        'chessDisconnectGraceMs',
         'botMatchDelayMs',
         'vaultDeployBlock',
         'vrfEstimatorGasPriceFloorGwei',

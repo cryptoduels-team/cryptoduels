@@ -1,6 +1,6 @@
 # CryptoDuels — Juegos
 
-> **Status: normative** · **Clase N** para reglas de juego y catálogo · Versión **1.2** · 2026-11-18
+> **Status: normative** · **Clase N** para reglas de juego y catálogo · Versión **1.3** · 2026-11-18
 >
 > El catálogo con columna `Estado` y las reglas de resolución viven en
 > [`SPEC.md`](SPEC.md) §5. Este documento las desarrolla: fórmulas, animaciones, plugins y
@@ -162,7 +162,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 | **Game Type** | `3` |
 | **Resolución** | Worker aplica las reglas con `chess.js` y liquida via `resolveSkillDuel()`. Si se alcanza una posición de tablas, **gana quien tenga más tiempo restante** (ver «Sin empates») |
 | **Duración** | **60 s de reloj** por jugador (regla de producto: la partida vive en la horquilla 60–90 s, `VISION.md` §7.2). No es configurable por tier: la horquilla de duración es normativa |
-| **Stack** | `chess.js` (reglas + validación UCI), `ChessGameManager`, `ChessBot`, `OrphanHandler` |
+| **Stack** | `chess.js` (reglas + validación UCI), `ChessGameManager`, `ChessBot` |
 
 **Stack de ajedrez**:
 
@@ -170,7 +170,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 - **UCI validation**: Cada movimiento se valida en formato UCI (e.g. `e2e4`, `e7e8q`) contra el estado interno de chess.js antes de aceptarlo.
 - **ChessGameManager**: Gestiona el ciclo de vida de la partida — turnos, reloj, estado del tablero, sincronización entre jugadores.
 - **ChessBot**: Bot nivel configurable para modo PvE o matchmaking cuando no hay oponente humano disponible.
-- **OrphanHandler**: Detecta partidas sin actividad (timeout, desconexión) y resuelve automáticamente según las reglas de timeout.
+- **Desconexión**: el reloj sigue corriendo (ADR-0038) — sin handler de gracia; quien se cae pierde esos segundos o el duelo por timeout.
 
 **Anti-cheat** (ver `chess-anti-cheat` skill):
 - **Engine detection**: Análisis post-partida con Stockfish — ACPL (Average Centipawn Loss), timing CV (coefficient of variation).
@@ -418,6 +418,7 @@ Los juegos multi-turno requieren un patrón diferente: escrow sin VRF, backend g
 | 1.0 | 2026-10-25 | Primera versión normativa. Catálogo de seis juegos y desarrollo de cada uno. |
 | 1.1 | 2026-10-25 | Añade la sección **«Sin empates»**, que gobierna todos los juegos: fundamento económico, compatibilidad con las Leyes FIDE, descarte razonado de Armageddon por incompatibilidad con el techo de 90 s, y el mecanismo de cada juego (Pong: punto de oro + azar; Ajedrez: gana quien tenga más reloj; estancado: `expireDuel`). Corrige la duración del ajedrez (decía «5-60 min»; es 60 s de reloj). Retira RPS del catálogo a `histórico`. Aclara que el loop de Pong despierta a 125 Hz y avanza a 60 Hz. |
 | 1.2 | 2026-11-18 | Revalidación con el director: la **fase de elección (v2) se retira definitivamente** — el jugador nunca elige cara o cruz; se le asigna un lado y el VRF decide. Razón: la elección solo daba agencia psicológica (50/50 igual) al precio de una transacción más por duelo. El catálogo de juegos futuros queda como está (Trivia/Quiz como único candidato registrado). |
+| 1.3 | 2026-11-18 | ADR-0038: fuera `OrphanHandler` del stack (código muerto eliminado); la desconexión consume el reloj, sin gracia ni forfeit especial. |
 
 ---
 

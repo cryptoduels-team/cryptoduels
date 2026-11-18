@@ -1,6 +1,6 @@
 # CryptoDuels — Especificación normativa
 
-> **Status: normative** · **Clase N** · Versión **2.0** · Aprobado 2026-11-18 · Owner: director de producto
+> **Status: normative** · **Clase N** · Versión **2.1** · Aprobado 2026-11-18 · Owner: director de producto
 >
 > Este documento es el **contrato del producto**. Define alcance, dinero, juegos, estados y modelo
 > de confianza. Todo lo demás lo desarrolla o lo implementa; nada lo contradice.
@@ -213,19 +213,18 @@ larga: un duelo que no puede resolverse en ese orden no entra en el catálogo. P
 habilidad esto implica reloj corto, y la ventana de resolución del contrato se dimensiona contra
 ese techo, no contra la duración de una partida de ajedrez convencional.
 
-**Estado de cumplimiento de esta regla (medido 2026-10-25):**
+**Estado de cumplimiento de esta regla (medido 2026-11-18):**
 
 | Juego | Tope actual | ¿Cumple 90 s? |
 |---|---|---|
 | Pong | `GAME_DURATION_MS = 60_000` (`packages/shared/src/games/pong/physics.ts:53`) | Sí |
-| Ajedrez | `CHESS_TIME_LIMIT_MS = 60_000` (`apps/worker/src/config/env-schema.ts:169`) | Sí, con una reserva |
-| Ajedrez + desconexión | reloj 60 s **más** `CHESS_DISCONNECT_GRACE_MS = 60_000` (`env-schema.ts:173`) | **No: hasta 120 s** |
+| Ajedrez | `CHESS_TIME_LIMIT_MS = 60_000` (`apps/worker/src/config/env-schema.ts:169`) | Sí |
+| Ajedrez + desconexión | el reloj sigue corriendo durante la desconexión (ADR-0038) | Sí |
 
-La última fila es una brecha abierta, no un detalle: si un jugador se desconecta, el reloj y la
-gracia de desconexión se suman y el duelo puede durar el doble de la horquilla. Corregirla exige
-decidir si la gracia consume el reloj (preferible) o si la horquilla admite una excepción
-explícita para desconexiones. Mientras no se decida, la regla de duración está **parcialmente
-implementada**, y así debe declararse.
+La desconexión no pausa el reloj ni suma gracia (ADR-0038): quien se cae, vuelve con esos
+segundos ya descontados; si su reloj llega a cero desconectado, el rival gana por timeout.
+Con eso la regla de duración pasa de «parcialmente implementada» a **implementada**, sin
+excepciones ni asteriscos.
 
 **Regla de imparcialidad (`VISION.md` §4.1):** la comisión es idéntica gane quien gane, de modo que
 la plataforma no tiene incentivo económico sobre el resultado. En los juegos de habilidad la
@@ -333,3 +332,4 @@ Un hecho vive en **un** documento. Si dos documentos discrepan, gana el de esta 
 | 1.1 | 2026-10-25 | Añade dos reglas que la visión v2.0 hace normativas: duración máxima de partida 60–90 s para todos los juegos (§5), con su estado real de cumplimiento medido, y la regla de imparcialidad por simetría de comisión (§5, §7). Corrige las referencias a `VISION.md` que la renumeración desplazó. |
 | 1.2 | 2026-10-25 | Catálogo reducido a **cinco** juegos: RPS pasa a `histórico` (§5). Añade la regla **«sin empates»** con el mecanismo de cada juego: Pong con punto de oro y azar on-chain como último recurso, ajedrez resuelto por reloj, y duelo estancado cerrado por `expireDuel` permissionless (§5). Sustituye la regla anterior, que permitía registrar un empate como `RESOLVED` con resultado `draw`. |
 | 2.0 | 2026-11-18 | Revalidación con el director + alineación con ADR-0036/0037: §1 reescrita al flujo de cola por jugador (enterQueue con stake pagado; la entrada caduca sola y devuelve íntegro). §2: el MVP en pocas palabras («entrar y que se cumpla la visión»); cinco juegos confirmados sin más ni menos; historial de duelos confirmado como requisito de primer día. §3: «entrada de cola» al glosario, «intent» a la columna prohibida. §4.3: ciclo del dinero con el stake pagado al entrar en cola. §6: ACTIVE nace del emparejamiento de dos entradas pagadas. |
+| 2.1 | 2026-11-18 | ADR-0038 cierra la brecha de duración: la desconexión ya no suma gracia — el reloj del ajedrez corre durante la desconexión. La tabla de cumplimiento pasa de «parcialmente implementada» a **implementada**, sin excepciones. |

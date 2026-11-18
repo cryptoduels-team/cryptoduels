@@ -61,7 +61,6 @@ const mockConfig: Config = {
   chessMaxConcurrentGames: 100,
   chessBotDelayMinMs: 300,
   chessBotDelayMaxMs: 800,
-  chessDisconnectGraceMs: 60_000,
   vrfEstimatorGasPriceFloorGwei: 21,
   vrfEstimatorBufferBps: 15000,
   vrfCallbackGasLimit: 500_000,
