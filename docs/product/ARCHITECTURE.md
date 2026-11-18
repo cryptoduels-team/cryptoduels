@@ -1,6 +1,6 @@
 # CryptoDuels — Arquitectura
 
-> **Status: normative** · **Clase N** · Versión **2.1** · 2026-10-26 · Owner: director técnico
+> **Status: normative** · **Clase N** · Versión **2.2** · Aprobado 2026-11-18 · Owner: director técnico
 >
 > Este documento responde **cómo DEBE ser** el sistema por dentro y **cómo DEBE desplegarse**. Son
 dos mitades del mismo asunto y viven juntas a propósito: una decisión de organización del código que
@@ -78,15 +78,17 @@ como deuda: retirarlo de `packages/shared` y `GameResolver` es tarea pendiente.
 Player A                  Worker                  Contract           VRF
    │                        │                       │                  │
    │── deposit USDC ──────────────────────────────►│                  │
-   │── WS: joinQueue ──────►│                       │                  │
-   │                        │── match (Redis)       │                  │
+   │── enterQueue (firma, paga stake) ────────────►│                  │
+   │── WS: join-queue ─────►│                       │                  │
+   │                        │  Player B entra con su firma...           │
    │                        │                       │                  │
-   │         Player B joins queue...                │                  │
-   │                        │                       │                  │
-   │                        │── createDuel() ──────►│                  │
-   │                        │                       │── requestVRF ──►│
-   │                        │                       │   (~6s)         │
-   │                        │                       │◄── fulfill ─────│
+   │                        │── match (Redis) ──────│                  │
+   │                        │   + notify: commit   │                  │
+   │                        │     required         │                  │
+   │── createDuelFromQueue ───────────────────────►│                  │
+   │   (la firma UN jugador;│                       │── requestVRF ──►│
+   │    lleva el msg.value  │                       │   (~6-10 s)     │
+   │    del VRF)            │                       │◄── fulfill ─────│
    │                        │                       │── resolve()     │
    │                        │                       │── credit winner │
    │                        │                       │── emit Resolved │
@@ -94,50 +96,39 @@ Player A                  Worker                  Contract           VRF
    │◄── WS: result ────────│                       │                  │
 ```
 
-**Estado objetivo del flujo (ADR-0022):** el duelo lo crean los jugadores en dos fases
-(`createDuelIntent` + `joinDuel`), no el worker con `createDuel`. El diagrama de arriba es el flujo que
-corre **hoy**; el objetivo está en §«Gas, VRF y account abstraction».
+**Estado del flujo (ADR-0036, vigente en cadena):** el jugador firma su entrada en la cola con su
+stake, y cuando el emparejador une a dos jugadores, **cualquiera de los dos** firma la creación
+(`createDuelFromQueue`), pagando el gas y el `msg.value` del VRF. El worker **no firma nada** del
+flujo de duelo: solo decide el emparejamiento y notifica. El que llega tarde a firmar encuentra la
+pareja ya consumida y revierte — no hay doble creación.
 
-## Gas, VRF y account abstraction (estado objetivo — ADR-0022)
+**Historia del modelo de gas:** el estado «v1» (operator envía `createDuel` y paga VRF) quedó
+**cerrado** con ADR-0036: el operator dejó de crear duelos en el camino de azar. La única firma que
+hoy adelanta la plataforma es la liquidación de habilidad (`settleSkillDuel`, permisionless por
+diseño pero presentada por el worker — ver [
+ECONOMY.md](ECONOMY.md) §Quién paga qué).
 
-**Estado actual (v1, todavía en producción):** el operator envía `createDuel` y paga gas y VRF. Coste
-medido el 2026-10-20: **0,2190 RON por duelo de azar** (0,2043 de VRF + 0,0147 de gas), es decir
-**~$0,0127** con RON a $0,0579. Las cifras anteriores de este documento (~0,10 USD/duelo) estaban mal
-en dos ejes: el service charge del VRF faltaba y la conversión a dólares asumía un RON a $4,00.
-Desglose y errata: [`ECONOMY.md`](ECONOMY.md) → «Coste marginal por duelo» y
-[ADR-0022](../adr/0022-player-funded-gas-and-account-abstraction.md).
+## Gas, VRF y quién firma (estado ADR-0036, vigente)
 
-**Estado objetivo:** el jugador paga todo lo que consume y la plataforma no aporta cripto en ningún
-flujo. `createDuelIntent` y `joinDuel` ya existen en
-`contracts/contracts/CryptoDuelsVaultIntents.sol`, pero **ningún cliente de `apps/` ni de `packages/`
-los llama todavía** (checklist A20): falta el cableado de las dos fases.
+**El jugador paga todo lo que consume y la plataforma no aporta cripto en ningún flujo.** El coste
+medido por duelo de azar es **0,2190 RON ≈ $0,0127** (RON a $0,0579, medido 2026-10-20): lo paga
+quien firma la creación, con `msg.value` para el VRF. Desglose y errata de las cifras anteriores:
+[`ECONOMY.md`](ECONOMY.md) → «Coste marginal por duelo».
 
-```
-Jugador (smart account, RON propio)
-   │  session key con permisos (tope/duelo, tope diario, tiers, caducidad)
-   ▼
-Bundler (ERC-4337)  ──►  EntryPoint  ──►  CryptoDuelsVault
-                                           ├─ createDuelIntent  (escrow p1)
-                                           ├─ joinDuel          (escrow p2 + msg.value RON → VRF)
-                                           ├─ resolve()         (callback VRF)
-                                           └─ retiro            (firma del jugador)
-```
-
-- El vault custodia **solo USDC**; nunca RON ni gas propio (invariante).
-- `OPERATOR_ROLE` queda para break-glass (`emergencyCancel`) y administración.
-- Sin paymaster: el gas sale de la cuenta del jugador. Detalle y alternativas:
-  [ADR-0022](../adr/0022-player-funded-gas-and-account-abstraction.md).
-
-**Sobre el bundler de ERC-4337 en Ronin.** La infraestructura base **existe** (los EntryPoints están
-desplegados en mainnet) pero **el servicio no**: no hay bundler ni paymaster operando en producción.
-
-La consecuencia es una regla, no un dato: **planificar sobre un bundler que nadie ha operado es un
-riesgo declarado, no una capacidad disponible.** Por eso el camino de mainnet depende de ADR-0022 y
-no de suponer que la abstracción de cuenta ya funciona. El estado medido del EntryPoint está en
-[`CODE-STATE.md`](CODE-STATE.md) §5 y los detalles del ecosistema en [`RONIN.md`](RONIN.md).
-
-- Resolución de skill duels sin operator: **ADR-0024**. El contrato ya implementa `settleSkillDuel`
-  con atestación pre-autorizada; falta el cliente y el worker (checklist A22).
+- El vault custodia **solo USDC**; nunca RON ni gas propio (invariante, ADR-0022).
+- `OPERATOR_ROLE` queda para break-glass (`emergencyCancel`), la liquidación de habilidad
+  (mientras no la firme otra cuenta) y administración.
+- Sin paymaster y sin bundler: el gas sale de la wallet del jugador, transacción normal firmada por
+  su wallet de Ronin. El estado medido del EntryPoint ERC-4337 está en [`CODE-STATE.md`](CODE-STATE.md)
+  §5; con la decisión de VISION §5 (solo wallet de firma propia), la abstracción de cuenta dejó de
+  ser parte del camino del MVP.
+- Resolución de skill duels: **ADR-0024** — `settleSkillDuel` con atestación pre-autorizada,
+  permisionless por diseño; hoy la presenta el worker.
+- **Aleatoriedad: coordinador VRF propio (ADR-0034).** El proyecto opera su propio coordinador ECVRF
+  en Saigon, con el verificador de Chainlink VRF v2.0.0: un solo dueño de la cola de liquidación
+  (ADR-0033), fee de fallback calibrada al coste real y alertas de latencia y fallo. La regla de
+  arquitectura: **la fuente de azar es el VRF verificado por el contrato, y el proyecto es dueño de
+  su operación** — sin dependencia de un oráculo de terceros cuyo calendario no controlamos.
 
 ## Componentes Clave
 
@@ -146,7 +137,7 @@ no de suponer que la abstracción de cuenta ya funciona. El estado medido del En
 | **Vault** | Escrow USDC, VRF, fees, pausable | [VAULT-CONSTITUTION.md](../constitutions/VAULT-CONSTITUTION.md) |
 | **GameResolver** | Seed → winner (stateless) | [RESOLVER-CONSTITUTION.md](../constitutions/RESOLVER-CONSTITUTION.md) |
 | **Skill duels (Chess, Pong)** | El worker aplica las reglas del juego y el Vault liquida on-chain vía `resolveSkillDuel` (replayHash registrado) | [CHESS-CONSTITUTION.md](../constitutions/CHESS-CONSTITUTION.md), `apps/worker/src/games/` |
-| **Matchmaking** | Intent path en cadena (`createDuelIntent` → `joinDuel`) y colas Redis por tier con pairing FIFO para el camino del operador | [MATCHMAKING-CONSTITUTION.md](../constitutions/MATCHMAKING-CONSTITUTION.md) |
+| **Matchmaking** | Cola por jugador con stake en escrow (`enterQueue` → `createDuelFromQueue`, ADR-0036) y colas Redis por juego y tier con pairing FIFO; el worker decide quién, los jugadores firman | [MATCHMAKING-CONSTITUTION.md](../constitutions/MATCHMAKING-CONSTITUTION.md) |
 | **EventListener** | Subscripción eventos on-chain | [LISTENER-CONSTITUTION.md](../constitutions/LISTENER-CONSTITUTION.md) |
 | **Processor** | Procesa DuelResolved, actualiza estado | [PROCESSOR-CONSTITUTION.md](../constitutions/PROCESSOR-CONSTITUTION.md) |
 | **NonceQueue** | Cola serializada para operator tx | [NONCE-QUEUE-CONSTITUTION.md](../constitutions/NONCE-QUEUE-CONSTITUTION.md) |
@@ -160,7 +151,7 @@ no de suponer que la abstracción de cuenta ya funciona. El estado medido del En
 |---|---|---|
 | Matchmaking | Off-chain (Redis) | Sin gas por join/leave |
 | Fondos | On-chain (Vault) | Custodia transparente, trustless |
-| Randomness | VRF Ronin | Verificable, ~0,2043 RON/duelo (medido 2026-10-20) |
+| Randomness | **Coordinador VRF propio (ADR-0034)** sobre el verificador Chainlink v2.0.0 | Verificable, operado por nosotros, ~0,2043 RON/duelo (medido 2026-10-20); sin calendario de terceros |
 | Resolución | On-chain (GameResolver) | Determinista, auditable |
 | Comunicación | WebSocket | Real-time para matchmaking |
 | Upgrades | UUPS Proxy | Sin migrar fondos |
@@ -323,3 +314,4 @@ La clasificación (N / F / R / D) está definida en [`docs/README.md`](../README
 | 1.0 | 2026-10-05 | Sistema desplegado: contratos, worker, WebSocket, frontend, flujos, gas/VRF, componentes e índice de trade-offs. |
 | 2.1 | 2026-10-26 | **Separa la norma del estado medido.** Todo dato de hoy (capas hexagonales creadas, acoplamiento de `duels/`, conteo de tests, estado del EntryPoint de ERC-4337) sale de este documento y pasa a `CODE-STATE.md`, clase F, con fecha y comandos reproducibles. El motivo es concreto: dos documentos de este árbol ya declaraban datos «verificados contra el código» y presentaban como norma lo que era una foto. Este documento se queda con la regla y el porqué, que no caducan cuando cambia el código. |
 | 2.0 | 2026-10-26 | Añade la **Parte II: arquitectura de código**, con la decisión de aplicar **hexagonal a todo el proyecto** y el estado real medido (screaming architecture ya cumplida; cero capas hexagonales; 20 de 26 archivos de `duels/` importan `viem`/`ioredis`). Declara obligatorio el trade-off en toda decisión futura. Retira Rock-Paper-Scissors del sistema (ADR-0029) y lo registra como deuda de código. Alinea la sección de Seguridad con la regla de sin empates: un duelo con el backend caído expira con reembolso, no queda estancado ni empata. Añade la medición del EntryPoint de ERC-4337 en Ronin: desplegado, nunca usado, sin bundler ni paymaster en producción. |
+| 2.2 | 2026-11-18 | Alineación con el estado real (entrevista de docs): el flujo de duelo se redibuja al modelo ADR-0036 — el jugador firma `enterQueue` con su stake y cualquiera de los dos firma `createDuelFromQueue` con el `msg.value` del VRF; el worker no firma nada del flujo de duelo. La sección de gas/VRF pierde el estado objetivo ERC-4337 (la wallet de firma propia de VISION §5 lo saca del camino del MVP) y gana el **coordinador VRF propio (ADR-0034)** como regla de arquitectura. La tabla de matchmaking describe la cola por jugador. **Hexagonal reconfirmada por el director como norma vigente** (2026-11-18): sigue siendo la deuda de arquitectura más grande y la decisión sigue en pie. |
