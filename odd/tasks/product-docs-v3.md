@@ -119,3 +119,9 @@ Solo teoría de cómo debe ser; nada de código ni estado actual.
   Fase 2 gana sonda sintética de alertas + 30 días de operación probada; Fase 3 sustituye
   bundler obsoleto por coste-visible-antes-de-firmar; Fase 4 dirección-only con regla de
   formato. Commit a111a86d3.
+- L12 (2026-11-18): ARCHITECTURE 2.2 — hexagonal reconfirmada como norma vigente; flujo
+  redibujado al modelo ADR-0036; ERC-4337 fuera del camino del MVP; coordinador VRF propio
+  (ADR-0034) como regla de arquitectura. Además, pasada de fallos reportada al director en una
+  lista única: ajedrez 120s vs norma 90s (decisión abierta), RPS vivo en GameResolver, centinela
+  8/12, colusión sin mitigación (aceptada sin premios), disputa de habilidad inexistente,
+  operator wallet última dependencia humana (alerta pending-deploy). Commits e86c5989b + e2d8e2163.
