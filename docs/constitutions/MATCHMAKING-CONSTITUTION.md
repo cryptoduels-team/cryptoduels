@@ -2,7 +2,7 @@
 
 > **Status**: Active · **Versión**: 3.0 · **Última actualización**: 2026-10-21 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del módulo de emparejamiento.
-> **Currency**: verified 2026-10-21 against the codebase. v3.0 records the shift from an operator-signed `createDuel` to two player-signed transactions (ADR-0022, ADR-0026): §2 phases [3]-[5], §3 layers, §13 operator row and §14 glossary updated; §13 rows are annotated as superseded, never deleted. The eight properties of §1 are unchanged — in particular #1 (strict FIFO) and #7 (on-chain `DuelCreated` is canonical), both of which the player-signed flow preserves.
+> **Currency**: verified 2026-11-18 against the codebase. §2 fase [3] actualizada al flujo ADR-0036 (enterQueue con stake + createDuelFromQueue firmado por cualquiera de los dos jugadores); el historial v3.0 (operator-signed `createDuel` → dos firmas de jugador, ADR-0022/0026) queda superseded, no borrado. Las ocho propiedades de §1 siguen vigentes — en particular #1 (FIFO estricto) y #7 (`DuelCreated` on-chain canónico), ambas preservadas por el flujo de cola.
 > **Naturaleza**: invariantes permanentes del módulo de emparejamiento.
 > **Currency**: partially verified 2026-09-16. ✅ All SUTs exist at stated paths: queue.ts, bot.ts, redis-queue.ts, Lua scripts (atomic-pair.lua), all test files referenced in §9/§11. Redis sorted set + Lua atomicity structure verified. ❌ Corrected: §11.A INV-Consent path (matchmaking-invariants.property.test.ts → matchmaking-invariants-isolation.property.test.ts). Removed claim of 4 it.todo markers (only comment heading exists). All property test traceability not checked.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
@@ -45,9 +45,12 @@ El matchmaking es el **árbitro neutral** que coordina dos jugadores que quieren
 [2] EMPAREJAR            bucle constante busca parejas compatibles
                          (mismo gameType + mismo tier); pop atómico de los dos
 
-[3] COMPROMETER ON-CHAIN el jugador que lleva más tiempo esperando crea el intent
-                         (`createDuelIntent`: bloquea SU escrow); el otro se une
-                         (`joinDuel`: bloquea el suyo). Cada uno paga su gas y su VRF.
+[3] COMPROMETER ON-CHAIN tras ADR-0036: cada jugador ya bloqueó su stake al
+                         firmar `enterQueue`; el emparejador notifica a ambos
+                         (match:commit_required) y CUALQUIERA de los dos firma
+                         `createDuelFromQueue` (lleva el gas y el msg.value del
+                         VRF). El segundo en llegar revierte: la pareja se
+                         consume atómicamente, sin doble creación.
 
 [4] CONFIRMAR            al minarse el join, el contrato emite `DuelCreated`
                          → ahí (y solo ahí) los dos jugadores reciben

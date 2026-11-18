@@ -259,7 +259,7 @@ tuvo — el operator enviaba `msg.value` directamente.
 | Concepto | Coste | Nota |
 |----------|-------|------|
 | Deploy contratos (Proxy + Implementation) | **$0** | Ronin Developer Console sponsorea el gas de deployment |
-| Fondeo de RON para VRF | **$0** (objetivo) | ADR-0022: lo paga cada jugador en su `joinDuel`. **Hoy el operator envía `msg.value` en `createDuel`** (~0,22 RON por duelo), así que su wallet necesita saldo hasta que A20 cierre |
+| Fondeo de RON para VRF | **$0** | ADR-0022 + ADR-0036 (vigente): lo paga el jugador que firma la creación vía `msg.value`. El operator dejó de crear duelos de azar; solo la liquidación de habilidad sigue saliendo de su wallet |
 | Cuenta de bundler (ERC-4337) | Coste operativo | Se paga por userOp enviado, no por gas del jugador |
 
 ### Palancas comerciales (opcionales, no arquitectura)

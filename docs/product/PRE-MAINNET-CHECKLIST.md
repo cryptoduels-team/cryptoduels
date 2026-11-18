@@ -85,7 +85,7 @@ inexistentes no gatea nada: da una falsa sensación de cobertura.
 | B5 | Custodia de la clave del operator documentada | **UNKNOWN** | El worker tiene operator; la gestión de claves no está documentada | Y |
 | B6 | Operator con RON solo para break-glass | **PENDING** | `emergencyCancel` existe (`CryptoDuelsVault.sol:160`). El saldo ya no cubre VRF: lo paga el jugador (ADR-0022) | Y |
 | B7 | Alertas de balance del operator solo para break-glass | **PENDING** | Parcial (2026-11-16): `OperatorBalanceMonitor` ya emite `balance:tier_change`, `balance:critical`, `balance:emergency` con **`duelsServable`** (duelos que el saldo aún paga, coste medido 0,002226 RON), y el monitor `operator-balance-low` está especificado en `ops/axiom-alerts.json` filtrado por `duelsServable < 2000`, con su gate `pnpm check:alerts`. Falta crearlo en la consola de Axiom y separar el umbral de break-glass (6 tests nuevos). | N |
-| B8 | ~~Fondear el contrato con RON para VRF~~ | **N/A** | Anulado por ADR-0022: el VRF lo paga el jugador en `joinDuel`; el vault no retiene RON | N |
+| B8 | ~~Fondear el contrato con RON para VRF~~ | **N/A** | Anulado por ADR-0022 y vigente con ADR-0036: el VRF lo paga el jugador que firma `createDuelFromQueue`; el vault no retiene RON | N |
 | B9 | Alertas de refill sobre el saldo del contrato | **N/A** | Consecuencia de ADR-0022: el contrato no gasta RON, así que no hay saldo que rellenar | N |
 | B10 | Monitoring activo (Vercel Analytics, Grafana o equivalente) | **UNKNOWN** | Los logs estructurados existen; el pipeline a producción no está verificado | Y |
 | B11 | SLOs definidos | **PENDING** | — | Y |

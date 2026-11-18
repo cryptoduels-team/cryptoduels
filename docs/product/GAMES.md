@@ -161,7 +161,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 |---------|---------|
 | **Game Type** | `3` |
 | **Resolución** | Worker aplica las reglas con `chess.js` y liquida via `resolveSkillDuel()`. Si se alcanza una posición de tablas, **gana quien tenga más tiempo restante** (ver «Sin empates») |
-| **Duración** | **60 s de reloj** por jugador (regla de producto: ninguna partida pasa de 90 s). No es configurable por tier: el techo de duración es normativo (`VISION.md` §7.2) |
+| **Duración** | **60 s de reloj** por jugador (regla de producto: la partida vive en la horquilla 60–90 s, `VISION.md` §7.2). No es configurable por tier: el techo de duración es normativo |
 | **Stack** | `chess.js` (reglas + validación UCI), `ChessGameManager`, `ChessBot`, `OrphanHandler` |
 
 **Stack de ajedrez**:
@@ -238,7 +238,7 @@ seguirlas. Un duelo de CryptoDuels no es FIDE-rated, así que la desviación es 
 **Armageddon se evaluó y se descarta, por producto y no por justicia.** El formato estándar FIDE para
 una partida que debe tener ganador es Armageddon: blancas 5 min, negras 4 min, y **el empate gana para
 negras** (FIDE Handbook D0417, art. 3.3.6, verificado). Es justo, es estándar, y **no cabe**: son
-nueve minutos de partida contra un techo de producto de 90 segundos.
+nueve minutos de partida contra una horquilla de producto de 60–90 segundos.
 
 ### Cómo se cumple en cada juego
 

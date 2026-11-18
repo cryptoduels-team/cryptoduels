@@ -206,11 +206,12 @@ Reglas de familia:
 **Regla de diseño obligatoria:** si un juego puede resolverse con la semilla, **debe** resolverse
 on-chain. Mover ese cálculo al backend es un anti-patrón de seguridad prohibido.
 
-**Regla de duración (normativa, `VISION.md` §7.2):** toda partida dura **60–90 segundos como
-máximo**, en todos los juegos, incluidos Pong y Ajedrez. No hay excepciones por juego: un duelo
-que no puede resolverse en 90 segundos no entra en el catálogo. Para los juegos de habilidad esto
-implica reloj corto, y la ventana de resolución del contrato debe dimensionarse contra ese techo,
-no contra la duración de una partida de ajedrez convencional.
+**Regla de duración (normativa, `VISION.md` §7.2):** toda partida dura del orden de **60–90
+segundos**. Es una horquilla, no un cronómetro: los duelos deterministas suelen resolver en menos,
+un enfrentamiento igualado puede extenderse un poco. Lo que no existe por diseño es la partida
+larga: un duelo que no puede resolverse en ese orden no entra en el catálogo. Para los juegos de
+habilidad esto implica reloj corto, y la ventana de resolución del contrato se dimensiona contra
+ese techo, no contra la duración de una partida de ajedrez convencional.
 
 **Estado de cumplimiento de esta regla (medido 2026-10-25):**
 
@@ -221,10 +222,10 @@ no contra la duración de una partida de ajedrez convencional.
 | Ajedrez + desconexión | reloj 60 s **más** `CHESS_DISCONNECT_GRACE_MS = 60_000` (`env-schema.ts:173`) | **No: hasta 120 s** |
 
 La última fila es una brecha abierta, no un detalle: si un jugador se desconecta, el reloj y la
-gracia de desconexión se suman y el duelo puede durar el doble del techo normativo. Corregirla
-exige decidir si la gracia consume el reloj (preferible) o si el techo de 90 s admite una
-excepción explícita para desconexiones. Mientras no se decida, la regla de duración está
-**parcialmente implementada**, y así debe declararse.
+gracia de desconexión se suman y el duelo puede durar el doble de la horquilla. Corregirla exige
+decidir si la gracia consume el reloj (preferible) o si la horquilla admite una excepción
+explícita para desconexiones. Mientras no se decida, la regla de duración está **parcialmente
+implementada**, y así debe declararse.
 
 **Regla de imparcialidad (`VISION.md` §4.1):** la comisión es idéntica gane quien gane, de modo que
 la plataforma no tiene incentivo económico sobre el resultado. En los juegos de habilidad la
