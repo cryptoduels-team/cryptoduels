@@ -8,6 +8,7 @@ tools:
   - read
   - grep
   - find
+  - find_files
   - edit
   - write
   - bash
