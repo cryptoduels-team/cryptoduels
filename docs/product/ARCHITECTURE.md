@@ -17,9 +17,9 @@ ignore cómo se despliega el sistema es una decisión a medias.
 >
 > Ronin L2 (OP Stack desde 2026-05-12). Términos de dominio en [`CONTEXT.md`](../../CONTEXT.md).
 >
-> **v2.1** separa la norma del estado. Todo dato medido (capas creadas, acoplamiento, conteo de
-tests, estado del EntryPoint de ERC-4337) sale de aquí y pasa a `CODE-STATE.md`. Este documento se
-queda con la regla y el porqué, que no caducan.
+> **v2.1** separa la norma del estado; **v2.2** alinea el flujo con lo que corre en cadena. Todo
+> dato medido (capas, acoplamiento, tests, EntryPoint) vive en `CODE-STATE.md`; este documento
+> se queda con la regla y el porqué.
 
 ---
 
