@@ -161,7 +161,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 |---------|---------|
 | **Game Type** | `3` |
 | **Resolución** | Worker aplica las reglas con `chess.js` y liquida via `resolveSkillDuel()`. Si se alcanza una posición de tablas, **gana quien tenga más tiempo restante** (ver «Sin empates») |
-| **Duración** | **60 s de reloj** por jugador (regla de producto: la partida vive en la horquilla 60–90 s, `VISION.md` §7.2). No es configurable por tier: el techo de duración es normativo |
+| **Duración** | **60 s de reloj** por jugador (regla de producto: la partida vive en la horquilla 60–90 s, `VISION.md` §7.2). No es configurable por tier: la horquilla de duración es normativa |
 | **Stack** | `chess.js` (reglas + validación UCI), `ChessGameManager`, `ChessBot`, `OrphanHandler` |
 
 **Stack de ajedrez**:

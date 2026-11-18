@@ -1,6 +1,6 @@
 # CryptoDuels — Seguridad y Edge Cases
 
-> **Status: normative** · **Clase N** para invariantes y edge cases · Versión **1.1** · 2026-10-26
+> **Status: normative** · **Clase N** para invariantes y edge cases · Versión **1.2** · 2026-11-18
 >
 > La definición de producto (alcance, dinero, catálogo, estados) está en [`SPEC.md`](SPEC.md).
 > Aquí viven los invariantes formales y el comportamiento en casos límite. Si hay discrepancia
@@ -309,6 +309,7 @@ Ver [GGA-rules.md](../../GGA-rules.md) §Seguridad para volume caps y key rotati
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 1.0 | 2026-10-25 | Primera versión normativa: invariantes de contrato, edge cases, modelo de confianza, anti-cheat, colusión, WS y operator wallet. |
+| 1.2 | 2026-11-18 | Alineación post-ADR-0036 tras la entrevista de docs v3: la «Superficie de intents y expiración» queda reescrita como **superficie de cola** — `enterQueue` bloquea el stake con TTL, `createDuelFromQueue` consume la pareja atómicamente con el `msg.value` del VRF pagado por quien firma (el worker no firma nada del flujo de duelo), `leaveQueue`/`releaseExpiredEntry` son las dos salidas de la entrada, y la clasificación se congela en `skillAtMatch`. Verificado contra `CryptoDuelsVaultQueue.sol`. |
 | 1.1 | 2026-10-26 | Añade **`INV-NoDraw`** como invariante de seguridad: ningún duelo termina con ganador nulo, con el mecanismo de desempate por juego y la razón económica. Corrige **`INV-OrphanBothDisconnectedDraw`**: ambos desconectados ya no resuelve como empate por acuerdo (era un vector de colusión) sino por la regla del reloj. Corrige **`INV-StructFieldsAlignment`**: el `struct Duel` tiene **12 campos** y la constante `DUEL_FIELD` cubre 8; los índices 8-11 (`drawSeed`, `drawSeedStored`, `feeBpsAtMatch`, `skillAtMatch`) quedan sin centinela, documentado como deuda. |
 
 ---
