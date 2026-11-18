@@ -6,7 +6,13 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-11-06. Tailwind v4.2.4 pinned (proyecto actual). React 19.3.1 estable (proyecto). Next.js 16.4.3 (proyecto) — LTS line 16.4.x ([release v16.4.2](https://github.com/vercel/next.js/releases/tag/v16.4.2); [release v16.4.3](https://github.com/vercel/next.js/releases/tag/v16.4.3); upgrade CLI `npx next@canary upgrade --agent=latest` ([docs](https://nextjs.org/docs/app/guides/upgrading/version-16))). TanStack Query ^5.103.1 — latest 5.104.0 (minor, no breaking). tailwind-merge 3.7.0 (lockfile; project uses via clsx + tailwind-merge, NOT the cn package yet). shadcn/ui v4+ con Base UI/React Aria primitives. shadcn `cn` package migration available ([shadcn@4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [shadcn@4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) — project still uses clsx + tailwind-merge (see migration note below). shadcn@4.22.1 introduces Zod 4 breaking ([release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.22.1)) — project uses Zod 4.6.7 (see delta below). framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.5 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.5)). GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). motion ^14.8.0 (proyecto actual): animateLayout, drag gesture, stagger options, 14.x removed internal APIs — see delta below. Tailwind 4.3.3 latest: achromatic OKLCH fix ([release](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3)); project pinned at 4.2.4. Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding. Re-verificado 2026-11-06; sin cambios de contenido.
+> Verificado: 2026-11-17. Next.js **16.4.5** (pin exacto del proyecto) — última LTS 16.4.6 (2026-11-09, solo backports: Tailwind 4.3.3 en create-next-app, compresión de route handlers, GC de Turbopack) ([release v16.4.6](https://github.com/vercel/next.js/releases/tag/v16.4.6)). El pin 16.4.5 ya cierra los **7 advisories moderados de noviembre** (`use cache` cross-tenant, cache leak por root params, cache poisoning de shells en Cache Components, cache disclosure con argumentos binarios, response injection self-hosted, SVG rejection bypass en image optimization, HttpOnly cookie en Edge) ([release v16.4.5](https://github.com/vercel/next.js/releases/tag/v16.4.5)); 16.4.6 no aporta seguridad. `next/image`: **`priority` DEPRECADO desde Next.js 16** → usar `preload`, o `loading="eager"` + `fetchPriority="high"` ([docs](https://nextjs.org/docs/app/api-reference/components/image)). `images.formats` sigue con default `['image/webp']`: **AVIF es opt-in, no viene activado**; `images.qualities` default `[75]`; `images.localPatterns` exige `search` si las imágenes locales llevan query string (todo en la [referencia de image](https://nextjs.org/docs/app/api-reference/components/image)).
+>
+> React 19.3.1 (proyecto) — última 19.3.1. Tailwind: `tailwindcss` 4.2.4 es el pin directo, pero `@tailwindcss/postcss` ^4.3.5 arrastra 4.3.5 en `pnpm-lock.yaml`, así que las utilidades 4.3.x sí existen en el compilador; última 4.3.5 (2026-11-06, fixes sin breaking 4.2→4.3) ([CHANGELOG](https://github.com/tailwindlabs/tailwindcss/blob/main/CHANGELOG.md)). tailwind-merge 3.7.0 (lockfile; el proyecto usa clsx + tailwind-merge, NO el paquete `cn`). motion ^14.8.0 (proyecto) — última **14.14.0** (2026-11-13) ([CHANGELOG](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md)). web-vitals última **6.2.3** (2026-10-05), la línea 6.x sigue vigente ([registry](https://registry.npmjs.org/web-vitals)). TanStack Query ^5.107.1 (proyecto) — última 5.108.0. zod 4.6.7 (proyecto) — última 4.6.7. shadcn CLI 4.23.0 solo actualiza el servidor MCP a SDK v2, sin impacto en componentes ni en el registry ([release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.23.0)); el `cn` package migration de 4.20/4.21 sigue disponible sin aplicar (nota abajo).
+>
+> Google CWV thresholds sin cambios: LCP ≤2.5s / INP ≤200ms / CLS ≤0.1 al p75 — [web.dev/articles/vitals](https://web.dev/articles/vitals), dateModified 2024-10-31. CrUX publica desde sep/oct 2026 variantes **experimentales** con soft-navigation y prevé la inclusión oficial en **mayo 2027**: sirven para diagnosticar SPAs, no como gate ([release notes](https://developer.chrome.com/docs/crux/release-notes)). framer-motion → `motion/react` (Q2 2026). GSAP 3.15.1: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde 2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)).
+>
+> Las cifras de abandono/conversión citadas antes como datos de Google (24% menos abandono, ~7% por segundo de LCP) no tienen fuente primaria: quedan como heurística interna, nunca como dato citable. Igual con «60% del tráfico Web3 gaming es móvil» y con las «tendencias de diseño Web3 2026»: son criterio de producto, no evidencia. Lo normativo en este repo son `docs/adr/0022` (el jugador paga gas y VRF) y `docs/adr/0027` (wallets de firma propia en el MVP, keyless pospuesto) — ver más abajo.
 
 # Redesign Skill
 
@@ -20,22 +26,23 @@ A greenfield project starts blank. A redesign starts with **constraints**: exist
 
 ## Web3 Gaming Redesign Context (CryptoDuels)
 
-Web3 gaming in 2026 has fundamentally shifted. AAA studios (Ubisoft, Square Enix) are now entering the space, raising quality expectations dramatically. Users expect console-level polish, not crypto-starter UI.
+Users expect console-level polish, not crypto-starter UI. The competitive claim ("AAA studios are entering Web3, so the bar is higher") is a **product judgement, not a sourced fact** — keep it as the reason to hold a high bar, not as evidence in a review.
 
 ### UX Over Aesthetics
 
-Web3 redesign must prioritize **progressive disclosure of blockchain complexity**:
+Web3 redesign in CryptoDuels prioritizes **progressive disclosure of blockchain complexity**. The binding constraints are the repo's own ADRs, not industry trend reports:
 
-- **Play first, blockchain later**: The core game loop must function before wallet connection. Onboarding should be opt-in and delayed, not forced upfront. [Fuente: Web3 redesign 2026 industry analysis, Web3 gaming UX trend reports]
-- **Abstract away wallets**: Use account abstraction (embedded wallets, gasless transactions, no seed phrases). Users should play without thinking about keys, chains, or gas. [Fuente: Web3 UX trends 2026, account abstraction adoption reports]
-- **Mobile-first**: 60%+ of Web3 gaming traffic is mobile. Every redesign decision must pass the mobile viewport test first. Progressive enhancement for desktop. [Fuente: Web3 gaming 2026 mobile traffic reports]
+- **La UI funciona sin wallet.** El lobby y las pantallas de juego se renderizan y se pueden recorrer sin conexión; la wallet aparece solo cuando hay dinero implicado (`deposit → duel → withdraw`). Decisión de producto, alineada con `docs/adr/0027`.
+- **El jugador paga gas y VRF, no la plataforma.** Esto es normativo: `docs/adr/0022` (gas y VRF desde la cuenta del jugador, con account abstraction para no firmar cada partida). Un rediseño del flujo de depósito no puede asumir gas patrocinado por el operador.
+- **Wallets de firma propia en el MVP; keyless pospuesto.** `docs/adr/0027`: Waypoint está retirado y su reemplazo (Stash/Privy) no lo cubre `tanto-widget`, así que el MVP usa solo wallets con firma propia y el acceso keyless se retoma después con Privy directo. **No escribas «usa Stash/Waypoint para onboarding keyless»** como requisito de rediseño: contradice el ADR vigente.
+- **Mobile-first**: toda decisión de rediseño pasa primero el viewport móvil (360×640 como mínimo), con `min-h-[100dvh]` y cero scroll horizontal. La cifra «60%+ del tráfico es móvil» no tiene fuente primaria: es un criterio de priorización del equipo, no un dato.
 
 ### Web3 Design Trends 2026
 
 - **Minimalism over clutter**: Remove tokenomics tables, price tickers, and ROI calculators from primary UI. These belong in a separate data section, not the core game flow.
 - **Gamification**: Every Web3 action (deposit, confirm tx, wait for VRF) must be gamified with progress indicators, micro-rewards, and engaging feedback.
 - **Transparency without complexity**: Show on-chain verification status clearly but without exposing raw hashes or gas details to casual players.
-- **Play-and-earn messaging**: Replace "play-to-earn" framing. Gameplay-first language over tokenomics. [Fuente: Web3 gaming trend analysis 2026, play-and-earn market research]
+- **Gameplay-first copy**: describe the duel and the prize, not the tokenomics. Las listas de «tendencias 2026» de esta sección son heurística de diseño, sin fuente primaria; no las cites en un PR.
 
 ### Core Web Vitals as Direct Conversion Factor
 
@@ -45,6 +52,7 @@ Core Web Vitals are not just a technical metric — they directly impact convers
 - CWV compliance correlates with lower abandonment and better conversion. Internal project heuristic (directional, **not** a Google-published figure — no primary study backs the exact "24%" / "~7% per 1s" numbers previously cited here): slower pages measurably lose players mid-flow, and in a real-money duel the abandonment happens between `deposit` and `duel start`.
 - PWAs enable dramatically faster repeat loads, offline fallback, push notifications, and installability. CryptoDuels already ships Serwist 9.5 (`apps/web`) — a redesign must not regress it. [Fuente: https://web.dev/articles/vitals — "The business impact of Core Web Vitals" section]
 - INP (Interaction to Next Paint) is a Core Web Vital and Google ranking signal. Threshold: 200ms. Web3 UIs with heavy wallet interactions and blockchain reads are particularly vulnerable. [Fuente: https://web.dev/articles/vitals]
+- **Soft navigations (CrUX, experimentales)**: desde sep/oct 2026 CrUX expone variantes de LCP/INP/CLS que cuentan las navegaciones soft de una SPA, con inclusión oficial prevista para **mayo 2027**. Hoy sirven para **diagnosticar** (¿la navegación lobby→duel se siente lenta aunque la métrica dura sea buena?) y nunca como gate de PR. [Fuente: https://developer.chrome.com/docs/crux/release-notes]
 
 **Redesign implication**: Every visual upgrade must be weighed against performance impact. A beautiful animation that adds 50ms to INP is a net negative if it increases drop-off.
 
@@ -115,9 +123,10 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 ### Web3 UX Debt (CryptoDuels-specific)
 
-- [ ] **Wallet required before gameplay** — the game loop should work before wallet connection. Use progressive disclosure: play first, connect wallet for real-money duels later.
 - [ ] **Raw blockchain data exposed** — raw tx hashes, gas prices, and chain IDs visible in primary UI. Abstract these into friendly status indicators.
-- [ ] **No account abstraction** — users must manage seed phrases or understand wallet concepts. Integrate Ronin Stash/Waypoint for keyless onboarding. [Fuente: Ronin Stash docs, Waypoint migration guide 2026-09-16]
+- [ ] **Wallet forzada antes de jugar** — el lobby debe ser navegable sin conectar wallet; la conexión solo se pide cuando hay dinero implicado (`docs/adr/0027`).
+- [ ] **Flujo de depósito que asume gas patrocinado** — `docs/adr/0022`: el gas y el fee de VRF los paga el jugador desde su cuenta. Cualquier copy o UI que prometa «gas gratis» contradice el ADR vigente.
+- [ ] **Keyless inventado** — no pidas «onboarding keyless con Stash/Waypoint» en un rediseño: `docs/adr/0027` retira Waypoint y pospone el acceso keyless (Stash/Privy) fuera del MVP, porque `tanto-widget` no lo cubre.
 - [ ] **No offline/empty state handling** — blockchain reads fail silently or show nothing. Design fallback states for when RPC is slow or unavailable.
 - [ ] **Mobile-first not verified** — the game UI, lobby, and wallet flows work on mobile without horizontal scroll or pinching.
 
@@ -136,22 +145,23 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 #### shadcn `cn` package migration (available, not yet applied)
 
-shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0)) introduces `npx shadcn migrate cn` — replaces `clsx` + `tailwind-merge` with the `cn` package for Tailwind v4. shadcn@4.21.0 (2026-09-04, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) generates `export { cn } from "cn"` in lib/utils. CryptoDuels currently uses `clsx` ^2.1.0 + `tailwind-merge` ^3.6.0 in `apps/web/`. This migration is optional and should be evaluated during a redesign surface if it reduces bundle size or simplifies the utility chain. Not a blocker — the current setup works fine with Tailwind 4.2.4.
+shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0)) introduces `npx shadcn migrate cn` — replaces `clsx` + `tailwind-merge` with the `cn` package for Tailwind v4. shadcn@4.21.0 (2026-09-04, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) generates `export { cn } from "cn"` in lib/utils. CryptoDuels currently uses `clsx` ^2.1.0 + `tailwind-merge` ^3.7.0 in `apps/web/`. This migration is optional and should be evaluated during a redesign surface if it reduces bundle size or simplifies the utility chain. Not a blocker — the current setup works fine with Tailwind 4.2.4.
 
-### Package Delta (2026-11-06 refresh)
+### Package Delta (2026-11-17 refresh)
 
 | Package | Project pin | Latest stable | Delta | Relevant for CryptoDuels |
 |---------|-------------|---------------|-------|--------------------------|
-| `motion` (framer-motion) | ^14.8.0 | 14.8.0 | current | Project already consumed 13→14 major (internal API removal). animateLayout, drag gesture, stagger options. Breaking: removed internal APIs (public API stable). See delta below. |
-| `next` | 16.4.3 | 16.4.3 LTS | current | LTS line 16.4.x. Project at latest. Not a blocker. |
-| `@tanstack/react-query` | ^5.103.1 | 5.104.0 | 5.103.1→5.104.0 | Minor bump, no breaking. Still in project. |
-| `tailwindcss` | 4.2.4 | 4.3.3 | pinned, not latest | v4.2.4 stable; v4.3.3 has achromatic OKLCH fix ([release](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3)). Not a blocker — project pinned intentionally. |
+| `next` | 16.4.5 | 16.4.6 (backports) | patch | 16.4.5 ya trae los 7 moderados de noviembre ([release](https://github.com/vercel/next.js/releases/tag/v16.4.5)); 16.4.6 solo backports ([release](https://github.com/vercel/next.js/releases/tag/v16.4.6)). No urgente. |
+| `next/image` (prop) | — | — | deprecación | `priority` deprecado desde Next 16 → `preload` ([docs](https://nextjs.org/docs/app/api-reference/components/image)). Aplica a cualquier hero LCP que añada un rediseño. |
+| `motion` (framer-motion) | ^14.8.0 | 14.14.0 | minor, sin breaking | 14.9.1 cierra dos bugs de `AnimatePresence` (`exit` no arranca si el hijo monta ya saliendo; `exit` atascado tras cambiar de card con `layoutId`) — relevantes para las transiciones de pantalla de duelo. 14.13.0: las capas animadas conservan la velocidad del spring, `mass: "auto"`. 14.14.0: fix de blink de hidratación en `LazyMotion`. ([CHANGELOG](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md)) |
+| `@tanstack/react-query` | ^5.107.1 | 5.108.0 | minor, sin breaking | Sin breaking entre 5.107 y 5.108. |
+| `tailwindcss` | 4.2.4 (directo) + 4.3.5 (lockfile vía `@tailwindcss/postcss ^4.3.5`) | 4.3.5 | pin mixto | 4.3.x añade `@container-size`, `scrollbar-*`, `scrollbar-gutter-*`, `zoom-*`, `tab-*` y vuelve a dar soporte a `@variant` compuesto/stacked ([CHANGELOG](https://github.com/tailwindlabs/tailwindcss/blob/main/CHANGELOG.md)). Alinear el pin directo es un PR aparte, no un requisito del rediseño. |
 | `tailwind-merge` | 3.7.0 | 3.7.0 | current | Lockfile matches latest |
-| `react` | ^19.3.0 | 19.3.0 | same | Stable |
-| `gsap` | ^3.15.0 | 3.15.0 | same | Stable |
-| `@phosphor-icons/react` | 2.1.10 | 2.1.10 | same | Stable |
-| `shadcn/ui` | 4.21.0 | 4.22.1 | minor + breaking | Zod 4 breaking ([release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.22.1)). Project uses Zod 4.6.7 (migration done). See migration note below. |
-| `zod` | 4.6.7 | 4.6.7 | current | Zod 4 in project. shadcn 4.22.1 requires Zod 4 — satisfied. |
+| `react` | ^19.3.1 | 19.3.1 | same | Stable. React Compiler activo: sin `useMemo`/`useCallback`. |
+| `gsap` | ^3.15.1 | 3.15.1 | same | Stable; solo scrolltelling de landing. |
+| `@phosphor-icons/react` | ^2.1.0 (lock 2.1.10) | 2.1.10 | same | Usar el sufijo `*Icon`. |
+| `shadcn` (CLI) | — | 4.23.0 | sin impacto UI | 4.23.0 solo sube el servidor MCP a SDK v2 ([release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.23.0)). El breaking de Zod 4 llegó en 4.22.1 ([release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.22.1)). |
+| `zod` | 4.6.7 | 4.6.7 | current | Zod 4 en proyecto; el requisito de shadcn 4.22.1 queda cumplido. |
 
 **Motion 13.4.x — Breaking/Notable changes**:
 - **13.4.4**: scroll 44% smaller, useScroll 33% smaller, scroll callbacks 50% faster. **ScrollTimeline support removed for JS callbacks** (previously experimental, no migration needed if not already using it). [Source: https://motion.dev/changelog]
@@ -163,21 +173,23 @@ shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/ta
 
 For CryptoDuels game animations (CoinFlip, Dice, HigherLower), the AnimatePresence fix and spring fixes are the most relevant. `AnimateView` may be useful for landing page → game page transitions.
 
-**Motion 14.x → 14.4.0 (latest, not yet adopted by project)**:
-- **Breaking**: **internal APIs removed** — code that reaches into private/motion internals will break. Public API surface stable. [Source: https://motion.dev/changelog]
-- **`animateLayout`** — New component for animating layout changes (mount, unmount, reorder) with spring physics. Equivalent of CSS `view-transition` + layout animations without manual layout measurement. Relevant for: shadcn dropdown reflows, dialog open/close, collapsible sections. [Source: https://motion.dev/changelog]
-- **`drag` gesture API** — New unified gesture API for drag interactions. Replaces/extends legacy `drag` prop. [Source: https://motion.dev/changelog]
-- **Stagger options** — Enhanced stagger configuration with direction control, from/offset support. [Source: https://motion.dev/changelog]
+**Motion 14.x → 14.14.0 (última; el proyecto está en ^14.8.0)**:
+- **Breaking (14.0.0)**: **internal APIs removed** — código que toca internals privados de motion rompe. La superficie pública es estable. [Source: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md]
+- **14.9.1** — `AnimatePresence`: `exit` ya arranca cuando el hijo monta ya saliendo, y no se queda atascado tras cambiar de card con `layoutId`. Es el fix más relevante para transiciones de pantalla de duelo. [Source: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md]
+- **14.13.0** — `layout`: las capas animadas conservan la velocidad del spring; `mass: "auto"` para masa relativa al tamaño. [Source: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md]
+- **14.10.0** — gestos `press` (`count`, `hold`, `repeat`), prop `tap` en `motion`, `x`/`y` headless en `drag`, `Home`/`End` en `Reorder`. [Source: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md]
+- **14.14.0** — fix del blink de hidratación asíncrona en `LazyMotion`. [Source: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md]
+- **`animateLayout`** (14.1.0) es la entrada de **vanilla JS** para animaciones de layout; en React se sigue usando `layout`/`layoutId`. No lo describas como reemplazo de CSS view-transition en componentes React. [Source: https://github.com/motiondivision/motion/blob/main/CHANGELOG.md]
 
-> **Adoption decision for CryptoDuels**: Motion 14.x breaking changes (internal API removal) mean a dependency audit is needed before upgrade. The project does not import from motion internals, so the risk is low. `animateLayout` is a candidate for the next redesign pass (shadcn dropdown/dialog animations). `drag` and stagger are not currently needed. Defer upgrade to a dedicated motion migration PR — do not block redesign work on this.
+> **Adoption decision for CryptoDuels**: 14.8.0 → 14.14.0 es minor dentro de 14.x, sin breaking nuevo: los fixes de `AnimatePresence` (14.9.1) y de `whileHover`/`whileTap` atascados tras reordenar hermanos en Fast Refresh (14.1.0) son mejoras netas para el lobby y la pantalla de duelo. Sigue siendo un PR de dependencias aparte — no lo mezcles con un rediseño, y no bloquees el rediseño esperándolo.
 
 **shadcn/ui 4.22.1 — Zod 4 breaking**:
 - **Breaking**: Zod 4 is now required. Zod 4 has API changes from Zod 3. Zod 4 is stricter on some validations ([release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.22.1)).
 - **Status for CryptoDuels**: project uses Zod 4.6.7 — Zod 4 migration already complete. No action needed. If a future shadcn update changes Zod 4 API expectations, audit shadcn form schemas then.
 
-**Tailwind 4.3.3 — Achromatic OKLCH fix**:
-- v4.3.3 includes a fix for achromatic OKLCH colors (black/white/gray rendering). [Source: https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3]
-- **Action for CryptoDuels**: not a blocker — the project is pinned at 4.2.4 which works correctly. The OKLCH fix only matters if using OKLCH color space directly. Defer to next Tailwind upgrade PR.
+**Tailwind 4.3.5 — sin breaking desde 4.2**
+- 4.3.5 (2026-11-06) es una tanda de fixes: canonicalization, `color-mix` sin método de interpolación, `@tailwindcss/oxide-wasm32-wasi`, tipos de `@tailwindcss/node`. 4.3.4 añadió `@tailwindcss/turbopack` y 4.3.0 `@container-size` / `scrollbar-*` / `scrollbar-gutter-*` / `zoom-*` / `tab-*`. Nada rompe el uso actual de `@theme`. [Source: https://github.com/tailwindlabs/tailwindcss/blob/main/CHANGELOG.md]
+- **Action for CryptoDuels**: las utilidades 4.3.x ya están disponibles (el compilador del lockfile es 4.3.5), pero el pin directo sigue en 4.2.4. Alinearlo es opcional y no bloquea un rediseño.
 
 ### Motion Debt
 
@@ -210,9 +222,9 @@ For CryptoDuels game animations (CoinFlip, Dice, HigherLower), the AnimatePresen
 
 ### Performance Debt
 
-- [ ] **No Core Web Vitals monitoring** — no `web-vitals` library or `useWebVitals` hook tracking LCP, INP, CLS. [Fuente: https://web.dev/articles/vitals]
+- [ ] **No Core Web Vitals monitoring** — CryptoDuels ya tiene medidor real: `node apps/web/scripts/measure-web-vitals.mjs` (Chromium vía Playwright, LCP/CLS/TBT/INP y bytes por ruta, medianas de N pasadas; es medición, no gate). Corre antes y después de cada rediseño. [Fuente: https://web.dev/articles/vitals]
 - [ ] Heavy image assets without lazy loading or `next/image` optimization
-- [ ] **Landing hero not served as AVIF** — Next.js re-enabled AVIF in Image Optimization in v16.3.5. CryptoDuels is on ^16.3.5 — hero images can be served as AVIF directly. For an LCP-focused hero redesign, AVIF is the concrete lever for the landing page.
+- [ ] **Landing hero sin AVIF ni `preload`** — en Next.js 16 el default de `images.formats` es **solo `['image/webp']`**: AVIF **no** viene activado y exige `formats: ['image/avif', 'image/webp']` en `next.config.mjs` (CryptoDuels hoy no tiene bloque `images`). Y la imagen LCP del hero se marca con **`preload`**, no con el `priority` deprecado. [Fuente: https://nextjs.org/docs/app/api-reference/components/image]
 - [ ] Large bundle size from unused icon libraries or animation dependencies
 - [ ] No service worker or PWA support for offline fallback and faster repeat visits. CryptoDuels already ships Serwist 9.5 (`apps/web`) — a redesign must not regress it.
 
@@ -233,17 +245,20 @@ For CryptoDuels game animations (CoinFlip, Dice, HigherLower), the AnimatePresen
 
 **Fix**: use `ring-2` minimum across all shadcn focus styles. See `accessibility` Q2 for full shadcn WCAG 2.2 AA audit results (14 components need attention).
 
-### Next.js 16.3.x Deprecations & Security
+### Next.js 16.4.x Deprecations, Image & Security
 
-- [ ] `experimental.useCache` → migrated to `cacheComponents` (stable). The `experimental.` prefix is gone.
+- [ ] `experimental.useCache` → migrate to `cacheComponents` (stable). The `experimental.` prefix is gone.
 - [ ] `dynamicIO` removed — static rendering is now the default; no `dynamic` flag needed.
 - [ ] `edgeRuntime` removed — Edge runtime must be configured via `next.config` output `standalone` + `middleware.ts` only. No more `export const runtime = 'edge'`.
 - [ ] `queryClient.prefetchQuery()` deprecated in favor of `queryClient.setQueryData()` / `queryClient.query()` for prefetching patterns. Prefer `queryClient.query()` to read existing cache without re-fetching.
 - [ ] Turbopack `--turbo-cache` is now the default — no flag needed.
 - [ ] React Compiler is stable — `reactCompiler` in `next.config` is permanent; no opt-in toggle.
-- [ ] **SECURITY**: Next.js ≤ 16.3.5 vulnerable to RCE in `next/og ImageResponse` (GHSA-vcvr-r3jv-pc5j). Fix in 16.3.6 ([release](https://github.com/vercel/next.js/releases/tag/v16.3.6)). Project is on 16.3.8 which also patches GHSA-cjq9-62q9-8jv4 + 6 additional advisories ([release](https://github.com/vercel/next.js/releases/tag/v16.3.8)). Upgrade to ≥ 16.3.8 for all security fixes.
+- [ ] **`<Image priority>` en código nuevo del rediseño** — deprecado desde Next.js 16. Usa `preload` (hero LCP) o `loading="eager"` + `fetchPriority="high"` (solo desactivar lazy). `fetchPriority` por sí solo no desactiva el lazy loading. [Fuente: https://nextjs.org/docs/app/api-reference/components/image]
+- [ ] **Calidad de imagen fuera de la allowlist** — `images.qualities` tiene default `[75]`; un `quality` fuera de la lista se coerciona al valor permitido más cercano y en dev avisa. [Fuente: https://nextjs.org/docs/app/api-reference/components/image]
+- [ ] **Imágenes locales con query string** — necesitan `images.localPatterns[].search`; omitir `search` permite cualquier query string y el resto responde `400 Bad Request`. [Fuente: https://nextjs.org/docs/app/api-reference/components/image]
+- [ ] **SECURITY**: el pin **16.4.5** cierra los 7 advisories moderados de noviembre (`use cache` cross-tenant vía `unstable_cache`, cache leak entre root params, cache poisoning de shells en Cache Components, disclosure con argumentos binarios, response injection en self-hosted, SVG rejection bypass en image optimization, HttpOnly cookie en Edge) ([release](https://github.com/vercel/next.js/releases/tag/v16.4.5)). 16.4.6 es solo backports ([release](https://github.com/vercel/next.js/releases/tag/v16.4.6)). No bajar de 16.4.5.
 
-**Fix**: audit for removed `experimental.useCache` / `dynamicIO` / `edgeRuntime` patterns; migrate prefetching to `queryClient.query()`; ensure Turbopack uses default caching; confirm React Compiler is stable in config.
+**Fix**: audit for removed `experimental.useCache` / `dynamicIO` / `edgeRuntime` patterns; migrate prefetching to `queryClient.query()`; use `preload` on the hero; confirm React Compiler is stable in config.
 
 ### Typography Debt
 
@@ -463,7 +478,7 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 | `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
 | `shadcn-ui` | shadcn/ui v4+ (base-ui default), registry config, icon migration |
 | `core-web-vitals` | LCP/INP/CLS diagnóstico y optimización, thresholds Google, web.dev latest |
-| `tanstack-query` | TanStack Query ^5.103.1 (latest 5.104.0) — `queryClient.query()` for prefetching, cache invalidation patterns |
+| `tanstack-query` | TanStack Query ^5.107.1 (latest 5.108.0) — `queryClient.query()` for prefetching, cache invalidation patterns |
 | `gsap-scrolltrigger` / `gsap-plugins` | Landing scrolltelling only; GSAP 3.15 `easeReverse` (`yoyoEase` deprecado) |
 
 ## Rules
@@ -471,7 +486,8 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 - Work with the existing tech stack. Do not migrate frameworks or styling libraries.
 - Do not break existing functionality. Test after every change.
 - Before importing any new library, check the project's dependency file first.
-- If the project uses Tailwind, check the version (v4.2.x stable on this project). Tailwind v4.2.x utilities are stable; v4.3.x utilities may not be available if pinned lower.
+- If the project uses Tailwind, check the version. CryptoDuels: pin directo 4.2.4, compilador 4.3.5 vía `@tailwindcss/postcss` — las utilidades 4.3.x (`scrollbar-*`, `zoom-*`, `tab-*`, `@container-size`) están disponibles.
+- **AGENTS.md manda sobre esta skill**: `min-h-[100dvh]` nunca `h-screen`, cero hex literales (solo tokens `@theme`), React Compiler activo (nada de `useMemo`/`useCallback`), botones con `whileHover` + `whileTap`, y `animate-pulse` prohibido en componentes de juego.
 - If the project has no framework, use vanilla CSS.
 - **Mobile-first priority**: every redesign decision must pass the mobile viewport test before desktop optimization.
 - **Performance over pixels**: Core Web Vitals impact takes precedence over visual polish. Use Google's hard thresholds (LCP ≤ 2.5s / INP ≤ 200ms / CLS ≤ 0.1, [web.dev/articles/vitals](https://web.dev/articles/vitals)) as the gate; treat abandonment/conversion percentages as internal directional heuristics, never as citable figures.

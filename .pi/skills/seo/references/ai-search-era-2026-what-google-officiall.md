@@ -54,21 +54,22 @@ AI agents (browser agents that interact with websites) are an emerging area. Goo
 |--------------|---------------|------------|
 | `next-seo` package | Conflicts with built-in Metadata API | Use `export const metadata` or `generateMetadata` |
 | `opacity: 0` in CSS on H1/H2 | Googlebot may devalue hidden content | Let GSAP `from()` handle initial state client-side |
-| Unlimited USDC approval on public page | SEO pages should not have Web3 logic | Separate `(public)/` and `(app)/` layouts |
+| Unlimited USDC approval on public page | SEO pages should not have Web3 logic | Keep wallet code out of `app/layout.tsx`; it starts at `app/(interactive)/(app)/layout.tsx` |
 | "Apuestas" or "casino" in metadata | Legal risk + ranking penalty (YMYL gambling category) | "Duelos", "desafíos", "partidas" |
 | Missing `metadataBase` | OG images break with relative URLs | Set in root layout |
 | Title case in Spanish metadata | Violates RAE and project conventions | "Cara o cruz", not "Cara o Cruz" |
-| Web3 providers on landing page | Kills LCP/INP, adds unnecessary JS | Load only in `(app)/` layout |
+| Web3 providers on the root layout | Kills LCP/INP, adds unnecessary JS | Providers only in `app/(interactive)/` |
 | Static `sitemap.xml` file | Goes stale, manual maintenance | Use `sitemap.ts` (auto-generated) |
 | Eliminar FAQPage schema porque no hay rich snippets | Los modelos AI lo extraen para citación — sigue teniendo valor | Mantener el schema; descartar la expectativa de rich snippet |
 | Expecting FAQPage rich snippet | Eliminado definitivamente el 7 mayo 2026 (Google Search Central) | Implementar solo para AI extraction — nunca para rich snippets |
 | Believing "LCP threshold dropped to 2.0s" | Clickbait myth — Google has not changed it | Verify via web.dev / Google Search Central |
 | Skipping `sameAs` in Organization | Misses AI citation opportunity in 2026 | Link to social + Wikidata/Crunchbase when available |
 | Using sync `id` in multi-sitemap (Next.js 16) | `generateSitemaps` id is now `Promise<string>` | `await props.id` in sitemap function |
-| Flipping `robots.index` client-side after wallet detection | Google: `noindex` from JavaScript has undefined behavior ([source](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)) | Emit `robots: { index: false }` statically in `(app)/layout.tsx` server HTML |
+| Flipping `robots.index` client-side after wallet detection | Google: `noindex` from JavaScript has undefined behavior ([source](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)) | `privateRouteMetadata` exported statically from `app/(interactive)/(app)/layout.tsx` lands in the server HTML |
 | Duel-flow redirects that hijack the browser back button | "Back button hijacking" is a spam policy — malicious practices ([Google — Spam policies](https://developers.google.com/search/docs/essentials/spam-policies#malicious-practices), 2026-04-13) | Normal navigations + allow-listed redirects; never `history.replaceState` loops to trap the user |
 | AVIF OG/marketing assets while pinned `next` < 16.3.3 | Unauthenticated RCE via Image Optimization, fixed in 16.3.3 ([GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3)) | Bump to 16.3.3+ first |
-| Dynamic OG images (`next/og`) while pinned `next` < 16.3.6 | RCE via next/og ImageResponse ([GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/releases/tag/v16.3.6)) | Bump to 16.3.8+ first |
+| Dynamic OG images (`next/og`) while pinned `next` < 16.3.6 | RCE via next/og ImageResponse ([GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/releases/tag/v16.3.6)) | Bump to >= 16.4.5 (current pin) |
+| `'use cache'` anywhere near metadata while pinned `next` < 16.4.5 | Cache leak across root params ([GHSA-vc7v-qv4w-wrv8](https://github.com/advisories/GHSA-vc7v-qv4w-wrv8)) and info disclosure via `unstable_cache()` ([GHSA-mfr8-8qww-v76h](https://github.com/advisories/GHSA-mfr8-8qww-v76h)), both fixed in 16.4.5 | Keep the 16.4.5 pin; evaluate 16.4.6 (bugfix only) on the normal cadence |
 
 ---
 

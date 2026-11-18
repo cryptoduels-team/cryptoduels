@@ -3,10 +3,11 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 # Target paths updated 2026-07-11: (marketing)/** → src/landing/** (project structure)
 # Rules synced 2026-09-01: WIG commit 51af38a (2026-08-18) — anti-pattern GIF, reduced-motion loops
-# Versions updated 2026-10-21 (re-verified 2026-11-06: sin cambios de contenido, todas las URLs primarias alive)
-#   next 16.4.2 LTS (security fixes from 16.3.8 cumulative; GHSA-cjq9-62q9-8jv4 + GHSA-vcvr-r3jv-pc5j),
-#   tanstack 5.104.0, web-vitals 6.2.2 (LoAF leak fix)
-# Upgrade CLI: npx next@canary upgrade --agent=latest (source: nextjs.org/docs/app/guides/upgrading/version-16)
+# Versions synced 2026-11-17 (delta: next pin 16.4.5 / latest 16.4.6 backport-only,
+#   web-vitals latest 6.2.3, tanstack ^5.107.1, motion ^14.8.0, tailwind 4.2.4,
+#   next/image `priority` deprecated -> `preload`)
+# Upgrade CLI: pnpm dlx next@canary upgrade --agent=latest (npx prohibido en este repo)
+#   (source: nextjs.org/docs/app/guides/upgrading/version-16)
 
 rules:
   # --- VERSION rules ---
@@ -51,6 +52,13 @@ rules:
     target: "apps/web/src/landing/**"
     expect: ".gif"
     description: "Animated GIF banned for UI motion — use <video autoplay muted loop playsinline> or Lottie (WIG 2026-08-18)"
+    severity: warn
+
+  - id: landing-page-patterns/hero-image-preload-not-priority
+    type: anti-pattern
+    target: "apps/web/src/landing/**/*.tsx"
+    expect: "priority"
+    description: "next/image `priority` is deprecated since Next.js 16 — use `preload` for the LCP hero image (source: nextjs.org/docs/app/api-reference/components/image#priority)"
     severity: warn
 
   - id: landing-page-patterns/no-center-hero-variance

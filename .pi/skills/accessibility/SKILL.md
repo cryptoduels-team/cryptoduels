@@ -4,13 +4,14 @@ description: Audit and improve web accessibility following WCAG 2.2 guidelines f
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.7"
-  stack: Next.js 16.3, React 19.3.0, Tailwind v4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13, Playwright 1.63
-  updated: "2026-10-13"
+  version: "2.8"
+  stack: Next.js 16.4.5, React 19.3.1, Tailwind v4.2.4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13, Playwright 1.65.0
+  updated: "2026-11-17"
+  verified: "2026-11-17"
   wcag_baseline: "WCAG 2.2 — REC 12 Dec 2024; ISO/IEC 40500:2025; ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft + Explainer March 2026 (no adoptable yet — final ~2028-2030; WCAG 2 no se deprecara hasta anos despues de WCAG 3)"
   aria_watch: "WAI-ARIA 1.3 Working Draft (4 Jun 2026)"
-  axe_watch: "axe-core / @axe-core/playwright 4.14.0 (2026-10-05) — repo pin ^4.14.0 en apps/web"
+  axe_watch: "axe-core 4.14.1 (2026-11-16) / @axe-core/playwright 4.14.0 — repo pin ^4.14.0 en apps/web (su rango ~4.14.0 resuelve axe-core 4.14.1 al reinstalar)"
 scope: frontend
 auto_invoke:
   - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
@@ -19,15 +20,17 @@ auto_invoke:
 # Accessibility (a11y) — CryptoDuels
 
 Comprehensive accessibility guidelines based on WCAG 2.2, adapted for CryptoDuels: a real-time P2P
-gaming platform built with Next.js 16.3, React 19, Tailwind CSS v4, shadcn/ui (Base UI default from
-v4, Radix primitives for complex widgets), motion 13 (formerly Framer Motion), and Playwright 1.63.
+gaming platform built with Next.js 16.4.5, React 19.3.1, Tailwind CSS v4.2.4, shadcn/ui (Base UI
+default from v4, Radix primitives for complex widgets), motion 13 (formerly Framer Motion), and
+Playwright 1.65.0.
 Target: WCAG 2.2 AA compliance.
 
 **Standards baseline (2026)**:
 - WCAG 2.2 (REC 12 Dec 2024, errata aplicada) — formalmente **ISO/IEC 40500:2025** (ISO/IEC 40500:2026 esperada late 2026). SC **4.1.1 Parsing fue removida** en 2.2. EN 301 549:2026 ahora referencia **directamente WCAG 2.2** (antes decia "en proceso de actualización a WCAG 2.2; hoy referencia WCAG 2.1"). Source: https://www.w3.org/WAI/standards-guidelines/wcag/
 - ARIA 1.2 (stable) + ARIA 1.3 **Working Draft (4 Jun 2026)** — adopcion selectiva donde AT support existe. Source: https://www.w3.org/TR/wai-aria-1.3/
 - WCAG 2.2 REC estable — SC 2.5.8 Target Size eligio 24px como minimo (no 44px); ver [WCAG issue #5402](https://github.com/w3c/wcag/issues/5402). CryptoDuels usa 44px como estandar mobile-first (paw-friendly), que cubre el minimo de 24px.
-- axe-core 4.14.0 (2026-10-05) como version de referencia del toolchain de tests (repo: `@axe-core/playwright ^4.14.0`)
+- axe-core **4.14.1** (2026-11-16) como version de referencia del toolchain de tests (repo: `@axe-core/playwright ^4.14.0`, cuyo rango `~4.14.0` resuelve 4.14.1 al reinstalar). Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
+- Next.js **16.4.5** (pin real en `apps/web/package.json`): los dos advisories mas recientes (CVE-2026-119351 en GHSA-vc7v-qv4w-wrv8 y CVE-2026-119790 en GHSA-mfr8-8qww-v76h) parchean en `>= 16.4.5`, asi que el pin no arrastra ninguno. 16.4.6 es la latest en npm; el bump no es requisito de a11y. Sources: https://github.com/advisories/GHSA-vc7v-qv4w-wrv8 · https://github.com/advisories/GHSA-mfr8-8qww-v76h
 - NVDA 2025 + JAWS 2025 + VoiceOver iOS 26 / macOS Tahoe 26 como test matrix principal
 - EAA 2025 (EU): deadline June 28 2025 ya pasó — ver sección EAA más abajo
 
@@ -84,6 +87,20 @@ Source: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/ y https://ww
 Radix/React foundations, foco, teclado, live regions y tokens por stack:
 ver `references/framework-and-utilities.md` y `references/components-and-aria.md`.
 
+## Verificacion a11y (axe + Playwright)
+
+Gate: `apps/web/e2e/accessibility.spec.ts` (tags `wcag2a`/`wcag2aa` + `emulateMedia({ reducedMotion: 'reduce' })`).
+Resto del toolchain (vitest-axe, CLI, checklist manual): `references/testing.md`.
+
+**Playwright 1.65.0 (pin del repo) — cambio que rompe locators**: el texto que el navegador no
+renderiza (texto no asignado a un slot, texto directo dentro de un `<details>` cerrado) **ya no
+forma parte del accessible name ni de los aria snapshots**. Esto cambia el resultado de
+`getByRole(..., { name })`, `locator.ariaSnapshot()` y `toMatchAriaSnapshot()`. Impacto directo en
+CryptoDuels: el acordeón de reglas/FAQ del lobby usa `<details>` colapsado, así que cualquier locator
+que hoy tome su nombre del contenido plegado deja de matchear. Regla: nombrar el `<summary>` o el
+trigger con texto visible propio (`aria-label` si hace falta), nunca delegando el nombre a contenido
+oculto. Es cambio de test-only, no de runtime: no toca el bundle que sirve a los jugadores.
+Source: https://github.com/microsoft/playwright/releases/tag/v1.65.0
 
 ## Framer Motion: accessible animations
 
@@ -163,6 +180,12 @@ aunque el CSS no cambie. **Re-verificar CTAs y acentos AA en cada bump de axe** 
 axe-core 4.14.0 mejoro aún más `color-contrast`: ahora maneja correctamente `none` y exponentes
 en cadenas de color, reduciendo falsos positivos. Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
 
+axe-core 4.14.1 coloca correctamente los elementos `position: absolute`/`fixed` al decidir que tapa
+que: el veredicto de `color-contrast` **y** `target-size` puede moverse en cualquier direccion sin
+tocar una linea de CSS. Los overlays de las cards de duelo (badge de tier, `absolute` sobre el
+avatar) son justo ese caso — re-correr `accessibility.spec.ts` tras el bump antes de tocar tokens.
+Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
+
 No depender solo del color: combinar color + icono + texto:
 ```tsx
 <div className="flex items-center gap-2 text-emerald-400">
@@ -204,6 +227,11 @@ CryptoDuels es mobile-first (PWA) → 44px estándar:
 axe-core 4.14.0 ignora enlaces solapados con el mismo destino en `target-size` — si dos elementos
 se superponen pero ambos navegan al mismo destino, el checker no los reporta como fallidos. Utiles
 para iconos de action overlay en cards de duelo (ej: hover overlay con mismo link). Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.0
+
+axe-core 4.14.1 anade `meta-viewport-scale`: reporta `user-scalable` y `maximum-scale` invalidos.
+El `viewport` de `apps/web/app/layout.tsx` no declara ninguno de los dos (solo `width`, `initialScale`,
+`viewportFit: 'cover'`), que es lo correcto: `maximum-scale=1` o `user-scalable=no` son fallo de
+WCAG 1.4.4 y ahora el gate e2e los caza solo. Source: https://github.com/dequelabs/axe-core/releases/tag/v4.14.1
 
 **Dragging alternatives (2.5.7)** — *Minimum, AA* (nuevo WCAG 2.2): cualquier funcionalidad de drag
 tiene una alternativa de un solo puntero (tap/click/arrow keys). Aplica a juegos de cartas, sliders,
