@@ -145,7 +145,7 @@ futuro, así que nunca es fuente de verdad sobre el estado actual.
 | [product/SAIGON-E2E.md](product/SAIGON-E2E.md) | **R** — histórico: ejecuciones verificadas en cadena sobre vaults retirados | 2026-11-15 |
 | [product/CONVENTIONS.md](product/CONVENTIONS.md) | **N** — convenciones de desarrollo: ejecutable, documento y decisión | 2026-11-15 |
 | [product/MOTION.md](product/MOTION.md) | **N** — movimiento: cuándo se justifica una animación, revelado sin movimiento, qué no se anima nunca | 2026-11-07 |
-| [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida, política de red, de bloqueo y de autonomía | 2026-11-16 |
+| [product/PHASES.md](product/PHASES.md) | **N** — fases por madurez, criterios de salida verificables (formato triple, sin falsos positivos), política de red, de bloqueo y de autonomía | 2026-11-18 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | **F** — snapshot de mercado (2026-03); registro histórico, re-verificar antes de usarlo en decisiones | 2026-10-26 |
 | [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | **F** — estado de las 71 condiciones del gate de mainnet, auditadas item por item. La política de bloqueo vive en `PHASES.md` | 2026-11-16 |
 | [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | **R** — checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-26 |

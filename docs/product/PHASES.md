@@ -1,13 +1,14 @@
 # CryptoDuels — Fases hacia producción
 
-> **Status: normative** · **Clase N** · Versión **2.2** · 2026-10-26 · Owner: director de producto
+> **Status: normative** · **Clase N** · Versión **3.0** · Aprobado 2026-11-18 · Owner: director de producto
 >
 > Este documento define **en qué orden se construye y cómo se sabe que una fase está terminada**. No
 > es una lista de tareas ni un registro de progreso.
 >
 > **Regla de este documento:** cada fase se define por **lo que debe ser verdad al terminarla**
-> (criterios de salida observables), no por las tareas que la componen. Así el documento sigue siendo
-> cierto aunque cambie la forma de construir.
+> (criterios de salida observables), no por las tareas que la componen. Y desde v3.0, todo criterio
+> se escribe en el **formato triple** de la norma de verificabilidad (§ siguiente): si un criterio
+> no dice cómo se comprueba y qué evidencia queda, no es un criterio, es un deseo.
 >
 > **Qué NO vive aquí.** El estado de implementación —qué está hecho hoy— se consulta en el código, en
 > sus tests y en [`PRE-MAINNET-CHECKLIST.md`](PRE-MAINNET-CHECKLIST.md). Un documento que marca
@@ -15,16 +16,43 @@
 
 ---
 
+## La norma de verificabilidad
+
+> **Todo criterio de este documento es verificable de punta a punto y no produce falsos positivos.**
+
+Cada criterio se escribe como un trío:
+
+1. **Qué debe ser verdad** — la afirmación.
+2. **Cómo se comprueba** — el comando, la lectura on-chain, el artefacto que se inspecciona.
+3. **Qué evidencia queda** — lo que sobrevive al momento: hash de transacción, salida de comando,
+   informe publicado, URL viva, query guardada.
+
+Y cuatro reglas anti-falso-positivo, que son la razón de ser del formato:
+
+- **La comprobación debe poder fallar.** Si no existe ninguna observación posible que hiciera
+  fallar el criterio, no verifica nada. «El sistema es robusto» no es un criterio; «la suite X sale
+  en 0 con la config del repo» sí.
+- **El verificador no puede ser el autor.** Lo que una persona construyó, lo comprueba otra cuenta,
+  otra herramienta o un tercero. El retiro sin backend lo firma una wallet que no es la del
+  desarrollo; la expiración la ejecuta una cuenta ajena; la auditoría la firma una firma externa.
+- **«Configurado» no es «verificado».** Una alerta configurada no ha despertado a nadie; una
+  integración instalada no ha procesado nada real. El criterio se cierra con la primera evidencia
+  de uso, no con la evidencia de instalación.
+- **La evidencia sobrevive.** Un pantalla capturada no; un hash en el explorer, un informe con
+  fecha, una query guardada con su resultado, sí.
+
+---
+
 ## Dónde se opera en cada fase
 
 Regla única, y se cumple **en código**, no solo en la intención:
 
-> **Mientras la fase de estabilización no esté cerrada, CryptoDuels opera íntegramente en Saigon.
+> **Mientras la fase de endurecimiento no esté cerrada, CryptoDuels opera íntegramente en Saigon.
 > Mainnet es una decisión posterior y separada.**
 
 Quien la hace honesta es `contracts/rocketh/deploy-guard.ts`: rechaza desplegar en la cadena 2020
-(Ronin mainnet) sin `CONFIRM_MAINNET_DEPLOY=true`. No es una nota al pie de un documento: es un
-guard que corta el despliegue.
+(Ronin mainnet) sin `CONFIRM_MAINNET_DEPLOY=true`. No es una nota al pie: es un guard que corta el
+despliegue.
 
 | Fase | Red | Por qué |
 |---|---|---|
@@ -34,25 +62,20 @@ guard que corta el despliegue.
 | 3. Mainnet con límites | **Ronin mainnet** | Primera vez con dinero real, y con TVL cap |
 | 4. Escala | Ronin mainnet | — |
 
-**Consecuencia práctica:** nada en este repositorio apunta a mainnet hoy. El vault y el resolver de
-mainnet son `undefined` en `packages/shared/src/constants/addresses.ts`, y las direcciones de Saigon
-viven en [`ENVIRONMENTS.md`](ENVIRONMENTS.md) (clase F, con fecha).
-
 ---
 
 ## El eje: madurez hacia producción
 
-Las fases no siguen un orden de construcción (contratos → backend → frontend). Siguen un orden de
-**riesgo decreciente**: cada fase reduce una clase de riesgo distinto antes de exponer dinero real a
-más gente.
+Las fases no siguen un orden de construcción. Siguen un orden de **riesgo decreciente**: cada fase
+reduce una clase de riesgo distinta antes de exponer dinero real a más gente.
 
-| Fase | Qué riesgo cierra | Criterio de salida |
-|---|---|---|
-| **0. Fundación** | Que el dinero no cuadre | Contabilidad verificada bajo tests |
-| **1. Testnet completo** | Que un flujo no funcione de punta a punta | Un duelo de cada juego, con dos wallets reales |
-| **2. Endurecimiento** | Que un fallo conocido nos alcance | Auditoría cerrada, multisig, cero blockers |
-| **3. Mainnet con límites** | Que el daño sea grande si algo falla | TVL cap activo y cero expiraciones técnicas |
-| **4. Escala** | Que el sistema no aguante la demanda | Sharding desplegado y carga medida |
+| Fase | Qué riesgo cierra |
+|---|---|
+| **0. Fundación** | Que el dinero no cuadre |
+| **1. Testnet completo** | Que un flujo no funcione de punta a punta |
+| **2. Endurecimiento** | Que un fallo conocido nos alcance |
+| **3. Mainnet con límites** | Que el daño sea grande si algo falla |
+| **4. Escala** | Que el sistema no aguante la demanda |
 
 Una fase no empieza hasta que la anterior está cerrada. No hay fases solapadas.
 
@@ -60,116 +83,120 @@ Una fase no empieza hasta que la anterior está cerrada. No hay fases solapadas.
 
 ## El principio de autonomía
 
-> **El proyecto trabaja para nosotros. Cuanto más dependa CryptoDuels de nosotros, peor va.**
+> **CryptoDuels trabaja para nosotros, no nosotros para CryptoDuels** (`VISION.md` §7.11).
 
-Cada criterio de salida de este documento quita una dependencia humana. La fase siguiente no
-se sostiene con más horas del director, porque las horas del director son el único recurso que
-no escala.
+Cada criterio de salida de este documento quita una dependencia humana. La fase siguiente no se
+sostiene con más horas del director, porque las horas del director son el único recurso que no
+escala.
 
 **Dos lentes, una trampa.** «¿Camina solo?» son dos preguntas distintas:
 
-- **Autonomía de código**: que el bucle —conectar, depositar, jugar, resolver, retirar— no
-  necesite intervención. Hoy está verificada en producción: VRF propio (~10 s por duelo,
-  ADR-0034), escalera de liquidación con dueño único (ADR-0033), `withdraw()` y `cancelDuel()`
-  no pausables.
+- **Autonomía de código**: que el bucle —conectar, depositar, jugar, resolver, retirar— no necesite
+  intervención. Verificada en Saigon: VRF propio (~10 s por duelo, ADR-0034), escalera de
+  liquidación con dueño único (ADR-0033), `withdraw()` y `cancelDuel()` no pausables.
 - **Autonomía de sistema**: código + un humano dormido + terceros. El código puede fallar
   ruidosamente a las 3 a.m. y el sistema solo camina si algo despierta al humano.
 
-El código autónomo sin alerta verificada es un sistema dependiente: depende de que alguien
-mire los logs por la mañana.
+El código autónomo sin alerta verificada es un sistema dependiente. «Verificada» aquí significa lo
+que dice la norma de arriba: no configurada — **una sonda sintética cruzó el pipeline completo y
+despertó al humano**.
 
-**La métrica.** «Camina solo» tiene definición numérica y ya está en Fase 3: **cero duelos
-`EXPIRED` por fallo técnico** en la ventana de operación. Su condición gemela es una **ruta de
-alerta al humano verificada** (checklist B10/B18): el sistema que no puede avisar no es
-autónomo, es un reloj que nadie escucha.
+**La métrica.** «Camina solo» tiene definición numérica y es criterio de Fase 3: **cero duelos
+`EXPIRED` por fallo técnico** en la ventana de operación, con `VISION.md` §8 fijando el techo sano
+en < 1 %.
 
 **Regla de priorización.** Entre dos tareas de esfuerzo comparable, gana la que quita más
-dependencia humana por unidad de esfuerzo. No la más visible ni la más urgente de leer: la que
-hace que el proyecto precise menos de nosotros mañana que hoy.
+dependencia humana por unidad de esfuerzo.
 
-**Las dependencias humanas del sistema** — el estado de cada una, con fecha, vive en
-[`PRE-MAINNET-CHECKLIST.md`](PRE-MAINNET-CHECKLIST.md), no aquí:
-
-| Dependencia | Condición | Dirección de salida |
-|---|---|---|
-| Nadie despierta al director cuando algo falla | B10, B18 | Alertas desde el pipeline de logs al móvil |
-| El director subsidia cada duelo rápido | C11 | Calibrar `vrfFeeFallback` al coste real |
-| El operator wallet requiere manos | B5, B6, B7, D6 | Custodia documentada, alerta de saldo, rotación |
-| Una sola persona firma y decide | B1–B4 | Multisig (decisión del director) |
-| Terceros con calendario propio | A1, C1–C4 | Arrancarlos pronto: no cierran solos |
-
-Y el TVL cap con tiers bajos (criterios 1–2 de Fase 3) es la respuesta estructural al riesgo de
-operar con una sola persona: **daño acotado mientras la autonomía se demuestra con datos**.
+Las dependencias humanas del sistema — estado de cada una, con fecha — viven en
+[`PRE-MAINNET-CHECKLIST.md`](PRE-MAINNET-CHECKLIST.md), no aquí.
 
 ---
 
 ## Fase 0 — Fundación
 
-**Qué significa.** El motor del dinero existe, es correcto y está probado en aislamiento. Nadie juega
-todavía; lo que se valida es que la aritmética y la custodia no tienen fugas.
+**Qué significa.** El motor del dinero existe, es correcto y está probado en aislamiento. Nadie
+juega todavía; se valida que la aritmética y la custodia no tienen fugas.
 
 **Criterios de salida.**
 
-1. Los cuatro invariantes de contrato de [`SECURITY.md`](SECURITY.md) §Invariantes se verifican bajo
-   tests: contabilidad, unicidad de duelo, idempotencia del VRF y exactitud de la comisión.
-2. Las tablas de [`ECONOMY.md`](ECONOMY.md) cuadran en los seis tiers, con el redondeo siempre a favor
-   de que no quede polvo atrapado.
-3. El retiro funciona sin que el backend participe. Es la promesa de [`VISION.md`](VISION.md) §7.5 y
-   se demuestra, no se afirma.
-4. El código del dominio grita el dominio: la estructura de carpetas se lee como «duelos, juegos,
-   emparejamiento», no como «controladores, servicios, repositorios».
+1. **Qué:** los cuatro invariantes de contrato ([`SECURITY.md`](SECURITY.md) §Invariantes) —
+   contabilidad, unicidad de duelo, idempotencia del VRF, exactitud de la comisión — se verifican
+   bajo tests. **Comprobación:** `pnpm --filter contracts test` con la suite de invariantes en la
+   corrida. **Evidencia:** salida del comando con el recuento, en el log de CI o local.
+2. **Qué:** las tablas de [`ECONOMY.md`](ECONOMY.md) cuadran en los seis tiers, sin polvo atrapado.
+   **Comprobación:** los tests de exactitud de comisión por tier. **Evidencia:** la misma salida.
+3. **Qué:** el retiro funciona sin backend. **Comprobación:** `withdraw()` minado en fork local sin
+   proceso del worker arrancado. **Evidencia:** el test que lo ejecuta en la suite.
+4. **Qué:** el código del dominio grita el dominio. **Comprobación:** el árbol de carpetas se lee
+   «duelos, juegos, emparejamiento». **Evidencia:** el propio árbol (`apps/*/src`).
 
-**Estado.** Cumplida. La suite de contratos y la del worker cubren los cuatro invariantes, y la
-estructura por feature ya está aplicada en `apps/worker/src/` y `apps/web/src/`.
-
-**No entra en esta fase.** Nada de interfaz de usuario, nada de despliegue, nada de mainnet.
+**No entra en esta fase.** Nada de UI, nada de despliegue, nada de mainnet.
 
 ---
 
 ## Fase 1 — Testnet completo
 
-**Qué significa.** Todos los flujos existen de punta a punta y funcionan con dos personas reales en
-Saigon. Es la fase que responde a «¿esto funciona?» antes de preguntar «¿esto aguanta?».
+**Qué significa.** Todos los flujos existen de punta a punta con dos personas reales en Saigon.
+Responde a «¿esto funciona?» antes de preguntar «¿esto aguanta?».
 
 **Criterios de salida.** Los de [`VISION.md`](VISION.md) §9 para MVP en testnet, sin excepción:
 
-1. Un duelo de **cada juego activo** completado de punta a punta, con dos wallets reales. Hoy son
-   cinco juegos ([`SPEC.md`](SPEC.md) §5).
-2. El retiro funciona con el worker apagado.
-3. La expiración y el reembolso los ejecuta una cuenta ajena al worker, y se comprueba en cadena que
-   el reparto es el de la tabla de `ECONOMY.md`.
-4. Cero hallazgos high o critical abiertos en el análisis estático de los contratos de fondos.
+1. **Qué:** un duelo de **cada juego activo** (cinco, [`SPEC.md`](SPEC.md) §5) completado de punta a
+   punta con dos wallets reales. **Comprobación:** transacción `DuelResolved` por cada `gameType`,
+   leída en el explorer de Saigon. **Evidencia:** los hashes, uno por juego.
+2. **Qué:** el retiro funciona con el worker apagado. **Comprobación:** `withdraw()` minado dentro
+   de una ventana de apagado documentada del worker. **Evidencia:** hash del retiro + la ventana de
+   downtime en los logs de Railway.
+3. **Qué:** la expiración y el reembolso los ejecuta una cuenta ajena al worker.
+   **Comprobación:** `expireDuel` firmada por una tercera wallet; el receipt decodificado contra la
+   tabla de `ECONOMY.md` (comisión, bounty, resto a partes iguales). **Evidencia:** hash con los
+   logs decodificados.
+4. **Qué:** cero hallazgos high o critical abiertos en el análisis estático de los contratos de
+   fondos. **Comprobación:** Slither y Aderyn con la configuración del repo, **sin supresiones
+   nuevas**; el triage documentado hallazgo a hallazgo. **Evidencia:** salida de ambos + triage.
+5. **Qué:** el ciclo completo —depositar, entrar en cola, jugar, cobrar, retirar— corre sin que la
+   plataforma aporte cripto en ningún paso (ADR-0022, ADR-0036). **Comprobación:** en la ventana de
+   pruebas, ninguna tx del flujo sale de la wallet del operator; el VRF lo pagó `msg.value` del
+   jugador. **Evidencia:** los hashes del ciclo con sus remitentes.
 
-**Lo que esta fase debe dejar demostrado, además de lo anterior:** que el jugador puede completar el
-ciclo entero —depositar, jugar, cobrar, retirar— sin que la plataforma aporte cripto en ningún paso
-(ADR-0022). Si en algún punto el sistema necesita RON de la plataforma, la fase no está cerrada.
-
-**No entra en esta fase.** Carga, optimización de rendimiento, ni pulido visual más allá de lo que
-haga falta para jugar.
+**No entra en esta fase.** Carga, optimización de rendimiento, ni pulido visual.
 
 ---
 
 ## Fase 2 — Endurecimiento
 
-**Qué significa.** El sistema deja de depender de que nadie encuentre un fallo. Lo que se cierra aquí
-no son features: son las formas en que el proyecto podría perder dinero o reputación.
+**Qué significa.** El sistema deja de depender de que nadie encuentre un fallo. Lo que se cierra
+aquí no son features: son las formas en que el proyecto podría perder dinero o reputación.
 
 **Criterios de salida.**
 
-1. **Auditoría externa** de los contratos de fondos completada, con los hallazgos high y critical
-   cerrados o aceptados por escrito con su razón.
-2. **Owner en multisig**, no en EOA. Es requisito de mainnet y hoy no se cumple: en Saigon el owner es
-   todavía el EOA del despliegue.
-3. **Cero ítems `blocker`** en [`PRE-MAINNET-CHECKLIST.md`](PRE-MAINNET-CHECKLIST.md).
-4. **La regla de sin empates implementada** (ADR-0029). Hoy está escrita y el código la incumple en
-   cuatro rutas del ajedrez, en el tope del punto de oro del Pong y en la resolución de «ambos
-   desconectados».
-5. **Términos, privacidad y jurisdicción** publicados. Sin ellos no hay producto comercial, solo un
-   contrato.
+1. **Qué:** auditoría externa de los contratos de fondos completada; hallazgos high y critical
+   cerrados o aceptados por escrito con su razón. **Comprobación:** informe publicado por la firma;
+   cada hallazgo cerrado tiene su commit con test. **Evidencia:** el informe + los commits.
+2. **Qué:** owner en multisig, no en EOA. **Comprobación:** `owner()` leído on-chain devuelve la
+   multisig. **Evidencia:** la lectura + la tx de transferencia.
+3. **Qué:** cero ítems `blocker` en [`PRE-MAINNET-CHECKLIST.md`](PRE-MAINNET-CHECKLIST.md).
+   **Comprobación:** el checklist, que es clase F con fecha. **Evidencia:** su propio estado.
+4. **Qué:** la regla de sin empates implementada (ADR-0029) en las cuatro rutas de ajedrez, el tope
+   del punto de oro del Pong y la resolución de ambos desconectados. **Comprobación:** los tests de
+   cada ruta en la suite, en verde. **Evidencia:** la salida de la suite.
+5. **Qué:** términos, privacidad y jurisdicción publicados. **Comprobación:** las URLs responden
+   públicamente. **Evidencia:** los enlaces.
+6. **Qué:** la ruta de alerta al humano está **verificada, no configurada**. **Comprobación:** una
+   sonda sintética (duelo falso expirado o error inyectado) cruza el pipeline de logs, dispara el
+   monitor y la notificación llega al móvil del director (checklist B10/B18). **Evidencia:** el
+   registro de la sonda + la notificación recibida, con fecha.
+7. **Qué:** **30 días de operación probada en Saigon** (`VISION.md` §9): 30 días consecutivos con
+   los monitores en verde, cero incidentes de fondos y duelos expirados < 1 % sostenida.
+   **Comprobación:** query sobre la ventana completa de logs (Axiom) + el historial de duelos en
+   cadena; un día se cuenta solo si el servicio estuvo arriba. **Evidencia:** la query guardada con
+   su resultado y su ventana. Un día de pruebas exitosas no es operación probada; treinta seguidos,
+   sí.
 
-**Por qué el punto 4 es criterio de salida y no una tarea más.** La regla existe para cerrar una
-opción gratis sobre el emparejamiento. Mientras el código permita el empate por desconexión mutua, dos
-cuentas coordinadas pueden no perder. Un sistema con esa puerta abierta no está endurecido.
+**Por qué el punto 4 es criterio de salida.** Mientras el código permita el empate por desconexión
+mutua, dos cuentas coordinadas pueden no perder. Un sistema con esa puerta abierta no está
+endurecido.
 
 **No entra en esta fase.** Escala, marketing, ni crecimiento.
 
@@ -177,47 +204,39 @@ cuentas coordinadas pueden no perder. Un sistema con esa puerta abierta no está
 
 ## Fase 3 — Mainnet con límites
 
-**Qué significa.** Dinero real, con el alcance deliberadamente pequeño. La pregunta de esta fase no es
-«¿cuánto puede crecer?» sino «¿qué pasa si algo falla con dinero real dentro?».
+**Qué significa.** Dinero real, con el alcance deliberadamente pequeño. La pregunta no es «¿cuánto
+puede crecer?» sino «¿qué pasa si algo falla con dinero real dentro?».
 
 **Criterios de salida.**
 
-1. **TVL cap activo** desde el primer bloque. El valor inicial se fija en el momento del lanzamiento,
-   no aquí, y se sube solo cuando los datos lo justifiquen.
-2. **Tiers bajos activos**, los de entrada pequeña. Los tiers altos se activan después, con historial.
-3. **Cero duelos `EXPIRED` por fallo técnico** en una ventana definida de operación. La expiración
-   existe como red de seguridad, no como funcionamiento normal; si aparece de forma sistemática, algo
-   del oráculo o del worker está roto.
-4. **Monitoreo del RON del jugador y del bundler**, no del contrato: el vault nunca retiene RON
-   (ADR-0022).
-5. **Runbooks escritos** para los incidentes que ya se conocen, empezando por el saldo varado de
-   wallet.
+1. **Qué:** TVL cap activo desde el primer bloque. **Comprobación:** lectura on-chain del cap; el
+   valor se fijó en el lanzamiento y se sube solo con datos. **Evidencia:** tx de configuración.
+2. **Qué:** solo tiers de entrada pequeña activos; los altos se activan después, con historial.
+   **Comprobación:** lectura de la configuración de tiers on-chain. **Evidencia:** tx de activación.
+3. **Qué:** cero duelos `EXPIRED` por fallo técnico en la ventana definida de operación; el techo
+   sano es < 1 % (`VISION.md` §8). **Comprobación:** query de logs sobre la ventana, con causa
+   clasificada por duelo. **Evidencia:** la query guardada con su resultado.
+4. **Qué:** el jugador ve el coste en RON antes de firmar la creación del duelo — la asimetría del
+   VRF es visible, no una sorpresa en el recibo ([`ECONOMY.md`](ECONOMY.md) §asimetría).
+   **Comprobación:** la UI muestra la estimación en el paso de confirmación; un test de componente
+   lo fija. **Evidencia:** el test en la suite.
+5. **Qué:** runbooks escritos para los incidentes conocidos, empezando por el saldo varado.
+   **Comprobación:** cada runbook existe y el último tabletop registrado se ejecutó sobre él.
+   **Evidencia:** el registro del tabletop con fecha.
 
-### Qué bloquea el lanzamiento
-
-El gate detallado, con el estado de cada condición, está en
-[`PRE-MAINNET-CHECKLIST.md`](PRE-MAINNET-CHECKLIST.md) (clase F, con fecha). Aquí va la **regla**:
+**Qué bloquea el lanzamiento.** El gate detallado es [`PRE-MAINNET-CHECKLIST.md`](PRE-MAINNET-CHECKLIST.md)
+(clase F, con fecha). La regla:
 
 > **Ninguna condición marcada como bloqueante en el gate puede estar abierta cuando empieza la
-> Fase 3.** Una condición bloqueante es una que, si falla, produce pérdida de dinero o inability de
-> operar. Una condición no bloqueante puedestay abierta y resolverse con la comunidad activa.
+> Fase 3.** Bloqueante es lo que, si falla, produce pérdida de dinero o imposibilidad de operar.
 
-**Tres caminos que no dependen de la ejecución del agente** y que hay que atacar pronto porque
-llevan calendario externo:
+**Tres caminos que no dependen de la ejecución del agente** y se atacan pronto porque llevan
+calendario externo: la auditoría externa, la multisig y custodia (decisión de signers: director), y
+la base legal.
 
-| Camino | Qué es | Por qué no lo cierra el equipo |
-|---|---|---|
-| **Auditoría externa** | A1 | Cuesta dinero y tiempo de terceros |
-| **Multisig y custodia** | B1-B5 | Son decisiones del director: el agente no elige signers ni custodios |
-| **Base legal** | Términos, privacidad, jurisdicción | Costo legal externo |
-
-**Lo que sí depende de nosotros** y puede cerrarse por orden de esfuerzo: el desplegable de mainnet
-probado contra fork (A14), la recalibración de gas (A17), la rotación de secretos con procedimiento
-escrito, y la activación de los análisis estáticos en CI (A12, hoy verde solo en local).
-
-**No entra en esta fase.** Abrir todos los tiers, campañas de incentivos, ni leaderboard con premio.
-Esto último está bloqueado por la colusión sin mitigar ([`SECURITY.md`](SECURITY.md) §Colusión): un
-premio por volumen se puede fabricar con dos wallets propias.
+**No entra en esta fase.** Abrir todos los tiers, campañas de incentivos, ni leaderboard con
+premio — bloqueado por la colusión sin mitigar ([`SECURITY.md`](SECURITY.md) §Colusión): un premio
+por volumen se fabrica con dos wallets propias.
 
 ---
 
@@ -226,60 +245,55 @@ premio por volumen se puede fabricar con dos wallets propias.
 **Qué significa.** El sistema aguanta la demanda para la que fue diseñado: decenas de miles de
 jugadores diarios y miles de concurrentes en pico ([`VISION.md`](VISION.md) §10).
 
-**Criterios de salida.**
+**Dirección de la fase** — solo la dirección, deliberadamente:
 
-1. **Sharding de Pong desplegado.** Hoy el bucle del juego corre completo en un proceso y el límite son
-   **40 jugadores concurrentes** ([`CAPACITY.md`](CAPACITY.md)). Añadir réplicas no lo resuelve: el
-   estado de la partida vive en memoria del proceso, así que dos réplicas no comparten partidas.
-2. **Carga medida, no estimada.** Existe una medición real de concurrentes sostenidos por instancia, y
-   el número publicado en `CAPACITY.md` sale de esa medición.
-3. **Tope global de conexiones WebSocket.** Hoy hay defensas por IP y por conexión, pero no un límite
-   global por instancia.
-4. **Colusión mitigada** antes de cualquier programa de incentivos, leaderboard con premio o campaña.
+1. **Sharding de Pong**: hoy el bucle corre en un proceso y el límite son 40 concurrentes
+   ([`CAPACITY.md`](CAPACITY.md)); añadir réplicas no reparte partidas.
+2. **Carga medida, no estimada**: el número publicado sale de una medición real por instancia.
+3. **Tope global de conexiones WebSocket** por instancia.
+4. **Colusión mitigada** antes de cualquier incentivo, leaderboard con premio o campaña.
 
-**Por qué esta fase es la última.** Escalar antes de endurecer multiplica el daño de cualquier fallo.
-Escalar sin sharding es imposible, no caro: es un límite de diseño, no de presupuesto.
+**Regla de esta fase:** sus criterios de salida se escriben **al llegar a ella**, en el formato
+triple de la norma de verificabilidad. Escribir hoy los detalles de una fase que no llega hasta
+tener carga real sería inventar requisitos; lo que no se negocia es el formato: cuando se definan,
+cada uno dirá cómo se comprueba y qué evidencia queda.
+
+**Por qué es la última.** Escalar antes de endurecer multiplica el daño de cualquier fallo.
+Escalar sin sharding es imposible, no caro.
 
 ---
 
 ## Tareas de arquitectura pendientes
 
-Decisiones de estructura ya tomadas por el director, que no pertenecen a una fase de producto sino al
-trabajo técnico. Se ejecutan cuando toque, no bloquean fases por sí solas.
+Decisiones de estructura ya tomadas por el director; no bloquean fases por sí solas.
 
-| Tarea | Estado | Por qué |
-|---|---|---|
-| **Arquitectura hexagonal explícita** | Pendiente | Hoy el dominio grita el dominio (screaming architecture, ya cumplido), pero no hay capas `domain`/`application`/`ports`/`adapters`. La lógica de negocio y los adaptadores de cadena conviven en las mismas carpetas. Decisión del director: se quiere hexagonal, como tarea futura |
-| **Retirar RPS del código** | Pendiente | Fuera del catálogo (ADR-0029) pero sigue en `packages/shared` y `GameResolver` |
-| **Extender el centinela del `struct Duel` a 12 campos** | Pendiente | Hoy cubre 8; los índices 8-11 no tienen test ([`SECURITY.md`](SECURITY.md)) |
-
-Estas tareas viven aquí como recordatorio de dirección. Su ejecución se planifica en la sesión de
-código, con su propio alcance y sus propios tests.
+| Tarea | Por qué |
+|---|---|
+| **Arquitectura hexagonal explícita** | El dominio grita el dominio (cumplido), pero no hay capas `domain`/`application`/`ports`/`adapters`. Decisión del director: se quiere, como tarea futura |
+| **Retirar RPS del código** | Fuera del catálogo (ADR-0029) pero sigue en `packages/shared` y `GameResolver` |
+| **Extender el centinela del `struct Duel` a 12 campos** | Hoy cubre 8; los índices 8-11 no tienen test |
 
 ---
 
 ## Por qué no hay casillas
 
-Este documento tenía en su versión 1.0 una lista de tareas con `[x]` y `[ ]`. Se sustituyó por
-criterios de salida, por tres razones.
+Este documento tuvo en v1.0 una lista con `[x]` y `[ ]`. Se eliminó por tres razones: **envejecía
+cada semana** (llegó a auto-corregirse en el texto), **contradecía a la visión** (listaba token y
+torneos, que `VISION.md` §6 declara exclusiones de diseño), y **duplicaba lo que el código ya dice**
+(copiar el estado a mano solo produce errores).
 
-1. **Envejecía cada semana.** Llegó a corregirse a sí mismo en el texto (*«esta línea decía 16.2,
-   obsoleto»*). Un documento que se auto-corrige ya no es una fuente de verdad.
-2. **Contradecía a la visión.** Listaba el token propio, los torneos y la gobernanza como planes de
-   futuro, cuando [`VISION.md`](VISION.md) §6 los declara **exclusiones de diseño** y dice
-   expresamente que añadirlos exige reescribir ese documento y no abrir una tarea.
-3. **Duplicaba lo que el código ya dice.** Qué está hecho se responde leyendo el repositorio y sus
-   tests, que se actualizan solos. Copiar ese estado a mano es trabajo que solo produce errores.
-
-Lo que sí debe vivir en un documento es lo que **no cambia al cambiar el código**: qué significa cada
-fase y qué tiene que ser verdad para darla por cerrada. Eso es lo que contiene este documento.
+Lo que sí vive aquí es lo que **no cambia al cambiar el código**: qué significa cada fase, qué debe
+ser verdad para cerrarla, cómo se comprueba y qué evidencia queda. La evidencia misma vive fuera de
+este documento — en la cadena, en los logs, en los informes — porque es ahí donde no se puede
+escribir a mano lo que uno quisiera leer.
 
 ## Registro de cambios
 
 | Versión | Fecha | Cambio |
 |---|---|---|
-| 1.0 | 2026-10-05 | Lista de tareas con casillas por fase de construcción (contratos, backend, frontend, integración, launch). |
-| 2.0 | 2026-10-26 | Reescrito por completo. El eje pasa de construcción a **madurez hacia producción**, con cinco fases y criterios de salida observables en lugar de tareas. Elimina las casillas de estado y el roadmap que contradecía la visión (token, torneos, gobernanza: fuera por decisión del director). Retira RPS del roadmap y lo registra como tarea de código. Añade la sección de tareas de arquitectura pendientes, con la hexagonal explícita como decisión del director. |
-| 2.1 | 2026-10-26 | Añade «Dónde se opera en cada fase»: la política de operar solo en Saigon hasta cerrar la estabilización, con el guard de mainnet como lo que la hace honesta. Sale de `ENVIRONMENTS.md`, que al reclasificarse como ficha técnica deja de ser el sitio de una regla. |
-| 2.2 | 2026-10-26 | Añade «Qué bloquea el lanzamiento»: la regla de que ninguna condición bloqueante puede seguir abierta al empezar la Fase 3, y los tres caminos con calendario externo (auditoría, multisig, legal). Sale de `PRE-MAINNET-CHECKLIST.md`, que al reclasificarse como ficha técnica deja de ser el sitio de una regla. |
-| 2.3 | 2026-11-16 | Añade «El principio de autonomía»: el proyecto trabaja para nosotros; las dos lentes (código vs sistema), la métrica numérica de «camina solo» (cero `EXPIRED` técnicos + alerta verificada), la regla de priorización por dependencia-humana-quitada, y el mapa de las cinco dependencias humanas con su condición del checklist. El estado con fecha sigue en el checklist; aquí solo la regla. |
+| 1.0 | 2026-10-05 | Lista de tareas con casillas por fase de construcción. |
+| 2.0 | 2026-10-26 | Reescrito por completo: eje de madurez, cinco fases, criterios de salida observables; fuera las casillas y el roadmap que contradecía la visión. |
+| 2.1 | 2026-10-26 | Añade «Dónde se opera en cada fase» con el guard de mainnet. |
+| 2.2 | 2026-10-26 | Añade «Qué bloquea el lanzamiento» y los tres caminos con calendario externo. |
+| 2.3 | 2026-11-16 | Añade «El principio de autonomía»: dos lentes, métrica numérica, regla de priorización y mapa de dependencias humanas. |
+| 3.0 | 2026-11-18 | Reescritura con el encargo del director: **todo criterio verificable de punta a punta, sin falsos positivos**. Nueva sección «La norma de verificabilidad» (formato triple: qué / cómo se comprueba / qué evidencia queda; cuatro reglas anti-falso-positivo: la comprobación debe poder fallar, el verificador no es el autor, configurado ≠ verificado, la evidencia sobrevive). Todos los criterios de Fases 0-3 reescritos en el formato triple. Fase 2 gana dos criterios: ruta de alerta **verificada por sonda sintética** y **30 días de operación probada** (desde `VISION.md` v3.0 §9). Fase 3: criterio del coste visible antes de firmar (asimetría VRF) sustituye al obsoleto monitoreo de bundler; Fase 4 queda en dirección-only con la regla de escribir sus criterios al llegar, en el mismo formato. Referencias alineadas con VISION v3.0 (§7.11, §8 <1 %, §9). |
