@@ -125,3 +125,10 @@ Solo teoría de cómo debe ser; nada de código ni estado actual.
   lista única: ajedrez 120s vs norma 90s (decisión abierta), RPS vivo en GameResolver, centinela
   8/12, colusión sin mitigación (aceptada sin premios), disputa de habilidad inexistente,
   operator wallet última dependencia humana (alerta pending-deploy). Commits e86c5989b + e2d8e2163.
+- L13 (2026-11-18): Barrido final (commit 846133bd1): SPEC/GAMES duración como horquilla;
+  CHESS-CONSTITUTION INV-OrphanBothDisconnectedDraw corregido post-ADR-0029 (verificado contra
+  código: partida en tablas → VRF decide el duelo); MATCHMAKING/VAULT constitutions al flujo
+  ADR-0036 con supersede; SECURITY superficie de cola; ECONOMY fila RON cerrada como historia;
+  checklist B8; SAIGON-E2E nota de supersesión histórica; índice solo con fechas reales
+  (COMPETITORS intacto). Entrevista CERRADA: 6 grandes revalidados + 2 constituciones + 3 fichas
+  alineadas.
