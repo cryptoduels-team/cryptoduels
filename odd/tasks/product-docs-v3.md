@@ -113,3 +113,9 @@ Solo teoría de cómo debe ser; nada de código ni estado actual.
 - L10 (2026-11-18): GAMES 1.2 — fase de elección (v2) retirada definitivamente
   («la matamos»); juegos futuros quedan como están (Trivia como único candidato).
   Commit bf076529a.
+- L11 (2026-11-18): PHASES 3.0 — encargo delegado: «mejora el mapa de fases, añade
+  criterios, norma = todo verificable punta a punta sin falsos positivos». Nueva norma de
+  verificabilidad (formato triple + 4 reglas anti-falso-positivo); criterios 0-3 reescritos;
+  Fase 2 gana sonda sintética de alertas + 30 días de operación probada; Fase 3 sustituye
+  bundler obsoleto por coste-visible-antes-de-firmar; Fase 4 dirección-only con regla de
+  formato. Commit a111a86d3.
