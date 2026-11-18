@@ -1,6 +1,6 @@
 # CryptoDuels — Especificación normativa
 
-> **Status: normative** · **Clase N** · Versión **1.2** · Aprobado 2026-10-25 · Owner: director de producto
+> **Status: normative** · **Clase N** · Versión **2.0** · Aprobado 2026-11-18 · Owner: director de producto
 >
 > Este documento es el **contrato del producto**. Define alcance, dinero, juegos, estados y modelo
 > de confianza. Todo lo demás lo desarrolla o lo implementa; nada lo contradice.
@@ -15,7 +15,10 @@ Una plataforma P2P de duelos con USDC sobre Ronin. Dos jugadores con la misma en
 un juego; el ganador recibe el bote menos la comisión. Los fondos viven en un contrato; el
 resultado de los juegos de azar lo produce un oráculo y lo calcula el contrato.
 
-El emparejamiento no pasa por un servidor: el jugador publica un intent en cadena con `createDuelIntent`, y cuando otro lo acepta con `joinDuel` el contrato crea el duelo. Un intent abierto caduca solo (`expireDuelIntent`) y su dueño puede retirarlo (`cancelDuelIntent`).
+El emparejamiento no pasa por un servidor: el jugador entra en una **cola de emparejamiento por
+juego y tier pagando su stake** (`enterQueue`), y cuando el emparejador une a dos jugadores de la
+misma cola, el contrato crea el duelo. Una entrada de cola sin pareja caduca sola y el stake
+vuelve al balance del jugador — sin comisión y sin bounty (ADR-0036).
 
 La plataforma es **intermediaria, no casa**: no apuesta, no cubre pérdidas, no paga premios de su
 bolsillo, y no aporta cripto en ningún flujo de mainnet.
@@ -24,18 +27,27 @@ Visión, no-objetivos y criterios de lanzamiento: [`VISION.md`](VISION.md).
 
 ## 2. Alcance del MVP
 
+El MVP en pocas palabras: **entrar a CryptoDuels y que se cumpla la visión** — entrar, conectar tu
+billetera, seleccionar el juego y el tier, emparejarte con otro jugador, disputar el duelo y listo:
+ganas el premio o lo pierdes, lo que proceda.
+
 **Incluido:**
 
 - Depósito y retiro de USDC sin depender del backend.
-- Emparejamiento por juego y tier, en cola.
+- Emparejamiento por juego y tier, en cola: una entrada por jugador con su stake pagado.
 - Cinco juegos: tres de azar (CoinFlip, Dice, Higher/Lower) y dos de
-  habilidad (Ajedrez, Pong).
+  habilidad (Ajedrez, Pong). No puede haber menos, no tiene que haber más: ese es el MVP
+  y no se mueve de ahí.
 - Comisión sobre el bote, repartida a tres receptores.
 - Expiración con reembolso permissionless si la resolución no llega.
-- Historial de duelos y verificación del resultado contra la cadena.
+- Historial de duelos y verificación del resultado contra la cadena. El jugador tiene que
+  poder ver su historial de duelos **en todo momento**: no es una función complicada y no se
+  difiere.
 
 **Excluido del MVP** (ver `VISION.md` §6): torneos, token propio, apuestas de terceros, KYC,
-custodia fiat, juegos de casino.
+custodia fiat, juegos de casino. Los excluidos se mantienen en el papel como posibilidad futura,
+no como trabajo pendiente: si algún día surge la razón, se reabren con ADR; hasta entonces están
+prácticamente excluidos.
 
 ## 3. Glosario normativo
 
@@ -45,6 +57,8 @@ Términos canónicos. Usar estos; los de la columna derecha están prohibidos en
 |---|---|---|
 | **Duelo** | Competición P2P entre dos jugadores con la misma entrada y un ganador | match, partida, ronda |
 | **Tier** | Nivel de entrada en USDC que fija el tamaño del bote | nivel, stake, apuesta |
+| **Bote** (`pot`) | `2 × entrada`, el total en escrow durante el duelo | pozo, jackpot |
+| **Entrada de cola** (`queue entry`) | Un jugador en la cola de un juego y tier, con su stake en escrow | intent, intención de duelo |
 | **Bote** (`pot`) | `2 × entrada`, el total en escrow durante el duelo | pozo, jackpot |
 | **Comisión** (`fee`) | Porcentaje del bote que retiene la plataforma, en bps sobre el bote | rake, corte, comisión de casa |
 | **Premio** (`prize`) | `bote − comisión`; lo que recibe el ganador | ganancia, payout |
@@ -101,14 +115,18 @@ producción.
 
 ```
 1. Depósito       wallet → balance interno del jugador
-2. Duelo creado   balance[p1] −= entrada, balance[p2] −= entrada, escrow += bote
-3. Resolución     escrow −= bote, premio → balance[ganador], comisión → reparto
-4. Retiro         balance −= importe, wallet recibe USDC
+2. Entrada en cola balance[jugador] −= entrada, escrow += entrada (ADR-0036)
+3. Emparejamiento  escrow mantiene ambos stakes; el duelo nace ACTIVE
+4. Resolución     escrow −= bote, premio → balance[ganador], comisión → reparto
+5. Retiro         balance −= importe, wallet recibe USDC
 ```
 
 Reglas:
 
-- El escrow se toma **al crear el duelo**, no al resolver.
+- El stake se toma **al entrar en la cola**, no al crear el duelo (ADR-0036): quien está en la
+  cola ya pagó.
+- Una entrada de cola que caduca sin pareja devuelve el stake **íntegro** al balance del jugador:
+  sin comisión y sin bounty (ADR-0037).
 - El contrato usa **patrón pull** para la comisión: se acumula por receptor y se reclama.
 - El contrato **custodia solo USDC**. Nunca retiene RON ni gasta de su propio saldo.
 - El retiro **nunca** se pausa.
@@ -223,7 +241,7 @@ Enum on-chain canónico: `NONE, ACTIVE, RESOLVED, CANCELLED, EXPIRED`.
 | Estado | Cómo se llega | Efecto sobre el dinero | Quién puede provocarlo |
 |---|---|---|---|
 | `NONE` | Estado inicial; el duelo no existe | Nada | — |
-| `ACTIVE` | Duelo creado y ambos lados en escrow | Escrow = bote; ambos jugadores marcados `inDuel` | Quien crea el duelo (ADR-0022: el segundo jugador) |
+| `ACTIVE` | Emparejamiento une dos entradas de cola del mismo juego y tier | Escrow ya contiene ambos stakes; ambos jugadores marcados `inDuel` | El emparejador, al unir dos entradas pagadas (ADR-0036) |
 | `RESOLVED` | Callback VRF válido, o liquidación de habilidad con atestación | Premio al ganador, comisión al reparto, escrow a 0 | Contrato, en respuesta al oráculo o a la liquidación |
 | `CANCELLED` | Cancelación por timeout o emergencia administrativa | Devolución **íntegra** a ambos balances | Jugador del duelo, o admin en emergencia |
 | `EXPIRED` | `expireDuel` tras `duelExpirationBlocks` | Comisión retenida + bounty + resto a partes iguales | **Cualquiera** (permissionless) |
@@ -313,3 +331,4 @@ Un hecho vive en **un** documento. Si dos documentos discrepan, gana el de esta 
 | 1.0 | 2026-10-25 | Primera versión normativa. Sustituye el índice monolítico anterior. Fija alcance, dinero, catálogo, máquina de estados y modelo de confianza. |
 | 1.1 | 2026-10-25 | Añade dos reglas que la visión v2.0 hace normativas: duración máxima de partida 60–90 s para todos los juegos (§5), con su estado real de cumplimiento medido, y la regla de imparcialidad por simetría de comisión (§5, §7). Corrige las referencias a `VISION.md` que la renumeración desplazó. |
 | 1.2 | 2026-10-25 | Catálogo reducido a **cinco** juegos: RPS pasa a `histórico` (§5). Añade la regla **«sin empates»** con el mecanismo de cada juego: Pong con punto de oro y azar on-chain como último recurso, ajedrez resuelto por reloj, y duelo estancado cerrado por `expireDuel` permissionless (§5). Sustituye la regla anterior, que permitía registrar un empate como `RESOLVED` con resultado `draw`. |
+| 2.0 | 2026-11-18 | Revalidación con el director + alineación con ADR-0036/0037: §1 reescrita al flujo de cola por jugador (enterQueue con stake pagado; la entrada caduca sola y devuelve íntegro). §2: el MVP en pocas palabras («entrar y que se cumpla la visión»); cinco juegos confirmados sin más ni menos; historial de duelos confirmado como requisito de primer día. §3: «entrada de cola» al glosario, «intent» a la columna prohibida. §4.3: ciclo del dinero con el stake pagado al entrar en cola. §6: ACTIVE nace del emparejamiento de dos entradas pagadas. |
