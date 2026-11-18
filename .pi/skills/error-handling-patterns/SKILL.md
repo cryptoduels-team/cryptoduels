@@ -513,6 +513,8 @@ const data = await retry(() => fetch(url).then(r => r.json()), 3);
 
 Estandar para encadenar errores preservando el original. Reemplaza patrones legacy (`error.originalError`, `error.inner`).
 
+**Estado en el repo (2026-11-18): patrón implementado en al menos una ruta.** El worker usa `{ cause }` para preservar la causa original en errores de transaccion — por ejemplo `apps/worker/src/duels/creator.ts:226` envuelve un error de VRF: `throw new DuelTxHashError(txHash, { cause: err })`. Otros casos (logging de `err.cause` en `operator/effect-operator-resilience.ts`, `matchmaking/bot.ts`) acceden a `cause` en logs, pero no construyen el error con `{ cause }`. La adopcion total del patron es parcial — no todos los re-throws lo usan, pero el camino esta marcado.
+
 **Reglas `cause` no negociables**:
 
 - `new Error(msg, { cause })` cuando re-throw enriqueciendo contexto. NUNCA descartar el original.

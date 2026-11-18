@@ -59,12 +59,6 @@ rules:
     description: "USDC display must use Intl.NumberFormat('es-ES') with manual 'USDC' suffix"
     severity: warn
 
-  - id: money-decimal-handling/bigint-replacer
-    type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "bigintReplacer"
-    description: "WS messages with multiple BigInt fields must use centralized bigintReplacer"
-    severity: warn
 
   - id: money-decimal-handling/no-number-template-cast
     type: anti-pattern

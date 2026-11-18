@@ -232,18 +232,21 @@ const balanceBigInt = BigInt(data.balance) // Reconstruir para operaciones
 
 **Regla API**: TODO campo BigInt se serializa como `string`. El cliente lo reconstruye con `BigInt()`.
 
-### Replacer global (WS messages y respuestas masivas)
+### Replacer global para WS (aspiracional)
 
-Cuando un objeto tiene multiples campos BigInt (ej: WS game state), usar replacer es mas ergonomico que `.toString()` manual en cada campo:
-
-```typescript
-// apps/worker/src/ws/serializer.ts — reutilizar en todos los ws.send()
-export const bigintReplacer = (_k: string, v: unknown): unknown =>
-  typeof v === 'bigint' ? v.toString() : v
-
-// Uso
-ws.send(JSON.stringify(gameState, bigintReplacer))
-```
+> **Estado (2026-11-18): NO implementado.** El archivo `apps/worker/src/ws/serializer.ts` no existe (es el serializador de ordenamiento de mensajes, `apps/worker/src/ws/message-serializer.ts`, que no toca serializacion JSON). Las respuestas WS actuales usan `ServerMessage` (type seguro, sin campos BigInt — todos los amounts se formatean a string antes de construir el payload, ver `formatUsdc` en `packages/shared/src/lib/format.ts`).
+>
+> Cuando se necesite un replacer centralizado para objetos con multiples BigInt, el patron seria:
+>
+> ```typescript
+> export const bigintReplacer = (_k: string, v: unknown): unknown =>
+>   typeof v === 'bigint' ? v.toString() : v
+>
+> // Uso en ws.send():
+> ws.send(JSON.stringify(gameState, bigintReplacer))
+> ```
+>
+> No implementarlo hasta que se tenga un caso real: el coste de mantenimiento supera el beneficio si los payloads siempre pasan por formatters explicitos.
 
 ### JSON.rawJSON() — ES2026 (futuro nativo)
 
@@ -419,7 +422,7 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 6. **6 decimales USDC** — `parseUnits(x, 6)`, `formatUnits(x, 6)`. NUNCA hardcodear 18 (eso es ETH)
 7. **Nunca mezclar BigInt y Number** — `bigint + number` lanza `TypeError`. Convertir explicitamente con `BigInt(n)`
 8. **Validar antes de parsear** — `parseUnits` acepta `string` pero **redondea** los decimales que sobren. El regex Zod (`^\d+(\.\d{1,6})?$`) es lo que impide que un monto con 7 decimales o negativo llegue al contrato
-9. **Replacer para WS / multi-field** — si hay varios BigInt en el objeto, usar `bigintReplacer` centralizado; `.toString()` manual es propenso a omisiones
+9. **Serializacion WS multi-field** — aspiracional: si hay varios BigInt en el objeto, un `bigintReplacer` centralizado evita omisiones; actualmente los amounts se formatean con `formatUsdc` antes de construir los `ServerMessage` (sin campos BigInt)
 
 ## Future Watch
 

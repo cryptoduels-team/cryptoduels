@@ -120,37 +120,45 @@ function _fulfillRandomSeed(bytes32 requestId, uint256 randomSeed) internal over
 
 ## On-Chain Event Dedup (Worker — eventKey)
 
-Cada evento EVM es globalmente único por `txHash + logIndex`. El worker usa esta clave natural como guard de idempotencia en Redis.
+Cada evento EVM es globalmente único por `txHash + logIndex`. El worker usa una clase en-memoria `ProcessedEvents` (`apps/worker/src/events/processed-events.ts`) para deduplicar eventos del procesador de logs on-chain.
 
 ```typescript
-// apps/worker/src/events/event-dedup.ts
-const EVENT_SET_KEY = 'events:processed'
-const EVENT_TTL_SECONDS = 7 * 24 * 3600  // 7 días
+// apps/worker/src/events/processed-events.ts
+export const MAX_PROCESSED_EVENTS = 10_000;
 
-export async function isEventProcessed(
-  redis: Redis,
-  txHash: string,
-  logIndex: number,
-): Promise<boolean> {
-  const eventKey = `${txHash}:${logIndex}`
-  const already = await redis.sismember(EVENT_SET_KEY, eventKey)
-  return already === 1
-}
+export class ProcessedEvents {
+  private readonly seen = new Set<string>();
 
-export async function markEventProcessed(
-  redis: Redis,
-  txHash: string,
-  logIndex: number,
-): Promise<void> {
-  const eventKey = `${txHash}:${logIndex}`
-  await redis.sadd(EVENT_SET_KEY, eventKey)
-  await redis.expire(EVENT_SET_KEY, EVENT_TTL_SECONDS)  // renueva TTL en cada insert
+  /**
+   * claim — marca como procesado, devuelve false si ya se vio.
+   * La clave incluye el flag `removed` para reorgs: el mismo txHash:logIndex
+   * con removed:true es un evento de deshacer, NO un duplicado del original.
+   */
+  claim(transactionHash: string, logIndex: number, removed: boolean): boolean {
+    const key = `${transactionHash}:${logIndex}:${removed ? 'r' : 'a'}`
+    if (this.seen.has(key)) return false
+    this.seen.add(key)
+    // Eviccion rolling: cuando se supera el tope, borrar la mitad mas antigua.
+    if (this.seen.size > this.max) {
+      const entries = Array.from(this.seen)
+      for (const stale of entries.slice(0, entries.length - this.max / 2)) {
+        this.seen.delete(stale)
+      }
+    }
+    return true
+  }
+
+  /** Devuelve el evento para que un retry pueda reintentarlo. */
+  release(transactionHash: string, logIndex: number, removed: boolean): void
+
+  /** Verifica si ya fue claimado. */
+  has(transactionHash: string, logIndex: number, removed: boolean): boolean
 }
 ```
 
-**Importante**: renovar el TTL con cada `SADD` extiende la ventana completa. Si prefieres TTL fijo por evento, usa `SET NX EX` con clave `events:${eventKey}` en lugar del Set global.
+**Cada proceso**: la deduplicacion es in-memory por instancia. Un worker unico (como en la deploy actual) no tiene problema de race-conditions. En multi-worker, un evento podria procesarse dos veces (una por worker); las sagas son idempotentes por `duelId`, asi que el efecto secundario se cancela. El contrato tambien tiene `DuelStatus.ACTIVE` como doble barrera.
 
-**Atención con reorgs**: verificar siempre el campo `removed: true` del log antes de procesar — un evento `removed` indica rollback por reorganización de cadena. Nunca procesar logs con `removed: true`.
+**Reorgs**: el flag `removed` es parte de la clave. Cuando la cadena hace rollback, el mismo `txHash:logIndex` llega con `removed: true` — se trata como un evento distinto y se procesa para deshacer la operacion.
 
 **Si esperas un receipt antes de procesar**: viem ≤ 2.57.16 devolvia un receipt **descartado** por reorg mientras esperaba confirmaciones; corregido en 2.57.17. Con el pin actual (2.57.16) un `waitForTransactionReceipt` con `confirmations` puede cerrar sobre un receipt que ya no existe — el `removed: true` del log sigue siendo la unica fuente segura. Fuente: https://github.com/wevm/viem/releases/tag/viem%402.57.17
 
