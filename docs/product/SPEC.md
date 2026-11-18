@@ -164,8 +164,8 @@ Restricciones normativas:
 | Concepto | Pagador | Estado en mainnet |
 |---|---|---|
 | Gas de depósito y retiro | Jugador | Requisito |
-| Gas de creación del duelo | Jugador que se une | Requisito (ADR-0022) |
-| Fee del VRF | Jugador que se une | Requisito (ADR-0022) |
+| Gas de creación del duelo | Uno de los dos jugadores: quien envía `createDuelFromQueue` | Requisito (ADR-0022, ADR-0036) |
+| Fee del VRF | El mismo jugador que envía la creación, vía `msg.value` | Requisito (ADR-0022, ADR-0036) |
 | Gas de liquidación de duelo de habilidad | Quien reclama | Requisito (ADR-0024) |
 | Gas de la expiración | Quien ejecuta, cubierto por el bounty | Requisito |
 | Infraestructura (worker, RPC, hosting, indexador) | Plataforma | Fuera de cadena |
